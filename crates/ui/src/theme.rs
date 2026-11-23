@@ -135,6 +135,9 @@ pub const DEVBOARD: Palette = Palette {
 pub const DAY_HOVER: Color32 = Color32::from_rgba_premultiplied(22, 22, 22, 22);
 pub const QUIET_BAND: Color32 = Color32::from_rgba_premultiplied(10, 10, 10, 10);
 
+/// The colour of text that takes the one of the widget it is drawn in, such as a tab title with a badge after it.
+pub const INHERITED: Color32 = Color32::PLACEHOLDER;
+
 impl Palette {
     /// Every token with its name, once each: what the UI kit lists and the tests check.
     pub fn named(&self) -> Vec<(&'static str, Color32)> {
@@ -186,6 +189,8 @@ pub const BAR: f32 = 34.0; // the top bar
 pub const STATUS: f32 = 24.0; // the status bar
 pub const ACTS: f32 = 40.0; // the icon bar's width
 pub const TAB_BAR: f32 = 26.0;
+pub const BADGE_TEXT: f32 = 11.0; // a count in a badge
+pub const BADGE_PAD: f32 = 2.0; // how far a badge in a tab title stands out of its text
 pub const RADIUS: u8 = 3;
 pub const BODY: f32 = 13.0;
 pub const SMALL: f32 = BODY;

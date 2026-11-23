@@ -38,19 +38,21 @@ use std::sync::mpsc::{self, Receiver};
 const WORLD: &str = include_str!("worlds/my-prs.json");
 const ADD_REPO_WORLD: &str = include_str!("worlds/add-repo.json");
 const TICKETS_WORLD: &str = include_str!("worlds/my-tickets.json");
+const WAITING_WORLD: &str = include_str!("worlds/my-tickets-waiting.json");
 
 fn world() -> MyPrs {
     MyPrs::parse(WORLD).expect("valid my-prs world fixture")
 }
 
-/// A `prw` that answers `/api/my-prs` with a fixed world and never finishes Check now
-struct Fixed(MyPrs);
+/// A `prw` that answers `/api/my-prs` with a fixed world and `/api/tickets` with a world file (the second field), and
+/// never finishes Check now
+struct Fixed(MyPrs, &'static str);
 
 impl Prw for Fixed {
     /// Your tickets from a world file, as `/api/tickets` gives them.
     fn tickets(&self, _read: TicketsRead) -> Receiver<Result<Tickets, String>> {
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Tickets::parse(TICKETS_WORLD).map_err(|err| err.to_string()));
+        let _ = send.send(Tickets::parse(self.1).map_err(|err| err.to_string()));
         receive
     }
 
@@ -151,7 +153,7 @@ fn render_window(name: &str, data: MyPrs, select_first: bool, folder: &Path, fil
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(data)));
+            let mut app = App::new(layout, Box::new(Fixed(data, TICKETS_WORLD)));
             app.state.selected = first;
             app
         });
@@ -254,7 +256,7 @@ fn add_repo_picture() {
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(world())));
+            let mut app = App::new(layout, Box::new(Fixed(world(), TICKETS_WORLD)));
             let mut dialog = AddRepo::new();
             dialog.filter = "api".into();
             app.state.add_repo = Some(dialog);
@@ -278,7 +280,7 @@ fn settings_github_picture() {
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(world())));
+            let mut app = App::new(layout, Box::new(Fixed(world(), TICKETS_WORLD)));
             app.focus_pane(Pane::Settings);
             app.state.settings.access = Some(Access {
                 ok: true,
@@ -309,7 +311,7 @@ fn settings_jira_signed_out_picture() {
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(world())));
+            let mut app = App::new(layout, Box::new(Fixed(world(), TICKETS_WORLD)));
             app.focus_pane(Pane::Settings);
             app.state.settings.section = Section::Jira;
             app
@@ -322,12 +324,12 @@ fn settings_jira_signed_out_picture() {
         .unwrap();
 }
 
-#[test]
-fn my_tickets_picture() {
+/// The My tickets pane drawn from `tickets` (a world file), with API-31 opened, saved as `picture`.
+fn tickets_picture(tickets: &'static str, picture: &str) {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
-    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("look-my-tickets.json");
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("look-{picture}.json"));
     let _ = std::fs::remove_file(&layout);
     let mut data = world();
     data.jira_signed_in = true;
@@ -336,13 +338,23 @@ fn my_tickets_picture() {
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(data)));
+            let mut app = App::new(layout, Box::new(Fixed(data, tickets)));
             app.focus_pane(Pane::Tickets);
             app.state.tickets.opened.insert("API-31".into());
             app
         });
     harness.run_steps(8);
-    save_picture(&mut harness, Path::new(&folder), "my-tickets.png");
+    save_picture(&mut harness, Path::new(&folder), picture);
+}
+
+#[test]
+fn my_tickets_picture() {
+    tickets_picture(TICKETS_WORLD, "my-tickets.png");
+}
+
+#[test]
+fn my_tickets_waiting_picture() {
+    tickets_picture(WAITING_WORLD, "my-tickets-waiting.png");
 }
 
 /// Settings › Keys on a Mac (so the keys draw as ⌘), with the keys read; `Fixed` has one changed.
@@ -355,7 +367,7 @@ fn keys_window(name: &str) -> Harness<'static, App> {
         .with_os(OperatingSystem::Mac)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(world())));
+            let mut app = App::new(layout, Box::new(Fixed(world(), TICKETS_WORLD)));
             app.focus_pane(Pane::Settings);
             app.state.settings.section = Section::Keys;
             app
@@ -406,7 +418,7 @@ fn welcome_window(name: &str, rows: &str) -> Harness<'static, App> {
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(world())));
+            let mut app = App::new(layout, Box::new(Fixed(world(), TICKETS_WORLD)));
             app.state.welcome.answer = Some(rows);
             app.focus_pane(Pane::Welcome);
             app
@@ -449,7 +461,7 @@ fn search_window(name: &str, data: MyPrs, query: &str) -> Harness<'static, App> 
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(data)));
+            let mut app = App::new(layout, Box::new(Fixed(data, TICKETS_WORLD)));
             let mut search = Search::new(Scope::All);
             search.query = query;
             app.state.search = Some(search);

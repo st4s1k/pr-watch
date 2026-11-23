@@ -21,11 +21,17 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 
 const WORLD: &str = include_str!("worlds/my-tickets.json");
+const WAITING_WORLD: &str = include_str!("worlds/my-tickets-waiting.json");
 
 type Answer = Result<Tickets, String>;
 
 fn world() -> Tickets {
     Tickets::parse(WORLD).expect("valid my-tickets world fixture")
+}
+
+/// The same tickets with two rows that wait for you, standing in the band above the first sprint.
+fn waiting_world() -> Tickets {
+    Tickets::parse(WAITING_WORLD).expect("valid my-tickets-waiting world fixture")
 }
 
 fn fresh(name: &str) -> PathBuf {
@@ -237,12 +243,52 @@ fn a_ticket_is_placed_in_its_group_and_its_story() {
 
 #[test]
 fn a_signed_out_answer_gives_no_group_and_its_note() {
-    let body = r#"{"login": false, "note": "Connect Jira to see your tickets.",
+    let body = r#"{"login": false, "note": "Connect Jira to see your tickets.", "waiting": 3,
         "groups": [{"id": "x", "title": "T", "rows": [{"key": "API-1"}]}]}"#;
     let tickets = Tickets::parse(body).unwrap();
     assert!(!tickets.login);
     assert!(tickets.groups.is_empty(), "signed out: no group");
+    assert_eq!(tickets.waiting, 0, "signed out: nothing waits");
     assert_eq!(tickets.note, "Connect Jira to see your tickets.");
+}
+
+#[test]
+fn the_waiting_world_parses_its_band_and_count() {
+    let tickets = waiting_world();
+    assert_eq!(tickets.waiting, 2);
+    let band = &tickets.groups[0];
+    assert_eq!(
+        (band.id.as_str(), band.title.as_str(), band.fold),
+        ("waiting", "Waiting for you", false)
+    );
+    let keys: Vec<&str> = band.rows.iter().map(|row| row.key.as_str()).collect();
+    assert_eq!(keys, ["API-31", "API-40"]);
+    assert_eq!(world().waiting, 0, "an answer with no count says none wait");
+}
+
+#[test]
+fn the_band_stands_above_the_first_sprint_with_its_rows() {
+    let (harness, _) = tickets_window("band.json", vec![Ok(waiting_world())]);
+    let band = harness.get_by_label("Waiting for you").rect().min.y;
+    let sprint = harness.get_by_label("Sprint 24").rect().min.y;
+    assert!(band < sprint, "the band is above Sprint 24");
+    harness.get_by_label("Cache the price list");
+}
+
+#[test]
+fn the_tab_shows_how_many_rows_wait() {
+    let (harness, _) = tickets_window("badge.json", vec![Ok(waiting_world())]);
+    harness.get_by_label("My tickets 2");
+}
+
+#[test]
+fn no_row_waiting_gives_no_badge() {
+    let (harness, _) = tickets_window("no-badge.json", vec![]);
+    assert!(harness.query_by_label("My tickets 2").is_none());
+    assert!(
+        harness.query_by_label("Waiting for you").is_none(),
+        "no band either"
+    );
 }
 
 #[test]

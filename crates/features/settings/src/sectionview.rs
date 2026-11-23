@@ -82,7 +82,13 @@ impl<'a> SectionView<'a> {
             Kind::Clock => ("clock", vec![]),
             Kind::Pick(choices) => ("pick", Self::pairs(choices)),
             Kind::Time(name) => ("time", Self::times(name, &value)),
-            _ => ("", vec![]),
+            Kind::Status(_)
+            | Kind::Look
+            | Kind::Lines(_)
+            | Kind::Repos
+            | Kind::Action(_)
+            | Kind::Rules
+            | Kind::Tool(_) => ("", vec![]),
         };
         json!({
             "key": part.key, "label": part.label, "kind": kind, "value": value, "default": text_of(default),
@@ -108,7 +114,18 @@ impl<'a> SectionView<'a> {
             Kind::Pick(choices) if Defaults::empty(saved) => Some(text_of(default))
                 .filter(|d| !d.is_empty())
                 .unwrap_or_else(|| choices.first().map_or(String::new(), |c| c.0.to_string())),
-            _ => text_of(saved),
+            Kind::Text
+            | Kind::Number
+            | Kind::Time(_)
+            | Kind::Status(_)
+            | Kind::Look
+            | Kind::Clock
+            | Kind::Pick(_)
+            | Kind::Lines(_)
+            | Kind::Repos
+            | Kind::Action(_)
+            | Kind::Rules
+            | Kind::Tool(_) => text_of(saved),
         }
     }
 

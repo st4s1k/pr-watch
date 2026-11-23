@@ -408,7 +408,7 @@ impl Diagram<'_> {
                     ink,
                 );
             }
-            _ => {}
+            BoxMark::Plain | BoxMark::Holds | BoxMark::Go | BoxMark::Off => {}
         }
     }
 

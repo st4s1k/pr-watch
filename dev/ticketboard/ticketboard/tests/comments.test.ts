@@ -1,73 +1,10 @@
-// What the board tells the session about a new comment (comments.ts, reader/says.ts): a review thread, a conversation
-// comment, a review, a Jira comment; once each, never an answered, resolved, bot's or the author's own
+// What the board tells the session about a new comment (comments.ts; the program reads them, crates/ticketboard says.rs):
+// a review thread, a conversation comment, a review, a Jira comment; once each, never an answered, resolved, bot's or the
+// author's own
 import { expect, test } from 'claude-code/testing'
 import { commentNews } from '../hooks/comments.ts'
 import type { BoardData, Jira, JiraEvent, PrSay } from '../hooks/model.ts'
-import { prInfo } from '../hooks/reader/ci.ts'
-import { BOARD, opened, settle, stubs, told } from './kit.ts'
-
-const user = (login: string) => ({ login, __typename: 'User' })
-const bot = (login: string) => ({ login, __typename: 'Bot' })
-const raw = (pull: object) => ({ data: { repository: { pullRequest: { author: user('dev-one'), ...pull } } } })
-const thread = (id: string, last: object, more: object = {}) =>
-  ({ id: 'T' + id, isResolved: false, path: 'src/Invoice.kt', line: 42, originalLine: 40, comments: { nodes: [{ id: 'C' + id, url: 'https://github.example/c' + id, body: 'Why null?', ...last }] }, ...more })
-const comment = (id: string, at: string, author: object, body = 'Please add a test for this case', more: object = {}) =>
-  ({ id, url: 'https://github.example/acme/acme-invoices/pull/152#issuecomment-' + id, createdAt: at, body, author, ...more })
-const review = (id: string, state: string, author: object, body: string, at = '2026-11-05T10:00:00Z') =>
-  ({ id, url: 'https://github.example/r' + id, state, body, submittedAt: at, author })
-const keys = (pull: object) => prInfo(raw(pull)).said.map((s) => s.key)
-
-test('a review thread from someone else is news; one the author answered, resolved, minimized or a bot wrote is not', () => {
-  const pull = { reviewThreads: { nodes: [
-    thread('1', { author: user('rev.one') }),
-    thread('2', { author: user('dev-one') }),                       // the last word is the PR author's: answered
-    thread('3', { author: user('rev.one') }, { isResolved: true }),
-    thread('4', { author: user('rev.one'), isMinimized: true }),
-    thread('5', { author: bot('ci[bot]') }),
-    thread('6', { author: { login: 'sonar[bot]', __typename: 'User' } }),
-  ] } }
-  expect(keys(pull)).toEqual(['C1'])
-  expect(prInfo(raw(pull)).said[0]).toEqual({ key: 'C1', id: 'T1', kind: 'thread', by: 'rev.one', where: 'src/Invoice.kt:42', text: 'Why null?', url: 'https://github.example/c1' })
-  expect(prInfo(raw({ reviewThreads: { nodes: [thread('7', { author: user('rev.one') }, { line: null })] } })).said[0]!.where).toBe('src/Invoice.kt:40')   // outdated: the old line
-  expect(keys({ reviewThreads: { nodes: [thread('8', { author: user('rev.one'), id: 'C9' })] } })).toEqual(['C9'])   // a reply is a new key, the thread id stays
-})
-
-test('a conversation comment is news unless the author, a bot, PR Watch or a later reply of the author answered it', () => {
-  const pull = { comments: { nodes: [
-    comment('a', '2026-11-05T10:00:00Z', user('rev.one')),
-    comment('b', '2026-11-05T10:01:00Z', user('dev-one')),
-    comment('c', '2026-11-05T10:02:00Z', bot('github-actions')),
-    comment('d', '2026-11-05T10:03:00Z', user('rev.two')),
-    comment('e', '2026-11-05T10:04:00Z', user('rev.two'), 'Done?', { isMinimized: true }),
-    comment('f', '2026-11-05T10:05:00Z', user('rev.three'), 'Note\n\n<!-- pr-watch:fix -->'),
-    comment('g', '2026-11-05T10:06:00Z', user('rev.four')),
-    comment('h', '2026-11-05T10:07:00Z', user('dev-one'), 'Fixed, thanks'),                       // answers a, d and g
-    comment('i', '2026-11-05T10:08:00Z', user('rev.five'), '  Why   so\nlong?  '),
-  ] } }
-  expect(keys(pull)).toEqual(['i'])
-  expect(prInfo(raw(pull)).said[0]).toMatchObject({ kind: 'comment', id: 'i', by: 'rev.five', where: '', text: 'Why so long?' })
-  expect(prInfo(raw({ comments: { nodes: [comment('j', '1', user('rev.one'), 'x'.repeat(200))] } })).said[0]!.text).toHaveLength(160)
-})
-
-test('a review that asks for changes is news; a comment review needs 5 words, an approval 9; pending, dismissed and replaced ones are not', () => {
-  const nine = 'Looks good to me, thanks for the careful fix!'
-  const pull = { reviews: { nodes: [
-    review('a', 'CHANGES_REQUESTED', user('rev.one'), ''),
-    review('b', 'COMMENTED', user('rev.two'), 'check comments'),
-    review('c', 'COMMENTED', user('rev.two'), 'Some thoughts on the whole design, below'),
-    review('d', 'APPROVED', user('rev.three'), 'Looks good to me'),
-    review('e', 'APPROVED', user('rev.four'), nine),
-    review('f', 'PENDING', user('rev.five'), 'a long text of many many words here'),
-    review('g', 'DISMISSED', user('rev.five'), 'a long text of many many words here'),
-    review('h', 'CHANGES_REQUESTED', user('rev.six'), 'Fix the tests', '2026-11-05T09:00:00Z'),
-    review('i', 'APPROVED', user('rev.six'), '', '2026-11-05T09:30:00Z'),                       // rev.six came round
-    review('j', 'CHANGES_REQUESTED', user('dev-one'), 'my own'),
-  ] } }
-  expect(keys(pull)).toEqual(['a', 'c', 'e'])
-  expect(prInfo(raw(pull)).said.map((s) => s.kind)).toEqual(['changes', 'review', 'review'])
-  const answered = { ...pull, comments: { nodes: [comment('z', '2026-11-05T10:30:00Z', user('dev-one'), 'On it')] } }
-  expect(keys(answered)).toEqual([])                                                           // all submitted at 10:00, the author wrote after
-})
+import { BOARD, opened, settle, stubs } from './kit.ts'
 
 const say = (o: Partial<PrSay> = {}): PrSay => ({ key: 'C1', id: 'T1', kind: 'thread', by: 'rev.one', where: 'src/Invoice.kt:42', text: 'Why null?',
   url: 'https://github.example/c1', ...o })

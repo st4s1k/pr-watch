@@ -41,24 +41,17 @@ story's). Earlier tries and why they were dropped: `ticketboard.html` (boxes eve
 
 ## Data
 
-One reader, `ticketboard/hooks/reader/` (TypeScript, inside the mod since 0.20.0; it was `read.py`): it reads through
-one `Facts` interface (git and gh by their commands, the files, Jira over HTTP) and gives the board as one answer; the
-mod only draws it. Read only: never writes to GitHub, Jira, the tickets folder or any repo (its one write is its own gh
-and Jira cache in the temp folder), except one save of the story's Jira exports (the program's own, `ticketboard
-jira-probe`) when the probe sees a ticket of the story or a subtask change; that writes the tickets folder.
+One reader: the program `ticketboard` (Rust, the crate `crates/ticketboard`, out of the PR Watch workspace). It reads
+through one `Facts` trait (git and gh by their commands, the files, Jira over HTTP). It gives the board as one answer,
+and the mod only draws it. Its words are `probe <folder>`, `board <folder> <ask>`, `jira <folder> <ask>` and
+`jira-probe <folder> <ask>`. Each ask is one JSON argument. The program is read only. It never writes to GitHub, Jira,
+the tickets folder or any repo, except its own gh and Jira cache in the temp folder. One save is the exception.
+`jira-probe` saves the story's Jira exports when the probe sees a ticket of the story or a subtask change, and that
+writes the tickets folder.
 
-The reader is moving to the program `ticketboard`, in Rust, part by part (WORK.md, "Now"). It is a crate of its own,
-`crates/ticketboard`, out of the PR Watch workspace. Part 1 is `ticketboard probe <folder>`, which answers
-`{service, key, branch, away}` as the board's session start does today; part 2 reads the story's subtask rows,
-acceptance, planning and branch chains from git and GitHub (no word calls it yet).
-Part 3 reads the Jira card (`ticketboard jira <folder> <ask>`). It also runs the change probe with its save
-(`jira-probe <folder> <ask>`). Each ask is one JSON argument. The plugin calls neither yet.
-Part 4 is `ticketboard board <folder> <ask>`. It gives the whole board, as the reader does today. That takes in the
-sessions, the stories and the Slack links (`sessions.rs`), and the answers when no story is found (`answer.rs`). The
-plugin did not call it until part 5, which made it call all four words. Its tests held the program to the TypeScript
-reader's answers on the fixture and on made-up worlds (`tests/fixture/scenarios.json`). In part 6 the plugin's tests
-answer from what the program recorded in those worlds, `board.js` and `boards.js`, which the program's tests write
-with `UPDATE_FIXTURE=1`.
+The TypeScript reader (`hooks/reader/`, inside the mod since 0.20.0; it was `read.py`) went in part 7. The plugin's
+tests answer from what the program recorded in the made-up worlds of `tests/fixture/scenarios.json` (`board.js` and
+`boards.js`, which the program's tests write with `UPDATE_FIXTURE=1`).
 
 - The story: from the session's folder, the checked-out branch's ticket key (and other local branches' keys), its
   export `<KEY>.xml` under the tickets folder (`tickets_dir` of `~/.config/ticketboard/config.json`, else `~/tickets`),
@@ -88,7 +81,7 @@ with `UPDATE_FIXTURE=1`.
 ### What the board reads in WORK.md
 
 The ticket board (a Claude Code plugin, `/ticketboard` in a session) draws the story from `WORK.md` and the
-folder. The ticket-workflow skill owns the shape; the board's reader (`ticketboard/hooks/reader/`) parses exactly
+folder. The ticket-workflow skill owns the shape; the board's reader (`crates/ticketboard/src/work.rs`) parses exactly
 this. **Change one, change the other in the same change**, and say so in the reply.
 
 The board also starts this skill, one way only: its Stories view runs `/ticket-workflow start KEY` once the person
@@ -187,7 +180,7 @@ yet", so a saved export is enough for a story to be listed.
 ## Tests and install
 
 - `./check.sh` in `ticketboard/`: the mod's tests (`claude plugin test`, stubs from the fixture), tsc, `claude plugin
-  validate`, the fixture's `data.js`, and the program's recorded answers (`cargo test answer`).
+  validate`, and the program's recorded answers (`cargo test answer`).
 - Installed by a link in Claude Code's skills folder: `skills/ticketboard` → `ticketboard/` (`ticketboard@skills-dir`,
   2026-10-07); every session reloads it by itself when the folder changes. The marketplace copy (`ticket-tools`) is
   uninstalled.

@@ -1,37 +1,19 @@
 // Outside a service repo (its name has no folder under the tickets folder: the architecture repo, say), /ticketboard KEY
 // shows the story, read from its own repo beside this one, and names the session after its own repo. Nothing more
-// there: no tool, no Stories view, no question, no merge notice.
+// there: no tool, no Stories view, no question, no merge notice. What the program reads there is its own tests'
+// (crates/ticketboard answer.rs, locate.rs); here is what the board does with it.
 import { expect, test } from 'claude-code/testing'
 import { allRows, board as layout } from '../hooks/lines.ts'
-import type { BoardData, Data } from '../hooks/model.ts'
-import { build } from '../hooks/reader/build.ts'
+import type { BoardData } from '../hooks/model.ts'
 import { cardOf, command, fits, has, hasNot, mount, said, settle, start, stubs, type Calls } from './kit.ts'
-import { board, FAKE, TICKETS } from './readkit.ts'
+import BOARDS from './fixture/boards.js'
 
 const AWAY = '/work/acme-architecture'
-const readAway = (key: string, facts = FAKE): Promise<Data> =>
-  build(facts, { cwd: AWAY, key, tickets: TICKETS, state: '', jiraSeen: null, now: '12:52' })
 const shows = (calls: Calls, key: string) => (calls.status.at(-1) || '').startsWith(key + ' · ')
 const NO_FOLDER = 'acme-architecture has no tickets folder in /fixture/tickets. Type /ticketboard with a ticket key, such as ABC-123.'
 
-test('reader: a key read outside a service repo gives the board its own repo gives, marked away, with the session\'s repo', async () => {
-  const d = await readAway('ABC-100')
-  if (!d.ok) throw new Error(d.why)
-  const { away, ...rest } = d
-  expect([away, rest.repo]).toEqual([true, 'architecture'])         // for the session's name
-  expect({ ...rest, repo: 'invoices' }).toEqual(await board({ key: 'ABC-100' }))
-  expect((await readAway('ABC-102')).ok).toBe(true)                   // a subtask's key: its story
-})
-
-test('reader: outside a service repo, no key, a key with no story folder, a story whose repo is not beside it: why', async () => {
-  expect(await readAway('')).toEqual({ ok: false, why: NO_FOLDER, me: { name: 'ABC-100', sessionId: 's-own' } })   // me: the kept pick
-  expect(await readAway('ABC-500')).toMatchObject({ ok: false, why: 'ABC-500 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill.' })
-  expect(await readAway('ABC-100', FAKE.with({ siblings: ['acme-platform'] }))).toMatchObject(
-    { ok: false, why: 'ABC-100 belongs to acme-invoices, and no repo of that name is beside acme-architecture.' })
-})
-
-test('layout: away, the story card names the repo its branch is in, and there is no Show stories', async () => {
-  const d = (await readAway('ABC-100')) as BoardData
+test('layout: away, the story card names the repo its branch is in, and there is no Show stories', () => {
+  const d = BOARDS['away, ABC-100']!.board as BoardData            // what the program answers in the away world
   fits(d)
   expect(said(cardOf(layout(d, 95), 'story').find((r) => r.key === 'meta'))).toContain('acme-invoices on feature/ABC-102')
   expect(allRows(layout(d, 95)).flatMap((r) => r.segs).some((s) => 'btn' in s && s.btn.key === 'view-stories')).toBe(false)

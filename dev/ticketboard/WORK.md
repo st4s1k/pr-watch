@@ -85,10 +85,14 @@ Eight parts, one item each:
    (`world.scenario`) and moves Jira's times (`world.stamps`). `tools/fixture.mjs` writes only `data.js` now. The
    tests whose reader is called directly (`prInfo`, `checksOf`, `listSessions`, `repoPart`, `build` in `away` and
    `single`) wait for part 7.
-7. The TypeScript reader goes: `hooks/reader/` (about 1,980 lines), with `tools/compare.mjs`, `tests/fakefacts.ts`,
-   `readkit.ts` and `tests/fixture/data.js`. The `reader-*` tests whose Rust twins exist go, and so do the tests above
-   that call a reader function. Part 7 checks their Rust twins first. `tests/fixture/asks.js` and `program.test.ts` stay.
-   They tie the hooks' asks to the program's words.
+7. The TypeScript reader goes. Built. `hooks/reader/` (17 files), `tools/compare.mjs`, `tools/fixture.mjs`,
+   `tests/fakefacts.ts`, `readkit.ts` and `tests/fixture/data.js` are gone, with `reader-around`, `reader-snapshot`,
+   `reader-story`, `reader-work` and `single`. Every one of those tests has a Rust twin, checked by name first. Four
+   were missing and ported, each red before green. They are the check head and buckets (`ci.rs`). They are the open PR's head
+   and checks and the merged PR's deploy run (`subtask.rs`). The fourth is the away board (`answer.rs`). One twin asserted
+   less and now asserts the same (`a_key_with_no_story_gives_the_repos_stories_to_pick_from`). The tests that stay lost only
+   their reader cases: `sessions`, `checks`, `pure`, `comments`, `checknews` and `away`. `tests/fixture/asks.js` and
+   `program.test.ts` stay. They tie the hooks' asks to the program's words. Live after `prw-dev run setup ticketboard`.
 8. The rules left in the hooks and rows: `checknews.ts`, `comments.ts`, `peers.ts` and `backoff.ts`. Also the
    merged-PR rule of `notices.ts`, the name rule of `rename.ts` and the counts in `rows/`.
 

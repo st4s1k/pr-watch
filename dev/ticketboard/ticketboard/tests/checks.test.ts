@@ -1,22 +1,11 @@
-// The checks WORK.md declares (reader/checks.ts, checks.ts): how a check is written, what the acceptance card shows,
-// and the code that changed told to the session
+// The checks WORK.md declares (checks.ts; the program reads them): what the acceptance card shows, and the code that
+// changed told to the session
 import { expect, test } from 'claude-code/testing'
 import { checkNews, codesChanged } from '../hooks/checks.ts'
 import { allRows, board } from '../hooks/lines.ts'
-import { checksOf } from '../hooks/reader/checks.ts'
-import { A, B, BOARD, fits, said, picked, settle, start, stubs, told } from './kit.ts'
+import { A, B, BOARD, fits, said, picked, settle, start, stubs } from './kit.ts'
 
 const CHECK = { what: 'AC 1', want: '200', urls: [A, B] }
-
-test('a check is a line "Check: <what> waits on <code> from <urls>", the URLs on it or on the lines right under it', () => {
-  expect(checksOf(`Check: AC 5 waits on 404 from ${A}, ${B}`)).toEqual([{ what: 'AC 5', want: '404', urls: [A, B] }])
-  expect(checksOf(`- [ ] Check: **AC 5** waits on 404 from \`${A}\`\n  \`${B}\`,\n- [ ] then update the status comment`))
-    .toEqual([{ what: 'AC 5', want: '404', urls: [A, B] }])
-  expect(checksOf(`Check: AC 2–3 waits on 200 from\n  - ${A}\n  - ${B}\n- [ ] see ${A} for why`))      // a line with words ends it
-    .toEqual([{ what: 'AC 2–3', want: '200', urls: [A, B] }])
-  expect(checksOf('Check: AC 5 waits on 404 from nothing yet\nCheck AC 5 waits for 404 from ' + A)).toEqual([])
-  expect(checksOf(null)).toEqual([])
-})
 
 test('the acceptance card shows each check: what it gates, the code it waits on, how many URLs answer it', () => {
   const line = (codes: Record<string, string>) => said(allRows(board(BOARD, 95, [], '', { checks: codes })).find((r) => r.key === 'acc-check-0'))

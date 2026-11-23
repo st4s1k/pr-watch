@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
+use crate::answer;
 use crate::call::Call;
 use crate::config::Config;
 use crate::facts::Facts;
@@ -361,6 +362,7 @@ pub fn run(config: &Config, call: Call) -> Result<String, Error> {
         Call::Probe(folder) => probe(config, &folder),
         Call::Jira { folder, ask } => jira::word(config, &folder, &ask),
         Call::JiraProbe { folder, ask } => jirasync::word(config, &folder, &ask),
+        Call::Board { folder, ask } => answer::word(config, &folder, &ask),
     }
 }
 

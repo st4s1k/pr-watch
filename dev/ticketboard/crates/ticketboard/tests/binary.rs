@@ -79,6 +79,22 @@ fn the_card_without_credentials_says_one_line() {
 }
 
 #[test]
+fn the_board_draws_with_no_prw_on_path() {
+    let (home, repo) = world();
+    let run = board(&home, &["board", &repo, r#"{"key":"","seen":null}"#]);
+    assert_eq!(
+        run.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let drawn = said(&run);
+    assert_eq!(drawn["ok"], true, "{drawn}");
+    assert_eq!(drawn["story"]["key"], "ABC-100");
+    assert_eq!(drawn["jira"], Value::Null);
+}
+
+#[test]
 fn a_wrong_call_says_the_usage_and_exits_2() {
     let home = Temp::new();
     for args in [
@@ -93,7 +109,7 @@ fn a_wrong_call_says_the_usage_and_exits_2() {
         let err = String::from_utf8_lossy(&run.stderr);
         assert!(
             err.contains(
-                "ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask>"
+                "ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask>"
             ),
             "{args:?}: {err}"
         );

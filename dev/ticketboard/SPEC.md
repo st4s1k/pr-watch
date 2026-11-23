@@ -53,10 +53,13 @@ The reader is moving to the program `ticketboard`, in Rust, part by part (WORK.m
 acceptance, planning and branch chains from git and GitHub (no word calls it yet).
 Part 3 reads the Jira card (`ticketboard jira <folder> <ask>`). It also runs the change probe with its save
 (`jira-probe <folder> <ask>`). Each ask is one JSON argument. The plugin calls neither yet.
-Part 4 of the reader reads the sessions, the stories and the Slack links (`sessions.rs`), and no word calls them yet.
+Part 4 is `ticketboard board <folder> <ask>`. It gives the whole board, as the reader does today. That takes in the
+sessions, the stories and the Slack links (`sessions.rs`), and the answers when no story is found (`answer.rs`). The
+plugin does not call it yet. Its tests hold it to the TypeScript reader's answers on the fixture and on 16 made-up
+worlds (`tests/fixture/scenarios.json` and `boards.json`).
 
 - The story: from the session's folder, the checked-out branch's ticket key (and other local branches' keys), its
-  export `<KEY>.xml` under the tickets folder (`prw config tickets_dir`, else `$HOME/tickets`),
+  export `<KEY>.xml` under the tickets folder (`tickets_dir` of `~/.config/ticketboard/config.json`, else `~/tickets`),
   the story folder and its `WORK.md`.
 - **The contract:** WORK.md's shape belongs to the ticket-workflow skill; the section "What the board reads in
   WORK.md" below lists every element the reader parses. Change the skill and the board together (the maintainer, 2026-10-06:

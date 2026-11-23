@@ -43,6 +43,20 @@ fn on_file(file: &Path) -> Tree<Pane> {
 struct Counting(Arc<AtomicUsize>);
 
 impl Prw for Counting {
+    fn sessions(
+        &self,
+        _page: usize,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::sessions::SessionsAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn session_screen(
+        &self,
+        _id: String,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::sessions::Screen, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn activity(
         &self,
         _ask: prw_window::activity::ActivityAsk,

@@ -162,7 +162,7 @@ impl Part for BadgePart {
     }
 
     fn note(&self) -> &'static str {
-        "Small count box painted in amber for waiting counts or red for errors."
+        "Small count box painted in amber for waiting counts, muted for a plain count or red for errors."
     }
 
     fn settings(&self) -> Vec<Setting> {
@@ -172,7 +172,7 @@ impl Part for BadgePart {
                 "tone",
                 3,
                 Choices::TONES,
-                "Amber for waiting, red for errors.",
+                "Amber for waiting, muted for a plain count, red for errors.",
             ),
         ]
     }

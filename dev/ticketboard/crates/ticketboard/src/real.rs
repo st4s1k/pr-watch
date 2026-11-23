@@ -48,6 +48,8 @@ pub struct Real {
     github: Option<Github>,
     /// Ask again whatever the cache holds.
     fresh: bool,
+    /// Where the cached answers are kept: `ticketboard-cache` in the temp folder.
+    pub(crate) cache: PathBuf,
     /// The board's own settings: the tickets folder, where the exports are saved, and Jira's site.
     pub(crate) config: Config,
     /// Jira, opened at the first ask.
@@ -96,6 +98,7 @@ impl Real {
             git: Git::find().ok_or(Error::NoGit)?,
             github: Github::find(),
             fresh: false,
+            cache: std::env::temp_dir().join("ticketboard-cache"),
             config: config.clone(),
             jira: OnceLock::new(),
         })
@@ -120,8 +123,7 @@ impl Real {
         max_s: i64,
         ask: impl FnOnce() -> Option<Value>,
     ) -> Option<Value> {
-        let dir = std::env::temp_dir().join("ticketboard-cache");
-        cached_in(&dir, self.fresh, name, max_s, ask)
+        cached_in(&self.cache, self.fresh, name, max_s, ask)
     }
 
     /// `gh <args>` on `host` as JSON, kept 30 s; none when gh is not there or does not answer. gh never runs in a

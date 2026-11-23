@@ -30,6 +30,7 @@ use crate::storystart::StoryStart;
 use crate::ticket::Ticket;
 use crate::triage::Triage;
 use crate::who::OnTicket;
+use crate::workbar::WorkBar;
 use crate::{path, statusfolds::Folds};
 
 const NOBODY: &str = "Nobody";
@@ -220,6 +221,18 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     }
     if kept.family.has_steps(kept.conn) {
         drawn["map"] = json!(true);
+    }
+    // the five-step bar of the work started, and the one flag for Stop: a story's own comes after (`StoryStart::shown`)
+    let bar = WorkBar {
+        conn: kept.conn,
+        state_dir: kept.state_dir,
+    };
+    if let Some(work) = bar.of(&kept.family) {
+        drawn["work"] = work;
+        drawn["stopAsk"] = WorkBar::stop_ask(&kept.family);
+    }
+    if drawn["card"]["stop"] == true {
+        drawn["stop"] = json!(true);
     }
     // My PRs files a row under its parent only when the list draws it there (`nested`), as the groups' `story` does
     let story = row["parent"]["key"].as_str().filter(|_| kept.nested);

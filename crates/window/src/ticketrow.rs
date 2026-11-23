@@ -86,7 +86,7 @@ impl RowView<'_> {
         let caret = rect.left() + theme::PAD + indent;
         let left = caret + theme::CARET + theme::TIGHT_GAP;
         let first = rect.top() + theme::ROW / 2.0;
-        if row.is_story() {
+        if row.opens() {
             widgets::caret(
                 ui,
                 Pos2::new(caret + theme::CARET / 2.0, first),
@@ -169,14 +169,20 @@ impl RowView<'_> {
         }
     }
 
-    /// The lines under the first, in the order they stand: the owner line, the step, the comment, what it waits for.
+    /// The lines under the first, in the order they stand: the owner line, the step, the comment, what it waits for. A
+    /// started ticket that is open leaves the step out: the bar under it says it.
     fn under(&self, t: &Palette) -> Vec<Under> {
         let row = self.row;
         let mut lines = Vec::new();
         if let Some(now) = row.now.as_ref().filter(|now| !now.text.is_empty()) {
             lines.push(Under::owner(now, t));
         }
-        if let Some(stage) = row.stage.as_ref().filter(|stage| !stage.text.is_empty()) {
+        let barred = self.look.open && row.work.is_some();
+        if let Some(stage) = row
+            .stage
+            .as_ref()
+            .filter(|stage| !stage.text.is_empty() && !barred)
+        {
             lines.push(Under::step(stage, t));
         }
         if let Some(note) = row.comment.as_ref().filter(|note| !note.text.is_empty()) {

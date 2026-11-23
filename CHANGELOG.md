@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A started ticket opens on My tickets in the new window
+
+- **Added** In the new window, a ticket you started that has no PR yet opens on **My tickets**. It shows its five steps (Read, Plan, Build, Test, PR) and its plan.
+- **Added** **Stop** stands at the foot of the opened ticket. It asks first, then ends the ticket's session. Its branch, worktree and plan stay.
+  On a story it ends the subtask that runs and drops the ones waiting, so none starts, and its question says so.
+- **Added** A started story shows the steps of the subtask being worked above its subtasks. A ticket that waits for a sibling has no step done yet.
+
 ### My tickets has a Waiting for you band
 
 - **Added** The tickets that wait for you stand in a **Waiting for you** band above the first sprint.

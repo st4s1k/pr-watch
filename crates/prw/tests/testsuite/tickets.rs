@@ -8906,6 +8906,45 @@ mod tickets_story_start {
     }
 
     #[test]
+    fn a_started_story_and_its_subtask_carry_the_work_bar_and_stop() {
+        let (w, _jira) = world();
+        let server = serve(&w, "work-bar");
+        start_the_story(&server);
+        let states = |line: &Value| -> Vec<String> {
+            line["work"]["parts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|part| part["state"].as_str().unwrap().to_string())
+                .collect()
+        };
+        let first = row(&w, "PRJ-12");
+        assert_eq!(first["work"]["key"], "PRJ-12");
+        assert_eq!(states(&first), ["run", "", "", "", ""], "it reads");
+        assert_eq!(first["stop"], true);
+        assert_eq!(first["stopAsk"]["title"], "Stop the session on PRJ-12?");
+        let story = row(&w, "PRJ-11");
+        assert_eq!(story["work"]["key"], "PRJ-12", "the subtask worked");
+        assert_eq!(story["stop"], true);
+        assert_eq!(
+            story["stopAsk"]["title"], "Stop the work on PRJ-11?",
+            "a story has no session: Stop drops its waiting subtasks too"
+        );
+        let waiting = row(&w, "PRJ-13");
+        assert_eq!(
+            states(&waiting),
+            ["", "", "", "", ""],
+            "it waits for PRJ-12"
+        );
+        assert_eq!(
+            waiting["stop"],
+            Value::Null,
+            "a waiting subtask has no Stop"
+        );
+        server.stop();
+    }
+
+    #[test]
     fn stop_on_the_story_ends_the_chain() {
         let (w, _jira) = world();
         let server = serve(&w, "chain");

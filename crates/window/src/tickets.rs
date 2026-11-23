@@ -1,8 +1,9 @@
 // The wire types of `/api/tickets`: your Jira tickets by sprint and status, as `prw` works them out (`Tab::answer`),
 // parsed straight from `prw serve`. Kept in `prw-window`, never in `prw-ui`, so the shared toolkit knows nothing of PR
 // Watch's state. The window draws what is here; it never sorts, counts or groups a ticket itself.
-use crate::myprs::null_default;
+use crate::myprs::{null_default, PlanCriterion};
 use serde::Deserialize;
+use std::collections::BTreeMap;
 
 /// Which read of the tickets the window asks `prw serve` for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,6 +60,9 @@ pub struct Tickets {
     pub checking: bool,
     #[serde(deserialize_with = "null_default")]
     pub groups: Vec<TicketGroup>,
+    /// The version of each ticket's kept step, by key: Stop sends it so `prw` can tell a stale press.
+    #[serde(deserialize_with = "null_default")]
+    pub versions: BTreeMap<String, String>,
 }
 
 /// A group as `prw` orders them: a sprint's heading or a status fold, a future sprint, Backlog.
@@ -117,8 +121,63 @@ pub struct TicketRow {
     /// Someone else's ticket, that holds one of yours.
     #[serde(deserialize_with = "null_default")]
     pub theirs: bool,
+    /// The five-step bar of the work started on it, or of the subtask a story works.
+    pub work: Option<Work>,
+    /// What `prw` has on the ticket: its plan. Null for a ticket it is not on.
+    pub card: Option<TicketCard>,
+    /// Stop is offered: a session of the ticket (or of a subtask) can be ended.
+    #[serde(deserialize_with = "null_default")]
+    pub stop: bool,
+    /// What Stop asks before it ends the session.
+    #[serde(rename = "stopAsk")]
+    pub stop_ask: Option<StopAsk>,
     #[serde(deserialize_with = "null_default")]
     pub subtasks: Vec<TicketRow>,
+}
+
+/// The five-step bar of a started ticket: the ticket worked and its parts.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Work {
+    /// The ticket worked: the row's own, or the subtask of a story.
+    #[serde(deserialize_with = "null_default")]
+    pub key: String,
+    /// Read, Plan, Build, Test and PR, in order.
+    #[serde(deserialize_with = "null_default")]
+    pub parts: Vec<WorkPart>,
+}
+
+/// One part of the bar: its name and how far it got.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct WorkPart {
+    #[serde(deserialize_with = "null_default")]
+    pub name: String,
+    /// "done", "run" (at work), "you" (waits for you); any other is still to come.
+    #[serde(deserialize_with = "null_default")]
+    pub state: String,
+}
+
+/// The question Stop asks first: its title and the line that says what goes and what stays.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct StopAsk {
+    #[serde(deserialize_with = "null_default")]
+    pub title: String,
+    #[serde(deserialize_with = "null_default")]
+    pub sub: String,
+}
+
+/// A ticket's card, as far as the window draws it: its plan.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct TicketCard {
+    /// The acceptance criteria of its plan, each with its inline code pieces.
+    #[serde(deserialize_with = "null_default")]
+    pub criteria: Vec<PlanCriterion>,
+    /// Why the plan lists no criterion: "No plan yet.", else empty.
+    #[serde(deserialize_with = "null_default")]
+    pub empty: String,
 }
 
 /// The line under a row's title: a dot, who it waits for in its tone, then the words.
@@ -218,6 +277,16 @@ impl TicketRow {
     /// A story: it has subtasks under it, and a click opens them.
     pub fn is_story(&self) -> bool {
         !self.subtasks.is_empty()
+    }
+
+    /// A click opens it: a story shows its subtasks, a started ticket its steps, its plan and Stop.
+    pub fn opens(&self) -> bool {
+        self.is_story() || self.work.is_some()
+    }
+
+    /// The version of this ticket's kept step in `versions`, "0.0" for a ticket it has none for.
+    pub fn version_in<'a>(&self, versions: &'a BTreeMap<String, String>) -> &'a str {
+        versions.get(&self.key).map_or("0.0", String::as_str)
     }
 
     fn collect(&self, lines: &mut Vec<TicketLine>) {

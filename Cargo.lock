@@ -4187,6 +4187,7 @@ dependencies = [
  "eframe",
  "egui_extras",
  "egui_kittest",
+ "egui_plot",
  "egui_tiles",
  "fontique",
  "image",

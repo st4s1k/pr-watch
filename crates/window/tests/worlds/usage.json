@@ -1,0 +1,55 @@
+{
+  "ok": true,
+  "read": true,
+  "lines": [
+    "PR Watch: about 6 % of your week on this Mac, 9 % of the window",
+    "Your whole week: 37 % used · resets Sun 00:00 · 5 h window 52 % · read 14:44"
+  ],
+  "kinds": [
+    {"label": "Reviews", "facts": "7 passes · Opus, Sonnet", "share": "4.2 %"},
+    {"label": "Planning a ticket", "facts": "2 passes · Opus", "share": "1.4 %"},
+    {"label": "Building a ticket", "facts": "1 pass · Opus", "share": "0.8 %"}
+  ],
+  "failed": null,
+  "spend": "Spend less: Sonnet costs about 0.6 of Opus",
+  "limits": {
+    "week": 20, "window": 10, "stop_week": 90, "stop_window": 90, "resume": true, "gap": 2.4, "resumeAt": 5.1,
+    "shares": [5, 10, 20, 30, 50], "stops": [70, 80, 90],
+    "gaps": {"5": 0.2, "10": 0.5, "20": 1.0, "30": 1.4, "50": 2.4}
+  },
+  "head": "PR Watch: week 6 % of its 20 % · under the budget line, now at 7.5 % · 5 h window 9 % of its 10 %",
+  "waits": "",
+  "chart": {
+    "week": {
+      "name": "Week", "ymin": 0, "ymax": 20, "yticks": [0, 5, 10, 15, 20],
+      "xticks": [
+        {"x": 0, "label": "Sun"}, {"x": 14.286, "label": "Mon"}, {"x": 28.571, "label": "Tue"},
+        {"x": 42.857, "label": "Wed"}, {"x": 57.143, "label": "Thu"}, {"x": 71.429, "label": "Fri"},
+        {"x": 85.714, "label": "Sat"}
+      ],
+      "budget": [[0, 0], [7, 2.8], [14.286, 5.714], [30, 8.857], [50, 12.857], [70, 16.857], [85.714, 20], [100, 20]],
+      "used": [[0, 0], [2, 0.3], [5, 0.9], [8, 1.8], [12, 2.9], [14.286, 3.4], [18, 4.7], [20, 5.2], [23.1, 6.4]],
+      "resume": [[0, 0], [7, 0.4], [14.286, 3.314], [30, 6.457], [50, 10.457], [70, 14.457], [85.714, 17.6], [100, 17.6]],
+      "zig": [[23.1, 6.4], [26, 8], [37.7, 8], [44, 10.6], [56, 10.6], [62, 13], [75, 13], [80, 17], [91, 17], [100, 20]],
+      "now": [23.1, 6.4],
+      "rings": [{"x": 26, "y": 8, "kind": "pause"}, {"x": 37.7, "y": 8, "kind": "go on"}, {"x": 44, "y": 10.6, "kind": "pause"}],
+      "out": null, "catch": null,
+      "texts": []
+    },
+    "day": {
+      "name": "Day", "ymin": 2, "ymax": 10, "yticks": [2, 4, 6, 8, 10],
+      "xticks": [
+        {"x": 0, "label": "00"}, {"x": 12.5, "label": "03"}, {"x": 25, "label": "06"}, {"x": 37.5, "label": "09"},
+        {"x": 50, "label": "12"}, {"x": 62.5, "label": "15"}, {"x": 75, "label": "18"}, {"x": 87.5, "label": "21"}
+      ],
+      "budget": [[0, 5.714], [50, 7.143], [100, 8.571]],
+      "used": [[0, 3.4], [5, 3.6], [26, 4.7], [40, 5.2], [61.7, 6.4]],
+      "resume": [[0, 3.314], [50, 4.743], [100, 6.171]],
+      "zig": [[61.7, 6.4], [82, 8], [100, 8]],
+      "now": [61.7, 6.4],
+      "rings": [{"x": 82, "y": 8, "kind": "pause"}],
+      "out": null, "catch": null,
+      "texts": ["At its usual pace: passes pause about Mon 19:42, wait about 20 h, go on about Tue 15:19."]
+    }
+  }
+}

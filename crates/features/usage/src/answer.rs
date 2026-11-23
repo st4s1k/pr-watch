@@ -7,6 +7,7 @@
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_core::usagelimits::UsageChoices;
 use prw_core::wire::Failure;
 use serde_json::{json, Value};
 
@@ -17,9 +18,6 @@ use crate::reading::{Current, Reading};
 use crate::series::Series;
 use crate::share::{Pass, Passes, Span};
 use crate::words::{UsageWords, SPEND};
-
-/// What PR Watch may use of the week or the window, in %: the choices the page offers, and their default gaps.
-const SHARES: [f64; 5] = [5.0, 10.0, 20.0, 30.0, 50.0];
 
 fn number(value: f64) -> Value {
     if value.fract() == 0.0 && value.abs() < 1e12 {
@@ -57,8 +55,8 @@ impl<'a> Answer<'a> {
     }
 
     /// The limits as the tab draws them: the settings as set, `gap` what the resume row shows (the one set, else the default
-    /// of the budget), `gaps` the default gap of each budget the dropdown offers, `resumeAt` the resume line now (the budget
-    /// line `line` less the gap).
+    /// of the budget), `shares` and `stops` the choices of the budget and stop lists, `gaps` the default gap of each budget,
+    /// `resumeAt` the resume line now (the budget line `line` less the gap).
     fn view(limits: &Limits, line: Option<f64>) -> Value {
         let gap = limits
             .gap
@@ -70,7 +68,8 @@ impl<'a> Answer<'a> {
         json!({
             "week": set(limits.week), "window": set(limits.window), "stop_week": set(limits.stop_week),
             "stop_window": set(limits.stop_window), "resume": limits.resume, "gap": set(gap), "resumeAt": set(resume),
-            "gaps": SHARES.iter().map(|budget| (budget.to_string(), number(limits::default_gap(*budget)))).collect::<serde_json::Map<_, _>>(),
+            "shares": UsageChoices::SHARES, "stops": UsageChoices::STOPS,
+            "gaps": UsageChoices::SHARES.iter().map(|budget| (budget.to_string(), number(limits::default_gap(*budget as f64)))).collect::<serde_json::Map<_, _>>(),
         })
     }
 

@@ -18,6 +18,7 @@ use crate::state::{SidebarView, State};
 use crate::ticketlist::MyTickets;
 use crate::tickets::TicketsRead;
 use crate::uikit::UiKit;
+use crate::usagepane::{UsageGo, UsagePane};
 use crate::welcome::{Go, WelcomePane};
 use eframe::egui::{self, Ui, WidgetText};
 use egui_tiles::{SimplificationOptions, Tile, TileId, Tiles, UiResponse};
@@ -52,6 +53,8 @@ pub struct Look<'a> {
     pub reviews_go: Option<ReviewsGo>,
     /// A press in the Review queue pane during this frame, handled by `App` after `tree.ui`
     pub queue_go: Option<QueueGo>,
+    /// A press in the Usage pane during this frame, handled by `App` after `tree.ui`
+    pub usage_go: Option<UsageGo>,
     /// A pane the sidebar asked to show during this frame, handled by `App` after `tree.ui`
     pub show: Option<Pane>,
 }
@@ -122,6 +125,15 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
                 .ui(ui)
                 {
                     self.activity_go = Some(go);
+                }
+            }
+            Pane::Usage => {
+                if let Some(go) = (UsagePane {
+                    state: &self.state.usage,
+                })
+                .ui(ui)
+                {
+                    self.usage_go = Some(go);
                 }
             }
             Pane::Sessions => {
@@ -207,6 +219,7 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
             | Pane::Sessions
             | Pane::Errors
             | Pane::Activity
+            | Pane::Usage
             | Pane::UiKit
             | Pane::Settings
             | Pane::Welcome => pane.title().into(),

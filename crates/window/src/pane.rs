@@ -17,10 +17,11 @@ pub enum Pane {
     Tickets,
     Errors,
     Activity,
+    Usage,
 }
 
 impl Pane {
-    pub const ALL: [Pane; 14] = [
+    pub const ALL: [Pane; 15] = [
         Pane::Sidebar,
         Pane::List,
         Pane::Reviews,
@@ -32,6 +33,7 @@ impl Pane {
         Pane::Sessions,
         Pane::Errors,
         Pane::Activity,
+        Pane::Usage,
         Pane::UiKit,
         Pane::Settings,
         Pane::Welcome,
@@ -49,6 +51,7 @@ impl Pane {
                 | Pane::Queue
                 | Pane::Errors
                 | Pane::Activity
+                | Pane::Usage
         )
     }
 
@@ -68,6 +71,7 @@ impl Pane {
             | Pane::Sessions
             | Pane::Errors
             | Pane::Activity
+            | Pane::Usage
             | Pane::UiKit
             | Pane::Settings => true,
         }
@@ -89,6 +93,7 @@ impl Pane {
             Pane::Tickets => "My tickets",
             Pane::Errors => "Errors",
             Pane::Activity => "Activity",
+            Pane::Usage => "Usage",
         }
     }
 }

@@ -1,4 +1,4 @@
-//! The release's own folder: where the skills and the ticket board's marketplace ship. `PRW_RELEASE_DIR` first (tests),
+//! The release's own folder: where the skills ship. `PRW_RELEASE_DIR` first (tests),
 //! else the first folder above prw that holds skills; skills-prw/ when the release has it, else skills/.
 use std::path::{Path, PathBuf};
 

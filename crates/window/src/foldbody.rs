@@ -23,6 +23,24 @@ struct Choice {
     label: String,
 }
 
+/// The `state` `prw` gives a step of the conflict and behind lines: someone is on it, it runs, or its button shows.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Step {
+    On,
+    Running,
+    Button,
+    /// No state, or one this window does not draw.
+    #[serde(other)]
+    Nothing,
+}
+
+impl Step {
+    fn of(state: &Value) -> Self {
+        serde::Deserialize::deserialize(state).unwrap_or(Self::Nothing)
+    }
+}
+
 pub struct FoldBody;
 
 impl FoldBody {
@@ -331,13 +349,13 @@ impl FoldBody {
         }
         let mut pressed = None;
         ui.horizontal_wrapped(|ui| {
-            match opens["solve"]["state"].as_str() {
-                Some("on") => {
+            match Step::of(&opens["solve"]["state"]) {
+                Step::On => {
                     let who = opens["solve"]["who"].as_str().unwrap_or("");
                     let at = opens["solve"]["at"].as_str().unwrap_or("");
                     ui.label(RichText::new(format!("{who} is on it · {at}")).color(t.blue));
                 }
-                Some("button") => {
+                Step::Button => {
                     let tip = "A conflict session rebases on main, solves the conflicts and runs the tests; PR Watch pushes with a lease";
                     if Self::button(ui, "Solve", "Solve", tip).clicked() {
                         pressed = Some(CardAction::Press {
@@ -348,13 +366,13 @@ impl FoldBody {
                         });
                     }
                 }
-                _ => {}
+                Step::Running | Step::Nothing => {}
             }
-            match opens["now"]["state"].as_str() {
-                Some("running") => {
+            match Step::of(&opens["now"]["state"]) {
+                Step::Running => {
                     ui.label(RichText::new("Rebasing\u{2026}").color(t.blue));
                 }
-                Some("button") => {
+                Step::Button => {
                     let tip = opens["now"]["title"].as_str().unwrap_or("");
                     let off = opens["now"]["disabled"].as_bool().unwrap_or(false);
                     let go = ui
@@ -364,7 +382,7 @@ impl FoldBody {
                         *outs.rebase = Some(vec![card.key.clone()]);
                     }
                 }
-                _ => {}
+                Step::On | Step::Nothing => {}
             }
         });
         let note = &opens["note"];

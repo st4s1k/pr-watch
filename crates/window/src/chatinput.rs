@@ -11,6 +11,8 @@ use std::path::Path;
 pub const LONG: usize = 500;
 /// The most a file may be: `prw`'s own limit.
 pub const BIGGEST: usize = 8 << 20;
+/// The file endings a dropped file is shown as a picture for.
+const PICTURES: [&str; 8] = ["png", "jpg", "jpeg", "gif", "webp", "heic", "bmp", "tiff"];
 
 /// A text or a file waiting to be sent.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -184,13 +186,10 @@ impl ChatInput {
             self.why = format!("{name} is over 8 MB: send it another way.");
             return;
         }
-        let ext = Path::new(name)
+        let picture = Path::new(name)
             .extension()
             .and_then(|ext| ext.to_str())
-            .unwrap_or("")
-            .to_ascii_lowercase();
-        let picture =
-            ["png", "jpg", "jpeg", "gif", "webp", "heic", "bmp", "tiff"].contains(&ext.as_str());
+            .is_some_and(|ext| PICTURES.iter().any(|kind| kind.eq_ignore_ascii_case(ext)));
         self.rows.push(Row::File {
             name: name.to_string(),
             b64: STANDARD.encode(bytes),

@@ -40,10 +40,23 @@ pub enum Block {
     Paragraph(Vec<Vec<Span>>),
 }
 
-/// Lines of one kind in a row, before they are read into a block: the kind (`h1` to `h6`, `ul`, `ol`, `quote`, `table`, `pre` or
-/// `p`), the lines without their markers, and the number a numbered list starts at.
+/// What a run of lines is: a heading of a level (1 to 6), a bullet list, a numbered list, a quote, a table, code or a
+/// paragraph.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RunKind {
+    Heading(usize),
+    Bullets,
+    Numbered,
+    Quote,
+    Table,
+    Code,
+    Paragraph,
+}
+
+/// Lines of one kind in a row, before they are read into a block: the kind, the lines without their markers, and the
+/// number a numbered list starts at.
 struct Run {
-    kind: String,
+    kind: RunKind,
     lines: Vec<String>,
     start: usize,
 }
@@ -169,16 +182,16 @@ impl ChatText {
                 .all(|c| matches!(c, '|' | '-' | ':' | ' ' | '\t'))
     }
 
-    /// The marker and the words of a line that starts a heading, bullet, numbered item or quote: its kind (`h1` to `h6`,
-    /// `ul`, `ol`, `quote`), its words and the number of an item.
-    fn kind(line: &str) -> (String, &str, usize) {
+    /// The marker and the words of a line that starts a heading, bullet, numbered item or quote: its kind, its words and the
+    /// number of an item.
+    fn kind(line: &str) -> (RunKind, &str, usize) {
         let hashes = line.chars().take_while(|c| *c == '#').count().min(6);
         if hashes > 0 {
-            return (format!("h{hashes}"), line[hashes..].trim_start(), 0);
+            return (RunKind::Heading(hashes), line[hashes..].trim_start(), 0);
         }
         for bullet in ["- ", "* "] {
             if let Some(words) = line.strip_prefix(bullet) {
-                return ("ul".into(), words.trim_start(), 0);
+                return (RunKind::Bullets, words.trim_start(), 0);
             }
         }
         let digits = line.chars().take_while(char::is_ascii_digit).count();
@@ -189,16 +202,16 @@ impl ChatText {
                 .or_else(|| after.strip_prefix(") "))
             {
                 return (
-                    "ol".into(),
+                    RunKind::Numbered,
                     words.trim_start(),
                     line[..digits].parse().unwrap_or(1),
                 );
             }
         }
         if let Some(words) = line.strip_prefix('>') {
-            return ("quote".into(), words.strip_prefix(' ').unwrap_or(words), 0);
+            return (RunKind::Quote, words.strip_prefix(' ').unwrap_or(words), 0);
         }
-        ("p".into(), line, 0)
+        (RunKind::Paragraph, line, 0)
     }
 
     /// The text read into blocks: lines of one kind in a row become one list, quote, table or paragraph; a blank line ends
@@ -223,7 +236,7 @@ impl ChatText {
                 }
                 at += 1;
                 runs.push(Run {
-                    kind: "pre".into(),
+                    kind: RunKind::Code,
                     lines: code,
                     start: 0,
                 });
@@ -231,11 +244,11 @@ impl ChatText {
                 continue;
             }
             let (kind, words, number) = if line.starts_with('|') {
-                ("table".to_string(), line, 0)
+                (RunKind::Table, line, 0)
             } else {
                 Self::kind(line)
             };
-            let heading = kind.len() == 2 && kind.starts_with('h');
+            let heading = matches!(kind, RunKind::Heading(_));
             match runs.last_mut() {
                 Some(last) if open && last.kind == kind && !heading => {
                     last.lines.push(words.to_string());
@@ -256,19 +269,19 @@ impl ChatText {
         let spans = |lines: &[String]| -> Vec<Vec<Span>> {
             lines.iter().map(|line| Self::spans(line)).collect()
         };
-        match kind.as_str() {
-            "pre" => Block::Code(lines),
-            "ul" => Block::Bullets(spans(&lines)),
-            "ol" => Block::Numbered(start, spans(&lines)),
-            "quote" => Block::Quote(spans(&lines)),
-            "table" => {
+        match kind {
+            RunKind::Code => Block::Code(lines),
+            RunKind::Bullets => Block::Bullets(spans(&lines)),
+            RunKind::Numbered => Block::Numbered(start, spans(&lines)),
+            RunKind::Quote => Block::Quote(spans(&lines)),
+            RunKind::Table => {
                 let mut rows = lines.iter().filter(|line| !Self::is_rule(line));
                 let head = rows.next().map_or_else(Vec::new, |line| Self::cells(line));
                 Block::Table(head, rows.map(|line| Self::cells(line)).collect())
             }
-            "p" => Block::Paragraph(spans(&lines)),
-            heading => Block::Heading(
-                heading[1..].parse().unwrap_or(1),
+            RunKind::Paragraph => Block::Paragraph(spans(&lines)),
+            RunKind::Heading(level) => Block::Heading(
+                level,
                 lines
                     .first()
                     .map_or_else(Vec::new, |line| Self::spans(line)),

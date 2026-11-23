@@ -106,7 +106,7 @@ impl MessageView<'_> {
             Form::Asks => (t.raised, edge(t.amber)),
             Form::Card => (t.bg, edge(t.edge)),
             Form::Says if self.message.is_yours() => (t.blue_wash, edge(t.blue_edge)),
-            _ => (t.raised, Stroke::NONE),
+            Form::Says | Form::Status | Form::Changed | Form::Working => (t.raised, Stroke::NONE),
         }
     }
 

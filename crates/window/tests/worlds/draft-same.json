@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "mode": "edit",
+  "key": "SHOP-4987",
+  "summary": "Retry a timed-out request",
+  "body": "# Retry\nA timeout drops a request.",
+  "diff": {"head": "Description · no change", "same": true, "rows": []}
+}

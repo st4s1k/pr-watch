@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A New ticket edit shows its description as a diff in the new window
+
+- **Added** `GET /api/newticket/draft` gives an edit's description as a diff against the one now in Jira: a count line such as *"Description · 4 added, 1 changed · 9 lines unchanged"*, the removed and added lines with the changed words marked, one unchanged line of context, and each longer run of unchanged lines as one fold. A description with no change says *"no change"*. A new ticket shows its body whole.
+- **Added** The new window draws it (`prw-window`'s `DraftBody`): removed lines in red, added lines in green, the folds closed until you click them. The draft view that opens it comes with the chat.
+
 ### A refused mv is told to use git mv
 
 - **Fixed** A build session that runs a plain `mv` is now told to use `git mv`. Its refusal also lists the kind's git writes

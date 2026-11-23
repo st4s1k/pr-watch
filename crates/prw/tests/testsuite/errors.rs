@@ -118,6 +118,7 @@ pub(crate) mod errors_health {
         a_stopped_check_is_said_in_errors();
         health_is_green_and_names_what_fails();
         health_answers_at_once_from_the_last_result();
+        a_new_run_says_which_checks_moved();
         the_health_tab_gets_its_checks_and_claude_login();
         activity_lists_the_old_kinds_and_not_the_checks_own_line();
         logs_open_and_the_bundle_holds_no_token();
@@ -333,6 +334,45 @@ pub(crate) mod errors_health {
         let plain = get(&server, "/api/health");
         // the last result, not a new run (that would wait for the 4 s probe): the same time stamp
         assert_eq!(plain["at"], first["at"], "{plain}");
+        server.stop();
+    }
+
+    /// A new run says which checks moved since the run before it, so the window only draws it: the first run has nothing
+    /// to compare with, the plain call gives the last result as it was, and a run that finds the same says none.
+    fn a_new_run_says_which_checks_moved() {
+        let s = Sandbox::new(PRW);
+        s.config(QUIET);
+        s.world(&health_world((0, "me\n"), (0, "acme/orders\n")));
+        let server = serve(&s, &[]);
+        let first = get(&server, "/api/health?fresh=1");
+        assert!(
+            first.get("changed").is_none(),
+            "the first run has nothing to compare with: {first}"
+        );
+
+        s.world(&health_world(
+            (1, "HTTP 401: Bad credentials"),
+            (0, "acme/orders\n"),
+        ));
+        let second = get(&server, "/api/health?fresh=1");
+        let moved: Vec<&str> = second["changed"]
+            .as_array()
+            .unwrap_or_else(|| panic!("a new run names what moved: {second}"))
+            .iter()
+            .map(|check| check["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            moved,
+            ["GitHub login on github.com", "Repo orders"],
+            "the login turned red, the repo line went with it: {second}"
+        );
+        assert_eq!(second["changed"][0]["id"], "login:github.com");
+
+        let plain = get(&server, "/api/health");
+        assert!(plain.get("changed").is_none(), "{plain}");
+        assert_eq!(plain["at"], second["at"], "the last result, as it was");
+        let same = get(&server, "/api/health?fresh=1");
+        assert_eq!(same["changed"], json!([]), "{same}");
         server.stop();
     }
 

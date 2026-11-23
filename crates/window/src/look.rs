@@ -1,6 +1,8 @@
 // How the tiles look and what each pane draws: the egui_tiles behaviour, over the window's state and the installed palette.
 use crate::bottom::Bottom;
 use crate::detail::Detail;
+use crate::errors::ErrorsAsk;
+use crate::errorspane::ErrorsPane;
 use crate::list::{List, ListAction};
 use crate::pane::Pane;
 use crate::prw::CardAction;
@@ -32,6 +34,10 @@ pub struct Look<'a> {
     pub go: Option<Go>,
     /// A read the My tickets pane asked for during this frame (its refresh icon), handled by `App` after `tree.ui`
     pub tickets_read: Option<TicketsRead>,
+    /// A press in the Errors pane during this frame, handled by `App` after `tree.ui`
+    pub errors_ask: Option<ErrorsAsk>,
+    /// A pane the sidebar asked to show during this frame, handled by `App` after `tree.ui`
+    pub show: Option<Pane>,
 }
 
 impl egui_tiles::Behavior<Pane> for Look<'_> {
@@ -47,7 +53,11 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
             *self.focused = Some(*pane);
         }
         match pane {
-            Pane::Sidebar => Sidebar { state: self.state }.ui(ui),
+            Pane::Sidebar => {
+                if let Some(pane) = (Sidebar { state: self.state }).ui(ui) {
+                    self.show = Some(pane);
+                }
+            }
             Pane::List => {
                 if let Some(action) = (List { state: self.state }).ui(ui) {
                     self.action = Some(action);
@@ -80,6 +90,15 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
                 .ui(ui)
                 {
                     self.go = Some(go);
+                }
+            }
+            Pane::Errors => {
+                if let Some(ask) = (ErrorsPane {
+                    state: &mut self.state.errors,
+                })
+                .ui(ui)
+                {
+                    self.errors_ask = Some(ask);
                 }
             }
             Pane::Tickets => {
@@ -120,6 +139,7 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
             | Pane::Recent
             | Pane::Logs
             | Pane::Sessions
+            | Pane::Errors
             | Pane::UiKit
             | Pane::Settings
             | Pane::Welcome => pane.title().into(),

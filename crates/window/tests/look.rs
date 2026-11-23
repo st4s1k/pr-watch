@@ -14,7 +14,9 @@
 // `my-tickets.png` (the My tickets pane from a test world, its first story opened), `my-tickets-waiting.png` (the
 // band of rows that wait for you) and `my-tickets-started-no-pr.png` (a started ticket opened to its five steps, its
 // plan and Stop, and a started story with the bar of its worked subtask above its subtasks), `my-tickets-buttons.png`
-// (a row of every button weight, one card open at its foot) and `ticket-start.png` (Start's dialog over the pane).
+// (a row of every button weight, one card open at its foot) and `ticket-start.png` (Start's dialog over the pane),
+// `errors.png` (the Errors tab: Health all green, two open errors, the resolved ones and a row's details) and `health.png`
+// (the same tab after Check again: one check turned red, lit, with its fix).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 23 adds light palettes.
 use eframe::egui::os::OperatingSystem;
@@ -24,6 +26,8 @@ use image::{Rgba, RgbaImage};
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::{AddRepo, SeenRepo};
 use prw_window::app::App;
+use prw_window::errors::ErrorsAnswer;
+use prw_window::health::{Check, Health, Moved};
 use prw_window::icon::AppIcon;
 use prw_window::myprs::{Cover, MyPrs};
 use prw_window::pane::Pane;
@@ -45,9 +49,50 @@ const TICKETS_WORLD: &str = include_str!("worlds/my-tickets.json");
 const WAITING_WORLD: &str = include_str!("worlds/my-tickets-waiting.json");
 const STARTED_WORLD: &str = include_str!("worlds/my-tickets-started.json");
 const ACTIONS_WORLD: &str = include_str!("worlds/my-tickets-actions.json");
+const ERRORS_WORLD: &str = include_str!("worlds/errors.json");
 
 fn world() -> MyPrs {
     MyPrs::parse(WORLD).expect("valid my-prs world fixture")
+}
+
+/// PR Watch's checks as `/api/health` gives them: three green, and after Check again (`fresh`) the skills one red with its
+/// fix.
+fn health_of(fresh: bool) -> Health {
+    let check = |id: &str, name: &str, level: &str, text: &str, fix: &str| Check {
+        id: id.into(),
+        level: level.into(),
+        name: name.into(),
+        text: text.into(),
+        fix: fix.into(),
+    };
+    let skills = if fresh {
+        check(
+            "skills",
+            "Skills",
+            "red",
+            "2 skills are older than the app",
+            "Press Update skills in Settings.",
+        )
+    } else {
+        check("skills", "Skills", "green", "ok", "")
+    };
+    // a new run says what moved: the skills check, once it is red
+    let changed = fresh.then(|| {
+        vec![Moved {
+            id: "skills".into(),
+            name: "Skills".into(),
+        }]
+    });
+    Health {
+        at: "2026-11-23T14:41:00Z".into(),
+        when: "14:41".into(),
+        checks: vec![
+            check("gh", "GitHub", "green", "signed in as a user", ""),
+            check("watcher", "Watcher", "green", "runs every minute", ""),
+            skills,
+        ],
+        changed,
+    }
 }
 
 /// A `prw` that answers `/api/my-prs` with a fixed world and `/api/tickets` with a world file (the second field), and
@@ -145,6 +190,34 @@ impl Prw for Fixed {
 
     fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Result<String, String>> {
         mpsc::channel().1
+    }
+
+    /// The errors world, as `/api/errors` gives it.
+    fn errors(&self) -> Receiver<Result<ErrorsAnswer, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(ErrorsAnswer::parse(ERRORS_WORLD).map_err(|err| err.to_string()));
+        receive
+    }
+
+    fn acknowledge_errors(
+        &self,
+        _which: prw_window::errors::Acknowledge,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    /// Health all green, and after Check again (`fresh`) with one check red.
+    fn health(&self, fresh: bool) -> Receiver<Result<Health, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(health_of(fresh)));
+        receive
+    }
+
+    fn reveal(
+        &self,
+        _reveal: prw_window::errors::Reveal,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
     }
 }
 
@@ -392,6 +465,56 @@ fn ticket_start_picture() {
         let title = "Audit log for limit changes";
         app.state.starting = Some(StartAsk::new("API-201", title, "1.0", false));
     });
+}
+
+/// The Errors tab over the errors world, set up by `set_up` before its first frame, then `press` on the drawn window.
+fn errors_shot(
+    picture: &str,
+    set_up: impl FnOnce(&mut App) + 'static,
+    press: impl FnOnce(&mut Harness<'static, App>),
+) {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("look-{picture}.json"));
+    let _ = std::fs::remove_file(&layout);
+    let mut harness = Harness::builder()
+        .with_size(eframe::egui::vec2(1600.0, 900.0))
+        .with_context_setup(Window::setup)
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(layout, Box::new(Fixed(world(), TICKETS_WORLD)));
+            app.focus_pane(Pane::Errors);
+            set_up(&mut app);
+            app
+        });
+    harness.run_steps(8);
+    press(&mut harness);
+    harness.run_steps(6);
+    save_picture(&mut harness, Path::new(&folder), picture);
+}
+
+/// Two open errors and the resolved ones folded open, the first with its details; Health all green.
+#[test]
+fn errors_picture() {
+    errors_shot(
+        "errors.png",
+        |app| {
+            app.state.errors.resolved_open = true;
+            app.state.errors.details.insert("e1".into());
+        },
+        |_| {},
+    );
+}
+
+/// After Check again: the skills check turned red (lit, with its fix), and the line says one changed.
+#[test]
+fn health_picture() {
+    errors_shot(
+        "health.png",
+        |_| {},
+        |harness| harness.get_by_label("Check again").click(),
+    );
 }
 
 /// Settings › Keys on a Mac (so the keys draw as ⌘), with the keys read; `Fixed` has one changed.

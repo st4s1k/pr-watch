@@ -259,6 +259,8 @@ pub const KIT_PLOT_WIDTH: f32 = 340.0;
 pub const KIT_PLOT_HEIGHT: f32 = 110.0;
 pub const KIT_CUT_WIDTH: f32 = 160.0;
 pub const KIT_STROKE: f32 = 1.0;
+pub const BUSY_OPACITY: f32 = 0.5; // a list while it is asked again
+pub const LIT_WASH: f32 = 0.18; // a row lit for a moment after it changed
 
 /// The font family of the semibold cut; the window registers it with its fonts.
 pub const SEMIBOLD: &str = "semibold";

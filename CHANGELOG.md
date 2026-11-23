@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Every session may read its git remotes
+
+- **Fixed** A session can now run `git remote`, `git remote -v` and `git remote get-url <name>` in its folder. The guard
+  refused them, so a plan session lost a step. `git remote add`, `set-url`, `remove` and `update` stay refused.
+
 ### Fixed a product name flagged by the writing check
 
 - **Fixed** `prw writing check` no longer flags a name like `Nexus` written with a capital in the middle of a sentence.

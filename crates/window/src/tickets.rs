@@ -60,9 +60,12 @@ pub struct Tickets {
     pub checking: bool,
     #[serde(deserialize_with = "null_default")]
     pub groups: Vec<TicketGroup>,
-    /// The version of each ticket's kept step, by key: Stop sends it so `prw` can tell a stale press.
+    /// The version of each ticket's kept step, by key: a press sends it so `prw` can tell a stale one.
     #[serde(deserialize_with = "null_default")]
     pub versions: BTreeMap<String, String>,
+    /// Whether Start's dialog opens on Fully automatic: the choice of the flow's top switch.
+    #[serde(deserialize_with = "null_default")]
+    pub start_full: bool,
 }
 
 /// A group as `prw` orders them: a sprint's heading or a status fold, a future sprint, Backlog.
@@ -131,8 +134,63 @@ pub struct TicketRow {
     /// What Stop asks before it ends the session.
     #[serde(rename = "stopAsk")]
     pub stop_ask: Option<StopAsk>,
+    /// The row's one button: Start or Resume (`start`), or Give back (`unclaim`).
+    pub button: Option<RowButton>,
+    /// The row's ⋯ menu: Start in my session (`mine`) or Open terminal (`term`).
+    #[serde(deserialize_with = "null_default")]
+    pub menu: Vec<RowButton>,
+    /// What the row says of its Jira move: the question it asks you, a wait, a failure or no way.
+    pub jira: Option<JiraLine>,
     #[serde(deserialize_with = "null_default")]
     pub subtasks: Vec<TicketRow>,
+}
+
+/// A button `prw` gives a row: its words, the act it presses (`start`, `unclaim`, `mine`, `term`) and what it says when
+/// the pointer rests on it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct RowButton {
+    #[serde(deserialize_with = "null_default")]
+    pub label: String,
+    #[serde(deserialize_with = "null_default")]
+    pub act: String,
+    #[serde(deserialize_with = "null_default")]
+    pub title: String,
+}
+
+/// What a row says of its Jira move: a question it asks you, a wait, a failure, or that Jira has no way.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct JiraLine {
+    #[serde(deserialize_with = "null_default")]
+    pub text: String,
+    /// What Jira offers when it has no way, else empty.
+    #[serde(deserialize_with = "null_default")]
+    pub hover: String,
+    /// The move asked of you: Move and Not now answer it.
+    pub ask: Option<MoveAsk>,
+    /// A Jira call that failed.
+    #[serde(deserialize_with = "null_default")]
+    pub failed: bool,
+    /// What a story's move waits for.
+    #[serde(deserialize_with = "null_default")]
+    pub waits: bool,
+    /// A page the line links to: the For QA note in Jira, or main's red run.
+    #[serde(deserialize_with = "null_default")]
+    pub href: String,
+    /// Jira has no path for the move.
+    #[serde(deserialize_with = "null_default")]
+    pub stuck: bool,
+}
+
+/// The move `prw` asks of you: which point of the work it is at, and whether its For QA note is still empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct MoveAsk {
+    #[serde(deserialize_with = "null_default")]
+    pub point: String,
+    #[serde(deserialize_with = "null_default")]
+    pub note: bool,
 }
 
 /// The five-step bar of a started ticket: the ticket worked and its parts.
@@ -178,6 +236,18 @@ pub struct TicketCard {
     /// Why the plan lists no criterion: "No plan yet.", else empty.
     #[serde(deserialize_with = "null_default")]
     pub empty: String,
+    /// The card's switches.
+    #[serde(deserialize_with = "null_default")]
+    pub prs: CardPrs,
+}
+
+/// The switches on a ticket's card: Fully automatic.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct CardPrs {
+    /// Its PRs get Auto-fix and Auto-push at their first push.
+    #[serde(deserialize_with = "null_default")]
+    pub full: bool,
 }
 
 /// The line under a row's title: a dot, who it waits for in its tone, then the words.
@@ -259,6 +329,14 @@ impl Tickets {
         lines
     }
 
+    /// The row of this key (a story's subtask too), to change it before `prw` answers.
+    pub fn row_mut(&mut self, key: &str) -> Option<&mut TicketRow> {
+        self.groups
+            .iter_mut()
+            .flat_map(|group| &mut group.rows)
+            .find_map(|row| row.find_mut(key))
+    }
+
     /// Where the ticket of this key stands, the first time the answer lists it.
     pub fn place_of(&self, key: &str) -> Option<Place<'_>> {
         self.groups.iter().find_map(|group| {
@@ -284,9 +362,35 @@ impl TicketRow {
         self.is_story() || self.work.is_some()
     }
 
+    /// A card stands under it while it is open: a started ticket's steps and plan, or the plan `prw` kept.
+    pub fn has_card(&self) -> bool {
+        self.work.is_some() || self.card.is_some()
+    }
+
+    /// The owner line, as the page chooses it: a Jira move asked of you (or one Jira has no path for) is "You:" with
+    /// the move's words, else whom the ticket waits for now.
+    pub fn owner(&self) -> Option<OwnerLine> {
+        match &self.jira {
+            Some(line) if line.ask.is_some() || line.stuck => Some(OwnerLine {
+                tone: "you".into(),
+                label: "You:".into(),
+                text: line.text.clone(),
+            }),
+            _ => self.now.clone(),
+        }
+    }
+
     /// The version of this ticket's kept step in `versions`, "0.0" for a ticket it has none for.
     pub fn version_in<'a>(&self, versions: &'a BTreeMap<String, String>) -> &'a str {
         versions.get(&self.key).map_or("0.0", String::as_str)
+    }
+
+    /// This row, or the subtask under it, of this key.
+    fn find_mut(&mut self, key: &str) -> Option<&mut TicketRow> {
+        if self.key == key {
+            return Some(self);
+        }
+        self.subtasks.iter_mut().find_map(|sub| sub.find_mut(key))
     }
 
     fn collect(&self, lines: &mut Vec<TicketLine>) {

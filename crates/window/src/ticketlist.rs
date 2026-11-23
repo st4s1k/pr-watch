@@ -2,10 +2,12 @@
 // refresh icon's read now) and keeps which folds and stories you opened, and the pane that draws the groups over it.
 // The window sorts and counts nothing: the groups, their order and their counts are what `prw` gave.
 use crate::ask::Ask;
-use crate::prw::Prw;
-use crate::ticketcard::TicketCardView;
+use crate::prw::{CardAction, Prw, TicketPress};
+use crate::rowactions::{Does, RowAction, RowActions};
+use crate::startask::StartAsk;
+use crate::ticketcard::{Pressed, TicketCardView};
 use crate::ticketrow::{RowLook, RowView};
-use crate::tickets::{TicketGroup, TicketRow, Tickets, TicketsRead};
+use crate::tickets::{TicketCard, TicketGroup, TicketRow, Tickets, TicketsRead};
 use eframe::egui::{
     self, containers::Sides, text::LayoutJob, Frame, Margin, Pos2, RichText, Role, ScrollArea,
     Sense, Stroke, TextFormat, Ui, WidgetInfo,
@@ -92,6 +94,11 @@ impl TicketsState {
         self.reading.is_some()
     }
 
+    /// The plan card of the ticket of this key (a story's subtask too), to change before `prw` has answered a press.
+    pub fn card_mut(&mut self, key: &str) -> Option<&mut TicketCard> {
+        self.answer.as_mut()?.row_mut(key)?.card.as_mut()
+    }
+
     /// Takes the answer when it has come, and sends the read that waited for it. A failed read keeps the last rows.
     pub fn poll(&mut self, prw: &dyn Prw, now: f64) {
         let Some((_, receiver)) = &self.reading else {
@@ -169,11 +176,14 @@ fn shows(group: &TicketGroup, flipped: &HashSet<String>) -> bool {
     group.open != flipped.contains(&group.id)
 }
 
-/// The My tickets pane, over its state. Stop on a started ticket puts its question into `asking`, which the window draws
-/// over the panes.
+/// The My tickets pane, over its state. Stop on a started ticket puts its question into `asking`, and Start its own into
+/// `starting`; the window draws them over the panes. A button pressed puts its press into `pressed`, which the window sends
+/// to `prw`.
 pub struct MyTickets<'a> {
     pub state: &'a mut TicketsState,
     pub asking: &'a mut Option<Ask>,
+    pub starting: &'a mut Option<StartAsk>,
+    pub pressed: &'a mut Option<CardAction>,
 }
 
 impl MyTickets<'_> {
@@ -190,7 +200,8 @@ impl MyTickets<'_> {
             picked,
             ..
         } = &mut *self.state;
-        let asking = &mut *self.asking;
+        let (asking, starting, pressed) =
+            (&mut *self.asking, &mut *self.starting, &mut *self.pressed);
         ScrollArea::vertical()
             .id_salt("tickets_scroll")
             .auto_shrink([false, false])
@@ -205,6 +216,9 @@ impl MyTickets<'_> {
                     picked,
                     versions: &answer.versions,
                     asking,
+                    starting,
+                    pressed,
+                    start_full: answer.start_full,
                     stale: answer.stale,
                     scroll,
                 };
@@ -303,15 +317,19 @@ impl MyTickets<'_> {
     }
 }
 
-/// What drawing the groups changes: the folds and stories you open, the row you pick, the question Stop asks. Its `scroll`
+/// What drawing the groups changes: the folds and stories you open, the row you pick, the questions Stop and Start ask and
+/// the press a button gives. `start_full` is the choice Start's dialog opens on. Its `scroll`
 /// is the frame to scroll to the picked row in.
 struct Opening<'a> {
     opened: &'a mut HashSet<String>,
     flipped: &'a mut HashSet<String>,
     picked: &'a mut Option<String>,
-    /// The version of each ticket's kept step, by key: what a Stop sends.
+    /// The version of each ticket's kept step, by key: what a press sends.
     versions: &'a BTreeMap<String, String>,
     asking: &'a mut Option<Ask>,
+    starting: &'a mut Option<StartAsk>,
+    pressed: &'a mut Option<CardAction>,
+    start_full: bool,
     stale: bool,
     scroll: bool,
 }
@@ -338,27 +356,56 @@ impl Opening<'_> {
         }
     }
 
-    /// A row and, while it is open, what stands under it: a started ticket's card (steps, plan, Stop), then a story's
-    /// subtasks, each a row of its own. A row that no longer opens (its session was stopped) holds nothing open: its
-    /// plan stays in the answer, but the ticket is not started and has no caret to close it by.
+    /// A row and, while it is open, what stands under it: a started ticket's card (steps, plan, switch, Stop and the row's
+    /// buttons), then a story's subtasks, each a row of its own. A row that no longer opens (its session was stopped)
+    /// holds nothing open: its plan stays in the answer, but the ticket is not started and has no caret to close it by.
     fn tree(&mut self, ui: &mut Ui, row: &TicketRow, indent: bool) {
         if !row.opens() {
             self.opened.remove(&row.key);
         }
-        self.row(ui, row, indent);
+        let version = row.version_in(self.versions);
+        let actions = RowActions::of(row, version);
+        self.row(ui, row, indent, &actions);
         if !self.opened.contains(&row.key) {
             return;
         }
-        if row.work.is_some() || row.card.is_some() {
-            TicketCardView {
+        if row.has_card() {
+            let card = TicketCardView {
                 row,
-                version: row.version_in(self.versions),
+                version,
                 indent,
+                actions: &actions,
+            };
+            match card.show(ui, self.asking) {
+                Some(Pressed::Action(n)) => self.run(ui, row, version, &actions[n]),
+                Some(Pressed::Auto(on)) => {
+                    *self.pressed = Some(CardAction::Ticket {
+                        key: row.key.clone(),
+                        version: version.to_string(),
+                        press: TicketPress::Auto { on },
+                    });
+                }
+                None => {}
             }
-            .show(ui, self.asking);
         }
         for subtask in &row.subtasks {
             self.tree(ui, subtask, true);
+        }
+    }
+
+    /// What pressing a button does: sends its press, asks how far Start goes, or opens a page.
+    fn run(&mut self, ui: &Ui, row: &TicketRow, version: &str, action: &RowAction) {
+        match &action.does {
+            Does::Send(press) => *self.pressed = Some(press.clone()),
+            Does::AskStart => {
+                *self.starting = Some(StartAsk::new(
+                    &row.key,
+                    &row.title,
+                    version,
+                    self.start_full,
+                ));
+            }
+            Does::Open(url) => ui.ctx().open_url(egui::OpenUrl::new_tab(url)),
         }
     }
 
@@ -400,8 +447,9 @@ impl Opening<'_> {
         ui.painter().galley(at, galley, t.text);
     }
 
-    /// One row. A click picks it, and opens or closes what it holds (a story's subtasks, a started ticket's card).
-    fn row(&mut self, ui: &mut Ui, row: &TicketRow, indent: bool) {
+    /// One row. A click picks it, and opens or closes what it holds (a story's subtasks, a started ticket's card). A press
+    /// on one of its buttons is no click on the row.
+    fn row(&mut self, ui: &mut Ui, row: &TicketRow, indent: bool, actions: &[RowAction]) {
         let picked = self.picked.as_deref() == Some(row.key.as_str());
         let look = RowLook {
             indent,
@@ -409,11 +457,14 @@ impl Opening<'_> {
             picked,
             stale: self.stale,
         };
-        let response = RowView { row, look }.show(ui);
+        let painted = RowView { row, look, actions }.show(ui);
         if picked && self.scroll {
-            response.scroll_to_me(Some(egui::Align::Center));
+            painted.response.scroll_to_me(Some(egui::Align::Center));
         }
-        if response.clicked() {
+        if let Some(n) = painted.pressed {
+            self.run(ui, row, row.version_in(self.versions), &actions[n]);
+        }
+        if painted.response.clicked() {
             *self.picked = Some(row.key.clone());
             if row.opens() && !self.opened.remove(&row.key) {
                 self.opened.insert(row.key.clone());

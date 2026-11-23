@@ -77,8 +77,8 @@ Their source is "The app's look has one page of rules".
 - **A button's look follows its weight**, on every screen. A view has one main action, and it is a filled box.
   Lesser actions are plain blue words. Danger is red. A dialog's foot uses boxes, the main one at the right.
   See `/ui-kit?only=button-main`, `button-word`, `button-red` and `button-small`.
-  My tickets keeps Start as its green box. Its lesser row buttons become blue words in a follow-up item of their
-  own, `mytickets-row-words`.
+  My tickets keeps Start as its green box. In the window a row's one green box is Start, Resume, Move or Write the
+  note; its lesser buttons are blue words, and Stop is the red word that asks first.
 - **Who rules which area.** GitHub Primer's rules for PR rows and cards. Jira for a ticket's status colours.
   Apple HIG for the window, the keys and a dialog's button order. IntelliJ for the devboard and Settings'
   checkboxes. Material for nothing. A case the page has no rule for takes that area's system, and the mockup

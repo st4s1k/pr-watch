@@ -48,9 +48,41 @@ pub enum CardAction {
     /// A press on a group's title line (a story, a ticket with several PRs, "No ticket"): `prw` keeps it open or closed
     /// for the window. `group` is the group's key, `open` the state the press gives it.
     Group { group: String, open: bool },
-    /// Stop on a started ticket of My tickets, after the question it asks: ends the session of `key` (or of a story's
-    /// subtasks). `version` is the ticket's kept step's, from the answer.
-    StopTicket { key: String, version: String },
+    /// A press on a My tickets row or its opened card: `version` is the ticket's kept step's, from the answer, so `prw`
+    /// can tell a stale press. The press is the page's own, posted to `/api/tickets/<act>`.
+    Ticket {
+        key: String,
+        version: String,
+        press: TicketPress,
+    },
+}
+
+/// What a press on a ticket says. Each is one of the page's ticket presses, as `tickettab.js` sent it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TicketPress {
+    /// Stop, after the question it asks: ends the session of the ticket (or of a story's subtasks).
+    Stop,
+    /// Start (`full` is how far PR Watch goes, picked in Start's dialog) or Resume (`full` is None).
+    Start { full: Option<bool> },
+    /// Give back: your claim goes.
+    Unclaim,
+    /// Start in my session: your own session opens on the ticket.
+    Mine,
+    /// Move (`yes`) or Not now (not `yes`) on the Jira move `prw` asked of you, at `point`.
+    JiraMove { point: String, yes: bool },
+    /// The card's Fully automatic switch.
+    Auto { on: bool },
+}
+
+impl TicketPress {
+    /// Whether `other` is this control pressed again: the same press, or a switch flipped the other way. A Move and a
+    /// Not now are two controls.
+    pub fn same_control(&self, other: &TicketPress) -> bool {
+        match (self, other) {
+            (TicketPress::Auto { .. }, TicketPress::Auto { .. }) => true,
+            (one, other) => one == other,
+        }
+    }
 }
 
 pub trait Prw {

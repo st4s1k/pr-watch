@@ -70,6 +70,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("widgets.rs::chip", "chip"),
     ("widgets.rs::link", "link"),
     ("widgets.rs::stop_link", "link"),
+    ("widgets.rs::main_button", "main-button"),
     ("stepbar.rs::step_bar", "step-bar"),
     ("widgets.rs::fold_header", "fold-header"),
     ("widgets.rs::selectable", "selectable-text"),

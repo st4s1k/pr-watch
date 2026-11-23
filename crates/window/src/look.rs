@@ -23,7 +23,8 @@ pub struct Look<'a> {
     pub t: &'static Palette,
     /// An action pressed in a pane during this frame, handled by `App` after `tree.ui`
     pub action: Option<ListAction>,
-    /// A card bar press in the Detail pane during this frame, handled by `App` after `tree.ui`
+    /// A press on a card in the Detail pane or on a My tickets row or card during this frame, handled by `App` after
+    /// `tree.ui`
     pub card_action: Option<CardAction>,
     /// The Settings asks from this frame, handled by `App` after `tree.ui`
     pub settings_asks: Vec<SettingsAsk>,
@@ -85,6 +86,8 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
                 if let Some(read) = (MyTickets {
                     state: &mut self.state.tickets,
                     asking: &mut self.state.asking,
+                    starting: &mut self.state.starting,
+                    pressed: &mut self.card_action,
                 })
                 .ui(ui)
                 {

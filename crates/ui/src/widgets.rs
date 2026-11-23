@@ -190,6 +190,50 @@ pub fn chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
+/// The one filled box of a view: green with dark words, as Start and Resume are on a ticket's row. It is as wide as its
+/// words, lit under the pointer, and grey when disabled. Lesser actions are `link`s.
+pub fn main_button(ui: &mut Ui, words: &str) -> Response {
+    let t = theme::tokens(ui.ctx());
+    let enabled = ui.is_enabled();
+    let ink = if enabled { t.on_green } else { t.dim };
+    let galley = ui
+        .painter()
+        .layout_no_wrap(words.to_owned(), theme::semibold(theme::BODY), ink);
+    let size = egui::vec2(
+        galley.size().x + theme::SMALL_GAP * 2.0,
+        theme::CONTROL_HIGH - theme::TIGHT_GAP * 2.0,
+    );
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, response) = ui.allocate_exact_size(size, sense);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, words));
+    let hovered = enabled && (response.hovered() || theme::forced_hover(ui.ctx()));
+    let fill = match (enabled, hovered) {
+        (false, _) => t.raised.gamma_multiply(0.55),
+        (true, true) => t.green.lerp_to_gamma(t.text, 0.2),
+        (true, false) => t.green,
+    };
+    ui.painter().rect_filled(rect, theme::corner(), fill);
+    if response.has_focus() {
+        ui.painter().rect_stroke(
+            rect,
+            theme::corner(),
+            Stroke::new(theme::KIT_STROKE, t.text),
+            egui::StrokeKind::Inside,
+        );
+    }
+    let at = rect.center() - galley.size() / 2.0;
+    ui.painter().galley(at, galley, ink);
+    if enabled {
+        response.on_hover_cursor(egui::CursorIcon::PointingHand)
+    } else {
+        response
+    }
+}
+
 /// Blue words that act: "Skip", "Open on GitHub" (with the arrow out when `external`)
 pub fn link(ui: &mut Ui, text: &str, external: bool) -> Response {
     words(ui, text, external, Tone::Blue)

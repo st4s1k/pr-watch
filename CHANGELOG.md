@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket's buttons stand by weight in the new window
+
+- **Added** In the new window, a row of **My tickets** shows its buttons by weight. A row has one green box at most, at its right. It is **Start**, **Resume**, **Move** or **Write the note**.
+  The rest are blue words, such as **Give back**, **Start in my session**, **Not now** and **It needs none**.
+- **Added** **Start** first asks how far PR Watch goes. Pick **Build it, then I decide**, or **Fully automatic**, where its PRs get Auto-fix and Auto-push from their first push.
+  The dialog opens on the choice your ticket settings give. Cancel, Escape and a click outside start nothing.
+- **Added** An opened ticket shows its buttons at its foot, beside **Stop**, and a **Fully automatic** switch for its PRs. A press that PR Watch refuses says why in the status bar.
+
 ### A started ticket opens on My tickets in the new window
 
 - **Added** In the new window, a ticket you started that has no PR yet opens on **My tickets**. It shows its five steps (Read, Plan, Build, Test, PR) and its plan.

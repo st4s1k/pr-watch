@@ -5,6 +5,7 @@ use crate::ask::Ask;
 use crate::myprs::MyPrs;
 use crate::search::Search;
 use crate::settings::SettingsState;
+use crate::startask::StartAsk;
 use crate::ticketlist::TicketsState;
 use crate::uikit::UiKitState;
 use crate::welcome::WelcomeState;
@@ -75,6 +76,7 @@ pub struct State {
     pub opened: HashSet<String>,     // rows opened in place, by card key ("repo#num")
     pub selected: Option<String>,    // the card the detail pane shows, by card key
     pub asking: Option<Ask>, // a question over the window, answered before its press is sent
+    pub starting: Option<StartAsk>, // Start's question over the window: how far PR Watch goes
     pub add_repo: Option<AddRepo>, // the Add repo dialog over the window, while it is open
     pub search: Option<Search>, // the search popup over the window, while it is open
     pub every: &'static str, // the check interval picked in the status menu
@@ -97,6 +99,7 @@ impl State {
             opened: HashSet::new(),
             selected: None,
             asking: None,
+            starting: None,
             add_repo: None,
             search: None,
             every: "1m",

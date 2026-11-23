@@ -18,6 +18,7 @@ use prw_window::logs::{LogsAnswer, LogsAsk};
 use prw_window::myprs::MyPrs;
 use prw_window::prw::{CardAction, Prw, TicketPress};
 use prw_window::query::Query;
+use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, SessionsAnswer};
 use prw_window::tickets::{Tickets, TicketsRead};
@@ -96,6 +97,17 @@ impl Served {
                 "/api/approve",
                 json!({"repo": repo, "pr": number, "head": head}),
             ),
+            CardAction::Busy {
+                repo,
+                number,
+                how,
+                always,
+                ..
+            } => (
+                "/api/action",
+                json!({"action": "review-busy", "repo": repo, "pr": number, "how": how, "always": always}),
+            ),
+            CardAction::HeldMine { key } => ("/api/usage/mine", json!({"key": key})),
             CardAction::Session { id, repo, pr, word } => Self::session_request(id, repo, pr, word),
             CardAction::Ticket {
                 key,
@@ -178,6 +190,16 @@ impl Served {
             .and_then(|v| v["message"].as_str().map(str::to_string))
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| format!("prw serve answered HTTP {status}"))
+    }
+
+    /// Why `prw serve` refused a press of a card: its `line`, the words without the PR's name (the card is of that PR), else
+    /// what `why` says.
+    fn refusal(status: u16, body: &str) -> String {
+        serde_json::from_str::<serde_json::Value>(body)
+            .ok()
+            .and_then(|v| v["line"].as_str().map(str::to_string))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| Self::why(status, body))
     }
 
     /// `prw`'s words when `prw serve` accepted a press (`ok` with a 200); None when it did not.
@@ -265,6 +287,20 @@ impl Prw for Served {
     fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>> {
         let (path, body) = Self::request(action);
         self.post(path, body)
+    }
+
+    /// Posts Review now (the page's `review-now`, which Go first sends too) on its own thread: what `prw` says and the busy
+    /// question it asks, or why it did not queue the review.
+    fn review_now(&self, repo: String, number: u32) -> Receiver<Result<Pressed, String>> {
+        self.on_thread(move |state_dir| {
+            let body = json!({"action": "review-now", "repo": repo, "pr": number}).to_string();
+            match prw_serve::Serve::of(state_dir).post("/api/action", &body) {
+                Ok((status, raw)) if Self::accepted(status, &raw).is_some() => Pressed::parse(&raw)
+                    .map_err(|err| format!("could not read the Review now answer: {err}")),
+                Ok((status, raw)) => Err(Self::refusal(status, &raw)),
+                Err(failure) => Err(failure.line),
+            }
+        })
     }
 
     /// Reads `GET /api/repos/seen` from the running `prw serve` on its own thread: your GitHub repos, or why not.

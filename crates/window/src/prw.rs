@@ -7,6 +7,7 @@ use crate::errors::{Acknowledge, ErrorsAnswer, Reveal};
 use crate::health::Health;
 use crate::logs::{LogsAnswer, LogsAsk};
 use crate::myprs::MyPrs;
+use crate::reviewnow::Pressed;
 use crate::reviews::Reviews;
 use crate::sessions::{Screen, SessionsAnswer};
 use crate::tickets::{Tickets, TicketsRead};
@@ -73,6 +74,18 @@ pub enum CardAction {
         pr: Option<u32>,
         word: String,
     },
+    /// The busy question's answer on a PR reviews card: `how` is `pause`, `add` or `wait`, and `always` keeps it for next
+    /// time. The PR is `repo` #`number`, `key` its name.
+    Busy {
+        key: String,
+        repo: String,
+        number: u32,
+        how: String,
+        always: bool,
+    },
+    /// Open in my session, on a queued line a limit holds: your own session on the PR `key`, started with the line the held
+    /// pass would run.
+    HeldMine { key: String },
     /// A press on a My tickets row or its opened card: `version` is the ticket's kept step's, from the answer, so `prw`
     /// can tell a stale press. The press is the page's own, posted to `/api/tickets/<act>`.
     Ticket {
@@ -124,6 +137,13 @@ pub trait Prw {
 
     /// Posts a card action (a switch, or a press `prw` offered) to `prw serve`.
     fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>>;
+
+    /// Posts Review now (and Go first) for the PR `repo` #`number`: a full review, at the front. The receiver gets what `prw`
+    /// says (its words, and the question when every worker is busy), or why it did not do it. It never answers by default,
+    /// for a `Prw` that does not press it.
+    fn review_now(&self, _repo: String, _number: u32) -> Receiver<Result<Pressed, String>> {
+        std::sync::mpsc::channel().1
+    }
 
     /// Reads `GET /api/repos/seen` from `prw serve`: your GitHub repos, each marked watched or not, or why the read failed.
     fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>>;

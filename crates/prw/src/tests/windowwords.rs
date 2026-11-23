@@ -748,3 +748,97 @@ fn approve_posts_its_head() {
         "the PR and the head `prw` named, which the approval is posted at"
     );
 }
+
+#[test]
+fn review_now_posts_its_press_and_reads_the_busy_question() {
+    let serving = Answering::new(
+        "review-now",
+        "200 OK",
+        r#"{"ok":true,"message":"api #212: waits at the front, its queue's workers are busy","busy":{"key":"api#212","queue":"prs","title":"All 2 PR-review workers are busy","sub":"Start api #212 now?","pause":{"repo":"web","pr":81,"title":"Pause web #81 and start it","text":"web #81 started by itself at 11:02."},"add":{"title":"Add another worker and start it","text":"3 reviews at the same time."},"wait":{"title":"Wait at the front","text":"It starts when a worker is free."}},"status":{"repos":[]}}"#,
+    );
+    let pressed = Served(serving.state_dir.clone())
+        .review_now("api".into(), 212)
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = serving.finish();
+    assert!(request.starts_with("POST /api/action"), "{request}");
+    let sent = request.split("\r\n\r\n").nth(1).unwrap();
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(sent).unwrap(),
+        json!({"action": "review-now", "repo": "api", "pr": 212}),
+        "the page's own Review now, on the PR the card is of"
+    );
+    assert_eq!(
+        pressed.message,
+        "api #212: waits at the front, its queue's workers are busy"
+    );
+    let question = pressed.busy.expect("the busy question comes with it");
+    assert_eq!(question.key, "api#212");
+    let ways: Vec<&str> = question.ways().iter().map(|(how, _)| *how).collect();
+    assert_eq!(
+        ways,
+        ["pause", "add", "wait"],
+        "the order the question lists them"
+    );
+    assert_eq!(question.kept, None);
+}
+
+#[test]
+fn a_refused_review_now_says_why() {
+    let serving = Answering::new(
+        "review-now-refused",
+        "400 Bad Request",
+        r#"{"ok":false,"message":"api #212: its review runs now"}"#,
+    );
+    let answer = Served(serving.state_dir.clone())
+        .review_now("api".into(), 212)
+        .recv()
+        .unwrap();
+    serving.finish();
+    assert_eq!(answer, Err("api #212: its review runs now".to_string()));
+}
+
+#[test]
+fn a_refused_review_now_says_why_without_the_prs_name() {
+    let serving = Answering::new(
+        "review-now-line",
+        "400 Bad Request",
+        r#"{"ok":false,"message":"api #212: its review is paused: Resume it","line":"its review is paused: Resume it"}"#,
+    );
+    let answer = Served(serving.state_dir.clone())
+        .review_now("api".into(), 212)
+        .recv()
+        .unwrap();
+    serving.finish();
+    assert_eq!(
+        answer,
+        Err("its review is paused: Resume it".to_string()),
+        "the card of the PR says it, as the page's card does: its name is on the card already"
+    );
+}
+
+#[test]
+fn busy_posts_review_busy_with_how_and_always() {
+    let (path, body) = Served::request(CardAction::Busy {
+        key: "api#212".into(),
+        repo: "api".into(),
+        number: 212,
+        how: "pause".into(),
+        always: true,
+    });
+    assert_eq!(path, "/api/action", "the page's own answer to the question");
+    assert_eq!(
+        body,
+        json!({"action": "review-busy", "repo": "api", "pr": 212, "how": "pause", "always": true})
+    );
+}
+
+#[test]
+fn held_mine_posts_usage_mine() {
+    let (path, body) = Served::request(CardAction::HeldMine {
+        key: "api#212".into(),
+    });
+    assert_eq!(path, "/api/usage/mine");
+    assert_eq!(body, json!({"key": "api#212"}));
+}

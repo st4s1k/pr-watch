@@ -42,7 +42,7 @@ impl Open {
     }
 
     /// The same work without the comments the session already gave a word (`prw settled` or `prw your-call`, with the
-    /// comment's id), posted or not: the automatic telling and the reminder leave them out. The card's Send does not.
+    /// comment's id), posted or not: the automatic start, telling and reminder leave them out. The card's Send does not.
     pub fn unsaid(&self, ctx: &Ctx, key: &str) -> Open {
         Open {
             items: self.items.clone(),

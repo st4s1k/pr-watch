@@ -4,6 +4,7 @@ use crate::app::App;
 use crate::errors::Severity;
 use crate::keys::Act;
 use crate::pane::Pane;
+use crate::queue::QueueBar;
 use crate::state::SidebarView;
 use eframe::egui::{
     self, Align, Frame, Layout, Margin, Panel, Pos2, Rect, Response, RichText, Sense, Stroke, Ui,
@@ -246,7 +247,7 @@ impl Bars<'_> {
                     if !self.app.said.is_empty() {
                         ui.label(
                             RichText::new(self.app.said.as_str())
-                                .size(12.0)
+                                .size(theme::STATUS_TEXT)
                                 .color(t.muted),
                         );
                     }
@@ -291,8 +292,15 @@ impl Bars<'_> {
                         self.app.focus_pane(Pane::Errors);
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        Self::queue_item(ui, "My PRs: idle, 1 worker", t.muted);
-                        Self::queue_item(ui, "PR reviews: 2 running, 1 worker", t.blue);
+                        let answer = self.app.state.queue.answer.as_ref();
+                        let bars = answer.into_iter().flat_map(|a| a.queues.iter().rev());
+                        let mut pressed = false;
+                        for queue in bars {
+                            pressed |= Self::queue_item(ui, &queue.bar).clicked();
+                        }
+                        if pressed {
+                            self.app.focus_pane(Pane::Queue);
+                        }
                     });
                 });
             });
@@ -308,7 +316,7 @@ impl Bars<'_> {
         count: Option<(usize, Tone)>,
     ) -> Response {
         let t = theme::tokens(ui.ctx());
-        let font = theme::regular(12.0);
+        let font = theme::regular(theme::STATUS_TEXT);
         let galley = ui.painter().layout_no_wrap(text.to_owned(), font, t.muted);
         let width = 16.0 + galley.size().x + if count.is_some() { 22.0 } else { 0.0 };
         let (rect, response) =
@@ -342,11 +350,24 @@ impl Bars<'_> {
         response.on_hover_cursor(egui::CursorIcon::PointingHand)
     }
 
-    /// The queue's state at the right of the status bar: words, then a dot
-    fn queue_item(ui: &mut Ui, text: &str, dot: egui::Color32) {
+    /// A queue's state at the right of the status bar, as `prw` words it: the words, then a dot in the colour of its tone. A
+    /// click shows the Review queue.
+    fn queue_item(ui: &mut Ui, bar: &QueueBar) -> Response {
         let t = theme::tokens(ui.ctx());
-        ui.label(RichText::new(text).size(12.0).color(t.muted));
-        let (rect, _) = ui.allocate_exact_size(egui::vec2(8.0, theme::STATUS), Sense::hover());
-        widgets::dot(ui, Pos2::new(rect.center().x, rect.center().y), dot);
+        let font = theme::regular(theme::STATUS_TEXT);
+        let galley = ui
+            .painter()
+            .layout_no_wrap(bar.words.clone(), font, t.muted);
+        let dot_box = theme::MARK_BOX / 2.0;
+        let width = galley.size().x + theme::SMALL_GAP + dot_box;
+        let (rect, response) =
+            ui.allocate_exact_size(egui::vec2(width, theme::STATUS), Sense::click());
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &bar.words));
+        let words = if response.hovered() { t.text } else { t.muted };
+        let at = Pos2::new(rect.left(), rect.center().y - galley.size().y / 2.0);
+        ui.painter().galley(at, galley, words);
+        let dot = Pos2::new(rect.right() - dot_box / 2.0, rect.center().y);
+        widgets::dot(ui, dot, bar.tone.tone().colour(t));
+        response.on_hover_cursor(egui::CursorIcon::PointingHand)
     }
 }

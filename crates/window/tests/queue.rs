@@ -1,0 +1,397 @@
+// The Review queue pane in the new window: the two queues `prw` works out (`GET /api/queue`), a row each, the reviews that run
+// first. The wire types are tested alone (the world's queues, rows, marks and presses), then the window over a `prw` that
+// records what it was asked and pressed: every row draws, the queue is read with each My PRs round and as the pane comes on
+// screen, a failed read keeps the rows, Pause sends once and Stop asks first, a click on a row shows its card where it
+// lives, and the status bar says both queues. Drawn headless by egui_kittest; nothing opens a window.
+mod common;
+
+use common::watching::{fix_clock, queue_world, window, with_row_in, Seen, Watching};
+use eframe::egui::Role;
+use egui_kittest::{kittest::Queryable, Harness};
+use prw_window::app::App;
+use prw_window::pane::Pane;
+use prw_window::prw::CardAction;
+use prw_window::queue::{QueueMark, QueueOpens, QueueState};
+use std::sync::{Arc, Mutex};
+
+/// The window with the Review queue shown and read, with all the room the panes above it leave.
+fn queue_window(name: &str, prw: Watching) -> Harness<'static, App> {
+    let mut harness = window(name, prw);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().focus_pane(Pane::Queue);
+    harness.run_steps(6);
+    harness
+}
+
+fn reads(seen: &Arc<Mutex<Seen>>) -> usize {
+    seen.lock().unwrap().queue
+}
+
+fn pressed(seen: &Arc<Mutex<Seen>>) -> Vec<CardAction> {
+    seen.lock().unwrap().presses.clone()
+}
+
+fn shown(harness: &Harness<'static, App>, pane: Pane) -> bool {
+    harness.state().tree.tiles.find_pane(&pane).is_some()
+}
+
+/// The `nth` link of these words, counted from the top of the list.
+fn nth_link<'a>(
+    harness: &'a Harness<'static, App>,
+    words: &'a str,
+    nth: usize,
+) -> egui_kittest::Node<'a> {
+    let mut found: Vec<_> = harness
+        .get_all_by_role_and_label(Role::Link, words)
+        .collect();
+    found.sort_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y));
+    found.swap_remove(nth)
+}
+
+/// What a screen reader hears of the rows of the world, in the order they stand.
+const RUNNING: &str =
+    "web #77 · 120 lines, Reviewing now · step 3 of 6 · since 14:15, Next: review again, after this pass";
+const PAUSED: &str = "web #75 · 310 lines, paused at 14:20 · goes on next, in its own session";
+const WAITS: &str = "web #78 · 45 lines, waits for its author until 15:10";
+const HELD: &str = "web #79 · 800 lines, Waits: week budget · Tue 23:30";
+const YOURS: &str = "api #5 · 40 lines, new push · private";
+
+fn press(word: &str, number: u32) -> CardAction {
+    CardAction::Press {
+        key: format!("web#{number}"),
+        repo: "web".into(),
+        number,
+        word: word.into(),
+    }
+}
+
+#[test]
+fn the_world_parses_into_two_queues_with_their_rows_marks_and_presses() {
+    let answer = queue_world();
+    let names: Vec<&str> = answer
+        .queues
+        .iter()
+        .map(|queue| queue.name.as_str())
+        .collect();
+    assert_eq!(names, ["prs", "mine"]);
+    let theirs = &answer.queues[0];
+    assert_eq!(theirs.workers.words, "2 workers · 1 busy");
+    let marks: Vec<QueueMark> = theirs.rows.iter().map(|row| row.mark).collect();
+    assert_eq!(
+        marks,
+        [
+            QueueMark::Running,
+            QueueMark::Paused,
+            QueueMark::Place,
+            QueueMark::Place
+        ]
+    );
+    let words = |at: usize| -> Vec<&str> {
+        theirs.rows[at]
+            .presses
+            .iter()
+            .map(|press| press.words.as_str())
+            .collect()
+    };
+    assert_eq!(words(0), ["Pause", "Stop"]);
+    assert_eq!(words(1), ["Resume", "Stop"]);
+    assert!(theirs.rows[0].presses[1].ask.is_some(), "Stop asks first");
+    assert_eq!(
+        theirs.rows[3].held.as_ref().map(|held| held.key.as_str()),
+        Some("web#79")
+    );
+    assert_eq!(answer.queues[1].rows[0].opens, Some(QueueOpens::Mine));
+    assert_eq!(answer.notes.len(), 2);
+}
+
+#[test]
+fn every_row_of_both_queues_draws_with_its_title_workers_and_notes() {
+    let (prw, _) = Watching::new();
+    let harness = queue_window("queue-rows.json", prw);
+    // the icon bar has a button of each name, so the titles are looked up as the labels they are
+    harness.get_by_role_and_label(Role::Label, "PR reviews");
+    harness.get_by_label("2 workers · 1 busy");
+    harness.get_by_role_and_label(Role::Label, "My PRs");
+    harness.get_by_label("1 worker · 0 busy");
+    for row in [RUNNING, PAUSED, WAITS, HELD, YOURS] {
+        harness.get_by_label(row);
+    }
+    harness.get_by_label("Manual: the next one starts at a Check now");
+    harness.get_by_label("4 of 10 passes today");
+}
+
+#[test]
+fn a_queue_with_no_row_says_so_and_a_pass_with_no_card_reads_only() {
+    let mut answer = queue_world();
+    answer.queues[1].rows.clear();
+    answer.queues[1].empty = Some("Nothing queued".into());
+    answer.queues[0].rows[2].opens = None;
+    answer.queues[0].rows[2].stub = true;
+    let (prw, seen) = Watching::new();
+    let prw = prw.queue_answers(vec![Ok(answer)]);
+    let mut harness = queue_window("queue-empty.json", prw);
+    harness.get_by_label("Nothing queued");
+    assert!(harness.query_by_label(YOURS).is_none());
+    harness.get_by_label(WAITS).click();
+    harness.run_steps(3);
+    assert!(
+        !shown(&harness, Pane::Reviews),
+        "a pass with no card opens nothing"
+    );
+    assert!(pressed(&seen).is_empty());
+}
+
+#[test]
+fn the_queue_is_read_with_each_my_prs_round_and_as_the_pane_comes_on_screen_and_refresh_reads_once()
+{
+    let (prw, seen) = Watching::new();
+    let mut harness = window("queue-reads.json", prw.answering_checks());
+    assert_eq!(reads(&seen), 1, "the round that reads My PRs reads it");
+    harness.get_by_label("Check now").click();
+    harness.run_steps(4);
+    assert_eq!(reads(&seen), 2, "so does the round after Check now");
+    harness.state_mut().focus_pane(Pane::Queue);
+    harness.run_steps(4);
+    assert_eq!(reads(&seen), 3, "and the pane as it comes on screen");
+    harness.run_steps(4);
+    assert_eq!(reads(&seen), 3, "not again while it stays");
+    harness.get_by_label("Refresh Review queue").click();
+    harness.run_steps(4);
+    assert_eq!(reads(&seen), 4, "Refresh reads once");
+}
+
+#[test]
+fn a_failed_read_keeps_the_rows_and_says_why() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.queue_answers(vec![
+        Ok(queue_world()),
+        Err("prw serve is not running".into()),
+    ]);
+    let mut harness = window("queue-failed.json", prw);
+    harness.state_mut().focus_pane(Pane::Queue);
+    harness.run_steps(6);
+    assert_eq!(reads(&seen), 2);
+    harness.get_by_label("Review queue did not answer: prw serve is not running");
+    harness.get_by_label(RUNNING);
+    harness.get_by_label(YOURS);
+}
+
+#[test]
+fn pause_sends_review_pause_once_and_resume_review_resume() {
+    let (prw, seen) = Watching::new();
+    let mut harness = queue_window("queue-pause.json", prw.holding_presses());
+    nth_link(&harness, "Pause", 0).click();
+    harness.run_steps(3);
+    nth_link(&harness, "Pause", 0).click();
+    harness.run_steps(3);
+    assert_eq!(
+        pressed(&seen),
+        [press("review-pause", 77)],
+        "the same press in flight is sent once"
+    );
+    nth_link(&harness, "Resume", 0).click();
+    harness.run_steps(3);
+    assert_eq!(
+        pressed(&seen),
+        [press("review-pause", 77), press("review-resume", 75)]
+    );
+}
+
+#[test]
+fn stop_asks_first_and_sends_nothing_until_the_red_button() {
+    let (prw, seen) = Watching::new();
+    let mut harness = queue_window("queue-stop.json", prw);
+    let question = "Stop the review of web #77?";
+    nth_link(&harness, "Stop", 0).click();
+    harness.run_steps(3);
+    harness.get_by_label(question);
+    assert!(
+        pressed(&seen).is_empty(),
+        "nothing is sent before the answer"
+    );
+    assert!(
+        !shown(&harness, Pane::Reviews),
+        "the press is no click on the row"
+    );
+
+    harness.get_by_label("Cancel").click();
+    harness.run_steps(3);
+    assert!(harness.query_by_label(question).is_none());
+    assert!(pressed(&seen).is_empty(), "Cancel sends nothing");
+
+    nth_link(&harness, "Stop", 0).click();
+    harness.run_steps(3);
+    harness.get_by_role_and_label(Role::Button, "Stop").click();
+    harness.run_steps(4);
+    assert_eq!(pressed(&seen), [press("review-stop", 77)], "once, by word");
+}
+
+#[test]
+fn a_press_that_was_answered_reads_the_queue_again() {
+    let (prw, seen) = Watching::new();
+    let mut harness = queue_window("queue-press-reads.json", prw);
+    let before = reads(&seen);
+    nth_link(&harness, "Pause", 0).click();
+    harness.run_steps(6);
+    assert!(
+        reads(&seen) > before,
+        "the rows show what the press changed"
+    );
+}
+
+#[test]
+fn a_click_on_a_row_of_others_opens_its_card_in_pr_reviews() {
+    let (prw, _) = Watching::new();
+    let mut harness = queue_window("queue-open-theirs.json", prw);
+    harness.get_by_label(WAITS).click();
+    harness.run_steps(4);
+    assert!(shown(&harness, Pane::Reviews));
+    assert!(
+        harness.state().state.reviews.is_open("web#78"),
+        "its card is open there"
+    );
+}
+
+#[test]
+fn a_click_on_a_row_of_others_opens_its_band_and_scrolls_to_its_card() {
+    let (prw, _) = Watching::new();
+    let prw = prw.review_answers(vec![Ok(with_row_in("queued", true))]);
+    let mut harness = queue_window("queue-open-theirs-folded.json", prw);
+    harness.get_by_label(WAITS).click();
+    harness.run_steps(8);
+    assert!(shown(&harness, Pane::Reviews));
+    let row = harness
+        .query_by_label_contains("#78, Review queued")
+        .expect("the Queued band opened for its card");
+    let rect = row.rect();
+    assert!(
+        rect.min.y > 0.0 && rect.max.y < 880.0,
+        "the card is in view, not below the pane: {rect:?}"
+    );
+    harness.get_by_label("Queued");
+}
+
+#[test]
+fn a_click_on_a_row_that_moved_since_pr_reviews_was_read_opens_the_band_it_stands_in_now() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.review_answers(vec![
+        Ok(with_row_in("author", false)),
+        Ok(with_row_in("queued", true)),
+    ]);
+    let mut harness = queue_window("queue-open-theirs-moved.json", prw);
+    // PR reviews was read once, with the PR in Author's turn, and the tab of the Review queue hides it since
+    harness.state_mut().focus_pane(Pane::Reviews);
+    harness.run_steps(6);
+    harness.state_mut().focus_pane(Pane::Queue);
+    harness.run_steps(4);
+    assert_eq!(seen.lock().unwrap().reviews, 1);
+    harness.get_by_label(WAITS).click();
+    harness.run_steps(8);
+    assert_eq!(
+        seen.lock().unwrap().reviews,
+        2,
+        "the link reads PR reviews again"
+    );
+    let row = harness
+        .query_by_label_contains("#78, Review queued")
+        .expect("the Queued band, where the PR stands now, opened for its card");
+    let rect = row.rect();
+    assert!(
+        rect.min.y > 0.0 && rect.max.y < 880.0,
+        "the card is in view, not below the pane: {rect:?}"
+    );
+}
+
+#[test]
+fn a_press_on_the_heading_of_a_band_a_click_opened_folds_it_again() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.review_answers(vec![Ok(with_row_in("queued", true))]);
+    let mut harness = queue_window("queue-open-theirs-fold.json", prw);
+    harness.get_by_label(WAITS).click();
+    harness.run_steps(8);
+    harness.get_by_label("Queued").click();
+    harness.run_steps(4);
+    assert!(
+        harness
+            .query_by_label_contains("#78, Review queued")
+            .is_none(),
+        "the band is closed again"
+    );
+    assert_eq!(
+        pressed(&seen),
+        [CardAction::Band {
+            band: "queued".into(),
+            open: false
+        }]
+    );
+}
+
+#[test]
+fn a_click_on_a_row_of_yours_selects_it_in_detail() {
+    let (prw, _) = Watching::new();
+    let mut harness = queue_window("queue-open-mine.json", prw);
+    assert!(!shown(&harness, Pane::Detail));
+    harness.get_by_label(YOURS).click();
+    harness.run_steps(4);
+    assert_eq!(harness.state().state.selected.as_deref(), Some("api#5"));
+    assert!(shown(&harness, Pane::Detail));
+}
+
+#[test]
+fn open_in_my_session_on_a_held_pass_sends_it_once() {
+    let (prw, seen) = Watching::new();
+    let mut harness = queue_window("queue-held.json", prw.holding_presses());
+    harness.get_by_label("Open in my session").click();
+    harness.run_steps(3);
+    harness.get_by_label("Open in my session").click();
+    harness.run_steps(3);
+    assert_eq!(
+        pressed(&seen),
+        [CardAction::HeldMine {
+            key: "web#79".into()
+        }]
+    );
+}
+
+#[test]
+fn the_status_bar_says_both_queues_and_a_click_shows_the_tab() {
+    let (prw, _) = Watching::new();
+    let mut harness = window("queue-status.json", prw);
+    assert!(!shown(&harness, Pane::Queue));
+    harness.get_by_label("My PRs: 1 queued, 1 worker");
+    harness
+        .get_by_label("PR reviews: 1 running, 2 workers")
+        .click();
+    harness.run_steps(4);
+    assert!(shown(&harness, Pane::Queue), "a click opens the tab");
+}
+
+#[test]
+fn before_the_first_answer_the_status_bar_says_nothing_of_the_queues() {
+    let (prw, _) = Watching::new();
+    let prw = prw.queue_answers(vec![Err("prw serve is not running".into())]);
+    let harness = window("queue-status-failed.json", prw);
+    assert!(harness.query_by_label_contains("PR reviews: ").is_none());
+    assert!(harness.query_by_label_contains("My PRs: ").is_none());
+}
+
+#[test]
+fn the_state_reads_one_at_a_time_and_a_press_lets_the_read_in_flight_go() {
+    fix_clock();
+    let (prw, seen) = Watching::new();
+    let mut state = QueueState::default();
+    state.read_round(&prw);
+    state.read_round(&prw);
+    assert_eq!(reads(&seen), 1, "one read at a time");
+    state.refresh(&prw);
+    assert_eq!(reads(&seen), 1, "Refresh waits for the one in flight");
+    state.read_after_press(&prw);
+    assert_eq!(
+        reads(&seen),
+        2,
+        "a press reads at once: the one in flight left before `prw` answered it"
+    );
+    state.poll(&prw);
+    assert!(state.answer.is_some() && state.failed.is_none());
+}

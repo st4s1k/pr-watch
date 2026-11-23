@@ -6,6 +6,7 @@
 // press; a pill with a page opens it, and "+2 more" shows every failing check.
 use crate::prw::CardAction;
 use crate::reviewrow::ReviewRowView;
+use crate::reviews::HeldGo;
 use crate::reviews::{
     CardPill, CardTone, MorePill, PillItem, QueuedLine, ReviewCard, ReviewRow, Said,
 };
@@ -108,15 +109,12 @@ impl ReviewCardView<'_> {
             }
             ui.label(RichText::new(&line.words).color(t.muted));
             let Some(held) = &line.held else { return };
-            let copy = widgets::link(ui, &held.copy.words, false).on_hover_text(&held.copy.tip);
-            if copy.clicked() {
-                *go = Some(ReviewsGo::Copy(held.prompt.clone()));
-            }
-            let mine = widgets::link(ui, &held.mine.words, false).on_hover_text(&held.mine.tip);
-            if mine.clicked() {
-                *go = Some(ReviewsGo::Card(CardAction::HeldMine {
-                    key: held.key.clone(),
-                }));
+            match held.links(ui) {
+                Some(HeldGo::Copy(prompt)) => *go = Some(ReviewsGo::Copy(prompt)),
+                Some(HeldGo::Mine(key)) => {
+                    *go = Some(ReviewsGo::Card(CardAction::HeldMine { key }));
+                }
+                None => {}
             }
         });
     }

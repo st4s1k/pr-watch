@@ -4,10 +4,12 @@
 use crate::myprs::{null_default, Cover, Run};
 use crate::prw::Prw;
 use crate::reviewnow::ReviewNow;
+use eframe::egui::Ui;
 use prw_core::clock;
 use prw_ui::theme::{board::Tone as BoardTone, Tone};
-use prw_ui::widgets::Mark;
+use prw_ui::widgets::{self, Mark};
 use serde::Deserialize;
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -230,6 +232,32 @@ pub struct Held {
     pub copy: Said,
     #[serde(deserialize_with = "null_default")]
     pub mine: Said,
+}
+
+/// What a held pass's link asks of the window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HeldGo {
+    /// Copy as prompt: the line a session of yours runs, to the clipboard.
+    Copy(String),
+    /// Open in my session: your own session on the PR `key`, started with that line.
+    Mine(String),
+}
+
+impl Held {
+    /// Draws the two links in the line `ui` lays out, each with the words and the hover text `prw` gave it, and gives the
+    /// one pressed. A card's "Review queued" line and a Review queue row draw them the same.
+    pub fn links(&self, ui: &mut Ui) -> Option<HeldGo> {
+        let mut go = None;
+        let copy = widgets::link(ui, &self.copy.words, false).on_hover_text(&self.copy.tip);
+        if copy.clicked() {
+            go = Some(HeldGo::Copy(self.prompt.clone()));
+        }
+        let mine = widgets::link(ui, &self.mine.words, false).on_hover_text(&self.mine.tip);
+        if mine.clicked() {
+            go = Some(HeldGo::Mine(self.key.clone()));
+        }
+        go
+    }
 }
 
 /// A review that runs on the PR: the line of its facts and what a running review draws.
@@ -481,6 +509,16 @@ pub struct ReviewsState {
     opened: HashSet<String>,
     /// The rows whose card shows every failing check, by key.
     all_checks: HashSet<String>,
+    /// The bands a link to a card opened though `prw` keeps them folded, by name, until a press on their heading (the page's
+    /// `shown`). `prw` keeps no trace of it.
+    shown_bands: HashSet<String>,
+    /// The row a link wants in view, until an answer read after the link has come in: the answer held may be old (the pane
+    /// reads only while it shows), and the PR may stand in another band now.
+    reveal: Option<String>,
+    /// Whether the read in flight started after a link asked for a row (`reveal`): only its answer says where that row is.
+    reading_after_link: bool,
+    /// The card a link wants in view: the pane scrolls to its row once it draws it, and takes the wish back.
+    scroll_to: Cell<Option<String>>,
     /// The Review now presses: the ones in flight, and why one did not start its review.
     pub now: ReviewNow,
     /// A read asked for while another ran: it goes out when that one is in.
@@ -498,6 +536,7 @@ impl ReviewsState {
     fn ask(&mut self, prw: &dyn Prw) {
         if self.reading.is_none() {
             self.again = false;
+            self.reading_after_link = self.reveal.is_some();
             self.reading = Some(prw.reviews());
         }
     }
@@ -527,6 +566,9 @@ impl ReviewsState {
                         self.failed = None;
                         self.now.settle(&answer);
                         self.answer = Some(answer);
+                        if self.reading_after_link {
+                            self.reveal_wanted();
+                        }
                     }
                     Err(why) => self.failed = Some(why),
                 }
@@ -552,6 +594,55 @@ impl ReviewsState {
     /// Whether a click opened the card of the row `key`.
     pub fn is_open(&self, key: &str) -> bool {
         self.opened.contains(key)
+    }
+
+    /// Shows the card of the row `key`, as a link to it from another pane asks: opens it and keeps it open, opens its band
+    /// when `prw` keeps that folded, and has the pane scroll to it. The band and the place come from an answer read after
+    /// the link, as the one held may be old (the pane reads only while it shows): a read is asked for at once, and a read
+    /// in flight is not that one.
+    pub fn show(&mut self, key: &str) {
+        self.opened.insert(key.to_string());
+        self.reveal = Some(key.to_string());
+        self.scroll_to.set(None);
+        self.again = true;
+    }
+
+    /// Opens, here only, the band that holds the row a link wants in view, as the page's `bandFold.want` does, and has the
+    /// pane scroll to it. A row `prw` does not list in any band has nothing to show: the wish is let go.
+    fn reveal_wanted(&mut self) {
+        let Some(key) = self.reveal.take() else {
+            return;
+        };
+        let band = self.answer.as_ref().and_then(|answer| {
+            let mut bands = answer.band.bands.iter();
+            bands.find(|b| b.rows.iter().any(|r| r.key == key))
+        });
+        if let Some(band) = band {
+            if band.folded {
+                self.shown_bands.insert(band.name.clone());
+            }
+            self.scroll_to.set(Some(key));
+        }
+    }
+
+    /// Whether the pane draws the band open: `prw` keeps it open, or a link to a card in it opened it.
+    pub fn band_is_open(&self, band: &ReviewBand) -> bool {
+        !band.folded || self.shown_bands.contains(&band.name)
+    }
+
+    /// A press on the heading of the band `name` sets it as `prw` keeps it: a link's opening is over.
+    pub fn band_pressed(&mut self, name: &str) {
+        self.shown_bands.remove(name);
+    }
+
+    /// Whether the row `key` is the one a link wants in view; the wish is taken back, as the pane scrolls once.
+    pub fn takes_scroll(&self, key: &str) -> bool {
+        let wanted = self.scroll_to.take();
+        let mine = wanted.as_deref() == Some(key);
+        if !mine {
+            self.scroll_to.set(wanted);
+        }
+        mine
     }
 
     /// Opens the card of the row `key`, or folds it again.

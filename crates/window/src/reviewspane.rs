@@ -11,7 +11,7 @@ use crate::reviewcard::ReviewCardView;
 use crate::reviewrow::ReviewRowView;
 use crate::reviews::{ReviewBand, ReviewRow, Reviews, ReviewsState};
 use crate::sessions::Watch;
-use eframe::egui::{text::LayoutJob, Color32, Frame, Margin, RichText, ScrollArea, TextFormat, Ui};
+use eframe::egui::{text::LayoutJob, Align, ScrollArea, TextFormat, Ui};
 use prw_core::clock;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
@@ -66,7 +66,7 @@ impl ReviewsPane<'_> {
             go = Some(ReviewsGo::Refresh);
         }
         if let Some(why) = &self.state.failed {
-            Self::line(ui, &format!("PR reviews did not answer: {why}"), t.amber);
+            PaneHead::line(ui, &format!("PR reviews did not answer: {why}"), t.amber);
         }
         let cover = self.state.answer.as_ref().and_then(|a| a.cover.as_ref());
         if let Some(cover) = cover {
@@ -102,16 +102,16 @@ impl ReviewsPane<'_> {
         let t = theme::tokens(ui.ctx());
         let Some(answer) = &self.state.answer else {
             if self.state.failed.is_none() {
-                Self::line(ui, "Reading PR reviews…", t.muted);
+                PaneHead::line(ui, "Reading PR reviews…", t.muted);
             }
             return;
         };
         if let Some(none) = &answer.band.none {
-            Self::line(ui, none, t.muted);
+            PaneHead::line(ui, none, t.muted);
             return;
         }
         if let Some(loading) = &answer.band.loading {
-            Self::line(ui, loading, t.muted);
+            PaneHead::line(ui, loading, t.muted);
             return;
         }
         let now = clock::now();
@@ -127,13 +127,13 @@ impl ReviewsPane<'_> {
     fn band(&self, ui: &mut Ui, band: &ReviewBand, now: i64) -> Option<ReviewsGo> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
-        let before = !band.folded;
+        let before = self.state.band_is_open(band);
         let mut open = before;
         let said = format!("· {}", band.said);
         let note = FoldNote {
             lead: "",
             warm: false,
-            rest: if band.folded && !band.said.is_empty() {
+            rest: if !open && !band.said.is_empty() {
                 &said
             } else {
                 ""
@@ -142,7 +142,7 @@ impl ReviewsPane<'_> {
         widgets::fold_header(ui, &band.title, &band.count_words(), note, None, &mut open);
         if open {
             if band.rows.is_empty() {
-                Self::line(ui, &band.empty, t.muted);
+                PaneHead::line(ui, &band.empty, t.muted);
             }
             for row in &band.rows {
                 if let Some(press) = self.row(ui, band, row, now) {
@@ -173,6 +173,9 @@ impl ReviewsPane<'_> {
         };
         let mut go = None;
         let painted = view.show(ui);
+        if state.takes_scroll(&row.key) {
+            painted.response.scroll_to_me(Some(Align::TOP));
+        }
         if let Some(back) = row.back.as_ref().filter(|_| painted.back) {
             go = Some(ReviewsGo::Card(CardAction::Press {
                 key: row.key.clone(),
@@ -197,13 +200,5 @@ impl ReviewsPane<'_> {
             go = view.show(ui).or(go);
         }
         go
-    }
-
-    fn line(ui: &mut Ui, words: &str, colour: Color32) {
-        Frame::new()
-            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
-            .show(ui, |ui| {
-                ui.label(RichText::new(words).color(colour));
-            });
     }
 }

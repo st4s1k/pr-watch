@@ -74,3 +74,14 @@ sessions). A finished review left open for questions holds none.
 - **Reset to automatic order**, under the queue, goes back.
 - The menu-bar panel's queued list has the same handle and buttons. In a terminal:
   `prw queue-order <repo>#<pr> ...`; `prw queue-order --auto` returns to the automatic order.
+
+## In the new window
+
+**View › Show Review queue** in `prw window` opens a Review queue tab beside **My PRs**. It reads `prw serve` (`/api/queue`) as it comes on screen, with each My PRs read, and on **Refresh Review queue**, the round arrow. A read that failed says why in amber and keeps the last rows.
+
+- **PR reviews** stands first, then **My PRs**. Each has a line with its workers ("2 workers · 1 busy"). The hover says what a worker is. Under it come the reviews that run, then the PRs that wait, in the order they start. A queue with no row says "Nothing queued".
+- A row has its mark in one column. That is the place, a spinner while the review runs, or two amber bars while a Pause holds it. Beside it stand the PR, why it waits, and the grey "Next:" lines of its later jobs.
+- A review that runs has **Pause** (**Resume** once paused) and **Stop** at the right. Stop asks first. A pass a limit holds has **Copy as prompt** and **Open in my session**.
+- A click on a row shows its card. A PR of someone else shows in PR reviews: its band opens if it was folded, and the list scrolls to the card. A PR of yours shows in Detail. A pass with no card yet only reads.
+- The notes under the list say why nothing starts and how many passes ran today. The two items at the right of the status bar say each queue's state ("PR reviews: 1 running, 2 workers"), and a click on one opens the tab.
+- The workers' **−** and **+**, your own order and **Reset to automatic order** are not in the window yet. The page has them.

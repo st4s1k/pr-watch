@@ -6,6 +6,7 @@ pub enum Pane {
     Sidebar,
     List,
     Reviews,
+    Queue,
     Detail,
     Recent,
     Logs,
@@ -19,10 +20,11 @@ pub enum Pane {
 }
 
 impl Pane {
-    pub const ALL: [Pane; 13] = [
+    pub const ALL: [Pane; 14] = [
         Pane::Sidebar,
         Pane::List,
         Pane::Reviews,
+        Pane::Queue,
         Pane::Tickets,
         Pane::Detail,
         Pane::Recent,
@@ -44,6 +46,7 @@ impl Pane {
                 | Pane::Welcome
                 | Pane::Tickets
                 | Pane::Reviews
+                | Pane::Queue
                 | Pane::Errors
                 | Pane::Activity
         )
@@ -58,6 +61,7 @@ impl Pane {
             Pane::Sidebar
             | Pane::List
             | Pane::Reviews
+            | Pane::Queue
             | Pane::Detail
             | Pane::Recent
             | Pane::Logs
@@ -74,6 +78,7 @@ impl Pane {
             Pane::Sidebar => "Sidebar",
             Pane::List => "My PRs",
             Pane::Reviews => "PR reviews",
+            Pane::Queue => "Review queue",
             Pane::Detail => "Detail",
             Pane::Recent => "Recent",
             Pane::Logs => "Logs",

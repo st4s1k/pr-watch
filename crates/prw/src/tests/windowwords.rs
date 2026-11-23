@@ -167,6 +167,30 @@ fn reviews_asks_for_the_bands() {
 }
 
 #[test]
+fn queue_reads_api_queue() {
+    let serving = Answering::new(
+        "queue",
+        "200 OK",
+        r#"{"queues":[{"name":"prs","title":"PR reviews","workers":{"words":"2 workers · 1 busy","tip":"hover"},"empty":null,"bar":{"words":"PR reviews: 1 running, 2 workers","tone":"blue"},"rows":[{"key":"web#77","repo":"web","number":77,"mine":false,"stub":false,"mark":"running","place":"","what":"web #77 · 120 lines","why":"Reviewing now","tone":"muted","next":[],"held":null,"presses":[{"do":"review-pause","words":"Pause","tip":"Pause it"}],"opens":"reviews"}]},{"name":"mine","title":"My PRs","workers":{"words":"1 worker · 0 busy","tip":""},"empty":"Nothing queued","bar":{"words":"My PRs: idle, 1 worker","tone":"muted"},"rows":[]}],"notes":["4 of 10 passes today"]}"#,
+    );
+    let answer = Served(serving.state_dir.clone())
+        .queue()
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = serving.finish();
+    assert!(request.starts_with("GET /api/queue"), "{request}");
+    assert_eq!(answer.queues.len(), 2);
+    let row = &answer.queues[0].rows[0];
+    assert_eq!((row.key.as_str(), row.number), ("web#77", 77));
+    assert_eq!(row.mark, prw_window::queue::QueueMark::Running);
+    assert_eq!(row.opens, Some(prw_window::queue::QueueOpens::Reviews));
+    assert_eq!(row.presses[0].word, "review-pause");
+    assert_eq!(answer.queues[1].empty.as_deref(), Some("Nothing queued"));
+    assert_eq!(answer.notes, ["4 of 10 passes today"]);
+}
+
+#[test]
 fn a_band_press_posts_its_band_and_open() {
     let (path, body) = Served::request(CardAction::Band {
         band: "done".into(),

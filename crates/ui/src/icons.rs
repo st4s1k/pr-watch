@@ -32,6 +32,7 @@ pub enum Icon {
     Check,
     Cross,
     Refresh,
+    Pause,
 }
 
 impl Icon {
@@ -73,6 +74,9 @@ impl Icon {
             Icon::Cross => svg!(r#"<path d="M4 4l8 8M12 4l-8 8"/>"#),
             Icon::Refresh => svg!(
                 r#"<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L13.5 5.7"/><path d="M13.5 2.5v3.2h-3.2"/>"#
+            ),
+            Icon::Pause => svg!(
+                r#"<rect x="4" y="3" width="3" height="10" rx="1" fill="white" stroke="none"/><rect x="9" y="3" width="3" height="10" rx="1" fill="white" stroke="none"/>"#
             ),
         }
     }

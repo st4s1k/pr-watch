@@ -6,7 +6,8 @@
 //! `minebehind` and `minewait`); `minereview` is the Review row (with `minecriteria`, `minefacts` and `minesettled`);
 //! `MineBand` is the My PRs band with each card's row,
 //! which the htmx page writes out, `minegroups` is the band's cards grouped by ticket for the native window, and
-//! `reviewband` is the PR reviews bands (`reviewrow` each PR's row, `queueorder` the Queued band's order) for it.
+//! `reviewband` is the PR reviews bands (`reviewrow` each PR's row, `queueorder` the order PRs wait in) for it, and
+//! `reviewqueue` the Review queue's two queues.
 mod card;
 pub mod cover;
 mod github;
@@ -46,6 +47,7 @@ pub mod reviewband;
 mod reviewcard;
 mod reviewed;
 mod reviewgo;
+pub mod reviewqueue;
 mod reviewrow;
 mod reviewrun;
 mod status;

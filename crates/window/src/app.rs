@@ -15,6 +15,8 @@ use crate::look::Look;
 use crate::myprs::{Card, Group, MyPrs};
 use crate::pane::Pane;
 use crate::prw::{CardAction, Prw, TicketPress};
+use crate::queue::QueueOpens;
+use crate::queuepane::QueueGo;
 use crate::reviewnow::Polled;
 use crate::reviewspane::ReviewsGo;
 use crate::screendialog::ScreenDialog;
@@ -91,6 +93,7 @@ impl App {
         self.poll_logs(now);
         self.poll_sessions(now);
         self.poll_reviews(now);
+        self.poll_queue();
         self.poll_review_now();
         match self.state.welcome.poll() {
             Shown::Open => self.focus_pane(Pane::Welcome),
@@ -218,6 +221,7 @@ impl App {
         let shown = self.tree.tiles.find_pane(&Pane::Errors).is_some();
         self.state.errors.read_round(&*self.prw, shown);
         self.state.sessions.read_round(&*self.prw);
+        self.state.queue.read_round(&*self.prw);
     }
 
     /// Reads `/api/my-prs`, or queues one fresh read for as soon as an overlapping earlier read returns.
@@ -340,6 +344,14 @@ impl App {
         self.state.reviews.poll(&*self.prw, now, shown);
     }
 
+    /// Takes the answer of `/api/queue`, and reads it once as the Review queue pane comes on screen. The status bar's two items
+    /// read it too, so the round that reads My PRs reads it with them.
+    fn poll_queue(&mut self) {
+        let shown = self.on_screen(Pane::Queue);
+        self.state.queue.opened(&*self.prw, shown);
+        self.state.queue.poll(&*self.prw);
+    }
+
     /// Takes the answers of the Review now presses. `prw` queued the review (or says why it did not), and PR reviews is read
     /// again for the card it changed. When every worker is busy the question of how comes: asked here, or answered at once
     /// with the answer kept by "Do this every time".
@@ -377,6 +389,7 @@ impl App {
             Some(ReviewsGo::Refresh) => self.state.reviews.refresh(&*self.prw),
             Some(ReviewsGo::CheckNow) => self.act(Act::CheckNow),
             Some(ReviewsGo::Band { band, open }) => {
+                self.state.reviews.band_pressed(&band);
                 self.send_card_action(CardAction::Band { band, open });
             }
             Some(ReviewsGo::Open { key }) => self.state.reviews.flip_open(&key),
@@ -391,6 +404,35 @@ impl App {
             }
             Some(ReviewsGo::Ask(ask)) => self.state.asking = Some(ask),
             Some(ReviewsGo::Watch(watch)) => self.watch(watch),
+            None => {}
+        }
+    }
+
+    /// Does what the Review queue pane asked: a read goes to `prw`, a click on a row shows its card (in PR reviews, or in
+    /// Detail for a PR of yours), a press is sent (after its question, when it asks one), Copy as prompt copies.
+    fn queue_go(&mut self, go: Option<QueueGo>, ctx: &Context) {
+        match go {
+            Some(QueueGo::Refresh) => self.state.queue.refresh(&*self.prw),
+            Some(QueueGo::Open {
+                key,
+                opens: QueueOpens::Reviews,
+            }) => {
+                self.state.reviews.show(&key);
+                self.focus_pane(Pane::Reviews);
+            }
+            Some(QueueGo::Open {
+                key,
+                opens: QueueOpens::Mine,
+            }) => {
+                self.state.selected = Some(key);
+                self.focus_pane(Pane::Detail);
+            }
+            Some(QueueGo::Card(action)) => self.send_card_action(action),
+            Some(QueueGo::Copy(prompt)) => {
+                ctx.copy_text(prompt);
+                self.said = "Copied the prompt".into();
+            }
+            Some(QueueGo::Ask(ask)) => self.state.asking = Some(ask),
             None => {}
         }
     }
@@ -470,6 +512,7 @@ impl App {
             || self.state.logs.is_reading()
             || self.state.sessions.is_reading()
             || self.state.reviews.is_reading()
+            || self.state.queue.is_reading()
             || self.state.reviews.now.is_pressing()
             || self.state.search.as_ref().is_some_and(Search::is_reading)
         {
@@ -577,6 +620,7 @@ impl App {
         let mut refresh = false;
         let mut ticket_pressed = false;
         let mut reviews_pressed = false;
+        let mut queue_pressed = false;
         for (action, rx) in std::mem::take(&mut self.acting) {
             let ticket_press = matches!(action, CardAction::Ticket { .. });
             let reviews_press = matches!(
@@ -587,6 +631,7 @@ impl App {
                     | CardAction::Busy { .. }
                     | CardAction::HeldMine { .. }
             );
+            let queue_press = matches!(action, CardAction::Press { .. } | CardAction::Busy { .. });
             let finished = match rx.try_recv() {
                 Ok(Ok(words)) => {
                     if !words.is_empty() {
@@ -612,6 +657,7 @@ impl App {
             refresh |= finished;
             ticket_pressed |= finished && ticket_press;
             reviews_pressed |= finished && reviews_press;
+            queue_pressed |= finished && queue_press;
         }
         self.acting = remaining;
         for action in &failed {
@@ -623,6 +669,10 @@ impl App {
         if ticket_pressed {
             // the ticket's step moved or its switch flipped (or neither did): the list shows what `prw` kept now
             self.state.tickets.read(&*self.prw, TicketsRead::Kept);
+        }
+        if queue_pressed {
+            // a Pause, Resume or Stop moves the review between the queue's rows
+            self.state.queue.read_after_press(&*self.prw);
         }
         if reviews_pressed && self.on_screen(Pane::Reviews) {
             // a read that left before `prw` kept the fold may have landed after the flip, and an approval or a Pause changes
@@ -950,6 +1000,7 @@ impl App {
             logs_go: None,
             sessions_go: None,
             reviews_go: None,
+            queue_go: None,
             show: None,
         };
         self.tree.ui(&mut look, ui);
@@ -963,13 +1014,14 @@ impl App {
         let (errors_ask, show) = (look.errors_ask, look.show);
         let (activity_go, logs_go, sessions_go) =
             (look.activity_go, look.logs_go, look.sessions_go);
-        let reviews_go = look.reviews_go;
+        let (reviews_go, queue_go) = (look.reviews_go, look.queue_go);
         self.go(go);
         self.errors_ask(errors_ask);
         self.activity_go(activity_go, ui.ctx());
         self.logs_go(logs_go);
         self.sessions_go(sessions_go);
         self.reviews_go(reviews_go, ui.ctx());
+        self.queue_go(queue_go, ui.ctx());
         if let Some(pane) = show {
             self.focus_pane(pane);
         }

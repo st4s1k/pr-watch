@@ -1,0 +1,41 @@
+use super::*;
+use prw_core::store;
+
+/// The button of `ABC-1`, a ticket of yours at `step`, with Build by itself `by_itself`.
+fn button(step: &str, by_itself: bool) -> Value {
+    let conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");
+    let row = json!({"key": "ABC-1", "mine": true, "category": "indeterminate"});
+    Button {
+        conn: &conn,
+        key: "ABC-1",
+    }
+    .of(
+        &StateDir::new("/nowhere"),
+        &row,
+        Some(step),
+        &[],
+        false,
+        false,
+        by_itself,
+    )
+}
+
+#[test]
+fn a_ready_plan_offers_build_it_while_build_by_itself_is_off() {
+    assert_eq!(
+        button("plan_ready", false),
+        json!({"label": "Build it", "act": "build", "primary": true})
+    );
+}
+
+#[test]
+fn a_ready_plan_offers_no_build_it_while_build_by_itself_is_on() {
+    assert_eq!(button("plan_ready", true), Value::Null);
+}
+
+#[test]
+fn only_a_ready_plan_offers_build_it() {
+    for step in ["plan", "build", "pr"] {
+        assert_eq!(button(step, false), Value::Null, "{step}");
+    }
+}

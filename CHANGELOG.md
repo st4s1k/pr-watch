@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket whose plan is ready offers Build it
+
+- **Fixed** A ticket whose plan is ready had no **Build it** on its row, on the page or in the new window, so a build could not be started from them. The row now offers it unless Build by itself is on.
+
 ### The new window answers what your tickets ask
 
 - **Added** On My tickets, an opened ticket shows the question its session asks, with the drafts it names folded under it (*"Draft · jira-comment-API-301.md"*, read when you open it, with **Copy**). **Send your answer** sends what you wrote; ⌘Return does too. A refused answer brings the box back with your words and the reason under it. A question Claude Code has open in its window shows a button for each choice.

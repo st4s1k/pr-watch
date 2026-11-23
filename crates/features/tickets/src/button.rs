@@ -1,5 +1,5 @@
 //! A row's one button: Start on a ticket of yours that nothing is on, Resume on one you stopped or whose session ended,
-//! Start too on a ticket Jira reopened after its PR merged (back at Plan: `reopen.rs`), Give back on one you claimed (not an own task, and not one whose PRs all merged or closed), none otherwise. Start and Resume press `start` (a stopped or ended
+//! Start too on a ticket Jira reopened after its PR merged (back at Plan: `reopen.rs`), Build it on a ready plan while Build by itself is off (it presses `build`), Give back on one you claimed (not an own task, and not one whose PRs all merged or closed), none otherwise. Start and Resume press `start` (a stopped or ended
 //! ticket's Start is its Resume); Give back presses `unclaim`. A subtask under its story
 //! never has Start: the story row's Start starts it (`storystart`). Nothing is on a ticket when it has no PR in any state, no
 //! kept step, no session of PR Watch's, no teammate's PR and no branch on origin that names it (as the check last saw
@@ -79,7 +79,8 @@ impl Button<'_> {
 
     /// The row's button, `null` for none. `step` is its kept step's state, `prs` the PRs of yours that name it, in any
     /// state, `head` that it is a story with subtasks (`storystart` gives it Start), `nested` that it is a subtask whose story
-    /// is on the tab (it has no Start of its own, only Resume).
+    /// is on the tab (it has no Start of its own, only Resume), `by_itself` that Build by itself is on.
+    #[allow(clippy::too_many_arguments)]
     pub fn of(
         &self,
         state_dir: &StateDir,
@@ -88,6 +89,7 @@ impl Button<'_> {
         prs: &[Pr],
         head: bool,
         nested: bool,
+        by_itself: bool,
     ) -> Value {
         let Self { conn, key } = *self;
         if row["mine"] != true || read::done(row) {
@@ -103,8 +105,15 @@ impl Button<'_> {
         match step {
             Some("plan") if (Reopen { state_dir, key }).waits(conn) => Self::labeled("Start"),
             Some(_) if self.stopped(state_dir) => Self::labeled("Resume"),
+            Some("plan_ready") if !by_itself => {
+                json!({"label": "Build it", "act": "build", "primary": true})
+            }
             None if startable && !nested && self.nobody(!prs.is_empty()) => Self::labeled("Start"),
             _ => Value::Null,
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/button.rs"]
+mod tests;

@@ -15,6 +15,16 @@ impl PanelScenes {
         fixed
     }
 
+    /// The answer on a working day (`worlds/panel.json`): the watcher runs, a check ended 2 min ago, every minute.
+    pub fn working_day() -> Fixed {
+        Self::world(WORLD)
+    }
+
+    /// The answer while PR Watch is shut down (`worlds/panel-off.json`).
+    pub fn shut_down() -> Fixed {
+        Self::world(OFF)
+    }
+
     pub fn all() -> Vec<Scene> {
         vec![
             Scene::panel("Menu-bar panel › Shut down", || Self::world(WORLD))

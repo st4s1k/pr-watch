@@ -341,7 +341,7 @@ impl UpdateDialog {
     }
 
     /// The release's notes in a list that scrolls: each release's title, its lines and its parts.
-    fn notes(ui: &mut Ui, notes: &[Note]) {
+    pub(crate) fn notes(ui: &mut Ui, notes: &[Note]) {
         let t = theme::tokens(ui.ctx());
         ScrollArea::vertical()
             .max_height(theme::DIALOG_LIST)

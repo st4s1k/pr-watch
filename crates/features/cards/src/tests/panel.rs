@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 use super::Panel;
 
 fn now() -> i64 {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0"); // the same on every Mac, and in the windows' worlds
     clock::parse("2026-11-23T12:00:00Z").unwrap()
 }
 
@@ -329,7 +330,19 @@ fn working_day() -> Value {
         ],
     );
     answer["errors"] = json!({"open": 2, "worst": "warning"});
-    answer["update"] = json!({"behind": 1, "newVersion": "v1.261.17"});
+    answer["update"] = json!({"behind": 1, "newVersion": "v1.261.17", "version": "v1.261.16"});
+    answer["watcher"]["lastEnd"] = json!("2026-11-23T11:58:40Z");
+    answer["watcher"]["steps"] = json!({
+        "startedAt": "2026-11-23T11:58:02Z", "endedAt": "2026-11-23T11:58:40Z",
+        "steps": [
+            {"key": "github", "name": "Read GitHub", "state": "done", "seconds": 11.0, "summary": "9 repos, 19 PRs",
+                "atOnce": 4, "lines": [{"text": "billing: 1 PR · 9 s", "amber": false}]},
+            {"key": "cards", "name": "Write the cards", "state": "done", "seconds": 5.0, "summary": "19 cards", "atOnce": null, "lines": []},
+            {"key": "act", "name": "Act on each PR", "state": "done", "seconds": 12.0, "summary": "", "atOnce": null,
+                "lines": [{"text": "Auto-merge: reports #110 not merged: not mergeable", "amber": true}]},
+            {"key": "jira", "name": "Read Jira", "state": "done", "seconds": 6.0, "summary": "7 tickets", "atOnce": null, "lines": []},
+        ],
+    });
     answer
 }
 

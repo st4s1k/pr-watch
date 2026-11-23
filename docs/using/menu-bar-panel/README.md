@@ -92,5 +92,12 @@ The new panel has the power button (it asks first), the interval's presets and C
 with their first five PRs and the four switches. The rows are Open PR Watch, Logs, Errors, Sessions, Settings… and Quit. A
 click on a PR opens it on GitHub, and "+3 more" opens the pane.
 
+Closing the window hides it and the app goes on from the menu bar, with the icon and the panel. The panel's Open PR Watch
+and a click on the Dock icon show the window again, and Quit ends the app. The window's top bar has the same Power button
+(it asks first) and the check interval's choices (**Every**). The bell turns notifications on or off. The state beside
+**Check now** opens the check's steps, the version opens **What's new**, and the moon picks the theme. A note under the bar
+says when a pause from before has become Manual (**OK**, **Back to 5 min**), and a banner says when the config has a typo, the
+watcher runs from another copy (**Run it from here**) or GitHub cannot be reached.
+
 It does not have these yet. The buttons on a row's hover. Working hours and a typed interval in the
 picker. Errors inside the panel. The plain menu and the number on the dock.

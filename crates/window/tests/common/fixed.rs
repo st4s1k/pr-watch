@@ -25,6 +25,7 @@ use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::updateline::UpdateLine;
 use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
+use prw_window::whatsnew::WhatsNew;
 use std::collections::BTreeMap;
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
@@ -186,6 +187,8 @@ impl Fixed {
             PanelPress::Switch { id, on } => {
                 format!("POST /api/action {id}-{}", if *on { "on" } else { "off" })
             }
+            PanelPress::PauseNoteSeen => "POST /api/action pause-note-seen".into(),
+            PanelPress::TakeWatcher => "POST /api/action take-watcher".into(),
         }
     }
 }
@@ -251,6 +254,26 @@ impl Prw for Fixed {
     fn update_now(&self) -> Receiver<Result<String, String>> {
         self.log("POST /api/update");
         mpsc::channel().1
+    }
+
+    /// Looks for an update, and finds none.
+    fn update_check(&self) -> Receiver<Result<String, String>> {
+        self.log("POST /api/update/check");
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok("up to date".into()));
+        receive
+    }
+
+    /// The notes of the version asked for: one release with one part.
+    fn whats_new(&self, version: String) -> Receiver<Result<WhatsNew, String>> {
+        self.log("GET /api/whatsnew");
+        let (send, receive) = mpsc::channel();
+        let body = serde_json::json!({"ok": true, "more": false, "entries": [{
+            "title": format!("{version} · 2026-11-23"), "lines": [],
+            "parts": [{"title": "The window stays in the menu bar", "lines": ["Closing it hides it."]}],
+        }]});
+        let _ = send.send(WhatsNew::parse(&body.to_string()).map_err(|why| why.to_string()));
+        receive
     }
 
     /// The menu-bar panel, when the controls test gives the world one.

@@ -1,0 +1,84 @@
+// The notices under the top bar: the note a pause from before leaves (it is Manual now: OK, or Back to the old interval) and the
+// banner (a config with a typo, a watcher that runs from another copy, GitHub out of reach). `prw` words both (`PanelPauseNote`,
+// `PanelBanner`); this draws them and gives the press that was made.
+use crate::pane::Pane;
+use crate::panel::{BannerButton, PanelAnswer, PanelTone};
+use crate::panelstate::PanelGo;
+use eframe::egui::{Align, Frame, Layout, Margin, RichText, Ui};
+use prw_ui::theme;
+use prw_ui::widgets;
+
+/// The notices of one answer.
+pub struct Notices<'a> {
+    pub answer: &'a PanelAnswer,
+}
+
+impl Notices<'_> {
+    /// Whether there is a note or a banner to draw.
+    pub fn any(&self) -> bool {
+        self.answer.pause_note.is_some() || self.answer.banner.is_some()
+    }
+
+    /// Draws the notices; gives the press made.
+    pub fn ui(&self, ui: &mut Ui) -> Option<PanelGo> {
+        let t = theme::tokens(ui.ctx());
+        let mut go = None;
+        ui.spacing_mut().item_spacing.y = 0.0;
+        if let Some(note) = &self.answer.pause_note {
+            Self::strip(ui, t.raised, |ui| {
+                ui.label(RichText::new(&note.text).color(t.text));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button("OK").clicked() {
+                        go = Some(PanelGo::NoteSeen);
+                    }
+                    if let Some(back) = &note.back {
+                        if ui.button(&back.text).clicked() {
+                            go = Some(PanelGo::Back(back.seconds));
+                        }
+                    }
+                });
+            });
+        }
+        if let Some(banner) = &self.answer.banner {
+            let (fill, ink) = match banner.tone {
+                PanelTone::Amber => (t.raised, t.amber),
+                _ => (t.red_wash, t.red),
+            };
+            Self::strip(ui, fill, |ui| {
+                let said = ui.label(RichText::new(&banner.text).color(ink));
+                if !banner.detail.is_empty() {
+                    said.on_hover_text(&banner.detail);
+                    ui.label(RichText::new(&banner.detail).color(t.muted));
+                }
+                match banner.button {
+                    BannerButton::Settings => {
+                        if widgets::link(ui, "Open Settings", false).clicked() {
+                            go = Some(PanelGo::Pane(Pane::Settings));
+                        }
+                    }
+                    BannerButton::Take => {
+                        if widgets::link(ui, "Run it from here", false).clicked() {
+                            go = Some(PanelGo::Take);
+                        }
+                    }
+                    BannerButton::None => {}
+                }
+            });
+        }
+        go
+    }
+
+    /// One line over the panes, filled with `fill`.
+    fn strip(ui: &mut Ui, fill: eframe::egui::Color32, add: impl FnOnce(&mut Ui)) {
+        Frame::new()
+            .fill(fill)
+            .inner_margin(Margin::symmetric(
+                theme::DETAIL_PAD_X,
+                theme::SMALL_GAP as i8,
+            ))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal_wrapped(add);
+            });
+    }
+}

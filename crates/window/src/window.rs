@@ -1,5 +1,7 @@
 // The native window: its start, and the setup of its look.
 use crate::app::App;
+#[cfg(target_os = "macos")]
+use crate::dock::Dock;
 use crate::fonts::SystemFont;
 use crate::icon::AppIcon;
 #[cfg(target_os = "macos")]
@@ -42,7 +44,11 @@ impl Window {
                 Self::setup(&cc.egui_ctx);
                 let app = App::new(layout, prw);
                 #[cfg(target_os = "macos")]
-                let app = app.with_tray(Tray::new(Box::new(MacBar)));
+                let app = {
+                    // a click on the Dock icon shows the window again after its close hid it
+                    Dock::listen(app.dock_clicks(), cc.egui_ctx.clone());
+                    app.with_tray(Tray::new(Box::new(MacBar)))
+                };
                 Ok(Box::new(app))
             }),
         )

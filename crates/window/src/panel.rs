@@ -130,8 +130,95 @@ pub struct PanelUpdate {
     pub version: String,
 }
 
-/// The whole `GET /api/panel` answer.
+/// The press that sets the interval a pause from before had: "Back to 5 min".
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct PanelBack {
+    #[serde(deserialize_with = "null_default")]
+    pub seconds: i64,
+    #[serde(deserialize_with = "null_default")]
+    pub text: String,
+}
+
+/// The note under the top bar once a pause from before has become Manual.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct PanelPauseNote {
+    #[serde(deserialize_with = "null_default")]
+    pub text: String,
+    pub back: Option<PanelBack>,
+}
+
+/// The press a banner offers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BannerButton {
+    /// Open Settings.
+    Settings,
+    /// Run it from here: the watcher of another copy comes to this one.
+    Take,
+    #[default]
+    #[serde(other)]
+    None,
+}
+
+/// The one line under the top bar: a config with a typo, a watcher that runs from another copy, GitHub out of reach.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct PanelBanner {
+    #[serde(deserialize_with = "null_default")]
+    pub text: String,
+    #[serde(deserialize_with = "null_default")]
+    pub detail: String,
+    /// `red`, or `amber` for a trouble that goes by itself.
+    #[serde(deserialize_with = "null_default")]
+    pub tone: PanelTone,
+    #[serde(deserialize_with = "null_default")]
+    pub button: BannerButton,
+}
+
+/// A line of a check's step, amber when it needs a look.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct PanelLine {
+    #[serde(deserialize_with = "null_default")]
+    pub text: String,
+    #[serde(deserialize_with = "null_default")]
+    pub amber: bool,
+}
+
+/// One step of the check: Read GitHub, Write the cards, Act on each PR, Read Jira.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PanelStep {
+    #[serde(deserialize_with = "null_default")]
+    pub name: String,
+    /// `done`, `running`, `waiting`, `failed` or `skipped`.
+    #[serde(deserialize_with = "null_default")]
+    pub state: String,
+    #[serde(deserialize_with = "null_default")]
+    pub seconds: f64,
+    #[serde(deserialize_with = "null_default")]
+    pub summary: String,
+    pub at_once: Option<u32>,
+    #[serde(deserialize_with = "null_default")]
+    pub lines: Vec<PanelLine>,
+}
+
+/// The check the status chip opens: its head (title and times), its steps and its foot (when the next one is).
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct PanelCheck {
+    #[serde(deserialize_with = "null_default")]
+    pub head: Vec<String>,
+    #[serde(deserialize_with = "null_default")]
+    pub steps: Vec<PanelStep>,
+    #[serde(deserialize_with = "null_default")]
+    pub foot: String,
+}
+
+/// The whole `GET /api/panel` answer.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct PanelAnswer {
     #[serde(deserialize_with = "null_default")]
@@ -171,11 +258,27 @@ pub struct PanelAnswer {
     #[serde(deserialize_with = "null_default")]
     pub running: Vec<String>,
     pub update: Option<PanelUpdate>,
+    /// The version this copy runs, "v1.261.17": the top bar's button.
+    #[serde(deserialize_with = "null_default")]
+    pub version: String,
+    pub pause_note: Option<PanelPauseNote>,
+    pub banner: Option<PanelBanner>,
+    #[serde(deserialize_with = "null_default")]
+    pub check: PanelCheck,
 }
 
 impl PanelAnswer {
     pub fn parse(body: &str) -> Result<PanelAnswer, serde_json::Error> {
         serde_json::from_str(body)
+    }
+
+    /// "it" for the one review that runs, "them" for several.
+    pub fn them(&self) -> &'static str {
+        if self.running.len() == 1 {
+            "it"
+        } else {
+            "them"
+        }
     }
 
     /// The words of the interval in force: its preset's, else the seconds.
@@ -187,7 +290,8 @@ impl PanelAnswer {
     }
 }
 
-/// A press of the panel that `prw` answers: Power on, Shut down, a check interval or a switch. Check now is the window's own.
+/// A press of the panel that `prw` answers: Power on, Shut down, a check interval, a switch, or one of the notices under the top
+/// bar. Check now is the window's own.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PanelPress {
     PowerOn,
@@ -202,4 +306,8 @@ pub enum PanelPress {
         id: String,
         on: bool,
     },
+    /// The note of a pause from before is read: it goes (the page's `pause-note-seen`).
+    PauseNoteSeen,
+    /// The watcher of another copy comes to this one (the page's `take-watcher`).
+    TakeWatcher,
 }

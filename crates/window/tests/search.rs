@@ -10,8 +10,9 @@ use prw_window::keys::{DoubleShift, KeyTable, Keys};
 use prw_window::myprs::{Band, Card, MyPrs};
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
-use prw_window::search::{Findable, Found, FoundKind, Scope, TicketLine};
+use prw_window::search::{Findable, Found, FoundKind, Scope};
 use prw_window::settings::Section;
+use prw_window::tickets::{TicketGroup, TicketLine, TicketRow, Tickets, TicketsRead};
 use prw_window::welcome::Welcome;
 use prw_window::window::Window;
 use std::collections::BTreeMap;
@@ -37,19 +38,35 @@ fn cards() -> Vec<Card> {
     ]
 }
 
-fn ticket(key: &str, title: &str) -> TicketLine {
-    TicketLine {
+fn row(key: &str, title: &str, subtasks: Vec<TicketRow>) -> TicketRow {
+    TicketRow {
         key: key.into(),
         title: title.into(),
         url: format!("https://jira.example/browse/{key}"),
+        subtasks,
+        ..TicketRow::default()
+    }
+}
+
+/// What `/api/tickets` gives: a story with a subtask, and a ticket.
+fn tickets_answer() -> Tickets {
+    let story = row(
+        "API-31",
+        "Rotate the client keys",
+        vec![row("API-32", "Keep the old keys for one release", vec![])],
+    );
+    Tickets {
+        login: true,
+        groups: vec![TicketGroup {
+            rows: vec![story, row("WEB-7", "Redo the login page", vec![])],
+            ..TicketGroup::default()
+        }],
+        ..Tickets::default()
     }
 }
 
 fn tickets() -> Vec<TicketLine> {
-    vec![
-        ticket("API-31", "Rotate the client keys"),
-        ticket("WEB-7", "Redo the login page"),
-    ]
+    tickets_answer().lines()
 }
 
 /// What the popup finds for `query`: each group by kind, with its finds' names.
@@ -328,7 +345,7 @@ fn the_tickets_answer_reads_as_its_lines() {
             {"key": "WEB-1", "title": "Another", "url": "https://j/browse/WEB-1"}]},
         {"id": "s2", "rows": [
             {"key": "API-2", "title": "A subtask again", "url": "https://j/browse/API-2"}]}]}"#;
-    let lines = TicketLine::parse(body).unwrap();
+    let lines = Tickets::parse(body).unwrap().lines();
     let keys: Vec<&str> = lines.iter().map(|line| line.key.as_str()).collect();
     assert_eq!(
         keys,
@@ -344,17 +361,21 @@ fn the_tickets_answer_reads_as_its_lines() {
 fn a_signed_out_tickets_answer_gives_no_line() {
     let body =
         r#"{"login": false, "groups": [{"rows": [{"key": "API-1", "title": "A", "url": "u"}]}]}"#;
-    assert!(TicketLine::parse(body).unwrap().is_empty());
-    assert!(TicketLine::parse("<html>").is_err());
+    assert!(Tickets::parse(body).unwrap().lines().is_empty());
+    assert!(Tickets::parse("<html>").is_err());
 }
 
 #[test]
 fn a_failed_tickets_answer_is_an_error_with_its_why() {
     let body = r#"{"ok": false, "message": "database is locked"}"#;
-    let why = TicketLine::parse(body).unwrap_err().to_string();
+    let why = Tickets::parse(body).unwrap_err().to_string();
     assert!(why.contains("database is locked"), "the why is kept: {why}");
     let kept = r#"{"ok": true, "login": true, "groups": [{"rows": [{"key": "API-1"}]}]}"#;
-    assert_eq!(TicketLine::parse(kept).unwrap().len(), 1, "ok: true reads");
+    assert_eq!(
+        Tickets::parse(kept).unwrap().lines().len(),
+        1,
+        "ok: true reads"
+    );
 }
 
 fn answered<T>(answer: T) -> Receiver<T> {
@@ -390,11 +411,11 @@ impl Prw for Searching {
         }))
     }
 
-    fn tickets(&self) -> Receiver<Result<Vec<TicketLine>, String>> {
+    fn tickets(&self, _read: TicketsRead) -> Receiver<Result<Tickets, String>> {
         self.ticket_reads.fetch_add(1, Ordering::SeqCst);
         answered(match self.tickets_fail {
             Some(why) => Err(why.into()),
-            None => Ok(tickets()),
+            None => Ok(tickets_answer()),
         })
     }
 
@@ -612,30 +633,29 @@ fn the_arrows_move_the_pick_and_a_click_gives_it() {
 }
 
 #[test]
-fn enter_on_a_ticket_opens_its_page() {
+fn a_ticket_picked_shows_its_row_in_my_tickets() {
     let mut world = window("ticket.json", true);
     world.open_popup();
-    world.type_in_the_field("API-31");
-    world.harness.event(Event::Key {
-        key: Key::Enter,
-        physical_key: Some(Key::Enter),
-        pressed: true,
-        repeat: false,
-        modifiers: Modifiers::NONE,
-    });
-    world.harness.step();
-    let opened: Vec<String> = world
+    world.type_in_the_field("API-32");
+    world.press(Key::Enter);
+    let app = world.harness.state();
+    assert!(
+        app.tree.tiles.find_pane(&Pane::Tickets).is_some(),
+        "the My tickets pane is shown"
+    );
+    assert_eq!(app.state.tickets.picked.as_deref(), Some("API-32"));
+    assert!(
+        app.state.tickets.opened.contains("API-31"),
+        "a subtask is shown in its story, which opens"
+    );
+    let opened_a_page = world
         .harness
         .output()
         .platform_output
         .commands
         .iter()
-        .filter_map(|command| match command {
-            egui::OutputCommand::OpenUrl(open) => Some(open.url.clone()),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(opened, ["https://jira.example/browse/API-31"]);
+        .any(|command| matches!(command, egui::OutputCommand::OpenUrl(_)));
+    assert!(!opened_a_page, "Jira is not opened: the row is shown here");
 }
 
 #[test]

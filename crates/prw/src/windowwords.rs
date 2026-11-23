@@ -12,7 +12,7 @@ use prw_window::addrepo::SeenRepo;
 use prw_window::icon::AppIcon;
 use prw_window::myprs::MyPrs;
 use prw_window::prw::{CardAction, Prw};
-use prw_window::search::TicketLine;
+use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::welcome::Welcome;
 use prw_window::window::Window;
 use serde_json::json;
@@ -267,16 +267,24 @@ impl Prw for Served {
         )
     }
 
-    /// Reads `GET /api/tickets` from the running `prw serve` on its own thread: your tickets, or why not.
-    fn tickets(&self) -> Receiver<Result<Vec<TicketLine>, String>> {
-        self.on_thread(
-            |state_dir| match prw_serve::Serve::of(state_dir).get("/api/tickets") {
-                Ok((200, body)) => TicketLine::parse(&body)
+    /// Reads your tickets from the running `prw serve` on its own thread, or why not: the kept list is `GET /api/tickets`,
+    /// and Jira first is `POST /api/tickets/read` (with `{"now": true}` for the round arrow). The posts answer with the
+    /// tab's own JSON and no `ok`, so they are not `Self::post`.
+    fn tickets(&self, read: TicketsRead) -> Receiver<Result<Tickets, String>> {
+        self.on_thread(move |state_dir| {
+            let serve = prw_serve::Serve::of(state_dir);
+            let answer = match read {
+                TicketsRead::Kept => serve.get("/api/tickets"),
+                TicketsRead::Opened => serve.post("/api/tickets/read", "{}"),
+                TicketsRead::Now => serve.post("/api/tickets/read", r#"{"now": true}"#),
+            };
+            match answer {
+                Ok((200, body)) => Tickets::parse(&body)
                     .map_err(|err| format!("could not read the tickets answer: {err}")),
                 Ok((status, body)) => Err(Self::why(status, &body)),
                 Err(failure) => Err(failure.line),
-            },
-        )
+            }
+        })
     }
 }
 

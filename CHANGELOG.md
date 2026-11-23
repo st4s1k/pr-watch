@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The new window shows My tickets
+
+- **Added** The new window has a **My tickets** pane, opened with **View › Show My tickets**. It shows your Jira tickets sprint by sprint, with a fold for each status. A story shows its subtasks when you click it. The pane shows only while Jira is signed in.
+- **Added** The header says when the list was read, and in amber when Jira did not answer. **Refresh My tickets** reads Jira now. A failed read keeps the last rows and says why.
+- **Changed** A ticket found in the search popup now shows its row in **My tickets**, not its page in Jira.
+- **Changed** The sidebar's My tickets view lists your real tickets. The window reads `GET /api/tickets`, and `POST /api/tickets/read` to read Jira.
+
 ### PR Watch no longer ships the ticket board
 
 - **Changed** Settings › Claude Code has no **Ticket board** row, and `prw install` refuses `--ticket-board` and `--no-ticket-board`.

@@ -23,9 +23,7 @@ impl Sidebar<'_> {
                 match self.state.sidebar {
                     SidebarView::Repos => self.repos(ui),
                     SidebarView::MyPrs => self.my_prs_lines(ui),
-                    SidebarView::MyTickets if self.state.jira_signed_in => {
-                        Self::lines(ui, &data::MY_TICKETS)
-                    }
+                    SidebarView::MyTickets if self.state.jira_signed_in => self.ticket_lines(ui),
                     SidebarView::MyTickets => self.repos(ui),
                     SidebarView::Activity => Self::lines(ui, &data::LOGS[..4]),
                     SidebarView::Errors => Self::lines(ui, &data::ERRORS),
@@ -134,6 +132,20 @@ impl Sidebar<'_> {
                 ui.add(widgets::selectable(*text));
             });
         }
+    }
+
+    /// "KEY title" for each ticket of the last read of My tickets.
+    fn ticket_lines(&self, ui: &mut Ui) {
+        let Some(answer) = &self.state.tickets.answer else {
+            return;
+        };
+        let lines: Vec<String> = answer
+            .lines()
+            .into_iter()
+            .map(|line| format!("{} {}", line.key, line.title))
+            .collect();
+        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+        Self::lines(ui, &lines);
     }
 
     fn my_prs_lines(&self, ui: &mut Ui) {

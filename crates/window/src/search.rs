@@ -2,102 +2,17 @@
 // the Settings sections, the PRs of the last My PRs read and your tickets (only while Jira is signed in). Enter, or a click,
 // gives the pick to the window, which opens it. The popup reads the tickets once when it opens; the window checks nothing.
 use crate::keys::{Act, KeyTable};
-use crate::myprs::{null_default, Card};
+use crate::myprs::Card;
 use crate::pane::Pane;
 use crate::prw::Prw;
 use crate::settings::{Section, Settings};
+use crate::tickets::{TicketLine, Tickets, TicketsRead};
 use eframe::egui::{
     self, Align2, Id, Key, Modal, Modifiers, Pos2, Response, RichText, ScrollArea, Sense, TextEdit,
     Ui, Vec2, WidgetInfo,
 };
 use prw_ui::{theme, widgets};
-use serde::Deserialize;
 use std::sync::mpsc::{Receiver, TryRecvError};
-
-/// A ticket of `GET /api/tickets`: its key, title and address in Jira.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
-pub struct TicketLine {
-    #[serde(deserialize_with = "null_default")]
-    pub key: String,
-    #[serde(deserialize_with = "null_default")]
-    pub title: String,
-    #[serde(deserialize_with = "null_default")]
-    pub url: String,
-}
-
-/// A row of a group on the wire: a ticket or a story, with the subtasks under it.
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct TicketRow {
-    #[serde(flatten)]
-    line: TicketLine,
-    #[serde(deserialize_with = "null_default")]
-    subtasks: Vec<TicketRow>,
-}
-
-/// Why `GET /api/tickets` gave no tickets.
-#[derive(Debug, thiserror::Error)]
-pub enum TicketsError {
-    /// The body is not the answer's JSON.
-    #[error("{0}")]
-    Unreadable(#[from] serde_json::Error),
-    /// `prw serve` could not read its tickets: `{"ok": false, "message": ...}`.
-    #[error("{0}")]
-    Failed(String),
-}
-
-/// The parts of `GET /api/tickets` the popup reads. `ok` is only there when the read failed.
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct TicketsAnswer {
-    ok: Option<bool>,
-    #[serde(deserialize_with = "null_default")]
-    message: String,
-    #[serde(deserialize_with = "null_default")]
-    login: bool,
-    #[serde(deserialize_with = "null_default")]
-    groups: Vec<TicketGroup>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct TicketGroup {
-    #[serde(deserialize_with = "null_default")]
-    rows: Vec<TicketRow>,
-}
-
-impl TicketLine {
-    /// The tickets of `/api/tickets`' answer: each row and each subtask under it, each key once, in the answer's order.
-    /// None while Jira is signed out. A failed read (`ok` false) is an error with its message, never "signed out".
-    pub fn parse(body: &str) -> Result<Vec<TicketLine>, TicketsError> {
-        let answer: TicketsAnswer = serde_json::from_str(body)?;
-        if answer.ok == Some(false) {
-            let why = match answer.message.as_str() {
-                "" => "the tickets could not be read",
-                why => why,
-            };
-            return Err(TicketsError::Failed(why.into()));
-        }
-        let mut lines: Vec<TicketLine> = Vec::new();
-        if answer.login {
-            let rows = answer.groups.into_iter().flat_map(|group| group.rows);
-            for row in rows {
-                Self::collect(row, &mut lines);
-            }
-        }
-        Ok(lines)
-    }
-
-    fn collect(row: TicketRow, lines: &mut Vec<TicketLine>) {
-        if !row.line.key.is_empty() && lines.iter().all(|seen| seen.key != row.line.key) {
-            lines.push(row.line);
-        }
-        for subtask in row.subtasks {
-            Self::collect(subtask, lines);
-        }
-    }
-}
 
 /// What kind a find is: the groups of the list, in this order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,7 +55,7 @@ pub enum Found {
         title: String,
         repo: String,
     },
-    /// Opens the ticket's page in Jira.
+    /// Shows the ticket's row in My tickets.
     Ticket(TicketLine),
 }
 
@@ -287,13 +202,13 @@ pub struct Sources<'a> {
     pub jira_signed_in: bool,
 }
 
-type TicketsRead = Result<Vec<TicketLine>, String>;
+type TicketsAnswer = Result<Tickets, String>;
 
 /// Where the read of the tickets stands.
 enum Reading {
     /// Not asked: it is asked in the first frame that Jira is signed in and the scope holds tickets.
     Wanted,
-    Waiting(Receiver<TicketsRead>),
+    Waiting(Receiver<TicketsAnswer>),
     Done,
     Failed(String),
 }
@@ -391,14 +306,14 @@ impl Search {
     fn poll(&mut self, prw: &dyn Prw, jira_signed_in: bool) {
         let wanted = jira_signed_in && self.scope.holds(FoundKind::Tickets);
         if wanted && matches!(self.tickets, Reading::Wanted) {
-            self.tickets = Reading::Waiting(prw.tickets());
+            self.tickets = Reading::Waiting(prw.tickets(TicketsRead::Kept));
         }
         let Reading::Waiting(answer) = &self.tickets else {
             return;
         };
         match answer.try_recv() {
-            Ok(Ok(lines)) => {
-                self.lines = lines;
+            Ok(Ok(tickets)) => {
+                self.lines = tickets.lines();
                 self.tickets = Reading::Done;
             }
             Ok(Err(why)) => self.tickets = Reading::Failed(why),

@@ -8,7 +8,8 @@ use std::thread::JoinHandle;
 struct Answering {
     state_dir: StateDir,
     folder: PathBuf,
-    handle: JoinHandle<()>,
+    /// The thread that answers; it gives back the request it was sent.
+    handle: JoinHandle<String>,
 }
 
 impl Answering {
@@ -32,13 +33,13 @@ impl Answering {
             // Running::find connects once to check the port, then request connects to send the call.
             let _ = listener.accept().unwrap();
             let (mut stream, _) = listener.accept().unwrap();
-            let mut buf = [0u8; 512];
-            let _ = stream.read(&mut buf);
+            let request = Self::read_request(&mut stream);
             let reply = format!(
                 "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
                 body.len()
             );
             stream.write_all(reply.as_bytes()).unwrap();
+            request
         });
         Answering {
             state_dir,
@@ -47,10 +48,39 @@ impl Answering {
         }
     }
 
-    /// Waits for the socket's thread, then removes the folder.
-    fn finish(self) {
-        self.handle.join().unwrap();
+    /// The request as it came: its head, then its body, read to the length the head names.
+    fn read_request(stream: &mut std::net::TcpStream) -> String {
+        let mut request = Vec::new();
+        let mut buf = [0u8; 512];
+        loop {
+            let read = stream.read(&mut buf).unwrap();
+            request.extend_from_slice(&buf[..read]);
+            let text = String::from_utf8_lossy(&request).to_string();
+            let Some((head, body)) = text.split_once("\r\n\r\n") else {
+                if read == 0 {
+                    return text;
+                }
+                continue;
+            };
+            let length = head
+                .lines()
+                .find_map(|line| {
+                    let line = line.to_lowercase();
+                    line.strip_prefix("content-length:")
+                        .and_then(|value| value.trim().parse::<usize>().ok())
+                })
+                .unwrap_or(0);
+            if read == 0 || body.len() >= length {
+                return text;
+            }
+        }
+    }
+
+    /// Waits for the socket's thread, removes the folder, and gives the request the window sent.
+    fn finish(self) -> String {
+        let request = self.handle.join().unwrap();
         std::fs::remove_dir_all(&self.folder).unwrap();
+        request
     }
 }
 
@@ -203,15 +233,43 @@ fn an_answer_of_tickets_reads_as_its_lines() {
         "200 OK",
         r#"{"login":true,"groups":[{"rows":[{"key":"API-1","title":"A story","url":"https://j/browse/API-1","subtasks":[{"key":"API-2","title":"A subtask","url":"https://j/browse/API-2"}]}]}]}"#,
     );
-    let lines = Served(serving.state_dir.clone())
-        .tickets()
+    let tickets = Served(serving.state_dir.clone())
+        .tickets(TicketsRead::Kept)
         .recv()
         .unwrap()
         .unwrap();
-    serving.finish();
+    let request = serving.finish();
+    assert!(request.starts_with("GET /api/tickets?"), "{request}");
+    let lines = tickets.lines();
     let keys: Vec<&str> = lines.iter().map(|line| line.key.as_str()).collect();
     assert_eq!(keys, ["API-1", "API-2"], "a story and its subtask");
     assert_eq!(lines[1].url, "https://j/browse/API-2");
+}
+
+#[test]
+fn opening_the_tab_and_the_round_arrow_post_their_own_reads() {
+    let answer = r#"{"login":true,"groups":[]}"#;
+    for (read, body) in [
+        (TicketsRead::Opened, "{}"),
+        (TicketsRead::Now, r#"{"now": true}"#),
+    ] {
+        let serving = Answering::new("tickets-read", "200 OK", answer);
+        let tickets = Served(serving.state_dir.clone())
+            .tickets(read)
+            .recv()
+            .unwrap()
+            .unwrap();
+        let request = serving.finish();
+        assert!(
+            tickets.login,
+            "{read:?}: the tab's answer reads without an ok"
+        );
+        assert!(
+            request.starts_with("POST /api/tickets/read?"),
+            "{read:?}: {request}"
+        );
+        assert!(request.ends_with(body), "{read:?}: {request}");
+    }
 }
 
 #[test]
@@ -222,7 +280,7 @@ fn a_failed_answer_of_tickets_says_why() {
         r#"{"ok":false,"message":"database is locked"}"#,
     );
     let why = Served(serving.state_dir.clone())
-        .tickets()
+        .tickets(TicketsRead::Kept)
         .recv()
         .unwrap()
         .unwrap_err();

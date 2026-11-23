@@ -12,8 +12,10 @@ use crate::rulesection::RulesSection;
 use crate::settings::{SettingsAsk, SettingsState};
 use crate::statusessection::StatusesSection;
 use crate::tools::{ToolAsk, ToolKey};
-use eframe::egui::{RichText, Ui};
+use eframe::egui::{Label, RichText, Sense, Ui};
+use egui_extras::Column;
 use prw_ui::controls::{self, Barred};
+use prw_ui::tables::TableParts;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
 
@@ -91,13 +93,9 @@ impl FieldsSection<'_> {
         if tools {
             let label = name(ui);
             ui.add_space(theme::ROW_GAP);
-            // the plain keys of the setting (the Jira moves' statuses and hows) in a row, its tools under them
+            // the plain keys of the setting (the Jira moves' statuses and hows) in a table, its tools under them
             if setting.parts.iter().any(|part| !part.kind.is_tool()) {
-                ui.horizontal_wrapped(|ui| {
-                    for part in setting.parts.iter().filter(|part| !part.kind.is_tool()) {
-                        self.part(ui, setting, part, label.id, asks);
-                    }
-                });
+                self.table(ui, setting, label.id, asks);
                 for part in setting.parts.iter().filter(|part| !part.kind.is_tool()) {
                     self.settings.status(ui, &part.key);
                 }
@@ -135,7 +133,75 @@ impl FieldsSection<'_> {
         ui.label(RichText::new(&setting.help).color(t.muted));
     }
 
-    /// One part's control; a change asks to save its key. A part hung on a switch that is off is greyed.
+    /// The plain keys of a setting as a table: a part's label "Start · status" says its row (the step) and its column
+    /// (what of the step), both in the order `prw` gives them.
+    fn table(
+        &mut self,
+        ui: &mut Ui,
+        setting: &FieldSetting,
+        name: eframe::egui::Id,
+        asks: &mut Vec<SettingsAsk>,
+    ) {
+        let t = theme::tokens(ui.ctx());
+        let cells: Vec<(&str, &str, &FieldPart)> = setting
+            .parts
+            .iter()
+            .filter(|part| !part.kind.is_tool())
+            .map(|part| {
+                let (step, what) = part.label.split_once(" · ").unwrap_or(("", &part.label));
+                (step, what, part)
+            })
+            .collect();
+        let (mut steps, mut whats) = (Vec::<&str>::new(), Vec::<&str>::new());
+        for (step, what, _) in &cells {
+            if !steps.contains(step) {
+                steps.push(step);
+            }
+            if !whats.contains(what) {
+                whats.push(what);
+            }
+        }
+        TableParts::inset(ui, |ui| {
+            let mut table = TableParts::builder(ui, &format!("{} keys", setting.name))
+                .sense(Sense::hover())
+                // the step names give way (cut, whole on hover) before a picker runs past the pane's edge
+                .column(Column::remainder().at_least(56.0).at_most(160.0).clip(true));
+            for _ in &whats {
+                table = table.column(Column::auto());
+            }
+            table
+                .header(TableParts::HEAD_HIGH, |mut header| {
+                    header.col(|ui| TableParts::head_cell(ui));
+                    for what in &whats {
+                        header.col(|ui| {
+                            TableParts::head_cell(ui);
+                            ui.label(RichText::new(capital(what)).color(t.muted));
+                        });
+                    }
+                })
+                .body(|mut body| {
+                    for step in &steps {
+                        body.row(TableParts::ROW_HIGH, |mut row| {
+                            row.col(|ui| {
+                                ui.add(Label::new(RichText::new(*step).color(t.muted)).truncate());
+                            });
+                            for what in &whats {
+                                row.col(|ui| {
+                                    if let Some((_, _, part)) =
+                                        cells.iter().find(|c| c.0 == *step && c.1 == *what)
+                                    {
+                                        self.control(ui, setting, part, name, asks);
+                                    }
+                                });
+                            }
+                        });
+                    }
+                });
+        });
+    }
+
+    /// One part's control, with its label before it when its setting has several; a change asks to save its key.
+    /// A part hung on a switch that is off is greyed.
     fn part(
         &mut self,
         ui: &mut Ui,
@@ -145,12 +211,29 @@ impl FieldsSection<'_> {
         asks: &mut Vec<SettingsAsk>,
     ) {
         let t = theme::tokens(ui.ctx());
-        let several = setting.parts.len() > 1;
-        let (label, access) = if several && !part.label.is_empty() {
+        if setting.parts.len() > 1 && !part.label.is_empty() {
             let label = ui.label(RichText::new(&part.label).color(t.muted));
-            (label.id, format!("{}, {}", setting.name, part.label))
+            self.control(ui, setting, part, label.id, asks);
         } else {
-            (name, setting.name.clone())
+            self.control(ui, setting, part, name, asks);
+        }
+    }
+
+    /// One part's control and its unit, named by its setting and label, and by `label` for a screen reader.
+    fn control(
+        &mut self,
+        ui: &mut Ui,
+        setting: &FieldSetting,
+        part: &FieldPart,
+        label: eframe::egui::Id,
+        asks: &mut Vec<SettingsAsk>,
+    ) {
+        let t = theme::tokens(ui.ctx());
+        let several = setting.parts.len() > 1;
+        let access = if several && !part.label.is_empty() {
+            format!("{}, {}", setting.name, part.label)
+        } else {
+            setting.name.clone()
         };
         let shown = self
             .settings
@@ -313,4 +396,12 @@ impl FieldsSection<'_> {
         }
         asks.extend(tool.into_iter().map(SettingsAsk::Tool));
     }
+}
+
+/// A column's name with its first letter capital: "status" heads Status.
+fn capital(words: &str) -> String {
+    let mut chars = words.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
 }

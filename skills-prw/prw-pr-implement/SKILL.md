@@ -225,7 +225,7 @@ too; once your PR is open it ends it as well.
    `prw pr-edit <repo#number> --base <new base>`; PR Watch makes the edit and pushes the fix. After the PR below merged you never set the
    base: Auto-rebase does, and a base change is refused then ("Who you work with").
    Then steps 2 to 4 for each criterion in turn, in the plan's order.
-2. **Test first.** Write the criterion's test by the `tests` skill (`../prw-tests/SKILL.md`, beside this skill's folder)
+2. **Test first.** Write the criterion's test by the `tests` skill
    and run it alone on your base: red for the criterion's reason. Only then set its status to `test written`.
    A test that cannot fail first (a config change, a race that does not show on demand) gets the line
    `  Cannot fail first: <why>` under its `Test:` line in `plan.md`; say it in the PR's description too.
@@ -242,7 +242,7 @@ too; once your PR is open it ends it as well.
    To wait for another session's build, run `prw wait-build` in the background. Never write a `while pgrep` loop or a
    background `sleep`.
    Why: the maintainer, 2026-10-19, after a session waited 40 min for no build.
-5. **Test.** `prw step $KEY test`. Load `prw-verify-changes` (`../prw-verify-changes/SKILL.md`) first, and your user's
+5. **Test.** `prw step $KEY test`. Load `prw-verify-changes` first, and your user's
    `verify-changes` when it exists, its rules on top. The test command PR Watch's first prompt names; none named, the one the repo's CI
    workflow runs (`.github/workflows/`). They pass before the PR. Some cannot run here, for want of a config not in
    git, a database or a cache. Then add the line `Tests not run here: <why>` to `plan.md`, and say it in the PR.
@@ -437,7 +437,7 @@ Nothing else is written anywhere.
   `prw pr-staged` only after the tests passed; it stops with "Stop:" when the ticket is no longer yours.
 - **You never run `git switch`, `git commit` or `git push`:** the guard refuses them. PR Watch branches, commits and
   pushes on your staged word.
-- **A test or build that fails and you do not know why:** the `diagnose` skill (`../prw-diagnose/SKILL.md`), before a
+- **A test or build that fails and you do not know why:** the `diagnose` skill, before a
   fix.
 - **The reference repos' folders hold your user's own branch and edits.** Read them only through `prw read refs`, never with
   Read, Grep or cat.

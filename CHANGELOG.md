@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A fix session reads the verify-changes skill on the first try
+
+- **Fixed** A fix, check or build session no longer has a read refused when it loads the verify-changes, tests or diagnose skill. Their skills named a file that is not in the session's folder; they now name the skill, which the session loads by name.
+
 ### Fixed a moved ticket's session keeping the old repo's name
 
 - **Fixed** After `prw repo <KEY> <repo>` or a yes to "Move to <repo>?", the ticket's session is named for the new repo,

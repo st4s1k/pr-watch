@@ -818,3 +818,24 @@ fn the_implement_skill_writes_the_words_the_empty_note_check_reads() {
         );
     }
 }
+
+/// A session-only skill is seen in the plugin folder beside the other session-only skills, so a `../<skill>/` link
+/// in it names a file there only when that skill is session-only too (else a read is refused as outside the folders).
+#[test]
+fn a_session_only_skill_links_only_to_session_only_skills() {
+    let session_only = prw_core::paths::SESSION_ONLY;
+    let tree = skills();
+    for name in session_only {
+        for file in files(&tree.join(name)) {
+            let text = fs::read_to_string(&file).unwrap_or_default();
+            for link in text.split("../").skip(1) {
+                let target = link.split('/').next().unwrap_or_default();
+                assert!(
+                    session_only.contains(&target),
+                    "{} links to ../{target}/, which is not session-only",
+                    file.display()
+                );
+            }
+        }
+    }
+}

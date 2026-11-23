@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The new window shows a waiting update beside its buttons
+
+- **Added** `GET /api/update/line` says what the window shows of a found release: with auto-update on, a green download icon and *"v1.261.17 available"* with the reason it waits in grey (*"· this copy has local changes"*), with auto-update off the Update button. A release that installs by itself shows nothing. The reasons are the update's own: a try that waits, local changes, a diverged copy and a try that failed.
+- **Added** A click opens the dialog *"Update available"* with the new release's notes, each reason it is not installed and **Update now**, which presses `POST /api/update`. The window does not wait for the restart after a swap.
+
 ### A fold in the new window no longer bounces
 
 - **Fixed** A fold, group or band you press in the new window stays as you left it, through every read and after a

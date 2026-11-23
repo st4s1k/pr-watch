@@ -1,7 +1,7 @@
 //! The update's addresses: POST /api/update/check (a look now), POST /api/update (install the newest release; when the
 //! app swapped, this prw serve ends a second after the answer and a new one starts from the new app on the same port) and GET
-//! /api/whatsnew. The loop that looks on its interval and tries the automatic update runs here too (`follow`); a swap it makes
-//! restarts serve the same way.
+//! /api/whatsnew, and GET /api/update/line (what the window shows of a found release). The loop that looks on its interval
+//! and tries the automatic update runs here too (`follow`); a swap it makes restarts serve the same way.
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -28,6 +28,7 @@ impl UpdatePress {
         Router::new()
             .route("/api/update/check", post(Self::check))
             .route("/api/update", post(Self::apply))
+            .route("/api/update/line", get(Self::line))
             .route("/api/whatsnew", get(Self::whatsnew))
     }
 
@@ -46,6 +47,15 @@ impl UpdatePress {
             StatusCode::INTERNAL_SERVER_ERROR
         };
         (code, Json(answer)).into_response()
+    }
+
+    /// The window's update line: the Update button, or why a found release waits, with the dialog's notes.
+    async fn line(State(app): State<App>) -> Json<Value> {
+        let dir = app.shared.state_dir.clone();
+        Json(
+            Self::work(move || prw_updates::Line(&prw_updates::Look::of(&dir).status()).answer())
+                .await,
+        )
     }
 
     async fn apply(State(app): State<App>) -> Response {

@@ -19,6 +19,7 @@ use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, SessionsAnswer};
 use prw_window::tickets::{Tickets, TicketsRead};
+use prw_window::updateline::UpdateLine;
 use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
 use prw_window::window::Window;
@@ -36,6 +37,7 @@ pub const REVIEWS_CARDS_WORLD: &str = include_str!("../worlds/reviews-cards.json
 pub const REVIEWS_GO_WORLD: &str = include_str!("../worlds/reviews-go.json");
 pub const QUEUE_WORLD: &str = include_str!("../worlds/queue.json");
 pub const USAGE_WORLD: &str = include_str!("../worlds/usage.json");
+pub const UPDATE_WORLD: &str = include_str!("../worlds/update-line.json");
 pub const SCREEN_WORLD: &str = include_str!("../worlds/session-screen.json");
 pub const ENDED_SCREEN_WORLD: &str = include_str!("../worlds/session-screen-ended.json");
 
@@ -114,6 +116,11 @@ pub fn usage_world() -> UsageAnswer {
     UsageAnswer::parse(USAGE_WORLD).expect("valid usage world fixture")
 }
 
+/// The update line of a release that waits: auto-update on, a PR check still running, and two releases of notes.
+pub fn update_world() -> UpdateLine {
+    UpdateLine::parse(UPDATE_WORLD).expect("valid update line world fixture")
+}
+
 pub fn screen_world() -> Screen {
     Screen::parse(SCREEN_WORLD).expect("valid session screen world fixture")
 }
@@ -154,6 +161,10 @@ pub struct Seen {
     pub review_now: Vec<(String, u32)>,
     /// The way to answer each Review now that was held (`holding_review_now`), in the order they came.
     pub held_now: Vec<Sender<Answer<Pressed>>>,
+    /// How many times the update line was read.
+    pub update_reads: usize,
+    /// How many times Update now was pressed.
+    pub updates: usize,
 }
 
 /// The answers one kind of read is given: each read gets the next, the last again when they run out.
@@ -189,6 +200,8 @@ pub struct Watching {
     usage: Mutex<Queue<UsageAnswer>>,
     settings: Mutex<Queue<String>>,
     review_now: Mutex<Queue<Pressed>>,
+    update: Mutex<Queue<UpdateLine>>,
+    update_now: Mutex<Queue<String>>,
     open_errors: usize,
     /// Whether a press waits for its answer (`Seen::held`) instead of being answered at once.
     holding: bool,
@@ -214,6 +227,11 @@ impl Watching {
             usage: Mutex::new(Queue::new(vec![], Ok(usage_world()))),
             settings: Mutex::new(Queue::new(vec![], Ok("Saved.".into()))),
             review_now: Mutex::new(Queue::new(vec![], Ok(Pressed::default()))),
+            update: Mutex::new(Queue::new(vec![], Ok(UpdateLine::default()))),
+            update_now: Mutex::new(Queue::new(
+                vec![],
+                Ok("updated v1.261.16 -> v1.261.17".into()),
+            )),
             open_errors: 2,
             holding: false,
             holding_now: false,
@@ -282,6 +300,18 @@ impl Watching {
     /// The answers of Review now, one for each press.
     pub fn review_now_answers(self, answers: Vec<Answer<Pressed>>) -> Self {
         *self.review_now.lock().unwrap() = Queue::new(answers, Ok(Pressed::default()));
+        self
+    }
+
+    /// The answers of the update line, one for each read.
+    pub fn update_answers(self, answers: Vec<Answer<UpdateLine>>) -> Self {
+        *self.update.lock().unwrap() = Queue::new(answers, Ok(UpdateLine::default()));
+        self
+    }
+
+    /// The answers of Update now, one for each press.
+    pub fn update_now_answers(self, answers: Vec<Answer<String>>) -> Self {
+        *self.update_now.lock().unwrap() = Queue::new(answers, Ok("updated".into()));
         self
     }
 
@@ -363,6 +393,18 @@ impl Prw for Watching {
     fn queue(&self) -> Receiver<Answer<QueueAnswer>> {
         self.seen.lock().unwrap().queue += 1;
         let answer = self.queue.lock().unwrap().take();
+        Self::answered(answer)
+    }
+
+    fn update_line(&self) -> Receiver<Answer<UpdateLine>> {
+        self.seen.lock().unwrap().update_reads += 1;
+        let answer = self.update.lock().unwrap().take();
+        Self::answered(answer)
+    }
+
+    fn update_now(&self) -> Receiver<Answer<String>> {
+        self.seen.lock().unwrap().updates += 1;
+        let answer = self.update_now.lock().unwrap().take();
         Self::answered(answer)
     }
 

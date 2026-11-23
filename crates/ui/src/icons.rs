@@ -36,6 +36,7 @@ pub enum Icon {
     Pause,
     /// Two arrows pointing apart: Lucide's maximize-2, the ticket's Expand.
     Expand,
+    Download,
 }
 
 impl Icon {
@@ -84,6 +85,9 @@ impl Icon {
             ),
             Icon::Pause => svg!(
                 r#"<rect x="4" y="3" width="3" height="10" rx="1" fill="white" stroke="none"/><rect x="9" y="3" width="3" height="10" rx="1" fill="white" stroke="none"/>"#
+            ),
+            Icon::Download => svg!(
+                r#"<path d="M8 2.5v7.5"/><path d="M4.8 7.2L8 10.4l3.2-3.2"/><path d="M3 13h10"/>"#
             ),
         }
     }

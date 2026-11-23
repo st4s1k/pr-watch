@@ -32,6 +32,7 @@ use crate::stagesdialog::StagesDialog;
 use crate::startask::StartAsk;
 use crate::state::{SidebarView, State};
 use crate::tickets::TicketsRead;
+use crate::updateline::UpdateDialog;
 use crate::usagepane::UsageGo;
 use crate::welcome::{Go, Shown};
 use eframe::egui::{self, Context, Frame, Ui};
@@ -104,6 +105,7 @@ impl App {
         self.poll_reviews(now);
         self.poll_queue();
         self.poll_usage();
+        self.state.update.poll(&*self.prw);
         self.poll_review_now();
         match self.state.welcome.poll() {
             Shown::Open => self.focus_pane(Pane::Welcome),
@@ -232,6 +234,7 @@ impl App {
         self.state.errors.read_round(&*self.prw, shown);
         self.state.sessions.read_round(&*self.prw);
         self.state.queue.read_round(&*self.prw);
+        self.state.update.read_round(&*self.prw);
     }
 
     /// Reads `/api/my-prs`, or queues one fresh read for as soon as an overlapping earlier read returns.
@@ -554,6 +557,7 @@ impl App {
             || self.state.reviews.is_reading()
             || self.state.queue.is_reading()
             || self.state.usage.is_reading()
+            || self.state.update.is_busy()
             || self.state.reviews.now.is_pressing()
             || self.state.search.as_ref().is_some_and(Search::is_reading)
         {
@@ -1038,6 +1042,7 @@ impl App {
         );
         let started = StartAsk::show(ui.ctx(), &mut self.state.starting);
         let busy = BusyAsk::show(ui.ctx(), &mut self.state.busy);
+        UpdateDialog::show(ui.ctx(), &mut self.state.update, &*self.prw);
         if let Some(words) = AddRepo::show(ui.ctx(), &mut self.state.add_repo, &*self.prw) {
             self.said = words;
             self.read_my_prs_fresh();

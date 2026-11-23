@@ -22,6 +22,7 @@ impl Choices {
         "Cross",
         "Refresh",
         "Pause",
+        "Download",
     ];
 
     pub fn tone(name: &str) -> Tone {
@@ -58,6 +59,7 @@ impl Choices {
             "Cross" => Icon::Cross,
             "Refresh" => Icon::Refresh,
             "Pause" => Icon::Pause,
+            "Download" => Icon::Download,
             _ => Icon::Repos,
         }
     }

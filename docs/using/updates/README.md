@@ -13,6 +13,9 @@ How a new version of PR Watch reaches you, from the dashboard: a button, or by i
   tooltip names the release, with one notification. A click shows what changed in every release after yours, then **Update now** or **Cancel**. With
   auto-update on, a release that did not install by itself says why and when it tries again ("Not installed by
   itself: the download failed · next try 14:35").
+  The new window shows the same in its top bar, beside Check now: with auto-update on, a green download icon,
+  "v1.261.17 available" and the reason in grey ("· this copy has local changes"), and nothing when the release installs by
+  itself; with auto-update off, the Update button. A click opens "Update available" with the notes and **Update now**.
 - **Check for updates**, in the links at the top of the side column: looks now. With auto-update on it installs what it finds at
   once, when that is safe; when not, it says why and the Update button stays: "v1.57.0 found · not installed now:
   this copy has local changes".

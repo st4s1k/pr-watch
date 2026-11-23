@@ -6,6 +6,7 @@ use crate::keys::Act;
 use crate::pane::Pane;
 use crate::queue::QueueBar;
 use crate::state::SidebarView;
+use crate::updateline::UpdateSpot;
 use eframe::egui::{
     self, Align, Frame, Layout, Margin, Panel, Pos2, Rect, Response, RichText, Sense, Stroke, Ui,
     Vec2,
@@ -38,6 +39,7 @@ impl Bars<'_> {
                     self.help_menu(ui);
                     self.status_chip(ui);
                     self.check_now(ui);
+                    self.update_spot(ui);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         self.top_icons(ui)
                     });
@@ -132,6 +134,18 @@ impl Bars<'_> {
             self.app.act(Act::CheckNow);
         }
         response
+    }
+
+    /// The update line, or the Update button, when `prw` says a release is found; a press opens its dialog
+    fn update_spot(&mut self, ui: &mut Ui) {
+        let state = &mut self.app.state.update;
+        if state
+            .answer
+            .as_ref()
+            .is_some_and(|line| UpdateSpot { line }.ui(ui))
+        {
+            state.open();
+        }
     }
 
     fn top_icons(&mut self, ui: &mut Ui) {

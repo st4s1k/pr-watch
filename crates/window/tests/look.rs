@@ -25,6 +25,8 @@
 // every busy worker asks, over a queued card's line) and `review-queue.png` (the Review queue: a review that runs, one a
 // Pause holds, two PRs that wait and one of yours) and `usage.png` (Usage: the lines, the sessions, the week chart and the
 // limits), `usage-day.png` (the same pane on the day view) and `draft-diff.png` (a New ticket edit's body as a diff).
+// `update-line.png`, `update-button.png` and `update-dialog.png` (the top bar's update line and button, and the dialog a press
+// opens).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 23 adds light palettes.
 use eframe::egui::os::OperatingSystem;
@@ -56,6 +58,7 @@ use prw_window::stages::StagesAnswer;
 use prw_window::startask::StartAsk;
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::uikit::{UiKit, UiKitState};
+use prw_window::updateline::{Show as UpdateShow, UpdateLine};
 use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
 use prw_window::window::Window;
@@ -84,6 +87,7 @@ const REVIEWS_CARDS_WORLD: &str = include_str!("worlds/reviews-cards.json");
 const REVIEWS_GO_WORLD: &str = include_str!("worlds/reviews-go.json");
 const QUEUE_WORLD: &str = include_str!("worlds/queue.json");
 const DRAFT_DIFF_WORLD: &str = include_str!("worlds/draft-diff.json");
+const UPDATE_WORLD: &str = include_str!("worlds/update-line.json");
 const USAGE_WORLD: &str = include_str!("worlds/usage.json");
 const SESSIONS_WORLD: &str = include_str!("worlds/sessions.json");
 const SCREEN_WORLD: &str = include_str!("worlds/session-screen.json");
@@ -1243,4 +1247,82 @@ fn ticket_expand_picture() {
 #[test]
 fn my_tickets_stages_picture() {
     tickets_picture(STAGES_TICKETS_WORLD, "my-tickets-stages.png", &["API-212"]);
+}
+
+/// The window with the update `line` from `prw` already in, its dialog open when `open`: the top bar's line (or button) and
+/// the dialog with the release's notes.
+fn update_shot(picture: &str, size: eframe::egui::Vec2, line: UpdateLine, open: bool) {
+    pane_shot_over(picture, size, move |app| {
+        app.state.update.answer = Some(line);
+        if open {
+            app.state.update.open();
+        }
+    });
+}
+
+/// The window at `size` in its first layout, set up by `set_up` before its first frame.
+fn pane_shot_over(
+    picture: &str,
+    size: eframe::egui::Vec2,
+    set_up: impl FnOnce(&mut App) + 'static,
+) {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("look-{picture}.json"));
+    let _ = std::fs::remove_file(&layout);
+    let mut harness = Harness::builder()
+        .with_size(size)
+        .with_context_setup(Window::setup)
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(
+                layout,
+                Box::new(Fixed(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+            );
+            set_up(&mut app);
+            app
+        });
+    harness.run_steps(8);
+    save_picture(&mut harness, Path::new(&folder), picture);
+}
+
+/// A release that waits: the top bar's line, a green download icon, "v1.261.17 available" and the reason in grey.
+#[test]
+fn update_line_picture() {
+    let line = UpdateLine::parse(UPDATE_WORLD).expect("valid update line world fixture");
+    update_shot(
+        "update-line.png",
+        eframe::egui::vec2(1600.0, 360.0),
+        line,
+        false,
+    );
+}
+
+/// Auto-update off: the Update button stays in the top bar, with no reason.
+#[test]
+fn update_button_picture() {
+    let line = UpdateLine {
+        show: UpdateShow::Button,
+        why: None,
+        ..UpdateLine::parse(UPDATE_WORLD).expect("valid update line world fixture")
+    };
+    update_shot(
+        "update-button.png",
+        eframe::egui::vec2(1600.0, 360.0),
+        line,
+        false,
+    );
+}
+
+/// A press on the line: the dialog "Update available" over the window, with the reason and the notes of two releases.
+#[test]
+fn update_dialog_picture() {
+    let line = UpdateLine::parse(UPDATE_WORLD).expect("valid update line world fixture");
+    update_shot(
+        "update-dialog.png",
+        eframe::egui::vec2(1600.0, 760.0),
+        line,
+        true,
+    );
 }

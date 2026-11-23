@@ -546,6 +546,28 @@ fn nothing_restarts_when_the_swap_is_refused() {
 }
 
 #[test]
+fn the_window_reads_the_update_line_from_prw_serve() {
+    let up = Setup::new(CONFIG);
+    let _quit = QuitAtEnd(&up);
+    let server = serve_with_update(&up, false);
+
+    let line = server.page("/api/update/line");
+    assert_eq!(line.code, 200, "{}", line.body);
+    let line = line.json();
+    assert_eq!(line["show"], "button", "auto-update is off: {line}");
+    assert_eq!(line["words"], "v1.1.0 available", "{line}");
+    assert_eq!(
+        line["dialog"]["sub"]
+            .as_str()
+            .unwrap()
+            .split(" \u{2192} ")
+            .count(),
+        2,
+        "{line}"
+    );
+}
+
+#[test]
 fn the_download_from_another_github_host_has_no_hostname_flag() {
     let up = Setup::new(r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "auto_update": true}"#);
     let s = &up.w.s;

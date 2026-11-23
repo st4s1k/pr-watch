@@ -162,9 +162,9 @@ another way, or say in your reply why it waits.
    the repo, and make the fix follow it.
 5. **Fix.** The smallest change that answers it, in the repo's style. You disagree: answer with evidence (the code, a
    test, a line of the ticket), never a bare no. The better fix wins, whoever proposed it.
-6. **Test.** A test by the `tests` skill (`../prw-tests/SKILL.md`); a cause you do not know yet: the `diagnose` skill
-   (`../prw-diagnose/SKILL.md`) first. Then run the repo's tests, with the command its CLAUDE.md, README or build file gives. They pass on what is staged.
-   Load `prw-verify-changes` (`../prw-verify-changes/SKILL.md`) first, and your user's `verify-changes` when it exists, its rules on top: the smallest
+6. **Test.** A test by the `tests` skill; a cause you do not know yet: the `diagnose` skill
+   first. Then run the repo's tests, with the command its CLAUDE.md, README or build file gives. They pass on what is staged.
+   Load `prw-verify-changes` first, and your user's `verify-changes` when it exists, its rules on top: the smallest
    sufficient check, run once, read from its output, not its exit code.
    To wait for another session's build, run `prw wait-build` in the background. Never write a `while pgrep` loop or a
    background `sleep`. Why: the maintainer,

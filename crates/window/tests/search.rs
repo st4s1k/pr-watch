@@ -395,6 +395,20 @@ struct Searching {
 }
 
 impl Prw for Searching {
+    fn activity(
+        &self,
+        _ask: prw_window::activity::ActivityAsk,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::activity::ActivityAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn logs(
+        &self,
+        _ask: prw_window::logs::LogsAsk,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::logs::LogsAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn check_now(&self) -> Receiver<String> {
         self.checks.fetch_add(1, Ordering::SeqCst);
         answered("Checked".into())

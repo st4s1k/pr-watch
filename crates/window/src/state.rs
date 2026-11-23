@@ -1,8 +1,10 @@
 // What the window keeps while it runs, apart from the layout: which sidebar view is picked, the last My PRs read,
 // which rows are opened, which PR the detail pane shows. The panes read and change it; nothing here is saved.
+use crate::activity::ActivityState;
 use crate::addrepo::AddRepo;
 use crate::ask::Ask;
 use crate::errors::ErrorsState;
+use crate::logs::LogsState;
 use crate::myprs::MyPrs;
 use crate::search::Search;
 use crate::settings::SettingsState;
@@ -86,6 +88,8 @@ pub struct State {
     pub welcome: WelcomeState, // the last /api/welcome answer, and the one read in flight
     pub tickets: TicketsState, // the last /api/tickets answer, the read in flight, and what you opened
     pub errors: ErrorsState, // the last /api/errors answer, the filters, the checks of Health and the press in flight
+    pub activity: ActivityState, // the last /api/activity answer, what it was asked, and the read in flight
+    pub logs: LogsState, // the rows of the events and errors logs, the filters and where the list is scrolled
 }
 
 impl State {
@@ -110,6 +114,8 @@ impl State {
             welcome: WelcomeState::new(),
             tickets: TicketsState::new(),
             errors: ErrorsState::default(),
+            activity: ActivityState::default(),
+            logs: LogsState::default(),
         }
     }
 

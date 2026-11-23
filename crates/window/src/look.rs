@@ -1,9 +1,12 @@
 // How the tiles look and what each pane draws: the egui_tiles behaviour, over the window's state and the installed palette.
+use crate::activity::ActivityGo;
+use crate::activitypane::ActivityPane;
 use crate::bottom::Bottom;
 use crate::detail::Detail;
 use crate::errors::ErrorsAsk;
 use crate::errorspane::ErrorsPane;
 use crate::list::{List, ListAction};
+use crate::logspane::{LogsGo, LogsPane};
 use crate::pane::Pane;
 use crate::prw::CardAction;
 use crate::settings::{Settings, SettingsAsk};
@@ -36,6 +39,10 @@ pub struct Look<'a> {
     pub tickets_read: Option<TicketsRead>,
     /// A press in the Errors pane during this frame, handled by `App` after `tree.ui`
     pub errors_ask: Option<ErrorsAsk>,
+    /// A press in the Activity pane during this frame, handled by `App` after `tree.ui`
+    pub activity_go: Option<ActivityGo>,
+    /// A press in the Logs pane during this frame, handled by `App` after `tree.ui`
+    pub logs_go: Option<LogsGo>,
     /// A pane the sidebar asked to show during this frame, handled by `App` after `tree.ui`
     pub show: Option<Pane>,
 }
@@ -69,7 +76,26 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
                 }
             }
             Pane::Recent => Bottom::recent(ui),
-            Pane::Logs => Bottom::logs(ui),
+            Pane::Logs => {
+                let errors_open = self.state.errors.open();
+                if let Some(go) = (LogsPane {
+                    state: &mut self.state.logs,
+                    errors_open,
+                })
+                .ui(ui)
+                {
+                    self.logs_go = Some(go);
+                }
+            }
+            Pane::Activity => {
+                if let Some(go) = (ActivityPane {
+                    state: &mut self.state.activity,
+                })
+                .ui(ui)
+                {
+                    self.activity_go = Some(go);
+                }
+            }
             Pane::Sessions => Bottom::sessions(ui),
             Pane::UiKit => UiKit {
                 state: &mut self.state.ui_kit,
@@ -140,6 +166,7 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
             | Pane::Logs
             | Pane::Sessions
             | Pane::Errors
+            | Pane::Activity
             | Pane::UiKit
             | Pane::Settings
             | Pane::Welcome => pane.title().into(),

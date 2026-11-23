@@ -2,6 +2,8 @@
 // the tickets with the next answer it was given and keeps what it was asked and pressed, and the window built over it.
 // Each test file uses some of it, so what a file leaves alone is not dead.
 #![allow(dead_code)]
+pub mod watching;
+
 use eframe::egui;
 use egui_kittest::Harness;
 use prw_window::accounts::{Access, Accounts};
@@ -85,6 +87,20 @@ impl Jira {
 }
 
 impl Prw for Jira {
+    fn activity(
+        &self,
+        _ask: prw_window::activity::ActivityAsk,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::activity::ActivityAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn logs(
+        &self,
+        _ask: prw_window::logs::LogsAsk,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::logs::LogsAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn tickets(&self, read: TicketsRead) -> Receiver<Answer> {
         self.reads.lock().unwrap().push(read);
         let mut last = self.last.lock().unwrap();

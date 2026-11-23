@@ -1,0 +1,15 @@
+{
+  "name": "events",
+  "file": "events.log",
+  "path": "/home/user/.pr-watch/logs/events.log",
+  "lines": [
+    {"n": 120, "at": "2026-11-20T08:30:00Z", "repo": "web", "number": 81, "url": "https://github.com/acme/web/pull/81", "kind": "update", "text": "new PR by Lena Kim", "details": []},
+    {"n": 260, "at": "2026-11-22T09:30:00Z", "repo": "web", "number": 80, "url": "https://github.com/acme/web/pull/80", "kind": "update", "text": "new push by James Okafor", "details": []},
+    {"n": 400, "at": "2026-11-23T13:42:00Z", "repo": "api", "number": 209, "url": "https://github.com/acme/api/pull/209", "kind": "comment", "text": "comment from James Okafor", "details": []},
+    {"n": 540, "at": "2026-11-23T14:30:00Z", "repo": "api", "number": 215, "url": "https://github.com/acme/api/pull/215", "kind": "update", "text": "new PR by Lena Kim", "details": []},
+    {"n": 700, "at": "2026-11-23T14:41:00Z", "repo": null, "number": null, "url": null, "kind": "update", "text": "check done: 2 repos, 15 open, 1 new", "details": []}
+  ],
+  "end": 820,
+  "older": true,
+  "total": 5
+}

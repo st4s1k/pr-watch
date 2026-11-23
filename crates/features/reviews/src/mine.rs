@@ -34,6 +34,7 @@ use crate::textpass::TextPass;
 use crate::ticketprint::{Decided, TicketPrint};
 use crate::view::View;
 use crate::{criteria, runs};
+use prw_push::treeread::TreeRead;
 
 /// What a recheck is told when the ticket changed since the last review.
 const CHANGED_LINE: &str = "ticket: changed since the last review ({say}): read it and its parent again first; write \"acs\" again from the new text";
@@ -169,8 +170,7 @@ impl PrivateReview {
         Ok(found)
     }
 
-    /// A staged change as text: a worktree's diff against its head, or a diff file as it is.
-    fn change_in(place: &str) -> String {
+    fn change_in(place: &str) -> (String, bool) {
         let at = Path::new(place);
         let text = if at.is_dir() {
             Git::find()
@@ -183,8 +183,11 @@ impl PrivateReview {
             std::fs::read_to_string(at).unwrap_or_else(|why| format!("({place}: {why})"))
         };
         match text.char_indices().nth(READ_AT_MOST) {
-            Some((end, _)) => format!("{}\n(cut at {READ_AT_MOST} characters)", &text[..end]),
-            None => text,
+            Some((end, _)) => (
+                format!("{}\n(cut at {READ_AT_MOST} characters)", &text[..end]),
+                true,
+            ),
+            None => (text, false),
         }
     }
 
@@ -297,11 +300,18 @@ impl PrivateReview {
         if places.is_empty() {
             said.push_str("staged work: none\n");
         }
+        let staged_at = keep::Keep::on(ctx.conn)
+            .staged(key)?
+            .map(|staged| staged.folder);
+        let mut whole = !short && places.len() == 1 && staged_at.as_ref() == places.first();
         for place in places {
-            said.push_str(&format!(
-                "staged work in {place}:\n{}\n",
-                Self::change_in(&place)
-            ));
+            let (change, cut) = Self::change_in(&place);
+            whole &= !cut;
+            said.push_str(&format!("staged work in {place}:\n{change}\n"));
+        }
+        match Git::find() {
+            Ok(git) => TreeRead::begin(ctx, &git, key, &picture.head, whole)?,
+            Err(_) => TreeRead::forget(ctx, key)?,
         }
         Ok(said)
     }
@@ -360,6 +370,7 @@ impl PrivateReview {
             Read::References | Read::Text => None,
         };
         Found::keep_all(ctx, key, &job, &found, read)?;
+        Self::note_tree(ctx, key, &found, read)?;
         if let Some(table) = &table {
             Criteria::keep_table(ctx, key, table)?;
         }
@@ -404,6 +415,19 @@ impl PrivateReview {
             open.len(),
             Self::named(&open)
         ))
+    }
+
+    fn note_tree(ctx: &Ctx, key: &str, found: &[Found], read: Read) -> Result<(), Failure> {
+        if read != Read::Code {
+            return TreeRead::forget(ctx, key);
+        }
+        let unnamed: Vec<String> = ItemRow::list(ctx, key)?
+            .into_iter()
+            .filter(|row| row.kind == "finding" && row.state == "staged")
+            .filter(|row| found.iter().all(|one| one.earlier != row.item))
+            .map(|row| row.item)
+            .collect();
+        TreeRead::end(ctx, key, &unnamed)
     }
 
     /// The findings still open, each with its state, as the end line names them: ": f1 (Agreed), f2 (Open)".

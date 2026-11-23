@@ -1,10 +1,14 @@
 // The Review row of an opened My PRs card while its review runs: the thin bar of nine parts, the nine step rows `prw`
 // names (Next check, Queue, Get code, Lock, Ticket, Code, Find, Comments, Verdict) and the presses beside them, Pause
-// (Resume once paused) and Stop. The window draws what `prw` gives (`ReviewRun`, in the cards' crate); a press that
-// asks first, Stop, sets the question and sends nothing until it is answered. They need no network: they press `prw`.
+// (Resume once paused) and Stop, then Open terminal while the review has a session. The window draws what `prw` gives
+// (`ReviewRun`, in the cards' crate); a press that asks first, Stop, sets the question and sends nothing until it is
+// answered. They need no network: they press `prw`. Open terminal presses nothing: it asks the window to show the
+// session's screen.
 use crate::ask::Ask;
 use crate::myprs::{Card, CardReview, RunState, RunStep};
+use crate::openterminal::OpenTerminal;
 use crate::prw::CardAction;
+use crate::sessions::Watch;
 use eframe::egui::{text::LayoutJob, RichText, TextFormat, Ui};
 use prw_ui::controls;
 use prw_ui::stepbar::{step_bar, Seg};
@@ -16,12 +20,13 @@ pub struct Running;
 
 impl Running {
     /// The title, the bar, the nine rows and the presses. A press sends at once unless `prw` gave it a question: that
-    /// goes into `asking` and the red button of the question sends it.
+    /// goes into `asking` and the red button of the question sends it. Open terminal sets `watch`.
     pub fn show(
         ui: &mut Ui,
         card: &Card,
         review: &CardReview,
         asking: &mut Option<Ask>,
+        watch: &mut Option<Watch>,
     ) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         ui.horizontal(|ui| {
@@ -42,7 +47,7 @@ impl Running {
             Self::row(ui, step);
         }
         ui.add_space(theme::ROW_GAP);
-        Self::presses(ui, card, review, asking)
+        Self::presses(ui, card, review, asking, watch)
     }
 
     fn seg(step: &RunStep) -> Seg {
@@ -87,12 +92,14 @@ impl Running {
         });
     }
 
-    /// Pause or Resume, then Stop: a press that asks first is the red one.
+    /// Pause or Resume, then Stop (a press that asks first is the red one), then Open terminal while the review has a
+    /// session.
     fn presses(
         ui: &mut Ui,
         card: &Card,
         review: &CardReview,
         asking: &mut Option<Ask>,
+        watch: &mut Option<Watch>,
     ) -> Option<CardAction> {
         let mut sent = None;
         ui.horizontal(|ui| {
@@ -115,6 +122,11 @@ impl Running {
                         }
                         None => sent = Some(action),
                     }
+                }
+            }
+            if let Some(session) = &review.session {
+                if let Some(shown) = (OpenTerminal { session }).show(ui) {
+                    *watch = Some(shown);
                 }
             }
         });

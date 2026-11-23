@@ -174,6 +174,38 @@ fn stop_ticket_posts_key_and_version() {
 }
 
 #[test]
+fn a_session_press_posts_the_page_body() {
+    let id = "review-api-212";
+    let table = [
+        (
+            "review-stop",
+            "/api/action",
+            json!({"action": "review-stop", "repo": "api", "pr": 212}),
+        ),
+        (
+            "review-close",
+            "/api/action",
+            json!({"action": "review-close", "repo": "api", "pr": 212}),
+        ),
+        ("export", "/api/terminal/export", json!({"session": id})),
+        (
+            "end-rogue",
+            "/api/action",
+            json!({"action": "end-rogue", "id": id}),
+        ),
+    ];
+    for (word, address, body) in table {
+        let sent = Served::request(CardAction::Session {
+            id: id.into(),
+            repo: Some("api".into()),
+            pr: Some(212),
+            word: word.into(),
+        });
+        assert_eq!(sent, (address, body), "{word}");
+    }
+}
+
+#[test]
 fn each_ticket_press_posts_to_its_address() {
     let key = "API-191";
     let table = [

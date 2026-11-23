@@ -7,7 +7,7 @@ use crate::errors::ErrorsState;
 use crate::logs::LogsState;
 use crate::myprs::MyPrs;
 use crate::search::Search;
-use crate::sessions::SessionsState;
+use crate::sessions::{SessionsState, Watch};
 use crate::settings::SettingsState;
 use crate::startask::StartAsk;
 use crate::ticketlist::TicketsState;
@@ -80,11 +80,12 @@ pub struct State {
     pub opened: HashSet<String>,     // rows opened in place, by card key ("repo#num")
     pub selected: Option<String>,    // the card the detail pane shows, by card key
     pub asking: Option<Ask>, // a question over the window, answered before its press is sent
+    pub watch: Option<Watch>, // an Open terminal pressed this frame: the session whose screen the Sessions pane shows
     pub starting: Option<StartAsk>, // Start's question over the window: how far PR Watch goes
     pub add_repo: Option<AddRepo>, // the Add repo dialog over the window, while it is open
     pub search: Option<Search>, // the search popup over the window, while it is open
-    pub every: &'static str, // the check interval picked in the status menu
-    pub ui_kit: UiKitState,  // in-memory state of the UI kit pane; never saved
+    pub every: &'static str,  // the check interval picked in the status menu
+    pub ui_kit: UiKitState,   // in-memory state of the UI kit pane; never saved
     pub settings: SettingsState, // in-memory state of the Settings pane; never saved
     pub welcome: WelcomeState, // the last /api/welcome answer, and the one read in flight
     pub tickets: TicketsState, // the last /api/tickets answer, the read in flight, and what you opened
@@ -107,6 +108,7 @@ impl State {
             opened: HashSet::new(),
             selected: None,
             asking: None,
+            watch: None,
             starting: None,
             add_repo: None,
             search: None,

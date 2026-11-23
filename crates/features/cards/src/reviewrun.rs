@@ -1,8 +1,8 @@
 //! A running review as a card draws it, worked out from one status entry of any card (My PRs now, others' PRs in a
-//! later part): the nine steps of its bar and step list, and the presses beside them (Pause or Resume, and Stop with
-//! its question). The first three steps are the queue's own: Next check, Queue and Get code; the six after them are the
-//! review's own, as `background.progress` keeps them. A short pass (a failing check's, a conflict's) is no review, so
-//! it has neither.
+//! later part): the nine steps of its bar and step list, the presses beside them (Pause or Resume, and Stop with its
+//! question) and the session that runs it. The first three steps are the queue's own: Next check, Queue and Get code;
+//! the six after them are the review's own, as `background.progress` keeps them. A short pass (a failing check's, a
+//! conflict's) is no review, so it has none of these.
 use prw_core::action::ButtonWord;
 use prw_core::clock;
 use prw_pr::lockline::STEPS;
@@ -14,8 +14,6 @@ const PAUSE_TIP: &str = "Pause it: Esc in its session, which keeps its work; its
 const RESUME_TIP: &str =
     "It goes on first, in its own session: at once with a free worker, else it asks how";
 const STOP_TIP: &str = "End this review now: its session closes";
-const STOP_MINE: &str = "Its session closes; nothing of it was on GitHub. Review now on My PRs starts a new private review.";
-const STOP_THEIRS: &str = "Its session closes, its claim and its lock come off. It is not tried again by itself: its next event, or Review now on its card, starts a new pass.";
 
 pub struct ReviewRun;
 
@@ -86,6 +84,20 @@ impl ReviewRun {
         }
     }
 
+    /// The session that runs the review, `{id, name}`, for the window's Open terminal; null while it has none yet and for
+    /// any card with no review running.
+    pub fn session(pr: &Value) -> Value {
+        let Some(background) = Self::review(pr) else {
+            return Value::Null;
+        };
+        let id = text(&background["session"]);
+        if id.is_empty() {
+            return Value::Null;
+        }
+        let (repo, number) = (text(&pr["repo"]), pr["number"].as_i64().unwrap_or(0));
+        json!({"id": id, "name": format!("{repo} #{number}: its review session")})
+    }
+
     /// The presses of a running review, `{do, words, tip, ask?}`: Pause (Resume once paused) and Stop. A review that is
     /// pausing, ending or may ask you a question offers Stop only: Esc would answer it. `mine`: a private review of your
     /// own PR, which has nothing on GitHub to take off.
@@ -113,7 +125,11 @@ impl ReviewRun {
             None
         };
         let (repo, number) = (text(&pr["repo"]), pr["number"].as_i64().unwrap_or(0));
-        let sub = if mine { STOP_MINE } else { STOP_THEIRS };
+        let sub = if mine {
+            ButtonWord::REVIEW_STOP_MINE
+        } else {
+            ButtonWord::REVIEW_STOP_THEIRS
+        };
         let ends = if mine {
             ""
         } else {

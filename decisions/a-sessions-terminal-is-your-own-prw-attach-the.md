@@ -28,3 +28,7 @@ window for readonly session view would be better than showing it in the sidebar,
 about 80% of the window's width and height, with the page dimmed behind it. ×, Esc and a press on the dim area close
 it. Focus goes back to the link. Under 820 px it stays the bottom sheet. The side column and the ticket chat stay;
 they no longer close each other. Was: the viewer took the side column's place, look A.
+Then (2026-11-23): in the egui window Open terminal shows the session's screen in the Sessions pane, view only, as a click
+on a session's name does. It stands on a started ticket's card, on a ticket's row while your own session runs and on a
+running review. The window has no typing terminal: typing stays in your own terminal (`prw attach`). Why: part 23 of the move
+to egui; the window reads state through `prw serve`, and the rule above keeps typing out of anything PR Watch draws.

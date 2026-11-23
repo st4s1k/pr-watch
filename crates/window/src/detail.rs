@@ -7,6 +7,7 @@ use crate::offer::OwnerOffer;
 use crate::prw::CardAction;
 use crate::replies::Replies;
 use crate::running::Running;
+use crate::sessions::Watch;
 use crate::state::State;
 use eframe::egui::{
     self, containers::Sides, Frame, Margin, Pos2, Rect, RichText, Role, ScrollArea, Sense, Stroke,
@@ -99,9 +100,8 @@ impl Detail<'_> {
                         }
                         if let Some(review) = &card.review {
                             ui.add_space(theme::SECTION_GAP);
-                            if let Some(pressed) =
-                                Self::review(ui, &card, review, &mut self.state.asking)
-                            {
+                            let (asking, watch) = (&mut self.state.asking, &mut self.state.watch);
+                            if let Some(pressed) = Self::review(ui, &card, review, asking, watch) {
                                 action = Some(pressed);
                             }
                         }
@@ -725,9 +725,10 @@ impl Detail<'_> {
         card: &Card,
         review: &CardReview,
         asking: &mut Option<Ask>,
+        watch: &mut Option<Watch>,
     ) -> Option<CardAction> {
         if review.running {
-            return Running::show(ui, card, review, asking);
+            return Running::show(ui, card, review, asking, watch);
         }
         let t = theme::tokens(ui.ctx());
         let (open, action) = Self::fold_header(

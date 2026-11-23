@@ -4,6 +4,7 @@
 use crate::ask::Ask;
 use crate::prw::{CardAction, Prw, TicketPress};
 use crate::rowactions::{Does, RowAction, RowActions};
+use crate::sessions::Watch;
 use crate::startask::StartAsk;
 use crate::ticketcard::{Pressed, TicketCardView};
 use crate::ticketrow::{RowLook, RowView};
@@ -178,12 +179,13 @@ fn shows(group: &TicketGroup, flipped: &HashSet<String>) -> bool {
 
 /// The My tickets pane, over its state. Stop on a started ticket puts its question into `asking`, and Start its own into
 /// `starting`; the window draws them over the panes. A button pressed puts its press into `pressed`, which the window sends
-/// to `prw`.
+/// to `prw`. Open terminal puts the session to show into `watch`, which the window gives to the Sessions pane.
 pub struct MyTickets<'a> {
     pub state: &'a mut TicketsState,
     pub asking: &'a mut Option<Ask>,
     pub starting: &'a mut Option<StartAsk>,
     pub pressed: &'a mut Option<CardAction>,
+    pub watch: &'a mut Option<Watch>,
 }
 
 impl MyTickets<'_> {
@@ -200,8 +202,12 @@ impl MyTickets<'_> {
             picked,
             ..
         } = &mut *self.state;
-        let (asking, starting, pressed) =
-            (&mut *self.asking, &mut *self.starting, &mut *self.pressed);
+        let (asking, starting, pressed, watch) = (
+            &mut *self.asking,
+            &mut *self.starting,
+            &mut *self.pressed,
+            &mut *self.watch,
+        );
         ScrollArea::vertical()
             .id_salt("tickets_scroll")
             .auto_shrink([false, false])
@@ -218,6 +224,7 @@ impl MyTickets<'_> {
                     asking,
                     starting,
                     pressed,
+                    watch,
                     start_full: answer.start_full,
                     stale: answer.stale,
                     scroll,
@@ -317,8 +324,8 @@ impl MyTickets<'_> {
     }
 }
 
-/// What drawing the groups changes: the folds and stories you open, the row you pick, the questions Stop and Start ask and
-/// the press a button gives. `start_full` is the choice Start's dialog opens on. Its `scroll`
+/// What drawing the groups changes: the folds and stories you open, the row you pick, the questions Stop and Start ask, the
+/// press a button gives and the session Open terminal shows. `start_full` is the choice Start's dialog opens on. Its `scroll`
 /// is the frame to scroll to the picked row in.
 struct Opening<'a> {
     opened: &'a mut HashSet<String>,
@@ -329,6 +336,7 @@ struct Opening<'a> {
     asking: &'a mut Option<Ask>,
     starting: &'a mut Option<StartAsk>,
     pressed: &'a mut Option<CardAction>,
+    watch: &'a mut Option<Watch>,
     start_full: bool,
     stale: bool,
     scroll: bool,
@@ -378,6 +386,7 @@ impl Opening<'_> {
             };
             match card.show(ui, self.asking) {
                 Some(Pressed::Action(n)) => self.run(ui, row, version, &actions[n]),
+                Some(Pressed::Watch(session)) => *self.watch = Some(session),
                 Some(Pressed::Auto(on)) => {
                     *self.pressed = Some(CardAction::Ticket {
                         key: row.key.clone(),
@@ -406,6 +415,7 @@ impl Opening<'_> {
                 ));
             }
             Does::Open(url) => ui.ctx().open_url(egui::OpenUrl::new_tab(url)),
+            Does::Watch(session) => *self.watch = Some(session.clone()),
         }
     }
 

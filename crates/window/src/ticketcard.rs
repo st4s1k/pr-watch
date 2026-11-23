@@ -1,11 +1,13 @@
 // The opened card of a started ticket on My tickets, under its row: the five-step bar with the names under it, the plan's
-// criteria, the Fully automatic switch, and the foot: Stop, which asks first, then the row's own buttons (Resume where
-// Stop stood). A story's card shows the bar of the subtask being worked; its subtasks follow in the list. The window draws
+// criteria, the Fully automatic switch, and the foot: Stop, which asks first, Open terminal while a session of PR Watch's
+// runs on it, then the row's own buttons (Resume where Stop stood). A story's card shows the bar of the subtask being worked; its subtasks follow in the list. The window draws
 // what `prw` gave: the parts, their states, the question Stop asks and the buttons.
 use crate::ask::Ask;
 use crate::detail::criterion;
+use crate::openterminal::OpenTerminal;
 use crate::prw::{CardAction, TicketPress};
 use crate::rowactions::RowAction;
+use crate::sessions::Watch;
 use crate::tickets::{TicketRow, Work, WorkPart};
 use eframe::egui::{Color32, RichText, Ui};
 use prw_ui::stepbar::{step_bar, Seg};
@@ -57,12 +59,14 @@ fn name_of(part: &WorkPart, t: &Palette) -> RichText {
 }
 
 /// What a press on the card gave.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Pressed {
     /// A button of the foot, by its place in the card's `actions`.
     Action(usize),
     /// The Fully automatic switch, now on or off.
     Auto(bool),
+    /// Open terminal: the session whose screen the Sessions pane shows.
+    Watch(Watch),
 }
 
 /// The card of the row `row`: `version` is its kept step's, which Stop and the switch send. `indent` is a subtask's row,
@@ -95,8 +99,8 @@ impl TicketCardView<'_> {
                 }
                 self.plan(ui);
                 let auto = self.flow(ui);
-                let action = self.foot(ui, asking);
-                pressed = auto.map(Pressed::Auto).or(action.map(Pressed::Action));
+                let foot = self.foot(ui, asking);
+                pressed = auto.map(Pressed::Auto).or(foot);
             });
         });
         ui.add_space(theme::ROW_GAP);
@@ -153,22 +157,31 @@ impl TicketCardView<'_> {
         pressed
     }
 
-    /// The foot, one line: Stop (a red word, while `prw` offers it, which asks first), then the row's buttons. The button
-    /// pressed is Some. Resume stands where Stop stood, as the two are never offered together.
-    fn foot(&self, ui: &mut Ui, asking: &mut Option<Ask>) -> Option<usize> {
+    /// The session of PR Watch's that works on the ticket now, when `prw` names one.
+    fn session(&self) -> Option<&Watch> {
+        self.row.card.as_ref().and_then(|card| card.term.as_ref())
+    }
+
+    /// The foot, one line: Stop (a red word, while `prw` offers it, which asks first), Open terminal (while a session runs),
+    /// then the row's buttons. The press is Some. Resume stands where Stop stood, as the two are never offered together.
+    fn foot(&self, ui: &mut Ui, asking: &mut Option<Ask>) -> Option<Pressed> {
         let stop = self.row.stop && self.row.stop_ask.is_some();
-        if !stop && self.actions.is_empty() {
+        let session = self.session();
+        if !stop && session.is_none() && self.actions.is_empty() {
             return None;
         }
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
+            let mut pressed = None;
             if stop {
                 self.stop(ui, asking);
             }
-            let mut pressed = None;
+            if let Some(shown) = session.and_then(|session| (OpenTerminal { session }).show(ui)) {
+                pressed = Some(Pressed::Watch(shown));
+            }
             for (n, action) in self.actions.iter().enumerate() {
                 if action.show(ui).clicked() {
-                    pressed = Some(n);
+                    pressed = Some(Pressed::Action(n));
                 }
             }
             pressed

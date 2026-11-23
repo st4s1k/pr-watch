@@ -15,7 +15,7 @@ use prw_window::folds::Folds;
 use prw_window::list::List;
 use prw_window::myprs::{
     Card, CardColour, CardFold, CardMark, CardReview, CardStep, Cover, FoldLine, FoldOwner,
-    FoldPress, FoldRow, MyPrs, Piece, PlanCriterion, RowMark, RunState, SoftFold,
+    FoldPress, FoldRow, MyPrs, Piece, PlanCriterion, RowMark, RunState, SoftFold, Watched,
 };
 use prw_window::prw::{CardAction, Prw};
 use prw_window::state::State;
@@ -250,6 +250,7 @@ impl Prw for FakePrw {
                 | CardAction::HeldMine { .. }
                 | CardAction::Session { .. }
                 | CardAction::Mine { .. }
+                | CardAction::RepoAutoReview { .. }
                 | CardAction::Ticket { .. } => {}
             }
         }
@@ -1402,6 +1403,102 @@ fn the_same_press_in_flight_is_sent_once() {
         actions.lock().unwrap().len(),
         1,
         "a press still in flight is not sent again"
+    );
+}
+
+/// The sidebar's repos as `prw` reads them: `orders` watched with Auto review on, `ledger` with it off.
+fn watched_world() -> MyPrs {
+    let repo = |name: &str, auto_review| Watched {
+        name: name.into(),
+        repo: format!("acme/{name}"),
+        auto_review,
+        ..Watched::default()
+    };
+    MyPrs {
+        watched: vec![repo("orders", true), repo("ledger", false)],
+        ..MyPrs::default()
+    }
+}
+
+fn is_on(harness: &Harness<'_, App>, name: &str) -> bool {
+    harness
+        .get_by_label(name)
+        .accesskit_node()
+        .toggled()
+        .is_some_and(|toggled| toggled == egui::accesskit::Toggled::True)
+}
+
+#[test]
+fn a_repos_auto_review_switch_sends_its_action_and_does_not_pick_the_repo() {
+    let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(watched_world()));
+    let mut harness = harness("repo-auto-review.json", prw);
+
+    let switch = harness.get_by_label("Auto review, orders");
+    assert!(
+        !switch.accesskit_node().is_disabled(),
+        "the repo's switch can be pressed"
+    );
+    assert!(is_on(&harness, "Auto review, orders"));
+    switch.click();
+    harness.run_steps(4);
+    assert_eq!(
+        *actions.lock().unwrap(),
+        [CardAction::RepoAutoReview {
+            repo: "acme/orders".into(),
+            on: false
+        }]
+    );
+    assert_eq!(
+        harness.state().state.repo_filter,
+        None,
+        "a press on the switch does not pick the repo"
+    );
+
+    harness.get_by_label("Auto review, ledger").click();
+    harness.run_steps(4);
+    assert_eq!(
+        actions.lock().unwrap().last(),
+        Some(&CardAction::RepoAutoReview {
+            repo: "acme/ledger".into(),
+            on: true
+        })
+    );
+    harness
+        .get_by_role_and_label(egui::Role::Button, "ledger")
+        .click();
+    harness.run_steps(2);
+    assert_eq!(
+        harness.state().state.repo_filter.as_deref(),
+        Some("ledger"),
+        "a press on the row still picks it"
+    );
+}
+
+#[test]
+fn a_repos_switch_shows_the_new_state_at_once_and_goes_back_when_refused() {
+    let (inner, _, _, actions) = FakePrw::recording(vec![], Ok(watched_world()));
+    let held = Arc::new(Mutex::new(Vec::new()));
+    let prw = SilentPrw {
+        inner,
+        held: held.clone(),
+    };
+    let mut harness = harness("repo-auto-review-refused.json", prw);
+
+    harness.get_by_label("Auto review, orders").click();
+    harness.run_steps(4);
+    assert_eq!(actions.lock().unwrap().len(), 1);
+    assert!(
+        !is_on(&harness, "Auto review, orders"),
+        "the switch shows off while `prw` has not answered"
+    );
+
+    for send in held.lock().unwrap().drain(..) {
+        send.send(Err("repo is not in the config".into())).unwrap();
+    }
+    harness.run_steps(4);
+    assert!(
+        is_on(&harness, "Auto review, orders"),
+        "a refused switch goes back to what it was"
     );
 }
 

@@ -166,6 +166,11 @@ impl Fixed {
             CardAction::Start { .. } => action_word("thread-tell"),
             CardAction::Approve { .. } => "POST /api/approve".into(),
             CardAction::Busy { .. } => action_word("review-busy"),
+            CardAction::RepoAutoReview { on, .. } => action_word(if *on {
+                "repo-auto-review-on"
+            } else {
+                "repo-auto-review-off"
+            }),
             CardAction::HeldMine { .. } => "POST /api/usage/mine".into(),
             CardAction::Session { word, .. } if word == "export" => {
                 "POST /api/terminal/export".into()

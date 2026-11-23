@@ -101,6 +101,8 @@ pub enum CardAction {
         number: u32,
         press: MinePress,
     },
+    /// The Auto review switch of a watched repo in the sidebar: `repo` is its GitHub name ("acme/orders").
+    RepoAutoReview { repo: String, on: bool },
 }
 
 /// What a press on a ticket says. Each is one of the page's ticket presses, as `tickettab.js` sent it.

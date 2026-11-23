@@ -24,7 +24,7 @@ use crate::look::Look;
 use crate::menuicon::Ink;
 use crate::mergedask::MergedAsk;
 use crate::mergedview::MergedGo;
-use crate::myprs::{Card, MyPrs};
+use crate::myprs::{Card, MyPrs, Watched};
 use crate::pane::Pane;
 use crate::panelstate::{Outside, PanelGo};
 use crate::panelwindow::PanelWindow;
@@ -1091,6 +1091,11 @@ impl App {
                     card.auto_push = *on;
                 }
             }
+            CardAction::RepoAutoReview { repo, on } => {
+                if let Some(watched) = self.watched_mut(repo) {
+                    watched.auto_review = *on;
+                }
+            }
             CardAction::Ticket {
                 key,
                 press: TicketPress::Auto { on },
@@ -1111,6 +1116,14 @@ impl App {
         }
         let receiver = self.prw.card_action(action.clone());
         self.acting.push((action, receiver));
+    }
+
+    /// The watched repo of the sidebar by its GitHub name.
+    fn watched_mut(&mut self, repo: &str) -> Option<&mut Watched> {
+        self.state
+            .my_prs
+            .as_mut()
+            .and_then(|data| data.watched.iter_mut().find(|watched| watched.repo == repo))
     }
 
     fn card_mut(&mut self, key: &str) -> Option<&mut Card> {
@@ -1207,7 +1220,9 @@ impl App {
             | CardAction::Mine { .. }
             | CardAction::Session { .. } => true,
             CardAction::Ticket { press, .. } => !matches!(press, TicketPress::Auto { .. }),
-            CardAction::AutoFix { .. } | CardAction::AutoPush { .. } => false,
+            CardAction::AutoFix { .. }
+            | CardAction::AutoPush { .. }
+            | CardAction::RepoAutoReview { .. } => false,
         }
     }
 
@@ -1215,6 +1230,10 @@ impl App {
         match (a, b) {
             (CardAction::AutoFix { key: x, .. }, CardAction::AutoFix { key: y, .. })
             | (CardAction::AutoPush { key: x, .. }, CardAction::AutoPush { key: y, .. }) => x == y,
+            (
+                CardAction::RepoAutoReview { repo: x, .. },
+                CardAction::RepoAutoReview { repo: y, .. },
+            ) => x == y,
             (
                 CardAction::Press {
                     key: x, word: wx, ..
@@ -1273,6 +1292,11 @@ impl App {
             CardAction::AutoPush { key, on, .. } => {
                 if let Some(card) = self.card_mut(key).filter(|card| card.auto_push == *on) {
                     card.auto_push = !*on;
+                }
+            }
+            CardAction::RepoAutoReview { repo, on } => {
+                if let Some(watched) = self.watched_mut(repo).filter(|w| w.auto_review == *on) {
+                    watched.auto_review = !*on;
                 }
             }
             CardAction::Ticket {
@@ -1601,7 +1625,14 @@ impl App {
             Some(ListAction::Merged(go)) => self.merged_go(go),
             None => {}
         }
-        if let Some(card_action) = card_action.or(answered).or(waited).or(started).or(busy) {
+        let switched = self.state.repo_switch.take();
+        if let Some(card_action) = card_action
+            .or(answered)
+            .or(waited)
+            .or(started)
+            .or(busy)
+            .or(switched)
+        {
             self.send_card_action(card_action);
         }
     }

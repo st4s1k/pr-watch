@@ -3,6 +3,7 @@ use crate::activity::ActivityKind;
 use crate::addrepo::AddRepo;
 use crate::errors::Filter;
 use crate::pane::Pane;
+use crate::prw::CardAction;
 use crate::state::{SidebarView, State};
 use eframe::egui::{self, Margin, Pos2, Rect, RichText, Sense, Ui, UiBuilder, Vec2, WidgetInfo};
 use prw_ui::icons::Icon;
@@ -88,14 +89,19 @@ impl Sidebar<'_> {
                 Pos2::new(rect.right() - 22.0, rect.center().y),
                 egui::vec2(28.0, 16.0),
             );
-            // `prw` keeps the repo's switch: shown as it says, changed where the setting moves (a later part)
+            // `prw` keeps the repo's switch: a flip is sent as a press, and the switch shows what the read says
             let mut on = repo.auto_review;
-            ui.scope_builder(UiBuilder::new().max_rect(switch_rect), |ui| {
-                ui.add_enabled_ui(false, |ui| {
-                    widgets::switch(ui, &mut on, &format!("Auto review, {}", repo.name));
+            let flipped = ui
+                .scope_builder(UiBuilder::new().max_rect(switch_rect), |ui| {
+                    widgets::switch(ui, &mut on, &format!("Auto review, {}", repo.name)).changed()
+                })
+                .inner;
+            if flipped {
+                self.state.repo_switch = Some(CardAction::RepoAutoReview {
+                    repo: repo.repo.clone(),
+                    on,
                 });
-            });
-            if response.clicked() {
+            } else if response.clicked() {
                 self.state.repo_filter = Some(repo.name.clone());
             }
             if !repo.error.is_empty() {

@@ -171,6 +171,21 @@ fn a_press_of_a_my_prs_card_posts_the_pages_own_request() {
 }
 
 #[test]
+fn a_repos_auto_review_switch_posts_the_repo_word_of_its_state() {
+    for (on, word) in [
+        (true, "repo-auto-review-on"),
+        (false, "repo-auto-review-off"),
+    ] {
+        let (path, body) = Served::request(CardAction::RepoAutoReview {
+            repo: "acme/orders".into(),
+            on,
+        });
+        assert_eq!(path, "/api/action");
+        assert_eq!(body, json!({"action": word, "repo": "acme/orders"}));
+    }
+}
+
+#[test]
 fn reviews_asks_for_the_bands() {
     let serving = Answering::new(
         "reviews",

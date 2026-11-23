@@ -1,0 +1,88 @@
+// The scenes of the Settings sections that are tools: Repos & rules, Claude Code, Phone and the Jira lists of Tickets, and Undo
+// last save and Search settings, which every section has. A press of a tool is one address with the press named in its body, so
+// a request here reads `POST /api/settings/repos preset.use`.
+use crate::scene::{Scene, Target};
+use crate::worlds::Worlds;
+use eframe::egui::Role;
+use prw_window::pane::Pane;
+
+const REPOS: Target = Target::label("Repos & rules");
+const CLAUDE: Target = Target::label("Claude Code");
+const TICKETS: Target = Target::label("Tickets");
+const ADVANCED: Target = Target::last("Advanced");
+
+pub struct ToolScenes;
+
+impl ToolScenes {
+    pub fn all() -> Vec<Scene> {
+        vec![
+            Scene::of(
+                "Settings › Auto review acme/api",
+                Pane::Settings,
+                Worlds::prs,
+            )
+            .after(&[REPOS])
+            .sends("POST /api/settings/repos repo.set"),
+            Scene::of("Settings › Use", Pane::Settings, Worlds::prs)
+                .after(&[REPOS])
+                .sends("POST /api/settings/repos preset.use"),
+            Scene::of("Settings › New preset", Pane::Settings, Worlds::prs)
+                .after(&[REPOS])
+                .sends("POST /api/settings/repos preset.open"),
+            Scene::of("Settings › Duplicate", Pane::Settings, Worlds::prs)
+                .after(&[REPOS])
+                .sends("POST /api/settings/repos preset.open"),
+            Scene::of("Settings › Delete", Pane::Settings, Worlds::prs)
+                .after(&[REPOS])
+                .sends("POST /api/settings/repos preset.delete")
+                .asks(Target::last("Delete for good")),
+            Scene::of("Settings › + Add rule", Pane::Settings, Worlds::prs)
+                .after(&[REPOS])
+                .shows("Author of the new rule"),
+            Scene::of("Settings › Fetch now", Pane::Settings, Worlds::prs)
+                .after(&[REPOS, ADVANCED])
+                .sends("POST /api/settings/repos refs.fetch"),
+            Scene::of("Settings › Open on your phone", Pane::Settings, Worlds::prs)
+                .after(&[Target::label("Phone")])
+                .pressing(Target::role(Role::CheckBox, "Open on your phone"))
+                .sends("POST /api/phone"),
+            Scene::of("Settings › How it works", Pane::Settings, Worlds::prs)
+                .after(&[CLAUDE])
+                .sends("GET /api/settings/claude/how?name=prw-pr-review"),
+            Scene::of("Settings › Open SKILL.md", Pane::Settings, Worlds::prs)
+                .after(&[CLAUDE, Target::label("How it works")])
+                .sends("POST /api/settings/claude/reveal"),
+            Scene::of("Settings › Add them for me", Pane::Settings, Worlds::prs)
+                .after(&[CLAUDE, ADVANCED])
+                .sends("POST /api/settings/claude/rules"),
+            Scene::of("Settings › Add text", Pane::Settings, Worlds::prs)
+                .after(&[CLAUDE, ADVANCED])
+                .shows("Save"),
+            Scene::of("Settings › Remove", Pane::Settings, Worlds::prs)
+                .after(&[CLAUDE, ADVANCED])
+                .sends("POST /api/tickets/instructions/remove")
+                .asks(Target::last("Remove for good")),
+            Scene::of(
+                "Settings › Skill for Start in my session",
+                Pane::Settings,
+                Worlds::prs,
+            )
+            .after(&[
+                TICKETS,
+                ADVANCED,
+                Target::role(Role::ComboBox, "Skill for Start in my session"),
+            ])
+            .pressing(Target::label("None"))
+            .sends("POST /api/tickets/instructions/mine"),
+            Scene::of("Settings › Read again", Pane::Settings, Worlds::prs)
+                .after(&[TICKETS, ADVANCED])
+                .sends("POST /api/tickets/jiramoves/read"),
+            Scene::of("Settings › Undo last save", Pane::Settings, Worlds::prs)
+                .sends("POST /api/config/rollback")
+                .asks(Target::last("Undo these changes")),
+            Scene::of("Settings › Search settings", Pane::Settings, Worlds::prs)
+                .typed("retry")
+                .sends("GET /api/settings/fields?find"),
+        ]
+    }
+}

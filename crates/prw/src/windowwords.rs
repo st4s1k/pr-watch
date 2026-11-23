@@ -197,6 +197,10 @@ impl Served {
                 press,
                 ..
             } => press.wire(&repo, number),
+            CardAction::RepoAutoReview { repo, on } => (
+                "/api/action",
+                json!({"action": if on { "repo-auto-review-on" } else { "repo-auto-review-off" }, "repo": repo}),
+            ),
         }
     }
 

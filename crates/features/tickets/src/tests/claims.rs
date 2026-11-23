@@ -1,4 +1,7 @@
 use super::*;
+use crate::mysession;
+use prw_core::session::Kind;
+use serde_json::json;
 
 #[test]
 fn a_jira_key_is_letters_a_dash_and_digits() {
@@ -35,7 +38,7 @@ mod list {
         }
     }
 
-    fn claim(by: Option<&str>, own: Option<&str>) -> Vec<(String, Value)> {
+    fn claim(by: Option<&str>, own: Option<&str>) -> Vec<(String, Claim)> {
         let mut note = json!({"at": "2026-11-19T14:02:00Z"});
         if let Some(by) = by {
             note["by"] = json!(by);
@@ -43,10 +46,10 @@ mod list {
         if let Some(why) = own {
             note["own"] = json!(why);
         }
-        vec![("ABC-101".to_string(), note)]
+        vec![("ABC-101".to_string(), Claim::read(&note))]
     }
 
-    fn listed(claims: &[(String, Value)], records: &[Record], running: &[String]) -> String {
+    fn listed(claims: &[(String, Claim)], records: &[Record], running: &[String]) -> String {
         std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
         let said = Claims::list(claims, records, running);
         std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
@@ -135,5 +138,48 @@ mod list {
             listed(&[], &[], &[]),
             "Nothing is claimed. PR Watch may work on every ticket of yours.\n"
         );
+    }
+}
+
+mod own_task {
+    use super::*;
+    use prw_core::store;
+
+    fn kept_as(holder: Holder) -> Connection {
+        let conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");
+        let claim = Claim {
+            holder,
+            at: "2026-11-19T14:02:00Z".into(),
+        };
+        keep::Keep::on(&conn)
+            .note_put(claimed::NOTE, "ABC-101", &claim.note().to_string())
+            .expect("the claim");
+        conn
+    }
+
+    #[test]
+    fn an_own_task_has_no_button_and_a_plain_claim_gives_back() {
+        let own = kept_as(Holder::Own {
+            by: "ORD-034-orders".into(),
+            why: "needs a DBA".into(),
+        });
+        let row = json!({"key": "ABC-101", "mine": true, "category": "indeterminate"});
+        let button = |conn: &Connection| {
+            crate::button::Button {
+                conn,
+                key: "ABC-101",
+            }
+            .of(
+                &StateDir::new("/nowhere"),
+                &row,
+                Some("not_yours"),
+                &[],
+                false,
+                false,
+            )
+        };
+        assert_eq!(button(&own), serde_json::Value::Null);
+        let plain = kept_as(Holder::Terminal);
+        assert_ne!(button(&plain), serde_json::Value::Null);
     }
 }

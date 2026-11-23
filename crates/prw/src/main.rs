@@ -13,6 +13,7 @@ mod help;
 mod installwords;
 mod mergewords;
 mod passwords;
+mod processes;
 mod pushwords;
 mod rebasewords;
 mod reviewwords;

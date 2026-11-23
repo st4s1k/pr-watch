@@ -7236,6 +7236,39 @@ mod tickets_on_it {
     }
 
     #[test]
+    fn the_door_refuses_a_plan_on_a_claimed_ticket() {
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
+        let server = serve(&w, "door4");
+        assert_eq!(
+            post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}))["ok"],
+            true
+        );
+        server.stop();
+        let claimed = w.run(
+            &[("PR_WATCH_BY", "the board")],
+            "",
+            &["claim-ticket", "PRJ-2121"],
+        );
+        assert_eq!(claimed.code, 0, "{}", claimed.err);
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "not_yours");
+        let run = step_move(&w, "PRJ-2121", "back_on_it", "you");
+        assert_eq!(run.code, 1, "{}", run.out);
+        assert!(
+            run.err.contains("is claimed by the board"),
+            "the line names the claim: {}",
+            run.err
+        );
+        assert_eq!(kept(&w, "PRJ-2121")["state"], "not_yours", "it stays");
+        let back = w.run(&[], "", &["unclaim-ticket", "PRJ-2121"]);
+        assert_eq!(back.code, 0, "{}", back.err);
+        assert_eq!(
+            kept(&w, "PRJ-2121")["state"],
+            "plan",
+            "a give-back still plans"
+        );
+    }
+
+    #[test]
     fn a_move_into_the_session_steps_with_a_pr_on_the_ticket_is_parked_whoever_sends_it() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve(&w, "door2");
@@ -9774,7 +9807,7 @@ mod tickets_work {
         assert_eq!(ctl("claim-ticket", "PRJ-2121").code, 0);
         assert_eq!(kept(&w, "PRJ-2121")["state"], "not_yours");
         assert!(wait(|| w.state_of(id.0) == "ended"));
-        assert_eq!(stage(&w, "PRJ-2121")["text"], "Not yours · you claimed it");
+        assert_eq!(stage(&w, "PRJ-2121")["text"], "Claimed by the board");
         for words in [["step", "PRJ-2121", "build"], ["ask", "PRJ-2121", "Which?"]] {
             let run = say(&w, id, &words);
             assert_eq!(run.code, 3, "{words:?}: {}", run.err);
@@ -10450,6 +10483,29 @@ pub(crate) mod claimed_ticket {
         std::fs::remove_file(session).unwrap();
         check(&w);
         assert_ne!(remote.branch_head(&w.s), remote.head, "rebased and pushed");
+    }
+
+    #[test]
+    fn a_claim_from_your_own_session_names_it() {
+        let w = World::new(ON);
+        let session = yours(&w, "ORD-034-orders", &w.folder("elsewhere"));
+        ctl(&w.s, "claim-ticket");
+        let claims = w.s.prw(&["claims"]);
+        assert_eq!(claims.code, 0, "{}", claims.err);
+        assert!(
+            claims.out.contains("ORD-5  ORD-034-orders  since"),
+            "{}",
+            claims.out
+        );
+        assert!(claims.out.trim_end().ends_with("live"), "{}", claims.out);
+        assert!(!claims.out.contains("a terminal"), "{}", claims.out);
+        std::fs::remove_file(session).unwrap();
+        let ended = w.s.prw(&["claims"]);
+        assert!(
+            ended.out.contains("no session"),
+            "its name stays, not running: {}",
+            ended.out
+        );
     }
 
     const T30: &str = "2026-11-02T10:30:00Z";
@@ -11764,6 +11820,19 @@ mod tickets_reopen {
         assert_eq!(row(&w, KEY)["button"]["label"], "Start");
         assert_eq!(plan_sessions(&w), 0, "no session starts by itself");
         assert_eq!(work_branch(&w), FIX_BRANCH);
+    }
+
+    #[test]
+    fn a_claimed_done_ticket_that_jira_reopens_still_goes_back_to_plan() {
+        let jira = jira_going(CLOSED, REOPENED);
+        let (w, _remote) = merged(&jira);
+        check(&w, T0);
+        let claimed = w.run(&[("PR_WATCH_BY", "the board")], "", &["claim-ticket", KEY]);
+        assert_eq!(claimed.code, 0, "{}", claimed.err);
+        assert_eq!(kept(&w, KEY)["state"], "done", "a claim leaves it done");
+        check(&w, MORE);
+        assert_eq!(kept(&w, KEY)["state"], "plan");
+        assert_eq!(plan_sessions(&w), 0, "no plan starts on a claimed ticket");
     }
 
     #[test]

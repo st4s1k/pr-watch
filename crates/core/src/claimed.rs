@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::claim::Claim;
 use crate::keep;
 use crate::store::Connection;
 use crate::wire::{usage, Failure};
@@ -166,19 +167,21 @@ impl Claims<'_> {
         stories.remove(key)
     }
 
-    /// The claim kept on `key` itself: {by, at}.
-    pub fn kept(&self, key: &str) -> Option<Value> {
-        serde_json::from_str(&keep::Keep::on(self.0).note_get(NOTE, key).ok().flatten()?).ok()
+    /// The claim kept on `key` itself.
+    pub fn kept(&self, key: &str) -> Option<Claim> {
+        let note =
+            serde_json::from_str(&keep::Keep::on(self.0).note_get(NOTE, key).ok().flatten()?);
+        note.ok().map(|note| Claim::read(&note))
     }
 
-    /// Every claim: (ticket, {by, at, ...}), oldest `at` first; a note that does not read is left out.
-    pub fn all(&self) -> Result<Vec<(String, Value)>, Failure> {
-        let mut found: Vec<(String, Value)> = keep::Keep::on(self.0)
+    /// Every claim: (ticket, claim), oldest `at` first; a note that does not read is left out.
+    pub fn all(&self) -> Result<Vec<(String, Claim)>, Failure> {
+        let mut found: Vec<(String, Claim)> = keep::Keep::on(self.0)
             .notes(NOTE)?
             .into_iter()
-            .filter_map(|(key, text)| Some((key, serde_json::from_str(&text).ok()?)))
+            .filter_map(|(key, text)| Some((key, Claim::read(&serde_json::from_str(&text).ok()?))))
             .collect();
-        found.sort_by(|one, other| one.1["at"].as_str().cmp(&other.1["at"].as_str()));
+        found.sort_by(|one, other| one.1.at.cmp(&other.1.at));
         Ok(found)
     }
 
@@ -211,15 +214,14 @@ impl Claims<'_> {
         let claim = self.kept(&claimed)?;
         Some(format!(
             "{claimed} is claimed by {} since {}: PR Watch's session stops here",
-            claim["by"].as_str().unwrap_or("a terminal"),
-            claim["at"].as_str().unwrap_or("")
+            claim.name(),
+            claim.at
         ))
     }
 
     /// Who the claim that holds `key` (its own, or its story's) is by; none when nobody is on it or `key` is empty.
     pub fn by(&self, key: &str) -> Option<String> {
-        let claim = self.kept(&self.holder(key)?)?;
-        Some(claim["by"].as_str().unwrap_or("a terminal").to_string())
+        Some(self.kept(&self.holder(key)?)?.name().to_string())
     }
 }
 

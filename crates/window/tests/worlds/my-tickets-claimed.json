@@ -1,0 +1,103 @@
+{
+  "login": true,
+  "kept": true,
+  "lastRead": "as of 14:41",
+  "note": "",
+  "stale": false,
+  "refused": false,
+  "count": 3,
+  "waiting": 0,
+  "checking": false,
+  "startFull": false,
+  "versions": {
+    "API-221": "1.0",
+    "API-222": "1.0",
+    "API-223": "1.0"
+  },
+  "groups": [
+    {
+      "id": "status:24:in-progress",
+      "title": "In Progress",
+      "note": "3",
+      "fold": true,
+      "open": true,
+      "rows": [
+        {
+          "key": "API-221",
+          "title": "Audit log for limit changes",
+          "url": "https://jira.example/browse/API-221",
+          "status": "In Progress",
+          "tone": "prog",
+          "points": "3 pts",
+          "priority": "= Medium",
+          "ptone": "medium",
+          "now": null,
+          "stage": {
+            "state": "not_yours",
+            "word": "Not yours",
+            "text": "Claimed by ORD-034-orders · idle",
+            "reminded": ""
+          },
+          "button": {
+            "label": "Give back",
+            "act": "unclaim",
+            "primary": false,
+            "title": "PR Watch plans it again."
+          },
+          "menu": [],
+          "subtasks": []
+        },
+        {
+          "key": "API-222",
+          "title": "Void the market state",
+          "url": "https://jira.example/browse/API-222",
+          "status": "In Progress",
+          "tone": "prog",
+          "points": "3 pts",
+          "priority": "= Medium",
+          "ptone": "medium",
+          "now": null,
+          "stage": {
+            "state": "not_yours",
+            "word": "Not yours",
+            "text": "Claimed by ORD-035-limits · working",
+            "reminded": ""
+          },
+          "button": {
+            "label": "Give back",
+            "act": "unclaim",
+            "primary": false,
+            "title": "PR Watch plans it again."
+          },
+          "menu": [],
+          "subtasks": []
+        },
+        {
+          "key": "API-223",
+          "title": "Retire the old export",
+          "url": "https://jira.example/browse/API-223",
+          "status": "In Progress",
+          "tone": "prog",
+          "points": "3 pts",
+          "priority": "= Medium",
+          "ptone": "medium",
+          "now": null,
+          "stage": {
+            "state": "not_yours",
+            "word": "Not yours",
+            "text": "Claimed by a terminal",
+            "reminded": ""
+          },
+          "button": {
+            "label": "Give back",
+            "act": "unclaim",
+            "primary": false,
+            "title": "PR Watch plans it again."
+          },
+          "menu": [],
+          "subtasks": []
+        }
+      ]
+    }
+  ]
+}

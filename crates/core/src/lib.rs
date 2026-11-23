@@ -8,6 +8,7 @@ mod chaterror;
 pub mod check;
 pub mod checkouts;
 mod checkoutserror;
+pub mod claim;
 pub mod claimed;
 pub mod claude;
 mod claudeerror;

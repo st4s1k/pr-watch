@@ -265,12 +265,18 @@ fn pid_of(lock: &Path) -> String {
     std::fs::read_to_string(lock.join("pid")).unwrap_or_default().trim().to_string()
 }
 
-/// The parts a pulled commit asks to run: the words after "Live after prw-dev run setup" at a line's start, up to the first word
-/// that is no part name or ends a sentence ("board githooks. Until it runs..." gives board and githooks)
+/// The parts a pulled commit asks to run: the words after "Live after prw-dev run setup" at a line's start or right after a
+/// sentence end (". ", "! ", "? "), up to the first word that is no part name or ends a sentence ("board githooks. Until it
+/// runs..." gives board and githooks). A mention in the middle of a sentence ("see Live after ...") is no mark.
 fn live_after_parts(message: &str) -> Vec<String> {
     const MARK: &str = "Live after prw-dev run setup ";
     let mut parts: Vec<String> = Vec::new();
-    for rest in message.lines().filter_map(|l| l.strip_prefix(MARK)) {
+    let marked = message.match_indices(MARK).filter(|(at, _)| {
+        let before = &message[..*at];
+        before.is_empty() || before.ends_with('\n') || [". ", "! ", "? "].iter().any(|end| before.ends_with(end))
+    });
+    for (at, _) in marked {
+        let rest = message[at + MARK.len()..].lines().next().unwrap_or_default();
         for word in rest.split_whitespace() {
             let name = word.trim_end_matches(['.', ',', ';', ':']);
             let is_part = name.starts_with(|c: char| c.is_ascii_lowercase()) && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_');

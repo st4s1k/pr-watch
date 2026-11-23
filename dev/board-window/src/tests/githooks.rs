@@ -27,3 +27,13 @@ fn the_parts_come_from_the_live_after_lines_in_order_without_repeats() {
     assert_eq!(live_after_parts("Live after prw-dev run setup hooks, then more"), ["hooks"]);
     assert!(live_after_parts("Live after nothing\nlive after prw-dev run setup board\n  see Live after prw-dev run setup x").is_empty());
 }
+
+#[test]
+fn the_mark_after_a_sentence_end_counts_but_a_quoted_one_does_not() {
+    // fd1283492's paragraph: the mark follows a full stop in the middle of the line
+    let real = "Part 4 of 6. It adds the clock and the Slack links. The maintainer sees no change yet, because no hook calls the word until part 5. Live after prw-dev run setup ticketboard.\n\nSonar: clean\n";
+    assert_eq!(live_after_parts(real), ["ticketboard"]);
+    assert_eq!(live_after_parts("Done! Live after prw-dev run setup board githooks. More"), ["board", "githooks"]);
+    assert_eq!(live_after_parts("Done? Live after prw-dev run setup board"), ["board"]);
+    assert!(live_after_parts("see Live after prw-dev run setup x, and Done.Live after prw-dev run setup y").is_empty());
+}

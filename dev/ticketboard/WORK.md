@@ -33,8 +33,9 @@ after a pick, a planning step); "Starting" no longer ends on the last story's bo
 The dev board's press counter (pr-watch-tools 20d8e2e) is not mirrored: here only read() writes the board's data, so
 an old read never replaces a press's result; the pin guard and 0.37.2's read-again cover the rest.
 
-Plan 2026-11-11 (the item ticketboard-logic-to-prw). The logic moves from `ticketboard/hooks/` to `prw ticketboard`
-words in Rust. The pane and the hooks Claude Code must load stay JavaScript. The 57 files of `hooks/`, each marked:
+Plan 2026-11-11 (the item ticketboard-logic-to-prw), since 2026-11-22 the program `ticketboard`, a crate of its own
+(`crates/ticketboard`, out of the workspace). The logic moves from `ticketboard/hooks/` to its words in Rust. The pane
+and the hooks Claude Code must load stay JavaScript. The 57 files of `hooks/`, each marked:
 
 - Pane, 21, stay: `components/{Card,Pane}.tsx`, `ui/{HitLayer,Line,Segment}.tsx`, `ui/context.ts`, `hit.tsx`, `paint.ts`,
   `lines.ts`, `fold.ts`, `scroll.ts`, `rows/{jira,next,prs,sessions,stack,stories,story,subtasks,text}.ts`, `model.ts`
@@ -45,32 +46,33 @@ words in Rust. The pane and the hooks Claude Code must load stay JavaScript. The
 
 Six parts, one item each:
 
-1. The story's files: the crate `prw-ticketboard`, `prw ticketboard probe <folder>`, and the reading of `words`, `work`,
+1. The story's files: the crate `ticketboard`, `ticketboard probe <folder>`, and the reading of `words`, `work`,
    `checks`, `tickets` and `locate`. Built.
 2. Subtasks from git and GitHub: `reader/{real,ci,says,subtask,stack,acceptance}.ts`. Tests: `reader-work`,
    `reader-story`, `single`. Built. Some work came early. The story half of `build.ts` is `board.rs`. Three pure
    functions of `linked.ts` are in `linked.rs` (`host_repo`, `followed`, `pr_state`). Three tests of `comments.test.ts`
    are in `says.rs` (the ones that call only `prInfo`).
-3. Jira: `reader/{jira,jirahttp}.ts`, `linkedPrs` of `linked.ts` and `jirasync.ts`, on `prw_core::jira::Jira`. Tests:
-   `jira-probe`, the Jira tests of `reader-around`. Built. Two words, and nothing calls them until part 5.
-   `prw ticketboard jira <folder> <ask>` gives the card. The ask is one JSON argument:
-   `{"key":"","seen":{..},"fresh":false}`. `prw ticketboard jira-probe <folder> <ask>` asks Jira the `updated` of the
+3. Jira: `reader/{jira,jirahttp}.ts`, `linkedPrs` of `linked.ts` and `jirasync.ts`, on the board's own `Jira`
+   (`jiraapi.rs`). Tests: `jira-probe`, the Jira tests of `reader-around`. Built. Two words, and nothing calls them
+   until part 5.
+   `ticketboard jira <folder> <ask>` gives the card. The ask is one JSON argument:
+   `{"key":"","seen":{..},"fresh":false}`. `ticketboard jira-probe <folder> <ask>` asks Jira the `updated` of the
    card's keys and the story's subtasks. Its ask is `{"card":..,"stamps":..,"kept":..,"tried":..}`. When a save is due
-   it runs `prw jira sync` in the same process. It says `{ok, seen, own, sync, changed}`. The timer, the backoff and
-   the 4-minute read stay in the hooks (part 6). What differs: the login is core's. It is the config's `jira_site` and
-   what `prw jira login` saved. `JIRA_SITE` in the credentials file and `JIRA_CREDENTIALS` are no longer read. The
-   search is a POST. A linked ticket's PRs are asked on the host of the session repo's origin.
+   it saves the story's exports itself, in the same process (`export.rs`). It says `{ok, seen, own, sync, changed}`.
+   The timer, the backoff and the 4-minute read stay in the hooks (part 6). What differs: the login is the plain
+   `~/.config/jira/credentials` (`JIRA_SITE`, `JIRA_EMAIL`, `JIRA_TOKEN`). The site is `JIRA_SITE`, else the
+   `jira_site` of `~/.config/ticketboard/config.json`. `JIRA_CREDENTIALS` is no longer read. The search is a POST.
+   A linked ticket's PRs are asked on the host of the session repo's origin.
 4. Sessions, stories, Slack and the whole board: `reader/sessions.ts` and the rest of `build.ts`. That is the clock, the
-   repo's name, sessions, stories, Jira, Slack, the buttons and the answers with no story. `prw ticketboard board`
+   repo's name, sessions, stories, Jira, Slack, the buttons and the answers with no story. `ticketboard board`
    equals `tests/fixture/board.js`. Tests: `sessions`, `reader-around`, `reader-snapshot`.
-5. The switch: the hooks call `<HOME>/.local/bin/prw ticketboard ...`, `hooks/reader/` goes, `tests/engine.ts` answers
-   prw from the fixture. First `prw ticketboard --help` must exit 0 in the installed prw; if it does not, this part waits
-   for an app release that has `prw ticketboard`.
+5. The switch: the hooks call `<HOME>/.local/bin/ticketboard ...`, `hooks/reader/` goes, `tests/engine.ts` answers
+   the program from the fixture. The program is linked there by `prw-dev run setup ticketboard`.
 6. The rules left in the hooks and rows: `checknews.ts`, `comments.ts`, `peers.ts` and `backoff.ts`. Also the
    merged-PR rule of `notices.ts`, the name rule of `rename.ts` and the counts in `rows/`.
 
-Why Rust first. The plugin changes at the merge (the link `~/.claude/skills/ticketboard`), but the installed `prw`
-changes only at an app release. Part 1 changes no plugin code, and nothing calls `probe` until part 5.
+Why Rust first. The plugin changes at the merge (the link `~/.claude/skills/ticketboard`), and the program at
+`prw-dev run setup ticketboard`. Part 1 changes no plugin code, and nothing calls `probe` until part 5.
 
 ## Open
 

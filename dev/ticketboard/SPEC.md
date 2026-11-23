@@ -44,13 +44,14 @@ story's). Earlier tries and why they were dropped: `ticketboard.html` (boxes eve
 One reader, `ticketboard/hooks/reader/` (TypeScript, inside the mod since 0.20.0; it was `read.py`): it reads through
 one `Facts` interface (git and gh by their commands, the files, Jira over HTTP) and gives the board as one answer; the
 mod only draws it. Read only: never writes to GitHub, Jira, the tickets folder or any repo (its one write is its own gh
-and Jira cache in the temp folder), except one `prw jira sync <story>` when the probe sees a ticket of the story or a
-subtask change; that writes the tickets folder.
+and Jira cache in the temp folder), except one save of the story's Jira exports (the program's own, `ticketboard
+jira-probe`) when the probe sees a ticket of the story or a subtask change; that writes the tickets folder.
 
-The reader is moving to `prw ticketboard`, in Rust, part by part (WORK.md, "Now"); part 1 is `prw ticketboard probe
-<folder>`, which answers `{service, key, branch, away}` as the board's session start does today; part 2 reads the
-story's subtask rows, acceptance, planning and branch chains from git and GitHub (no word calls it yet).
-Part 3 reads the Jira card (`prw ticketboard jira <folder> <ask>`). It also runs the change probe with its save
+The reader is moving to the program `ticketboard`, in Rust, part by part (WORK.md, "Now"). It is a crate of its own,
+`crates/ticketboard`, out of the PR Watch workspace. Part 1 is `ticketboard probe <folder>`, which answers
+`{service, key, branch, away}` as the board's session start does today; part 2 reads the story's subtask rows,
+acceptance, planning and branch chains from git and GitHub (no word calls it yet).
+Part 3 reads the Jira card (`ticketboard jira <folder> <ask>`). It also runs the change probe with its save
 (`jira-probe <folder> <ask>`). Each ask is one JSON argument. The plugin calls neither yet.
 
 - The story: from the session's folder, the checked-out branch's ticket key (and other local branches' keys), its

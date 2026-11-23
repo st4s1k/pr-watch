@@ -1,0 +1,100 @@
+//! The program itself, run as the plugin runs it: `HOME` a temp folder, `PATH` with git and nothing of this repo.
+use std::fs;
+use std::path::Path;
+use std::process::{Command, Output};
+
+use serde_json::Value;
+
+#[path = "../src/tests/temp.rs"]
+mod temp;
+use temp::Temp;
+
+const FIXTURE: &str = "../../ticketboard/tests/fixture/tickets/acme-invoices/ABC-100/ABC-100.xml";
+
+/// A home with the board's config (the tickets folder is its own, not `~/tickets`), the fixture's ABC-100 export in it,
+/// and the repo `acme-invoices` on `feature/ABC-100`.
+fn world() -> (Temp, String) {
+    let home = Temp::new();
+    let tickets = home.0.join("work/tickets");
+    let config = format!(r#"{{"tickets_dir": "{}"}}"#, tickets.display());
+    home.put(".config/ticketboard/config.json", &config);
+    let export = Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE);
+    let text = fs::read_to_string(export).expect("the fixture's export");
+    home.put("work/tickets/acme-invoices/ABC-100/ABC-100.xml", &text);
+    let repo = home.repo("repos/acme-invoices", "feature/ABC-100");
+    let folder = repo.to_string_lossy().into_owned();
+    (home, folder)
+}
+
+/// The program with `args`, as the plugin runs it.
+fn board(home: &Temp, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_ticketboard"))
+        .args(args)
+        .env_clear()
+        .env("HOME", &home.0)
+        .env("PATH", "/usr/bin:/bin")
+        .output()
+        .expect("the program runs")
+}
+
+fn said(run: &Output) -> Value {
+    let line = String::from_utf8_lossy(&run.stdout);
+    serde_json::from_str(line.trim()).unwrap_or_else(|_| panic!("one JSON line, got {line:?}"))
+}
+
+#[test]
+fn the_board_answers_with_no_prw_on_path() {
+    let (home, repo) = world();
+    let run = board(&home, &["probe", &repo]);
+    assert_eq!(
+        run.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let probe = said(&run);
+    assert_eq!(probe["key"], "ABC-100");
+    assert_eq!(probe["away"], false);
+    assert_eq!(probe["service"], "acme-invoices");
+}
+
+#[test]
+fn the_card_without_credentials_says_one_line() {
+    let (home, repo) = world();
+    let ask = r#"{"key":"","seen":{},"fresh":false}"#;
+    let run = board(&home, &["jira", &repo, ask]);
+    assert_eq!(
+        run.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let card = said(&run);
+    assert_eq!(card["ok"], false);
+    let why = card["why"].as_str().expect("a line");
+    assert!(why.contains("~/.config/jira/credentials"), "{why}");
+    assert!(!why.contains('\n'), "{why}");
+}
+
+#[test]
+fn a_wrong_call_says_the_usage_and_exits_2() {
+    let home = Temp::new();
+    for args in [
+        &[][..],
+        &["probe"],
+        &["jira", "."],
+        &["jira", ".", "not json"],
+        &["board", "."],
+    ] {
+        let run = board(&home, args);
+        assert_eq!(run.status.code(), Some(2), "{args:?}");
+        let err = String::from_utf8_lossy(&run.stderr);
+        assert!(
+            err.contains(
+                "ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask>"
+            ),
+            "{args:?}: {err}"
+        );
+        assert!(run.stdout.is_empty(), "{args:?}");
+    }
+}

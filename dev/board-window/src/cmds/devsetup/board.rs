@@ -5,7 +5,7 @@ use crate::which::Which;
 use std::fs;
 use std::io::Write;
 use std::os::unix::fs::symlink;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 /// The tools of the dev board: the skill links, the window, the git hooks
@@ -126,17 +126,8 @@ impl BoardTools {
         Self::link_agents(s);
         Self::exclude(s, "/.claude/skills/");
         // the board's window, the Rust program the Devboard app opens (board-window/, never shipped): built here, so it starts at once
-        let cargo: PathBuf = Setup::home().join(".cargo/bin/cargo");
         let manifest = s.t.join("board-window/Cargo.toml");
-        if !Setup::executable(&cargo) {
-            s.say("window: no cargo yet");
-            s.need("prw-dev run setup rust, then prw-dev run setup board");
-        } else if Setup::quiet(Command::new(&cargo).args(["build", "--release", "--manifest-path"]).arg(&manifest)) {
-            s.say("window: prw-dev built");
-        } else {
-            s.say("window: the build failed");
-            s.need(format!("{} build --release --manifest-path {}", cargo.display(), manifest.display()));
-        }
+        s.build_release("board", "window", "prw-dev", &manifest);
     }
 
     pub fn githooks(s: &mut Setup) {

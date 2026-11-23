@@ -1,4 +1,4 @@
-// The toolkit, the window and the devboard keep to the shared theme: outside crates/ui/src/theme.rs and tables.rs,
+// The toolkit, the window and the devboard keep to the shared theme: outside crates/ui/src/theme.rs, themes.rs and tables.rs,
 // no file adds a raw colour, a raw size in a layout call or a hand-built table (`TableBuilder::new`), except the files
 // and counts in KEPT. The list only shrinks: a lower count must be written down, and a file not on it breaks the rule
 // at once.
@@ -129,7 +129,7 @@ fn rel_path(root: &Path, path: &Path) -> String {
         .replace('\\', "/")
 }
 
-/// Every .rs file under `dir` outside its `tests` folders, crates/ui/src/theme.rs and tables.rs
+/// Every .rs file under `dir` outside its `tests` folders, crates/ui/src/theme.rs, themes.rs and tables.rs
 fn sources(root: &Path, dir: &Path, found: &mut Vec<PathBuf>) {
     for e in fs::read_dir(dir).unwrap().flatten() {
         let path = e.path();
@@ -141,6 +141,7 @@ fn sources(root: &Path, dir: &Path, found: &mut Vec<PathBuf>) {
         } else if name.ends_with(".rs")
             && name != "tables.rs"
             && rel_path(root, &path) != "crates/ui/src/theme.rs"
+            && rel_path(root, &path) != "crates/ui/src/themes.rs"
         {
             found.push(path);
         }

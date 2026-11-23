@@ -20,7 +20,7 @@ fn set_up(ctx: &Context) {
     egui_extras::install_image_loaders(ctx);
 }
 
-/// Every `pub fn` in `crates/ui/src/` (outside `lib.rs`, `theme.rs`, `kit.rs`, and `kitparts/`)
+/// Every `pub fn` in `crates/ui/src/` (outside `lib.rs`, `theme.rs`, `themes.rs`, `kit.rs`, and `kitparts/`)
 /// mapped to the toolkit part id that documents and draws it.
 const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("area.rs::under", "area-under"),
@@ -101,7 +101,7 @@ const NON_VISUAL_HELPERS: &[&str] = &[
 
 fn public_fns_in_ui() -> BTreeSet<String> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let skip = ["lib.rs", "theme.rs", "kit.rs", "kitparts.rs"];
+    let skip = ["lib.rs", "theme.rs", "themes.rs", "kit.rs", "kitparts.rs"];
     let mut found = BTreeSet::new();
     for entry in fs::read_dir(&dir).unwrap().flatten() {
         let name = entry.file_name().to_string_lossy().to_string();

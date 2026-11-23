@@ -88,11 +88,13 @@ impl App {
         app.read_my_prs();
         app.state.welcome.read(&*app.prw);
         app.state.settings.keys.read(&*app.prw);
+        app.state.settings.appearance.read(&*app.prw);
         app
     }
 
     /// The whole window: the three bars, then the tiles in what is left
     pub fn show(&mut self, ui: &mut Ui) {
+        self.state.settings.appearance.apply(ui.ctx());
         let t = theme::tokens(ui.ctx());
         let now = ui.ctx().input(|i| i.time);
         self.poll_check();

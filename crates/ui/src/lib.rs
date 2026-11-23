@@ -14,6 +14,7 @@ pub mod spin;
 pub mod stepbar;
 pub mod tables;
 pub mod theme;
+pub mod themes;
 pub mod usage;
 pub mod weekchart;
 pub mod widgets;

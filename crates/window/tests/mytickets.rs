@@ -4,10 +4,11 @@
 // by egui_kittest with a `prw` that answers the reads it is given in turn; nothing opens a window.
 use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
+use prw_ui::theme;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
-use prw_window::myprs::MyPrs;
+use prw_window::myprs::{MyPrs, Piece};
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::state::{SidebarView, State};
@@ -22,11 +23,17 @@ use std::sync::{Arc, Mutex};
 
 const WORLD: &str = include_str!("worlds/my-tickets.json");
 const WAITING_WORLD: &str = include_str!("worlds/my-tickets-waiting.json");
+const STARTED_WORLD: &str = include_str!("worlds/my-tickets-started.json");
 
 type Answer = Result<Tickets, String>;
 
 fn world() -> Tickets {
     Tickets::parse(WORLD).expect("valid my-tickets world fixture")
+}
+
+/// Tickets with work started: a ticket at Build with its plan and Stop, and a story that works its subtask API-182.
+fn started_world() -> Tickets {
+    Tickets::parse(STARTED_WORLD).expect("valid my-tickets-started world fixture")
 }
 
 /// The same tickets with two rows that wait for you, standing in the band above the first sprint.
@@ -49,6 +56,8 @@ struct Jira {
     answers: Mutex<VecDeque<Answer>>,
     last: Mutex<Answer>,
     reads: Arc<Mutex<Vec<TicketsRead>>>,
+    /// The presses sent to `prw`, each answered at once.
+    actions: Arc<Mutex<Vec<CardAction>>>,
 }
 
 impl Jira {
@@ -59,6 +68,7 @@ impl Jira {
             answers: Mutex::new(answers.into()),
             last: Mutex::new(Ok(world())),
             reads: reads.clone(),
+            actions: Arc::default(),
         };
         (fake, reads)
     }
@@ -89,8 +99,11 @@ impl Prw for Jira {
         mpsc::channel().1
     }
 
-    fn card_action(&self, _action: CardAction) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
+    fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>> {
+        self.actions.lock().unwrap().push(action);
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok("done".into()));
+        receive
     }
 
     fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>> {
@@ -144,6 +157,7 @@ impl Prw for Jira {
 }
 
 type Reads = Arc<Mutex<Vec<TicketsRead>>>;
+type Actions = Arc<Mutex<Vec<CardAction>>>;
 
 fn reads_of(reads: &Reads) -> Vec<TicketsRead> {
     reads.lock().unwrap().clone()
@@ -166,6 +180,24 @@ fn tickets_window(name: &str, answers: Vec<Answer>) -> (Harness<'static, App>, R
     harness.state_mut().focus_pane(Pane::Tickets);
     harness.run_steps(10);
     (harness, reads)
+}
+
+/// The window on the started world, and what its `prw` was asked to read and to press.
+fn started_window(name: &str) -> (Harness<'static, App>, Reads, Actions) {
+    started_window_with(name, vec![Ok(started_world())])
+}
+
+/// The same window, its `prw` answering each read with the next of `answers`.
+fn started_window_with(
+    name: &str,
+    answers: Vec<Answer>,
+) -> (Harness<'static, App>, Reads, Actions) {
+    let (prw, reads) = Jira::new(true, answers);
+    let actions = prw.actions.clone();
+    let mut harness = window_at(fresh(name), prw);
+    harness.state_mut().focus_pane(Pane::Tickets);
+    harness.run_steps(10);
+    (harness, reads, actions)
 }
 
 fn shows_tickets(harness: &Harness<'static, App>) -> bool {
@@ -608,4 +640,242 @@ fn a_pick_the_answer_lacks_is_dropped_when_another_row_is_clicked() {
     harness.run_steps(4);
     assert!(harness.state().state.tickets.opened.is_empty());
     assert!(harness.query_by_label("Drop the old keys").is_none());
+}
+
+const BUILD_STEPS: &str = "Ticket steps: 2 of 5 done";
+
+#[test]
+fn a_started_ticket_parses_its_work_card_and_stop() {
+    let tickets = started_world();
+    let rows = &tickets.groups[0].rows;
+    let ticket = &rows[0];
+    let work = ticket.work.as_ref().expect("a started ticket has its bar");
+    let parts: Vec<(&str, &str)> = work
+        .parts
+        .iter()
+        .map(|part| (part.name.as_str(), part.state.as_str()))
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            ("Read", "done"),
+            ("Plan", "done"),
+            ("Build", "run"),
+            ("Test", ""),
+            ("PR", "")
+        ]
+    );
+    let card = ticket.card.as_ref().expect("it has its plan");
+    assert_eq!(card.criteria.len(), 2);
+    assert!(
+        card.criteria[0]
+            .pieces
+            .iter()
+            .any(|piece| matches!(piece, Piece::Code { text } if text == "a-b.v1")),
+        "a backticked name arrives as a code piece"
+    );
+    let ask = ticket.stop_ask.as_ref().expect("Stop asks first");
+    assert!(ticket.stop);
+    assert_eq!(ask.title, "Stop the session on API-191?");
+    assert_eq!(
+        ask.sub,
+        "Its session ends. Its branch, worktree and plan stay."
+    );
+    assert!(ticket.opens(), "a started ticket opens");
+    assert_eq!(ticket.version_in(&tickets.versions), "1.4");
+
+    let story = &rows[1];
+    assert_eq!(
+        story.work.as_ref().map(|work| work.key.as_str()),
+        Some("API-182")
+    );
+    assert!(story.stop && story.card.is_none());
+    assert_eq!(
+        story.version_in(&tickets.versions),
+        "0.0",
+        "a story keeps no step"
+    );
+    assert!(
+        !story.subtasks[0].opens(),
+        "a subtask with no work does not open"
+    );
+    assert!(
+        world().groups[1].rows[1].card.is_none(),
+        "an old answer has no card"
+    );
+}
+
+#[test]
+fn a_started_ticket_opens_to_its_steps_plan_and_stop() {
+    let (mut harness, _, _) = started_window("started-open.json");
+    assert!(
+        harness.query_by_label(BUILD_STEPS).is_none(),
+        "closed: no bar"
+    );
+    harness.get_by_label("Void the market state").click();
+    harness.run_steps(3);
+    harness.get_by_label(BUILD_STEPS);
+    harness.get_by_label("A event with ce_type a-b.v1 adds it");
+    harness.get_by_label("A voided order is flagged");
+    harness.get_by_role_and_label(egui::Role::Link, "Stop");
+
+    harness.get_by_label("Void the market state").click();
+    harness.run_steps(3);
+    assert!(
+        harness.query_by_label(BUILD_STEPS).is_none(),
+        "a second click closes it"
+    );
+    assert!(harness
+        .query_by_role_and_label(egui::Role::Link, "Stop")
+        .is_none());
+}
+
+#[test]
+fn stop_asks_first_and_sends_once() {
+    let (mut harness, reads, actions) = started_window("started-stop.json");
+    harness.get_by_label("Void the market state").click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Stop")
+        .click();
+    harness.run_steps(3);
+    harness.get_by_label("Stop the session on API-191?");
+    harness.get_by_label("Its session ends. Its branch, worktree and plan stay.");
+    assert!(
+        actions.lock().unwrap().is_empty(),
+        "nothing is sent before the answer"
+    );
+
+    harness.get_by_label("Cancel").click();
+    harness.run_steps(3);
+    assert!(harness
+        .query_by_label("Stop the session on API-191?")
+        .is_none());
+    assert!(actions.lock().unwrap().is_empty(), "Cancel sends nothing");
+
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Stop")
+        .click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Stop")
+        .click();
+    harness.run_steps(4);
+    assert_eq!(
+        *actions.lock().unwrap(),
+        [CardAction::StopTicket {
+            key: "API-191".into(),
+            version: "1.4".into()
+        }],
+        "once, with the ticket's step version"
+    );
+    assert_eq!(
+        reads_of(&reads).last(),
+        Some(&TicketsRead::Kept),
+        "the kept list is read again after the answer"
+    );
+}
+
+/// The started world after Stop: API-191 has no session, so no bar and no Stop, but `prw` keeps its plan (Stop keeps the
+/// branch, the worktree and the plan).
+fn stopped_world() -> Tickets {
+    let mut tickets = started_world();
+    let ticket = &mut tickets.groups[0].rows[0];
+    ticket.work = None;
+    ticket.stop = false;
+    ticket.stop_ask = None;
+    assert!(ticket.card.is_some(), "the plan stays");
+    tickets
+}
+
+#[test]
+fn a_stopped_ticket_keeps_no_card_open_and_nothing_to_close() {
+    // The kept list, Jira once, then the kept list read again after Stop.
+    let answers = vec![
+        Ok(started_world()),
+        Ok(started_world()),
+        Ok(stopped_world()),
+    ];
+    let (mut harness, _, actions) = started_window_with("started-stopped.json", answers);
+    harness.get_by_label("Void the market state").click();
+    harness.run_steps(3);
+    harness.get_by_label(BUILD_STEPS);
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Stop")
+        .click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Stop")
+        .click();
+    harness.run_steps(6);
+    assert_eq!(actions.lock().unwrap().len(), 1, "Stop was sent");
+
+    assert!(
+        harness.query_by_label(BUILD_STEPS).is_none(),
+        "no session: no bar"
+    );
+    assert!(
+        harness
+            .query_by_label("A event with ce_type a-b.v1 adds it")
+            .is_none(),
+        "the ticket is not started: its plan is not drawn under it"
+    );
+    assert!(harness.query_by_label("Plan").is_none());
+    assert!(
+        !harness.state().state.tickets.opened.contains("API-191"),
+        "a row that no longer opens holds nothing open"
+    );
+}
+
+#[test]
+fn a_started_story_shows_the_bar_of_its_worked_subtask_above_its_subtasks() {
+    let (mut harness, _, _) = started_window("started-story.json");
+    assert!(harness
+        .query_by_label("Show the void flag on the page")
+        .is_none());
+    harness.get_by_label("Void the market").click();
+    harness.run_steps(3);
+    let bar = harness.get_by_label(BUILD_STEPS).rect();
+    harness.get_by_label("API-182");
+    let first = harness
+        .get_by_label("Keep the void flag in the order")
+        .rect();
+    let second = harness
+        .get_by_label("Show the void flag on the page")
+        .rect();
+    assert!(
+        bar.max.y <= first.min.y && bar.max.y <= second.min.y,
+        "the bar stands above the subtasks"
+    );
+}
+
+#[test]
+fn the_step_line_hides_while_the_row_is_open() {
+    let (mut harness, _, _) = started_window("started-step-line.json");
+    let high = |harness: &Harness<'static, App>| {
+        harness
+            .get_by_label("Void the market state")
+            .rect()
+            .height()
+    };
+    let closed = high(&harness);
+    assert_eq!(
+        closed,
+        theme::ROW * 3.0,
+        "first line, owner line, step line"
+    );
+    harness.get_by_label("Void the market state").click();
+    harness.run_steps(3);
+    assert_eq!(
+        high(&harness),
+        theme::ROW * 2.0,
+        "the bar under the row says the step: its line goes"
+    );
+    harness.get_by_label("Void the market state").click();
+    harness.run_steps(3);
+    assert_eq!(
+        high(&harness),
+        closed,
+        "closed again, the step line is back"
+    );
 }

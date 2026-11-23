@@ -84,6 +84,7 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
             Pane::Tickets => {
                 if let Some(read) = (MyTickets {
                     state: &mut self.state.tickets,
+                    asking: &mut self.state.asking,
                 })
                 .ui(ui)
                 {

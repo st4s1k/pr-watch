@@ -294,7 +294,11 @@ impl App {
                 .iter()
                 .any(|(pending, _)| Self::same_control(pending, &action))
         };
-        if matches!(action, CardAction::Press { .. } | CardAction::Start { .. }) && in_flight() {
+        if matches!(
+            action,
+            CardAction::Press { .. } | CardAction::Start { .. } | CardAction::StopTicket { .. }
+        ) && in_flight()
+        {
             return;
         }
         match &action {
@@ -318,7 +322,8 @@ impl App {
                     shown.open = *open;
                 }
             }
-            CardAction::Press { .. } | CardAction::Start { .. } => {}
+            CardAction::Press { .. } | CardAction::Start { .. } | CardAction::StopTicket { .. } => {
+            }
         }
         let receiver = self.prw.card_action(action.clone());
         self.acting.push((action, receiver));
@@ -341,26 +346,33 @@ impl App {
         let mut remaining = Vec::with_capacity(self.acting.len());
         let mut failed = Vec::new();
         let mut refresh = false;
+        let mut stopped = false;
         for (action, rx) in std::mem::take(&mut self.acting) {
-            match rx.try_recv() {
+            let ticket_stop = matches!(action, CardAction::StopTicket { .. });
+            let finished = match rx.try_recv() {
                 Ok(Ok(words)) => {
                     if !words.is_empty() {
                         self.said = words;
                     }
-                    refresh = true;
+                    true
                 }
                 Ok(Err(why)) => {
                     self.said = why;
                     failed.push(action);
-                    refresh = true;
+                    true
                 }
-                Err(TryRecvError::Empty) => remaining.push((action, rx)),
+                Err(TryRecvError::Empty) => {
+                    remaining.push((action, rx));
+                    false
+                }
                 Err(TryRecvError::Disconnected) => {
                     self.said = "Card action ended without an answer".into();
                     failed.push(action);
-                    refresh = true;
+                    true
                 }
-            }
+            };
+            refresh |= finished;
+            stopped |= finished && ticket_stop;
         }
         self.acting = remaining;
         for action in &failed {
@@ -368,6 +380,12 @@ impl App {
         }
         if refresh {
             self.read_my_prs_fresh();
+        }
+        if stopped {
+            // the ticket's step moved (or did not): the list shows what `prw` kept now
+            self.state
+                .tickets
+                .read(&*self.prw, crate::tickets::TicketsRead::Kept);
         }
     }
 
@@ -383,7 +401,10 @@ impl App {
                     key: y, word: wy, ..
                 },
             ) => x == y && wx == wy,
-            (CardAction::Start { key: x, .. }, CardAction::Start { key: y, .. }) => x == y,
+            (CardAction::Start { key: x, .. }, CardAction::Start { key: y, .. })
+            | (CardAction::StopTicket { key: x, .. }, CardAction::StopTicket { key: y, .. }) => {
+                x == y
+            }
             (
                 CardAction::Fold {
                     key: x, part: px, ..
@@ -428,7 +449,8 @@ impl App {
                     shown.open = !*open;
                 }
             }
-            CardAction::Press { .. } | CardAction::Start { .. } => {}
+            CardAction::Press { .. } | CardAction::Start { .. } | CardAction::StopTicket { .. } => {
+            }
         }
     }
 

@@ -731,7 +731,7 @@ impl Part for StepBarPart {
             .collect();
         ui.scope(|ui| {
             ui.set_max_width(theme::KIT_INLINE_WIDTH);
-            step_bar(ui, &segs);
+            step_bar(ui, "Review steps", &segs);
         });
     }
 }

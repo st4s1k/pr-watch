@@ -8,7 +8,7 @@ use egui::{self, CornerRadius, Pos2, Rect, Response, Role, Sense, Ui, WidgetInfo
 pub enum Seg {
     Done,
     Now,
-    /// The running step of a paused run
+    /// The running step of a paused run, or a step that waits for you
     Held,
     Wait,
     Skip,
@@ -26,13 +26,14 @@ impl Seg {
     }
 }
 
-/// The bar of `segs` across the width left, `STEP_BAR_HIGH` high. Its label says how many are done.
-pub fn step_bar(ui: &mut Ui, segs: &[Seg]) -> Response {
+/// The bar of `segs` across the width left, `STEP_BAR_HIGH` high. Its label names what the steps are (`what`, as
+/// "Review steps") and says how many are done.
+pub fn step_bar(ui: &mut Ui, what: &str, segs: &[Seg]) -> Response {
     let t = theme::tokens(ui.ctx());
     let size = egui::vec2(ui.available_width(), theme::STEP_BAR_HIGH);
     let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
     let done = segs.iter().filter(|seg| **seg == Seg::Done).count();
-    let label = format!("Review steps: {done} of {} done", segs.len());
+    let label = format!("{what}: {done} of {} done", segs.len());
     response.widget_info(|| WidgetInfo::labeled(Role::ProgressIndicator, true, label.clone()));
     if segs.is_empty() || !ui.is_rect_visible(rect) {
         return response;

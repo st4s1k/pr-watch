@@ -79,6 +79,7 @@ mod view;
 mod who;
 mod words;
 mod work;
+mod workbar;
 mod workerror;
 pub use workerror::WorkError;
 

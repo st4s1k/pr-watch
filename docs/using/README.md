@@ -314,6 +314,9 @@ or run `prw window` in a terminal. The dashboard stays as it is beside it, until
   it waits for now. A click on a story shows its subtasks. **Refresh My tickets**, the round arrow in the header, reads Jira
   now. The header says when the list was read, and in amber when Jira did not answer. The tickets that wait for you stand
   in a **Waiting for you** band above the first sprint, and the tab shows how many in amber.
+  A ticket you started with no PR yet has a caret too. It opens to its five steps (Read, Plan, Build, Test, PR), its plan and
+  **Stop**, which asks first. A started story shows the steps of the subtask being worked above its subtasks. Its **Stop**
+  ends the subtask that runs and drops the ones waiting, so none starts.
 - **Ctrl+Tab** shows the next tab of the group whose tab or pane you clicked last, and wraps round. **Cmd+1** to **Cmd+9** (**Ctrl+1** to **Ctrl+9**) show the pane in that place.
 
 The panes show sample data for now, and the top bar says so. Each screen draws real data when it moves.

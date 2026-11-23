@@ -79,6 +79,9 @@ impl Served {
             CardAction::Group { group, open } => {
                 ("/api/my-prs/group", json!({"group": group, "open": open}))
             }
+            CardAction::StopTicket { key, version } => {
+                ("/api/tickets/stop", json!({"key": key, "version": version}))
+            }
         }
     }
 }
@@ -161,7 +164,8 @@ impl Prw for Served {
     }
 
     /// Posts a card action to the running `prw serve`: a switch or a press to `POST /api/action`, a fold to
-    /// `POST /api/my-prs/fold`, a group's fold to `POST /api/my-prs/group`.
+    /// `POST /api/my-prs/fold`, a group's fold to `POST /api/my-prs/group`, a started ticket's Stop to
+    /// `POST /api/tickets/stop`.
     fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>> {
         let (path, body) = Self::request(action);
         self.post(path, body)

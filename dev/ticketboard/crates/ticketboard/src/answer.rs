@@ -12,11 +12,12 @@ use crate::board::{Bar, Board, Legend, PrRef, StoryHead};
 use crate::checks::UrlCheck;
 use crate::clock;
 use crate::config::Config;
-use crate::facts::{strings, text, Check, Facts, PrSay};
+use crate::facts::{strings, text, Facts};
 use crate::jira::{asked, Card};
 use crate::jirasync;
 use crate::locate::{NotFound, Story};
 use crate::model::Step;
+use crate::news;
 use crate::real::Real;
 use crate::sessions::{slack_links, story_list, Me, Session, Sessions, SlackLink, StoryRow};
 use crate::stack::{Chain, StackNode};
@@ -41,35 +42,13 @@ fn story_head(s: &StoryHead) -> Value {
     json!({"key": s.key, "code": s.code, "title": s.title, "kind": s.kind, "folder": s.folder, "work": s.work})
 }
 
-fn check(c: &Check) -> Value {
-    json!({"name": c.name, "bucket": c.bucket, "required": c.required, "url": c.url, "note": c.note})
-}
-
-fn pr_say(s: &PrSay) -> Value {
-    json!({"key": s.key, "id": s.id, "kind": s.kind, "by": s.by, "where": s.place, "text": s.text, "url": s.url})
-}
-
-/// A PR: what it needs is its `status`, `tone` and `todo`; `said`, `head`, `checks` and `deploy` only when there are
-/// some.
+/// A PR: what it needs is its `status`, `tone` and `todo`. Its comments, checks and deploy are the `news` (news.rs).
 fn pr(p: &Pr) -> Value {
-    let mut said = json!({"number": p.number, "url": p.url, "state": p.state, "title": p.title, "follow": p.follow,
+    json!({"number": p.number, "url": p.url, "state": p.state, "title": p.title, "follow": p.follow,
         "ci": p.ci, "ci_state": p.ci_state, "ci_failed": p.ci_failed, "ci_optional": p.ci_optional,
         "branch": p.branch, "base": p.base, "status": p.status, "tone": p.standing.tone().word(),
         "todo": p.standing.todo(p.number), "approvals": p.approvals, "changes": p.changes,
-        "comments": p.comments, "threads": p.threads});
-    if !p.said.is_empty() {
-        said["said"] = list(&p.said, pr_say);
-    }
-    if !p.head.is_empty() {
-        said["head"] = json!(p.head);
-    }
-    if !p.checks.is_empty() {
-        said["checks"] = list(&p.checks, check);
-    }
-    if let Some(deploy) = &p.deploy {
-        said["deploy"] = json!({"state": deploy.state, "run": deploy.run});
-    }
-    said
+        "comments": p.comments, "threads": p.threads})
 }
 
 fn subtask(s: &Subtask) -> Value {
@@ -212,7 +191,7 @@ fn found(facts: &dyn Facts, at: &Story, ask: &Value) -> Value {
         "legend": list(&board.legend, legend), "acceptance": acceptance(&board.acceptance),
         "stack": list(&board.stack, chain), "next": board.next, "waits": board.waits,
         "attention": list(&board.attention, pr_ref), "approved": list(&board.approved, pr_ref),
-        "sessions": list(&sessions, session), "me": me(&who),
+        "sessions": list(&sessions, session), "me": me(&who), "news": news::json(&board.subtasks, &who),
         "stories": list(&stories, story_row), "no_story": no_story,
         "jira": jira_of(facts, at, ask), "slack": list(&slack_links(facts, &at.folder), slack_link),
         "checks": list(&board.checks, url_check), "buttons": {"work": board.story.work},

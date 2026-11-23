@@ -1,10 +1,10 @@
 // The Activity tab in the new window: what PR Watch did under your name, as `prw` keeps it (`GET /api/activity`). The types
 // are tested alone (the world's rows, the kinds listed, what a row opens, the reads the state asks for), then the window
-// over a `prw` that records what it was asked: the status bar and the sidebar open it, a page is asked once, a failed read
+// over a `prw` that records what it was asked: the status bar opens it, a page is asked once, a failed read
 // keeps the rows. Drawn headless by egui_kittest; nothing opens a window.
 mod common;
 
-use common::watching::{activity_world, fix_clock, window, Seen, Watching};
+use common::watching::{activity_world, window, Seen, Watching};
 use eframe::egui;
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -15,7 +15,6 @@ use prw_window::activity::{
 };
 use prw_window::app::App;
 use prw_window::pane::Pane;
-use prw_window::state::SidebarView;
 use std::sync::{Arc, Mutex};
 
 fn shown(harness: &Harness<'static, App>, pane: Pane) -> bool {
@@ -369,129 +368,17 @@ fn status_bar_activity_opens_the_tab() {
 }
 
 #[test]
-fn the_sidebars_activity_view_lists_the_newest_rows() {
-    fix_clock();
-    let mut many = activity_world();
-    many.items = (1..=10)
-        .map(|n| ActivityRow {
-            at: "2026-11-23T14:30:00Z".into(),
-            kind: "review".into(),
-            text: format!("Row {n}"),
-            ..ActivityRow::default()
-        })
-        .collect();
-    let (prw, seen) = Watching::new();
-    let prw = prw.activity_answers(vec![Ok(many)]);
-    let mut harness = window("activity-sidebar.json", prw);
-    harness.state_mut().state.sidebar = SidebarView::Activity;
-    harness.run_steps(6);
-    assert_eq!(
-        asked(&seen),
-        [first_page()],
-        "the view on screen reads it once"
-    );
-    assert!(harness.query_by_label("Row 1").is_some());
-    assert!(
-        harness.query_by_label("Row 8").is_some(),
-        "the newest eight"
-    );
-    assert!(harness.query_by_label("Row 9").is_none());
-    assert!(!shown(&harness, Pane::Activity));
-    harness.get_by_label("Row 2").click();
-    harness.run_steps(6);
-    assert!(shown(&harness, Pane::Activity), "a click shows the tab");
-}
-
-#[test]
-fn the_sidebars_view_reads_the_newest_page_apart_from_the_tabs_page() {
-    let (prw, seen) = Watching::new();
-    let mut state = ActivityState::default();
-    state.ask.kind = Some(ActivityKind::Config);
-    state.ask.page = 2;
-    state.newest.opened(&prw, false);
-    assert!(asked(&seen).is_empty(), "not on screen: no read");
-    state.newest.opened(&prw, true);
-    state.newest.opened(&prw, true);
-    assert_eq!(
-        asked(&seen),
-        [first_page()],
-        "the newest page with no filter, whatever the tab picked, and one read as it came into view"
-    );
-    state.newest.poll();
-    assert_eq!(state.newest.answer.as_ref().map(|a| a.items.len()), Some(5));
-    assert!(state.answer.is_none(), "the tab's answer is its own");
-    assert_eq!(
-        (state.ask.kind, state.ask.page),
-        (Some(ActivityKind::Config), 2),
-        "and the tab keeps what it picked"
-    );
-    state.newest.opened(&prw, false);
-    assert_eq!(asked(&seen).len(), 1, "not while it is off screen");
-    state.newest.opened(&prw, true);
-    assert_eq!(asked(&seen).len(), 2, "and once more as it comes back");
-}
-
-#[test]
-fn a_failed_read_of_the_sidebars_view_keeps_its_rows() {
-    let (prw, _) = Watching::new();
-    let prw = prw.activity_answers(vec![Ok(activity_world()), Err("no answer".into())]);
-    let mut state = ActivityState::default();
-    state.newest.opened(&prw, true);
-    state.newest.poll();
-    state.newest.opened(&prw, false);
-    state.newest.opened(&prw, true);
-    state.newest.poll();
-    assert_eq!(state.newest.answer.as_ref().map(|a| a.items.len()), Some(5));
-    assert!(!state.newest.is_reading());
-}
-
-#[test]
-fn the_sidebars_view_shows_the_newest_rows_beside_the_tab_with_its_own() {
-    fix_clock();
-    let side = ActivityAnswer {
-        items: (1..=3)
-            .map(|n| ActivityRow {
-                at: "2026-11-23T14:30:00Z".into(),
-                kind: "review".into(),
-                text: format!("Newest {n}"),
-                ..ActivityRow::default()
-            })
-            .collect(),
-        ..ActivityAnswer::default()
-    };
-    let (prw, seen) = Watching::new();
-    // the tab is read first in a frame, then the sidebar's view
-    let prw = prw.activity_answers(vec![Ok(activity_world()), Ok(side)]);
-    let mut harness = window("activity-both.json", prw);
-    harness.state_mut().state.sidebar = SidebarView::Activity;
-    harness.state_mut().focus_pane(Pane::Activity);
-    harness.run_steps(6);
-    assert_eq!(asked(&seen), [first_page(), first_page()]);
-    assert!(
-        harness.query_by_label("Newest 1").is_some(),
-        "the sidebar lists the newest page"
-    );
-    assert!(
-        harness
-            .query_by_label("api #215: review pass, changes requested")
-            .is_some(),
-        "the tab lists its own page"
-    );
-}
-
-#[test]
-fn a_my_prs_round_reads_activity_no_more_while_the_tab_and_the_view_show() {
+fn a_my_prs_round_reads_activity_no_more_while_the_tab_shows() {
     // each read of Activity opens the Claude Code log of every pass of the week for "Models this week", so only
     // coming into view and a press read it; the My PRs round (every 10 s, Check now) does not
     let (prw, seen) = Watching::new();
     let mut harness = window("activity-no-round.json", prw);
-    harness.state_mut().state.sidebar = SidebarView::Activity;
     harness.state_mut().focus_pane(Pane::Activity);
     harness.run_steps(6);
     assert_eq!(
         asked(&seen),
-        [first_page(), first_page()],
-        "one read for the tab and one for the view as they came on screen"
+        [first_page()],
+        "one read as the tab came on screen"
     );
     for _ in 0..3 {
         harness.state_mut().read_my_prs();
@@ -499,10 +386,10 @@ fn a_my_prs_round_reads_activity_no_more_while_the_tab_and_the_view_show() {
     }
     assert_eq!(
         asked(&seen).len(),
-        2,
+        1,
         "three rounds of My PRs read Activity no more"
     );
     harness.get_by_label("Refresh Activity").click();
     harness.run_steps(6);
-    assert_eq!(asked(&seen).len(), 3, "the refresh icon still reads it");
+    assert_eq!(asked(&seen).len(), 2, "the refresh icon still reads it");
 }

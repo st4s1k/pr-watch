@@ -72,7 +72,7 @@ It is read from the records in `pr-watch.db` and the session hosts.
 
 ## In the new window
 
-**Activity** in the status bar of `prw window` opens an Activity tab beside **My PRs**. The sidebar's Activity view lists the newest eight rows, whatever kind or page the tab shows, and a click shows the tab. The tab and the view each read `prw serve` (`/api/activity`) as they come on screen. The tab reads again on the refresh icon, a filter or a page, as each read works out **Models this week** from the logs of the week's sessions.
+**Activity** in the status bar of `prw window` opens an Activity tab beside **My PRs**. The icon bar's Activity button opens it too. The tab reads `prw serve` (`/api/activity`) as it comes on screen, and again on the refresh icon, a filter or a page, as each read works out **Models this week** from the logs of the week's sessions.
 
 - A row has its kind's icon and what PR Watch did, and under it when and how long ago. A click opens the PR on GitHub, or Settings for a settings change. An update row opens nothing yet, as What's new has not moved to the window.
 - **Kind** and **Repo** filter the list and show its first page. Each kind says how many rows it has in all. The old Stale-main guard is listed only while it has rows.

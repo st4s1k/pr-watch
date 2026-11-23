@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: 0ff4ffed-00c7-4504-9847-fc323d2f11dc
-  modified: 2026-11-18T15:03:57.271Z
+  modified: 2026-11-23T09:42:46.559Z
 ---
 
 ## Show it, then queue
@@ -15,7 +15,7 @@ Every UI change, however small, gets a rendered mockup before it is queued. Beha
 **Why:** 2026-10-06 four builds stopped or redone in one evening on a first reading. 2026-10-23 "when I ask for UI changes I ALWAYS want to preview before queueing". Two theme builds were thrown away for words-only palettes.
 
 **How:** the mockup or lines go in the reply that proposes the item, the item file comes the turn after the answer.
-- A question carries its reason. With no doubt and no choice in a fix, queue it and say so; never ask "queue these?" as a formality. With a doubt, name it in the question (2026-11-18 17:02, the maintainer on orders#208's three fixes: "if you asking me a question must be a reason you hesitate").
+- A question carries its reason. With no doubt and no choice in a fix, queue it and say so; never ask "queue these?" as a formality. With a doubt, name it in the question (2026-11-18 17:02, the maintainer on orders#208's three fixes: "if you asking me a question must be a reason you hesitate"). Again on 2026-11-23: after four "Queue it?" asks on no-choice board bugs, the maintainer said "why you asking". A bug I found with one plain fix is queued in the same reply, then reported.
 - Offer 2-4 variants side by side, named A/B, recommend one. One sheet with every state numbered, real size (BUILDING.md has the mock tools). Check the shot before showing it, marks aligned, bottom not cut.
 - The mockup brief names every option of the dig, each drawn as its own panel beside today. A sheet of today and the pick is no choice (2026-11-14 day-view-colors: "there's only one option in the pic").
 - Every mockup brief says "run the ux-check skill first" and the frontend-design skill, and asks for the ux-check verdict table on the final picture. I read it before showing (2026-11-07 Jobs card, Play icons).

@@ -7,6 +7,7 @@
 
 use crate::read::Read;
 use crate::Error;
+use prw_core::claim::Holder;
 use prw_core::config::Settings;
 use prw_core::log;
 use prw_core::session::Kind;
@@ -112,7 +113,7 @@ impl MySession<'_> {
         })?;
         let folder = repo.your_folder_or_why()?;
         let made = Claims::held(conn, key).is_none();
-        Claims::claim(state_dir, reg, conn, key, BY, now)?;
+        Claims::claim(state_dir, reg, conn, key, Holder::Session(BY.into()), now)?;
         let prompt = format!("Use the {skill} skill: let's work on {key}");
         match Mine::of(state_dir, &folder, &prompt).open_ticket(key, &named) {
             Ok(id) => {

@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My tickets names who claimed a ticket
+
+- **Changed** A claimed row on **My tickets** says who holds the ticket, such as *"Claimed by ORD-034-orders · idle"*.
+  It said *"Not yours · you claimed it"*. A claim by a tool names the tool, and one by a terminal says *"Claimed by a terminal"*.
+- **Fixed** `prw claim-ticket` run in your own Claude session names that session again, not "a terminal".
+  The Rust port had lost it. `prw claims` lists that name too.
+- **Changed** PR Watch starts no plan on a claimed ticket, whoever asks. A claim now stops every move into planning.
+
 ### A comment handed over with your-call no longer starts the fix session again
 
 - **Fixed** A teammate's comment you hand over with `prw your-call` (or close with `prw settled`) no longer starts a

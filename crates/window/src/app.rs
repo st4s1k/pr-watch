@@ -15,6 +15,7 @@ use crate::errors::{ErrorsAsk, Reveal};
 use crate::expand::ExpandView;
 use crate::expanddialog::ExpandDialog;
 use crate::folds::Folds;
+use crate::heard::Heard;
 use crate::keys::{Act, DoubleShift, Keys};
 use crate::layout::Layout;
 use crate::list::ListAction;
@@ -33,6 +34,7 @@ use crate::queue::QueueOpens;
 use crate::queuepane::QueueGo;
 use crate::raisedialog::RaiseDialog;
 use crate::recentpane::RecentGo;
+use crate::refusal::Refusal;
 use crate::reviewnow::Polled;
 use crate::reviewspane::ReviewsGo;
 use crate::rowactions::Show;
@@ -41,6 +43,7 @@ use crate::search::{Found, Scope, Search, Sources};
 use crate::sessions::Watch;
 use crate::sessionspane::SessionsGo;
 use crate::settings::{Section, SettingsAsk};
+use crate::shell::{Shell, Told};
 use crate::shutdownask::ShutdownAsk;
 use crate::stages::{StagesView, REVIEW, TICKET};
 use crate::stagesdialog::StagesDialog;
@@ -49,6 +52,7 @@ use crate::state::{SidebarView, State};
 use crate::tickets::TicketsRead;
 use crate::tools::ToolAsk;
 use crate::tray::Tray;
+use crate::traymenu::{Choice, TrayMenu};
 use crate::updateline::UpdateDialog;
 use crate::usagepane::UsageGo;
 use crate::waitform::WaitForm;
@@ -87,6 +91,10 @@ pub struct App {
     panel_window: PanelWindow,
     /// Whether the main window shows or is hidden by its close, and what shows it again.
     presence: Presence,
+    /// What the PR Watch app does around the window (`prw window --app`); none for a window opened by hand and in a test.
+    shell: Option<Shell>,
+    /// Why the app does not start, when it does not: the question that says so stands, and nothing else is drawn.
+    refusal: Option<Refusal>,
 }
 
 impl App {
@@ -111,6 +119,8 @@ impl App {
             tray: None,
             panel_window: PanelWindow::default(),
             presence: Presence::default(),
+            shell: None,
+            refusal: None,
         };
         app.read_my_prs();
         app.state.welcome.read(&*app.prw);
@@ -123,6 +133,30 @@ impl App {
     pub fn with_tray(mut self, tray: Tray) -> Self {
         self.tray = Some(tray);
         self
+    }
+
+    /// The window is the PR Watch app: its Quit stops everything, an update's swap makes it leave, and the rest of `Shell`.
+    pub fn with_shell(mut self, shell: Shell) -> Self {
+        self.shell = Some(shell);
+        self.state.settings.tools.uninstall.in_app = true;
+        self
+    }
+
+    /// The app must not start: the question says why, with a Quit, and nothing else is drawn.
+    pub fn with_refusal(mut self, refusal: Refusal) -> Self {
+        self.refusal = Some(refusal);
+        self
+    }
+
+    /// The window opens hidden (a login launch): only the menu-bar icon shows.
+    pub fn start_hidden(mut self) -> Self {
+        self.presence = Presence::hidden_at_start();
+        self
+    }
+
+    /// Where the system's clicks on a notification are sent, while the window is the app.
+    pub fn heard_to(&self) -> Option<std::sync::mpsc::Sender<Heard>> {
+        self.shell.as_ref().map(Shell::heard_to)
     }
 
     /// Whether the window's close hid it: the app runs on from the menu bar.
@@ -149,6 +183,15 @@ impl App {
     /// menu-bar icon and its panel need.
     pub fn show(&mut self, ui: &mut Ui) {
         self.presence.frame(ui.ctx());
+        if let Some(refusal) = &self.refusal {
+            ui.painter()
+                .rect_filled(ui.max_rect(), 0.0, ui.visuals().panel_fill);
+            if refusal.show(ui.ctx()) {
+                self.presence.quit(ui.ctx());
+            }
+            return;
+        }
+        self.poll_shell(ui.ctx());
         if self.presence.is_hidden() {
             let now = ui.ctx().input(|i| i.time);
             self.poll_panel(ui.ctx(), now);
@@ -448,6 +491,7 @@ impl App {
     /// icon, opens the panel on a click on it and draws the panel while it is open.
     fn poll_panel(&mut self, ctx: &Context, now: f64) {
         self.state.panel.poll(&*self.prw, now);
+        let mut chosen = Vec::new();
         if let Some(tray) = &mut self.tray {
             let ink = if ctx.system_theme() == Some(egui::Theme::Dark) {
                 Ink::Light
@@ -455,6 +499,16 @@ impl App {
                 Ink::Dark
             };
             tray.show(ctx, self.state.panel.shown(ink));
+            tray.set_menu(
+                TrayMenu {
+                    answer: self.state.panel.answer.as_ref(),
+                    lost: self.state.panel.lost.as_deref(),
+                    checking: self.checking.is_some(),
+                    login_on: self.shell.as_ref().is_some_and(Shell::login_is_on),
+                }
+                .entries(),
+            );
+            chosen.extend(tray.chosen());
             if let Some(click) = tray.clicked() {
                 if self.state.panel.open {
                     self.close_panel(now);
@@ -463,6 +517,9 @@ impl App {
                     self.state.panel.open();
                 }
             }
+        }
+        for choice in chosen {
+            self.menu_chose(choice, ctx, now);
         }
         if !self.state.panel.open {
             return;
@@ -507,7 +564,95 @@ impl App {
                 self.presence.show(ctx);
                 self.close_panel(now);
             }
-            Outside::Quit => self.presence.quit(ctx),
+            Outside::Quit => self.quit(ctx, now),
+        }
+    }
+
+    /// Quit. As the PR Watch app, the window and the icon go at once and everything stops first; the app ends when that is done.
+    fn quit(&mut self, ctx: &Context, now: f64) {
+        let Some(shell) = &mut self.shell else {
+            return self.presence.quit(ctx);
+        };
+        if shell.is_uninstalled() {
+            return self.presence.quit(ctx); // nothing is left to stop
+        }
+        shell.quit(now);
+        self.close_panel(now);
+        self.presence.hide(ctx);
+        if let Some(tray) = &mut self.tray {
+            tray.remove();
+        }
+        ctx.request_repaint();
+    }
+
+    /// An uninstall ran (Settings › Uninstall answered ok): the app takes its login item away and the dashboard is left stopped. The
+    /// window stays to show what was removed; closing it or Quit ends the app, which moves itself to the Trash.
+    fn uninstalled(&mut self) {
+        if let Some(shell) = &mut self.shell {
+            shell.uninstalled();
+            self.presence.close_ends_the_app();
+        }
+    }
+
+    /// What the app around the window has to say: a click on a notification, a stop that is done, an update's swap. And the
+    /// question that says Open at Login failed, while it stands.
+    fn poll_shell(&mut self, ctx: &Context) {
+        let now = ctx.input(|i| i.time);
+        let shown = !self.presence.is_hidden();
+        if self.shell.is_none() {
+            return;
+        }
+        if self.state.settings.tools.uninstall.take_ran() {
+            self.uninstalled();
+        }
+        let Some(shell) = &mut self.shell else {
+            return;
+        };
+        let told = shell.poll(now, shown);
+        if shell.is_stopping() {
+            ctx.request_repaint_after(POLL_EVERY);
+        }
+        if let Some(go) = shell.failed().and_then(|failed| failed.show(ctx)) {
+            shell.answered(go);
+        }
+        for told in told {
+            match told {
+                Told::Exit => self.presence.quit(ctx),
+                Told::Heard(Heard::Card(key)) => {
+                    self.state.selected = Some(key);
+                    self.focus_pane(Pane::Detail);
+                    self.presence.show(ctx);
+                }
+                Told::Heard(Heard::Link(url)) => ctx.open_url(egui::OpenUrl::new_tab(url)),
+                Told::Heard(Heard::Show) => self.presence.show(ctx),
+            }
+        }
+    }
+
+    /// Does what a row of the icon's right-click menu says.
+    fn menu_chose(&mut self, choice: Choice, ctx: &Context, now: f64) {
+        match choice {
+            Choice::OpenWindow => self.presence.show(ctx),
+            Choice::CheckNow => self.panel_outside(Outside::CheckNow, ctx, now),
+            Choice::PowerOn => self.panel_go(PanelGo::Power, ctx, now),
+            Choice::Settings | Choice::Uninstall => {
+                self.panel_outside(Outside::Pane(Pane::Settings), ctx, now)
+            }
+            Choice::Update => self.panel_outside(Outside::Update, ctx, now),
+            Choice::ToggleLogin => {
+                if let Some(shell) = &mut self.shell {
+                    shell.toggle_login();
+                    if shell.failed().is_some() {
+                        self.presence.show(ctx);
+                    }
+                }
+            }
+            Choice::Quit => {
+                self.panel_go(PanelGo::Quit, ctx, now);
+                if self.state.panel.asking.is_some() {
+                    self.presence.show(ctx);
+                }
+            }
         }
     }
 
@@ -1473,6 +1618,9 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self) {
+        if let Some(shell) = &mut self.shell {
+            shell.on_exit();
+        }
         self.keep_layout();
     }
 }

@@ -3,6 +3,7 @@
 // restart and an update (the maintainer, part 33 of the egui window). The menu bar itself is a `Bar`, so a test hands it a fake
 // and the window runs the real one (`macbar.rs`) only on a Mac.
 use crate::menuicon::{IconLook, Ink, MenuIcon};
+use crate::traymenu::{Choice, Entry};
 use eframe::egui::Context;
 use std::sync::mpsc::{channel, Receiver, Sender};
 
@@ -23,17 +24,23 @@ pub trait Item {
     fn set_title(&self, title: &str);
     /// The hover.
     fn set_tooltip(&self, tip: &str);
+    /// The menu a right click opens.
+    fn set_menu(&self, entries: &[Entry]);
 }
 
-/// The menu bar: it makes a status item under an autosave name, and sends a click on it to `clicks`, waking the window.
+/// Where the menu bar sends what happens to the item, and the window to wake each time.
+pub struct Listen {
+    /// A left click on the icon.
+    pub clicks: Sender<Click>,
+    /// A row chosen in the right-click menu.
+    pub choices: Sender<Choice>,
+    pub wake: Context,
+}
+
+/// The menu bar: it makes a status item under an autosave name, and sends a click on it, or a choice of its menu, to `listen`.
 pub trait Bar {
     /// The item, none where the system has no menu bar to give.
-    fn item(
-        &self,
-        autosave_name: &str,
-        clicks: Sender<Click>,
-        wake: Context,
-    ) -> Option<Box<dyn Item>>;
+    fn item(&self, autosave_name: &str, listen: Listen) -> Option<Box<dyn Item>>;
 }
 
 /// What the icon shows. A new one sets the icon, the title and the hover again; the same one sets nothing.
@@ -51,8 +58,11 @@ pub struct Tray {
     item: Option<Box<dyn Item>>,
     tried: bool,
     shown: Option<TrayShown>,
+    menu: Option<Vec<Entry>>,
     clicks: Receiver<Click>,
+    choices: Receiver<Choice>,
     sender: Sender<Click>,
+    chooser: Sender<Choice>,
 }
 
 impl Tray {
@@ -61,13 +71,17 @@ impl Tray {
 
     pub fn new(bar: Box<dyn Bar>) -> Self {
         let (sender, clicks) = channel();
+        let (chooser, choices) = channel();
         Tray {
             bar,
             item: None,
             tried: false,
             shown: None,
+            menu: None,
             clicks,
+            choices,
             sender,
+            chooser,
         }
     }
 
@@ -75,9 +89,14 @@ impl Tray {
     pub fn show(&mut self, ctx: &Context, shown: TrayShown) {
         if !self.tried {
             self.tried = true;
-            self.item = self
-                .bar
-                .item(Self::AUTOSAVE_NAME, self.sender.clone(), ctx.clone());
+            self.item = self.bar.item(
+                Self::AUTOSAVE_NAME,
+                Listen {
+                    clicks: self.sender.clone(),
+                    choices: self.chooser.clone(),
+                    wake: ctx.clone(),
+                },
+            );
         }
         let Some(item) = &self.item else {
             return;
@@ -98,8 +117,30 @@ impl Tray {
         self.shown = Some(shown);
     }
 
+    /// Sets the right-click menu when it is not the one set.
+    pub fn set_menu(&mut self, entries: Vec<Entry>) {
+        let Some(item) = &self.item else {
+            return;
+        };
+        if self.menu.as_ref() != Some(&entries) {
+            item.set_menu(&entries);
+            self.menu = Some(entries);
+        }
+    }
+
     /// The last click on the icon since the last call.
     pub fn clicked(&self) -> Option<Click> {
         self.clicks.try_iter().last()
+    }
+
+    /// The rows chosen in the right-click menu since the last call, in order.
+    pub fn chosen(&self) -> Vec<Choice> {
+        self.choices.try_iter().collect()
+    }
+
+    /// The icon goes out of the menu bar for good (Quit), and is not made again.
+    pub fn remove(&mut self) {
+        self.tried = true;
+        self.item = None;
     }
 }

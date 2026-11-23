@@ -9,18 +9,18 @@ use prw_ui::icons::Icon;
 use prw_ui::question;
 use prw_ui::theme::{self, semibold};
 
-/// The question over the window while the panel's state holds one for Shut down.
+/// The question over the window while the panel's state holds one for Shut down, or for Quit while the panel is shut (the icon's menu asks it; an open panel asks it in place).
 pub struct ShutdownAsk;
 
 impl ShutdownAsk {
     /// Draws the question while one stands, and gives back the answer pressed: a yes (what is done about a review that runs)
     /// or Cancel.
     pub fn show(ctx: &Context, state: &PanelState) -> Option<PanelGo> {
-        if state.asking != Some(PanelAsk::Shutdown) {
-            return None;
-        }
+        let ask = state
+            .asking
+            .filter(|ask| *ask == PanelAsk::Shutdown || !state.open)?;
         let answer = state.answer.as_ref()?;
-        let (title, sub) = PanelAsk::Shutdown.words(answer);
+        let (title, sub) = ask.words(answer);
         let modal = Modal::new(Id::unique("prw-shutdown-ask")).show(ctx, |ui| {
             let t = theme::tokens(ui.ctx());
             ui.set_max_width(theme::ASK_WIDTH);
@@ -31,7 +31,7 @@ impl ShutdownAsk {
             let mut go = None;
             ui.horizontal_wrapped(|ui| {
                 question::framed(ui);
-                for (words, press, danger) in PanelAsk::Shutdown.choices(answer) {
+                for (words, press, danger) in ask.choices(answer) {
                     let pressed = if danger {
                         controls::plain_button(
                             ui,

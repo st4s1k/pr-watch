@@ -1,5 +1,6 @@
 // The native window: its start, and the setup of its look.
 use crate::app::App;
+use crate::appstart::AppStart;
 #[cfg(target_os = "macos")]
 use crate::dock::Dock;
 use crate::fonts::SystemFont;
@@ -35,21 +36,25 @@ impl Window {
         }
     }
 
-    /// Opens the window with the layout kept in `layout`, and runs it until it closes
-    pub fn open(layout: PathBuf, prw: Box<dyn Prw>) -> eframe::Result {
+    /// Opens the window with the layout kept in `layout`, and runs it until it closes. `app`: it is the PR Watch app (`prw window
+    /// --app`), which starts the dashboard, stops everything at Quit and opens at login.
+    pub fn open(layout: PathBuf, prw: Box<dyn Prw>, app: Option<AppStart>) -> eframe::Result {
         eframe::run_native(
             "PR Watch",
             Self::options(),
             Box::new(|cc| {
                 Self::setup(&cc.egui_ctx);
-                let app = App::new(layout, prw);
+                let app_window = App::new(layout, prw);
                 #[cfg(target_os = "macos")]
-                let app = {
+                let app_window = {
                     // a click on the Dock icon shows the window again after its close hid it
-                    Dock::listen(app.dock_clicks(), cc.egui_ctx.clone());
-                    app.with_tray(Tray::new(Box::new(MacBar)))
+                    Dock::listen(app_window.dock_clicks(), cc.egui_ctx.clone());
+                    app_window.with_tray(Tray::new(Box::new(MacBar)))
                 };
-                Ok(Box::new(app))
+                Ok(Box::new(match app {
+                    Some(start) => start.apply(app_window, &cc.egui_ctx),
+                    None => app_window,
+                }))
             }),
         )
     }

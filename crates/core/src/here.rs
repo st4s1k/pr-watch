@@ -29,6 +29,13 @@ impl Here {
     fn find_from(start: &Path) -> Result<Here, HereError> {
         let start = fs::canonicalize(start).unwrap_or_else(|_| start.to_path_buf());
         for dir in start.ancestors() {
+            // the app's own program, `Contents/MacOS/PR Watch`: its release folder is beside it, in `Contents/Resources`
+            let inside = dir.join("Resources/pr-watch");
+            let dir = if inside.join("VERSION").is_file() {
+                inside.as_path()
+            } else {
+                dir
+            };
             if dir.join("VERSION").is_file() {
                 let app = dir
                     .ancestors()

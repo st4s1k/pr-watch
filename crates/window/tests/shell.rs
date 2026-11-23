@@ -1,0 +1,997 @@
+#![allow(clippy::disallowed_methods)]
+// The PR Watch app around the window (part 36a, `prw window --app`): Quit stops everything first, an update's swap makes the app
+// leave, open at login once by default, a click on a notification, the right-click menu of the icon, the refusal that stops a copy
+// on the disk image, and a window that opens hidden. Drawn headless by egui_kittest, which never opens a window: the harness reads
+// the commands the app sends to its window. The system's login item and `prw`'s doors are fakes.
+mod common;
+#[path = "common/panelled.rs"]
+mod panelled;
+
+use common::watching::Watching;
+use eframe::egui::{self, Context, ViewportCommand, ViewportId};
+use egui_kittest::kittest::Queryable;
+use egui_kittest::Harness;
+use panelled::Panelled;
+use prw_window::app::App;
+use prw_window::around::Around;
+use prw_window::banner::Banner;
+use prw_window::heard::Heard;
+use prw_window::loginitem::{Login, LoginFailed, LoginItem, LoginState};
+use prw_window::pane::Pane;
+use prw_window::panel::PanelAnswer;
+use prw_window::presence::Presence;
+use prw_window::prw::Told as Said;
+use prw_window::quit::Quit;
+use prw_window::refusal::Refusal;
+use prw_window::shell::{Shell, Told};
+use prw_window::swap::Swap;
+use prw_window::systemerror::SystemError;
+use prw_window::tray::{Bar, Item, Listen, Tray};
+use prw_window::traymenu::{Choice, Entry, TrayMenu};
+use prw_window::window::Window;
+use serde_json::json;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+const WORLD: &str = include_str!("worlds/panel.json");
+const OFF: &str = include_str!("worlds/panel-off.json");
+
+// ---------- the fakes ----------
+
+/// What the fake `prw` was asked, and the stop that has not answered yet.
+#[derive(Default)]
+struct Asked {
+    calls: Mutex<Vec<String>>,
+    stop: Mutex<Option<Sender<String>>>,
+}
+
+impl Asked {
+    fn calls(&self) -> Vec<String> {
+        self.calls.lock().unwrap().clone()
+    }
+
+    /// The stop is done.
+    fn finish_stop(&self) {
+        let stop = self.stop.lock().unwrap().take().expect("a stop began");
+        stop.send("prw serve stopped".into()).unwrap();
+    }
+}
+
+struct FakeAround(Arc<Asked>);
+
+impl Around for FakeAround {
+    fn stop_everything(&self) -> Receiver<String> {
+        self.0.calls.lock().unwrap().push("stop".into());
+        let (send, receive) = channel();
+        *self.0.stop.lock().unwrap() = Some(send);
+        receive
+    }
+
+    fn leaving(&self, shown: bool) {
+        self.0
+            .calls
+            .lock()
+            .unwrap()
+            .push(format!("leaving shown={shown}"));
+    }
+
+    fn report(&self, message: &str, detail: &str) {
+        self.0
+            .calls
+            .lock()
+            .unwrap()
+            .push(format!("report {message} | {detail}"));
+    }
+
+    fn uninstalled(&self) {
+        self.0.calls.lock().unwrap().push("uninstalled".into());
+    }
+
+    fn trash_app(&self) -> Result<(), SystemError> {
+        self.0.calls.lock().unwrap().push("trash".into());
+        Ok(())
+    }
+}
+
+type Asks = Arc<Mutex<Vec<&'static str>>>;
+
+/// The system's login item: its state, and what it was asked.
+struct FakeLogin {
+    state: Arc<Mutex<LoginState>>,
+    asked: Asks,
+    /// Registering fails with this.
+    refuses: Option<&'static str>,
+    /// Registering leaves it waiting for the person's approval.
+    approval: bool,
+}
+
+impl FakeLogin {
+    fn new() -> (Self, Arc<Mutex<LoginState>>, Asks) {
+        let state = Arc::new(Mutex::new(LoginState::Off));
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let fake = FakeLogin {
+            state: state.clone(),
+            asked: asked.clone(),
+            refuses: None,
+            approval: false,
+        };
+        (fake, state, asked)
+    }
+}
+
+impl LoginItem for FakeLogin {
+    fn state(&self) -> LoginState {
+        *self.state.lock().unwrap()
+    }
+
+    fn register(&self) -> Result<(), SystemError> {
+        self.asked.lock().unwrap().push("register");
+        if let Some(why) = self.refuses {
+            return Err(SystemError::Login(why.into()));
+        }
+        *self.state.lock().unwrap() = if self.approval {
+            LoginState::NeedsApproval
+        } else {
+            LoginState::On
+        };
+        Ok(())
+    }
+
+    fn unregister(&self) -> Result<(), SystemError> {
+        self.asked.lock().unwrap().push("unregister");
+        *self.state.lock().unwrap() = LoginState::Off;
+        Ok(())
+    }
+
+    fn open_settings(&self) {
+        self.asked.lock().unwrap().push("open settings");
+    }
+}
+
+fn folder(name: &str) -> PathBuf {
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("prw-shell-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    folder
+}
+
+// ---------- open at login ----------
+
+#[test]
+fn the_first_start_opens_at_login_and_no_later_start_asks_again() {
+    let dir = folder("login-once");
+    let (fake, state, asked) = FakeLogin::new();
+    let login = Login::new(Box::new(fake), dir.join("login-asked"));
+    login.once_by_default().unwrap();
+    assert_eq!(*state.lock().unwrap(), LoginState::On);
+    // the person turns it off: the next start leaves it off
+    login.toggle().unwrap();
+    login.once_by_default().unwrap();
+    assert_eq!(*state.lock().unwrap(), LoginState::Off);
+    assert_eq!(*asked.lock().unwrap(), ["register", "unregister"]);
+}
+
+#[test]
+fn a_refused_login_item_says_why_and_a_wait_for_approval_is_a_refusal_too() {
+    let dir = folder("login-refused");
+    let (mut fake, _, _) = FakeLogin::new();
+    fake.refuses = Some("not in a bundle");
+    let login = Login::new(Box::new(fake), dir.join("login-asked"));
+    let failed = login.once_by_default().unwrap_err();
+    assert_eq!(
+        failed,
+        LoginFailed {
+            way: "on",
+            detail: "not in a bundle".into()
+        }
+    );
+    let (title, text) = failed.words();
+    assert_eq!(title, "Open at Login could not be turned on");
+    assert_eq!(
+        text,
+        "Turn PR Watch on in System Settings → General → Login Items."
+    );
+    let (message, detail) = failed.error();
+    assert_eq!(
+        message,
+        "Open at Login could not be turned on. Turn PR Watch on in System Settings → General → Login Items."
+    );
+    assert_eq!(detail, "not in a bundle");
+
+    let (mut waiting, _, _) = FakeLogin::new();
+    waiting.approval = true;
+    let login = Login::new(Box::new(waiting), dir.join("login-asked-2"));
+    assert_eq!(
+        login.toggle().unwrap_err().detail,
+        "it waits for your approval in System Settings"
+    );
+}
+
+#[test]
+fn an_uninstall_takes_the_login_item_and_its_mark_away_so_a_reinstall_opens_at_login_again() {
+    let dir = folder("login-forget");
+    let (fake, state, asked) = FakeLogin::new();
+    let login = Login::new(Box::new(fake), dir.join("login-asked"));
+    login.once_by_default().unwrap();
+    login.forget();
+    assert_eq!(*state.lock().unwrap(), LoginState::Off);
+    assert!(!dir.join("login-asked").exists());
+    login.once_by_default().unwrap();
+    assert_eq!(
+        *asked.lock().unwrap(),
+        ["register", "unregister", "register"]
+    );
+}
+
+// ---------- Quit ----------
+
+#[test]
+fn quit_stops_everything_once_and_ends_when_that_is_done() {
+    let told = Arc::new(Asked::default());
+    let around = FakeAround(told.clone());
+    let mut quit = Quit::default();
+    quit.begin(&around, 0.0);
+    quit.begin(&around, 1.0);
+    assert_eq!(told.calls(), ["stop"], "a second ask runs no second stop");
+    assert!(quit.is_stopping());
+    assert!(!quit.finished(2.0), "the stop has not answered");
+    told.finish_stop();
+    assert!(quit.finished(3.0));
+    assert!(!quit.is_stopping());
+}
+
+#[test]
+fn a_quit_that_takes_two_minutes_ends_anyway() {
+    let told = Arc::new(Asked::default());
+    let around = FakeAround(told.clone());
+    let mut quit = Quit::default();
+    quit.begin(&around, 10.0);
+    assert!(!quit.finished(129.0));
+    assert!(quit.finished(130.0));
+}
+
+#[test]
+fn a_way_out_that_is_not_quit_stops_everything_as_the_app_ends() {
+    let told = Arc::new(Asked::default());
+    let around = FakeAround(told.clone());
+    let mut quit = Quit::default();
+    // a logout or Cmd-Q: the stop runs and is waited for (the fake answers at once, the real one takes a while)
+    let stopper = {
+        let told = told.clone();
+        std::thread::spawn(move || {
+            while told.stop.lock().unwrap().is_none() {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            told.finish_stop();
+        })
+    };
+    quit.on_exit(&around);
+    stopper.join().unwrap();
+    assert_eq!(told.calls(), ["stop"]);
+    // and what is stopped is not stopped again
+    quit.on_exit(&around);
+    assert_eq!(told.calls(), ["stop"]);
+}
+
+#[test]
+fn an_update_or_an_uninstall_ends_the_app_with_no_stop() {
+    let told = Arc::new(Asked::default());
+    let around = FakeAround(told.clone());
+    let mut quit = Quit::default();
+    quit.leave_alone();
+    quit.on_exit(&around);
+    assert!(told.calls().is_empty());
+}
+
+// ---------- an update's swap ----------
+
+#[test]
+fn the_app_sees_that_an_update_swapped_its_program() {
+    let dir = folder("swap");
+    let program = dir.join("PR Watch");
+    std::fs::write(&program, "old").unwrap();
+    let swapped = Swap::watch(
+        program.clone(),
+        Duration::from_millis(20),
+        Context::default(),
+    );
+    assert!(
+        swapped.recv_timeout(Duration::from_millis(150)).is_err(),
+        "nothing swapped it yet"
+    );
+    // the update puts another file in its place
+    let new = dir.join("PR Watch.new");
+    std::fs::write(&new, "new").unwrap();
+    std::fs::rename(&new, &program).unwrap();
+    assert!(swapped.recv_timeout(Duration::from_secs(3)).is_ok());
+}
+
+#[test]
+fn a_program_that_is_not_there_while_the_swap_runs_is_looked_at_again() {
+    let dir = folder("swap-mid");
+    let program = dir.join("PR Watch");
+    std::fs::write(&program, "old").unwrap();
+    let swapped = Swap::watch(
+        program.clone(),
+        Duration::from_millis(20),
+        Context::default(),
+    );
+    std::fs::remove_file(&program).unwrap();
+    assert!(swapped.recv_timeout(Duration::from_millis(200)).is_err());
+    std::fs::write(&program, "new").unwrap();
+    assert!(swapped.recv_timeout(Duration::from_secs(3)).is_ok());
+}
+
+// ---------- the refusal ----------
+
+#[test]
+fn a_copy_on_the_disk_image_or_in_quarantine_is_asked_to_move_to_applications() {
+    let program = std::env::current_exe().unwrap();
+    for bundle in [
+        "/Volumes/PR Watch/PR Watch.app",
+        "/private/var/folders/x/AppTranslocation/ABC/d/PR Watch.app",
+    ] {
+        let refusal = Refusal::of(Path::new(bundle), &program).expect(bundle);
+        assert_eq!(refusal.title, "Move PR Watch to Applications first");
+        assert_eq!(
+            refusal.text,
+            "Drag PR Watch from the disk image to the Applications folder, then open it from there."
+        );
+    }
+    assert_eq!(
+        Refusal::of(Path::new("/Applications/PR Watch.app"), &program),
+        None
+    );
+}
+
+#[test]
+fn a_copy_with_no_program_says_so() {
+    let refusal = Refusal::of(
+        Path::new("/Applications/PR Watch.app"),
+        Path::new("/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/prw-missing"),
+    )
+    .unwrap();
+    assert_eq!(refusal.title, "PR Watch cannot find its program");
+}
+
+#[test]
+fn the_refusal_is_the_only_thing_the_window_draws_and_its_quit_ends_the_app() {
+    let (prw, _) = Panelled::new(&[WORLD]);
+    let layout = folder("refusal").join("layout.json");
+    let refusal = Refusal {
+        title: "Move PR Watch to Applications first".into(),
+        text: "Drag it.".into(),
+    };
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1000.0, 700.0))
+        .with_context_setup(Window::setup)
+        .build_eframe(move |_cc| App::new(layout, Box::new(prw)).with_refusal(refusal));
+    harness.run_steps(3);
+    harness.get_by_label("Move PR Watch to Applications first");
+    harness.get_by_label("Drag it.");
+    assert!(harness.query_by_label("Check now").is_none());
+    harness.get_by_label("Quit").click();
+    let (commands, _) = collected(&mut harness, 3);
+    assert!(commands.contains(&ViewportCommand::Close));
+}
+
+// ---------- what the system tells the app ----------
+
+#[test]
+fn a_click_on_a_notification_tells_the_app_what_it_opens() {
+    let banner = Banner::parse(
+        r#"{"title":"PR Watch","message":"Your turn","card":"api/209","group":"api/209"}"#,
+    )
+    .unwrap();
+    assert_eq!(banner.target().as_deref(), Some("card:api/209"));
+    // the window names a card as `api#209`
+    assert_eq!(
+        Heard::of(banner.target().as_deref()),
+        Heard::Card("api#209".into())
+    );
+    let link = Banner::parse(r#"{"title":"PR Watch","message":"x","url":"https://example.com/p"}"#)
+        .unwrap();
+    assert_eq!(
+        Heard::of(link.target().as_deref()),
+        Heard::Link("https://example.com/p".into())
+    );
+    let plain = Banner::parse(r#"{"title":"PR Watch","message":"x"}"#).unwrap();
+    assert_eq!(plain.target(), None);
+    assert_eq!(Heard::of(None), Heard::Show);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn the_system_opens_the_app_at_login_by_an_open_application_event_with_the_login_item_property() {
+    use prw_window::loginlaunch::LoginLaunch;
+    let oapp = u32::from_be_bytes(*b"oapp");
+    let lgit = u32::from_be_bytes(*b"lgit");
+    assert!(LoginLaunch::is(oapp, Some(lgit)));
+    assert!(
+        !LoginLaunch::is(oapp, None),
+        "a launch by hand has no property"
+    );
+    assert!(!LoginLaunch::is(u32::from_be_bytes(*b"odoc"), Some(lgit)));
+    // no event is being handled here: not a login launch
+    assert!(!LoginLaunch::detect());
+}
+
+// ---------- the right-click menu ----------
+
+fn answer(world: &str) -> PanelAnswer {
+    PanelAnswer::parse(world).unwrap()
+}
+
+fn titles(entries: &[Entry]) -> Vec<String> {
+    entries
+        .iter()
+        .map(|entry| match entry {
+            Entry::Line(text) => format!("line: {text}"),
+            Entry::Item {
+                title,
+                enabled,
+                checked,
+                ..
+            } => format!(
+                "{title}{}{}",
+                if *enabled { "" } else { " (greyed)" },
+                match checked {
+                    Some(true) => " [x]",
+                    Some(false) => " [ ]",
+                    None => "",
+                }
+            ),
+            Entry::Separator => "---".into(),
+        })
+        .collect()
+}
+
+#[test]
+fn the_menu_on_a_working_day() {
+    let working = answer(WORLD);
+    let menu = TrayMenu {
+        answer: Some(&working),
+        lost: None,
+        checking: false,
+        login_on: true,
+    };
+    let said = titles(&menu.entries());
+    assert!(said[0].starts_with("line: "), "{said:?}");
+    assert_eq!(
+        &said[1..],
+        [
+            "Update to v1.261.17…",
+            "---",
+            "Open PR Watch",
+            "Check Now",
+            "Settings…",
+            "---",
+            "Open at Login [x]",
+            "Uninstall PR Watch…",
+            "---",
+            "Quit PR Watch (stops watching)",
+        ]
+    );
+}
+
+#[test]
+fn the_menu_while_shut_down_offers_power_on_and_no_check() {
+    let off = answer(OFF);
+    let menu = TrayMenu {
+        answer: Some(&off),
+        lost: None,
+        checking: false,
+        login_on: false,
+    };
+    let said = titles(&menu.entries());
+    assert!(said.contains(&"Check Now (greyed)".to_string()), "{said:?}");
+    assert!(said.contains(&"Power On".to_string()), "{said:?}");
+    assert!(said.contains(&"Open at Login [ ]".to_string()), "{said:?}");
+}
+
+#[test]
+fn the_menu_while_a_check_runs_and_before_the_dashboard_answers() {
+    let working = answer(WORLD);
+    let running = TrayMenu {
+        answer: Some(&working),
+        lost: None,
+        checking: true,
+        login_on: false,
+    };
+    assert!(titles(&running.entries()).contains(&"Checking…".to_string()));
+    let silent = TrayMenu {
+        answer: None,
+        lost: Some("prw serve is not running"),
+        checking: false,
+        login_on: false,
+    };
+    let said = titles(&silent.entries());
+    assert_eq!(said[0], "line: prw serve is not running");
+    assert!(said.contains(&"Check Now (greyed)".to_string()), "{said:?}");
+    assert!(said.contains(&"Open PR Watch".to_string()), "{said:?}");
+    assert!(said.contains(&"Settings…".to_string()), "{said:?}");
+}
+
+#[test]
+fn each_row_of_the_menu_has_its_own_id_the_mac_hands_back() {
+    for choice in [
+        Choice::OpenWindow,
+        Choice::CheckNow,
+        Choice::PowerOn,
+        Choice::Settings,
+        Choice::Update,
+        Choice::ToggleLogin,
+        Choice::Uninstall,
+        Choice::Quit,
+    ] {
+        assert_eq!(Choice::named(choice.name()), Some(choice));
+    }
+    assert_eq!(Choice::named("nothing"), None);
+}
+
+// ---------- a window that opens hidden ----------
+
+#[test]
+fn a_window_that_opens_hidden_tells_its_window_to_hide_after_eframes_first_show() {
+    let ctx = Context::default();
+    let mut presence = Presence::hidden_at_start();
+    assert!(presence.is_hidden());
+    let hides = |presence: &mut Presence, time: f64| {
+        let input = egui::RawInput {
+            time: Some(time),
+            ..egui::RawInput::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| presence.frame(ui.ctx()));
+        out.textures_delta.clear();
+        out.viewport_output[&ViewportId::ROOT]
+            .commands
+            .contains(&ViewportCommand::Visible(false))
+    };
+    let told: Vec<bool> = (0..5).map(|n| hides(&mut presence, f64::from(n))).collect();
+    assert_eq!(told, [true, true, true, false, false]);
+    // a Dock click during the first passes shows it for good
+    let mut again = Presence::hidden_at_start();
+    again.show(&ctx);
+    assert!(!hides(&mut again, 9.0));
+}
+
+// ---------- the app, drawn ----------
+
+/// The tray's menu bar: the choices it was given a way to send, and the menus it was set to.
+#[derive(Clone, Default)]
+struct Bars {
+    choices: Arc<Mutex<Option<Sender<Choice>>>>,
+    menus: Arc<Mutex<Vec<Vec<Entry>>>>,
+    removed: Arc<Mutex<usize>>,
+}
+
+struct FakeBar(Bars);
+struct FakeItem(Bars);
+
+impl Bar for FakeBar {
+    fn item(&self, _autosave_name: &str, listen: Listen) -> Option<Box<dyn Item>> {
+        *self.0.choices.lock().unwrap() = Some(listen.choices);
+        Some(Box::new(FakeItem(self.0.clone())))
+    }
+}
+
+impl Item for FakeItem {
+    fn set_icon(&self, _rgba: Vec<u8>, _side: u32, _template: bool) {}
+    fn set_title(&self, _title: &str) {}
+    fn set_tooltip(&self, _tip: &str) {}
+    fn set_menu(&self, entries: &[Entry]) {
+        self.0.menus.lock().unwrap().push(entries.to_vec());
+    }
+}
+
+impl Drop for FakeItem {
+    fn drop(&mut self) {
+        *self.0.removed.lock().unwrap() += 1;
+    }
+}
+
+/// An app over `world` with a fake `prw`, a fake menu bar and a shell; the harness, and the doors to the fakes.
+struct Running {
+    harness: Harness<'static, App>,
+    told: Arc<Asked>,
+    bars: Bars,
+    login: Arc<Mutex<LoginState>>,
+    login_asked: Asks,
+    swap: Sender<()>,
+    heard: Sender<Heard>,
+    /// Everything the app told its window, and every link it opened, since the start.
+    commands: Vec<ViewportCommand>,
+    opened: Vec<String>,
+}
+
+fn running(name: &str, world: &str, login: FakeLogin) -> Running {
+    let (prw, _) = Panelled::new(&[world]);
+    let dir = folder(name);
+    let layout = dir.join("layout.json");
+    let told = Arc::new(Asked::default());
+    let bars = Bars::default();
+    let (swap, swapped) = channel();
+    let state = login.state.clone();
+    let asked = login.asked.clone();
+    let shell = Shell::new(
+        Box::new(FakeAround(told.clone())),
+        Login::new(Box::new(login), dir.join("login-asked")),
+        swapped,
+    );
+    let heard = shell.heard_to();
+    let tray = Tray::new(Box::new(FakeBar(bars.clone())));
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_context_setup(Window::setup)
+        .build_eframe(move |_cc| {
+            App::new(layout, Box::new(prw))
+                .with_tray(tray)
+                .with_shell(shell)
+        });
+    harness.run_steps(3);
+    Running {
+        harness,
+        told,
+        bars,
+        login: state,
+        login_asked: asked,
+        swap,
+        heard,
+        commands: Vec::new(),
+        opened: Vec::new(),
+    }
+}
+
+/// Runs `steps` frames and gives what the app told its window in them (the harness keeps only the last frame's output), and the
+/// links it asked the browser to open.
+fn collected(
+    harness: &mut Harness<'static, App>,
+    steps: usize,
+) -> (Vec<ViewportCommand>, Vec<String>) {
+    let (mut commands, mut opened) = (Vec::new(), Vec::new());
+    for _ in 0..steps {
+        harness.step();
+        commands.extend(
+            harness.output().viewport_output[&ViewportId::ROOT]
+                .commands
+                .clone(),
+        );
+        opened.extend(
+            harness
+                .output()
+                .platform_output
+                .commands
+                .iter()
+                .map(|command| format!("{command:?}")),
+        );
+    }
+    (commands, opened)
+}
+
+impl Running {
+    /// A row of the icon's menu is chosen, and the app takes it.
+    fn choose(&mut self, choice: Choice) {
+        let sender = self.bars.choices.lock().unwrap().clone();
+        sender.expect("the icon was made").send(choice).unwrap();
+        self.step();
+    }
+
+    fn step(&mut self) {
+        let (commands, opened) = collected(&mut self.harness, 3);
+        self.commands.extend(commands);
+        self.opened.extend(opened);
+    }
+}
+
+#[test]
+fn the_icons_menu_is_set_from_what_prw_says() {
+    let running = running("menu-set", WORLD, FakeLogin::new().0);
+    let menus = running.bars.menus.lock().unwrap();
+    let last = titles(menus.last().expect("the menu was set"));
+    assert!(last.contains(&"Check Now".to_string()), "{last:?}");
+    assert!(last.contains(&"Open at Login [ ]".to_string()), "{last:?}");
+}
+
+#[test]
+fn quit_hides_the_window_and_the_icon_at_once_and_ends_the_app_when_everything_is_stopped() {
+    let mut run = running("quit", WORLD, FakeLogin::new().0);
+    run.choose(Choice::Quit);
+    assert_eq!(run.told.calls(), ["stop"]);
+    assert!(run.harness.state().is_hidden(), "the window goes at once");
+    assert_eq!(*run.bars.removed.lock().unwrap(), 1, "so does the icon");
+    assert!(
+        !run.commands.contains(&ViewportCommand::Close),
+        "the app does not end before the stop is done"
+    );
+    run.told.finish_stop();
+    run.step();
+    assert!(run.commands.contains(&ViewportCommand::Close));
+}
+
+#[test]
+fn quit_while_a_review_runs_asks_first_and_cancel_stops_nothing() {
+    let mut run = running("quit-asks", WORLD, FakeLogin::new().0);
+    run.harness
+        .state_mut()
+        .state
+        .panel
+        .answer
+        .as_mut()
+        .unwrap()
+        .running = vec!["api #209".into()];
+    run.choose(Choice::Quit);
+    run.harness.get_by_label("Quit PR Watch?");
+    assert!(run.told.calls().is_empty());
+    run.harness.get_by_label("Cancel").click();
+    run.step();
+    assert!(run.told.calls().is_empty());
+    run.choose(Choice::Quit);
+    run.harness.get_by_label("Quit").click();
+    run.step();
+    assert_eq!(run.told.calls(), ["stop"]);
+}
+
+#[test]
+fn an_update_that_swapped_the_app_makes_it_say_it_leaves_and_end_with_no_stop() {
+    let mut run = running("swap-app", WORLD, FakeLogin::new().0);
+    run.swap.send(()).unwrap();
+    run.step();
+    assert_eq!(run.told.calls(), ["leaving shown=true"]);
+    assert!(run.commands.contains(&ViewportCommand::Close));
+}
+
+#[test]
+fn an_update_that_swapped_a_hidden_app_says_its_window_was_hidden() {
+    let mut run = running("swap-hidden", WORLD, FakeLogin::new().0);
+    // the window's close hides it
+    run.harness
+        .input_mut()
+        .viewports
+        .entry(ViewportId::ROOT)
+        .or_default()
+        .events
+        .push(egui::ViewportEvent::Close);
+    run.step();
+    run.swap.send(()).unwrap();
+    run.step();
+    assert!(run
+        .told
+        .calls()
+        .contains(&"leaving shown=false".to_string()));
+}
+
+#[test]
+fn a_click_on_a_notification_of_a_pr_shows_the_window_at_its_card() {
+    let mut run = running("click-card", WORLD, FakeLogin::new().0);
+    run.heard.send(Heard::Card("api#209".into())).unwrap();
+    run.step();
+    assert_eq!(
+        run.harness.state().state.selected.as_deref(),
+        Some("api#209")
+    );
+    assert!(run.commands.contains(&ViewportCommand::Focus));
+}
+
+#[test]
+fn a_click_on_a_notification_with_a_link_opens_it_in_the_browser() {
+    let mut run = running("click-link", WORLD, FakeLogin::new().0);
+    run.heard
+        .send(Heard::Link("https://example.com/p".into()))
+        .unwrap();
+    run.step();
+    assert!(
+        run.opened
+            .iter()
+            .any(|link| link.contains("https://example.com/p")),
+        "the link was not opened: {:?}",
+        run.opened
+    );
+}
+
+#[test]
+fn open_at_login_in_the_menu_turns_it_on_and_off() {
+    let mut run = running("login-menu", WORLD, FakeLogin::new().0);
+    run.choose(Choice::ToggleLogin);
+    assert_eq!(*run.login.lock().unwrap(), LoginState::On);
+    run.choose(Choice::ToggleLogin);
+    assert_eq!(*run.login.lock().unwrap(), LoginState::Off);
+    assert_eq!(*run.login_asked.lock().unwrap(), ["register", "unregister"]);
+}
+
+#[test]
+fn a_login_item_that_cannot_be_turned_on_goes_to_errors_and_a_question_says_so() {
+    let (mut fake, _, asked) = FakeLogin::new();
+    fake.refuses = Some("not in a bundle");
+    let mut run = running("login-fails", WORLD, fake);
+    run.choose(Choice::ToggleLogin);
+    run.harness
+        .get_by_label("Open at Login could not be turned on");
+    assert!(
+        run.told
+            .calls()
+            .iter()
+            .any(|call| call.starts_with("report Open at Login could not be turned on.")),
+        "{:?}",
+        run.told.calls()
+    );
+    run.harness.get_by_label("Open Login Items").click();
+    run.step();
+    assert_eq!(*asked.lock().unwrap(), ["register", "open settings"]);
+    assert!(run.harness.query_by_label("Open Login Items").is_none());
+}
+
+#[test]
+fn an_uninstall_that_ran_leaves_the_window_to_say_what_it_removed_and_the_next_way_out_ends_the_app(
+) {
+    let (prw, seen) = Watching::new();
+    let prw = prw.tool_post_answers(
+        "/api/setup/uninstall",
+        vec![Said {
+            ok: true,
+            body: json!({"ok": true, "lines": ["The watcher is removed"], "left": [], "nothingLeft": true}),
+        }],
+    );
+    let dir = folder("uninstalled");
+    let layout = dir.join("layout.json");
+    let asked = Arc::new(Asked::default());
+    let (login, state, _) = FakeLogin::new();
+    *state.lock().unwrap() = LoginState::On;
+    let (_swap, swapped) = channel();
+    let shell = Shell::new(
+        Box::new(FakeAround(asked.clone())),
+        Login::new(Box::new(login), dir.join("login-asked")),
+        swapped,
+    );
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_context_setup(Window::setup)
+        .build_eframe(move |_cc| App::new(layout, Box::new(prw)).with_shell(shell));
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().focus_pane(Pane::Settings);
+    harness.run_steps(8);
+    harness.get_by_label("Uninstall PR Watch").scroll_to_me();
+    harness.run_steps(3);
+    harness.get_by_label("Uninstall PR Watch").click();
+    harness.run_steps(4);
+    harness.get_by_label("Uninstall").click();
+    harness.run_steps(6);
+    // the press says the app moves itself to the Trash
+    assert_eq!(
+        seen.lock().unwrap().tool_posts,
+        [(
+            "/api/setup/uninstall".to_string(),
+            json!({"keep": true, "inApp": true})
+        )]
+    );
+    assert_eq!(*state.lock().unwrap(), LoginState::Off);
+    assert_eq!(asked.calls(), ["uninstalled"]);
+    // the window stays to say what was removed, and a close of it ends the app
+    harness.get_by_label("The watcher is removed");
+    let (commands, _) = collected(&mut harness, 1);
+    assert!(!commands.contains(&ViewportCommand::Close));
+    harness
+        .input_mut()
+        .viewports
+        .entry(ViewportId::ROOT)
+        .or_default()
+        .events
+        .push(egui::ViewportEvent::Close);
+    let (commands, _) = collected(&mut harness, 1);
+    assert!(
+        !commands.contains(&ViewportCommand::CancelClose),
+        "{commands:?}"
+    );
+    // and the app moves itself to the Trash as it ends, with no stop
+    eframe::App::on_exit(harness.state_mut());
+    assert_eq!(asked.calls(), ["uninstalled", "trash"]);
+}
+
+#[test]
+fn the_other_rows_of_the_menu_do_what_the_panel_does() {
+    let mut run = running("menu-rows", WORLD, FakeLogin::new().0);
+    run.choose(Choice::Settings);
+    assert!(run.commands.contains(&ViewportCommand::Focus));
+    assert!(run
+        .harness
+        .state()
+        .tree
+        .tiles
+        .find_pane(&Pane::Settings)
+        .is_some());
+}
+
+#[test]
+fn power_on_in_the_menu_presses_the_same_word_as_the_panel() {
+    let (prw, asked) = Panelled::new(&[OFF]);
+    let dir = folder("menu-power");
+    let layout = dir.join("layout.json");
+    let told = Arc::new(Asked::default());
+    let bars = Bars::default();
+    let (_swap, swapped) = channel();
+    let shell = Shell::new(
+        Box::new(FakeAround(told)),
+        Login::new(Box::new(FakeLogin::new().0), dir.join("login-asked")),
+        swapped,
+    );
+    let tray = Tray::new(Box::new(FakeBar(bars.clone())));
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_context_setup(Window::setup)
+        .build_eframe(move |_cc| {
+            App::new(layout, Box::new(prw))
+                .with_tray(tray)
+                .with_shell(shell)
+        });
+    harness.run_steps(3);
+    let sender = bars.choices.lock().unwrap().clone().unwrap();
+    sender.send(Choice::PowerOn).unwrap();
+    harness.run_steps(3);
+    assert_eq!(
+        asked.lock().unwrap().presses,
+        [prw_window::panel::PanelPress::PowerOn]
+    );
+}
+
+#[test]
+fn a_shell_tells_what_it_heard_and_when_to_exit() {
+    let told = Arc::new(Asked::default());
+    let (_, swapped) = channel();
+    let mut shell = Shell::new(
+        Box::new(FakeAround(told.clone())),
+        Login::new(Box::new(FakeLogin::new().0), folder("shell-poll").join("m")),
+        swapped,
+    );
+    shell.heard_to().send(Heard::Show).unwrap();
+    assert_eq!(shell.poll(0.0, true), [Told::Heard(Heard::Show)]);
+    shell.quit(1.0);
+    assert!(shell.poll(2.0, true).is_empty());
+    told.finish_stop();
+    assert_eq!(shell.poll(3.0, true), [Told::Exit]);
+    assert!(shell.poll(4.0, true).is_empty(), "the exit is told once");
+}
+
+// ---------- pictures ----------
+
+/// With `PRW_PICTURES=<folder>`: `app-refusal.png` (the question a copy on the disk image meets) and `app-login-failed.png` (the
+/// question after Open at Login could not be turned on). The icon's right-click menu is the Mac's own and is not drawn here.
+#[test]
+fn app_dialog_pictures() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let folder = PathBuf::from(folder);
+    std::fs::create_dir_all(&folder).unwrap();
+
+    let (prw, _) = Panelled::new(&[WORLD]);
+    let layout = self::folder("picture-refusal").join("layout.json");
+    let refusal = Refusal::of(
+        Path::new("/Volumes/PR Watch/PR Watch.app"),
+        &std::env::current_exe().unwrap(),
+    )
+    .unwrap();
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(900.0, 520.0))
+        .with_context_setup(Window::setup)
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| App::new(layout, Box::new(prw)).with_refusal(refusal));
+    harness.run_steps(6);
+    harness
+        .render()
+        .expect("draw the refusal")
+        .save(folder.join("app-refusal.png"))
+        .unwrap();
+
+    let (mut fake, _, _) = FakeLogin::new();
+    fake.refuses = Some("the app is not in a bundle");
+    let mut run = running("picture-login", WORLD, fake);
+    run.choose(Choice::ToggleLogin);
+    run.harness
+        .render()
+        .expect("draw the question")
+        .save(folder.join("app-login-failed.png"))
+        .unwrap();
+}

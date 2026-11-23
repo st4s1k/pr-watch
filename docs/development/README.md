@@ -47,9 +47,9 @@ The rules are in [`DECISIONS.md`](../../DECISIONS.md); [Architecture](architectu
 
 ## Building the app
 
-`bin/build-app.sh` builds the app (`app/*.swift`: `main.swift` starts it, `PRWatch.swift` is the app) and the DMG into
-`dist/` and prints the SHA-256. It also builds `prw` and the session host with cargo: no cargo stops it
-(`prw-dev run setup rust` installs it). A release needs swiftc. The app carries `prw`, the session host, the page
+`bin/build-app.sh` builds the app and the DMG into `dist/` and prints the SHA-256. The app's program is `prw`
+itself, the egui window, started with no word as `prw window --app`; it is built with cargo, with the session host: no cargo
+stops it (`prw-dev run setup rust` installs it). No Swift, no Xcode. The app carries `prw`, the session host, the page
 (`dashboard/`), `skills-prw/` and a few data files; no script and no Python.
 
 Each release gets its DMG twice over:

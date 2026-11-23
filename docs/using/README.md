@@ -278,8 +278,8 @@ Every time on the pages reads the same way: **14:41** today, **yesterday 14:41**
 
 ## The new window (preview)
 
-PR Watch is moving to a native window, screen by screen. Open it with **View › Open the new window** in the app's menu,
-or run `prw window` in a terminal. The dashboard stays as it is beside it, until every screen has moved.
+PR Watch is moving to a native window, screen by screen. The PR Watch app is this window now. Run `prw window` in a terminal
+for a second one without the app's menu-bar icon, login item and Quit. The dashboard stays as it is until every screen has moved.
 
 - Drag a pane's tab to dock it beside another pane, under it, or as one of its tabs. Drag the line between two panes to
   resize them. The window opens next time as you left it.

@@ -152,7 +152,6 @@ gh auth status --hostname "$host" >/dev/null 2>&1 \
   || fail "gh is not logged in to $host, so it cannot publish the release: gh auth login --hostname $host"
 say "gh is logged in to $host"
 if [ $DMG = 1 ]; then
-  command -v swiftc > /dev/null || fail "no swiftc to build the desktop app: xcode-select --install (or --no-dmg)"
   command -v cargo > /dev/null || [ -x "${CARGO:-$HOME/.cargo/bin/cargo}" ] \
     || fail "no cargo to build the desktop app's bin/prw: install Rust from https://rustup.rs (or --no-dmg)"
 fi

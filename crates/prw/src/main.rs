@@ -3,6 +3,7 @@
 //! Everything that touches the outside is in prw-core.
 mod acts;
 mod app;
+mod appshell;
 mod buildwords;
 mod chatwords;
 mod errorwords;
@@ -38,10 +39,12 @@ use prw_core::wire::{finish, split_command, usage, Args, Reply};
 use crate::app::App;
 
 fn main() -> ExitCode {
-    let raw: Vec<String> = std::env::args_os()
-        .skip(1)
-        .map(|arg| arg.to_string_lossy().into_owned())
-        .collect();
+    let mut args = std::env::args_os();
+    let program = args.next();
+    let raw = windowwords::WindowWords::as_the_app(
+        program.as_deref(),
+        args.map(|arg| arg.to_string_lossy().into_owned()).collect(),
+    );
     let rest = raw.get(1..).unwrap_or_default();
     if first_is(&raw, Word::Libfile) {
         return prw_libfile::run(rest);

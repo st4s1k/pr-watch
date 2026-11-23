@@ -42,6 +42,14 @@ no line, or a file whose first heading differs from its line.
 - **Added** **Rebase now** and **Rebase all behind** ask first what they would push. **Set aside** and **Stop the ticket's session** ask first too.
 - **Changed** `GET /api/my-prs` gives each card its review button, its session and the ticket whose session Stop ends. It also names the PRs that **Rebase all behind** takes.
 
+### PR Watch.app opens the new window
+
+- **Changed** The PR Watch app is the new window now. The old Swift app and its web view are gone. The menu-bar icon, its panel and the Dock icon are the new window's.
+- **Added** As the app, the window starts and keeps the dashboard, and **Quit** stops everything of PR Watch first. While a review runs, **Quit** asks. A quit from the system, such as a logout, stops everything too.
+- **Added** The app opens at login once by default, and then only its icon shows. A right click on the icon opens a menu with **Open PR Watch**, **Check Now**, **Power On**, **Settings…**, **Update to …**, **Open at Login** and **Quit**.
+- **Added** An update swaps the app, and the app opens again in the background with its window as it was. A click on a notification opens the PR's card, or its link. A copy that runs from the disk image asks to be moved to Applications first.
+- **Changed** Building the app no longer needs `swiftc`.
+
 ### The new window's controls are listed and each one is pressed in a test
 
 - **Changed** Every control of the old page now has a line that says where the new window has it. A control dropped on purpose, or still missing, says so. One test presses each control the window has and checks what it sends. A missing control stays on the list until it is built, so the old page cannot go before it.

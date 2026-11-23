@@ -142,7 +142,15 @@ pub enum Action<'a> {
     Uninstall,
     Setup,
     UiKit,
-    Window,
+    /// The egui window. `app`: it is the PR Watch app (`PR Watch.app` starts it so): it starts and holds the dashboard,
+    /// stops everything at Quit and sends the notifications' clicks to itself. `relaunched`: an update's swap or a crash opened
+    /// the app again, in the background, its window as it was.
+    Window {
+        app: bool,
+        relaunched: Option<crate::open::Window>,
+    },
+    /// One notification in the app's name, from the JSON text `core::notify` writes (`title`, `message`, `card`, ...).
+    WindowNotify(&'a str),
     WindowIcon {
         path: &'a str,
         size: Option<u32>,
@@ -370,10 +378,22 @@ impl<'a> Action<'a> {
         }
     }
 
-    /// `window` (open the native window) or `window icon <path> [--size <N>]`.
+    /// `window [--app] [--relaunched shown|hidden]` (open the native window), `window notify <json>` or `window icon
+    /// <path> [--size <N>]`.
     fn window(rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
         match rest {
-            [] if !args.has("--size") => Some(Action::Window),
+            [] if !args.has("--size") => {
+                let relaunched = match args.flag("--relaunched") {
+                    Some(word) => Some(crate::open::Window::from_word(word)?),
+                    None if args.has("--relaunched") => return None,
+                    None => None,
+                };
+                Some(Action::Window {
+                    app: args.has("--app"),
+                    relaunched,
+                })
+            }
+            ["notify", json] => Some(Action::WindowNotify(json)),
             ["icon", path] => {
                 let size = if args.has("--size") {
                     Some(args.flag("--size")?.parse::<u32>().ok()?)

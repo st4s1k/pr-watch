@@ -18,3 +18,21 @@ fn a_link_to_the_apps_prw_is_found_as_the_app() {
     let _ = fs::remove_dir_all(&root);
     assert!(app.ends_with("PR Watch.app"), "{app:?}");
 }
+
+#[test]
+fn the_apps_own_program_in_contents_macos_finds_the_apps_release_folder() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target")
+        .join(format!("here-macos-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let app = root.join("PR Watch.app/Contents");
+    fs::create_dir_all(app.join("MacOS")).unwrap();
+    fs::create_dir_all(app.join("Resources/pr-watch/bin")).unwrap();
+    fs::write(app.join("Resources/pr-watch/VERSION"), "v1.0.0\n").unwrap();
+    fs::write(app.join("MacOS/PR Watch"), "").unwrap();
+    let here = Here::find_from(&app.join("MacOS/PR Watch")).unwrap();
+    let canonical = fs::canonicalize(app.join("Resources/pr-watch")).unwrap();
+    let _ = fs::remove_dir_all(&root);
+    assert_eq!(here.dir, canonical);
+    assert!(here.app.unwrap().ends_with("PR Watch.app"));
+}

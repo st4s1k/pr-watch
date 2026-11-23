@@ -1,92 +1,12 @@
 #![allow(clippy::disallowed_methods)]
-// The menu-bar icon and its panel (part 33): the template made from the SVG against today's `app/Icon.swift` icon, the status
-// item made with its fixed autosave name, and the panel's count and rows.
-#[cfg(target_os = "macos")]
-#[path = "common/swifticon.rs"]
-mod swifticon;
-
-#[cfg(target_os = "macos")]
-mod icon {
-    use super::swifticon;
-    use image::RgbaImage;
-    use prw_window::menuicon::{Badge, IconLook, Ink, MenuIcon};
-    use std::path::PathBuf;
-
-    fn look(name: &str) -> IconLook {
-        let (badge, dot, grey) = match name {
-            "plain" => (None, false, false),
-            "off" => (Some(Badge::Off), false, false),
-            "dot" => (None, true, false),
-            "both" => (Some(Badge::Off), true, false),
-            "off-grey" => (Some(Badge::Off), false, true),
-            "dot-grey" => (None, true, true),
-            other => panic!("no look named {other}"),
-        };
-        IconLook { badge, dot, grey }
-    }
-
-    /// The picture over white, the way a light menu bar shows it: a straight RGBA pixel mixed with white.
-    fn over_white(image: &RgbaImage) -> Vec<u8> {
-        image
-            .pixels()
-            .flat_map(|pixel| {
-                let alpha = f32::from(pixel[3]) / 255.0;
-                (0..3).map(move |c| {
-                    (f32::from(pixel[c]) * alpha + 255.0 * (1.0 - alpha)).round() as u8
-                })
-            })
-            .collect()
-    }
-
-    #[test]
-    fn the_icon_made_from_the_svg_matches_the_swift_icon_within_tolerance() {
-        let work = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-            .join(format!("prw-menu-icon-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&work);
-        std::fs::create_dir_all(&work).unwrap();
-        let swift = swifticon::draw(&work);
-        for (name, today) in &swift {
-            assert_eq!(today.dimensions(), (swifticon::SIDE, swifticon::SIDE));
-            let ours = MenuIcon::rgba(&look(name), Ink::Dark, swifticon::SIDE).unwrap();
-            let ours = RgbaImage::from_raw(swifticon::SIDE, swifticon::SIDE, ours).unwrap();
-            if let Some(dump) = std::env::var_os("PRW_DUMP") {
-                let _ = today.save(std::path::Path::new(&dump).join(format!("{name}-swift.png")));
-                let _ = ours.save(std::path::Path::new(&dump).join(format!("{name}-ours.png")));
-            }
-            let (a, b) = (over_white(today), over_white(&ours));
-            let total: u64 = a
-                .iter()
-                .zip(&b)
-                .map(|(x, y)| u64::from(x.abs_diff(*y)))
-                .sum();
-            let mean = total as f64 / a.len() as f64;
-            let outliers = a
-                .chunks(3)
-                .zip(b.chunks(3))
-                .filter(|(x, y)| x.iter().zip(*y).any(|(p, q)| p.abs_diff(*q) > 96))
-                .count();
-            let share = outliers as f64 / f64::from(swifticon::SIDE * swifticon::SIDE);
-            assert!(
-                mean < 2.0,
-                "{name}: the SVG icon drifted from app/Icon.swift, mean channel difference {mean:.3} (limit 2.0)"
-            );
-            assert!(
-                share < 0.015,
-                "{name}: the SVG icon differs from app/Icon.swift on {:.2} % of its pixels (limit 1.5 %)",
-                share * 100.0
-            );
-        }
-        let _ = std::fs::remove_dir_all(&work);
-    }
-}
-
+// The menu-bar icon and its panel (part 33): the status item made with its fixed autosave name, its right-click menu, and the panel's count and rows.
 mod status_item {
     use eframe::egui::Context;
     use prw_window::menuicon::{Badge, IconLook, Ink};
-    use prw_window::tray::{Bar, Click, Item, Tray, TrayShown};
+    use prw_window::tray::{Bar, Item, Listen, Tray, TrayShown};
+    use prw_window::traymenu::Entry;
     use std::cell::RefCell;
     use std::rc::Rc;
-    use std::sync::mpsc::Sender;
 
     /// What a fake menu bar was asked, in order.
     type Calls = Rc<RefCell<Vec<String>>>;
@@ -106,17 +26,15 @@ mod status_item {
         fn set_tooltip(&self, tip: &str) {
             self.0.borrow_mut().push(format!("tooltip {tip:?}"));
         }
+        fn set_menu(&self, entries: &[Entry]) {
+            self.0.borrow_mut().push(format!("menu {}", entries.len()));
+        }
     }
 
     struct FakeBar(Calls);
 
     impl Bar for FakeBar {
-        fn item(
-            &self,
-            autosave_name: &str,
-            _clicks: Sender<Click>,
-            _wake: Context,
-        ) -> Option<Box<dyn Item>> {
+        fn item(&self, autosave_name: &str, _listen: Listen) -> Option<Box<dyn Item>> {
             self.0.borrow_mut().push(format!("item {autosave_name}"));
             Some(Box::new(FakeItem(self.0.clone())))
         }
@@ -134,6 +52,45 @@ mod status_item {
     fn tray() -> (Tray, Calls) {
         let calls = Calls::default();
         (Tray::new(Box::new(FakeBar(calls.clone()))), calls)
+    }
+
+    #[test]
+    fn the_right_click_menu_is_set_when_it_changes_and_not_again_while_it_is_the_same() {
+        let (mut tray, calls) = tray();
+        tray.show(&Context::default(), shown(IconLook::default(), 0, "tip"));
+        let entries = vec![
+            Entry::Line("Nothing waits for you".into()),
+            Entry::Separator,
+        ];
+        tray.set_menu(entries.clone());
+        tray.set_menu(entries);
+        tray.set_menu(vec![Entry::Separator]);
+        let menus: Vec<String> = calls
+            .borrow()
+            .iter()
+            .filter(|call| call.starts_with("menu"))
+            .cloned()
+            .collect();
+        assert_eq!(menus, ["menu 2", "menu 1"]);
+    }
+
+    #[test]
+    fn a_removed_item_is_not_made_again_and_takes_no_menu() {
+        let (mut tray, calls) = tray();
+        let ctx = Context::default();
+        tray.show(&ctx, shown(IconLook::default(), 0, "tip"));
+        tray.remove();
+        tray.show(&ctx, shown(IconLook::default(), 3, "tip"));
+        tray.set_menu(vec![Entry::Separator]);
+        let calls = calls.borrow();
+        assert_eq!(
+            calls.iter().filter(|call| call.starts_with("item")).count(),
+            1
+        );
+        assert!(
+            !calls.iter().any(|call| call.starts_with("menu")),
+            "{calls:?}"
+        );
     }
 
     #[test]

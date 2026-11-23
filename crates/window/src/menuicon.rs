@@ -1,4 +1,4 @@
-// The menu-bar icon: part 4's template glyph with the marks `app/Icon.swift` draws today (`menuBarIcon`), made as one SVG and
+// The menu-bar icon: part 4's template glyph with the marks the Swift app's icon drew (its `menuBarIcon`, gone with part 36a), made as one SVG and
 // rendered with resvg. A plain icon is a template image the menu bar tints. One with a badge (shut down) or a dot (a critical
 // error) keeps its red in both menu-bar looks, so it draws its own glyph in the menu bar's text colour, with a ring cut out of
 // the glyph round each mark. `prw` works out which marks stand (`Panel` of prw-cards); this only draws them.

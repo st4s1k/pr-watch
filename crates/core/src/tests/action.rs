@@ -200,7 +200,13 @@ fn a_call_parses_once_into_its_action_and_a_shape_no_action_takes_into_none() {
     assert_eq!(parsed(&["read", "cards"]), Some(Action::Read(None)));
     assert_eq!(parsed(&["read"]), Some(Action::Read(None)));
 
-    assert_eq!(parsed(&["window"]), Some(Action::Window));
+    assert_eq!(
+        parsed(&["window"]),
+        Some(Action::Window {
+            app: false,
+            relaunched: None
+        })
+    );
     assert_eq!(
         parsed(&["window", "icon", "AppIcon.icns"]),
         Some(Action::WindowIcon {
@@ -236,4 +242,38 @@ fn a_call_parses_once_into_its_action_and_a_shape_no_action_takes_into_none() {
 
     assert_eq!(parsed(&["auto-fix-on"]), None);
     assert_eq!(parsed(&[]), None);
+}
+
+#[test]
+fn the_window_runs_as_the_app_and_says_how_it_was_opened_again() {
+    let args = |flags: &[&str]| {
+        let flags: Vec<String> = flags.iter().map(|flag| flag.to_string()).collect();
+        Args::parse(&flags).expect("flags")
+    };
+    let window = |flags: &[&str]| {
+        let args = args(flags);
+        Action::parse(&["window"], &args).map(|action| match action {
+            Action::Window { app, relaunched } => (app, relaunched),
+            other => panic!("not the window: {other:?}"),
+        })
+    };
+    assert_eq!(window(&["--app"]), Some((true, None)));
+    assert_eq!(
+        window(&["--app", "--relaunched", "shown"]),
+        Some((true, Some(crate::open::Window::Shown)))
+    );
+    assert_eq!(
+        window(&["--relaunched", "hidden"]),
+        Some((false, Some(crate::open::Window::Hidden)))
+    );
+    assert_eq!(window(&["--relaunched", "sideways"]), None);
+}
+
+#[test]
+fn the_notification_word_takes_one_json_text() {
+    assert_eq!(
+        parsed(&["window", "notify", r#"{"title":"T"}"#]),
+        Some(Action::WindowNotify(r#"{"title":"T"}"#))
+    );
+    assert_eq!(parsed(&["window", "notify"]), None);
 }

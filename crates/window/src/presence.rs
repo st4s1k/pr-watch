@@ -5,6 +5,9 @@
 use eframe::egui::{Context, ViewportCommand, ViewportId};
 use std::sync::mpsc::{channel, Receiver, Sender};
 
+/// `eframe` shows the window after its first pass; the passes after it say hide again, a few to be sure.
+const SETTLING: u8 = 3;
+
 /// What the main window is doing: shown, hidden by its close, or on its way out.
 pub struct Presence {
     hidden: bool,
@@ -13,6 +16,10 @@ pub struct Presence {
     sender: Sender<()>,
     /// The egui time of the last pass that ran `ui`: a wake at that same time has run no `ui` yet.
     painted_at: Option<f64>,
+    /// Passes still to tell a window that starts hidden to hide: `eframe` shows every window after its first pass.
+    settling: u8,
+    /// A close ends the app instead of hiding the window (an uninstall ran).
+    ends_on_close: bool,
 }
 
 impl Default for Presence {
@@ -24,11 +31,22 @@ impl Default for Presence {
             dock,
             sender,
             painted_at: None,
+            settling: 0,
+            ends_on_close: false,
         }
     }
 }
 
 impl Presence {
+    /// A window that opens hidden (a login launch, an update's relaunch of a hidden window): only the icon shows.
+    pub fn hidden_at_start() -> Self {
+        Presence {
+            hidden: true,
+            settling: SETTLING,
+            ..Presence::default()
+        }
+    }
+
     /// A command to the main window, whichever window is being drawn (the panel's draws inside the same pass).
     fn tell(ctx: &Context, command: ViewportCommand) {
         ctx.send_viewport_cmd_to(ViewportId::ROOT, command);
@@ -43,6 +61,11 @@ impl Presence {
         self.hidden
     }
 
+    /// From now on a close of the window ends the app.
+    pub fn close_ends_the_app(&mut self) {
+        self.ends_on_close = true;
+    }
+
     /// The window goes out of sight and the app goes on.
     pub fn hide(&mut self, ctx: &Context) {
         Self::tell(ctx, ViewportCommand::Visible(false));
@@ -53,8 +76,13 @@ impl Presence {
     /// shows it.
     pub fn frame(&mut self, ctx: &Context) {
         self.painted_at = Some(ctx.input(|i| i.time));
+        if self.settling > 0 {
+            self.settling -= 1;
+            Self::tell(ctx, ViewportCommand::Visible(false));
+            ctx.request_repaint();
+        }
         let asked = ctx.input(|i| i.viewport().close_requested());
-        if asked && !self.quitting {
+        if asked && !self.quitting && !self.ends_on_close {
             Self::tell(ctx, ViewportCommand::CancelClose);
             self.hide(ctx);
         }
@@ -65,6 +93,7 @@ impl Presence {
 
     /// Brings the window forward, from out of sight too.
     pub fn show(&mut self, ctx: &Context) {
+        self.settling = 0;
         if self.hidden {
             Self::tell(ctx, ViewportCommand::Visible(true));
             self.hidden = false;

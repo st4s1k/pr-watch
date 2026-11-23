@@ -5,7 +5,7 @@ use image::{ImageDecoder, ImageFormat};
 use prw_window::icon::AppIcon;
 use prw_window::window::Window;
 use std::io::Cursor;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 
 fn temp_dir(name: &str) -> PathBuf {
@@ -14,86 +14,6 @@ fn temp_dir(name: &str) -> PathBuf {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create temp dir");
     dir
-}
-
-#[cfg(target_os = "macos")]
-fn render_swift_icon(work: &Path) -> image::RgbaImage {
-    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let icon_swift = repo.join("app/Icon.swift");
-    let driver = work.join("main.swift");
-    let bin = work.join("draw-icon");
-    let png = work.join("swift-icon.png");
-    std::fs::write(
-        &driver,
-        "import Foundation\nexit(writeIcon(to: CommandLine.arguments[1]))\n",
-    )
-    .expect("write swift driver");
-    let compile = Command::new("swiftc")
-        .args(["-O", "-swift-version", "5", "-o"])
-        .arg(&bin)
-        .arg(&icon_swift)
-        .arg(&driver)
-        .output()
-        .expect("run swiftc");
-    assert!(
-        compile.status.success(),
-        "swiftc failed: {}",
-        String::from_utf8_lossy(&compile.stderr)
-    );
-    let run = Command::new(&bin)
-        .arg(&png)
-        .output()
-        .expect("run draw-icon");
-    assert!(
-        run.status.success(),
-        "draw-icon failed: {}",
-        String::from_utf8_lossy(&run.stderr)
-    );
-    image::open(&png).expect("decode swift icon").to_rgba8()
-}
-
-#[cfg(target_os = "macos")]
-#[test]
-fn svg_icon_matches_swift_icon_within_tolerance() {
-    let work = temp_dir("swift-compare");
-    let swift = render_swift_icon(&work);
-    assert_eq!(swift.dimensions(), (1024, 1024));
-
-    let svg = AppIcon::render_rgba(AppIcon::SVG, 1024).expect("render SVG icon at 1024 px");
-    assert_eq!(svg.len(), 1024 * 1024 * 4);
-
-    let swift_bytes = swift.as_raw();
-    let total_pixels = (1024 * 1024) as f64;
-    let mut channel_diff_sum: u64 = 0;
-    let mut outlier_pixels: usize = 0;
-    for (a, b) in swift_bytes
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .zip(svg.as_chunks::<4>().0)
-    {
-        let mut max_diff = 0u8;
-        for c in 0..4 {
-            let diff = a[c].abs_diff(b[c]);
-            channel_diff_sum += u64::from(diff);
-            max_diff = max_diff.max(diff);
-        }
-        if max_diff > 16 {
-            outlier_pixels += 1;
-        }
-    }
-    let mean_channel_diff = channel_diff_sum as f64 / (total_pixels * 4.0);
-    let outlier_ratio = outlier_pixels as f64 / total_pixels;
-    assert!(
-        mean_channel_diff < 2.0,
-        "SVG icon drifted from app/Icon.swift: mean channel diff {mean_channel_diff:.3} (expected < 2.0)"
-    );
-    assert!(
-        outlier_ratio < 0.005,
-        "SVG icon had too many mismatched pixels vs app/Icon.swift: {outlier_pixels} ({:.3}%, expected < 0.5%)",
-        outlier_ratio * 100.0
-    );
-    let _ = std::fs::remove_dir_all(&work);
 }
 
 #[test]

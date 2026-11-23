@@ -1785,7 +1785,7 @@ mod python_gone {
     /// in their own plan); the built `prw` and the session host are not tracked.
     const KEPT_BIN: &[&str] = &["bin/build-app.sh", "bin/release.sh"];
 
-    fn root() -> PathBuf {
+    pub(super) fn root() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
     }
 
@@ -1806,7 +1806,7 @@ mod python_gone {
     }
 
     /// The tracked files of the app itself: `dev/` (the dev tools) and `plugins/` are left out.
-    fn the_app() -> Vec<String> {
+    pub(super) fn the_app() -> Vec<String> {
         tracked()
             .into_iter()
             .filter(|path| !path.starts_with("dev/") && !path.starts_with("plugins/"))
@@ -1904,6 +1904,43 @@ mod python_gone {
                 "Run `tests/run.sh` or bin/prwatch.py, not dev/pictures/shoot.py."
             ),
             ["tests/run.sh", "bin/prwatch.py"]
+        );
+    }
+}
+
+mod swift_gone {
+    //! The Swift app stays gone (part 36 of the egui window): `PR Watch.app` starts `prw window --app`, its program a copy of
+    //! `prw`. No tracked `.swift` file outside `dev/` (the dev tools' picture readers are theirs), no `app/` folder, no build or
+    //! release script that names `swiftc`, and the bundle's program is `prw`.
+    use super::python_gone::{root, the_app};
+
+    #[test]
+    fn no_swift_file_of_the_app_is_left() {
+        let left: Vec<String> = the_app()
+            .into_iter()
+            .filter(|path| path.ends_with(".swift") || path.starts_with("app/"))
+            .collect();
+        assert!(
+            left.is_empty(),
+            "the Swift app is back (the egui window is the app): {:?}",
+            &left[..left.len().min(10)]
+        );
+    }
+
+    #[test]
+    fn no_script_builds_swift() {
+        for script in ["bin/build-app.sh", "bin/release.sh"] {
+            let text = std::fs::read_to_string(root().join(script)).unwrap();
+            assert!(!text.contains("swiftc"), "{script} still names swiftc");
+        }
+    }
+
+    #[test]
+    fn the_bundle_starts_prw_as_the_window() {
+        let build = std::fs::read_to_string(root().join("bin/build-app.sh")).unwrap();
+        assert!(
+            build.contains(r#"cp "$WORK/prw" "$APP/Contents/MacOS/PR Watch""#),
+            "the app's program is not prw"
         );
     }
 }

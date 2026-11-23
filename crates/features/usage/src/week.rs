@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 
 use crate::share::{kind_key, kind_label, kind_place, Pass};
 use crate::units;
+use crate::words::UsageWords;
 
 const DAYS: i64 = 7;
 const NOT_KEPT: &str = "not kept";
@@ -21,7 +22,8 @@ pub struct Group<'a> {
 
 impl<'a> Group<'a> {
     /// The lines, in Settings' order of kinds, then by model: kind, label, model, passes, found, missed, units (a pass;
-    /// null with no log) and share (% of all the lines' units; null with none). `logs`: Claude Code's (`units::all_logs`).
+    /// null with no log), share (% of all the lines' units; null with none) and facts (the words of those, as the line
+    /// says them). `logs`: Claude Code's (`units::all_logs`).
     pub fn lines(passes: &'a [Pass], logs: &[PathBuf], now: i64) -> Vec<Value> {
         let since = now - DAYS * 86_400;
         let mut groups: Vec<Group> = Vec::new();
@@ -59,6 +61,7 @@ impl<'a> Group<'a> {
                 json!({
                     "kind": group.kind, "label": kind_label(group.kind), "model": group.model,
                     "passes": group.used.len(), "found": null, "missed": null, "units": units, "share": share,
+                    "facts": UsageWords::week_facts(group.used.len(), units, share),
                 })
             })
             .collect()

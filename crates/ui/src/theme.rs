@@ -241,6 +241,7 @@ pub const INDEX_MAX: f32 = 280.0;
 pub const INDEX_MAX_SHARE: f32 = 0.4;
 pub const KEY_LABEL_WIDTH: f32 = 140.0; // Settings › Keys: the column of an action's name
 pub const KEY_FACE_WIDTH: f32 = 120.0; // and the face of its key
+pub const LOG_FILTER_WIDTH: f32 = 280.0; // the Logs pane's filter field, wide enough for its hint
 pub const KIT_MARGIN: i8 = 12;
 pub const KIT_CARD_PAD: i8 = 10;
 pub const KIT_SECTION_GAP: f32 = 14.0;

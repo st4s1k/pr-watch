@@ -196,6 +196,15 @@ const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec",
 ];
 const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS_LONG: [&str; 7] = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+];
 
 /// A time in local time as `now` sees it: "14:41" today, "yesterday 14:41" ("tomorrow 08:00"), "Sat 14:41" within a
 /// week, then "26 Sept 14:41" (with the year when it is another).
@@ -208,20 +217,39 @@ pub fn when(secs: i64, now: i64) -> String {
         1 => format!("yesterday {at}"),
         -1 => format!("tomorrow {at}"),
         far if far.abs() < 7 => format!("{} {at}", WEEKDAYS[(day + 3).rem_euclid(7) as usize]),
-        _ => {
-            let Civil {
-                year,
-                month,
-                day: number,
-            } = Civil::of_days(day);
-            let other = Civil::of_days(then).year != year;
-            let year = if other {
-                format!(" {year}")
-            } else {
-                String::new()
-            };
-            format!("{number} {}{year} {at}", MONTHS[month as usize - 1])
-        }
+        _ => format!("{} {at}", dated(day, then)),
+    }
+}
+
+/// The date of day number `day` as "26 Sept", with the year ("24 Dec 2025") when it is not the year of day `then`.
+fn dated(day: i64, then: i64) -> String {
+    let Civil {
+        year,
+        month,
+        day: number,
+    } = Civil::of_days(day);
+    let other = Civil::of_days(then).year != year;
+    let year = if other {
+        format!(" {year}")
+    } else {
+        String::new()
+    };
+    format!("{number} {}{year}", MONTHS[month as usize - 1])
+}
+
+/// The heading of a day in local time as `now` sees it: "Today", "Yesterday", then the day in full, "Friday 25 Sept" (with
+/// the year when it is another): what a log's days stand under.
+pub fn day_name(secs: i64, now: i64) -> String {
+    let (moment, today) = (secs + local_offset(secs), now + local_offset(now));
+    let (day, then) = (moment.div_euclid(DAY), today.div_euclid(DAY));
+    match then - day {
+        0 => "Today".into(),
+        1 => "Yesterday".into(),
+        _ => format!(
+            "{} {}",
+            WEEKDAYS_LONG[(day + 3).rem_euclid(7) as usize],
+            dated(day, then)
+        ),
     }
 }
 

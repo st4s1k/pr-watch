@@ -16,6 +16,7 @@ use prw_window::errors::{
     Acknowledge, ErrorRow, ErrorsAnswer, ErrorsAsk, ErrorsState, Filter, Reveal, Severity,
 };
 use prw_window::health::{Check, Health, HealthState, Moved, Said};
+use prw_window::logs::LogName;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
@@ -137,6 +138,20 @@ impl Recorder {
 }
 
 impl Prw for Recorder {
+    fn activity(
+        &self,
+        _ask: prw_window::activity::ActivityAsk,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::activity::ActivityAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn logs(
+        &self,
+        _ask: prw_window::logs::LogsAsk,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::logs::LogsAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn errors(&self) -> Receiver<Errors> {
         self.log.lock().unwrap().error_reads += 1;
         Self::answered(self.errors.lock().unwrap().clone())
@@ -747,8 +762,10 @@ fn reveal_words_are_the_words_prw_parses_to_the_same_buttons() {
     for (reveal, button) in [
         (Reveal::Logs, Button::RevealLogs),
         (Reveal::SupportBundle, Button::SupportBundle),
+        (Reveal::Log(LogName::Events), Button::RevealLog("events")),
+        (Reveal::Log(LogName::Errors), Button::RevealLog("errors")),
     ] {
-        let request = serde_json::json!({"action": reveal.word()});
+        let request = reveal.body();
         assert_eq!(
             Button::parse(&request),
             Some(button),

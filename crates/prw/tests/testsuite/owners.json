@@ -137,6 +137,7 @@
     "prw-updates -> prw-install",
     "prw-usage -> prw-core",
     "prw-usage -> prw-errors",
+    "prw-window -> prw-core",
     "prw-window -> prw-ui",
     "prw-writing -> prw-core"
   ],

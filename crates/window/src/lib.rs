@@ -2,6 +2,8 @@
 //! Linux and macOS", its Then of 2026-11-20). It reads state through `prw serve`, as the page does, and presses its buttons
 //! there, and keeps none of its own, apart from the layout of its panes. Started by `prw window`.
 pub mod accounts;
+pub mod activity;
+pub mod activitypane;
 pub mod addrepo;
 pub mod app;
 pub mod ask;
@@ -19,6 +21,9 @@ pub mod keys;
 pub mod keysettings;
 pub mod layout;
 pub mod list;
+pub mod logrow;
+pub mod logs;
+pub mod logspane;
 pub mod look;
 pub mod myprs;
 pub mod offer;

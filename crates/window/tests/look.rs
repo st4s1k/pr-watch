@@ -16,7 +16,8 @@
 // plan and Stop, and a started story with the bar of its worked subtask above its subtasks), `my-tickets-buttons.png`
 // (a row of every button weight, one card open at its foot) and `ticket-start.png` (Start's dialog over the pane),
 // `errors.png` (the Errors tab: Health all green, two open errors, the resolved ones and a row's details) and `health.png`
-// (the same tab after Check again: one check turned red, lit, with its fix).
+// (the same tab after Check again: one check turned red, lit, with its fix), `activity.png` (the Activity tab on its
+// first page) and `logs.png` (the Logs pane on Events, two days, with "3 new" over them).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 23 adds light palettes.
 use eframe::egui::os::OperatingSystem;
@@ -24,11 +25,13 @@ use eframe::egui::{Key, Modifiers};
 use egui_kittest::{kittest::Queryable, Harness};
 use image::{Rgba, RgbaImage};
 use prw_window::accounts::{Access, Accounts};
+use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::{AddRepo, SeenRepo};
 use prw_window::app::App;
 use prw_window::errors::ErrorsAnswer;
 use prw_window::health::{Check, Health, Moved};
 use prw_window::icon::AppIcon;
+use prw_window::logs::{LogName, LogsAnswer, LogsAsk, Which};
 use prw_window::myprs::{Cover, MyPrs};
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
@@ -50,6 +53,9 @@ const WAITING_WORLD: &str = include_str!("worlds/my-tickets-waiting.json");
 const STARTED_WORLD: &str = include_str!("worlds/my-tickets-started.json");
 const ACTIONS_WORLD: &str = include_str!("worlds/my-tickets-actions.json");
 const ERRORS_WORLD: &str = include_str!("worlds/errors.json");
+const ACTIVITY_WORLD: &str = include_str!("worlds/activity.json");
+const EVENTS_WORLD: &str = include_str!("worlds/logs-events.json");
+const ERRORS_LOG_WORLD: &str = include_str!("worlds/logs-errors.json");
 
 fn world() -> MyPrs {
     MyPrs::parse(WORLD).expect("valid my-prs world fixture")
@@ -100,6 +106,29 @@ fn health_of(fresh: bool) -> Health {
 struct Fixed(MyPrs, &'static str);
 
 impl Prw for Fixed {
+    /// What PR Watch did, as `/api/activity` gives it: the first of three pages.
+    fn activity(&self, _ask: ActivityAsk) -> Receiver<Result<ActivityAnswer, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(ActivityAnswer::parse(ACTIVITY_WORLD).map_err(|err| err.to_string()));
+        receive
+    }
+
+    /// The events log or the errors log, as `/api/logs` gives its last lines.
+    fn logs(&self, ask: LogsAsk) -> Receiver<Result<LogsAnswer, String>> {
+        let world = match ask.name {
+            LogName::Events => EVENTS_WORLD,
+            LogName::Errors => ERRORS_LOG_WORLD,
+        };
+        let (send, receive) = mpsc::channel();
+        let mut answer = LogsAnswer::parse(world).map_err(|err| err.to_string());
+        if let (Ok(answer), true) = (&mut answer, ask.which != Which::Last) {
+            answer.lines.clear(); // a follow or older lines: nothing new, nothing older
+            answer.older = false;
+        }
+        let _ = send.send(answer);
+        receive
+    }
+
     /// Your tickets from a world file, as `/api/tickets` gives them.
     fn tickets(&self, _read: TicketsRead) -> Receiver<Result<Tickets, String>> {
         let (send, receive) = mpsc::channel();
@@ -468,23 +497,45 @@ fn ticket_start_picture() {
 }
 
 /// The Errors tab over the errors world, set up by `set_up` before its first frame, then `press` on the drawn window.
-fn errors_shot(
+/// A picture of the window with `pane` shown: `set_up` changes the window before its first frames, `press` the harness after
+/// them. The clock is fixed, so the days and ages in it read the same on every run.
+fn pane_shot(
     picture: &str,
+    pane: Pane,
+    set_up: impl FnOnce(&mut App) + 'static,
+    press: impl FnOnce(&mut Harness<'static, App>),
+) {
+    sized_shot(
+        picture,
+        pane,
+        eframe::egui::vec2(1600.0, 900.0),
+        set_up,
+        press,
+    );
+}
+
+/// `pane_shot` in a window of this size.
+fn sized_shot(
+    picture: &str,
+    pane: Pane,
+    size: eframe::egui::Vec2,
     set_up: impl FnOnce(&mut App) + 'static,
     press: impl FnOnce(&mut Harness<'static, App>),
 ) {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
+    std::env::set_var("PRW_NOW", "2026-11-23T14:46:00Z");
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("look-{picture}.json"));
     let _ = std::fs::remove_file(&layout);
     let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
+        .with_size(size)
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(Fixed(world(), TICKETS_WORLD)));
-            app.focus_pane(Pane::Errors);
+            app.focus_pane(pane);
             set_up(&mut app);
             app
         });
@@ -492,6 +543,14 @@ fn errors_shot(
     press(&mut harness);
     harness.run_steps(6);
     save_picture(&mut harness, Path::new(&folder), picture);
+}
+
+fn errors_shot(
+    picture: &str,
+    set_up: impl FnOnce(&mut App) + 'static,
+    press: impl FnOnce(&mut Harness<'static, App>),
+) {
+    pane_shot(picture, Pane::Errors, set_up, press);
 }
 
 /// Two open errors and the resolved ones folded open, the first with its details; Health all green.
@@ -514,6 +573,32 @@ fn health_picture() {
         "health.png",
         |_| {},
         |harness| harness.get_by_label("Check again").click(),
+    );
+}
+
+/// Activity on its first page: both filters, the week's models open, a row of each kind and the pager.
+#[test]
+fn activity_picture() {
+    pane_shot("activity.png", Pane::Activity, |_| {}, |_| {});
+}
+
+/// Logs on Events in a low window, the list scrolled a little down: three days of rows under their days, and "3 new" over
+/// them, as the lines that came on top while the view was further down.
+#[test]
+fn logs_picture() {
+    sized_shot(
+        "logs.png",
+        Pane::Logs,
+        eframe::egui::vec2(1600.0, 440.0),
+        |app| {
+            app.close_pane(Pane::List);
+            app.close_pane(Pane::Detail);
+        },
+        |harness| {
+            let logs = &mut harness.state_mut().state.logs;
+            logs.scroll.to = Some(60.0);
+            logs.events.fresh = 3;
+        },
     );
 }
 

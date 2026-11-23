@@ -1,0 +1,566 @@
+// The Logs pane in the new window: the events log and the errors log, as `prw` keeps them (`GET /api/logs`). The state is
+// tested alone over a `prw` that records what it was asked (the first read, the follows, Show older, a reset, a failed
+// follow, the days and the filters), then the window: a switch reads the other log, the link opens the Errors tab, Show
+// the file posts its word once. Drawn headless by egui_kittest; nothing opens a window.
+mod common;
+
+use common::watching::{errors_world, events_world, fix_clock, window, Seen, Watching};
+use egui_kittest::{kittest::Queryable, Harness};
+use prw_core::clock;
+use prw_window::app::App;
+use prw_window::errors::{Reveal, Severity};
+use prw_window::logs::{
+    LogFilter, LogLine, LogName, LogsAnswer, LogsAsk, LogsState, Which, LOGS_EVERY, SCROLLED_DOWN,
+};
+use prw_window::pane::Pane;
+use std::sync::{Arc, Mutex};
+
+fn asked(seen: &Arc<Mutex<Seen>>) -> Vec<LogsAsk> {
+    seen.lock().unwrap().logs.clone()
+}
+
+fn ask(name: LogName, which: Which) -> LogsAsk {
+    LogsAsk { name, which }
+}
+
+/// A line of the events log.
+fn event(n: i64, at: &str, repo: &str, text: &str) -> LogLine {
+    LogLine {
+        n,
+        at: at.into(),
+        repo: Some(repo.into()),
+        number: Some(7),
+        kind: "update".into(),
+        text: text.into(),
+        ..LogLine::default()
+    }
+}
+
+/// What a follow answers: these lines, and where the next one starts.
+fn lines(lines: Vec<LogLine>, end: i64) -> LogsAnswer {
+    LogsAnswer {
+        name: "events".into(),
+        file: "events.log".into(),
+        lines,
+        end,
+        ..LogsAnswer::default()
+    }
+}
+
+/// A state that has read the events world, over a `prw` that gives these answers next.
+fn followed(next: Vec<Result<LogsAnswer, String>>) -> (LogsState, Watching, Arc<Mutex<Seen>>) {
+    fix_clock();
+    let (prw, seen) = Watching::new();
+    let prw = prw.log_answers(LogName::Events, [vec![Ok(events_world())], next].concat());
+    let mut state = LogsState::default();
+    state.poll(&prw, 0.0, true);
+    state.poll(&prw, 0.1, true);
+    (state, prw, seen)
+}
+
+fn texts(state: &LogsState) -> Vec<String> {
+    state
+        .follow()
+        .lines
+        .iter()
+        .map(|line| line.text.clone())
+        .collect()
+}
+
+#[test]
+fn the_logs_worlds_parse_into_lines() {
+    let events = events_world();
+    assert_eq!(
+        (events.file.as_str(), events.end, events.older, events.total),
+        ("events.log", 820, true, Some(5))
+    );
+    assert_eq!(events.lines.len(), 5);
+    let first = &events.lines[0];
+    assert_eq!(
+        (first.n, first.repo.as_deref(), first.number),
+        (120, Some("web"), Some(81))
+    );
+    assert!(events.lines[4].repo.is_none() && events.lines[4].url.is_none());
+    let errors = errors_world();
+    assert_eq!(errors.file, "pr-watch.db");
+    let critical = &errors.lines[1];
+    assert_eq!(
+        (
+            critical.severity.as_str(),
+            critical.source.as_str(),
+            critical.message.as_str()
+        ),
+        ("critical", "loop", "GitHub rejected the token")
+    );
+    assert_eq!(
+        critical.detail.as_deref(),
+        Some("HTTP 401\nbody: Bad credentials")
+    );
+    assert!(errors.lines[0].detail.is_none());
+}
+
+#[test]
+fn an_ask_says_its_log_and_which_lines() {
+    assert_eq!(ask(LogName::Events, Which::Last).query(), "name=events");
+    assert_eq!(
+        ask(LogName::Errors, Which::After(12)).query(),
+        "name=errors&after=12"
+    );
+    assert_eq!(
+        ask(LogName::Events, Which::Before(-3)).query(),
+        "name=events&before=-3"
+    );
+}
+
+#[test]
+fn the_first_read_asks_the_last_lines_then_follows_after_end() {
+    fix_clock();
+    let (prw, seen) = Watching::new();
+    let mut state = LogsState::default();
+    state.poll(&prw, 0.0, false);
+    assert!(asked(&seen).is_empty(), "off screen: no read");
+    state.poll(&prw, 1.0, true);
+    assert_eq!(asked(&seen), [ask(LogName::Events, Which::Last)]);
+    state.poll(&prw, 1.1, true);
+    assert_eq!(state.follow().lines.len(), 5);
+    assert_eq!(state.follow().total, 5);
+    assert_eq!(asked(&seen).len(), 1, "no follow before its time");
+    state.poll(&prw, 1.0 + LOGS_EVERY - 0.1, true);
+    assert_eq!(asked(&seen).len(), 1);
+    state.poll(&prw, 1.1 + LOGS_EVERY, true);
+    assert_eq!(
+        asked(&seen)[1],
+        ask(LogName::Events, Which::After(820)),
+        "a follow asks after the end of the last answer"
+    );
+    state.poll(&prw, 1.2 + LOGS_EVERY, false);
+    state.poll(&prw, 9.0 + 2.0 * LOGS_EVERY, false);
+    assert_eq!(asked(&seen).len(), 2, "off screen again: no follow");
+}
+
+#[test]
+fn a_new_line_follows_on_top_and_moves_the_end() {
+    let (mut state, prw, seen) = followed(vec![Ok(lines(
+        vec![event(
+            820,
+            "2026-11-23T14:45:00Z",
+            "web",
+            "new push by James Okafor",
+        )],
+        900,
+    ))]);
+    state.poll(&prw, 4.0, true);
+    state.poll(&prw, 4.1, true);
+    assert_eq!(state.follow().lines.len(), 6);
+    assert_eq!(state.follow().total, 6, "the count grows with the lines");
+    state.poll(&prw, 8.0, true);
+    assert_eq!(asked(&seen)[2], ask(LogName::Events, Which::After(900)));
+    let days = state.days(clock::now());
+    assert_eq!(days[0].lines[0].text, "new push by James Okafor");
+}
+
+#[test]
+fn a_reset_answer_replaces_the_rows() {
+    let fresh = LogsAnswer {
+        reset: true,
+        total: Some(1),
+        ..lines(
+            vec![event(0, "2026-11-23T14:44:00Z", "web", "a new file")],
+            60,
+        )
+    };
+    let (mut state, prw, _) = followed(vec![Ok(fresh)]);
+    state.scroll.offset = 200.0;
+    state.poll(&prw, 4.0, true);
+    state.poll(&prw, 4.1, true);
+    assert_eq!(texts(&state), ["a new file"]);
+    assert_eq!(state.follow().total, 1);
+    assert_eq!(state.follow().fresh, 0);
+    assert_eq!(
+        state.scroll.to,
+        Some(0.0),
+        "the list goes to its newest row"
+    );
+}
+
+#[test]
+fn show_older_asks_before_the_first_n_and_puts_them_under() {
+    let older = LogsAnswer {
+        older: false,
+        ..lines(
+            vec![
+                event(10, "2026-11-18T08:00:00Z", "web", "old one"),
+                event(60, "2026-11-18T09:00:00Z", "web", "old two"),
+            ],
+            0,
+        )
+    };
+    let (mut state, prw, seen) = followed(vec![Ok(older)]);
+    assert!(state.follow().older);
+    state.older(&prw);
+    assert_eq!(
+        asked(&seen)[1],
+        ask(LogName::Events, Which::Before(120)),
+        "before the first line read"
+    );
+    state.poll(&prw, 0.2, true);
+    assert_eq!(
+        texts(&state)[..3],
+        ["old one", "old two", "new PR by Lena Kim"],
+        "they stand before the lines read, which shows them under"
+    );
+    assert!(!state.follow().older, "no older line is left");
+    let before = asked(&seen).len();
+    state.older(&prw);
+    assert_eq!(
+        asked(&seen).len(),
+        before,
+        "nothing asked with no older line kept"
+    );
+}
+
+#[test]
+fn a_follow_while_scrolled_down_counts_only_shown_new_rows() {
+    let new = lines(
+        vec![
+            event(820, "2026-11-23T14:43:00Z", "web", "new push"),
+            event(830, "2026-11-23T14:44:00Z", "api", "new comment"),
+            event(840, "2026-11-23T14:45:00Z", "web", "new review"),
+        ],
+        900,
+    );
+    let (mut state, prw, _) = followed(vec![Ok(new.clone()), Ok(new)]);
+    state.filter.repo = Some("web".into());
+    state.scroll.offset = SCROLLED_DOWN + 100.0;
+    state.poll(&prw, 4.0, true);
+    state.poll(&prw, 4.1, true);
+    assert_eq!(
+        state.follow().fresh,
+        2,
+        "the two of the repo shown, not the third"
+    );
+    assert!(state.scroll.held, "the view holds still under them");
+
+    state.to_newest();
+    assert_eq!(state.follow().fresh, 0);
+    assert_eq!(state.scroll.to, Some(0.0));
+
+    state.scroll.offset = 0.0;
+    state.scroll.held = false;
+    state.poll(&prw, 8.0, true);
+    state.poll(&prw, 8.1, true);
+    assert_eq!(state.follow().fresh, 0, "at the top the new rows are seen");
+    assert!(!state.scroll.held);
+}
+
+#[test]
+fn a_failed_follow_keeps_the_rows_and_says_why() {
+    let (mut state, prw, seen) = followed(vec![
+        Err("prw serve is not running".into()),
+        Ok(lines(vec![], 820)),
+    ]);
+    state.poll(&prw, 4.0, true);
+    state.poll(&prw, 4.1, true);
+    assert_eq!(
+        state.follow().failed.as_deref(),
+        Some("prw serve is not running")
+    );
+    assert_eq!(state.follow().lines.len(), 5, "the rows stay");
+    let reads = asked(&seen).len();
+    state.poll(&prw, 4.2, true);
+    assert_eq!(
+        asked(&seen).len(),
+        reads,
+        "it asks again after its time, not at once"
+    );
+    state.poll(&prw, 4.1 + LOGS_EVERY, true);
+    assert_eq!(asked(&seen).len(), reads + 1);
+    state.poll(&prw, 4.2 + LOGS_EVERY, true);
+    assert!(state.follow().failed.is_none(), "an answer clears it");
+}
+
+#[test]
+fn a_first_read_that_failed_asks_the_last_lines_again() {
+    fix_clock();
+    let (prw, seen) = Watching::new();
+    let prw = prw.log_answers(
+        LogName::Events,
+        vec![Err("no serve".into()), Ok(events_world())],
+    );
+    let mut state = LogsState::default();
+    state.poll(&prw, 0.0, true);
+    state.poll(&prw, 0.1, true);
+    assert!(!state.follow().is_loaded());
+    state.poll(&prw, 0.2 + LOGS_EVERY, true);
+    assert_eq!(
+        asked(&seen),
+        [
+            ask(LogName::Events, Which::Last),
+            ask(LogName::Events, Which::Last)
+        ],
+        "the file from its start again, not a follow"
+    );
+}
+
+#[test]
+fn rows_come_newest_first_under_their_day() {
+    let (state, _, _) = followed(vec![]);
+    let days = state.days(clock::now());
+    let names: Vec<&str> = days.iter().map(|day| day.name.as_str()).collect();
+    assert_eq!(names, ["Today", "Yesterday", "Friday 20 Nov"]);
+    let today: Vec<&str> = days[0].lines.iter().map(|l| l.text.as_str()).collect();
+    assert_eq!(
+        today,
+        [
+            "check done: 2 repos, 15 open, 1 new",
+            "new PR by Lena Kim",
+            "comment from James Okafor"
+        ]
+    );
+    assert_eq!(days[1].lines.len(), 1);
+    assert_eq!(days[2].lines[0].text, "new PR by Lena Kim");
+}
+
+#[test]
+fn the_filters_let_through_by_repo_words_severity_and_source() {
+    let events = events_world().lines;
+    let by = |filter: &LogFilter| -> Vec<i64> {
+        events
+            .iter()
+            .filter(|line| filter.shows(LogName::Events, line))
+            .map(|line| line.n)
+            .collect()
+    };
+    let repo = |name: &str| LogFilter {
+        repo: Some(name.into()),
+        ..LogFilter::default()
+    };
+    let words = |text: &str| LogFilter {
+        words: text.into(),
+        ..LogFilter::default()
+    };
+    assert_eq!(by(&LogFilter::default()), [120, 260, 400, 540, 700]);
+    assert_eq!(by(&repo("api")), [400, 540]);
+    assert_eq!(by(&words("#209")), [400], "a PR number");
+    assert_eq!(by(&words("james")), [260, 400], "a person, in any case");
+    assert_eq!(by(&words("new okafor")), [260], "every word must be there");
+    assert_eq!(by(&words("api lena")), [540], "the repo is searched too");
+    assert_eq!(by(&words("nothing like this")), Vec::<i64>::new());
+
+    let errors = errors_world().lines;
+    let by = |filter: &LogFilter| -> Vec<i64> {
+        errors
+            .iter()
+            .filter(|line| filter.shows(LogName::Errors, line))
+            .map(|line| line.n)
+            .collect()
+    };
+    let severity = |severity| LogFilter {
+        severity: Some(severity),
+        ..LogFilter::default()
+    };
+    let source = |name: &str| LogFilter {
+        source: Some(name.into()),
+        ..LogFilter::default()
+    };
+    assert_eq!(by(&severity(Severity::Critical)), [11]);
+    assert_eq!(by(&source("reviews")), [10]);
+    let both = LogFilter {
+        severity: Some(Severity::Warning),
+        source: Some("loop".into()),
+        ..LogFilter::default()
+    };
+    assert_eq!(by(&both), Vec::<i64>::new());
+    assert_eq!(
+        by(&words("web")),
+        [10, 11, 12],
+        "the words of Events do not filter the errors"
+    );
+}
+
+#[test]
+fn a_switch_to_errors_reads_it_at_once() {
+    let (mut state, prw, seen) = followed(vec![]);
+    state.pick(&prw, LogName::Errors);
+    assert_eq!(
+        asked(&seen),
+        [
+            ask(LogName::Events, Which::Last),
+            ask(LogName::Errors, Which::Last)
+        ]
+    );
+    state.poll(&prw, 0.2, true);
+    assert_eq!(state.picked, LogName::Errors);
+    assert_eq!(state.follow().lines.len(), 3);
+    state.poll(&prw, 0.3 + LOGS_EVERY, true);
+    assert_eq!(
+        asked(&seen)[2],
+        ask(LogName::Errors, Which::After(12)),
+        "only the picked log follows"
+    );
+    state.pick(&prw, LogName::Events);
+    assert_eq!(
+        asked(&seen)[3],
+        ask(LogName::Events, Which::After(820)),
+        "back on Events its rows are where they were, and it follows from there"
+    );
+    assert_eq!(state.events.lines.len(), 5);
+}
+
+#[test]
+fn a_read_in_flight_on_the_log_left_behind_is_still_taken() {
+    let late = lines(
+        vec![event(820, "2026-11-23T14:43:00Z", "web", "late one")],
+        900,
+    );
+    let (mut state, prw, seen) = followed(vec![Ok(late)]);
+    state.poll(&prw, 0.1 + LOGS_EVERY, true);
+    assert_eq!(
+        asked(&seen)[1],
+        ask(LogName::Events, Which::After(820)),
+        "a follow runs on Events"
+    );
+    state.pick(&prw, LogName::Errors);
+    state.poll(&prw, 4.0, true);
+    assert!(
+        !state.is_reading(),
+        "no read stays in flight: the window would repaint for good"
+    );
+    assert_eq!(
+        state.events.lines.last().map(|line| line.text.as_str()),
+        Some("late one"),
+        "the line the log left behind was asked for is kept"
+    );
+    assert_eq!(state.picked, LogName::Errors);
+    assert_eq!(
+        state.scroll.to,
+        Some(0.0),
+        "the picked log's answer scrolls"
+    );
+}
+
+fn logs_window(name: &str, prw: Watching) -> Harness<'static, App> {
+    let mut harness = window(name, prw);
+    harness.state_mut().focus_pane(Pane::Logs);
+    harness.run_steps(6);
+    harness
+}
+
+#[test]
+fn the_pane_reads_only_while_it_is_on_screen() {
+    let (prw, seen) = Watching::new();
+    let mut harness = window("logs-screen.json", prw);
+    assert!(
+        asked(&seen).is_empty(),
+        "the default layout shows Recent, not Logs"
+    );
+    harness.state_mut().focus_pane(Pane::Logs);
+    harness.run_steps(6);
+    assert_eq!(asked(&seen), [ask(LogName::Events, Which::Last)]);
+    assert!(harness
+        .query_by_label("check done: 2 repos, 15 open, 1 new")
+        .is_some());
+    harness.state_mut().focus_pane(Pane::Sessions);
+    harness.run_steps(6);
+    harness.state_mut().focus_pane(Pane::Logs);
+    harness.run_steps(6);
+    assert_eq!(
+        asked(&seen)[1],
+        ask(LogName::Events, Which::After(820)),
+        "back on screen it reads at once, from where it was"
+    );
+}
+
+#[test]
+fn the_errors_link_opens_the_errors_tab() {
+    let (prw, _) = Watching::new();
+    let mut harness = logs_window("logs-link.json", prw);
+    assert!(harness
+        .state()
+        .tree
+        .tiles
+        .find_pane(&Pane::Errors)
+        .is_none());
+    harness.get_by_label("Errors · 2 open").click();
+    harness.run_steps(6);
+    assert!(harness
+        .state()
+        .tree
+        .tiles
+        .find_pane(&Pane::Errors)
+        .is_some());
+}
+
+#[test]
+fn show_the_file_posts_its_log_once() {
+    let (prw, seen) = Watching::new();
+    let mut harness = logs_window("logs-file.json", prw);
+    assert!(harness
+        .query_by_label("events.log · 5 lines · newest first")
+        .is_some());
+    harness.get_by_label("Show the file").click();
+    harness.run_steps(6);
+    assert_eq!(
+        seen.lock().unwrap().revealed,
+        [Reveal::Log(LogName::Events)]
+    );
+    assert_eq!(harness.state().said, "Shown in Finder");
+}
+
+#[test]
+fn show_older_is_a_button_while_older_lines_are_kept() {
+    let (prw, seen) = Watching::new();
+    let mut harness = logs_window("logs-older.json", prw);
+    // the strip is short: scroll to its end, where the button stands under the lines
+    harness.state_mut().state.logs.scroll.to = Some(10_000.0);
+    harness.run_steps(3);
+    harness.get_by_label("Show older").click();
+    harness.run_steps(6);
+    assert_eq!(asked(&seen)[1], ask(LogName::Events, Which::Before(120)));
+}
+
+#[test]
+fn the_view_holds_still_under_new_rows_and_the_new_link_takes_you_up() {
+    let new = lines(
+        vec![
+            event(820, "2026-11-23T14:44:00Z", "web", "new push"),
+            event(830, "2026-11-23T14:45:00Z", "web", "new review"),
+        ],
+        900,
+    );
+    let (prw, seen) = Watching::new();
+    let prw = prw.log_answers(LogName::Events, vec![Ok(events_world()), Ok(new)]);
+    let mut harness = logs_window("logs-hold.json", prw);
+    // the strip is short: scroll a little down, away from the newest row
+    harness.state_mut().state.logs.scroll.to = Some(60.0);
+    harness.run_steps(3);
+    let before = harness.state().state.logs.scroll;
+    assert!(before.is_down(), "scrolled down: {before:?}");
+
+    // the next follow brings two rows on top
+    let mut steps = 0;
+    while asked(&seen).len() < 2 && steps < 400 {
+        harness.step();
+        steps += 1;
+    }
+    harness.run_steps(6);
+    assert_eq!(asked(&seen)[1], ask(LogName::Events, Which::After(820)));
+    assert_eq!(harness.state().state.logs.events.fresh, 2);
+    assert!(harness.query_by_label("2 new").is_some());
+    let after = harness.state().state.logs.scroll;
+    assert!(
+        after.offset > before.offset + 40.0,
+        "the view moved down with the content, to hold still: {before:?} then {after:?}"
+    );
+    assert!(!after.held, "and holds no more");
+
+    harness.get_by_label("2 new").click();
+    harness.run_steps(6);
+    assert_eq!(
+        harness.state().state.logs.scroll.offset,
+        0.0,
+        "up to the newest row"
+    );
+    assert_eq!(harness.state().state.logs.events.fresh, 0);
+    assert!(harness.query_by_label("2 new").is_none());
+}

@@ -4,6 +4,7 @@ use crate::errors::{
     Acknowledge, ErrorRow, ErrorsAnswer, ErrorsAsk, ErrorsState, Filter, Reveal, Severity,
 };
 use crate::health::{Check, Said};
+use crate::logrow;
 use eframe::egui::{
     self, containers::Sides, Frame, Margin, Response, RichText, Role, ScrollArea, Sense, Ui,
     WidgetInfo,
@@ -369,7 +370,7 @@ impl ErrorsPane<'_> {
             let mut open = details.contains(&row.id);
             widgets::fold_header(ui, "Details", "", FoldNote::default(), None, &mut open);
             if open {
-                Self::details(ui, row);
+                logrow::detail_box(ui, &row.text);
                 details.insert(row.id.clone());
             } else {
                 details.remove(&row.id);
@@ -417,24 +418,6 @@ impl ErrorsPane<'_> {
         let name = format!("{what}: {}", row.message);
         response.widget_info(|| WidgetInfo::labeled(Role::Link, response.enabled(), name.as_str()));
         response
-    }
-
-    /// The row's whole text in a box, to read or select.
-    fn details(ui: &mut Ui, row: &ErrorRow) {
-        let t = theme::tokens(ui.ctx());
-        Frame::new()
-            .fill(t.panel)
-            .corner_radius(theme::corner())
-            .inner_margin(Margin::same(theme::KIT_CARD_PAD))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.label(
-                    RichText::new(&row.text)
-                        .monospace()
-                        .size(theme::CODE_SIZE)
-                        .color(t.text),
-                );
-            });
     }
 
     /// The hairline between two rows.

@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Activity and Logs move to the new window
+
+- **Added** The new window (`prw window`) has an Activity tab. Press **Activity** in its status bar to open it.
+  It lists what PR Watch did under your name, newest first, with **Kind** and **Repo** filters, **Models this week** and pages.
+  A click on a row opens its PR, or Settings for a settings change.
+- **Added** The **Logs** pane of the new window follows the events log and the errors log. New lines come on top under **Today**, **Yesterday** or their day.
+  **Show older**, the filters and **Show the file** work as on the page.
+- **Changed** Each line of `models` in `GET /api/activity` has a `facts` line, such as `3 passes · 1.5 M units a pass · 21 % of the use`.
+  The new window shows the week as PR Watch words it.
+
 ### Errors and Health move to the new window
 
 - **Added** The new window (`prw window`) has an Errors tab. Press **Errors** in its status bar to open it. Health stands on top

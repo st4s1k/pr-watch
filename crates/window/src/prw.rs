@@ -10,9 +10,11 @@ use crate::fields::Fields;
 use crate::health::Health;
 use crate::logs::{LogsAnswer, LogsAsk};
 use crate::merged::{MergedAnswer, MergedPress};
+use crate::minepress::MinePress;
 use crate::myprs::MyPrs;
 use crate::panel::{PanelAnswer, PanelPress};
 use crate::queue::QueueAnswer;
+use crate::rebaseask::RebaseFacts;
 use crate::recent::{RecentAnswer, RecentAsk};
 use crate::reviewnow::Pressed;
 use crate::reviews::Reviews;
@@ -90,6 +92,14 @@ pub enum CardAction {
         key: String,
         version: String,
         press: TicketPress,
+    },
+    /// A press of an opened My PRs card that is the page's own and names its PR: a finding's mark or Send, a move of the
+    /// telling row, Rebase, Re-run, a comment's mark or Post, a wait's set or clear (`MinePress`).
+    Mine {
+        key: String,
+        repo: String,
+        number: u32,
+        press: MinePress,
     },
 }
 
@@ -378,6 +388,13 @@ pub trait Prw {
     /// for a PR's), worded and lit by `prw`, or why it could not. It never answers by default, for a `Prw` that does not
     /// read it.
     fn stages(&self, _key: String) -> Receiver<Result<StagesAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    /// Asks `POST /api/action rebase-now` what Rebase now (one key) or Rebase all behind (several) would do, read from
+    /// GitHub now, and changes nothing: each PR with its branch, how far behind it is, the approvals a push may drop and the
+    /// PRs built on it. It never answers by default, for a `Prw` that does not ask.
+    fn rebase_ask(&self, _keys: Vec<String>) -> Receiver<Result<RebaseFacts, String>> {
         std::sync::mpsc::channel().1
     }
 

@@ -2,6 +2,7 @@ use super::*;
 use prw_core::action::ButtonWord;
 use prw_window::activity::ActivityKind;
 use prw_window::logs::{LogName, Which};
+use prw_window::minepress::MinePress;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::thread::JoinHandle;
@@ -144,6 +145,29 @@ fn start_a_fix_session_posts_the_pages_thread_tell_start() {
         body,
         json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": "start"})
     );
+}
+
+#[test]
+fn a_press_of_a_my_prs_card_posts_the_pages_own_request() {
+    let press = |press| CardAction::Mine {
+        key: "orders#167".into(),
+        repo: "orders".into(),
+        number: 167,
+        press,
+    };
+    let (path, body) = Served::request(press(MinePress::Send {
+        id: Some("f1".into()),
+    }));
+    assert_eq!(path, "/api/action");
+    assert_eq!(
+        body,
+        json!({"action": "thread-send", "repo": "orders", "pr": 167, "id": "f1"})
+    );
+    let (path, body) = Served::request(press(MinePress::TeamPost {
+        id: "PRRT_1".into(),
+    }));
+    assert_eq!(path, "/api/teamcomments/post");
+    assert_eq!(body, json!({"repo": "orders", "pr": 167, "id": "PRRT_1"}));
 }
 
 #[test]

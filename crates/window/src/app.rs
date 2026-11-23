@@ -51,6 +51,7 @@ use crate::tools::ToolAsk;
 use crate::tray::Tray;
 use crate::updateline::UpdateDialog;
 use crate::usagepane::UsageGo;
+use crate::waitform::WaitForm;
 use crate::welcome::{Go, Shown};
 use crate::whatsnew::{WhatsNewDialog, WhatsNewState};
 use eframe::egui::{self, Context, Frame, Ui};
@@ -804,6 +805,10 @@ impl App {
                 self.state.expand = None;
                 self.state.stages = Some(StagesView::open(&*self.prw, format!("{TICKET}{key}")));
             }
+            Show::Pr(key) => {
+                self.state.expand = None;
+                self.state.stages = Some(StagesView::open(&*self.prw, key));
+            }
             Show::Expand(key) => {
                 self.state.stages = None;
                 self.state.expand = Some(ExpandView::open(&*self.prw, key));
@@ -956,6 +961,7 @@ impl App {
             | CardAction::HeldMine { .. }
             | CardAction::Start { .. }
             | CardAction::Session { .. }
+            | CardAction::Mine { .. }
             | CardAction::Ticket { .. } => {}
         }
         let receiver = self.prw.card_action(action.clone());
@@ -1053,6 +1059,7 @@ impl App {
             | CardAction::Busy { .. }
             | CardAction::HeldMine { .. }
             | CardAction::Start { .. }
+            | CardAction::Mine { .. }
             | CardAction::Session { .. } => true,
             CardAction::Ticket { press, .. } => !matches!(press, TicketPress::Auto { .. }),
             CardAction::AutoFix { .. } | CardAction::AutoPush { .. } => false,
@@ -1083,6 +1090,14 @@ impl App {
                     id: y, word: wy, ..
                 },
             ) => x == y && wx == wy,
+            (
+                CardAction::Mine {
+                    key: x, press: px, ..
+                },
+                CardAction::Mine {
+                    key: y, press: py, ..
+                },
+            ) => x == y && px.same_control(py),
             (
                 CardAction::Ticket {
                     key: x, press: px, ..
@@ -1135,6 +1150,7 @@ impl App {
             | CardAction::HeldMine { .. }
             | CardAction::Start { .. }
             | CardAction::Session { .. }
+            | CardAction::Mine { .. }
             | CardAction::Ticket { .. } => {}
         }
     }
@@ -1381,7 +1397,21 @@ impl App {
         if let Some(show) = self.state.show.take() {
             self.show_view(show);
         }
+        if let Some((repo, number, panel)) = self.state.did_wanted.take() {
+            self.state.did = Some(DidView::open(&*self.prw, repo, number, panel));
+        }
+        if let Some(keys) = self.state.rebase_wanted.take() {
+            self.state.rebase.ask(&*self.prw, keys);
+        }
+        if let Some(said) = self.state.rebase.poll(&mut self.state.asking) {
+            self.said = said;
+        }
+        if self.state.rebase.is_reading() {
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(100));
+        }
         let answered = Ask::show(ui.ctx(), &mut self.state.asking);
+        let waited = WaitForm::show(ui.ctx(), &mut self.state.wait_form);
         ScreenDialog::show(ui.ctx(), &mut self.state.sessions.screen);
         StagesDialog::show(ui.ctx(), &mut self.state.stages, &*self.prw);
         self.follow_did();
@@ -1426,7 +1456,7 @@ impl App {
             Some(ListAction::Merged(go)) => self.merged_go(go),
             None => {}
         }
-        if let Some(card_action) = card_action.or(answered).or(started).or(busy) {
+        if let Some(card_action) = card_action.or(answered).or(waited).or(started).or(busy) {
             self.send_card_action(card_action);
         }
     }

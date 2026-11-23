@@ -1,14 +1,15 @@
-// The detail pane: the picked PR card's head, switch bar (Auto-fix, Auto-push), step strip, Not ready fold with the
-// presses `prw` offers in its owner cells (Push, Mark it ready on GitHub) and opened item bodies, Plan row with inline
-// code pieces, and Review row.
-use crate::ask::Ask;
+// The detail pane: the picked PR card's head, its bar (the switches Auto-fix and Auto-push, and what else the card offers: Review
+// now, Send all to my session, the session's moves, Stages, What it did: `CardBar`), step strip, Not ready fold with the presses
+// `prw` offers in its owner cells (Push, Mark it ready on GitHub) and opened item bodies (`FoldBody`), Plan row with inline code
+// pieces, and Review row.
+use crate::cardbar::CardBar;
+use crate::cardouts::Outs;
+use crate::foldbody::FoldBody;
 use crate::folds::Folds;
 use crate::myprs::{parts, Card, CardFold, CardReview, CardStep, FoldRow, Piece, PlanCriterion};
 use crate::offer::OwnerOffer;
 use crate::prw::CardAction;
-use crate::replies::Replies;
 use crate::running::{PrOf, Running};
-use crate::sessions::Watch;
 use crate::state::State;
 use eframe::egui::{
     self, containers::Sides, Frame, Margin, Pos2, Rect, RichText, Role, ScrollArea, Sense, Stroke,
@@ -70,6 +71,7 @@ impl Detail<'_> {
         };
 
         let mut action = None;
+        let mut outs = Outs::of(&mut *self.state);
 
         ScrollArea::vertical()
             .auto_shrink([false, false])
@@ -80,7 +82,7 @@ impl Detail<'_> {
                     .show(ui, |ui| {
                         Self::head(ui, &card);
                         ui.add_space(theme::SECTION_GAP);
-                        if let Some(pressed) = Self::bar(ui, &card) {
+                        if let Some(pressed) = CardBar::show(ui, &card, &mut outs) {
                             action = Some(pressed);
                         }
                         if !card.steps.is_empty() {
@@ -89,27 +91,17 @@ impl Detail<'_> {
                         }
                         if let Some(fold) = &card.fold {
                             ui.add_space(theme::SECTION_GAP);
-                            if let Some(pressed) =
-                                Self::fold(ui, &card, fold, &mut self.state.folds)
-                            {
+                            if let Some(pressed) = Self::fold(ui, &card, fold, &mut outs) {
                                 action = Some(pressed);
                             }
                         }
                         if !card.plan.is_empty() {
                             ui.add_space(theme::SECTION_GAP);
-                            Self::plan(ui, &card, &mut self.state.folds);
+                            Self::plan(ui, &card, outs.folds);
                         }
                         if let Some(review) = &card.review {
                             ui.add_space(theme::SECTION_GAP);
-                            let State {
-                                asking,
-                                watch,
-                                folds,
-                                ..
-                            } = &mut *self.state;
-                            if let Some(pressed) =
-                                Self::review(ui, &card, review, asking, watch, folds)
-                            {
+                            if let Some(pressed) = Self::review(ui, &card, review, &mut outs) {
                                 action = Some(pressed);
                             }
                         }
@@ -171,44 +163,6 @@ impl Detail<'_> {
         }
     }
 
-    /// Card bar: Auto-fix switch and Auto-push switch (disabled while Auto-fix is off).
-    fn bar(ui: &mut Ui, card: &Card) -> Option<CardAction> {
-        let t = theme::tokens(ui.ctx());
-        let mut action = None;
-        ui.horizontal_wrapped(|ui| {
-            let mut auto_fix = card.auto_fix;
-            let fix_label = ui.label(RichText::new("Auto-fix").color(t.muted));
-            let fix_switch =
-                widgets::switch(ui, &mut auto_fix, "Auto-fix").labelled_by(fix_label.id);
-            if fix_switch.changed() {
-                action = Some(CardAction::AutoFix {
-                    key: card.key.clone(),
-                    repo: card.repo.clone(),
-                    number: card.number,
-                    on: auto_fix,
-                });
-            }
-
-            ui.add_space(theme::BAR_GAP);
-            let push_colour = if card.auto_fix { t.muted } else { t.dim };
-            ui.add_enabled_ui(card.auto_fix, |ui| {
-                let mut auto_push = card.auto_push;
-                let push_label = ui.label(RichText::new("Auto-push").color(push_colour));
-                let push_switch =
-                    widgets::switch(ui, &mut auto_push, "Auto-push").labelled_by(push_label.id);
-                if push_switch.changed() {
-                    action = Some(CardAction::AutoPush {
-                        key: card.key.clone(),
-                        repo: card.repo.clone(),
-                        number: card.number,
-                        on: auto_push,
-                    });
-                }
-            });
-        });
-        action
-    }
-
     /// Horizontal step strip: Review, Fix, Push, Merge with state dot and fact.
     fn steps(ui: &mut Ui, steps: &[CardStep]) {
         let t = theme::tokens(ui.ctx());
@@ -254,7 +208,7 @@ impl Detail<'_> {
 
     /// The Not ready fold: summary header, foldable rows with their bodies, clear-points line, heads-up lines,
     /// and optional checks fold.
-    fn fold(ui: &mut Ui, card: &Card, fold: &CardFold, folds: &mut Folds) -> Option<CardAction> {
+    fn fold(ui: &mut Ui, card: &Card, fold: &CardFold, outs: &mut Outs) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         if fold.line.state == "ready" {
             ui.label(
@@ -262,7 +216,7 @@ impl Detail<'_> {
                     .font(theme::semibold(theme::BODY))
                     .color(t.green),
             );
-            return Self::fold_tail(ui, card, fold, folds);
+            return Self::fold_tail(ui, card, fold, outs);
         }
         let (title, count) = match fold.line.state.as_str() {
             "review" => (
@@ -282,28 +236,23 @@ impl Detail<'_> {
             ),
         };
         let key = Folds::part(&card.key, parts::READY);
-        if !Self::fold_header(ui, folds, &key, true, title, &count, "") {
+        if !Self::fold_header(ui, outs.folds, &key, true, title, &count, "") {
             return None;
         }
 
         let mut action = None;
         for row in &fold.rows {
-            action = Self::fold_row(ui, card, row, folds).or(action);
+            action = Self::fold_row(ui, card, row, outs).or(action);
         }
         if !fold.green.is_empty() {
             ui.add_space(theme::ROW_GAP);
             ui.label(RichText::new(&fold.green).color(t.faint));
         }
-        Self::fold_tail(ui, card, fold, folds).or(action)
+        Self::fold_tail(ui, card, fold, outs).or(action)
     }
 
     /// Heads-up lines and optional checks fold, shown both when Ready to merge and inside an opened Not ready fold.
-    fn fold_tail(
-        ui: &mut Ui,
-        card: &Card,
-        fold: &CardFold,
-        folds: &mut Folds,
-    ) -> Option<CardAction> {
+    fn fold_tail(ui: &mut Ui, card: &Card, fold: &CardFold, outs: &mut Outs) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         let mut action = None;
         for head in &fold.heads {
@@ -315,19 +264,19 @@ impl Detail<'_> {
         if let Some(soft) = &fold.soft {
             ui.add_space(theme::ROW_GAP);
             let key = Folds::part(&card.key, parts::SOFT);
-            if Self::fold_header(ui, folds, &key, false, &soft.summary, "", "") {
+            if Self::fold_header(ui, outs.folds, &key, false, &soft.summary, "", "") {
                 for row in &soft.rows {
-                    action = Self::fold_row(ui, card, row, folds).or(action);
+                    action = Self::fold_row(ui, card, row, outs).or(action);
                 }
             }
         }
         action
     }
 
-    fn fold_row(ui: &mut Ui, card: &Card, row: &FoldRow, folds: &mut Folds) -> Option<CardAction> {
+    fn fold_row(ui: &mut Ui, card: &Card, row: &FoldRow, outs: &mut Outs) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         let key = Folds::part(&card.key, &row.part);
-        let mut is_open = folds.open(&key, row.call);
+        let mut is_open = outs.folds.open(&key, row.call);
         let sense = if row.body {
             Sense::click()
         } else {
@@ -341,7 +290,7 @@ impl Detail<'_> {
             });
             if response.clicked() {
                 is_open = !is_open;
-                folds.keep(&key, is_open);
+                outs.folds.keep(&key, is_open);
             }
         } else {
             response.widget_info(|| WidgetInfo::labeled(Role::Label, true, row.title.as_str()));
@@ -418,292 +367,9 @@ impl Detail<'_> {
             .galley(Pos2::new(x, cy - title.size().y / 2.0), title, t.text);
 
         if row.body && is_open {
-            Self::fold_body(ui, card, row, folds);
+            pressed = FoldBody::show(ui, card, row, outs).or(pressed);
         }
         pressed
-    }
-
-    fn fold_body(ui: &mut Ui, card: &Card, row: &FoldRow, folds: &mut Folds) {
-        let t = theme::tokens(ui.ctx());
-        let opens = &row.opens;
-        if opens.is_null() {
-            return;
-        }
-        ui.indent(("fold-body", &row.id), |ui| {
-            ui.add_space(theme::ROW_GAP);
-            match opens["kind"].as_str().unwrap_or("") {
-                "finding" | "settledfinding" => {
-                    if let Some(problem) = opens["problem"].as_str().filter(|s| !s.is_empty()) {
-                        ui.label(RichText::new(problem).color(t.text));
-                    }
-                    if let Some(how) = opens["how"].as_str().filter(|s| !s.is_empty()) {
-                        ui.label(RichText::new(how).color(t.muted));
-                    }
-                    Replies::thread(ui, &opens["thread"]);
-                    Self::settled_replies(ui, card, &opens["replies"], folds);
-                    Self::place_line(ui, &opens["place"]);
-                    if let Some(fix) = opens["fix"]["text"].as_str().filter(|s| !s.is_empty()) {
-                        ui.add_space(theme::TIGHT_GAP);
-                        ui.label(RichText::new(fix).color(t.muted));
-                    }
-                }
-                "comment" => {
-                    Self::comment_body(ui, opens);
-                }
-                "ended" => {
-                    for part in opens["parts"].as_array().into_iter().flatten() {
-                        Self::comment_body(ui, part);
-                    }
-                }
-                "check" => Self::check_body(ui, opens),
-                "conflict" | "behind" => Self::behind_body(ui, opens),
-                "wait" => Self::wait_body(ui, opens),
-                "change" => Self::change_body(ui, opens),
-                "merge" => {
-                    if let Some(text) = opens["line"]["text"].as_str().filter(|s| !s.is_empty()) {
-                        ui.label(RichText::new(text).color(t.muted));
-                    }
-                }
-                _ => {
-                    if let Some(text) = opens["text"].as_str().filter(|s| !s.is_empty()) {
-                        ui.label(RichText::new(text).color(t.muted));
-                    }
-                }
-            }
-            ui.add_space(theme::ROW_GAP);
-        });
-    }
-
-    /// A settled finding's replies behind a fold the window keeps (`replies f1`): its words over the replies while it is
-    /// open. It starts closed.
-    fn settled_replies(ui: &mut Ui, card: &Card, replies: &serde_json::Value, folds: &mut Folds) {
-        let Some(part) = replies["part"].as_str().filter(|part| !part.is_empty()) else {
-            return;
-        };
-        let key = Folds::part(&card.key, part);
-        let open = folds.open(&key, false);
-        let words = replies["summary"].as_str().unwrap_or("");
-        let pressed = widgets::link(ui, words, false).clicked();
-        if open {
-            Replies::thread(ui, &replies["thread"]);
-        }
-        if pressed {
-            folds.keep(&key, !open);
-        }
-    }
-
-    fn check_body(ui: &mut Ui, opens: &serde_json::Value) {
-        let t = theme::tokens(ui.ctx());
-        let required = opens["required"].as_bool().unwrap_or(false);
-        let accent = if required { t.red } else { t.amber };
-        let name = opens["name"].as_str().unwrap_or("");
-        let url = opens["url"].as_str().unwrap_or("");
-        let mut suffix = String::from("failed");
-        if required {
-            suffix.push_str(" · required");
-        }
-        if let Some(at) = opens["at"].as_str().filter(|s| !s.is_empty()) {
-            suffix.push_str(&format!(" · {at}"));
-        }
-        if opens["rerun"]["state"].as_str() == Some("running") {
-            let started = opens["rerun"]["started"].as_str().unwrap_or("");
-            suffix.push_str(&format!(" · re-running · started {started}"));
-        }
-        if !name.is_empty() {
-            ui.horizontal_wrapped(|ui| {
-                if url.is_empty() {
-                    ui.label(
-                        RichText::new(name)
-                            .font(theme::semibold(theme::BODY))
-                            .color(accent),
-                    );
-                } else {
-                    controls::web_link(ui, name, url);
-                }
-                ui.label(RichText::new(suffix).color(accent));
-            });
-        }
-        if let Some(ran_text) = opens["ran"]["text"].as_str().filter(|s| !s.is_empty()) {
-            let colour = match opens["ran"]["tone"].as_str().unwrap_or("") {
-                "red" => t.red,
-                "amber" => t.amber,
-                _ => t.muted,
-            };
-            ui.label(RichText::new(ran_text).color(colour));
-        }
-        if let Some(told_name) = opens["told"]["name"].as_str().filter(|s| !s.is_empty()) {
-            let at = opens["told"]["at"].as_str().unwrap_or("");
-            ui.label(
-                RichText::new(format!(
-                    "Check session {told_name} looked at {at} and told you"
-                ))
-                .color(t.muted),
-            );
-        }
-        let found = &opens["found"];
-        if found.is_object() {
-            if let Some(verdict) = found["verdict"].as_str().filter(|s| !s.is_empty()) {
-                ui.add_space(theme::TIGHT_GAP);
-                ui.label(
-                    RichText::new(verdict)
-                        .font(theme::semibold(theme::BODY))
-                        .color(t.text),
-                );
-            }
-            if let Some(details) = found["details"].as_str().filter(|s| !s.is_empty()) {
-                ui.label(RichText::new(details).color(t.muted));
-            }
-            if let Some(at) = found["at"].as_str().filter(|s| !s.is_empty()) {
-                ui.label(RichText::new(format!("Investigated · {at}")).color(t.faint));
-            }
-        }
-    }
-
-    fn behind_body(ui: &mut Ui, opens: &serde_json::Value) {
-        let t = theme::tokens(ui.ctx());
-        let quiet = opens["quiet"].as_bool().unwrap_or(false);
-        let what = opens["what"].as_str().unwrap_or("");
-        let tail = opens["tail"].as_str().unwrap_or("");
-        let line_colour = if quiet { t.muted } else { t.red };
-        let stale_url = opens["stale"]["url"].as_str().unwrap_or("");
-        if !what.is_empty() || !tail.is_empty() {
-            if stale_url.is_empty() {
-                ui.label(RichText::new(format!("{what}{tail}")).color(line_colour));
-            } else {
-                ui.horizontal_wrapped(|ui| {
-                    controls::web_link(ui, what, stale_url);
-                    if !tail.is_empty() {
-                        ui.label(RichText::new(tail).color(line_colour));
-                    }
-                });
-            }
-        }
-        if opens["solve"]["state"].as_str() == Some("on") {
-            let who = opens["solve"]["who"].as_str().unwrap_or("");
-            let at = opens["solve"]["at"].as_str().unwrap_or("");
-            ui.label(RichText::new(format!("{who} is on it · {at}")).color(t.blue));
-        }
-        if opens["now"]["state"].as_str() == Some("running") {
-            ui.label(RichText::new("Rebasing…").color(t.blue));
-        }
-        let note = &opens["note"];
-        if note.is_object() {
-            let text = note["text"].as_str().unwrap_or("");
-            if note["kind"].as_str() == Some("skipped") {
-                let at = note["at"].as_str().unwrap_or("");
-                ui.label(RichText::new(format!("Not rebased: {text} ({at})")).color(t.muted));
-                if let Some(detail) = note["detail"].as_str().filter(|s| !s.is_empty()) {
-                    ui.label(RichText::new(detail).color(t.faint));
-                }
-            } else if !text.is_empty() {
-                ui.label(RichText::new(text).color(t.muted));
-            }
-        }
-        if let Some(text) = opens["suggested"]["text"]
-            .as_str()
-            .filter(|s| !s.is_empty())
-        {
-            let at = opens["suggested"]["at"].as_str().unwrap_or("");
-            ui.add_space(theme::TIGHT_GAP);
-            ui.label(
-                RichText::new(format!("Suggested resolution · {at} · the choice is yours"))
-                    .color(t.muted),
-            );
-            ui.label(RichText::new(text).color(t.text));
-        }
-        if let Some(commits) = opens["commits"].as_str().filter(|s| !s.is_empty()) {
-            ui.label(RichText::new(commits).color(t.muted));
-        }
-    }
-
-    fn wait_body(ui: &mut Ui, opens: &serde_json::Value) {
-        let t = theme::tokens(ui.ctx());
-        if let Some(pr) = opens["after"]["pr"].as_str().filter(|s| !s.is_empty()) {
-            ui.label(RichText::new(format!("{pr} closed unmerged")).color(t.text));
-        }
-        let mark = &opens["mark"];
-        if mark.is_object() {
-            let yours = mark["yours"].as_bool().unwrap_or(false);
-            let who = mark["who"].as_str().unwrap_or("");
-            let what = mark["what"].as_str().unwrap_or("");
-            let by = mark["by"].as_str().unwrap_or("");
-            let link_url = mark["link"]["url"].as_str().unwrap_or("");
-            let link_name = mark["link"]["name"].as_str().unwrap_or("link");
-            ui.horizontal_wrapped(|ui| {
-                if !yours && (!who.is_empty() || !what.is_empty()) {
-                    ui.label(RichText::new(format!("{who}: {what}")).color(t.text));
-                }
-                if !link_url.is_empty() {
-                    controls::web_link(ui, &format!("{link_name} ↗"), link_url);
-                }
-                if !by.is_empty() {
-                    ui.label(RichText::new(by).color(t.muted));
-                }
-            });
-        }
-    }
-
-    fn change_body(ui: &mut Ui, opens: &serde_json::Value) {
-        let t = theme::tokens(ui.ctx());
-        if let Some(said) = opens["said"].as_str().filter(|s| !s.is_empty()) {
-            ui.label(RichText::new(said).color(t.text));
-        }
-        let files: Vec<&str> = opens["files"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|f| f["name"].as_str())
-            .filter(|s| !s.is_empty())
-            .collect();
-        if !files.is_empty() {
-            let noun = if files.len() == 1 { "file" } else { "files" };
-            ui.label(
-                RichText::new(format!(
-                    "conflicts in {} {noun}: {}",
-                    files.len(),
-                    files.join(", ")
-                ))
-                .color(t.muted),
-            );
-        }
-        if let Some(cmd) = opens["command"]["text"].as_str().filter(|s| !s.is_empty()) {
-            InlineText::draw(ui, &[UiPiece::Code(cmd.to_owned())], t.text);
-        }
-        let by = opens["by"].as_str().unwrap_or("");
-        let at = opens["at"].as_str().unwrap_or("");
-        if !by.is_empty() || !at.is_empty() {
-            let mut meta = format!("handed by {by}, {at}");
-            if let Some(why) = opens["why"]["text"].as_str().filter(|s| !s.is_empty()) {
-                meta.push_str(&format!(" · {why}"));
-            }
-            if let Some(did) = opens["done"]["did"].as_str().filter(|s| !s.is_empty()) {
-                meta.push_str(&format!(" · done: {did}"));
-                if opens["done"]["pushed"].as_bool().unwrap_or(false) {
-                    meta.push_str(" · pushed");
-                }
-            }
-            ui.label(RichText::new(meta).color(t.faint));
-        }
-    }
-
-    fn comment_body(ui: &mut Ui, opens: &serde_json::Value) {
-        Replies::line(ui, &opens["first"]);
-        Replies::thread(ui, &opens["thread"]);
-        Self::place_line(ui, &opens["place"]);
-    }
-
-    fn place_line(ui: &mut Ui, place: &serde_json::Value) {
-        let t = theme::tokens(ui.ctx());
-        let text = place["text"].as_str().unwrap_or("");
-        if text.is_empty() {
-            return;
-        }
-        let url = place["url"].as_str().unwrap_or("");
-        if url.is_empty() {
-            ui.label(RichText::new(text).color(t.muted));
-        } else {
-            controls::web_link(ui, text, url);
-        }
     }
 
     /// The Plan row: each acceptance criterion drawn with `InlineText::draw` for inline code pieces.
@@ -727,16 +393,14 @@ impl Detail<'_> {
         ui: &mut Ui,
         card: &Card,
         review: &CardReview,
-        asking: &mut Option<Ask>,
-        watch: &mut Option<Watch>,
-        folds: &mut Folds,
+        outs: &mut Outs,
     ) -> Option<CardAction> {
         if review.running {
-            return Running::show(ui, PrOf::of(card), &review.run, asking, watch);
+            return Running::show(ui, PrOf::of(card), &review.run, outs.asking, outs.watch);
         }
         let t = theme::tokens(ui.ctx());
         let key = Folds::part(&card.key, parts::REVIEW);
-        if !Self::fold_header(ui, folds, &key, false, "Review", &review.count, "") {
+        if !Self::fold_header(ui, outs.folds, &key, false, "Review", &review.count, "") {
             return None;
         }
         ui.add_space(theme::ROW_GAP);

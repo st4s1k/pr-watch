@@ -3,6 +3,7 @@
 //! holds until your next press.
 use serde_json::{json, Value};
 
+use crate::minebehind::BehindBody;
 use crate::mineentry::{list, truthy};
 use crate::minerow::Row;
 
@@ -31,10 +32,20 @@ impl MineBand {
     /// Plan is open (`planOpen`, which the Plan row has only in the window; it starts open).
     pub fn window(answer: &Value, kept: &dyn Fn(&str) -> Option<Value>, now: i64) -> Value {
         let mut band = Self::build(answer, kept, now, true);
+        let rows: Vec<Row> = list(&answer["myPrs"]).iter().map(Row::of).collect();
         for card in band["cards"].as_array_mut().into_iter().flatten() {
-            let plan = format!("{} plan", card["key"].as_str().unwrap_or_default());
+            let key = card["key"].as_str().unwrap_or_default().to_string();
+            let plan = format!("{key} plan");
             card["planOpen"] = json!(kept(&plan).is_none_or(|said| truthy(&said)));
+            let extras = rows.iter().find(|row| row.key() == key);
+            let extras = extras.map(|row| row.window_extras(answer, now));
+            for (field, value) in extras.iter().filter_map(Value::as_object).flatten() {
+                card[field] = value.clone();
+            }
         }
+        let prs: Vec<&Value> = list(&answer["myPrs"]).iter().collect();
+        let behind = BehindBody::all_behind(&prs, answer);
+        band["rebaseAll"] = json!(if behind.len() > 1 { behind } else { Vec::new() });
         band
     }
 
@@ -87,3 +98,7 @@ impl MineBand {
         all.filter(|part| part["count"] != 0).collect()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/mineband.rs"]
+mod tests;

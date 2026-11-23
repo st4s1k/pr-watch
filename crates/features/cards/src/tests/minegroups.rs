@@ -303,3 +303,32 @@ fn a_group_counts_its_merged_prs() {
     assert_eq!(groups[0]["count"], "2 open · 2 merged");
     assert_eq!(groups[1]["count"], "2 PRs", "none merged");
 }
+
+#[test]
+fn a_card_shows_stop_when_its_ticket_or_its_story_has_a_session_to_stop() {
+    let mut band = json!({"cards": [
+        card(11, "API-7", false, "Clean"),
+        card(12, "API-9", false, "Clean"),
+        card(13, "API-3", false, "Clean"),
+    ]});
+    let (seven, mut own) = running("API-7", "You:", "", "you", 0);
+    own["card"]["stop"] = json!(true);
+    own["version"] = json!("1.4");
+    let (nine, mut subtask) = info("API-9", "API-8", "Settle bets");
+    subtask["version"] = json!("2.0");
+    let (eight, mut story) = running("API-8", "You:", "", "you", 0);
+    story["card"]["stop"] = json!(true);
+    story["version"] = json!("3.1");
+    let (three, idle) = info("API-3", "API-3", "Cap retries");
+    let tickets = signed_in(&[(seven, own), (nine, subtask), (eight, story), (three, idle)]);
+    MineGroups::stops(&mut band, &tickets);
+    assert_eq!(
+        band["cards"][0]["ticketStop"],
+        json!({"key": "API-7", "version": "1.4"})
+    );
+    assert_eq!(
+        band["cards"][1]["ticketStop"],
+        json!({"key": "API-8", "version": "3.1"})
+    );
+    assert!(band["cards"][2]["ticketStop"].is_null());
+}

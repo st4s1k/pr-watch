@@ -34,6 +34,14 @@ no line, or a file whose first heading differs from its line.
 - **Added** The New ticket chat shows its draft as one row above the box, with **Open ›** and **Create it** (**Update KEY** for an edit, **Create anyway** after a possible duplicate). **Open ›** shows the **Draft** pane beside the chat: the fields, the title you edit, a **×** that takes a link off, and the body, as a diff against Jira for an edit. Nothing is written to Jira before **Create it**.
 - **Changed** `GET /api/chat` also says, for each message, whether it follows the one before closely and which buttons its card still shows, and gives the working line's words, so the window compares and words nothing itself. The page ignores them.
 
+### The new window's My PRs card has every control the old page's card had
+
+- **Added** An opened card offers **Review now** or **Go first**, **Send all to my session**, **Wait for someone**, **Stop the ticket's session** and **Stages**. **What it did** opens the steps of a finished review, with a pick of its runs.
+- **Added** The session told about a PR has its moves on the card. They are **Stop telling**, **Tell again**, **Start a new fix session**, **Keep in a fix session** and **Set aside**.
+- **Added** The rows of the Not ready fold open to their buttons. A finding has **Send to my session** and its mark. A teammate's comment has its mark and **Post**. A failing check has **Re-run**, a conflict has **Solve** and **Rebase now**, and a wait has **Clear**.
+- **Added** **Rebase now** and **Rebase all behind** ask first what they would push. **Set aside** and **Stop the ticket's session** ask first too.
+- **Changed** `GET /api/my-prs` gives each card its review button, its session and the ticket whose session Stop ends. It also names the PRs that **Rebase all behind** takes.
+
 ### The new window's controls are listed and each one is pressed in a test
 
 - **Changed** Every control of the old page now has a line that says where the new window has it. A control dropped on purpose, or still missing, says so. One test presses each control the window has and checks what it sends. A missing control stays on the list until it is built, so the old page cannot go before it.

@@ -32,7 +32,7 @@ impl WaitBody {
             json!({"url": text(&mark["link"]), "name": name})
         });
         json!({
-            "yours": truthy(&mark["yours"]), "who": text(&mark["who"]), "what": text(&mark["what"]), "link": link,
+            "yours": truthy(&mark["yours"]), "ticket": text(&mark["ticket"]), "who": text(&mark["who"]), "what": text(&mark["what"]), "link": link,
             "by": format!("{}{}", Self::holds(mark), Self::set_by(mark, now)),
         })
     }

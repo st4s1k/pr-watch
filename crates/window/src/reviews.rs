@@ -1,6 +1,7 @@
 // The PR reviews pane's data: the wire types of `GET /api/reviews` (the open PRs of others in the bands `prw` works out,
 // each PR as a row, with the offline cover) and the state that reads them. `prw` words each row (whose move it is, the
-// state's words and how quiet its lock is) and keeps each band's fold; the window works out only how long a row waited.
+// state's words and how quiet its lock is) and says which bands start folded; the window keeps what is open and works out
+// only how long a row waited.
 use crate::myprs::{null_default, Cover, Run};
 use crate::prw::Prw;
 use crate::reviewnow::ReviewNow;
@@ -9,7 +10,7 @@ use prw_core::clock;
 use prw_ui::theme::{board::Tone as BoardTone, Tone};
 use prw_ui::widgets::{self, Mark};
 use serde::Deserialize;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -438,6 +439,7 @@ pub struct ReviewBand {
     /// The words of the band while it is open and has no PR.
     #[serde(deserialize_with = "null_default")]
     pub empty: String,
+    /// Whether the band starts folded (Quiet, Not reviewed). A press in the window wins over it from then on.
     #[serde(deserialize_with = "null_default")]
     pub folded: bool,
     /// Its cards stay closed until a click opens one: only Your turn and Ready show theirs.
@@ -499,7 +501,7 @@ impl Reviews {
 type Reading = Receiver<Result<Reviews, String>>;
 
 /// What the window keeps of PR reviews: the last answer, why a read failed and the one read in flight. Nothing here is
-/// saved: `prw` keeps each band's fold.
+/// saved: what is open is the window's `Folds`.
 #[derive(Default)]
 pub struct ReviewsState {
     pub answer: Option<Reviews>,
@@ -509,9 +511,9 @@ pub struct ReviewsState {
     opened: HashSet<String>,
     /// The rows whose card shows every failing check, by key.
     all_checks: HashSet<String>,
-    /// The bands a link to a card opened though `prw` keeps them folded, by name, until a press on their heading (the page's
-    /// `shown`). `prw` keeps no trace of it.
-    shown_bands: HashSet<String>,
+    /// The bands a link to a card opened though they start folded, by name, until the pane keeps their opening in the
+    /// folds (once).
+    shown_bands: RefCell<HashSet<String>>,
     /// The row a link wants in view, until an answer read after the link has come in: the answer held may be old (the pane
     /// reads only while it shows), and the PR may stand in another band now.
     reveal: Option<String>,
@@ -619,20 +621,15 @@ impl ReviewsState {
         });
         if let Some(band) = band {
             if band.folded {
-                self.shown_bands.insert(band.name.clone());
+                self.shown_bands.borrow_mut().insert(band.name.clone());
             }
             self.scroll_to.set(Some(key));
         }
     }
 
-    /// Whether the pane draws the band open: `prw` keeps it open, or a link to a card in it opened it.
-    pub fn band_is_open(&self, band: &ReviewBand) -> bool {
-        !band.folded || self.shown_bands.contains(&band.name)
-    }
-
-    /// A press on the heading of the band `name` sets it as `prw` keeps it: a link's opening is over.
-    pub fn band_pressed(&mut self, name: &str) {
-        self.shown_bands.remove(name);
+    /// Whether a link to a card in the band `name` opened it, taken back: the pane keeps its opening in the folds.
+    pub fn take_shown_band(&self, name: &str) -> bool {
+        self.shown_bands.borrow_mut().remove(name)
     }
 
     /// Whether the row `key` is the one a link wants in view; the wish is taken back, as the pane scrolls once.
@@ -664,12 +661,5 @@ impl ReviewsState {
         if !keys.remove(key) {
             keys.insert(key.to_string());
         }
-    }
-
-    /// A band's fold, to flip at once on a press: `true` while it is folded.
-    pub fn fold_mut(&mut self, band: &str) -> Option<&mut bool> {
-        let answer = self.answer.as_mut()?;
-        let found = answer.band.bands.iter_mut().find(|one| one.name == band);
-        found.map(|one| &mut one.folded)
     }
 }

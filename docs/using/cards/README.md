@@ -239,7 +239,7 @@ when it comes on screen, every 10 seconds, and again after **Check now**.
 - The bands stand in the order above: Your turn, Ready for your approval, Reviewing now, Queued, Author's turn, Quiet and Not
   reviewed. A band with no PR is left out. Your turn stays and says *"Nothing needs you right now"*. Each band lists its PRs
   newest first, and Queued keeps the queue's order.
-- A band folds at its heading. `prw` keeps it as you left it, so it stays so after a restart. A folded band says how many PRs it
+- A band folds at its heading. The window keeps it as you left it, with its layout, so it stays so after a restart. A folded band says how many PRs it
   has, and *"· nothing needs you"* where that is true. Quiet and Not reviewed start folded.
 - Each PR is two lines. The first has the mark, the title and the checks mark (a green tick or a red cross). The second, in
   grey, has the repo, `#N ↗`, who wrote it (the login on hover), how long ago the PR last moved (amber after 3 h) and the

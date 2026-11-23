@@ -1,10 +1,11 @@
 // What the window keeps while it runs, apart from the layout: which sidebar view is picked, the last My PRs read,
-// which rows are opened, which PR the detail pane shows. The panes read and change it; nothing here is saved.
+// which rows are opened, which PR the detail pane shows. The panes read and change it; only `folds` is saved, with the layout.
 use crate::activity::ActivityState;
 use crate::addrepo::AddRepo;
 use crate::ask::Ask;
 use crate::busyask::BusyAsk;
 use crate::errors::ErrorsState;
+use crate::folds::Folds;
 use crate::logs::LogsState;
 use crate::myprs::MyPrs;
 use crate::queue::QueueState;
@@ -81,6 +82,7 @@ pub struct State {
     pub read_failed: Option<String>, // why the last /api/my-prs read failed
     pub read_at: Option<f64>,        // egui input time of the last /api/my-prs answer
     pub opened: HashSet<String>,     // rows opened in place, by card key ("repo#num")
+    pub folds: Folds,                // what is open or closed, kept with the layout
     pub selected: Option<String>,    // the card the detail pane shows, by card key
     pub asking: Option<Ask>, // a question over the window, answered before its press is sent
     pub watch: Option<Watch>, // an Open terminal pressed this frame: the session whose screen the Sessions pane shows
@@ -112,6 +114,7 @@ impl State {
             read_failed: None,
             read_at: None,
             opened: HashSet::new(),
+            folds: Folds::default(),
             selected: None,
             asking: None,
             watch: None,

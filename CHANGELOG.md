@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A fold in the new window no longer bounces
+
+- **Fixed** A fold, group or band you press in the new window stays as you left it, through every read and after a
+  restart. It could open, close and open again when a read that left before your press came back. The window now keeps
+  what is open, in its layout file, and sends no fold press to `prw`.
+
 ### A New ticket edit shows its description as a diff in the new window
 
 - **Added** `GET /api/newticket/draft` gives an edit's description as a diff against the one now in Jira: a count line such as *"Description · 4 added, 1 changed · 9 lines unchanged"*, the removed and added lines with the changed words marked, one unchanged line of context, and each longer run of unchanged lines as one fold. A description with no change says *"no change"*. A new ticket shows its body whole.

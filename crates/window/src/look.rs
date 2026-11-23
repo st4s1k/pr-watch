@@ -82,6 +82,7 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
             Pane::Reviews => {
                 if let Some(go) = (ReviewsPane {
                     state: &self.state.reviews,
+                    folds: &mut self.state.folds,
                 })
                 .ui(ui)
                 {
@@ -165,6 +166,7 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
             Pane::Tickets => {
                 if let Some(read) = (MyTickets {
                     state: &mut self.state.tickets,
+                    folds: &mut self.state.folds,
                     asking: &mut self.state.asking,
                     starting: &mut self.state.starting,
                     pressed: &mut self.card_action,

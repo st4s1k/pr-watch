@@ -12,7 +12,7 @@ use crate::layout::Layout;
 use crate::list::ListAction;
 use crate::logspane::LogsGo;
 use crate::look::Look;
-use crate::myprs::{Card, Group, MyPrs};
+use crate::myprs::{Card, MyPrs};
 use crate::pane::Pane;
 use crate::prw::{CardAction, Prw, TicketPress};
 use crate::queue::QueueOpens;
@@ -60,10 +60,13 @@ pub struct App {
 impl App {
     /// The window; its layout is read from `layout` when that holds one, else the first layout is written there
     pub fn new(layout: PathBuf, prw: Box<dyn Prw>) -> Self {
-        let (layout, tree) = Layout::open(layout);
+        let (layout, tree, folds) = Layout::open(layout);
         let mut app = App {
             tree,
-            state: State::new(),
+            state: State {
+                folds,
+                ..State::new()
+            },
             said: String::new(),
             focused: None,
             double_shift: DoubleShift::default(),
@@ -381,17 +384,13 @@ impl App {
         self.state.reviews.read_after_press(&*self.prw);
     }
 
-    /// Does what the PR reviews pane asked: a read goes to `prw`, Retry runs a check, a band's fold is flipped at once and
-    /// kept by `prw`, a click opens or folds a card in the window, Review now is pressed, a press of a card is sent (after its
-    /// question, when it asks one) or shows a session's screen.
+    /// Does what the PR reviews pane asked: a read goes to `prw`, Retry runs a check, a click opens or folds a card in the
+    /// window, Review now is pressed, a press of a card is sent (after its question, when it asks one) or shows a
+    /// session's screen.
     fn reviews_go(&mut self, go: Option<ReviewsGo>, ctx: &Context) {
         match go {
             Some(ReviewsGo::Refresh) => self.state.reviews.refresh(&*self.prw),
             Some(ReviewsGo::CheckNow) => self.act(Act::CheckNow),
-            Some(ReviewsGo::Band { band, open }) => {
-                self.state.reviews.band_pressed(&band);
-                self.send_card_action(CardAction::Band { band, open });
-            }
             Some(ReviewsGo::Open { key }) => self.state.reviews.flip_open(&key),
             Some(ReviewsGo::Checks { key }) => self.state.reviews.flip_checks(&key),
             Some(ReviewsGo::Card(action)) => self.send_card_action(action),
@@ -543,7 +542,7 @@ impl App {
         }
     }
 
-    /// Sends a card press to `prw`: a switch or a fold shows at once until the fresh read lands, a press `prw` offered
+    /// Sends a card press to `prw`: a switch shows at once until the fresh read lands, a press `prw` offered
     /// (or Start a fix session) waits for what `prw` says next. The same press twice in flight is sent once.
     fn send_card_action(&mut self, action: CardAction) {
         let in_flight = || {
@@ -563,21 +562,6 @@ impl App {
             CardAction::AutoPush { key, on, .. } => {
                 if let Some(card) = self.card_mut(key) {
                     card.auto_push = *on;
-                }
-            }
-            CardAction::Fold { key, part, open } => {
-                if let Some(shown) = self.card_mut(key).and_then(|card| card.open_mut(part)) {
-                    *shown = *open;
-                }
-            }
-            CardAction::Group { group, open } => {
-                if let Some(shown) = self.group_mut(group) {
-                    shown.open = *open;
-                }
-            }
-            CardAction::Band { band, open } => {
-                if let Some(folded) = self.state.reviews.fold_mut(band) {
-                    *folded = !*open;
                 }
             }
             CardAction::Ticket {
@@ -608,11 +592,6 @@ impl App {
             .and_then(|data| data.band.cards.iter_mut().find(|card| card.key == key))
     }
 
-    fn group_mut(&mut self, key: &str) -> Option<&mut Group> {
-        let data = self.state.my_prs.as_mut()?;
-        data.band.group_mut(key)
-    }
-
     /// Polls in-flight card bar actions, updates status text, reverts failed presses, and refreshes My PRs.
     fn poll_actions(&mut self) {
         let mut remaining = Vec::with_capacity(self.acting.len());
@@ -625,8 +604,7 @@ impl App {
             let ticket_press = matches!(action, CardAction::Ticket { .. });
             let reviews_press = matches!(
                 action,
-                CardAction::Band { .. }
-                    | CardAction::Approve { .. }
+                CardAction::Approve { .. }
                     | CardAction::Press { .. }
                     | CardAction::Busy { .. }
                     | CardAction::HeldMine { .. }
@@ -675,13 +653,12 @@ impl App {
             self.state.queue.read_after_press(&*self.prw);
         }
         if reviews_pressed && self.on_screen(Pane::Reviews) {
-            // a read that left before `prw` kept the fold may have landed after the flip, and an approval or a Pause changes
-            // the card: read again, once the press is in
+            // an approval or a Pause changes the card: read again, once the press is in
             self.state.reviews.refresh(&*self.prw);
         }
     }
 
-    /// Whether a press is sent once while it is in flight: the presses `prw` answers with words, not the switches and folds,
+    /// Whether a press is sent once while it is in flight: the presses `prw` answers with words, not the switches,
     /// which show at once and may be flipped back before `prw` answers.
     fn sent_once(action: &CardAction) -> bool {
         match action {
@@ -692,11 +669,7 @@ impl App {
             | CardAction::Start { .. }
             | CardAction::Session { .. } => true,
             CardAction::Ticket { press, .. } => !matches!(press, TicketPress::Auto { .. }),
-            CardAction::AutoFix { .. }
-            | CardAction::AutoPush { .. }
-            | CardAction::Fold { .. }
-            | CardAction::Group { .. }
-            | CardAction::Band { .. } => false,
+            CardAction::AutoFix { .. } | CardAction::AutoPush { .. } => false,
         }
     }
 
@@ -732,21 +705,11 @@ impl App {
                     key: y, press: py, ..
                 },
             ) => x == y && px.same_control(py),
-            (
-                CardAction::Fold {
-                    key: x, part: px, ..
-                },
-                CardAction::Fold {
-                    key: y, part: py, ..
-                },
-            ) => x == y && px == py,
-            (CardAction::Group { group: x, .. }, CardAction::Group { group: y, .. }) => x == y,
-            (CardAction::Band { band: x, .. }, CardAction::Band { band: y, .. }) => x == y,
             _ => false,
         }
     }
 
-    /// A failed switch or fold (of a card or a group) goes back to what it was, unless a later press of it is still in flight.
+    /// A failed switch goes back to what it was, unless a later press of it is still in flight.
     fn revert_action(&mut self, action: &CardAction) {
         if self
             .acting
@@ -764,23 +727,6 @@ impl App {
             CardAction::AutoPush { key, on, .. } => {
                 if let Some(card) = self.card_mut(key).filter(|card| card.auto_push == *on) {
                     card.auto_push = !*on;
-                }
-            }
-            CardAction::Fold { key, part, open } => {
-                let shown = self.card_mut(key).and_then(|card| card.open_mut(part));
-                if let Some(shown) = shown.filter(|shown| **shown == *open) {
-                    *shown = !*open;
-                }
-            }
-            CardAction::Group { group, open } => {
-                if let Some(shown) = self.group_mut(group).filter(|shown| shown.open == *open) {
-                    shown.open = !*open;
-                }
-            }
-            CardAction::Band { band, open } => {
-                let folded = self.state.reviews.fold_mut(band);
-                if let Some(folded) = folded.filter(|folded| **folded == !*open) {
-                    *folded = *open;
                 }
             }
             CardAction::Ticket {
@@ -866,7 +812,7 @@ impl App {
 
     /// Writes the layout when it changed; every frame ends with it, and so does the window
     pub fn keep_layout(&mut self) {
-        self.layout.keep(&self.tree);
+        self.layout.keep(&self.tree, &self.state.folds);
     }
 
     /// Brings a closed pane back. `Pane::UiKit` opens as a tab in the main pane's tab group when one is present so its
@@ -1058,7 +1004,6 @@ impl App {
         match action {
             Some(ListAction::Refresh) => self.read_my_prs(),
             Some(ListAction::CheckNow) => self.act(Act::CheckNow),
-            Some(ListAction::Press(press)) => self.send_card_action(press),
             None => {}
         }
         if let Some(card_action) = card_action.or(answered).or(started).or(busy) {

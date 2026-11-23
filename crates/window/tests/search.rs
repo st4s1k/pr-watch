@@ -6,6 +6,7 @@ use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
+use prw_window::folds::Folds;
 use prw_window::keys::{DoubleShift, KeyTable, Keys};
 use prw_window::myprs::{Band, Card, MyPrs};
 use prw_window::pane::Pane;
@@ -704,7 +705,7 @@ fn a_ticket_picked_shows_its_row_in_my_tickets() {
     );
     assert_eq!(app.state.tickets.picked.as_deref(), Some("API-32"));
     assert!(
-        app.state.tickets.opened.contains("API-31"),
+        app.state.folds.open(&Folds::ticket("API-31"), false),
         "a subtask is shown in its story, which opens"
     );
     let opened_a_page = world

@@ -1,10 +1,20 @@
-// The layout of the panes: the first one, and the file that keeps it. The tree is written at each change and read back at
-// start. A file that cannot be read gives the first layout and is replaced by it.
+// The layout of the panes: the first one, and the file that keeps it. The tree and what is open (the folds) are written at
+// each change and read back at start. A file that holds only the tree reads as no folds; a file that cannot be read gives
+// the first layout, with no folds, and is replaced by it.
+use crate::folds::Folds;
 use crate::pane::Pane;
 use eframe::egui::Id;
 use egui_tiles::{Container, Tile, TileId, Tiles, Tree};
+use serde::Deserialize;
 use serde_json::Value;
 use std::path::PathBuf;
+
+/// The folds of a layout file, read apart from its tree
+#[derive(Deserialize)]
+struct Kept {
+    #[serde(default)]
+    folds: Folds,
+}
 
 /// The file the layout is kept in, and what is on it now
 pub struct Layout {
@@ -13,39 +23,50 @@ pub struct Layout {
 }
 
 impl Layout {
-    /// The layout kept in `file`, with the tree it holds. A file that is missing or does not parse gives the first
-    /// layout, written over it at once.
-    pub fn open(file: PathBuf) -> (Layout, Tree<Pane>) {
-        let read = std::fs::read_to_string(&file)
-            .ok()
-            .and_then(|json| serde_json::from_str::<Tree<Pane>>(&json).ok());
+    /// The layout kept in `file`, with the tree and the folds it holds. A file that is missing or does not parse gives the
+    /// first layout and no folds, written over it at once.
+    pub fn open(file: PathBuf) -> (Layout, Tree<Pane>, Folds) {
+        let read = std::fs::read_to_string(&file).ok().and_then(|json| {
+            let tree = serde_json::from_str::<Tree<Pane>>(&json).ok()?;
+            let folds = serde_json::from_str::<Kept>(&json).map(|kept| kept.folds);
+            Some((tree, folds.unwrap_or_default()))
+        });
         let mut layout = Layout {
             file,
             kept: Value::Null,
         };
-        let tree = match read {
-            Some(tree) => {
-                layout.kept = Self::value(&tree);
-                tree
+        let (tree, folds) = match read {
+            Some((tree, folds)) => {
+                layout.kept = Self::value(&tree, &folds);
+                (tree, folds)
             }
             None => {
                 let tree = Self::default_tree();
-                layout.keep(&tree);
-                tree
+                let folds = Folds::default();
+                layout.keep(&tree, &folds);
+                (tree, folds)
             }
         };
-        (layout, tree)
+        (layout, tree, folds)
     }
 
-    /// The tree as a value: the same for the same layout, whatever order its tiles are held in
-    fn value(tree: &Tree<Pane>) -> Value {
-        serde_json::to_value(tree).unwrap_or_default()
+    /// The tree and the folds as a value: the same for the same layout, whatever order its tiles are held in. The folds
+    /// sit beside the tree's own fields, under `folds`.
+    fn value(tree: &Tree<Pane>, folds: &Folds) -> Value {
+        let mut value = serde_json::to_value(tree).unwrap_or_default();
+        if let Value::Object(fields) = &mut value {
+            fields.insert(
+                "folds".into(),
+                serde_json::to_value(folds).unwrap_or_default(),
+            );
+        }
+        value
     }
 
-    /// Writes the tree when it is not the one on the file. A failure is ignored: the window has nothing to say about it,
-    /// and the next change tries again.
-    pub fn keep(&mut self, tree: &Tree<Pane>) {
-        let now = Self::value(tree);
+    /// Writes the tree and the folds when they are not the ones on the file. A failure is ignored: the window has nothing
+    /// to say about it, and the next change tries again.
+    pub fn keep(&mut self, tree: &Tree<Pane>, folds: &Folds) {
+        let now = Self::value(tree, folds);
         if now == self.kept {
             return;
         }

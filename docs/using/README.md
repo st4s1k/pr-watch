@@ -325,7 +325,7 @@ or run `prw window` in a terminal. The dashboard stays as it is beside it, until
   runs on the ticket, and on the row while your own session runs. It shows the session's screen in the **Sessions** pane.
   A press that PR Watch refuses says why in the status bar.
 - **View › Show PR reviews** opens **PR reviews**, beside My PRs: the open PRs of others, in the bands the dashboard has, two lines
-  for each PR. A band folds at its heading, and `prw` keeps it as you left it. **Refresh PR reviews**, the round arrow in the
+  for each PR. A band folds at its heading, and the window keeps it as you left it, with its layout. **Refresh PR reviews**, the round arrow in the
   header, reads again. See [Cards](cards/README.md#in-the-new-window).
 - **Activity** in the status bar opens an **Activity** tab: what PR Watch did under your name, newest first, with **Kind** and
   **Repo** filters, **Models this week** and pages. A click on a row opens its PR, or Settings for a settings change. The

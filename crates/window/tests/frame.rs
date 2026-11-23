@@ -9,6 +9,7 @@ use egui_tiles::Tree;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
+use prw_window::folds::Folds;
 use prw_window::keys::Act;
 use prw_window::layout::Layout;
 use prw_window::myprs::MyPrs;
@@ -233,6 +234,43 @@ fn a_kept_layout_read_back_gives_the_same_tree() {
 }
 
 #[test]
+fn the_folds_are_kept_beside_the_tree_and_read_back() {
+    let file = fresh("folds-kept.json");
+    let (mut app, _) = app_at(&file);
+    close(&mut app, Pane::Logs);
+    app.state.folds.keep(&Folds::group("API-5"), false);
+    app.state.folds.keep(&Folds::band("Quiet"), true);
+    app.keep_layout();
+
+    let (again, _) = app_at(&file);
+    assert_eq!(again.state.folds, app.state.folds);
+    assert!(!again.state.folds.open(&Folds::group("API-5"), true));
+    assert!(again.state.folds.open(&Folds::band("Quiet"), false));
+    assert_eq!(
+        value(&again.tree),
+        value(&app.tree),
+        "the tree is as kept too"
+    );
+    assert!(
+        on_file(&file).tiles.find_pane(&Pane::Logs).is_none(),
+        "the file still reads as a tree"
+    );
+}
+
+#[test]
+fn a_file_with_only_the_tree_reads_as_no_folds() {
+    let file = fresh("tree-only.json");
+    std::fs::write(
+        &file,
+        serde_json::to_string(&Layout::default_tree()).unwrap(),
+    )
+    .unwrap();
+    let (app, _) = app_at(&file);
+    assert_eq!(app.state.folds, Folds::default());
+    assert_eq!(value(&app.tree), value(&Layout::default_tree()));
+}
+
+#[test]
 fn the_layout_is_kept_at_each_change_without_a_call_of_the_window() {
     let file = fresh("each-change.json");
     let (app, _) = app_at(&file);
@@ -252,6 +290,7 @@ fn a_broken_layout_file_gives_the_default_and_is_replaced() {
     std::fs::write(&file, "{oops").unwrap();
     let (app, _) = app_at(&file);
     assert_eq!(value(&app.tree), value(&Layout::default_tree()));
+    assert_eq!(app.state.folds, Folds::default(), "no folds");
     assert_eq!(
         value(&on_file(&file)),
         value(&Layout::default_tree()),

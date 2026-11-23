@@ -2,6 +2,7 @@
 // presses `prw` offers in its owner cells (Push, Mark it ready on GitHub) and opened item bodies, Plan row with inline
 // code pieces, and Review row.
 use crate::ask::Ask;
+use crate::folds::Folds;
 use crate::myprs::{parts, Card, CardFold, CardReview, CardStep, FoldRow, Piece, PlanCriterion};
 use crate::offer::OwnerOffer;
 use crate::prw::CardAction;
@@ -88,20 +89,27 @@ impl Detail<'_> {
                         }
                         if let Some(fold) = &card.fold {
                             ui.add_space(theme::SECTION_GAP);
-                            if let Some(pressed) = Self::fold(ui, &card, fold) {
+                            if let Some(pressed) =
+                                Self::fold(ui, &card, fold, &mut self.state.folds)
+                            {
                                 action = Some(pressed);
                             }
                         }
                         if !card.plan.is_empty() {
                             ui.add_space(theme::SECTION_GAP);
-                            if let Some(pressed) = Self::plan(ui, &card) {
-                                action = Some(pressed);
-                            }
+                            Self::plan(ui, &card, &mut self.state.folds);
                         }
                         if let Some(review) = &card.review {
                             ui.add_space(theme::SECTION_GAP);
-                            let (asking, watch) = (&mut self.state.asking, &mut self.state.watch);
-                            if let Some(pressed) = Self::review(ui, &card, review, asking, watch) {
+                            let State {
+                                asking,
+                                watch,
+                                folds,
+                                ..
+                            } = &mut *self.state;
+                            if let Some(pressed) =
+                                Self::review(ui, &card, review, asking, watch, folds)
+                            {
                                 action = Some(pressed);
                             }
                         }
@@ -246,7 +254,7 @@ impl Detail<'_> {
 
     /// The Not ready fold: summary header, foldable rows with their bodies, clear-points line, heads-up lines,
     /// and optional checks fold.
-    fn fold(ui: &mut Ui, card: &Card, fold: &CardFold) -> Option<CardAction> {
+    fn fold(ui: &mut Ui, card: &Card, fold: &CardFold, folds: &mut Folds) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         if fold.line.state == "ready" {
             ui.label(
@@ -254,7 +262,7 @@ impl Detail<'_> {
                     .font(theme::semibold(theme::BODY))
                     .color(t.green),
             );
-            return Self::fold_tail(ui, card, fold);
+            return Self::fold_tail(ui, card, fold, folds);
         }
         let (title, count) = match fold.line.state.as_str() {
             "review" => (
@@ -273,24 +281,29 @@ impl Detail<'_> {
                 ),
             ),
         };
-        let (open, mut action) =
-            Self::fold_header(ui, &card.key, parts::READY, title, &count, "", fold.open);
-        if !open {
-            return action;
+        let key = Folds::part(&card.key, parts::READY);
+        if !Self::fold_header(ui, folds, &key, true, title, &count, "") {
+            return None;
         }
 
+        let mut action = None;
         for row in &fold.rows {
-            action = Self::fold_row(ui, card, row).or(action);
+            action = Self::fold_row(ui, card, row, folds).or(action);
         }
         if !fold.green.is_empty() {
             ui.add_space(theme::ROW_GAP);
             ui.label(RichText::new(&fold.green).color(t.faint));
         }
-        Self::fold_tail(ui, card, fold).or(action)
+        Self::fold_tail(ui, card, fold, folds).or(action)
     }
 
     /// Heads-up lines and optional checks fold, shown both when Ready to merge and inside an opened Not ready fold.
-    fn fold_tail(ui: &mut Ui, card: &Card, fold: &CardFold) -> Option<CardAction> {
+    fn fold_tail(
+        ui: &mut Ui,
+        card: &Card,
+        fold: &CardFold,
+        folds: &mut Folds,
+    ) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         let mut action = None;
         for head in &fold.heads {
@@ -301,22 +314,20 @@ impl Detail<'_> {
         }
         if let Some(soft) = &fold.soft {
             ui.add_space(theme::ROW_GAP);
-            let (soft_open, pressed) =
-                Self::fold_header(ui, &card.key, parts::SOFT, &soft.summary, "", "", soft.open);
-            action = pressed;
-            if soft_open {
+            let key = Folds::part(&card.key, parts::SOFT);
+            if Self::fold_header(ui, folds, &key, false, &soft.summary, "", "") {
                 for row in &soft.rows {
-                    action = Self::fold_row(ui, card, row).or(action);
+                    action = Self::fold_row(ui, card, row, folds).or(action);
                 }
             }
         }
         action
     }
 
-    fn fold_row(ui: &mut Ui, card: &Card, row: &FoldRow) -> Option<CardAction> {
+    fn fold_row(ui: &mut Ui, card: &Card, row: &FoldRow, folds: &mut Folds) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
-        let mut is_open = row.open;
-        let mut fold_press = None;
+        let key = Folds::part(&card.key, &row.part);
+        let mut is_open = folds.open(&key, row.call);
         let sense = if row.body {
             Sense::click()
         } else {
@@ -330,7 +341,7 @@ impl Detail<'_> {
             });
             if response.clicked() {
                 is_open = !is_open;
-                fold_press = Some(Self::fold_press(&card.key, &row.part, is_open));
+                folds.keep(&key, is_open);
             }
         } else {
             response.widget_info(|| WidgetInfo::labeled(Role::Label, true, row.title.as_str()));
@@ -406,18 +417,19 @@ impl Detail<'_> {
         ui.painter()
             .galley(Pos2::new(x, cy - title.size().y / 2.0), title, t.text);
 
-        let body = (row.body && is_open).then(|| Self::fold_body(ui, card, row));
-        pressed.or(fold_press).or(body.flatten())
+        if row.body && is_open {
+            Self::fold_body(ui, card, row, folds);
+        }
+        pressed
     }
 
-    fn fold_body(ui: &mut Ui, card: &Card, row: &FoldRow) -> Option<CardAction> {
+    fn fold_body(ui: &mut Ui, card: &Card, row: &FoldRow, folds: &mut Folds) {
         let t = theme::tokens(ui.ctx());
         let opens = &row.opens;
         if opens.is_null() {
-            return None;
+            return;
         }
         ui.indent(("fold-body", &row.id), |ui| {
-            let mut pressed = None;
             ui.add_space(theme::ROW_GAP);
             match opens["kind"].as_str().unwrap_or("") {
                 "finding" | "settledfinding" => {
@@ -428,7 +440,7 @@ impl Detail<'_> {
                         ui.label(RichText::new(how).color(t.muted));
                     }
                     Replies::thread(ui, &opens["thread"]);
-                    pressed = Self::settled_replies(ui, card, &opens["replies"]);
+                    Self::settled_replies(ui, card, &opens["replies"], folds);
                     Self::place_line(ui, &opens["place"]);
                     if let Some(fix) = opens["fix"]["text"].as_str().filter(|s| !s.is_empty()) {
                         ui.add_space(theme::TIGHT_GAP);
@@ -459,25 +471,25 @@ impl Detail<'_> {
                 }
             }
             ui.add_space(theme::ROW_GAP);
-            pressed
-        })
-        .inner
+        });
     }
 
-    /// A settled finding's replies behind a fold `prw` keeps (`replies f1`): its words over the replies while it is open.
-    fn settled_replies(
-        ui: &mut Ui,
-        card: &Card,
-        replies: &serde_json::Value,
-    ) -> Option<CardAction> {
-        let part = replies["part"].as_str().filter(|part| !part.is_empty())?;
-        let kept = replies["open"].as_bool().unwrap_or(false);
+    /// A settled finding's replies behind a fold the window keeps (`replies f1`): its words over the replies while it is
+    /// open. It starts closed.
+    fn settled_replies(ui: &mut Ui, card: &Card, replies: &serde_json::Value, folds: &mut Folds) {
+        let Some(part) = replies["part"].as_str().filter(|part| !part.is_empty()) else {
+            return;
+        };
+        let key = Folds::part(&card.key, part);
+        let open = folds.open(&key, false);
         let words = replies["summary"].as_str().unwrap_or("");
         let pressed = widgets::link(ui, words, false).clicked();
-        if kept {
+        if open {
             Replies::thread(ui, &replies["thread"]);
         }
-        pressed.then(|| Self::fold_press(&card.key, part, !kept))
+        if pressed {
+            folds.keep(&key, !open);
+        }
     }
 
     fn check_body(ui: &mut Ui, opens: &serde_json::Value) {
@@ -695,27 +707,18 @@ impl Detail<'_> {
     }
 
     /// The Plan row: each acceptance criterion drawn with `InlineText::draw` for inline code pieces.
-    fn plan(ui: &mut Ui, card: &Card) -> Option<CardAction> {
+    fn plan(ui: &mut Ui, card: &Card, folds: &mut Folds) {
         let count = card.plan.len().to_string();
         let note = card.ticket.as_deref().unwrap_or("");
-        let (open, action) = Self::fold_header(
-            ui,
-            &card.key,
-            parts::PLAN,
-            "Plan",
-            &count,
-            note,
-            card.plan_open,
-        );
-        if !open {
-            return action;
+        let key = Folds::part(&card.key, parts::PLAN);
+        if !Self::fold_header(ui, folds, &key, true, "Plan", &count, note) {
+            return;
         }
         ui.add_space(theme::ROW_GAP);
         for item in &card.plan {
             criterion(ui, item);
             ui.add_space(theme::ROW_GAP);
         }
-        action
     }
 
     /// The Review row: while the review runs its bar, steps and presses (`Running`), else summary and criteria count
@@ -726,22 +729,15 @@ impl Detail<'_> {
         review: &CardReview,
         asking: &mut Option<Ask>,
         watch: &mut Option<Watch>,
+        folds: &mut Folds,
     ) -> Option<CardAction> {
         if review.running {
             return Running::show(ui, PrOf::of(card), &review.run, asking, watch);
         }
         let t = theme::tokens(ui.ctx());
-        let (open, action) = Self::fold_header(
-            ui,
-            &card.key,
-            parts::REVIEW,
-            "Review",
-            &review.count,
-            "",
-            review.open,
-        );
-        if !open {
-            return action;
+        let key = Folds::part(&card.key, parts::REVIEW);
+        if !Self::fold_header(ui, folds, &key, false, "Review", &review.count, "") {
+            return None;
         }
         ui.add_space(theme::ROW_GAP);
         if !review.summary.is_empty() {
@@ -768,20 +764,21 @@ impl Detail<'_> {
                 });
             }
         }
-        action
+        None
     }
 
-    /// A fold's header over the state `prw` kept. A press gives the state it leaves the fold
-    /// in, which draws at once, and the card's `Fold` press for `part`.
+    /// A fold's header over what the window kept for `key`, else its `start`. A press is kept in `folds`, which draws at
+    /// once. Whether the fold is open is returned.
     fn fold_header(
         ui: &mut Ui,
+        folds: &mut Folds,
         key: &str,
-        part: &str,
+        start: bool,
         title: &str,
         count: &str,
         note: &str,
-        kept: bool,
-    ) -> (bool, Option<CardAction>) {
+    ) -> bool {
+        let kept = folds.open(key, start);
         let mut open = kept;
         widgets::fold_header(
             ui,
@@ -794,17 +791,9 @@ impl Detail<'_> {
             None,
             &mut open,
         );
-        (
-            open,
-            (open != kept).then(|| Self::fold_press(key, part, open)),
-        )
-    }
-
-    fn fold_press(key: &str, part: &str, open: bool) -> CardAction {
-        CardAction::Fold {
-            key: key.into(),
-            part: part.into(),
-            open,
+        if open != kept {
+            folds.keep(key, open);
         }
+        open
     }
 }

@@ -15,6 +15,7 @@ pub mod detail;
 pub mod draftbody;
 pub mod errors;
 pub mod errorspane;
+pub mod folds;
 pub mod fonts;
 pub mod health;
 pub mod icon;

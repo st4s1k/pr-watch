@@ -6,9 +6,11 @@
 use prw_core::statedir::StateDir;
 
 use serde_json::{json, Map, Value};
+use std::borrow::Cow;
 
 use crate::check::{asked, validate};
 use crate::file::ConfigFile;
+use crate::table::{Kind, Part};
 use crate::usagekeys::UsageKey;
 
 /// A Settings save from the phone may not change these.
@@ -171,8 +173,12 @@ impl<'a> Apply<'a> {
             return self.set_usage(key, usage, value, by);
         }
         let rule = crate::fields::field(key);
-        if rule.is_none() && key != "jira_team" {
+        let part = crate::table::editable(key);
+        if rule.is_none() && part.is_none() && key != "jira_team" {
             return json!({"ok": false, "errors": {key: "not a setting"}});
+        }
+        if let Some(part) = part.filter(|_| rule.is_none()) {
+            return self.set_part(key, part, value, by);
         }
         if let Some(why) = self.file().broken() {
             return json!({"ok": false, "errors": {"_": format!("{why}: Undo last save, or fix it by hand first")}});
@@ -217,6 +223,61 @@ impl<'a> Apply<'a> {
             ConfigFile::put(&mut merged, &path, clean);
         }
         self.written(&merged, by)
+    }
+
+    /// One key of the table with no rule of its own saved: a switch takes on or off, a pick one of its choices, a text
+    /// what it is. Empty clears it to its default.
+    fn set_part(&self, key: &str, part: &Part, value: &Value, by: &str) -> Value {
+        if let Some(why) = self.file().broken() {
+            return json!({"ok": false, "errors": {"_": format!("{why}: Undo last save, or fix it by hand first")}});
+        }
+        let kept = match Self::typed(part.kind, value) {
+            Ok(kept) => kept,
+            Err(rule) => return json!({"ok": false, "errors": {key: rule}}),
+        };
+        let mut merged = self
+            .file()
+            .read_raw()
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| json!({}));
+        let path: Vec<&str> = key.split('.').collect();
+        if kept.is_null() {
+            Self::remove(&mut merged, &path);
+        } else {
+            ConfigFile::put(&mut merged, &path, kept);
+        }
+        self.written(&merged, by)
+    }
+
+    /// What a part of `kind` keeps for `value`: null for empty, or the rule it breaks.
+    fn typed(kind: Kind, value: &Value) -> Result<Value, Cow<'static, str>> {
+        let text = match value {
+            Value::Null => String::new(),
+            Value::String(text) => text.trim().to_string(),
+            Value::Bool(on) => on.to_string(),
+            other => other.to_string(),
+        };
+        if text.is_empty() {
+            return Ok(Value::Null);
+        }
+        match kind {
+            Kind::Switch => match text.as_str() {
+                "true" | "on" => Ok(json!(true)),
+                "false" | "off" => Ok(json!(false)),
+                _ => Err("on or off".into()),
+            },
+            Kind::Pick(choices) if !choices.iter().any(|(kept, _)| *kept == text) => {
+                let names: Vec<&str> = choices.iter().map(|(kept, _)| *kept).collect();
+                Err(Cow::Owned(match names.split_last() {
+                    Some((last, rest)) if !rest.is_empty() => {
+                        format!("one of {} or {last}", rest.join(", "))
+                    }
+                    _ => format!("one of {}", names.join(", ")),
+                }))
+            }
+            _ => Ok(json!(text)),
+        }
     }
 
     /// One key of the usage block saved (`UsageKey` says what it takes). Turning the read on starts with the page's limits

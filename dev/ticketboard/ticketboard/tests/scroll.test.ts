@@ -5,7 +5,7 @@ import { allRows, board, cardBox, hiddenRows } from '../hooks/lines.ts'
 import type { BoardData, Convos, Session } from '../hooks/model.ts'
 import { SHOWN } from '../hooks/rows/sessions.ts'
 import { STEP_MS, wheel } from '../hooks/scroll.ts'
-import { BOARD, clickHead, FIXTURE, opened, said, settle, stubs } from './kit.ts'
+import { BOARD, clickHead, opened, said, settle, stubs } from './kit.ts'
 
 const live = (n: number): Session[] => Array.from({ length: n }, (_, i) => ({ name: 'acme-' + (i + 1), sessionId: 's-' + i, repo: 'acme-invoices',
   branch: 'main', status: 'idle', for_s: 60 }))
@@ -57,11 +57,7 @@ test('the wheel over the selected card moves it a session a step, slowly; at its
 })
 
 test('a click in the card selects it, its edge blue; its keys, ▲ ▼ and the wheel move it; a click anywhere else lets it go', async ($, on) => {
-  const dir = await FIXTURE.sessionsDir()
-  const files = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [dir + '/' + (300 + i) + '.json', JSON.stringify({ pid: 300 + i,
-    sessionId: 's-many-' + i, cwd: '/work/acme-invoices', kind: 'interactive', entrypoint: 'cli', name: 'acme-' + i, status: 'idle', statusUpdatedAt: 900000 })]))
-  const fake = FIXTURE.with({ alive: [...FIXTURE.f.alive!, ...Array.from({ length: 10 }, (_, i) => 300 + i)] }, files)
-  const { clock } = stubs(on, { fake })
+  const { clock } = stubs(on, { scenario: 'ten more sessions' })
   on('ui.focus', () => ({}) as never)                                                 // the engine's own: the ring moves
   const ui = await opened($)
   const title = async () => (await ui.find({ key: 'sess-h' }))?.text || ''

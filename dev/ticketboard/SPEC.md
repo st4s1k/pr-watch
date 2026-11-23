@@ -55,8 +55,10 @@ Part 3 reads the Jira card (`ticketboard jira <folder> <ask>`). It also runs the
 (`jira-probe <folder> <ask>`). Each ask is one JSON argument. The plugin calls neither yet.
 Part 4 is `ticketboard board <folder> <ask>`. It gives the whole board, as the reader does today. That takes in the
 sessions, the stories and the Slack links (`sessions.rs`), and the answers when no story is found (`answer.rs`). The
-plugin does not call it yet. Its tests hold it to the TypeScript reader's answers on the fixture and on 16 made-up
-worlds (`tests/fixture/scenarios.json` and `boards.json`).
+plugin did not call it until part 5, which made it call all four words. Its tests held the program to the TypeScript
+reader's answers on the fixture and on made-up worlds (`tests/fixture/scenarios.json`). In part 6 the plugin's tests
+answer from what the program recorded in those worlds, `board.js` and `boards.js`, which the program's tests write
+with `UPDATE_FIXTURE=1`.
 
 - The story: from the session's folder, the checked-out branch's ticket key (and other local branches' keys), its
   export `<KEY>.xml` under the tickets folder (`tickets_dir` of `~/.config/ticketboard/config.json`, else `~/tickets`),
@@ -185,7 +187,7 @@ yet", so a saved export is enough for a story to be listed.
 ## Tests and install
 
 - `./check.sh` in `ticketboard/`: the mod's tests (`claude plugin test`, stubs from the fixture), tsc, `claude plugin
-  validate`, and the reader's tests.
+  validate`, the fixture's `data.js`, and the program's recorded answers (`cargo test answer`).
 - Installed by a link in Claude Code's skills folder: `skills/ticketboard` → `ticketboard/` (`ticketboard@skills-dir`,
   2026-10-07); every session reloads it by itself when the folder changes. The marketplace copy (`ticket-tools`) is
   uninstalled.

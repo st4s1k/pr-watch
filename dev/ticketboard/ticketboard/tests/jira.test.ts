@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { allRows, board, innerWidth, rowWidth } from '../hooks/lines.ts'
 import type { JiraTicket } from '../hooks/model.ts'
 import { statusTone } from '../hooks/rows/jira.ts'
-import { BOARD, cardOf, clickHead, command, FIXTURE, fits, has, hasNot, mount, picked, said, settle, start, stubs, told } from './kit.ts'
+import { BOARD, cardOf, clickHead, command, fits, has, hasNot, mount, picked, said, settle, start, stubs, told } from './kit.ts'
 
 test('jira: its own read, what is new on the card and in the status line, seen kept for every session', async ($, on) => {
   const saved = picked()
@@ -153,7 +153,7 @@ test('a linked ticket\'s PRs in any repo hang under it with where each stands; o
   expect(await ui.find({ key: 'jira-pr-acme-ledger-44' })).toBeDefined()     // its branch names the key
   expect(await ui.find({ key: 'jira-pr-acme-invoices-150' })).toBeUndefined()  // found by the search, its body only
   await has(ui, /^deployed/)
-  world.fake = FIXTURE.with({ key_prs: null })                              // GitHub does not answer: the tickets still show
+  world.scenario = 'GitHub does not answer for a key'                       // GitHub does not answer: the tickets still show
   await clock.advance(8 * 60 * 1000)
   await settle(clock, () => false, 500)
   expect(await ui.find({ key: 'jira-t-ABC-200' })).toBeDefined()

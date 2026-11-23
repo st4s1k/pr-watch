@@ -40,11 +40,18 @@ pub fn fixture_asks() -> Value {
     module_json(include_str!("../../../ticketboard/tests/fixture/asks.js"))
 }
 
-/// One JSON file of the plugin's fixture folder: `scenarios.json` (the made-up worlds) or `boards.json` (what the
-/// TypeScript reader gave on each, written by tools/fixture.mjs).
+/// `scenarios.json` of the plugin's fixture folder: the made-up worlds, one JSON list.
 pub fn fixture_json(name: &str) -> Value {
     let text = fs::read_to_string(fixture().join(name)).expect("the fixture's file is there");
     serde_json::from_str(&text).expect("JSON")
+}
+
+/// A recording of the plugin's fixture folder, `board.js` or `boards.js`: what this program answered, written by its
+/// tests with `UPDATE_FIXTURE=1`. Read when asked, not built in, so a new recording needs no rebuild. None: not there.
+pub fn fixture_module(name: &str) -> Option<Value> {
+    fs::read_to_string(fixture().join(name))
+        .ok()
+        .map(|text| module_json(&text))
 }
 
 #[derive(Clone)]
@@ -55,7 +62,7 @@ pub struct Fake {
     pub outside_git: bool,
 }
 
-fn fixture() -> PathBuf {
+pub(crate) fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ticketboard/tests/fixture")
 }
 

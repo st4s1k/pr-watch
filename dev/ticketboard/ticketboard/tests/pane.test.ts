@@ -1,9 +1,8 @@
 // The mod as a session runs it: where it starts, the command, the tool, the pane's presses, its clock and its spinners
 import { expect, test } from 'claude-code/testing'
 import { allRows, board, cardWidth } from '../hooks/lines.ts'
-import { BOARD, callTool, command, CWD, FIXTURE, ghAsked, has, hasNot, mount, opened, opens, picked, said, sees, settle, start, stubs, type Calls } from './kit.ts'
+import { asks, BOARD, callTool, called, command, CWD, ghAsked, has, hasNot, mount, opened, opens, picked, said, sees, settle, start, stubs } from './kit.ts'
 import { BIN } from './engine.ts'
-import { STORY, WORK } from './readkit.ts'
 
 test('it starts only in an interactive session (in a repo with no folder under the tickets folder: away.test.ts)', async ($, on) => {
   const { calls } = stubs(on)
@@ -20,19 +19,16 @@ test('it asks the program which repo the folder is', async ($, on) => {
   expect(calls.tools).toEqual(['open'])
 })
 
-// The asks the mod made of the program for the board, as their JSON says
-const boardAsks = (calls: Calls) => calls.runs.filter((r) => r[0] === BIN && r[1] === 'board').map((r) => JSON.parse(r[3]!))
-
 test('a read asks the program for the board with the pick and the GitHub cache', async ($, on) => {
   const { calls } = stubs(on)
   await start($)
   await command($, 'ABC-100')
-  const [ask] = boardAsks(calls)
+  const [ask] = asks(calls, 'board')
   expect([ask.key, ask.seen, ask.fresh, ask.keep_s]).toEqual(['ABC-100', null, false, 30])
   expect(calls.runs.filter((r) => r[0] === BIN && r[1] === 'board').every((r) => r[2] === CWD)).toBe(true)
   const ui = await mount($)
   await ui.press({ key: 'refresh' })
-  expect(boardAsks(calls).at(-1)!.fresh).toBe(true)         // Refresh asks past gh's cache
+  expect(asks(calls, 'board').at(-1)!.fresh).toBe(true)         // Refresh asks past gh's cache
 })
 
 test('in a service repo it adds the command and the tool, and a status line once the board is open (active.test.ts: not before)', async ($, on) => {
@@ -126,18 +122,17 @@ test('Refresh reads again at once, past the gh cache', async ($, on) => {
 })
 
 test('Refresh reads Jira again at once, past its 2-minute cache', async ($, on) => {
-  const { calls, clock, world } = stubs(on)
-  world.fetched = []
+  const { calls, clock } = stubs(on)
   const ui = await opened($)
   await clock.advance(3000)                                 // the Jira card's first read, to its end
   await settle(clock, () => /on Jira$/.test(calls.status.at(-1) || ''), 5000)
-  const asked = world.fetched!.length
+  const asked = called(calls, 'jira').length
   await ui.press({ key: 'refresh' })
-  await settle(clock, () => world.fetched!.length > asked, 5000)
-  expect(world.fetched!.length).toBeGreaterThan(asked)
+  await settle(clock, () => called(calls, 'jira').length > asked, 5000)
+  expect(called(calls, 'jira').length).toBeGreaterThan(asked)
 })
 
-test('the pane counts down to the next GitHub check, then asks GitHub', async ($, on) => {
+test('the pane counts down to the next GitHub check, then asks GitHub', { timeoutMs: 20000 }, async ($, on) => {
   const { calls, clock } = stubs(on)
   const ui = await opened($)
   await clock.advance(1000)
@@ -195,7 +190,7 @@ test('only what runs moves: the CI running dot spins, nothing else is repainted'
 })
 
 test('nothing spins when nothing runs', async ($, on) => {
-  const { calls, clock } = stubs(on, { fake: FIXTURE.with({ runs: {} }) })     // no CI running
+  const { calls, clock } = stubs(on, { scenario: 'no CI running' })
   await opened($)
   await clock.advance(1000)
   expect(calls.blits).toEqual([])
@@ -216,8 +211,7 @@ test('bars are the thin ━, one unbroken line (block characters show seams)', a
 
 test('loading the architecture skill marks that step at once, before WORK.md says so, kept for every session', async ($, on) => {
   const saved = new Map<string, unknown>()
-  const fresh = FIXTURE.with({ head: 'main', local: ['main'], refs: { 'acme-invoices': ['main'] }, prs: {}, runs: {} }, { [WORK]: null, [STORY + '/BRIEFING.md']: null })
-  const { clock } = stubs(on, { fake: fresh, store: saved })
+  const { clock } = stubs(on, { scenario: 'a new ticket', store: saved })
   on('skill.prompt', ($, e) => ({ text: e.text }))
   await start($)
   await command($, 'ABC-100')                                 // a new ticket: its export saved, nothing started

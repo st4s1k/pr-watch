@@ -5,19 +5,23 @@
 // interval again"; 2026-11-08: "its per ticket board backoff and pause").
 import { expect, test } from 'claude-code/testing'
 import { pausedLine } from '../hooks/backoff.ts'
-import { FIXTURE, ghAsked, has, hasNot, mount, opened, picked, settle, start, stubs, command, told } from './kit.ts'
+import { asks, called, ghAsked, has, hasNot, mount, opened, picked, settle, start, STAMPS, stubs, command, told } from './kit.ts'
 import type { Calls } from './kit.ts'
 import type { World } from './engine.ts'
 
 type Clock = Awaited<ReturnType<typeof stubs>>['clock']
 const S = 1000
-const JIRA = FIXTURE.f.jira!
-const probes = (world: World) => world.fetched!.filter((u) => u.includes('fields=updated')).length
+const probes = (calls: Calls) => called(calls, 'jira-probe').length
 // At the top wait every tick is the 4-minute backstop's full read, not a probe: both are Jira asked
-const jiraAsked = (world: World) => probes(world) + world.fetched!.filter((u) => u.includes('fields=summary') && u.includes('ABC-100')).length
-// Everything the mod asked of the outside: programs run and Jira's URLs
-const asked = (calls: Calls, world: World) => calls.runs.length + (world.fetched || []).length
-const merged = () => FIXTURE.with({ prs: { ...FIXTURE.f.prs!, 'feature/ABC-101': { ...FIXTURE.f.prs!['feature/ABC-101']!, state: 'MERGED' } } })
+const jiraAsked = (calls: Calls) => probes(calls) + called(calls, 'jira').length
+// Everything the mod asked of the outside: the program's runs
+const asked = (calls: Calls) => calls.runs.length
+
+// Jira moved: a linked ticket and a subtask are Done. The probe sees their times, and a full read gives the card of that world
+function jiraMoves(world: World, at: string) {
+  world.scenario = 'a linked ticket moved to Done'
+  world.stamps = { ...STAMPS, 'ABC-102': at, 'ABC-200': at }
+}
 
 // The clock moved `ms`, `step` at a time so that each read a timer started can end
 async function pass(clock: Clock, ms: number, step = S) {
@@ -60,12 +64,10 @@ test('a change on GitHub goes back to 30 s', LONG, async ($, on) => {
   await pass(clock, 5 * S)
   await pass(clock, 30 * S)
   await pass(clock, 60 * S)                                   // two quiet checks: the wait is 2 min
-  const quiet = ghAsked(calls)
-  world.fake = merged()
-  for (let t = 0; t < 200 * S && ghAsked(calls) === quiet; t += S) await pass(clock, S)   // the check that finds the change
-  await ended(clock, () => ghAsked(calls))
+  world.scenario = 'a PR merged'
+  await pass(clock, 11 * S)                                   // the local read in these seconds finds the change
   const found = ghAsked(calls)
-  await pass(clock, 20 * S)
+  await pass(clock, 15 * S)
   expect(ghAsked(calls)).toBe(found)
   await pass(clock, 20 * S)                                   // 30 s after it
   expect(ghAsked(calls)).toBeGreaterThan(found)
@@ -84,55 +86,49 @@ test('a press on the pane goes back to 30 s', async ($, on) => {
 
 test('Jira is probed after 30 s, then 1 min, then 2 min; a change goes back to 30 s', LONG, async ($, on) => {
   const { clock, world, calls } = stubs(on, { store: picked() })
-  world.fetched = []
   await start($)
   await pass(clock, 4 * S)
   await settle(clock, () => /new on Jira$/.test(calls.status.at(-1) || ''))
-  world.fetched = []
+  calls.runs.length = 0                                       // counted from here
   await pass(clock, 35 * S)
-  expect(probes(world)).toBe(1)
+  expect(probes(calls)).toBe(1)
   await pass(clock, 50 * S)                                   // t = 85 s: the next is 60 s after the first
-  expect(probes(world)).toBe(1)
+  expect(probes(calls)).toBe(1)
   await pass(clock, 20 * S)
-  expect(probes(world)).toBe(2)
+  expect(probes(calls)).toBe(2)
   await pass(clock, 100 * S)                                  // 120 s after the second
-  expect(probes(world)).toBe(2)
+  expect(probes(calls)).toBe(2)
   await pass(clock, 25 * S)
-  expect(probes(world)).toBe(3)
-  const issues = JIRA.issues!
-  world.fake = FIXTURE.with({ jira: { ...JIRA, issues: { ...issues, 'ABC-102': { ...issues['ABC-102']!, updated: '2026-11-08T12:30:00+0000' } } } })
+  expect(probes(calls)).toBe(3)
+  jiraMoves(world, '2026-11-08T12:30:00+0000')
   await pass(clock, 240 * S)                                  // the probe that sees it
-  const found = probes(world)
+  const found = probes(calls)
   await pass(clock, 35 * S)
-  expect(probes(world)).toBe(found + 1)                       // 30 s after
+  expect(probes(calls)).toBe(found + 1)                       // 30 s after
 })
 
 test('nothing stops by itself: after 45 quiet minutes Jira is still asked every 15 min, and a change goes back to 30 s', LONG, async ($, on) => {
   const { calls, clock, world } = stubs(on, { store: picked() })
-  world.fetched = []
   await start($)
   await pass(clock, 45 * 60 * S, 60 * S)
   expect(calls.status.at(-1)).not.toMatch(/^Paused/)
-  world.fetched = []
-  const before = ghAsked(calls)
+  calls.runs.length = 0                                       // counted from here
   await pass(clock, 3600 * S, 60 * S)
-  expect(jiraAsked(world)).toBeGreaterThanOrEqual(3)          // a few an hour at the top wait, not 120 as at 30 s
-  expect(jiraAsked(world)).toBeLessThanOrEqual(8)
-  expect(ghAsked(calls)).toBeGreaterThan(before)              // and GitHub too
-  const issues = JIRA.issues!
-  world.fake = FIXTURE.with({ jira: { ...JIRA, issues: { ...issues, 'ABC-102': { ...issues['ABC-102']!, updated: '2026-11-09T12:30:00+0000' } } } })
-  const quiet = jiraAsked(world)
-  for (let t = 0; t < 1000 * S && jiraAsked(world) === quiet; t += 30 * S) await pass(clock, 30 * S, 30 * S)   // the probe that sees it
-  await ended(clock, () => jiraAsked(world))
-  const found = jiraAsked(world)
+  expect(jiraAsked(calls)).toBeGreaterThanOrEqual(3)          // a few an hour at the top wait, not 120 as at 30 s
+  expect(jiraAsked(calls)).toBeLessThanOrEqual(8)
+  expect(asks(calls, 'board').some((ask) => ask.keep_s >= 898)).toBe(true)   // and the board too, GitHub's answer kept the whole wait
+  jiraMoves(world, '2026-11-09T12:30:00+0000')
+  const quiet = jiraAsked(calls)
+  for (let t = 0; t < 1000 * S && jiraAsked(calls) === quiet; t += 30 * S) await pass(clock, 30 * S, 30 * S)   // the probe that sees it
+  await ended(clock, () => jiraAsked(calls))
+  const found = jiraAsked(calls)
   await pass(clock, 90 * S, 30 * S)                           // asked again within a minute or two, not 15 min on
-  expect(jiraAsked(world)).toBeGreaterThan(found)
+  expect(jiraAsked(calls)).toBeGreaterThan(found)
 })
 
 test('a hand pause is kept with by: hand and says "Paused by you at HH:MM"; an old auto-pause record is dropped on load', async ($, on) => {
   const store = new Map<string, unknown>([...told(), ['paused:s-own', { on: true, since: 1000 }]])
-  const { calls, clock, world } = stubs(on, { store })
-  world.fetched = []
+  const { calls, clock } = stubs(on, { store })
   const ui = await opened($)
   await pass(clock, 12 * S)
   expect((await ui.find({ key: 'pause' }))?.props.label).toBe('Pause')   // the old record did not pause it
@@ -145,9 +141,8 @@ test('a hand pause is kept with by: hand and says "Paused by you at HH:MM"; an o
 })
 
 test('Pause stops every read at once, Resume reads once at once and goes on at 30 s; the pane head says so', async ($, on) => {
-  const store = new Map<string, unknown>([['comments:s-own', ['jira:ABC-102:0']]])
-  const { calls, clock, world } = stubs(on, { store })
-  world.fetched = []
+  const store = new Map<string, unknown>([['comments:s-own', ['jira:ABC-102:1']]])
+  const { calls, clock } = stubs(on, { store })
   const ui = await opened($)
   await pass(clock, 5 * S)
   expect((await ui.find({ key: 'pause' }))?.props.label).toBe('Pause')
@@ -158,14 +153,14 @@ test('Pause stops every read at once, Resume reads once at once and goes on at 3
   await has(ui, pausedLine(t))
   expect(store.get('paused:s-own')).toMatchObject({ on: true })
   expect(calls.status.at(-1)).toBe(pausedLine(t))
-  const before = asked(calls, world)
+  const before = asked(calls)
   await pass(clock, 600 * S)                                  // ten minutes, pane open
-  expect(asked(calls, world)).toBe(before)
+  expect(asked(calls)).toBe(before)
   await ui.press({ key: 'pause' })
   expect((await ui.find({ key: 'pause' }))?.props.label).toBe('Pause')
   expect(store.get('paused:s-own')).toMatchObject({ on: false })
-  await settle(clock, () => asked(calls, world) > before, 3000)
-  expect(asked(calls, world)).toBeGreaterThan(before)         // read once, right away
+  await settle(clock, () => asked(calls) > before, 3000)
+  expect(asked(calls)).toBeGreaterThan(before)         // read once, right away
   await hasNot(ui, /^Paused:/)
   expect(calls.status.at(-1)).not.toMatch(/^Paused/)
   const resumed = ghAsked(calls)
@@ -174,19 +169,18 @@ test('Pause stops every read at once, Resume reads once at once and goes on at 3
 })
 
 test('opening the pane while paused reads once, then stays paused', async ($, on) => {
-  const store = new Map<string, unknown>([['comments:s-own', ['jira:ABC-102:0']], ['paused:s-own', { on: true, since: 1000, by: 'hand' }]])
-  const { calls, clock, world } = stubs(on, { store })
-  world.fetched = []
+  const store = new Map<string, unknown>([['comments:s-own', ['jira:ABC-102:1']], ['paused:s-own', { on: true, since: 1000, by: 'hand' }]])
+  const { calls, clock } = stubs(on, { store })
   await start($)
   await pass(clock, 10 * S)
-  const before = asked(calls, world)
+  const before = asked(calls)
   await command($)
   const ui = await mount($)
   await settle(clock, () => false, 500)
-  expect(asked(calls, world)).toBeGreaterThan(before)         // fresh data
+  expect(asked(calls)).toBeGreaterThan(before)                // fresh data
   await has(ui, /^Paused by you at /)
   expect((await ui.find({ key: 'pause' }))?.props.label).toBe('Resume')
-  const shown = asked(calls, world)
+  const shown = asked(calls)
   await pass(clock, 300 * S)
-  expect(asked(calls, world)).toBe(shown)
+  expect(asked(calls)).toBe(shown)
 })

@@ -4,7 +4,10 @@
 import { expect, test } from 'claude-code/testing'
 import { allRows, board, innerWidth, rowWidth } from '../hooks/lines.ts'
 import { listSessions, psTime, runs, told } from '../hooks/reader/sessions.ts'
-import { BOARD, FIXTURE, said } from './kit.ts'
+import { FakeFacts } from './fakefacts.ts'
+import { BOARD, said } from './kit.ts'
+
+const FIXTURE = new FakeFacts()
 
 const AT = 'Fri Oct  9 02:17:24 2026'
 

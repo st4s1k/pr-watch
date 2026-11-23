@@ -1386,13 +1386,18 @@ mod merged_list {
         let none = server.page("/api/merged?repo=api").json();
         assert!(none["prs"].is_null(), "another repo has none: {none}");
 
-        let recent = server.page("/api/recent?page=1");
-        assert_eq!(recent.code, 200, "{}", recent.body);
-        let recent = recent.json();
-        assert_eq!(recent["pages"], 1, "{recent}");
-        let kinds: Vec<&str> = recent["items"]
-            .as_array()
-            .unwrap()
+        // the app's own moves (a session starting or ending) come and go with timing, so the first sight is
+        // looked for on every page: it is the oldest line, and its page depends on how many lines came after it
+        let first = server.page("/api/recent?page=1");
+        assert_eq!(first.code, 200, "{}", first.body);
+        let first = first.json();
+        let mut items: Vec<Value> = first["items"].as_array().unwrap().clone();
+        for page in 2..=first["pages"].as_u64().unwrap() {
+            let more = server.page(&format!("/api/recent?page={page}")).json();
+            items.extend(more["items"].as_array().unwrap().iter().cloned());
+        }
+        let recent = json!({"items": items});
+        let kinds: Vec<&str> = items
             .iter()
             .map(|item| item["kind"].as_str().unwrap())
             .collect();

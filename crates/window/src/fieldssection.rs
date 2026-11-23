@@ -165,7 +165,12 @@ impl FieldsSection<'_> {
             let mut table = TableParts::builder(ui, &format!("{} keys", setting.name))
                 .sense(Sense::hover())
                 // the step names give way (cut, whole on hover) before a picker runs past the pane's edge
-                .column(Column::remainder().at_least(56.0).at_most(160.0).clip(true));
+                .column(
+                    Column::remainder()
+                        .at_least(theme::STEP_NAME_MIN)
+                        .at_most(theme::STEP_NAME_MAX)
+                        .clip(true),
+                );
             for _ in &whats {
                 table = table.column(Column::auto());
             }

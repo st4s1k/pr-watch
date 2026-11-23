@@ -1,0 +1,499 @@
+// What an opened row of a My PRs card's Not ready fold shows, as `prw` words it (`opens` of the row): a finding in full with
+// its debate, Send to my session and its mark; a teammate's comment with its mark and the reply to Post; a failing check with its
+// Re-run; the conflict and behind lines with Solve and Rebase now; a wait with its Clear; a handed change; Merge's line. The
+// window draws the words and presses the buttons `prw` offers; it works out none of them.
+use crate::cardouts::Outs;
+use crate::folds::Folds;
+use crate::minepress::MinePress;
+use crate::myprs::{Card, FoldRow};
+use crate::prw::CardAction;
+use crate::replies::Replies;
+use crate::toolparts;
+use eframe::egui::{Response, RichText, Role, Ui, WidgetInfo};
+use prw_ui::controls;
+use prw_ui::inline::{InlineText, Piece as UiPiece};
+use prw_ui::theme;
+use prw_ui::widgets;
+use serde_json::Value;
+
+/// One choice of a mark box, as `prw` lists it: the value it sends and the words it shows.
+#[derive(serde::Deserialize)]
+struct Choice {
+    value: String,
+    label: String,
+}
+
+pub struct FoldBody;
+
+impl FoldBody {
+    /// The body of `row`, under it, and the press it gave when one of its buttons was pressed.
+    pub fn show(ui: &mut Ui, card: &Card, row: &FoldRow, outs: &mut Outs) -> Option<CardAction> {
+        let opens = &row.opens;
+        if opens.is_null() {
+            return None;
+        }
+        let mut pressed = None;
+        ui.indent(("fold-body", &row.id), |ui| {
+            ui.add_space(theme::ROW_GAP);
+            pressed = Self::kind(ui, card, opens, outs);
+            ui.add_space(theme::ROW_GAP);
+        });
+        pressed
+    }
+
+    fn kind(ui: &mut Ui, card: &Card, opens: &Value, outs: &mut Outs) -> Option<CardAction> {
+        let t = theme::tokens(ui.ctx());
+        match opens["kind"].as_str().unwrap_or("") {
+            "finding" => Self::finding(ui, card, opens, outs.folds),
+            "settledfinding" => {
+                Self::finding_words(ui, card, opens, outs.folds);
+                Self::side(ui, card, opens, false)
+            }
+            "comment" => Self::comment(ui, card, opens),
+            "ended" => {
+                let mut pressed = None;
+                for part in opens["parts"].as_array().into_iter().flatten() {
+                    pressed = Self::comment(ui, card, part).or(pressed);
+                }
+                pressed
+            }
+            "check" => Self::check(ui, card, opens),
+            "conflict" | "behind" => Self::behind(ui, card, opens, outs),
+            "wait" => Self::wait(ui, card, opens),
+            "change" => {
+                Self::change(ui, opens);
+                None
+            }
+            "merge" => {
+                if let Some(text) = opens["line"]["text"].as_str().filter(|s| !s.is_empty()) {
+                    ui.label(RichText::new(text).color(t.muted));
+                }
+                None
+            }
+            _ => {
+                if let Some(text) = opens["text"].as_str().filter(|s| !s.is_empty()) {
+                    ui.label(RichText::new(text).color(t.muted));
+                }
+                None
+            }
+        }
+    }
+
+    /// A press of this card, as the page sends it.
+    fn press(card: &Card, press: MinePress) -> CardAction {
+        CardAction::Mine {
+            key: card.key.clone(),
+            repo: card.repo.clone(),
+            number: card.number,
+            press,
+        }
+    }
+
+    /// Blue words that act, named for a screen reader and for the controls list: the words say "Clear", the name says what.
+    fn button(ui: &mut Ui, words: &str, name: &str, tip: &str) -> Response {
+        let response = widgets::link(ui, words, false);
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
+        if tip.is_empty() {
+            response
+        } else {
+            response.on_hover_text(tip)
+        }
+    }
+
+    /// A mark box of `name`: the choices `prw` lists, shown as the one held. The value of the one picked, when one is.
+    fn mark_box(ui: &mut Ui, name: &str, mark: &Value, id: &str) -> Option<String> {
+        let choices: Vec<Choice> =
+            serde_json::from_str(mark["choices"].as_str().unwrap_or("[]")).unwrap_or_default();
+        let shown = mark["label"].as_str().unwrap_or("");
+        let labels: Vec<String> = choices.iter().map(|one| one.label.clone()).collect();
+        let picked = ui
+            .push_id(("mark", id), |ui| toolparts::pick(ui, name, shown, &labels))
+            .inner?;
+        choices
+            .into_iter()
+            .find(|one| one.label == picked)
+            .map(|one| one.value)
+    }
+
+    /// A finding's debate and its row: where, Send to my session, its mark, then the fix.
+    fn finding(ui: &mut Ui, card: &Card, opens: &Value, folds: &mut Folds) -> Option<CardAction> {
+        let t = theme::tokens(ui.ctx());
+        Self::finding_words(ui, card, opens, folds);
+        let pressed = Self::side(ui, card, opens, true);
+        if let Some(fix) = opens["fix"]["text"].as_str().filter(|s| !s.is_empty()) {
+            ui.add_space(theme::TIGHT_GAP);
+            ui.label(RichText::new(fix).color(t.muted));
+        }
+        pressed
+    }
+
+    /// What a finding says: the problem, how it came out and its replies.
+    fn finding_words(ui: &mut Ui, card: &Card, opens: &Value, folds: &mut Folds) {
+        let t = theme::tokens(ui.ctx());
+        for (field, ink) in [("problem", t.text), ("how", t.muted)] {
+            if let Some(words) = opens[field].as_str().filter(|s| !s.is_empty()) {
+                ui.label(RichText::new(words).color(ink));
+            }
+        }
+        Replies::thread(ui, &opens["thread"]);
+        Self::settled_replies(ui, card, &opens["replies"], folds);
+    }
+
+    /// The row at the foot of a finding: where it is, Send to my session (when `prw` offers it, `send`) and its mark box,
+    /// where it stands: the value of a mark picked goes to `prw`.
+    fn side(ui: &mut Ui, card: &Card, opens: &Value, send: bool) -> Option<CardAction> {
+        let id = opens["id"].as_str().unwrap_or("");
+        let mut pressed = None;
+        ui.horizontal_wrapped(|ui| {
+            Self::place_line(ui, &opens["place"]);
+            if send && opens["send"].as_bool().unwrap_or(false) {
+                let tip = "Tells the PR's ticket's Claude session this finding; it answers with one pr-watch command, shown here";
+                if Self::button(ui, "Send to my session", "Send to my session", tip).clicked() {
+                    let one = MinePress::Send {
+                        id: Some(id.to_string()),
+                    };
+                    pressed = Some(Self::press(card, one));
+                }
+            }
+            if let Some(mark) = Self::mark_box(ui, "Mark this finding", &opens["mark"], id) {
+                let one = MinePress::Mark {
+                    id: id.to_string(),
+                    mark,
+                };
+                pressed = Some(Self::press(card, one));
+            }
+        });
+        pressed
+    }
+
+    /// A settled finding's replies behind a fold the window keeps (`replies f1`): its words over the replies while it is
+    /// open. It starts closed.
+    fn settled_replies(ui: &mut Ui, card: &Card, replies: &Value, folds: &mut Folds) {
+        let Some(part) = replies["part"].as_str().filter(|part| !part.is_empty()) else {
+            return;
+        };
+        let key = Folds::part(&card.key, part);
+        let open = folds.open(&key, false);
+        let words = replies["summary"].as_str().unwrap_or("");
+        let pressed = widgets::link(ui, words, false).clicked();
+        if open {
+            Replies::thread(ui, &replies["thread"]);
+        }
+        if pressed {
+            folds.keep(&key, !open);
+        }
+    }
+
+    /// A teammate's comment: its words, where it is, its mark box (here only: nothing changes on GitHub) and the reply your
+    /// session drafted, with Post once its fix is pushed.
+    fn comment(ui: &mut Ui, card: &Card, opens: &Value) -> Option<CardAction> {
+        let t = theme::tokens(ui.ctx());
+        Replies::line(ui, &opens["first"]);
+        Replies::thread(ui, &opens["thread"]);
+        let id = opens["id"].as_str().unwrap_or("");
+        let mut pressed = None;
+        ui.horizontal_wrapped(|ui| {
+            Self::place_line(ui, &opens["place"]);
+            if let Some(mark) = Self::mark_box(ui, "Mark this comment", &opens["mark"], id) {
+                let one = MinePress::TeamMark {
+                    id: id.to_string(),
+                    mark,
+                };
+                pressed = Some(Self::press(card, one));
+            }
+        });
+        let draft = &opens["draft"];
+        if draft.is_object() {
+            ui.add_space(theme::TIGHT_GAP);
+            ui.horizontal_wrapped(|ui| {
+                let head = draft["head"].as_str().unwrap_or("");
+                ui.label(
+                    RichText::new(head)
+                        .font(theme::semibold(theme::BODY))
+                        .color(t.muted),
+                );
+                if let Some(thread) = draft["post"]["thread"].as_str() {
+                    let tip = draft["post"]["title"].as_str().unwrap_or("");
+                    if Self::button(ui, "Post", "Post the answer", tip).clicked() {
+                        let one = MinePress::TeamPost {
+                            id: thread.to_string(),
+                        };
+                        pressed = Some(Self::press(card, one));
+                    }
+                }
+            });
+            if let Some(reply) = draft["text"].as_str().filter(|s| !s.is_empty()) {
+                ui.label(RichText::new(reply).color(t.text));
+            }
+        }
+        pressed
+    }
+
+    /// A failing check: its name and when it failed, Re-run while the check can run again, what ran and what was found.
+    fn check(ui: &mut Ui, card: &Card, opens: &Value) -> Option<CardAction> {
+        let t = theme::tokens(ui.ctx());
+        let required = opens["required"].as_bool().unwrap_or(false);
+        let accent = if required { t.red } else { t.amber };
+        let name = opens["name"].as_str().unwrap_or("");
+        let url = opens["url"].as_str().unwrap_or("");
+        let mut suffix = String::from("failed");
+        if required {
+            suffix.push_str(" · required");
+        }
+        if let Some(at) = opens["at"].as_str().filter(|s| !s.is_empty()) {
+            suffix.push_str(&format!(" · {at}"));
+        }
+        if opens["rerun"]["state"].as_str() == Some("running") {
+            let started = opens["rerun"]["started"].as_str().unwrap_or("");
+            suffix.push_str(&format!(" · re-running · started {started}"));
+        }
+        let mut pressed = None;
+        if !name.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                if url.is_empty() {
+                    ui.label(
+                        RichText::new(name)
+                            .font(theme::semibold(theme::BODY))
+                            .color(accent),
+                    );
+                } else {
+                    controls::web_link(ui, name, url);
+                }
+                ui.label(RichText::new(suffix).color(accent));
+                if opens["rerun"]["state"].as_str() == Some("button") {
+                    let tip = "Run this check's failed jobs again on GitHub";
+                    if Self::button(ui, "Re-run", "Re-run", tip).clicked() {
+                        let one = MinePress::Rerun {
+                            check: name.to_string(),
+                        };
+                        pressed = Some(Self::press(card, one));
+                    }
+                }
+            });
+        }
+        if let Some(ran_text) = opens["ran"]["text"].as_str().filter(|s| !s.is_empty()) {
+            let colour = match opens["ran"]["tone"].as_str().unwrap_or("") {
+                "red" => t.red,
+                "amber" => t.amber,
+                _ => t.muted,
+            };
+            ui.label(RichText::new(ran_text).color(colour));
+        }
+        if let Some(told_name) = opens["told"]["name"].as_str().filter(|s| !s.is_empty()) {
+            let at = opens["told"]["at"].as_str().unwrap_or("");
+            ui.label(
+                RichText::new(format!(
+                    "Check session {told_name} looked at {at} and told you"
+                ))
+                .color(t.muted),
+            );
+        }
+        let found = &opens["found"];
+        if found.is_object() {
+            if let Some(verdict) = found["verdict"].as_str().filter(|s| !s.is_empty()) {
+                ui.add_space(theme::TIGHT_GAP);
+                ui.label(
+                    RichText::new(verdict)
+                        .font(theme::semibold(theme::BODY))
+                        .color(t.text),
+                );
+            }
+            if let Some(details) = found["details"].as_str().filter(|s| !s.is_empty()) {
+                ui.label(RichText::new(details).color(t.muted));
+            }
+            if let Some(at) = found["at"].as_str().filter(|s| !s.is_empty()) {
+                ui.label(RichText::new(format!("Investigated · {at}")).color(t.faint));
+            }
+        }
+        pressed
+    }
+
+    /// The conflict and behind lines: the red line (grey: Base moved), Solve or who is on it, Rebase now (the question
+    /// comes first) and why Auto-rebase skipped it, the suggested resolution and the commits note.
+    fn behind(ui: &mut Ui, card: &Card, opens: &Value, outs: &mut Outs) -> Option<CardAction> {
+        let t = theme::tokens(ui.ctx());
+        let quiet = opens["quiet"].as_bool().unwrap_or(false);
+        let what = opens["what"].as_str().unwrap_or("");
+        let tail = opens["tail"].as_str().unwrap_or("");
+        let line_colour = if quiet { t.muted } else { t.red };
+        let stale_url = opens["stale"]["url"].as_str().unwrap_or("");
+        if !what.is_empty() || !tail.is_empty() {
+            if stale_url.is_empty() {
+                ui.label(RichText::new(format!("{what}{tail}")).color(line_colour));
+            } else {
+                ui.horizontal_wrapped(|ui| {
+                    controls::web_link(ui, what, stale_url);
+                    if !tail.is_empty() {
+                        ui.label(RichText::new(tail).color(line_colour));
+                    }
+                });
+            }
+        }
+        let mut pressed = None;
+        ui.horizontal_wrapped(|ui| {
+            match opens["solve"]["state"].as_str() {
+                Some("on") => {
+                    let who = opens["solve"]["who"].as_str().unwrap_or("");
+                    let at = opens["solve"]["at"].as_str().unwrap_or("");
+                    ui.label(RichText::new(format!("{who} is on it · {at}")).color(t.blue));
+                }
+                Some("button") => {
+                    let tip = "A conflict session rebases on main, solves the conflicts and runs the tests; PR Watch pushes with a lease";
+                    if Self::button(ui, "Solve", "Solve", tip).clicked() {
+                        pressed = Some(CardAction::Press {
+                            key: card.key.clone(),
+                            repo: card.repo.clone(),
+                            number: card.number,
+                            word: "conflict-solve".into(),
+                        });
+                    }
+                }
+                _ => {}
+            }
+            match opens["now"]["state"].as_str() {
+                Some("running") => {
+                    ui.label(RichText::new("Rebasing\u{2026}").color(t.blue));
+                }
+                Some("button") => {
+                    let tip = opens["now"]["title"].as_str().unwrap_or("");
+                    let off = opens["now"]["disabled"].as_bool().unwrap_or(false);
+                    let go = ui
+                        .add_enabled_ui(!off, |ui| Self::button(ui, "Rebase now", "Rebase now", tip))
+                        .inner;
+                    if go.clicked() {
+                        *outs.rebase = Some(vec![card.key.clone()]);
+                    }
+                }
+                _ => {}
+            }
+        });
+        let note = &opens["note"];
+        if note.is_object() {
+            let text = note["text"].as_str().unwrap_or("");
+            if note["kind"].as_str() == Some("skipped") {
+                let at = note["at"].as_str().unwrap_or("");
+                ui.label(RichText::new(format!("Not rebased: {text} ({at})")).color(t.muted));
+                if let Some(detail) = note["detail"].as_str().filter(|s| !s.is_empty()) {
+                    ui.label(RichText::new(detail).color(t.faint));
+                }
+            } else if !text.is_empty() {
+                ui.label(RichText::new(text).color(t.muted));
+            }
+        }
+        if let Some(text) = opens["suggested"]["text"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+        {
+            let at = opens["suggested"]["at"].as_str().unwrap_or("");
+            ui.add_space(theme::TIGHT_GAP);
+            ui.label(
+                RichText::new(format!("Suggested resolution · {at} · the choice is yours"))
+                    .color(t.muted),
+            );
+            ui.label(RichText::new(text).color(t.text));
+        }
+        if let Some(commits) = opens["commits"].as_str().filter(|s| !s.is_empty()) {
+            ui.label(RichText::new(commits).color(t.muted));
+        }
+        pressed
+    }
+
+    /// A wait: a PR kept after one that closed unmerged, and the mark of someone it waits for, each with its Clear.
+    fn wait(ui: &mut Ui, card: &Card, opens: &Value) -> Option<CardAction> {
+        let t = theme::tokens(ui.ctx());
+        let mut pressed = None;
+        if let Some(pr) = opens["after"]["pr"].as_str().filter(|s| !s.is_empty()) {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(format!("{pr} closed unmerged")).color(t.text));
+                let tip = "It waits for no other PR: Merge may merge it";
+                if Self::button(ui, "Clear", "Clear the after-wait", tip).clicked() {
+                    pressed = Some(Self::press(card, MinePress::AfterClear));
+                }
+            });
+        }
+        let mark = &opens["mark"];
+        if mark.is_object() {
+            let yours = mark["yours"].as_bool().unwrap_or(false);
+            let who = mark["who"].as_str().unwrap_or("");
+            let what = mark["what"].as_str().unwrap_or("");
+            let by = mark["by"].as_str().unwrap_or("");
+            let link_url = mark["link"]["url"].as_str().unwrap_or("");
+            let link_name = mark["link"]["name"].as_str().unwrap_or("link");
+            ui.horizontal_wrapped(|ui| {
+                if !yours && (!who.is_empty() || !what.is_empty()) {
+                    ui.label(RichText::new(format!("{who}: {what}")).color(t.text));
+                }
+                if !link_url.is_empty() {
+                    controls::web_link(ui, &format!("{link_name} \u{2197}"), link_url);
+                }
+                if !by.is_empty() {
+                    ui.label(RichText::new(by).color(t.muted));
+                }
+                let tip = "Its PRs wait for nobody: Merge may merge them again";
+                if Self::button(ui, "Clear", "Clear the wait", tip).clicked() {
+                    let ticket = mark["ticket"].as_str().unwrap_or("").to_string();
+                    pressed = Some(Self::press(card, MinePress::WaitClear { ticket }));
+                }
+            });
+        }
+        pressed
+    }
+
+    /// A handed change: what was said, its files, its command, who handed it and why.
+    fn change(ui: &mut Ui, opens: &Value) {
+        let t = theme::tokens(ui.ctx());
+        if let Some(said) = opens["said"].as_str().filter(|s| !s.is_empty()) {
+            ui.label(RichText::new(said).color(t.text));
+        }
+        let files: Vec<&str> = opens["files"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|f| f["name"].as_str())
+            .filter(|s| !s.is_empty())
+            .collect();
+        if !files.is_empty() {
+            let noun = if files.len() == 1 { "file" } else { "files" };
+            ui.label(
+                RichText::new(format!(
+                    "conflicts in {} {noun}: {}",
+                    files.len(),
+                    files.join(", ")
+                ))
+                .color(t.muted),
+            );
+        }
+        if let Some(cmd) = opens["command"]["text"].as_str().filter(|s| !s.is_empty()) {
+            InlineText::draw(ui, &[UiPiece::Code(cmd.to_owned())], t.text);
+        }
+        let by = opens["by"].as_str().unwrap_or("");
+        let at = opens["at"].as_str().unwrap_or("");
+        if !by.is_empty() || !at.is_empty() {
+            let mut meta = format!("handed by {by}, {at}");
+            if let Some(why) = opens["why"]["text"].as_str().filter(|s| !s.is_empty()) {
+                meta.push_str(&format!(" · {why}"));
+            }
+            if let Some(did) = opens["done"]["did"].as_str().filter(|s| !s.is_empty()) {
+                meta.push_str(&format!(" · done: {did}"));
+                if opens["done"]["pushed"].as_bool().unwrap_or(false) {
+                    meta.push_str(" · pushed");
+                }
+            }
+            ui.label(RichText::new(meta).color(t.faint));
+        }
+    }
+
+    fn place_line(ui: &mut Ui, place: &Value) {
+        let t = theme::tokens(ui.ctx());
+        let text = place["text"].as_str().unwrap_or("");
+        if text.is_empty() {
+            return;
+        }
+        let url = place["url"].as_str().unwrap_or("");
+        if url.is_empty() {
+            ui.label(RichText::new(text).color(t.muted));
+        } else {
+            controls::web_link(ui, text, url);
+        }
+    }
+}

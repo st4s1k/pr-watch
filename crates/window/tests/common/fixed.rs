@@ -17,6 +17,7 @@ use prw_window::myprs::MyPrs;
 use prw_window::panel::{PanelAnswer, PanelPress};
 use prw_window::prw::{CardAction, Prw, TicketPress, Told};
 use prw_window::queue::QueueAnswer;
+use prw_window::rebaseask::RebaseFacts;
 use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, SessionsAnswer};
@@ -170,6 +171,18 @@ impl Fixed {
                 "POST /api/terminal/export".into()
             }
             CardAction::Session { word, .. } => action_word(word),
+            CardAction::Mine {
+                repo,
+                number,
+                press,
+                ..
+            } => {
+                let (path, body) = press.wire(repo, *number);
+                match body["action"].as_str() {
+                    Some(word) => format!("POST {path} {word}"),
+                    None => format!("POST {path}"),
+                }
+            }
             CardAction::Ticket { press, .. } => {
                 let act = match press {
                     TicketPress::Stop => "stop",
@@ -460,6 +473,23 @@ impl Prw for Fixed {
         };
         let (send, receive) = mpsc::channel();
         let _ = send.send(StagesAnswer::parse(world).map_err(|err| err.to_string()));
+        receive
+    }
+
+    /// What Rebase now would do, as `prw` reads it from GitHub: each key is one PR, behind main by 3. The ask changes
+    /// nothing, so it is logged as a read.
+    fn rebase_ask(&self, keys: Vec<String>) -> Receiver<Result<RebaseFacts, String>> {
+        self.log("GET /api/action rebase-now ask");
+        let prs: Vec<serde_json::Value> = keys
+            .iter()
+            .map(|key| {
+                serde_json::json!({"key": key, "branch": "feature/retry", "base": "main", "behind": 3,
+                    "approvals": ["lena"], "follow": []})
+            })
+            .collect();
+        let facts = serde_json::json!({"ok": true, "prs": prs, "refused": []}).to_string();
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(RebaseFacts::parse(&facts).map_err(|err| err.to_string()));
         receive
     }
 

@@ -38,33 +38,34 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - page only: Copy as prompt, the folds, the sort.
 
 ### My PRs
-- Review now and Go first (button) · `POST /api/action review-mine` · rust-reviews · test: reviews_private · window: missing My PRs › Review now
+- Review now and Go first (button) · `POST /api/action review-mine` · rust-reviews · test: reviews_private · window: My PRs › Review now · window: My PRs › Go first
 - Stop a private review (button) · `POST /api/action review-stop` · rust-reviews · test: reviews_queue · window: My PRs › Stop · asks first
 - Resume a paused review (button) · `POST /api/action review-resume` · rust-reviews · test: reviews_queue · window: My PRs › Resume
-- Mark a finding: fixed, not relevant, left as is, pick (menu) · `POST /api/action mark-finding` · rust-reviews · test: reviews_private · window: missing My PRs › Mark a finding
-- Send to my session and Send all (button) · `POST /api/action thread-send` · rust-pr-actions · test: pr_fix · window: missing My PRs › Send to my session
-- Switch session, Stop telling, Start telling (menu) · `POST /api/action thread-tell` · rust-pr-actions · test: pr_fix · window: My PRs › Start a fix session · window: missing My PRs › Switch session
+- Mark a finding: fixed, not relevant, left as is, pick (menu) · `POST /api/action mark-finding` · rust-reviews · test: reviews_private · window: My PRs › Mark this finding
+- Send to my session and Send all (button) · `POST /api/action thread-send` · rust-pr-actions · test: pr_fix · window: My PRs › Send to my session · window: My PRs › Send all to my session
+- Switch session (menu) · `POST /api/action thread-tell` · rust-pr-actions · test: pr_fix · window: dropped · DECISIONS "One dev session per ticket, the one that claims it; PR Watch's own pick only proposes."
+- Stop telling, Tell again, Start a new fix session, Keep in a fix session, Set aside (menu of the card's session) · `POST /api/action thread-tell` · rust-pr-actions · test: pr_fix · window: My PRs › Start a fix session · window: My PRs › Stop telling · window: My PRs › Tell again · window: My PRs › Start a new fix session · window: My PRs › Keep in a fix session · window: My PRs › Set aside · asks first
 - Auto-fix of one PR (switch) · `POST /api/action thread-autofix` · rust-pr-actions · test: pr_fix · window: My PRs › Auto-fix
 - Auto-push of one PR (switch) · `POST /api/action thread-autopush` · rust-switch · test: controls · window: My PRs › Auto-push
-- Rebase now and Rebase all behind (button) · `POST /api/action rebase-now` · rust-pr-actions · test: pr_rebase · window: missing My PRs › Rebase now
-- Solve a conflict (button) · `POST /api/action conflict-solve` · rust-switch · test: controls · window: missing My PRs › Solve
-- Re-run on a failing check's pill (button) · `POST /api/action check-rerun` · rust-pr-actions · test: controls · window: missing My PRs › Re-run
+- Rebase now and Rebase all behind (button) · `POST /api/action rebase-now` · rust-pr-actions · test: pr_rebase · window: My PRs › Rebase now · asks first · sends GET /api/action rebase-now · window: My PRs › Rebase all behind · asks first
+- Solve a conflict (button) · `POST /api/action conflict-solve` · rust-switch · test: controls · window: My PRs › Solve
+- Re-run on a failing check's pill (button) · `POST /api/action check-rerun` · rust-pr-actions · test: controls · window: My PRs › Re-run
 - Try the fix again, on a check session's call (button) · `POST /api/action check-again` · rust-pr-actions · test: merge · window: My PRs › Try the fix again
 - Try the merge again, on a merge refused twice (button) · `POST /api/action merge-again` · rust-pr-actions · test: merge · window: My PRs › Try the merge again
-- Wait for someone, Set (button) · `POST /api/waits/set` · rust-pr-actions · test: controls_own · window: missing My PRs › Wait for someone
-- Clear a wait and Clear the after-wait (button) · `POST /api/waits/clear` `POST /api/waits/after/clear` · rust-pr-actions · test: pr_merge · window: missing My PRs › Clear the wait
-- From reviewers, mark a comment (menu) · `POST /api/teamcomments/mark` · rust-pr-actions · test: pr_fix · window: missing My PRs › Mark a comment
-- From reviewers, Post the answer (button) · `POST /api/teamcomments/post` · rust-pr-actions · test: act_post_reply · window: missing My PRs › Post the answer
+- Wait for someone, Set (button) · `POST /api/waits/set` · rust-pr-actions · test: controls_own · window: My PRs › Wait for someone · window: My PRs › Set
+- Clear a wait and Clear the after-wait (button) · `POST /api/waits/clear` `POST /api/waits/after/clear` · rust-pr-actions · test: pr_merge · window: My PRs › Clear the wait · window: My PRs › Clear the after-wait
+- From reviewers, mark a comment (menu) · `POST /api/teamcomments/mark` · rust-pr-actions · test: pr_fix · window: My PRs › Mark this comment
+- From reviewers, Post the answer (button) · `POST /api/teamcomments/post` · rust-pr-actions · test: act_post_reply · window: My PRs › Post the answer
 - Auto-rebase in the band's title (switch) · `POST /api/action auto-rebase-on` `POST /api/action auto-rebase-off` · rust-settings · test: settings · window: Settings › Auto-rebase · sends POST /api/settings/set auto_rebase.on · window: Menu-bar panel › Auto-rebase
 - Flow: Private review (switch) · `POST /api/action mine-review-on` `POST /api/action mine-review-off` · rust-settings · test: reviews_private · window: Settings › Private review · sends POST /api/settings/set auto_review.mine.on
 - Flow: Auto-fix (switch) · `POST /api/action auto-fix-on` `POST /api/action auto-fix-off` · rust-settings · test: settings · window: Settings › Auto-fix · sends POST /api/settings/set auto_fix.on
 - Flow: Auto-push (switch) · `POST /api/action auto-push-on` `POST /api/action auto-push-off` · rust-settings · test: settings · window: Settings › Auto-push · sends POST /api/settings/set auto_push.on
 - Flow: Auto-merge (switch) · `POST /api/action auto-merge-on` `POST /api/action auto-merge-off` · rust-settings · test: settings · window: Settings › Auto-merge · sends POST /api/settings/set auto_merge.on
-- Stop a ticket's session on its PR card (button) · `POST /api/tickets/stop` · rust-tickets · test: tickets_work · window: missing My PRs › Stop the ticket's session
+- Stop a ticket's session on its PR card (button) · `POST /api/tickets/stop` · rust-tickets · test: tickets_work · window: My PRs › Stop the ticket's session · asks first
 - The tickets of the PRs, their cards (read) · `GET /api/tickets/groups` · rust-tickets · test: tickets_jira · window: My PRs › [API-5] Void a market · sends GET /api/my-prs
 - Open terminal of the fix, review or ticket session (button) · `POST /api/terminal/open` · rust-sessions · test: session_page · window: My PRs › Open terminal · sends GET /api/sessions/screen
-- Stages, the map (link) · `GET /api/map` `GET /api/map/diagram` · rust-serve · test: serve · window: missing My PRs › Stages
-- What it did, the run picker (link) · `GET /api/runs` · rust-switch · test: status_runs · window: missing My PRs › What it did
+- Stages, the map (link) · `GET /api/map` `GET /api/map/diagram` · rust-serve · test: serve · window: My PRs › Stages · sends GET /api/stages
+- What it did, the run picker (link) · `GET /api/runs` · rust-switch · test: status_runs · window: My PRs › What it did · sends GET /api/did?repo=api&pr=221
 - page only: Copy as prompt, the folds, the fold of Ready.
 
 ### Merged (PRs and My PRs)

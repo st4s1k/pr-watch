@@ -99,7 +99,9 @@ impl CardRoutes {
                     }
                 }
             }
-            band["groups"] = Self::groups(&state_dir, &conn, &band);
+            let asked = Self::asked(&state_dir, &conn, &band);
+            MineGroups::stops(&mut band, &asked);
+            band["groups"] = Self::groups(&conn, &band, &asked);
             Ok(json!({
                 "band": band,
                 "cover": prw_cards::cover::Cover::of(&answer, now),
@@ -140,16 +142,21 @@ impl CardRoutes {
     /// The band's groups by ticket, each card named by its key, with the folds as `prw` kept them. The tickets (their
     /// story, title and address) are the My tickets read's, as the web page asks for them; while Jira is signed out there
     /// are no groups and every card is plain.
-    fn groups(state_dir: &StateDir, conn: &Connection, band: &Value) -> Value {
+    fn groups(conn: &Connection, band: &Value, asked: &Value) -> Value {
+        let cards = band["cards"].as_array().map_or(&[][..], Vec::as_slice);
+        let kept = |group: &str| Memory::on(conn).kept_group_fold(group);
+        MineGroups::of(cards, asked, &kept)
+    }
+
+    /// The tickets of the band's cards, as `GET /api/tickets/groups` reads them.
+    fn asked(state_dir: &StateDir, conn: &Connection, band: &Value) -> Value {
         let cards = band["cards"].as_array().map_or(&[][..], Vec::as_slice);
         let tickets: Vec<&str> = cards
             .iter()
             .filter_map(|card| card["ticket"].as_str())
             .filter(|ticket| !ticket.is_empty())
             .collect();
-        let asked = prw_tickets::Tab::groups_of(state_dir, conn, &tickets);
-        let kept = |group: &str| Memory::on(conn).kept_group_fold(group);
-        MineGroups::of(cards, &asked, &kept)
+        prw_tickets::Tab::groups_of(state_dir, conn, &tickets)
     }
 
     /// `POST /api/my-prs/group`: keeps a group's fold, open or closed, in the page's small memory
@@ -168,7 +175,8 @@ impl CardRoutes {
         };
         let folds = app.shared.reader().map(|conn| {
             let band = MineBand::band(&answer, &|_| None, clock::now());
-            let groups = Self::groups(&app.shared.state_dir, &conn, &band);
+            let asked = Self::asked(&app.shared.state_dir, &conn, &band);
+            let groups = Self::groups(&conn, &band, &asked);
             MineGroups::has(&groups, group)
         });
         match folds {

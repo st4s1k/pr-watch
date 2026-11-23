@@ -53,14 +53,14 @@ impl<'a> ReviewGo<'a> {
 
     /// Review now or Go first put it in line: a retry waits last unless Go first sent it, and one you placed since stands
     /// in your order.
-    fn sent_ahead(queued: &Value) -> bool {
+    pub(crate) fn sent_ahead(queued: &Value) -> bool {
         truthy(&queued["asked"])
             && (truthy(&queued["front"]) || !truthy(&queued["retried"]))
             && !truthy(&queued["placed"])
     }
 
     /// The background starts reviews by itself, or asks before it does.
-    fn active(&self) -> bool {
+    pub(crate) fn active(&self) -> bool {
         let background = &self.answer["background"];
         truthy(&background["active"]) || truthy(&background["asks"])
     }
@@ -116,7 +116,7 @@ impl<'a> ReviewGo<'a> {
 
     /// A free worker of its queue takes it at once, as the watcher starts it: its place is within the free workers, the
     /// hours are on, the watcher is not off or in Manual and no start fails.
-    fn soon(&self) -> bool {
+    pub(crate) fn soon(&self) -> bool {
         let (queued, answer) = (&self.pr["queued"], self.answer);
         let background = &answer["background"];
         let watcher = &answer["watcher"];

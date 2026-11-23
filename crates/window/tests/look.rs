@@ -20,6 +20,7 @@
 // first page), `logs.png` (the Logs pane on Events, two days, with "3 new" over them), `sessions.png` (the Sessions pane
 // with a row of each kind), `session-screen.png` (a live session's screen open in its dialog) and `reviews.png` (the PR
 // reviews pane with a band of each kind), `reviews-card.png` (an opened Author's turn card, a Ready card with Approve) and
+// `claim-row.png` (My tickets rows of a claim: by a session that is idle, by one that works, by a terminal),
 // `reviews-running.png` (a running review opened, with its nine steps) and `reviews-busy.png` (PR reviews with the question
 // every busy worker asks, over a queued card's line).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
@@ -59,6 +60,7 @@ const TICKETS_WORLD: &str = include_str!("worlds/my-tickets.json");
 const WAITING_WORLD: &str = include_str!("worlds/my-tickets-waiting.json");
 const STARTED_WORLD: &str = include_str!("worlds/my-tickets-started.json");
 const ACTIONS_WORLD: &str = include_str!("worlds/my-tickets-actions.json");
+const CLAIMED_WORLD: &str = include_str!("worlds/my-tickets-claimed.json");
 const ERRORS_WORLD: &str = include_str!("worlds/errors.json");
 const ACTIVITY_WORLD: &str = include_str!("worlds/activity.json");
 const EVENTS_WORLD: &str = include_str!("worlds/logs-events.json");
@@ -528,6 +530,11 @@ fn my_tickets_started_picture() {
 #[test]
 fn my_tickets_buttons_picture() {
     tickets_picture(ACTIONS_WORLD, "my-tickets-buttons.png", &["API-202"]);
+}
+
+#[test]
+fn claim_row_picture() {
+    tickets_picture(CLAIMED_WORLD, "claim-row.png", &[]);
 }
 
 #[test]

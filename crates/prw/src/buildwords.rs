@@ -3,12 +3,12 @@
 //! below it) is not "another session".
 
 use std::collections::HashSet;
-use std::process::Command;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use prw_core::process;
-use prw_core::wire::{refused, usage, Failure, Reply};
+use prw_core::wire::{refused, Failure, Reply};
+
+use crate::processes::{Processes, Running};
 
 /// The whole word that makes a command Maven.
 const LAUNCHER: &str = "org.codehaus.plexus.classworlds.launcher.Launcher";
@@ -20,15 +20,6 @@ const INTERPRETERS: [&str; 3] = ["sh", "bash", "zsh"];
 const SESSION: &str = "claude";
 /// What cargo runs for `cargo nextest`: the guard's list holds only `cargo`, which ends at once.
 const NEXTEST: &str = "cargo-nextest";
-const ASK: Duration = Duration::from_secs(5);
-
-/// One line of the process list.
-#[derive(Clone)]
-struct Running {
-    pid: u32,
-    ppid: u32,
-    command: String,
-}
 
 pub struct BuildWait {
     poll: Duration,
@@ -50,39 +41,17 @@ impl BuildWait {
         self.wait(Self::running)
     }
 
-    #[allow(clippy::disallowed_methods)] // stray: the process list has no owner module
     fn running() -> Result<Vec<Running>, Failure> {
-        let mut command = Command::new("ps");
-        command.args(["-axwwo", "pid=,ppid=,command="]);
-        let said = process::run(command, "ps", ASK)
-            .map_err(|_| usage("ps did not answer"))?
-            .out;
-        Ok(said.lines().filter_map(Self::line).collect())
-    }
-
-    fn line(line: &str) -> Option<Running> {
-        let mut words = line.split_whitespace();
-        let (pid, ppid) = (words.next()?.parse().ok()?, words.next()?.parse().ok()?);
-        let command = words.collect::<Vec<_>>().join(" ");
-        Some(Running { pid, ppid, command })
-    }
-
-    fn program(command: &str) -> &str {
-        let first = command.split_whitespace().next().unwrap_or("");
-        if first.starts_with("./") {
-            first
-        } else {
-            first.rsplit('/').next().unwrap_or(first)
-        }
+        Processes::list().map(|processes| processes.0)
     }
 
     /// A script or a Python shows in `ps` as its interpreter, so the word after it is the program.
     fn is_build(command: &str) -> bool {
         let mut words: Vec<&str> = command.split_whitespace().collect();
-        let mut name = Self::program(command).to_lowercase();
+        let mut name = Processes::program(command).to_lowercase();
         if INTERPRETERS.iter().any(|word| *word == name) && words.len() > 1 {
             words.remove(0);
-            name = Self::program(words[0]).to_string();
+            name = Processes::program(words[0]).to_string();
         }
         if LOOKERS.iter().any(|word| *word == name) {
             return false;
@@ -112,16 +81,12 @@ impl BuildWait {
     /// the parent when no ancestor is one).
     fn others(&self, all: Vec<Running>) -> Vec<Running> {
         let own = std::process::id();
-        let parent_of = |pid: u32| all.iter().find(|one| one.pid == pid).map(|one| one.ppid);
-        let mut ancestors = vec![];
-        let mut at = own;
-        while let Some(up) = parent_of(at).filter(|up| *up != 0 && !ancestors.contains(up)) {
-            ancestors.push(up);
-            at = up;
-        }
+        let processes = Processes(all);
+        let ancestors = processes.ancestors(own);
+        let all = processes.0;
         let is_session = |pid: &&u32| {
             all.iter()
-                .any(|one| one.pid == **pid && Self::program(&one.command) == SESSION)
+                .any(|one| one.pid == **pid && Processes::program(&one.command) == SESSION)
         };
         let base = ancestors.iter().find(is_session).or(ancestors.first());
         let mut tree: HashSet<u32> = ancestors.iter().copied().chain([own]).collect();

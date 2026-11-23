@@ -78,10 +78,13 @@ impl<'a> Owner<'a> {
             .find(|one| self.on(state_dir, one, repo, &keys))
     }
 
+    /// The word for a session with no name.
+    pub const UNNAMED: &'static str = "an unnamed session";
+
     /// What the session is called: its name, or a word for one with none.
     pub fn called(one: &Listed) -> &str {
         if one.name.is_empty() {
-            "an unnamed session"
+            Self::UNNAMED
         } else {
             &one.name
         }

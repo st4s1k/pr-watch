@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 
 use crate::asks::Asks;
 use crate::auto::builds_by_itself;
+use crate::claimer::Claimer;
 use crate::claims::Claims;
 use crate::ended::Ended;
 use crate::prs::Pr;
@@ -51,10 +52,11 @@ impl Stage<'_> {
         let (state, since) = (ticket.step_word()?, ticket.since()?);
         let table = step::table();
         let known = table.state(&state)?;
-        let claimed = state == "not_yours" && Claims::held(conn, key).is_some();
+        let claimed = (state == "not_yours")
+            .then(|| Claimer::row_of(conn, key))
+            .flatten();
         let whose = match (state.as_str(), blocker) {
             ("waits", Some(sibling)) => format!("waits for {sibling}"),
-            _ if claimed => "you claimed it".to_string(),
             _ if Ended { state_dir }.of(conn, key).is_some() => "yours".to_string(),
             _ if ticket.starting(conn).is_some() => "session Starting".to_string(),
             _ => Self::owner_word(known.owner).to_string(),
@@ -64,6 +66,8 @@ impl Stage<'_> {
             .flatten();
         let text = if let Some(why) = own {
             format!("Your own task · {why}")
+        } else if let Some(row) = claimed {
+            row
         } else if state == "plan_ready" && by_itself && Claims::held(conn, key).is_none() {
             builds_by_itself(since)
         } else if whose.is_empty() {

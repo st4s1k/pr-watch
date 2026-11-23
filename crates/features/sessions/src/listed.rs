@@ -85,4 +85,11 @@ impl Listed {
         found.sort_by_key(|one| std::cmp::Reverse(one.updated));
         found
     }
+
+    /// The session of yours that runs the process whose parents are `ancestors`: the one whose Claude Code is among them.
+    pub fn calling(ours: &[Record], ancestors: &[u32]) -> Option<Listed> {
+        Self::yours(ours)
+            .into_iter()
+            .find(|one| ancestors.contains(&one.pid))
+    }
 }

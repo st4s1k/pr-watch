@@ -5,18 +5,17 @@
 //! PR Watch looks after the PR again and starts no plan. A ticket whose PRs all merged or closed is not given back: it
 //! stays Not yours until Jira shows Done. An own task with an open PR of yours is given back by the check (`owndone`).
 
-use crate::mysession;
+use crate::claimer::Claimer;
 use crate::read::Read;
 use crate::Error;
+use prw_core::claim::{Claim, Holder};
 use prw_core::door::Moved;
-use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::{claimed, clock, keep};
 use prw_pr::engine::Ctx;
 use prw_sessions::record::Record;
-use serde_json::{json, Value};
 
 use crate::event::StepEvent;
 use crate::prs::{self, Pr};
@@ -59,16 +58,16 @@ impl Claims {
         keys
     }
 
-    /// You are on `key` (`by`: who ran it): the first claim stays.
+    /// You are on `key` (`holder`: who ran it): the first claim stays.
     pub fn claim(
         state_dir: &StateDir,
         reg: &Registry,
         conn: &mut Connection,
         key: &str,
-        by: &str,
+        holder: Holder,
         now: i64,
     ) -> Result<String, Error> {
-        Self::keep_claim(state_dir, reg, conn, key, by, None, now)
+        Self::keep_claim(state_dir, reg, conn, key, holder, now)
     }
 
     /// A session hands `key`, a subtask or a lone ticket with nothing to code, back as your own task: a claim marked with
@@ -99,7 +98,11 @@ impl Claims {
                 "yield takes a subtask or a lone ticket".into(),
             ));
         }
-        let said = Self::keep_claim(state_dir, reg, conn, key, by, Some(why), now)?;
+        let holder = Holder::Own {
+            by: by.to_string(),
+            why: why.to_string(),
+        };
+        let said = Self::keep_claim(state_dir, reg, conn, key, holder, now)?;
         Ok(if said.contains("claimed already") {
             said
         } else {
@@ -109,17 +112,12 @@ impl Claims {
 
     /// The reason of the own task kept on `key` itself; none for a plain claim or no claim.
     pub fn own_task(conn: &Connection, key: &str) -> Option<String> {
-        Self::own_of(&claimed::Claims(conn).kept(key)?)
-    }
-
-    /// The reason in one claim note; the one reader of the note's `own` field.
-    fn own_of(claim: &Value) -> Option<String> {
-        claim["own"].as_str().map(String::from)
+        claimed::Claims(conn).kept(key)?.own().map(String::from)
     }
 
     /// The claims as the lines of `prw claims`: the ticket, the session that holds it, since when, live or ended, and the
     /// reason of a yielded one. `records` are PR Watch's sessions, `running` the names of sessions of yours that run.
-    pub fn list(claims: &[(String, Value)], records: &[Record], running: &[String]) -> String {
+    pub fn list(claims: &[(String, Claim)], records: &[Record], running: &[String]) -> String {
         if claims.is_empty() {
             return "Nothing is claimed. PR Watch may work on every ticket of yours.\n".into();
         }
@@ -129,18 +127,15 @@ impl Claims {
             .collect()
     }
 
-    fn line(key: &str, claim: &Value, records: &[Record], running: &[String]) -> String {
-        let by = claim["by"].as_str().unwrap_or("a terminal");
-        let named = if by == mysession::BY {
-            records
-                .iter()
-                .filter(|one| one.kind == Kind::Mine && one.key == key)
-                .max_by_key(|one| one.began)
-                .map_or(by, |one| one.id.as_str())
-        } else {
-            by
-        };
-        let at = claim["at"].as_str().unwrap_or("");
+    fn line(key: &str, claim: &Claim, records: &[Record], running: &[String]) -> String {
+        let named = Claimer {
+            key,
+            claim,
+            records,
+            running: &[],
+        }
+        .name();
+        let at = claim.at.as_str();
         let since = clock::parse(at).map_or_else(|| at.to_string(), clock::long);
         let mut mine = records.iter().filter(|one| one.id == named).peekable();
         // only a PR Watch record proves a session once was: a name with none that runs nowhere is a tool or a terminal
@@ -154,7 +149,7 @@ impl Claims {
             "no session"
         };
         let mut line = format!("{key}  {named}  since {since}  {state}");
-        if let Some(why) = Self::own_of(claim) {
+        if let Some(why) = claim.own() {
             line.push_str(&format!("  yielded: {why}"));
         }
         line.push('\n');
@@ -166,8 +161,7 @@ impl Claims {
         reg: &Registry,
         conn: &mut Connection,
         key: &str,
-        by: &str,
-        own: Option<&str>,
+        holder: Holder,
         now: i64,
     ) -> Result<String, Error> {
         if !is_key(key) {
@@ -176,15 +170,16 @@ impl Claims {
         if let Some(before) = claimed::Claims(conn).kept(key) {
             return Ok(format!(
                 "{key}: claimed already, by {} since {}.",
-                before["by"].as_str().unwrap_or(""),
-                before["at"].as_str().unwrap_or("")
+                before.name(),
+                before.at
             ));
         }
-        let mut note = json!({"by": by, "at": clock::stamp(now)});
-        if let Some(why) = own {
-            note["own"] = json!(why);
-        }
-        keep::Keep::on(conn).note_put(claimed::NOTE, key, &note.to_string())?;
+        let claim = Claim {
+            holder,
+            at: clock::stamp(now),
+        };
+        keep::Keep::on(conn).note_put(claimed::NOTE, key, &claim.note().to_string())?;
+        let own = claim.own();
         let reached = Self::reach(conn, key);
         let rows = Read::kept(conn);
         let rows = read::all(&rows);

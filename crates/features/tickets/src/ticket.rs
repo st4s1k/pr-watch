@@ -392,14 +392,14 @@ impl Ticket {
         OnTicket { conn, key }.teammate_pr()
     }
 
-    /// The guard of a move into the planning steps: `on_it_by_pr`, except for a delivered ticket (done, or a merged PR
-    /// and no step) and a fix of one that Jira reopened: only an open PR holds those (`on_it_now`).
+    /// The guard of a move into the planning steps: for a delivered ticket (done, or a merged PR and no step) and a fix of
+    /// one that Jira reopened only an open PR holds it (`on_it_now`), a claim does not (Jira's reopen goes back to Plan,
+    /// where Start is refused while claimed); else a claim on the ticket, then `on_it_by_pr`.
     pub fn on_it_before_plan(&self, conn: &Connection) -> Option<String> {
         if Reopen::delivered(conn, self) || Reopen::fixing(conn, self.key()) {
-            self.on_it_now(conn)
-        } else {
-            self.on_it_by_pr(conn)
+            return self.on_it_now(conn);
         }
+        Claims::held(conn, self.key()).or_else(|| self.on_it_by_pr(conn))
     }
 
     /// Someone on the ticket now: your open PR (it is on it by hand), else a teammate's open PR. A merged PR is no one

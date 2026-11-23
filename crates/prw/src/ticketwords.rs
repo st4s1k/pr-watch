@@ -5,13 +5,17 @@
 //! PR Watch sets in every session it starts.
 use prw_core::action::{Parsed, Ticket};
 use prw_core::chat::{Chat, TICKET};
+use prw_core::claim::Holder;
 use prw_core::session::Kind;
 use prw_core::wire::{usage, Args, Failure, Reply};
 use prw_core::{clock, store};
+use prw_sessions::listed::Listed;
+use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
 use prw_tickets::{Asked, Restart};
 
 use crate::app::App;
+use crate::processes::Processes;
 
 const ASK_USAGE: &str = "usage: prw ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | prw ask <KEY> --again \"<reply>\"";
 
@@ -25,13 +29,24 @@ impl TicketWords<'_> {
         std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default()
     }
 
-    /// Who runs `claim-ticket`: the Claude session that runs it, else the tool `PR_WATCH_BY` names, else a terminal.
-    fn claimer() -> String {
+    /// Who runs `claim-ticket`: the session PR Watch started (`PR_WATCH_BACKGROUND`), else the tool `PR_WATCH_BY` names,
+    /// else the session of yours whose Claude Code runs this word (found by its process), else a terminal.
+    fn claimer(conn: &store::Connection) -> Holder {
+        if let Some(session) = Some(Self::session()).filter(|who| !who.is_empty()) {
+            return Holder::Session(session);
+        }
         let named = std::env::var("PR_WATCH_BY").unwrap_or_default();
-        [Self::session(), named]
-            .into_iter()
-            .find(|who| !who.is_empty() && who != "pr-watch-ctl")
-            .unwrap_or_else(|| "a terminal".into())
+        if !named.is_empty() && named != "pr-watch-ctl" {
+            return Holder::Tool(named);
+        }
+        let called = Processes::list()
+            .ok()
+            .map(|processes| processes.ancestors(std::process::id()))
+            .zip(Record::all(conn).ok())
+            .and_then(|(ancestors, ours)| Listed::calling(&ours, &ancestors));
+        called.map_or(Holder::Terminal, |one| {
+            Holder::Session(Owner::called(&one).to_string())
+        })
     }
 
     /// `prw claims`: every ticket claim, who holds it, since when and whether that session runs.
@@ -68,26 +83,25 @@ impl TicketWords<'_> {
                 .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
         };
         let line = match said {
-            Ticket::Claim(key) => prw_tickets::Claims::claim(
-                state_dir,
-                registry,
-                &mut conn,
-                key,
-                &Self::claimer(),
-                now,
-            ),
+            Ticket::Claim(key) => {
+                let holder = Self::claimer(&conn);
+                prw_tickets::Claims::claim(state_dir, registry, &mut conn, key, holder, now)
+            }
             Ticket::Unclaim(key) => {
                 prw_tickets::Claims::unclaim(state_dir, registry, &mut conn, key, now)
             }
-            Ticket::Own { key, why } => prw_tickets::Claims::own(
-                state_dir,
-                registry,
-                &mut conn,
-                key,
-                &Self::claimer(),
-                why,
-                now,
-            ),
+            Ticket::Own { key, why } => {
+                let holder = Self::claimer(&conn);
+                prw_tickets::Claims::own(
+                    state_dir,
+                    registry,
+                    &mut conn,
+                    key,
+                    holder.name(),
+                    why,
+                    now,
+                )
+            }
             Ticket::Step { key, step } => {
                 if step == "pr" {
                     still_here(&conn, key)?;

@@ -1257,3 +1257,85 @@ fn recent_asks_its_repo_and_page() {
     assert_eq!((answer.page, answer.pages, answer.total), (2, 3, 12));
     assert_eq!(answer.items[0].what, "api#3: new PR");
 }
+
+#[test]
+fn a_tool_read_asks_its_address_and_gives_the_json_of_the_answer() {
+    let serving = Answering::new(
+        "tool-read",
+        "200 OK",
+        r#"{"host":"github.com","repos":[{"repo":"acme/api"}]}"#,
+    );
+    let told = Served(serving.state_dir.clone())
+        .tool_read("/api/settings/repos".into())
+        .recv()
+        .unwrap();
+    let request = serving.finish();
+    assert!(request.starts_with("GET /api/settings/repos"), "{request}");
+    assert!(told.ok);
+    assert_eq!(told.body["repos"][0]["repo"], "acme/api");
+}
+
+#[test]
+fn a_tool_post_sends_its_body_and_a_refusal_keeps_its_json_with_the_view_after() {
+    let serving = Answering::new(
+        "tool-post",
+        "400 Bad Request",
+        r#"{"ok":false,"message":"short name must be unique","errors":{"repos.web":"short name must be unique"},"view":{"repos":[]}}"#,
+    );
+    let told = Served(serving.state_dir.clone())
+        .tool_post(
+            "/api/settings/repos".into(),
+            json!({"do": "repo.set", "repo": "acme/api", "key": "name", "value": "web"}),
+        )
+        .recv()
+        .unwrap();
+    let request = serving.finish();
+    assert!(request.starts_with("POST /api/settings/repos"), "{request}");
+    assert!(request.contains(r#""do":"repo.set""#), "{request}");
+    assert!(!told.ok);
+    assert_eq!(told.message(), "short name must be unique");
+    assert_eq!(
+        told.body["errors"]["repos.web"],
+        "short name must be unique"
+    );
+    assert!(told.body["view"]["repos"].is_array());
+}
+
+#[test]
+fn a_tool_answer_that_is_not_json_says_why_in_its_message() {
+    let serving = Answering::new("tool-text", "502 Bad Gateway", "not json");
+    let told = Served(serving.state_dir.clone())
+        .tool_read("/api/settings/claude".into())
+        .recv()
+        .unwrap();
+    serving.finish();
+    assert!(!told.ok);
+    assert_eq!(told.message(), "prw serve answered HTTP 502");
+}
+
+#[test]
+fn settings_fields_found_asks_with_the_words_encoded_and_with_none_asks_for_all() {
+    let serving = Answering::new("settings-find", "200 OK", r#"{"sections":{}}"#);
+    let answer = Served(serving.state_dir.clone())
+        .fields_found("merge squash & more".into())
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = serving.finish();
+    assert!(
+        request.starts_with("GET /api/settings/fields?find=merge%20squash%20%26%20more"),
+        "{request}"
+    );
+    assert!(answer.section("general").is_empty());
+    let serving = Answering::new("settings-find-none", "200 OK", r#"{"sections":{}}"#);
+    Served(serving.state_dir.clone())
+        .fields_found("  ".into())
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = serving.finish();
+    assert!(
+        request.starts_with("GET /api/settings/fields?t=tok"),
+        "no search in it: {request}"
+    );
+}

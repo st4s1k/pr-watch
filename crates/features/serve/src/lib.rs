@@ -39,6 +39,7 @@ mod slices;
 mod stream;
 mod terminal;
 mod tickets;
+mod toolspress;
 mod updatepress;
 mod usagepress;
 mod welcomepress;

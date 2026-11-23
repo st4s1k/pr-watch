@@ -1,0 +1,359 @@
+use super::ReposTool;
+use prw_core::statedir::StateDir;
+use serde_json::{json, Value};
+use std::fs;
+
+/// A state folder of its own holding this config.json.
+fn world(name: &str, config: &Value) -> StateDir {
+    let folder = std::env::temp_dir().join(format!("prw-repostool-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(&folder).unwrap();
+    let state_dir = StateDir::new(folder);
+    fs::write(state_dir.config(), config.to_string()).unwrap();
+    state_dir
+}
+
+fn saved(state_dir: &StateDir) -> Value {
+    serde_json::from_str(&fs::read_to_string(state_dir.config()).unwrap()).expect("config.json")
+}
+
+fn press(state_dir: &StateDir, request: Value) -> (u16, Value) {
+    ReposTool::of(state_dir).press(&request)
+}
+
+/// Two repos, a group and three rules of three kinds.
+fn team() -> Value {
+    json!({
+        "me": "me",
+        "repos": [{"repo": "acme/api", "name": "api"}, {"repo": "acme/web", "name": "web", "auto_review": false}],
+        "groups": {"core": ["ann", "bob"]},
+        "rules": [
+            {"repo": "acme/api", "review_level": "comments"},
+            {"author": "carl", "review_level": "none"},
+            {"author": "dora", "review_level": "full"},
+        ],
+    })
+}
+
+/// The rows of the group `key` of the rules, as (who, level).
+fn rows(view: &Value, key: &str) -> Vec<(String, String)> {
+    let group = view["rules"]["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|g| g["key"] == json!(key))
+        .unwrap_or_else(|| panic!("no group {key}: {}", view["rules"]));
+    group["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| {
+            (
+                r["who"].as_str().unwrap().to_string(),
+                r["level"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_view_lists_the_repos_the_groups_and_the_rules_by_kind_with_the_highest_first() {
+    let state_dir = world("view", &team());
+    let view = ReposTool::of(&state_dir).answer();
+    assert_eq!(view["host"], json!("github.com"));
+    assert_eq!(view["review_off"], json!(false));
+    let names: Vec<_> = view["repos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| (r["repo"].clone(), r["name"].clone(), r["on"].clone()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            (json!("acme/api"), json!("api"), json!(true)),
+            (json!("acme/web"), json!("web"), json!(false))
+        ]
+    );
+    assert_eq!(
+        view["groups"],
+        json!([{"name": "core", "logins": ["ann", "bob"]}])
+    );
+    assert_eq!(
+        rows(&view, "authors"),
+        [
+            ("dora".into(), "full".into()),
+            ("carl".into(), "none".into())
+        ],
+        "the last of its kind is on top: it wins"
+    );
+    assert_eq!(rows(&view, "repo"), [("".into(), "comments".into())]);
+}
+
+#[test]
+fn a_rule_moves_only_beside_a_rule_of_its_kind() {
+    let state_dir = world("flags", &team());
+    let view = ReposTool::of(&state_dir).answer();
+    let authors = view["rules"]["groups"][1]["rows"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(
+        (authors[0]["up"].clone(), authors[0]["down"].clone()),
+        (json!(false), json!(true))
+    );
+    assert_eq!(
+        (authors[1]["up"].clone(), authors[1]["down"].clone()),
+        (json!(true), json!(false))
+    );
+}
+
+#[test]
+fn the_grid_words_each_cell_and_its_tone() {
+    let state_dir = world("grid", &team());
+    let grid = ReposTool::of(&state_dir).answer()["grid"].clone();
+    let cell = &grid["cells"][0][0];
+    assert!(
+        cell["label"].as_str().is_some_and(|l| !l.is_empty()),
+        "{cell}"
+    );
+    assert!(["full", "comments", "off"].contains(&cell["tone"].as_str().unwrap()));
+    assert_eq!(
+        grid["legend"][0],
+        json!({"tone": "full", "word": "Full review"})
+    );
+}
+
+#[test]
+fn a_repos_switch_is_saved_at_once_and_a_taken_short_name_is_refused_under_the_repo_that_clashes() {
+    let state_dir = world("repo", &team());
+    let (code, answer) = press(
+        &state_dir,
+        json!({"do": "repo.set", "repo": "acme/api", "key": "auto_review", "value": "false"}),
+    );
+    assert_eq!((code, answer["ok"].clone()), (200, json!(true)), "{answer}");
+    assert_eq!(saved(&state_dir)["repos"][0]["auto_review"], json!(false));
+    assert_eq!(answer["view"]["repos"][0]["on"], json!(false));
+    let (code, answer) = press(
+        &state_dir,
+        json!({"do": "repo.set", "repo": "acme/api", "key": "name", "value": "web"}),
+    );
+    assert_eq!(code, 400);
+    assert!(
+        answer["errors"]["repos.acme/web"].is_string(),
+        "the check names the repo that clashes: {answer}"
+    );
+    assert_eq!(
+        saved(&state_dir)["repos"][0]["name"],
+        json!("api"),
+        "nothing was saved"
+    );
+}
+
+#[test]
+fn stop_watching_takes_the_repo_out_and_keeps_the_others() {
+    let state_dir = world("stop", &team());
+    let (code, answer) = press(&state_dir, json!({"do": "repo.stop", "repo": "acme/web"}));
+    assert_eq!(code, 200, "{answer}");
+    let repos: Vec<_> = saved(&state_dir)["repos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["repo"].clone())
+        .collect();
+    assert_eq!(repos, [json!("acme/api")]);
+}
+
+#[test]
+fn a_new_rule_goes_on_top_of_its_kind_and_one_that_says_nothing_is_refused_under_its_row() {
+    let state_dir = world("rule-new", &team());
+    let (code, answer) = press(
+        &state_dir,
+        json!({"do": "rule.save", "who": "erin", "level": "comments"}),
+    );
+    assert_eq!((code, answer["ok"].clone()), (200, json!(true)), "{answer}");
+    assert_eq!(
+        rows(&answer["view"], "authors")[0],
+        ("erin".to_string(), "comments".to_string())
+    );
+    let (code, answer) = press(&state_dir, json!({"do": "rule.save", "who": "frank"}));
+    assert_eq!(code, 400);
+    assert!(
+        answer["errors"]["rules.0"]
+            .as_str()
+            .is_some_and(|why| why.contains("set what it changes")),
+        "{answer}"
+    );
+    let rules = saved(&state_dir)["rules"].as_array().unwrap().len();
+    assert_eq!(rules, 4, "the refused one was not saved");
+}
+
+#[test]
+fn a_blank_new_rule_is_nothing_to_save_yet() {
+    let state_dir = world("rule-blank", &json!({"me": "me"}));
+    let (code, answer) = press(&state_dir, json!({"do": "rule.save"}));
+    assert_eq!((code, answer["ok"].clone()), (200, json!(true)), "{answer}");
+    assert!(saved(&state_dir)
+        .get("rules")
+        .is_none_or(|r| r == &json!([])));
+}
+
+#[test]
+fn a_rule_is_changed_where_it_stands_and_dropped() {
+    let state_dir = world("rule-edit", &team());
+    let (_, answer) = press(
+        &state_dir,
+        json!({"do": "rule.save", "n": 0, "who": "dora", "level": "comments"}),
+    );
+    assert_eq!(answer["ok"], json!(true), "{answer}");
+    assert_eq!(
+        rows(&answer["view"], "authors")[0],
+        ("dora".into(), "comments".into())
+    );
+    let (_, answer) = press(&state_dir, json!({"do": "rule.drop", "n": 0}));
+    assert_eq!(
+        rows(&answer["view"], "authors"),
+        [("carl".into(), "none".into())]
+    );
+}
+
+#[test]
+fn a_rule_moves_up_and_down_among_its_kind_and_never_past_it() {
+    let state_dir = world("rule-move", &team());
+    let (_, answer) = press(&state_dir, json!({"do": "rule.move", "n": 1, "dir": "up"}));
+    assert_eq!(
+        rows(&answer["view"], "authors"),
+        [
+            ("carl".into(), "none".into()),
+            ("dora".into(), "full".into())
+        ]
+    );
+    let (code, answer) = press(&state_dir, json!({"do": "rule.move", "n": 0, "dir": "up"}));
+    assert_eq!(code, 400);
+    assert_eq!(answer["message"], json!("it stands at the end of its kind"));
+}
+
+#[test]
+fn a_group_renamed_takes_its_rules_with_it_and_one_a_rule_names_cannot_be_dropped() {
+    let mut config = team();
+    config["rules"] = json!([{"group": "core", "review_level": "full"}]);
+    let state_dir = world("group", &config);
+    let (code, answer) = press(
+        &state_dir,
+        json!({"do": "group.save", "was": "core", "name": "team", "logins": ["ann", "@bob", ""]}),
+    );
+    assert_eq!(code, 200, "{answer}");
+    let now = saved(&state_dir);
+    assert_eq!(now["groups"], json!({"team": ["ann", "bob"]}));
+    assert_eq!(now["rules"][0]["group"], json!("team"));
+    let (code, answer) = press(&state_dir, json!({"do": "group.drop", "name": "team"}));
+    assert_eq!(code, 400);
+    assert!(
+        answer["message"]
+            .as_str()
+            .unwrap()
+            .contains("no group named team"),
+        "{answer}"
+    );
+    assert_eq!(saved(&state_dir)["groups"], json!({"team": ["ann", "bob"]}));
+}
+
+#[test]
+fn a_group_with_a_name_a_login_cannot_be_is_refused_under_its_key() {
+    let state_dir = world("group-bad", &team());
+    let (code, answer) = press(
+        &state_dir,
+        json!({"do": "group.save", "was": "", "name": "new", "logins": ["not a login!"]}),
+    );
+    assert_eq!(code, 400);
+    assert!(answer["errors"]["groups.new"].is_string(), "{answer}");
+}
+
+#[test]
+fn reference_repos_are_kept_one_folder_a_line() {
+    let state_dir = world("refs", &team());
+    let folder = std::env::temp_dir().join(format!("prw-repostool-docs-{}", std::process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    let (code, answer) = press(
+        &state_dir,
+        json!({"do": "refs.save", "text": format!("  {} \n\n", folder.display())}),
+    );
+    assert_eq!(code, 200, "{answer}");
+    assert_eq!(
+        saved(&state_dir)["reference_repos"],
+        json!([folder.display().to_string()])
+    );
+    assert_eq!(answer["view"]["refs"]["rows"].as_array().unwrap().len(), 1);
+    let (code, answer) = press(
+        &state_dir,
+        json!({"do": "refs.save", "text": "/nowhere/at/all"}),
+    );
+    assert_eq!(code, 400);
+    assert!(answer["errors"]["reference_repos"].is_string(), "{answer}");
+}
+
+#[test]
+fn a_team_preset_is_opened_saved_listed_and_deleted() {
+    let state_dir = world("preset", &team());
+    let (code, opened) = press(&state_dir, json!({"do": "preset.open", "how": "blank"}));
+    assert_eq!(code, 200, "{opened}");
+    let mut editor = opened["editor"].clone();
+    assert_eq!(editor["heading"], json!("New preset"));
+    editor["title"] = json!("Core");
+    editor["repos"] = json!("acme/api | api");
+    let (code, answer) = press(&state_dir, json!({"do": "preset.save", "editor": editor}));
+    assert_eq!(code, 200, "{answer}");
+    assert_eq!(
+        answer["view"]["presets"]["items"][0]["title"],
+        json!("Core")
+    );
+    assert!(answer["view"]["presets"]["items"][0]["facts"]
+        .as_str()
+        .unwrap()
+        .starts_with("1 repo: api"));
+    let (_, copy) = press(
+        &state_dir,
+        json!({"do": "preset.open", "how": "copy", "title": "Core"}),
+    );
+    assert_eq!(copy["editor"]["title"], json!("Core copy"));
+    let (code, refused) = press(
+        &state_dir,
+        json!({"do": "preset.save", "editor": {"title": "Core", "repos": "acme/api"}}),
+    );
+    assert_eq!(code, 400);
+    assert!(
+        refused["errors"].as_object().is_some_and(|e| !e.is_empty()),
+        "{refused}"
+    );
+    assert_eq!(
+        refused["editor"]["title"],
+        json!("Core"),
+        "the editor keeps what was typed"
+    );
+    let (code, answer) = press(&state_dir, json!({"do": "preset.delete", "title": "Core"}));
+    assert_eq!(code, 200, "{answer}");
+    assert_eq!(answer["view"]["presets"]["items"], json!([]));
+}
+
+#[test]
+fn a_press_that_is_not_one_is_refused() {
+    let state_dir = world("nope", &team());
+    let (code, answer) = press(&state_dir, json!({"do": "repo.fly"}));
+    assert_eq!((code, answer["ok"].clone()), (400, json!(false)));
+}
+
+#[test]
+fn a_rule_not_kept_yet_has_its_levels_and_switches_on_default() {
+    let state_dir = world("blank", &team());
+    let blank = ReposTool::of(&state_dir).answer()["rules"]["blank"].clone();
+    assert_eq!(
+        blank["levels"][0],
+        json!({"v": "", "l": "default", "on": true})
+    );
+    assert_eq!(blank["levels"][1]["l"], "Full review");
+    assert_eq!(blank["switches"][0]["key"], "auto_approve");
+    assert_eq!(
+        blank["switches"][0]["choices"][1],
+        json!({"v": "on", "l": "auto", "on": false})
+    );
+}

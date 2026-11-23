@@ -33,12 +33,13 @@ use crate::screendialog::ScreenDialog;
 use crate::search::{Found, Scope, Search, Sources};
 use crate::sessions::Watch;
 use crate::sessionspane::SessionsGo;
-use crate::settings::Section;
+use crate::settings::{Section, SettingsAsk};
 use crate::stages::{StagesView, TICKET};
 use crate::stagesdialog::StagesDialog;
 use crate::startask::StartAsk;
 use crate::state::{SidebarView, State};
 use crate::tickets::TicketsRead;
+use crate::tools::ToolAsk;
 use crate::tray::Tray;
 use crate::updateline::UpdateDialog;
 use crate::usagepane::UsageGo;
@@ -1197,6 +1198,10 @@ impl App {
         }
         self.state.settings.finish_frame(&mut settings_asks);
         for ask in settings_asks {
+            if ask == SettingsAsk::Tool(ToolAsk::OpenAddRepo) {
+                self.state.add_repo.get_or_insert_with(AddRepo::new);
+                continue;
+            }
             self.state.settings.send(ask, &*self.prw);
         }
         if let Some(watch) = self.state.watch.take() {
@@ -1219,6 +1224,7 @@ impl App {
         MergedAsk::show(ui.ctx(), &mut self.state.merged, &*self.prw);
         if let Some(words) = AddRepo::show(ui.ctx(), &mut self.state.add_repo, &*self.prw) {
             self.said = words;
+            self.state.settings.tools.repos.reread(&*self.prw);
             self.read_my_prs_fresh();
         }
         let sources = Sources {

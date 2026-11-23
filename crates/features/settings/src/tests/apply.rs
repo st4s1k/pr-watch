@@ -194,3 +194,20 @@ fn a_key_that_is_a_tool_of_the_page_is_not_a_setting_here() {
     let done = set_part(&state_dir, "tools.phone", json!("true"));
     assert_eq!(done["errors"]["tools.phone"], json!("not a setting"));
 }
+
+#[test]
+fn a_jira_status_is_saved_as_the_name_picked_and_no_move_as_its_dash() {
+    let state_dir = world("status", &json!({"me": "me"}));
+    let key = "tickets.jira_moves.pr.status";
+    let done = set_part(&state_dir, key, json!("Code Review"));
+    assert_eq!(done["ok"], json!(true), "{done}");
+    assert_eq!(
+        saved(&state_dir)["tickets"]["jira_moves"]["pr"]["status"],
+        json!("Code Review")
+    );
+    set_part(&state_dir, key, json!("—"));
+    assert_eq!(
+        saved(&state_dir)["tickets"]["jira_moves"]["pr"]["status"],
+        json!("—")
+    );
+}

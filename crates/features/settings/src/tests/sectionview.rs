@@ -111,20 +111,146 @@ fn working_hours_are_live_only_while_their_switch_is_on() {
 }
 
 #[test]
-fn the_tools_of_the_page_and_the_sections_with_a_screen_of_their_own_are_left_out() {
-    let all = answer("left-out", &json!({}));
-    let sections: Vec<&String> = all["sections"].as_object().unwrap().keys().collect();
-    for gone in ["github", "jira", "usage", "claude", "phone", "repos"] {
-        assert!(!sections.iter().any(|s| *s == gone), "{gone}: {sections:?}");
-    }
-    assert_eq!(setting(&all, "tickets", "Jira moves"), Value::Null);
-    assert_eq!(setting(&all, "general", "Theme"), Value::Null);
-    assert_ne!(setting(&all, "general", "Title"), Value::Null);
-}
-
-#[test]
 fn the_ticket_switches_wait_for_jira() {
     let all = answer("jira-out", &json!({}));
     assert_eq!(setting(&all, "automation", "Plan by itself"), Value::Null);
     assert_ne!(setting(&all, "automation", "Private review"), Value::Null);
+}
+
+#[test]
+fn the_sections_with_a_screen_of_their_own_and_the_look_are_left_out() {
+    let all = answer("left-out", &json!({}));
+    let sections: Vec<&String> = all["sections"].as_object().unwrap().keys().collect();
+    for gone in ["github", "jira", "usage"] {
+        assert!(!sections.iter().any(|s| *s == gone), "{gone}: {sections:?}");
+    }
+    assert_eq!(setting(&all, "general", "Theme"), Value::Null);
+    assert_eq!(setting(&all, "general", "Reduce animations"), Value::Null);
+    assert_ne!(setting(&all, "general", "Title"), Value::Null);
+}
+
+/// The kind and key of each part of the setting `name` in `section`.
+fn kinds(all: &Value, section: &str, name: &str) -> Vec<(String, String)> {
+    setting(all, section, name)["parts"]
+        .as_array()
+        .unwrap_or(&vec![])
+        .iter()
+        .map(|p| {
+            (
+                p["kind"].as_str().unwrap().to_string(),
+                p["key"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_tools_are_parts_of_their_own_kind_the_window_draws_by_key() {
+    let all = answer("tools", &json!({}));
+    let pair = |kind: &str, key: &str| (kind.to_string(), key.to_string());
+    assert_eq!(kinds(&all, "repos", "Repos"), [pair("repos", "repos")]);
+    assert_eq!(kinds(&all, "repos", "Rules"), [pair("rules", "rules")]);
+    assert_eq!(kinds(&all, "repos", "Groups"), [pair("groups", "groups")]);
+    assert_eq!(
+        kinds(&all, "repos", "Team presets"),
+        [pair("tool", "tools.presets")]
+    );
+    assert_eq!(
+        kinds(&all, "repos", "Reference repos"),
+        [pair("lines", "reference_repos"), pair("tool", "tools.refs")]
+    );
+    assert_eq!(
+        kinds(&all, "claude", "Review skills"),
+        [pair("tool", "tools.review_skills")]
+    );
+    assert_eq!(
+        kinds(&all, "phone", "Open on your phone"),
+        [pair("tool", "tools.phone")]
+    );
+    assert_eq!(
+        kinds(&all, "tickets", "Start in my session"),
+        [pair("tool", "tools.mine")]
+    );
+}
+
+#[test]
+fn a_list_of_lines_shows_one_value_per_line() {
+    let all = answer("lines", &json!({"reference_repos": ["~/a", "~/b"]}));
+    let part = &setting(&all, "repos", "Reference repos")["parts"][0];
+    assert_eq!(part["value"], json!("~/a\n~/b"));
+}
+
+/// The answer with Jira signed in and these statuses read.
+fn with_jira(config: &Value, statuses: &[&str]) -> Value {
+    let folder = std::env::temp_dir().join(format!("prw-sectionview-jira-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(&folder).unwrap();
+    let state_dir = StateDir::new(folder);
+    fs::write(state_dir.config(), config.to_string()).unwrap();
+    let names: Vec<String> = statuses.iter().map(|s| s.to_string()).collect();
+    SectionView::of(&state_dir).answer_with(true, &names)
+}
+
+#[test]
+fn a_jira_status_is_a_pick_of_the_statuses_read_with_no_move_first() {
+    let config = json!({"tickets": {"jira_moves": {"pr": {"status": "Code Review"}}}});
+    let all = with_jira(&config, &["Open", "Code Review", "Done"]);
+    let moves = setting(&all, "tickets", "Jira moves");
+    let parts = moves["parts"].as_array().unwrap();
+    let pr = parts
+        .iter()
+        .find(|p| p["key"] == json!("tickets.jira_moves.pr.status"))
+        .unwrap();
+    assert_eq!(pr["kind"], json!("pick"));
+    assert_eq!(pr["value"], json!("Code Review"));
+    assert_eq!(
+        pr["choices"],
+        json!([
+            ["—", "— (no move)"],
+            ["Open", "Open"],
+            ["Code Review", "Code Review"],
+            ["Done", "Done"]
+        ])
+    );
+    assert_eq!(parts.last().unwrap()["key"], json!("tools.statuses"));
+}
+
+#[test]
+fn a_status_the_project_no_longer_has_stays_as_gone_and_none_read_leaves_only_the_one_in_force() {
+    let config = json!({"tickets": {"open_up_to": "Waiting"}});
+    let all = with_jira(&config, &["Open", "Done"]);
+    let open = &setting(&all, "tickets", "Open groups up to")["parts"][0];
+    assert_eq!(open["value"], json!("Waiting"));
+    assert_eq!(
+        open["choices"].as_array().unwrap().last().unwrap(),
+        &json!(["Waiting", "Waiting · gone"])
+    );
+    let all = with_jira(&config, &[]);
+    let open = &setting(&all, "tickets", "Open groups up to")["parts"][0];
+    assert_eq!(open["choices"], json!([["Waiting", "Waiting"]]));
+}
+
+#[test]
+fn a_search_keeps_the_settings_whose_name_help_or_part_labels_have_every_word() {
+    let folder = std::env::temp_dir().join(format!("prw-sectionview-find-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(&folder).unwrap();
+    let state_dir = StateDir::new(folder);
+    fs::write(state_dir.config(), "{}").unwrap();
+    let all = SectionView::of(&state_dir).answer_found(false, &[], "merge squash");
+    let kept: Vec<&str> = all["sections"]
+        .as_object()
+        .unwrap()
+        .values()
+        .flat_map(|settings| settings.as_array().unwrap())
+        .map(|setting| setting["name"].as_str().unwrap())
+        .collect();
+    assert!(kept.contains(&"Merge my PRs with"), "{kept:?}");
+    assert!(!kept.contains(&"Title"), "{kept:?}");
+    assert!(
+        all["sections"].get("general").is_none(),
+        "a section with no hit is left out"
+    );
+    let none = SectionView::of(&state_dir).answer_found(false, &[], "zzzzzz");
+    assert_eq!(none["sections"], json!({}));
 }

@@ -97,6 +97,7 @@ impl Routes {
             .merge(crate::sessions::SessionRoutes::routes())
             .merge(crate::settingspress::SettingsPress::routes())
             .merge(crate::terminal::routes())
+            .merge(crate::toolspress::ToolRoutes::routes())
             .merge(crate::tickets::TicketRoutes::routes())
             .merge(crate::instructroutes::InstructRoutes::routes())
             .merge(crate::updatepress::UpdatePress::routes())

@@ -77,4 +77,43 @@ impl State {
             ticket_workflow: skills.installed("prw-ticket-workflow"),
         }
     }
+
+    /// The three switches as Settings lists them, `[{which, on, status, how}]`: how each stands, the words under it, and the
+    /// skills whose "How it works" it has.
+    pub fn listed(state_dir: &StateDir) -> serde_json::Value {
+        State::of(state_dir).words(Skills::review_names())
+    }
+
+    /// The same for the state as it is, `review` being the skills of the first switch.
+    pub fn words(&self, review: Vec<String>) -> serde_json::Value {
+        let now = self;
+        let one = |which: &str, on: bool, (yes, no): (&str, &str), how: Vec<String>| json!({"which": which, "on": on, "status": if on { yes } else { no }, "how": how});
+        json!([
+            one(
+                "review_skills",
+                now.review_skills,
+                ("Installed as your copy: your edits stay.", "Not installed."),
+                review
+            ),
+            one(
+                "waiting_prs",
+                now.waiting_prs,
+                ("Claude lists your waiting PRs when it starts.", "Off."),
+                vec![]
+            ),
+            one(
+                "ticket_workflow",
+                now.ticket_workflow,
+                (
+                    "Installed. Your own ticket-workflow skill holds the team rules (TEAM.md).",
+                    "Not installed."
+                ),
+                vec!["prw-ticket-workflow".to_string()]
+            ),
+        ])
+    }
 }
+
+#[cfg(test)]
+#[path = "tests/extras.rs"]
+mod tests;

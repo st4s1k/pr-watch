@@ -44,7 +44,7 @@ and the hooks Claude Code must load stay JavaScript. The 57 files of `hooks/`, e
   `notices.ts`, `pause.ts`, `planning.ts`, `rename.ts`, `start.ts`, `talk.ts`.
 - Logic, 22, move: all 17 of `reader/`, and `jirasync.ts` (gone in part 5), `checknews.ts`, `comments.ts`, `peers.ts`, `backoff.ts`.
 
-Seven parts, one item each:
+Eight parts, one item each:
 
 1. The story's files: the crate `ticketboard`, `ticketboard probe <folder>`, and the reading of `words`, `work`,
    `checks`, `tickets` and `locate`. Built.
@@ -59,7 +59,7 @@ Seven parts, one item each:
    `{"key":"","seen":{..},"fresh":false}`. `ticketboard jira-probe <folder> <ask>` asks Jira the `updated` of the
    card's keys and the story's subtasks. Its ask is `{"card":..,"stamps":..,"kept":..,"tried":..}`. When a save is due
    it saves the story's exports itself, in the same process (`export.rs`). It says `{ok, seen, own, sync, changed}`.
-   The timer, the backoff and the 4-minute read stay in the hooks (part 7). What differs: the login is the plain
+   The timer, the backoff and the 4-minute read stay in the hooks (part 8). What differs: the login is the plain
    `~/.config/jira/credentials` (`JIRA_SITE`, `JIRA_EMAIL`, `JIRA_TOKEN`). The site is `JIRA_SITE`, else the
    `jira_site` of `~/.config/ticketboard/config.json`. `JIRA_CREDENTIALS` is no longer read. The search is a POST.
    A linked ticket's PRs are asked on the host of the session repo's origin.
@@ -68,20 +68,28 @@ Seven parts, one item each:
    equals `tests/fixture/board.js`. Tests: `sessions`, `reader-around`, `reader-snapshot`.
    Built. Sessions, stories and Slack are in `sessions.rs`; the state folder rule went. The board's JSON is
    `answer.rs`. `ticketboard board <folder> <ask>` gives the whole board; nothing called it until part 5.
-   It also equals the TypeScript reader in 16 made-up worlds, in `tests/fixture/scenarios.json`. They are away,
-   outside git, no story, closed terminals, a PR with changes asked, an acceptance table and more.
-   `node tools/fixture.mjs` writes the TypeScript answers into `tests/fixture/boards.json`. Part 6 keeps that file
-   when the reader goes.
+   It also equals the TypeScript reader in made-up worlds, in `tests/fixture/scenarios.json`. They are away,
+   outside git, no story, closed terminals, a PR with changes asked, an acceptance table and more. Part 6 records the
+   program's own answers in them (`boards.js`), so that file now comes from the program.
 5. The hooks call the program: `program.ts` runs `<HOME>/.local/bin/ticketboard <word> <folder> <ask>` for the
    probe, the board, the Jira card and the Jira probe, with no shell between. `facts.ts` and `jirasync.ts` are gone,
    and the hooks make no `prw` call. The program's `jira-probe` saves the exports itself. A read tells it `fresh` and
-   `keep_s` (the GitHub cache grows with the wait). Built. `tests/engine.ts` answers a run of the program with the
-   TypeScript reader on the fixture, so the pane tests still run. `tests/fixture/asks.js` holds one ask for each word:
-   the hooks' asks have its keys (`program.test.ts`), and the Rust crate runs them through the words. The program is
-   linked by `prw-dev run setup ticketboard`, which also moves PR Watch's `tickets_dir` into the board's own config.
-6. The TypeScript reader goes: `hooks/reader/`, `tools/compare.mjs` and `tools/fixture.mjs`. The engine answers from
-   recorded boards (`tests/fixture/boards.json`), and the `reader-*` tests whose Rust twins exist go.
-7. The rules left in the hooks and rows: `checknews.ts`, `comments.ts`, `peers.ts` and `backoff.ts`. Also the
+   `keep_s` (the GitHub cache grows with the wait). Built. `tests/engine.ts` answered a run of the program with the
+   TypeScript reader on the fixture, so the pane tests still ran. Part 6 gave it the program's recorded answers.
+   `tests/fixture/asks.js` holds one ask for each word. The hooks' asks have its keys (`program.test.ts`), and the
+   Rust crate runs them through the words. The program is linked by `prw-dev run setup ticketboard`, which also moves
+   PR Watch's `tickets_dir` into the board's own config.
+6. The hook tests answer from the program's recorded answers. Built. `src/tests/answer.rs` writes `tests/fixture/board.js`
+   and `boards.js` with `UPDATE_FIXTURE=1`, and holds them otherwise. `boards.js` has `{probe, board, jira}` for each
+   made-up world of `scenarios.json`, and for each story picked in it ("<world>, <key>"). A hook test names its world
+   (`world.scenario`) and moves Jira's times (`world.stamps`). `tools/fixture.mjs` writes only `data.js` now. The
+   tests whose reader is called directly (`prInfo`, `checksOf`, `listSessions`, `repoPart`, `build` in `away` and
+   `single`) wait for part 7.
+7. The TypeScript reader goes: `hooks/reader/` (about 1,980 lines), with `tools/compare.mjs`, `tests/fakefacts.ts`,
+   `readkit.ts` and `tests/fixture/data.js`. The `reader-*` tests whose Rust twins exist go, and so do the tests above
+   that call a reader function. Part 7 checks their Rust twins first. `tests/fixture/asks.js` and `program.test.ts` stay.
+   They tie the hooks' asks to the program's words.
+8. The rules left in the hooks and rows: `checknews.ts`, `comments.ts`, `peers.ts` and `backoff.ts`. Also the
    merged-PR rule of `notices.ts`, the name rule of `rename.ts` and the counts in `rows/`.
 
 Why Rust first. The plugin changes at the merge (the link `~/.claude/skills/ticketboard`), and the program at

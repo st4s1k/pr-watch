@@ -1,97 +1,81 @@
 [
   {
     "name": "jira is read apart",
-    "ask": { "key": "", "seen": null, "now": "12:52" }
+    "ask": {"key":"","seen":null,"now":"12:52"},
+    "keys": ["ABC-100","ABC-102","ABC-110","ABC-140","ABC-500"]
   },
-  {
-    "name": "a key with no story",
-    "ask": { "key": "ABC-999", "seen": {}, "now": "12:52" }
-  },
+  {"name":"a key with no story","ask":{"key":"ABC-999","seen":{},"now":"12:52"}},
   {
     "name": "a branch with no ticket key",
-    "ask": { "key": "", "seen": {}, "now": "12:52" },
-    "facts": { "head": "main", "local": ["main"] }
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {"head":"main","local":["main"]}
   },
+  {"name":"outside git","cwd":"/work/loose-folder","ask":{"key":"","seen":{},"now":"12:52"},"outside_git":true},
   {
-    "name": "outside git",
-    "cwd": "/work/loose-folder",
-    "ask": { "key": "", "seen": {}, "now": "12:52" },
-    "outside_git": true
-  },
-  {
-    "name": "away, no key",
+    "name": "away",
     "cwd": "/work/acme-architecture",
-    "ask": { "key": "", "seen": {}, "now": "12:52" }
-  },
-  {
-    "name": "away, a key",
-    "cwd": "/work/acme-architecture",
-    "ask": { "key": "ABC-100", "seen": {}, "now": "12:52" }
-  },
-  {
-    "name": "away, a key with no story folder",
-    "cwd": "/work/acme-architecture",
-    "ask": { "key": "ABC-500", "seen": {}, "now": "12:52" }
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "keys": ["ABC-100","ABC-110","ABC-140","ABC-500"]
   },
   {
     "name": "away, no repo beside",
     "cwd": "/work/acme-architecture",
-    "ask": { "key": "ABC-100", "seen": {}, "now": "12:52" },
-    "facts": { "siblings": ["acme-platform"] }
-  },
-  {
-    "name": "a subtask's key",
-    "ask": { "key": "ABC-102", "seen": {}, "now": "12:52" }
-  },
-  {
-    "name": "a story with no branch yet",
-    "ask": { "key": "ABC-140", "seen": {}, "now": "12:52" }
+    "ask": {"key":"ABC-100","seen":{},"now":"12:52"},
+    "facts": {"siblings":["acme-platform"]}
   },
   {
     "name": "a new ticket, steps a session was seen doing",
-    "ask": { "key": "ABC-100", "seen": null, "now": "12:52", "planned": { "ABC-100": ["Architecture"], "ABC-110": ["Brief"] } },
-    "facts": { "head": "main", "local": ["main"], "refs": { "acme-invoices": ["main"] }, "prs": {}, "runs": {} },
-    "files": {
-      "/fixture/tickets/acme-invoices/ABC-100/WORK.md": null,
-      "/fixture/tickets/acme-invoices/ABC-100/BRIEFING.md": null
-    }
+    "ask": {"key":"ABC-100","seen":null,"now":"12:52","planned":{"ABC-100":["Architecture"],"ABC-110":["Brief"]}},
+    "facts": {"head":"main","local":["main"],"refs":{"acme-invoices":["main"]},"prs":{},"runs":{}},
+    "files": {"/fixture/tickets/acme-invoices/ABC-100/WORK.md":null,"/fixture/tickets/acme-invoices/ABC-100/BRIEFING.md":null}
   },
   {
     "name": "sessions of closed terminals",
-    "ask": { "key": "", "seen": {}, "now": "12:52" },
-    "facts": { "alive": [101, 102, 103, 104, 105, 107, 108, 109, 401, 402], "exiting": [402] },
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {"alive":[101,102,103,104,105,107,108,109,401,402],"exiting":[402]},
     "files": {
       "/fixture/sessions/401.json": "{\"pid\": 401, \"sessionId\": \"s-401\", \"cwd\": \"/work/acme-invoices\", \"kind\": \"interactive\", \"entrypoint\": \"cli\", \"name\": \"acme-live\", \"status\": \"idle\"}",
       "/fixture/sessions/402.json": "{\"pid\": 402, \"sessionId\": \"s-402\", \"cwd\": \"/work/acme-invoices\", \"kind\": \"interactive\", \"entrypoint\": \"cli\", \"name\": \"acme-closed\", \"status\": \"idle\"}"
     }
   },
-  {
-    "name": "no Jira login",
-    "ask": { "key": "", "seen": {}, "now": "12:52" },
-    "facts": { "jira": null }
-  },
+  {"name":"no Jira login","ask":{"key":"","seen":{},"now":"12:52"},"facts":{"jira":null}},
   {
     "name": "GitHub does not answer for a key",
-    "ask": { "key": "", "seen": {}, "now": "12:52" },
-    "facts": { "key_prs": null }
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {"key_prs":null},
+    "keys": ["ABC-100"]
   },
   {
     "name": "changes asked on a PR",
-    "ask": { "key": "", "seen": {}, "now": "12:52" },
+    "ask": {"key":"","seen":{},"now":"12:52"},
     "facts": {
-      "checks": { "152": [{ "name": "build", "bucket": "fail", "required": true }, { "name": "labeler", "bucket": "pass" }] },
+      "checks": {"152":[{"name":"build","bucket":"fail","required":true},{"name":"labeler","bucket":"pass"}]},
       "reviews": {
         "152": {
-          "head": "637f1c83", "decision": "CHANGES_REQUESTED", "changes": 1, "threads": 1, "comments": 1,
-          "said": [{ "key": "T1", "id": "C1", "kind": "thread", "by": "rev.one", "where": "src/A.kt:3", "text": "Why null?", "url": "https://github.example/c1" }]
+          "head": "637f1c83",
+          "decision": "CHANGES_REQUESTED",
+          "changes": 1,
+          "threads": 1,
+          "comments": 1,
+          "said": [
+            {
+              "key": "T1",
+              "id": "C1",
+              "kind": "thread",
+              "by": "rev.one",
+              "where": "src/A.kt:3",
+              "text": "Why null?",
+              "url": "https://github.example/c1"
+            }
+          ]
         }
       }
     }
   },
   {
     "name": "an acceptance table",
-    "ask": { "key": "", "seen": {}, "now": "12:52" },
-    "facts": { "tests": ["RevisionSchemaTest#declaresOptionalRevision", "InvoiceIssuedIT#firstIssueCarriesZero"] },
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {"tests":["RevisionSchemaTest#declaresOptionalRevision","InvoiceIssuedIT#firstIssueCarriesZero"]},
     "edits": [
       [
         "/fixture/tickets/acme-invoices/ABC-100/WORK.md",
@@ -99,5 +83,756 @@
         "## Acceptance\n\n| AC | What | Proven by | In |\n|---|---|---|---|\n| 1 | schema declares the field | `RevisionSchemaTest#declaresOptionalRevision` | ABC-103 |\n| 2 | first issue carries 0 | `InvoiceIssuedIT#firstIssueCarriesZero` | ABC-102 |\n| 3 | replay publishes nothing | — | ABC-103 |\n| 4 | unsettle consumes a revision | ignored: Phase 2 | — |\n\n## Decisions"
       ]
     ]
+  },
+  {
+    "name": "a PR merged",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {
+      "prs": {
+        "feature/ABC-101": {
+          "number": 353,
+          "state": "MERGED",
+          "baseRefName": "main",
+          "headRefOid": "4be82f84",
+          "title": "[ABC-101] Add optional revision to InvoiceIssued",
+          "url": "https://github.example/acme/acme-platform/pull/353"
+        },
+        "feature/ABC-102": {
+          "number": 152,
+          "state": "OPEN",
+          "baseRefName": "feature/ABC-99",
+          "headRefOid": "637f1c83",
+          "title": "[ABC-102] Publish revision from invoices.revision",
+          "url": "https://github.example/acme/acme-invoices/pull/152"
+        },
+        "feature/ABC-99": {
+          "number": 150,
+          "state": "OPEN",
+          "baseRefName": "feature/ABC-98",
+          "headRefOid": "40cba4da",
+          "title": "[ABC-99] Correct an issued invoice",
+          "url": "https://github.example/acme/acme-invoices/pull/150"
+        },
+        "feature/ABC-98": {
+          "number": 149,
+          "state": "OPEN",
+          "baseRefName": "main",
+          "headRefOid": "c49c5d77",
+          "title": "[ABC-98] Corrected invoice",
+          "url": "https://github.example/acme/acme-invoices/pull/149"
+        }
+      }
+    }
+  },
+  {
+    "name": "a thread",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {
+      "reviews": {
+        "152": {
+          "head": "",
+          "decision": "",
+          "approvals": 0,
+          "changes": 0,
+          "threads": 1,
+          "comments": 1,
+          "said": [
+            {
+              "key": "C1",
+              "id": "T1",
+              "kind": "thread",
+              "by": "rev.one",
+              "where": "src/Invoice.kt:42",
+              "text": "Why null?",
+              "url": "https://github.example/c1"
+            }
+          ]
+        },
+        "353": {"decision":"APPROVED","approvals":1}
+      }
+    }
+  },
+  {
+    "name": "a thread, session named plan-ABC-100-invoices",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {
+      "reviews": {
+        "152": {
+          "head": "",
+          "decision": "",
+          "approvals": 0,
+          "changes": 0,
+          "threads": 1,
+          "comments": 1,
+          "said": [
+            {
+              "key": "C1",
+              "id": "T1",
+              "kind": "thread",
+              "by": "rev.one",
+              "where": "src/Invoice.kt:42",
+              "text": "Why null?",
+              "url": "https://github.example/c1"
+            }
+          ]
+        },
+        "353": {"decision":"APPROVED","approvals":1}
+      }
+    },
+    "files": {
+      "/fixture/sessions/101.json": "{\"pid\":101,\"sessionId\":\"s-own\",\"cwd\":\"/work/acme-invoices\",\"kind\":\"interactive\",\"entrypoint\":\"cli\",\"name\":\"plan-ABC-100-invoices\",\"status\":\"busy\",\"statusUpdatedAt\":999000,\"messagingSocketPath\":\"/run/s/101.sock\",\"startedAt\":200}"
+    }
+  },
+  {
+    "name": "a session cleared, a thread",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {
+      "reviews": {
+        "152": {
+          "head": "",
+          "decision": "",
+          "approvals": 0,
+          "changes": 0,
+          "threads": 1,
+          "comments": 1,
+          "said": [
+            {
+              "key": "C1",
+              "id": "T1",
+              "kind": "thread",
+              "by": "rev.one",
+              "where": "src/Invoice.kt:42",
+              "text": "Why null?",
+              "url": "https://github.example/c1"
+            }
+          ]
+        },
+        "353": {"decision":"APPROVED","approvals":1}
+      }
+    },
+    "files": {
+      "/fixture/sessions/101.json": "{\"pid\":101,\"sessionId\":\"s-cleared\",\"cwd\":\"/work/acme-invoices\",\"kind\":\"interactive\",\"entrypoint\":\"cli\",\"name\":\"INV-7-invoices\",\"status\":\"busy\",\"statusUpdatedAt\":999000,\"messagingSocketPath\":\"/run/s/101.sock\",\"startedAt\":200}"
+    }
+  },
+  {
+    "name": "a session cleared as INV-8, a repo beside",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {"siblings":["acme-orders"]},
+    "files": {
+      "/fixture/sessions/101.json": "{\"pid\":101,\"sessionId\":\"s-cleared\",\"cwd\":\"/work/acme-invoices\",\"kind\":\"interactive\",\"entrypoint\":\"cli\",\"name\":\"INV-8-invoices\",\"status\":\"busy\",\"statusUpdatedAt\":999000,\"messagingSocketPath\":\"/run/s/101.sock\",\"startedAt\":200}"
+    },
+    "keys": ["ABC-110"]
+  },
+  {
+    "name": "a session cleared as ABC-100, a thread",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {
+      "reviews": {
+        "152": {
+          "head": "",
+          "decision": "",
+          "approvals": 0,
+          "changes": 0,
+          "threads": 1,
+          "comments": 1,
+          "said": [
+            {
+              "key": "C1",
+              "id": "T1",
+              "kind": "thread",
+              "by": "rev.one",
+              "where": "src/Invoice.kt:42",
+              "text": "Why null?",
+              "url": "https://github.example/c1"
+            }
+          ]
+        },
+        "353": {"decision":"APPROVED","approvals":1}
+      }
+    },
+    "files": {
+      "/fixture/sessions/101.json": "{\"pid\":101,\"sessionId\":\"s-cleared\",\"cwd\":\"/work/acme-invoices\",\"kind\":\"interactive\",\"entrypoint\":\"cli\",\"name\":\"ABC-100\",\"status\":\"busy\",\"statusUpdatedAt\":999000,\"messagingSocketPath\":\"/run/s/101.sock\",\"startedAt\":200}"
+    },
+    "keys": ["ABC-100"]
+  },
+  {
+    "name": "a repo beside",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {"siblings":["acme-orders"]},
+    "keys": ["ABC-100","ABC-102","ABC-110"]
+  },
+  {
+    "name": "a repo beside, no number in the title",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {"siblings":["acme-orders"]},
+    "edits": [
+      ["/fixture/tickets/acme-invoices/ABC-100/WORK.md","# ABC-100 — INV-7: ","# ABC-100 — "],
+      ["/fixture/tickets/acme-invoices/ABC-100/ABC-100.xml","INV-7: ",""]
+    ],
+    "keys": ["ABC-100"]
+  },
+  {
+    "name": "a session named INV-7, a repo beside",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {"siblings":["acme-orders"]},
+    "files": {
+      "/fixture/sessions/101.json": "{\"pid\":101,\"sessionId\":\"s-own\",\"cwd\":\"/work/acme-invoices\",\"kind\":\"interactive\",\"entrypoint\":\"cli\",\"name\":\"INV-7\",\"status\":\"busy\",\"statusUpdatedAt\":999000,\"messagingSocketPath\":\"/run/s/101.sock\",\"startedAt\":200}"
+    }
+  },
+  {
+    "name": "a session named ABC-130, a repo beside",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {"siblings":["acme-orders"]},
+    "files": {
+      "/fixture/sessions/101.json": "{\"pid\":101,\"sessionId\":\"s-own\",\"cwd\":\"/work/acme-invoices\",\"kind\":\"interactive\",\"entrypoint\":\"cli\",\"name\":\"ABC-130\",\"status\":\"busy\",\"statusUpdatedAt\":999000,\"messagingSocketPath\":\"/run/s/101.sock\",\"startedAt\":200}"
+    }
+  },
+  {
+    "name": "a session named INV-8 on main, a repo beside",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {"head":"main","local":["main"],"siblings":["acme-orders"]},
+    "files": {
+      "/fixture/sessions/101.json": "{\"pid\":101,\"sessionId\":\"s-own\",\"cwd\":\"/work/acme-invoices\",\"kind\":\"interactive\",\"entrypoint\":\"cli\",\"name\":\"INV-8\",\"status\":\"busy\",\"statusUpdatedAt\":999000,\"messagingSocketPath\":\"/run/s/101.sock\",\"startedAt\":200}"
+    }
+  },
+  {
+    "name": "a closed story's branch",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {"local":["feature/ABC-102","feature/ABC-99","feature/ABC-98","feature/ABC-111","main","feature/ABC-130-fix"]},
+    "keys": ["ABC-110"]
+  },
+  {
+    "name": "ABC-110's exports gone",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "files": {
+      "/fixture/tickets/acme-invoices/ABC-90/ABC-110/ABC-110.xml": null,
+      "/fixture/tickets/acme-invoices/ABC-90/ABC-110/ABC-111.xml": null
+    },
+    "keys": ["ABC-110"]
+  },
+  {
+    "name": "no story on any branch",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {"head":"main","local":["main","feature/ABC-98"]}
+  },
+  {
+    "name": "a key in two repos",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {
+      "refs": {
+        "acme-invoices": ["feature/ABC-102","feature/ABC-99","feature/ABC-98","main"],
+        "acme-platform": ["feature/ABC-102","feature/ABC-101","main"]
+      },
+      "repo_prs": {
+        "acme-platform": {
+          "feature/ABC-101": {
+            "number": 353,
+            "state": "OPEN",
+            "baseRefName": "main",
+            "headRefOid": "4be82f84",
+            "title": "[ABC-101] Add optional revision to InvoiceIssued",
+            "url": "https://github.example/acme/acme-platform/pull/353"
+          },
+          "feature/ABC-102": {
+            "number": 360,
+            "state": "OPEN",
+            "baseRefName": "main",
+            "title": "[ABC-102] Schema half",
+            "url": "https://github.example/acme/acme-platform/pull/360"
+          },
+          "feature/ABC-99": {
+            "number": 150,
+            "state": "OPEN",
+            "baseRefName": "feature/ABC-98",
+            "headRefOid": "40cba4da",
+            "title": "[ABC-99] Correct an issued invoice",
+            "url": "https://github.example/acme/acme-invoices/pull/150"
+          },
+          "feature/ABC-98": {
+            "number": 149,
+            "state": "OPEN",
+            "baseRefName": "main",
+            "headRefOid": "c49c5d77",
+            "title": "[ABC-98] Corrected invoice",
+            "url": "https://github.example/acme/acme-invoices/pull/149"
+          }
+        }
+      }
+    },
+    "edits": [
+      [
+        "/fixture/tickets/acme-invoices/ABC-100/WORK.md",
+        "| ABC-102 | Publish revision from invoices.revision | dev.one | invoices |",
+        "| ABC-102 | Publish revision from invoices.revision | dev.one | invoices, platform |"
+      ]
+    ]
+  },
+  {
+    "name": "ten more sessions",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {"alive":[101,102,103,104,105,107,108,109,300,301,302,303,304,305,306,307,308,309]},
+    "files": {
+      "/fixture/sessions/300.json": "{\"pid\":300,\"sessionId\":\"s-many-0\",\"cwd\":\"/work/acme-invoices\",\"kind\":\"interactive\",\"entrypoint\":\"cli\",\"name\":\"acme-0\",\"status\":\"idle\",\"statusUpdatedAt\":900000}",
+      "/fixture/sessions/301.json": "{\"pid\":301,\"sessionId\":\"s-many-1\",\"cwd\":\"/work/acme-invoices\",\"kind\":\"interactive\",\"entrypoint\":\"cli\",\"name\":\"acme-1\",\"status\":\"idle\",\"statusUpdatedAt\":900000}",
+      "/fixture/sessions/302.json": "{\"pid\":302,\"sessionId\":\"s-many-2\",\"cwd\":\"/work/acme-invoices\",\"kind\":\"interactive\",\"entrypoint\":\"cli\",\"name\":\"acme-2\",\"status\":\"idle\",\"statusUpdatedAt\":900000}",
+      "/fixture/sessions/303.json": "{\"pid\":303,\"sessionId\":\"s-many-3\",\"cwd\":\"/work/acme-invoices\",\"kind\":\"interactive\",\"entrypoint\":\"cli\",\"name\":\"acme-3\",\"status\":\"idle\",\"statusUpdatedAt\":900000}",
+      "/fixture/sessions/304.json": "{\"pid\":304,\"sessionId\":\"s-many-4\",\"cwd\":\"/work/acme-invoices\",\"kind\":\"interactive\",\"entrypoint\":\"cli\",\"name\":\"acme-4\",\"status\":\"idle\",\"statusUpdatedAt\":900000}",
+      "/fixture/sessions/305.json": "{\"pid\":305,\"sessionId\":\"s-many-5\",\"cwd\":\"/work/acme-invoices\",\"kind\":\"interactive\",\"entrypoint\":\"cli\",\"name\":\"acme-5\",\"status\":\"idle\",\"statusUpdatedAt\":900000}",
+      "/fixture/sessions/306.json": "{\"pid\":306,\"sessionId\":\"s-many-6\",\"cwd\":\"/work/acme-invoices\",\"kind\":\"interactive\",\"entrypoint\":\"cli\",\"name\":\"acme-6\",\"status\":\"idle\",\"statusUpdatedAt\":900000}",
+      "/fixture/sessions/307.json": "{\"pid\":307,\"sessionId\":\"s-many-7\",\"cwd\":\"/work/acme-invoices\",\"kind\":\"interactive\",\"entrypoint\":\"cli\",\"name\":\"acme-7\",\"status\":\"idle\",\"statusUpdatedAt\":900000}",
+      "/fixture/sessions/308.json": "{\"pid\":308,\"sessionId\":\"s-many-8\",\"cwd\":\"/work/acme-invoices\",\"kind\":\"interactive\",\"entrypoint\":\"cli\",\"name\":\"acme-8\",\"status\":\"idle\",\"statusUpdatedAt\":900000}",
+      "/fixture/sessions/309.json": "{\"pid\":309,\"sessionId\":\"s-many-9\",\"cwd\":\"/work/acme-invoices\",\"kind\":\"interactive\",\"entrypoint\":\"cli\",\"name\":\"acme-9\",\"status\":\"idle\",\"statusUpdatedAt\":900000}"
+    }
+  },
+  {"name":"no CI running","ask":{"key":"","seen":{},"now":"12:52"},"facts":{"runs":{}}},
+  {
+    "name": "a new ticket",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {"head":"main","local":["main"],"refs":{"acme-invoices":["main"]},"prs":{},"runs":{}},
+    "files": {"/fixture/tickets/acme-invoices/ABC-100/WORK.md":null,"/fixture/tickets/acme-invoices/ABC-100/BRIEFING.md":null},
+    "keys": ["ABC-100"]
+  },
+  {
+    "name": "a new ticket, ABC-100, planned Architecture",
+    "ask": {"key":"ABC-100","seen":{},"now":"12:52","planned":{"ABC-100":["Architecture"]}},
+    "facts": {"head":"main","local":["main"],"refs":{"acme-invoices":["main"]},"prs":{},"runs":{}},
+    "files": {"/fixture/tickets/acme-invoices/ABC-100/WORK.md":null,"/fixture/tickets/acme-invoices/ABC-100/BRIEFING.md":null}
+  },
+  {
+    "name": "a linked ticket moved to Done",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {
+      "jira": {
+        "issues": {
+          "ABC-100": {
+            "key": "ABC-100",
+            "summary": "InvoiceIssued Reports the Revision It Reflects",
+            "type": "Story",
+            "status": "In Progress",
+            "assignee": "dev.one",
+            "updated": "2026-10-06T08:00:00+0000",
+            "links": ["ABC-200"],
+            "how": {"ABC-200":"relates to"}
+          },
+          "ABC-101": {
+            "key": "ABC-101",
+            "summary": "Schema dry-run",
+            "type": "Sub-task",
+            "status": "Done",
+            "assignee": "dev.one",
+            "updated": "2026-10-05T12:00:00+0000",
+            "links": []
+          },
+          "ABC-102": {
+            "key": "ABC-102",
+            "summary": "Publish revision",
+            "type": "Sub-task",
+            "status": "Done",
+            "assignee": "dev.one",
+            "updated": "2026-10-07T10:00:00+0000",
+            "links": []
+          },
+          "ABC-103": {
+            "key": "ABC-103",
+            "summary": "Tests",
+            "type": "Sub-task",
+            "status": "Open",
+            "assignee": "you",
+            "updated": "2026-10-06T10:20:00+0000",
+            "links": []
+          },
+          "ABC-200": {
+            "key": "ABC-200",
+            "summary": "Consumer of the revision",
+            "type": "Task",
+            "status": "Done",
+            "assignee": "qa.one",
+            "updated": "2026-10-07T10:00:00+0000",
+            "links": ["ABC-100"]
+          }
+        },
+        "events": {
+          "ABC-102": [
+            {
+              "at": "2026-10-06T09:00:00+0000",
+              "who": "rev.one",
+              "kind": "change",
+              "field": "status",
+              "from": "In Progress",
+              "to": "In Review",
+              "url": "https://jira.example/browse/ABC-102"
+            },
+            {
+              "at": "2026-10-06T09:05:00+0000",
+              "who": "qa.one",
+              "kind": "comment",
+              "what": "QA passed on dev",
+              "url": "https://jira.example/browse/ABC-102?focusedCommentId=1"
+            }
+          ],
+          "ABC-200": [
+            {
+              "at": "2026-10-06T09:30:00+0000",
+              "who": "pm.one",
+              "kind": "change",
+              "field": "assignee",
+              "from": "dev.two",
+              "to": "qa.one",
+              "url": "https://jira.example/browse/ABC-200"
+            },
+            {
+              "at": "2026-10-07T10:00:00+0000",
+              "who": "qa.one",
+              "kind": "change",
+              "field": "status",
+              "from": "In QA",
+              "to": "Done",
+              "url": "https://jira.example/browse/ABC-200"
+            }
+          ],
+          "ABC-103": [
+            {
+              "at": "2026-10-06T10:00:00+0000",
+              "who": "pm.one",
+              "kind": "change",
+              "field": "status",
+              "from": "Closed",
+              "to": "Reopened",
+              "url": "https://jira.example/browse/ABC-103"
+            },
+            {
+              "at": "2026-10-06T10:00:00+0000",
+              "who": "pm.one",
+              "kind": "change",
+              "field": "status",
+              "from": "Reopened",
+              "to": "In Progress",
+              "url": "https://jira.example/browse/ABC-103"
+            },
+            {
+              "at": "2026-10-06T10:01:00+0000",
+              "who": "pm.one",
+              "kind": "change",
+              "field": "status",
+              "from": "In Progress",
+              "to": "Open",
+              "url": "https://jira.example/browse/ABC-103"
+            },
+            {
+              "at": "2026-10-06T10:10:00+0000",
+              "who": "you",
+              "kind": "comment",
+              "what": "Picking this up",
+              "url": "https://jira.example/browse/ABC-103?focusedCommentId=7"
+            },
+            {
+              "at": "2026-10-06T10:15:00+0000",
+              "who": "you",
+              "kind": "change",
+              "field": "status",
+              "from": "Open",
+              "to": "In Progress",
+              "url": "https://jira.example/browse/ABC-103"
+            },
+            {
+              "at": "2026-10-06T10:20:00+0000",
+              "who": "pm.one",
+              "kind": "change",
+              "field": "assignee",
+              "from": "dev.two",
+              "to": "you",
+              "url": "https://jira.example/browse/ABC-103"
+            }
+          ]
+        }
+      }
+    },
+    "keys": ["ABC-100"]
+  },
+  {
+    "name": "a linked PR merged and deployed",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {
+      "key_prs": {
+        "ABC-200": [
+          {
+            "number": 41,
+            "url": "https://github.example/acme/acme-ledger/pull/41",
+            "title": "[ABC-200] Read the revision from InvoiceIssued",
+            "state": "MERGED",
+            "headRefName": "feature/ABC-200",
+            "baseRefName": "main",
+            "mergedAt": "2026-10-06T09:20:00Z"
+          },
+          {
+            "number": 44,
+            "url": "https://github.example/acme/acme-ledger/pull/44",
+            "title": "Show the revision on the ledger page",
+            "state": "MERGED",
+            "headRefName": "feature/ABC-200-page",
+            "baseRefName": "main",
+            "mergedAt": "2026-10-07T10:00:00Z"
+          },
+          {
+            "number": 150,
+            "url": "https://github.example/acme/acme-invoices/pull/150",
+            "title": "[ABC-99] Revision column",
+            "state": "OPEN",
+            "headRefName": "feature/ABC-99",
+            "baseRefName": "main",
+            "mergedAt": ""
+          }
+        ]
+      },
+      "push_runs": {
+        "github.example/acme/acme-ledger": [
+          {
+            "databaseId": 950,
+            "status": "completed",
+            "conclusion": "success",
+            "workflowName": "CI / Deploy",
+            "headSha": "c3",
+            "createdAt": "2026-10-07T10:00:40Z",
+            "url": "https://github.example/acme/acme-ledger/actions/runs/950"
+          },
+          {
+            "databaseId": 902,
+            "status": "completed",
+            "conclusion": "success",
+            "workflowName": "Code Quality",
+            "headSha": "c2",
+            "createdAt": "2026-10-06T09:20:30Z",
+            "url": "https://github.example/acme/acme-ledger/actions/runs/902"
+          },
+          {
+            "databaseId": 901,
+            "status": "completed",
+            "conclusion": "success",
+            "workflowName": "CI / Deploy",
+            "headSha": "c2",
+            "createdAt": "2026-10-06T09:20:30Z",
+            "url": "https://github.example/acme/acme-ledger/actions/runs/901"
+          },
+          {
+            "databaseId": 880,
+            "status": "completed",
+            "conclusion": "failure",
+            "workflowName": "CI / Deploy",
+            "headSha": "c1",
+            "createdAt": "2026-10-05T16:00:00Z",
+            "url": "https://github.example/acme/acme-ledger/actions/runs/880"
+          }
+        ]
+      }
+    },
+    "keys": ["ABC-100"]
+  },
+  {
+    "name": "an export of ABC-500 saved",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "files": {
+      "/fixture/tickets/acme-invoices/ABC-500/ABC-500.xml": "<rss version=\"0.92\"><channel><item><title>[ABC-500] Late fees</title><key>ABC-500</key><summary>Late fees</summary><type>Story</type><status>To Do</status></item></channel></rss>"
+    },
+    "keys": ["ABC-500"]
+  },
+  {
+    "name": "a required check red",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {
+      "reviews": {"152":{"head":"1edced6aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"353":{"decision":"APPROVED","approvals":1}},
+      "checks": {
+        "152": [
+          {"name":"labeler","bucket":"pass"},
+          {"name":"scan","bucket":"fail"},
+          {"name":"stale-main","bucket":"pass","required":true},
+          {
+            "name": "test",
+            "bucket": "fail",
+            "required": true,
+            "url": "https://github.example/acme/acme-invoices/actions/runs/7/job/9"
+          }
+        ],
+        "353": [
+          {"name":"build","bucket":"pass","required":true},
+          {"name":"validate-schemas","bucket":"pass","required":true},
+          {"name":"Code Quality","bucket":"pass"}
+        ]
+      }
+    }
+  },
+  {
+    "name": "a required check red, a PR merged",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {
+      "reviews": {"152":{"head":"1edced6aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"353":{"decision":"APPROVED","approvals":1}},
+      "checks": {
+        "152": [
+          {"name":"labeler","bucket":"pass"},
+          {"name":"scan","bucket":"fail"},
+          {"name":"stale-main","bucket":"pass","required":true},
+          {
+            "name": "test",
+            "bucket": "fail",
+            "required": true,
+            "url": "https://github.example/acme/acme-invoices/actions/runs/7/job/9"
+          }
+        ],
+        "353": [
+          {"name":"build","bucket":"pass","required":true},
+          {"name":"validate-schemas","bucket":"pass","required":true},
+          {"name":"Code Quality","bucket":"pass"}
+        ]
+      },
+      "prs": {
+        "feature/ABC-101": {
+          "number": 353,
+          "state": "MERGED",
+          "baseRefName": "main",
+          "headRefOid": "4be82f84",
+          "title": "[ABC-101] Add optional revision to InvoiceIssued",
+          "url": "https://github.example/acme/acme-platform/pull/353"
+        },
+        "feature/ABC-102": {
+          "number": 152,
+          "state": "OPEN",
+          "baseRefName": "feature/ABC-99",
+          "headRefOid": "637f1c83",
+          "title": "[ABC-102] Publish revision from invoices.revision",
+          "url": "https://github.example/acme/acme-invoices/pull/152"
+        },
+        "feature/ABC-99": {
+          "number": 150,
+          "state": "OPEN",
+          "baseRefName": "feature/ABC-98",
+          "headRefOid": "40cba4da",
+          "title": "[ABC-99] Correct an issued invoice",
+          "url": "https://github.example/acme/acme-invoices/pull/150"
+        },
+        "feature/ABC-98": {
+          "number": 149,
+          "state": "OPEN",
+          "baseRefName": "main",
+          "headRefOid": "c49c5d77",
+          "title": "[ABC-98] Corrected invoice",
+          "url": "https://github.example/acme/acme-invoices/pull/149"
+        }
+      }
+    }
+  },
+  {
+    "name": "a required check green again",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {
+      "reviews": {"152":{"head":"1edced6aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"353":{"decision":"APPROVED","approvals":1}},
+      "checks": {
+        "152": [
+          {"name":"labeler","bucket":"pass"},
+          {"name":"scan","bucket":"fail"},
+          {"name":"stale-main","bucket":"pass","required":true},
+          {
+            "name": "test",
+            "bucket": "pass",
+            "required": true,
+            "url": "https://github.example/acme/acme-invoices/actions/runs/7/job/9"
+          }
+        ],
+        "353": [
+          {"name":"build","bucket":"pass","required":true},
+          {"name":"validate-schemas","bucket":"pass","required":true},
+          {"name":"Code Quality","bucket":"pass"}
+        ]
+      }
+    }
+  },
+  {
+    "name": "a PR with a new head",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {
+      "reviews": {"152":{"head":"9bc0d3ebbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},"353":{"decision":"APPROVED","approvals":1}},
+      "checks": {
+        "152": [
+          {"name":"labeler","bucket":"pass"},
+          {"name":"scan","bucket":"fail"},
+          {"name":"stale-main","bucket":"pass","required":true}
+        ],
+        "353": [
+          {"name":"build","bucket":"pass","required":true},
+          {"name":"validate-schemas","bucket":"pass","required":true},
+          {"name":"Code Quality","bucket":"pass"}
+        ]
+      }
+    }
+  },
+  {
+    "name": "away, PR merged",
+    "cwd": "/work/acme-architecture",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {
+      "prs": {
+        "feature/ABC-101": {
+          "number": 353,
+          "state": "MERGED",
+          "baseRefName": "main",
+          "headRefOid": "4be82f84",
+          "title": "[ABC-101] Add optional revision to InvoiceIssued",
+          "url": "https://github.example/acme/acme-platform/pull/353"
+        },
+        "feature/ABC-102": {
+          "number": 152,
+          "state": "OPEN",
+          "baseRefName": "feature/ABC-99",
+          "headRefOid": "637f1c83",
+          "title": "[ABC-102] Publish revision from invoices.revision",
+          "url": "https://github.example/acme/acme-invoices/pull/152"
+        },
+        "feature/ABC-99": {
+          "number": 150,
+          "state": "OPEN",
+          "baseRefName": "feature/ABC-98",
+          "headRefOid": "40cba4da",
+          "title": "[ABC-99] Correct an issued invoice",
+          "url": "https://github.example/acme/acme-invoices/pull/150"
+        },
+        "feature/ABC-98": {
+          "number": 149,
+          "state": "OPEN",
+          "baseRefName": "main",
+          "headRefOid": "c49c5d77",
+          "title": "[ABC-98] Corrected invoice",
+          "url": "https://github.example/acme/acme-invoices/pull/149"
+        }
+      }
+    },
+    "keys": ["ABC-100"]
+  },
+  {
+    "name": "away, a thread",
+    "cwd": "/work/acme-architecture",
+    "ask": {"key":"","seen":{},"now":"12:52"},
+    "facts": {
+      "reviews": {
+        "152": {
+          "head": "",
+          "decision": "",
+          "approvals": 0,
+          "changes": 0,
+          "threads": 1,
+          "comments": 1,
+          "said": [
+            {
+              "key": "C1",
+              "id": "T1",
+              "kind": "thread",
+              "by": "rev.one",
+              "where": "src/Invoice.kt:42",
+              "text": "Why null?",
+              "url": "https://github.example/c1"
+            }
+          ]
+        },
+        "353": {"decision":"APPROVED","approvals":1}
+      }
+    },
+    "keys": ["ABC-100"]
   }
 ]

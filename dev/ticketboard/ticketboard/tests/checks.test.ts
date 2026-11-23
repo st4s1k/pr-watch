@@ -4,10 +4,8 @@ import { expect, test } from 'claude-code/testing'
 import { checkNews, codesChanged } from '../hooks/checks.ts'
 import { allRows, board } from '../hooks/lines.ts'
 import { checksOf } from '../hooks/reader/checks.ts'
-import { BOARD, FIXTURE, fits, said, picked, settle, start, stubs, told } from './kit.ts'
+import { A, B, BOARD, fits, said, picked, settle, start, stubs, told } from './kit.ts'
 
-const A = 'https://registry.example/schemas/invoice/issued/0.1.60'
-const B = 'https://registry.example/schemas/invoice/issued/0.1.60/revision'
 const CHECK = { what: 'AC 1', want: '200', urls: [A, B] }
 
 test('a check is a line "Check: <what> waits on <code> from <urls>", the URLs on it or on the lines right under it', () => {
@@ -54,11 +52,11 @@ test('the URLs are read every 2 minutes, kept for the session; a change goes to 
   const asked = curls()
   await minutes(1)
   expect(curls()).toBe(asked)                                                    // not again within 2 minutes
-  world.fake = FIXTURE.with({ http_codes: { [B]: '200' } })                      // A does not answer: no change
+  world.http = { [B]: '200' }                                                    // A does not answer: no change
   await minutes(2)
   await settle(clock, () => curls() > asked)
   expect([calls.prompts, saved.get(key)]).toEqual([[], { [A]: '404', [B]: '200' }])
-  world.fake = FIXTURE.with({ http_codes: { [A]: '200', [B]: '200' } })
+  world.http = { [A]: '200', [B]: '200' }
   await minutes(4)                                                               // the wait is 4 minutes by now
   await settle(clock, () => calls.prompts.length > 0)
   expect(calls.prompts).toEqual([`WORK.md's check for AC 1: ${A} answered 404, now 200. 2 of 2 answer 200: the check is met.`])
@@ -90,7 +88,7 @@ test('the URL checks wait 2, 4, 8 minutes while the codes stay, and a changed co
     await settle(clock, () => false, 500)
     reads.push(curls())
   }
-  world.fake = FIXTURE.with({ http_codes: { [A]: '200', [B]: '200' } })
+  world.http = { [A]: '200', [B]: '200' }
   await minutes(14)                                                              // the 15 minute wait: it has not come
   expect(curls()).toBe(reads.at(-1))
   await minutes(1)

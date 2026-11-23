@@ -1,7 +1,8 @@
 #!/bin/bash
 # check.sh: every check of ticketboard in one run: its tests (claude plugin test), the type check (tsc), the plugin
-# check (claude plugin validate), and that the fixture modules the tests import are current (tools/fixture.mjs). One
-# line each; a failed one shows the end of its output. Exits 0 when all passed.
+# check (claude plugin validate), that data.js is current (tools/fixture.mjs), and that the program's recorded answers
+# (board.js, boards.js) are current (its `answer` tests). One line each; a failed one shows the end of its output.
+# Exits 0 when all passed.
 set -u
 D=$(cd "$(dirname "$0")" && pwd)
 failed=""; skipped=""
@@ -23,5 +24,11 @@ else
 fi
 run plugin claude plugin validate "$D"
 run fixture node "$D/tools/fixture.mjs" --check
+CARGO=$(command -v cargo || echo "$HOME/.cargo/bin/cargo")
+if [ -x "$CARGO" ]; then   # a stale recording leaves the hook tests answering from old answers
+  run answers "$CARGO" test -q --manifest-path "$D/../crates/ticketboard/Cargo.toml" answer
+else
+  echo "skip  answers: cargo is not installed."; skipped="$skipped (answers skipped)"
+fi
 [ -z "$failed" ] && { echo "ALL CHECKS PASSED$skipped"; exit 0; }
 echo "FAILED:$failed"; exit 1

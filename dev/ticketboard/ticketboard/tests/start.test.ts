@@ -1,7 +1,7 @@
 // Starting a ticket's workflow from the board (start.ts): the pane asks first, in place of the board, and only Start
 // runs the ticket-workflow skill
 import { expect, test } from 'claude-code/testing'
-import { BOARD, command, FIXTURE, fits, has, hasNot, mount, opened, settle, start, stubs, type Calls } from './kit.ts'
+import { BOARD, command, fits, has, hasNot, mount, opened, settle, start, stubs, type Calls } from './kit.ts'
 
 const shows = (calls: Calls, key: string) => (calls.status.at(-1) || '').startsWith(key + ' · ')
 const started = (calls: Calls) => calls.commands.some((c) => c.startsWith('/ticket-workflow'))
@@ -73,8 +73,7 @@ test('a key typed in the Stories view asks first; with no story folder the pane 
   expect(calls.commands).toEqual(['/rename ABC-500-invoices', '/ticket-workflow start ABC-500'])   // the key, until its number is read
   await has(ui, 'Starting ')
   await has(ui, 'ABC-500')
-  world.fake = FIXTURE.with({}, { '/fixture/tickets/acme-invoices/ABC-500/ABC-500.xml':                // step 1 saved the export
-    '<rss version="0.92"><channel><item><title>[ABC-500] Late fees</title><key>ABC-500</key><summary>Late fees</summary><type>Story</type><status>To Do</status></item></channel></rss>' })
+  world.scenario = 'an export of ABC-500 saved'                                        // step 1 saved the export
   await settle(clock, () => shows(calls, 'ABC-500'), 15000)
   expect(shows(calls, 'ABC-500')).toBe(true)
   await hasNot(ui, 'Starting ')

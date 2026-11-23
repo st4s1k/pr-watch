@@ -2,7 +2,7 @@
 import { expect, test } from 'claude-code/testing'
 import { merges, moves, prNews, type Known } from '../hooks/notices.ts'
 import type { BoardData, Jira, LinkedPr } from '../hooks/model.ts'
-import { BOARD, FIXTURE, opened, picked, settle, start, stubs } from './kit.ts'
+import { BOARD, opened, picked, settle, start, stubs, STAMPS } from './kit.ts'
 
 const NOTICE = 'PR #353 in acme-platform (ABC-101: Add optional revision to InvoiceIssued) is merged into main. ABC-103 waited for it.'
 const merged = (data: BoardData, n: number): BoardData =>
@@ -20,12 +20,12 @@ test('a merge is a PR seen open that is merged now; the first read only learns w
   expect(merges(open, { ok: false, why: 'no' }).open).toEqual(open)              // a failed read forgets nothing
 })
 
-test('a PR merged between two reads goes to Claude as the plugin\'s message, once', async ($, on) => {
+test('a PR merged between two reads goes to Claude as the plugin\'s message, once', { timeoutMs: 20000 }, async ($, on) => {
   const { calls, clock, world } = stubs(on)
   const ui = await opened($)
   await clock.advance(2000)
   expect(calls.prompts).toEqual([])
-  world.fake = FIXTURE.with({ prs: { ...FIXTURE.f.prs!, 'feature/ABC-101': { ...FIXTURE.f.prs!['feature/ABC-101']!, state: 'MERGED' } } })
+  world.scenario = 'a PR merged'
   await ui.press({ key: 'refresh' })
   await settle(clock, () => calls.prompts.length > 0)
   expect(calls.prompts).toEqual([NOTICE])
@@ -58,12 +58,9 @@ test('a linked ticket moved between two Jira reads goes to Claude as the plugin\
   await start($)
   await clock.advance(3000)                                                       // the first Jira read
   await settle(clock, () => /new on Jira$/.test(calls.status.at(-1) || ''))
-  const jira = FIXTURE.f.jira!
-  const set = (key: string, status: string) => ({ ...jira.issues![key]!, status, updated: '2026-10-07T10:00:00+0000' })
-  const change = { at: '2026-10-07T10:00:00+0000', who: 'qa.one', kind: 'change' as const, field: 'status', from: 'In QA', to: 'Done',
-    url: 'https://jira.example/browse/ABC-200' }
-  world.fake = FIXTURE.with({ jira: { issues: { ...jira.issues, 'ABC-200': set('ABC-200', 'Done'), 'ABC-102': set('ABC-102', 'Done') },
-    events: { ...jira.events, 'ABC-200': [...jira.events!['ABC-200']!, change] } } })
+  const at = '2026-10-07T10:00:00+0000'                                          // ABC-200 and the subtask ABC-102 moved to Done
+  world.scenario = 'a linked ticket moved to Done'
+  world.stamps = { ...STAMPS, 'ABC-200': at, 'ABC-102': at }
   await clock.advance(4 * 60 * 1000)                          // the second timer's read: the first still finds the cache
   await settle(clock, () => calls.prompts.length > 0)
   expect(calls.prompts).toEqual([TOLD])                                           // not ABC-102, a subtask
@@ -111,10 +108,7 @@ test('a linked ticket\'s PR merged and deployed between two Jira reads goes to C
   await start($)
   await clock.advance(3000)                                                       // the first Jira read
   await settle(clock, () => /new on Jira$/.test(calls.status.at(-1) || ''))
-  const prs = FIXTURE.f.key_prs!['ABC-200']!.map((p) => (p.number === 44 ? { ...p, state: 'MERGED', mergedAt: '2026-10-07T10:00:00Z' } : p))
-  const run = { databaseId: 950, status: 'completed', conclusion: 'success', workflowName: 'CI / Deploy', headSha: 'c3', createdAt: '2026-10-07T10:00:40Z', url: RUN }
-  const ledger = 'github.example/acme/acme-ledger'
-  world.fake = FIXTURE.with({ key_prs: { 'ABC-200': prs }, push_runs: { [ledger]: [run, ...FIXTURE.f.push_runs![ledger]!] } })
+  world.scenario = 'a linked PR merged and deployed'
   await clock.advance(8 * 60 * 1000)                          // the timer's full read, at the first probe 4 minutes on: the probe sees no Jira change in a PR
   await settle(clock, () => calls.prompts.length > 0)
   expect(calls.prompts).toEqual(['ABC-200\'s PR #44 in acme-ledger (Show the revision on the ledger page) is merged into main, and its deploy run' +

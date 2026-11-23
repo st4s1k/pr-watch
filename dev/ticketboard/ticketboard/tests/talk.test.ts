@@ -10,11 +10,11 @@ const kept = (saved: Map<string, unknown>) => (saved.get('peers:s-own') as Convo
 
 test('peers: an envelope, whose it is, the framing, a notice', () => {
   const sessions = BOARD.sessions
-  const env = envelope('<cross-session-message from="uds:/tmp/s/102.sock" from-name="platform-chat" from-mode="prompting">\non it\n</cross-session-message>')
-  expect(env).toEqual({ from: 'uds:/tmp/s/102.sock', fromName: 'platform-chat', body: 'on it' })
+  const env = envelope('<cross-session-message from="uds:/run/s/102.sock" from-name="platform-chat" from-mode="prompting">\non it\n</cross-session-message>')
+  expect(env).toEqual({ from: 'uds:/run/s/102.sock', fromName: 'platform-chat', body: 'on it' })
   expect(peerKey(sessions, env.from)).toBe('s-platform')
   expect(peerKey(sessions, 'tools')).toBe('s-tools')
-  expect(peerKey(sessions, 'uds:/tmp/s/999.sock', 'someone')).toBe('uds:/tmp/s/999.sock')
+  expect(peerKey(sessions, 'uds:/run/s/999.sock', 'someone')).toBe('uds:/run/s/999.sock')
   expect(frame('ABC-100', BOARD, ['line one', 'line two'])).toBe(
     'Typed by the user in the ticket board of ABC-100 (acme-invoices feature/ABC-102), story ABC-100:\n\nline one\nline two')
   const c = addMsg({}, 's-platform', 'platform-chat', { dir: 'out', at: '10:00', text: 'hi' })
@@ -37,7 +37,7 @@ test('message: a box of lines sent as the person\'s own words; replies, notices 
     'Typed by the user in the ticket board of ABC-100 (acme-invoices feature/ABC-102), story ABC-100:\n\nplease add revision to the schema\noptional integer, minimum 0' }])
   await has(ui, /please add revision to the schema ⏎ optional integer/)    // the last message, on the row
   expect(kept(saved).msgs.length).toBe(1)
-  await receive($, 'peer', '<cross-session-message from="uds:/tmp/s/102.sock" from-name="platform-chat">PR #360 open</cross-session-message>')
+  await receive($, 'peer', '<cross-session-message from="uds:/run/s/102.sock" from-name="platform-chat">PR #360 open</cross-session-message>')
   await has(ui, 'PR #360 open')
   await receive($, 'unclassified', '[Cross-session delivery notice] Your message to platform-chat is held for approval. It may expire.')
   await has(ui, 'Your message to platform-chat is held for approval.')
@@ -63,7 +63,7 @@ test('close tells the other side, puts the conversation away, and a new message 
   await hasNot(ui, /first request/)
   expect((await ui.find({ key: 'message-s-platform' }))?.props.label).toBe('Message')
   expect(await ui.find({ key: 'close-s-platform' })).toBeUndefined()
-  await receive($, 'peer', '<cross-session-message from="uds:/tmp/s/102.sock" from-name="platform-chat">one more thing</cross-session-message>')
+  await receive($, 'peer', '<cross-session-message from="uds:/run/s/102.sock" from-name="platform-chat">one more thing</cross-session-message>')
   await has(ui, 'one more thing')                                           // reopened, history kept
   expect(kept(saved).msgs.map((m) => m.text)).toEqual(['first request', 'one more thing'])
 })

@@ -4,7 +4,7 @@ import { expect, test } from 'claude-code/testing'
 import { commentNews } from '../hooks/comments.ts'
 import type { BoardData, Jira, JiraEvent, PrSay } from '../hooks/model.ts'
 import { prInfo } from '../hooks/reader/ci.ts'
-import { BOARD, FIXTURE, opened, settle, stubs, told } from './kit.ts'
+import { BOARD, opened, settle, stubs, told } from './kit.ts'
 
 const user = (login: string) => ({ login, __typename: 'User' })
 const bot = (login: string) => ({ login, __typename: 'Bot' })
@@ -147,9 +147,8 @@ test('a Jira comment by someone else on a subtask or the story is news; by "you"
 })
 
 // The whole path: GitHub's answer in a read, the timer, the session's prompt
-const PULL = { reviewThreads: { nodes: [thread('1', { author: user('rev.one') })] } }
 const TOLD_THREAD = one('PR #152 in acme-invoices (ABC-102: Publish revision from invoices.revision): review thread by rev.one on src/Invoice.kt:42: "Why null?" (thread T1, https://github.example/c1)')
-const SEEN_JIRA = ['jira:ABC-102:0']                             // the fixture's own Jira comment, told before
+const SEEN_JIRA = ['jira:ABC-102:1']                             // the fixture's own Jira comment, told before
 
 test('a thread from someone else reaches Claude as the plugin\'s message once, and a reload with the store tells nothing', async ($, on) => {
   const store = new Map<string, unknown>([['comments:s-own', SEEN_JIRA]])
@@ -157,7 +156,7 @@ test('a thread from someone else reaches Claude as the plugin\'s message once, a
   const ui = await opened($)
   await clock.advance(2000)
   expect(calls.prompts).toEqual([])
-  world.fake = FIXTURE.with({ pulls: { '152': PULL } })
+  world.scenario = 'a thread'
   await ui.press({ key: 'refresh' })
   await settle(clock, () => calls.prompts.length > 0)
   expect(calls.prompts).toEqual([TOLD_THREAD])
@@ -168,26 +167,24 @@ test('a thread from someone else reaches Claude as the plugin\'s message once, a
 })
 
 test('a session started with the thread already open and the store kept is told nothing; with no store it is told the open ones', async ($, on) => {
-  const { calls, clock } = stubs(on, { fake: FIXTURE.with({ pulls: { '152': PULL } }), store: new Map([['comments:s-own', [...SEEN_JIRA, 'C1']]]) })
+  const { calls, clock } = stubs(on, { scenario: 'a thread', store: new Map([['comments:s-own', [...SEEN_JIRA, 'C1']]]) })
   await opened($)
   await clock.advance(5000)
   expect(calls.prompts).toEqual([])
 })
 
 test('with no store the first reads tell every open comment once: the thread and the Jira one, which opening reads at once', async ($, on) => {
-  const { calls, clock } = stubs(on, { fake: FIXTURE.with({ pulls: { '152': PULL } }), store: new Map() })
+  const { calls, clock } = stubs(on, { scenario: 'a thread', store: new Map() })
   await opened($)
   await settle(clock, () => calls.prompts.join('\n').includes('Jira comment by qa.one'), 20000)   // one message, or two if the reads end apart
   await clock.advance(5000)
   const all = calls.prompts.join('\n')
   expect(all.match(/thread T1/g)).toHaveLength(1)
-  expect(all.match(/Jira comment by qa.one: "QA passed on dev" \(comment 0,/g)).toHaveLength(1)
+  expect(all.match(/Jira comment by qa.one: "QA passed on dev" \(comment 1,/g)).toHaveLength(1)
 })
 
-test('a session named plan- or build- is told nothing', async ($, on) => {
-  const own = (name: string) => FIXTURE.with({ pulls: { '152': PULL } }, { '/fixture/sessions/101.json': JSON.stringify({ pid: 101, sessionId: 's-own', cwd: '/work/acme-invoices',
-    kind: 'interactive', entrypoint: 'cli', name, status: 'busy', statusUpdatedAt: 999000, messagingSocketPath: '/tmp/s/101.sock', startedAt: 200 }) })
-  const { calls, clock } = stubs(on, { fake: own('plan-ABC-100-invoices'), store: new Map() })
+test('a session named plan- or build- is told nothing', { timeoutMs: 20000 }, async ($, on) => {
+  const { calls, clock } = stubs(on, { scenario: 'a thread, session named plan-ABC-100-invoices', store: new Map() })
   await opened($)
   await settle(clock, () => calls.prompts.length > 0, 20000)
   await clock.advance(5000)
@@ -195,7 +192,7 @@ test('a session named plan- or build- is told nothing', async ($, on) => {
 })
 
 test('a session that was told once as ABC-100 hears the thread when it is not PR Watch\'s', async ($, on) => {
-  const { calls, clock } = stubs(on, { fake: FIXTURE.with({ pulls: { '152': PULL } }), store: new Map([['comments:s-own', SEEN_JIRA]]) })
+  const { calls, clock } = stubs(on, { scenario: 'a thread', store: new Map([['comments:s-own', SEEN_JIRA]]) })
   await opened($)
   await settle(clock, () => calls.prompts.length > 0, 20000)
   expect(calls.prompts).toEqual([TOLD_THREAD])

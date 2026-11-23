@@ -5,7 +5,7 @@ import { expect, test } from 'claude-code/testing'
 import { checkNews } from '../hooks/checknews.ts'
 import type { BoardData, PrCheck } from '../hooks/model.ts'
 import { prInfo } from '../hooks/reader/ci.ts'
-import { BOARD, FIXTURE, opened, settle, stubs, turns } from './kit.ts'
+import { BOARD, opened, settle, stubs, turns } from './kit.ts'
 import { board, FAKE, sub } from './readkit.ts'
 
 const HEAD = '1edced6' + 'a'.repeat(33)
@@ -161,9 +161,8 @@ test('reader: a PR of the story merged in the last 3 days carries its deploy run
 })
 
 // The whole path: GitHub's answer in a read, the timer, the session's prompt
-const SEEN = ['jira:ABC-102:0']                                                                   // the fixture's own Jira comment, told before
-const RED = FIXTURE.with({ reviews: { ...FIXTURE.f.reviews, '152': { head: HEAD } },
-  checks: { ...FIXTURE.f.checks, '152': [...FIXTURE.f.checks!['152']!, { name: 'test', bucket: 'fail', required: true, url: JOB }] } })
+const SEEN = ['jira:ABC-102:1']                                                                   // the fixture's own Jira comment, told before
+const RED = 'a required check red'                                                          // the world: its test check, required, on its head, failed
 const GREEN = `${PAGE} 1edced6 stale-main green`                                                 // the job the fixture's PR 152 has, required and green
 const TOLD = one(LEAD + `test on 1edced6: red (${JOB})`)
 
@@ -173,7 +172,7 @@ test('a required check that turns red reaches Claude as the plugin\'s message on
   const ui = await opened($)
   await clock.advance(2000)
   expect(calls.prompts).toEqual([])
-  world.fake = RED
+  world.scenario = RED
   await ui.press({ key: 'refresh' })
   await settle(clock, () => calls.prompts.length > 0)
   expect(calls.prompts).toEqual([TOLD])
@@ -184,7 +183,7 @@ test('a required check that turns red reaches Claude as the plugin\'s message on
 })
 
 test('a session started with the check already red and the store kept is told nothing', async ($, on) => {
-  const { calls, clock } = stubs(on, { fake: RED, store: new Map<string, unknown>([['comments:s-own', SEEN], ['ci:s-own', [GREEN, `${PAGE} 1edced6 test red`]]]) })
+  const { calls, clock } = stubs(on, { scenario: RED, store: new Map<string, unknown>([['comments:s-own', SEEN], ['ci:s-own', [GREEN, `${PAGE} 1edced6 test red`]]]) })
   await opened($)
   await clock.advance(5000)
   expect(calls.prompts).toEqual([])
@@ -192,7 +191,7 @@ test('a session started with the check already red and the store kept is told no
 
 test('with no store the first read tells the red check and learns the green ones', async ($, on) => {
   const store = new Map<string, unknown>([['comments:s-own', SEEN]])
-  const { calls, clock } = stubs(on, { fake: RED, store })
+  const { calls, clock } = stubs(on, { scenario: RED, store })
   await opened($)
   await settle(clock, () => calls.prompts.length > 0, 20000)
   await clock.advance(5000)
@@ -210,11 +209,10 @@ const inTurn = async ($: Parameters<typeof opened>[0], on: Parameters<typeof stu
   await turn.begin()
   return { ...s, turn, ui, store }
 }
-const MERGED_101 = { 'feature/ABC-101': { ...FIXTURE.f.prs!['feature/ABC-101']!, state: 'MERGED' } }
 
 test('news built in a turn waits for its end, and a turn with no tool call still gets it', async ($, on) => {
   const { calls, clock, world, turn, ui } = await inTurn($, on)
-  world.fake = RED
+  world.scenario = RED
   await ui.press({ key: 'refresh' })
   await clock.advance(3000)
   expect(calls.prompts).toEqual([])
@@ -227,7 +225,7 @@ test('news built in a turn waits for its end, and a turn with no tool call still
 
 test('two news of one turn come as one message', async ($, on) => {
   const { calls, clock, world, turn, ui } = await inTurn($, on)
-  world.fake = FIXTURE.with({ ...RED.f, prs: { ...FIXTURE.f.prs!, ...MERGED_101 } })
+  world.scenario = 'a required check red, a PR merged'
   await ui.press({ key: 'refresh' })
   await clock.advance(3000)
   await turn.end()
@@ -240,10 +238,10 @@ test('two news of one turn come as one message', async ($, on) => {
 
 test('a red then a green of one check on one head tells only the green', async ($, on) => {
   const { calls, clock, world, turn, ui } = await inTurn($, on)
-  world.fake = RED
+  world.scenario = RED
   await ui.press({ key: 'refresh' })
   await clock.advance(3000)
-  world.fake = FIXTURE.with({ ...RED.f, checks: { ...RED.f.checks, '152': [...FIXTURE.f.checks!['152']!, { name: 'test', bucket: 'pass', required: true, url: JOB }] } })
+  world.scenario = 'a required check green again'
   await ui.press({ key: 'refresh' })
   await clock.advance(3000)
   await turn.end()
@@ -255,10 +253,10 @@ test('a red then a green of one check on one head tells only the green', async (
 
 test('news about a replaced head is not told', async ($, on) => {
   const { calls, clock, world, turn, ui } = await inTurn($, on)
-  world.fake = RED
+  world.scenario = RED
   await ui.press({ key: 'refresh' })
   await clock.advance(3000)
-  world.fake = FIXTURE.with({ reviews: { ...FIXTURE.f.reviews, '152': { head: HEAD2 } }, checks: FIXTURE.f.checks })
+  world.scenario = 'a PR with a new head'
   await ui.press({ key: 'refresh' })
   await clock.advance(3000)
   await turn.end()
@@ -268,7 +266,7 @@ test('news about a replaced head is not told', async ($, on) => {
 
 test('news told through PostToolBatch is not told again at idle', async ($, on) => {
   const { calls, clock, world, turn, ui } = await inTurn($, on)
-  world.fake = RED
+  world.scenario = RED
   await ui.press({ key: 'refresh' })
   await clock.advance(3000)
   const got = await turn.batch()
@@ -280,7 +278,7 @@ test('news told through PostToolBatch is not told again at idle', async ($, on) 
 
 test('a subagent\'s step and turn end get no news', async ($, on) => {
   const { calls, clock, world, turn, ui } = await inTurn($, on)
-  world.fake = RED
+  world.scenario = RED
   await ui.press({ key: 'refresh' })
   await clock.advance(3000)
   expect((await turn.batch('a1')).additionalContext).toBeUndefined()
@@ -292,7 +290,7 @@ test('a subagent\'s step and turn end get no news', async ($, on) => {
 })
 
 test('a comment and a CI line built in one turn come as one message', async ($, on) => {
-  const { calls, clock } = stubs(on, { fake: RED, store: new Map<string, unknown>() })
+  const { calls, clock } = stubs(on, { scenario: RED, store: new Map<string, unknown>() })
   const turn = turns($, on)
   await opened($)
   await turn.begin()
@@ -311,7 +309,7 @@ test('a subagent turn that starts after the main turn ended does not hold the ne
   await turn.end()
   await turn.begin('sub1')                                       // a background subagent's turn: turn.start has no agentId
   await turn.end('a1', 'sub1')
-  world.fake = RED
+  world.scenario = RED
   await ui.press({ key: 'refresh' })
   await settle(clock, () => calls.prompts.length > 0)
   expect(calls.prompts.length).toBe(1)
@@ -323,7 +321,7 @@ test('news that comes while a background subagent still runs reaches the idle ma
   await turn.end()
   await turn.begin('sub1')                                       // the subagent's turn.start does not say it is a subagent's
   await turn.step('sub1', 'a1')                                  // its first step does
-  world.fake = RED
+  world.scenario = RED
   await ui.press({ key: 'refresh' })
   await settle(clock, () => calls.prompts.length > 0)
   expect(calls.prompts.length).toBe(1)

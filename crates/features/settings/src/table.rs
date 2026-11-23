@@ -62,6 +62,26 @@ pub struct Setting {
     pub parts: &'static [Part],
 }
 
+impl Setting {
+    /// Whether Search keeps this setting: every word typed is in its name, its help or the label of one of its parts.
+    pub fn matches(&self, find: &str) -> bool {
+        let hay = format!(
+            "{} {} {}",
+            self.name,
+            self.help,
+            self.parts
+                .iter()
+                .map(|p| p.label)
+                .collect::<Vec<_>>()
+                .join(" ")
+        )
+        .to_lowercase();
+        find.to_lowercase()
+            .split_whitespace()
+            .all(|word| hay.contains(word))
+    }
+}
+
 const fn part(label: &'static str, key: &'static str, kind: Kind) -> Part {
     Part {
         label,
@@ -347,7 +367,7 @@ pub static SETTINGS: &[Setting] = &[
     one!("Testing statuses", "tickets", true, "tickets.testing_statuses", Kind::Text, "A ticket of yours in a testing status stays on My tickets, whoever tests it. A status with \"test\" or \"QA\" in its name counts by itself. Name your team's others here, split by commas."),
     one!("Sessions at once", "tickets", true, "tickets.at_once", Kind::Number, "How many sessions on your tickets plan or build at the same time, 1 to 4."),
     counted!("Remind after", "tickets", true, "tickets.remind_hours", "(h)", "A state that waits for you, such as Plan ready or Asks you, notifies you once after this many hours, 1 to 168."),
-    one!("Start in my session", "tickets", true, "tools.mine", Kind::Tool("mine"), "Pick a skill of yours, such as ticket-workflow. A row's ⋯ menu on My tickets then opens your own session with it on that ticket, and PR Watch keeps off the ticket. A pick is kept at once, with no Save."),
+    one!("Start in my session", "tickets", true, "tools.mine", Kind::Tool("mine"), "Pick a skill of yours, such as ticket-workflow. A row's menu on My tickets then offers Start in my session, which opens your own session with it on that ticket, and PR Watch keeps off the ticket. A pick is kept at once, with no Save."),
     one!("Tickets folder", "tickets", true, "tickets_dir", Kind::Text, "Where Claude keeps its notes on each ticket and its review records."),
     // Repos & rules
     one!("Repos", "repos", false, "repos", Kind::Repos, "The repos whose PRs you watch: Auto review for each, and under its details a short name, a host, a local folder and the Auto-rebase check. Search yours to add one."),
@@ -431,12 +451,23 @@ pub fn slug(name: &str) -> String {
 
 impl Kind {
     /// Whether the window edits this kind one key at a time, saved at once (`Apply::set`). The rest are the page's tools:
-    /// repos, rules, lines, Jira statuses, its look and its buttons.
+    /// repos, rules, lines, its look and its buttons; a tool has a press of its own.
     pub fn is_plain(self) -> bool {
         matches!(
             self,
-            Kind::Switch | Kind::Text | Kind::Number | Kind::Time(_) | Kind::Clock | Kind::Pick(_)
+            Kind::Switch
+                | Kind::Text
+                | Kind::Number
+                | Kind::Time(_)
+                | Kind::Status(_)
+                | Kind::Clock
+                | Kind::Pick(_)
         )
+    }
+
+    /// Whether the window draws this kind: the plain ones and the tools, not the look (part 37) nor a button of the page.
+    pub fn in_window(self) -> bool {
+        !matches!(self, Kind::Look | Kind::Action(_))
     }
 }
 

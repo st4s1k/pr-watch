@@ -10,6 +10,8 @@ use crate::folds::Folds;
 use crate::jirasettings::{JiraSection, JiraState};
 use crate::keysettings::{KeysSection, KeysState};
 use crate::prw::Prw;
+use crate::tools::{ToolAsk, Tools};
+use crate::undodialog::UndoDialog;
 use eframe::egui::{self, CentralPanel, Frame, Panel, RichText, ScrollArea, TextEdit, Ui};
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
@@ -21,7 +23,7 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 /// How often the pane reads `/api/settings` while a GitHub device sign-in runs, in seconds.
 pub const SIGN_IN_EVERY: f64 = 1.0;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Section {
     #[default]
     Github,
@@ -34,14 +36,17 @@ pub enum Section {
     Reviews,
     MyPrs,
     Tickets,
+    ReposRules,
     Updates,
+    Claude,
+    Phone,
     Advanced,
     Appearance,
 }
 
 impl Section {
     /// In the order of the page's Settings, GitHub, Jira, Credentials and Keys among them
-    pub const ALL: [Section; 13] = [
+    pub const ALL: [Section; 16] = [
         Section::General,
         Section::Github,
         Section::Checking,
@@ -49,8 +54,11 @@ impl Section {
         Section::Reviews,
         Section::MyPrs,
         Section::Tickets,
+        Section::ReposRules,
         Section::Jira,
         Section::Updates,
+        Section::Claude,
+        Section::Phone,
         Section::Advanced,
         Section::Credentials,
         Section::Keys,
@@ -72,6 +80,9 @@ impl Section {
             Section::Updates => "Updates",
             Section::Advanced => "Advanced",
             Section::Appearance => "Appearance",
+            Section::ReposRules => "Repos & rules",
+            Section::Claude => "Claude Code",
+            Section::Phone => "Phone",
         }
     }
 
@@ -86,6 +97,9 @@ impl Section {
             Section::Tickets => Some("tickets"),
             Section::Updates => Some("updates"),
             Section::Advanced => Some("advanced"),
+            Section::ReposRules => Some("repos"),
+            Section::Claude => Some("claude"),
+            Section::Phone => Some("phone"),
             Section::Github
             | Section::Jira
             | Section::Credentials
@@ -122,8 +136,15 @@ impl Section {
                 "How Auto-merge merges your PRs. The switches for your PRs are in Automation."
             }
             Section::Tickets => {
-                "The testing statuses and how many sessions work at once. The ticket switches are in Automation."
+                "The Jira moves, testing statuses and how many sessions work at once. The ticket switches are in Automation."
             }
+            Section::ReposRules => {
+                "The repos you watch, the rules for how their PRs are reviewed, your groups, and the repos reviews read for decisions and contracts."
+            }
+            Section::Claude => {
+                "The skills Claude works with, what a session you open yourself gets, and your instructions for PR Watch's sessions on your tickets."
+            }
+            Section::Phone => "Your PRs and their buttons on your phone, on the same Wi-Fi.",
             Section::Updates => "How new releases of PR Watch come in.",
             Section::Advanced => {
                 "For a copy of PR Watch run from a git clone. Nobody needs it day to day."
@@ -132,7 +153,7 @@ impl Section {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum SettingsAsk {
     Read,
     Set {
@@ -154,6 +175,12 @@ pub enum SettingsAsk {
     KeepKeys(BTreeMap<String, String>),
     /// Keeps the look: the mode and the theme of each side
     KeepLook(Appearance),
+    /// A tool of a section asks (Repos & rules, Claude Code, the Jira statuses, the phone, Undo last save).
+    Tool(ToolAsk),
+    /// The section is on screen: its tools read what they show, once.
+    Show(Section),
+    /// The Search settings text changed: the fields read again with it.
+    Find(String),
 }
 
 #[derive(Default)]
@@ -168,6 +195,11 @@ pub struct SettingsState {
     pub keys: KeysState,
     pub appearance: AppearanceState,
     pub fields: FieldsState,
+    pub tools: Tools,
+    /// The Search settings text.
+    pub find: String,
+    /// The sections whose tools were asked to read.
+    ensured: BTreeSet<Section>,
     editing: BTreeSet<String>,
     focused: BTreeSet<String>,
     started: bool,
@@ -232,6 +264,12 @@ impl SettingsState {
             }
             SettingsAsk::KeepKeys(kept) => self.keys.keep(kept, prw),
             SettingsAsk::KeepLook(look) => self.appearance.keep(look, prw),
+            SettingsAsk::Tool(ask) => self.tools.send(ask, prw),
+            SettingsAsk::Show(section) => self.tools.ensure(section, prw),
+            SettingsAsk::Find(find) => {
+                self.find = find;
+                self.fields.read_found(self.find.clone(), prw);
+            }
         }
     }
 
@@ -338,6 +376,13 @@ impl SettingsState {
         self.keys.poll();
         self.appearance.poll();
         self.fields.poll(prw);
+        let polled = self.tools.poll(prw, now, self.section);
+        if polled.fields {
+            self.fields.read(prw);
+        }
+        if polled.undone {
+            reread = true;
+        }
 
         if reread {
             self.fields.read(prw);
@@ -389,6 +434,7 @@ impl SettingsState {
             || self.keys.is_busy()
             || self.appearance.is_busy()
             || self.fields.is_busy()
+            || self.tools.has_pending()
     }
 
     pub fn sign_in_running(&self) -> bool {
@@ -573,6 +619,9 @@ impl Settings<'_> {
         let index_max = theme::INDEX_MAX.min(avail * theme::INDEX_MAX_SHARE);
         let index_min = theme::INDEX_MIN.min(index_max);
         let index_default = theme::INDEX_WIDTH.clamp(index_min, index_max);
+        if let Some(mark) = UndoDialog::show(ui.ctx(), &mut self.state.tools.undo) {
+            asks.push(SettingsAsk::Tool(ToolAsk::UndoNow(mark)));
+        }
         let index_frame = Frame::new().fill(t.side).inner_margin(theme::KIT_MARGIN);
         Panel::left("settings_index")
             .resizable(true)
@@ -588,6 +637,16 @@ impl Settings<'_> {
         asks
     }
 
+    /// How many settings of the section Search keeps, while a search is on and the section is one `prw` lists (GitHub, Jira,
+    /// Credentials and Keys have a screen of their own and no count).
+    fn hits(&self, section: Section) -> Option<usize> {
+        let key = section
+            .table_key()
+            .filter(|_| !self.state.find.trim().is_empty())?;
+        let fields = self.state.fields.answer.as_ref()?;
+        Some(fields.section(key).len())
+    }
+
     fn index(&mut self, ui: &mut Ui) {
         ScrollArea::vertical()
             .id_salt("settings_index_scroll")
@@ -595,8 +654,17 @@ impl Settings<'_> {
             .show(ui, |ui| {
                 for section in Section::ALL {
                     let active = self.state.section == section;
-                    if ui.selectable_label(active, section.label()).clicked()
-                        && self.state.section != section
+                    let hits = self.hits(section);
+                    let name = match hits {
+                        Some(hits) => format!("{} · {hits}", section.label()),
+                        None => section.label().to_string(),
+                    };
+                    let name = if hits == Some(0) {
+                        RichText::new(name).color(theme::tokens(ui.ctx()).dim)
+                    } else {
+                        RichText::new(name)
+                    };
+                    if ui.selectable_label(active, name).clicked() && self.state.section != section
                     {
                         if let Some(id) = ui.ctx().memory(|m| m.focused()) {
                             ui.ctx().memory_mut(|m| m.surrender_focus(id));
@@ -614,6 +682,10 @@ impl Settings<'_> {
             .id_salt("settings_page_scroll")
             .auto_shrink([false, false])
             .show(ui, |ui| {
+                if self.state.ensured.insert(self.state.section) {
+                    asks.push(SettingsAsk::Show(self.state.section));
+                }
+                self.find_field(ui, asks);
                 ui.label(
                     RichText::new(self.state.section.label())
                         .font(theme::semibold(theme::TITLE))
@@ -682,7 +754,34 @@ impl Settings<'_> {
                     }
                     .ui(ui, asks),
                 }
+                ui.add_space(theme::KIT_SECTION_GAP);
+                if ui
+                    .button("Undo last save")
+                    .on_hover_text(
+                        "Lists what the last save changed, then asks before putting it back",
+                    )
+                    .clicked()
+                {
+                    asks.push(SettingsAsk::Tool(ToolAsk::Undo));
+                }
             });
+    }
+
+    /// Search settings: the settings of every section that have the words, in a field over the page. The index counts them.
+    fn find_field(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
+        let mut find = self.state.find.clone();
+        let res = ui.add(
+            TextEdit::singleline(&mut find)
+                .hint_text("Search settings")
+                .desired_width(theme::KIT_PREVIEW_MIN),
+        );
+        res.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::accesskit::Role::SearchInput, true, "Search settings")
+        });
+        if res.changed() {
+            asks.push(SettingsAsk::Find(find));
+        }
+        ui.add_space(theme::SECTION_GAP);
     }
 
     fn github(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {

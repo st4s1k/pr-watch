@@ -21,7 +21,7 @@ use prw_window::logs::{LogsAnswer, LogsAsk};
 use prw_window::merged::{MergedAnswer, MergedPr, MergedPress};
 use prw_window::myprs::MyPrs;
 use prw_window::panel::{PanelAnswer, PanelPress};
-use prw_window::prw::{CardAction, Prw, TicketPress};
+use prw_window::prw::{CardAction, Prw, TicketPress, Told};
 use prw_window::query::Query;
 use prw_window::queue::QueueAnswer;
 use prw_window::recent::{RecentAnswer, RecentAsk};
@@ -228,6 +228,17 @@ impl Served {
         let parsed = serde_json::from_str::<serde_json::Value>(body).ok()?;
         (status == 200 && parsed["ok"] == true)
             .then(|| parsed["message"].as_str().unwrap_or_default().to_string())
+    }
+
+    /// The answer of a tool: its JSON, done when it was a 200 that does not say `ok: false`; a body that is no JSON says why.
+    fn told(status: u16, raw: &str) -> Told {
+        match serde_json::from_str::<serde_json::Value>(raw) {
+            Ok(body) => Told {
+                ok: status == 200 && body["ok"] != json!(false),
+                body,
+            },
+            Err(_) => Told::failed(Self::why(status, raw)),
+        }
     }
 
     /// The changed keys in a `GET /api/keys` answer; none when it does not read.
@@ -440,6 +451,16 @@ impl Prw for Served {
         self.read("/api/settings/fields".into(), "Settings", Fields::parse)
     }
 
+    /// Reads `GET /api/settings/fields?find=`: the settings a Search keeps.
+    fn fields_found(&self, find: String) -> Receiver<Result<Fields, String>> {
+        let path = if find.trim().is_empty() {
+            "/api/settings/fields".to_string()
+        } else {
+            format!("/api/settings/fields?find={}", Query::encoded(find.trim()))
+        };
+        self.read(path, "Settings", Fields::parse)
+    }
+
     /// Posts `POST /api/settings/set`: saves `key` = `value` (empty clears it to its default).
     fn set_setting(&self, key: String, value: String) -> Receiver<Result<String, String>> {
         self.post("/api/settings/set", json!({"key": key, "value": value}))
@@ -618,6 +639,26 @@ impl Prw for Served {
     /// name).
     fn reveal(&self, reveal: Reveal) -> Receiver<Result<String, String>> {
         self.post("/api/action", reveal.body())
+    }
+
+    /// A GET of a Settings tool on a thread of its own.
+    fn tool_read(&self, path: String) -> Receiver<Told> {
+        self.on_thread(
+            move |state_dir| match prw_serve::Serve::of(state_dir).get(&path) {
+                Ok((status, raw)) => Self::told(status, &raw),
+                Err(failure) => Told::failed(failure.line),
+            },
+        )
+    }
+
+    /// A POST to a Settings tool on a thread of its own.
+    fn tool_post(&self, path: String, body: serde_json::Value) -> Receiver<Told> {
+        self.on_thread(move |state_dir| {
+            match prw_serve::Serve::of(state_dir).post(&path, &body.to_string()) {
+                Ok((status, raw)) => Self::told(status, &raw),
+                Err(failure) => Told::failed(failure.line),
+            }
+        })
     }
 }
 

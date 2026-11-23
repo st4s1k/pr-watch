@@ -2,6 +2,7 @@
 //! its one-line gist, and the other sections that apply throughout. It reads your installed copy, else the release's, and
 //! writes nothing.
 use prw_core::statedir::StateDir;
+use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -30,6 +31,33 @@ pub struct Sections {
 }
 
 impl Sections {
+    /// The panel "How it works" draws: `{name, about, steps: [{label, gist, text}], throughout, edited}`, the about line
+    /// counting the steps and the rules that apply throughout and saying where the text came from.
+    pub fn view(&self, name: &str) -> Value {
+        let plural = |n: usize, word: &str| format!("{n} {word}{}", if n == 1 { "" } else { "s" });
+        let (steps, rules) = (self.steps.len(), self.throughout.len());
+        let about = if steps == 0 {
+            format!("{} that apply throughout", plural(rules, "rule"))
+        } else {
+            format!(
+                "{} and {} that apply throughout",
+                plural(steps, "step"),
+                plural(rules, "rule")
+            )
+        };
+        let section = |one: &Part| {
+            let title = one.title.replace('`', "");
+            let label = one.n.map_or(title.clone(), |n| format!("{n} {title}"));
+            json!({"label": label, "gist": one.gist.replace('`', ""), "text": one.text})
+        };
+        json!({
+            "name": name, "about": format!("{about} · from {}", self.from),
+            "steps": self.steps.iter().map(section).collect::<Vec<_>>(),
+            "throughout": self.throughout.iter().map(section).collect::<Vec<_>>(),
+            "edited": self.edited,
+        })
+    }
+
     /// The text without its front matter, its first HTML comment and its first H1.
     fn body_of(text: &str) -> String {
         let mut body = text;
@@ -208,3 +236,7 @@ impl<'a> HowTo<'a> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/howto.rs"]
+mod tests;

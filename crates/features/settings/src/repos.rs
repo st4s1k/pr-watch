@@ -24,9 +24,10 @@ fn text(value: &Value) -> String {
 impl Row {
     /// The short name the repo has when none is given: the last part of `owner/name`.
     pub fn short(&self) -> String {
-        match self.name.as_str() {
-            "" => self.repo.rsplit('/').next().unwrap_or("").to_string(),
-            name => name.to_string(),
+        if self.name.is_empty() {
+            self.repo.rsplit('/').next().unwrap_or("").to_string()
+        } else {
+            self.name.clone()
         }
     }
 

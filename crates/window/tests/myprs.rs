@@ -11,6 +11,7 @@ use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
 use prw_window::detail::Detail;
+use prw_window::folds::Folds;
 use prw_window::list::List;
 use prw_window::myprs::{
     Card, CardColour, CardFold, CardMark, CardReview, CardStep, Cover, FoldLine, FoldOwner,
@@ -47,6 +48,8 @@ fn fresh(name: &str) -> PathBuf {
 }
 
 type RecordedActions = Arc<Mutex<Vec<CardAction>>>;
+/// The reads a fake `prw` has still to answer, in turn
+type Answers = Arc<Mutex<VecDeque<Result<MyPrs, String>>>>;
 
 struct FakePrw {
     checks: Arc<AtomicUsize>,
@@ -54,7 +57,7 @@ struct FakePrw {
     actions: RecordedActions,
     /// The ids of the sessions whose screens were asked for. A screen is answered at once, and it has ended.
     screens: Arc<Mutex<Vec<String>>>,
-    replies: Arc<Mutex<VecDeque<Result<MyPrs, String>>>>,
+    replies: Answers,
     fallback: Arc<Mutex<Result<MyPrs, String>>>,
 }
 
@@ -246,19 +249,7 @@ impl Prw for FakePrw {
                 | CardAction::Busy { .. }
                 | CardAction::HeldMine { .. }
                 | CardAction::Session { .. }
-                | CardAction::Band { .. }
                 | CardAction::Ticket { .. } => {}
-                CardAction::Fold { key, part, open } => {
-                    let card = world.band.cards.iter_mut().find(|c| c.key == *key);
-                    if let Some(shown) = card.and_then(|card| card.open_mut(part)) {
-                        *shown = *open;
-                    }
-                }
-                CardAction::Group { group, open } => {
-                    if let Some(shown) = world.band.group_mut(group) {
-                        shown.open = *open;
-                    }
-                }
             }
         }
         self.actions.lock().unwrap().push(action);
@@ -1030,7 +1021,6 @@ fn opened_card() -> Card {
         auto_fix: false,
         auto_push: false,
         ticket: Some("API-12".into()),
-        plan_open: true,
         steps: vec![
             CardStep {
                 name: "Review".into(),
@@ -1060,7 +1050,6 @@ fn opened_card() -> Card {
                 left: Some(1),
                 checks: false,
             },
-            open: true,
             rows: vec![
                 pressable_row("local", "Fixes not pushed", "pr-push", "Push"),
                 pressable_row(
@@ -1075,7 +1064,6 @@ fn opened_card() -> Card {
                     mark: RowMark::Crit,
                     title: "Retry cap is never enforced".into(),
                     body: true,
-                    open: false,
                     part: "row f1".into(),
                     owner: FoldOwner {
                         kind: "you".into(),
@@ -1098,7 +1086,6 @@ fn opened_card() -> Card {
         review: Some(CardReview {
             running: false,
             count: "AC 1 of 2 met".into(),
-            open: false,
             summary: "Retry backoff looks clean except the upper bound.".into(),
             criteria: None,
             ..Default::default()
@@ -1747,108 +1734,6 @@ fn failed_switch_action_reverts_when_server_is_unreachable() {
 const REVIEW_SUMMARY: &str = "Retry backoff looks clean except the upper bound.";
 
 #[test]
-fn a_pressed_fold_goes_to_prw_and_is_drawn_as_prw_keeps_it() {
-    let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(world_with(opened_card())));
-    let kept = prw.fallback.clone();
-    let mut harness = harness("fold-kept.json", prw);
-    harness.get_by_label("Retry upload on timeout").click();
-    harness.run_steps(3);
-
-    harness
-        .get_by_role_and_label(egui::Role::Button, "Review")
-        .click();
-    harness.run_steps(3);
-    assert_eq!(
-        *actions.lock().unwrap(),
-        [CardAction::Fold {
-            key: "api#221".into(),
-            part: "review".into(),
-            open: true
-        }],
-        "the press is sent to prw once"
-    );
-    assert!(harness.query_by_label(REVIEW_SUMMARY).is_some());
-
-    // The web card closes it: the window follows what prw says at its next read, never a fold of its own.
-    kept.lock().unwrap().as_mut().unwrap().band.cards[0]
-        .review
-        .as_mut()
-        .unwrap()
-        .open = false;
-    harness.get_by_label("Refresh My PRs").click();
-    harness.run_steps(4);
-    assert!(
-        harness.query_by_label(REVIEW_SUMMARY).is_none(),
-        "the Review fold is closed as prw kept it"
-    );
-}
-
-#[test]
-fn the_fold_header_and_a_row_send_the_part_prw_keeps_them_by() {
-    let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(world_with(opened_card())));
-    let mut harness = harness("fold-parts.json", prw);
-    harness.get_by_label("Retry upload on timeout").click();
-    harness.run_steps(3);
-
-    harness
-        .get_by_role_and_label(egui::Role::Button, "Not ready")
-        .click();
-    harness.run_steps(3);
-    harness
-        .get_by_role_and_label(egui::Role::Button, "Not ready")
-        .click();
-    harness.run_steps(3);
-    harness.get_by_label("Retry cap is never enforced").click();
-    harness.run_steps(3);
-    harness
-        .get_by_role_and_label(egui::Role::Button, "Plan")
-        .click();
-    harness.run_steps(3);
-
-    let fold = |part: &str, open: bool| CardAction::Fold {
-        key: "api#221".into(),
-        part: part.into(),
-        open,
-    };
-    assert_eq!(
-        *actions.lock().unwrap(),
-        [
-            fold("ready", false),
-            fold("ready", true),
-            fold("row f1", true),
-            fold("plan", false)
-        ]
-    );
-}
-
-#[test]
-fn a_fold_prw_refuses_goes_back() {
-    let prw = FailingActionPrw {
-        initial: Arc::new(Mutex::new(Some(world_with(opened_card())))),
-    };
-    let layout = fresh("fold-refused.json");
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
-        .build_eframe(|_cc| App::new(layout, Box::new(prw)));
-    harness.run_steps(3);
-    harness.get_by_label("Retry upload on timeout").click();
-    harness.run_steps(3);
-
-    harness
-        .get_by_role_and_label(egui::Role::Button, "Review")
-        .click();
-    harness.run_steps(4);
-
-    let card = &harness.state().state.my_prs.as_ref().unwrap().band.cards[0];
-    assert!(
-        !card.review.as_ref().unwrap().open,
-        "the failed press went back"
-    );
-    assert!(harness.query_by_label(REVIEW_SUMMARY).is_none());
-}
-
-#[test]
 fn ready_fold_still_renders_heads_and_optional_checks() {
     let mut card = opened_card();
     card.fold = Some(CardFold {
@@ -1857,13 +1742,11 @@ fn ready_fold_still_renders_heads_and_optional_checks() {
             left: Some(0),
             checks: false,
         },
-        open: false,
         rows: vec![],
         green: String::new(),
         heads: vec!["Base branch moved recently".into()],
         soft: Some(SoftFold {
             summary: "1 optional check failed".into(),
-            open: true,
             rows: vec![FoldRow {
                 id: "check:lint".into(),
                 kind: "check".into(),
@@ -1877,6 +1760,7 @@ fn ready_fold_still_renders_heads_and_optional_checks() {
 
     let mut state = State::new();
     state.selected = Some(card.key.clone());
+    state.folds.keep(&Folds::part(&card.key, "soft"), true);
     state.my_prs = Some(world_with(card));
     let mut harness = Harness::builder()
         .with_size(egui::vec2(720.0, 400.0))
@@ -1920,15 +1804,14 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
             left: Some(5),
             checks: true,
         },
-        open: true,
         rows: vec![
             FoldRow {
+                call: true,
                 id: "check:unit".into(),
                 kind: "check".into(),
                 mark: RowMark::Crit,
                 title: "unit failed".into(),
                 body: true,
-                open: true,
                 part: "row check:unit".into(),
                 opens: serde_json::json!({
                     "kind": "check",
@@ -1943,12 +1826,12 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
                 ..Default::default()
             },
             FoldRow {
+                call: true,
                 id: "conflict".into(),
                 kind: "conflict".into(),
                 mark: RowMark::Crit,
                 title: "Conflicts with main".into(),
                 body: true,
-                open: true,
                 part: "row conflict".into(),
                 opens: serde_json::json!({
                     "kind": "conflict",
@@ -1960,12 +1843,12 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
                 ..Default::default()
             },
             FoldRow {
+                call: true,
                 id: "behind".into(),
                 kind: "behind".into(),
                 mark: RowMark::Act,
                 title: "Behind main".into(),
                 body: true,
-                open: true,
                 part: "row behind".into(),
                 opens: serde_json::json!({
                     "kind": "behind",
@@ -1977,12 +1860,12 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
                 ..Default::default()
             },
             FoldRow {
+                call: true,
                 id: "wait".into(),
                 kind: "wait".into(),
                 mark: RowMark::Act,
                 title: "Waiting on Lena".into(),
                 body: true,
-                open: true,
                 part: "row wait".into(),
                 opens: serde_json::json!({
                     "kind": "wait",
@@ -1992,12 +1875,12 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
                 ..Default::default()
             },
             FoldRow {
+                call: true,
                 id: "h1".into(),
                 kind: "change".into(),
                 mark: RowMark::Act,
                 title: "Handed change".into(),
                 body: true,
-                open: true,
                 part: "row h1".into(),
                 opens: serde_json::json!({
                     "kind": "change",
@@ -2052,7 +1935,6 @@ fn card_with_rows(rows: Vec<FoldRow>) -> Card {
             left: Some(1),
             checks: false,
         },
-        open: true,
         rows,
         green: String::new(),
         heads: vec![],
@@ -2151,15 +2033,15 @@ fn text_part(words: &str) -> serde_json::Value {
     serde_json::json!({"kind": "text", "pieces": [text_piece(words)]})
 }
 
-/// A row open on `opens`.
+/// A row open on `opens`: one that waits for your call starts open.
 fn open_row(kind: &str, opens: serde_json::Value) -> FoldRow {
     FoldRow {
         id: format!("{kind}-1"),
         kind: kind.into(),
         mark: RowMark::Act,
         title: format!("A {kind} row"),
+        call: true,
         body: true,
-        open: true,
         part: format!("row {kind}-1"),
         opens,
         ..Default::default()
@@ -2259,67 +2141,6 @@ fn an_opened_finding_draws_its_replies() {
     assert!(
         harness.query_by_label("Fixed in the next push").is_some(),
         "the finding's replies are drawn under it"
-    );
-}
-
-/// A settled finding whose replies sit behind a fold `prw` keeps as `replies f1`.
-fn settled_with_replies(open: bool) -> FoldRow {
-    open_row(
-        "settledfinding",
-        serde_json::json!({
-            "kind": "settledfinding",
-            "problem": "The upload loop retries forever on 504.",
-            "how": "Fixed in abc1234",
-            "place": {"text": "src/upload.rs:42", "url": ""},
-            "replies": {
-                "summary": "1 reply", "key": "api#221 f1", "part": "replies f1", "open": open,
-                "thread": {
-                    "older": [], "earlier": "",
-                    "newest": [reply("lena", "11:20", serde_json::json!([text_part("Thanks, merged it")]))],
-                    "wait": null,
-                },
-            },
-        }),
-    )
-}
-
-#[test]
-fn a_settled_findings_replies_open_as_prw_keeps_the_fold() {
-    let (prw, _, _, actions) = FakePrw::recording(
-        vec![],
-        Ok(world_with(card_with_rows(vec![settled_with_replies(
-            false,
-        )]))),
-    );
-    let mut harness = harness("settled-replies-shut.json", prw);
-    harness.get_by_label("Retry upload on timeout").click();
-    harness.run_steps(3);
-    assert!(harness.query_by_label("Thanks, merged it").is_none());
-
-    harness
-        .get_by_role_and_label(egui::Role::Link, "1 reply")
-        .click();
-    harness.run_steps(3);
-    assert_eq!(
-        *actions.lock().unwrap(),
-        [CardAction::Fold {
-            key: "api#221".into(),
-            part: "replies f1".into(),
-            open: true,
-        }],
-        "the press goes to prw by the part prw keeps it under"
-    );
-
-    let (prw, _, _) = FakePrw::with(
-        vec![],
-        Ok(world_with(card_with_rows(vec![settled_with_replies(true)]))),
-    );
-    let mut harness = self::harness("settled-replies-open.json", prw);
-    harness.get_by_label("Retry upload on timeout").click();
-    harness.run_steps(3);
-    assert!(
-        harness.query_by_label("Thanks, merged it").is_some(),
-        "a fold prw keeps open shows its replies"
     );
 }
 
@@ -2520,73 +2341,6 @@ const STORY_ROWS: [&str; 3] = [
 ];
 
 #[test]
-fn pressing_a_group_title_line_sends_its_fold_once_and_hides_its_rows() {
-    let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(grouped()));
-    let mut harness = harness("group-press.json", prw);
-    for row in STORY_ROWS {
-        assert!(
-            harness.query_by_label(row).is_some(),
-            "{row} is under its open story"
-        );
-    }
-
-    harness
-        .get_by_role_and_label(egui::Role::Button, "[API-5] Void a market")
-        .click();
-    harness.run_steps(3);
-
-    assert_eq!(
-        *actions.lock().unwrap(),
-        [CardAction::Group {
-            group: "API-5".into(),
-            open: false
-        }],
-        "the press is sent to prw once"
-    );
-    for row in STORY_ROWS {
-        assert!(
-            harness.query_by_label(row).is_none(),
-            "{row} is hidden by the closed fold"
-        );
-    }
-}
-
-#[test]
-fn a_closed_group_opens_as_prw_kept_it_at_the_next_read() {
-    let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(grouped()));
-    let kept = prw.fallback.clone();
-    let mut harness = harness("group-kept.json", prw);
-    assert!(harness
-        .query_by_label("[API-7] Retry failed uploads")
-        .is_some());
-    assert!(
-        harness.query_by_label("Retry failed uploads").is_none(),
-        "API-7 was kept closed: its rows are hidden"
-    );
-
-    // The web page opens it: the window follows what prw says at its next read, never a fold of its own.
-    kept.lock()
-        .unwrap()
-        .as_mut()
-        .unwrap()
-        .band
-        .group_mut("API-7")
-        .unwrap()
-        .open = true;
-    harness.get_by_label("Refresh My PRs").click();
-    harness.run_steps(4);
-
-    assert!(harness.query_by_label("Retry failed uploads").is_some());
-    assert!(harness
-        .query_by_label("Retry button on the upload page")
-        .is_some());
-    assert!(
-        actions.lock().unwrap().is_empty(),
-        "the window sent nothing"
-    );
-}
-
-#[test]
 fn a_group_reads_who_acts_first_and_whether_that_is_you() {
     let band = grouped().band;
     let story = &band.groups[0];
@@ -2650,24 +2404,306 @@ fn an_answer_without_groups_draws_its_cards_plain() {
     assert!(harness.query_by_label("No ticket").is_none());
 }
 
-#[test]
-fn a_group_fold_prw_refuses_goes_back() {
-    let prw = FailingActionPrw {
-        initial: Arc::new(Mutex::new(Some(grouped()))),
-    };
-    let layout = fresh("group-refused.json");
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
-        .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+/// A card as `prw serve` still sends it, every fold part with `open` as given: what a read answers. The window never reads
+/// it as kept state, so an answer read before a press carries whatever `open` it had.
+fn card_world(open: bool) -> MyPrs {
+    let reply_line = reply(
+        "lena",
+        "11:20",
+        serde_json::json!([text_part("Thanks, merged it")]),
+    );
+    let json = serde_json::json!({"band": {"count": 1, "cards": [{
+        "key": "api#221", "repo": "api", "number": 221, "title": "Retry upload on timeout",
+        "fold": {
+            "line": {"state": "not", "left": 2}, "open": open,
+            "rows": [
+                {"id": "f1", "kind": "finding", "title": "Retry cap is never enforced", "body": true,
+                 "open": open, "part": "row f1",
+                 "opens": {"kind": "finding", "problem": "The upload loop retries forever on 504."}},
+                {"id": "g1", "kind": "settledfinding", "title": "Backoff is settled", "body": true,
+                 "open": true, "call": true, "part": "row g1",
+                 "opens": {"kind": "settledfinding", "problem": "Backoff was unbounded.",
+                     "replies": {"summary": "1 reply", "part": "replies g1", "open": open,
+                         "thread": {"older": [], "earlier": "", "newest": [reply_line], "wait": null}}}},
+            ],
+            "soft": {"summary": "1 optional check failed", "open": open, "rows": [
+                {"id": "check:lint", "kind": "check", "title": "lint is red", "part": "row check:lint"},
+            ]},
+        },
+        "review": {"count": "AC 1 of 2 met", "open": open, "summary": REVIEW_SUMMARY},
+        "plan": [{"text": "Retry is capped", "pieces": [text_piece("Retry is capped")], "status": "done"}],
+        "plan_open": open,
+    }]}});
+    MyPrs::parse(&json.to_string()).expect("valid card world")
+}
+
+/// A part of the opened card: its control, a probe that is on screen only while it is open, and how it starts
+struct Part {
+    role: egui::Role,
+    button: &'static str,
+    probe: &'static str,
+    starts_open: bool,
+}
+
+const PARTS: [Part; 6] = [
+    Part {
+        role: egui::Role::Button,
+        button: "Not ready",
+        probe: "Retry cap is never enforced",
+        starts_open: true,
+    },
+    Part {
+        role: egui::Role::Button,
+        button: "1 optional check failed",
+        probe: "lint is red",
+        starts_open: false,
+    },
+    Part {
+        role: egui::Role::Button,
+        button: "Retry cap is never enforced",
+        probe: "The upload loop retries forever on 504.",
+        starts_open: false,
+    },
+    Part {
+        role: egui::Role::Button,
+        button: "Review",
+        probe: REVIEW_SUMMARY,
+        starts_open: false,
+    },
+    Part {
+        role: egui::Role::Button,
+        button: "Plan",
+        probe: "Retry is capped",
+        starts_open: true,
+    },
+    Part {
+        role: egui::Role::Link,
+        button: "1 reply",
+        probe: "Thanks, merged it",
+        starts_open: false,
+    },
+];
+
+/// The window on the card world with its card opened, the queue of answers a test can add to, and the presses sent
+fn on_the_card(name: &str) -> (Harness<'static, App>, Answers, RecordedActions) {
+    let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(card_world(false)));
+    let answers = prw.replies.clone();
+    let mut harness = harness(name, prw);
+    harness.get_by_label("Retry upload on timeout").click();
     harness.run_steps(3);
+    (harness, answers, actions)
+}
+
+#[test]
+fn an_older_read_never_changes_a_card_fold() {
+    for part in &PARTS {
+        let (mut harness, answers, actions) = on_the_card("older-card-fold.json");
+        let shown = |harness: &Harness<'static, App>| harness.query_by_label(part.probe).is_some();
+        assert_eq!(
+            shown(&harness),
+            part.starts_open,
+            "{} starts by its rule",
+            part.button
+        );
+
+        harness
+            .get_by_role_and_label(part.role, part.button)
+            .click();
+        harness.run_steps(3);
+        let pressed = !part.starts_open;
+        assert_eq!(shown(&harness), pressed, "{} after the press", part.button);
+
+        // an answer read before the press arrives, its folds all the other way round
+        answers.lock().unwrap().push_back(Ok(card_world(!pressed)));
+        harness.get_by_label("Refresh My PRs").click();
+        harness.run_steps(4);
+        assert_eq!(
+            shown(&harness),
+            pressed,
+            "{} stays as pressed after an older read",
+            part.button
+        );
+        assert!(
+            actions.lock().unwrap().is_empty(),
+            "{} sent nothing to prw",
+            part.button
+        );
+    }
+}
+
+#[test]
+fn a_press_on_one_card_part_changes_no_other_part() {
+    let (mut harness, _, _) = on_the_card("one-card-part.json");
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Review")
+        .click();
+    harness.run_steps(3);
+    for part in PARTS.iter().filter(|part| part.probe != REVIEW_SUMMARY) {
+        assert_eq!(
+            harness.query_by_label(part.probe).is_some(),
+            part.starts_open,
+            "{} is as it started",
+            part.button
+        );
+    }
+}
+
+/// A fold is open or closed for the card it is on: another card's same part starts by its own rule
+#[test]
+fn a_press_on_a_part_of_one_card_leaves_the_same_part_of_another_closed() {
+    let mut other = card_world(false).band.cards.remove(0);
+    other.key = "api#222".into();
+    other.title = "Drop the old client".into();
+    let mut world = card_world(false);
+    world.band.cards.push(other);
+    world.band.count = 2;
+    let (prw, _, _, _) = FakePrw::recording(vec![], Ok(world));
+    let mut harness = harness("two-cards.json", prw);
+    harness.get_by_label("Retry upload on timeout").click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Review")
+        .click();
+    harness.run_steps(3);
+    assert!(harness.query_by_label(REVIEW_SUMMARY).is_some());
+
+    harness.get_by_label("Drop the old client").click();
+    harness.run_steps(3);
+    assert!(
+        harness.query_by_label(REVIEW_SUMMARY).is_none(),
+        "the other card's Review fold is still closed"
+    );
+}
+
+#[test]
+fn a_group_press_sends_nothing_to_prw_and_an_older_read_never_reopens_it() {
+    let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(grouped()));
+    let answers = prw.replies.clone();
+    let mut harness = harness("group-older.json", prw);
+    for row in STORY_ROWS {
+        assert!(
+            harness.query_by_label(row).is_some(),
+            "{row} is under its open story"
+        );
+    }
 
     harness
         .get_by_role_and_label(egui::Role::Button, "[API-5] Void a market")
         .click();
-    harness.run_steps(4);
+    harness.run_steps(3);
+    for row in STORY_ROWS {
+        assert!(
+            harness.query_by_label(row).is_none(),
+            "{row} is hidden by the closed fold"
+        );
+    }
 
-    let band = &harness.state().state.my_prs.as_ref().unwrap().band;
-    assert!(band.groups[0].open, "the failed press went back");
-    assert!(harness.query_by_label("Settle the bets ledger").is_some());
+    // an answer read before the press: the story's fold open, as `prw` sent it then
+    answers.lock().unwrap().push_back(Ok(grouped()));
+    harness.get_by_label("Refresh My PRs").click();
+    harness.run_steps(4);
+    for row in STORY_ROWS {
+        assert!(
+            harness.query_by_label(row).is_none(),
+            "{row} stays hidden after an older read"
+        );
+    }
+    assert!(
+        actions.lock().unwrap().is_empty(),
+        "a group press is sent nowhere"
+    );
+}
+
+#[test]
+fn a_press_on_one_group_changes_no_other_group() {
+    let (prw, _, _, _) = FakePrw::recording(vec![], Ok(grouped()));
+    let mut harness = harness("group-other.json", prw);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "[API-5] Void a market")
+        .click();
+    harness.run_steps(3);
+    assert!(
+        harness
+            .query_by_role_and_label(egui::Role::Button, "No ticket")
+            .is_some()
+            && harness.query_by_label("Bump the retry crate").is_some(),
+        "No ticket stays open"
+    );
+}
+
+#[test]
+fn a_group_never_pressed_starts_open() {
+    let (prw, _, _, _) = FakePrw::recording(vec![], Ok(grouped()));
+    let harness = harness("group-start.json", prw);
+    assert!(
+        harness.query_by_label("Retry failed uploads").is_some(),
+        "API-7 starts open, as the window's rule says"
+    );
+    assert!(harness
+        .query_by_label("Retry button on the upload page")
+        .is_some());
+}
+
+#[test]
+fn a_card_part_never_pressed_starts_by_its_rule() {
+    let (harness, _, _) = on_the_card("card-starts.json");
+    assert!(
+        harness
+            .query_by_label("Retry cap is never enforced")
+            .is_some(),
+        "Not ready starts open"
+    );
+    assert!(
+        harness.query_by_label("lint is red").is_none(),
+        "the optional checks start closed"
+    );
+    assert!(
+        harness
+            .query_by_label("The upload loop retries forever on 504.")
+            .is_none(),
+        "a row that waits for no call starts closed"
+    );
+    assert!(
+        harness.query_by_label("Backoff was unbounded.").is_some(),
+        "a row that waits for your call starts open"
+    );
+    assert!(
+        harness.query_by_label(REVIEW_SUMMARY).is_none(),
+        "Review starts closed"
+    );
+    assert!(
+        harness.query_by_label("Retry is capped").is_some(),
+        "Plan starts open"
+    );
+}
+
+#[test]
+fn a_pressed_group_is_as_left_after_a_restart() {
+    let layout = fresh("group-restart.json");
+    let start = |layout: PathBuf| {
+        let (prw, _, _, _) = FakePrw::recording(vec![], Ok(grouped()));
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(1600.0, 900.0))
+            .with_context_setup(Window::setup)
+            .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+        harness.run_steps(3);
+        harness
+    };
+    let mut harness = start(layout.clone());
+    harness
+        .get_by_role_and_label(egui::Role::Button, "[API-5] Void a market")
+        .click();
+    harness.run_steps(3);
+    assert!(harness.query_by_label("Settle the bets ledger").is_none());
+    drop(harness);
+
+    let harness = start(layout);
+    assert!(
+        harness.query_by_label("Settle the bets ledger").is_none(),
+        "the story is as left"
+    );
+    assert!(
+        harness.query_by_label("Retry failed uploads").is_some(),
+        "a group never pressed starts open"
+    );
 }

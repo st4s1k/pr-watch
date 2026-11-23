@@ -246,11 +246,12 @@ fn a_refresh_while_a_read_runs_reads_once_that_one_is_in() {
     assert_eq!(reads(&seen), 2, "and no more");
 }
 
-/// Whether the band `name` draws open in the answer the state holds.
+/// Whether the band `name` draws open in the answer the state holds, with no press kept: it starts open, or a link opened
+/// it.
 fn band_open(state: &ReviewsState, name: &str) -> bool {
     let answer = state.answer.as_ref().expect("an answer is in");
     let band = answer.band.bands.iter().find(|b| b.name == name).unwrap();
-    state.band_is_open(band)
+    !band.folded || state.take_shown_band(name)
 }
 
 #[test]
@@ -367,9 +368,73 @@ fn a_failed_read_keeps_the_rows_and_says_why() {
 }
 
 #[test]
-fn a_band_press_goes_out_once_and_flips_at_once() {
+fn a_band_press_stays_when_an_older_read_lands() {
+    let (prw, seen) = Watching::new();
+    let mut harness = reviews_window("reviews-press-late.json", prw.holding_presses());
+    let quiet = reviews_world().band.bands[4].rows[0].label();
+
+    // a read is on its way: it left before the press
+    seen.lock().unwrap().holding_reviews = true;
+    harness.get_by_label("Refresh PR reviews").click();
+    harness.run_steps(4);
+    harness.get_by_label("Quiet").click();
+    harness.run_steps(4);
+    assert!(harness.query_by_label(&quiet).is_some(), "open at once");
+
+    // it lands with Quiet folded, as `prw` starts it
+    let late = seen.lock().unwrap().held_reviews.remove(0);
+    late.send(Ok(reviews_world())).unwrap();
+    harness.run_steps(4);
+    assert!(
+        harness.query_by_label(&quiet).is_some(),
+        "the older answer does not fold it again"
+    );
+}
+
+#[test]
+fn a_band_press_sends_nothing_to_prw() {
     let (prw, seen) = Watching::new();
     let mut harness = reviews_window("reviews-press.json", prw.holding_presses());
+    let reads_before = reads(&seen);
+    harness.get_by_label("Quiet").click();
+    harness.run_steps(4);
+    harness.get_by_label("Your turn").click();
+    harness.run_steps(4);
+    assert!(presses(&seen).is_empty(), "no call for a band");
+    assert_eq!(reads(&seen), reads_before, "and no read after it");
+}
+
+#[test]
+fn a_press_on_one_band_changes_no_other_band() {
+    let (prw, _seen) = Watching::new();
+    let mut harness = reviews_window("reviews-bands.json", prw.holding_presses());
+    let quiet = reviews_world().band.bands[4].rows[0].label();
+    let me = reviews_world().band.bands[0].rows[0].label();
+    assert!(harness.query_by_label(&me).is_some());
+    harness.get_by_label("Quiet").click();
+    harness.run_steps(4);
+    assert!(harness.query_by_label(&quiet).is_some());
+    assert!(
+        harness.query_by_label(&me).is_some(),
+        "Your turn is as it was"
+    );
+
+    harness.get_by_label("Your turn").click();
+    harness.run_steps(4);
+    assert!(
+        harness.query_by_label(&me).is_none(),
+        "Your turn is folded now"
+    );
+    assert!(
+        harness.query_by_label(&quiet).is_some(),
+        "Quiet is as it was"
+    );
+}
+
+#[test]
+fn a_band_starts_as_prw_folds_it_and_a_press_wins() {
+    let (prw, _seen) = Watching::new();
+    let mut harness = reviews_window("reviews-band-start.json", prw.holding_presses());
     let quiet = reviews_world().band.bands[4].rows[0].label();
     assert!(
         harness.query_by_label(&quiet).is_none(),
@@ -378,92 +443,12 @@ fn a_band_press_goes_out_once_and_flips_at_once() {
 
     harness.get_by_label("Quiet").click();
     harness.run_steps(4);
-    assert_eq!(
-        presses(&seen),
-        [CardAction::Band {
-            band: "done".into(),
-            open: true
-        }],
-        "the band and the state the press gives it, once"
-    );
-    assert!(
-        harness.query_by_label(&quiet).is_some(),
-        "its rows show before prw answers"
-    );
-
-    harness.get_by_label("Your turn").click();
-    harness.run_steps(4);
-    assert_eq!(
-        presses(&seen).len(),
-        2,
-        "a press on another band is its own"
-    );
-    let me = reviews_world().band.bands[0].rows[0].label();
-    assert!(
-        harness.query_by_label(&me).is_none(),
-        "Your turn is folded now"
-    );
-}
-
-#[test]
-fn a_refused_band_press_goes_back() {
-    let (prw, seen) = Watching::new();
-    let mut harness = reviews_window("reviews-refused.json", prw.holding_presses());
-    let quiet = reviews_world().band.bands[4].rows[0].label();
-    harness.get_by_label("Quiet").click();
-    harness.run_steps(4);
-    assert!(harness.query_by_label(&quiet).is_some());
-
-    let refuse = seen.lock().unwrap().held.remove(0);
-    refuse.send(Err("prw serve is gone".into())).unwrap();
-    harness.run_steps(4);
-    assert!(
-        harness.query_by_label(&quiet).is_none(),
-        "the fold is as it was: prw kept nothing"
-    );
-}
-
-#[test]
-fn a_read_that_lands_after_a_band_press_does_not_undo_it() {
-    let (prw, seen) = Watching::new();
-    let mut harness = reviews_window("reviews-press-late.json", prw.holding_presses());
-    let quiet = reviews_world().band.bands[4].rows[0].label();
-    let mut kept_open = reviews_world();
-    kept_open.band.bands[4].folded = false;
-
-    // a read is on its way (it left before the press, so it has not seen the press kept) ...
-    seen.lock().unwrap().holding_reviews = true;
+    // `prw` still says Quiet starts folded: a start, which the press wins over
     harness.get_by_label("Refresh PR reviews").click();
     harness.run_steps(4);
-    let reads_before = reads(&seen);
-    harness.get_by_label("Quiet").click();
-    harness.run_steps(4);
-    assert!(harness.query_by_label(&quiet).is_some(), "open at once");
-
-    // ... and lands with Quiet still folded: it takes the rows away
-    let late = seen.lock().unwrap().held_reviews.remove(0);
-    late.send(Ok(reviews_world())).unwrap();
-    harness.run_steps(4);
-    assert!(
-        harness.query_by_label(&quiet).is_none(),
-        "the stale answer folds it again, until the fresh one"
-    );
-
-    // `prw` keeps the fold and answers the press: the window reads PR reviews again, and that answer stands
-    let kept = seen.lock().unwrap().held.remove(0);
-    kept.send(Ok("Done".into())).unwrap();
-    harness.run_steps(4);
-    assert_eq!(
-        reads(&seen),
-        reads_before + 1,
-        "one read once the press is kept"
-    );
-    let fresh = seen.lock().unwrap().held_reviews.remove(0);
-    fresh.send(Ok(kept_open)).unwrap();
-    harness.run_steps(4);
     assert!(
         harness.query_by_label(&quiet).is_some(),
-        "what `prw` kept is what shows"
+        "the press wins over the start"
     );
 }
 

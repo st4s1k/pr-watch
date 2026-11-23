@@ -1,5 +1,5 @@
 // What the window asks of `prw`: the one door to it. The window works nothing out itself; a call here reads a pane's
-// JSON from `prw serve` or presses a button of the page (Check now, card switches, the presses a row offers, a fold).
+// JSON from `prw serve` or presses a button of the page (Check now, card switches, the presses a row offers).
 use crate::accounts::{Access, Accounts};
 use crate::activity::{ActivityAnswer, ActivityAsk};
 use crate::addrepo::SeenRepo;
@@ -16,8 +16,8 @@ use crate::welcome::Welcome;
 use std::collections::BTreeMap;
 use std::sync::mpsc::Receiver;
 
-/// A press on My PRs (a switch of an opened card's bar, a press a row offers, or a fold of a card or a group), on PR reviews
-/// (a band's fold), on My tickets or on a Sessions row, posted to `prw serve`.
+/// A press on My PRs (a switch of an opened card's bar or a press a row offers), on PR reviews, on My tickets or on a
+/// Sessions row, posted to `prw serve`. A fold is no press: the window keeps what is open.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CardAction {
     AutoFix {
@@ -46,19 +46,6 @@ pub enum CardAction {
         repo: String,
         number: u32,
     },
-    /// A press on a fold of the card (`part` is the name `prw` keeps it under), which `prw` keeps open or closed for the
-    /// window and the web card alike. `open` is the state the press gives it.
-    Fold {
-        key: String,
-        part: String,
-        open: bool,
-    },
-    /// A press on a group's title line (a story, a ticket with several PRs, "No ticket"): `prw` keeps it open or closed
-    /// for the window. `group` is the group's key, `open` the state the press gives it.
-    Group { group: String, open: bool },
-    /// A press on a PR reviews band's heading: `prw` keeps it open or closed for the window. `band` is its name, `open` the
-    /// state the press gives it.
-    Band { band: String, open: bool },
     /// Approve (or Approve again) on a PR reviews card: your approval of the PR `repo` #`number` at `head`, the one `prw`
     /// named.
     Approve {

@@ -1,7 +1,8 @@
 // The My tickets pane: the state that reads `/api/tickets` (the kept list, Jira once, then Jira each minute, and the
-// refresh icon's read now) and keeps which folds and stories you opened, and the pane that draws the groups over it.
+// refresh icon's read now), and the pane that draws the groups over it. What you opened is the window's `Folds`.
 // The window sorts and counts nothing: the groups, their order and their counts are what `prw` gave.
 use crate::ask::Ask;
+use crate::folds::Folds;
 use crate::prw::{CardAction, Prw, TicketPress};
 use crate::rowactions::{Does, RowAction, RowActions};
 use crate::sessions::Watch;
@@ -17,7 +18,7 @@ use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets::{self, FoldNote};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 /// How often the pane reads Jira through `prw`, in seconds. `prw` itself reads Jira at most once a minute.
@@ -28,16 +29,12 @@ const DID_NOT_ANSWER: &str = "Jira did not answer";
 
 type Reading = (TicketsRead, Receiver<Result<Tickets, String>>);
 
-/// What the window keeps of My tickets: the last answer and why a read failed, the one read in flight, and what you
-/// opened. Nothing here is saved.
+/// What the window keeps of My tickets: the last answer and why a read failed, and the one read in flight. What you
+/// opened is the window's `Folds`.
 #[derive(Default)]
 pub struct TicketsState {
     pub answer: Option<Tickets>,
     pub failed: Option<String>,
-    /// The stories shown with their subtasks, by key.
-    pub opened: HashSet<String>,
-    /// The folds you pressed, by group id: each is the other way round from how `prw` gave it. A new answer keeps them.
-    pub flipped: HashSet<String>,
     /// The row last clicked, or shown from the search popup, by key.
     pub picked: Option<String>,
     /// Egui time of the last answer, or of the last read that failed.
@@ -145,7 +142,7 @@ impl TicketsState {
 
     /// Opens what hides the row to show, once an answer lists it. True in the frame it did: the one to scroll to the row
     /// in. Picking another row meanwhile drops it.
-    fn reveal(&mut self) -> bool {
+    fn reveal(&mut self, folds: &mut Folds) -> bool {
         let (Some(answer), Some(key)) = (&self.answer, self.to_show.clone()) else {
             return false;
         };
@@ -158,23 +155,23 @@ impl TicketsState {
         };
         self.to_show = None;
         if let Some(story) = place.story {
-            self.opened.insert(story.to_string());
+            folds.keep(&Folds::ticket(story), true);
         }
         let hidden = answer
             .groups
             .iter()
             .find(|group| group.id == place.group && group.fold)
-            .filter(|group| !shows(group, &self.flipped));
+            .filter(|group| !shows(group, folds));
         if let Some(group) = hidden {
-            self.flipped.insert(group.id.clone());
+            folds.keep(&Folds::status(&group.id), true);
         }
         true
     }
 }
 
-/// Whether a fold shows its rows: as `prw` gave it, unless you pressed it.
-fn shows(group: &TicketGroup, flipped: &HashSet<String>) -> bool {
-    group.open != flipped.contains(&group.id)
+/// Whether a fold shows its rows: as you pressed it, else as `prw` starts it.
+fn shows(group: &TicketGroup, folds: &Folds) -> bool {
+    folds.open(&Folds::status(&group.id), group.open)
 }
 
 /// The My tickets pane, over its state. Stop on a started ticket puts its question into `asking`, and Start its own into
@@ -182,6 +179,7 @@ fn shows(group: &TicketGroup, flipped: &HashSet<String>) -> bool {
 /// to `prw`. Open terminal puts the session to show into `watch`, which the window gives to the Sessions pane.
 pub struct MyTickets<'a> {
     pub state: &'a mut TicketsState,
+    pub folds: &'a mut Folds,
     pub asking: &'a mut Option<Ask>,
     pub starting: &'a mut Option<StartAsk>,
     pub pressed: &'a mut Option<CardAction>,
@@ -194,15 +192,10 @@ impl MyTickets<'_> {
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;
         let refresh = self.header(ui);
         self.says(ui);
-        let scroll = self.state.reveal();
-        let TicketsState {
-            answer,
-            opened,
-            flipped,
-            picked,
-            ..
-        } = &mut *self.state;
-        let (asking, starting, pressed, watch) = (
+        let scroll = self.state.reveal(self.folds);
+        let TicketsState { answer, picked, .. } = &mut *self.state;
+        let (folds, asking, starting, pressed, watch) = (
+            &mut *self.folds,
             &mut *self.asking,
             &mut *self.starting,
             &mut *self.pressed,
@@ -217,8 +210,7 @@ impl MyTickets<'_> {
                     return;
                 };
                 let mut opening = Opening {
-                    opened,
-                    flipped,
+                    folds,
                     picked,
                     versions: &answer.versions,
                     asking,
@@ -324,12 +316,11 @@ impl MyTickets<'_> {
     }
 }
 
-/// What drawing the groups changes: the folds and stories you open, the row you pick, the questions Stop and Start ask, the
+/// What drawing the groups changes: the folds and stories you open (`folds`), the row you pick, the questions Stop and Start ask, the
 /// press a button gives and the session Open terminal shows. `start_full` is the choice Start's dialog opens on. Its `scroll`
 /// is the frame to scroll to the picked row in.
 struct Opening<'a> {
-    opened: &'a mut HashSet<String>,
-    flipped: &'a mut HashSet<String>,
+    folds: &'a mut Folds,
     picked: &'a mut Option<String>,
     /// The version of each ticket's kept step, by key: what a press sends.
     versions: &'a BTreeMap<String, String>,
@@ -346,12 +337,12 @@ impl Opening<'_> {
     /// One group: a heading, or a fold, then its rows (a fold's only while it is open).
     fn group(&mut self, ui: &mut Ui, group: &TicketGroup) {
         if group.fold {
-            let mut open = shows(group, self.flipped);
-            let was = open;
+            let was = shows(group, self.folds);
+            let mut open = was;
             let note = FoldNote::default();
             widgets::fold_header(ui, &group.title, &group.note, note, None, &mut open);
-            if open != was && !self.flipped.remove(&group.id) {
-                self.flipped.insert(group.id.clone());
+            if open != was {
+                self.folds.keep(&Folds::status(&group.id), open);
             }
             if !open {
                 return;
@@ -368,13 +359,11 @@ impl Opening<'_> {
     /// buttons), then a story's subtasks, each a row of its own. A row that no longer opens (its session was stopped)
     /// holds nothing open: its plan stays in the answer, but the ticket is not started and has no caret to close it by.
     fn tree(&mut self, ui: &mut Ui, row: &TicketRow, indent: bool) {
-        if !row.opens() {
-            self.opened.remove(&row.key);
-        }
+        let key = Folds::ticket(&row.key);
         let version = row.version_in(self.versions);
         let actions = RowActions::of(row, version);
         self.row(ui, row, indent, &actions);
-        if !self.opened.contains(&row.key) {
+        if !(row.opens() && self.folds.open(&key, false)) {
             return;
         }
         if row.has_card() {
@@ -463,7 +452,7 @@ impl Opening<'_> {
         let picked = self.picked.as_deref() == Some(row.key.as_str());
         let look = RowLook {
             indent,
-            open: self.opened.contains(&row.key),
+            open: row.opens() && self.folds.open(&Folds::ticket(&row.key), false),
             picked,
             stale: self.stale,
         };
@@ -476,8 +465,10 @@ impl Opening<'_> {
         }
         if painted.response.clicked() {
             *self.picked = Some(row.key.clone());
-            if row.opens() && !self.opened.remove(&row.key) {
-                self.opened.insert(row.key.clone());
+            if row.opens() {
+                let key = Folds::ticket(&row.key);
+                let open = self.folds.open(&key, false);
+                self.folds.keep(&key, !open);
             }
         }
     }

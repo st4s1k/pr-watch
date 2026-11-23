@@ -11,6 +11,7 @@ use egui_kittest::{
 };
 use prw_ui::theme;
 use prw_window::app::App;
+use prw_window::folds::Folds;
 use prw_window::prw::{CardAction, TicketPress};
 use prw_window::rowactions::{Does, RowAction, RowActions, Weight};
 use prw_window::sessions::Watch;
@@ -375,7 +376,7 @@ fn resume_give_back_move_and_not_now_send_their_press_once() {
             "{words}: once"
         );
         assert!(
-            harness.state().state.tickets.opened.is_empty(),
+            !harness.state().state.folds.open(&Folds::ticket(key), false),
             "{words}: the press is not a click on the row"
         );
         assert!(

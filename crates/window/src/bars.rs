@@ -54,7 +54,8 @@ impl Bars<'_> {
         });
     }
 
-    /// View: Reset layout, and a row to bring back each pane that was closed (Welcome has its own place in Help)
+    /// View: Reset layout, and a row to bring back each pane that was closed (Welcome has its own place in Help, My
+    /// tickets only shows while Jira is signed in)
     fn view_menu(&mut self, ui: &mut Ui) {
         ui.menu_button("View", |ui| {
             if ui.button("Reset layout").clicked() {
@@ -62,7 +63,8 @@ impl Bars<'_> {
                 ui.close();
             }
             ui.separator();
-            for pane in Pane::ALL.into_iter().filter(|pane| *pane != Pane::Welcome) {
+            let jira = self.app.state.jira_signed_in;
+            for pane in Pane::ALL.into_iter().filter(|pane| pane.in_view_menu(jira)) {
                 let shown = self.app.tree.tiles.find_pane(&pane).is_some();
                 if ui
                     .add_enabled(!shown, egui::Button::new(format!("Show {}", pane.title())))

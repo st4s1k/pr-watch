@@ -303,8 +303,14 @@ or run `prw window` in a terminal. The dashboard stays as it is beside it, until
   Jira is signed in). **Cmd+Shift+P** (**Ctrl+Shift+P** on Windows and Linux) or a double tap of **Shift** opens it on
   everything, **Cmd+Shift+F** on PRs and tickets only, and **Cmd+F** on what the pane you used last holds (PRs in My PRs,
   settings in Settings, else everything). Up and Down move the pick, and Enter or a click runs the action, opens the
-  Settings section, shows the PR in the Detail pane, or opens the ticket in Jira. Escape closes it. The three keys can be
-  changed in **Settings › Keys**.
+  Settings section, shows the PR in the Detail pane, or shows the ticket's row in **My tickets**. Escape closes it. The
+  three keys can be changed in **Settings › Keys**.
+- **View › Show My tickets** opens the **My tickets** pane, beside My PRs. It is listed only while Jira is signed in, and
+  the pane closes when Jira is signed out. It shows your tickets sprint by sprint, as the dashboard does. A sprint has a
+  heading, then a fold for each status. Future sprints and Backlog are folds too. Press a fold to open or close it; a new
+  list keeps what you pressed. A row has the ticket's key (a link to Jira), its title, status, points and priority, and who
+  it waits for now. A click on a story shows its subtasks. **Refresh My tickets**, the round arrow in the header, reads Jira
+  now. The header says when the list was read, and in amber when Jira did not answer.
 - **Ctrl+Tab** shows the next tab of the group whose tab or pane you clicked last, and wraps round. **Cmd+1** to **Cmd+9** (**Ctrl+1** to **Ctrl+9**) show the pane in that place.
 
 The panes show sample data for now, and the top bar says so. Each screen draws real data when it moves.

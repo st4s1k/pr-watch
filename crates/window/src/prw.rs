@@ -3,7 +3,7 @@
 use crate::accounts::{Access, Accounts};
 use crate::addrepo::SeenRepo;
 use crate::myprs::MyPrs;
-use crate::search::TicketLine;
+use crate::tickets::{Tickets, TicketsRead};
 use crate::welcome::Welcome;
 use std::collections::BTreeMap;
 use std::sync::mpsc::Receiver;
@@ -104,7 +104,7 @@ pub trait Prw {
     /// why the read failed.
     fn welcome(&self) -> Receiver<Result<Welcome, String>>;
 
-    /// Reads `GET /api/tickets` from `prw serve`: your tickets and their subtasks, each once (none while Jira is signed
-    /// out), or why the read failed.
-    fn tickets(&self) -> Receiver<Result<Vec<TicketLine>, String>>;
+    /// Reads your tickets from `prw serve`: the kept list, or Jira first (`read` says which), as the groups `prw` works
+    /// out (none while Jira is signed out), or why the read failed.
+    fn tickets(&self, read: TicketsRead) -> Receiver<Result<Tickets, String>>;
 }

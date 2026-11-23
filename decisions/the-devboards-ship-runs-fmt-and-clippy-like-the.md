@@ -1,0 +1,19 @@
+---
+name: the-devboards-ship-runs-fmt-and-clippy-like-the
+date: 2026-11-23
+section: how-we-build
+state: in force
+---
+
+# The devboard's ship runs fmt and clippy like the app's
+
+A commit that changes a Rust or Cargo file of the devboard (`dev/board-window/`) ships only when fmt and clippy pass there.
+The same holds for the ticket board's crate (`dev/ticketboard/crates/ticketboard/`). The commands are `cargo fmt --check` and
+`cargo clippy --all-targets -- -D warnings`, as for `crates/`. Both crates sit outside the workspace. So the ship's cargo step ran
+neither. The default rustfmt and clippy rules apply, with no config file for the devboard.
+Follows "PR Watch's backend is rebuilt in Rust beside the old app and switched in one go", whose Then of 2026-10-29 says a Rust item ships when cargo
+fmt, clippy and its tests pass on this Mac.
+Why: the maintainer, 2026-11-23, answered "Yes (Recommended)" to "[slop-video-1] Should the devboard's ship run fmt and clippy
+the way the app's ship does, with a cleanup part first if there's a big backlog?" (`dev/topics/slop-video.md`, "## Dig", option
+D). The devboard is 65,110 source lines, 31 % of the Rust. Measured the same day: `cargo fmt --check` there shows 11,106 hunks
+in 647 of 684 files, and clippy shows 77 warnings. So the item has a cleanup part first, and the check turns on after it.

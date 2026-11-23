@@ -40,7 +40,7 @@ Source: https://github.com/EnchStyle/ui-ux-audit-skill/blob/main/ui-ux-audit/ref
 
 ## Words that promise too much
 
-List every sentence on screen along the path: state sentences, labels, buttons, tooltips, empty texts, tour stops.
+List every sentence on screen along the path: state sentences, labels, buttons, tooltips, empty texts.
 For each, find the code that makes it true. When the code does not do what the words say, it is a bug, always in
 scope, even when the check was about something else.
 

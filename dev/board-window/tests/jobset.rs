@@ -159,27 +159,25 @@ fn the_jobs_card_draws_a_paused_job_and_the_antigravity_pickers() {
 }
 
 /// The Jobs card with its Settings part open, over made-up job rows, and its picture when BOARD_PICTURES names a folder
-fn jobs_card(when: Value) -> Harness<'static, Board> {
+fn jobs_card(sessions: Value) -> Harness<'static, Board> {
     let rec = Recorder::new();
     let t = Tools::new("jobset-when");
-    t.file("state/sessions.json", &when.to_string());
+    t.file("state/sessions.json", &sessions.to_string());
     let set = settings::read(&mut Kept::default(), &t.path().join("state"), &t.path().join("sessions"), &t.path().join("home"));
     drawn(&set, &rec)
 }
 
 #[test]
-fn the_jobs_settings_have_a_when_field_for_the_systems_timer_only() {
-    let mut h = jobs_card(json!({"systems": {"when": "0 6 * * *"}, "tests": {"when": ""}}));
+fn the_jobs_settings_have_no_when_field() {
+    let mut h = jobs_card(json!({}));
     let frame = common::card(&h, "JOBS").frame;
     let inputs: Vec<_> = h.query_all(egui_kittest::kittest::By::new().role(eframe::egui::accesskit::Role::TextInput)).filter(|n| frame.contains(n.rect().center())).collect();
-    assert_eq!(inputs.len(), 1, "the systems timer: the only field");
-    for name in ["Timer", "When"] {
-        assert!(h.query_all_by_label(name).any(|n| frame.contains(n.rect().center())), "no {name} head");
-    }
+    assert_eq!(inputs.len(), 0, "no field to type a time in");
+    assert_eq!(h.query_all_by_label("Timer").filter(|n| frame.contains(n.rect().center())).count(), 0, "no Timer head");
     for name in ["Release cut", "Full suite"] {
         assert!(h.query_all_by_label(name).count() >= 1, "{name}: a row in the Jobs table");
     }
-    assert!(h.query_all_by_label("Windows and Linux check").count() >= 2, "Windows and Linux check: a row in the table and one in the timers' table");
+    assert_eq!(h.query_all_by_label("Windows and Linux check").count(), 1, "Windows and Linux check: a row in the Jobs table only");
     assert_eq!(h.query_all_by_label("on trouble").count(), 2, "the doctors and the triage have no time"); // their When cell
     assert_eq!(h.query_all_by_label("on news").count(), 1, "the Groom has no time: its When cell");
     assert_eq!(h.query_all_by_label("once a day").count(), 1, "the Refactor finder has no time: its When cell");

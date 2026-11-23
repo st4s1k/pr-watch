@@ -1,8 +1,7 @@
 // The eight timed and background jobs in the Jobs table's order: the five Claude jobs (Groom, Docs sweep, Doctors, Errors
 // triage, Refactor finder), then the release cut, the tests job and the Windows and Linux check (the maintainer, 2026-11-07: "a job needs
 // to have info about when it runs"). Each row's state, whether it runs now (its tmux session or a runner session with its
-// label), its last run, its next run (the time of its When line, then its rule as text: jobclock.rs; the doctors' and the
-// triage's rule alone), its hover, and why its clock could not be read.
+// label), its last run, its next run (its rule as text, no clock time: jobclock.rs), its hover, and why its clock could not be read.
 use super::doctors::{LANES, MOST};
 use super::holds::{iso, At, Holds};
 use super::jobclock::JobClock;
@@ -126,10 +125,8 @@ fn started(kept: &mut Kept, tools: &Path, file: &str) -> Option<Timestamp> {
 }
 
 /// A timer's row (the release cut, the Windows and Linux check): its last start from the file the
-/// watchdog or the tests job keeps, its next run from its When line, running while its session runs
+/// watchdog or the tests job keeps, its next run its rule alone, running while its session runs
 fn timer(kept: &mut Kept, tools: &Path, now: &Zoned, panes: &[(String, String)], key: &str, name: &str) -> Job {
-    let text = kept.read(&tools.join("state/sessions.json")).unwrap_or_default();
-    let line = JobClock::line_in(&text, key);
     let (last, running) = match key {
         "release" => (started(kept, tools, ".watchdog-cut"), panes.iter().any(|(s, _)| s == CUT)),
         "systems" => (started(kept, tools, ".watchdog-systems"), panes.iter().any(|(s, _)| s == SYSTEMS)),
@@ -139,14 +136,7 @@ fn timer(kept: &mut Kept, tools: &Path, now: &Zoned, panes: &[(String, String)],
             (last, job.is_some_and(|j| j["state"] == "running")) // its tmux session never ends: the suite running is the state
         }
     };
-    let next = if JobClock::default_line(key).is_empty() {
-        JobClock::event(key).to_string() // no time of its own: its own rule starts it
-    } else {
-        match JobClock::next_words(&line, last, now).as_str() {
-            "Off" => "Off".to_string(),
-            when => format!("{when} · {}", JobClock::event(key)),
-        }
-    };
+    let next = JobClock::event(key).to_string(); // its own rule starts it
     let last = last.map_or("not yet".to_string(), |t| JobClock::seen(t.as_second(), now));
     Job { state: if running { "Running".into() } else { "Idle".into() }, running, last, next, ..idle(key, name, "", String::new()) }
 }

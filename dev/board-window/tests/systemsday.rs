@@ -1,4 +1,4 @@
-// The three systems' daily run (src/cmds/systemsday.rs) on a made-up world: a head that changed no Rust file starts no run, each
+// The three systems' run (src/cmds/systemsday.rs) on a made-up world: a head that changed no Rust file starts no run, each
 // answer of the three systems is said (the board reads the "fails on" line, src/reader/systems.rs), the head is kept only after
 // the run, and the switch queues one Bugs item for each red system. Then the real world on a real git, in a made-up clone with a
 // bare origin: nothing of this Mac's is read or written, and no test pushes to the copy or runs gh. A job's item goes in through
@@ -171,9 +171,9 @@ fn the_switch_on_queues_one_bugs_item_for_each_red_system() {
     let (name, title, text) = fix_item("windows", HEAD, LOG, "2026-10-30 04:12");
     assert_eq!((name.as_str(), title.as_str()), ("systems-windows-a1b2c3d", "windows fails on a1b2c3d."));
     assert_eq!(on.added[0].1, text);
-    assert!(text.starts_with("**windows fails on a1b2c3d.** *(S · bug)* Found by the daily run of the three systems on main's head a1b2c3d (2026-10-30 04:12): "), "{text}");
+    assert!(text.starts_with("**windows fails on a1b2c3d.** *(S · bug)* Found by the check of the three systems on main's head a1b2c3d (2026-10-30 04:12): "), "{text}");
     assert!(text.contains("dev/sessions/systems-a1b2c3d.log") && !text.contains("/t/"), "{text}"); // the clone's own path, not this Mac's
-    assert!(text.contains("core adapter") && text.ends_with("The next daily run checks windows again.\n"), "{text}");
+    assert!(text.contains("core adapter") && text.ends_with("The next check runs after the next release and checks windows again.\n"), "{text}");
     assert!(on.said.contains(&format!("  windows: {TOOK}")) && on.said.contains(&format!("  linux: {TOOK}")), "{:?}", on.said);
 
     let mut refused = made(["failure", "success", "success"]);

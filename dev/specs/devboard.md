@@ -245,8 +245,8 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   Then it has Session, State, Last run, Next run, Run now and Share of use as a percent
   (`reader/shares.rs`). A paused job's State reads "Paused by you · <time>" in amber, and its Next run reads "on Resume".
   The Pause ends no session. The next start waits.
-  Next run says the next time of the job's When line, then the line in words, then the job's rule as text. An empty line reads "Off". Groom has no When line: its Next run is its rule alone, "after an add · DECISIONS news · weekly". Release cut has no When line. Its Next run is its rule alone. The Refactor finder has no When line. Its Next run is a day after its last start, then its rule. Its hover names the last weekly model read.
-  The Docs sweep has no When line. Its Next run is its rule alone, "in each release, before the tag". The Settings part has a When column with a cron line for no job. Groom reads "on news" and the Docs sweep "in each release". A Timer table keeps the Windows and Linux check.
+  Next run is each job's rule alone, in words, with no clock time. Groom reads "after an add · DECISIONS news · weekly" and Release cut "on a feature, or a fix 24 h old". The Windows and Linux check reads "after each release that changed crates/ · blocks nothing". The Refactor finder's Next run is a day after its last start, then its rule. Its hover names the last weekly model read.
+  The Docs sweep reads "in each release, before the tag". No When column carries a cron line, and there is no Timer table. The Settings part has a When label for each Claude job. Groom reads "on news" and the Docs sweep "in each release".
   Run now is the flat Restart icon on
   every row (`groom-check start` and `docsweep start`). Where it cannot act it is greyed. Its hover says why. A
   session runs, or the job starts on its own cause. The doctors, the triage and the finder do (the finder once a day, when the Refactor lane holds under 3 items). Under the table is the card's own

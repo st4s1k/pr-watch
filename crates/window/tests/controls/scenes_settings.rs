@@ -1,0 +1,104 @@
+// The scenes of Settings, the sidebar's Repos view and Add repo: a switch or a field saves its key at once, and the sign-in, the
+// access check and the Jira login send what the page's buttons sent.
+use crate::scene::{Scene, Target};
+use crate::worlds::Worlds;
+use eframe::egui::Role;
+use prw_window::pane::Pane;
+
+pub struct SettingsScenes;
+
+impl SettingsScenes {
+    /// A switch of the section `section`, pressed by its label.
+    fn switch(key: &'static str, section: &'static str, saves: &'static str) -> Scene {
+        Scene::of(key, Pane::Settings, Worlds::prs)
+            .after(&[Target::label(section)])
+            .sends(saves)
+    }
+
+    pub fn all() -> Vec<Scene> {
+        vec![
+            Self::switch(
+                "Settings › Private review",
+                "Automation",
+                "POST /api/settings/set auto_review.mine.on",
+            ),
+            Self::switch(
+                "Settings › Auto-fix",
+                "Automation",
+                "POST /api/settings/set auto_fix.on",
+            ),
+            Self::switch(
+                "Settings › Auto-push",
+                "Automation",
+                "POST /api/settings/set auto_push.on",
+            ),
+            Self::switch(
+                "Settings › Auto-rebase",
+                "Automation",
+                "POST /api/settings/set auto_rebase.on",
+            ),
+            Self::switch(
+                "Settings › Auto-merge",
+                "Automation",
+                "POST /api/settings/set auto_merge.on",
+            ),
+            Self::switch(
+                "Settings › Notifications",
+                "Checking",
+                "POST /api/settings/set notifications.on",
+            )
+            .pressing(Target::last("Notifications")),
+            Self::switch(
+                "Settings › Working hours",
+                "Checking",
+                "POST /api/settings/set working_hours.on",
+            ),
+            Self::switch(
+                "Settings › Show What's new",
+                "Updates",
+                "POST /api/settings/set update_show_whats_new",
+            )
+            .after(&[Target::label("Updates"), Target::last("Advanced")]),
+            Self::switch(
+                "Settings › Automatic review",
+                "Automation",
+                "POST /api/settings/set auto_review.on",
+            ),
+            Scene::of("Settings › Checking", Pane::Settings, Worlds::prs).shows("Check PRs every"),
+            Scene::of(
+                "Settings › Sign in",
+                Pane::Settings,
+                Worlds::github_signed_out,
+            )
+            .sends("POST /api/settings/github/sign-in"),
+            Scene::of(
+                "Settings › Check GitHub access",
+                Pane::Settings,
+                Worlds::prs,
+            )
+            .sends("POST /api/settings/github/access"),
+            Scene::of("Settings › Test", Pane::Settings, Worlds::prs)
+                .after(&[Target::label("Jira")])
+                .typing("Site", "https://acme.atlassian.net")
+                .typing("Work email", "octo@work.test")
+                .typing("API token", "token")
+                .sends("POST /api/settings/jira/test"),
+            Scene::of("Settings › Save", Pane::Settings, Worlds::prs)
+                .after(&[Target::label("Jira")])
+                .typing("Work email", "octo@work.test")
+                .typing("API token", "token")
+                .sends("POST /api/settings/jira/login"),
+            Scene::of("Settings › Appearance", Pane::Settings, Worlds::appearance)
+                .after(&[
+                    Target::label("Appearance"),
+                    Target::role(Role::ComboBox, "Dark theme"),
+                ])
+                .pressing(Target::label("Darcula"))
+                .sends("POST /api/ui"),
+            Scene::of("Sidebar › Add repo", Pane::Sidebar, Worlds::prs)
+                .after(&[Target::label("Repos"), Target::label("Add repo")])
+                .pressing(Target::label("acme/web"))
+                .sends("POST /api/repos/add"),
+        ]
+    }
+}

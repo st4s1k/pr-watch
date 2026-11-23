@@ -445,7 +445,7 @@ impl Watching {
     }
 
     /// What the worlds say of each tool's address.
-    fn tool_world(path: &str) -> Told {
+    pub fn tool_world(path: &str) -> Told {
         let world = match path {
             "/api/phone" => PHONE_WORLD,
             "/api/settings/claude" => CLAUDE_WORLD,
@@ -462,7 +462,7 @@ impl Watching {
     }
 
     /// What a press is answered with unless a test says otherwise: done, with the view after it where the tool has one.
-    fn tool_done(path: &str) -> Told {
+    pub fn tool_done(path: &str) -> Told {
         let mut body = serde_json::json!({"ok": true, "message": "Saved."});
         match path {
             "/api/settings/repos" => body["view"] = Self::tool_world(path).body,

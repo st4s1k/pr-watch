@@ -4,6 +4,7 @@ use crate::accounts::{Access, Accounts};
 use crate::activity::{ActivityAnswer, ActivityAsk};
 use crate::addrepo::SeenRepo;
 use crate::errors::{Acknowledge, ErrorsAnswer, Reveal};
+use crate::expand::Comments;
 use crate::health::Health;
 use crate::logs::{LogsAnswer, LogsAsk};
 use crate::myprs::MyPrs;
@@ -11,6 +12,7 @@ use crate::queue::QueueAnswer;
 use crate::reviewnow::Pressed;
 use crate::reviews::Reviews;
 use crate::sessions::{Screen, SessionsAnswer};
+use crate::stages::StagesAnswer;
 use crate::tickets::{Tickets, TicketsRead};
 use crate::usage::UsageAnswer;
 use crate::welcome::Welcome;
@@ -220,6 +222,19 @@ pub trait Prw {
     /// Reads `GET /api/sessions/screen` from `prw serve`: the screen of the session `id`, the host's while it runs, else
     /// its last one, or why not (a session with no screen says so). View only: no key goes to the session.
     fn session_screen(&self, id: String) -> Receiver<Result<Screen, String>>;
+
+    /// Reads `GET /api/stages` from `prw serve`: the Stages map of `key` (`ticket:KEY` for a ticket's or a story's, `repo#number`
+    /// for a PR's), worded and lit by `prw`, or why it could not. It never answers by default, for a `Prw` that does not
+    /// read it.
+    fn stages(&self, _key: String) -> Receiver<Result<StagesAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    /// Reads `GET /api/tickets/comments` from `prw serve`: the Jira comments of the ticket `key` and of the subtasks of a
+    /// story, or why Jira could not be read. It never answers by default, for a `Prw` that does not read them.
+    fn comments(&self, _key: String) -> Receiver<Result<Comments, String>> {
+        std::sync::mpsc::channel().1
+    }
 
     /// Posts `POST /api/action` with the word of the Logs folder, the Support bundle or one log's file: `prw` shows it in
     /// Finder.

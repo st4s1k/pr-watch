@@ -34,6 +34,8 @@ pub enum Icon {
     Cross,
     Refresh,
     Pause,
+    /// Two arrows pointing apart: Lucide's maximize-2, the ticket's Expand.
+    Expand,
 }
 
 impl Icon {
@@ -76,6 +78,9 @@ impl Icon {
             Icon::Cross => svg!(r#"<path d="M4 4l8 8M12 4l-8 8"/>"#),
             Icon::Refresh => svg!(
                 r#"<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L13.5 5.7"/><path d="M13.5 2.5v3.2h-3.2"/>"#
+            ),
+            Icon::Expand => svg!(
+                r#"<path d="M10 2.5h3.5V6"/><path d="M6 13.5H2.5V10"/><path d="M13.5 2.5l-4.2 4.2"/><path d="M2.5 13.5l4.2-4.2"/>"#
             ),
             Icon::Pause => svg!(
                 r#"<rect x="4" y="3" width="3" height="10" rx="1" fill="white" stroke="none"/><rect x="9" y="3" width="3" height="10" rx="1" fill="white" stroke="none"/>"#

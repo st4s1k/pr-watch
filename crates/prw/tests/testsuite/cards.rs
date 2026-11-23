@@ -3813,6 +3813,63 @@ mod maps_done {
     }
 
     #[test]
+    fn the_stages_answer_words_a_storys_map_for_the_window_with_its_subtasks_on_their_boxes() {
+        let family = [
+            issue(
+                "PRJ-1",
+                "The story",
+                "Story",
+                ("In Progress", "indeterminate"),
+                Some("active"),
+            ),
+            sub("PRJ-2", ("In Progress", "indeterminate"), "PRJ-1"),
+            sub("PRJ-3", ("To Do", "new"), "PRJ-1"),
+        ];
+        let jira = jira_of(&family);
+        let w = world(&jira);
+        check(&w, T0);
+        let run = w.run(
+            &[],
+            "",
+            &[
+                "state",
+                "move",
+                "step",
+                "PRJ-2",
+                "plan",
+                "--by",
+                "session:t",
+            ],
+        );
+        assert_eq!(run.code, 0, "plan: {}", run.err);
+        let server = serve_at(&w, "t", T0);
+        let story = get(&server, "/api/stages?ticket=PRJ-1");
+        let ticket = get(&server, "/api/stages?ticket=PRJ-2");
+        let none = get(&server, "/api/stages?ticket=NONE-9");
+        server.stop();
+        assert_eq!(story["kind"], "story", "{story}");
+        let planning = story["picture"]["boxes"]
+            .as_array()
+            .and_then(|boxes| boxes.iter().find(|one| one["id"] == "step:Planning"))
+            .cloned();
+        assert_eq!(
+            planning.map(|one| (one["mark"].clone(), one["keys"].clone())),
+            Some((serde_json::json!("holds"), serde_json::json!(["PRJ-2"])))
+        );
+        assert!(
+            story["picture"]["arrows"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|one| one["mark"] == "plain"),
+            "{story}"
+        );
+        assert_eq!(ticket["kind"], "ticket", "{ticket}");
+        assert_eq!(ticket["now"]["label"], "Planning", "{ticket}");
+        assert_eq!(none["ok"], false);
+    }
+
+    #[test]
     fn a_subtask_jira_closed_that_never_had_a_step_reads_done_but_an_open_one_reads_not_started() {
         let family = [
             issue(

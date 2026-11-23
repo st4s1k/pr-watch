@@ -9,9 +9,11 @@ use egui_kittest::Harness;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
+use prw_window::expand::Comments;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
+use prw_window::stages::StagesAnswer;
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::welcome::Welcome;
 use prw_window::window::Window;
@@ -24,6 +26,12 @@ const WORLD: &str = include_str!("../worlds/my-tickets.json");
 const WAITING_WORLD: &str = include_str!("../worlds/my-tickets-waiting.json");
 const STARTED_WORLD: &str = include_str!("../worlds/my-tickets-started.json");
 const ACTIONS_WORLD: &str = include_str!("../worlds/my-tickets-actions.json");
+const STAGES_WORLD: &str = include_str!("../worlds/my-tickets-stages.json");
+/// The Stages answers `prw-cards` writes from its own fixtures (`the_windows_worlds_are_what_stages_answers`).
+pub const STAGES_STORY: &str = include_str!("../worlds/stages-story.json");
+pub const STAGES_TICKET: &str = include_str!("../worlds/stages-ticket.json");
+pub const STAGES_PR: &str = include_str!("../worlds/stages-pr.json");
+const COMMENTS: &str = include_str!("../worlds/ticket-comments.json");
 
 pub type Answer = Result<Tickets, String>;
 
@@ -44,6 +52,11 @@ pub fn waiting_world() -> Tickets {
 /// Tickets with a button of every weight: Start, Resume, Give back, Move, the note, Start in my session, Open terminal.
 pub fn actions_world() -> Tickets {
     Tickets::parse(ACTIONS_WORLD).expect("valid my-tickets-actions world fixture")
+}
+
+/// Tickets with a step kept: a story with two subtasks that have maps, and a ticket with none, each opening whole in Expand.
+pub fn stages_world() -> Tickets {
+    Tickets::parse(STAGES_WORLD).expect("valid my-tickets-stages world fixture")
 }
 
 pub fn fresh(name: &str) -> PathBuf {
@@ -70,6 +83,11 @@ pub struct Jira {
     pub held: Held,
     /// The ids of the sessions whose screens were asked for, in order. A screen is answered at once, and it has ended.
     pub screens: Arc<Mutex<Vec<String>>>,
+    /// The keys of the maps whose Stages were asked for, in order (`ticket:KEY` or `repo#number`). Each is answered at once from
+    /// the stages worlds, or with why there is none.
+    pub stages: Arc<Mutex<Vec<String>>>,
+    /// The keys of the tickets whose comments were asked for, in order. They are answered at once from the comments world.
+    pub comments: Arc<Mutex<Vec<String>>>,
 }
 
 impl Jira {
@@ -84,6 +102,8 @@ impl Jira {
             answer_press: Arc::new(Mutex::new(Some(Ok("done".into())))),
             held: Arc::default(),
             screens: Arc::default(),
+            stages: Arc::default(),
+            comments: Arc::default(),
         };
         (fake, reads)
     }
@@ -108,6 +128,29 @@ impl Prw for Jira {
         self.screens.lock().unwrap().push(id);
         let (send, receive) = mpsc::channel();
         let _ = send.send(Ok(prw_window::sessions::Screen::default()));
+        receive
+    }
+
+    fn stages(&self, key: String) -> Receiver<Result<StagesAnswer, String>> {
+        self.stages.lock().unwrap().push(key.clone());
+        let world = match key.as_str() {
+            "ticket:API-212" => Ok(STAGES_STORY),
+            "ticket:API-214" => Ok(STAGES_TICKET),
+            "api#195" => Ok(STAGES_PR),
+            _ => Err("Nothing is kept for this PR.".to_string()),
+        };
+        let (send, receive) = mpsc::channel();
+        let _ =
+            send.send(world.map(|body| StagesAnswer::parse(body).expect("a valid stages world")));
+        receive
+    }
+
+    fn comments(&self, key: String) -> Receiver<Result<Comments, String>> {
+        self.comments.lock().unwrap().push(key);
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(
+            Comments::parse(COMMENTS).expect("a valid comments world")
+        ));
         receive
     }
 
@@ -278,6 +321,10 @@ pub struct Handles {
     pub held: Held,
     /// The ids of the sessions whose screens were asked for.
     pub screens: Arc<Mutex<Vec<String>>>,
+    /// The keys of the maps whose Stages were asked for.
+    pub stages: Arc<Mutex<Vec<String>>>,
+    /// The keys of the tickets whose comments were asked for.
+    pub comments: Arc<Mutex<Vec<String>>>,
 }
 
 impl Handles {
@@ -299,6 +346,8 @@ pub fn window_answering(
         answer: prw.answer_press.clone(),
         held: prw.held.clone(),
         screens: prw.screens.clone(),
+        stages: prw.stages.clone(),
+        comments: prw.comments.clone(),
     };
     let mut harness = window_at(fresh(name), prw);
     harness.state_mut().focus_pane(Pane::Tickets);

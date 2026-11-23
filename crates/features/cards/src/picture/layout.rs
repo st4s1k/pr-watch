@@ -6,6 +6,7 @@ use std::fmt::Write;
 
 use prw_core::html::Html;
 use prw_core::table::{Owner, StateDef, TableDef};
+use serde_json::{json, Value};
 
 use super::geometry::{first_note, num, Pt, Rect};
 use crate::map::kind;
@@ -97,6 +98,18 @@ impl Place {
             );
         }
         out.push_str("</g>");
+    }
+
+    /// The state's box as data for the native window: where it stands, its words and the kind of its owner; none for a
+    /// state the table lacks. `id` is the page's `data-state`, `part:word`.
+    pub fn scene(&self, part: &str, table: &TableDef) -> Option<Value> {
+        let state = table.state(self.id)?;
+        let (x, y, w, h) = self.rect;
+        Some(json!({
+            "id": format!("{part}:{}", state.word), "x": x, "y": y, "w": w, "h": h, "title": state.word,
+            "owner": self.owner_line(state), "notes": self.notes, "kind": kind(state.owner),
+            "dashed": self.dashed, "end": self.end,
+        }))
     }
 
     pub const fn owner(self, words: &'static str) -> Place {

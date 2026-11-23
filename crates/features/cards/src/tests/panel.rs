@@ -378,3 +378,25 @@ fn the_windows_worlds_are_what_the_panel_answers() {
         );
     }
 }
+
+#[test]
+fn the_state_carries_the_time_of_the_last_check_for_the_window_to_count_from() {
+    let at = |panel: &Value| panel["state"]["at"].clone();
+    let finished = clock::parse("2026-11-23T11:58:00Z").unwrap();
+    assert_eq!(
+        at(&Panel::of(&state(vec![], vec![]), now())),
+        json!(finished)
+    );
+
+    let mut checking = state(vec![], vec![]);
+    checking["watcher"]["checking"] = json!(true);
+    assert_eq!(at(&Panel::of(&checking, now())), Value::Null);
+
+    let mut never = state(vec![], vec![]);
+    never["watcher"]["lastFinished"] = Value::Null;
+    assert_eq!(at(&Panel::of(&never, now())), Value::Null);
+
+    let mut down = state(vec![], vec![]);
+    down["health"] = json!({"level": "amber", "kind": "down", "text": "Can't reach GitHub · VPN?"});
+    assert_eq!(at(&Panel::of(&down, now())), Value::Null);
+}

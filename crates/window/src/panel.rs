@@ -1,10 +1,12 @@
 // The menu-bar panel's data: the wire types of `GET /api/panel` (the icon's look and count, the state in full, the four tiles
 // with their first rows, the switches and the check interval's choices). `prw` works all of it out (`Panel` of prw-cards); the
 // window draws it and works out nothing.
+use crate::logrow::LogRow;
 use crate::menuicon::IconLook;
 use crate::myprs::null_default;
 use prw_ui::theme::Tone;
 use serde::Deserialize;
+use std::time::Duration;
 
 /// The colour `prw` gives a word of the panel: a state, a row's right-hand words.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -41,10 +43,24 @@ pub struct PanelChip {
     #[serde(deserialize_with = "null_default")]
     pub text: String,
     pub since: Option<String>,
+    pub at: Option<i64>,
     #[serde(deserialize_with = "null_default")]
     pub tone: PanelTone,
     #[serde(deserialize_with = "null_default")]
     pub off: bool,
+}
+
+impl PanelChip {
+    pub fn words(&self, now: i64) -> String {
+        self.at
+            .map_or_else(|| self.text.clone(), |at| LogRow::ago(at, now))
+    }
+
+    pub fn next_change(&self, now: i64) -> Option<Duration> {
+        let age = now - self.at?;
+        let wait = if age < 60 { 1 } else { 60 - (age + 30) % 60 };
+        Some(Duration::from_secs(wait as u64))
+    }
 }
 
 /// The right-hand words of a row and their colour.

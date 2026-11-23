@@ -29,7 +29,7 @@ impl<'a> Panel<'a> {
     /// look, line, tip, state, off, manual, interval, presets, tiles, switches, errors, running, update, version, pauseNote,
     /// banner, check}`. `look` is
     /// `{badge, dot, grey}`: shut down gives the `off` badge, a critical error the dot, and shut down, Manual or no network
-    /// grey the icon. `state` is the chip in full, `{text, since, tone, off}`.
+    /// grey the icon. `state` is the chip in full, `{text, since, at, tone, off}`; `at` is the last check's time in seconds while `text` is its age.
     pub fn of(answer: &'a Value, now: i64) -> Value {
         Panel { answer, now }.json()
     }
@@ -145,22 +145,19 @@ impl<'a> Panel<'a> {
             "" => "grey",
             level => level,
         };
-        let words = if health["kind"] == "ok" {
-            if truthy(&watcher["checking"]) {
-                "Checking".to_string()
-            } else {
-                clock::parse(text(&watcher["lastFinished"])).map_or(
-                    "no check yet".to_string(),
-                    |at| match self.now - at {
-                        age if age < JUST_NOW => "just now".to_string(),
-                        age => format!("{} ago", clock::span(age)),
-                    },
-                )
-            }
+        let finished = clock::parse(text(&watcher["lastFinished"]));
+        let (words, at) = if health["kind"] != "ok" {
+            (text(&health["text"]).to_string(), None)
+        } else if truthy(&watcher["checking"]) {
+            ("Checking".to_string(), None)
         } else {
-            text(&health["text"]).to_string()
+            match finished {
+                None => ("no check yet".to_string(), None),
+                Some(at) if self.now - at < JUST_NOW => ("just now".to_string(), Some(at)),
+                Some(at) => (format!("{} ago", clock::span(self.now - at)), Some(at)),
+            }
         };
-        json!({"text": words, "since": null, "tone": tone, "off": false})
+        json!({"text": words, "since": null, "at": at, "tone": tone, "off": false})
     }
 
     /// The four tiles, each with its count, its caption and its first rows.

@@ -27,6 +27,7 @@ fn running() -> String {
 }
 
 fn open(name: &str, world: &str) -> (Harness<'static, App>, Arc<Mutex<Asked>>) {
+    std::env::set_var("PRW_NOW", "2026-11-23T12:00:00Z");
     open_over(name, &[world])
 }
 
@@ -358,4 +359,19 @@ fn topbar_pictures() {
             .save(folder.join(name))
             .unwrap();
     }
+}
+
+#[test]
+fn the_chip_counts_its_age_on_with_the_clock_and_reads_nothing_new() {
+    let finished = prw_core::clock::parse("2026-11-23T14:45:37Z").unwrap();
+    let mut world: serde_json::Value = serde_json::from_str(WORLD).unwrap();
+    world["state"]["at"] = serde_json::json!(finished);
+    std::env::set_var("PRW_NOW", "2026-11-23T14:46:00Z");
+    let (mut harness, asked) = open_over("chip-age.json", &[&world.to_string()]);
+    harness.get_by_label_contains("23 s ago");
+    let reads = asked.lock().unwrap().panel_reads;
+    std::env::set_var("PRW_NOW", "2026-11-23T14:46:01Z");
+    harness.run_steps(2);
+    harness.get_by_label_contains("24 s ago");
+    assert_eq!(asked.lock().unwrap().panel_reads, reads);
 }

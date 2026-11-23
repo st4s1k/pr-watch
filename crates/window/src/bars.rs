@@ -16,6 +16,7 @@ use eframe::egui::{
     self, Align, Frame, Layout, Margin, Panel, Popup, Pos2, Rect, Response, RichText, Role, Sense,
     Stroke, Ui, Vec2,
 };
+use prw_core::clock;
 use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};
@@ -96,11 +97,19 @@ impl Bars<'_> {
     fn status_chip(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let panel = &self.app.state.panel;
+        let now = clock::now();
+        if let Some(wait) = panel
+            .answer
+            .as_ref()
+            .and_then(|answer| answer.state.next_change(now))
+        {
+            ui.ctx().request_repaint_after(wait);
+        }
         let (text, colour) = match (&panel.answer, &panel.lost) {
             (Some(answer), _) => (
                 format!(
                     "{}{}{}",
-                    answer.state.text,
+                    answer.state.words(now),
                     answer
                         .state
                         .since

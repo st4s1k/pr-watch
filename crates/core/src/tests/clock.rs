@@ -74,3 +74,11 @@ fn day_name_says_today_yesterday_then_the_day() {
     assert_eq!(day_name(at("2026-11-22T23:50:00Z"), now), "Today");
     std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
 }
+
+#[test]
+fn a_working_line_counts_its_time_to_the_second_then_the_minute() {
+    assert_eq!(held(40), "40 s");
+    assert_eq!(held(179), "2 min 59 s");
+    assert_eq!(held(3900), "1 h 05 min");
+    assert_eq!(held(-3), "0 s");
+}

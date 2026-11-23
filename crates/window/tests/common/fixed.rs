@@ -123,6 +123,8 @@ pub struct Fixed {
     pub look: Option<Appearance>,
     /// The asks for a ticket `GET /api/newticket/needed` gives; none unless the controls test gives the world some.
     pub needed: Option<&'static str>,
+    /// The world a tool's address answers with instead of its usual one, by address (`/api/chat`).
+    pub reads: BTreeMap<&'static str, &'static str>,
     pub calls: Calls,
 }
 
@@ -138,8 +140,15 @@ impl Fixed {
             accounts: None,
             look: None,
             needed: None,
+            reads: BTreeMap::new(),
             calls: Calls::default(),
         }
+    }
+
+    /// A tool's address answered with `world`.
+    pub fn answering(mut self, path: &'static str, world: &'static str) -> Self {
+        self.reads.insert(path, world);
+        self
     }
 
     fn log(&self, call: impl Into<String>) {
@@ -228,17 +237,19 @@ impl Prw for Fixed {
         let key = path.split('?').next().unwrap_or_default();
         // a PR's runs, or with `at` one run's panel
         let one_run = path.contains("&at=");
-        let _ = send.send(match (key, self.needed) {
-            ("/api/newticket/needed", Some(world)) => Told {
+        let world = match (key, self.needed) {
+            ("/api/newticket/needed", Some(world)) => Some(world),
+            ("/api/did", _) if one_run => Some(DID_RUN_WORLD),
+            _ => self.reads.get(key).copied(),
+        };
+        let told = match world {
+            Some(world) => Told {
                 ok: true,
-                body: serde_json::from_str(world).expect("a valid needed world"),
+                body: serde_json::from_str(world).expect("a valid tool world"),
             },
-            ("/api/did", _) if one_run => Told {
-                ok: true,
-                body: serde_json::from_str(DID_RUN_WORLD).expect("a valid run world"),
-            },
-            _ => Watching::tool_world(key),
-        });
+            None => Watching::tool_world(key),
+        };
+        let _ = send.send(told);
         receive
     }
 

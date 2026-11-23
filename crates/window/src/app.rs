@@ -6,8 +6,11 @@ use crate::addrepo::AddRepo;
 use crate::ask::Ask;
 use crate::bars::Bars;
 use crate::busyask::BusyAsk;
+use crate::chatpane::ChatGo;
+use crate::chatstate::{ChatEvent, ChatUse};
 use crate::did::DidView;
 use crate::diddialog::DidDialog;
+use crate::draftrow::DraftGo;
 use crate::errors::{ErrorsAsk, Reveal};
 use crate::expand::ExpandView;
 use crate::expanddialog::ExpandDialog;
@@ -167,6 +170,7 @@ impl App {
         self.poll_usage();
         self.poll_merged();
         self.poll_recent();
+        self.poll_chat(now);
         self.state.update.poll(&*self.prw);
         self.poll_review_now();
         self.poll_panel(ui.ctx(), now);
@@ -366,6 +370,15 @@ impl App {
         if sidebar || self.tree.tiles.find_pane(&Pane::Tickets).is_some() {
             self.state.tickets.read_when_due(&*self.prw, now);
         }
+        let keys: Vec<String> = self
+            .state
+            .tickets
+            .answer
+            .as_ref()
+            .map(|tickets| tickets.lines().into_iter().map(|line| line.key).collect())
+            .unwrap_or_default();
+        let shown = self.on_screen(Pane::Tickets);
+        self.state.tickets.chats.poll(&*self.prw, now, shown, &keys);
     }
 
     /// Takes the answers of the Errors reads and presses, says a press's words in the status bar, and reads the errors and
@@ -699,6 +712,70 @@ impl App {
         }
     }
 
+    /// Opens the chat of `using` in the Chat pane, which comes to the front.
+    pub fn open_chat(&mut self, using: ChatUse) {
+        self.state.chat.open(&*self.prw, using);
+        self.focus_pane(Pane::Chat);
+    }
+
+    /// Takes what a chat's calls answered, and reads the thread (and the draft) while a pane of the chat is on screen. A chat
+    /// that ended takes its panes with it; a card that opened a ticket shows My tickets.
+    fn poll_chat(&mut self, now: f64) {
+        for ask in self.state.tickets.asks.take_opened() {
+            self.open_chat(ChatUse::needed(&ask));
+        }
+        let (chat, draft) = (self.on_screen(Pane::Chat), self.on_screen(Pane::Draft));
+        match self.state.chat.poll(&*self.prw, now, chat, draft) {
+            Some(ChatEvent::Ended) => {
+                self.close_pane(Pane::Chat);
+                self.close_pane(Pane::Draft);
+                self.state.chat.close();
+            }
+            Some(ChatEvent::Tickets) => self.focus_pane(Pane::Tickets),
+            None => {}
+        }
+    }
+
+    /// Does what the Chat pane or the Draft pane asked. A send, Stop, End chat session, Undo, a card's button and each press on the
+    /// draft go to `prw` as the page sends them; Open › shows the Draft pane.
+    fn chat_go(&mut self, go: Option<ChatGo>) {
+        let prw = &*self.prw;
+        let chat = &mut self.state.chat;
+        match go {
+            Some(ChatGo::Open(using)) => chat.open(prw, using),
+            Some(ChatGo::Send) => chat.send(prw),
+            Some(ChatGo::Again) => chat.start_again(prw),
+            Some(ChatGo::Stop) => chat.act(prw, "/api/chat/stop", serde_json::json!({})),
+            Some(ChatGo::End) => chat.act(prw, "/api/chat/close", serde_json::json!({})),
+            Some(ChatGo::Undo(n)) => chat.undo(prw, n),
+            Some(ChatGo::Card(n, label)) => chat.card(prw, n, &label),
+            Some(ChatGo::Terminal(session)) => self.watch(session),
+            Some(ChatGo::Draft(go)) => self.draft_go(go),
+            None => {}
+        }
+    }
+
+    fn draft_go(&mut self, go: DraftGo) {
+        let Some(id) = self.state.chat.id.clone() else {
+            return;
+        };
+        let (prw, draft) = (&*self.prw, &mut self.state.chat.draft);
+        match go {
+            DraftGo::Open => {
+                if self.tree.tiles.find_pane(&Pane::Draft).is_none() {
+                    draft.note_opened();
+                }
+                self.focus_pane(Pane::Draft);
+            }
+            DraftGo::Create { anyway } => draft.create(prw, &id, anyway),
+            DraftGo::Update => draft.update(prw, &id),
+            DraftGo::Unlink(key) => draft.unlink(prw, &id, &key),
+            DraftGo::Title(typed) => draft.retitle(prw, &id, &typed),
+            DraftGo::Undo(n) => self.state.chat.undo(prw, n),
+            DraftGo::Close => self.close_pane(Pane::Draft),
+        }
+    }
+
     /// Open terminal: the Sessions pane comes to the front and shows the screen of the session named, view only. Typing
     /// stays in your own terminal (`prw attach`).
     /// The panel of a pass that runs follows the card it came from: its steps move as the review does, and it leaves the live pass
@@ -730,6 +807,10 @@ impl App {
             Show::Expand(key) => {
                 self.state.stages = None;
                 self.state.expand = Some(ExpandView::open(&*self.prw, key));
+            }
+            Show::Chat(key) => {
+                self.state.tickets.chats.refresh();
+                self.open_chat(ChatUse::ticket(&key));
             }
         }
     }
@@ -800,6 +881,7 @@ impl App {
             || self.state.panel.open
             || self.state.merged.is_reading()
             || self.state.recent.is_reading()
+            || self.state.chat.is_busy()
             || self.state.reviews.now.is_pressing()
             || self.state.search.as_ref().is_some_and(Search::is_reading)
         {
@@ -825,6 +907,10 @@ impl App {
         }
         let reviews_shown = self.on_screen(Pane::Reviews);
         if let Some(wait) = self.state.reviews.next_wait(now, reviews_shown) {
+            ctx.request_repaint_after(Duration::from_secs_f64(wait));
+        }
+        let chat_shown = self.on_screen(Pane::Chat) || self.on_screen(Pane::Draft);
+        if let Some(wait) = self.state.chat.next_wait(now, chat_shown) {
             ctx.request_repaint_after(Duration::from_secs_f64(wait));
         }
         if let Some(at) = self.state.read_at {
@@ -1166,7 +1252,7 @@ impl App {
                             .sum::<f32>()
                             .max(1.0)
                     } else {
-                        1.0
+                        pane.strip_share()
                     };
                     linear.add_child(child);
                     linear.shares.set_share(child, share);
@@ -1249,6 +1335,7 @@ impl App {
             queue_go: None,
             usage_go: None,
             recent_go: None,
+            chat_go: None,
             show: None,
         };
         self.tree.ui(&mut look, ui);
@@ -1263,7 +1350,7 @@ impl App {
         let (activity_go, logs_go, sessions_go) =
             (look.activity_go, look.logs_go, look.sessions_go);
         let (reviews_go, queue_go, usage_go) = (look.reviews_go, look.queue_go, look.usage_go);
-        let recent_go = look.recent_go;
+        let (recent_go, chat_go) = (look.recent_go, look.chat_go);
         self.go(go);
         self.errors_ask(errors_ask);
         self.activity_go(activity_go, ui.ctx());
@@ -1273,6 +1360,7 @@ impl App {
         self.queue_go(queue_go, ui.ctx());
         self.usage_go(usage_go);
         self.recent_go(recent_go);
+        self.chat_go(chat_go);
         if let Some(pane) = show {
             self.focus_pane(pane);
         }

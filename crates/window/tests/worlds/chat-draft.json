@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "mode": "create",
+  "key": "",
+  "version": 2,
+  "type": "Task",
+  "summary": "Close the payment check when an order is voided",
+  "body": "## User story\n\n**As a** shop developer\n**I want** a voided order to close its payment check\n\n## Acceptance criteria\n\n1. **Void a paid order**\n2. **Void a free order**",
+  "criteria": 2,
+  "lines": ["Task in SHOP, under SHOP-4100", "Copied from SHOP-4644: Team, Work stream, Labels. Assignee and sprint stay empty."],
+  "labels": [],
+  "links": ["relates to SHOP-4664"],
+  "assignee": "",
+  "sprint": "",
+  "looksLike": "",
+  "missing": [],
+  "parent": "SHOP-4100",
+  "like": "SHOP-4644",
+  "copied": ["Team", "Work stream", "Labels"],
+  "empty": ["Assignee", "Sprint"],
+  "change": {"n": 3, "at": "2026-11-23T14:33:00Z", "text": "Changed: type Task → Story", "undo": "1", "undone": false},
+  "ready": true
+}

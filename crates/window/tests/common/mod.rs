@@ -218,6 +218,7 @@ impl Prw for Jira {
         let body = match path.split('?').next().unwrap_or_default() {
             "/api/newticket/needed" => *self.needed.lock().unwrap(),
             "/api/tickets/draft" => DRAFT_WORLD,
+            "/api/ticketchat" => r#"{"chats": {}}"#,
             other => panic!("the fake `prw` knows no world for {other}"),
         };
         let (send, receive) = mpsc::channel();

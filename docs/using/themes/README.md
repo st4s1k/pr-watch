@@ -24,3 +24,17 @@ family lacks is greyed, and the words beside it say why, such as "Cosmic is dark
 pr-watch keeps your choice, so the app, the menu-bar panel, a browser tab and the phone show the same theme, also
 after a restart; a choice made in one shows in the others at their next refresh. It is not in `config.json`, but in
 `pr-watch.db`. The menu-bar icon follows the menu bar, never the theme.
+
+## In the new window
+
+The new window has its own list, in ⚙ Settings → **Appearance**. **Mode** is Dark, Light or System, and System follows the
+look of your system. **Dark theme** and **Light theme** each pick a palette for their side, and the window recolours at
+once.
+
+- Dark: Spring Night, Darcula, Gruvbox Dark, GitHub Dark, Catppuccin Frappé, Macchiato and Mocha, Ocean Breeze Dark.
+- Light: Spring, Light, Gruvbox Light, GitHub Light, Catppuccin Latte, Ocean Breeze Light.
+
+Each theme names where its colours come from beside its picker. They are our own (Spring Night, Spring, Light), IntelliJ
+Community (Darcula, Apache 2.0), morhetz/gruvbox, primer/github-vscode-theme, catppuccin/palette and creativwork's Ocean
+Breeze themes (all MIT). A pick is a look, not a setting: pr-watch keeps it at once in `<state_dir>/ui.json` as `mode`,
+`darkTheme` and `lightTheme`, and there is no Save and no Undo.

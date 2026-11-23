@@ -24,12 +24,19 @@ const VENDOR: [(&str, &str); 3] = [
 /// A key of the look and the test of its value.
 type Keep = (&'static str, fn(&str) -> bool);
 
+/// The id of a theme: lowercase letters, as `theme.js` and the window's list write them.
+fn theme_id(v: &str) -> bool {
+    (1..=24).contains(&v.len()) && v.bytes().all(|b| b.is_ascii_lowercase())
+}
+
 /// The look the pages keep, and the shape of each value.
-const LOOK: [Keep; 4] = [
-    ("theme", |v| {
-        (1..=24).contains(&v.len()) && v.bytes().all(|b| b.is_ascii_lowercase())
-    }),
+const LOOK: [Keep; 7] = [
+    ("theme", theme_id),
     ("motion", |v| v == "reduce" || v == "full"),
+    // the window's themes: dark, light or the system's look, and the theme picked for each side
+    ("mode", |v| ["dark", "light", "system"].contains(&v)),
+    ("darkTheme", theme_id),
+    ("lightTheme", theme_id),
     ("sideWidth", |v| {
         (1..=4).contains(&v.len()) && v.bytes().all(|b| b.is_ascii_digit())
     }),
@@ -70,7 +77,7 @@ impl Routes {
             .route("/fonts/{file}", get(Self::font))
             .route("/api/later", get(Self::later))
             .route("/api/stream", get(Self::events))
-            .route("/api/ui", axum::routing::post(Self::save_look))
+            .route("/api/ui", get(Self::read_look).post(Self::save_look))
             .route("/api/phone", get(Self::phone).post(Self::phone_switch))
             .route("/api/quit", axum::routing::post(Self::quit))
             .merge(pages.router())
@@ -213,6 +220,11 @@ impl Routes {
         let hold =
             (ask.get("app").is_some_and(|v| v == "1") && !app.lan).then(|| app.shared.app.hold());
         Events::serve(&app.shared.hub, app.stop.clone(), hold)
+    }
+
+    /// GET /api/ui: the kept look, as {"ui": {...}}. The window reads its themes from here.
+    async fn read_look(State(app): State<App>) -> Json<Value> {
+        Json(json!({"ui": Self::look(&app.shared)}))
     }
 
     /// POST /api/ui {"theme": "cosmic"}: the keys given, kept with the others.

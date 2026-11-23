@@ -3020,6 +3020,50 @@ mod app_kept {
     }
 }
 
+/// The window's themes: the look `prw` keeps beside the page's theme (`mode`, `darkTheme`, `lightTheme`), read by
+/// `GET /api/ui` and changed by `POST /api/ui`.
+mod window_look {
+    use super::*;
+
+    fn look(server: &Server) -> Value {
+        let reply = server.api("GET", "/api/ui", &json!({}));
+        assert_eq!(reply.code, 200, "{}", reply.body);
+        reply.json()
+    }
+
+    #[test]
+    fn the_picks_are_kept_and_read_back_with_the_rest_of_the_look() {
+        let s = Sandbox::new(PRW);
+        let server = Server::start(&s, &[]);
+        assert_eq!(look(&server), json!({"ui": {}}), "nothing kept yet");
+
+        let picks = json!({"mode": "system", "darkTheme": "darcula", "lightTheme": "latte"});
+        let kept = server.api("POST", "/api/ui", &picks);
+        assert_eq!(kept.code, 200, "{}", kept.body);
+        server.api("POST", "/api/ui", &json!({"motion": "reduce"}));
+        assert_eq!(
+            look(&server),
+            json!({"ui": {"mode": "system", "darkTheme": "darcula", "lightTheme": "latte", "motion": "reduce"}}),
+            "a pick stays when another key is kept"
+        );
+    }
+
+    #[test]
+    fn a_word_the_window_could_not_read_back_is_refused() {
+        let s = Sandbox::new(PRW);
+        let server = Server::start(&s, &[]);
+        for bad in [
+            json!({"mode": "auto"}),
+            json!({"darkTheme": "No Good"}),
+            json!({"lightTheme": ""}),
+        ] {
+            let reply = server.api("POST", "/api/ui", &bad);
+            assert_eq!(reply.code, 400, "{bad}: {}", reply.body);
+        }
+        assert_eq!(look(&server), json!({"ui": {}}), "nothing was kept");
+    }
+}
+
 /// The window's changed keys: `GET /api/keys` and `POST /api/keys`, kept by `prw` in the page's small memory.
 mod window_keys {
     use super::*;

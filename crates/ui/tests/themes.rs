@@ -1,0 +1,198 @@
+// The themes of the window: each palette gives every token, its text reads on its ground, the dark and light picks come
+// out right, and System follows the look of the system it is given.
+use egui::{Color32, Theme};
+use prw_ui::theme::{self, Palette, SPRING_NIGHT};
+use prw_ui::themes::{Mode, Scheme};
+use std::collections::BTreeSet;
+
+/// The contrast ratio of two colours, as the WCAG gives it.
+fn contrast(a: Color32, b: Color32) -> f32 {
+    let lum = |c: Color32| {
+        let channel = |v: u8| {
+            let v = v as f32 / 255.0;
+            if v <= 0.03928 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * channel(c.r()) + 0.7152 * channel(c.g()) + 0.0722 * channel(c.b())
+    };
+    let (hi, lo) = (lum(a).max(lum(b)), lum(a).min(lum(b)));
+    (hi + 0.05) / (lo + 0.05)
+}
+
+fn check_palette(name: &str, palette: &Palette) {
+    let named = palette.named();
+    let fields = std::mem::size_of::<Palette>() / std::mem::size_of::<Color32>();
+    assert_eq!(named.len(), fields, "{name}: named() lists each token once");
+    let names: BTreeSet<&str> = named.iter().map(|(token, _)| *token).collect();
+    assert_eq!(
+        names.len(),
+        named.len(),
+        "{name}: each token has its own name"
+    );
+    for (token, colour) in named {
+        assert_eq!(colour.a(), 255, "{name}: the token `{token}` is opaque");
+    }
+}
+
+#[test]
+fn the_list_holds_every_theme_of_the_item() {
+    let names: Vec<&str> = Scheme::ALL.iter().map(|s| s.name).collect();
+    for want in [
+        "Spring Night",
+        "Spring",
+        "Light",
+        "Darcula",
+        "Gruvbox Dark",
+        "Gruvbox Light",
+        "GitHub Light",
+        "GitHub Dark",
+        "Catppuccin Latte",
+        "Catppuccin Frappé",
+        "Catppuccin Macchiato",
+        "Catppuccin Mocha",
+        "Ocean Breeze Dark",
+    ] {
+        assert!(
+            names.contains(&want),
+            "{want} is not in the list: {names:?}"
+        );
+    }
+}
+
+#[test]
+fn each_palette_gives_every_token() {
+    for scheme in Scheme::ALL {
+        check_palette(scheme.name, scheme.palette);
+    }
+}
+
+#[test]
+fn spring_night_is_the_first_dark_theme_and_keeps_its_colours() {
+    let night = Scheme::default_for(true);
+    assert_eq!(night.id, "springnight");
+    assert_eq!(*night.palette, SPRING_NIGHT);
+    assert_eq!(Scheme::default_for(false).id, "spring");
+}
+
+#[test]
+fn each_theme_has_its_own_short_id_and_name() {
+    let mut ids = BTreeSet::new();
+    let mut names = BTreeSet::new();
+    for scheme in Scheme::ALL {
+        assert!(
+            (1..=24).contains(&scheme.id.len())
+                && scheme.id.bytes().all(|b| b.is_ascii_lowercase()),
+            "{}: the id `{}` is not what `prw` keeps",
+            scheme.name,
+            scheme.id
+        );
+        assert!(
+            ids.insert(scheme.id),
+            "two themes have the id {}",
+            scheme.id
+        );
+        assert!(names.insert(scheme.name), "two themes are {}", scheme.name);
+        assert!(
+            !scheme.source.is_empty(),
+            "{}: names where its colours come from",
+            scheme.name
+        );
+    }
+}
+
+#[test]
+fn a_theme_is_dark_when_its_ground_is() {
+    for scheme in Scheme::ALL {
+        let ground = scheme.palette.bg;
+        let dark = contrast(ground, Color32::BLACK) < contrast(ground, Color32::WHITE);
+        assert_eq!(scheme.dark, dark, "{}", scheme.name);
+    }
+    assert!(Scheme::ALL.iter().any(|s| s.dark));
+    assert!(Scheme::ALL.iter().any(|s| !s.dark));
+}
+
+#[test]
+fn each_palettes_text_reads_on_its_ground() {
+    // On the list, the ground most text stands on: text at 7:1, muted at 4.5:1, faint at 3:1. On the bars, the sidebar and a
+    // popup, which hold less text: text at 4.5:1, muted at 3:1, faint at 2.5:1.
+    let mut short = vec![];
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        for (ground_name, ground, wants) in [
+            ("bg", p.bg, [7.0, 4.5, 3.0]),
+            ("side", p.side, [4.5, 3.0, 2.5]),
+            ("chrome", p.chrome, [4.5, 3.0, 2.5]),
+            ("panel", p.panel, [4.5, 3.0, 2.5]),
+        ] {
+            for ((token, ink), least) in [("text", p.text), ("muted", p.muted), ("faint", p.faint)]
+                .into_iter()
+                .zip(wants)
+            {
+                let got = contrast(ink, ground);
+                if got < least {
+                    short.push(format!(
+                        "{}: {token} on {ground_name} is {got:.2}:1, {least}:1 is promised",
+                        scheme.name
+                    ));
+                }
+            }
+        }
+    }
+    assert!(short.is_empty(), "{}", short.join("\n"));
+}
+
+#[test]
+fn the_installed_theme_is_dark_or_light_by_its_palette() {
+    for scheme in Scheme::ALL {
+        let ctx = egui::Context::default();
+        theme::install(&ctx, scheme.palette);
+        assert_eq!(*theme::tokens(&ctx), *scheme.palette, "{}", scheme.name);
+        assert_eq!(
+            ctx.global_style().visuals.dark_mode,
+            scheme.dark,
+            "{}",
+            scheme.name
+        );
+    }
+}
+
+#[test]
+fn a_pick_gives_the_theme_of_its_side_or_the_default() {
+    assert_eq!(Scheme::pick("darcula", true).id, "darcula");
+    assert_eq!(
+        Scheme::pick("darcula", false).id,
+        "spring",
+        "a dark theme is not a light pick"
+    );
+    assert_eq!(Scheme::pick("gruvboxlight", false).id, "gruvboxlight");
+    assert_eq!(Scheme::pick("nosuch", true).id, "springnight");
+}
+
+#[test]
+fn dark_and_light_picks_list_only_their_own() {
+    assert!(Scheme::of_side(true).all(|s| s.dark));
+    assert!(Scheme::of_side(false).all(|s| !s.dark));
+}
+
+#[test]
+fn system_follows_the_look_it_is_given() {
+    assert!(Mode::System.is_dark(Some(Theme::Dark)));
+    assert!(!Mode::System.is_dark(Some(Theme::Light)));
+    assert!(
+        Mode::System.is_dark(None),
+        "with no look given it is dark, as the window has been"
+    );
+    assert!(Mode::Dark.is_dark(Some(Theme::Light)));
+    assert!(!Mode::Light.is_dark(Some(Theme::Dark)));
+}
+
+#[test]
+fn a_mode_is_kept_by_its_word() {
+    for mode in Mode::ALL {
+        assert_eq!(Mode::from_word(mode.word()), Some(mode));
+    }
+    assert_eq!(Mode::from_word("auto"), None);
+}

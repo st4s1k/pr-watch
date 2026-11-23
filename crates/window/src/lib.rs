@@ -6,6 +6,7 @@ pub mod activity;
 pub mod activitypane;
 pub mod addrepo;
 pub mod app;
+pub mod appearance;
 pub mod ask;
 pub mod bars;
 pub mod bottom;

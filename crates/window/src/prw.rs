@@ -3,6 +3,7 @@
 use crate::accounts::{Access, Accounts};
 use crate::activity::{ActivityAnswer, ActivityAsk};
 use crate::addrepo::SeenRepo;
+use crate::appearance::Appearance;
 use crate::errors::{Acknowledge, ErrorsAnswer, Reveal};
 use crate::expand::Comments;
 use crate::fields::Fields;
@@ -194,6 +195,18 @@ pub trait Prw {
     /// Posts `POST /api/keys`: keeps `keys` as the whole set of changed keys. The receiver gets `prw`'s words, or the
     /// rule the keys break.
     fn keep_keys(&self, keys: BTreeMap<String, String>) -> Receiver<Result<String, String>>;
+
+    /// Reads `GET /api/ui` from `prw serve`: the look it keeps, the mode and the theme of each side, or why the read failed.
+    /// It never answers by default, for a `Prw` that does not keep one.
+    fn look(&self) -> Receiver<Result<Appearance, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    /// Posts `POST /api/ui`: keeps `look`, the mode and the theme of each side. It never answers by default, for a `Prw` that
+    /// does not keep one.
+    fn keep_look(&self, _look: Appearance) -> Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
 
     /// Reads `GET /api/welcome` from `prw serve`: what PR Watch lacks, one row each (none when nothing is missing), or
     /// why the read failed.

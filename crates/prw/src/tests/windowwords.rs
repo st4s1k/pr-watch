@@ -1061,3 +1061,34 @@ fn settings_fields_reads_api_settings_fields_into_sections_of_settings_with_part
     assert_eq!(check.choices[1], ["300", "5 min"]);
     assert!(answer.section("reviews").is_empty());
 }
+
+#[test]
+fn the_look_is_read_from_and_kept_at_api_ui() {
+    let serving = Answering::new(
+        "look",
+        "200 OK",
+        r#"{"ui": {"mode": "dark", "darkTheme": "mocha", "lightTheme": "latte"}}"#,
+    );
+    let look = Served(serving.state_dir.clone())
+        .look()
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = serving.finish();
+    assert!(request.starts_with("GET /api/ui?"), "{request}");
+    assert_eq!(look.dark, "mocha");
+    assert_eq!(look.light, "latte");
+
+    let serving = Answering::new("keep-look", "200 OK", r#"{"ok":true,"ui":{}}"#);
+    let said = Served(serving.state_dir.clone())
+        .keep_look(look)
+        .recv()
+        .unwrap();
+    let request = serving.finish();
+    assert!(said.is_ok(), "{said:?}");
+    assert!(request.starts_with("POST /api/ui?"), "{request}");
+    assert!(
+        request.ends_with(r#"{"darkTheme":"mocha","lightTheme":"latte","mode":"dark"}"#),
+        "{request}"
+    );
+}

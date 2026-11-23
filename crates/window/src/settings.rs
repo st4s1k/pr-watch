@@ -3,6 +3,7 @@
 // `prw` checks and saves through `Apply::set`; the pane keeps only the in-flight receivers, the unsaved drafts and
 // any refusal rules.
 use crate::accounts::{Access, Accounts};
+use crate::appearance::{Appearance, AppearanceSection, AppearanceState};
 use crate::fields::FieldsState;
 use crate::fieldssection::FieldsSection;
 use crate::folds::Folds;
@@ -35,11 +36,12 @@ pub enum Section {
     Tickets,
     Updates,
     Advanced,
+    Appearance,
 }
 
 impl Section {
     /// In the order of the page's Settings, GitHub, Jira, Credentials and Keys among them
-    pub const ALL: [Section; 12] = [
+    pub const ALL: [Section; 13] = [
         Section::General,
         Section::Github,
         Section::Checking,
@@ -52,6 +54,7 @@ impl Section {
         Section::Advanced,
         Section::Credentials,
         Section::Keys,
+        Section::Appearance,
     ];
 
     pub fn label(self) -> &'static str {
@@ -68,6 +71,7 @@ impl Section {
             Section::Tickets => "Tickets",
             Section::Updates => "Updates",
             Section::Advanced => "Advanced",
+            Section::Appearance => "Appearance",
         }
     }
 
@@ -82,7 +86,11 @@ impl Section {
             Section::Tickets => Some("tickets"),
             Section::Updates => Some("updates"),
             Section::Advanced => Some("advanced"),
-            Section::Github | Section::Jira | Section::Credentials | Section::Keys => None,
+            Section::Github
+            | Section::Jira
+            | Section::Credentials
+            | Section::Keys
+            | Section::Appearance => None,
         }
     }
 
@@ -99,6 +107,7 @@ impl Section {
             Section::Jira => "Your Jira site, API token, and team for My tickets.",
             Section::Credentials => "The logins PR Watch uses beside GitHub and Jira.",
             Section::Keys => "Every action of the window and its key.",
+            Section::Appearance => "Dark, light or the system's look, and the theme of each.",
             Section::General => {
                 "Your dashboard's name, and how long merged PRs and logs stay."
             }
@@ -143,6 +152,8 @@ pub enum SettingsAsk {
     },
     /// Keeps the whole set of changed keys: action name to key text, `""` for no key
     KeepKeys(BTreeMap<String, String>),
+    /// Keeps the look: the mode and the theme of each side
+    KeepLook(Appearance),
 }
 
 #[derive(Default)]
@@ -155,6 +166,7 @@ pub struct SettingsState {
     pub access: Option<Access>,
     pub jira: JiraState,
     pub keys: KeysState,
+    pub appearance: AppearanceState,
     pub fields: FieldsState,
     editing: BTreeSet<String>,
     focused: BTreeSet<String>,
@@ -219,6 +231,7 @@ impl SettingsState {
                 self.jira.start_save(email, token, prw);
             }
             SettingsAsk::KeepKeys(kept) => self.keys.keep(kept, prw),
+            SettingsAsk::KeepLook(look) => self.appearance.keep(look, prw),
         }
     }
 
@@ -323,6 +336,7 @@ impl SettingsState {
             reread = true;
         }
         self.keys.poll();
+        self.appearance.poll();
         self.fields.poll(prw);
 
         if reread {
@@ -373,6 +387,7 @@ impl SettingsState {
             || self.check_after_save
             || self.jira.is_busy()
             || self.keys.is_busy()
+            || self.appearance.is_busy()
             || self.fields.is_busy()
     }
 
@@ -653,6 +668,10 @@ impl Settings<'_> {
                     .ui(ui, asks),
                     Section::Credentials => self.credentials(ui),
                     Section::Keys => KeysSection {
+                        settings: self.state,
+                    }
+                    .ui(ui, asks),
+                    Section::Appearance => AppearanceSection {
                         settings: self.state,
                     }
                     .ui(ui, asks),

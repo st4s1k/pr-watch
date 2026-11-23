@@ -53,6 +53,7 @@ The reader is moving to the program `ticketboard`, in Rust, part by part (WORK.m
 acceptance, planning and branch chains from git and GitHub (no word calls it yet).
 Part 3 reads the Jira card (`ticketboard jira <folder> <ask>`). It also runs the change probe with its save
 (`jira-probe <folder> <ask>`). Each ask is one JSON argument. The plugin calls neither yet.
+Part 4 of the reader reads the sessions, the stories and the Slack links (`sessions.rs`), and no word calls them yet.
 
 - The story: from the session's folder, the checked-out branch's ticket key (and other local branches' keys), its
   export `<KEY>.xml` under the tickets folder (`prw config tickets_dir`, else `$HOME/tickets`),

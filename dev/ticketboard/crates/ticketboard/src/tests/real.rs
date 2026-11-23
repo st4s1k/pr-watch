@@ -160,3 +160,61 @@ fn the_probe_never_reads_the_cache_nor_writes_one() {
         .expect("the old one is still there");
     assert_eq!(kept["issues"][0]["fields"]["updated"], "old"); // the probe wrote nothing
 }
+
+#[test]
+fn a_repo_is_named_by_its_origin_or_else_by_its_folder() {
+    let root = Path::new("/work/acme-folder");
+    let named = |url: &str| repo_name(url, root);
+    assert_eq!(
+        named("git@github.example:acme/acme-invoices.git"),
+        "acme-invoices"
+    );
+    assert_eq!(
+        named("https://github.example/acme/acme-platform/"),
+        "acme-platform"
+    );
+    assert_eq!(named(""), "acme-folder");
+}
+
+#[test]
+fn ps_lines_give_the_start_and_state_of_each_process() {
+    let listing =
+        "  101 Fri Oct  9 02:17:24 2026     S+ \n 7 Thu Oct  8 23:47:24 2026     ?Es\nnot a line\n";
+    let found = parse_ps(listing);
+    assert_eq!(found.len(), 2);
+    assert_eq!(
+        found[&101],
+        Proc {
+            start: "Fri Oct 9 02:17:24 2026".into(),
+            stat: "S+".into()
+        }
+    );
+    assert_eq!(found[&7].stat, "?Es");
+}
+
+#[test]
+fn ps_knows_this_test_process_and_not_a_pid_nobody_has() {
+    let own = i64::from(std::process::id());
+    let found = ps_of(&[own, 99_998]);
+    assert!(found[&own].start.contains(char::is_numeric)); // a start ps wrote
+    assert!(!found.contains_key(&99_998));
+}
+
+#[test]
+fn a_folder_in_git_names_its_repo_and_one_that_is_none_names_nothing() {
+    let temp = Temp::new();
+    temp.put("acme-repo/a.txt", "x");
+    let repo = temp.0.join("acme-repo");
+    let init = Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(&repo)
+        .status();
+    assert!(init.expect("git runs").success());
+    let real = Real::open(&config("")).expect("git is installed");
+    assert_eq!(real.git_info(&repo).0, "acme-repo"); // no origin: its folder's name
+    assert_eq!(
+        real.git_info(&temp.0.join("none")),
+        (String::new(), String::new())
+    );
+    assert_eq!(real.git_info(Path::new("")), (String::new(), String::new()));
+}

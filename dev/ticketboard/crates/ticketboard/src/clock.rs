@@ -104,7 +104,8 @@ impl Civil {
         }
     }
 
-    fn days(self) -> i64 {
+    /// The day number since 1970 of this date.
+    pub fn days(self) -> i64 {
         let year = if self.month <= 2 {
             self.year - 1
         } else {

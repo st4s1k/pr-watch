@@ -66,6 +66,8 @@ Six parts, one item each:
 4. Sessions, stories, Slack and the whole board: `reader/sessions.ts` and the rest of `build.ts`. That is the clock, the
    repo's name, sessions, stories, Jira, Slack, the buttons and the answers with no story. `ticketboard board`
    equals `tests/fixture/board.js`. Tests: `sessions`, `reader-around`, `reader-snapshot`.
+   Sessions, stories and Slack built (`sessions.rs`); the state folder rule went. The whole board, its JSON and
+   `ticketboard board` next.
 5. The switch: the hooks call `<HOME>/.local/bin/ticketboard ...`, `hooks/reader/` goes, `tests/engine.ts` answers
    the program from the fixture. The program is linked there by `prw-dev run setup ticketboard`.
 6. The rules left in the hooks and rows: `checknews.ts`, `comments.ts`, `peers.ts` and `backoff.ts`. Also the

@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 
 use crate::config::Config;
 use crate::facts::{
-    strings, text, Check, Entry, Facts, GhPr, JiraEvent, JiraIssue, PrSay, Review, Run,
+    strings, text, Check, Entry, Facts, GhPr, JiraEvent, JiraIssue, PrSay, Proc, Review, Run,
 };
 use crate::words::Words;
 use crate::Error;
@@ -18,6 +18,8 @@ pub const TICKETS: &str = "/fixture/tickets";
 pub const CWD: &str = "/work/acme-invoices";
 pub const STORY: &str = "/fixture/tickets/acme-invoices/ABC-100";
 pub const WORK: &str = "/fixture/tickets/acme-invoices/ABC-100/WORK.md";
+/// When the fixture's processes started, as `ps` says it.
+pub const STARTED: &str = "Fri Oct  9 02:17:24 2026";
 
 /// Settings that ask nothing of the home folder: the fixture's tickets folder and Jira at `jira_site`.
 pub fn config(jira_site: &str) -> Config {
@@ -200,6 +202,45 @@ fn review_of(v: &Value) -> Review {
 impl Facts for Fake {
     fn root(&self, cwd: &Path) -> Option<PathBuf> {
         (!self.outside_git).then(|| cwd.to_path_buf())
+    }
+
+    fn git_info(&self, cwd: &Path) -> (String, String) {
+        let found = &self.facts["git"][cwd.to_string_lossy().as_ref()];
+        let part = |at: usize| found[at].as_str().unwrap_or_default().to_string();
+        (part(0), part(1))
+    }
+
+    fn sessions_dir(&self) -> PathBuf {
+        let dir = self.facts["sessions_dir"].as_str().unwrap_or("nowhere");
+        Path::new(ROOT).join(dir) // a full path stays as it is
+    }
+
+    fn own_pid(&self) -> i64 {
+        self.facts["own_pid"].as_i64().unwrap_or(-1)
+    }
+
+    fn processes(&self, pids: &[i64]) -> BTreeMap<i64, Proc> {
+        let listed = |key: &str| -> Vec<i64> {
+            self.facts[key]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_i64)
+                .collect()
+        };
+        let (alive, exiting) = (listed("alive"), listed("exiting"));
+        pids.iter()
+            .filter(|pid| alive.contains(pid) || exiting.contains(pid))
+            .map(|pid| {
+                let start = self.facts["starts"][pid.to_string()].as_str();
+                let stuck = exiting.contains(pid);
+                let proc = Proc {
+                    start: start.unwrap_or(STARTED).to_string(),
+                    stat: (if stuck { "?Es" } else { "S+" }).to_string(),
+                };
+                (*pid, proc)
+            })
+            .collect()
     }
 
     fn head(&self, repo: &Path) -> String {

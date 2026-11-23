@@ -149,6 +149,7 @@ pub mod tools;
 pub mod trash;
 pub mod tray;
 pub mod traymenu;
+#[cfg(feature = "dev")]
 pub mod uikit;
 pub mod undo;
 pub mod undodialog;

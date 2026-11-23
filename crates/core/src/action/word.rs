@@ -93,7 +93,6 @@ crate::worded! {
         Rules = "rules",
         Install = "install",
         Uninstall = "uninstall",
-        UiKit = "ui-kit",
         Window = "window",
         Watch = "watch",
         Update = "update",

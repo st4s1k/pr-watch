@@ -284,6 +284,67 @@ fn the_layout_is_kept_at_each_change_without_a_call_of_the_window() {
     );
 }
 
+fn file_naming(name: &str) -> String {
+    serde_json::to_string(&Layout::default_tree())
+        .unwrap()
+        .replace("\"Logs\"", &format!("\"{name}\""))
+}
+
+#[test]
+fn a_kept_layout_naming_a_pane_this_build_lacks_opens_without_that_pane() {
+    let file = fresh("unknown-pane.json");
+    std::fs::write(&file, file_naming("NoSuchPane")).unwrap();
+    let (app, _) = app_at(&file);
+    let default = Layout::default_tree();
+    assert!(app.tree.tiles.find_pane(&Pane::Logs).is_none());
+    for pane in [
+        Pane::Sidebar,
+        Pane::List,
+        Pane::Detail,
+        Pane::Recent,
+        Pane::Sessions,
+    ] {
+        assert!(app.tree.tiles.find_pane(&pane).is_some(), "{pane:?} stays");
+    }
+    assert_eq!(
+        app.tree
+            .tiles
+            .iter()
+            .filter(|(_, tile)| matches!(tile, egui_tiles::Tile::Pane(_)))
+            .count(),
+        default
+            .tiles
+            .iter()
+            .filter(|(_, tile)| matches!(tile, egui_tiles::Tile::Pane(_)))
+            .count()
+            - 1,
+        "the rest of the layout is the one kept"
+    );
+}
+
+#[cfg(not(feature = "dev"))]
+#[test]
+fn a_release_build_has_no_ui_kit_and_a_layout_naming_it_opens_without_it() {
+    assert!(
+        Pane::ALL.iter().all(|pane| pane.title() != "UI kit"),
+        "the pane list has no UI kit"
+    );
+    let file = fresh("ui-kit-kept.json");
+    std::fs::write(&file, file_naming("UiKit")).unwrap();
+    let (app, _) = app_at(&file);
+    assert!(
+        app.tree.tiles.find_pane(&Pane::Recent).is_some(),
+        "the layout kept is read"
+    );
+}
+
+#[cfg(feature = "dev")]
+#[test]
+fn a_developer_build_lists_the_ui_kit_in_the_view_menu() {
+    assert!(Pane::ALL.contains(&Pane::UiKit));
+    assert!(Pane::UiKit.in_view_menu(false));
+}
+
 #[test]
 fn a_broken_layout_file_gives_the_default_and_is_replaced() {
     let file = fresh("broken.json");

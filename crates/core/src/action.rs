@@ -140,7 +140,6 @@ pub enum Action<'a> {
     InstallSwitch,
     Install,
     Uninstall,
-    UiKit,
     /// The egui window. `app`: it is the PR Watch app (`PR Watch.app` starts it so): it starts and holds the dashboard,
     /// stops everything at Quit and sends the notifications' clicks to itself. `relaunched`: an update's swap or a crash opened
     /// the app again, in the background, its window as it was.
@@ -363,7 +362,6 @@ impl<'a> Action<'a> {
             Word::Install if args.has("--switch") => bare(rest, Action::InstallSwitch),
             Word::Install => bare(rest, Action::Install),
             Word::Uninstall => bare(rest, Action::Uninstall),
-            Word::UiKit => bare(rest, Action::UiKit),
             Word::Window => Self::window(rest, args),
             Word::Watch => Some(Action::Watch(watch::parse(rest))),
             Word::Update => Some(Action::Update(update::parse(rest))),

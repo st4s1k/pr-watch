@@ -5,7 +5,7 @@ use crate::folds::Folds;
 use crate::pane::Pane;
 use eframe::egui::Id;
 use egui_tiles::{Container, Tile, TileId, Tiles, Tree};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::PathBuf;
 
@@ -16,6 +16,13 @@ struct Kept {
     folds: Folds,
 }
 
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum Slot {
+    Known(Pane),
+    Unknown(String),
+}
+
 /// The file the layout is kept in, and what is on it now
 pub struct Layout {
     file: PathBuf,
@@ -23,11 +30,25 @@ pub struct Layout {
 }
 
 impl Layout {
+    fn tree_of(json: &str) -> Option<Tree<Pane>> {
+        let mut tree = serde_json::from_str::<Tree<Slot>>(json).ok()?;
+        let lacking: Vec<TileId> = tree
+            .tiles
+            .iter()
+            .filter(|(_, tile)| matches!(tile, Tile::Pane(Slot::Unknown(_))))
+            .map(|(id, _)| *id)
+            .collect();
+        for id in lacking {
+            tree.remove_recursively(id);
+        }
+        serde_json::from_value(serde_json::to_value(&tree).ok()?).ok()
+    }
+
     /// The layout kept in `file`, with the tree and the folds it holds. A file that is missing or does not parse gives the
     /// first layout and no folds, written over it at once.
     pub fn open(file: PathBuf) -> (Layout, Tree<Pane>, Folds) {
         let read = std::fs::read_to_string(&file).ok().and_then(|json| {
-            let tree = serde_json::from_str::<Tree<Pane>>(&json).ok()?;
+            let tree = Self::tree_of(&json)?;
             let folds = serde_json::from_str::<Kept>(&json).map(|kept| kept.folds);
             Some((tree, folds.unwrap_or_default()))
         });

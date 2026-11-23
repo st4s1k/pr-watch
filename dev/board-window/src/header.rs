@@ -49,7 +49,6 @@ impl Header {
             + loadmeter::width(&ctx)
             + Widths::text(&ctx, "Week 100.0 %", semibold(BODY)) + 28.0
             + status::width(ui, b)
-            + crate::UiKitButton::WIDTH
             + SIDES;
         // Done N drops after the time (devboard.md: it goes last of all the droppable parts)
         let done = crate::donebutton::width(ui, b) + BETWEEN;
@@ -90,7 +89,6 @@ impl Header {
                 ui.add_space(BETWEEN);
             }
             status::show(ui, b); // and left of that: Status
-            crate::UiKitButton::show(ui, b); // and left of that: the UI kit
             // the title takes what is left
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.add_space(4.0);

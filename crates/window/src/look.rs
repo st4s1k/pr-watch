@@ -19,6 +19,7 @@ use crate::sidebar::Sidebar;
 use crate::state::{IconButton, State};
 use crate::ticketlist::MyTickets;
 use crate::tickets::TicketsRead;
+#[cfg(feature = "dev")]
 use crate::uikit::UiKit;
 use crate::usagepane::{UsageGo, UsagePane};
 use crate::welcome::{Go, WelcomePane};
@@ -155,6 +156,7 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
                     self.sessions_go = Some(go);
                 }
             }
+            #[cfg(feature = "dev")]
             Pane::UiKit => UiKit {
                 state: &mut self.state.ui_kit,
             }
@@ -244,9 +246,10 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
             | Pane::Usage
             | Pane::Chat
             | Pane::Draft
-            | Pane::UiKit
             | Pane::Settings
             | Pane::Welcome => pane.title().into(),
+            #[cfg(feature = "dev")]
+            Pane::UiKit => pane.title().into(),
         }
     }
 

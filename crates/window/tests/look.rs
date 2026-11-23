@@ -50,6 +50,7 @@ use prw_window::rowactions::Show;
 use prw_window::search::{Scope, Search};
 use prw_window::settings::Section;
 use prw_window::startask::StartAsk;
+#[cfg(feature = "dev")]
 use prw_window::uikit::{UiKit, UiKitState};
 use prw_window::updateline::{Show as UpdateShow, UpdateLine};
 use prw_window::welcome::Welcome;
@@ -775,6 +776,7 @@ fn search_mixed_picture() {
     save_picture(&mut harness, Path::new(&folder), "search-mixed.png");
 }
 
+#[cfg(feature = "dev")]
 /// Renders the UI kit pane for one part (Spring Night dark only; light palettes arrive in Part 23).
 fn ui_kit_shot(part_id: &'static str) -> RgbaImage {
     let mut state = UiKitState::new();
@@ -793,6 +795,7 @@ fn ui_kit_shot(part_id: &'static str) -> RgbaImage {
     harness.render().expect("draw the UI kit pane")
 }
 
+#[cfg(feature = "dev")]
 #[test]
 fn ui_kit_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {

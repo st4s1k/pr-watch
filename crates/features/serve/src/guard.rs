@@ -14,13 +14,12 @@ const LOCAL_HOSTS: [&str; 2] = ["127.0.0.1", "localhost"];
 /// the host and what is installed), a merged branch's deletion, and what Settings changes on this computer outside
 /// config.json (Uninstall, Jira's login and test, Claude Code's switches, rules and instructions, a skill's file shown). A
 /// Settings save of a risky key is in rust-settings (it checks `RISKY` there).
-const LOCAL_ONLY: [&str; 13] = [
+const LOCAL_ONLY: [&str; 12] = [
     "/api/setup/",
     "/api/update",
     "/api/terminal/",
     "/api/config/rollback",
     "/api/config/undo",
-    "/api/app/ui-kit",
     "/api/quit",
     "/api/keys",
     "/api/welcome",

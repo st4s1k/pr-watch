@@ -285,8 +285,6 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
   resize them. The window opens next time as you left it.
 - Close a pane with its **×**. **View** in the top bar brings it back, and **View › Reset layout** gives the first layout
   back.
-- **View › Show UI kit** opens a dockable pane that lists every shared toolkit part by kind. Click a part to see what it
-  is, what it is made of, where it is used, its settings, and its five states with live fields.
 - The window and its Dock icon show PR Watch's app icon.
 - **+** on the sidebar's Repos line opens **Add repo**: your GitHub repos, a filter, and a click watches one with the defaults.
   A repo you watch already is greyed. Cancel, Escape or a click outside closes it. The Repos list shows the repos you

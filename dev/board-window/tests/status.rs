@@ -227,11 +227,3 @@ fn fit_drops_follows_first_then_subtitle_cores_time() {
     assert_eq!(Header::fit(all - 100.0 - 8.0 - 1.0, 300.0, parts), [true, true, false, false]);
     assert_eq!(Header::fit(100.0, 300.0, parts), [false; 4]);
 }
-
-#[test]
-fn the_ui_kit_button_takes_room_from_follows_changes_first() {
-    let parts = [60.0, 40.0, 180.0, 90.0];
-    let room = 300.0 + 370.0 + 4.0 * 8.0; // just holds the four parts without the button
-    assert_eq!(Header::fit(room, 300.0, parts), [true; 4]);
-    assert_eq!(Header::fit(room, 300.0 + prw_dev::UiKitButton::WIDTH, parts), [true, true, true, false]);
-}

@@ -29,6 +29,23 @@ pub fn config(jira_site: &str) -> Config {
     }
 }
 
+/// The plugin's own board on the fixture, `tests/fixture/board.js`, as JSON: what the reader must give.
+pub fn fixture_board() -> Value {
+    let text = include_str!("../../../ticketboard/tests/fixture/board.js");
+    let json = text
+        .split_once("export default ")
+        .expect("a default export")
+        .1;
+    serde_json::from_str(json.trim().trim_end_matches(';')).expect("JSON")
+}
+
+/// One JSON file of the plugin's fixture folder: `scenarios.json` (the made-up worlds) or `boards.json` (what the
+/// TypeScript reader gave on each, written by tools/fixture.mjs).
+pub fn fixture_json(name: &str) -> Value {
+    let text = fs::read_to_string(fixture().join(name)).expect("the fixture's file is there");
+    serde_json::from_str(&text).expect("JSON")
+}
+
 #[derive(Clone)]
 pub struct Fake {
     facts: Value,

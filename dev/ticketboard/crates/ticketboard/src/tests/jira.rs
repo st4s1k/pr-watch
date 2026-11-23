@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use super::*;
-use crate::fake::{Fake, CWD, TICKETS};
+use crate::fake::{fixture_board, Fake, CWD, TICKETS};
 
 fn seen(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
     pairs
@@ -197,12 +197,7 @@ fn jira_mark_read_hides_what_was_read_a_later_change_shows_again_no_credentials_
 
 #[test]
 fn the_card_equals_the_fixtures_board_js() {
-    let text = include_str!("../../../../ticketboard/tests/fixture/board.js");
-    let json = text
-        .split_once("export default ")
-        .expect("a default export")
-        .1;
-    let board: Value = serde_json::from_str(json.trim().trim_end_matches(';')).expect("JSON");
+    let board = fixture_board();
     let mut card = read(&[]).to_json();
     assert_eq!(card["story"], "ABC-100");
     card.as_object_mut().expect("an object").remove("story");

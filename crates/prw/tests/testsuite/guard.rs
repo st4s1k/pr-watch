@@ -916,6 +916,26 @@ fn a_build_session_makes_a_script_executable_in_its_folder_and_nothing_else() {
     )));
 }
 
+/// A refused `mv` tells a kind that may run `git mv` to use it; a kind with no git writes is told of none.
+#[test]
+fn a_refused_mv_is_told_to_use_git_mv_by_the_kind_that_may() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+    let told = bash(&s, &build, &folder, "mv a.txt b.txt");
+    assert!(refused(&told));
+    assert!(told.err.contains("Use git mv."), "{}", told.err);
+    assert!(
+        told.err.contains("git reads and git add, rm, mv"),
+        "{}",
+        told.err
+    );
+    let review = limits("review", &folder, &[]);
+    let told = bash(&s, &review, &folder, "mv a.txt b.txt");
+    assert!(refused(&told));
+    assert!(!told.err.contains("git mv"), "{}", told.err);
+    assert!(!told.err.contains("git reads and"), "{}", told.err);
+}
+
 #[test]
 fn a_session_may_list_processes_with_pgrep_f_l_a_only() {
     let (s, folder) = world();

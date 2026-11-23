@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A refused mv is told to use git mv
+
+- **Fixed** A build session that runs a plain `mv` is now told to use `git mv`. Its refusal also lists the kind's git writes
+  (`add`, `rm`, `mv`, …) with the git reads. A kind with no git writes sees no change.
+
 ### My tickets names who claimed a ticket
 
 - **Changed** A claimed row on **My tickets** says who holds the ticket, such as *"Claimed by ORD-034-orders · idle"*.

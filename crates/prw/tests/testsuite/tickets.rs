@@ -6628,8 +6628,9 @@ mod tickets_my_session {
         assert_eq!(kept(&w, "PRJ-1"), Value::Null, "PR Watch started no step");
         assert_eq!(
             row(&w, "PRJ-1")["menu"],
-            menu("Open terminal", "term"),
-            "its session runs"
+            json!([{"label": "Open terminal", "act": "term",
+                "session": {"id": yours["id"], "name": "PRJ-1: your session on it"}}]),
+            "its session runs, and the row's menu names it"
         );
         assert_eq!(
             row(&w, "PRJ-1")["button"],

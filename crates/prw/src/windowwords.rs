@@ -4,9 +4,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver};
 
-use prw_core::action::LoopButton;
+use prw_core::action::{ButtonWord, LoopButton};
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Reply};
+use prw_sessions::page::Page;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
@@ -85,11 +86,32 @@ impl Served {
             CardAction::Group { group, open } => {
                 ("/api/my-prs/group", json!({"group": group, "open": open}))
             }
+            CardAction::Session { id, repo, pr, word } => Self::session_request(id, repo, pr, word),
             CardAction::Ticket {
                 key,
                 version,
                 press,
             } => Self::ticket_request(key, version, press),
+        }
+    }
+
+    /// The address and the body of the page's own press on a Sessions row: Export names the session, End it the host's
+    /// window (`id` is the same), and Stop and End session name the review's PR.
+    fn session_request(
+        id: String,
+        repo: Option<String>,
+        pr: Option<u32>,
+        word: String,
+    ) -> (&'static str, serde_json::Value) {
+        if word == Page::EXPORT {
+            ("/api/terminal/export", json!({"session": id}))
+        } else if word == ButtonWord::EndRogue.as_str() {
+            ("/api/action", json!({"action": word, "id": id}))
+        } else {
+            (
+                "/api/action",
+                json!({"action": word, "repo": repo, "pr": pr}),
+            )
         }
     }
 

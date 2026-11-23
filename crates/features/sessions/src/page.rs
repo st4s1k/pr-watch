@@ -4,6 +4,7 @@
 use crate::Error;
 use std::collections::HashMap;
 
+use prw_core::action::ButtonWord;
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
@@ -25,11 +26,23 @@ pub const PER_PAGE: usize = 50;
 /// The longest a live word is on a card. It lasts until the card moves to htmx: then the card's CSS cuts the cell at the
 /// row's width, and this cut goes.
 const SHOWN: usize = 60;
+/// What a row's Stop says under the pointer.
+const STOP_TIP: &str = "Ends its pass now: asks first";
+/// What a done review's End session says under the pointer.
+const END_TIP: &str = "The review is done; this ends its session early. Nothing changes on GitHub.";
+const EXPORT_TIP: &str = "Save this session's whole history as one Markdown file, shown in Finder";
+const END_IT_TIP: &str = "Closes its window, or stops its process, now";
+const END_IT_SUB: &str =
+    "Its window closes, or its process stops, now. Nothing of it is kept. This cannot be undone.";
 
 /// The page's words for sessions.
 pub struct Page;
 
 impl Page {
+    /// The word of a row's Export: it is no button of the page's `/api/action`, but a request of its own
+    /// (`POST /api/terminal/export`).
+    pub const EXPORT: &'static str = "export";
+
     /// Per kind of session: its word in the sheet, and the name its line on a card begins with.
     fn words(kind: Kind) -> (&'static str, &'static str) {
         match kind {
@@ -265,7 +278,47 @@ impl Page {
         }
     }
 
-    /// Puts a row's `name`, `facts` (its times worded as `now` sees them) and `tone` on it: what the window draws of it.
+    /// What a row can be pressed to do, `{do, words, tip, ask?}`, in the order the page draws them: Stop (which asks first)
+    /// or End session, Export, End it (which asks first). The page's `can` says which; Open terminal is the row's own click.
+    fn presses(row: &Value) -> Vec<Value> {
+        let can = &row["can"];
+        let press =
+            |word: &str, words: &str, tip: &str| json!({"do": word, "words": words, "tip": tip});
+        let asks = |mut press: Value, title: String, sub: &str| {
+            press["ask"] = json!({"title": title, "sub": sub});
+            press
+        };
+        let mut presses = Vec::new();
+        let end = can["end"].as_str();
+        if end == Some("review-stop") {
+            let (repo, number) = (Self::text(row, "repo"), row["pr"].as_u64().unwrap_or(0));
+            presses.push(asks(
+                press(ButtonWord::ReviewStop.as_str(), "Stop", STOP_TIP),
+                format!("Stop the review of {repo} #{number}?"),
+                ButtonWord::REVIEW_STOP_THEIRS,
+            ));
+        } else if end == Some("review-close") {
+            presses.push(press(
+                ButtonWord::ReviewClose.as_str(),
+                "End session",
+                END_TIP,
+            ));
+        }
+        if can["export"] == true {
+            presses.push(press(Self::EXPORT, "Export", EXPORT_TIP));
+        }
+        if can["endIt"] == true {
+            presses.push(asks(
+                press(ButtonWord::EndRogue.as_str(), "End it", END_IT_TIP),
+                format!("End {}?", Self::name(row)),
+                END_IT_SUB,
+            ));
+        }
+        presses
+    }
+
+    /// Puts a row's `name`, `facts` (its times worded as `now` sees them), `tone` and `presses` on it: what the window draws
+    /// of it.
     pub fn word(row: &mut Value, now: i64) {
         let when = |stamp: &str| {
             clock::parse(stamp).map_or_else(|| stamp.to_string(), |secs| clock::when(secs, now))
@@ -273,6 +326,7 @@ impl Page {
         row["name"] = json!(Self::name(row));
         row["facts"] = json!(Self::facts(row, &when));
         row["tone"] = json!(Self::tone(row));
+        row["presses"] = json!(Self::presses(row));
     }
 
     /// Live ones first (a red row too), then the ended ones; each newest first.

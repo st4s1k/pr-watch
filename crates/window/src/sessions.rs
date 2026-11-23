@@ -2,7 +2,8 @@
 // no session owns, and the sessions you opened yourself) and of `GET /api/sessions/screen` (a session's screen as rows of
 // runs), and the state that reads them. `prw` words each row (its name, what it is now, the tone of its dot) and each
 // screen's colours; the window works out only how long a row ran.
-use crate::prw::Prw;
+use crate::myprs::FoldPress;
+use crate::prw::{CardAction, Prw};
 use prw_core::clock;
 use prw_ui::theme::{TermHue, Tone};
 use serde::Deserialize;
@@ -13,6 +14,15 @@ pub const SESSIONS_EVERY: f64 = 5.0;
 
 /// How often a live session's screen is read while its dialog is open, in seconds.
 pub const SCREEN_EVERY: f64 = 2.0;
+
+/// A session of PR Watch's that a card, a row or a review names so the window can show its screen: its id, and the name the
+/// screen is titled by. Open terminal gives the one it names to the Sessions pane.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Watch {
+    pub id: String,
+    pub name: String,
+}
 
 /// One session as `prw` words it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -38,6 +48,11 @@ pub struct SessionRow {
     pub ended_at: Option<String>,
     /// What its watch says of it now, a line each.
     pub watchlog: Vec<String>,
+    /// The PR of a review's row, which Stop and End session name; none for any other.
+    pub repo: Option<String>,
+    pub pr: Option<u32>,
+    /// What can be pressed on it, in the order they stand: Stop, End session, Export, End it. A session of yours has none.
+    pub presses: Vec<FoldPress>,
 }
 
 impl SessionRow {
@@ -48,6 +63,16 @@ impl SessionRow {
             "blue" => Tone::Blue,
             "green" => Tone::Green,
             _ => Tone::Plain,
+        }
+    }
+
+    /// The press `prw` offered on this row, as the action the window sends.
+    pub fn action(&self, press: &FoldPress) -> CardAction {
+        CardAction::Session {
+            id: self.id.clone(),
+            repo: self.repo.clone(),
+            pr: self.pr,
+            word: press.word.clone(),
         }
     }
 

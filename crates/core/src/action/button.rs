@@ -53,6 +53,13 @@ crate::worded! {
     }
 }
 
+impl ButtonWord {
+    /// What Stop asks before it ends a private review of your own PR: what goes and what stays.
+    pub const REVIEW_STOP_MINE: &'static str = "Its session closes; nothing of it was on GitHub. Review now on My PRs starts a new private review.";
+    /// What Stop asks before it ends a review of someone else's PR.
+    pub const REVIEW_STOP_THEIRS: &'static str = "Its session closes, its claim and its lock come off. It is not tried again by itself: its next event, or Review now on its card, starts a new pass.";
+}
+
 /// A button of the header that the check loop answers. `prw` says each as a word too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoopButton {

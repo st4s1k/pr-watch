@@ -34,6 +34,7 @@
         ],
         "review": {
           "running": true,
+          "session": {"id": "review-api-230", "name": "api #230: its review session"},
           "steps": [
             {"name": "Next check", "state": "done", "words": "seen 11:15"},
             {"name": "Queue", "state": "done", "words": "waited 0 s"},

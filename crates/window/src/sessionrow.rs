@@ -1,8 +1,11 @@
 // A session's row in the Sessions pane: a dot in the tone `prw` gave it, its name, how long it ran at the right, and under
-// them what it is now, what it says it does and what its watch says. Painted by hand, as the log rows are. A row that opens
-// answers hover and click; a session of yours is not PR Watch's to show, so its row only reads.
+// them what it is now, what it says it does and what its watch says, and last the presses `prw` offers on it (Stop, End
+// session, Export, End it). Painted by hand, as the log rows are. A row that opens answers hover and click; a session of
+// yours is not PR Watch's to show, so its row only reads. A press is a child of its own, so it is no click on the row.
 use crate::sessions::SessionRow;
-use eframe::egui::{CursorIcon, Pos2, Response, Role, Sense, Ui, Vec2, WidgetInfo};
+use eframe::egui::{
+    Align, CursorIcon, Layout, Pos2, Rect, Response, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo,
+};
 use prw_ui::theme;
 use prw_ui::widgets;
 
@@ -12,9 +15,17 @@ pub struct SessionRowView<'a> {
     pub now: i64,
 }
 
+/// What painting a row gave.
+pub struct Painted {
+    /// The row's click, when it opens: not a click on one of its presses.
+    pub response: Response,
+    /// The press clicked, by its place in the row's `presses`.
+    pub pressed: Option<usize>,
+}
+
 impl SessionRowView<'_> {
-    /// Draws the row across the free width and gives its response: a click when it opens.
-    pub fn show(&self, ui: &mut Ui) -> Response {
+    /// Draws the row across the free width and gives its response (a click when it opens) and the press clicked.
+    pub fn show(&self, ui: &mut Ui) -> Painted {
         let t = theme::tokens(ui.ctx());
         let width = ui.available_width();
         let room = width - 2.0 * theme::PAD - theme::ICON_BOX - theme::SMALL_GAP;
@@ -43,7 +54,13 @@ impl SessionRowView<'_> {
             })
             .collect();
         let lines_height: f32 = lines.iter().map(|galley| galley.size().y).sum();
-        let height = (name.size().y + lines_height + 2.0 * theme::ROW_GAP).max(theme::ROW);
+        let presses_height = if self.row.presses.is_empty() {
+            0.0
+        } else {
+            theme::ROW
+        };
+        let height =
+            (name.size().y + lines_height + presses_height + 2.0 * theme::ROW_GAP).max(theme::ROW);
         let opens = self.row.opens();
         let sense = if opens {
             Sense::click()
@@ -72,10 +89,39 @@ impl SessionRowView<'_> {
             ui.painter().galley(Pos2::new(left, at), line, t.muted);
             at = next;
         }
-        if opens {
+        let strip = Rect::from_min_size(Pos2::new(left, at), Vec2::new(room, presses_height));
+        let pressed = self.presses(ui, strip);
+        let response = if opens {
             response.on_hover_cursor(CursorIcon::PointingHand)
         } else {
             response
+        };
+        Painted { response, pressed }
+    }
+
+    /// The presses in a line of their own at the foot of the row, each a link: a red word for one that asks first. The one
+    /// clicked is Some.
+    fn presses(&self, ui: &mut Ui, strip: Rect) -> Option<usize> {
+        if self.row.presses.is_empty() {
+            return None;
         }
+        let mut child = ui.new_child(
+            UiBuilder::new()
+                .max_rect(strip)
+                .layout(Layout::left_to_right(Align::Center))
+                .id_salt(("session-presses", &self.row.id)),
+        );
+        child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
+        let mut pressed = None;
+        for (n, press) in self.row.presses.iter().enumerate() {
+            let response = match press.ask {
+                Some(_) => widgets::stop_link(&mut child, &press.words),
+                None => widgets::link(&mut child, &press.words, false),
+            };
+            if response.on_hover_text(&press.tip).clicked() {
+                pressed = Some(n);
+            }
+        }
+        pressed
     }
 }

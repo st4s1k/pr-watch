@@ -2,7 +2,8 @@
 //! in my session": a story's or a ticket's own, never a subtask's nor a Done ticket's. The press opens your own Claude
 //! session on the ticket, in your folder of its repo, with "Use the <skill> skill: let's work on <KEY>": your settings
 //! and permissions, no guard. You drive it; PR Watch only opens it and keeps off the ticket with a claim (made before
-//! it opens, and let go again when it does not open). While that session runs the row's menu has Open terminal.
+//! it opens, and let go again when it does not open). While that session runs the row's menu has Open terminal, which
+//! names the session.
 
 use crate::read::Read;
 use crate::Error;
@@ -32,12 +33,12 @@ pub struct MySession<'a> {
 }
 
 impl MySession<'_> {
-    /// True when a session of yours that Start in my session opened on `key` runs.
-    fn yours_runs(conn: &Connection, key: &str) -> bool {
+    /// The session of yours that Start in my session opened on `key`, while it runs.
+    fn yours(conn: &Connection, key: &str) -> Option<Record> {
         Record::live(conn)
             .unwrap_or_default()
-            .iter()
-            .any(|one| one.kind == Kind::Mine && one.key == key)
+            .into_iter()
+            .find(|one| one.kind == Kind::Mine && one.key == key)
     }
 
     /// The row's ⋯ menu: Open terminal while your session on it runs; else, with a skill picked and installed, Start in my
@@ -47,8 +48,9 @@ impl MySession<'_> {
         if nested || read::done(row) {
             return json!([]);
         }
-        if Self::yours_runs(conn, key) {
-            return json!([{"label": "Open terminal", "act": TERM}]);
+        if let Some(yours) = Self::yours(conn, key) {
+            let session = json!({"id": yours.id, "name": format!("{key}: your session on it")});
+            return json!([{"label": "Open terminal", "act": TERM, "session": session}]);
         }
         let story = row["parent"]["key"].as_str();
         if (Instructions {
@@ -90,7 +92,7 @@ impl MySession<'_> {
             .find(|row| row["key"] == key)
             .ok_or_else(|| Error::NotAmongYours(key.to_string()))?;
         let story = row["parent"]["key"].as_str();
-        if Self::yours_runs(conn, key) {
+        if Self::yours(conn, key).is_some() {
             return Err(Error::Refused(
                 "Your session on it runs already: Open terminal is in its row's menu".into(),
             ));

@@ -1,5 +1,6 @@
 // The wire types of `GET /api/my-prs`: the My PRs band and its optional offline cover, parsed straight from `prw serve`.
 // Kept in `prw-window`, never in `prw-ui`, so the shared toolkit knows nothing of PR Watch's state.
+use crate::sessions::Watch;
 use prw_ui::theme::Tone;
 use prw_ui::widgets::Mark;
 use serde::{Deserialize, Deserializer};
@@ -445,6 +446,8 @@ pub struct CardReview {
     /// The presses beside a running review's steps: Pause (Resume once paused) and Stop.
     #[serde(deserialize_with = "null_default")]
     pub presses: Vec<FoldPress>,
+    /// The session that runs the review, for Open terminal: none while it has not started one.
+    pub session: Option<Watch>,
 }
 
 /// Where a step of a running review is.

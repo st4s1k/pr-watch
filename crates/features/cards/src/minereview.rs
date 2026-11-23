@@ -34,6 +34,7 @@ impl MineReview {
             return json!({
                 "running": true, "shown": {"mac": true, "phone": true}, "facts": facts.json(),
                 "steps": ReviewRun::steps(pr, now), "presses": ReviewRun::presses(pr, true),
+                "session": ReviewRun::session(pr),
             });
         }
         let review = &pr["review"];

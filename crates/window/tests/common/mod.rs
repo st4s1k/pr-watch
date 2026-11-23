@@ -68,6 +68,8 @@ pub struct Jira {
     pub answer_press: Arc<Mutex<Option<PressAnswer>>>,
     /// The way to answer each press that was held, in the order they came.
     pub held: Held,
+    /// The ids of the sessions whose screens were asked for, in order. A screen is answered at once, and it has ended.
+    pub screens: Arc<Mutex<Vec<String>>>,
 }
 
 impl Jira {
@@ -81,6 +83,7 @@ impl Jira {
             actions: Arc::default(),
             answer_press: Arc::new(Mutex::new(Some(Ok("done".into())))),
             held: Arc::default(),
+            screens: Arc::default(),
         };
         (fake, reads)
     }
@@ -96,9 +99,12 @@ impl Prw for Jira {
 
     fn session_screen(
         &self,
-        _id: String,
+        id: String,
     ) -> std::sync::mpsc::Receiver<Result<prw_window::sessions::Screen, String>> {
-        std::sync::mpsc::channel().1
+        self.screens.lock().unwrap().push(id);
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(prw_window::sessions::Screen::default()));
+        receive
     }
 
     fn activity(
@@ -266,6 +272,8 @@ pub struct Handles {
     pub actions: Actions,
     pub answer: Arc<Mutex<Option<PressAnswer>>>,
     pub held: Held,
+    /// The ids of the sessions whose screens were asked for.
+    pub screens: Arc<Mutex<Vec<String>>>,
 }
 
 impl Handles {
@@ -286,6 +294,7 @@ pub fn window_answering(
         actions: prw.actions.clone(),
         answer: prw.answer_press.clone(),
         held: prw.held.clone(),
+        screens: prw.screens.clone(),
     };
     let mut harness = window_at(fresh(name), prw);
     harness.state_mut().focus_pane(Pane::Tickets);

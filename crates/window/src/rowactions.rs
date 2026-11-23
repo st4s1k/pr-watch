@@ -3,6 +3,7 @@
 // they stand. A view has one main action, a green box; the lesser ones are blue words. The window never decides what a
 // button is for: `prw` names the act, and the table below says how heavy it is and what pressing it does.
 use crate::prw::{CardAction, TicketPress};
+use crate::sessions::Watch;
 use crate::tickets::{MoveAsk, RowButton, TicketRow};
 use eframe::egui::{Response, Ui};
 use prw_ui::widgets;
@@ -23,6 +24,8 @@ pub enum Does {
     AskStart,
     /// Opens a page in the browser (the For QA note in Jira).
     Open(String),
+    /// Open terminal: shows the screen of your session on the ticket in the Sessions pane.
+    Watch(Watch),
 }
 
 /// One button of a row: its words, what it says under the pointer, its weight and what it does.
@@ -95,35 +98,40 @@ impl Of<'_> {
         }
     }
 
-    /// The button of a row's `button` or `menu`, none for an act the window does not draw.
+    /// The button of a row's `button` or `menu`, none for an act the window does not draw, or one with nothing to do.
     fn act(&self, button: &RowButton) -> Option<RowAction> {
         let (_, weight, does) = ACTS.iter().find(|(act, ..)| *act == button.act)?;
         Some(RowAction {
             label: button.label.clone(),
             hover: button.title.clone(),
             weight: *weight,
-            does: does(self, button),
+            does: does(self, button)?,
         })
     }
 }
 
-type Doing = fn(&Of, &RowButton) -> Does;
+type Doing = fn(&Of, &RowButton) -> Option<Does>;
 
 /// The acts `prw` gives a row's button or menu: how heavy each is and what pressing it does. Start asks first, and
-/// Resume, its counterpart on a stopped ticket, presses at once. An act that is not here is left out: `term` (Open
-/// terminal) waits for the Sessions pane.
-const ACTS: [(&str, Weight, Doing); 3] = [
+/// Resume, its counterpart on a stopped ticket, presses at once. Open terminal (`term`) shows the session `prw` names, and
+/// is left out when it names none. An act that is not here is left out.
+const ACTS: [(&str, Weight, Doing); 4] = [
     ("start", Weight::Main, |of, button| {
-        if button.label == "Start" {
+        Some(if button.label == "Start" {
             Does::AskStart
         } else {
             of.send(TicketPress::Start { full: None })
-        }
+        })
     }),
     ("unclaim", Weight::Word, |of, _| {
-        of.send(TicketPress::Unclaim)
+        Some(of.send(TicketPress::Unclaim))
     }),
-    ("mine", Weight::Word, |of, _| of.send(TicketPress::Mine)),
+    ("mine", Weight::Word, |of, _| {
+        Some(of.send(TicketPress::Mine))
+    }),
+    ("term", Weight::Word, |_, button| {
+        button.session.clone().map(Does::Watch)
+    }),
 ];
 
 /// The buttons of one row.

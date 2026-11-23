@@ -1,8 +1,11 @@
 // The Sessions pane: every session PR Watch started, live or ended, the hosts no session owns and the sessions you opened
 // yourself, a row each, live first. A title with the refresh icon, the count, the folder the records are kept in, the rows
 // of one page and the pager, drawn over `SessionsState`. It draws what `prw` gave and returns what was pressed; the window
-// does it. A click on a row that opens asks for its screen.
+// does it. A click on a row that opens asks for its screen; a press on it (Stop, End session, Export, End it) is sent to
+// `prw`, after the question it asks first.
+use crate::ask::Ask;
 use crate::pager::Pager;
+use crate::prw::CardAction;
 use crate::sessionrow::SessionRowView;
 use crate::sessions::{SessionRow, SessionsAnswer, SessionsState};
 use eframe::egui::{containers::Sides, Frame, Margin, RichText, ScrollArea, Ui};
@@ -24,6 +27,10 @@ pub enum SessionsGo {
     Page(usize),
     /// A row's screen: the session's id and its name.
     Open { id: String, name: String },
+    /// A press on a row that asks nothing first: sent to `prw`.
+    Press(CardAction),
+    /// A press that cannot be taken back: its question, which sends the press when it is answered yes.
+    Ask(Ask),
 }
 
 /// The Sessions pane over the window's state.
@@ -132,10 +139,17 @@ impl SessionsPane<'_> {
         }
     }
 
-    /// One row: a click on one that opens asks for its screen.
+    /// One row: a press on it, or a click on one that opens, which asks for its screen.
     fn row(ui: &mut Ui, row: &SessionRow, now: i64) -> Option<SessionsGo> {
-        let shown = SessionRowView { row, now }.show(ui);
-        (row.opens() && shown.clicked()).then(|| SessionsGo::Open {
+        let painted = SessionRowView { row, now }.show(ui);
+        if let Some(press) = painted.pressed.and_then(|n| row.presses.get(n)) {
+            let action = row.action(press);
+            return Some(match &press.ask {
+                Some(ask) => SessionsGo::Ask(Ask::new(&ask.title, &ask.sub, &press.words, action)),
+                None => SessionsGo::Press(action),
+            });
+        }
+        (row.opens() && painted.response.clicked()).then(|| SessionsGo::Open {
             id: row.id.clone(),
             name: row.name.clone(),
         })

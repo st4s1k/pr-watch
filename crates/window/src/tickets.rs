@@ -2,6 +2,7 @@
 // parsed straight from `prw serve`. Kept in `prw-window`, never in `prw-ui`, so the shared toolkit knows nothing of PR
 // Watch's state. The window draws what is here; it never sorts, counts or groups a ticket itself.
 use crate::myprs::{null_default, PlanCriterion};
+use crate::sessions::Watch;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
@@ -156,6 +157,8 @@ pub struct RowButton {
     pub act: String,
     #[serde(deserialize_with = "null_default")]
     pub title: String,
+    /// The session Open terminal (`term`) shows: your own session on the ticket.
+    pub session: Option<Watch>,
 }
 
 /// What a row says of its Jira move: a question it asks you, a wait, a failure, or that Jira has no way.
@@ -239,6 +242,8 @@ pub struct TicketCard {
     /// The card's switches.
     #[serde(deserialize_with = "null_default")]
     pub prs: CardPrs,
+    /// The session of PR Watch's that works on the ticket now, for Open terminal; none while no session runs.
+    pub term: Option<Watch>,
 }
 
 /// The switches on a ticket's card: Fully automatic.

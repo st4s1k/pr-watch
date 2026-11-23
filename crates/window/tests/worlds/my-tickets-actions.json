@@ -212,7 +212,13 @@
           "priority": "= Medium",
           "ptone": "medium",
           "now": null,
-          "menu": [{ "label": "Open terminal", "act": "term" }],
+          "menu": [
+            {
+              "label": "Open terminal",
+              "act": "term",
+              "session": { "id": "mine-API-210", "name": "API-210: your session on it" }
+            }
+          ],
           "subtasks": []
         },
         {

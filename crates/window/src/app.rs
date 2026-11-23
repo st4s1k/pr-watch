@@ -16,6 +16,7 @@ use crate::pane::Pane;
 use crate::prw::{CardAction, Prw, TicketPress};
 use crate::screendialog::ScreenDialog;
 use crate::search::{Found, Scope, Search, Sources};
+use crate::sessions::Watch;
 use crate::sessionspane::SessionsGo;
 use crate::settings::Section;
 use crate::startask::StartAsk;
@@ -325,7 +326,8 @@ impl App {
         self.state.sessions.poll(&*self.prw, now, shown);
     }
 
-    /// Does what the Sessions pane asked: a read or a page goes to `prw`, a row opens its screen in the dialog.
+    /// Does what the Sessions pane asked: a read or a page goes to `prw`, a row opens its screen in the dialog, a press is
+    /// sent (after its question, when it asks one).
     fn sessions_go(&mut self, go: Option<SessionsGo>) {
         let prw = &*self.prw;
         let sessions = &mut self.state.sessions;
@@ -333,8 +335,17 @@ impl App {
             Some(SessionsGo::Refresh) => sessions.refresh(prw),
             Some(SessionsGo::Page(page)) => sessions.pick_page(prw, page),
             Some(SessionsGo::Open { id, name }) => sessions.open(prw, id, name),
+            Some(SessionsGo::Press(action)) => self.send_card_action(action),
+            Some(SessionsGo::Ask(ask)) => self.state.asking = Some(ask),
             None => {}
         }
+    }
+
+    /// Open terminal: the Sessions pane comes to the front and shows the screen of the session named, view only. Typing
+    /// stays in your own terminal (`prw attach`).
+    fn watch(&mut self, watch: Watch) {
+        self.focus_pane(Pane::Sessions);
+        self.state.sessions.open(&*self.prw, watch.id, watch.name);
     }
 
     /// Does what the Activity tab asked: a read or a pick goes to `prw`, a row opens its page or Settings.
@@ -455,7 +466,10 @@ impl App {
                     card.prs.full = *on;
                 }
             }
-            CardAction::Press { .. } | CardAction::Start { .. } | CardAction::Ticket { .. } => {}
+            CardAction::Press { .. }
+            | CardAction::Start { .. }
+            | CardAction::Session { .. }
+            | CardAction::Ticket { .. } => {}
         }
         let receiver = self.prw.card_action(action.clone());
         self.acting.push((action, receiver));
@@ -523,7 +537,9 @@ impl App {
     /// which show at once and may be flipped back before `prw` answers.
     fn sent_once(action: &CardAction) -> bool {
         match action {
-            CardAction::Press { .. } | CardAction::Start { .. } => true,
+            CardAction::Press { .. } | CardAction::Start { .. } | CardAction::Session { .. } => {
+                true
+            }
             CardAction::Ticket { press, .. } => !matches!(press, TicketPress::Auto { .. }),
             CardAction::AutoFix { .. }
             | CardAction::AutoPush { .. }
@@ -545,6 +561,14 @@ impl App {
                 },
             ) => x == y && wx == wy,
             (CardAction::Start { key: x, .. }, CardAction::Start { key: y, .. }) => x == y,
+            (
+                CardAction::Session {
+                    id: x, word: wx, ..
+                },
+                CardAction::Session {
+                    id: y, word: wy, ..
+                },
+            ) => x == y && wx == wy,
             (
                 CardAction::Ticket {
                     key: x, press: px, ..
@@ -611,7 +635,10 @@ impl App {
                     card.prs.full = !*on;
                 }
             }
-            CardAction::Press { .. } | CardAction::Start { .. } | CardAction::Ticket { .. } => {}
+            CardAction::Press { .. }
+            | CardAction::Start { .. }
+            | CardAction::Session { .. }
+            | CardAction::Ticket { .. } => {}
         }
     }
 
@@ -834,6 +861,9 @@ impl App {
         self.state.settings.finish_frame(&mut settings_asks);
         for ask in settings_asks {
             self.state.settings.send(ask, &*self.prw);
+        }
+        if let Some(watch) = self.state.watch.take() {
+            self.watch(watch);
         }
         let answered = Ask::show(ui.ctx(), &mut self.state.asking);
         ScreenDialog::show(ui.ctx(), &mut self.state.sessions.screen);

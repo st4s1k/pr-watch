@@ -227,3 +227,21 @@ fn stop_asks_first_with_the_private_words() {
         "Its session closes, its claim and its lock come off. It is not tried again by itself: its next event, or Review now on its card, starts a new pass."
     );
 }
+
+#[test]
+fn a_running_review_names_its_session_for_the_window() {
+    let mut pr = running();
+    pr["background"]["session"] = json!("review-api-230");
+    assert_eq!(
+        ReviewRun::session(&pr),
+        json!({"id": "review-api-230", "name": "api #230: its review session"})
+    );
+    pr["background"]["session"] = json!(null);
+    assert_eq!(
+        ReviewRun::session(&pr),
+        Value::Null,
+        "a review not yet started has no session to show"
+    );
+    let idle = json!({"repo": "api", "number": 230, "queued": {"at": QUEUED}});
+    assert_eq!(ReviewRun::session(&idle), Value::Null);
+}

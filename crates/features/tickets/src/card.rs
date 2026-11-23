@@ -1,6 +1,6 @@
 //! A ticket's card on the tab: what PR Watch's work on it holds, none for a ticket it is not on. Its open question
 //! (with the drafts it names), the dialog open in its window, the repo, the Fully automatic switch, and Stop while its
-//! step has a Stop row, and Open terminal while a session runs.
+//! step has a Stop row, and Open terminal (the session's id and name) while a session runs.
 
 use prw_core::inline::inline;
 use prw_core::statedir::StateDir;
@@ -168,14 +168,17 @@ impl Card<'_> {
             .unwrap_or_default();
         let ticket = Ticket::of(conn, key);
         let merged = merged_of(prs, ticket.step());
-        let runs = !ticket.sessions(conn).is_empty();
+        let term =
+            ticket.sessions(conn).into_iter().next().map(
+                |one| json!({"id": one.id, "name": format!("{key}: PR Watch's session on it")}),
+            );
         // a story's Stop stops its running subtasks too
         let stop = family
             .keys()
             .iter()
             .any(|one| stoppable(Ticket::of(conn, one).id()));
         json!({"say": said["say"], "owner": said["owner"], "tone": said["tone"],
-            "questions": questions, "dialog": Dialog::of(conn, key), "stop": stop, "term": runs,
+            "questions": questions, "dialog": Dialog::of(conn, key), "stop": stop, "term": term,
             "merged": merged, "prs": {"full": AutoFix { state_dir }.chosen(conn, key)}, "repo": repo, "untested": untested,
             "criteria": criteria, "empty": empty})
     }

@@ -13,8 +13,8 @@ use crate::welcome::Welcome;
 use std::collections::BTreeMap;
 use std::sync::mpsc::Receiver;
 
-/// A press on My PRs (a switch of an opened card's bar, a press a row offers, or a fold of a card or a group), posted to
-/// `prw serve`.
+/// A press on My PRs (a switch of an opened card's bar, a press a row offers, or a fold of a card or a group), on My tickets
+/// or on a Sessions row, posted to `prw serve`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CardAction {
     AutoFix {
@@ -53,6 +53,14 @@ pub enum CardAction {
     /// A press on a group's title line (a story, a ticket with several PRs, "No ticket"): `prw` keeps it open or closed
     /// for the window. `group` is the group's key, `open` the state the press gives it.
     Group { group: String, open: bool },
+    /// A press on a Sessions row (Stop, End session, Export, End it): `word` is the button word `prw` gave it, `repo` and
+    /// `pr` the review it is for, `id` the session.
+    Session {
+        id: String,
+        repo: Option<String>,
+        pr: Option<u32>,
+        word: String,
+    },
     /// A press on a My tickets row or its opened card: `version` is the ticket's kept step's, from the answer, so `prw`
     /// can tell a stale press. The press is the page's own, posted to `/api/tickets/<act>`.
     Ticket {

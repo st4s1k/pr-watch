@@ -14,6 +14,7 @@ use egui_kittest::{
 };
 use prw_window::app::App;
 use prw_window::pane::Pane;
+use prw_window::prw::CardAction;
 use prw_window::sessions::{ScreenView, SessionRow, SessionsAnswer, SessionsState};
 use prw_window::sessions::{SCREEN_EVERY, SESSIONS_EVERY};
 use std::sync::{Arc, Mutex};
@@ -492,5 +493,204 @@ fn the_status_bars_sessions_item_opens_the_pane() {
         .tree
         .tiles
         .find_pane(&Pane::Sessions)
+        .is_some());
+}
+
+/// The presses sent to `prw`, in order.
+fn pressed(seen: &Arc<Mutex<Seen>>) -> Vec<CardAction> {
+    seen.lock().unwrap().presses.clone()
+}
+
+fn session_press(id: &str, repo: Option<&str>, pr: Option<u32>, word: &str) -> CardAction {
+    CardAction::Session {
+        id: id.into(),
+        repo: repo.map(String::from),
+        pr,
+        word: word.into(),
+    }
+}
+
+fn link(harness: &Harness<'static, App>, words: &str) -> usize {
+    harness
+        .query_all_by_role_and_label(eframe::egui::Role::Link, words)
+        .count()
+}
+
+/// The `nth` link of these words, counted from the top of the list.
+fn nth_link<'a>(
+    harness: &'a Harness<'static, App>,
+    words: &'a str,
+    nth: usize,
+) -> egui_kittest::Node<'a> {
+    let mut found: Vec<_> = harness
+        .get_all_by_role_and_label(eframe::egui::Role::Link, words)
+        .collect();
+    found.sort_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y));
+    found.swap_remove(nth)
+}
+
+#[test]
+fn a_rows_presses_parse_and_each_row_draws_its_own() {
+    let answer = sessions_world();
+    let words = |n: usize| -> Vec<&str> {
+        answer.rows[n]
+            .presses
+            .iter()
+            .map(|press| press.words.as_str())
+            .collect()
+    };
+    assert_eq!(words(0), ["Stop", "Export"]);
+    assert_eq!(words(1), ["End session", "Export"]);
+    assert_eq!(words(2), ["End it"]);
+    assert!(
+        answer.rows[3].presses.is_empty(),
+        "a session of yours has none"
+    );
+    assert_eq!(words(4), ["Export"]);
+    let first = &answer.rows[0];
+    assert_eq!(
+        (first.repo.as_deref(), first.pr),
+        (Some("api"), Some(212)),
+        "a review names its PR"
+    );
+    assert!(first.presses[0].ask.is_some(), "Stop asks first");
+    assert!(first.presses[1].ask.is_none(), "Export asks nothing");
+
+    let (prw, _) = Watching::new();
+    let harness = sessions_window("sessions-presses.json", prw);
+    assert_eq!(link(&harness, "Stop"), 1);
+    assert_eq!(link(&harness, "End session"), 1);
+    assert_eq!(link(&harness, "End it"), 1);
+    assert_eq!(
+        link(&harness, "Export"),
+        3,
+        "one on each row that has a history"
+    );
+}
+
+#[test]
+fn stop_asks_first_and_sends_nothing_until_the_red_button() {
+    let (prw, seen) = Watching::new();
+    let mut harness = sessions_window("sessions-stop.json", prw);
+    let question = "Stop the review of api #212?";
+    nth_link(&harness, "Stop", 0).click();
+    harness.run_steps(3);
+    harness.get_by_label(question);
+    assert!(
+        pressed(&seen).is_empty(),
+        "nothing is sent before the answer"
+    );
+    assert!(
+        screens(&seen).is_empty(),
+        "the press is no click on the row: its screen stays shut"
+    );
+
+    harness.get_by_label("Cancel").click();
+    harness.run_steps(3);
+    assert!(harness.query_by_label(question).is_none());
+    assert!(pressed(&seen).is_empty(), "Cancel sends nothing");
+
+    nth_link(&harness, "Stop", 0).click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(eframe::egui::Role::Button, "Stop")
+        .click();
+    harness.run_steps(4);
+    assert_eq!(
+        pressed(&seen),
+        [session_press(
+            "review-api-212",
+            Some("api"),
+            Some(212),
+            "review-stop"
+        )],
+        "once, by word, naming its PR"
+    );
+}
+
+#[test]
+fn end_it_asks_first_and_names_the_host() {
+    let (prw, seen) = Watching::new();
+    let mut harness = sessions_window("sessions-end-it.json", prw);
+    nth_link(&harness, "End it", 0).click();
+    harness.run_steps(3);
+    harness.get_by_label("End api #12 · review?");
+    harness.get_by_label(
+        "Its window closes, or its process stops, now. Nothing of it is kept. This cannot be undone.",
+    );
+    assert!(pressed(&seen).is_empty());
+
+    harness
+        .get_by_role_and_label(eframe::egui::Role::Button, "End it")
+        .click();
+    harness.run_steps(4);
+    assert_eq!(
+        pressed(&seen),
+        [session_press(
+            "review-api-12",
+            Some("api"),
+            Some(12),
+            "end-rogue"
+        )]
+    );
+}
+
+#[test]
+fn end_session_and_export_send_at_once_without_a_question() {
+    let (prw, seen) = Watching::new();
+    let mut harness = sessions_window("sessions-end-session.json", prw);
+    nth_link(&harness, "End session", 0).click();
+    harness.run_steps(4);
+    nth_link(&harness, "Export", 2).click();
+    harness.run_steps(4);
+    assert_eq!(
+        pressed(&seen),
+        [
+            session_press("review-web-77", Some("web"), Some(77), "review-close"),
+            session_press("review-api-209", Some("api"), Some(209), "export"),
+        ],
+        "End session of the open review, Export of the ended one (the third row with a history)"
+    );
+}
+
+#[test]
+fn a_press_is_sent_once_while_it_is_in_flight_and_a_finished_one_reads_sessions_again() {
+    let (prw, seen) = Watching::new();
+    let mut harness = sessions_window("sessions-in-flight.json", prw.holding_presses());
+    nth_link(&harness, "End session", 0).click();
+    harness.run_steps(3);
+    nth_link(&harness, "End session", 0).click();
+    harness.run_steps(3);
+    assert_eq!(
+        pressed(&seen).len(),
+        1,
+        "the same press again waits for the first"
+    );
+
+    let before = pages(&seen).len();
+    let held = seen.lock().unwrap().held.remove(0);
+    held.send(Ok("Ended it".into())).unwrap();
+    harness.run_steps(6);
+    assert_eq!(
+        pages(&seen).len(),
+        before + 1,
+        "the answer reads the list again, once"
+    );
+}
+
+#[test]
+fn a_refused_press_says_why_and_reads_nothing_new_of_the_row() {
+    let (prw, seen) = Watching::new();
+    let mut harness = sessions_window("sessions-refused.json", prw.holding_presses());
+    nth_link(&harness, "Export", 0).click();
+    harness.run_steps(3);
+    let held = seen.lock().unwrap().held.remove(0);
+    held.send(Err(
+        "nothing to export: Claude Code no longer has its session".into(),
+    ))
+    .unwrap();
+    harness.run_steps(6);
+    assert!(harness
+        .query_by_label_contains("nothing to export")
         .is_some());
 }

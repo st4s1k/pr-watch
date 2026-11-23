@@ -30,3 +30,5 @@ Clear by topic, not by size. A topic is settled when its decision is in DECISION
 
 - A resume turn is not "away". When the maintainer writes, open topics move. On 2026-11-19 I answered "nothing to do"
   to a flow-watch note while 8 topics waited.
+
+- A topic whose goal is met settles at once, without asking (2026-11-23, "why do you need me to say it?"). Leftovers go to their owner, never kept in the done topic.

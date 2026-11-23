@@ -1365,6 +1365,57 @@ mod merged_list {
     }
 
     #[test]
+    fn the_window_reads_the_merged_lists_and_recent_from_prw_serve() {
+        let s = Sandbox::new(common::PRW);
+        s.config(&config(None));
+        github(&s, &[pr(240, "lena", None, (true, false))]);
+        check(&s, T0);
+        github(&s, &[pr(240, "lena", Some("sam"), (true, false))]);
+        check(&s, T0);
+        let server = Server::start(
+            &s,
+            &[("PRW_NOW", HOUR_LATER), ("PRW_ZONE_OFFSET_MINUTES", "0")],
+        );
+        let merged = server.page("/api/merged");
+        assert_eq!(merged.code, 200, "{}", merged.body);
+        let merged = merged.json();
+        let row = &merged["prs"]["rows"][0];
+        assert_eq!(row["meta"], "#240 \u{b7} sam \u{b7} 10:00", "{merged}");
+        assert_eq!(merged["prs"]["heading"], "Merged today", "{merged}");
+        assert!(merged["mine"].is_null(), "{merged}");
+        let none = server.page("/api/merged?repo=api").json();
+        assert!(none["prs"].is_null(), "another repo has none: {none}");
+
+        let recent = server.page("/api/recent?page=1");
+        assert_eq!(recent.code, 200, "{}", recent.body);
+        let recent = recent.json();
+        assert_eq!(recent["pages"], 1, "{recent}");
+        let kinds: Vec<&str> = recent["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item["kind"].as_str().unwrap())
+            .collect();
+        assert!(
+            kinds.contains(&"new"),
+            "the first sight is a new PR: {recent}"
+        );
+        let new = recent["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["kind"] == "new")
+            .unwrap();
+        assert_eq!(
+            new["url"], "https://github.com/acme/orders/pull/240",
+            "{new}"
+        );
+        let none = server.page("/api/recent?repo=api").json();
+        assert!(none["items"].as_array().unwrap().is_empty(), "{none}");
+        server.stop();
+    }
+
+    #[test]
     fn a_branch_deleted_by_hand_after_the_merge_is_seen_at_the_next_check() {
         let s = Sandbox::new(common::PRW);
         s.config(&config(None));

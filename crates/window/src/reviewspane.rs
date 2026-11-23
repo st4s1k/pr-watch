@@ -6,6 +6,9 @@
 use crate::ask::Ask;
 use crate::folds::Folds;
 use crate::list::List;
+use crate::merged::Which;
+use crate::mergedstate::MergedState;
+use crate::mergedview::{MergedGo, MergedView};
 use crate::panehead::PaneHead;
 use crate::prw::CardAction;
 use crate::reviewcard::ReviewCardView;
@@ -43,6 +46,8 @@ pub enum ReviewsGo {
     Ask(Ask),
     /// Open terminal: the session whose screen the Sessions pane shows.
     Watch(Watch),
+    /// A press on the Merged list under the bands.
+    Merged(MergedGo),
 }
 
 /// The PR reviews pane over the window's state.
@@ -50,6 +55,8 @@ pub struct ReviewsPane<'a> {
     pub state: &'a ReviewsState,
     /// What is open: a band's heading press is kept here, over the start `prw` says
     pub folds: &'a mut Folds,
+    /// The merged PRs of others, which close the list
+    pub merged: &'a MergedState,
 }
 
 impl ReviewsPane<'_> {
@@ -119,6 +126,18 @@ impl ReviewsPane<'_> {
         for band in &answer.band.bands {
             if let Some(press) = self.band(ui, band, now) {
                 *go = Some(press);
+            }
+        }
+        let theirs = self.merged.answer.as_ref().and_then(|a| a.list(Which::Prs));
+        if let Some(list) = theirs {
+            let mut view = MergedView {
+                which: Which::Prs,
+                list,
+                state: self.merged,
+                folds: &mut *self.folds,
+            };
+            if let Some(press) = view.ui(ui) {
+                *go = Some(ReviewsGo::Merged(press));
             }
         }
     }

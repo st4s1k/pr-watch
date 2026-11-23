@@ -13,9 +13,11 @@ use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal, Summary};
 use prw_window::fields::Fields;
 use prw_window::health::Health;
 use prw_window::logs::{LogName, LogsAnswer, LogsAsk};
+use prw_window::merged::{MergedAnswer, MergedPress};
 use prw_window::myprs::MyPrs;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::queue::QueueAnswer;
+use prw_window::recent::{RecentAnswer, RecentAsk};
 use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, SessionsAnswer};
@@ -40,6 +42,8 @@ pub const QUEUE_WORLD: &str = include_str!("../worlds/queue.json");
 pub const USAGE_WORLD: &str = include_str!("../worlds/usage.json");
 pub const FIELDS_WORLD: &str = include_str!("../worlds/settings-fields.json");
 pub const UPDATE_WORLD: &str = include_str!("../worlds/update-line.json");
+pub const MERGED_WORLD: &str = include_str!("../worlds/merged.json");
+pub const RECENT_WORLD: &str = include_str!("../worlds/recent.json");
 pub const SCREEN_WORLD: &str = include_str!("../worlds/session-screen.json");
 pub const ENDED_SCREEN_WORLD: &str = include_str!("../worlds/session-screen-ended.json");
 
@@ -128,6 +132,17 @@ pub fn fields_world() -> Fields {
     Fields::parse(FIELDS_WORLD).expect("valid settings fields world fixture")
 }
 
+/// The Merged lists: others' merged PRs (today's five lines, a deleted one, a refused one, one an open PR is on, and one from
+/// yesterday that folds) and yours (two lines).
+pub fn merged_world() -> MergedAnswer {
+    MergedAnswer::parse(MERGED_WORLD).expect("valid merged world fixture")
+}
+
+/// Recent: five lines of a page of three, a kind each (new, push, failed with a path, released, update).
+pub fn recent_world() -> RecentAnswer {
+    RecentAnswer::parse(RECENT_WORLD).expect("valid recent world fixture")
+}
+
 pub fn screen_world() -> Screen {
     Screen::parse(SCREEN_WORLD).expect("valid session screen world fixture")
 }
@@ -174,6 +189,16 @@ pub struct Seen {
     pub update_reads: usize,
     /// How many times Update now was pressed.
     pub updates: usize,
+    /// The repo each read of the Merged lists was narrowed to, in order.
+    pub merged_reads: Vec<Option<String>>,
+    /// The presses on the Merged lists sent to `prw`, in order.
+    pub merged_presses: Vec<MergedPress>,
+    /// The way to answer each Merged press that was held (`holding_merged`), in the order they came.
+    pub held_merged: Vec<Sender<Answer<String>>>,
+    /// What Recent was asked for, in order.
+    pub recent: Vec<RecentAsk>,
+    /// How many pages Recent has, whatever the answers say: set by a test to make pages go.
+    pub recent_pages: Option<usize>,
 }
 
 /// The answers one kind of read is given: each read gets the next, the last again when they run out.
@@ -212,7 +237,13 @@ pub struct Watching {
     review_now: Mutex<Queue<Pressed>>,
     update: Mutex<Queue<UpdateLine>>,
     update_now: Mutex<Queue<String>>,
+    merged: Mutex<Queue<MergedAnswer>>,
+    merged_press: Mutex<Queue<String>>,
+    merged_after: Mutex<Option<MergedAnswer>>,
+    recent: Mutex<Queue<RecentAnswer>>,
     open_errors: usize,
+    /// Whether a Merged press waits for its answer (`Seen::held_merged`) instead of being answered at once.
+    holding_merged: bool,
     /// Whether a press waits for its answer (`Seen::held`) instead of being answered at once.
     holding: bool,
     /// Whether Review now waits for its answer (`Seen::held_now`) instead of being answered at once.
@@ -243,7 +274,12 @@ impl Watching {
                 vec![],
                 Ok("updated v1.261.16 -> v1.261.17".into()),
             )),
+            merged: Mutex::new(Queue::new(vec![], Ok(merged_world()))),
+            merged_press: Mutex::new(Queue::new(vec![], Ok("Done".into()))),
+            merged_after: Mutex::new(None),
+            recent: Mutex::new(Queue::new(vec![], Ok(RecentAnswer::default()))),
             open_errors: 2,
+            holding_merged: false,
             holding: false,
             holding_now: false,
             checking: false,
@@ -332,6 +368,36 @@ impl Watching {
         self
     }
 
+    /// The answers of the Merged lists, one for each read.
+    pub fn merged_answers(self, answers: Vec<Answer<MergedAnswer>>) -> Self {
+        *self.merged.lock().unwrap() = Queue::new(answers, Ok(merged_world()));
+        self
+    }
+
+    /// What every read of the Merged lists answers once a press was sent: the lists as `prw` leaves them.
+    pub fn merged_after_press(self, answer: MergedAnswer) -> Self {
+        *self.merged_after.lock().unwrap() = Some(answer);
+        self
+    }
+
+    /// The answers of the presses on the Merged lists, one for each press.
+    pub fn merged_press_answers(self, answers: Vec<Answer<String>>) -> Self {
+        *self.merged_press.lock().unwrap() = Queue::new(answers, Ok("Done".into()));
+        self
+    }
+
+    /// A Merged press gets no answer until the test sends one through `Seen::held_merged`.
+    pub fn holding_merged_presses(mut self) -> Self {
+        self.holding_merged = true;
+        self
+    }
+
+    /// The answers of Recent, one for each read.
+    pub fn recent_answers(self, answers: Vec<Answer<RecentAnswer>>) -> Self {
+        *self.recent.lock().unwrap() = Queue::new(answers, Ok(recent_world()));
+        self
+    }
+
     /// A Review now gets no answer until the test sends one through `Seen::held_now`.
     pub fn holding_review_now(mut self) -> Self {
         self.holding_now = true;
@@ -416,6 +482,46 @@ impl Prw for Watching {
     fn update_line(&self) -> Receiver<Answer<UpdateLine>> {
         self.seen.lock().unwrap().update_reads += 1;
         let answer = self.update.lock().unwrap().take();
+        Self::answered(answer)
+    }
+
+    fn merged(&self, repo: Option<String>) -> Receiver<Answer<MergedAnswer>> {
+        let mut seen = self.seen.lock().unwrap();
+        seen.merged_reads.push(repo);
+        let pressed = !seen.merged_presses.is_empty();
+        drop(seen);
+        let after = self.merged_after.lock().unwrap().clone();
+        let answer = match after {
+            Some(after) if pressed => Ok(after),
+            _ => self.merged.lock().unwrap().take(),
+        };
+        Self::answered(answer)
+    }
+
+    fn merged_press(&self, press: MergedPress) -> Receiver<Answer<String>> {
+        let mut seen = self.seen.lock().unwrap();
+        seen.merged_presses.push(press);
+        if self.holding_merged {
+            let (send, receive) = mpsc::channel();
+            seen.held_merged.push(send);
+            return receive;
+        }
+        drop(seen);
+        let answer = self.merged_press.lock().unwrap().take();
+        Self::answered(answer)
+    }
+
+    /// The next answer, with the page `prw` clamps to: the one asked for, or the last.
+    fn recent(&self, ask: RecentAsk) -> Receiver<Answer<RecentAnswer>> {
+        let mut seen = self.seen.lock().unwrap();
+        seen.recent.push(ask.clone());
+        let pages = seen.recent_pages;
+        drop(seen);
+        let answer = self.recent.lock().unwrap().take().map(|mut answer| {
+            answer.pages = pages.unwrap_or(answer.pages);
+            answer.page = ask.page.min(answer.pages).max(1);
+            answer
+        });
         Self::answered(answer)
     }
 

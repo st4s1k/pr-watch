@@ -37,6 +37,10 @@ pub enum Icon {
     /// Two arrows pointing apart: Lucide's maximize-2, the ticket's Expand.
     Expand,
     Download,
+    /// Two branches that join: a merged PR.
+    Merge,
+    /// An open padlock: a hold that was released.
+    Unlock,
 }
 
 impl Icon {
@@ -88,6 +92,12 @@ impl Icon {
             ),
             Icon::Download => svg!(
                 r#"<path d="M8 2.5v7.5"/><path d="M4.8 7.2L8 10.4l3.2-3.2"/><path d="M3 13h10"/>"#
+            ),
+            Icon::Merge => svg!(
+                r#"<circle cx="4.5" cy="3.5" r="1.8"/><circle cx="4.5" cy="12.5" r="1.8"/><circle cx="11.5" cy="8" r="1.8"/><path d="M4.5 5.3v5.4M4.5 5.3c0 2.2 2.4 2.7 5.2 2.7"/>"#
+            ),
+            Icon::Unlock => svg!(
+                r#"<rect x="3" y="7.5" width="10" height="6" rx="1.5"/><path d="M5.5 7.5V5a2.5 2.5 0 0 1 4.8-1"/>"#
             ),
         }
     }

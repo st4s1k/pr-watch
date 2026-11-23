@@ -1,0 +1,120 @@
+{
+  "prs": {
+    "heading": "Merged today",
+    "count": 5,
+    "rows": [
+      {
+        "key": "web#75", "repo": "web", "number": 75, "title": "Keep the cart across sign-in",
+        "url": "https://github.com/acme/web/pull/75", "branch": "feature/cart",
+        "meta": "#75 · sam · 14:41", "by": "merged by sam", "gone": false, "refused": null,
+        "delete": {
+          "state": "offer", "label": "Delete branch · 2 new commits",
+          "tip": "Deletes feature/cart on GitHub, after it asks; your local branch and the PR stay",
+          "ask": {
+            "title": "Delete feature/cart on GitHub?",
+            "lines": [
+              "Deletes the remote branch of web #75 only: your local branch and the PR stay.",
+              "Pushed to it after the merge, deleted with it:",
+              "a1b2c3d Fix the typo in the cart",
+              "e4f5a6b Add a test for the cart"
+            ],
+            "yes": "Delete branch"
+          }
+        }
+      },
+      {
+        "key": "api#149", "repo": "api", "number": 149, "title": "Use the live price",
+        "url": "https://github.com/acme/api/pull/149", "branch": "feature/price",
+        "meta": "#149 · alex-kim · 11:20", "by": "merged by alex-kim", "gone": false, "refused": null,
+        "delete": {
+          "state": "used", "label": "Delete branch",
+          "tip": "#231 is open on feature/price: deleting it would close that PR on GitHub.",
+          "ask": null
+        }
+      },
+      {
+        "key": "web#80", "repo": "web", "number": 80, "title": "Drop the cache",
+        "url": "https://github.com/acme/web/pull/80", "branch": "feature/cache",
+        "meta": "#80 · sam · 10:12", "by": "merged by sam", "gone": true, "refused": null, "delete": null
+      },
+      {
+        "key": "web#81", "repo": "web", "number": 81, "title": "Bump the client",
+        "url": "https://github.com/acme/web/pull/81", "branch": "feature/bump",
+        "meta": "#81 · sam · 09:30", "by": "merged by sam", "gone": false,
+        "refused": "feature/bump not deleted: Protected branch (HTTP 422)",
+        "delete": {
+          "state": "offer", "label": "Delete branch",
+          "tip": "Deletes feature/bump on GitHub, after it asks; your local branch and the PR stay",
+          "ask": {
+            "title": "Delete feature/bump on GitHub?",
+            "lines": ["Deletes the remote branch of web #81 only: your local branch and the PR stay."],
+            "yes": "Delete branch"
+          }
+        }
+      }
+    ],
+    "older": [
+      {
+        "key": "web#70", "repo": "web", "number": 70, "title": "Rename a column",
+        "url": "https://github.com/acme/web/pull/70", "branch": "feature/column",
+        "meta": "#70 · sam · yesterday 17:00", "by": "merged by sam", "gone": false, "refused": null,
+        "delete": {
+          "state": "offer", "label": "Delete branch",
+          "tip": "Deletes feature/column on GitHub, after it asks; your local branch and the PR stay",
+          "ask": {
+            "title": "Delete feature/column on GitHub?",
+            "lines": ["Deletes the remote branch of web #70 only: your local branch and the PR stay."],
+            "yes": "Delete branch"
+          }
+        }
+      }
+    ],
+    "olderWord": "1 more from yesterday",
+    "bulk": {
+      "title": "Delete 3 merged branches on GitHub?",
+      "lines": [
+        "feature/cart (2 new commits) · feature/bump · feature/column",
+        "Kept: feature/price, an open PR is on it."
+      ],
+      "yes": "Delete 3 branches",
+      "prs": [
+        {"repo": "web", "pr": 75},
+        {"repo": "web", "pr": 81},
+        {"repo": "web", "pr": 70}
+      ]
+    }
+  },
+  "mine": {
+    "heading": "Merged today",
+    "count": 2,
+    "rows": [
+      {
+        "key": "api#358", "repo": "api", "number": 358, "title": "Fix the export",
+        "url": "https://github.com/acme/api/pull/358", "branch": "feature/export",
+        "meta": "#358 · you · 13:02", "by": "merged by me", "gone": false, "refused": null,
+        "delete": {
+          "state": "offer", "label": "Delete branch",
+          "tip": "Deletes feature/export on GitHub, after it asks; your local branch and the PR stay",
+          "ask": {
+            "title": "Delete feature/export on GitHub?",
+            "lines": ["Deletes the remote branch of api #358 only: your local branch and the PR stay."],
+            "yes": "Delete branch"
+          }
+        }
+      },
+      {
+        "key": "api#89", "repo": "api", "number": 89, "title": "Fix the login",
+        "url": "https://github.com/acme/api/pull/89", "branch": "feature/login",
+        "meta": "#89 · you · 12:39", "by": "merged by me", "gone": true, "refused": null, "delete": null
+      }
+    ],
+    "older": [],
+    "olderWord": null,
+    "bulk": {
+      "title": "Delete 1 merged branch on GitHub?",
+      "lines": ["feature/export"],
+      "yes": "Delete 1 branch",
+      "prs": [{"repo": "api", "pr": 358}]
+    }
+  }
+}

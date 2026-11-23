@@ -1,14 +1,16 @@
 // The dev side's check (it was two shell scripts): the settle mod's tests (tests: claude plugin test), the type check (types: tsc -p settle-mod --noEmit, TypeScript 7), the plugin check (plugin: claude
 // plugin validate), the Python left (readers: no .py under dev/ but the kept ones of specs/ts-kept.txt),
-// the board's window (window.rs) and the strings check (strings: the strings command, strings.rs). All six unless some are named,
+// the board's window (window.rs, then the ticket board's crate when the commits change it: ticketboard.rs) and the strings check (strings: the strings command, strings.rs). All six unless some are named,
 // in the order named. Before them, once a day and only when online, tsc is updated to TypeScript's latest release
 // (state/.tsc-updated says when it last looked); --no-update never looks. A failed part says so with the end of its
 // output. Each test part (tests, window) runs with a temp folder of its own (TMPDIR): a process or a folder it left
 // there fails the run, is named, and is stopped or deleted (the maintainer, 2026-10-14: "yes" to ending six runner loops a
 // test run had left going for hours, and to this check). A clone has no .claude-plugin/types (Claude Code writes them when
 // it loads the plugin): the type check then uses the repo's copy, settle-mod/plugin-types/.
+mod ticketboard;
 mod window;
 
+use ticketboard::TicketboardTests;
 use window::WindowTests;
 
 use super::devsetup::Setup;
@@ -117,6 +119,12 @@ impl Check {
         (ended.status == 0, ended.log)
     }
 
+    /// Whether a file the commits since main change (its path from the repo's top) is one `wanted` takes. No git, or no main: no
+    fn changed(tools: &Path, wanted: impl Fn(&str) -> bool) -> bool {
+        let listed = Setup::git(tools, &["diff", "--name-only", "origin/main...HEAD"]).unwrap_or_default();
+        listed.lines().any(wanted)
+    }
+
     /// The TypeScript that tsc is ("" when there is none)
     fn tsc_version() -> String {
         Setup::output(Command::new("tsc").arg("--version")).and_then(|said| said.split_whitespace().last().map(String::from)).unwrap_or_default()
@@ -184,7 +192,14 @@ impl Check {
                 Self::command(&mut tsc, tmp)
             }
             "readers" => Self::readers(tools),
-            "window" => WindowTests::run(tools, tmp),
+            "window" => {
+                let (passed, said) = WindowTests::run(tools, tmp);
+                if !passed {
+                    return (false, said);
+                }
+                let (passed, board) = TicketboardTests::run(tools, tmp); // the ticket board's crate: no other suite runs it
+                (passed, said + &board)
+            }
             _ => Strings::here().check(&tools.join(".."), false), // strings: the words are in ~/.pr-watch-dev/strings.txt
         }
     }

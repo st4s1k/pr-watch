@@ -26,7 +26,6 @@ members = [
     "crates/features/settings",
     "crates/features/switch",
     "crates/features/sessions",
-    "crates/features/ticketboard",
     "crates/features/tickets",
     "crates/features/updates",
     "crates/features/usage",
@@ -36,7 +35,7 @@ members = [
     "crates/ui",
     "crates/window",
 ]
-exclude = ["dev/board-window"]
+exclude = ["dev/board-window", "dev/ticketboard/crates/ticketboard"]
 resolver = "2"
 
 [workspace.package]
@@ -114,7 +113,6 @@ prw-reviews = { path = "crates/features/reviews" }
 prw-serve = { path = "crates/features/serve" }
 prw-settings = { path = "crates/features/settings" }
 prw-sessions = { path = "crates/features/sessions" }
-prw-ticketboard = { path = "crates/features/ticketboard" }
 prw-tickets = { path = "crates/features/tickets" }
 prw-updates = { path = "crates/features/updates" }
 prw-ui = { path = "crates/ui" }

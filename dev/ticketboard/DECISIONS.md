@@ -615,3 +615,14 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   a comment and a CI line in one message; the idle path is the existing red-check test).
 - **0.46.1 The board moves to dev/ticketboard** (the dev chat, 2026-11-22, topic ticketboard-apart). It runs as before,
   from `dev/ticketboard/`; `prw-dev run setup ticketboard` points the skill link and the marketplace there and makes it live.
+- **0.47.0 The reader is a program of its own** (the maintainer, 2026-11-22: "I wish ticketboard wouldn't rely on prw
+  being installed, I want this to be a separate tool, isolated, independent"; part 2 of the item). The Rust reader moves
+  from `crates/features/ticketboard` to `dev/ticketboard/crates/ticketboard`, out of the PR Watch workspace, with its own
+  `Cargo.lock` and `target/`. Its program is `ticketboard`, linked as `~/.local/bin/ticketboard` by `prw-dev run setup
+  ticketboard`. It has no `prw` call and no `prw-core` or `prw-jira`. Git and gh run as commands. Jira is asked over
+  HTTPS with the plain `~/.config/jira/credentials` (`JIRA_SITE`, `JIRA_EMAIL`, `JIRA_TOKEN`). The settings are
+  `~/.config/ticketboard/config.json` (`tickets_dir`, default `~/tickets`, and `jira_site` for a login with no site). A
+  story whose Jira ticket changed is saved again by the program itself, in its own tickets folder. `prw ticketboard` is
+  gone from PR Watch, a removal on purpose (its usage test in `sessions.rs` went with it). Nothing calls the program
+  yet: the hooks keep their `prw config` and `prw jira sync` calls until part 4. Tests: `tests/binary.rs` runs the
+  program with no `prw` on `PATH`; the unit tests of `config`, `jiraapi`, `export` and `call`.

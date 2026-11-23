@@ -15,7 +15,6 @@ mod pr;
 mod read;
 mod state;
 mod ticket;
-mod ticketboard;
 mod update;
 mod watch;
 mod word;
@@ -32,7 +31,6 @@ pub use pr::{Conflict, Fix, Merge, Parsed, ReviewQueue};
 pub use read::{GrepWords, Read, Refs, REFS_USAGE};
 pub use state::State;
 pub use ticket::Ticket;
-pub use ticketboard::{ticketboard_usage, Ticketboard};
 pub use update::Update;
 pub use watch::{Watch, WatchMove};
 pub use word::Word;
@@ -127,7 +125,6 @@ pub enum Action<'a> {
     Review(Parsed<Pass<'a>>),
     Merge(Parsed<Merge<'a>>),
     Jira(Parsed<JiraWord<'a>>),
-    Ticketboard(Parsed<Ticketboard<'a>>),
     Tickets,
     Claims,
     Ticket(Parsed<Ticket<'a>>),
@@ -324,7 +321,6 @@ impl<'a> Action<'a> {
     fn ticket_words(word: Word, rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
         match word {
             Word::Jira => Some(Action::Jira(jira::parse(rest))),
-            Word::Ticketboard => Some(Action::Ticketboard(ticketboard::parse(rest))),
             Word::Tickets => bare(rest, Action::Tickets),
             Word::Claims => bare(rest, Action::Claims),
             Word::Step => on_ticket(rest, |key, rest| {

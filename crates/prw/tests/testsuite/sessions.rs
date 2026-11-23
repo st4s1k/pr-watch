@@ -2711,7 +2711,7 @@ mod word_checks_first {
     }
 
     #[test]
-    fn the_hours_the_reference_repos_and_the_ticket_board_say_the_line_of_a_wrong_shape_at_once() {
+    fn the_hours_and_the_reference_repos_say_the_line_of_a_wrong_shape_at_once() {
         let s = Sandbox::new(common::PRW);
         s.config(CONFIG);
         std::fs::create_dir_all(s.state().join("pr-watch.db")).expect("a folder where the db goes");
@@ -2731,10 +2731,6 @@ mod word_checks_first {
             (
                 &["read", "refs", "diff", "arch", "abc1234", "docs"],
                 "usage: prw read refs sync | status | ls <repo> [<dir>]",
-            ),
-            (
-                &["ticketboard", "probe"],
-                "that is not how prw ticketboard is written: prw ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask>",
             ),
         ] {
             let run = s.prw(words);

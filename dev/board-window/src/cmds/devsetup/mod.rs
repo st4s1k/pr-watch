@@ -34,7 +34,7 @@ const PARTS: [(&str, &str); 14] = [
     ("agent", "the LaunchAgent local.pr-watch-runner: at login prw-dev run boot, which starts the runners unless you stopped them; this shell's PATH, so it finds node, tmux, gh and claude"),
     ("board", "the dev board: node 22.18 or newer, TypeScript's tsc, one link for each skill folder of dev/skills/ and for each agent file of dev/agents/ (the dev chat's agent types), and the board's window built (board-window/, cargo)"),
     ("hooks", "the dev session's hooks in the clone's .claude/settings.local.json: the usage gate, the guard, the topic check, the session size reminder, the chat's room, the open topics, the settle mod, the open-choice check, and the runner's commands allowed"),
-    ("ticketboard", "the ticket board (dev/ticketboard): ~/.claude/skills/ticketboard a link to its plugin folder, and the ticket-tools marketplace pointed at dev/ticketboard"),
+    ("ticketboard", "the ticket board (dev/ticketboard): its program built with cargo (crates/ticketboard) and linked as ~/.local/bin/ticketboard, ~/.claude/skills/ticketboard a link to its plugin folder, and the ticket-tools marketplace pointed at dev/ticketboard"),
     ("memory", "Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory"),
     ("githooks", "core.hooksPath at state/git-hooks, for every worktree: links to dev-git-hook (pre-commit, commit-msg, pre-push, post-merge)"),
     ("rust", "Rust (rustup, the minimal profile, both Mac targets), the pinned cargo-nextest and cargo-sweep"),
@@ -95,6 +95,21 @@ impl Setup {
     /// This Mac's home folder
     pub fn home() -> PathBuf {
         std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
+    }
+
+    /// `cargo build --release` of the crate at `manifest`, said as `<label>: <name> built`; no cargo, or a build that fails, is
+    /// one need (with no cargo, the need ends in setup of `part`, the part that builds it)
+    pub fn build_release(&mut self, part: &str, label: &str, name: &str, manifest: &Path) {
+        let cargo = Self::home().join(".cargo/bin/cargo");
+        if !Self::executable(&cargo) {
+            self.say(format!("{label}: no cargo yet"));
+            self.need(format!("prw-dev run setup rust, then prw-dev run setup {part}"));
+        } else if Self::quiet(Command::new(&cargo).args(["build", "--release", "--manifest-path"]).arg(manifest)) {
+            self.say(format!("{label}: {name} built"));
+        } else {
+            self.say(format!("{label}: the build failed"));
+            self.need(format!("{} build --release --manifest-path {}", cargo.display(), manifest.display()));
+        }
     }
 
     fn usage() {

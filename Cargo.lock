@@ -3763,7 +3763,6 @@ dependencies = [
  "prw-sessions",
  "prw-settings",
  "prw-switch",
- "prw-ticketboard",
  "prw-tickets",
  "prw-updates",
  "prw-window",
@@ -4127,18 +4126,6 @@ dependencies = [
  "prw-install",
  "prw-pr",
  "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "prw-ticketboard"
-version = "0.1.0"
-dependencies = [
- "prw-core",
- "prw-jira",
- "serde_json",
- "sha2",
- "testkit",
  "thiserror 2.0.21",
 ]
 

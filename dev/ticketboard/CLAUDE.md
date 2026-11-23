@@ -9,6 +9,10 @@ now and what is open.
 - **This folder is live.** Claude Code's `skills/ticketboard` links to `ticketboard/`, and every session reloads the mod
   by itself when a file there changes. Build on a branch in a git worktree outside this folder (the session's
   scratchpad), and merge only finished, checked work.
+- The reader's program is the Rust crate `crates/ticketboard` (out of the workspace, its own `target/`): test it with
+  `cargo nextest run --manifest-path dev/ticketboard/crates/ticketboard/Cargo.toml`. `prw-dev run setup ticketboard`
+  builds it and links it as `~/.local/bin/ticketboard`. No `prw` call, no `prw-core`, no `prw-jira`: the board runs with
+  no `prw` on the machine.
 - A worktree has no `ticketboard/.claude-plugin/types/`: build it from plugin-authoring's types file, as the create-mod
   skill says. Without it tsc fails with "Cannot find module 'claude-code/testing'".
 - `./check.sh` in `ticketboard/` runs every check and must end with ALL CHECKS PASSED. Then fast-forward main, bump

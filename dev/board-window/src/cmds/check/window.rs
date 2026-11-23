@@ -42,8 +42,7 @@ impl WindowTests {
     /// Whether the commits since main change the window's code or the code-shape baseline: that test counts them too
     /// (a tools commit broke main on 2026-11-14 with the count one over). No git, or no main: no
     fn shape_changed(tools: &Path) -> bool {
-        let listed = Setup::git(tools, &["diff", "--name-only", "origin/main...HEAD"]).unwrap_or_default();
-        listed.lines().any(|path| path.starts_with("dev/board-window/src/") || path == "crates/prw/tests/testsuite/code_shape.json")
+        Check::changed(tools, |path| path.starts_with("dev/board-window/src/") || path == "crates/prw/tests/testsuite/code_shape.json")
     }
 
     /// The window's tests, then its doctests (then the code-shape and UI rule tests, when the commits change what they count): whether they

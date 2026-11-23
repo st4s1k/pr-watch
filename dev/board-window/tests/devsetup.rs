@@ -125,6 +125,17 @@ fn board_links_each_skill_and_merges_a_stale_copy() {
 }
 
 #[test]
+fn a_build_with_no_cargo_names_its_own_part_as_the_next_step() {
+    let (top, repo) = clone("nocargo");
+    fs::create_dir_all(repo.join("dev/devboard")).unwrap();
+    for part in ["board", "ticketboard"] {
+        let out = said(&setup(&top, &repo, part, &[])); // HOME has no ~/.cargo/bin/cargo
+        assert!(out.contains(&format!("  prw-dev run setup rust, then prw-dev run setup {part}\n")), "{out}");
+    }
+    let _ = fs::remove_dir_all(&top);
+}
+
+#[test]
 fn board_moves_a_real_skill_folder_into_dev_skills() {
     let (top, repo) = clone("move");
     let t = repo.join("dev");

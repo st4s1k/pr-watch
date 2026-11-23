@@ -43,12 +43,18 @@ fi
 exit 0
 "#;
 // cargo: FLAKE fails nextest on `prw-dev::live a_flake` unless it is asked for tests alone with -E (written to FLAKE), and
-// fails there too when AGAIN is set; FAIL_RULES fails the `prw-ui --test rules` call; the doctests pass
+// fails there too when AGAIN is set; FAIL_RULES fails the `prw-ui --test rules` call; FAIL_TICKETBOARD fails the ticket board
+// crate's nextest call; the doctests pass
 const CARGO: &str = r#"#!/bin/bash
 echo "cargo $*" >> "$CALLS"
 if [ -n "${FAIL_RULES:-}" ]; then
   case "$*" in
     *"-p prw-ui --test rules"*) echo "rules failed"; exit 1 ;;
+  esac
+fi
+if [ -n "${FAIL_TICKETBOARD:-}" ]; then
+  case "$*" in
+    *"ticketboard/crates/ticketboard/Cargo.toml"*) echo "ticketboard failed"; exit 1 ;;
   esac
 fi
 [ -n "${FLAKE:-}" ] || exit 0
@@ -351,4 +357,19 @@ fn a_commit_that_changes_only_scripts_does_not() {
     assert_eq!(r.code, Some(0), "{}", r.out);
     assert!(!r.calls.iter().any(|call| call.contains("each_crate_holds_its_baseline")), "{:?}", r.calls);
     assert!(!r.calls.iter().any(|call| call.contains("--test rules")), "{:?}", r.calls);
+    assert!(!r.calls.iter().any(|call| call.contains("ticketboard")), "{:?}", r.calls);
+}
+
+#[test]
+fn a_commit_that_changes_the_ticket_board_runs_its_tests_and_a_failure_fails_the_window() {
+    let m = made("ticketboard");
+    committed(&m, "dev/ticketboard/crates/ticketboard/src/x.rs");
+    let r = m.run(&["--no-update", "window"], &[]);
+    assert_eq!(r.code, Some(0), "{}", r.out);
+    let board = format!("cargo nextest run --manifest-path {}/ticketboard/crates/ticketboard/Cargo.toml", m.root.display());
+    assert!(r.calls.contains(&board), "{:?}", r.calls);
+
+    let bad = m.run(&["--no-update", "window"], &[("FAIL_TICKETBOARD", "1")]);
+    assert_eq!(bad.code, Some(1), "{}", bad.out);
+    assert!(bad.out.contains("FAIL  window\n") && bad.out.contains("ticketboard failed"), "{}", bad.out);
 }

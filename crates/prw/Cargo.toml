@@ -30,7 +30,6 @@ prw-serve.workspace = true
 prw-settings.workspace = true
 prw-sessions.workspace = true
 prw-switch.workspace = true
-prw-ticketboard.workspace = true
 prw-tickets.workspace = true
 prw-updates.workspace = true
 prw-window.workspace = true

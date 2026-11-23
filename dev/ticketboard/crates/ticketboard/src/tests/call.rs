@@ -1,0 +1,44 @@
+use super::*;
+
+fn words(line: &str) -> Vec<String> {
+    line.split_whitespace().map(String::from).collect()
+}
+
+#[test]
+fn every_form_parses_and_any_other_is_a_wrong_call() {
+    assert_eq!(
+        Call::parse(&words("probe /work/acme-invoices")).expect("a probe"),
+        Call::Probe("/work/acme-invoices".into())
+    );
+    let ask = r#"{"key":""}"#.to_string();
+    let jira = |word: &str| vec![word.to_string(), "/work".to_string(), ask.clone()];
+    assert_eq!(
+        Call::parse(&jira("jira")).expect("a card"),
+        Call::Jira {
+            folder: "/work".into(),
+            ask: ask.clone()
+        }
+    );
+    assert_eq!(
+        Call::parse(&jira("jira-probe")).expect("a change probe"),
+        Call::JiraProbe {
+            folder: "/work".into(),
+            ask
+        }
+    );
+    for wrong in [
+        "",
+        "probe",
+        "probe a b",
+        "jira a",
+        "jira a b c",
+        "jira-probe a",
+        "board a",
+        "prw",
+    ] {
+        assert!(
+            matches!(Call::parse(&words(wrong)), Err(Error::WrongCall)),
+            "{wrong:?}"
+        );
+    }
+}

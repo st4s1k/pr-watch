@@ -182,7 +182,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Check (button), now Check of each section · `POST /api/config` · rust-settings · test: settings · window: Settings › Check GitHub access · sends POST /api/settings/github/access
 - Discard (button), now a section shows what is saved until Save · no request · rust-install · test: settings_page · window: dropped · DECISIONS "Settings checks each field with the rules Save applies"
 - Undo last save (button), now Undo of each section · `GET /api/config/undo` `POST /api/config/rollback` · rust-settings · test: settings · window: Settings › Undo last save · asks first
-- Take the tour (link), now Take the tour on /settings · opens the page's tour · rust-install · test: settings_page · window: dropped · DECISIONS "The tour follows the page"
+- Take the tour (link), now Take the tour on /settings · opens the page's tour · rust-install · test: settings_page · window: dropped · DECISIONS "(Retired 2026-11-23) The tour follows the page"
 - Re-run setup (link), now Re-run setup on /settings, opens /setup · opens /setup · rust-install · test: settings_page · window: dropped · DECISIONS "The first run is one screen, two when something blocks, and Settings holds the rest"
 - Uninstall (button), now Uninstall on /settings · `POST /api/setup/uninstall` · rust-install · test: install · window: Settings › Uninstall · asks first
 - Rule lines, Add rule, the effective grid (input), now Repos and rules then Effective settings · `POST /api/rules/check` · rust-settings · test: controls_own · window: Settings › + Add rule

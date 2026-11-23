@@ -978,3 +978,56 @@ fn comments_asks_the_ticket_and_keeps_a_jira_that_did_not_answer_as_a_failure() 
         Some("Can't read Jira comments: no Jira login")
     );
 }
+
+#[test]
+fn the_update_line_reads_api_update_line() {
+    let serving = Answering::new(
+        "update-line",
+        "200 OK",
+        r#"{"show":"line","words":"v1.261.17 available","why":"this copy has local changes","dialog":{"sub":"v1.261.16 → v1.261.17 · the newest release on x","warnings":["this copy has local changes"],"notes":[{"title":"v1.261.17 · 2026-11-23","lines":["Fixed the sweep"],"parts":[]}]}}"#,
+    );
+    let answer = Served(serving.state_dir.clone())
+        .update_line()
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = serving.finish();
+    assert!(request.starts_with("GET /api/update/line"), "{request}");
+    assert_eq!(answer.show, prw_window::updateline::Show::Line);
+    assert_eq!(
+        answer.said(),
+        "v1.261.17 available \u{b7} this copy has local changes"
+    );
+    assert_eq!(answer.dialog.notes[0].lines, ["Fixed the sweep"]);
+}
+
+#[test]
+fn update_now_posts_api_update_and_gives_its_words_or_why_not() {
+    let serving = Answering::new(
+        "update-now",
+        "200 OK",
+        r#"{"ok":true,"message":"updated v1.261.16 -> v1.261.17","updated":true}"#,
+    );
+    let said = Served(serving.state_dir.clone())
+        .update_now()
+        .recv()
+        .unwrap();
+    let request = serving.finish();
+    assert!(request.starts_with("POST /api/update?"), "{request}");
+    assert_eq!(said, Ok("updated v1.261.16 -> v1.261.17".to_string()));
+
+    let refusing = Answering::new(
+        "update-refused",
+        "409 Conflict",
+        r#"{"ok":false,"message":"not updated: local changes to tracked files (a.rs)"}"#,
+    );
+    let refused = Served(refusing.state_dir.clone())
+        .update_now()
+        .recv()
+        .unwrap();
+    refusing.finish();
+    assert_eq!(
+        refused,
+        Err("not updated: local changes to tracked files (a.rs)".to_string())
+    );
+}

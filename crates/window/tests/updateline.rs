@@ -1,0 +1,225 @@
+// The update line in the new window's top bar, and its dialog "Update available". `prw` works out what shows (`prw_updates::Line`):
+// with auto-update on, a release that waits shows as a line with its reason and no button; with auto-update off the Update
+// button stays; a release that comes by itself shows nothing. These tests are of what the window does with that: it draws the
+// line or the button, opens the dialog with the notes on a press, and presses Update now once. Drawn headless by egui_kittest.
+mod common;
+
+use common::watching::{update_world, window, Seen, Watching};
+use eframe::egui;
+use egui_kittest::{kittest::Queryable, Harness};
+use prw_window::app::App;
+use prw_window::updateline::{Show, UpdateLine};
+use std::sync::{Arc, Mutex};
+
+const LINE: &str =
+    "v1.261.17 available \u{b7} a PR check still ran after 5 min; nothing was changed";
+
+/// The window over `prw`, with the first reads in.
+fn open(name: &str, prw: Watching) -> Harness<'static, App> {
+    let mut harness = window(name, prw);
+    harness.run_steps(4);
+    harness
+}
+
+/// The world's line with another reason.
+fn waiting(why: &str) -> UpdateLine {
+    let mut line = update_world();
+    line.why = Some(why.into());
+    line
+}
+
+/// The world as the Update button: auto-update is off, so no reason is on it.
+fn button() -> UpdateLine {
+    UpdateLine {
+        show: Show::Button,
+        why: None,
+        ..update_world()
+    }
+}
+
+/// The world with nothing to show: the release comes by itself.
+fn nothing() -> UpdateLine {
+    UpdateLine {
+        show: Show::None,
+        ..update_world()
+    }
+}
+
+fn shown(harness: &Harness<'static, App>, words: &str) -> bool {
+    harness
+        .query_by_role_and_label(egui::Role::Button, words)
+        .is_some()
+}
+
+fn updates(seen: &Arc<Mutex<Seen>>) -> usize {
+    seen.lock().unwrap().updates
+}
+
+#[test]
+fn the_world_has_a_line_with_its_reason_and_notes() {
+    let line = update_world();
+    assert_eq!(line.show, Show::Line);
+    assert_eq!(line.said(), LINE);
+    assert_eq!(line.dialog.notes.len(), 2);
+    assert_eq!(line.dialog.notes[0].parts[0].title, "Fixed");
+}
+
+#[test]
+fn each_reason_a_release_waits_shows_its_words_and_no_button() {
+    let reasons = [
+        "a PR check still ran after 5 min; nothing was changed",
+        "this copy has local changes",
+        "this copy and v1.261.17 have diverged",
+        "the download failed",
+    ];
+    for (at, why) in reasons.into_iter().enumerate() {
+        let (prw, _) = Watching::new();
+        let harness = open(
+            &format!("updateline-reason-{at}.json"),
+            prw.update_answers(vec![Ok(waiting(why))]),
+        );
+        let said = format!("v1.261.17 available \u{b7} {why}");
+        assert!(shown(&harness, &said), "the line says: {said}");
+        assert!(
+            !shown(&harness, "Update"),
+            "a release that waits has no button: {why}"
+        );
+    }
+}
+
+#[test]
+fn auto_update_off_keeps_the_button_and_the_release_is_in_its_hover() {
+    let (prw, _) = Watching::new();
+    let harness = open(
+        "updateline-button.json",
+        prw.update_answers(vec![Ok(button())]),
+    );
+    assert!(shown(&harness, "Update"), "the button stays");
+    assert!(
+        !shown(&harness, "v1.261.17 available"),
+        "the button is not the line"
+    );
+}
+
+#[test]
+fn nothing_shows_while_the_release_comes_by_itself() {
+    let (prw, _) = Watching::new();
+    let harness = open(
+        "updateline-none.json",
+        prw.update_answers(vec![Ok(nothing())]),
+    );
+    assert!(!shown(&harness, "Update"));
+    assert!(harness.query_by_label_contains("available").is_none());
+}
+
+#[test]
+fn a_failed_read_keeps_the_line() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.update_answers(vec![
+        Ok(update_world()),
+        Err("prw serve is not running".into()),
+    ]);
+    let mut harness = open("updateline-failed.json", prw);
+    assert!(shown(&harness, LINE));
+    // the round that reads My PRs reads the update with it
+    let before = seen.lock().unwrap().update_reads;
+    harness.get_by_label("Refresh My PRs").click();
+    harness.run_steps(8);
+    assert_eq!(seen.lock().unwrap().update_reads, before + 1);
+    assert!(
+        shown(&harness, LINE),
+        "the line stays after a read that failed"
+    );
+}
+
+#[test]
+fn a_press_opens_the_dialog_with_the_notes_and_cancel_closes_it() {
+    let (prw, seen) = Watching::new();
+    let mut harness = open(
+        "updateline-dialog.json",
+        prw.update_answers(vec![Ok(update_world())]),
+    );
+    assert!(harness.query_by_label("Update available").is_none());
+    harness
+        .get_by_role_and_label(egui::Role::Button, LINE)
+        .click();
+    harness.run_steps(8);
+    harness.get_by_label("Update available");
+    harness.get_by_label(
+        "v1.261.16 \u{2192} v1.261.17 \u{b7} the newest release on github.com/st4s1k/pr-watch",
+    );
+    harness.get_by_label("v1.261.17 \u{b7} 2026-11-23");
+    harness.get_by_label("A paused review keeps its place in line after a restart.");
+    harness.get_by_label("v1.261.16 \u{b7} 2026-11-22");
+    harness.get_by_label("Cancel").click();
+    harness.run_steps(6);
+    assert!(harness.query_by_label("Update available").is_none());
+    assert_eq!(updates(&seen), 0, "Cancel installs nothing");
+}
+
+#[test]
+fn escape_closes_the_dialog_and_installs_nothing() {
+    let (prw, seen) = Watching::new();
+    let mut harness = open(
+        "updateline-escape.json",
+        prw.update_answers(vec![Ok(button())]),
+    );
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Update")
+        .click();
+    harness.run_steps(8);
+    harness.get_by_label("Update available");
+    harness.key_press(egui::Key::Escape);
+    harness.run_steps(6);
+    assert!(harness.query_by_label("Update available").is_none());
+    assert_eq!(updates(&seen), 0);
+}
+
+#[test]
+fn update_now_installs_once_and_the_dialog_says_how_it_went() {
+    let (prw, seen) = Watching::new();
+    let prw = prw
+        .update_answers(vec![Ok(update_world())])
+        .update_now_answers(vec![Ok("updated v1.261.16 -> v1.261.17".into())]);
+    let mut harness = open("updateline-now.json", prw);
+    harness
+        .get_by_role_and_label(egui::Role::Button, LINE)
+        .click();
+    harness.run_steps(8);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Update now")
+        .click();
+    harness.run_steps(8);
+    assert_eq!(updates(&seen), 1, "one press, one update");
+    harness.get_by_label("updated v1.261.16 -> v1.261.17");
+    assert!(
+        harness
+            .query_by_role_and_label(egui::Role::Button, "Update now")
+            .is_none(),
+        "the answer replaces the notes and the button"
+    );
+    harness.get_by_label("Done").click();
+    harness.run_steps(6);
+    assert!(harness.query_by_label("Update available").is_none());
+}
+
+#[test]
+fn a_refused_update_shows_why() {
+    let (prw, seen) = Watching::new();
+    let prw = prw
+        .update_answers(vec![Ok(update_world())])
+        .update_now_answers(vec![Err(
+            "not updated: local changes to tracked files (a.rs)".into(),
+        )]);
+    let mut harness = open("updateline-refused.json", prw);
+    harness
+        .get_by_role_and_label(egui::Role::Button, LINE)
+        .click();
+    harness.run_steps(8);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Update now")
+        .click();
+    harness.run_steps(8);
+    harness.get_by_label("not updated: local changes to tracked files (a.rs)");
+    assert_eq!(updates(&seen), 1);
+}

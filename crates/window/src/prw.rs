@@ -14,6 +14,7 @@ use crate::reviews::Reviews;
 use crate::sessions::{Screen, SessionsAnswer};
 use crate::stages::StagesAnswer;
 use crate::tickets::{Tickets, TicketsRead};
+use crate::updateline::UpdateLine;
 use crate::usage::UsageAnswer;
 use crate::welcome::Welcome;
 use std::collections::BTreeMap;
@@ -222,6 +223,18 @@ pub trait Prw {
     /// Reads `GET /api/sessions/screen` from `prw serve`: the screen of the session `id`, the host's while it runs, else
     /// its last one, or why not (a session with no screen says so). View only: no key goes to the session.
     fn session_screen(&self, id: String) -> Receiver<Result<Screen, String>>;
+
+    /// Reads `GET /api/update/line` from `prw serve`: what the top bar shows of a found release (the line, the Update button
+    /// or nothing) and what its dialog says, or why the read failed. It never answers by default, for a `Prw` that does not read it.
+    fn update_line(&self) -> Receiver<Result<UpdateLine, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    /// Posts `POST /api/update`: installs the newest release. The receiver gets `prw`'s words, or why it did not update. It never
+    /// answers by default, for a `Prw` that does not press it.
+    fn update_now(&self) -> Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
 
     /// Reads `GET /api/stages` from `prw serve`: the Stages map of `key` (`ticket:KEY` for a ticket's or a story's, `repo#number`
     /// for a PR's), worded and lit by `prw`, or why it could not. It never answers by default, for a `Prw` that does not

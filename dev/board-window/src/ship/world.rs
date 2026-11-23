@@ -10,6 +10,7 @@
 // queued in this process.
 use super::cargo::{Cargo, Run};
 use super::clash::Clash;
+use super::docs::Docs;
 use super::flight::Flight;
 use super::freeze::Freeze;
 use super::hold::{LockWorld, Step};
@@ -25,10 +26,13 @@ use super::sessionend::SessionEnd;
 use super::suite::Suite;
 use super::parsed::{Parsed, PARSE_SECONDS};
 use super::{short, Commit, ShipWorld, World, MAIN};
+use crate::cmds::docsweep::sweep;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::testsweep::TestSweep;
 use crate::cmds::{files, queuedir};
+use crate::control::holds::{Holds, ALL};
+use crate::control::{RealTmux, Tmux};
 use crate::devchat::NAME as DEV_CHAT;
 use crate::program::Program;
 use crate::queue::pairs::Pairs;
@@ -36,6 +40,7 @@ use crate::queue::ran::Ran;
 use crate::queue::text::{slug_of, text_of};
 use crate::queue::vip::Vip;
 use crate::queue::{Queue, BRANCH};
+use crate::reader::holds::pause_id;
 use crate::reader::items::same_title;
 use crate::reader::parts::Parts;
 use crate::reader::testsjob::newest_release;
@@ -60,6 +65,8 @@ pub(crate) const LOCK: &str = ".ship.lock";
 pub(crate) const KIND: &str = ".release-kind"; // the bump the pushes since the newest tag asked for
 const ASK_LIMIT: Duration = Duration::from_secs(10); // what the mac-waits command has to answer
 const LOOK: Duration = Duration::from_secs(30); // between two looks at the item while a fix session runs
+const DOCS_POLL_SECONDS: u64 = 30; // between two looks at the docs sweep's tmux session
+const DOCS_POLLS: u32 = 240; // so 2 hours at most
 
 /// The real world of one tools folder: its queue (and the git it runs in the clone), the runner that ships and the work folders
 /// (a release is cut in `release` there). `loud`: each queue.log line is printed too; `said`: the lines said so far;
@@ -493,6 +500,56 @@ impl World for Real {
 
     fn seconds(&mut self) -> i64 {
         Timestamp::now().as_second()
+    }
+
+    fn docs_swept_at(&mut self) -> Option<i64> {
+        let ago = files::age_of(&self.state(".docswept"))?;
+        Some(self.seconds() - ago as i64)
+    }
+
+    fn docs_wait_began(&mut self) -> Option<i64> {
+        let ago = files::age_of(&self.state(".docswait"))?;
+        Some(self.seconds() - ago as i64)
+    }
+
+    fn docs_stopped(&mut self) -> Option<String> {
+        let paused = Holds::read(&self.q.tools.join("state")).paused;
+        if paused.contains_key(ALL) {
+            return Some("the sessions are held".into());
+        }
+        paused.contains_key(pause_id("docsweep")).then(|| "its Pause is on".into())
+    }
+
+    /// The sweep runs in its own tmux session (the board and Run now see it), the cut waits for it to end: the ids of the app docs
+    /// items it queued, when the record queued an app page. A sweep already running (a Run now) is waited for, not started twice
+    fn docs_sweep(&mut self, head: &str) -> Result<Vec<String>, Error> {
+        let tmux = RealTmux;
+        let began = self.seconds();
+        let joined = tmux.has(sweep::DOCS_SWEEP);
+        if !joined {
+            tmux.start(sweep::DOCS_SWEEP, &format!("{} docsweep run {head}", Program::run_line(&self.q.tools)));
+        }
+        for _ in 0..DOCS_POLLS {
+            if !tmux.has(sweep::DOCS_SWEEP) {
+                break;
+            }
+            self.sleep(DOCS_POLL_SECONDS);
+        }
+        if tmux.has(sweep::DOCS_SWEEP) {
+            return Err(Error::Failed("it still runs after 2 hours".into()));
+        }
+        if !joined && self.docs_swept_at().is_none_or(|at| at < began) {
+            return Err(Error::Failed("the session did not start".into()));
+        }
+        let record = files::object(&self.state("docsweep.json"));
+        if record.get("finished") != Some(&Value::Bool(true)) {
+            return Err(Error::Failed("the session did not end READY".into()));
+        }
+        let ids = Docs::app_ids(&record, self.queued_now("app").unwrap_or_default()).map_err(Error::Failed)?;
+        if !ids.is_empty() {
+            let _ = fs::write(self.state(".docswait"), ""); // the 3 hours count from now
+        }
+        Ok(ids)
     }
 
     /// The shipped item leaves the queue with its commit, or takes its part text and stays (it leaves too when that text says

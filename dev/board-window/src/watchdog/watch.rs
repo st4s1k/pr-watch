@@ -56,9 +56,6 @@ impl Watch {
                 Daily::finder_due(w); // the Refactor lane's finder pass, once a day
             });
             Watch::guarded(w, "groom look", Daily::groom_look); // the queue groom's code check, and its model sweep when due
-            Watch::guarded(w, "docs look", |w| {
-                Daily::docs_look(w);
-            }); // the docs sweep at its When time, in its own tmux session
             Watch::guarded(w, "orphan net", |w| w.orphan_net()); // a session's busy loops that its own sweep missed
             Watch::guarded(w, "target net", |w| w.target_net()); // the build files' net, at most hourly while the disk has room
         }

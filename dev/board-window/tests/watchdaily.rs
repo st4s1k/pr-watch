@@ -1,20 +1,22 @@
 // What the watchdog starts by the clock (src/watchdog/daily.rs), on made-up worlds: the groom's model sweep when the code check
 // says one is due, not twice and not while the sessions are held, the tick's moves told to the dev chat in one message; the
-// docs sweep once a day; the cut of what is left on main once the newest tag is 1 h old. They were
+// cut of what is left on main once the newest tag is 1 h old. They were
 // runner/ts/tests/groomtick.test.mjs, docsweep.test.mjs and the cut's tests of release.test.mjs.
 #[path = "common/shipkit.rs"]
 mod shipkit;
 #[path = "common/watchkit.rs"]
 mod watchkit;
 use prw_dev::reader::jobclock;
-use prw_dev::watchdog::daily::{Daily, DOCS_SWEEP, SWEEP, SYSTEMS};
+use prw_dev::cmds::docsweep::sweep::DOCS_SWEEP;
+use prw_dev::watchdog::daily::{Daily, SWEEP, SYSTEMS};
 use prw_dev::watchdog::trouble::CUT;
+use prw_dev::watchdog::watch::Watch;
 use shipkit::kit;
 use watchkit::*;
 
 const DAY: u64 = jobclock::DAY as u64;
-const NEW_YEAR: &str = r#"{"docsweep": {"when": "0 0 1 1 *"}, "release": {"when": "0 0 1 1 *"}, "systems": {"when": "0 0 1 1 *"}}"#; // a time that is never near NOW (15 Jan)
-const EVERY_MINUTE: &str = r#"{"docsweep": {"when": "* * * * *"}, "release": {"when": "* * * * *"}, "systems": {"when": "* * * * *"}}"#;
+const NEW_YEAR: &str = r#"{"release": {"when": "0 0 1 1 *"}, "systems": {"when": "0 0 1 1 *"}}"#; // a time that is never near NOW (15 Jan)
+const EVERY_MINUTE: &str = r#"{"release": {"when": "* * * * *"}, "systems": {"when": "* * * * *"}}"#;
 
 fn groom(said: &str) -> Made {
     Made { groom: said.into(), ..world() }
@@ -71,31 +73,6 @@ fn an_unreached_dev_chat_is_said_in_queue_log() {
     assert_eq!(w.said, ["watchdog: groom: pr-watch-dev not reached (no tmux session)"]);
 }
 
-#[test]
-fn the_docs_sweep_starts_once_a_day() {
-    let mut due = Made { swept: Some(DAY + 60), ..world() };
-    assert!(Daily::docs_look(&mut due));
-    assert_eq!(due.started, [format!("{DOCS_SWEEP} /t/board-window/target/release/prw-dev run docsweep run")]);
-    assert_eq!(due.said, [format!("watchdog: started {DOCS_SWEEP}")]);
-    let mut running = Made { swept: None, ..world() };
-    running.tmux.insert(DOCS_SWEEP.into());
-    assert!(!Daily::docs_look(&mut running));
-    assert!(running.started.is_empty());
-    let mut never = Made { swept: None, ..world() }; // never swept: it starts, the Features runner stopped or not
-    never.alive(&[]);
-    assert!(Daily::docs_look(&mut never));
-}
-
-#[test]
-fn a_pause_holds_the_docs_sweep_and_a_session_that_died_a_minute_ago_is_not_run_again_for_a_day() {
-    let mut held = Made { held: true, swept: None, ..world() };
-    assert!(!Daily::docs_look(&mut held));
-    let mut died = Made { swept: Some(60), ..world() };
-    died.set("sessions.json", NEW_YEAR); // its time is New Year, not the minute it died
-    assert!(!Daily::docs_look(&mut died));
-    assert!(held.started.is_empty() && died.started.is_empty());
-}
-
 /// A world where you paused the job with that hold id
 fn paused(id: &str, w: Made) -> Made {
     let mut w = w;
@@ -115,16 +92,6 @@ fn a_paused_groom_runs_no_check_and_no_sweep() {
     let mut other = paused("docsweep", groom("sweep due: daily"));
     Daily::groom_look(&mut other);
     assert_eq!(other.started.len(), 1, "another job's Pause does not hold the groom");
-}
-
-#[test]
-fn a_paused_docs_sweep_starts_after_resume() {
-    let mut w = paused("docsweep", Made { swept: Some(DAY + 60), ..world() });
-    assert!(!Daily::docs_look(&mut w));
-    assert!(w.started.is_empty() && w.said.is_empty());
-    w.holds.paused.clear();
-    assert!(Daily::docs_look(&mut w));
-    assert_eq!(w.started.len(), 1);
 }
 
 #[test]
@@ -159,16 +126,11 @@ fn main_has_a_release_to_cut_when_an_app_file_changed_and_the_changelog_has_an_u
 }
 
 #[test]
-fn the_docs_sweep_waits_for_its_time() {
-    let mut w = Made { swept: Some(60), ..world() };
-    w.set("sessions.json", NEW_YEAR);
-    assert!(!Daily::docs_look(&mut w), "a sweep a minute ago, the next time is New Year");
+fn no_look_starts_the_docs_sweep_at_13_30() {
+    let mut w = Made { tag_at: NOW - 7200, unreleased: true, stop_at: 2, ..world() }; // every look has work, at a time its line has passed
     w.set("sessions.json", EVERY_MINUTE);
-    assert!(Daily::docs_look(&mut w), "a time of the line passed since it began");
-    let mut off = Made { swept: None, ..world() };
-    off.set("sessions.json", r#"{"docsweep": {"when": ""}}"#);
-    assert!(!Daily::docs_look(&mut off), "an empty line is Off, even for a sweep that never ran");
-    assert!(off.started.is_empty());
+    Watch::run(&mut w); // one pass of the watch loop, every look in it
+    assert!(w.started.iter().all(|s| !s.starts_with(DOCS_SWEEP)), "{:?}", w.started);
 }
 
 /// A world with a release to cut, the newest tag 2 h old, and the cut last tried 3 days ago

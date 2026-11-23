@@ -7,8 +7,8 @@
 // daily or weekly sweep, and `full`, the last weekly), its next run (the groom's own rule alone, no clock time: after an add,
 // DECISIONS news, weekly), the code check's time for the hover, and whether a sweep's tmux session
 // runs now. The code check looks at least hourly and at once when the queue changed (cmds/groomcheck). The Docs sweep's: when
-// the last sweep ran (from state/.docswept's mtime or state/docsweep.json's `at`), when it runs next (the rule after a release
-// follows it as text), the last sweep of every page (state/.docswept-all) and how many pages the last sweep queued in the
+// the last sweep ran (from state/.docswept's mtime or state/docsweep.json's `at`), when it runs next (in each
+// release, before the tag: the rule alone, it has no cron line), the last sweep of every page (state/.docswept-all) and how many pages the last sweep queued in the
 // hover, and whether a sweep's tmux session (pr-watch-docs-sweep) runs now.
 use super::holds::iso;
 use super::when::When;
@@ -29,15 +29,12 @@ pub const DAY: i64 = 24 * 3600; // seconds
 pub const WEEK: i64 = 7 * DAY;
 
 /// The jobs that have a cron line, and the line each has till set: today's times
-pub const TIMED: [(&str, &str); 2] = [
-    ("docsweep", "30 13 * * *"),
-    ("systems", "40 18 * * *"),
-];
+pub const TIMED: [(&str, &str); 1] = [("systems", "40 18 * * *")];
 
 /// The rule each job keeps besides its time, as text for the Next run cell (the jobs with no line have only this)
 pub const EVENT: [(&str, &str); 8] = [
     ("groom", "after an add · DECISIONS news · weekly"),
-    ("docsweep", "after a release · every page weekly"),
+    ("docsweep", "in each release, before the tag"),
     ("doctor", "on trouble · at most 3 per lane in 12 h"),
     ("triage", "on new errors · one batch per 10 min"),
     ("finder", "once a day when the Refactor lane holds under 3 items · the model read weekly"),
@@ -260,11 +257,6 @@ impl JobClock {
             (a, b) => a.or(b),
         };
         let last = at.map_or("not yet".to_string(), |t| Self::seen(t, now));
-        let line = Self::line_in(&kept.read(&tools.join("state/sessions.json")).unwrap_or_default(), "docsweep");
-        let next = match Self::next_words(&line, at.and_then(Self::stamp), now).as_str() {
-            "Off" => "Off".to_string(),
-            when => format!("{when} · {}", Self::event("docsweep")),
-        };
         let mut tip = vec![];
         tip.push(match all {
             None => "Every page: none yet.".into(),
@@ -273,6 +265,6 @@ impl JobClock {
         if let Some((_, queued)) = record {
             tip.push(format!("Last sweep queued: {queued}."));
         }
-        JobClock { last, next, tip: tip.join("\n"), running, why: None }
+        JobClock { last, next: Self::event("docsweep").to_string(), tip: tip.join("\n"), running, why: None }
     }
 }

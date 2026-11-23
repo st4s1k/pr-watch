@@ -7,7 +7,9 @@
 // 2026-11-13 03:18: "existing bugs finish, tests run, failed tests are fixed, tests green, release is a go"): the bugs and refactor
 // items queued at the last release are done (freeze.rs), but for a doctor's cut again, whose version was decided; then the items a
 // red suite queued (suite.rs); then the full suite on main's head, on every head a cut tries. Red: its failures are queued in the tests
-// lane and nothing is cut; green: the release goes. Pushes keep their bump (state/.release-kind) and release nothing.
+// lane and nothing is cut; green: the docs sweep reads what changed (docs.rs; an app page that drifted queues a docs item that the
+// next cut waits for, 3 hours at most), then the release goes. Pushes keep their bump (state/.release-kind) and release nothing.
+use super::docs::Docs;
 use super::freeze::Freeze;
 use super::held::Held;
 use super::macwait::{Hold, MacWait};
@@ -57,7 +59,7 @@ impl ReleaseCut {
     /// Why the release chain would wait (none: it can go). With `look`, no freeze list is kept and no 3-hour line is said; a parked
     /// red test still writes its topic once
     pub fn waits(w: &mut dyn World, look: bool) -> Option<String> {
-        Freeze::hold(w, look).or_else(|| Suite::waits(w))
+        Freeze::hold(w, look).or_else(|| Suite::waits(w)).or_else(|| Docs::waits(w, look))
     }
 
     /// main's head released as the next version, once the bugs queued at the last release are done; said in queue.log either way (a
@@ -93,6 +95,9 @@ impl ReleaseCut {
             }
             if let Some(why) = Suite::run(w, &head) {
                 return w.say(&why); // red or not counted: nothing is cut, the kind stays kept
+            }
+            if let Some(why) = Docs::step(w, &head) {
+                return w.say(&why); // the docs item of this release is not done: the kind stays kept
             }
             if w.cut(&next, &head) {
                 w.keep_kind("");

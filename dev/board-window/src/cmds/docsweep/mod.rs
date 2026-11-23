@@ -1,10 +1,10 @@
-// `prw-dev run docsweep <verb> ...`: the daily docs sweep's record and its queue item (the maintainer, 2026-10-13: "dont forget a docs
+// `prw-dev run docsweep <verb> ...`: the docs sweep's record and its queue item (the maintainer, 2026-10-13: "dont forget a docs
 // sweep periodically to keep everything up to date, images docs etc"; the item's text: item.rs; the session and its tmux start:
 // sweep.rs). The twin of what runner/ts/tools/docsweep.mjs was.
 //
-//   docsweep begin                              the sweep starts: state/docsweep.json afresh; prints {"from": the newest release the last
-//                                               finished sweep saw, "upto": the newest now} ("" none); after one that did not finish, its
-//                                               "from" again
+//   docsweep begin [<upto>]                     the sweep starts: state/docsweep.json afresh; prints {"from": where the last finished
+//                                               sweep ended, "upto": <upto> (a sha or tag; none: the newest release now)} ("" none); after
+//                                               one that did not finish, its "from" again
 //   docsweep drift <page> <old> <new> <vX.Y.Z>  the session found a page that no longer matches the app: it still says <old>; it is <new>
 //                                               since that release
 //   docsweep picture <page> <picture> <vX.Y.Z>  a picture on <page> that shows an old look (both from the repo root)
@@ -17,7 +17,7 @@
 //                                               session did not end READY, so the next sweep starts from this one's "from". Prints what it
 //                                               did, in one line for queue.log
 //
-//   docsweep run                                runs the sweep session in this process (sweep.rs); the watchdog starts it at its When time
+//   docsweep run [<upto>]                       runs the sweep session in this process (sweep.rs), up to <upto> (none: the newest release); a release starts it in tmux (ship/docs.rs)
 //   docsweep start                              starts it now in its own tmux session, none while it runs
 //
 // Pages and pictures are read as they are on PR Watch's origin/main. It changes no page itself. state/docsweep.json: {"at": ISO, "from",
@@ -44,8 +44,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const ARGS: &str = "begin | drift <page> <old> <new> <vX.Y.Z> | picture <page> <picture> <vX.Y.Z> | queue [--unfinished] | run | start";
-pub const HELP: &str = "the daily docs sweep's record (state/docsweep.json), its queue item and its tmux session (the maintainer, 2026-10-13: \"dont forget a docs sweep periodically to keep everything up to date, images docs etc\"). begin: the sweep starts; prints the releases it reads. drift, picture: the session found a page or a picture that shows an old look. queue: after the session, one docs item through queue-add; --unfinished: the session did not end READY. run: runs the sweep session in this process. start: starts it now in its own tmux session, none while it runs.";
+pub const ARGS: &str = "begin [<upto>] | drift <page> <old> <new> <vX.Y.Z> | picture <page> <picture> <vX.Y.Z> | queue [--unfinished] | run [<upto>] | start";
+pub const HELP: &str = "the docs sweep's record (state/docsweep.json), its queue item and its tmux session (the maintainer, 2026-10-13: \"dont forget a docs sweep periodically to keep everything up to date, images docs etc\"). begin: the sweep starts; prints what it reads, up to <upto> (a release runs the sweep itself). drift, picture: the session found a page or a picture that shows an old look. queue: after the session, one docs item through queue-add; --unfinished: the session did not end READY. run: runs the sweep session in this process. start: starts it now in its own tmux session, none while it runs.";
 
 fn record_of(q: &Queue) -> PathBuf {
     q.tools.join("state/docsweep.json")
@@ -68,7 +68,17 @@ fn newest_release(q: &Queue) -> String {
     tag("origin/main").or_else(|| tag("HEAD")).unwrap_or_default()
 }
 
-/// A path with no ./, no doubled or last slash, and a/../b as b
+/// Whether two names (a tag or a sha) are the same commit in PR Watch's clone; none given: no. With `release`, `b` is a release tag:
+/// its commit only adds the CHANGELOG line over the swept commit (a sha, as a release sweep keeps it), so its parent is `a` too
+fn same_commit(q: &Queue, a: &str, b: &str, release: bool) -> bool {
+    let commit = |name: &str| git(q, &["rev-parse", "--verify", "-q", &format!("{name}^{{commit}}")]);
+    if a.is_empty() || b.is_empty() || commit(a).is_none() {
+        return false;
+    }
+    commit(a) == commit(b) || (release && a.len() == 40 && commit(a) == commit(&format!("{b}^")))
+}
+
+/// A path with no ./,no doubled or last slash, and a/../b as b
 fn normpath(path: &str) -> String {
     let rooted = path.starts_with('/');
     let mut parts: Vec<&str> = vec![];
@@ -256,8 +266,9 @@ fn queue(q: &Queue, finished: bool) -> Told {
 }
 
 /// `begin`: the record afresh, from the release the last finished sweep saw
-fn begin(q: &Queue) -> Told {
-    let upto = newest_release(q);
+fn begin(q: &Queue, upto: &str) -> Told {
+    let release = upto.is_empty(); // the newest release, not a named point
+    let upto = if release { newest_release(q) } else { upto.to_string() };
     let mut from = String::new();
     let wrote = update_record(&record_of(q), |r| {
         let last = if r.get("finished") == Some(&json!(true)) { "upto" } else { "from" };
@@ -266,7 +277,10 @@ fn begin(q: &Queue) -> Told {
         *r = fresh.as_object().cloned().unwrap_or_default();
     });
     match wrote {
-        Ok(()) => Told::said(format!("{{\"from\": {}, \"upto\": {}}}\n", json!(from), json!(upto))), // as Python's json.dumps
+        Ok(()) => {
+            let upto = if same_commit(q, &from, &upto, release) { from.clone() } else { upto }; // a sha and the tag of it are one point
+            Told::said(format!("{{\"from\": {}, \"upto\": {}}}\n", json!(from), json!(upto))) // as Python's json.dumps
+        }
         Err(why) => Told::failed(1, format!("docsweep begin: {why}")),
     }
 }
@@ -284,9 +298,9 @@ fn noted(q: &Queue, kind: &str, entry: Value, line: String) -> Told {
     wrote.map_or_else(|why| Told::failed(1, format!("docsweep: {why}")), |()| Told::said(format!("{line}\n")))
 }
 
-/// `run`: the sweep session in this process; it says what it does as it goes
-fn ran(q: &Queue) -> Told {
-    sweep::run(q);
+/// `run [<upto>]`: the sweep session in this process; it says what it does as it goes
+fn ran(q: &Queue, upto: &str) -> Told {
+    sweep::run(q, upto);
     Told::said(String::new())
 }
 
@@ -294,7 +308,8 @@ fn ran(q: &Queue) -> Told {
 pub fn run_on(q: &Queue, args: &[String]) -> Told {
     let word = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
     match (word(0), args.len()) {
-        ("begin", 1) => begin(q),
+        ("begin", 1) => begin(q, ""),
+        ("begin", 2) => begin(q, word(1)),
         ("drift", 5) => {
             let page = tidy(q, word(1));
             noted(q, "drifts", json!({"page": page, "old": word(2), "new": word(3), "version": word(4)}), format!("drift on {page}"))
@@ -305,7 +320,8 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
         }
         ("queue", 1) => queue(q, true),
         ("queue", 2) if word(1) == "--unfinished" => queue(q, false),
-        ("run", 1) => ran(q),
+        ("run", 1) => ran(q, ""),
+        ("run", 2) => ran(q, word(1)),
         ("start", 1) => {
             let mut world = Ship::at(&q.tools, "");
             Told::said(format!("{}\n", sweep::start(&q.tools, &RealTmux, &mut |line| world.say(line))))

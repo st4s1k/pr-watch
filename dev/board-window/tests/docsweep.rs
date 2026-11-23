@@ -244,7 +244,7 @@ fn paths_are_tidied_and_nothing_drifted_says_so() {
     assert_eq!(sweep(&w, &["queue"]), format!("2 queued: {CARDS_PAGE}, README.md"));
     assert_eq!(only(&w, "app").matches("The picture docs/using/dashboard.png").count(), 1);
     let Told { code, err, .. } = docsweep::run_on(&w.q, &["drift".to_string(), "README.md".to_string()]);
-    assert!(code == 1 && err.starts_with("usage: prw-dev run docsweep begin | drift "), "{code} {err}");
+    assert!(code == 1 && err.starts_with("usage: prw-dev run docsweep begin [<upto>] | drift "), "{code} {err}");
 }
 
 #[test]
@@ -268,13 +268,12 @@ fn a_refused_add_puts_the_old_sweep_item_back() {
     assert!(fs::read_to_string(w.q.pairs.root.join("items/docs-sweep-old.md")).unwrap().starts_with("- README.md\n"));
 }
 
-// The sweep session itself (src/cmds/docsweep/sweep.rs) on a made-up world: once a day, every page once a week, marked as begun before
+// The sweep session itself (src/cmds/docsweep/sweep.rs) on a made-up world: every page once a week, marked as begun before
 // its session, its two queue.log lines, no session when nothing was released. They were runner/ts/tests/docsweep.test.mjs.
 
-/// A made-up sweep world: the seconds since the last sweep and the last of every page (none: never), the releases begin finds, how the
+/// A made-up sweep world: the last sweep of every page (none: never), the releases begin finds, how the
 /// session ended; each step it took, in order
 struct Day {
-    ago: Option<u64>,
     all_ago: Option<u64>,
     from: &'static str,
     result: &'static str,
@@ -282,8 +281,8 @@ struct Day {
     task: String,
 }
 
-fn day(ago: Option<u64>) -> Day {
-    Day { ago, all_ago: Some(2 * DAY), from: "v1.2.0", result: "READY docs", steps: vec![], task: String::new() }
+fn day() -> Day {
+    Day { all_ago: Some(2 * DAY), from: "v1.2.0", result: "READY docs", steps: vec![], task: String::new() }
 }
 
 impl SweepWorld for Day {
@@ -293,18 +292,15 @@ impl SweepWorld for Day {
     fn repo(&self) -> String {
         "/r".into()
     }
-    fn swept_ago(&mut self) -> Option<u64> {
-        self.ago
-    }
     fn all_ago(&mut self) -> Option<u64> {
         self.all_ago
     }
     fn swept(&mut self, all: bool) {
         self.steps.push(if all { "swept all" } else { "swept" }.into());
     }
-    fn begin(&mut self) -> Releases {
-        self.steps.push("begin".into());
-        Releases { from: self.from.into(), upto: "v1.3.1".into() }
+    fn begin(&mut self, upto: &str) -> Releases {
+        self.steps.push(if upto.is_empty() { "begin".to_string() } else { format!("begin {upto}") });
+        Releases { from: self.from.into(), upto: if upto.is_empty() { "v1.3.1" } else { upto }.into() }
     }
     fn queue(&mut self, finished: bool) -> String {
         self.steps.push(if finished { "queue" } else { "queue unfinished" }.into());
@@ -322,13 +318,13 @@ impl SweepWorld for Day {
 
 #[test]
 fn a_day_after_the_last_sweep_runs_one_session_then_queues() {
-    let mut w = day(Some(DAY + 60));
-    assert!(docs_day(&mut w));
+    let mut w = day();
+    assert!(docs_day(&mut w, ""));
     assert_eq!(w.steps, ["swept", "begin", "say docs sweep: the pages the releases after v1.2.0 touched", "session docsweep", "queue", "say docs sweep: 1 queued: README.md"]);
     let task = sweep_prompt("/t", "/r", false, &Releases { from: "v1.2.0".into(), upto: "v1.3.1".into() });
     assert_eq!(w.task, task);
     for words in [
-        "the releases after v1.2.0 up to v1.3.1, the release files of changelog/ above v1.2.0's (CHANGELOG.md lists them newest first)",
+        "the changes after v1.2.0 up to v1.3.1, git -C /r log --oneline v1.2.0..origin/main",
         "git -C /r log --oneline v1.2.0..origin/main",
         "README.md",
         "docs/",
@@ -347,46 +343,64 @@ fn a_day_after_the_last_sweep_runs_one_session_then_queues() {
     assert!(task.ends_with("End with exactly one last line: READY docs, or FAILED docs · <why>."));
 
     for result in ["FAILED docs · no network", ""] {
-        let mut cut = day(None);
+        let mut cut = day();
         cut.result = result;
-        docs_day(&mut cut);
+        docs_day(&mut cut, "");
         assert_eq!(cut.steps[cut.steps.len() - 2..], ["queue unfinished", "say docs sweep: 1 queued: README.md"], "{result}");
     }
 }
 
 #[test]
-fn a_sweep_runs_when_it_is_called_the_watchdog_keeps_the_time() {
-    let mut now = day(Some(60)); // the last one began a minute ago: the When time is the watchdog's to look at (watchdaily.rs)
-    assert!(docs_day(&mut now));
-    assert_eq!(now.steps[0], "swept");
+fn a_session_not_ready_is_not_finished() {
+    for result in ["FAILED docs · no network", ""] {
+        let mut w = day();
+        w.result = result;
+        assert!(!docs_day(&mut w, ""), "{result}");
+    }
+    assert!(docs_day(&mut day(), ""));
+}
+
+#[test]
+fn an_upto_given_is_the_one_begin_gets() {
+    let mut w = day();
+    assert!(docs_day(&mut w, "abc123"));
+    assert_eq!(w.steps[..2], ["swept", "begin abc123"]);
+    assert!(w.task.contains("the changes after v1.2.0 up to abc123"));
+}
+
+#[test]
+fn begin_with_an_upto_keeps_it() {
+    let w = sweeping("begin-upto");
+    assert_eq!(sweep(&w, &["begin", "abc123"]), r#"{"from": "", "upto": "abc123"}"#);
+    assert_eq!(sweep(&w, &["begin"]), r#"{"from": "", "upto": "v1.3.1"}"#, "no upto: the newest release");
 }
 
 #[test]
 fn nothing_released_runs_no_session() {
-    let mut w = day(None);
+    let mut w = day();
     w.from = "v1.3.1";
-    assert!(docs_day(&mut w));
-    assert_eq!(w.steps, ["swept", "begin", "say docs sweep: nothing released since v1.3.1"]);
+    assert!(docs_day(&mut w, ""));
+    assert_eq!(w.steps, ["swept", "begin", "say docs sweep: nothing released since v1.3.1", "queue"]); // the record is closed
 }
 
 #[test]
 fn every_page_once_a_week_or_with_no_last_sweep() {
     for all_ago in [None, Some(WEEK), Some(WEEK + 60)] {
-        let mut w = day(None);
+        let mut w = day();
         w.all_ago = all_ago;
-        docs_day(&mut w);
+        docs_day(&mut w, "");
         assert_eq!(w.steps[..3], ["swept all", "begin", "say docs sweep: the weekly read of every page"], "{all_ago:?}");
         assert!(w.task.contains("This is the weekly sweep: read every page below, whatever shipped."));
     }
-    let mut daily = day(None);
+    let mut daily = day();
     daily.all_ago = Some(WEEK - 60);
-    docs_day(&mut daily);
+    docs_day(&mut daily, "");
     assert_eq!(daily.steps[0], "swept");
     assert!(!daily.task.contains("weekly"));
 
-    let mut first = day(None); // no last sweep to start from: every page, though the weekly one was recent
+    let mut first = day(); // no last sweep to start from: every page, though the weekly one was recent
     first.from = "";
-    docs_day(&mut first);
+    docs_day(&mut first, "");
     assert_eq!(first.steps[0], "swept");
     assert!(first.task.contains("This is the weekly sweep"));
 }
@@ -422,4 +436,27 @@ fn start_runs_one_tmux_session_and_none_beside_it() {
     assert_eq!(start(Path::new("/t"), &busy, &mut |line| said.push(line.into())), "pr-watch-docs-sweep is already running");
     assert!(busy.started.borrow().is_empty());
     assert_eq!(said.len(), 1);
+}
+
+#[test]
+fn a_release_sweep_up_to_a_sha_leaves_nothing_new_for_a_run_now_after_the_release() {
+    let w = sweeping("sha-then-release");
+    let sha = git(&w.clone, &["rev-parse", "HEAD"]);
+    sweep(&w, &["begin", &sha]);
+    sweep(&w, &["queue"]); // finished
+    release(&w, "v1.3.2"); // the release commit is the child of the swept sha
+    let said = sweep(&w, &["begin"]); // Run now: the newest release is that child
+    assert_eq!(said, format!(r#"{{"from": "{sha}", "upto": "{sha}"}}"#));
+}
+
+#[test]
+fn a_named_point_one_commit_after_the_last_sweep_is_not_the_same_point() {
+    let w = sweeping("child-named");
+    let sha = git(&w.clone, &["rev-parse", "HEAD"]);
+    sweep(&w, &["begin", &sha]);
+    sweep(&w, &["queue"]);
+    release(&w, "v1.3.2");
+    let child = git(&w.clone, &["rev-parse", "HEAD"]);
+    let said = sweep(&w, &["begin", &child]); // a named point: a real change
+    assert_eq!(said, format!(r#"{{"from": "{sha}", "upto": "{child}"}}"#));
 }

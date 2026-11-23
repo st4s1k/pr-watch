@@ -70,7 +70,7 @@ impl Freeze {
         Some(format!("  release waits for {} queued at the last release", parts.join(" and ")))
     }
 
-    /// A release went out: the items queued now are the lists, and the red suite's list is done
+    /// A release went out: the items queued now are the lists, and the red suite's and the docs sweep's lists are done
     pub fn reset(w: &mut dyn World) {
         for folder in LISTS {
             if let Some(now) = w.queued_now(folder) {
@@ -78,6 +78,7 @@ impl Freeze {
             }
         }
         w.keep_freeze("tests", &[]);
+        w.keep_freeze("app", &[]); // the docs item of the release's sweep is done with it
     }
 
     /// The seconds the usage gate holds the builds still, from its own file (state/gate-held.json): none when it holds nothing, 0

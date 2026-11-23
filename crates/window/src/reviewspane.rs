@@ -1,0 +1,138 @@
+// The PR reviews pane: the open PRs of others, band by band as `prw` works them out (Your turn, Ready for your approval,
+// Reviewing now, Queued, Author's turn, Quiet and Not reviewed), each PR a two-line row. A head line with the count and the
+// refresh icon, the offline cover over the list only, then each band under a heading that folds. It draws what `prw` gave
+// and returns what was pressed; the window does it.
+use crate::list::List;
+use crate::panehead::PaneHead;
+use crate::reviewrow::ReviewRowView;
+use crate::reviews::{ReviewBand, Reviews, ReviewsState};
+use eframe::egui::{text::LayoutJob, Color32, Frame, Margin, RichText, ScrollArea, TextFormat, Ui};
+use prw_core::clock;
+use prw_ui::theme;
+use prw_ui::widgets::{self, FoldNote};
+
+/// What the PR reviews pane asks of the window in a frame.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReviewsGo {
+    /// The refresh icon: read again.
+    Refresh,
+    /// Retry on the offline cover: a check of everything.
+    CheckNow,
+    /// A press on a band's heading: `prw` keeps it open or closed. `open` is the state the press gives it.
+    Band { band: String, open: bool },
+}
+
+/// The PR reviews pane over the window's state.
+pub struct ReviewsPane<'a> {
+    pub state: &'a ReviewsState,
+}
+
+impl ReviewsPane<'_> {
+    /// The pane; what a press asked for, when there was one this frame.
+    pub fn ui(&mut self, ui: &mut Ui) -> Option<ReviewsGo> {
+        let t = theme::tokens(ui.ctx());
+        let mut go = None;
+        ui.spacing_mut().item_spacing.y = theme::NO_GAP;
+        let head = PaneHead {
+            title: Self::title(t, self.state.answer.as_ref()),
+            refresh: "Refresh PR reviews",
+            reading: self.state.is_reading(),
+        };
+        if head.show(ui) {
+            go = Some(ReviewsGo::Refresh);
+        }
+        if let Some(why) = &self.state.failed {
+            Self::line(ui, &format!("PR reviews did not answer: {why}"), t.amber);
+        }
+        let cover = self.state.answer.as_ref().and_then(|a| a.cover.as_ref());
+        if let Some(cover) = cover {
+            if List::cover_bar(ui, &cover.line, &cover.sub, cover.retry, cover.spin) {
+                go = Some(ReviewsGo::CheckNow);
+            }
+        }
+        ScrollArea::vertical()
+            .id_salt("reviews_scroll")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = theme::NO_GAP;
+                self.body(ui, &mut go);
+            });
+        go
+    }
+
+    /// "PR reviews N": the name and how many PRs of others are open.
+    fn title(t: &theme::Palette, answer: Option<&Reviews>) -> LayoutJob {
+        let mut job = LayoutJob::default();
+        let name = TextFormat::simple(theme::semibold(theme::BODY), t.text);
+        job.append("PR reviews", 0.0, name);
+        if let Some(count) = answer.map(Reviews::count).filter(|count| *count > 0) {
+            let number = TextFormat::simple(theme::regular(theme::BODY), t.muted);
+            job.append(&format!(" {count}"), 0.0, number);
+        }
+        job.wrap.max_rows = 1;
+        job
+    }
+
+    /// The bands, or why there are none: nothing until the first answer, no repo watched, no card read yet.
+    fn body(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
+        let t = theme::tokens(ui.ctx());
+        let Some(answer) = &self.state.answer else {
+            if self.state.failed.is_none() {
+                Self::line(ui, "Reading PR reviews…", t.muted);
+            }
+            return;
+        };
+        if let Some(none) = &answer.band.none {
+            Self::line(ui, none, t.muted);
+            return;
+        }
+        if let Some(loading) = &answer.band.loading {
+            Self::line(ui, loading, t.muted);
+            return;
+        }
+        let now = clock::now();
+        for band in &answer.band.bands {
+            if let Some(press) = Self::band(ui, band, now) {
+                *go = Some(press);
+            }
+        }
+    }
+
+    /// One band: its heading, and under it its rows (or its empty words) while it is open.
+    fn band(ui: &mut Ui, band: &ReviewBand, now: i64) -> Option<ReviewsGo> {
+        let t = theme::tokens(ui.ctx());
+        let before = !band.folded;
+        let mut open = before;
+        let said = format!("· {}", band.said);
+        let note = FoldNote {
+            lead: "",
+            warm: false,
+            rest: if band.folded && !band.said.is_empty() {
+                &said
+            } else {
+                ""
+            },
+        };
+        widgets::fold_header(ui, &band.title, &band.count_words(), note, None, &mut open);
+        if open {
+            if band.rows.is_empty() {
+                Self::line(ui, &band.empty, t.muted);
+            }
+            for row in &band.rows {
+                ReviewRowView { row, now }.show(ui);
+            }
+        }
+        (open != before).then(|| ReviewsGo::Band {
+            band: band.name.clone(),
+            open,
+        })
+    }
+
+    fn line(ui: &mut Ui, words: &str, colour: Color32) {
+        Frame::new()
+            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
+            .show(ui, |ui| {
+                ui.label(RichText::new(words).color(colour));
+            });
+    }
+}

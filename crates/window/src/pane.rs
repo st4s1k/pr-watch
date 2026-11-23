@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 pub enum Pane {
     Sidebar,
     List,
+    Reviews,
     Detail,
     Recent,
     Logs,
@@ -18,9 +19,10 @@ pub enum Pane {
 }
 
 impl Pane {
-    pub const ALL: [Pane; 12] = [
+    pub const ALL: [Pane; 13] = [
         Pane::Sidebar,
         Pane::List,
+        Pane::Reviews,
         Pane::Tickets,
         Pane::Detail,
         Pane::Recent,
@@ -41,6 +43,7 @@ impl Pane {
                 | Pane::Settings
                 | Pane::Welcome
                 | Pane::Tickets
+                | Pane::Reviews
                 | Pane::Errors
                 | Pane::Activity
         )
@@ -54,6 +57,7 @@ impl Pane {
             Pane::Tickets => jira,
             Pane::Sidebar
             | Pane::List
+            | Pane::Reviews
             | Pane::Detail
             | Pane::Recent
             | Pane::Logs
@@ -69,6 +73,7 @@ impl Pane {
         match self {
             Pane::Sidebar => "Sidebar",
             Pane::List => "My PRs",
+            Pane::Reviews => "PR reviews",
             Pane::Detail => "Detail",
             Pane::Recent => "Recent",
             Pane::Logs => "Logs",

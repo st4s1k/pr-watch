@@ -81,3 +81,38 @@ fn the_repo_with_the_most_names_wins_and_a_tie_is_no_pick() {
     assert_eq!(RepoPick::most(&counts(1, 1)), None);
     assert_eq!(RepoPick::most(&counts(0, 0)), None);
 }
+
+#[test]
+fn the_storys_module_line_beats_the_tickets_own_words() {
+    // API-5851's shape: the story's line names orders, the ticket's own text names billing
+    let story = RepoPick::module_line("Why\nRepo / Module: orders\nMore");
+    let own = RepoPick::own_text("Fix billing step", &[], "");
+    let pick = RepoPick { names: &WATCHED };
+    assert_eq!(pick.by_line("", &story), Some("orders"));
+    assert_eq!(
+        pick.repo(&own, "", &["orders"]),
+        Some("billing"),
+        "without the line the own words win"
+    );
+}
+
+#[test]
+fn a_module_line_alone_decides_and_the_tickets_own_line_wins() {
+    let pick = RepoPick { names: &WATCHED };
+    assert_eq!(pick.by_line("billing", ""), Some("billing"));
+    assert_eq!(pick.by_line("billing", "orders"), Some("billing"));
+    assert_eq!(RepoPick::module_line("repo/module: Ops"), " ops");
+    assert_eq!(RepoPick::module_line("Deployable: ops"), "");
+}
+
+#[test]
+fn a_module_line_of_an_unwatched_repo_is_no_clue() {
+    let pick = RepoPick { names: &WATCHED };
+    assert_eq!(pick.by_line("elsewhere", ""), None);
+    assert_eq!(pick.by_line("elsewhere", "orders"), Some("orders"));
+    assert_eq!(
+        pick.by_line("orders and ops", "billing"),
+        None,
+        "two repos is no pick"
+    );
+}

@@ -1,13 +1,10 @@
 // The My PRs pane: one header line ("My PRs N", the state counts, "private reviews", and the Refresh button), an
 // optional offline or failed-read cover over the list only, and one dense row per card from `/api/my-prs`.
-use crate::cardouts::Outs;
-use crate::detail::Detail;
 use crate::folds::Folds;
 use crate::merged::Which;
 use crate::mergedview::{MergedGo, MergedView};
 use crate::myprs::{Band, Card, Group, MyPrs, Sub};
 use crate::panehead::PaneHead;
-use crate::prw::CardAction;
 use crate::state::State;
 use eframe::egui::{
     self, containers::Sides, text::LayoutJob, Frame, Margin, Pos2, Rect, RichText, ScrollArea,
@@ -19,7 +16,6 @@ use prw_ui::parts;
 use prw_ui::spin::Spin;
 use prw_ui::theme::{self, board::Tone as BoardTone, Palette};
 use prw_ui::widgets::{self, FoldNote};
-use std::collections::HashSet;
 
 /// An action requested by a button in the My PRs pane, handled by `App`.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -28,17 +24,6 @@ pub enum ListAction {
     CheckNow,
     /// A press on the Merged list under the cards.
     Merged(MergedGo),
-    /// A press in the body of a card opened under its row.
-    Card(CardAction),
-}
-
-/// What the cards of the list share while they are drawn: which are opened and picked, what an opened card can ask of the
-/// window (`Outs`), and the press made in one's body.
-struct Shown<'a> {
-    opened: &'a mut HashSet<String>,
-    selected: &'a mut Option<String>,
-    outs: Outs<'a>,
-    pressed: Option<CardAction>,
 }
 
 /// The My PRs list pane, over the window's state.
@@ -75,32 +60,11 @@ impl List<'_> {
         let State {
             my_prs,
             read_failed,
-            opened,
             selected,
             folds,
-            asking,
-            watch,
-            show,
-            did_wanted,
-            rebase_wanted,
-            wait_form,
             merged,
             ..
         } = &mut *self.state;
-        let mut shown = Shown {
-            opened,
-            selected,
-            outs: Outs {
-                folds,
-                asking,
-                watch,
-                show,
-                did_wanted,
-                rebase: rebase_wanted,
-                wait: wait_form,
-            },
-            pressed: None,
-        };
 
         ScrollArea::vertical()
             .auto_shrink([false, false])
@@ -112,13 +76,13 @@ impl List<'_> {
                     .and_then(|answer| answer.list(Which::Mine));
                 let go = ui
                     .scope(|ui| {
-                        Self::cards(ui, my_prs, read_failed, &mut shown);
+                        Self::cards(ui, my_prs, read_failed, selected, folds);
                         yours.and_then(|list| {
                             MergedView {
                                 which: Which::Mine,
                                 list,
                                 state: merged,
-                                folds: shown.outs.folds,
+                                folds,
                             }
                             .ui(ui)
                         })
@@ -129,9 +93,6 @@ impl List<'_> {
                 }
             });
 
-        if let Some(pressed) = shown.pressed {
-            action = Some(ListAction::Card(pressed));
-        }
         action
     }
 
@@ -157,7 +118,13 @@ impl List<'_> {
     }
 
     /// The band's cards, or the words that say why there are none.
-    fn cards(ui: &mut Ui, my_prs: &Option<MyPrs>, read_failed: &Option<String>, shown: &mut Shown) {
+    fn cards(
+        ui: &mut Ui,
+        my_prs: &Option<MyPrs>,
+        read_failed: &Option<String>,
+        selected: &mut Option<String>,
+        folds: &mut Folds,
+    ) {
         match my_prs.as_ref() {
             Some(data) if data.band.cards.is_empty() => {
                 if data.cover.is_none() && read_failed.is_none() {
@@ -165,7 +132,7 @@ impl List<'_> {
                 }
             }
             Some(data) => {
-                Self::band(ui, &data.band, shown);
+                Self::band(ui, &data.band, selected, folds);
             }
             None if read_failed.is_none() => {
                 Self::empty(ui, "Reading My PRs…");
@@ -279,26 +246,51 @@ impl List<'_> {
 
     /// The band's cards: under the title lines `prw` groups them by, or one plain list when it names no group (Jira
     /// signed out, or an older `prw serve`). A press on a title line is kept in `folds`.
-    fn band(ui: &mut Ui, band: &Band, shown: &mut Shown) {
+    fn band(ui: &mut Ui, band: &Band, selected: &mut Option<String>, folds: &mut Folds) {
+        let num_w = Self::number_width(ui, band);
         if band.groups.is_empty() {
             for card in &band.cards {
-                Self::card(ui, card, shown);
+                Self::row(ui, card, num_w, selected);
             }
             return;
         }
         for group in &band.groups {
-            Self::group(ui, band, group, shown);
+            Self::group(ui, band, group, num_w, selected, folds);
         }
     }
 
+    fn number_width(ui: &Ui, band: &Band) -> f32 {
+        let t = theme::tokens(ui.ctx());
+        band.cards
+            .iter()
+            .map(|card| {
+                ui.painter()
+                    .layout_no_wrap(
+                        format!("#{} ↗", card.number),
+                        theme::regular(theme::BODY),
+                        t.blue,
+                    )
+                    .size()
+                    .x
+            })
+            .fold(0.0, f32::max)
+    }
+
     /// One group: a plain card, or a title line that folds its cards (a story's own, then each subtask's line and cards).
-    fn group(ui: &mut Ui, band: &Band, group: &Group, shown: &mut Shown) {
+    fn group(
+        ui: &mut Ui,
+        band: &Band,
+        group: &Group,
+        num_w: f32,
+        selected: &mut Option<String>,
+        folds: &mut Folds,
+    ) {
         if !group.fold {
-            Self::rows(ui, band, &group.cards, shown);
+            Self::rows(ui, band, &group.cards, num_w, selected);
             return;
         }
         let key = Folds::group(&group.key);
-        let kept = shown.outs.folds.open(&key, true);
+        let kept = folds.open(&key, true);
         let mut open = kept;
         let note = FoldNote {
             lead: &group.owner,
@@ -309,38 +301,21 @@ impl List<'_> {
         let link = (!group.url.is_empty()).then_some((words.as_str(), group.url.as_str()));
         widgets::fold_header(ui, &group.title, &group.count, note, link, &mut open);
         if open {
-            Self::rows(ui, band, &group.cards, shown);
+            Self::rows(ui, band, &group.cards, num_w, selected);
             for sub in &group.subs {
                 Self::sub_line(ui, sub);
-                Self::rows(ui, band, &sub.cards, shown);
+                Self::rows(ui, band, &sub.cards, num_w, selected);
             }
         }
         if open != kept {
-            shown.outs.folds.keep(&key, open);
+            folds.keep(&key, open);
         }
     }
 
-    fn rows(ui: &mut Ui, band: &Band, keys: &[String], shown: &mut Shown) {
+    fn rows(ui: &mut Ui, band: &Band, keys: &[String], num_w: f32, selected: &mut Option<String>) {
         for card in keys.iter().filter_map(|key| band.card(key)) {
-            Self::card(ui, card, shown);
+            Self::row(ui, card, num_w, selected);
         }
-    }
-
-    /// A card's row, and under it its body when the card is opened.
-    fn card(ui: &mut Ui, card: &Card, shown: &mut Shown) {
-        Self::row(ui, card, shown.opened, shown.selected);
-        if !shown.opened.contains(&card.key) {
-            return;
-        }
-        Frame::new()
-            .inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::DETAIL_PAD_Y))
-            .show(ui, |ui| {
-                ui.push_id(("opened-card", &card.key), |ui| {
-                    if let Some(pressed) = Detail::body(ui, card, &mut shown.outs) {
-                        shown.pressed = Some(pressed);
-                    }
-                });
-            });
     }
 
     /// A story's subtask line, "API-8 ↗ · Settle its bets", over its cards.
@@ -378,19 +353,15 @@ impl List<'_> {
         }
     }
 
-    fn row(ui: &mut Ui, card: &Card, opened: &mut HashSet<String>, selected: &mut Option<String>) {
+    fn row(ui: &mut Ui, card: &Card, num_w: f32, selected: &mut Option<String>) {
         let t = theme::tokens(ui.ctx());
-        let is_open = opened.contains(&card.key);
         let is_selected = selected.as_deref() == Some(card.key.as_str());
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), theme::ROW), Sense::click());
         response.widget_info(|| {
-            WidgetInfo::selected(egui::Role::Button, true, is_open, card.title.as_str())
+            WidgetInfo::selected(egui::Role::Button, true, is_selected, card.title.as_str())
         });
         if response.clicked() {
-            if !opened.remove(&card.key) {
-                opened.insert(card.key.clone());
-            }
             *selected = Some(card.key.clone());
         }
         let bg_slot = ui.painter().add(egui::Shape::Noop);
@@ -401,12 +372,7 @@ impl List<'_> {
         );
 
         let cy = rect.center().y;
-        widgets::caret(
-            ui,
-            Pos2::new(rect.left() + theme::PAD + theme::CARET / 2.0, cy),
-            is_open,
-        );
-        let mark_x = rect.left() + theme::PAD + theme::CARET + theme::PAD;
+        let mark_x = rect.left() + theme::PAD + theme::CARET / 2.0;
         widgets::mark(ui, Pos2::new(mark_x, cy), card.mark());
 
         // Right side first: optional "needs your call · N" in amber, then the state word (with optional spinner).
@@ -453,7 +419,7 @@ impl List<'_> {
         }
 
         let room = (state_x - spin_w - theme::WIDE_GAP - left).max(0.0);
-        let (truncated, link_hovered) = Self::title_and_meta(ui, card, left, cy, room);
+        let (title_cut, link_hovered) = Self::title_and_meta(ui, card, left, cy, room, num_w);
         if is_selected {
             ui.painter()
                 .set(bg_slot, egui::Shape::rect_filled(rect, 0.0, t.selected));
@@ -462,41 +428,48 @@ impl List<'_> {
                 .set(bg_slot, egui::Shape::rect_filled(rect, 0.0, t.hover));
         }
 
-        let fact = card.fact_words();
-        let tip = card.tip.as_deref().filter(|s| !s.is_empty());
-        if truncated || natural_state > state_w {
-            let mut parts = vec![card.title.clone(), format!("#{}", card.number)];
-            let meta = card.meta();
-            if !meta.is_empty() {
-                parts.push(meta);
-            }
-            parts.push(card.word.clone());
-            if let Some(f) = fact {
-                parts.push(f);
-            }
-            response.on_hover_text(parts.join(" · "));
-        } else if let Some(f) = fact {
-            response.on_hover_text(f);
-        } else if let Some(tip) = tip {
-            response.on_hover_text(tip);
+        if title_cut {
+            response.on_hover_text(card.title.as_str());
         }
     }
 
-    /// The title, "#N ↗" link, then "repo · N lines · draft · age". Truncates meta first, then title.
-    fn title_and_meta(ui: &mut Ui, card: &Card, left: f32, cy: f32, room: f32) -> (bool, bool) {
+    /// The "#N ↗" link in its column, the title, then "repo · N lines · draft · age". Truncates meta first, then title.
+    fn title_and_meta(
+        ui: &mut Ui,
+        card: &Card,
+        left: f32,
+        cy: f32,
+        room: f32,
+        num_w: f32,
+    ) -> (bool, bool) {
         let t = theme::tokens(ui.ctx());
         let num_text = format!("#{} ↗", card.number);
         let num_galley =
             ui.painter()
                 .layout_no_wrap(num_text.clone(), theme::regular(theme::BODY), t.blue);
-        let num_w = num_galley.size().x + theme::SMALL_GAP;
+        let num_pos = Pos2::new(left, cy - num_galley.size().y / 2.0);
+        let mut link_hovered = false;
+        if card.url.is_empty() {
+            ui.painter().galley(num_pos, num_galley.clone(), t.blue);
+        } else {
+            let num_rect = Rect::from_min_size(num_pos, num_galley.size());
+            let mut child = ui.new_child(
+                egui::UiBuilder::new()
+                    .max_rect(num_rect)
+                    .id_salt(("pr-link", &card.key)),
+            );
+            child.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            controls::web_link(&mut child, &num_text, &card.url);
+            link_hovered = child.ui_contains_pointer();
+        }
+        let title_left = left + num_w + theme::SMALL_GAP;
+        let title_room = (left + room - title_left).max(0.0);
         let title_font = theme::semibold(theme::BODY);
         let title_natural = ui
             .painter()
             .layout_no_wrap(card.title.clone(), title_font.clone(), t.text)
             .size()
             .x;
-        let title_room = (room - num_w).max(0.0);
         let title = widgets::truncated(
             ui,
             &card.title,
@@ -504,47 +477,24 @@ impl List<'_> {
             t.text,
             title_natural.min(title_room),
         );
-        let mut x = left;
         ui.painter().galley(
-            Pos2::new(x, cy - title.size().y / 2.0),
+            Pos2::new(title_left, cy - title.size().y / 2.0),
             title.clone(),
             t.text,
         );
-        x += title.size().x + theme::SMALL_GAP;
-        let mut link_hovered = false;
-        if x + num_galley.size().x <= left + room {
-            let num_pos = Pos2::new(x, cy - num_galley.size().y / 2.0);
-            if card.url.is_empty() {
-                ui.painter().galley(num_pos, num_galley.clone(), t.blue);
-            } else {
-                let num_rect = Rect::from_min_size(num_pos, num_galley.size());
-                let mut child = ui.new_child(
-                    egui::UiBuilder::new()
-                        .max_rect(num_rect)
-                        .id_salt(("pr-link", &card.key)),
-                );
-                child.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                controls::web_link(&mut child, &num_text, &card.url);
-                link_hovered = child.ui_contains_pointer();
-            }
-            x += num_galley.size().x;
-        }
+        let title_cut = title.size().x < title_natural;
+        let x = title_left + title.size().x + theme::SMALL_GAP;
         let meta_room = left + room - x - theme::PAD;
-        let mut cut = title.size().x < title_natural;
         if meta_room > theme::HEAD_ROW {
             let meta = Self::meta_job(t, card, meta_room);
             let galley = ui.painter().layout_job(meta);
-            cut |= galley.rows.first().is_some_and(|r| r.ends_with_newline)
-                || galley.size().x > meta_room;
             ui.painter().galley(
                 Pos2::new(x + theme::PAD, cy - galley.size().y / 2.0),
                 galley,
                 t.muted,
             );
-        } else {
-            cut = true;
         }
-        (cut, link_hovered)
+        (title_cut, link_hovered)
     }
 
     /// "api · 142 lines · draft · 1 h": the repo semibold, the rest muted.

@@ -1609,7 +1609,6 @@ impl App {
             Some(ListAction::Refresh) => self.read_my_prs(),
             Some(ListAction::CheckNow) => self.act(Act::CheckNow),
             Some(ListAction::Merged(go)) => self.merged_go(go),
-            Some(ListAction::Card(pressed)) => self.send_card_action(pressed),
             None => {}
         }
         let switched = self.state.repo_switch.take();

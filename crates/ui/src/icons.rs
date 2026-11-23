@@ -18,6 +18,7 @@ pub enum Icon {
     Repos,
     PullRequest,
     Tickets,
+    Review,
     Activity,
     Warning,
     BottomPanel,
@@ -60,6 +61,9 @@ impl Icon {
             ),
             Icon::Tickets => svg!(
                 r#"<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.5 8.2l1.8 1.8 3.2-4"/>"#
+            ),
+            Icon::Review => svg!(
+                r#"<path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>"#
             ),
             Icon::Activity => svg!(r#"<path d="M1.5 8h3l2-4.5 3 9 2-4.5h3"/>"#),
             Icon::Warning => {

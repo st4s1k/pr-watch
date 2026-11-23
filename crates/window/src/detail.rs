@@ -70,8 +70,6 @@ impl Detail<'_> {
             return None;
         };
 
-        // A card opened in the list draws its body there; this pane never draws it a second time.
-        let in_list = self.state.opened.contains(&card.key);
         let mut action = None;
         let mut outs = Outs::of(&mut *self.state);
 
@@ -83,45 +81,32 @@ impl Detail<'_> {
                     .inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::DETAIL_PAD_Y))
                     .show(ui, |ui| {
                         Self::head(ui, &card);
-                        if in_list {
+                        ui.add_space(theme::SECTION_GAP);
+                        if let Some(pressed) = CardBar::show(ui, &card, &mut outs) {
+                            action = Some(pressed);
+                        }
+                        if !card.steps.is_empty() {
                             ui.add_space(theme::SECTION_GAP);
-                            ui.label(RichText::new("Opened in the list").color(t.faint));
-                        } else {
-                            action = Self::body(ui, &card, &mut outs);
+                            Self::steps(ui, &card.steps);
+                        }
+                        if let Some(fold) = &card.fold {
+                            ui.add_space(theme::SECTION_GAP);
+                            if let Some(pressed) = Self::fold(ui, &card, fold, &mut outs) {
+                                action = Some(pressed);
+                            }
+                        }
+                        if !card.plan.is_empty() {
+                            ui.add_space(theme::SECTION_GAP);
+                            Self::plan(ui, &card, outs.folds);
+                        }
+                        if let Some(review) = &card.review {
+                            ui.add_space(theme::SECTION_GAP);
+                            if let Some(pressed) = Self::review(ui, &card, review, &mut outs) {
+                                action = Some(pressed);
+                            }
                         }
                     });
             });
-        action
-    }
-
-    /// What an opened card shows under its head: its bar, step strip, Not ready fold, Plan and Review. Drawn under the
-    /// card's row in the list, or here when the card is only picked.
-    pub(crate) fn body(ui: &mut Ui, card: &Card, outs: &mut Outs) -> Option<CardAction> {
-        let mut action = None;
-        ui.add_space(theme::SECTION_GAP);
-        if let Some(pressed) = CardBar::show(ui, card, outs) {
-            action = Some(pressed);
-        }
-        if !card.steps.is_empty() {
-            ui.add_space(theme::SECTION_GAP);
-            Self::steps(ui, &card.steps);
-        }
-        if let Some(fold) = &card.fold {
-            ui.add_space(theme::SECTION_GAP);
-            if let Some(pressed) = Self::fold(ui, card, fold, outs) {
-                action = Some(pressed);
-            }
-        }
-        if !card.plan.is_empty() {
-            ui.add_space(theme::SECTION_GAP);
-            Self::plan(ui, card, outs.folds);
-        }
-        if let Some(review) = &card.review {
-            ui.add_space(theme::SECTION_GAP);
-            if let Some(pressed) = Self::review(ui, card, review, outs) {
-                action = Some(pressed);
-            }
-        }
         action
     }
 

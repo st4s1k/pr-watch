@@ -16,6 +16,11 @@ no line, or a file whose first heading differs from its line.
 - **Changed** The View menu has no UI kit in the app you install. The pane, with its made-up PRs and tickets, is built only into the developer edition (the `dev` feature of the window). A kept layout that names it opens without it.
 - **Changed** `prw ui-kit`, its `/api/app/ui-kit` address and the devboard's UI kit button are gone: the window no longer answered them.
 
+### My PRs rows open in Detail, and the icon bar holds the main features
+
+- **Changed** A My PRs row has no chevron and opens nothing under itself: a click shows the PR in the Detail pane and tints the row. The PR number comes first on the row, as a link, in one column. Hovering a row shows a tooltip only when its title is cut, and then only the full title.
+- **Changed** The icon bar lists PR reviews, My PRs and My tickets from the top, with Repos at the bottom edge. Activity and Errors are in the status bar only.
+
 ### The web page and its UI kit are gone
 
 - **Changed** The window shows every screen the web page showed, so the page is gone. `prw serve` answers only its `/api/...` addresses; `/`, `/setup`, `/settings` and `/ui-kit` answer nothing. The UI kit is now a pane of the developer edition only.

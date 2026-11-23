@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A comment handed over with your-call no longer starts the fix session again
+
+- **Fixed** A teammate's comment you hand over with `prw your-call` (or close with `prw settled`) no longer starts a
+  new fix session or goes to one again. Before, a fix session that ended while only such comments were left was
+  restarted with them in its first words, and handed them over again.
+
 ### A push that only rebased a PR of yours keeps its private review
 
 - **Changed** A rebase of your own PR by hand, or by a session, that changes no patch keeps its private review again.

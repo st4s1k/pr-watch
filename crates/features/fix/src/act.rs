@@ -74,7 +74,8 @@ impl Act {
         let fixing = Self::in_fixing(ctx)?;
         for (key, kept) in fixing {
             let picture = ctx.picture(&key)?;
-            let open = Open::read(ctx, &key, &picture)?;
+            // comments the session gave a word (`prw settled`, `prw your-call`) are not work: not told, not reminded, not a reason to start a session
+            let open = Open::read(ctx, &key, &picture)?.unsaid(ctx, &key);
             // nothing open ends Fixing whatever the switch says: Auto-fix only decides who works on what is open
             if open.is_empty() {
                 Self::nothing_to_fix(ctx, &key, &kept, &picture)?;
@@ -89,10 +90,9 @@ impl Act {
             let yours = place.holder(ctx.conn, state_dir);
             let stay = Wait::of(ctx.conn, &kept, &key)?.since;
             Held::hold(ctx, &key, held.is_some(), stay)?;
-            let unsaid = open.unsaid(ctx, &key);
             if let Some(one) = &yours {
-                Held::tell(ctx, state_dir, &key, &picture, &unsaid, one);
-                Held::remind(ctx, state_dir, &key, &picture.ticket, &unsaid.marks(), one);
+                Held::tell(ctx, state_dir, &key, &picture, &open, one);
+                Held::remind(ctx, state_dir, &key, &picture.ticket, &open.marks(), one);
             }
             // your session told and silent for 10 minutes: its round is the fix session's now, unless it waits at a prompt or a
             // claim holds the ticket
@@ -102,11 +102,10 @@ impl Act {
                     key: &key,
                     ticket: &picture.ticket,
                 }
-                .silent(&unsaid.marks(), ctx.now);
+                .silent(&open.marks(), ctx.now);
             // a fix session of PR Watch hears nothing new once your session holds the ticket: it has the review round
             let beside = |session: &Record| held.is_some() && !silent && session.kind == Kind::Fix;
             if let Some(session) = Tell::holder(ctx.conn, &key).filter(|session| !beside(session)) {
-                let open = unsaid;
                 let folder = Some(session.folder.as_str()).filter(|folder| !folder.is_empty());
                 let text = open.work(ctx, &key, &picture, folder);
                 let told = Tell::once(

@@ -338,7 +338,8 @@ impl App {
     }
 
     /// Does what the PR reviews pane asked: a read goes to `prw`, Retry runs a check, a band's fold is flipped at once and
-    /// kept by `prw`.
+    /// kept by `prw`, a click opens or folds a card in the window, and a press of a card is sent (after its question, when
+    /// it asks one) or shows a session's screen.
     fn reviews_go(&mut self, go: Option<ReviewsGo>) {
         match go {
             Some(ReviewsGo::Refresh) => self.state.reviews.refresh(&*self.prw),
@@ -346,6 +347,11 @@ impl App {
             Some(ReviewsGo::Band { band, open }) => {
                 self.send_card_action(CardAction::Band { band, open });
             }
+            Some(ReviewsGo::Open { key }) => self.state.reviews.flip_open(&key),
+            Some(ReviewsGo::Checks { key }) => self.state.reviews.flip_checks(&key),
+            Some(ReviewsGo::Card(action)) => self.send_card_action(action),
+            Some(ReviewsGo::Ask(ask)) => self.state.asking = Some(ask),
+            Some(ReviewsGo::Watch(watch)) => self.watch(watch),
             None => {}
         }
     }
@@ -501,6 +507,7 @@ impl App {
                 }
             }
             CardAction::Press { .. }
+            | CardAction::Approve { .. }
             | CardAction::Start { .. }
             | CardAction::Session { .. }
             | CardAction::Ticket { .. } => {}
@@ -527,10 +534,13 @@ impl App {
         let mut failed = Vec::new();
         let mut refresh = false;
         let mut ticket_pressed = false;
-        let mut band_pressed = false;
+        let mut reviews_pressed = false;
         for (action, rx) in std::mem::take(&mut self.acting) {
             let ticket_press = matches!(action, CardAction::Ticket { .. });
-            let band_press = matches!(action, CardAction::Band { .. });
+            let reviews_press = matches!(
+                action,
+                CardAction::Band { .. } | CardAction::Approve { .. } | CardAction::Press { .. }
+            );
             let finished = match rx.try_recv() {
                 Ok(Ok(words)) => {
                     if !words.is_empty() {
@@ -555,7 +565,7 @@ impl App {
             };
             refresh |= finished;
             ticket_pressed |= finished && ticket_press;
-            band_pressed |= finished && band_press;
+            reviews_pressed |= finished && reviews_press;
         }
         self.acting = remaining;
         for action in &failed {
@@ -568,8 +578,9 @@ impl App {
             // the ticket's step moved or its switch flipped (or neither did): the list shows what `prw` kept now
             self.state.tickets.read(&*self.prw, TicketsRead::Kept);
         }
-        if band_pressed {
-            // a read that left before `prw` kept the fold may have landed after the flip: read again, once it is in
+        if reviews_pressed && self.on_screen(Pane::Reviews) {
+            // a read that left before `prw` kept the fold may have landed after the flip, and an approval or a Pause changes
+            // the card: read again, once the press is in
             self.state.reviews.refresh(&*self.prw);
         }
     }
@@ -578,9 +589,10 @@ impl App {
     /// which show at once and may be flipped back before `prw` answers.
     fn sent_once(action: &CardAction) -> bool {
         match action {
-            CardAction::Press { .. } | CardAction::Start { .. } | CardAction::Session { .. } => {
-                true
-            }
+            CardAction::Press { .. }
+            | CardAction::Approve { .. }
+            | CardAction::Start { .. }
+            | CardAction::Session { .. } => true,
             CardAction::Ticket { press, .. } => !matches!(press, TicketPress::Auto { .. }),
             CardAction::AutoFix { .. }
             | CardAction::AutoPush { .. }
@@ -602,7 +614,8 @@ impl App {
                     key: y, word: wy, ..
                 },
             ) => x == y && wx == wy,
-            (CardAction::Start { key: x, .. }, CardAction::Start { key: y, .. }) => x == y,
+            (CardAction::Start { key: x, .. }, CardAction::Start { key: y, .. })
+            | (CardAction::Approve { key: x, .. }, CardAction::Approve { key: y, .. }) => x == y,
             (
                 CardAction::Session {
                     id: x, word: wx, ..
@@ -685,6 +698,7 @@ impl App {
                 }
             }
             CardAction::Press { .. }
+            | CardAction::Approve { .. }
             | CardAction::Start { .. }
             | CardAction::Session { .. }
             | CardAction::Ticket { .. } => {}

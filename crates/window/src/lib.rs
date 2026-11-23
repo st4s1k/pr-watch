@@ -34,6 +34,7 @@ pub mod panehead;
 pub mod prw;
 pub mod query;
 pub mod replies;
+pub mod reviewcard;
 pub mod reviewrow;
 pub mod reviews;
 pub mod reviewspane;

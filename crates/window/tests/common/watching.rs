@@ -29,6 +29,7 @@ pub const EVENTS_WORLD: &str = include_str!("../worlds/logs-events.json");
 pub const ERRORS_WORLD: &str = include_str!("../worlds/logs-errors.json");
 pub const SESSIONS_WORLD: &str = include_str!("../worlds/sessions.json");
 pub const REVIEWS_WORLD: &str = include_str!("../worlds/reviews.json");
+pub const REVIEWS_CARDS_WORLD: &str = include_str!("../worlds/reviews-cards.json");
 pub const SCREEN_WORLD: &str = include_str!("../worlds/session-screen.json");
 pub const ENDED_SCREEN_WORLD: &str = include_str!("../worlds/session-screen-ended.json");
 
@@ -58,6 +59,12 @@ pub fn sessions_world() -> SessionsAnswer {
 
 pub fn reviews_world() -> Reviews {
     Reviews::parse(REVIEWS_WORLD).expect("valid reviews world fixture")
+}
+
+/// PR reviews with a card under each row: Your turn and Ready (which always show theirs), a running review, a queued PR
+/// that waits for its author, an author's turn with failing checks and a dropped approval, and a Quiet row with none.
+pub fn cards_world() -> Reviews {
+    Reviews::parse(REVIEWS_CARDS_WORLD).expect("valid reviews cards world fixture")
 }
 
 pub fn screen_world() -> Screen {

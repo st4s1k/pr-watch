@@ -12,13 +12,15 @@ use crate::reviewrow::ReviewRow;
 const CALM: &str = "nothing needs you";
 
 /// One band of the table: its name (a PR's `turn`), its heading, the words after a folded heading, the words of an empty
-/// band that always shows, and whether it starts folded.
+/// band that always shows, whether it starts folded, and whether its cards stay closed until you open one (only Your turn
+/// and Ready show theirs, as the page's `bandfold.js` has it).
 struct Band {
     name: &'static str,
     title: &'static str,
     said: &'static str,
     empty: &'static str,
     folded: bool,
+    closed: bool,
 }
 
 /// The bands, in the order they stand.
@@ -29,6 +31,7 @@ const BANDS: [Band; 7] = [
         said: "",
         empty: "Nothing needs you right now",
         folded: false,
+        closed: false,
     },
     Band {
         name: "ready",
@@ -36,6 +39,7 @@ const BANDS: [Band; 7] = [
         said: "",
         empty: "",
         folded: false,
+        closed: false,
     },
     Band {
         name: "reviewing",
@@ -43,6 +47,7 @@ const BANDS: [Band; 7] = [
         said: "",
         empty: "",
         folded: false,
+        closed: true,
     },
     Band {
         name: "queued",
@@ -50,6 +55,7 @@ const BANDS: [Band; 7] = [
         said: CALM,
         empty: "",
         folded: false,
+        closed: true,
     },
     Band {
         name: "author",
@@ -57,6 +63,7 @@ const BANDS: [Band; 7] = [
         said: CALM,
         empty: "",
         folded: false,
+        closed: true,
     },
     Band {
         name: "done",
@@ -64,6 +71,7 @@ const BANDS: [Band; 7] = [
         said: CALM,
         empty: "",
         folded: true,
+        closed: true,
     },
     Band {
         name: "skipped",
@@ -71,6 +79,7 @@ const BANDS: [Band; 7] = [
         said: "a rule in Settings leaves them out",
         empty: "",
         folded: true,
+        closed: true,
     },
 ];
 
@@ -79,7 +88,7 @@ pub struct ReviewBand;
 
 impl ReviewBand {
     /// The bands from the status `answer`: `{bands, loading, none}`. A band is `{name, title, count, said, empty, folded,
-    /// rows}`; one with no PR is left out, Your turn aside, which says its `empty` words. `kept` gives a band's kept fold
+    /// closed, rows}`; one with no PR is left out, Your turn aside, which says its `empty` words. `kept` gives a band's kept fold
     /// (`true` for open) by its name, none when you never pressed it. `loading` is the words before the first check has
     /// read the cards, `none` the words while no repo is watched; both null otherwise.
     pub fn window(answer: &Value, kept: &dyn Fn(&str) -> Option<bool>, now: i64) -> Value {
@@ -99,7 +108,7 @@ impl ReviewBand {
                     return None;
                 }
                 let own = Self::in_order(band, own);
-                Some(Self::json(band, &own, kept(band.name), now))
+                Some(Self::json(band, &own, kept(band.name), answer, now))
             })
             .collect();
         let watched = !list(&answer["repos"]).is_empty();
@@ -126,15 +135,15 @@ impl ReviewBand {
         sorted
     }
 
-    fn json(band: &Band, own: &[&Value], kept: Option<bool>, now: i64) -> Value {
+    fn json(band: &Band, own: &[&Value], kept: Option<bool>, answer: &Value, now: i64) -> Value {
         let rows: Vec<Value> = own
             .iter()
-            .map(|pr| ReviewRow::of(pr, band.name, now))
+            .map(|pr| ReviewRow::of(pr, band.name, answer, now))
             .collect();
         json!({
             "name": band.name, "title": band.title, "count": rows.len(),
             "said": if rows.is_empty() { CALM } else { band.said }, "empty": band.empty,
-            "folded": kept.map_or(band.folded, |open| !open), "rows": rows,
+            "folded": kept.map_or(band.folded, |open| !open), "closed": band.closed, "rows": rows,
         })
     }
 

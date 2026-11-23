@@ -90,6 +90,12 @@ impl Served {
             CardAction::Band { band, open } => {
                 ("/api/reviews/band", json!({"band": band, "open": open}))
             }
+            CardAction::Approve {
+                repo, number, head, ..
+            } => (
+                "/api/approve",
+                json!({"repo": repo, "pr": number, "head": head}),
+            ),
             CardAction::Session { id, repo, pr, word } => Self::session_request(id, repo, pr, word),
             CardAction::Ticket {
                 key,

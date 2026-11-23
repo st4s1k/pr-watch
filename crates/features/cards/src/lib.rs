@@ -43,6 +43,7 @@ mod ready;
 mod review_map;
 mod review_notes;
 pub mod reviewband;
+mod reviewcard;
 mod reviewed;
 mod reviewrow;
 mod reviewrun;

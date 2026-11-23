@@ -240,3 +240,35 @@ fn only_the_bands_of_the_table_have_a_fold() {
     assert!(!ReviewBand::has("mine"));
     assert!(!ReviewBand::has(""));
 }
+
+#[test]
+fn only_your_turn_and_ready_open_their_cards() {
+    let prs = vec![
+        pr(1, "me", "2026-11-23T11:00:00Z"),
+        pr(2, "ready", "2026-11-23T11:00:00Z"),
+        pr(3, "reviewing", "2026-11-23T11:00:00Z"),
+        queued(4, json!({"why": "auto"})),
+        pr(5, "author", "2026-11-23T11:00:00Z"),
+        pr(6, "done", "2026-11-23T11:00:00Z"),
+        pr(7, "skipped", "2026-11-23T11:00:00Z"),
+    ];
+    let shown = ReviewBand::window(&answer(prs), &never, now());
+    let closed = |name: &str| band(&shown, name)["closed"].clone();
+    assert_eq!(closed("me"), false, "Your turn shows its cards");
+    assert_eq!(closed("ready"), false, "Ready shows its cards");
+    for name in ["reviewing", "queued", "author", "done", "skipped"] {
+        assert_eq!(
+            closed(name),
+            true,
+            "{name} shows each PR closed until you open it"
+        );
+    }
+}
+
+#[test]
+fn a_row_of_a_band_carries_its_card_from_the_status() {
+    let prs = vec![pr(1, "ready", "2026-11-23T11:00:00Z")];
+    let shown = ReviewBand::window(&answer(prs), &never, now());
+    let row = &band(&shown, "ready")["rows"][0];
+    assert_eq!(row["card"]["approve"]["words"], "Approve");
+}

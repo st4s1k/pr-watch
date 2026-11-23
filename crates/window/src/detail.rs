@@ -6,7 +6,7 @@ use crate::myprs::{parts, Card, CardFold, CardReview, CardStep, FoldRow, Piece, 
 use crate::offer::OwnerOffer;
 use crate::prw::CardAction;
 use crate::replies::Replies;
-use crate::running::Running;
+use crate::running::{PrOf, Running};
 use crate::sessions::Watch;
 use crate::state::State;
 use eframe::egui::{
@@ -728,7 +728,7 @@ impl Detail<'_> {
         watch: &mut Option<Watch>,
     ) -> Option<CardAction> {
         if review.running {
-            return Running::show(ui, card, review, asking, watch);
+            return Running::show(ui, PrOf::of(card), &review.run, asking, watch);
         }
         let t = theme::tokens(ui.ctx());
         let (open, action) = Self::fold_header(

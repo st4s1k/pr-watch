@@ -1,7 +1,16 @@
 use prw_core::clock;
 use serde_json::{json, Value};
 
-use super::ReviewRow;
+use super::ReviewRow as Row;
+
+/// The row of `pr` in `band`, in a status that says nothing: these tests are of the row, and the card is the next module's.
+struct ReviewRow;
+
+impl ReviewRow {
+    fn of(pr: &Value, band: &str, now: i64) -> Value {
+        Row::of(pr, band, &json!({}), now)
+    }
+}
 
 fn now() -> i64 {
     clock::parse("2026-11-23T12:00:00Z").unwrap()
@@ -236,4 +245,33 @@ fn a_not_reviewed_row_that_runs_is_a_running_row() {
     let idle = ReviewRow::of(&pr("skipped"), "skipped", now());
     assert_eq!(idle["mark"], "idle");
     assert_eq!(idle["words"], "Lena asked for a look");
+}
+
+#[test]
+fn a_row_carries_its_card_and_a_quiet_row_has_none() {
+    let status = json!({"background": {"active": true}});
+    let row = Row::of(&pr("ready"), "ready", &status, now());
+    assert_eq!(row["card"]["approve"]["words"], "Approve");
+
+    let quiet = Row::of(&pr("done"), "done", &status, now());
+    assert_eq!(quiet["card"], Value::Null, "a Quiet row has no card");
+}
+
+#[test]
+fn a_running_row_hands_its_running_state_to_its_card() {
+    let status = json!({"background": {"active": true}});
+    let mut one = running("reviewing", 30);
+    one["background"]["progress"] = json!({"steps": [{"name": "Lock", "state": "working"}]});
+    let row = Row::of(&one, "reviewing", &status, now());
+    assert_eq!(
+        row["card"]["run"]["steps"].as_array().map(Vec::len),
+        Some(9)
+    );
+
+    let idle = Row::of(&pr("author"), "author", &status, now());
+    assert_eq!(
+        idle["card"]["run"],
+        Value::Null,
+        "a review that does not run has no steps"
+    );
 }

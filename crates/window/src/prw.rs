@@ -57,6 +57,14 @@ pub enum CardAction {
     /// A press on a PR reviews band's heading: `prw` keeps it open or closed for the window. `band` is its name, `open` the
     /// state the press gives it.
     Band { band: String, open: bool },
+    /// Approve (or Approve again) on a PR reviews card: your approval of the PR `repo` #`number` at `head`, the one `prw`
+    /// named.
+    Approve {
+        key: String,
+        repo: String,
+        number: u32,
+        head: String,
+    },
     /// A press on a Sessions row (Stop, End session, Export, End it): `word` is the button word `prw` gave it, `repo` and
     /// `pr` the review it is for, `id` the session.
     Session {

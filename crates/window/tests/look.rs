@@ -19,7 +19,8 @@
 // (the same tab after Check again: one check turned red, lit, with its fix), `activity.png` (the Activity tab on its
 // first page), `logs.png` (the Logs pane on Events, two days, with "3 new" over them), `sessions.png` (the Sessions pane
 // with a row of each kind), `session-screen.png` (a live session's screen open in its dialog) and `reviews.png` (the PR
-// reviews pane with a band of each kind).
+// reviews pane with a band of each kind), `reviews-card.png` (an opened Author's turn card, a Ready card with Approve) and
+// `reviews-running.png` (a running review opened, with its nine steps).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 23 adds light palettes.
 use eframe::egui::os::OperatingSystem;
@@ -61,6 +62,7 @@ const ACTIVITY_WORLD: &str = include_str!("worlds/activity.json");
 const EVENTS_WORLD: &str = include_str!("worlds/logs-events.json");
 const ERRORS_LOG_WORLD: &str = include_str!("worlds/logs-errors.json");
 const REVIEWS_WORLD: &str = include_str!("worlds/reviews.json");
+const REVIEWS_CARDS_WORLD: &str = include_str!("worlds/reviews-cards.json");
 const SESSIONS_WORLD: &str = include_str!("worlds/sessions.json");
 const SCREEN_WORLD: &str = include_str!("worlds/session-screen.json");
 
@@ -108,9 +110,9 @@ fn health_of(fresh: bool) -> Health {
     }
 }
 
-/// A `prw` that answers `/api/my-prs` with a fixed world and `/api/tickets` with a world file (the second field), and
-/// never finishes Check now
-struct Fixed(MyPrs, &'static str);
+/// A `prw` that answers `/api/my-prs` with a fixed world, `/api/tickets` with a world file (the second field) and
+/// `/api/reviews` with another (the third), and never finishes Check now
+struct Fixed(MyPrs, &'static str, &'static str);
 
 impl Prw for Fixed {
     /// What PR Watch did, as `/api/activity` gives it: the first of three pages.
@@ -146,7 +148,7 @@ impl Prw for Fixed {
     /// The PR reviews world, as `/api/reviews` gives its bands.
     fn reviews(&self) -> Receiver<Result<Reviews, String>> {
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Reviews::parse(REVIEWS_WORLD).map_err(|err| err.to_string()));
+        let _ = send.send(Reviews::parse(self.2).map_err(|err| err.to_string()));
         receive
     }
 
@@ -289,7 +291,7 @@ fn render_window(name: &str, data: MyPrs, select_first: bool, folder: &Path, fil
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(data, TICKETS_WORLD)));
+            let mut app = App::new(layout, Box::new(Fixed(data, TICKETS_WORLD, REVIEWS_WORLD)));
             app.state.selected = first;
             app
         });
@@ -392,7 +394,10 @@ fn add_repo_picture() {
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(world(), TICKETS_WORLD)));
+            let mut app = App::new(
+                layout,
+                Box::new(Fixed(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+            );
             let mut dialog = AddRepo::new();
             dialog.filter = "api".into();
             app.state.add_repo = Some(dialog);
@@ -416,7 +421,10 @@ fn settings_github_picture() {
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(world(), TICKETS_WORLD)));
+            let mut app = App::new(
+                layout,
+                Box::new(Fixed(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+            );
             app.focus_pane(Pane::Settings);
             app.state.settings.access = Some(Access {
                 ok: true,
@@ -447,7 +455,10 @@ fn settings_jira_signed_out_picture() {
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(world(), TICKETS_WORLD)));
+            let mut app = App::new(
+                layout,
+                Box::new(Fixed(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+            );
             app.focus_pane(Pane::Settings);
             app.state.settings.section = Section::Jira;
             app
@@ -484,7 +495,7 @@ fn tickets_shot(tickets: &'static str, picture: &str, set_up: impl FnOnce(&mut A
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(data, tickets)));
+            let mut app = App::new(layout, Box::new(Fixed(data, tickets, REVIEWS_WORLD)));
             app.focus_pane(Pane::Tickets);
             set_up(&mut app);
             app
@@ -550,6 +561,18 @@ fn sized_shot(
     set_up: impl FnOnce(&mut App) + 'static,
     press: impl FnOnce(&mut Harness<'static, App>),
 ) {
+    reviews_shot(picture, pane, size, REVIEWS_WORLD, set_up, press);
+}
+
+/// `sized_shot` with this world as what `/api/reviews` gives.
+fn reviews_shot(
+    picture: &str,
+    pane: Pane,
+    size: eframe::egui::Vec2,
+    reviews: &'static str,
+    set_up: impl FnOnce(&mut App) + 'static,
+    press: impl FnOnce(&mut Harness<'static, App>),
+) {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
@@ -562,7 +585,7 @@ fn sized_shot(
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(world(), TICKETS_WORLD)));
+            let mut app = App::new(layout, Box::new(Fixed(world(), TICKETS_WORLD, reviews)));
             app.focus_pane(pane);
             set_up(&mut app);
             app
@@ -646,6 +669,42 @@ fn reviews_picture() {
     );
 }
 
+/// PR reviews with an Author's turn card opened (a change request, a conflict, three failing checks and "+2 more", how the
+/// last review ended and Approve again) above a Ready card with its Approve, and Your turn showing its card.
+#[test]
+fn reviews_card_picture() {
+    reviews_shot(
+        "reviews-card.png",
+        Pane::Reviews,
+        eframe::egui::vec2(1600.0, 900.0),
+        REVIEWS_CARDS_WORLD,
+        |app| {
+            app.close_pane(Pane::List);
+            app.close_pane(Pane::Detail);
+            app.state.reviews.flip_open("api#209");
+            app.state.reviews.flip_open("api#216");
+        },
+        |_| {},
+    );
+}
+
+/// PR reviews with a running review opened: its checks that run, its facts, the nine steps and Pause, Stop and Open terminal.
+#[test]
+fn reviews_running_picture() {
+    reviews_shot(
+        "reviews-running.png",
+        Pane::Reviews,
+        eframe::egui::vec2(1600.0, 900.0),
+        REVIEWS_CARDS_WORLD,
+        |app| {
+            app.close_pane(Pane::List);
+            app.close_pane(Pane::Detail);
+            app.state.reviews.flip_open("web#81");
+        },
+        |_| {},
+    );
+}
+
 /// Sessions with room for the world's rows: a running review with its watch line, an open private review, a rogue host in
 /// red, a session of yours and an ended review, then the pager.
 #[test]
@@ -688,7 +747,10 @@ fn keys_window(name: &str) -> Harness<'static, App> {
         .with_os(OperatingSystem::Mac)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(world(), TICKETS_WORLD)));
+            let mut app = App::new(
+                layout,
+                Box::new(Fixed(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+            );
             app.focus_pane(Pane::Settings);
             app.state.settings.section = Section::Keys;
             app
@@ -739,7 +801,10 @@ fn welcome_window(name: &str, rows: &str) -> Harness<'static, App> {
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(world(), TICKETS_WORLD)));
+            let mut app = App::new(
+                layout,
+                Box::new(Fixed(world(), TICKETS_WORLD, REVIEWS_WORLD)),
+            );
             app.state.welcome.answer = Some(rows);
             app.focus_pane(Pane::Welcome);
             app
@@ -782,7 +847,7 @@ fn search_window(name: &str, data: MyPrs, query: &str) -> Harness<'static, App> 
         .with_context_setup(Window::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(Fixed(data, TICKETS_WORLD)));
+            let mut app = App::new(layout, Box::new(Fixed(data, TICKETS_WORLD, REVIEWS_WORLD)));
             let mut search = Search::new(Scope::All);
             search.query = query;
             app.state.search = Some(search);

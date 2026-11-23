@@ -5709,6 +5709,17 @@ mod my_prs_band {
                 .ends_with("/acme/orders/pull/301"),
             "{row}"
         );
+        assert!(
+            band["closed"].is_boolean(),
+            "a band says whether its cards open on a click: {band}"
+        );
+        let card = &row["card"];
+        assert!(card["pills"].is_array(), "a row carries its card: {row}");
+        assert!(
+            card["approve"].is_null(),
+            "nothing is ready for approval: {row}"
+        );
+        assert!(card["run"].is_null(), "no review runs on it: {row}");
         let mine = band["rows"]
             .as_array()
             .unwrap()

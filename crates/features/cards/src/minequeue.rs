@@ -84,11 +84,7 @@ impl<'a> Queue<'a> {
     }
 
     fn at_hours(&self) -> String {
-        let from = match text(&self.answer["autoReview"]["hours"]["from"]) {
-            "" => "the start of the hours",
-            from => from,
-        };
-        format!("starts at {from}")
+        format!("starts at {}", hours_start(self.answer))
     }
 
     /// Which limit holds it and until when.
@@ -159,6 +155,15 @@ impl<'a> Queue<'a> {
             (false, _) => format!("{busy} busy"),
         };
         format!(" · {most} workers, {taken}")
+    }
+}
+
+/// When the review hours start, as the cards say it: the time the status gives, else "the start of the hours". The My PRs
+/// queue and PR reviews' card notes both say it.
+pub(crate) fn hours_start(answer: &Value) -> &str {
+    match text(&answer["autoReview"]["hours"]["from"]) {
+        "" => "the start of the hours",
+        from => from,
     }
 }
 

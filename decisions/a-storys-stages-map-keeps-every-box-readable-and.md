@@ -16,3 +16,8 @@ switch ("The page moves to htmx, card by card"). It is fixed live on the real pa
 a bandaid"). Today `mapLit.place` (`dashboard/ui/statemap/maplit.js`) lights nothing on a story's map and fades every
 box without a subtask. Why: the maintainer, 2026-10-30: "we could highlight one stage but not fade out the others, so
 that the user can clearly read what the steps are", then quiz "In the htmx move (Recommended)".
+Then (2026-11-23): the egui window draws the same look. A story's map lists its subtasks. Each subtask's key stands under its
+box, and the boxes that hold one are lit in blue. Every box and arrow stays readable. `prw` marks none of them faint
+(`Lit::story` in the cards crate), and the window draws the marks it is given. The legend has the one entry. A PR's and a
+ticket's map keep their done, now, to go and faint marks and their legend. The dev chat added this line. The egui window item's
+yes is the maintainer's of 2026-11-20, "yes, revamp the queue, we're pivoting".

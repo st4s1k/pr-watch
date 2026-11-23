@@ -23,6 +23,21 @@ pub struct Arrow {
 }
 
 impl Arrow {
+    /// The arrow as data for the native window: its points, its words and the moves it stands for, each `part:from>to`
+    /// as the kept moves are named (a move from no state has an empty `from`).
+    pub fn scene(&self, part: &str, table: &TableDef) -> serde_json::Value {
+        let word = |id: &str| table.state(id).map_or(id, |state| state.word).to_string();
+        let moves: Vec<String> = self
+            .covers
+            .iter()
+            .map(|(from, to)| format!("{part}:{}>{}", from.map(word).unwrap_or_default(), word(to)))
+            .collect();
+        serde_json::json!({
+            "points": self.points.iter().map(|(x, y)| [x, y]).collect::<Vec<_>>(), "moves": moves,
+            "label": self.label.as_ref().map(Label::scene),
+        })
+    }
+
     /// The arrow as an SVG path onto `out`, with the moves it covers, and its words.
     pub fn draw(&self, out: &mut String, part: &str, table: &TableDef) {
         let path: Vec<String> = self

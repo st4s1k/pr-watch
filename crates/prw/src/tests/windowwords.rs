@@ -896,3 +896,85 @@ fn held_mine_posts_usage_mine() {
     assert_eq!(path, "/api/usage/mine");
     assert_eq!(body, json!({"key": "api#212"}));
 }
+
+#[test]
+fn stages_asks_a_tickets_map_by_its_key_and_a_prs_by_repo_and_number() {
+    let body = r#"{"ok":true,"kind":"ticket","sub":"API-212","key":"API-212","line":[{"t":"3","b":true}],"picture":{"view":[0,0,100,50],"boxes":[]}}"#;
+    let ticket = Answering::new("stages-ticket", "200 OK", body);
+    let answer = Served(ticket.state_dir.clone())
+        .stages("ticket:API-212".into())
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = ticket.finish();
+    assert!(
+        request.starts_with("GET /api/stages?ticket=API-212&t="),
+        "{request}"
+    );
+    assert_eq!(answer.sub, "API-212");
+    assert_eq!(answer.picture.view, [0.0, 0.0, 100.0, 50.0]);
+
+    let pr = Answering::new("stages-pr", "200 OK", body);
+    Served(pr.state_dir.clone())
+        .stages("api#195".into())
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = pr.finish();
+    assert!(
+        request.starts_with("GET /api/stages?repo=api&number=195&t="),
+        "{request}"
+    );
+}
+
+#[test]
+fn stages_of_a_ticket_nothing_is_kept_for_says_why() {
+    let serving = Answering::new(
+        "stages-none",
+        "404 Not Found",
+        r#"{"ok":false,"message":"Nothing is kept for this PR."}"#,
+    );
+    let said = Served(serving.state_dir.clone())
+        .stages("ticket:NONE-9".into())
+        .recv()
+        .unwrap();
+    serving.finish();
+    assert_eq!(said, Err("Nothing is kept for this PR.".to_string()));
+}
+
+#[test]
+fn comments_asks_the_ticket_and_keeps_a_jira_that_did_not_answer_as_a_failure() {
+    let serving = Answering::new(
+        "comments",
+        "200 OK",
+        r#"{"ok":true,"rows":[{"key":"API-212","id":"7","who":"Ana","full":"2026-10-21T10:00:00.000+0200","url":"https://jira/browse/API-212?focusedCommentId=7","body":"Thanks"}]}"#,
+    );
+    let all = Served(serving.state_dir.clone())
+        .comments("API-212".into())
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = serving.finish();
+    assert!(
+        request.starts_with("GET /api/tickets/comments?key=API-212&t="),
+        "{request}"
+    );
+    assert_eq!(all.count_of("API-212"), 1);
+    assert_eq!(all.rows[0].when(), "2026-10-21 10:00");
+
+    let down = Answering::new(
+        "comments-down",
+        "200 OK",
+        r#"{"ok":false,"message":"Can't read Jira comments: no Jira login"}"#,
+    );
+    let all = Served(down.state_dir.clone())
+        .comments("API-212".into())
+        .recv()
+        .unwrap()
+        .unwrap();
+    down.finish();
+    assert_eq!(
+        all.failure(),
+        Some("Can't read Jira comments: no Jira login")
+    );
+}

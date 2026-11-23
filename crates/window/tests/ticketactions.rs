@@ -34,11 +34,13 @@ fn row_in<'a>(tickets: &'a Tickets, key: &str) -> &'a TicketRow {
         .unwrap_or_else(|| panic!("the world has {key}"))
 }
 
-/// What a row's buttons are: each one's words and weight, in the order they stand.
+/// What a row's buttons are: each one's words and weight, in the order they stand. Stages and Expand, which every row
+/// shows at its end (`tests/stages.rs`), are not among them.
 fn weights(key: &str) -> Vec<(String, Weight)> {
     let tickets = actions_world();
     RowActions::of(row_in(&tickets, key), "1.0")
         .into_iter()
+        .filter(|action| !matches!(action.does, Does::Show(_)))
         .map(|action| (action.label, action.weight))
         .collect()
 }

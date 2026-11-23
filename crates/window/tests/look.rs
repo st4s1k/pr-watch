@@ -38,6 +38,7 @@ use prw_window::app::App;
 use prw_window::busyask::{BusyAsk, BusyQuestion, BusyWay};
 use prw_window::draftbody::DraftBody;
 use prw_window::errors::ErrorsAnswer;
+use prw_window::expand::Comments;
 use prw_window::folds::Folds;
 use prw_window::health::{Check, Health, Moved};
 use prw_window::icon::AppIcon;
@@ -47,9 +48,11 @@ use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::queue::QueueAnswer;
 use prw_window::reviews::Reviews;
+use prw_window::rowactions::Show;
 use prw_window::search::{Scope, Search};
 use prw_window::sessions::{Screen, SessionsAnswer};
 use prw_window::settings::Section;
+use prw_window::stages::StagesAnswer;
 use prw_window::startask::StartAsk;
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::uikit::{UiKit, UiKitState};
@@ -67,6 +70,11 @@ const WAITING_WORLD: &str = include_str!("worlds/my-tickets-waiting.json");
 const STARTED_WORLD: &str = include_str!("worlds/my-tickets-started.json");
 const ACTIONS_WORLD: &str = include_str!("worlds/my-tickets-actions.json");
 const CLAIMED_WORLD: &str = include_str!("worlds/my-tickets-claimed.json");
+const STAGES_TICKETS_WORLD: &str = include_str!("worlds/my-tickets-stages.json");
+const STAGES_STORY: &str = include_str!("worlds/stages-story.json");
+const STAGES_TICKET: &str = include_str!("worlds/stages-ticket.json");
+const STAGES_PR: &str = include_str!("worlds/stages-pr.json");
+const COMMENTS_WORLD: &str = include_str!("worlds/ticket-comments.json");
 const ERRORS_WORLD: &str = include_str!("worlds/errors.json");
 const ACTIVITY_WORLD: &str = include_str!("worlds/activity.json");
 const EVENTS_WORLD: &str = include_str!("worlds/logs-events.json");
@@ -184,6 +192,25 @@ impl Prw for Fixed {
     fn session_screen(&self, _id: String) -> Receiver<Result<Screen, String>> {
         let (send, receive) = mpsc::channel();
         let _ = send.send(Screen::parse(SCREEN_WORLD).map_err(|err| err.to_string()));
+        receive
+    }
+
+    /// The Stages map of a story, a ticket or a PR, as `/api/stages` gives it.
+    fn stages(&self, key: String) -> Receiver<Result<StagesAnswer, String>> {
+        let world = match key.as_str() {
+            "ticket:API-212" => STAGES_STORY,
+            "ticket:API-214" => STAGES_TICKET,
+            _ => STAGES_PR,
+        };
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(StagesAnswer::parse(world).map_err(|err| err.to_string()));
+        receive
+    }
+
+    /// The Jira comments of a ticket, as `/api/tickets/comments` gives them.
+    fn comments(&self, _key: String) -> Receiver<Result<Comments, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Comments::parse(COMMENTS_WORLD).map_err(|err| err.to_string()));
         receive
     }
 
@@ -1153,4 +1180,67 @@ fn draft_diff_picture() {
     image
         .save(Path::new(&folder).join("draft-diff.png"))
         .unwrap();
+}
+
+/// The Stages map or Expand of a ticket over My tickets: the window opens on the world of the stages worlds, `show` is the
+/// press on the row's Stages or Expand, and `press` presses on the drawn window, as a person would, before the picture.
+fn stages_picture(
+    picture: &str,
+    show: Show,
+    press: impl FnOnce(&mut Harness<'static, App>) + 'static,
+) {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("look-{picture}.json"));
+    let _ = std::fs::remove_file(&layout);
+    let mut data = world();
+    data.jira_signed_in = true;
+    let mut harness = Harness::builder()
+        .with_size(eframe::egui::vec2(1600.0, 900.0))
+        .with_context_setup(Window::setup)
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(
+                layout,
+                Box::new(Fixed(data, STAGES_TICKETS_WORLD, REVIEWS_WORLD)),
+            );
+            app.focus_pane(Pane::Tickets);
+            app.state.folds.keep(&Folds::ticket("API-212"), true);
+            app.state.show = Some(show);
+            app
+        });
+    harness.run_steps(8);
+    press(&mut harness);
+    harness.run_steps(4);
+    save_picture(&mut harness, Path::new(&folder), picture);
+}
+
+#[test]
+fn stages_story_picture() {
+    stages_picture("stages-story.png", Show::Stages("API-212".into()), |_| {});
+}
+
+#[test]
+fn stages_ticket_picture() {
+    stages_picture("stages-ticket.png", Show::Stages("API-214".into()), |_| {});
+}
+
+#[test]
+fn stages_pr_picture() {
+    stages_picture("stages-pr.png", Show::Stages("API-214".into()), |harness| {
+        harness.get_by_label("PR open").click();
+        harness.run_steps(3);
+        harness.get_by_label("api #195").click();
+    });
+}
+
+#[test]
+fn ticket_expand_picture() {
+    stages_picture("ticket-expand.png", Show::Expand("API-212".into()), |_| {});
+}
+
+#[test]
+fn my_tickets_stages_picture() {
+    tickets_picture(STAGES_TICKETS_WORLD, "my-tickets-stages.png", &["API-212"]);
 }

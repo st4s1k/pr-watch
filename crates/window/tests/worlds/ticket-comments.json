@@ -1,0 +1,40 @@
+{
+  "ok": true,
+  "rows": [
+    {
+      "key": "API-212",
+      "id": "1",
+      "who": "Ana Lopes",
+      "full": "2026-10-21T10:00:00.000+0200",
+      "ago": "",
+      "url": "https://jira.example/browse/API-212?focusedCommentId=1",
+      "body": {
+        "type": "doc",
+        "version": 1,
+        "content": [
+          { "type": "paragraph", "content": [{ "type": "mention", "attrs": { "text": "@Sam" } }, { "type": "text", "text": " the chart part is in. Plan:" }] },
+          { "type": "bulletList", "content": [{ "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "settle at stake" }] }] }] }
+        ]
+      }
+    },
+    {
+      "key": "API-212",
+      "id": "2",
+      "parent": "1",
+      "who": "Sam Ortiz",
+      "full": "2026-10-21T11:30:00.000+0200",
+      "ago": "",
+      "url": "https://jira.example/browse/API-212?focusedCommentId=2",
+      "body": "Thanks, merging."
+    },
+    {
+      "key": "API-213",
+      "id": "3",
+      "who": "Ben Ruiz",
+      "full": "2026-10-22T09:15:00.000+0200",
+      "ago": "",
+      "url": "https://jira.example/browse/API-213?focusedCommentId=3",
+      "body": "A comment on a subtask."
+    }
+  ]
+}

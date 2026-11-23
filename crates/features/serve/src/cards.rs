@@ -49,6 +49,7 @@ impl CardRoutes {
                 "/api/map",
                 get(|app: State<App>, ask: Ask| Self::map(app, ask, Which::Pr)),
             )
+            .route("/api/stages", get(Self::stages))
             .route("/api/map/review", get(Self::reviewed))
             .route("/api/map/diagram", get(Self::parted))
             .route(
@@ -355,6 +356,24 @@ impl CardRoutes {
     }
 
     async fn map(State(app): State<App>, Query(ask): Ask, which: Which) -> Response {
+        Self::answered_map(Self::map_read(&app, &ask, which))
+    }
+
+    /// `GET /api/stages?ticket=KEY` or `?repo=&number=`: the same map, worded for the native window with its picture lit.
+    async fn stages(State(app): State<App>, Query(ask): Ask) -> Response {
+        let shared = &app.shared;
+        let read = Self::map_read(&app, &ask, Which::Pr).map(|map| {
+            map.and_then(|map| prw_cards::Stages::of(&map, &shared.registry, clock::now()))
+        });
+        Self::answered_map(read)
+    }
+
+    /// The map `/api/map` answers: a story's, a ticket's or a PR's, none when nothing is kept for it.
+    fn map_read(
+        app: &App,
+        ask: &HashMap<String, String>,
+        which: Which,
+    ) -> Result<Option<Value>, Read> {
         let shared = &app.shared;
         let (key, which) = match ask.get("ticket") {
             Some(ticket) => (ticket.clone(), Which::Ticket),
@@ -367,7 +386,7 @@ impl CardRoutes {
                 which,
             ),
         };
-        let read = shared.reader().and_then(|conn| {
+        shared.reader().and_then(|conn| {
             // a story's map lists its subtasks; any other ticket's is its own steps
             if let Some(story) = ask
                 .get("ticket")
@@ -383,8 +402,7 @@ impl CardRoutes {
                 }
                 .stopped(&shared.state_dir);
             prw_cards::map(&conn, &shared.registry, &key, &which, stopped).map_err(Read::from)
-        });
-        Self::answered_map(read)
+        })
     }
 
     /// A map's answer: the map, 404 for a PR nothing is kept for, or the failure.

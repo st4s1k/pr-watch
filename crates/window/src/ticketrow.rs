@@ -43,6 +43,11 @@ fn ink(table: &[(&str, Ink)], kind: &str, t: &Palette) -> Option<Color32> {
         .map(|(_, ink)| ink(t))
 }
 
+/// The ink of a status of this kind (`TicketRow::tone`): the one table the row and Expand share. A calm kind is muted.
+pub fn status_ink(kind: &str, t: &Palette) -> Color32 {
+    ink(&STATUS, kind, t).unwrap_or(t.muted)
+}
+
 /// How a row stands in the list.
 #[derive(Clone, Copy, Default)]
 pub struct RowLook {

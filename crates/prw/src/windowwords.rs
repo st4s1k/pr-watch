@@ -12,6 +12,7 @@ use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
 use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal};
+use prw_window::expand::Comments;
 use prw_window::health::Health;
 use prw_window::icon::AppIcon;
 use prw_window::logs::{LogsAnswer, LogsAsk};
@@ -22,6 +23,7 @@ use prw_window::queue::QueueAnswer;
 use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, SessionsAnswer};
+use prw_window::stages::{StagesAnswer, TICKET};
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
@@ -486,6 +488,25 @@ impl Prw for Served {
     fn session_screen(&self, id: String) -> Receiver<Result<Screen, String>> {
         let path = format!("/api/sessions/screen?id={}", Query::encoded(&id));
         self.read(path, "session screen", Screen::parse)
+    }
+
+    /// Reads `GET /api/stages`: a ticket's or a story's map for `ticket:KEY`, a PR's for `repo#number`.
+    fn stages(&self, key: String) -> Receiver<Result<StagesAnswer, String>> {
+        let path = match key.strip_prefix(TICKET) {
+            Some(ticket) => format!("/api/stages?ticket={}", Query::encoded(ticket)),
+            None => {
+                let (repo, number) = key.split_once('#').unwrap_or((&key, ""));
+                let (repo, number) = (Query::encoded(repo), Query::encoded(number));
+                format!("/api/stages?repo={repo}&number={number}")
+            }
+        };
+        self.read(path, "Stages", StagesAnswer::parse)
+    }
+
+    /// Reads `GET /api/tickets/comments?key=`: the Jira comments of the ticket, on a thread of its own as Jira is slow.
+    fn comments(&self, key: String) -> Receiver<Result<Comments, String>> {
+        let path = format!("/api/tickets/comments?key={}", Query::encoded(&key));
+        self.read(path, "comments", Comments::parse)
     }
 
     /// Posts `POST /api/action` with the word of the Logs folder, the Support bundle or one log's file (`reveal-log` with its

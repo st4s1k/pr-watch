@@ -881,6 +881,7 @@ export default {
    "tickets": [],
    "why": "ABC-110 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill."
   },
+  "moves": [],
   "probe": {
    "away": false,
    "branch": "feature/ABC-102",
@@ -2459,6 +2460,7 @@ export default {
    ],
    "why": ""
   },
+  "moves": [],
   "probe": {
    "away": false,
    "branch": "feature/ABC-102",
@@ -5363,6 +5365,7 @@ export default {
    "tickets": [],
    "why": ""
   },
+  "moves": [],
   "probe": {
    "away": false,
    "branch": "feature/ABC-102",
@@ -6377,6 +6380,7 @@ export default {
    "tickets": [],
    "why": "ABC-999 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill."
   },
+  "moves": null,
   "probe": {
    "away": false,
    "branch": "feature/ABC-102",
@@ -8035,6 +8039,9 @@ export default {
    ],
    "why": ""
   },
+  "moves": [
+   "ABC-200's PR #44 in acme-ledger (Show the revision on the ledger page) is merged into main, and its deploy run on main ended green. ABC-100 links ABC-200 as \"relates to\"."
+  ],
   "probe": {
    "away": false,
    "branch": "feature/ABC-102",
@@ -9725,6 +9732,9 @@ export default {
    ],
    "why": ""
   },
+  "moves": [
+   "ABC-200 (Consumer of the revision) moved from In QA to Done, by qa.one. ABC-100 links ABC-200 as \"relates to\"."
+  ],
   "probe": {
    "away": false,
    "branch": "feature/ABC-102",
@@ -10436,6 +10446,7 @@ export default {
    ],
    "why": ""
   },
+  "moves": [],
   "probe": {
    "away": false,
    "branch": "main",
@@ -11069,6 +11080,7 @@ export default {
    ],
    "why": ""
   },
+  "moves": [],
   "probe": {
    "away": false,
    "branch": "main",
@@ -11574,6 +11586,7 @@ export default {
    ],
    "why": ""
   },
+  "moves": [],
   "probe": {
    "away": false,
    "branch": "main",
@@ -13118,6 +13131,7 @@ export default {
    ],
    "why": ""
   },
+  "moves": [],
   "probe": {
    "away": false,
    "branch": "feature/ABC-102",
@@ -13890,6 +13904,7 @@ export default {
    ],
    "why": ""
   },
+  "moves": [],
   "probe": {
    "away": false,
    "branch": "feature/ABC-102",
@@ -14222,6 +14237,7 @@ export default {
    "tickets": [],
    "why": ""
   },
+  "moves": [],
   "probe": {
    "away": false,
    "branch": "feature/ABC-102",
@@ -15766,6 +15782,7 @@ export default {
    ],
    "why": ""
   },
+  "moves": [],
   "probe": {
    "away": false,
    "branch": "feature/ABC-102",
@@ -20007,6 +20024,7 @@ export default {
    ],
    "why": ""
   },
+  "moves": [],
   "probe": {
    "away": false,
    "branch": "feature/ABC-102",
@@ -21137,6 +21155,7 @@ export default {
    "tickets": [],
    "why": ""
   },
+  "moves": [],
   "probe": {
    "away": false,
    "branch": "feature/ABC-102",
@@ -27262,6 +27281,7 @@ export default {
    "tickets": [],
    "why": ""
   },
+  "moves": [],
   "probe": {
    "away": false,
    "branch": "feature/ABC-102",
@@ -28114,6 +28134,7 @@ export default {
    ],
    "why": ""
   },
+  "moves": [],
   "probe": {
    "away": true,
    "key": null,
@@ -28446,6 +28467,7 @@ export default {
    "tickets": [],
    "why": ""
   },
+  "moves": [],
   "probe": {
    "away": true,
    "key": null,
@@ -28719,6 +28741,7 @@ export default {
    "tickets": [],
    "why": ""
   },
+  "moves": [],
   "probe": {
    "away": true,
    "key": null,
@@ -28741,6 +28764,7 @@ export default {
    "tickets": [],
    "why": "ABC-500 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill."
   },
+  "moves": [],
   "probe": {
    "away": true,
    "key": null,
@@ -29589,6 +29613,7 @@ export default {
    ],
    "why": ""
   },
+  "moves": [],
   "probe": {
    "away": true,
    "key": null,
@@ -30452,6 +30477,7 @@ export default {
    ],
    "why": ""
   },
+  "moves": [],
   "probe": {
    "away": true,
    "key": null,
@@ -30474,6 +30500,7 @@ export default {
    "tickets": [],
    "why": "ABC-100 belongs to acme-invoices, and no repo of that name is beside acme-architecture."
   },
+  "moves": [],
   "probe": {
    "away": true,
    "key": null,
@@ -32707,6 +32734,7 @@ export default {
    ],
    "why": ""
   },
+  "moves": null,
   "probe": {
    "away": false,
    "branch": "feature/ABC-102",
@@ -33408,6 +33436,7 @@ export default {
    ],
    "why": ""
   },
+  "moves": null,
   "probe": {
    "away": false,
    "branch": "feature/ABC-102",
@@ -33734,6 +33763,7 @@ export default {
    "tickets": [],
    "why": ""
   },
+  "moves": null,
   "probe": {
    "away": false,
    "branch": "feature/ABC-102",
@@ -34001,6 +34031,7 @@ export default {
    "tickets": [],
    "why": ""
   },
+  "moves": null,
   "probe": {
    "away": false,
    "branch": "feature/ABC-102",
@@ -34086,6 +34117,7 @@ export default {
    "tickets": [],
    "why": "ABC-500 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill."
   },
+  "moves": null,
   "probe": {
    "away": false,
    "branch": "feature/ABC-102",

@@ -1,8 +1,9 @@
 //! What the board is asked, as the program's words: `ticketboard probe <folder>`, `jira <folder> <ask>`,
-//! `jira-probe <folder> <ask>` and `board <folder> <ask>`. An ask is one JSON argument, so the plugin writes no file.
+//! `jira-probe <folder> <ask>`, `board <folder> <ask>` and `moves <folder> <ask>`. An ask is one JSON argument, so the
+//! plugin writes no file.
 use crate::Error;
 
-pub const USAGE: &str = "ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask>";
+pub const USAGE: &str = "ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask> | moves <folder> <ask>";
 
 /// A word of the reader.
 #[derive(Debug, PartialEq, Eq)]
@@ -15,6 +16,8 @@ pub enum Call {
     JiraProbe { folder: String, ask: String },
     /// `board <folder> <ask>`: the whole board of the folder's story.
     Board { folder: String, ask: String },
+    /// `moves <folder> <ask>`: the Jira news of a card, from what was known (the folder is not read).
+    Moves { ask: String },
 }
 
 impl Call {
@@ -35,6 +38,7 @@ impl Call {
                 folder: folder.into(),
                 ask: ask.into(),
             }),
+            ["moves", _folder, ask] => Ok(Call::Moves { ask: ask.into() }),
             _ => Err(Error::WrongCall),
         }
     }

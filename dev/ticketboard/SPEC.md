@@ -43,8 +43,9 @@ story's). Earlier tries and why they were dropped: `ticketboard.html` (boxes eve
 
 One reader: the program `ticketboard` (Rust, the crate `crates/ticketboard`, out of the PR Watch workspace). It reads
 through one `Facts` trait (git and gh by their commands, the files, Jira over HTTP). It gives the board as one answer,
-and the mod only draws it. Its words are `probe <folder>`, `board <folder> <ask>`, `jira <folder> <ask>` and
-`jira-probe <folder> <ask>`. Each ask is one JSON argument. The program is read only. It never writes to GitHub, Jira,
+and the mod only draws it. Its words are `probe <folder>`, `board <folder> <ask>`, `jira <folder> <ask>`,
+`jira-probe <folder> <ask>` and `moves <folder> <ask>` (the Jira news of a card: `{known, card}` in, `{known, said}`
+out). Each ask is one JSON argument. The program is read only. It never writes to GitHub, Jira,
 the tickets folder or any repo, except its own gh and Jira cache in the temp folder. One save is the exception.
 `jira-probe` saves the story's Jira exports when the probe sees a ticket of the story or a subtask change, and that
 writes the tickets folder.

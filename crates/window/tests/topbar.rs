@@ -267,8 +267,31 @@ fn the_bell_turns_notifications_off_as_the_panels_switch_does() {
     );
 }
 
+/// Which of the bell's two drawings the top bar draws now: each icon is loaded under its own `bytes://icon-<name>.svg` when painted,
+/// so the loaded ones are forgotten and one frame says which comes back (the first frames draw it before the panel answered).
+fn bell_drawn(harness: &mut Harness<'static, App>, name: &str) -> bool {
+    harness.ctx.forget_all_images();
+    harness.run_steps(2);
+    harness
+        .ctx
+        .try_load_bytes(&format!("bytes://icon-{name}.svg"))
+        .is_ok()
+}
+
+#[test]
+fn the_bell_is_crossed_while_notifications_are_off_and_plain_while_on() {
+    let (mut on, _) = open("bell-on.json", WORLD);
+    assert!(bell_drawn(&mut on, "Bell"), "on: the plain bell");
+    assert!(!bell_drawn(&mut on, "BellOff"), "on: not the crossed one");
+
+    let off = changed(|world| world["switches"][1]["on"] = serde_json::json!(false));
+    let (mut off, _) = open("bell-off.json", &off);
+    assert!(bell_drawn(&mut off, "BellOff"), "off: the crossed bell");
+    assert!(!bell_drawn(&mut off, "Bell"), "off: not the plain one");
+}
+
 /// With `PRW_PICTURES=<folder>` the pictures of part 35b: the top bar with the interval's list (`topbar-interval.png`), the check's
-/// steps (`topbar-check-steps.png`), the notices under it (`topbar-notices.png`), the theme menu (`topbar-theme-menu.png`),
+/// steps (`topbar-check-steps.png`), the notices under it (`topbar-notices.png`), the bell on and off (`topbar-bell-on.png`, `topbar-bell-off.png`), the theme menu (`topbar-theme-menu.png`),
 /// What's new (`topbar-whats-new.png`) and the question Power asks (`topbar-shut-down-asks.png`, and
 /// `topbar-shut-down-review-runs.png`). Without it nothing is drawn.
 #[test]
@@ -309,6 +332,12 @@ fn topbar_pictures() {
     });
     let (mut harness, _) = open("pictures-notices.json", &both);
     top(&mut harness, "topbar-notices.png");
+
+    let (mut harness, _) = open("pictures-bell-on.json", WORLD);
+    top(&mut harness, "topbar-bell-on.png");
+    let silent = changed(|world| world["switches"][1]["on"] = serde_json::json!(false));
+    let (mut harness, _) = open("pictures-bell-off.json", &silent);
+    top(&mut harness, "topbar-bell-off.png");
 
     let (mut harness, _) = open("pictures-theme.json", WORLD);
     harness.get_by_role_and_label(Role::Button, "Theme").click();

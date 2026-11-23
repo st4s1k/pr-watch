@@ -23,6 +23,8 @@ pub enum Icon {
     BottomPanel,
     Moon,
     Bell,
+    /// The bell with a slash across it: notifications off.
+    BellOff,
     Gear,
     Power,
     External,
@@ -69,6 +71,9 @@ impl Icon {
             Icon::Moon => svg!(r#"<path d="M13 9.6A5.5 5.5 0 1 1 6.4 3a4.4 4.4 0 0 0 6.6 6.6z"/>"#),
             Icon::Bell => svg!(
                 r#"<path d="M4 11V7.2a4 4 0 0 1 8 0V11l1.2 1.4H2.8z"/><path d="M6.6 14.2h2.8"/>"#
+            ),
+            Icon::BellOff => svg!(
+                r#"<path d="M4 11V7.2a4 4 0 0 1 8 0V11l1.2 1.4H2.8z"/><path d="M6.6 14.2h2.8"/><path d="M2 2l12 12"/>"#
             ),
             Icon::Gear => svg!(
                 r#"<circle cx="8" cy="8" r="2.1"/><path d="M6.88 3.13L7.08 1.46L8.92 1.46L9.12 3.13L10.65 3.76L11.97 2.73L13.27 4.03L12.24 5.35L12.87 6.88L14.54 7.08L14.54 8.92L12.87 9.12L12.24 10.65L13.27 11.97L11.97 13.27L10.65 12.24L9.12 12.87L8.92 14.54L7.08 14.54L6.88 12.87L5.35 12.24L4.03 13.27L2.73 11.97L3.76 10.65L3.13 9.12L1.46 8.92L1.46 7.08L3.13 6.88L3.76 5.35L2.73 4.03L4.03 2.73L5.35 3.76z"/>"#

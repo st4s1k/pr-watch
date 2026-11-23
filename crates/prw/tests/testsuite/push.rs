@@ -383,10 +383,11 @@ mod pushes {
 
             // the check starts the private review; the fixes wait while it reads them
             at(&w, T0, &["check", "--once"]);
-            assert_eq!(
-                w.state_of(review_id()),
-                "working",
-                "the review reads the staged fix"
+            // its session starts on its own time: wait for it to read
+            assert!(
+                wait(|| w.state_of(review_id()) == "working"),
+                "the review reads the staged fix: {}",
+                w.state_of(review_id())
             );
             assert_eq!(remote.branch_head(&w.s), remote.head, "still waiting");
             let as_review =

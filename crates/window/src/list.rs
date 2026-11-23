@@ -1,10 +1,13 @@
 // The My PRs pane: one header line ("My PRs N", the state counts, "private reviews", and the Refresh button), an
 // optional offline or failed-read cover over the list only, and one dense row per card from `/api/my-prs`.
+use crate::cardouts::Outs;
+use crate::detail::Detail;
 use crate::folds::Folds;
 use crate::merged::Which;
 use crate::mergedview::{MergedGo, MergedView};
 use crate::myprs::{Band, Card, Group, MyPrs, Sub};
 use crate::panehead::PaneHead;
+use crate::prw::CardAction;
 use crate::state::State;
 use eframe::egui::{
     self, containers::Sides, text::LayoutJob, Frame, Margin, Pos2, Rect, RichText, ScrollArea,
@@ -25,6 +28,17 @@ pub enum ListAction {
     CheckNow,
     /// A press on the Merged list under the cards.
     Merged(MergedGo),
+    /// A press in the body of a card opened under its row.
+    Card(CardAction),
+}
+
+/// What the cards of the list share while they are drawn: which are opened and picked, what an opened card can ask of the
+/// window (`Outs`), and the press made in one's body.
+struct Shown<'a> {
+    opened: &'a mut HashSet<String>,
+    selected: &'a mut Option<String>,
+    outs: Outs<'a>,
+    pressed: Option<CardAction>,
 }
 
 /// The My PRs list pane, over the window's state.
@@ -64,9 +78,29 @@ impl List<'_> {
             opened,
             selected,
             folds,
+            asking,
+            watch,
+            show,
+            did_wanted,
+            rebase_wanted,
+            wait_form,
             merged,
             ..
         } = &mut *self.state;
+        let mut shown = Shown {
+            opened,
+            selected,
+            outs: Outs {
+                folds,
+                asking,
+                watch,
+                show,
+                did_wanted,
+                rebase: rebase_wanted,
+                wait: wait_form,
+            },
+            pressed: None,
+        };
 
         ScrollArea::vertical()
             .auto_shrink([false, false])
@@ -78,13 +112,13 @@ impl List<'_> {
                     .and_then(|answer| answer.list(Which::Mine));
                 let go = ui
                     .scope(|ui| {
-                        Self::cards(ui, my_prs, read_failed, opened, selected, folds);
+                        Self::cards(ui, my_prs, read_failed, &mut shown);
                         yours.and_then(|list| {
                             MergedView {
                                 which: Which::Mine,
                                 list,
                                 state: merged,
-                                folds,
+                                folds: shown.outs.folds,
                             }
                             .ui(ui)
                         })
@@ -95,6 +129,9 @@ impl List<'_> {
                 }
             });
 
+        if let Some(pressed) = shown.pressed {
+            action = Some(ListAction::Card(pressed));
+        }
         action
     }
 
@@ -120,14 +157,7 @@ impl List<'_> {
     }
 
     /// The band's cards, or the words that say why there are none.
-    fn cards(
-        ui: &mut Ui,
-        my_prs: &Option<MyPrs>,
-        read_failed: &Option<String>,
-        opened: &mut HashSet<String>,
-        selected: &mut Option<String>,
-        folds: &mut Folds,
-    ) {
+    fn cards(ui: &mut Ui, my_prs: &Option<MyPrs>, read_failed: &Option<String>, shown: &mut Shown) {
         match my_prs.as_ref() {
             Some(data) if data.band.cards.is_empty() => {
                 if data.cover.is_none() && read_failed.is_none() {
@@ -135,7 +165,7 @@ impl List<'_> {
                 }
             }
             Some(data) => {
-                Self::band(ui, &data.band, opened, selected, folds);
+                Self::band(ui, &data.band, shown);
             }
             None if read_failed.is_none() => {
                 Self::empty(ui, "Reading My PRs…");
@@ -249,39 +279,26 @@ impl List<'_> {
 
     /// The band's cards: under the title lines `prw` groups them by, or one plain list when it names no group (Jira
     /// signed out, or an older `prw serve`). A press on a title line is kept in `folds`.
-    fn band(
-        ui: &mut Ui,
-        band: &Band,
-        opened: &mut HashSet<String>,
-        selected: &mut Option<String>,
-        folds: &mut Folds,
-    ) {
+    fn band(ui: &mut Ui, band: &Band, shown: &mut Shown) {
         if band.groups.is_empty() {
             for card in &band.cards {
-                Self::row(ui, card, opened, selected);
+                Self::card(ui, card, shown);
             }
             return;
         }
         for group in &band.groups {
-            Self::group(ui, band, group, opened, selected, folds);
+            Self::group(ui, band, group, shown);
         }
     }
 
     /// One group: a plain card, or a title line that folds its cards (a story's own, then each subtask's line and cards).
-    fn group(
-        ui: &mut Ui,
-        band: &Band,
-        group: &Group,
-        opened: &mut HashSet<String>,
-        selected: &mut Option<String>,
-        folds: &mut Folds,
-    ) {
+    fn group(ui: &mut Ui, band: &Band, group: &Group, shown: &mut Shown) {
         if !group.fold {
-            Self::rows(ui, band, &group.cards, opened, selected);
+            Self::rows(ui, band, &group.cards, shown);
             return;
         }
         let key = Folds::group(&group.key);
-        let kept = folds.open(&key, true);
+        let kept = shown.outs.folds.open(&key, true);
         let mut open = kept;
         let note = FoldNote {
             lead: &group.owner,
@@ -292,27 +309,38 @@ impl List<'_> {
         let link = (!group.url.is_empty()).then_some((words.as_str(), group.url.as_str()));
         widgets::fold_header(ui, &group.title, &group.count, note, link, &mut open);
         if open {
-            Self::rows(ui, band, &group.cards, opened, selected);
+            Self::rows(ui, band, &group.cards, shown);
             for sub in &group.subs {
                 Self::sub_line(ui, sub);
-                Self::rows(ui, band, &sub.cards, opened, selected);
+                Self::rows(ui, band, &sub.cards, shown);
             }
         }
         if open != kept {
-            folds.keep(&key, open);
+            shown.outs.folds.keep(&key, open);
         }
     }
 
-    fn rows(
-        ui: &mut Ui,
-        band: &Band,
-        keys: &[String],
-        opened: &mut HashSet<String>,
-        selected: &mut Option<String>,
-    ) {
+    fn rows(ui: &mut Ui, band: &Band, keys: &[String], shown: &mut Shown) {
         for card in keys.iter().filter_map(|key| band.card(key)) {
-            Self::row(ui, card, opened, selected);
+            Self::card(ui, card, shown);
         }
+    }
+
+    /// A card's row, and under it its body when the card is opened.
+    fn card(ui: &mut Ui, card: &Card, shown: &mut Shown) {
+        Self::row(ui, card, shown.opened, shown.selected);
+        if !shown.opened.contains(&card.key) {
+            return;
+        }
+        Frame::new()
+            .inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::DETAIL_PAD_Y))
+            .show(ui, |ui| {
+                ui.push_id(("opened-card", &card.key), |ui| {
+                    if let Some(pressed) = Detail::body(ui, card, &mut shown.outs) {
+                        shown.pressed = Some(pressed);
+                    }
+                });
+            });
     }
 
     /// A story's subtask line, "API-8 ↗ · Settle its bets", over its cards.

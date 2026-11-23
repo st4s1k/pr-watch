@@ -6,6 +6,7 @@ use crate::Error;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::OnceLock;
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -16,12 +17,13 @@ use crate::ci::PR_QUERY;
 use crate::clock;
 use crate::config::Config;
 use crate::export::Export;
-use crate::facts::{text, Entry, Facts, GhPr, JiraEvent, JiraIssue, Review, Run};
+use crate::facts::{text, Entry, Facts, GhPr, JiraEvent, JiraIssue, Proc, Review, Run};
 use crate::gh::{place, Github};
 use crate::git::Git;
 use crate::jiraapi::{Fail, Jira};
 use crate::linked::host_repo;
 use crate::locate::Story;
+use crate::process;
 use crate::words::Words;
 
 /// How long a GitHub answer is kept.
@@ -30,6 +32,8 @@ const GH_KEEP_S: i64 = 30;
 const TEST_KEEP_S: i64 = 24 * 3600;
 /// The limit of one `gh` call.
 const GH_LIMIT: Duration = Duration::from_secs(60);
+/// The limit of one `ps` or `kill`.
+const PS_LIMIT: Duration = Duration::from_secs(10);
 /// How long a Jira answer is kept.
 const JIRA_KEEP_S: i64 = 120;
 const FIELDS: [&str; 6] = [
@@ -271,10 +275,85 @@ fn tree(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// A repo's name from its origin's url (`git@host:acme/repo.git`: repo); the folder's own name when it has no origin.
+fn repo_name(url: &str, root: &Path) -> String {
+    if url.is_empty() {
+        return Words::basename(root);
+    }
+    let last = url.trim_end_matches('/').rsplit('/').next();
+    let name = last.and_then(|part| part.rsplit(':').next()).unwrap_or("");
+    name.strip_suffix(".git").unwrap_or(name).to_string()
+}
+
+/// The processes `ps -o pid=,lstart=,stat=` lists: a line is the pid, the start's five words, the state.
+fn parse_ps(listing: &str) -> BTreeMap<i64, Proc> {
+    let mut found = BTreeMap::new();
+    for line in listing.lines() {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let [pid, start @ .., stat] = words.as_slice() else {
+            continue;
+        };
+        if let (Ok(pid), 5) = (pid.parse(), start.len()) {
+            let (start, stat) = (start.join(" "), (*stat).to_string());
+            found.insert(pid, Proc { start, stat });
+        }
+    }
+    found
+}
+
+/// The processes among `pids` that are there: one `ps` in the C locale. When ps cannot run, `kill -0` for each, and
+/// then neither start nor state is known.
+fn ps_of(pids: &[i64]) -> BTreeMap<i64, Proc> {
+    let list: Vec<String> = pids.iter().map(i64::to_string).collect();
+    let mut ps = Command::new("/bin/ps");
+    ps.env("LC_ALL", "C")
+        .args(["-o", "pid=,lstart=,stat=", "-p", &list.join(",")]);
+    if let Ok(listing) = process::run(ps, "ps", PS_LIMIT) {
+        return parse_ps(&listing);
+    }
+    let mut found = BTreeMap::new();
+    for (pid, text) in pids.iter().zip(&list) {
+        let mut kill = Command::new("/bin/kill");
+        kill.args(["-0", text]);
+        if process::run(kill, "kill", PS_LIMIT).is_ok() {
+            found.insert(*pid, Proc::default());
+        }
+    }
+    found
+}
+
 impl Facts for Real {
     fn root(&self, cwd: &Path) -> Option<PathBuf> {
         let top = self.ask(cwd, &["rev-parse", "--show-toplevel"]);
         (!top.is_empty()).then(|| PathBuf::from(top))
+    }
+
+    fn git_info(&self, cwd: &Path) -> (String, String) {
+        let root = cwd.is_dir().then(|| self.root(cwd)).flatten();
+        let Some(root) = root else {
+            return (String::new(), String::new());
+        };
+        let url = self.ask(&root, &["remote", "get-url", "origin"]);
+        (repo_name(&url, &root), self.head(&root))
+    }
+
+    fn sessions_dir(&self) -> PathBuf {
+        let home = std::env::var_os("HOME").unwrap_or_default();
+        let own = std::env::var_os("CLAUDE_CONFIG_DIR").filter(|dir| !dir.is_empty());
+        own.map_or_else(|| Path::new(&home).join(".claude"), PathBuf::from)
+            .join("sessions")
+    }
+
+    /// The program's parent: the hook that runs it is Claude Code's own process.
+    fn own_pid(&self) -> i64 {
+        i64::from(std::os::unix::process::parent_id())
+    }
+
+    fn processes(&self, pids: &[i64]) -> BTreeMap<i64, Proc> {
+        match pids.is_empty() {
+            true => BTreeMap::new(),
+            false => ps_of(pids),
+        }
     }
 
     fn head(&self, repo: &Path) -> String {

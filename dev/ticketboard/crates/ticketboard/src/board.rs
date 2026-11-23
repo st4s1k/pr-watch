@@ -1,6 +1,6 @@
 //! The story half of the board: the story, planning, a row per subtask and repo, the bar, the legend, acceptance, the
-//! branches, next and waits, and the PRs that need you. Sessions, stories, Slack, Jira and the clock come in later
-//! parts.
+//! branches, next and waits, and the PRs that need you. Sessions, stories and Slack are in `sessions.rs`; Jira and the
+//! clock come in later parts.
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::thread;
@@ -86,7 +86,7 @@ fn without_tag(title: &str) -> &str {
 }
 
 /// A summary's story code: `^([A-Z][A-Z0-9]*-\d+):`.
-fn summary_code(summary: &str) -> String {
+pub(crate) fn summary_code(summary: &str) -> String {
     let name = summary
         .find(|c: char| !(c.is_ascii_uppercase() || c.is_ascii_digit()))
         .unwrap_or(summary.len());

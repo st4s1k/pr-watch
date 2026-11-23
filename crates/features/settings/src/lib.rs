@@ -26,6 +26,7 @@ mod refsync;
 pub mod rows;
 pub mod switches;
 pub mod undo;
+mod usagekeys;
 pub mod workinghours;
 
 pub use check::{asked, validate};

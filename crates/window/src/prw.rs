@@ -12,6 +12,7 @@ use crate::reviewnow::Pressed;
 use crate::reviews::Reviews;
 use crate::sessions::{Screen, SessionsAnswer};
 use crate::tickets::{Tickets, TicketsRead};
+use crate::usage::UsageAnswer;
 use crate::welcome::Welcome;
 use std::collections::BTreeMap;
 use std::sync::mpsc::Receiver;
@@ -126,6 +127,12 @@ pub trait Prw {
     /// Reads `GET /api/queue` from `prw serve`: the Review queue's two queues, the reviews that run and the PRs that wait,
     /// or why the read failed. It never answers by default, for a `Prw` that does not read it.
     fn queue(&self) -> Receiver<Result<QueueAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    /// Reads `GET /api/usage` from `prw serve`: how much of your plan PR Watch uses, the plan's numbers with the read on, the
+    /// limits and the chart, or why the read failed. It never answers by default, for a `Prw` that does not read it.
+    fn usage(&self) -> Receiver<Result<UsageAnswer, String>> {
         std::sync::mpsc::channel().1
     }
 

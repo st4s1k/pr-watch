@@ -23,7 +23,8 @@
 // `claim-row.png` (My tickets rows of a claim: by a session that is idle, by one that works, by a terminal),
 // `reviews-running.png` (a running review opened, with its nine steps) and `reviews-busy.png` (PR reviews with the question
 // every busy worker asks, over a queued card's line) and `review-queue.png` (the Review queue: a review that runs, one a
-// Pause holds, two PRs that wait and one of yours) and `draft-diff.png` (a New ticket edit's body as a diff).
+// Pause holds, two PRs that wait and one of yours) and `usage.png` (Usage: the lines, the sessions, the week chart and the
+// limits), `usage-day.png` (the same pane on the day view) and `draft-diff.png` (a New ticket edit's body as a diff).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 23 adds light palettes.
 use eframe::egui::os::OperatingSystem;
@@ -52,6 +53,7 @@ use prw_window::settings::Section;
 use prw_window::startask::StartAsk;
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::uikit::{UiKit, UiKitState};
+use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
 use prw_window::window::Window;
 use std::collections::BTreeMap;
@@ -74,6 +76,7 @@ const REVIEWS_CARDS_WORLD: &str = include_str!("worlds/reviews-cards.json");
 const REVIEWS_GO_WORLD: &str = include_str!("worlds/reviews-go.json");
 const QUEUE_WORLD: &str = include_str!("worlds/queue.json");
 const DRAFT_DIFF_WORLD: &str = include_str!("worlds/draft-diff.json");
+const USAGE_WORLD: &str = include_str!("worlds/usage.json");
 const SESSIONS_WORLD: &str = include_str!("worlds/sessions.json");
 const SCREEN_WORLD: &str = include_str!("worlds/session-screen.json");
 
@@ -153,6 +156,13 @@ impl Prw for Fixed {
     fn sessions(&self, _page: usize) -> Receiver<Result<SessionsAnswer, String>> {
         let (send, receive) = mpsc::channel();
         let _ = send.send(SessionsAnswer::parse(SESSIONS_WORLD).map_err(|err| err.to_string()));
+        receive
+    }
+
+    /// The Usage world, as `/api/usage` gives it.
+    fn usage(&self) -> Receiver<Result<UsageAnswer, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(UsageAnswer::parse(USAGE_WORLD).map_err(|err| err.to_string()));
         receive
     }
 
@@ -798,6 +808,52 @@ fn review_queue_picture() {
             app.close_pane(Pane::Detail);
         },
         |_| {},
+    );
+}
+
+/// The room Usage has in its pictures: the panes beside it and the strip under it closed.
+fn usage_room(app: &mut App) {
+    for pane in [
+        Pane::List,
+        Pane::Detail,
+        Pane::Recent,
+        Pane::Logs,
+        Pane::Sessions,
+    ] {
+        app.close_pane(pane);
+    }
+}
+
+/// Usage on the week view: the lines `prw` words, the sessions' table, the chart (the budget line, the go-on line, the use so
+/// far, the path at its usual pace and a ring where passes pause and go on) and the limits, with the resume row on.
+#[test]
+fn usage_picture() {
+    sized_shot(
+        "usage.png",
+        Pane::Usage,
+        eframe::egui::vec2(1400.0, 1100.0),
+        usage_room,
+        |_| {},
+    );
+}
+
+/// Usage on the day view, picked in the chart's dropdown: this Mac's Monday hour by hour, and what the day says.
+#[test]
+fn usage_day_picture() {
+    sized_shot(
+        "usage-day.png",
+        Pane::Usage,
+        eframe::egui::vec2(1400.0, 1100.0),
+        usage_room,
+        |harness| {
+            harness
+                .get_by_role_and_label(eframe::egui::Role::ComboBox, "Chart view")
+                .click();
+            harness.run_steps(3);
+            harness.get_by_label("Day").click();
+            harness.run_steps(2);
+            harness.event(eframe::egui::Event::PointerGone); // no hairline from where the click was
+        },
     );
 }
 

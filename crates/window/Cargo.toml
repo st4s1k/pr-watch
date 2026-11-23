@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 eframe.workspace = true
 egui_extras.workspace = true
+egui_plot.workspace = true
 egui_tiles.workspace = true
 fontique.workspace = true
 image.workspace = true

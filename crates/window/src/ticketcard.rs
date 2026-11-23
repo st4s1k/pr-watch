@@ -1,9 +1,11 @@
 // The opened card of a started ticket on My tickets, under its row: the five-step bar with the names under it, the plan's
-// criteria, and Stop at the foot, which asks first. A story's card shows the bar of the subtask being worked; its
-// subtasks follow in the list. The window draws what `prw` gave: the parts, their states and the question Stop asks.
+// criteria, the Fully automatic switch, and the foot: Stop, which asks first, then the row's own buttons (Resume where
+// Stop stood). A story's card shows the bar of the subtask being worked; its subtasks follow in the list. The window draws
+// what `prw` gave: the parts, their states, the question Stop asks and the buttons.
 use crate::ask::Ask;
 use crate::detail::criterion;
-use crate::prw::CardAction;
+use crate::prw::{CardAction, TicketPress};
+use crate::rowactions::RowAction;
 use crate::tickets::{TicketRow, Work, WorkPart};
 use eframe::egui::{Color32, RichText, Ui};
 use prw_ui::stepbar::{step_bar, Seg};
@@ -14,6 +16,9 @@ type Ink = fn(&Palette) -> Color32;
 
 /// What the bar is: its label says how many parts are done.
 const BAR: &str = "Ticket steps";
+
+/// The card's switch: its name, which is also its accessible name.
+const AUTO: &str = "Fully automatic";
 
 /// A part by the state `prw` names it in: its segment of the bar, the colour of its name and whether the name is
 /// bold. A state that is not here is still to come.
@@ -51,22 +56,34 @@ fn name_of(part: &WorkPart, t: &Palette) -> RichText {
     }
 }
 
-/// The card of the row `row`: `version` is its kept step's, which Stop sends. `indent` is a subtask's row, whose card
-/// stands one caret further in.
+/// What a press on the card gave.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pressed {
+    /// A button of the foot, by its place in the card's `actions`.
+    Action(usize),
+    /// The Fully automatic switch, now on or off.
+    Auto(bool),
+}
+
+/// The card of the row `row`: `version` is its kept step's, which Stop and the switch send. `indent` is a subtask's row,
+/// whose card stands one caret further in. `actions` are the row's buttons, which stand at the foot while the card is open.
 pub struct TicketCardView<'a> {
     pub row: &'a TicketRow,
     pub version: &'a str,
     pub indent: bool,
+    pub actions: &'a [RowAction],
 }
 
 impl TicketCardView<'_> {
-    /// Draws the card. Stop does not send: it puts its question into `asking`.
-    pub fn show(&self, ui: &mut Ui, asking: &mut Option<Ask>) {
+    /// Draws the card. Stop does not send: it puts its question into `asking`. A press on the switch or a button is the
+    /// answer.
+    pub fn show(&self, ui: &mut Ui, asking: &mut Option<Ask>) -> Option<Pressed> {
         let in_by = if self.indent {
             theme::CARET
         } else {
             theme::NO_GAP
         };
+        let mut pressed = None;
         ui.add_space(theme::ROW_GAP);
         ui.horizontal_top(|ui| {
             ui.add_space(theme::PAD + theme::CARET + in_by);
@@ -77,10 +94,13 @@ impl TicketCardView<'_> {
                     self.steps(ui, work);
                 }
                 self.plan(ui);
-                self.stop(ui, asking);
+                let auto = self.flow(ui);
+                let action = self.foot(ui, asking);
+                pressed = auto.map(Pressed::Auto).or(action.map(Pressed::Action));
             });
         });
         ui.add_space(theme::ROW_GAP);
+        pressed
     }
 
     /// The bar, and under it the ticket worked when it is not the row's own, then the five names.
@@ -114,15 +134,58 @@ impl TicketCardView<'_> {
         }
     }
 
-    /// Stop, a red word at the foot, while `prw` offers it. A press asks first.
+    /// The Fully automatic switch, while the ticket has a card: its PRs get Auto-fix and Auto-push at their first push.
+    /// Some(on) when it was pressed.
+    fn flow(&self, ui: &mut Ui) -> Option<bool> {
+        let card = self.row.card.as_ref()?;
+        let t = theme::tokens(ui.ctx());
+        let mut on = card.prs.full;
+        let mut pressed = None;
+        ui.horizontal(|ui| {
+            let label = ui.label(RichText::new(AUTO).color(t.muted));
+            if widgets::switch(ui, &mut on, AUTO)
+                .labelled_by(label.id)
+                .changed()
+            {
+                pressed = Some(on);
+            }
+        });
+        pressed
+    }
+
+    /// The foot, one line: Stop (a red word, while `prw` offers it, which asks first), then the row's buttons. The button
+    /// pressed is Some. Resume stands where Stop stood, as the two are never offered together.
+    fn foot(&self, ui: &mut Ui, asking: &mut Option<Ask>) -> Option<usize> {
+        let stop = self.row.stop && self.row.stop_ask.is_some();
+        if !stop && self.actions.is_empty() {
+            return None;
+        }
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
+            if stop {
+                self.stop(ui, asking);
+            }
+            let mut pressed = None;
+            for (n, action) in self.actions.iter().enumerate() {
+                if action.show(ui).clicked() {
+                    pressed = Some(n);
+                }
+            }
+            pressed
+        })
+        .inner
+    }
+
+    /// Stop: a press asks first.
     fn stop(&self, ui: &mut Ui, asking: &mut Option<Ask>) {
-        let (true, Some(ask)) = (self.row.stop, &self.row.stop_ask) else {
+        let Some(ask) = &self.row.stop_ask else {
             return;
         };
         if widgets::stop_link(ui, "Stop").clicked() {
-            let action = CardAction::StopTicket {
+            let action = CardAction::Ticket {
                 key: self.row.key.clone(),
                 version: self.version.to_string(),
+                press: TicketPress::Stop,
             };
             *asking = Some(Ask::new(&ask.title, &ask.sub, "Stop", action));
         }

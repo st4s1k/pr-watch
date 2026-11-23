@@ -198,7 +198,7 @@ impl Prw for FakePrw {
                         Self::prw_moves_on(card, word);
                     }
                 }
-                CardAction::Start { .. } | CardAction::StopTicket { .. } => {}
+                CardAction::Start { .. } | CardAction::Ticket { .. } => {}
                 CardAction::Fold { key, part, open } => {
                     let card = world.band.cards.iter_mut().find(|c| c.key == *key);
                     if let Some(shown) = card.and_then(|card| card.open_mut(part)) {

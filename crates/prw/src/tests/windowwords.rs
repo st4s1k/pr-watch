@@ -151,9 +151,10 @@ fn stop_ticket_posts_key_and_version() {
         r#"{"ok":true,"message":"stopped"}"#,
     );
     let said = Served(serving.state_dir.clone())
-        .card_action(CardAction::StopTicket {
+        .card_action(CardAction::Ticket {
             key: "API-191".into(),
             version: "1.4".into(),
+            press: TicketPress::Stop,
         })
         .recv()
         .unwrap();
@@ -167,6 +168,70 @@ fn stop_ticket_posts_key_and_version() {
         request.ends_with(r#"{"key":"API-191","version":"1.4"}"#),
         "{request}"
     );
+}
+
+#[test]
+fn each_ticket_press_posts_to_its_address() {
+    let key = "API-191";
+    let table = [
+        (TicketPress::Stop, "/api/tickets/stop", json!({})),
+        (
+            TicketPress::Start { full: None },
+            "/api/tickets/start",
+            json!({}),
+        ),
+        (
+            TicketPress::Start { full: Some(true) },
+            "/api/tickets/start",
+            json!({"full": true}),
+        ),
+        (
+            TicketPress::Start { full: Some(false) },
+            "/api/tickets/start",
+            json!({"full": false}),
+        ),
+        (TicketPress::Unclaim, "/api/tickets/unclaim", json!({})),
+        (TicketPress::Mine, "/api/tickets/mine", json!({})),
+        (
+            TicketPress::JiraMove {
+                point: "review".into(),
+                yes: true,
+            },
+            "/api/tickets/jiramove",
+            json!({"point": "review", "yes": true}),
+        ),
+        (
+            TicketPress::JiraMove {
+                point: "review".into(),
+                yes: false,
+            },
+            "/api/tickets/jiramove",
+            json!({"point": "review", "yes": false}),
+        ),
+        (
+            TicketPress::Auto { on: true },
+            "/api/tickets/auto",
+            json!({"on": true}),
+        ),
+        (
+            TicketPress::Auto { on: false },
+            "/api/tickets/auto",
+            json!({"on": false}),
+        ),
+    ];
+    for (press, address, more) in table {
+        let (path, body) = Served::request(CardAction::Ticket {
+            key: key.into(),
+            version: "1.4".into(),
+            press: press.clone(),
+        });
+        let mut expected = json!({"key": key, "version": "1.4"});
+        expected
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        assert_eq!((path, body), (address, expected), "{press:?}");
+    }
 }
 
 #[test]

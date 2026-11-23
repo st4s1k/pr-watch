@@ -2,202 +2,23 @@
 // reads (the kept list, Jira once, then Jira each minute, and Refresh); a failed read that keeps the last rows; the folds
 // and a story's subtasks; and the pane closed, and left out of the View menu, while Jira is signed out. Drawn headless
 // by egui_kittest with a `prw` that answers the reads it is given in turn; nothing opens a window.
+mod common;
+
+use common::*;
 use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_ui::theme;
-use prw_window::accounts::{Access, Accounts};
-use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
-use prw_window::myprs::{MyPrs, Piece};
+use prw_window::myprs::Piece;
 use prw_window::pane::Pane;
-use prw_window::prw::{CardAction, Prw};
+use prw_window::prw::{CardAction, TicketPress};
 use prw_window::state::{SidebarView, State};
 use prw_window::ticketlist::TicketsState;
 use prw_window::tickets::{Tickets, TicketsRead};
-use prw_window::welcome::Welcome;
-use prw_window::window::Window;
-use std::collections::{BTreeMap, VecDeque};
-use std::path::PathBuf;
-use std::sync::mpsc::{self, Receiver};
-use std::sync::{Arc, Mutex};
-
-const WORLD: &str = include_str!("worlds/my-tickets.json");
-const WAITING_WORLD: &str = include_str!("worlds/my-tickets-waiting.json");
-const STARTED_WORLD: &str = include_str!("worlds/my-tickets-started.json");
-
-type Answer = Result<Tickets, String>;
-
-fn world() -> Tickets {
-    Tickets::parse(WORLD).expect("valid my-tickets world fixture")
-}
-
-/// Tickets with work started: a ticket at Build with its plan and Stop, and a story that works its subtask API-182.
-fn started_world() -> Tickets {
-    Tickets::parse(STARTED_WORLD).expect("valid my-tickets-started world fixture")
-}
-
-/// The same tickets with two rows that wait for you, standing in the band above the first sprint.
-fn waiting_world() -> Tickets {
-    Tickets::parse(WAITING_WORLD).expect("valid my-tickets-waiting world fixture")
-}
-
-fn fresh(name: &str) -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("mytickets");
-    std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join(name);
-    let _ = std::fs::remove_file(&file);
-    file
-}
-
-/// A `prw` that answers each read of the tickets with the next answer it was given (the last one again when they run
-/// out) and keeps the kinds of read it was asked for. My PRs answers with Jira signed in or out; the rest never answers.
-struct Jira {
-    signed_in: bool,
-    answers: Mutex<VecDeque<Answer>>,
-    last: Mutex<Answer>,
-    reads: Arc<Mutex<Vec<TicketsRead>>>,
-    /// The presses sent to `prw`, each answered at once.
-    actions: Arc<Mutex<Vec<CardAction>>>,
-}
-
-impl Jira {
-    fn new(signed_in: bool, answers: Vec<Answer>) -> (Self, Arc<Mutex<Vec<TicketsRead>>>) {
-        let reads = Arc::new(Mutex::new(Vec::new()));
-        let fake = Jira {
-            signed_in,
-            answers: Mutex::new(answers.into()),
-            last: Mutex::new(Ok(world())),
-            reads: reads.clone(),
-            actions: Arc::default(),
-        };
-        (fake, reads)
-    }
-}
-
-impl Prw for Jira {
-    fn tickets(&self, read: TicketsRead) -> Receiver<Answer> {
-        self.reads.lock().unwrap().push(read);
-        let mut last = self.last.lock().unwrap();
-        if let Some(next) = self.answers.lock().unwrap().pop_front() {
-            *last = next;
-        }
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(last.clone());
-        receive
-    }
-
-    fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(MyPrs {
-            jira_signed_in: self.signed_in,
-            ..MyPrs::default()
-        }));
-        receive
-    }
-
-    fn check_now(&self) -> Receiver<String> {
-        mpsc::channel().1
-    }
-
-    fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>> {
-        self.actions.lock().unwrap().push(action);
-        let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok("done".into()));
-        receive
-    }
-
-    fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>> {
-        mpsc::channel().1
-    }
-
-    fn add_repo(&self, _repo: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn accounts(&self) -> Receiver<Result<Accounts, String>> {
-        mpsc::channel().1
-    }
-
-    fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn sign_in(&self) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn check_access(&self) -> Receiver<Result<Access, String>> {
-        mpsc::channel().1
-    }
-
-    fn test_jira(
-        &self,
-        _site: String,
-        _email: String,
-        _token: String,
-    ) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn keys(&self) -> Receiver<Result<BTreeMap<String, String>, String>> {
-        mpsc::channel().1
-    }
-
-    fn keep_keys(&self, _keys: BTreeMap<String, String>) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn welcome(&self) -> Receiver<Result<Welcome, String>> {
-        mpsc::channel().1
-    }
-}
-
-type Reads = Arc<Mutex<Vec<TicketsRead>>>;
-type Actions = Arc<Mutex<Vec<CardAction>>>;
-
-fn reads_of(reads: &Reads) -> Vec<TicketsRead> {
-    reads.lock().unwrap().clone()
-}
-
-fn window_at(layout: PathBuf, prw: Jira) -> Harness<'static, App> {
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(Window::setup)
-        .with_accessibility_check(true)
-        .build_eframe(|_cc| App::new(layout, Box::new(prw)));
-    harness.run_steps(3);
-    harness
-}
-
-/// The window with Jira signed in and the My tickets pane shown, and what its `prw` was asked.
-fn tickets_window(name: &str, answers: Vec<Answer>) -> (Harness<'static, App>, Reads) {
-    let (prw, reads) = Jira::new(true, answers);
-    let mut harness = window_at(fresh(name), prw);
-    harness.state_mut().focus_pane(Pane::Tickets);
-    harness.run_steps(10);
-    (harness, reads)
-}
 
 /// The window on the started world, and what its `prw` was asked to read and to press.
 fn started_window(name: &str) -> (Harness<'static, App>, Reads, Actions) {
-    started_window_with(name, vec![Ok(started_world())])
-}
-
-/// The same window, its `prw` answering each read with the next of `answers`.
-fn started_window_with(
-    name: &str,
-    answers: Vec<Answer>,
-) -> (Harness<'static, App>, Reads, Actions) {
-    let (prw, reads) = Jira::new(true, answers);
-    let actions = prw.actions.clone();
-    let mut harness = window_at(fresh(name), prw);
-    harness.state_mut().focus_pane(Pane::Tickets);
-    harness.run_steps(10);
-    (harness, reads, actions)
+    window_with(name, vec![Ok(started_world())])
 }
 
 fn shows_tickets(harness: &Harness<'static, App>) -> bool {
@@ -763,9 +584,10 @@ fn stop_asks_first_and_sends_once() {
     harness.run_steps(4);
     assert_eq!(
         *actions.lock().unwrap(),
-        [CardAction::StopTicket {
+        [CardAction::Ticket {
             key: "API-191".into(),
-            version: "1.4".into()
+            version: "1.4".into(),
+            press: TicketPress::Stop,
         }],
         "once, with the ticket's step version"
     );
@@ -796,7 +618,7 @@ fn a_stopped_ticket_keeps_no_card_open_and_nothing_to_close() {
         Ok(started_world()),
         Ok(stopped_world()),
     ];
-    let (mut harness, _, actions) = started_window_with("started-stopped.json", answers);
+    let (mut harness, _, actions) = window_with("started-stopped.json", answers);
     harness.get_by_label("Void the market state").click();
     harness.run_steps(3);
     harness.get_by_label(BUILD_STEPS);

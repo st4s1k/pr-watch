@@ -1,0 +1,242 @@
+{
+  "login": true,
+  "kept": true,
+  "lastRead": "as of 14:41",
+  "note": "",
+  "stale": false,
+  "refused": false,
+  "count": 11,
+  "waiting": 0,
+  "checking": false,
+  "startFull": false,
+  "versions": {
+    "API-201": "1.0",
+    "API-202": "2.2",
+    "API-203": "1.1",
+    "API-204": "1.2",
+    "API-205": "1.3",
+    "API-206": "1.4",
+    "API-207": "2.0",
+    "API-208": "2.1",
+    "API-209": "1.5",
+    "API-210": "1.6",
+    "API-211": "1.7"
+  },
+  "groups": [
+    {
+      "id": "status:24:in-progress",
+      "title": "In Progress",
+      "note": "10",
+      "fold": true,
+      "open": true,
+      "rows": [
+        {
+          "key": "API-201",
+          "title": "Audit log for limit changes",
+          "url": "https://jira.example/browse/API-201",
+          "status": "To Do",
+          "tone": "todo",
+          "points": "3 pts",
+          "priority": "↑ High",
+          "ptone": "high",
+          "now": { "kind": "none", "tone": "", "label": "", "text": "No session on it" },
+          "button": { "label": "Start", "act": "start", "primary": false },
+          "menu": [{ "label": "Start in my session", "act": "mine" }],
+          "subtasks": []
+        },
+        {
+          "key": "API-202",
+          "title": "Void the market state",
+          "url": "https://jira.example/browse/API-202",
+          "status": "In Progress",
+          "tone": "prog",
+          "points": "3 pts",
+          "priority": "↑ High",
+          "ptone": "high",
+          "now": { "kind": "session", "tone": "you", "label": "You:", "text": "Its session ended" },
+          "button": { "label": "Resume", "act": "start", "primary": false },
+          "menu": [],
+          "work": {
+            "key": "API-202",
+            "parts": [
+              { "name": "Read", "state": "done" },
+              { "name": "Plan", "state": "done" },
+              { "name": "Build", "state": "you" },
+              { "name": "Test", "state": "" },
+              { "name": "PR", "state": "" }
+            ]
+          },
+          "card": {
+            "criteria": [
+              {
+                "text": "A voided order is flagged",
+                "pieces": [{ "kind": "text", "text": "A voided order is flagged" }],
+                "status": ""
+              }
+            ],
+            "empty": "",
+            "prs": { "full": false }
+          },
+          "stop": false,
+          "subtasks": []
+        },
+        {
+          "key": "API-203",
+          "title": "Rotate the keys of the upload client",
+          "url": "https://jira.example/browse/API-203",
+          "status": "In Progress",
+          "tone": "prog",
+          "points": "2 pts",
+          "priority": "= Medium",
+          "ptone": "medium",
+          "now": { "kind": "pr", "tone": "run", "label": "", "text": "PR #52 is in review" },
+          "button": {
+            "label": "Give back",
+            "act": "unclaim",
+            "primary": false,
+            "title": "PR Watch rebases and watches its PR again. No plan starts."
+          },
+          "menu": [],
+          "subtasks": []
+        },
+        {
+          "key": "API-204",
+          "title": "Cache the price list",
+          "url": "https://jira.example/browse/API-204",
+          "status": "In Progress",
+          "tone": "prog",
+          "points": "2 pts",
+          "priority": "= Medium",
+          "ptone": "medium",
+          "now": null,
+          "jira": {
+            "text": "Move API-204 to In Review?",
+            "hover": "",
+            "ask": { "point": "review", "note": false },
+            "failed": false,
+            "waits": false,
+            "href": null,
+            "stuck": false
+          },
+          "subtasks": []
+        },
+        {
+          "key": "API-205",
+          "title": "Monthly usage report",
+          "url": "https://jira.example/browse/API-205",
+          "status": "In Review",
+          "tone": "rev",
+          "points": "1 pt",
+          "priority": "= Medium",
+          "ptone": "medium",
+          "now": null,
+          "jira": {
+            "text": "Its For QA note is empty",
+            "hover": "",
+            "ask": { "point": "qa", "note": true },
+            "failed": false,
+            "waits": false,
+            "href": "https://jira.example/browse/API-205",
+            "stuck": false
+          },
+          "subtasks": []
+        },
+        {
+          "key": "API-206",
+          "title": "Export the ledger",
+          "url": "https://jira.example/browse/API-206",
+          "status": "To Do",
+          "tone": "todo",
+          "points": "5 pts",
+          "priority": "↑ High",
+          "ptone": "high",
+          "now": null,
+          "button": { "label": "Start", "act": "start", "primary": false },
+          "jira": {
+            "text": "Move API-206 to In Progress?",
+            "hover": "",
+            "ask": { "point": "progress", "note": false },
+            "failed": false,
+            "waits": false,
+            "href": null,
+            "stuck": false
+          },
+          "subtasks": []
+        },
+        {
+          "key": "API-207",
+          "title": "Limits per account",
+          "url": "https://jira.example/browse/API-207",
+          "status": "To Do",
+          "tone": "todo",
+          "points": "8 pts",
+          "priority": "= Medium",
+          "ptone": "medium",
+          "now": null,
+          "button": { "label": "Start", "act": "start", "primary": false },
+          "subtasks": [
+            {
+              "key": "API-208",
+              "title": "Keep the limit in the order",
+              "url": "https://jira.example/browse/API-208",
+              "status": "In Progress",
+              "tone": "prog",
+              "points": "3 pts",
+              "priority": "= Medium",
+              "ptone": "medium",
+              "now": null,
+              "button": { "label": "Resume", "act": "start", "primary": false }
+            }
+          ]
+        },
+        {
+          "key": "API-209",
+          "title": "Alert on a failed export",
+          "url": "https://jira.example/browse/API-209",
+          "status": "To Do",
+          "tone": "todo",
+          "points": "2 pts",
+          "priority": "= Medium",
+          "ptone": "medium",
+          "now": null,
+          "menu": [{ "label": "Start in my session", "act": "mine" }],
+          "subtasks": []
+        },
+        {
+          "key": "API-210",
+          "title": "Tidy the export folder",
+          "url": "https://jira.example/browse/API-210",
+          "status": "In Progress",
+          "tone": "prog",
+          "points": "1 pt",
+          "priority": "= Medium",
+          "ptone": "medium",
+          "now": null,
+          "menu": [{ "label": "Open terminal", "act": "term" }],
+          "subtasks": []
+        },
+        {
+          "key": "API-211",
+          "title": "Close the old limits",
+          "url": "https://jira.example/browse/API-211",
+          "status": "In Review",
+          "tone": "rev",
+          "points": "1 pt",
+          "priority": "= Medium",
+          "ptone": "medium",
+          "now": null,
+          "jira": {
+            "text": "Move to Done failed: Jira refused it",
+            "hover": "",
+            "ask": null,
+            "failed": true,
+            "waits": false,
+            "href": null,
+            "stuck": false
+          },
+          "subtasks": []
+        }
+      ]
+    }
+  ]
+}

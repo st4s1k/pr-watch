@@ -317,6 +317,11 @@ or run `prw window` in a terminal. The dashboard stays as it is beside it, until
   A ticket you started with no PR yet has a caret too. It opens to its five steps (Read, Plan, Build, Test, PR), its plan and
   **Stop**, which asks first. A started story shows the steps of the subtask being worked above its subtasks. Its **Stop**
   ends the subtask that runs and drops the ones waiting, so none starts.
+  A row's buttons stand at the right of its first line. One is a green box at most: **Start**, **Resume**, **Move** or
+  **Write the note**. The rest are blue words, such as **Give back**, **Start in my session** and **Not now**. **Start**
+  first asks how far PR Watch goes: **Build it, then I decide**, or **Fully automatic**, where its PRs get Auto-fix and
+  Auto-push from their first push. An opened ticket shows its buttons at its foot, beside **Stop**, under a **Fully
+  automatic** switch that sets the same for the ticket's PRs. A press that PR Watch refuses says why in the status bar.
 - **Ctrl+Tab** shows the next tab of the group whose tab or pane you clicked last, and wraps round. **Cmd+1** to **Cmd+9** (**Ctrl+1** to **Ctrl+9**) show the pane in that place.
 
 The panes show sample data for now, and the top bar says so. Each screen draws real data when it moves.

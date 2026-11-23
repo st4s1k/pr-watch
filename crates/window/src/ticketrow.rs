@@ -1,10 +1,11 @@
 // One ticket of the My tickets pane, painted by hand as a My PRs row is: a first line with the key, the title and, at the
 // right, the status, points and priority; under it the owner line, the step, a new comment and what a future ticket waits
 // for, each only when `prw` gave it. The colours come from the tone `prw` names, through the tables below.
-use crate::tickets::{Note, OwnerLine, TicketRow};
+use crate::rowactions::RowAction;
+use crate::tickets::{JiraLine, Note, OwnerLine, TicketRow};
 use eframe::egui::{
-    self, text::LayoutJob, Color32, FontId, Galley, Pos2, Rect, Response, Role, Sense, Stroke,
-    TextFormat, TextWrapMode, Ui, UiBuilder, WidgetInfo,
+    self, text::LayoutJob, Align, Color32, FontId, Galley, Layout, Pos2, Rect, Response, Role,
+    Sense, Stroke, TextFormat, TextWrapMode, Ui, UiBuilder, WidgetInfo,
 };
 use prw_ui::theme::{self, Palette};
 use prw_ui::{controls, widgets};
@@ -54,15 +55,25 @@ pub struct RowLook {
     pub stale: bool,
 }
 
-/// A row, ready to paint.
+/// A row, ready to paint, with the buttons `prw` gave it.
 pub struct RowView<'a> {
     pub row: &'a TicketRow,
     pub look: RowLook,
+    pub actions: &'a [RowAction],
+}
+
+/// What painting a row gave.
+pub struct Painted {
+    /// The row's click, which is not a click on the key's link or on a button.
+    pub response: Response,
+    /// The button pressed, by its place in `actions`.
+    pub pressed: Option<usize>,
 }
 
 impl RowView<'_> {
-    /// Paints the row. The answer is its click, which is not a click on the key's link.
-    pub fn show(&self, ui: &mut Ui) -> Response {
+    /// Paints the row. Its buttons stand at the right of the first line, unless it is open with a card under it: the
+    /// card shows them at its foot.
+    pub fn show(&self, ui: &mut Ui) -> Painted {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let under = self.under(t);
@@ -93,17 +104,17 @@ impl RowView<'_> {
                 self.look.open,
             );
         }
-        self.first_line(ui, rect, left, first);
+        let pressed = self.first_line(ui, rect, left, first);
         let mut cy = first;
         for line in under {
             cy += theme::ROW;
-            line.paint(ui, rect, left, cy);
+            line.paint(ui, rect, left, cy, &row.key);
         }
-        response
+        Painted { response, pressed }
     }
 
     /// The key as a link to its page, the title, and at the right the status, the points and the priority.
-    fn first_line(&self, ui: &mut Ui, rect: Rect, left: f32, cy: f32) {
+    fn first_line(&self, ui: &mut Ui, rect: Rect, left: f32, cy: f32) -> Option<usize> {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let calm = self.look.stale;
@@ -127,6 +138,7 @@ impl RowView<'_> {
                 .galley(Pos2::new(right, cy - galley.size().y / 2.0), galley, colour);
             right -= theme::WIDE_GAP;
         }
+        let (pressed, right) = self.buttons(ui, left, right, cy);
         let key = format!("{} ↗", row.key);
         let size = ui
             .painter()
@@ -152,9 +164,35 @@ impl RowView<'_> {
         }
         let x = left + size.x + theme::SMALL_GAP;
         let (font, colour) = self.title_look(t);
-        let title = widgets::truncated(ui, &row.title, font, colour, right - x);
+        let title = widgets::truncated(ui, &row.title, font, colour, (right - x).max(0.0));
         ui.painter()
             .galley(Pos2::new(x, cy - title.size().y / 2.0), title, colour);
+        pressed
+    }
+
+    /// The row's buttons in a strip that ends at `right` and grows to the left, the first of them leftmost, each in a
+    /// child of its own so a click on one is not a click on the row. They stand only while the row has no open card.
+    /// Gives the button pressed and where the title must end: before the strip, with a gap.
+    fn buttons(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (Option<usize>, f32) {
+        if self.actions.is_empty() || (self.look.open && self.row.has_card()) {
+            return (None, right);
+        }
+        let half = theme::ROW / 2.0;
+        let strip = Rect::from_min_max(Pos2::new(left, cy - half), Pos2::new(right, cy + half));
+        let mut child = ui.new_child(
+            UiBuilder::new()
+                .max_rect(strip)
+                .layout(Layout::right_to_left(Align::Center))
+                .id_salt(("ticket-actions", &self.row.key)),
+        );
+        child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
+        let mut pressed = None;
+        for (n, action) in self.actions.iter().enumerate().rev() {
+            if action.show(&mut child).clicked() {
+                pressed = Some(n);
+            }
+        }
+        (pressed, child.min_rect().left() - theme::WIDE_GAP)
     }
 
     /// A Done title is quiet, someone else's is grey, and so is every title of a list that is out of date.
@@ -174,8 +212,8 @@ impl RowView<'_> {
     fn under(&self, t: &Palette) -> Vec<Under> {
         let row = self.row;
         let mut lines = Vec::new();
-        if let Some(now) = row.now.as_ref().filter(|now| !now.text.is_empty()) {
-            lines.push(Under::owner(now, t));
+        if let Some(now) = row.owner().filter(|now| !now.text.is_empty()) {
+            lines.push(Under::owner(&now, t));
         }
         let barred = self.look.open && row.work.is_some();
         if let Some(stage) = row
@@ -191,6 +229,9 @@ impl RowView<'_> {
         if !row.later.is_empty() {
             lines.push(Under::later(&row.later, t));
         }
+        if let Some(line) = row.jira.as_ref().filter(|line| line.failed || line.waits) {
+            lines.push(Under::jira(line, t));
+        }
         lines
     }
 }
@@ -199,6 +240,8 @@ impl RowView<'_> {
 struct Under {
     dot: Option<Color32>,
     words: LayoutJob,
+    /// The page the whole line opens, when it is a link.
+    link: Option<String>,
 }
 
 impl Under {
@@ -218,6 +261,7 @@ impl Under {
         );
         Under {
             dot: Some(tone.unwrap_or(t.muted)),
+            link: None,
             words,
         }
     }
@@ -231,7 +275,11 @@ impl Under {
             words.append(" · ", 0.0, plain(t.faint));
             words.append(&stage.reminded, 0.0, plain(t.amber));
         }
-        Under { dot: None, words }
+        Under {
+            dot: None,
+            words,
+            link: None,
+        }
     }
 
     /// A new comment by someone else: an amber dot and amber words.
@@ -244,6 +292,7 @@ impl Under {
         );
         Under {
             dot: Some(t.amber),
+            link: None,
             words,
         }
     }
@@ -258,16 +307,39 @@ impl Under {
         Under {
             dot: None,
             words: job,
+            link: None,
         }
     }
 
-    /// Paints the line at height `cy` of `rect`, its words cut with … at the row's right edge.
-    fn paint(self, ui: &mut Ui, rect: Rect, left: f32, cy: f32) {
+    /// A Jira call that failed, or what a story's move waits for: muted words, a link when `prw` gave a page (main's red
+    /// run). Its dot is none: the owner line carries the tone.
+    fn jira(line: &JiraLine, t: &Palette) -> Under {
+        let mut under = Under::later(&line.text, t);
+        under.link = Some(line.href.clone()).filter(|href| !href.is_empty());
+        under
+    }
+
+    /// Paints the line at height `cy` of `rect`, its words cut with … at the row's right edge. `key` is the row's, so a
+    /// link has an id of its own.
+    fn paint(self, ui: &mut Ui, rect: Rect, left: f32, cy: f32, key: &str) {
         if let Some(colour) = self.dot {
             widgets::dot(ui, Pos2::new(left + theme::TIGHT_GAP * 2.0, cy), colour);
         }
         let x = left + theme::WIDE_GAP;
-        let galley = Self::one_line(ui, self.words, rect.right() - theme::PAD - x);
+        let room = rect.right() - theme::PAD - x;
+        if let Some(url) = &self.link {
+            let half = theme::ROW / 2.0;
+            let at = Rect::from_min_max(
+                Pos2::new(x, cy - half),
+                Pos2::new(x + room.max(0.0), cy + half),
+            );
+            let mut child =
+                ui.new_child(UiBuilder::new().max_rect(at).id_salt(("ticket-line", key)));
+            child.style_mut().wrap_mode = Some(TextWrapMode::Truncate);
+            controls::web_link(&mut child, &self.words.text, url);
+            return;
+        }
+        let galley = Self::one_line(ui, self.words, room);
         let unset = theme::tokens(ui.ctx()).text; // every section of the words has its own colour
         ui.painter()
             .galley(Pos2::new(x, cy - galley.size().y / 2.0), galley, unset);

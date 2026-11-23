@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The web page and its UI kit are gone
+
+- **Changed** The window shows every screen the web page showed, so the page is gone. `prw serve` answers only its `/api/...` addresses; `/`, `/setup`, `/settings` and `/ui-kit` answer nothing. The UI kit is the UI kit pane of the window (**View › Show UI kit**).
+- **Changed** `prw setup` is gone: the Welcome tab lists what is missing. `prw serve` no longer takes `--page-dir` or reads `PRW_PAGE_DIR`.
+- **Changed** The phone's web page went with the page. Settings › Phone still shows the address, but nothing opens there until the phone gets a page of its own.
+
 ### A ticket whose plan is ready offers Build it
 
 - **Fixed** A ticket whose plan is ready had no **Build it** on its row, on the page or in the new window, so a build could not be started from them. The row now offers it unless Build by itself is on.

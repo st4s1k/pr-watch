@@ -1,6 +1,0 @@
-{% if undo %}<button type="button" id="undo-{{ section.key }}" hx-get="/settings/{{ section.key }}/undo?t={{ token }}" hx-target="#undo-dialog" hx-swap="innerHTML" title="Lists what the last save changed, then asks before putting it back">Undo last save</button>{% else %}<button type="button" id="undo-{{ section.key }}" disabled title="No earlier save to go back to.">Undo last save</button>{% endif %}
-{% if note %}<span class="note" role="status">{{ note }}</span>{% endif %}
-<span class="spacer"></span>
-{% if changed %}<span class="count">{{ changed }} change{{ "" if changed == 1 else "s" }} · {{ section.label }}</span>
-<a class="button" id="discard-{{ section.key }}" href="/settings/{{ section.key }}?t={{ token }}{% if find %}&amp;find={{ find_q }}{% endif %}">Discard</a>
-<button type="button" class="primary" id="save-{{ section.key }}" hx-post="/settings/{{ section.key }}/save?t={{ token }}" hx-include="closest form" hx-target="#section-{{ section.key }}" hx-swap="outerHTML"{% if sure %} hx-confirm="{{ sure.title }}" data-ask-sub="{{ sure.sub }}" data-ask-yes="Save" hx-vals='{"sure": "1"}'{% endif %}>Save</button>{% endif %}

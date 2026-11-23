@@ -4,7 +4,7 @@ How the code is laid out today. The rules it follows are decisions: [The code ke
 and [The code is one tree of types under `App`](../../decisions/the-code-is-one-tree-of-types-under-app-each-job.md).
 Two tests hold this page's tables (below). Back to [Development](README.md).
 
-PR Watch is a Rust program, `prw`, one session host, the page (`dashboard/`, served by `prw serve`), the egui window (`prw window`), which is the macOS app too (`PR Watch.app` starts it as `prw window --app`) and takes over the page screen by screen. The old Python app is gone; its rules live in [`DECISIONS.md`](../../DECISIONS.md) and in the tests.
+PR Watch is a Rust program, `prw`, one session host and the egui window (`prw window`), which is the macOS app too (`PR Watch.app` starts it as `prw window --app`) and took over every screen of the old web page. The old Python app is gone; its rules live in [`DECISIONS.md`](../../DECISIONS.md) and in the tests.
 
 ## The map
 
@@ -25,7 +25,6 @@ crates/
   window/        prw-window: the egui window (`prw window`), on prw-ui; it reads state through
                  `prw serve` (`/api/my-prs` for My PRs), keeps only the layout of its panes, and draws the app icon
                  from assets/icon.svg and assets/icon-template.svg
-dashboard/       the page: Preact components in ui/<part>/, tokens, fonts; prw serve serves them as they are
 skills-prw/      the skills PR Watch ships, in prw's words
 plugins/         a local Claude Code plugin; never shipped
 bin/             build-app.sh (the app and its DMG) and release.sh (the release cut)

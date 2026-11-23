@@ -1,5 +1,5 @@
-//! `prw serve` end to end (part 1): the page as it is, its token, the saved port, the event stream and the phone's
-//! listener. `prw` runs as a program in the testkit's sandbox; the test speaks plain HTTP to it.
+//! `prw serve` end to end (part 1): its token, the saved port, the event stream and the phone's listener. `prw` runs as a
+//! program in the testkit's sandbox; the test speaks plain HTTP to it.
 use crate::common;
 
 use std::path::Path;
@@ -11,31 +11,16 @@ use common::PRW;
 use serde_json::{json, Value};
 use testkit::Sandbox;
 
-const TOKEN_FREE: &str = "/fonts/ubuntu-sans-latin-variable.woff2";
-
-/// The ui files the page inlines, by the `/* ui/<name> */` mark before each, in the page's order.
-fn inlined(html: &str) -> Vec<String> {
-    html.split("/* ui/")
-        .skip(1)
-        .filter_map(|rest| rest.split_once(" */"))
-        .map(|(name, _)| format!("ui/{name}"))
-        .collect()
-}
-
 #[test]
-fn prw_serve_serves_the_page() {
+fn prw_serve_answers_with_its_token_and_keeps_its_port() {
     let s = Sandbox::new(PRW);
     s.config(r#"{"title": "Test <PR> Watch"}"#);
     let first = Server::start(&s, &[]);
 
-    // The token: every address needs it, but the fonts.
+    // The token: every address needs it.
+    assert_eq!(first.ask("GET", "/api/ui", &[], "").code, 403);
     assert_eq!(first.ask("GET", "/", &[], "").code, 403);
-    assert_eq!(
-        first.ask("GET", "/api/later?name=mytickets", &[], "").code,
-        403
-    );
-    assert_eq!(first.get(TOKEN_FREE).code, 200);
-    // A POST needs the page's own Origin.
+    // A POST needs PR Watch's own Origin.
     let theme = json!({"theme": "cosmic"});
     let url = format!("/api/ui?t={}", first.token);
     let other = [("Origin", "http://evil.example")];
@@ -52,49 +37,6 @@ fn prw_serve_serves_the_page() {
         400
     );
 
-    // The page: each ui file inlined in its order, the saved theme, the title (escaped), no mark left.
-    let home = first.api("GET", "/", &json!({}));
-    assert_eq!(home.code, 200, "{}", home.head);
-    let marked = inlined(&home.body);
-    let (css, js): (Vec<_>, Vec<_>) = marked.iter().partition(|name| name.ends_with(".css"));
-    assert!(
-        js.len() > 100 && css.len() > 50,
-        "{} js, {} css inlined",
-        js.len(),
-        css.len()
-    );
-    let dashboard = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard");
-    for name in &marked {
-        assert!(
-            dashboard.join(name).is_file(),
-            "{name} is inlined but not in dashboard/"
-        );
-    }
-    assert!(
-        home.body.contains(r#"{"theme":"cosmic"}"#),
-        "the saved theme"
-    );
-    assert!(
-        home.body.contains("<title>Test &lt;PR&gt; Watch</title>"),
-        "the title"
-    );
-    assert!(!home.body.contains("/*{{"), "a mark is left in the page");
-    for path in ["/panel", "/setup", "/ui-kit"] {
-        assert_eq!(first.api("GET", path, &json!({})).code, 200, "{path}");
-    }
-    assert_eq!(first.api("GET", "/vendor/xterm.css", &json!({})).code, 200);
-    assert_eq!(first.api("GET", "/vendor/nothing.js", &json!({})).code, 404);
-    let later = first
-        .api("GET", "/api/later?name=mytickets", &json!({}))
-        .json();
-    assert!(later["js"]
-        .as_str()
-        .unwrap()
-        .contains("/* ui/mytickets/mytickets.js */"));
-    assert_eq!(
-        first.api("GET", "/api/later?name=nothing", &json!({})).code,
-        404
-    );
     let nothing = first.api("GET", "/api/nothing-yet", &json!({}));
     assert_eq!(nothing.code, 404);
     assert!(nothing.json()["message"].as_str().unwrap().len() > 3);
@@ -180,38 +122,27 @@ fn phone(s: &Sandbox) {
 
     let to = format!("[::1]:{}", server.port);
     let host = to.as_str();
-    let token = format!("/?t={}", server.token);
+    let token = format!("/api/phone?t={}", server.token);
     assert_eq!(request(&to, host, "GET", &token, &[], "").code, 200);
-    let setup = format!("/setup?t={}", server.token);
+    let keys = format!("/api/keys?t={}", server.token);
     assert_eq!(
-        request(&to, host, "GET", &setup, &[], "").code,
+        request(&to, host, "GET", &keys, &[], "").code,
         403,
-        "the setup is for the computer only"
+        "the window's keys are for the computer only"
     );
     assert_eq!(
         request(&to, "evil.example", "GET", &token, &[], "").code,
         403
     );
     assert_eq!(
-        request(&to, host, "GET", "/", &[], "").code,
+        request(&to, host, "GET", "/api/phone", &[], "").code,
         403,
-        "no token, no cookie"
+        "no token"
     );
     let cookie = request(&to, host, "GET", &token, &[], "").head;
     assert!(
-        cookie.contains("HttpOnly") && cookie.contains("SameSite=Strict"),
-        "{cookie}"
-    );
-    let name = cookie
-        .split("set-cookie: ")
-        .nth(1)
-        .or_else(|| cookie.split("Set-Cookie: ").nth(1))
-        .unwrap();
-    let pair = name.split(';').next().unwrap();
-    let back = request(&to, host, "GET", "/", &[("Cookie", pair)], "");
-    assert_eq!(
-        back.code, 302,
-        "the phone's cookie brings it back with the token"
+        !cookie.to_lowercase().contains("set-cookie"),
+        "no page, no cookie: {cookie}"
     );
     server.stop();
 
@@ -491,19 +422,20 @@ fn a_claimed_tickets_pr_names_the_claim_on_its_behind_main_row() {
 }
 
 mod serve_once {
-    //! `prw serve` runs once per settings folder: a second start prints the running one's address (the app takes it) and,
-    //! from a terminal, opens its page.
+    //! `prw serve` runs once per settings folder: a second start prints the running one's address (the app takes it) and
+    //! opens nothing, a terminal or not.
     use crate::common;
 
     use std::fs;
 
     use common::server::Server;
     use common::PRW;
+    use serde_json::json;
     use testkit::Sandbox;
 
     #[test]
     fn a_second_serve_started_by_the_app_hands_it_the_running_ones_address() {
-        // the maintainer, 2026-10-31: the menu-bar panel stayed on "Starting…" and the page opened in the browser: the app
+        // the maintainer, 2026-10-31: the menu-bar panel stayed on "Starting…" and a page opened in the browser: the app
         // started prw serve again, the second one opened a tab and ended, and the app never learnt the address
         let s = Sandbox::new(PRW);
         let first = Server::start(&s, &[]);
@@ -517,11 +449,8 @@ mod serve_once {
             "{}",
             second.out
         );
-        assert!(!log.exists(), "a pipe, not a terminal: no browser tab");
-        assert_eq!(
-            first.get("/fonts/ubuntu-sans-latin-variable.woff2").code,
-            200
-        );
+        assert!(!log.exists(), "nothing is opened");
+        assert_eq!(first.api("GET", "/api/ui", &json!({})).code, 200);
     }
 
     #[test]

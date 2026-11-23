@@ -1,6 +1,0 @@
-/* Recent, in the side column (its lines: the page's timelineItem, drawn as every log row: ui/logrow/): rows on its
-   section's surface at its inner edge, split by a faint line (ui/hairline/), and its pages on its heading (ui/pager/).
-   Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
-@layer components {
-  #timeline .item { position: relative; padding: 9px var(--pad); border-top: 0; }
-}

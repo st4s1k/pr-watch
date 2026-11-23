@@ -1,7 +1,6 @@
 //! What the tests of sessions share: a sandbox with a `claude` (the testkit's fake tty) and a `docker` on its PATH,
 //! one watched repo, and the sessions it started ended when it is dropped.
 #![allow(dead_code)]
-pub mod browser;
 pub mod chatworld;
 pub mod fixworld;
 pub mod ghworld;

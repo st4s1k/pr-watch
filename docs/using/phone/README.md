@@ -3,6 +3,10 @@
 See your PRs and press their buttons from your phone, on the same Wi-Fi as the Mac. Nothing is opened to the
 internet. Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
+> The phone's page is set aside for now (DECISIONS "The page moves to htmx", its Then of 2026-11-20): it went with the web
+> page when the window took over (part 36 of the egui window). The switch below still listens on the Wi-Fi address, but
+> nothing opens there until the phone gets a page of its own. The pictures and lines under it describe the page that went.
+
 <img src="phone.png" alt="The dashboard on a phone: the chip, the controls, the tabs and the cards in one column" width="390">
 
 Turn it on in ⚙ Settings → [Phone](../../configuration/phone/README.md), **Open on your phone**.

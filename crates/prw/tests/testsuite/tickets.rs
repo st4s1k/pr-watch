@@ -8645,25 +8645,6 @@ mod tickets_round {
         assert!(!typed.contains("round of questions"), "{typed}");
         server.stop();
     }
-
-    #[test]
-    fn my_tickets_loads_the_part_that_draws_a_round() {
-        let (w, _jira) = setup(&[ticket("PRJ-3001", "Add the void flag")]);
-        let server = serve(&w, "roundpart");
-        let later = server
-            .api("GET", "/api/later?name=mytickets", &json!({}))
-            .json();
-        for (kind, name) in [("js", "answerround.js"), ("css", "answerround.css")] {
-            assert!(
-                later[kind]
-                    .as_str()
-                    .unwrap()
-                    .contains(&format!("/* ui/answerround/{name} */")),
-                "{name} is not among My tickets' parts"
-            );
-        }
-        server.stop();
-    }
 }
 
 mod tickets_start_button {
@@ -8673,12 +8654,10 @@ mod tickets_start_button {
     //! shows Resume. An In Progress ticket with a branch
     //! on origin that names its key is refused at the press, and nothing moves.
     use crate::common;
-    use crate::common::session_id;
-    use prw_core::session::Kind;
 
     use common::ghworld::{answer, open_prs_with};
     use common::jiraworld::issue;
-    use common::ticketworld::{github, kept, post, row, say, serve, setup, stage, sub, ticket};
+    use common::ticketworld::{github, kept, post, row, serve, setup, stage, sub, ticket};
     use serde_json::{json, Value};
 
     fn progressing(key: &str) -> Value {
@@ -8782,40 +8761,6 @@ mod tickets_start_button {
         assert_eq!(started["ok"], true, "{started}");
         assert_eq!(kept(&w, "PRJ-8")["state"], "read");
         server.stop();
-    }
-
-    #[test]
-    fn a_claimed_ticket_shows_give_back_and_an_own_task_or_a_free_row_does_not() {
-        let (w, _jira) = setup(&[
-            ticket("PRJ-1", "Claimed orders"),
-            ticket("PRJ-2", "Own task orders"),
-            ticket("PRJ-3", "Free orders"),
-        ]);
-        let ctl = |args: &[&str]| w.run(&[("PR_WATCH_BY", "the board")], "", args);
-        assert_eq!(ctl(&["claim-ticket", "PRJ-1"]).code, 0);
-        let server = serve(&w, "giveback");
-        let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2"}));
-        assert_eq!(started["ok"], true, "{started}");
-        let id = (session_id(Kind::Plan, "PRJ-2", "orders", ""), "giveback");
-        assert_eq!(say(&w, id, &["step", "PRJ-2", "plan"]).code, 0);
-        let owned = say(&w, id, &["yield", "PRJ-2", "by hand"]);
-        assert_eq!(owned.code, 0, "{}{}", owned.out, owned.err);
-        server.stop();
-        common::ticketworld::check(&w, "2026-11-02T09:01:00Z");
-
-        let give = row(&w, "PRJ-1")["button"].clone();
-        assert_eq!(give["label"], "Give back");
-        assert_eq!(give["act"], "unclaim");
-        assert!(give["title"].as_str().is_some_and(|t| !t.is_empty()));
-        assert_eq!(row(&w, "PRJ-2")["button"], Value::Null, "an own task");
-        assert_eq!(row(&w, "PRJ-3")["button"], start(), "a free row");
-
-        // the page shows the hover and sends the press
-        let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard/ui");
-        let list = std::fs::read_to_string(ui.join("mytickets/mytickets.js")).unwrap();
-        assert!(list.contains("r.button.title"));
-        let tab = std::fs::read_to_string(ui.join("tickettab/tickettab.js")).unwrap();
-        assert!(tab.contains("\"unclaim\""));
     }
 }
 
@@ -11297,48 +11242,6 @@ mod leftovers_story {
             heard()
         );
         server.stop();
-    }
-}
-
-mod mytickets_status_folds {
-    //! My tickets' status folds (`dashboard/ui/mytickets/mytickets.js`): a fold opens by the server's `open` flag, and a
-    //! press flips it until the page reloads; the status lists in Settings keep their "no move" choice only when asked.
-    use std::path::Path;
-
-    fn source(path: &str) -> String {
-        std::fs::read_to_string(
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../..")
-                .join(path),
-        )
-        .unwrap()
-    }
-
-    #[test]
-    fn a_fold_opens_by_the_servers_flag_and_a_press_flips_it() {
-        let js = source("dashboard/ui/mytickets/mytickets.js");
-        assert!(
-            js.contains("const open = !!g.open !== flipped.has(g.id);"),
-            "mytickets.js: a group is open when the server says so, flipped by your press"
-        );
-        assert!(
-            js.contains("flipped.has(id) ? flipped.delete(id) : flipped.add(id)"),
-            "mytickets.js: a press toggles the fold's id in the flipped set"
-        );
-        assert!(
-            !js.contains("unfolded"),
-            "mytickets.js: the closed-at-first set of opened folds is gone"
-        );
-    }
-
-    #[test]
-    fn the_sample_has_a_status_fold_open_and_one_closed() {
-        let js = source("dashboard/ui/mytickets/mytickets.js");
-        assert!(
-            js.contains(r#"id: "status:42:pending", title: "Pending""#)
-                && js.contains("fold: true, open: true")
-        );
-        assert!(js.contains(r#"id: "status:42:closed", title: "Closed""#));
     }
 }
 

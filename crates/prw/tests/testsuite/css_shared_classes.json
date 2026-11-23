@@ -1,6 +1,0 @@
-{
- ".onerow": "prrow, rowstate: rowstate holds every row's hover and lit look (ui/rowstate/rowstate.css, its head).",
- ".s2": "rowstate, ticketsubs: rowstate holds every row's hover and lit look (ui/rowstate/rowstate.css, its head).",
- ".tkcard": "rowstate, ticketcard: rowstate holds every row's hover and lit look (ui/rowstate/rowstate.css, its head).",
- ".tkrow": "mytickets, rowstate: rowstate holds every row's hover and lit look (ui/rowstate/rowstate.css, its head)."
-}

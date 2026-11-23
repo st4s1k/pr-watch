@@ -158,9 +158,9 @@ answering your session, planning a ticket, building a ticket).
 **What it runs.** `claude "<prompt>"` in its own session host. The prompt: the `prw-pr-review` skill on
 that PR, with the claim and release steps and the session's id.
 
-- **Open terminal** on its card opens it in the page: the dashboard's server attaches to the session host,
-  and the page shows it with xterm.js (MIT, in `dashboard/vendor/`). Closing the panel detaches.
-- Only on the Mac itself (never through the phone's address), with the page's token and its own Origin on every
+- **Open terminal** on its card shows the session in the window's Sessions pane: `prw serve` attaches to the session host
+  and the pane draws the session's screen, view only. Closing the pane detaches. To type in the session, run `prw attach`.
+- Only on the Mac itself (never through the phone's address), with PR Watch's token and its own Origin on every
   request.
 - Once its window has closed, the same button reads **Reopen terminal**: sessions are rows in `pr-watch.db`; an ended one
   resumes with `claude --resume <id>` (or anew under its id when Claude Code kept no conversation) in a new host, in its own `jobs/<id>` folder, with the same list and hook. It

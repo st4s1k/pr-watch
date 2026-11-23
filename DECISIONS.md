@@ -310,7 +310,6 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A feature's api is typed, and its own tests check the types.](decisions/a-features-api-is-typed-and-its-own-tests-check.md)** — 2026-10-06
 - **[Speed and weight are budgets, measured by tests.](decisions/speed-and-weight-are-budgets-measured-by-tests.md)** — 2026-10-22
 - **[Push, not poll: the pages and the app hear each change from one event stream.](decisions/push-not-poll-the-pages-and-the-app-hear-each.md)** — 2026-10-03
-- **[A UI kit: `/ui-kit` shows every component in each of its states, and opens in a PR Watch window](decisions/a-component-gallery-gallery-shows-every-component.md)** — 2026-11-13
 - **[The window and the devboard share one egui toolkit, and its UI kit pane shows every part in five states (2026-11-21).](decisions/the-window-and-the-devboard-share-one-egui-toolkit.md)** — 2026-11-21
 - **[The window owns what is open; prw owns the data (2026-11-23).](decisions/the-window-owns-what-is-open-prw-owns-the-data.md)** — 2026-11-23
 - **[The queue runner builds the queue, one fresh session per item](decisions/the-queue-runner-builds-the-queue-one-fresh.md)** — 2026-10-04
@@ -479,7 +478,6 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The week chart's hover line (2026-10-31, 2026-11-02).](decisions/the-week-charts-hover-line-2026-10-31-2026-11-02.md)** — 2026-10-31
 - **[A runner's session row says where it runs and on which model (2026-10-31).](decisions/a-runners-session-row-says-where-it-runs-and-on.md)** — 2026-10-31
 - **[The devboard's Sessions card is one column (2026-10-30).](decisions/the-devboards-sessions-card-is-one-column.md)** — 2026-10-30
-- **[The htmx pages' plumbing: pages.rs's crate, a fold sends the state it will have, the live stream is the one address without the token (2026-10-31).](decisions/the-htmx-pages-plumbing-pages-rss-crate-a-fold.md)** — 2026-10-31
 - **[Claude's own files have one writer in prw: `prw_core::claude` (2026-10-31).](decisions/claudes-own-files-have-one-writer-in-prw-prw-core.md)** — 2026-10-31
 - **[The old board's losses: the build lock and the costly-build note come back (2026-10-31).](decisions/the-old-boards-losses-the-build-lock-and-the.md)** — 2026-10-31
 - **[Needs your answer lists only what waits on you (2026-10-31).](decisions/needs-your-answer-lists-only-what-waits-on-you.md)** — 2026-10-31
@@ -550,3 +548,5 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[(Retired 2026-10-29) The architecture counts follow what shipped (2026-10-19).](decisions/the-architecture-counts-follow-what-shipped.md)** — 2026-10-19
 - **[(Retired 2026-11-08) The Rust lane builds the port first (2026-11-04).](decisions/the-rust-lane-builds-the-port-first.md)** — 2026-11-04
 - **[The devboard's Topics fold by state, and only the folds that need the maintainer start open (2026-11-19).](decisions/the-devboards-topics-fold-by-state-only-asking-starts.md)** — 2026-11-19
+- **[(Retired 2026-11-23) A UI kit: `/ui-kit` shows every component in each of its states, and opens in a PR Watch window](decisions/a-component-gallery-gallery-shows-every-component.md)** — 2026-11-13
+- **[(Retired 2026-11-23) The htmx pages' plumbing: pages.rs's crate, a fold sends the state it will have, the live stream is the one address without the token (2026-10-31).](decisions/the-htmx-pages-plumbing-pages-rss-crate-a-fold.md)** — 2026-10-31

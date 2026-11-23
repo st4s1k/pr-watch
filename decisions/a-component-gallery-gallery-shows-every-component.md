@@ -2,10 +2,10 @@
 name: a-component-gallery-gallery-shows-every-component
 date: 2026-11-13
 section: how-we-build
-state: in force
+state: retired
 ---
 
-# A UI kit: `/ui-kit` shows every component in each of its states, and opens in a PR Watch window
+# (Retired 2026-11-23) A UI kit: `/ui-kit` shows every component in each of its states, and opens in a PR Watch window
 
 Was: A component gallery: `/gallery` shows every component in each of its states.
 
@@ -67,3 +67,6 @@ share one egui toolkit"). The pane gives every part's five states, its settings 
 and `dashboard/ui/` stay until part 9 of the queue item "The window moves to egui" deletes them, and the title is
 rewritten then. The wiki item of 2026-11-19 folded into that item. Why: the web kit lives in `dashboard/`, which part 9
 deletes. The maintainer, 2026-11-21: "your picks on every question".
+Retired (2026-11-23, the dev chat added this). Part 36 of the queue item "The window moves to egui" deleted `/ui-kit` and
+`dashboard/`. Replaced by "The window and the devboard share one egui toolkit, and its UI kit pane shows every part in
+five states". The name stays.

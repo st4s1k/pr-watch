@@ -1,1 +1,0 @@
-{% if error %}<div class="err none">{{ error }}</div>{% endif %}{% if missed %}<div class="meta none">No repo of yours has "{{ missed }}" in its name. Type owner/name in the box below and press Add.</div>{% endif %}{% for group in groups %}<div class="owner">{{ group.owner }}</div>{% with rows = group.rows %}{% include "setup_picks.html" %}{% endwith %}{% endfor %}

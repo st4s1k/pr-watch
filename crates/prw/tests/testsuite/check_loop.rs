@@ -843,68 +843,6 @@ mod page {
     }
 
     #[test]
-    fn a_time_field_takes_a_number_typed_in_minutes() {
-        let s = Sandbox::new(PRW);
-        s.config(CONFIG);
-        let server = serve(&s, &[]);
-        let page = server.page("/settings/checking");
-        assert_eq!(page.code, 200);
-        let before = page
-            .body
-            .split("name=\"check_interval\"")
-            .next()
-            .unwrap_or_default();
-        let tag = &before[before.rfind('<').unwrap_or(0)..];
-        assert!(tag.starts_with("<input"), "a fixed list, no typing: {tag}");
-    }
-
-    #[test]
-    fn the_repo_s_own_rule_is_a_row_of_the_rules_list() {
-        let s = Sandbox::new(PRW);
-        s.config(r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders", "auto_review": false}]}"#);
-        let server = serve(&s, &[]);
-        let page = server.page("/settings/repos").body;
-        let rules = page
-            .split("id=\"rules-box\"")
-            .nth(1)
-            .and_then(|rest| rest.split("rule-blank").next())
-            .unwrap_or_default();
-        assert!(
-            rules.contains("Auto review"),
-            "no built-in row for orders in the rules list"
-        );
-    }
-
-    #[test]
-    fn no_settings_page_has_a_launch_agent_label_field() {
-        let s = Sandbox::new(PRW);
-        s.config(CONFIG);
-        let server = serve(&s, &[]);
-        for key in [
-            "general",
-            "github",
-            "checking",
-            "automation",
-            "reviews",
-            "usage",
-            "mine",
-            "tickets",
-            "repos",
-            "jira",
-            "updates",
-            "claude",
-            "phone",
-            "advanced",
-        ] {
-            let page = server.page(&format!("/settings/{key}"));
-            assert!(
-                !page.body.contains("data-name=\"label\""),
-                "{key} has a label field"
-            );
-        }
-    }
-
-    #[test]
     fn a_health_line_has_its_owner_and_rule_and_an_old_error_its_time() {
         use crate::errors::errors_health::health_world;
         let s = Sandbox::new(PRW);

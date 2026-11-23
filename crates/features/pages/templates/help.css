@@ -1,8 +1,0 @@
-/* The tooltip inside a "?" (`Templates::tip`, static/tip.js): in the page's dark-on-light style, shown while the pointer is on the
-   circle or the tooltip (a bridge of 8 px keeps it open across the gap), on keyboard focus, and after a tap (.open). The
-   circle itself is ui/switchhelp/'s. */
-.swhelp .tip { display: none; position: fixed; z-index: 60; width: max-content; max-width: min(280px, calc(100vw - 12px)); padding: var(--space-s) 10px; border-radius: var(--radius-s); background: var(--text); color: var(--panel); box-shadow: var(--shadow); font-size: var(--size-small); font-weight: 450; line-height: 1.4; text-align: left; cursor: auto; }
-.swhelp .tip::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
-.swhelp .tip.up::before { top: auto; bottom: -8px; }
-.swhelp:hover .tip, .swhelp:focus .tip, .swhelp.open .tip { display: block; }
-.swhelp .tip a.more { color: inherit; font-weight: 650; text-decoration: underline; }

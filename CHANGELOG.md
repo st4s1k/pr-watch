@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Open terminal and the session presses move to the new window
+
+- **Added** In the new window (`prw window`), **Open terminal** shows a session's screen in the Sessions pane, for watching only.
+  It stands on a started ticket's card, on a ticket's row while your own session runs, and on a review that runs.
+- **Added** A row in the Sessions pane has **Stop**, **End session**, **Export** and **End it** where they apply.
+  **Stop** and **End it** ask first.
+- **Changed** `GET /api/sessions` gives each row its `presses`. A started ticket's `term` and a running review's `session`
+  name the session as `{id, name}`, and a ticket row's **Open terminal** menu item carries `session`.
+
 ### Sessions move to the new window
 
 - **Added** The new window (`prw window`) has a Sessions pane. Press **Sessions** in its status bar to open it.

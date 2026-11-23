@@ -40,6 +40,7 @@
           },
           "card": {
             "stop": true,
+            "term": { "id": "build-API-191", "name": "API-191: PR Watch's session on it" },
             "criteria": [
               {
                 "text": "A event with ce_type `a-b.v1` adds it",
@@ -124,7 +125,12 @@
                   { "name": "PR", "state": "" }
                 ]
               },
-              "card": { "stop": true, "criteria": [], "empty": "Its plan lists no criterion yet." },
+              "card": {
+                "stop": true,
+                "term": { "id": "build-API-182", "name": "API-182: PR Watch's session on it" },
+                "criteria": [],
+                "empty": "Its plan lists no criterion yet."
+              },
               "stop": true,
               "stopAsk": {
                 "title": "Stop the session on API-182?",

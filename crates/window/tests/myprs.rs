@@ -52,6 +52,8 @@ struct FakePrw {
     checks: Arc<AtomicUsize>,
     reads: Arc<AtomicUsize>,
     actions: RecordedActions,
+    /// The ids of the sessions whose screens were asked for. A screen is answered at once, and it has ended.
+    screens: Arc<Mutex<Vec<String>>>,
     replies: Arc<Mutex<VecDeque<Result<MyPrs, String>>>>,
     fallback: Arc<Mutex<Result<MyPrs, String>>>,
 }
@@ -76,6 +78,7 @@ impl FakePrw {
             checks: checks.clone(),
             reads: reads.clone(),
             actions: actions.clone(),
+            screens: Arc::default(),
             replies: Arc::new(Mutex::new(replies.into())),
             fallback: Arc::new(Mutex::new(fallback)),
         };
@@ -145,9 +148,12 @@ impl Prw for FakePrw {
 
     fn session_screen(
         &self,
-        _id: String,
+        id: String,
     ) -> std::sync::mpsc::Receiver<Result<prw_window::sessions::Screen, String>> {
-        std::sync::mpsc::channel().1
+        self.screens.lock().unwrap().push(id);
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(prw_window::sessions::Screen::default()));
+        receive
     }
 
     fn activity(
@@ -226,7 +232,9 @@ impl Prw for FakePrw {
                         Self::prw_moves_on(card, word);
                     }
                 }
-                CardAction::Start { .. } | CardAction::Ticket { .. } => {}
+                CardAction::Start { .. }
+                | CardAction::Session { .. }
+                | CardAction::Ticket { .. } => {}
                 CardAction::Fold { key, part, open } => {
                     let card = world.band.cards.iter_mut().find(|c| c.key == *key);
                     if let Some(shown) = card.and_then(|card| card.open_mut(part)) {
@@ -2355,6 +2363,53 @@ fn a_running_review_draws_nine_rows_and_pause_beside_stop() {
     harness.get_by_role_and_label(egui::Role::Link, "Resume");
     harness.get_by_role_and_label(egui::Role::Link, "Stop");
     harness.get_by_label("reading 4 files · paused");
+}
+
+#[test]
+fn a_running_review_opens_its_session() {
+    let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(running_world()));
+    let screens = prw.screens.clone();
+    let mut harness = harness("running-terminal.json", prw);
+    harness.get_by_label("Cache the ledger totals").click();
+    harness.run_steps(3);
+    assert!(
+        screens.lock().unwrap().is_empty(),
+        "nothing is read before the press"
+    );
+
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Open terminal")
+        .click();
+    harness.run_steps(12);
+    assert_eq!(
+        *screens.lock().unwrap(),
+        ["review-api-230"],
+        "its screen is read once, by the session's id"
+    );
+    let shown = harness.state().state.sessions.screen.as_ref();
+    assert_eq!(
+        shown.map(|view| (view.id.as_str(), view.name.as_str())),
+        Some(("review-api-230", "api #230: its review session"))
+    );
+    harness.get_by_label("Refresh Sessions");
+    assert!(
+        sent(&actions).is_empty(),
+        "Open terminal presses nothing of prw's"
+    );
+}
+
+#[test]
+fn a_running_review_with_no_session_yet_has_no_open_terminal() {
+    let mut world = running_world();
+    world.band.cards[0].review.as_mut().unwrap().session = None;
+    let (prw, _, _, _) = FakePrw::recording(vec![], Ok(world));
+    let mut harness = harness("running-no-terminal.json", prw);
+    harness.get_by_label("Cache the ledger totals").click();
+    harness.run_steps(3);
+    harness.get_by_role_and_label(egui::Role::Link, "Pause");
+    assert!(harness
+        .query_by_role_and_label(egui::Role::Link, "Open terminal")
+        .is_none());
 }
 
 #[test]

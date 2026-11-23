@@ -92,15 +92,18 @@ fn term_of_card(ended: bool) -> Value {
 }
 
 #[test]
-fn a_card_offers_the_window_while_a_session_runs_and_not_after() {
-    assert_eq!(term_of_card(false)["term"], true);
-    assert_eq!(term_of_card(true)["term"], false);
+fn a_started_card_names_its_running_session() {
+    assert_eq!(
+        term_of_card(false)["term"],
+        json!({"id": "PRJ-1-build", "name": "PRJ-1: PR Watch's session on it"})
+    );
+    assert_eq!(term_of_card(true)["term"], Value::Null);
 }
 
 #[test]
 fn a_build_with_no_live_session_offers_stop() {
     let card = term_of_card(true);
-    assert_eq!(card["term"], false);
+    assert_eq!(card["term"], Value::Null);
     assert_eq!(card["stop"], true, "the step can stop, a session or none");
 }
 

@@ -27,6 +27,7 @@ pub mod logspane;
 pub mod look;
 pub mod myprs;
 pub mod offer;
+pub mod openterminal;
 pub mod pager;
 pub mod pane;
 pub mod prw;

@@ -13,6 +13,7 @@ use prw_ui::theme;
 use prw_window::app::App;
 use prw_window::prw::{CardAction, TicketPress};
 use prw_window::rowactions::{Does, RowAction, RowActions, Weight};
+use prw_window::sessions::Watch;
 use prw_window::tickets::{TicketRow, Tickets};
 
 /// Every row of the world and each subtask under it.
@@ -131,9 +132,10 @@ fn the_web_weights_hold() {
         weights("API-209"),
         named(&[("Start in my session", Weight::Word)])
     );
-    assert!(
-        weights("API-210").is_empty(),
-        "Open terminal waits for the Sessions pane"
+    assert_eq!(
+        weights("API-210"),
+        named(&[("Open terminal", Weight::Word)]),
+        "your session runs: its screen is one word away"
     );
     assert_eq!(weights("API-208"), named(&[("Resume", Weight::Main)]));
     assert_eq!(
@@ -162,6 +164,13 @@ fn each_button_does_what_its_words_say() {
     assert_eq!(
         does("API-205", "Write the note"),
         Does::Open("https://jira.example/browse/API-205".into())
+    );
+    assert_eq!(
+        does("API-210", "Open terminal"),
+        Does::Watch(Watch {
+            id: "mine-API-210".into(),
+            name: "API-210: your session on it".into()
+        })
     );
     assert_eq!(
         does("API-205", "It needs none"),
@@ -454,4 +463,71 @@ fn the_fully_automatic_switch_keeps_what_prw_kept() {
     harness.run_steps(6);
     assert_eq!(handles.actions.lock().unwrap().len(), 1);
     assert!(full_of(&harness), "the kept list says on");
+}
+
+/// The ids of the screens the window asked `prw` for.
+fn screens(handles: &Handles) -> Vec<String> {
+    handles.screens.lock().unwrap().clone()
+}
+
+#[test]
+fn open_terminal_shows_its_session_once() {
+    let (mut harness, _, handles) =
+        window_answering("open-terminal.json", vec![Ok(started_world())]);
+    harness.get_by_label("Void the market state").click();
+    harness.run_steps(3);
+    assert!(
+        screens(&handles).is_empty(),
+        "nothing is read before the press"
+    );
+    assert!(
+        harness.query_by_label("Refresh Sessions").is_none(),
+        "the Sessions pane is behind the others"
+    );
+
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Open terminal")
+        .click();
+    harness.run_steps(12);
+    assert_eq!(
+        screens(&handles),
+        ["build-API-191"],
+        "its screen is read once, by the session's id"
+    );
+    let shown = harness.state().state.sessions.screen.as_ref();
+    assert_eq!(
+        shown.map(|view| view.name.as_str()),
+        Some("API-191: PR Watch's session on it")
+    );
+    harness.get_by_label("Refresh Sessions");
+    assert!(
+        handles.actions.lock().unwrap().is_empty(),
+        "Open terminal presses nothing of prw's"
+    );
+}
+
+#[test]
+fn a_ticket_with_no_session_has_no_open_terminal_on_its_card() {
+    let mut tickets = started_world();
+    tickets.groups[0].rows[0].card.as_mut().unwrap().term = None;
+    let (mut harness, _, _) = window_on("open-terminal-none.json", tickets);
+    harness.get_by_label("Void the market state").click();
+    harness.run_steps(3);
+    harness.get_by_role_and_label(egui::Role::Link, "Stop");
+    assert!(harness
+        .query_by_role_and_label(egui::Role::Link, "Open terminal")
+        .is_none());
+}
+
+#[test]
+fn the_rows_open_terminal_shows_your_session() {
+    let (mut harness, _, handles) = window_on("open-terminal-row.json", only(&["API-210"]));
+    link(&harness, "Open terminal").click();
+    harness.run_steps(12);
+    assert_eq!(
+        screens(&handles),
+        ["mine-API-210"],
+        "your session's screen, once"
+    );
+    harness.get_by_label("Refresh Sessions");
 }

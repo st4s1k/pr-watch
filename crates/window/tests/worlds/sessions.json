@@ -1,34 +1,129 @@
 {
   "rows": [
     {
-      "id": "review-api-212", "name": "api #212 · review", "facts": "running · started 14:41",
-      "detail": "Reading the diff · Bash", "tone": "blue", "state": "running", "own": "",
-      "startedAt": "2026-11-23T14:41:00Z", "endedAt": null,
-      "watchlog": ["Find: 4 of 6 files read"]
+      "id": "review-api-212",
+      "name": "api #212 · review",
+      "facts": "running · started 14:41",
+      "detail": "Reading the diff · Bash",
+      "tone": "blue",
+      "state": "running",
+      "own": "",
+      "startedAt": "2026-11-23T14:41:00Z",
+      "endedAt": null,
+      "watchlog": [
+        "Find: 4 of 6 files read"
+      ],
+      "repo": "api",
+      "pr": 212,
+      "presses": [
+        {
+          "do": "review-stop",
+          "words": "Stop",
+          "tip": "Ends its pass now: asks first",
+          "ask": {
+            "title": "Stop the review of api #212?",
+            "sub": "Its session closes, its claim and its lock come off. It is not tried again by itself: its next event, or Review now on its card, starts a new pass."
+          }
+        },
+        {
+          "do": "export",
+          "words": "Export",
+          "tip": "Save this session's whole history as one Markdown file, shown in Finder"
+        }
+      ]
     },
     {
-      "id": "review-web-77", "name": "web #77 · private review",
+      "id": "review-web-77",
+      "name": "web #77 · private review",
       "facts": "idle, open for questions until 18:27 · started 12:10",
-      "detail": "", "tone": "green", "state": "open", "own": "",
-      "startedAt": "2026-11-23T12:10:00Z", "endedAt": null, "watchlog": []
+      "detail": "",
+      "tone": "green",
+      "state": "open",
+      "own": "",
+      "startedAt": "2026-11-23T12:10:00Z",
+      "endedAt": null,
+      "watchlog": [],
+      "repo": "web",
+      "pr": 77,
+      "presses": [
+        {
+          "do": "review-close",
+          "words": "End session",
+          "tip": "The review is done; this ends its session early. Nothing changes on GitHub."
+        },
+        {
+          "do": "export",
+          "words": "Export",
+          "tip": "Save this session's whole history as one Markdown file, shown in Finder"
+        }
+      ]
     },
     {
-      "id": "review-api-12", "name": "api #12 · review",
+      "id": "review-api-12",
+      "name": "api #12 · review",
       "facts": "rogue: no session of PR Watch owns it · tmux review-api-12 · running · since 14:30",
-      "detail": "", "tone": "red", "state": "running", "own": "",
-      "startedAt": "2026-11-23T14:30:00Z", "endedAt": null, "watchlog": []
+      "detail": "",
+      "tone": "red",
+      "state": "running",
+      "own": "",
+      "startedAt": "2026-11-23T14:30:00Z",
+      "endedAt": null,
+      "watchlog": [],
+      "repo": "api",
+      "pr": 12,
+      "presses": [
+        {
+          "do": "end-rogue",
+          "words": "End it",
+          "tip": "Closes its window, or stops its process, now",
+          "ask": {
+            "title": "End api #12 · review?",
+            "sub": "Its window closes, or its process stops, now. Nothing of it is kept. This cannot be undone."
+          }
+        }
+      ]
     },
     {
-      "id": "claude-4321", "name": "my chat · /work/api · process 4321", "facts": "since 14:20",
-      "detail": "my chat · /work/api", "tone": "grey", "state": "open", "own": "my chat · /work/api",
-      "startedAt": "2026-11-23T14:20:00Z", "endedAt": null, "watchlog": []
+      "id": "claude-4321",
+      "name": "my chat · /work/api · process 4321",
+      "facts": "since 14:20",
+      "detail": "my chat · /work/api",
+      "tone": "grey",
+      "state": "open",
+      "own": "my chat · /work/api",
+      "startedAt": "2026-11-23T14:20:00Z",
+      "endedAt": null,
+      "watchlog": [],
+      "repo": null,
+      "pr": null,
+      "presses": []
     },
     {
-      "id": "review-api-209", "name": "api #209 · review", "facts": "ended 14:02 · started 13:30",
-      "detail": "", "tone": "grey", "state": "ended", "own": "",
-      "startedAt": "2026-11-23T13:30:00Z", "endedAt": "2026-11-23T14:02:00Z", "watchlog": []
+      "id": "review-api-209",
+      "name": "api #209 · review",
+      "facts": "ended 14:02 · started 13:30",
+      "detail": "",
+      "tone": "grey",
+      "state": "ended",
+      "own": "",
+      "startedAt": "2026-11-23T13:30:00Z",
+      "endedAt": "2026-11-23T14:02:00Z",
+      "watchlog": [],
+      "repo": "api",
+      "pr": 209,
+      "presses": [
+        {
+          "do": "export",
+          "words": "Export",
+          "tip": "Save this session's whole history as one Markdown file, shown in Finder"
+        }
+      ]
     }
   ],
-  "page": 1, "pages": 2, "total": 7, "live": 3, "rogue": 1,
+  "page": 1,
+  "pages": 2,
+  "total": 7,
+  "live": 3,
+  "rogue": 1,
   "path": "/home/user/.pr-watch/pr-watch.db"
 }

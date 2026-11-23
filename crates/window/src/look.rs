@@ -144,6 +144,7 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
                     asking: &mut self.state.asking,
                     starting: &mut self.state.starting,
                     pressed: &mut self.card_action,
+                    watch: &mut self.state.watch,
                 })
                 .ui(ui)
                 {

@@ -189,3 +189,77 @@ fn a_rogue_host_is_red_and_says_why_and_yours_is_grey_with_its_process() {
         ("my chat · /work/api · process 4321", "since 14:20", "grey")
     );
 }
+
+/// What each press of a worded row says: its button word, its words, whether it asks first.
+fn presses(row: &Value) -> Vec<(&str, &str, bool)> {
+    row["presses"]
+        .as_array()
+        .expect("worded rows carry presses")
+        .iter()
+        .map(|press| {
+            (
+                press["do"].as_str().unwrap_or("missing"),
+                press["words"].as_str().unwrap_or("missing"),
+                press["ask"].is_object(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_row_carries_the_presses_its_can_gives() {
+    let review = record("review-api-212", Kind::Review, "", "api#212", "");
+    // a review that runs: Stop, which asks first, and Export
+    let running = worded(Page::of_record(&review, true, &settings()));
+    assert_eq!(
+        presses(&running),
+        [("review-stop", "Stop", true), ("export", "Export", false)]
+    );
+    let stop = &running["presses"][0];
+    assert_eq!(stop["ask"]["title"], "Stop the review of api #212?");
+    assert_eq!(stop["ask"]["sub"], ButtonWord::REVIEW_STOP_THEIRS);
+    // one that is done and open: End session, which does not ask
+    let mut done = Page::of_record(&review, true, &settings());
+    done["state"] = json!("open");
+    done["can"]["end"] = json!("review-close");
+    let done = worded(done);
+    assert_eq!(
+        presses(&done),
+        [
+            ("review-close", "End session", false),
+            ("export", "Export", false)
+        ]
+    );
+    assert!(done["presses"][0]["tip"]
+        .as_str()
+        .is_some_and(|tip| tip.ends_with("Nothing changes on GitHub.")));
+    // an ended one can only be exported
+    let ended = worded(Page::of_record(&review, false, &settings()));
+    assert_eq!(presses(&ended), [("export", "Export", false)]);
+}
+
+#[test]
+fn a_rogue_host_asks_before_it_ends_and_a_session_of_yours_has_no_press() {
+    let host = json!({"id": "review-api-12", "job": "review", "pr": "api#12", "ticket": null,
+        "since": "2026-11-23T14:30:00Z"});
+    let rogue = worded(Page::of_rogue(&host));
+    assert_eq!(presses(&rogue), [("end-rogue", "End it", true)]);
+    assert_eq!(rogue["presses"][0]["ask"]["title"], "End api #12 · review?");
+    let mine = Listed {
+        pid: 4321,
+        session: "s-1".into(),
+        name: "my chat".into(),
+        folder: "/work/api".into(),
+        busy: false,
+        waiting: false,
+        socket: String::new(),
+        started: at("2026-11-23T14:20:00Z"),
+        updated: 0,
+    };
+    assert_eq!(presses(&worded(Page::of_yours(&mine))), []);
+    let chat = record("chat-1", Kind::Chat, "", "", "");
+    assert_eq!(
+        presses(&worded(Page::of_record(&chat, true, &settings()))),
+        []
+    );
+}

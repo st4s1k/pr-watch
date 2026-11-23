@@ -1,6 +1,6 @@
 // What the Activity, Logs and Sessions test files share: a `prw` that answers each read of Activity, of each log, of the
 // sessions and of a session's screen with the next answer it was given (the last one again when they run out) and keeps what
-// it was asked, the clock fixed so that days and ages read the same on every run, and the window built over it.
+// it was asked and pressed, the clock fixed so that days and ages read the same on every run, and the window built over it.
 #![allow(dead_code)]
 use eframe::egui;
 use egui_kittest::Harness;
@@ -19,7 +19,7 @@ use prw_window::welcome::Welcome;
 use prw_window::window::Window;
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
 pub const ACTIVITY_WORLD: &str = include_str!("../worlds/activity.json");
@@ -71,6 +71,10 @@ pub struct Seen {
     pub sessions: Vec<usize>,
     /// The ids of the sessions whose screens were asked for, in order.
     pub screens: Vec<String>,
+    /// The presses sent to `prw`, in order.
+    pub presses: Vec<CardAction>,
+    /// The way to answer each press that was held, in the order they came.
+    pub held: Vec<Sender<Answer<String>>>,
 }
 
 /// The answers one kind of read is given: each read gets the next, the last again when they run out.
@@ -102,6 +106,8 @@ pub struct Watching {
     sessions: Mutex<Queue<SessionsAnswer>>,
     screens: Mutex<Queue<Screen>>,
     open_errors: usize,
+    /// Whether a press waits for its answer (`Seen::held`) instead of being answered at once.
+    holding: bool,
     pub seen: Arc<Mutex<Seen>>,
 }
 
@@ -116,6 +122,7 @@ impl Watching {
             sessions: Mutex::new(Queue::new(vec![], Ok(sessions_world()))),
             screens: Mutex::new(Queue::new(vec![], Ok(screen_world()))),
             open_errors: 2,
+            holding: false,
             seen: seen.clone(),
         };
         (fake, seen)
@@ -150,6 +157,12 @@ impl Watching {
     /// The answers of a session's screen, one for each read.
     pub fn screen_answers(self, answers: Vec<Answer<Screen>>) -> Self {
         *self.screens.lock().unwrap() = Queue::new(answers, Ok(screen_world()));
+        self
+    }
+
+    /// A press gets no answer until the test sends one through `Seen::held`.
+    pub fn holding_presses(mut self) -> Self {
+        self.holding = true;
         self
     }
 
@@ -221,8 +234,15 @@ impl Prw for Watching {
         mpsc::channel().1
     }
 
-    fn card_action(&self, _action: CardAction) -> Receiver<Answer<String>> {
-        mpsc::channel().1
+    fn card_action(&self, action: CardAction) -> Receiver<Answer<String>> {
+        let mut seen = self.seen.lock().unwrap();
+        seen.presses.push(action);
+        if self.holding {
+            let (send, receive) = mpsc::channel();
+            seen.held.push(send);
+            return receive;
+        }
+        Self::answered(Ok("Done".into()))
     }
 
     fn seen_repos(&self) -> Receiver<Answer<Vec<SeenRepo>>> {

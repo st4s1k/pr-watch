@@ -258,6 +258,33 @@ impl Prw for FakePrw {
     ) -> mpsc::Receiver<Result<String, String>> {
         mpsc::channel().1
     }
+
+    fn errors(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::errors::ErrorsAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn acknowledge_errors(
+        &self,
+        _which: prw_window::errors::Acknowledge,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn health(
+        &self,
+        _fresh: bool,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::health::Health, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn reveal(
+        &self,
+        _reveal: prw_window::errors::Reveal,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
 }
 
 fn harness(name: &str, prw: impl Prw + 'static) -> Harness<'static, App> {
@@ -500,6 +527,33 @@ impl Prw for PendingPrw {
         _token: String,
     ) -> mpsc::Receiver<Result<String, String>> {
         mpsc::channel().1
+    }
+
+    fn errors(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::errors::ErrorsAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn acknowledge_errors(
+        &self,
+        _which: prw_window::errors::Acknowledge,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn health(
+        &self,
+        _fresh: bool,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::health::Health, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn reveal(
+        &self,
+        _reveal: prw_window::errors::Reveal,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
     }
 }
 
@@ -1197,6 +1251,33 @@ impl Prw for SilentPrw {
     ) -> mpsc::Receiver<Result<String, String>> {
         mpsc::channel().1
     }
+
+    fn errors(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::errors::ErrorsAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn acknowledge_errors(
+        &self,
+        _which: prw_window::errors::Acknowledge,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn health(
+        &self,
+        _fresh: bool,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::health::Health, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn reveal(
+        &self,
+        _reveal: prw_window::errors::Reveal,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
 }
 
 #[test]
@@ -1429,6 +1510,33 @@ impl Prw for FailingActionPrw {
         _token: String,
     ) -> mpsc::Receiver<Result<String, String>> {
         mpsc::channel().1
+    }
+
+    fn errors(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::errors::ErrorsAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn acknowledge_errors(
+        &self,
+        _which: prw_window::errors::Acknowledge,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn health(
+        &self,
+        _fresh: bool,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::health::Health, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn reveal(
+        &self,
+        _reveal: prw_window::errors::Reveal,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
     }
 }
 

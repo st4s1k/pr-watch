@@ -2,6 +2,8 @@
 // JSON from `prw serve` or presses a button of the page (Check now, card switches, the presses a row offers, a fold).
 use crate::accounts::{Access, Accounts};
 use crate::addrepo::SeenRepo;
+use crate::errors::{Acknowledge, ErrorsAnswer, Reveal};
+use crate::health::Health;
 use crate::myprs::MyPrs;
 use crate::tickets::{Tickets, TicketsRead};
 use crate::welcome::Welcome;
@@ -142,4 +144,19 @@ pub trait Prw {
     /// Reads your tickets from `prw serve`: the kept list, or Jira first (`read` says which), as the groups `prw` works
     /// out (none while Jira is signed out), or why the read failed.
     fn tickets(&self, read: TicketsRead) -> Receiver<Result<Tickets, String>>;
+
+    /// Reads `GET /api/errors` from `prw serve`: every error `prw` kept, newest first, with the count the badges show, or
+    /// why the read failed.
+    fn errors(&self) -> Receiver<Result<ErrorsAnswer, String>>;
+
+    /// Posts `POST /api/errors/acknowledge`: acknowledges every open error, or these. The receiver gets `prw`'s words, or
+    /// why it refused.
+    fn acknowledge_errors(&self, which: Acknowledge) -> Receiver<Result<String, String>>;
+
+    /// Reads `GET /api/health` from `prw serve`: PR Watch's own checks. `fresh` runs them again and asks `gh` again, as
+    /// Check again does; otherwise the last result comes back. An answer without its checks is a failed read.
+    fn health(&self, fresh: bool) -> Receiver<Result<Health, String>>;
+
+    /// Posts `POST /api/action` with the word of the Logs folder or the Support bundle: `prw` shows it in Finder.
+    fn reveal(&self, reveal: Reveal) -> Receiver<Result<String, String>>;
 }

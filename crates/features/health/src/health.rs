@@ -6,6 +6,7 @@ use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
 use serde_json::{json, Value};
 
+use crate::changed::Changed;
 use crate::flow::Flow;
 use crate::github::Remote;
 use crate::lines::Line;
@@ -101,7 +102,7 @@ impl Health {
 
     pub fn json(&self) -> Value {
         json!({
-            "ok": true, "green": self.green(), "at": clock::stamp(self.at),
+            "ok": true, "green": self.green(), "at": clock::stamp(self.at), "when": clock::when(self.at, clock::now()),
             "checks": self.checks(),
             "problems": self.problems.iter().map(|p| json!({"id": p.id, "text": p.text, "rule": p.rule(), "owner": p.owner(), "since": p.since.map(clock::stamp), "detail": p.detail, "line": p.line()})).collect::<Vec<_>>(),
         })
@@ -203,21 +204,24 @@ impl Health {
     }
 
     /// The page's answer: the last result at once (it carries its time in `at`); a new run only when `fresh` or when
-    /// there is none yet.
+    /// there is none yet. A new run that has a result before it says what moved, as `changed` (`Changed::between`); the
+    /// kept result does not carry it, so only the press that ran the check is told.
     pub fn answer(
         state_dir: &StateDir,
         registry: &Registry,
         update_warning: UpdateWarning,
         fresh: bool,
     ) -> Value {
-        if !fresh {
-            if let Some(last) = LAST.lock().ok().and_then(|last| last.clone()) {
-                return last;
-            }
+        let before = LAST.lock().ok().and_then(|last| last.clone());
+        if let (false, Some(last)) = (fresh, &before) {
+            return last.clone();
         }
-        let found = Self::check(state_dir, registry, update_warning).json();
+        let mut found = Self::check(state_dir, registry, update_warning).json();
         if let Ok(mut last) = LAST.lock() {
             *last = Some(found.clone());
+        }
+        if let Some(before) = before {
+            found["changed"] = Changed::between(&before, &found).into();
         }
         found
     }

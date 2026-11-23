@@ -9,6 +9,8 @@ use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Reply};
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
+use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal};
+use prw_window::health::Health;
 use prw_window::icon::AppIcon;
 use prw_window::myprs::MyPrs;
 use prw_window::prw::{CardAction, Prw, TicketPress};
@@ -322,6 +324,46 @@ impl Prw for Served {
                 Err(failure) => Err(failure.line),
             }
         })
+    }
+
+    /// Reads `GET /api/errors` from the running `prw serve` on its own thread: every error `prw` kept, or why not.
+    fn errors(&self) -> Receiver<Result<ErrorsAnswer, String>> {
+        self.on_thread(
+            |state_dir| match prw_serve::Serve::of(state_dir).get("/api/errors") {
+                Ok((200, body)) => ErrorsAnswer::parse(&body)
+                    .map_err(|err| format!("could not read the errors answer: {err}")),
+                Ok((status, body)) => Err(Self::why(status, &body)),
+                Err(failure) => Err(failure.line),
+            },
+        )
+    }
+
+    /// Posts `POST /api/errors/acknowledge`: every open error (`{"all": true}`) or these (`{"ids": [...]}`).
+    fn acknowledge_errors(&self, which: Acknowledge) -> Receiver<Result<String, String>> {
+        self.post("/api/errors/acknowledge", which.body())
+    }
+
+    /// Reads `GET /api/health` from the running `prw serve` on its own thread: the last result, or with `fresh` a new run
+    /// (`?fresh=1`) that asks `gh` again. An answer without its checks is a failed read.
+    fn health(&self, fresh: bool) -> Receiver<Result<Health, String>> {
+        let path = if fresh {
+            "/api/health?fresh=1"
+        } else {
+            "/api/health"
+        };
+        self.on_thread(
+            move |state_dir| match prw_serve::Serve::of(state_dir).get(path) {
+                Ok((200, body)) => Health::parse(&body)
+                    .map_err(|err| format!("could not read the Health answer: {err}")),
+                Ok((status, body)) => Err(Self::why(status, &body)),
+                Err(failure) => Err(failure.line),
+            },
+        )
+    }
+
+    /// Posts `POST /api/action` with the word of the Logs folder or the Support bundle.
+    fn reveal(&self, reveal: Reveal) -> Receiver<Result<String, String>> {
+        self.post("/api/action", json!({"action": reveal.word()}))
     }
 }
 

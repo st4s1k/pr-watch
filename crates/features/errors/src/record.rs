@@ -302,10 +302,34 @@ impl Record {
         }
         lines.join("\n")
     }
-    /// One record as the page reads it (camelCase, stamps as text).
+    /// How often and when, as a row says it: "once · 14:41", or "3 times · first Fri 08:30 · last 14:41", then when it
+    /// works again and when it was acknowledged: every time as `now` sees it.
+    pub fn times(&self, now: i64) -> String {
+        let record = self;
+        let mut line = if record.count == 1 {
+            format!("once · {}", clock::when(record.last_seen, now))
+        } else {
+            format!(
+                "{} times · first {} · last {}",
+                record.count,
+                clock::when(record.first_seen, now),
+                clock::when(record.last_seen, now)
+            )
+        };
+        if let Some(back) = record.recovered_at {
+            line.push_str(&format!(" · works again since {}", clock::when(back, now)));
+        }
+        if let Some(at) = record.acknowledged_at {
+            line.push_str(&format!(" · acknowledged {}", clock::when(at, now)));
+        }
+        line
+    }
+    /// One record as the page reads it (camelCase, stamps as text), with whether it is resolved and its times line, so
+    /// the new window draws them and works out neither.
     pub fn json(&self) -> Value {
         let record = self;
         json!({
+            "resolved": record.resolved(), "times": record.times(clock::now()),
             "id": record.id, "source": record.source, "severity": record.severity, "message": record.message,
             "detail": record.detail, "fixHint": record.fix_hint, "link": record.link, "repo": record.repo,
             "pr": record.pr, "reporter": record.reporter, "count": record.count,
@@ -337,3 +361,7 @@ impl Record {
 fn stamp(at: Option<i64>) -> Value {
     at.map_or(Value::Null, |at| json!(clock::stamp(at)))
 }
+
+#[cfg(test)]
+#[path = "tests/record.rs"]
+mod tests;

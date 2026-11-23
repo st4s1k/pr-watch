@@ -4,6 +4,7 @@
 use crate::addrepo::AddRepo;
 use crate::ask::Ask;
 use crate::bars::Bars;
+use crate::errors::ErrorsAsk;
 use crate::keys::{Act, DoubleShift, Keys};
 use crate::layout::Layout;
 use crate::list::ListAction;
@@ -77,6 +78,7 @@ impl App {
         self.poll_actions();
         self.poll_read(ui.ctx());
         self.poll_tickets(now);
+        self.poll_errors(now);
         match self.state.welcome.poll() {
             Shown::Open => self.focus_pane(Pane::Welcome),
             Shown::Close => self.close_pane(Pane::Welcome),
@@ -189,7 +191,7 @@ impl App {
     }
 
     /// Starts a read of `/api/my-prs`, and reads `/api/welcome` with it while the Welcome tab shows or no answer of it
-    /// has come yet.
+    /// has come yet, and `/api/errors` (and Health while the Errors tab shows) as the badges count them.
     fn ask_my_prs(&mut self) {
         self.reading = Some(self.prw.my_prs());
         if self.tree.tiles.find_pane(&Pane::Welcome).is_some()
@@ -197,6 +199,8 @@ impl App {
         {
             self.state.welcome.read(&*self.prw);
         }
+        let shown = self.tree.tiles.find_pane(&Pane::Errors).is_some();
+        self.state.errors.read_round(&*self.prw, shown);
     }
 
     /// Reads `/api/my-prs`, or queues one fresh read for as soon as an overlapping earlier read returns.
@@ -265,6 +269,25 @@ impl App {
         }
     }
 
+    /// Takes the answers of the Errors reads and presses, says a press's words in the status bar, and reads the errors and
+    /// Health once as the tab opens.
+    fn poll_errors(&mut self, now: f64) {
+        let shown = self.tree.tiles.find_pane(&Pane::Errors).is_some();
+        self.state.errors.opened(&*self.prw, shown);
+        if let Some(words) = self.state.errors.poll(&*self.prw, now) {
+            self.said = words;
+        }
+    }
+
+    /// Does what the Errors tab asked: its presses go to `prw`, a copy says so in the status bar.
+    fn errors_ask(&mut self, ask: Option<ErrorsAsk>) {
+        match ask {
+            Some(ErrorsAsk::Copied) => self.said = "Copied the details".into(),
+            Some(ask) => self.state.errors.ask(&*self.prw, ask),
+            None => {}
+        }
+    }
+
     /// Schedules the next frame while a check or read is in flight, or when the next 10 s refresh is due.
     fn schedule_repaint(&self, ctx: &Context) {
         if self.checking.is_some()
@@ -273,6 +296,7 @@ impl App {
             || self.state.settings.has_pending()
             || self.state.welcome.is_reading()
             || self.state.tickets.is_reading()
+            || self.state.errors.is_reading()
             || self.state.search.as_ref().is_some_and(Search::is_reading)
         {
             ctx.request_repaint_after(POLL_EVERY);
@@ -280,6 +304,9 @@ impl App {
         }
         let now = ctx.input(|i| i.time);
         if let Some(wait) = self.state.settings.next_sign_in_wait(now) {
+            ctx.request_repaint_after(Duration::from_secs_f64(wait));
+        }
+        if let Some(wait) = self.state.errors.next_wait(now) {
             ctx.request_repaint_after(Duration::from_secs_f64(wait));
         }
         if let Some(at) = self.state.read_at {
@@ -677,6 +704,8 @@ impl App {
             settings_asks: Vec::new(),
             go: None,
             tickets_read: None,
+            errors_ask: None,
+            show: None,
         };
         self.tree.ui(&mut look, ui);
         let (action, card_action, mut settings_asks, go, tickets_read) = (
@@ -686,7 +715,12 @@ impl App {
             look.go,
             look.tickets_read,
         );
+        let (errors_ask, show) = (look.errors_ask, look.show);
         self.go(go);
+        self.errors_ask(errors_ask);
+        if let Some(pane) = show {
+            self.focus_pane(pane);
+        }
         if let Some(read) = tickets_read {
             self.state.tickets.read(&*self.prw, read);
         }

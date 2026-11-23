@@ -1,8 +1,7 @@
-// The remaining sample data for the panes that have not moved to `prw serve` yet (Activity, Errors, Recent, Logs,
-// Sessions). My PRs reads from `/api/my-prs` and My tickets from `/api/tickets`; this file goes when the rest move.
+// The remaining sample data for the panes that have not moved to `prw serve` yet (Activity, Recent, Logs, Sessions).
+// My PRs reads from `/api/my-prs`, My tickets from `/api/tickets` and Errors from `/api/errors`; this file goes when
+// the rest move.
 use prw_ui::theme::Tone;
-
-pub const ERRORS: [&str; 1] = ["13:44  web #80 held: old Stale-main guard"];
 
 #[derive(Clone, Copy)]
 pub enum Kind {

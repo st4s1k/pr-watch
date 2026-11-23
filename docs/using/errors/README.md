@@ -64,3 +64,15 @@ for a few seconds (a part changed when its colour did, or it came or went), or *
 - **Updates**: the last look for a new release; the only line that goes amber.
 
 The menu-bar panel shows the open errors too, inside it: see [The menu-bar panel](../menu-bar-panel/README.md).
+
+## In the new window
+
+**Errors** in the status bar of `prw window` opens an Errors tab beside **My PRs**. It reads `prw serve` (`/api/errors` and `/api/health`) as the tab opens, and again every 10 seconds.
+
+- The status bar and the icon bar show how many errors are open, in the colour of the worst one: red for an error or critical, amber for a warning. The sidebar's Errors view lists the open ones, and a click shows the tab.
+- **Health** stands on top, one line for each part. **Check again** runs it now and asks `gh` again. A line says what came of it, such as *"Checked 14:41 · 1 changed: Skills"*, and the part that changed since the last check stays lit for four seconds. `prw` says which parts changed. A failed check says why and keeps the lines.
+- **Severity** and **Source** filter the list. **Acknowledge all** reads **Acknowledge shown** under a filter, and never takes the rows the filter hides.
+- Each open error shows how bad it is, where it is from, how often and when, its fix and its link. **Copy details**, **Acknowledge** and **Details** are on its row.
+- Acknowledged errors, and errors that work again, fold under **Resolved (N)**.
+- **Logs folder** and **Support bundle** sit under the title, as on the page.
+- One press runs at a time. While **Acknowledge**, **Logs folder** or **Support bundle** waits for `prw`, those buttons are off.

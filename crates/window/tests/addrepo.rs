@@ -146,6 +146,33 @@ impl Prw for Fake {
     fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Result<String, String>> {
         mpsc::channel().1
     }
+
+    fn errors(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::errors::ErrorsAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn acknowledge_errors(
+        &self,
+        _which: prw_window::errors::Acknowledge,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn health(
+        &self,
+        _fresh: bool,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::health::Health, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn reveal(
+        &self,
+        _reveal: prw_window::errors::Reveal,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
 }
 
 /// The dialog over a window, with the words it gave back.
@@ -369,7 +396,9 @@ fn the_plus_on_the_repos_line_opens_add_repo() {
         .with_size(egui::vec2(300.0, 400.0))
         .with_context_setup(Window::setup)
         .build_ui_state(
-            |ui, state: &mut State| Sidebar { state }.ui(ui),
+            |ui, state: &mut State| {
+                Sidebar { state }.ui(ui);
+            },
             State::new(),
         );
     harness.run();
@@ -424,7 +453,12 @@ fn the_sidebar_lists_the_repos_prw_watches() {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(300.0, 400.0))
         .with_context_setup(Window::setup)
-        .build_ui_state(|ui, state: &mut State| Sidebar { state }.ui(ui), state);
+        .build_ui_state(
+            |ui, state: &mut State| {
+                Sidebar { state }.ui(ui);
+            },
+            state,
+        );
     harness.run();
     harness.get_by_label("All repos");
     for name in ["orders", "ledger", "web"] {
@@ -442,7 +476,9 @@ fn the_sidebar_lists_no_repo_before_the_first_read() {
         .with_size(egui::vec2(300.0, 400.0))
         .with_context_setup(Window::setup)
         .build_ui_state(
-            |ui, state: &mut State| Sidebar { state }.ui(ui),
+            |ui, state: &mut State| {
+                Sidebar { state }.ui(ui);
+            },
             State::new(),
         );
     harness.run();
@@ -542,6 +578,33 @@ impl Prw for Whole {
 
     fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Result<String, String>> {
         mpsc::channel().1
+    }
+
+    fn errors(
+        &self,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::errors::ErrorsAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn acknowledge_errors(
+        &self,
+        _which: prw_window::errors::Acknowledge,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn health(
+        &self,
+        _fresh: bool,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::health::Health, String>> {
+        std::sync::mpsc::channel().1
+    }
+
+    fn reveal(
+        &self,
+        _reveal: prw_window::errors::Reveal,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
     }
 }
 

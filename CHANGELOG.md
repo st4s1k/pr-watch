@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed a moved ticket's session keeping the old repo's name
+
+- **Fixed** After `prw repo <KEY> <repo>` or a yes to "Move to <repo>?", the ticket's session is named for the new repo,
+  for example `API-5851-accounts-plan`. `prw now`, My tickets and the sessions list say so.
+- **Fixed** The step the old name reported counts as reported by the new one, and the chats and asks that named it follow.
+  The restart runs under the new name, so `PR_WATCH_BACKGROUND` is the new one.
+- **Fixed** A move that cannot give the name stops with the reason and changes nothing.
+
 ### A "Repo / Module:" line decides the repo of a ticket
 
 - **Fixed** A ticket starts in the repo its "Repo / Module:" line names. The line counts in the ticket and in its story, and the ticket's own line wins. Before, a stray repo word in the ticket beat the story's line.

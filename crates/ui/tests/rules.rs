@@ -40,7 +40,6 @@ const KEPT: &[(&str, usize, usize, usize)] = &[
     ("dev/board-window/src/status.rs", 0, 3, 0),
     ("dev/board-window/src/testruns.rs", 0, 1, 0),
     ("dev/board-window/src/topicscard.rs", 0, 5, 0),
-    ("dev/board-window/src/uikitbutton.rs", 0, 1, 0),
     ("dev/board-window/src/usage.rs", 0, 1, 0),
     ("dev/board-window/src/weekchart.rs", 0, 1, 0),
     ("dev/board-window/src/wheel.rs", 0, 1, 0),

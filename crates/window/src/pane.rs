@@ -11,6 +11,7 @@ pub enum Pane {
     Recent,
     Logs,
     Sessions,
+    #[cfg(feature = "dev")]
     UiKit,
     Settings,
     Welcome,
@@ -23,7 +24,7 @@ pub enum Pane {
 }
 
 impl Pane {
-    pub const ALL: [Pane; 17] = [
+    pub const ALL: &'static [Pane] = &[
         Pane::Sidebar,
         Pane::List,
         Pane::Reviews,
@@ -38,6 +39,7 @@ impl Pane {
         Pane::Usage,
         Pane::Chat,
         Pane::Draft,
+        #[cfg(feature = "dev")]
         Pane::UiKit,
         Pane::Settings,
         Pane::Welcome,
@@ -45,10 +47,13 @@ impl Pane {
 
     /// Whether the pane opens as a tab of the main group, where it has room, and not as a strip of its own.
     pub fn opens_in_the_main_tabs(self) -> bool {
+        #[cfg(feature = "dev")]
+        if self == Pane::UiKit {
+            return true;
+        }
         matches!(
             self,
-            Pane::UiKit
-                | Pane::Settings
+            Pane::Settings
                 | Pane::Welcome
                 | Pane::Tickets
                 | Pane::Reviews
@@ -87,8 +92,9 @@ impl Pane {
             | Pane::Activity
             | Pane::Usage
             | Pane::Chat
-            | Pane::UiKit
             | Pane::Settings => true,
+            #[cfg(feature = "dev")]
+            Pane::UiKit => true,
         }
     }
 
@@ -102,6 +108,7 @@ impl Pane {
             Pane::Recent => "Recent",
             Pane::Logs => "Logs",
             Pane::Sessions => "Sessions",
+            #[cfg(feature = "dev")]
             Pane::UiKit => "UI kit",
             Pane::Settings => "Settings",
             Pane::Welcome => "Welcome",

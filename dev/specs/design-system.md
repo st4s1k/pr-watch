@@ -24,7 +24,7 @@ Parts
 
 - "The dashboard is built from components": one part, one folder.
 - "CSS: plain modern CSS, no Sass": how the CSS is written.
-- "A UI kit": where each part is shown in each state. It is the parts page at `/ui-kit`, opened by `prw ui-kit`.
+- "A UI kit": where each part is shown in each state. It was the parts page at `/ui-kit`; it is now the UI kit pane of the developer edition.
 - "Every close mark is one SVG X": the close mark. See `/ui-kit?only=button-close`.
 - "A tooltip sits at the end of the page": the hover text.
 

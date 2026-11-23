@@ -1316,7 +1316,8 @@ impl App {
     /// The panes that are in the tree, in the order of `Pane::ALL`
     fn shown(&self) -> Vec<Pane> {
         Pane::ALL
-            .into_iter()
+            .iter()
+            .copied()
             .filter(|pane| self.tree.tiles.find_pane(pane).is_some())
             .collect()
     }

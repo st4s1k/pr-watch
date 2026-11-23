@@ -4,11 +4,11 @@ use chrono::{Local, TimeZone};
 use serde_json::json;
 
 use super::*;
+use crate::answer::story_repos;
 use crate::board::Board;
 use crate::clock;
 use crate::fake::{Fake, CWD, STARTED, TICKETS};
 use crate::locate::Story;
-use crate::words::Words;
 
 fn list(names: &[&str]) -> Vec<String> {
     names.iter().map(ToString::to_string).collect()
@@ -40,14 +40,6 @@ fn locate(fake: &Fake, key: &str) -> (Story, Board) {
         .unwrap_or_else(|no| panic!("no board: {}", no.why));
     let board = Board::read(fake, &story, &[]);
     (story, board)
-}
-
-/// The repos of a story: its own and the ones its subtasks work in.
-fn story_repos(board: &Board) -> BTreeSet<String> {
-    let repos = board.subtasks.iter().filter_map(|s| s.repo.as_deref());
-    let mut found: BTreeSet<String> = repos.map(Words::basename).collect();
-    found.insert(board.service.clone());
-    found
 }
 
 /// The Stories view as the board reads it: the rows, and the branches with no story folder.

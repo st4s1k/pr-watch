@@ -23,7 +23,14 @@ fn every_form_parses_and_any_other_is_a_wrong_call() {
         Call::parse(&jira("jira-probe")).expect("a change probe"),
         Call::JiraProbe {
             folder: "/work".into(),
-            ask
+            ask: ask.clone()
+        }
+    );
+    assert_eq!(
+        Call::parse(&jira("board")).expect("a board"),
+        Call::Board {
+            folder: "/work".into(),
+            ask: ask.clone()
         }
     );
     for wrong in [
@@ -34,6 +41,7 @@ fn every_form_parses_and_any_other_is_a_wrong_call() {
         "jira a b c",
         "jira-probe a",
         "board a",
+        "board a b c",
         "prw",
     ] {
         assert!(

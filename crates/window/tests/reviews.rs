@@ -5,7 +5,8 @@
 // failed read keeps the rows and says why. Drawn headless by egui_kittest; nothing opens a window.
 mod common;
 
-use common::watching::{fix_clock, reviews_world, window, Seen, Watching};
+use common::watching::{cards_world, fix_clock, reviews_world, window, Seen, Watching};
+use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_ui::theme::Tone;
 use prw_ui::widgets::Mark;
@@ -14,7 +15,9 @@ use prw_window::keys::Act;
 use prw_window::myprs::Cover;
 use prw_window::pane::Pane;
 use prw_window::prw::CardAction;
-use prw_window::reviews::{Bands, Checks, Reviews, ReviewsState, RowKind, RunTone, REVIEWS_EVERY};
+use prw_window::reviews::{
+    Bands, CardTone, Checks, PillItem, Reviews, ReviewsState, RowKind, RunTone, REVIEWS_EVERY,
+};
 use std::sync::{Arc, Mutex};
 
 /// The window with the PR reviews pane shown and read, with all the room the panes beside it leave.
@@ -432,5 +435,468 @@ fn the_tab_opens_beside_my_prs_and_the_view_menu_lists_it() {
         group(Pane::Reviews),
         group(Pane::List),
         "a tab of the group My PRs is in"
+    );
+}
+
+// ---------- the opened card: its pills, its lines, Approve and a running review's steps ----------
+
+/// The window with PR reviews over the cards world, with all the room the panes beside it leave.
+fn cards_window(name: &str, prw: Watching) -> Harness<'static, App> {
+    let prw = prw.review_answers(vec![Ok(cards_world())]);
+    reviews_window(name, prw)
+}
+
+const AUTHOR_ROW: &str = "Cap the daily limit per player, #209, Checks failed · Inês fixes them";
+const RUNNING_ROW: &str = "Rework the lock around the review, #81, Reviewing";
+const HEAD: &str = "5baf4e2c0a1b2c3d4e5f60718293a4b5c6d7e8f9";
+
+fn approve_press() -> CardAction {
+    CardAction::Approve {
+        key: "api#220".into(),
+        repo: "api".into(),
+        number: 220,
+        head: HEAD.into(),
+    }
+}
+
+#[test]
+fn each_card_parses() {
+    let answer = cards_world();
+    let closed: Vec<(&str, bool)> = answer
+        .band
+        .bands
+        .iter()
+        .map(|band| (band.name.as_str(), band.closed))
+        .collect();
+    assert_eq!(
+        closed,
+        [
+            ("me", false),
+            ("ready", false),
+            ("reviewing", true),
+            ("queued", true),
+            ("author", true),
+            ("done", true)
+        ],
+        "only Your turn and Ready show their cards at once"
+    );
+
+    let author = answer.band.bands[4].rows[0].card.as_ref().unwrap();
+    assert_eq!(author.pills.len(), 7);
+    assert_eq!(
+        author.pills[0].tone,
+        CardTone::Plain,
+        "a change request is a plain pill"
+    );
+    assert_eq!(author.pills[1].url, None, "a conflict has no page");
+    assert_eq!(author.pills[2].tone, CardTone::Red);
+    assert_eq!(author.pills[3].tone, CardTone::Amber);
+    let pills = |all: bool| {
+        let line = author.pill_line(all);
+        line.iter()
+            .filter(|item| matches!(item, PillItem::Pill(_)))
+            .count()
+    };
+    assert_eq!(pills(false), 5, "the first three checks");
+    assert_eq!(pills(true), 7, "every check");
+    let more = author.more.as_ref().unwrap();
+    assert_eq!(
+        (more.words.as_str(), more.less.as_str()),
+        ("+2 more", "Show less")
+    );
+    assert_eq!(more.tone, CardTone::Red);
+    assert_eq!(more.less_tip, "Show the first 3 only");
+    let tones: Vec<CardTone> = author.line.iter().map(|said| said.tone).collect();
+    assert_eq!(
+        tones,
+        [
+            CardTone::Amber,
+            CardTone::Muted,
+            CardTone::Muted,
+            CardTone::Muted,
+            CardTone::Muted
+        ]
+    );
+    assert_eq!(author.approve.as_ref().unwrap().words, "Approve again");
+    assert!(author.gone.starts_with("Your approval of 9f8e7d6"));
+
+    let running = answer.band.bands[2].rows[0].card.as_ref().unwrap();
+    let run = running.run.as_ref().unwrap();
+    assert_eq!(run.meta.len(), 2);
+    assert_eq!(run.run.steps.len(), 9);
+    assert!(run.run.presses[1].ask.is_some(), "Stop asks first");
+    assert_eq!(run.run.session.as_ref().unwrap().id, "review-web-81");
+    assert!(running.pills[0].busy, "checks that run spin");
+
+    let ready = answer.band.bands[1].rows[0].card.as_ref().unwrap();
+    assert_eq!(ready.approve.as_ref().unwrap().head, HEAD);
+    assert!(
+        answer.band.bands[5].rows[0].card.is_none(),
+        "a Quiet row has no card"
+    );
+}
+
+#[test]
+fn more_stands_right_after_the_failing_checks() {
+    let pill = |words: &str, folded: bool| {
+        format!(r#"{{"words":"{words}","tone":"red","folded":{folded}}}"#)
+    };
+    let pills = [
+        pill("Conflicts", false),
+        pill("test", false),
+        pill("lint", false),
+        pill("build", false),
+        pill("e2e", true),
+        pill("Checks running", false),
+        pill("→ release", false),
+    ]
+    .join(",");
+    let more = r#"{"words":"+1 more","less":"Show less","tip":"e2e","lessTip":"","tone":"red"}"#;
+    let json = format!(
+        r#"{{"band":{{"bands":[{{"name":"author","title":"Author's turn","count":1,"closed":true,"rows":[{{"key":"api#1","card":{{"pills":[{pills}],"more":{more}}}}}]}}]}}}}"#
+    );
+    let card = Reviews::parse(&json).unwrap().band.bands[0].rows[0]
+        .card
+        .clone()
+        .unwrap();
+    let words = |all: bool| -> Vec<String> {
+        card.pill_line(all)
+            .into_iter()
+            .map(|item| match item {
+                PillItem::Pill(pill) => pill.words.clone(),
+                PillItem::More(more) if all => more.less.clone(),
+                PillItem::More(more) => more.words.clone(),
+            })
+            .collect()
+    };
+    assert_eq!(
+        words(false),
+        [
+            "Conflicts",
+            "test",
+            "lint",
+            "build",
+            "+1 more",
+            "Checks running",
+            "→ release"
+        ],
+        "after the last failing check and before the pills that follow them"
+    );
+    assert_eq!(
+        words(true),
+        [
+            "Conflicts",
+            "test",
+            "lint",
+            "build",
+            "e2e",
+            "Show less",
+            "Checks running",
+            "→ release"
+        ],
+        "Show less stands in the same place"
+    );
+}
+
+#[test]
+fn a_card_with_nothing_to_show_does_not_open() {
+    let bare = Reviews::parse(
+        r#"{"band":{"bands":[{"name":"author","title":"Author's turn","count":1,"closed":true,"rows":[{"key":"api#1","card":{"pills":[],"more":null,"notes":"","line":[],"session":[],"gone":"","approve":null,"run":null}}]}]}}"#,
+    )
+    .unwrap();
+    assert!(
+        !bare.band.bands[0].rows[0].opens(),
+        "an empty card has nothing to open"
+    );
+    assert!(cards_world().band.bands[4].rows[0].opens());
+    assert!(
+        !cards_world().band.bands[5].rows[0].opens(),
+        "a Quiet row has none"
+    );
+}
+
+#[test]
+fn a_lock_seen_only_on_github_opens_to_its_facts() {
+    let lock = Reviews::parse(
+        r#"{"band":{"bands":[{"name":"reviewing","title":"Reviewing now","count":1,"closed":true,"rows":[{"key":"api#1","card":{"pills":[],"more":null,"notes":"","line":[],"session":[],"gone":"","approve":null,"run":{"meta":[{"words":"26 actions","tone":"","tip":""},{"words":"by session 35fba710","tone":"","tip":""}],"steps":[],"presses":[],"session":null}}}]}]}}"#,
+    )
+    .unwrap();
+    let row = &lock.band.bands[0].rows[0];
+    assert!(row.opens(), "its actions and claim are a card to open");
+    let run = row
+        .card
+        .as_ref()
+        .and_then(|card| card.run.as_ref())
+        .unwrap();
+    assert_eq!(run.meta.len(), 2);
+    assert!(run.run.steps.is_empty(), "and there is no step to draw");
+}
+
+#[test]
+fn a_click_opens_a_closed_row_and_a_second_folds_it() {
+    let (prw, _) = Watching::new();
+    let mut harness = cards_window("reviews-open.json", prw);
+    assert!(
+        harness.query_by_label("Conflicts").is_none(),
+        "a card of Author's turn stays closed until a click"
+    );
+
+    harness.get_by_label(AUTHOR_ROW).click();
+    harness.run_steps(4);
+    harness.get_by_label("Conflicts");
+    harness.get_by_label("2 findings");
+    assert!(harness.state().state.reviews.is_open("api#209"));
+
+    harness.get_by_label(AUTHOR_ROW).click();
+    harness.run_steps(4);
+    assert!(
+        harness.query_by_label("Conflicts").is_none(),
+        "a second click folds it again"
+    );
+    assert!(!harness.state().state.reviews.is_open("api#209"));
+}
+
+#[test]
+fn your_turn_and_ready_show_their_cards_without_a_click() {
+    let (prw, _) = Watching::new();
+    let mut harness = cards_window("reviews-always.json", prw);
+    harness.get_by_label("review done · open for questions until 15:40");
+    harness.get_by_label("Opus");
+    harness.get_by_role_and_label(egui::Role::Link, "Approve");
+    assert!(
+        harness.query_by_label("Conflicts").is_none(),
+        "the closed bands show none"
+    );
+    assert!(
+        harness
+            .query_by_label_contains("waits: 2 of your 3 comments")
+            .is_none(),
+        "Queued shows none"
+    );
+
+    let mine = "Void a market once its bets settle, #212, Lena asked you for a review";
+    harness.get_by_label(mine).click();
+    harness.run_steps(3);
+    assert!(
+        !harness.state().state.reviews.is_open("api#212"),
+        "a click on a row whose card always shows opens nothing"
+    );
+    harness.get_by_label("Opus");
+}
+
+#[test]
+fn a_queued_card_says_what_it_waits_for() {
+    let (prw, _) = Watching::new();
+    let mut harness = cards_window("reviews-queued.json", prw);
+    let row = "Keep the player's limit across sessions, #216, Review queued · waits for its author";
+    harness.get_by_label(row).click();
+    harness.run_steps(4);
+    harness.get_by_label("waits: 2 of your 3 comments unanswered · starts by 15:10 at the latest");
+}
+
+#[test]
+fn the_pr_number_opens_its_page_and_not_the_card() {
+    let (prw, _) = Watching::new();
+    let mut harness = cards_window("reviews-number.json", prw);
+    harness.get_by_label("#209 ↗").click();
+    harness.run_steps(4);
+    assert!(
+        !harness.state().state.reviews.is_open("api#209"),
+        "the link is no click on the row"
+    );
+}
+
+#[test]
+fn approve_is_sent_once_with_its_head() {
+    let (prw, seen) = Watching::new();
+    let mut harness = cards_window("reviews-approve.json", prw.holding_presses());
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Approve")
+        .click();
+    harness.run_steps(4);
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Approve")
+        .click();
+    harness.run_steps(4);
+    assert_eq!(
+        presses(&seen),
+        [approve_press()],
+        "once while it is in flight, at the head `prw` named"
+    );
+}
+
+#[test]
+fn approve_again_is_the_same_press_on_its_own_pr() {
+    let (prw, seen) = Watching::new();
+    let mut harness = cards_window("reviews-approve-again.json", prw.holding_presses());
+    harness.get_by_label(AUTHOR_ROW).click();
+    harness.run_steps(4);
+    harness.get_by_label("Your approval of 9f8e7d6 was dropped by this review: its findings stand");
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Approve again")
+        .click();
+    harness.run_steps(4);
+    assert_eq!(
+        presses(&seen),
+        [CardAction::Approve {
+            key: "api#209".into(),
+            repo: "api".into(),
+            number: 209,
+            head: "9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1908".into(),
+        }]
+    );
+}
+
+#[test]
+fn a_finished_approve_reads_reviews_again() {
+    let (prw, seen) = Watching::new();
+    let mut harness = cards_window("reviews-approved.json", prw.holding_presses());
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Approve")
+        .click();
+    harness.run_steps(4);
+    let before = reads(&seen);
+    assert_eq!(before, 1, "no read yet for a press that waits");
+
+    let answer = seen.lock().unwrap().held.remove(0);
+    answer.send(Ok("Approved".into())).unwrap();
+    harness.run_steps(4);
+    assert_eq!(
+        reads(&seen),
+        before + 1,
+        "the card shows what `prw` kept now"
+    );
+}
+
+#[test]
+fn more_shows_every_check_and_show_less_folds_them() {
+    let (prw, _) = Watching::new();
+    let mut harness = cards_window("reviews-more.json", prw);
+    harness.get_by_label(AUTHOR_ROW).click();
+    harness.run_steps(4);
+    harness.get_by_label("build");
+    assert!(
+        harness.query_by_label("e2e").is_none(),
+        "only the first three"
+    );
+    assert!(harness.query_by_label("Show less").is_none());
+
+    harness.get_by_label("+2 more").click();
+    harness.run_steps(4);
+    harness.get_by_label("e2e");
+    harness.get_by_label("PR Size Labeler");
+    harness.get_by_label("Show less");
+    assert!(harness.query_by_label("+2 more").is_none());
+
+    harness.get_by_label("Show less").click();
+    harness.run_steps(4);
+    assert!(harness.query_by_label("e2e").is_none(), "folded again");
+    harness.get_by_label("+2 more");
+    assert!(
+        harness.state().state.reviews.is_open("api#209"),
+        "the card stays open"
+    );
+}
+
+#[test]
+fn a_running_card_pauses_and_stop_asks_first() {
+    let (prw, seen) = Watching::new();
+    let mut harness = cards_window("reviews-running.json", prw.holding_presses());
+    harness.get_by_label(RUNNING_ROW).click();
+    harness.run_steps(4);
+    harness.get_by_label("12 actions");
+    harness.get_by_label("reading 4 files · working");
+
+    let pause = || CardAction::Press {
+        key: "web#81".into(),
+        repo: "web".into(),
+        number: 81,
+        word: "review-pause".into(),
+    };
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Pause")
+        .click();
+    harness.run_steps(4);
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Pause")
+        .click();
+    harness.run_steps(4);
+    assert_eq!(presses(&seen), [pause()], "Pause goes out once");
+
+    let question = "Stop the review of web #81?";
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Stop")
+        .click();
+    harness.run_steps(4);
+    harness.get_by_label(question);
+    assert_eq!(presses(&seen).len(), 1, "nothing is sent before the answer");
+    harness.get_by_label("Cancel").click();
+    harness.run_steps(4);
+    assert!(harness.query_by_label(question).is_none());
+    assert_eq!(presses(&seen).len(), 1, "Cancel sends nothing");
+
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Stop")
+        .click();
+    harness.run_steps(4);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Stop")
+        .click();
+    harness.run_steps(4);
+    assert_eq!(
+        presses(&seen)[1],
+        CardAction::Press {
+            key: "web#81".into(),
+            repo: "web".into(),
+            number: 81,
+            word: "review-stop".into(),
+        },
+        "the red button sends Stop"
+    );
+}
+
+#[test]
+fn open_terminal_on_a_running_card_shows_its_screen() {
+    let (prw, seen) = Watching::new();
+    let mut harness = cards_window("reviews-terminal.json", prw);
+    harness.get_by_label(RUNNING_ROW).click();
+    harness.run_steps(4);
+    assert!(
+        seen.lock().unwrap().screens.is_empty(),
+        "nothing is read before the press"
+    );
+
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Open terminal")
+        .click();
+    harness.run_steps(4);
+    assert_eq!(
+        seen.lock().unwrap().screens,
+        ["review-web-81"],
+        "its screen is read once, by the session's id"
+    );
+    let shown = harness.state().state.sessions.screen.as_ref();
+    assert_eq!(
+        shown.map(|view| (view.id.as_str(), view.name.as_str())),
+        Some(("review-web-81", "web #81: its review session"))
+    );
+    assert!(
+        presses(&seen).is_empty(),
+        "Open terminal presses nothing of prw's"
+    );
+}
+
+#[test]
+fn a_quiet_row_has_no_card_to_open() {
+    let (prw, _) = Watching::new();
+    let mut harness = cards_window("reviews-quiet.json", prw.holding_presses());
+    harness.get_by_label("Quiet").click();
+    harness.run_steps(4);
+    let quiet = "Settle bets in one pass, #201, Approved by you";
+    harness.get_by_label(quiet).click();
+    harness.run_steps(4);
+    assert!(
+        !harness.state().state.reviews.is_open("api#201"),
+        "a Quiet row has no card to open"
     );
 }

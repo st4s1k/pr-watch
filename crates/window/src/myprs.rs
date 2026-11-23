@@ -440,6 +440,16 @@ pub struct CardReview {
     #[serde(deserialize_with = "null_default")]
     pub summary: String,
     pub criteria: Option<ReviewCriteria>,
+    /// What a running review draws.
+    #[serde(flatten)]
+    pub run: Run,
+}
+
+/// What a running review draws, as `prw` gives it on a My PRs card and on a PR reviews card: the nine steps, the presses
+/// beside them and the session that runs it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Run {
     /// The nine steps of a running review, in order.
     #[serde(deserialize_with = "null_default")]
     pub steps: Vec<RunStep>,

@@ -1,11 +1,16 @@
 // The PR reviews pane: the open PRs of others, band by band as `prw` works them out (Your turn, Ready for your approval,
 // Reviewing now, Queued, Author's turn, Quiet and Not reviewed), each PR a two-line row. A head line with the count and the
-// refresh icon, the offline cover over the list only, then each band under a heading that folds. It draws what `prw` gave
-// and returns what was pressed; the window does it.
+// refresh icon, the offline cover over the list only, then each band under a heading that folds. A click on a row opens its
+// card under it (Your turn and Ready show theirs always). It draws what `prw` gave and returns what was pressed; the window
+// does it.
+use crate::ask::Ask;
 use crate::list::List;
 use crate::panehead::PaneHead;
+use crate::prw::CardAction;
+use crate::reviewcard::ReviewCardView;
 use crate::reviewrow::ReviewRowView;
-use crate::reviews::{ReviewBand, Reviews, ReviewsState};
+use crate::reviews::{ReviewBand, ReviewRow, Reviews, ReviewsState};
+use crate::sessions::Watch;
 use eframe::egui::{text::LayoutJob, Color32, Frame, Margin, RichText, ScrollArea, TextFormat, Ui};
 use prw_core::clock;
 use prw_ui::theme;
@@ -20,6 +25,16 @@ pub enum ReviewsGo {
     CheckNow,
     /// A press on a band's heading: `prw` keeps it open or closed. `open` is the state the press gives it.
     Band { band: String, open: bool },
+    /// A click on a row of a band whose cards stay closed: opens its card, or folds it again. The window keeps it.
+    Open { key: String },
+    /// "+2 more" or "Show less" on a card: shows every failing check, or the first three. The window keeps it.
+    Checks { key: String },
+    /// A press of a card `prw` does: Approve, or Pause and Stop of a running review.
+    Card(CardAction),
+    /// A press that asks first (Stop): the question to show.
+    Ask(Ask),
+    /// Open terminal: the session whose screen the Sessions pane shows.
+    Watch(Watch),
 }
 
 /// The PR reviews pane over the window's state.
@@ -92,15 +107,17 @@ impl ReviewsPane<'_> {
         }
         let now = clock::now();
         for band in &answer.band.bands {
-            if let Some(press) = Self::band(ui, band, now) {
+            if let Some(press) = self.band(ui, band, now) {
                 *go = Some(press);
             }
         }
     }
 
-    /// One band: its heading, and under it its rows (or its empty words) while it is open.
-    fn band(ui: &mut Ui, band: &ReviewBand, now: i64) -> Option<ReviewsGo> {
+    /// One band: its heading, and under it its rows (or its empty words) while it is open. A row of a band whose cards
+    /// stay closed opens its card on a click; Your turn and Ready draw theirs under every row.
+    fn band(&self, ui: &mut Ui, band: &ReviewBand, now: i64) -> Option<ReviewsGo> {
         let t = theme::tokens(ui.ctx());
+        let mut go = None;
         let before = !band.folded;
         let mut open = before;
         let said = format!("· {}", band.said);
@@ -119,13 +136,48 @@ impl ReviewsPane<'_> {
                 Self::line(ui, &band.empty, t.muted);
             }
             for row in &band.rows {
-                ReviewRowView { row, now }.show(ui);
+                if let Some(press) = self.row(ui, band, row, now) {
+                    go = Some(press);
+                }
             }
         }
-        (open != before).then(|| ReviewsGo::Band {
+        let folded = (open != before).then(|| ReviewsGo::Band {
             band: band.name.clone(),
             open,
-        })
+        });
+        folded.or(go)
+    }
+
+    /// One row, and its card under it while it shows.
+    fn row(&self, ui: &mut Ui, band: &ReviewBand, row: &ReviewRow, now: i64) -> Option<ReviewsGo> {
+        let state = self.state;
+        let opens = row.opens();
+        let card = row.card.as_ref().filter(|_| opens);
+        let can_open = band.closed && opens;
+        let open = state.is_open(&row.key);
+        let shown = card.filter(|_| !band.closed || open);
+        let view = ReviewRowView {
+            row,
+            now,
+            caret: can_open.then_some(open),
+            joined: shown.is_some(),
+        };
+        let mut go = None;
+        if view.show(ui).clicked() && can_open {
+            go = Some(ReviewsGo::Open {
+                key: row.key.clone(),
+            });
+        }
+        if let Some(card) = shown {
+            let view = ReviewCardView {
+                row,
+                card,
+                all_checks: state.shows_all_checks(&row.key),
+                caret: can_open,
+            };
+            go = view.show(ui).or(go);
+        }
+        go
     }
 
     fn line(ui: &mut Ui, words: &str, colour: Color32) {

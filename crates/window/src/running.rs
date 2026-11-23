@@ -5,7 +5,7 @@
 // answered. They need no network: they press `prw`. Open terminal presses nothing: it asks the window to show the
 // session's screen.
 use crate::ask::Ask;
-use crate::myprs::{Card, CardReview, RunState, RunStep};
+use crate::myprs::{Card, Run, RunState, RunStep};
 use crate::openterminal::OpenTerminal;
 use crate::prw::CardAction;
 use crate::sessions::Watch;
@@ -15,16 +15,32 @@ use prw_ui::stepbar::{step_bar, Seg};
 use prw_ui::theme;
 use prw_ui::widgets;
 
-/// The Review row of a card whose review runs.
+/// The PR a running review belongs to: what a press beside its steps names.
+pub struct PrOf<'a> {
+    pub key: &'a str,
+    pub repo: &'a str,
+    pub number: u32,
+}
+
+impl<'a> PrOf<'a> {
+    pub fn of(card: &'a Card) -> Self {
+        PrOf {
+            key: &card.key,
+            repo: &card.repo,
+            number: card.number,
+        }
+    }
+}
+
+/// The steps of a review that runs, under the Review row of a My PRs card or on its own under a PR reviews card.
 pub struct Running;
 
 impl Running {
-    /// The title, the bar, the nine rows and the presses. A press sends at once unless `prw` gave it a question: that
-    /// goes into `asking` and the red button of the question sends it. Open terminal sets `watch`.
+    /// The Review row of a My PRs card: its title, then the steps (`body`).
     pub fn show(
         ui: &mut Ui,
-        card: &Card,
-        review: &CardReview,
+        on: PrOf<'_>,
+        run: &Run,
         asking: &mut Option<Ask>,
         watch: &mut Option<Watch>,
     ) -> Option<CardAction> {
@@ -37,17 +53,29 @@ impl Running {
                     .color(t.text),
             );
         });
-        if review.steps.is_empty() {
+        Self::body(ui, on, run, asking, watch)
+    }
+
+    /// The bar, the nine rows and the presses. A press sends at once unless `prw` gave it a question: that goes into
+    /// `asking` and the red button of the question sends it. Open terminal sets `watch`. Nothing while no step is known.
+    pub fn body(
+        ui: &mut Ui,
+        on: PrOf<'_>,
+        run: &Run,
+        asking: &mut Option<Ask>,
+        watch: &mut Option<Watch>,
+    ) -> Option<CardAction> {
+        if run.steps.is_empty() {
             return None;
         }
-        let segs: Vec<Seg> = review.steps.iter().map(Self::seg).collect();
+        let segs: Vec<Seg> = run.steps.iter().map(Self::seg).collect();
         step_bar(ui, "Review steps", &segs);
         ui.add_space(theme::ROW_GAP);
-        for step in &review.steps {
+        for step in &run.steps {
             Self::row(ui, step);
         }
         ui.add_space(theme::ROW_GAP);
-        Self::presses(ui, card, review, asking, watch)
+        Self::presses(ui, on, run, asking, watch)
     }
 
     fn seg(step: &RunStep) -> Seg {
@@ -96,24 +124,24 @@ impl Running {
     /// session.
     fn presses(
         ui: &mut Ui,
-        card: &Card,
-        review: &CardReview,
+        on: PrOf<'_>,
+        run: &Run,
         asking: &mut Option<Ask>,
         watch: &mut Option<Watch>,
     ) -> Option<CardAction> {
         let mut sent = None;
         ui.horizontal(|ui| {
             ui.set_min_height(theme::ROW);
-            for press in &review.presses {
+            for press in &run.presses {
                 let response = match press.ask {
                     Some(_) => widgets::stop_link(ui, &press.words),
                     None => widgets::link(ui, &press.words, false),
                 };
                 if response.on_hover_text(&press.tip).clicked() {
                     let action = CardAction::Press {
-                        key: card.key.clone(),
-                        repo: card.repo.clone(),
-                        number: card.number,
+                        key: on.key.to_string(),
+                        repo: on.repo.to_string(),
+                        number: on.number,
                         word: press.word.clone(),
                     };
                     match &press.ask {
@@ -124,7 +152,7 @@ impl Running {
                     }
                 }
             }
-            if let Some(session) = &review.session {
+            if let Some(session) = &run.session {
                 if let Some(shown) = (OpenTerminal { session }).show(ui) {
                     *watch = Some(shown);
                 }

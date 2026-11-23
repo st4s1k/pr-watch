@@ -732,3 +732,19 @@ fn a_session_with_no_screen_says_why() {
     serving.finish();
     assert_eq!(said, Err("No screen for this session.".to_string()));
 }
+
+#[test]
+fn approve_posts_its_head() {
+    let (path, body) = Served::request(CardAction::Approve {
+        key: "api#220".into(),
+        repo: "api".into(),
+        number: 220,
+        head: "5baf4e2c0a1b".into(),
+    });
+    assert_eq!(path, "/api/approve", "the page's own Approve");
+    assert_eq!(
+        body,
+        json!({"repo": "api", "pr": 220, "head": "5baf4e2c0a1b"}),
+        "the PR and the head `prw` named, which the approval is posted at"
+    );
+}

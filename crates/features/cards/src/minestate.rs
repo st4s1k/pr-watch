@@ -231,18 +231,23 @@ impl MineState {
             .then(|| format!("Paused · goes on {}", Self::goes_on(background)))
     }
 
+    /// What a Pause holds a review for, by its `background`, as the card's when-line and the Review queue's row say it
+    /// (`pausedWhy` in dashboard/ui/queuerow/queuerow.js): when it paused and where it goes on, or that it is about to.
+    pub(crate) fn held_why(background: &Value, now: i64) -> String {
+        if truthy(&background["pausing"]) {
+            return "pausing once its start or end step ends".to_string();
+        }
+        let at = said(&background["paused"], now);
+        let goes = Self::goes_on(background);
+        format!("paused at {at} · goes on {goes}, in its own session")
+    }
+
     /// A review that runs, blue, or one paused, amber: a paused one needs nobody. The paused words are the queue
     /// row's too (`cardWord` and `pausedWhy` in dashboard/ui/queuerow/queuerow.js): keep both alike.
     fn reviewing(pr: &Entry, number: &str, now: i64) -> MineState {
         let background = &pr["background"];
         if let Some(word) = Self::held_word(background) {
-            let when = if truthy(&background["pausing"]) {
-                format!("{number} · pausing once its start or end step ends")
-            } else {
-                let at = said(&background["paused"], now);
-                let goes = Self::goes_on(background);
-                format!("{number} · paused at {at} · goes on {goes}, in its own session")
-            };
+            let when = format!("{number} · {}", Self::held_why(background, now));
             return MineState {
                 icon: Some(Icon::Pause),
                 when,

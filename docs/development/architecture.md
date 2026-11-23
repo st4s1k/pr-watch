@@ -48,7 +48,7 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 | PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`) | pr | not counted | pull-request-everywhere |
 | action | `Action`, with its words in `Word`; the page's `Button`, with its words in `ButtonWord` | core | a finding's mark and the busy question's answer stay text in their `Button` | none queued |
 | root | `App` | prw | none: the read of `App::check` is `prw_pr::read` and main's CI is `prw_pr::mainred` | app-root |
-| look | `Palette` (`theme.rs`) | ui | 5 raw colours (in `dev/board-window`), 128 raw sizes and 6 hand-built tables stay in the files of `KEPT` in `crates/ui/tests/rules.rs` across `ui`, `window` and `board-window`, and that list only falls | none queued |
+| look | `Palette` (`theme.rs`) | ui | 5 raw colours (in `dev/board-window`), 126 raw sizes and 6 hand-built tables stay in the files of `KEPT` in `crates/ui/tests/rules.rs` across `ui`, `window` and `board-window`, and that list only falls | none queued |
 | egui window | `Window`, `App` | window | the remaining made-up data (`data.rs`) for panes not yet moved from `prw serve`; My PRs reads `/api/my-prs` | the move's remaining parts |
 
 Two tests hold the counts and only let them fall: `code.rs` block `code_shape` (loose functions, collection aliases, tuple arguments, per

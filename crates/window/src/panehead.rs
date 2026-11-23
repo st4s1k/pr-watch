@@ -1,6 +1,9 @@
 // The head line a list pane has: its title, a count and a note on the left, the refresh icon at the right and a spinner
-// beside it while a read runs, over a hairline. My PRs and PR reviews draw it here.
-use eframe::egui::{containers::Sides, text::LayoutJob, Frame, Margin, Stroke, Ui};
+// beside it while a read runs, over a hairline, and the line of words that may follow it (why a read failed, what is
+// empty). My PRs, PR reviews and the Review queue draw them here.
+use eframe::egui::{
+    containers::Sides, text::LayoutJob, Color32, Frame, Margin, RichText, Stroke, Ui,
+};
 use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
 use prw_ui::theme;
@@ -15,6 +18,15 @@ pub struct PaneHead<'a> {
 }
 
 impl PaneHead<'_> {
+    /// A line of `words` in `colour` under the head, padded as the cover is.
+    pub fn line(ui: &mut Ui, words: &str, colour: Color32) {
+        Frame::new()
+            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
+            .show(ui, |ui| {
+                ui.label(RichText::new(words).color(colour));
+            });
+    }
+
     /// Draws the head line across the free width; true when the refresh icon was pressed.
     pub fn show(self, ui: &mut Ui) -> bool {
         let t = theme::tokens(ui.ctx());

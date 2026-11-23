@@ -16,6 +16,12 @@ no line, or a file whose first heading differs from its line.
 - **Fixed** A build session that runs a plain `mv` is now told to use `git mv`. Its refusal also lists the kind's git writes
   (`add`, `rm`, `mv`, …) with the git reads. A kind with no git writes sees no change.
 
+### The Review queue in the new window
+
+- **Added** `prw window` has a Review queue tab (View › Show Review queue). It lists the reviews that run and the PRs that wait, in PR reviews and in My PRs, with why each waits.
+- **Added** A review that runs has Pause (Resume once paused) and Stop, which asks first. A click on a row shows its card. A PR of someone else opens its band in PR reviews if it was folded, and the list scrolls to it. The status bar's two queue items say each queue's state and open the tab.
+- **Added** `prw serve` answers `GET /api/queue` with both queues, their workers, the status bar's words and the notes under the list. The window draws it and works nothing out.
+
 ### My tickets names who claimed a ticket
 
 - **Changed** A claimed row on **My tickets** says who holds the ticket, such as *"Claimed by ORD-034-orders · idle"*.

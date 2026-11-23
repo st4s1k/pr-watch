@@ -7,6 +7,7 @@ use crate::busyask::BusyAsk;
 use crate::errors::ErrorsState;
 use crate::logs::LogsState;
 use crate::myprs::MyPrs;
+use crate::queue::QueueState;
 use crate::reviews::ReviewsState;
 use crate::search::Search;
 use crate::sessions::{SessionsState, Watch};
@@ -97,6 +98,7 @@ pub struct State {
     pub logs: LogsState, // the rows of the events and errors logs, the filters and where the list is scrolled
     pub sessions: SessionsState, // the last /api/sessions answer, the read in flight, and the screen open in its dialog
     pub reviews: ReviewsState,   // the last /api/reviews answer, and the read in flight
+    pub queue: QueueState,       // the last /api/queue answer, and the read in flight
 }
 
 impl State {
@@ -127,6 +129,7 @@ impl State {
             logs: LogsState::default(),
             sessions: SessionsState::default(),
             reviews: ReviewsState::default(),
+            queue: QueueState::default(),
         }
     }
 

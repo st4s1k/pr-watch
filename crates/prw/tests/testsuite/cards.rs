@@ -5777,6 +5777,33 @@ mod my_prs_band {
         assert_eq!(kept_band(&s, "mine"), None);
     }
 
+    #[test]
+    fn queue_answers_the_two_queues() {
+        let s = watching(&[(301, node(301, "lena", "Void a market", json!({})))]);
+        let queued = s.prw_with(&[("PRW_NOW", T0)], "", &["review-now", "orders", "301"]);
+        assert_eq!(queued.code, 0, "{}", queued.err);
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let reply = server.api("GET", "/api/queue", &Value::Null);
+        server.stop();
+        assert_eq!(reply.code, 200, "{}", reply.body);
+        let read = reply.json();
+        let names: Vec<&str> = read["queues"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|queue| queue["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(names, ["prs", "mine"], "{read}");
+        let theirs = read["queues"][0]["rows"].as_array().unwrap();
+        let row = theirs
+            .iter()
+            .find(|row| row["key"] == "orders#301")
+            .unwrap_or_else(|| panic!("the queued PR is in PR reviews: {read}"));
+        assert_eq!(row["opens"], "reviews", "{row}");
+        assert!(read["queues"][1]["rows"].as_array().unwrap().is_empty());
+        assert!(read["notes"].is_array(), "{read}");
+    }
+
     /// What the page's small memory holds for a group's fold (`fold.group.<key>`), none when never pressed.
     fn kept_group(s: &Sandbox, group: &str) -> Option<String> {
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();

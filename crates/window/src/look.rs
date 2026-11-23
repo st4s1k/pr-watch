@@ -9,6 +9,7 @@ use crate::list::{List, ListAction};
 use crate::logspane::{LogsGo, LogsPane};
 use crate::pane::Pane;
 use crate::prw::CardAction;
+use crate::queuepane::{QueueGo, QueuePane};
 use crate::reviewspane::{ReviewsGo, ReviewsPane};
 use crate::sessionspane::{SessionsGo, SessionsPane};
 use crate::settings::{Settings, SettingsAsk};
@@ -49,6 +50,8 @@ pub struct Look<'a> {
     pub sessions_go: Option<SessionsGo>,
     /// A press in the PR reviews pane during this frame, handled by `App` after `tree.ui`
     pub reviews_go: Option<ReviewsGo>,
+    /// A press in the Review queue pane during this frame, handled by `App` after `tree.ui`
+    pub queue_go: Option<QueueGo>,
     /// A pane the sidebar asked to show during this frame, handled by `App` after `tree.ui`
     pub show: Option<Pane>,
 }
@@ -83,6 +86,15 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
                 .ui(ui)
                 {
                     self.reviews_go = Some(go);
+                }
+            }
+            Pane::Queue => {
+                if let Some(go) = (QueuePane {
+                    state: &self.state.queue,
+                })
+                .ui(ui)
+                {
+                    self.queue_go = Some(go);
                 }
             }
             Pane::Detail => {
@@ -186,6 +198,7 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
             },
             Pane::List
             | Pane::Reviews
+            | Pane::Queue
             | Pane::Detail
             | Pane::Recent
             | Pane::Logs

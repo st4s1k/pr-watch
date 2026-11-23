@@ -1,0 +1,77 @@
+{
+  "queues": [
+    {
+      "name": "prs",
+      "title": "PR reviews",
+      "workers": {
+        "words": "2 workers · 1 busy",
+        "tip": "2 workers: 1 busy, 1 free. Each worker is one Claude session on the reviews of other people's PRs, side by side; each one uses usage at the same time"
+      },
+      "empty": null,
+      "bar": {"words": "PR reviews: 1 running, 2 workers", "tone": "blue"},
+      "rows": [
+        {
+          "key": "web#77", "repo": "web", "number": 77, "mine": false, "stub": false,
+          "mark": "running", "place": "", "what": "web #77 · 120 lines",
+          "why": "Reviewing now · step 3 of 6 · since 14:15", "tone": "muted",
+          "next": ["Next: review again, after this pass"], "held": null,
+          "presses": [
+            {"do": "review-pause", "words": "Pause", "tip": "Pause it: Esc in its session, which keeps its work; its worker takes the next PR, and it goes on next. Its lock stays on GitHub"},
+            {"do": "review-stop", "words": "Stop", "tip": "End this review now: its session closes, its claim and its lock come off",
+             "ask": {"title": "Stop the review of web #77?", "sub": "Its session closes and its lock comes off GitHub."}}
+          ],
+          "opens": "reviews"
+        },
+        {
+          "key": "web#75", "repo": "web", "number": 75, "mine": false, "stub": false,
+          "mark": "paused", "place": "", "what": "web #75 · 310 lines",
+          "why": "paused at 14:20 · goes on next, in its own session", "tone": "amber",
+          "next": [], "held": null,
+          "presses": [
+            {"do": "review-resume", "words": "Resume", "tip": "It goes on first, in its own session: at once with a free worker, else it asks how"},
+            {"do": "review-stop", "words": "Stop", "tip": "End this review now: its session closes, its claim and its lock come off",
+             "ask": {"title": "Stop the review of web #75?", "sub": "Its session closes and its lock comes off GitHub."}}
+          ],
+          "opens": "reviews"
+        },
+        {
+          "key": "web#78", "repo": "web", "number": 78, "mine": false, "stub": false,
+          "mark": "place", "place": "1", "what": "web #78 · 45 lines",
+          "why": "waits for its author until 15:10", "tone": "muted",
+          "next": [], "held": null, "presses": [], "opens": "reviews"
+        },
+        {
+          "key": "web#79", "repo": "web", "number": 79, "mine": false, "stub": false,
+          "mark": "place", "place": "2", "what": "web #79 · 800 lines",
+          "why": "Waits: week budget · Tue 23:30", "tone": "muted",
+          "next": [],
+          "held": {
+            "prompt": "Review web#79", "key": "web#79",
+            "copy": {"words": "Copy as prompt", "tip": "The line that starts this review in a session of yours, to paste there"},
+            "mine": {"words": "Open in my session", "tip": "Your own Claude session on this PR, in your folder of web, started with that line"}
+          },
+          "presses": [], "opens": "reviews"
+        }
+      ]
+    },
+    {
+      "name": "mine",
+      "title": "My PRs",
+      "workers": {
+        "words": "1 worker · 0 busy",
+        "tip": "1 worker: 0 busy, 1 free. Each worker is one Claude session on the private reviews of your PRs, side by side; each one uses usage at the same time"
+      },
+      "empty": null,
+      "bar": {"words": "My PRs: 1 queued, 1 worker", "tone": "muted"},
+      "rows": [
+        {
+          "key": "api#5", "repo": "api", "number": 5, "mine": true, "stub": false,
+          "mark": "place", "place": "1", "what": "api #5 · 40 lines",
+          "why": "new push · private", "tone": "muted",
+          "next": [], "held": null, "presses": [], "opens": "mine"
+        }
+      ]
+    }
+  ],
+  "notes": ["Manual: the next one starts at a Check now", "4 of 10 passes today"]
+}

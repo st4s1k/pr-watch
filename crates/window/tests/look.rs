@@ -22,7 +22,8 @@
 // reviews pane with a band of each kind), `reviews-card.png` (an opened Author's turn card, a Ready card with Approve) and
 // `claim-row.png` (My tickets rows of a claim: by a session that is idle, by one that works, by a terminal),
 // `reviews-running.png` (a running review opened, with its nine steps) and `reviews-busy.png` (PR reviews with the question
-// every busy worker asks, over a queued card's line).
+// every busy worker asks, over a queued card's line) and `review-queue.png` (the Review queue: a review that runs, one a
+// Pause holds, two PRs that wait and one of yours).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 23 adds light palettes.
 use eframe::egui::os::OperatingSystem;
@@ -41,6 +42,7 @@ use prw_window::logs::{LogName, LogsAnswer, LogsAsk, Which};
 use prw_window::myprs::{Cover, MyPrs};
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
+use prw_window::queue::QueueAnswer;
 use prw_window::reviews::Reviews;
 use prw_window::search::{Scope, Search};
 use prw_window::sessions::{Screen, SessionsAnswer};
@@ -68,6 +70,7 @@ const ERRORS_LOG_WORLD: &str = include_str!("worlds/logs-errors.json");
 const REVIEWS_WORLD: &str = include_str!("worlds/reviews.json");
 const REVIEWS_CARDS_WORLD: &str = include_str!("worlds/reviews-cards.json");
 const REVIEWS_GO_WORLD: &str = include_str!("worlds/reviews-go.json");
+const QUEUE_WORLD: &str = include_str!("worlds/queue.json");
 const SESSIONS_WORLD: &str = include_str!("worlds/sessions.json");
 const SCREEN_WORLD: &str = include_str!("worlds/session-screen.json");
 
@@ -147,6 +150,13 @@ impl Prw for Fixed {
     fn sessions(&self, _page: usize) -> Receiver<Result<SessionsAnswer, String>> {
         let (send, receive) = mpsc::channel();
         let _ = send.send(SessionsAnswer::parse(SESSIONS_WORLD).map_err(|err| err.to_string()));
+        receive
+    }
+
+    /// The Review queue world, as `/api/queue` gives its two queues.
+    fn queue(&self) -> Receiver<Result<QueueAnswer, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(QueueAnswer::parse(QUEUE_WORLD).map_err(|err| err.to_string()));
         receive
     }
 
@@ -763,6 +773,23 @@ fn sessions_picture() {
     sized_shot(
         "sessions.png",
         Pane::Sessions,
+        eframe::egui::vec2(1600.0, 640.0),
+        |app| {
+            app.close_pane(Pane::List);
+            app.close_pane(Pane::Detail);
+        },
+        |_| {},
+    );
+}
+
+/// The Review queue: PR reviews with a review that runs (its "Next" line, Pause and Stop), one a Pause holds (Resume and Stop),
+/// a PR that waits for its author and one a limit holds (Copy as prompt, Open in my session), and My PRs with one PR queued,
+/// the notes under both, and the status bar's two items.
+#[test]
+fn review_queue_picture() {
+    sized_shot(
+        "review-queue.png",
+        Pane::Queue,
         eframe::egui::vec2(1600.0, 640.0),
         |app| {
             app.close_pane(Pane::List);

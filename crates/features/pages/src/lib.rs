@@ -27,7 +27,7 @@ pub mod sections;
 mod settings;
 mod setup;
 mod sure;
-pub mod table;
+pub use prw_settings::table;
 mod templates;
 mod themes;
 mod tickets;

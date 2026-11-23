@@ -5,6 +5,7 @@ use crate::activity::{ActivityAnswer, ActivityAsk};
 use crate::addrepo::SeenRepo;
 use crate::errors::{Acknowledge, ErrorsAnswer, Reveal};
 use crate::expand::Comments;
+use crate::fields::Fields;
 use crate::health::Health;
 use crate::logs::{LogsAnswer, LogsAsk};
 use crate::myprs::MyPrs;
@@ -158,6 +159,12 @@ pub trait Prw {
 
     /// Reads `GET /api/settings` from `prw serve`: GitHub and Credentials, or why the read failed.
     fn accounts(&self) -> Receiver<Result<Accounts, String>>;
+
+    /// Reads `GET /api/settings/fields` from `prw serve`: the plain settings of Settings' other sections, with their values,
+    /// or why the read failed. It never answers by default, for a `Prw` that does not read it.
+    fn fields(&self) -> Receiver<Result<Fields, String>> {
+        std::sync::mpsc::channel().1
+    }
 
     /// Posts `POST /api/settings/set`: saves one setting (`key` = `value`, empty clears it to its default). The receiver
     /// gets `prw`'s words, or the key's rule when it is refused.

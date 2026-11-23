@@ -3,6 +3,9 @@
 // `prw` checks and saves through `Apply::set`; the pane keeps only the in-flight receivers, the unsaved drafts and
 // any refusal rules.
 use crate::accounts::{Access, Accounts};
+use crate::fields::FieldsState;
+use crate::fieldssection::FieldsSection;
+use crate::folds::Folds;
 use crate::jirasettings::{JiraSection, JiraState};
 use crate::keysettings::{KeysSection, KeysState};
 use crate::prw::Prw;
@@ -24,12 +27,29 @@ pub enum Section {
     Jira,
     Credentials,
     Keys,
+    General,
+    Checking,
+    Automation,
+    Reviews,
+    MyPrs,
+    Tickets,
+    Updates,
+    Advanced,
 }
 
 impl Section {
-    pub const ALL: [Section; 4] = [
+    /// In the order of the page's Settings, GitHub, Jira, Credentials and Keys among them
+    pub const ALL: [Section; 12] = [
+        Section::General,
         Section::Github,
+        Section::Checking,
+        Section::Automation,
+        Section::Reviews,
+        Section::MyPrs,
+        Section::Tickets,
         Section::Jira,
+        Section::Updates,
+        Section::Advanced,
         Section::Credentials,
         Section::Keys,
     ];
@@ -40,12 +60,35 @@ impl Section {
             Section::Jira => "Jira",
             Section::Credentials => "Credentials",
             Section::Keys => "Keys",
+            Section::General => "General",
+            Section::Checking => "Checking",
+            Section::Automation => "Automation",
+            Section::Reviews => "Reviews",
+            Section::MyPrs => "My PRs",
+            Section::Tickets => "Tickets",
+            Section::Updates => "Updates",
+            Section::Advanced => "Advanced",
         }
     }
 
-    /// Whether the section draws what `GET /api/settings` gives; Keys has its own read
+    /// The key of the section in `GET /api/settings/fields`, for a section that draws its settings from there
+    pub fn table_key(self) -> Option<&'static str> {
+        match self {
+            Section::General => Some("general"),
+            Section::Checking => Some("checking"),
+            Section::Automation => Some("automation"),
+            Section::Reviews => Some("reviews"),
+            Section::MyPrs => Some("mine"),
+            Section::Tickets => Some("tickets"),
+            Section::Updates => Some("updates"),
+            Section::Advanced => Some("advanced"),
+            Section::Github | Section::Jira | Section::Credentials | Section::Keys => None,
+        }
+    }
+
+    /// Whether the section draws what `GET /api/settings` gives; Keys has its own read, the rest read their fields
     fn needs_accounts(self) -> bool {
-        self != Section::Keys
+        matches!(self, Section::Github | Section::Jira | Section::Credentials)
     }
 
     pub fn about(self) -> &'static str {
@@ -56,6 +99,26 @@ impl Section {
             Section::Jira => "Your Jira site, API token, and team for My tickets.",
             Section::Credentials => "The logins PR Watch uses beside GitHub and Jira.",
             Section::Keys => "Every action of the window and its key.",
+            Section::General => {
+                "Your dashboard's name, and how long merged PRs and logs stay."
+            }
+            Section::Checking => "How often PR Watch looks at GitHub, and when it tells you.",
+            Section::Automation => {
+                "What PR Watch does by itself, in the order it happens. Turn off a step to do it by hand."
+            }
+            Section::Reviews => {
+                "What a review may do, its limits, and the model per kind of session. Automation turns reviews on and off."
+            }
+            Section::MyPrs => {
+                "How Auto-merge merges your PRs. The switches for your PRs are in Automation."
+            }
+            Section::Tickets => {
+                "The testing statuses and how many sessions work at once. The ticket switches are in Automation."
+            }
+            Section::Updates => "How new releases of PR Watch come in.",
+            Section::Advanced => {
+                "For a copy of PR Watch run from a git clone. Nobody needs it day to day."
+            }
         }
     }
 }
@@ -92,6 +155,7 @@ pub struct SettingsState {
     pub access: Option<Access>,
     pub jira: JiraState,
     pub keys: KeysState,
+    pub fields: FieldsState,
     editing: BTreeSet<String>,
     focused: BTreeSet<String>,
     started: bool,
@@ -114,7 +178,10 @@ impl SettingsState {
 
     pub fn send(&mut self, ask: SettingsAsk, prw: &dyn Prw) {
         match ask {
-            SettingsAsk::Read => self.read(prw),
+            SettingsAsk::Read => {
+                self.read(prw);
+                self.fields.read(prw);
+            }
             SettingsAsk::Set { key, value } => {
                 if self.saving.iter().any(|(k, _)| *k == key) {
                     return;
@@ -185,6 +252,9 @@ impl SettingsState {
                     reread = true;
                 }
                 Ok(Err(why)) => {
+                    if self.fields.is_chosen(&key) {
+                        self.drafts.remove(&key);
+                    }
                     self.refusals.insert(key, why);
                     self.sign_in_after_save = false;
                     self.check_after_save = false;
@@ -253,8 +323,10 @@ impl SettingsState {
             reread = true;
         }
         self.keys.poll();
+        self.fields.poll(prw);
 
         if reread {
+            self.fields.read(prw);
             self.read_fresh(prw);
         }
 
@@ -301,6 +373,7 @@ impl SettingsState {
             || self.check_after_save
             || self.jira.is_busy()
             || self.keys.is_busy()
+            || self.fields.is_busy()
     }
 
     pub fn sign_in_running(&self) -> bool {
@@ -342,6 +415,9 @@ impl SettingsState {
     }
 
     fn saved_value(&self, key: &str) -> &str {
+        if let Some(value) = self.fields.value(key) {
+            return value;
+        }
         let Some(accounts) = &self.accounts else {
             return "";
         };
@@ -355,6 +431,7 @@ impl SettingsState {
     }
 
     fn set_saved_value(&mut self, key: &str, value: String) {
+        self.fields.patch(key, &value);
         let Some(accounts) = &mut self.accounts else {
             return;
         };
@@ -412,10 +489,61 @@ impl SettingsState {
             None
         }
     }
+
+    /// The text box of `key`, `width` wide, named by `label`: what is typed (else `saved`) with `hint` while it is empty.
+    /// It is saved when Enter or a click elsewhere leaves it with a changed value; the ask comes back.
+    pub(crate) fn edit(
+        &mut self,
+        ui: &mut Ui,
+        key: &str,
+        saved: &str,
+        hint: &str,
+        label: egui::Id,
+        width: f32,
+    ) -> Option<SettingsAsk> {
+        let saving = self.saving.iter().any(|(k, _)| k == key);
+        let mut text = self
+            .drafts
+            .get(key)
+            .cloned()
+            .unwrap_or_else(|| saved.to_string());
+        let field = TextEdit::singleline(&mut text)
+            .hint_text(hint)
+            .desired_width(width);
+        let res = ui.add_enabled(!saving, field).labelled_by(label);
+        let mut ask = None;
+        if res.changed() {
+            self.drafts.insert(key.into(), text);
+            self.clear_field_error(key);
+        }
+        if (res.has_focus() && self.field_error(key).is_none()) || res.changed() {
+            self.editing.insert(key.into());
+        }
+        if res.has_focus() && !res.lost_focus() {
+            self.focused.insert(key.into());
+        }
+        if !saving && (res.lost_focus() || !res.has_focus()) {
+            ask = self.flush_field(key);
+        }
+        ask
+    }
+
+    /// Under a field: "Saving…" while its save runs, or in red the rule its last save broke.
+    pub(crate) fn status(&self, ui: &mut Ui, key: &str) {
+        let t = theme::tokens(ui.ctx());
+        if self.saving.iter().any(|(k, _)| k == key) {
+            ui.add_space(theme::ROW_GAP);
+            ui.label(RichText::new("Saving…").color(t.muted));
+        } else if let Some(rule) = self.field_error(key) {
+            ui.add_space(theme::ROW_GAP);
+            ui.label(RichText::new(rule).color(t.red));
+        }
+    }
 }
 
 pub struct Settings<'a> {
     pub state: &'a mut SettingsState,
+    pub folds: &'a mut Folds,
 }
 
 impl Settings<'_> {
@@ -481,8 +609,19 @@ impl Settings<'_> {
                 ui.add_space(theme::KIT_SECTION_GAP);
 
                 let needs_accounts = self.state.section.needs_accounts();
-                if needs_accounts && self.state.accounts.is_none() {
-                    if let Some(why) = &self.state.read_failed {
+                let (unread, failed) = if self.state.section.table_key().is_some() {
+                    (
+                        self.state.fields.answer.is_none(),
+                        self.state.fields.failed.as_ref(),
+                    )
+                } else {
+                    (
+                        needs_accounts && self.state.accounts.is_none(),
+                        self.state.read_failed.as_ref(),
+                    )
+                };
+                if unread {
+                    if let Some(why) = failed {
                         ui.label(RichText::new(why.as_str()).color(t.red));
                         ui.add_space(theme::ROW_GAP);
                         if controls::plain_button(
@@ -515,6 +654,12 @@ impl Settings<'_> {
                     Section::Credentials => self.credentials(ui),
                     Section::Keys => KeysSection {
                         settings: self.state,
+                    }
+                    .ui(ui, asks),
+                    table => FieldsSection {
+                        settings: self.state,
+                        folds: self.folds,
+                        key: table.table_key().unwrap_or_default(),
                     }
                     .ui(ui, asks),
                 }
@@ -678,37 +823,8 @@ impl Settings<'_> {
                 .color(t.text),
         );
         ui.add_space(theme::ROW_GAP);
-        let saving = state.saving.iter().any(|(k, _)| k == key);
-        let mut text = state
-            .drafts
-            .get(key)
-            .cloned()
-            .unwrap_or_else(|| saved.to_string());
-        let field = TextEdit::singleline(&mut text)
-            .hint_text(hint)
-            .desired_width(theme::KIT_PREVIEW_MIN);
-        let res = ui.add_enabled(!saving, field).labelled_by(label.id);
-        let mut ask = None;
-        if res.changed() {
-            state.drafts.insert(key.into(), text);
-            state.clear_field_error(key);
-        }
-        if (res.has_focus() && state.field_error(key).is_none()) || res.changed() {
-            state.editing.insert(key.into());
-        }
-        if res.has_focus() && !res.lost_focus() {
-            state.focused.insert(key.into());
-        }
-        if !saving && (res.lost_focus() || !res.has_focus()) {
-            ask = state.flush_field(key);
-        }
-        if saving {
-            ui.add_space(theme::ROW_GAP);
-            ui.label(RichText::new("Saving…").color(t.muted));
-        } else if let Some(rule) = state.field_error(key) {
-            ui.add_space(theme::ROW_GAP);
-            ui.label(RichText::new(rule).color(t.red));
-        }
+        let ask = state.edit(ui, key, saved, hint, label.id, theme::KIT_PREVIEW_MIN);
+        state.status(ui, key);
         ui.add_space(theme::ROW_GAP);
         ui.label(RichText::new(help).color(t.muted));
         ask

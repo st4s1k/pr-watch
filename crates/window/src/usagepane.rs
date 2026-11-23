@@ -3,6 +3,7 @@
 // day, and the limits that hold its passes (what it may use, where it stops, the resume gap). A head line with the refresh
 // icon, drawn over `UsageState`. It draws what `prw` gave and returns what was pressed; the window does it. A limit is saved
 // the moment it is picked or typed in, and a refused one says its rule under it.
+use crate::folds::Folds;
 use crate::panehead::PaneHead;
 use crate::usage::{ChartView, UsageAnswer, UsageKey, UsageLimits, UsageState};
 use crate::usagechart::UsageChartView;
@@ -13,7 +14,7 @@ use egui_extras::Column;
 use prw_ui::controls::{self, Barred};
 use prw_ui::tables::TableParts;
 use prw_ui::theme;
-use prw_ui::widgets;
+use prw_ui::widgets::{self, FoldNote};
 
 /// What a limit list says for none: the budget lists and the stop lists.
 const NO_LIMIT: &str = "No limit";
@@ -30,11 +31,14 @@ pub enum UsageGo {
     Gap(Option<String>),
     /// The chart's other view.
     View(ChartView),
+    /// "Model per review ›": Settings on Reviews, with its Advanced fold open, where the model of each kind of session is.
+    Models,
 }
 
 /// The Usage pane over the window's state.
 pub struct UsagePane<'a> {
     pub state: &'a UsageState,
+    pub folds: &'a mut Folds,
 }
 
 impl UsagePane<'_> {
@@ -76,10 +80,11 @@ impl UsagePane<'_> {
     }
 
     /// Everything under the head, or the words of the wait before the first answer.
-    fn body(&self, ui: &mut Ui, go: &mut Option<UsageGo>) {
+    fn body(&mut self, ui: &mut Ui, go: &mut Option<UsageGo>) {
         let t = theme::tokens(ui.ctx());
-        let Some(answer) = &self.state.answer else {
-            if self.state.failed.is_none() {
+        let state = self.state;
+        let Some(answer) = &state.answer else {
+            if state.failed.is_none() {
                 ui.label(RichText::new("Reading Usage…").color(t.muted));
             }
             return;
@@ -97,7 +102,7 @@ impl UsagePane<'_> {
         }
         let read = self.read_row(ui, answer, go);
         ui.add_space(theme::KIT_SECTION_GAP);
-        Self::numbers(ui, answer, read);
+        Self::numbers(ui, answer, read, go);
         if let Some(chart) = &answer.chart {
             ui.add_space(theme::KIT_SECTION_GAP);
             self.chart(ui, chart, go);
@@ -107,9 +112,19 @@ impl UsagePane<'_> {
             self.budget(ui, &answer.limits, go);
             ui.add_space(theme::KIT_SECTION_GAP);
             self.stops(ui, &answer.limits, go);
-            ui.add_space(theme::KIT_SECTION_GAP);
-            self.resume(ui, &answer.limits, go);
         });
+        ui.add_space(theme::KIT_SECTION_GAP);
+        let fold = Folds::advanced("usage");
+        let was = self.folds.open(&fold, false);
+        let mut open = was;
+        widgets::fold_header(ui, "Advanced", "", FoldNote::default(), None, &mut open);
+        if open != was {
+            self.folds.keep(&fold, open);
+        }
+        if open {
+            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.add_enabled_ui(read, |ui| self.resume(ui, &answer.limits, go));
+        }
     }
 
     /// The value a switch shows: the one being saved, else the saved one.
@@ -162,7 +177,7 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
 
     /// Your plan's numbers: why the plan cannot be read, the lines `prw` words (the first the lead while the plan is read),
     /// PR Watch's use against its limits, what holds a pass, and the sessions' table with its note.
-    fn numbers(ui: &mut Ui, answer: &UsageAnswer, read: bool) {
+    fn numbers(ui: &mut Ui, answer: &UsageAnswer, read: bool, go: &mut Option<UsageGo>) {
         let t = theme::tokens(ui.ctx());
         Self::name(ui, "Your plan's usage");
         if let Some(why) = &answer.failed {
@@ -224,7 +239,12 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
                 });
         });
         ui.add_space(theme::ROW_GAP);
-        ui.label(RichText::new(&answer.spend).color(t.muted));
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(&answer.spend).color(t.muted));
+            if widgets::link(ui, "Model per review ›", false).clicked() {
+                *go = Some(UsageGo::Models);
+            }
+        });
     }
 
     /// The chart: its view dropdown (Week or Day), the legend, the picture and the words under it.

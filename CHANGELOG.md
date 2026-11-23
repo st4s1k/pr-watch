@@ -16,6 +16,12 @@ no line, or a file whose first heading differs from its line.
 - **Added** `GET /api/update/line` says what the window shows of a found release: with auto-update on, a green download icon and *"v1.261.17 available"* with the reason it waits in grey (*"· this copy has local changes"*), with auto-update off the Update button. A release that installs by itself shows nothing. The reasons are the update's own: a try that waits, local changes, a diverged copy and a try that failed.
 - **Added** A click opens the dialog *"Update available"* with the new release's notes, each reason it is not installed and **Update now**, which presses `POST /api/update`. The window does not wait for the restart after a swap.
 
+### The other Settings sections in the new window
+
+- **Added** Settings in `prw window` lists General, Checking, Automation, Reviews, My PRs, Tickets, Updates and Advanced beside GitHub, Jira, Credentials and Keys. Each setting shows its default, a switch, a list, a time or a text, and a change is saved at once. A refused change says its rule and shows the old value. What the page keeps under Advanced stands in an Advanced fold, closed at first, and the window remembers how you left it.
+- **Added** `GET /api/settings/fields` gives each section's plain settings with their values and choices, and `POST /api/settings/set` now takes every one of them: a switch is on or off, a list takes one of its choices, a text is saved as it is. The settings that need Jira wait for it.
+- **Changed** Usage keeps Resume and its gap under an Advanced fold, as the page does, and has the *Model per review ›* link, which opens Settings › Reviews at the model of each kind of session.
+
 ### A fold in the new window no longer bounces
 
 - **Fixed** A fold, group or band you press in the new window stays as you left it, through every read and after a

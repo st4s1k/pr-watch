@@ -10,6 +10,7 @@ use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
 use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal, Summary};
+use prw_window::fields::Fields;
 use prw_window::health::Health;
 use prw_window::logs::{LogName, LogsAnswer, LogsAsk};
 use prw_window::myprs::MyPrs;
@@ -37,6 +38,7 @@ pub const REVIEWS_CARDS_WORLD: &str = include_str!("../worlds/reviews-cards.json
 pub const REVIEWS_GO_WORLD: &str = include_str!("../worlds/reviews-go.json");
 pub const QUEUE_WORLD: &str = include_str!("../worlds/queue.json");
 pub const USAGE_WORLD: &str = include_str!("../worlds/usage.json");
+pub const FIELDS_WORLD: &str = include_str!("../worlds/settings-fields.json");
 pub const UPDATE_WORLD: &str = include_str!("../worlds/update-line.json");
 pub const SCREEN_WORLD: &str = include_str!("../worlds/session-screen.json");
 pub const ENDED_SCREEN_WORLD: &str = include_str!("../worlds/session-screen-ended.json");
@@ -121,6 +123,11 @@ pub fn update_world() -> UpdateLine {
     UpdateLine::parse(UPDATE_WORLD).expect("valid update line world fixture")
 }
 
+/// The plain settings of the other sections of Settings, as `prw` words them for a config with a few things set.
+pub fn fields_world() -> Fields {
+    Fields::parse(FIELDS_WORLD).expect("valid settings fields world fixture")
+}
+
 pub fn screen_world() -> Screen {
     Screen::parse(SCREEN_WORLD).expect("valid session screen world fixture")
 }
@@ -145,6 +152,8 @@ pub struct Seen {
     pub queue: usize,
     /// How many times Usage was read.
     pub usage: usize,
+    /// How many times the plain settings were read.
+    pub fields: usize,
     /// The settings saved, in order: the key and the value sent.
     pub settings: Vec<(String, String)>,
     /// How many checks of everything were asked for.
@@ -198,6 +207,7 @@ pub struct Watching {
     reviews: Mutex<Queue<Reviews>>,
     queue: Mutex<Queue<QueueAnswer>>,
     usage: Mutex<Queue<UsageAnswer>>,
+    fields: Mutex<Queue<Fields>>,
     settings: Mutex<Queue<String>>,
     review_now: Mutex<Queue<Pressed>>,
     update: Mutex<Queue<UpdateLine>>,
@@ -225,6 +235,7 @@ impl Watching {
             reviews: Mutex::new(Queue::new(vec![], Ok(reviews_world()))),
             queue: Mutex::new(Queue::new(vec![], Ok(queue_world()))),
             usage: Mutex::new(Queue::new(vec![], Ok(usage_world()))),
+            fields: Mutex::new(Queue::new(vec![], Ok(fields_world()))),
             settings: Mutex::new(Queue::new(vec![], Ok("Saved.".into()))),
             review_now: Mutex::new(Queue::new(vec![], Ok(Pressed::default()))),
             update: Mutex::new(Queue::new(vec![], Ok(UpdateLine::default()))),
@@ -288,6 +299,12 @@ impl Watching {
     /// The answers of Usage, one for each read.
     pub fn usage_answers(self, answers: Vec<Answer<UsageAnswer>>) -> Self {
         *self.usage.lock().unwrap() = Queue::new(answers, Ok(usage_world()));
+        self
+    }
+
+    /// The answers of the plain settings, one for each read.
+    pub fn field_answers(self, answers: Vec<Answer<Fields>>) -> Self {
+        *self.fields.lock().unwrap() = Queue::new(answers, Ok(fields_world()));
         self
     }
 
@@ -475,6 +492,12 @@ impl Prw for Watching {
     fn set_setting(&self, key: String, value: String) -> Receiver<Answer<String>> {
         self.seen.lock().unwrap().settings.push((key, value));
         let answer = self.settings.lock().unwrap().take();
+        Self::answered(answer)
+    }
+
+    fn fields(&self) -> Receiver<Answer<Fields>> {
+        self.seen.lock().unwrap().fields += 1;
+        let answer = self.fields.lock().unwrap().take();
         Self::answered(answer)
     }
 

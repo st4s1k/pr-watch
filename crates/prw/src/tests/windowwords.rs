@@ -1031,3 +1031,33 @@ fn update_now_posts_api_update_and_gives_its_words_or_why_not() {
         Err("not updated: local changes to tracked files (a.rs)".to_string())
     );
 }
+
+#[test]
+fn settings_fields_reads_api_settings_fields_into_sections_of_settings_with_parts() {
+    let serving = Answering::new(
+        "settings-fields",
+        "200 OK",
+        r#"{"sections":{"general":[{"name":"Title","help":"The name.","advanced":false,"group":"","parts":[{"key":"title","label":"","kind":"text","value":"Our PRs","default":"PR watch","live":true,"choices":[]}]}],"checking":[{"name":"Check PRs every","help":"","advanced":false,"group":"","parts":[{"key":"check_interval","label":"","kind":"time","value":"300","default":"60","live":true,"choices":[["0","Manual"],["300","5 min"]]}]}]}}"#,
+    );
+    let answer = Served(serving.state_dir.clone())
+        .fields()
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = serving.finish();
+    assert!(request.starts_with("GET /api/settings/fields"), "{request}");
+    let title = &answer.section("general")[0].parts[0];
+    assert_eq!(
+        (
+            title.key.as_str(),
+            title.value.as_str(),
+            title.default.as_str()
+        ),
+        ("title", "Our PRs", "PR watch")
+    );
+    assert_eq!(title.kind, prw_window::fields::FieldKind::Text);
+    let check = &answer.section("checking")[0].parts[0];
+    assert_eq!(check.kind, prw_window::fields::FieldKind::Time);
+    assert_eq!(check.choices[1], ["300", "5 min"]);
+    assert!(answer.section("reviews").is_empty());
+}

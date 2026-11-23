@@ -1,0 +1,1644 @@
+{
+  "sections": {
+    "advanced": [
+      {
+        "advanced": false,
+        "group": "",
+        "help": "Only for a copy of PR Watch run from a git clone. It installs the releases on this branch, e.g. main or origin/main. Empty means the branch the clone tracks. The installed app ignores this field.",
+        "name": "Update from branch",
+        "parts": [
+          {
+            "choices": [],
+            "default": "",
+            "key": "update_branch",
+            "kind": "text",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      }
+    ],
+    "automation": [
+      {
+        "advanced": false,
+        "group": "Your PRs",
+        "help": "Each new PR and push of yours gets a private review. Automatic review off stops these too.",
+        "name": "Private review",
+        "parts": [
+          {
+            "choices": [],
+            "default": "true",
+            "key": "auto_review.mine.on",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "Findings, comments and failing checks go to the PR's session to fix.",
+        "name": "Auto-fix",
+        "parts": [
+          {
+            "choices": [],
+            "default": "true",
+            "key": "auto_fix.on",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "The fixes go up once the review has read them.",
+        "name": "Auto-push",
+        "parts": [
+          {
+            "choices": [],
+            "default": "true",
+            "key": "auto_push.on",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "A PR that falls behind main is rebased and pushed.",
+        "name": "Auto-rebase",
+        "parts": [
+          {
+            "choices": [],
+            "default": "false",
+            "key": "auto_rebase.on",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "false"
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "An approved PR with green checks and nothing open is merged.",
+        "name": "Auto-merge",
+        "parts": [
+          {
+            "choices": [],
+            "default": "false",
+            "key": "auto_merge.on",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "Teammates' PRs",
+        "help": "Claude reviews new PRs and pushes of teammates by itself, with your Claude plan. It comments in your name.",
+        "name": "Automatic review",
+        "parts": [
+          {
+            "choices": [],
+            "default": "true",
+            "key": "auto_review.on",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "With Full review, a review with nothing open approves the PR. With Comments only, it never approves.",
+        "name": "Approve when clear",
+        "parts": [
+          {
+            "choices": [],
+            "default": "false",
+            "key": "auto_approve.on",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "false"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "Your tickets",
+        "help": "When GitHub asked nobody, a new PR of your ticket asks the repo's reviewer group, or one recent reviewer when no group is set.",
+        "name": "Ask for reviewers",
+        "parts": [
+          {
+            "choices": [],
+            "default": "true",
+            "key": "tickets.ask_reviewers",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "Your PRs",
+        "help": "Each reply to a teammate's comment is posted, not held for you.",
+        "name": "Post every reply",
+        "parts": [
+          {
+            "choices": [],
+            "default": "true",
+            "key": "post_every_reply.on",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "Asks a teammate again once a push carries the fixes of their comments.",
+        "name": "Ask again after fixes",
+        "parts": [
+          {
+            "choices": [],
+            "default": "true",
+            "key": "ask_again.on",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "A conflict with main goes to the PR's session to solve.",
+        "name": "Solve conflicts by itself",
+        "parts": [
+          {
+            "choices": [],
+            "default": "true",
+            "key": "solve_conflicts.on",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "Teammates' PRs",
+        "help": "A review suggests how to solve a conflict of a teammate's PR.",
+        "name": "Suggest conflict fixes",
+        "parts": [
+          {
+            "choices": [],
+            "default": "true",
+            "key": "suggest_conflicts.on",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "A review looks into a check that stays red.",
+        "name": "Look into failing checks",
+        "parts": [
+          {
+            "choices": [],
+            "default": "true",
+            "key": "investigate_checks.on",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "true"
+          }
+        ]
+      }
+    ],
+    "checking": [
+      {
+        "advanced": false,
+        "group": "",
+        "help": "How often PR Watch looks at GitHub for new PR events. Manual: only when you press Check now.",
+        "name": "Check PRs every",
+        "parts": [
+          {
+            "choices": [
+              [
+                "0",
+                "Manual"
+              ],
+              [
+                "60",
+                "1 min"
+              ],
+              [
+                "300",
+                "5 min"
+              ],
+              [
+                "900",
+                "15 min"
+              ],
+              [
+                "1800",
+                "30 min"
+              ],
+              [
+                "3600",
+                "1 h"
+              ]
+            ],
+            "default": "60",
+            "key": "check_interval",
+            "kind": "time",
+            "label": "",
+            "live": true,
+            "value": "300"
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "A notification for each new PR event and for an error. Off: only a critical error still notifies.",
+        "name": "Notifications",
+        "parts": [
+          {
+            "choices": [],
+            "default": "true",
+            "key": "notifications.on",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "On: outside these hours checks slow down, reviews, plans and builds wait, and only a critical error notifies. Local time, 24 h (HH:MM).",
+        "name": "Working hours",
+        "parts": [
+          {
+            "choices": [],
+            "default": "false",
+            "key": "working_hours.on",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "true"
+          },
+          {
+            "choices": [],
+            "default": "08:00",
+            "key": "working_hours.from",
+            "kind": "clock",
+            "label": "From",
+            "live": true,
+            "value": "08:00"
+          },
+          {
+            "choices": [],
+            "default": "19:00",
+            "key": "working_hours.to",
+            "kind": "clock",
+            "label": "to",
+            "live": true,
+            "value": "19:00"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "Time between checks outside the hours. Only a critical error notifies then. Manual: none by itself.",
+        "name": "Outside the hours",
+        "parts": [
+          {
+            "choices": [
+              [
+                "0",
+                "Manual"
+              ],
+              [
+                "60",
+                "1 min"
+              ],
+              [
+                "300",
+                "5 min"
+              ],
+              [
+                "900",
+                "15 min"
+              ],
+              [
+                "1800",
+                "30 min"
+              ],
+              [
+                "3600",
+                "1 h"
+              ]
+            ],
+            "default": "3600",
+            "key": "after_hours_interval",
+            "kind": "time",
+            "label": "",
+            "live": true,
+            "value": "3600"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "An error that goes on notifies again after this long, until you acknowledge it. 0: only the first time.",
+        "name": "Still failing after",
+        "parts": [
+          {
+            "choices": [],
+            "default": "30",
+            "key": "errors.still_failing_minutes",
+            "kind": "number",
+            "label": "(min)",
+            "live": true,
+            "value": ""
+          }
+        ]
+      }
+    ],
+    "general": [
+      {
+        "advanced": false,
+        "group": "",
+        "help": "The name on the dashboard, in notifications and in the Desktop app.",
+        "name": "Title",
+        "parts": [
+          {
+            "choices": [],
+            "default": "PR watch",
+            "key": "title",
+            "kind": "text",
+            "label": "",
+            "live": true,
+            "value": "PR watch"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "A PR that merged stays on the dashboard this long. Off: it goes at once.",
+        "name": "Merged PRs stay for",
+        "parts": [
+          {
+            "choices": [
+              [
+                "0",
+                "Off"
+              ],
+              [
+                "3600",
+                "1 h"
+              ],
+              [
+                "21600",
+                "6 h"
+              ],
+              [
+                "43200",
+                "12 h"
+              ],
+              [
+                "86400",
+                "1 day"
+              ],
+              [
+                "259200",
+                "3 days"
+              ],
+              [
+                "604800",
+                "1 week"
+              ],
+              [
+                "172800",
+                "48 h"
+              ]
+            ],
+            "default": "86400",
+            "key": "merged_keep",
+            "kind": "time",
+            "label": "",
+            "live": true,
+            "value": "172800"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "Each log holds today; older days are kept packed this long. 1 to 90.",
+        "name": "Keep logs for",
+        "parts": [
+          {
+            "choices": [],
+            "default": "7",
+            "key": "keep_logs_days",
+            "kind": "number",
+            "label": "(days)",
+            "live": true,
+            "value": ""
+          }
+        ]
+      }
+    ],
+    "mine": [
+      {
+        "advanced": false,
+        "group": "",
+        "help": "How Auto-merge merges a PR of yours into main. Squash makes one commit of the PR. Merge commit and Rebase keep its commits. The repo must allow the method on GitHub. While Auto-merge is off, this does nothing.",
+        "name": "Merge my PRs with",
+        "parts": [
+          {
+            "choices": [
+              [
+                "squash",
+                "Squash"
+              ],
+              [
+                "merge",
+                "Merge commit"
+              ],
+              [
+                "rebase",
+                "Rebase"
+              ]
+            ],
+            "default": "squash",
+            "key": "auto_merge.method",
+            "kind": "pick",
+            "label": "",
+            "live": true,
+            "value": "squash"
+          }
+        ]
+      }
+    ],
+    "reviews": [
+      {
+        "advanced": false,
+        "group": "",
+        "help": "Comments only: comments and a lock while it runs, never an approval or a change request. Full review: also its verdict. Not reviewed: no review by itself.",
+        "name": "What a review may do",
+        "parts": [
+          {
+            "choices": [
+              [
+                "full",
+                "Full review"
+              ],
+              [
+                "comments",
+                "Comments only"
+              ],
+              [
+                "none",
+                "Not reviewed"
+              ]
+            ],
+            "default": "comments",
+            "key": "review_level",
+            "kind": "pick",
+            "label": "",
+            "live": true,
+            "value": "comments"
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "A bigger PR gets no review by itself, and Review now refuses it. Empty: no limit.",
+        "name": "Auto review up to (lines)",
+        "parts": [
+          {
+            "choices": [],
+            "default": "",
+            "key": "auto_review.max_lines",
+            "kind": "number",
+            "label": "",
+            "live": true,
+            "value": "800"
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "Every review that starts counts, private ones too. At the limit the rest wait until midnight and Review now is refused. Empty: no limit.",
+        "name": "Auto reviews per day",
+        "parts": [
+          {
+            "choices": [],
+            "default": "",
+            "key": "auto_review.max_per_day",
+            "kind": "number",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "A background review waits while the author works through your comments, so their changes get one review. 0: it never waits.",
+        "name": "Wait while the author answers",
+        "parts": [
+          {
+            "choices": [],
+            "default": "5",
+            "key": "auto_review.quiet_minutes",
+            "kind": "number",
+            "label": "(min)",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "A big PR goes first once it has waited this long, so smaller ones cannot keep it waiting.",
+        "name": "Goes first after waiting",
+        "parts": [
+          {
+            "choices": [
+              [
+                "0",
+                "Off"
+              ],
+              [
+                "300",
+                "5 min"
+              ],
+              [
+                "900",
+                "15 min"
+              ],
+              [
+                "1800",
+                "30 min"
+              ],
+              [
+                "3600",
+                "1 h"
+              ]
+            ],
+            "default": "900",
+            "key": "auto_review.max_wait",
+            "kind": "time",
+            "label": "",
+            "live": true,
+            "value": "900"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "How many of teammates' PRs are reviewed side by side, 1 to 8. Each uses usage at the same time.",
+        "name": "PR review workers",
+        "parts": [
+          {
+            "choices": [],
+            "default": "1",
+            "key": "auto_review.at_once.prs",
+            "kind": "number",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "How many private reviews of your own PRs run side by side, 1 to 8, in a queue of their own.",
+        "name": "My PRs workers",
+        "parts": [
+          {
+            "choices": [],
+            "default": "1",
+            "key": "auto_review.at_once.mine",
+            "kind": "number",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "What a Review now or Resume does while every worker of that queue is busy.",
+        "name": "When every worker is busy",
+        "parts": [
+          {
+            "choices": [
+              [
+                "ask",
+                "Ask each time"
+              ],
+              [
+                "pause",
+                "Pause the review that started by itself"
+              ],
+              [
+                "add",
+                "Add another worker"
+              ],
+              [
+                "wait",
+                "Wait at the front"
+              ]
+            ],
+            "default": "ask",
+            "key": "auto_review.when_busy",
+            "kind": "pick",
+            "label": "",
+            "live": true,
+            "value": "ask"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "PR Watch starts a Claude Code session by itself for each PR to review, one per worker. Off: only Review now starts one.",
+        "name": "Review in the background",
+        "parts": [
+          {
+            "choices": [],
+            "default": "true",
+            "key": "auto_review.background",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "A review still running after this long is stopped, and its lock comes off.",
+        "name": "Time limit per pass",
+        "parts": [
+          {
+            "choices": [],
+            "default": "30",
+            "key": "auto_review.session_minutes",
+            "kind": "number",
+            "label": "(min)",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "After its pass a review session stays open this long for your questions. 0: it closes at once.",
+        "name": "Open for questions",
+        "parts": [
+          {
+            "choices": [],
+            "default": "30",
+            "key": "auto_review.stay_open_minutes",
+            "kind": "number",
+            "label": "(min)",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "Model per kind of session",
+        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "name": "Full review of others' PRs",
+        "parts": [
+          {
+            "choices": [
+              [
+                "default",
+                "Default (recommended)"
+              ],
+              [
+                "opus",
+                "Opus"
+              ],
+              [
+                "fable",
+                "Fable"
+              ],
+              [
+                "sonnet",
+                "Sonnet"
+              ],
+              [
+                "haiku",
+                "Haiku"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.full.model",
+            "kind": "pick",
+            "label": "Model",
+            "live": true,
+            "value": "sonnet"
+          },
+          {
+            "choices": [
+              [
+                "default",
+                "Default (Claude Code's)"
+              ],
+              [
+                "low",
+                "Low"
+              ],
+              [
+                "medium",
+                "Medium"
+              ],
+              [
+                "high",
+                "High"
+              ],
+              [
+                "xhigh",
+                "Extra high"
+              ],
+              [
+                "max",
+                "Max"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.full.effort",
+            "kind": "pick",
+            "label": "Effort",
+            "live": true,
+            "value": "high"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "name": "Recheck of others' PRs",
+        "parts": [
+          {
+            "choices": [
+              [
+                "default",
+                "Default (recommended)"
+              ],
+              [
+                "opus",
+                "Opus"
+              ],
+              [
+                "fable",
+                "Fable"
+              ],
+              [
+                "sonnet",
+                "Sonnet"
+              ],
+              [
+                "haiku",
+                "Haiku"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.recheck.model",
+            "kind": "pick",
+            "label": "Model",
+            "live": true,
+            "value": "default"
+          },
+          {
+            "choices": [
+              [
+                "default",
+                "Default (Claude Code's)"
+              ],
+              [
+                "low",
+                "Low"
+              ],
+              [
+                "medium",
+                "Medium"
+              ],
+              [
+                "high",
+                "High"
+              ],
+              [
+                "xhigh",
+                "Extra high"
+              ],
+              [
+                "max",
+                "Max"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.recheck.effort",
+            "kind": "pick",
+            "label": "Effort",
+            "live": true,
+            "value": "default"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "name": "Your first private review",
+        "parts": [
+          {
+            "choices": [
+              [
+                "default",
+                "Default (recommended)"
+              ],
+              [
+                "opus",
+                "Opus"
+              ],
+              [
+                "fable",
+                "Fable"
+              ],
+              [
+                "sonnet",
+                "Sonnet"
+              ],
+              [
+                "haiku",
+                "Haiku"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.mine_first.model",
+            "kind": "pick",
+            "label": "Model",
+            "live": true,
+            "value": "default"
+          },
+          {
+            "choices": [
+              [
+                "default",
+                "Default (Claude Code's)"
+              ],
+              [
+                "low",
+                "Low"
+              ],
+              [
+                "medium",
+                "Medium"
+              ],
+              [
+                "high",
+                "High"
+              ],
+              [
+                "xhigh",
+                "Extra high"
+              ],
+              [
+                "max",
+                "Max"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.mine_first.effort",
+            "kind": "pick",
+            "label": "Effort",
+            "live": true,
+            "value": "default"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "name": "Your private recheck",
+        "parts": [
+          {
+            "choices": [
+              [
+                "default",
+                "Default (recommended)"
+              ],
+              [
+                "opus",
+                "Opus"
+              ],
+              [
+                "fable",
+                "Fable"
+              ],
+              [
+                "sonnet",
+                "Sonnet"
+              ],
+              [
+                "haiku",
+                "Haiku"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.mine_recheck.model",
+            "kind": "pick",
+            "label": "Model",
+            "live": true,
+            "value": "default"
+          },
+          {
+            "choices": [
+              [
+                "default",
+                "Default (Claude Code's)"
+              ],
+              [
+                "low",
+                "Low"
+              ],
+              [
+                "medium",
+                "Medium"
+              ],
+              [
+                "high",
+                "High"
+              ],
+              [
+                "xhigh",
+                "Extra high"
+              ],
+              [
+                "max",
+                "Max"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.mine_recheck.effort",
+            "kind": "pick",
+            "label": "Effort",
+            "live": true,
+            "value": "default"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "name": "Description-only pass",
+        "parts": [
+          {
+            "choices": [
+              [
+                "default",
+                "Default (recommended)"
+              ],
+              [
+                "opus",
+                "Opus"
+              ],
+              [
+                "fable",
+                "Fable"
+              ],
+              [
+                "sonnet",
+                "Sonnet"
+              ],
+              [
+                "haiku",
+                "Haiku"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.description.model",
+            "kind": "pick",
+            "label": "Model",
+            "live": true,
+            "value": "default"
+          },
+          {
+            "choices": [
+              [
+                "default",
+                "Default (Claude Code's)"
+              ],
+              [
+                "low",
+                "Low"
+              ],
+              [
+                "medium",
+                "Medium"
+              ],
+              [
+                "high",
+                "High"
+              ],
+              [
+                "xhigh",
+                "Extra high"
+              ],
+              [
+                "max",
+                "Max"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.description.effort",
+            "kind": "pick",
+            "label": "Effort",
+            "live": true,
+            "value": "default"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "name": "Conflict pass",
+        "parts": [
+          {
+            "choices": [
+              [
+                "default",
+                "Default (recommended)"
+              ],
+              [
+                "opus",
+                "Opus"
+              ],
+              [
+                "fable",
+                "Fable"
+              ],
+              [
+                "sonnet",
+                "Sonnet"
+              ],
+              [
+                "haiku",
+                "Haiku"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.conflict.model",
+            "kind": "pick",
+            "label": "Model",
+            "live": true,
+            "value": "default"
+          },
+          {
+            "choices": [
+              [
+                "default",
+                "Default (Claude Code's)"
+              ],
+              [
+                "low",
+                "Low"
+              ],
+              [
+                "medium",
+                "Medium"
+              ],
+              [
+                "high",
+                "High"
+              ],
+              [
+                "xhigh",
+                "Extra high"
+              ],
+              [
+                "max",
+                "Max"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.conflict.effort",
+            "kind": "pick",
+            "label": "Effort",
+            "live": true,
+            "value": "default"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "name": "Failing-check pass",
+        "parts": [
+          {
+            "choices": [
+              [
+                "default",
+                "Default (recommended)"
+              ],
+              [
+                "opus",
+                "Opus"
+              ],
+              [
+                "fable",
+                "Fable"
+              ],
+              [
+                "sonnet",
+                "Sonnet"
+              ],
+              [
+                "haiku",
+                "Haiku"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.checks.model",
+            "kind": "pick",
+            "label": "Model",
+            "live": true,
+            "value": "default"
+          },
+          {
+            "choices": [
+              [
+                "default",
+                "Default (Claude Code's)"
+              ],
+              [
+                "low",
+                "Low"
+              ],
+              [
+                "medium",
+                "Medium"
+              ],
+              [
+                "high",
+                "High"
+              ],
+              [
+                "xhigh",
+                "Extra high"
+              ],
+              [
+                "max",
+                "Max"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.checks.effort",
+            "kind": "pick",
+            "label": "Effort",
+            "live": true,
+            "value": "default"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "name": "Answering your session",
+        "parts": [
+          {
+            "choices": [
+              [
+                "default",
+                "Default (recommended)"
+              ],
+              [
+                "opus",
+                "Opus"
+              ],
+              [
+                "fable",
+                "Fable"
+              ],
+              [
+                "sonnet",
+                "Sonnet"
+              ],
+              [
+                "haiku",
+                "Haiku"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.channel.model",
+            "kind": "pick",
+            "label": "Model",
+            "live": true,
+            "value": "default"
+          },
+          {
+            "choices": [
+              [
+                "default",
+                "Default (Claude Code's)"
+              ],
+              [
+                "low",
+                "Low"
+              ],
+              [
+                "medium",
+                "Medium"
+              ],
+              [
+                "high",
+                "High"
+              ],
+              [
+                "xhigh",
+                "Extra high"
+              ],
+              [
+                "max",
+                "Max"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.channel.effort",
+            "kind": "pick",
+            "label": "Effort",
+            "live": true,
+            "value": "default"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "name": "Planning a ticket",
+        "parts": [
+          {
+            "choices": [
+              [
+                "default",
+                "Default (recommended)"
+              ],
+              [
+                "opus",
+                "Opus"
+              ],
+              [
+                "fable",
+                "Fable"
+              ],
+              [
+                "sonnet",
+                "Sonnet"
+              ],
+              [
+                "haiku",
+                "Haiku"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.planning.model",
+            "kind": "pick",
+            "label": "Model",
+            "live": true,
+            "value": "default"
+          },
+          {
+            "choices": [
+              [
+                "default",
+                "Default (Claude Code's)"
+              ],
+              [
+                "low",
+                "Low"
+              ],
+              [
+                "medium",
+                "Medium"
+              ],
+              [
+                "high",
+                "High"
+              ],
+              [
+                "xhigh",
+                "Extra high"
+              ],
+              [
+                "max",
+                "Max"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.planning.effort",
+            "kind": "pick",
+            "label": "Effort",
+            "live": true,
+            "value": "default"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "The model and effort this kind of session starts with. Default: Claude Code's own.",
+        "name": "Building a ticket",
+        "parts": [
+          {
+            "choices": [
+              [
+                "default",
+                "Default (recommended)"
+              ],
+              [
+                "opus",
+                "Opus"
+              ],
+              [
+                "fable",
+                "Fable"
+              ],
+              [
+                "sonnet",
+                "Sonnet"
+              ],
+              [
+                "haiku",
+                "Haiku"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.building.model",
+            "kind": "pick",
+            "label": "Model",
+            "live": true,
+            "value": "default"
+          },
+          {
+            "choices": [
+              [
+                "default",
+                "Default (Claude Code's)"
+              ],
+              [
+                "low",
+                "Low"
+              ],
+              [
+                "medium",
+                "Medium"
+              ],
+              [
+                "high",
+                "High"
+              ],
+              [
+                "xhigh",
+                "Extra high"
+              ],
+              [
+                "max",
+                "Max"
+              ]
+            ],
+            "default": "",
+            "key": "auto_review.models.building.effort",
+            "kind": "pick",
+            "label": "Effort",
+            "live": true,
+            "value": "default"
+          }
+        ]
+      }
+    ],
+    "tickets": [
+      {
+        "advanced": true,
+        "group": "",
+        "help": "A ticket of yours in a testing status stays on My tickets, whoever tests it. A status with \"test\" or \"QA\" in its name counts by itself. Name your team's others here, split by commas.",
+        "name": "Testing statuses",
+        "parts": [
+          {
+            "choices": [],
+            "default": "",
+            "key": "tickets.testing_statuses",
+            "kind": "text",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "How many sessions on your tickets plan or build at the same time, 1 to 4.",
+        "name": "Sessions at once",
+        "parts": [
+          {
+            "choices": [],
+            "default": "1",
+            "key": "tickets.at_once",
+            "kind": "number",
+            "label": "",
+            "live": true,
+            "value": "2"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "A state that waits for you, such as Plan ready or Asks you, notifies you once after this many hours, 1 to 168.",
+        "name": "Remind after",
+        "parts": [
+          {
+            "choices": [],
+            "default": "4",
+            "key": "tickets.remind_hours",
+            "kind": "number",
+            "label": "(h)",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "Where Claude keeps its notes on each ticket and its review records.",
+        "name": "Tickets folder",
+        "parts": [
+          {
+            "choices": [],
+            "default": "~/tickets",
+            "key": "tickets_dir",
+            "kind": "text",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      }
+    ],
+    "updates": [
+      {
+        "advanced": false,
+        "group": "",
+        "help": "Installs a new release by itself when it is safe, and tells you what changed.",
+        "name": "Install updates automatically",
+        "parts": [
+          {
+            "choices": [],
+            "default": "false",
+            "key": "auto_update",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "false"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "Get each version as soon as it is built, before its full tests have run.",
+        "name": "Beta updates",
+        "parts": [
+          {
+            "choices": [],
+            "default": "false",
+            "key": "update_beta",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "false"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "Opens the list of changes once after each update.",
+        "name": "Show What's new",
+        "parts": [
+          {
+            "choices": [],
+            "default": "true",
+            "key": "update_show_whats_new",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "true"
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "How often the watcher looks for a new release. Off: only Check for updates.",
+        "name": "Look for updates every",
+        "parts": [
+          {
+            "choices": [
+              [
+                "0",
+                "Off"
+              ],
+              [
+                "300",
+                "5 min"
+              ],
+              [
+                "1800",
+                "30 min"
+              ],
+              [
+                "3600",
+                "1 h"
+              ],
+              [
+                "21600",
+                "6 h"
+              ],
+              [
+                "86400",
+                "1 day"
+              ]
+            ],
+            "default": "21600",
+            "key": "update_check_interval",
+            "kind": "time",
+            "label": "",
+            "live": true,
+            "value": "21600"
+          }
+        ]
+      }
+    ]
+  }
+}

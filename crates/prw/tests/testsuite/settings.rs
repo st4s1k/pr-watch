@@ -1333,6 +1333,7 @@ mod settings_claude {
             ("GET", "/api/repos/seen"),
             ("POST", "/api/repos/add"),
             ("GET", "/api/settings"),
+            ("GET", "/api/settings/fields"),
             ("POST", "/api/settings/set"),
             ("GET", "/api/welcome"),
         ] {
@@ -5238,4 +5239,35 @@ fn jira_settings_test_and_save_work_and_keep_saved_token() {
     );
     assert_eq!(clear_team.code, 200, "{}", clear_team.body);
     assert!(saved(&s).get("jira_team").is_none(), "{}", saved(&s));
+}
+
+#[test]
+fn the_settings_fields_answer_lists_the_plain_settings_and_a_switch_set_shows_in_it() {
+    let s = Sandbox::new(PRW);
+    s.config(r#"{"me": "me", "title": "Our PRs"}"#);
+    world(&s);
+    let server = Server::start(&s, &[]);
+    let answer = server.api("GET", "/api/settings/fields", &json!({})).json();
+    let general = &answer["sections"]["general"];
+    assert_eq!(general[0]["name"], "Title", "{answer}");
+    assert_eq!(general[0]["parts"][0]["value"], "Our PRs");
+    assert!(answer["sections"].get("repos").is_none(), "{answer}");
+
+    let reply = server.api(
+        "POST",
+        "/api/settings/set",
+        &json!({"key": "auto_rebase.on", "value": "true"}),
+    );
+    assert_eq!(reply.code, 200, "{}", reply.body);
+    assert_eq!(saved(&s)["auto_rebase"]["on"], true);
+    let answer = server.api("GET", "/api/settings/fields", &json!({})).json();
+    let rebase = answer["sections"]["automation"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|setting| setting["name"] == "Auto-rebase")
+        .cloned()
+        .expect("Auto-rebase");
+    assert_eq!(rebase["parts"][0]["value"], "true");
+    server.stop();
 }

@@ -1,4 +1,5 @@
 //! The window's Settings: `GET /api/settings` (GitHub and Credentials, with a running device sign-in),
+//! `GET /api/settings/fields` (the plain settings of every other section),
 //! `POST /api/settings/set` (one setting checked and saved), `POST /api/settings/github/sign-in` (the device sign-in)
 //! and `POST /api/settings/github/access` (Check GitHub access). What each does is in prw-settings and prw-firstrun.
 //! The guard keeps every address on the computer itself.
@@ -11,6 +12,7 @@ use prw_firstrun::login::DeviceLogin;
 use prw_settings::accounts::Accounts;
 use prw_settings::apply::Apply;
 use prw_settings::jiralogin::JiraLogin;
+use prw_settings::sectionview::SectionView;
 use serde_json::{json, Value};
 
 use crate::app::App;
@@ -22,6 +24,7 @@ impl AccountRoutes {
     pub fn routes() -> Router<App> {
         Router::new()
             .route("/api/settings", get(Self::settings))
+            .route("/api/settings/fields", get(Self::fields))
             .route("/api/settings/set", post(Self::set))
             .route("/api/settings/github/sign-in", post(Self::sign_in))
             .route("/api/settings/github/access", post(Self::access))
@@ -42,6 +45,12 @@ impl AccountRoutes {
                     .map(DeviceLogin::state);
                 (200, Accounts::of(&shared.state_dir).answer(sign_in))
             })
+            .await
+    }
+
+    async fn fields(app: State<App>) -> Response {
+        app.0
+            .work(|shared| (200, SectionView::of(&shared.state_dir).answer()))
             .await
     }
 

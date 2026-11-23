@@ -17,6 +17,8 @@ pub mod errors;
 pub mod errorspane;
 pub mod expand;
 pub mod expanddialog;
+pub mod fields;
+pub mod fieldssection;
 pub mod folds;
 pub mod fonts;
 pub mod health;

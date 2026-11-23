@@ -9,6 +9,7 @@ use crate::busyask::BusyAsk;
 use crate::errors::{ErrorsAsk, Reveal};
 use crate::expand::ExpandView;
 use crate::expanddialog::ExpandDialog;
+use crate::folds::Folds;
 use crate::keys::{Act, DoubleShift, Keys};
 use crate::layout::Layout;
 use crate::list::ListAction;
@@ -374,6 +375,11 @@ impl App {
 
     /// Does what the Usage pane asked: a read or a limit goes to `prw`, the gap as typed and the chart's view stay here.
     fn usage_go(&mut self, go: Option<UsageGo>) {
+        if go == Some(UsageGo::Models) {
+            self.state.folds.keep(&Folds::advanced("reviews"), true);
+            self.open_setting(Section::Reviews);
+            return;
+        }
         let prw = &*self.prw;
         let usage = &mut self.state.usage;
         match go {
@@ -381,7 +387,7 @@ impl App {
             Some(UsageGo::Save(key, value)) => usage.save(key, value, prw),
             Some(UsageGo::Gap(text)) => usage.gap_draft = text,
             Some(UsageGo::View(view)) => usage.view = view,
-            None => {}
+            Some(UsageGo::Models) | None => {}
         }
     }
 

@@ -13,6 +13,7 @@ use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
 use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal};
 use prw_window::expand::Comments;
+use prw_window::fields::Fields;
 use prw_window::health::Health;
 use prw_window::icon::AppIcon;
 use prw_window::logs::{LogsAnswer, LogsAsk};
@@ -344,6 +345,12 @@ impl Prw for Served {
                 Err(failure) => Err(failure.line),
             },
         )
+    }
+
+    /// Reads `GET /api/settings/fields` from the running `prw serve` on its own thread: the plain settings of the other
+    /// sections, or why not.
+    fn fields(&self) -> Receiver<Result<Fields, String>> {
+        self.read("/api/settings/fields".into(), "Settings", Fields::parse)
     }
 
     /// Posts `POST /api/settings/set`: saves `key` = `value` (empty clears it to its default).

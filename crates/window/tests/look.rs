@@ -270,6 +270,16 @@ impl Prw for Fixed {
         mpsc::channel().1
     }
 
+    /// The plain settings of the other sections, as `/api/settings/fields` gives them.
+    fn fields(&self) -> Receiver<Result<prw_window::fields::Fields, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(
+            prw_window::fields::Fields::parse(include_str!("worlds/settings-fields.json"))
+                .map_err(|err| err.to_string()),
+        );
+        receive
+    }
+
     fn accounts(&self) -> Receiver<Result<Accounts, String>> {
         let (send, receive) = mpsc::channel();
         let _ = send.send(
@@ -1325,4 +1335,71 @@ fn update_dialog_picture() {
         line,
         true,
     );
+}
+
+/// Settings on `section` with its Advanced fold open, drawn `height` tall: the pane alone, with the world's fields read.
+fn settings_section_shot(section: Section, height: f32) -> RgbaImage {
+    let mut state = prw_window::settings::SettingsState::new();
+    state.section = section;
+    state.fields.answer = Some(
+        prw_window::fields::Fields::parse(include_str!("worlds/settings-fields.json")).unwrap(),
+    );
+    state.accounts = Accounts::parse(include_str!("worlds/settings.json")).ok();
+    let mut folds = Folds::default();
+    folds.keep(
+        &Folds::advanced(section.table_key().unwrap_or_default()),
+        true,
+    );
+    let mut harness = Harness::builder()
+        .with_size(eframe::egui::vec2(1000.0, height))
+        .with_context_setup(Window::setup)
+        .with_render_cursor(false)
+        .build_ui_state(
+            |ui, (state, folds): &mut (prw_window::settings::SettingsState, Folds)| {
+                prw_window::settings::Settings { state, folds }.ui(ui);
+            },
+            (state, folds),
+        );
+    harness.run_steps(6);
+    harness.render().expect("draw Settings")
+}
+
+/// Every section of Settings that `prw` fills, each with its Advanced fold open, in two columns.
+#[test]
+fn settings_all_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let columns: [&[(Section, f32)]; 2] = [
+        &[
+            (Section::Automation, 1000.0),
+            (Section::Checking, 800.0),
+            (Section::General, 560.0),
+            (Section::MyPrs, 480.0),
+            (Section::Advanced, 480.0),
+        ],
+        &[
+            (Section::Reviews, 2000.0),
+            (Section::Tickets, 600.0),
+            (Section::Updates, 560.0),
+        ],
+    ];
+    let tall = columns
+        .iter()
+        .map(|column| column.iter().map(|(_, height)| *height as u32).sum::<u32>())
+        .max()
+        .unwrap_or(0);
+    let mut sheet = RgbaImage::from_pixel(2000, tall, Rgba([0x14, 0x16, 0x1a, 0xff]));
+    for (at, column) in columns.iter().enumerate() {
+        let mut y = 0;
+        for (section, height) in *column {
+            let shot = settings_section_shot(*section, *height);
+            image::imageops::overlay(&mut sheet, &shot, at as i64 * 1000, y as i64);
+            y += *height as i64 as u32;
+        }
+    }
+    std::fs::create_dir_all(&folder).unwrap();
+    sheet
+        .save(Path::new(&folder).join("settings-all.png"))
+        .unwrap();
 }

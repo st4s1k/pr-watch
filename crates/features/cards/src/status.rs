@@ -17,6 +17,7 @@ use crate::github::{self, Failing};
 use crate::merged;
 use crate::mergeline::MergeLine;
 use crate::ready::Ready;
+use crate::recent::Recent;
 use crate::team::Team;
 use crate::turn::Turn;
 
@@ -53,8 +54,13 @@ fn starts_by_itself(setup: &Value, repo: &str, card: &Card) -> bool {
 struct Timeline;
 
 impl Timeline {
-    /// The last check's moves, newest first.
-    fn of(conn: &Connection) -> Result<Vec<Value>, Failure> {
+    /// The last check's moves, newest first. A move of a PR has its kind of line, its address and, for a new PR or a push,
+    /// the author's name (a PR of yours has none: you did it).
+    fn of(
+        conn: &Connection,
+        cards: &[Card],
+        watched: &[prw_core::settings::Repo],
+    ) -> Result<Vec<Value>, Failure> {
         let moves = door::MoveRow::since(conn, 0)?;
         Ok(moves
             .iter()
@@ -63,7 +69,20 @@ impl Timeline {
             .take(80)
             .map(|row| {
                 let from = if row.from.is_empty() { "new".to_string() } else { row.from.clone() };
-                json!({"at": row.at, "kind": "event", "text": format!("{}: {from} → {} ({})", row.key, row.to, row.by), "repo": PrKey::repo_of(&row.key).unwrap_or(&row.key)})
+                let repo = PrKey::repo_of(&row.key).unwrap_or(&row.key);
+                let mut line = json!({"at": row.at, "kind": "event", "text": format!("{}: {from} → {} ({})", row.key, row.to, row.by), "repo": repo});
+                if row.tbl == prw_pr::engine::PR {
+                    let kind = Recent::kind_of(&row.event, &row.from);
+                    line["kind"] = json!(kind);
+                    let (_, number) = PrKey::parts_of(&row.key);
+                    line["url"] = json!(watched.iter().find(|one| one.name == repo).map(|one| one.pr_url(number)));
+                    let card = cards.iter().find(|card| card.key == row.key).filter(|card| !card.pic.mine);
+                    if let (Some(card), "new" | "push") = (card, kind) {
+                        let name = &card.author_name;
+                        line["author"] = json!({"login": card.pic.author, "name": (!name.is_empty()).then_some(name), "said": false});
+                    }
+                }
+                line
             })
             .collect())
     }
@@ -285,7 +304,7 @@ pub fn status(
         "configured": state_dir.config().is_file(), "loading": loading,
         "title": setup["title"].as_str().unwrap_or("PR Watch"), "now": clock::stamp(now),
         "github": github, "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(), "merged": merged_prs,
-        "timeline": Timeline::of(conn)?, "limits": {"lockSlow": clock::LOCK_SLOW, "lockStuck": clock::LOCK_STUCK, "ageOld": clock::AGE_OLD},
+        "timeline": Timeline::of(conn, &cards, &watched)?, "limits": {"lockSlow": clock::LOCK_SLOW, "lockStuck": clock::LOCK_STUCK, "ageOld": clock::AGE_OLD},
         "autoFix": switch(&setup, "auto_fix", true), "autoPush": switch(&setup, "auto_push", true),
         "mineReview": json!({"on": setup["auto_review"]["mine"]["on"].as_bool().unwrap_or(true)}), "autoMerge": switch(&setup, "auto_merge", false),
     }))

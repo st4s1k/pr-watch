@@ -1,7 +1,6 @@
 // How the tiles look and what each pane draws: the egui_tiles behaviour, over the window's state and the installed palette.
 use crate::activity::ActivityGo;
 use crate::activitypane::ActivityPane;
-use crate::bottom::Bottom;
 use crate::detail::Detail;
 use crate::errors::ErrorsAsk;
 use crate::errorspane::ErrorsPane;
@@ -10,6 +9,7 @@ use crate::logspane::{LogsGo, LogsPane};
 use crate::pane::Pane;
 use crate::prw::CardAction;
 use crate::queuepane::{QueueGo, QueuePane};
+use crate::recentpane::{RecentGo, RecentPane};
 use crate::reviewspane::{ReviewsGo, ReviewsPane};
 use crate::sessionspane::{SessionsGo, SessionsPane};
 use crate::settings::{Settings, SettingsAsk};
@@ -55,6 +55,8 @@ pub struct Look<'a> {
     pub queue_go: Option<QueueGo>,
     /// A press in the Usage pane during this frame, handled by `App` after `tree.ui`
     pub usage_go: Option<UsageGo>,
+    /// A press in the Recent pane during this frame, handled by `App` after `tree.ui`
+    pub recent_go: Option<RecentGo>,
     /// A pane the sidebar asked to show during this frame, handled by `App` after `tree.ui`
     pub show: Option<Pane>,
 }
@@ -86,6 +88,7 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
                 if let Some(go) = (ReviewsPane {
                     state: &self.state.reviews,
                     folds: &mut self.state.folds,
+                    merged: &self.state.merged,
                 })
                 .ui(ui)
                 {
@@ -106,7 +109,15 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
                     self.card_action = Some(action);
                 }
             }
-            Pane::Recent => Bottom::recent(ui),
+            Pane::Recent => {
+                if let Some(go) = (RecentPane {
+                    state: &self.state.recent,
+                })
+                .ui(ui)
+                {
+                    self.recent_go = Some(go);
+                }
+            }
             Pane::Logs => {
                 let errors_open = self.state.errors.open();
                 if let Some(go) = (LogsPane {

@@ -1,0 +1,30 @@
+{
+  "items": [
+    {
+      "at": "2026-11-23T14:41:00Z", "kind": "new", "what": "api#215: new → in_review (check)", "full": null,
+      "url": "https://github.com/acme/api/pull/215",
+      "author": {"login": "lena", "name": "Lena Kim", "said": false}
+    },
+    {
+      "at": "2026-11-23T14:30:00Z", "kind": "push", "what": "web#80: in_review → in_review (check)", "full": null,
+      "url": "https://github.com/acme/web/pull/80",
+      "author": {"login": "james", "name": "James Okafor", "said": false}
+    },
+    {
+      "at": "2026-11-23T14:12:00Z", "kind": "failed", "what": "api#209: in_review → check_failing (check) on Foo.java",
+      "full": "api#209: in_review → check_failing (check) on src/main/java/Foo.java",
+      "url": "https://github.com/acme/api/pull/209", "author": null
+    },
+    {
+      "at": "2026-11-23T13:44:00Z", "kind": "released", "what": "web#80: held → in_review (you)", "full": null,
+      "url": "https://github.com/acme/web/pull/80", "author": null
+    },
+    {
+      "at": "2026-11-23T12:05:00Z", "kind": "update", "what": "pr-watch updated v1.261.16 → v1.261.17", "full": null,
+      "url": null, "author": null
+    }
+  ],
+  "page": 1,
+  "pages": 3,
+  "total": 12
+}

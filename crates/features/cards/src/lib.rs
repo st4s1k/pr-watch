@@ -10,11 +10,14 @@
 //! `reviewqueue` the Review queue's two queues.
 mod card;
 pub mod cover;
+mod filenames;
 mod github;
 mod items;
 mod map;
 mod merge_notes;
 mod merged;
+pub mod mergedlists;
+mod mergedrow;
 mod mergeline;
 pub mod mineband;
 mod minebehind;
@@ -42,6 +45,7 @@ mod picture;
 mod push_notes;
 mod queueorder;
 mod ready;
+pub mod recent;
 mod review_map;
 mod review_notes;
 pub mod reviewband;

@@ -1,0 +1,332 @@
+// A Merged list under My PRs or PR reviews: a heading (the merge icon in violet, "Merged today N", Clear all at its right and
+// Delete merged branches… beside it while a branch can go), then a line each, newest first, and what merged before today
+// folded under "N more from yesterday". A line is its title (it opens the PR on GitHub) and under it "web #75 · sam · 14:41"
+// with the repo in bold. Hovering a line shows Delete branch (a red word) and ×. It draws what `prw` gave and returns what
+// was pressed; the window does it.
+use crate::folds::Folds;
+use crate::merged::{Can, MergedList, MergedRow, Which};
+use crate::mergedstate::MergedState;
+use eframe::egui::{
+    self, text::LayoutJob, Align, CursorIcon, Layout, OpenUrl, Pos2, Rect, RichText, Role, Sense,
+    TextFormat, Ui, UiBuilder, Vec2, WidgetInfo,
+};
+use prw_ui::icons::Icon;
+use prw_ui::theme;
+use prw_ui::widgets::{self, FoldNote};
+
+/// What a Merged list asks of the window in a frame.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MergedGo {
+    /// ×: the line of this key goes off the list.
+    Remove(String),
+    /// Clear all.
+    Clear(Which),
+    /// Delete branch on the line of this key: asks first.
+    Branch(String),
+    /// Delete merged branches… on a list: asks first.
+    Branches(Which),
+}
+
+/// One list, over the window's state.
+pub struct MergedView<'a> {
+    pub which: Which,
+    pub list: &'a MergedList,
+    pub state: &'a MergedState,
+    /// What is open: the older lines' fold is kept here.
+    pub folds: &'a mut Folds,
+}
+
+impl MergedView<'_> {
+    /// The heading and the lines; what a press asked for, when there was one this frame. Nothing when every line is off.
+    pub fn ui(&mut self, ui: &mut Ui) -> Option<MergedGo> {
+        let state = self.state;
+        let (rows, older): (Vec<&MergedRow>, Vec<&MergedRow>) = (
+            self.list
+                .rows
+                .iter()
+                .filter(|row| !state.is_removed(&row.key))
+                .collect(),
+            self.list
+                .older
+                .iter()
+                .filter(|row| !state.is_removed(&row.key))
+                .collect(),
+        );
+        let count = rows.len() + older.len();
+        if count == 0 {
+            return None;
+        }
+        let mut go = self.heading(ui, count);
+        for row in &rows {
+            go = self.row(ui, row).or(go);
+        }
+        if let Some(word) = self.list.older_word.as_ref().filter(|_| !older.is_empty()) {
+            let key = Folds::merged(self.which.key());
+            let before = self.folds.open(&key, false);
+            let mut open = before;
+            let words = format!(
+                "{} more {}",
+                older.len(),
+                word.split_once("more ")
+                    .map_or(word.as_str(), |(_, rest)| rest)
+            );
+            widgets::fold_header(ui, &words, "", FoldNote::default(), None, &mut open);
+            if open != before {
+                self.folds.keep(&key, open);
+            }
+            if open {
+                for row in &older {
+                    go = self.row(ui, row).or(go);
+                }
+            }
+        } else {
+            for row in &older {
+                go = self.row(ui, row).or(go);
+            }
+        }
+        go
+    }
+
+    /// "Merged today 3" with Clear all, and Delete merged branches… while a branch can go.
+    fn heading(&self, ui: &mut Ui, count: usize) -> Option<MergedGo> {
+        let t = theme::tokens(ui.ctx());
+        let mut go = None;
+        let (rect, head) = ui.allocate_exact_size(
+            egui::vec2(ui.available_width(), theme::HEAD_ROW),
+            Sense::hover(),
+        );
+        head.widget_info(|| {
+            WidgetInfo::labeled(
+                Role::Heading,
+                true,
+                format!("{} {count}", self.list.heading),
+            )
+        });
+        ui.painter().rect_filled(rect, 0.0, t.head);
+        ui.painter().hline(
+            rect.x_range(),
+            rect.top(),
+            egui::Stroke::new(theme::KIT_STROKE, t.edge),
+        );
+        let icon = Rect::from_center_size(
+            Pos2::new(
+                rect.left() + theme::PAD + theme::ICON_BOX / 2.0,
+                rect.center().y,
+            ),
+            Vec2::splat(theme::ICON),
+        );
+        Icon::Merge.paint(ui, icon, t.violet);
+        let mut job = LayoutJob::default();
+        job.append(
+            &self.list.heading,
+            0.0,
+            TextFormat::simple(theme::semibold(theme::BODY), t.text),
+        );
+        job.append(
+            &format!(" {count}"),
+            0.0,
+            TextFormat::simple(theme::regular(theme::BODY), t.muted),
+        );
+        let galley = ui.painter().layout_job(job);
+        let left = icon.right() + theme::SMALL_GAP;
+        ui.painter().galley(
+            Pos2::new(left, rect.center().y - galley.size().y / 2.0),
+            galley,
+            t.text,
+        );
+        let mut acts = ui.new_child(
+            UiBuilder::new()
+                .max_rect(rect.shrink2(Vec2::new(theme::PAD, 0.0)))
+                .layout(Layout::right_to_left(Align::Center))
+                .id_salt(("merged-acts", self.which.key())),
+        );
+        if widgets::link(&mut acts, "Clear all", false)
+            .on_hover_text("Takes them all off this page; nothing changes on GitHub")
+            .clicked()
+        {
+            go = Some(MergedGo::Clear(self.which));
+        }
+        if self.list.bulk.is_some() {
+            let running = self.state.is_deleting_all(self.which);
+            let words = if running {
+                "Deleting\u{2026}"
+            } else {
+                "Delete merged branches\u{2026}"
+            };
+            let bulk = acts
+                .add_enabled_ui(!running, |ui| widgets::link(ui, words, false))
+                .inner;
+            if bulk.clicked() {
+                go = Some(MergedGo::Branches(self.which));
+            }
+        }
+        go
+    }
+
+    /// One line, and under it the reasons a press was refused.
+    fn row(&self, ui: &mut Ui, row: &MergedRow) -> Option<MergedGo> {
+        let t = theme::tokens(ui.ctx());
+        let mut go = None;
+        let width = ui.available_width();
+        let (rect, _) = ui.allocate_exact_size(
+            egui::vec2(width, theme::ROW * 2.0 - theme::TIGHT_GAP),
+            Sense::hover(),
+        );
+        let hot = ui.rect_contains_pointer(rect) || theme::forced_hover(ui.ctx());
+        if hot {
+            ui.painter().rect_filled(rect, 0.0, t.hover);
+        }
+        let deleting = self.state.is_deleting(&row.key);
+        let label = self.delete_label(row, deleting);
+        let acts_width = theme::SMALL_GAP * 2.0
+            + 28.0
+            + label.as_ref().map_or(0.0, |label| {
+                ui.painter()
+                    .layout_no_wrap(label.clone(), theme::regular(theme::BODY), t.red)
+                    .size()
+                    .x
+            });
+        let left = rect.left() + theme::PAD;
+        let top = rect.top() + theme::TIGHT_GAP;
+        let title_room = (rect.width() - theme::PAD * 2.0 - acts_width).max(theme::NO_GAP);
+        let hovered_title = ui.rect_contains_pointer(Rect::from_min_size(
+            Pos2::new(left, top),
+            Vec2::new(title_room, theme::ROW - theme::TIGHT_GAP),
+        ));
+        let ink = if hovered_title { t.blue } else { t.text };
+        let title =
+            widgets::truncated(ui, &row.title, theme::regular(theme::BODY), ink, title_room);
+        let title_rect = Rect::from_min_size(
+            Pos2::new(left, top),
+            Vec2::new(title.size().x, theme::ROW - theme::TIGHT_GAP),
+        );
+        let id = ui.make_persistent_id(("merged-title", &row.key));
+        let link = ui.interact(title_rect, id, Sense::click());
+        link.widget_info(|| WidgetInfo::labeled(Role::Link, true, &row.title));
+        let cut = title.elided;
+        ui.painter().galley(
+            Pos2::new(left, title_rect.center().y - title.size().y / 2.0),
+            title,
+            ink,
+        );
+        // a title cut with "…" shows its whole text on hover
+        let link = if cut {
+            link.on_hover_text(&row.title)
+        } else {
+            link
+        };
+        if link.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+            ui.ctx().open_url(OpenUrl::new_tab(&row.url));
+        }
+        let meta = self.meta(ui, row, rect.width() - theme::PAD * 2.0);
+        let meta_rect = Rect::from_min_size(
+            Pos2::new(left, top + theme::ROW - theme::TIGHT_GAP),
+            meta.size(),
+        );
+        let meta_id = ui.make_persistent_id(("merged-meta", &row.key));
+        let said = ui.interact(meta_rect, meta_id, Sense::hover());
+        said.widget_info(|| {
+            let gone = if row.gone {
+                " \u{b7} branch deleted"
+            } else {
+                ""
+            };
+            WidgetInfo::labeled(
+                Role::Label,
+                true,
+                format!("{} {}{gone}", row.repo, row.meta),
+            )
+        });
+        ui.painter().galley(meta_rect.min, meta, t.muted);
+        if let Some(by) = &row.by {
+            said.on_hover_text(by);
+        }
+        if hot || deleting {
+            let acts = Rect::from_min_max(
+                Pos2::new(rect.right() - theme::PAD - acts_width, rect.top()),
+                Pos2::new(rect.right() - theme::PAD, rect.top() + theme::ROW),
+            );
+            go = self.acts(ui, row, acts, label.as_deref(), deleting).or(go);
+        }
+        if let Some(why) = self.state.refusal(&row.key).or(row.refused.as_deref()) {
+            ui.horizontal_wrapped(|ui| {
+                ui.add_space(theme::PAD);
+                ui.label(RichText::new(why).color(t.red));
+            });
+        }
+        go
+    }
+
+    /// The words of the line's Delete branch: none when the line offers none.
+    fn delete_label(&self, row: &MergedRow, deleting: bool) -> Option<String> {
+        let delete = row.delete.as_ref()?;
+        if deleting {
+            return Some("Deleting\u{2026}".into());
+        }
+        (delete.can != Can::No).then(|| delete.label.clone())
+    }
+
+    /// "web #75 · sam · 14:41 · branch deleted", the repo in bold.
+    fn meta(&self, ui: &Ui, row: &MergedRow, width: f32) -> std::sync::Arc<egui::Galley> {
+        let t = theme::tokens(ui.ctx());
+        let mut job = LayoutJob::default();
+        job.append(
+            &row.repo,
+            0.0,
+            TextFormat::simple(theme::semibold(theme::BODY), t.muted),
+        );
+        job.append(
+            &format!(" {}", row.meta),
+            0.0,
+            TextFormat::simple(theme::regular(theme::BODY), t.muted),
+        );
+        if row.gone {
+            job.append(
+                " \u{b7} branch deleted",
+                0.0,
+                TextFormat::simple(theme::regular(theme::BODY), t.faint),
+            );
+        }
+        job.wrap.max_width = width.max(theme::NO_GAP);
+        job.wrap.max_rows = 1;
+        job.wrap.break_anywhere = true;
+        ui.painter().layout_job(job)
+    }
+
+    /// Delete branch (a red word; it cannot work while an open PR is on the branch, and its hover names those PRs) and ×.
+    fn acts(
+        &self,
+        ui: &mut Ui,
+        row: &MergedRow,
+        rect: Rect,
+        label: Option<&str>,
+        deleting: bool,
+    ) -> Option<MergedGo> {
+        let mut go = None;
+        let mut acts = ui.new_child(
+            UiBuilder::new()
+                .max_rect(rect)
+                .layout(Layout::right_to_left(Align::Center))
+                .id_salt(("merged-row-acts", &row.key)),
+        );
+        let name = format!("Remove {} from this page", row.key);
+        if widgets::icon_button(&mut acts, Icon::Cross, &name, false).clicked() {
+            go = Some(MergedGo::Remove(row.key.clone()));
+        }
+        if let (Some(label), Some(delete)) = (label, row.delete.as_ref()) {
+            let works = delete.can == Can::Offer && !deleting;
+            let response = acts
+                .add_enabled_ui(works, |ui| widgets::stop_link(ui, label))
+                .inner;
+            let response = if deleting {
+                response
+            } else {
+                response.on_hover_text(&delete.tip)
+            };
+            if works && response.clicked() {
+                go = Some(MergedGo::Branch(row.key.clone()));
+            }
+        }
+        go
+    }
+}

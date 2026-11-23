@@ -7,6 +7,8 @@ use crate::ask::Ask;
 use crate::bars::Bars;
 use crate::busyask::BusyAsk;
 use crate::errors::{ErrorsAsk, Reveal};
+use crate::expand::ExpandView;
+use crate::expanddialog::ExpandDialog;
 use crate::keys::{Act, DoubleShift, Keys};
 use crate::layout::Layout;
 use crate::list::ListAction;
@@ -19,11 +21,14 @@ use crate::queue::QueueOpens;
 use crate::queuepane::QueueGo;
 use crate::reviewnow::Polled;
 use crate::reviewspane::ReviewsGo;
+use crate::rowactions::Show;
 use crate::screendialog::ScreenDialog;
 use crate::search::{Found, Scope, Search, Sources};
 use crate::sessions::Watch;
 use crate::sessionspane::SessionsGo;
 use crate::settings::Section;
+use crate::stages::{StagesView, TICKET};
+use crate::stagesdialog::StagesDialog;
 use crate::startask::StartAsk;
 use crate::state::{SidebarView, State};
 use crate::tickets::TicketsRead;
@@ -478,6 +483,20 @@ impl App {
     fn watch(&mut self, watch: Watch) {
         self.focus_pane(Pane::Sessions);
         self.state.sessions.open(&*self.prw, watch.id, watch.name);
+    }
+
+    /// Stages or Expand on a ticket: the map or the ticket opens in its dialog over the window, and the other one closes.
+    fn show_view(&mut self, show: Show) {
+        match show {
+            Show::Stages(key) => {
+                self.state.expand = None;
+                self.state.stages = Some(StagesView::open(&*self.prw, format!("{TICKET}{key}")));
+            }
+            Show::Expand(key) => {
+                self.state.stages = None;
+                self.state.expand = Some(ExpandView::open(&*self.prw, key));
+            }
+        }
     }
 
     /// Does what the Activity tab asked: a read or a pick goes to `prw`, a row opens its page or Settings.
@@ -1006,8 +1025,17 @@ impl App {
         if let Some(watch) = self.state.watch.take() {
             self.watch(watch);
         }
+        if let Some(show) = self.state.show.take() {
+            self.show_view(show);
+        }
         let answered = Ask::show(ui.ctx(), &mut self.state.asking);
         ScreenDialog::show(ui.ctx(), &mut self.state.sessions.screen);
+        StagesDialog::show(ui.ctx(), &mut self.state.stages, &*self.prw);
+        ExpandDialog::show(
+            ui.ctx(),
+            &mut self.state.expand,
+            self.state.tickets.answer.as_ref(),
+        );
         let started = StartAsk::show(ui.ctx(), &mut self.state.starting);
         let busy = BusyAsk::show(ui.ctx(), &mut self.state.busy);
         if let Some(words) = AddRepo::show(ui.ctx(), &mut self.state.add_repo, &*self.prw) {

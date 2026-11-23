@@ -27,6 +27,11 @@ pub struct Label {
 }
 
 impl Label {
+    /// The words as data for the native window: where they stand, which way they run and their lines.
+    pub fn scene(&self) -> serde_json::Value {
+        serde_json::json!({"x": self.at.0, "y": self.at.1, "anchor": self.anchor, "lines": self.lines, "rotated": self.rotated})
+    }
+
     /// The words as SVG text onto `out`, a line per row, turned when they run along a vertical arrow.
     pub fn draw(&self, out: &mut String) {
         let (x, y) = self.at;

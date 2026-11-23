@@ -5,19 +5,37 @@
 use crate::prw::{CardAction, TicketPress};
 use crate::sessions::Watch;
 use crate::tickets::{MoveAsk, RowButton, TicketRow};
-use eframe::egui::{Response, Ui};
+use eframe::egui::{self, Response, Sense, Ui};
+use prw_ui::icons::Icon;
+use prw_ui::theme;
 use prw_ui::widgets;
 
-/// How a button looks: the one green box of a row, or blue words.
+/// How a button looks: the one green box of a row, blue words, the tinted chip of Stages, or an icon alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Weight {
     Main,
     Word,
+    /// Blue words on a blue wash: Stages (DECISIONS "The state map's button is called "Stages" everywhere").
+    Chip,
+    /// A known symbol with its name for hover text and a screen reader: Expand (DECISIONS "A known symbol replaces a button's
+    /// word only with a hover text and an aria-label").
+    Icon(Icon),
+}
+
+/// A view the window opens over itself for a ticket.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Show {
+    /// The ticket's Stages map (for a story, its subtasks'), by the ticket's key.
+    Stages(String),
+    /// The whole ticket in a dialog, by its key.
+    Expand(String),
 }
 
 /// What pressing a button does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Does {
+    /// Opens a view of the ticket over the window.
+    Show(Show),
     /// Sends the press to `prw`.
     Send(CardAction),
     /// Start asks how far PR Watch goes first, in its dialog.
@@ -43,12 +61,30 @@ impl RowAction {
         let response = match self.weight {
             Weight::Main => widgets::main_button(ui, &self.label),
             Weight::Word => widgets::link(ui, &self.label, false),
+            Weight::Chip => Self::chip(ui, &self.label),
+            Weight::Icon(icon) => widgets::icon_button(ui, icon, &self.label, false),
         };
         if self.hover.is_empty() {
             response
         } else {
             response.on_hover_text(&self.hover)
         }
+    }
+
+    /// The tinted chip as wide as its words: blue on a blue wash.
+    fn chip(ui: &mut Ui, label: &str) -> Response {
+        let t = theme::tokens(ui.ctx());
+        let words = ui.painter().layout_no_wrap(
+            label.to_string(),
+            theme::regular(theme::CHIP_TEXT),
+            t.blue,
+        );
+        let size = egui::vec2(
+            words.size().x + theme::WIDE_GAP * 2.0,
+            theme::KIT_CHIP_SIZE.y,
+        );
+        let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+        widgets::chip(ui, rect, label)
     }
 }
 
@@ -96,6 +132,35 @@ impl Of<'_> {
                 Self::action("Not now", Weight::Word, answer(false)),
             ]
         }
+    }
+
+    /// The two views of the ticket, which every row has: Stages while `prw` keeps a step for it (`mapped`), the chip of the
+    /// row's right end, then Expand, the icon at its very end.
+    fn views(&self, mapped: bool) -> Vec<RowAction> {
+        let show = |label: &str, hover: &str, weight, show| RowAction {
+            label: label.to_string(),
+            hover: hover.to_string(),
+            weight,
+            does: Does::Show(show),
+        };
+        let mut views = Vec::new();
+        if mapped {
+            let stages = Show::Stages(self.key.to_string());
+            views.push(show(
+                "Stages",
+                "Where this ticket is: its steps, Reading to Done",
+                Weight::Chip,
+                stages,
+            ));
+        }
+        let expand = Show::Expand(self.key.to_string());
+        views.push(show(
+            "Expand ticket",
+            "",
+            Weight::Icon(Icon::Expand),
+            expand,
+        ));
+        views
     }
 
     /// The button of a row's `button` or `menu`, none for an act the window does not draw, or one with nothing to do.
@@ -153,6 +218,7 @@ impl RowActions {
             }
         }
         actions.extend(row.button.iter().chain(&row.menu).filter_map(|b| of.act(b)));
+        actions.extend(of.views(row.map));
         let mut boxed = false;
         for action in &mut actions {
             if action.weight == Weight::Main {

@@ -4,7 +4,7 @@
 use crate::ask::Ask;
 use crate::folds::Folds;
 use crate::prw::{CardAction, Prw, TicketPress};
-use crate::rowactions::{Does, RowAction, RowActions};
+use crate::rowactions::{Does, RowAction, RowActions, Show};
 use crate::sessions::Watch;
 use crate::startask::StartAsk;
 use crate::ticketcard::{Pressed, TicketCardView};
@@ -184,6 +184,7 @@ pub struct MyTickets<'a> {
     pub starting: &'a mut Option<StartAsk>,
     pub pressed: &'a mut Option<CardAction>,
     pub watch: &'a mut Option<Watch>,
+    pub show: &'a mut Option<Show>,
 }
 
 impl MyTickets<'_> {
@@ -194,12 +195,13 @@ impl MyTickets<'_> {
         self.says(ui);
         let scroll = self.state.reveal(self.folds);
         let TicketsState { answer, picked, .. } = &mut *self.state;
-        let (folds, asking, starting, pressed, watch) = (
+        let (folds, asking, starting, pressed, watch, show) = (
             &mut *self.folds,
             &mut *self.asking,
             &mut *self.starting,
             &mut *self.pressed,
             &mut *self.watch,
+            &mut *self.show,
         );
         ScrollArea::vertical()
             .id_salt("tickets_scroll")
@@ -217,6 +219,7 @@ impl MyTickets<'_> {
                     starting,
                     pressed,
                     watch,
+                    show,
                     start_full: answer.start_full,
                     stale: answer.stale,
                     scroll,
@@ -328,6 +331,7 @@ struct Opening<'a> {
     starting: &'a mut Option<StartAsk>,
     pressed: &'a mut Option<CardAction>,
     watch: &'a mut Option<Watch>,
+    show: &'a mut Option<Show>,
     start_full: bool,
     stale: bool,
     scroll: bool,
@@ -405,6 +409,7 @@ impl Opening<'_> {
             }
             Does::Open(url) => ui.ctx().open_url(egui::OpenUrl::new_tab(url)),
             Does::Watch(session) => *self.watch = Some(session.clone()),
+            Does::Show(show) => *self.show = Some(show.clone()),
         }
     }
 

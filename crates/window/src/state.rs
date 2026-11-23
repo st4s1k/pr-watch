@@ -5,14 +5,17 @@ use crate::addrepo::AddRepo;
 use crate::ask::Ask;
 use crate::busyask::BusyAsk;
 use crate::errors::ErrorsState;
+use crate::expand::ExpandView;
 use crate::folds::Folds;
 use crate::logs::LogsState;
 use crate::myprs::MyPrs;
 use crate::queue::QueueState;
 use crate::reviews::ReviewsState;
+use crate::rowactions::Show;
 use crate::search::Search;
 use crate::sessions::{SessionsState, Watch};
 use crate::settings::SettingsState;
+use crate::stages::StagesView;
 use crate::startask::StartAsk;
 use crate::ticketlist::TicketsState;
 use crate::uikit::UiKitState;
@@ -87,6 +90,9 @@ pub struct State {
     pub selected: Option<String>,    // the card the detail pane shows, by card key
     pub asking: Option<Ask>, // a question over the window, answered before its press is sent
     pub watch: Option<Watch>, // an Open terminal pressed this frame: the session whose screen the Sessions pane shows
+    pub show: Option<Show>, // a Stages or an Expand pressed this frame: the map or the ticket to open in its dialog
+    pub stages: Option<StagesView>, // the Stages map open in its dialog
+    pub expand: Option<ExpandView>, // the ticket open whole in its dialog
     pub starting: Option<StartAsk>, // Start's question over the window: how far PR Watch goes
     pub busy: Option<BusyAsk>, // the question over the window when every worker is busy: how to start a review now
     pub add_repo: Option<AddRepo>, // the Add repo dialog over the window, while it is open
@@ -120,6 +126,9 @@ impl State {
             selected: None,
             asking: None,
             watch: None,
+            show: None,
+            stages: None,
+            expand: None,
             starting: None,
             busy: None,
             add_repo: None,

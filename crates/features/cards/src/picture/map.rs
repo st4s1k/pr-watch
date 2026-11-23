@@ -5,6 +5,7 @@ use std::fmt::Write;
 
 use prw_core::html::Html;
 use prw_core::table::TableDef;
+use serde_json::{json, Value};
 
 use super::arrows::Arrows;
 use super::geometry::num;
@@ -73,6 +74,40 @@ impl<'a> Map<'a> {
             })
             .collect::<Vec<_>>()
             .join("\n")
+    }
+
+    /// The picture as data for the native window, which draws it itself: {"part", "view": [x, y, w, h], "groups":
+    /// [{"name", x, y, w, h}], "starts": [[x, y]], "boxes", "arrows"}.
+    pub fn scene(&self) -> Value {
+        let (left, top, width, height) = self.layout.view;
+        let groups: Vec<Value> = self
+            .layout
+            .groups
+            .iter()
+            .map(|group| {
+                let (x, y, w, h) = group.rect;
+                json!({"name": group.name, "x": x, "y": y, "w": w, "h": h})
+            })
+            .collect();
+        let starts: Vec<Value> = self
+            .layout
+            .starts
+            .iter()
+            .map(|(_, (x, y))| json!([x, y]))
+            .collect();
+        let boxes: Vec<Value> = self
+            .layout
+            .boxes
+            .iter()
+            .filter_map(|one| one.scene(self.part, self.table))
+            .collect();
+        let arrows: Vec<Value> = self
+            .arrows
+            .iter()
+            .map(|one| one.scene(self.part, self.table))
+            .collect();
+        json!({"part": self.part, "view": [left, top, width, height], "groups": groups, "starts": starts,
+            "boxes": boxes, "arrows": arrows})
     }
 
     /// The picture of the table at the layout's places.

@@ -22,6 +22,14 @@ no line, or a file whose first heading differs from its line.
 - **Added** `GET /api/newticket/draft` gives an edit's description as a diff against the one now in Jira: a count line such as *"Description · 4 added, 1 changed · 9 lines unchanged"*, the removed and added lines with the changed words marked, one unchanged line of context, and each longer run of unchanged lines as one fold. A description with no change says *"no change"*. A new ticket shows its body whole.
 - **Added** The new window draws it (`prw-window`'s `DraftBody`): removed lines in red, added lines in green, the folds closed until you click them. The draft view that opens it comes with the chat.
 
+### Stages and Expand in the new window
+
+- **Added** A **My tickets** row whose ticket has a step kept has **Stages**, and every row has **Expand**, an icon at the row's end. Stages opens the ticket's map in a dialog. Its list shows what is done, now and to go, and the picture of the steps stands beside it. Zoom it with − and + or a pinch, and put it back with Fit.
+- **Added** A press on a step's box shows its row, and the pointer on a box says when, by whom and why. A press on a subtask or on a PR of the ticket opens its map, and Back comes back.
+- **Added** A story's map lists its subtasks and puts each subtask's key under its step. Every box and arrow stays readable, and the boxes that hold a subtask are lit. Its legend says only what a key under a box means.
+- **Added** Expand opens the whole ticket in a dialog. It shows the facts, the decisions of the story, the description and the Jira comments, newest last.
+- **Added** `prw serve` answers `GET /api/stages` with a PR's, a ticket's or a story's map worded for the window, its picture already lit. The window draws it and works nothing out.
+
 ### A refused mv is told to use git mv
 
 - **Fixed** A build session that runs a plain `mv` is now told to use `git mv`. Its refusal also lists the kind's git writes

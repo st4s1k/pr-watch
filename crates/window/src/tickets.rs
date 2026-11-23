@@ -142,8 +142,60 @@ pub struct TicketRow {
     pub menu: Vec<RowButton>,
     /// What the row says of its Jira move: the question it asks you, a wait, a failure or no way.
     pub jira: Option<JiraLine>,
+    /// The ticket has a step kept, so its Stages map has something to show.
+    #[serde(deserialize_with = "null_default")]
+    pub map: bool,
+    /// What Jira says of the ticket beyond its row: the facts Expand lists, its decisions and its description.
+    pub side: Option<Side>,
     #[serde(deserialize_with = "null_default")]
     pub subtasks: Vec<TicketRow>,
+}
+
+/// A ticket's facts, its decisions and its description, as Expand shows them under the key and title.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Side {
+    #[serde(rename = "type", deserialize_with = "null_default")]
+    pub kind: String,
+    #[serde(deserialize_with = "null_default")]
+    pub sprint: String,
+    #[serde(deserialize_with = "null_default")]
+    pub points: String,
+    #[serde(deserialize_with = "null_default")]
+    pub assignee: String,
+    /// The story the ticket is a subtask of.
+    pub parent: Option<Parent>,
+    /// The description in Jira's own format (ADF), or null for none.
+    pub doc: serde_json::Value,
+    /// The standing decisions of the story, newest first.
+    #[serde(deserialize_with = "null_default")]
+    pub decisions: Vec<Decision>,
+}
+
+/// The story a subtask is under.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Parent {
+    #[serde(deserialize_with = "null_default")]
+    pub key: String,
+    #[serde(deserialize_with = "null_default")]
+    pub title: String,
+    #[serde(deserialize_with = "null_default")]
+    pub url: String,
+}
+
+/// A decision of the story: when it was made, what it says and the link to where it was decided.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Decision {
+    #[serde(deserialize_with = "null_default")]
+    pub id: String,
+    #[serde(deserialize_with = "null_default")]
+    pub at: String,
+    #[serde(deserialize_with = "null_default")]
+    pub says: String,
+    #[serde(deserialize_with = "null_default")]
+    pub link: String,
 }
 
 /// A button `prw` gives a row: its words, the act it presses (`start`, `unclaim`, `mine`, `term`) and what it says when
@@ -334,6 +386,14 @@ impl Tickets {
         lines
     }
 
+    /// The row of this key (a story's subtask too).
+    pub fn row(&self, key: &str) -> Option<&TicketRow> {
+        self.groups
+            .iter()
+            .flat_map(|group| &group.rows)
+            .find_map(|row| row.find(key))
+    }
+
     /// The row of this key (a story's subtask too), to change it before `prw` answers.
     pub fn row_mut(&mut self, key: &str) -> Option<&mut TicketRow> {
         self.groups
@@ -388,6 +448,14 @@ impl TicketRow {
     /// The version of this ticket's kept step in `versions`, "0.0" for a ticket it has none for.
     pub fn version_in<'a>(&self, versions: &'a BTreeMap<String, String>) -> &'a str {
         versions.get(&self.key).map_or("0.0", String::as_str)
+    }
+
+    /// This row, or the subtask under it, of this key.
+    fn find(&self, key: &str) -> Option<&TicketRow> {
+        if self.key == key {
+            return Some(self);
+        }
+        self.subtasks.iter().find_map(|sub| sub.find(key))
     }
 
     /// This row, or the subtask under it, of this key.

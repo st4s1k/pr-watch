@@ -3,6 +3,7 @@
 //! part is drawn from its table at hand-placed places; the page lights them (ui/statemap/maplit.js).
 use prw_core::table::Registry;
 use prw_pr::pr::Pr;
+use serde_json::Value;
 
 use super::layout::{place, Group, Land, Layout, Route, Say, Side};
 use super::Map;
@@ -41,6 +42,15 @@ impl Part {
 
     /// The picture of the part as (svg, css), or None for a table that is not kept.
     pub fn diagram(&self, reg: &Registry) -> Option<(String, String)> {
+        self.with_map(reg, |map| (map.svg(), Map::rules()))
+    }
+
+    /// The picture of the part as data for the native window (`Map::scene`), or None for a table that is not kept.
+    pub fn scene(&self, reg: &Registry) -> Option<Value> {
+        self.with_map(reg, |map| map.scene())
+    }
+
+    fn with_map<T>(&self, reg: &Registry, draw: impl FnOnce(&Map) -> T) -> Option<T> {
         let review;
         let map = match self {
             Part::Pr => Map::from_config("pr", "A PR's states", reg.table("pr")?, self.layout()),
@@ -55,7 +65,7 @@ impl Part {
                 Map::from_config("review", "A reviewed PR's states", &review, self.layout())
             }
         };
-        Some((map.svg(), Map::rules()))
+        Some(draw(&map))
     }
 }
 

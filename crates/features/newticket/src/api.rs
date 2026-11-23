@@ -6,6 +6,7 @@ use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
+use crate::bodydiff::BodyDiff;
 use crate::create::Press;
 use crate::draft::Draft;
 
@@ -120,6 +121,11 @@ impl<'a> NewTicketApi<'a> {
             shown["before"] = found["before"].clone();
             shown["after"] = json!({"summary": given["summary"],
             "body": if body.is_empty() { found["before"]["body"].clone() } else { json!(body) }});
+            shown["diff"] = BodyDiff::new(
+                found["before"]["body"].as_str().unwrap_or(""),
+                shown["after"]["body"].as_str().unwrap_or(""),
+            )
+            .value();
         }
         shown
     }

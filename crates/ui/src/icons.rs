@@ -27,6 +27,7 @@ pub enum Icon {
     Power,
     External,
     Plus,
+    Minus,
     Comment,
     Commit,
     Check,
@@ -66,6 +67,7 @@ impl Icon {
                 r#"<path d="M9 2.5h4.5V7"/><path d="M13.5 2.5L7.5 8.5"/><path d="M12 9.5v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/>"#
             ),
             Icon::Plus => svg!(r#"<path d="M8 3v10M3 8h10"/>"#),
+            Icon::Minus => svg!(r#"<path d="M3 8h10"/>"#),
             Icon::Comment => svg!(r#"<path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/>"#),
             Icon::Commit => {
                 svg!(r#"<circle cx="8" cy="8" r="2.2"/><path d="M1.5 8h4.3M10.2 8h4.3"/>"#)

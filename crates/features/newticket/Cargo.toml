@@ -15,6 +15,7 @@ prw-sessions.workspace = true
 prw-tickets.workspace = true
 rusqlite.workspace = true
 serde_json.workspace = true
+similar.workspace = true
 thiserror.workspace = true
 
 [lib]

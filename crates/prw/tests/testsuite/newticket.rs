@@ -71,6 +71,10 @@ fn the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_th
     assert_eq!(draft["type"], "Sub-task");
     assert_eq!(draft["summary"], "Add the retry flag");
     assert_eq!(draft["criteria"], 1);
+    assert!(
+        draft["diff"].is_null(),
+        "a new ticket shows its body whole: {draft}"
+    );
     assert_eq!(draft["labels"], json!(["orders"]));
     assert!(draft["body"]
         .as_str()
@@ -244,6 +248,8 @@ fn the_ticket_chat_edits_only_its_own_ticket_and_its_subtasks_and_jira_changes_o
     let draft = get(&server, &format!("/api/newticket/draft?chat={id}"));
     assert_eq!(draft["mode"], "edit");
     assert_eq!(draft["before"]["body"], "The old words.");
+    assert_eq!(draft["diff"]["head"], "Description · 1 changed", "{draft}");
+    assert_eq!(draft["diff"]["rows"][0]["parts"][1]["text"], "old");
     assert!(jira.writes().is_empty(), "{:?}", jira.writes());
 
     let updated = post(
@@ -1024,4 +1030,105 @@ fn the_tour_says_the_new_ticket_draft_opens_beside_the_chat() {
         chapter.contains("Open ›") && !chapter.contains("Paste anything"),
         "tourchapters.js: {chapter}"
     );
+}
+
+mod body_diff {
+    //! An edit's description as a diff (the egui window's New ticket draft view, part 30): the count line, the lines with
+    //! their marked words, one line of context and a fold for each run of unchanged lines.
+    use prw_newticket::bodydiff::BodyDiff;
+    use serde_json::{json, Value};
+
+    const BEFORE: &str = "# Retry\nA timeout drops a request.\nIt retries on a timeout.\nIt keeps the order.\nThe retry stops after three tries.\nEach try waits longer.\nIt logs each try.\nIt never retries a refusal.\nSee the ticket.\nThat is all.";
+
+    fn kinds(rows: &Value) -> Vec<String> {
+        rows.as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["kind"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn one_line_reworded_and_four_added_say_4_added_1_changed_with_the_marked_words_and_the_folds()
+    {
+        let after = BEFORE.replace("three tries", "five tries").replace(
+            "It never retries a refusal.\n",
+            "It never retries a refusal.\nA retry keeps its first request id.\nIt sends no mail.\nIt shows no banner.\nIt adds no setting.\n",
+        );
+        let diff = BodyDiff::new(BEFORE, &after).value();
+        assert_eq!(
+            diff["head"],
+            "Description · 4 added, 1 changed · 9 lines unchanged"
+        );
+        assert_eq!(
+            kinds(&diff["rows"]),
+            [
+                "fold", "context", "removed", "added", "context", "context", "context", "added",
+                "added", "added", "added", "context", "context"
+            ]
+        );
+        assert_eq!(diff["rows"][0]["text"], "3 lines unchanged");
+        assert_eq!(diff["rows"][0]["n"], 3);
+        assert_eq!(
+            diff["rows"][0]["lines"],
+            json!([
+                "# Retry",
+                "A timeout drops a request.",
+                "It retries on a timeout."
+            ])
+        );
+        assert_eq!(diff["rows"][1]["text"], "It keeps the order.");
+        let piece = |text: &str, marked: bool| json!({"text": text, "marked": marked});
+        assert_eq!(
+            diff["rows"][2]["parts"],
+            json!([
+                piece("The retry stops after ", false),
+                piece("three", true),
+                piece(" tries.", false)
+            ])
+        );
+        assert_eq!(
+            diff["rows"][3]["parts"],
+            json!([
+                piece("The retry stops after ", false),
+                piece("five", true),
+                piece(" tries.", false)
+            ])
+        );
+        assert_eq!(
+            diff["rows"][7]["parts"],
+            json!([piece("A retry keeps its first request id.", false)])
+        );
+    }
+
+    #[test]
+    fn a_body_with_no_change_says_no_change_and_shows_no_lines() {
+        let diff = BodyDiff::new(BEFORE, &format!("{BEFORE}\n")).value();
+        assert_eq!(diff["head"], "Description · no change");
+        assert_eq!(diff["same"], true);
+        assert_eq!(diff["rows"], json!([]));
+    }
+
+    #[test]
+    fn a_long_run_of_unchanged_lines_between_two_changes_is_one_fold_with_a_line_of_context_each_side(
+    ) {
+        let before = "one\ntwo\nthree\nfour\nfive\nsix\nseven";
+        let after = "one first\ntwo\nthree\nfour\nfive\nsix\nseven last";
+        let diff = BodyDiff::new(before, after).value();
+        assert_eq!(diff["head"], "Description · 2 changed · 5 lines unchanged");
+        assert_eq!(
+            kinds(&diff["rows"]),
+            ["removed", "added", "context", "fold", "context", "removed", "added"]
+        );
+        assert_eq!(diff["rows"][3]["text"], "3 lines unchanged");
+    }
+
+    #[test]
+    fn a_removed_line_and_one_unchanged_line_count_and_a_run_of_one_line_is_shown_not_folded() {
+        let diff = BodyDiff::new("keep\ngone\nsame", "keep\nsame").value();
+        assert_eq!(diff["head"], "Description · 1 removed · 2 lines unchanged");
+        assert_eq!(kinds(&diff["rows"]), ["context", "removed", "context"]);
+        let one = BodyDiff::new("only", "only\nnew").value();
+        assert_eq!(one["head"], "Description · 1 added · 1 line unchanged");
+    }
 }

@@ -52,7 +52,7 @@ pub struct Cargo<'a> {
 }
 
 impl Cargo<'_> {
-    /// Whether that path starts the whole cargo check (and the daily run of the three systems)
+    /// Whether that path starts the whole cargo check (and the check of the three systems)
     pub fn is_rust(path: &str) -> bool {
         RUST.is_match(path)
     }

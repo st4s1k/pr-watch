@@ -93,11 +93,11 @@ fn notes(b: &Board) -> Vec<Note> {
         all.push(Note::keyed(key, format!("{back} error came back"), Tone::Warn));
     }
     all.extend(release_notes(&released(r).rows, jiff::Timestamp::now().as_second()));
-    // a system the daily run found red, one per system and sha (the maintainer, 2026-10-29: "I wanna see as much
+    // a system the check found red, one per system and sha (the maintainer, 2026-10-29: "I wanna see as much
     // progress as possible on mac first": told, not queued as a fix)
     for s in systems(r) {
         let key = s.at.map(|at| format!("red:{}:{}:{at}", s.system, s.sha));
-        all.push(Note::keyed(key, format!("{} fails on {} in the daily run of the three systems", s.system, s.sha), Tone::Warn));
+        all.push(Note::keyed(key, format!("{} fails on {} in the check of the three systems", s.system, s.sha), Tone::Warn));
     }
     all.retain(|n| !b.seen.has(&n.key));
     all

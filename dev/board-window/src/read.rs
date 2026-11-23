@@ -116,7 +116,7 @@ pub fn released(r: &Value) -> Released {
     typed(r, "releases")
 }
 
-/// The systems the daily run found red (reader/systems.rs): none before they are made
+/// The systems the check found red (reader/systems.rs): none before they are made
 pub fn systems(r: &Value) -> Vec<RedSystem> {
     typed(r, "systems")
 }

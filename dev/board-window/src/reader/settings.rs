@@ -5,7 +5,6 @@
 // workflows off). It was devboard/hooks/reader/sessionsettings.ts and apicredit.ts (the read in Rust, part 3).
 use crate::Error;
 use super::agy::{self, AgyCatalog};
-use super::jobclock::{JobClock, TIMED};
 use super::models::{self, ModelRow};
 use super::sources::Orders;
 use super::{record, Kept};
@@ -31,7 +30,7 @@ pub const JOBS: [(&str, &str, &str); 5] = [
     ("triage", "Errors triage", "plan"),
     ("finder", "Refactor finder", "plan"),
 ];
-/// The timers that are no Claude jobs, which have a When line and no model: each key in sessions.json and its name on the board
+/// The timers that are no Claude jobs, which have no model and no When: each key in sessions.json and its name on the board
 pub const TIMERS: [(&str, &str); 3] = [("release", "Release cut"), ("tests", "Full suite"), ("systems", "Windows and Linux check")];
 const EFFORTS: [&str; 7] = [
     "default", "by-size", "low", "medium", "high", "xhigh", "max",
@@ -148,9 +147,6 @@ pub struct Settings {
     /// By the job key: groom, docsweep, doctor, triage, finder
     #[serde(default)]
     pub jobs: BTreeMap<String, JobSet>,
-    /// The cron line of each timed job (jobclock.rs TIMED), "" for off, or why it is not a line
-    #[serde(default)]
-    pub when: BTreeMap<String, Known>,
     pub by_size: BySize,
     pub api_credit: bool,
     pub antigravity_on: bool,
@@ -183,7 +179,6 @@ impl Default for Settings {
         Settings {
             lanes: LANES.iter().map(|(key, _)| ((*key).to_string(), LaneSet::default())).collect(),
             jobs: JOBS.iter().map(|(key, ..)| ((*key).to_string(), job(&empty, key))).collect(),
-            when: TIMED.iter().map(|(key, line)| ((*key).to_string(), Ok((*line).to_string()))).collect(),
             by_size: BySize::default(),
             api_credit: false,
             antigravity_on: false,
@@ -321,16 +316,8 @@ pub(crate) fn job(all: &Map<String, Value>, key: &str) -> JobSet {
     }
 }
 
-/// A timed job's cron line: its own `when`, else its default; a line that croner refuses is an error with its words
-fn when(all: &Map<String, Value>, key: &str) -> Result<String, Error> {
-    let got = record(all.get(key));
-    let Some(v) = field(&got, "when") else { return Ok(JobClock::default_line(key).to_string()) };
-    let Some(line) = v.as_str() else { return Err(Error::Unread(format!("{FILE}: {key} when \"{}\" is not a line", shown(v)))) };
-    JobClock::parse(line).map(|_| line.trim().to_string()).map_err(|why| Error::Unread(format!("{FILE}: {key} when \"{line}\" {why}")))
-}
-
-/// sessions.json's lanes, jobs, When lines and sizes; a file that is no JSON, or no object, is an error in every model, effort and source
-fn sessions_json(kept: &mut Kept, state: &Path) -> (BTreeMap<String, LaneSet>, BTreeMap<String, JobSet>, BTreeMap<String, Known>, BySize) {
+/// sessions.json's lanes, jobs and sizes; a file that is no JSON, or no object, is an error in every model, effort and source
+fn sessions_json(kept: &mut Kept, state: &Path) -> (BTreeMap<String, LaneSet>, BTreeMap<String, JobSet>, BySize) {
     let broken = |why: String| {
         let stage = Stage { model: Err(why.clone()), effort: Err(why.clone()) };
         let lane = LaneSet { plan: stage.clone(), build: stage, workflows: false, source: Err(why.clone()), builders: 1 };
@@ -338,13 +325,12 @@ fn sessions_json(kept: &mut Kept, state: &Path) -> (BTreeMap<String, LaneSet>, B
         let bad_job = JobSet { model: Err(why.clone()), effort: Err(why.clone()), source: Err(why.clone()) };
         let jobs = JOBS.iter().map(|(key, ..)| ((*key).to_string(), bad_job.clone())).collect();
         let red = |row: &[(&str, &str)]| row.iter().map(|(size, _)| ((*size).to_string(), Err(why.clone()))).collect();
-        let when = TIMED.iter().map(|(key, _)| ((*key).to_string(), Err(why.clone()))).collect();
         let review = BY_SIZE_REVIEW.iter().map(|(size, ..)| ((*size).to_string(), Stage { model: Err(why.clone()), effort: Err(why.clone()) })).collect();
-        (lanes, jobs, when, BySize { plan: red(&BY_SIZE_PLAN), build: red(&BY_SIZE_BUILD), review })
+        (lanes, jobs, BySize { plan: red(&BY_SIZE_PLAN), build: red(&BY_SIZE_BUILD), review })
     };
     let Some(text) = kept.read(&state.join("sessions.json")) else {
         let def = Settings::default();
-        return (def.lanes, def.jobs, def.when, def.by_size);
+        return (def.lanes, def.jobs, def.by_size);
     };
     match serde_json::from_str::<Value>(&text) {
         Ok(Value::Object(all)) => {
@@ -353,8 +339,7 @@ fn sessions_json(kept: &mut Kept, state: &Path) -> (BTreeMap<String, LaneSet>, B
                 ((*key).to_string(), lane(&got, id))
             });
             let jobs = JOBS.iter().map(|(key, ..)| ((*key).to_string(), job(&all, key)));
-            let whens = TIMED.iter().map(|(key, _)| ((*key).to_string(), when(&all, key).map_err(|why| why.to_string())));
-            (lanes.collect(), jobs.collect(), whens.collect(), by_size(&all))
+            (lanes.collect(), jobs.collect(), by_size(&all))
         }
         Ok(_) => broken(format!("{FILE} is not an object")),
         Err(e) => broken(format!("{FILE} does not parse: {e}")),
@@ -394,12 +379,11 @@ fn pools_open(state: &Path) -> Vec<Pool> {
 /// Everything Settings shows, from the files in `state`; `sessions` holds the answers (for the model rows), `home`
 /// Claude Code's config folder
 pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Settings {
-    let (lanes, jobs, when, by_size) = sessions_json(kept, state);
+    let (lanes, jobs, by_size) = sessions_json(kept, state);
     let (orders, orders_unread) = Orders::of_text(kept.read(&state.join(super::sources::FILE)).as_deref());
     Settings {
         lanes,
         jobs,
-        when,
         by_size,
         api_credit: kept.read(&state.join("api-key.on")).is_some(),
         antigravity_on: kept.read(&state.join("antigravity.on")).is_some(),
@@ -427,7 +411,6 @@ impl Settings {
             bad.extend([&j.model, &j.effort].into_iter().filter_map(|k| k.as_ref().err()));
             bad.extend(j.source.as_ref().err());
         }
-        bad.extend(self.when.values().filter_map(|k| k.as_ref().err()));
         for row in [&self.by_size.plan, &self.by_size.build] {
             bad.extend(row.values().filter_map(|k| k.as_ref().err()));
         }

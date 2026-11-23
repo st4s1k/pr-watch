@@ -15,8 +15,6 @@ use shipkit::kit;
 use watchkit::*;
 
 const DAY: u64 = jobclock::DAY as u64;
-const NEW_YEAR: &str = r#"{"release": {"when": "0 0 1 1 *"}, "systems": {"when": "0 0 1 1 *"}}"#; // a time that is never near NOW (15 Jan)
-const EVERY_MINUTE: &str = r#"{"release": {"when": "* * * * *"}, "systems": {"when": "* * * * *"}}"#;
 
 fn groom(said: &str) -> Made {
     Made { groom: said.into(), ..world() }
@@ -127,8 +125,7 @@ fn main_has_a_release_to_cut_when_an_app_file_changed_and_the_changelog_has_an_u
 
 #[test]
 fn no_look_starts_the_docs_sweep_at_13_30() {
-    let mut w = Made { tag_at: NOW - 7200, unreleased: true, stop_at: 2, ..world() }; // every look has work, at a time its line has passed
-    w.set("sessions.json", EVERY_MINUTE);
+    let mut w = Made { tag_at: NOW - 7200, unreleased: true, stop_at: 2, ..world() }; // every look has work
     Watch::run(&mut w); // one pass of the watch loop, every look in it
     assert!(w.started.iter().all(|s| !s.starts_with(DOCS_SWEEP)), "{:?}", w.started);
 }
@@ -164,15 +161,11 @@ fn a_cut_that_would_wait_starts_nothing_and_says_nothing() {
 }
 
 #[test]
-fn a_cut_tried_within_the_hour_is_not_started_again_and_no_line_holds_it() {
+fn a_cut_tried_within_the_hour_is_not_started_again() {
     let mut w = to_cut();
     w.set(".watchdog-cut", &format!("{}\n", NOW - 5)); // tried 5 s ago
     Daily::cut_left(&mut w);
     assert!(w.started.is_empty(), "within the 1 h floor");
-    let mut off = to_cut();
-    off.set("sessions.json", r#"{"release": {"when": ""}}"#);
-    Daily::cut_left(&mut off);
-    assert_eq!(off.started.len(), 1, "no cron line holds the cut");
 }
 
 #[test]
@@ -188,7 +181,7 @@ fn a_paused_finder_starts_nothing() {
 
 #[test]
 fn a_paused_systems_check_waits_for_resume() {
-    let mut w = paused("systems", world());
+    let mut w = paused("systems", Made { tag_at: NOW - 3600, ..world() });
     w.set(".watchdog-systems", &format!("{}\n", NOW - 3 * DAY as i64));
     Daily::systems_due(&mut w);
     assert!(w.started.is_empty());
@@ -198,20 +191,34 @@ fn a_paused_systems_check_waits_for_resume() {
     assert!(w.started[0].starts_with(SYSTEMS) && w.started[0].ends_with("systems-day"), "{:?}", w.started);
 }
 
+/// A world where the check last started 3 days ago
+fn systems_world(tag_at: i64) -> Made {
+    let mut w = Made { tag_at, ..world() };
+    w.set(".watchdog-systems", &format!("{}\n", NOW - 3 * DAY as i64));
+    w
+}
+
 #[test]
-fn the_systems_check_runs_at_its_time() {
-    let mut w = world(); // it started just now: the next 18:40 is after NOW
-    w.set("sessions.json", NEW_YEAR);
+fn the_systems_check_starts_after_a_new_tag() {
+    let mut w = systems_world(NOW - 3600); // a tag newer than the last start
     Daily::systems_due(&mut w);
-    assert!(w.started.is_empty(), "not its time");
-    let mut due = world();
-    due.set(".watchdog-systems", &format!("{}\n", NOW - 3 * DAY as i64));
-    Daily::systems_due(&mut due);
-    assert_eq!(due.started.len(), 1, "three days passed: the default 18:40 came by");
-    assert_eq!(due.file(".watchdog-systems"), format!("{NOW}\n"), "the start is kept");
-    let mut off = world();
-    off.set(".watchdog-systems", "0\n");
-    off.set("sessions.json", r#"{"systems": {"when": ""}}"#);
-    Daily::systems_due(&mut off);
-    assert!(off.started.is_empty(), "Off");
+    assert_eq!(w.started.len(), 1);
+    assert_eq!(w.file(".watchdog-systems"), format!("{NOW}\n"), "the start is kept");
+    let mut old = systems_world(NOW - 4 * DAY as i64); // the tag is older than the last start
+    Daily::systems_due(&mut old);
+    assert!(old.started.is_empty(), "no new tag");
+    let mut evening = Made { now: NOW - NOW % 86400 + 18 * 3600 + 40 * 60, ..systems_world(NOW - 4 * DAY as i64) }; // 18:40 UTC: no clock time starts it
+    Daily::systems_due(&mut evening);
+    assert!(evening.started.is_empty(), "the clock does not start it");
+}
+
+#[test]
+fn a_run_going_starts_no_second() {
+    let mut w = systems_world(NOW - 3600);
+    w.tmux.insert(SYSTEMS.into());
+    Daily::systems_due(&mut w);
+    assert!(w.started.is_empty());
+    w.tmux.remove(SYSTEMS);
+    Daily::systems_due(&mut w);
+    assert_eq!(w.started.len(), 1);
 }

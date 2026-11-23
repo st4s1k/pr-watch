@@ -58,9 +58,9 @@ under 3 Refactor items queued, it fills the lane to 3. It reads seven measures (
 unused dependencies, the slowest tests, clippy pedantic lints, biggest files). Each item has its gain as a number; no number, no item (specs/watchdog.md). Once a week a model session also reads the three worst crates and writes at most 3 items.
 
 The Refactor lane's CI, on the private github.com copy (the maintainer, 2026-10-29: "all your picks", then "yes to all five
-and the split"): a Refactor item ships on this Mac's cargo, never on the other systems. At its When time (18:40 till set)
+and the split"): a Refactor item ships on this Mac's cargo, never on the other systems. After each release
 the watchdog starts `prw-dev run systems-day` (tmux `pr-watch-systems`, `board-window/src/cmds/systemsday.rs`): when main's head changed `crates/` since the
-last daily run, it goes to the branch `ci/<sha7>` and waits for `.github/workflows/rust.yml` on Windows, Linux and macOS
+last run, it goes to the branch `ci/<sha7>` and waits for `.github/workflows/rust.yml` on Windows, Linux and macOS
 (`board-window/src/cmds/systemsrun.rs`). A system that fails is one line in queue.log and one notification on the dev board, once per sha;
 one that does not answer is a line and nothing more. No fix item is queued for it yet (the maintainer, 2026-10-29: "I wanna
 see as much progress as possible on mac first"): `QUEUE_FIX_ITEMS` in `cmds/systemsday.rs` turns it on. `prw-dev run setup ci` sets
@@ -311,12 +311,12 @@ holds one, and something changed since the last sweep. Then a sweep reads only t
 It runs at most 2 a day. A session that moved something tells `pr-watch-dev` once, in the words of its `queue.log` line. One that did nothing tells nobody.
 The Jobs card, under Runners, has eight rows: Groom, Docs sweep, Doctors, Errors triage, Refactor finder, Release cut, Full suite and the Windows and Linux check. A row starts with Pause
 (Resume while the job is paused), then shows Session, State, Last run, Next run and Run now. A paused job's State reads
-"Paused by you · <time>" in amber and its Next run reads "on Resume". Run now still starts a paused Groom or Docs sweep by hand. Next run is the next time of the job's When line (`reader/jobclock.rs`), the line in words, then the job's own rule as text; "Off" for an empty line, "at the next look" when a time passed since the last start; Groom shows its rule alone, with the doctors and the triage; the Refactor finder shows a day after its last start, then its rule. Share of use is a percent.
+"Paused by you · <time>" in amber and its Next run reads "on Resume". Run now still starts a paused Groom or Docs sweep by hand. Next run is the job's own rule in words (`reader/jobclock.rs`), no clock time; the Refactor finder shows a day after its last start, then its rule. Share of use is a percent.
 Run now is an icon on every row. Where it cannot act it is greyed and its hover says why. The doctors and the triage start on
-their own cause, and the Refactor finder once a day by itself (its Run now is greyed too); the release cut on its rule, the systems check at its time, the full suite in the release cut (their Run now is greyed, with the reason). Groom and Docs sweep wait while their session runs. The Groom row shows when its last sweep began and when the next is due; the code check and the last weekly sweep are in its hover. Groom's Run now (2026-11-07) runs `groom-check start`, which starts
+their own cause, and the Refactor finder once a day by itself (its Run now is greyed too); the release cut on its rule, the systems check after each release, the full suite in the release cut (their Run now is greyed, with the reason). Groom and Docs sweep wait while their session runs. The Groom row shows when its last sweep began and when the next is due; the code check and the last weekly sweep are in its hover. Groom's Run now (2026-11-07) runs `groom-check start`, which starts
 `prw-dev run groom sweep` with `PRW_GROOM_NOW=1` in `pr-watch-groom-sweep`. While that session lives the icon is greyed
 and says "Running", so a second never starts. Under the table the card has its own Settings part, folded at first. It has
-Job, Model, Effort, Source and When, one line a job. When is a label for every job. Groom says "on news", the Docs sweep "in each release", the doctors and the triage "on trouble", the Refactor finder "once a day". A second table, Timer and When, sets only the systems check (`set-setting <job> when "<line>"`). A job whose Source is Antigravity picks its Model from the models agy
+Job, Model, Effort, Source and When, one line a job. When is a label for every job. Groom says "on news", the Docs sweep "in each release", the doctors and the triage "on trouble", the Refactor finder "once a day". A job whose Source is Antigravity picks its Model from the models agy
 offers, by agy's names, and its Effort from that model's efforts. A model with no efforts shows "none", greyed. A stored
 effort the model lacks shows red, as stored. The Runners card's Settings holds the five runners and By size. Every
 dropdown face of a column is one width, and By size stands under the runners' columns.

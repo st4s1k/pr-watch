@@ -52,7 +52,7 @@ impl Watch {
             });
             Watch::guarded(w, "health look", HealthLook::run); // the dev and app health, at most once per 10 min
             Watch::guarded(w, "systems look", |w| {
-                Daily::systems_due(w); // the three systems' run at its When time, in a session of its own
+                Daily::systems_due(w); // the three systems' run after a new tag, in a session of its own
                 Daily::finder_due(w); // the Refactor lane's finder pass, once a day
             });
             Watch::guarded(w, "groom look", Daily::groom_look); // the queue groom's code check, and its model sweep when due

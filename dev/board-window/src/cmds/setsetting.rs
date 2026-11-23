@@ -1,12 +1,11 @@
 // `set-setting`: one runner setting changed in state/sessions.json (the devboard's presses run it), under the file's
-// lock. Forms: `<runner> <part> [value]`; `<job> <model|effort|source> <value>`; `<job> when "<cron line>"` (the Jobs card's When: jobclock.rs; empty is off); `keep-logs-days <N>`: the days the dev logs' archive
+// lock. Forms: `<runner> <part> [value]`; `<job> <model|effort|source> <value>`; `keep-logs-days <N>`: the days the dev logs' archive
 // is kept (7 to 365); `by-size <plan|build> <S|M|L|XL> <effort>`: the effort an item of that size takes; `by-size review <M|L|XL>
 // <model|effort> <value>`: the model or effort of the review after an M, L or XL build (never Sonnet or Haiku). It was
 // runner/ts/tools/set-setting.mjs and settingwrite.mjs. The lane changed is written whole under its id; every other
 // key stays as it is.
 use crate::error::Error;
 use super::files::{object, pretty, put_beside, say, who, with_lock};
-use crate::reader::jobclock::{JobClock, TIMED};
 use crate::reader::settings::{by_size, job, lane, model_ok, review_model, BySize, LaneSet, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, BY_SIZE_REVIEW, JOBS, JOB_EFFORTS, LANES, SIZE_EFFORTS};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
@@ -22,7 +21,7 @@ pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor>
 <plan.model|plan.effort|build.model|build.effort|workflows|source> [value] | \
 <runner|bugs|testfix|refactor> builders <1 or more> | \
 <groom|docsweep|doctor|triage> <model|effort|source> <value> | \
-systems when \"<cron line, empty for off>\" | keep-logs-days <7 to 365> | \
+keep-logs-days <7 to 365> | \
 by-size <plan|build> <S|M|L|XL> <effort> | by-size review <M|L|XL> <model|effort> <value> | auto-update <on|off>";
 
 /// A runner's or a job's setting, as one type
@@ -225,11 +224,8 @@ impl SetSetting {
     }
 
     fn job_part(tools: &Path, key: &str, part: &str, value: &str) -> Result<Option<(String, String, String)>, Error> {
-        if part == "when" {
-            return Self::when_part(tools, key, value);
-        }
         if !JOBS.iter().any(|(k, ..)| *k == key) {
-            return Err(Self::wrong()); // the systems check has a When line only
+            return Err(Self::wrong()); // the release cut, the suite and the systems check have no setting
         }
         let ok = match part {
             "model" => model_ok(value),
@@ -248,7 +244,7 @@ impl SetSetting {
             without.remove(key);
             let fallback = job(&without, key);
             let current = job(all, key);
-            let mut now = all.get(key).and_then(Value::as_object).cloned().unwrap_or_default(); // its `when` stays
+            let mut now = all.get(key).and_then(Value::as_object).cloned().unwrap_or_default();
             now.extend(json!({
                 "model": current.model.as_deref().or(fallback.model.as_deref()).unwrap_or("opus"),
                 "effort": current.effort.as_deref().or(fallback.effort.as_deref()).unwrap_or("high"),
@@ -268,21 +264,6 @@ impl SetSetting {
         })
     }
 
-    /// The cron line of a timed job (`when`): a line croner reads, or empty for Off; a line it refuses stays unwritten and the old one stays
-    fn when_part(tools: &Path, key: &str, value: &str) -> Result<Option<(String, String, String)>, Error> {
-        if !TIMED.iter().any(|(k, _)| *k == key) {
-            return Err(Self::wrong());
-        }
-        JobClock::parse(value).map_err(|why| Error::Refused(format!("{key} when \"{value}\": {why}")))?;
-        Self::edit(tools, |all| {
-            let was = JobClock::line_in(&serde_json::to_string(all).unwrap_or_default(), key);
-            let mut now = all.get(key).and_then(Value::as_object).cloned().unwrap_or_default();
-            now.insert("when".into(), json!(value.trim()));
-            all.insert(key.into(), Value::Object(now));
-            Some((format!("{key} when"), was, value.trim().into()))
-        })
-    }
-
     pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, Error> {
         let at = |i: usize| args.get(i).map(String::as_str);
         let said = match at(0).unwrap_or("") {
@@ -290,7 +271,7 @@ impl SetSetting {
             "auto-update" => Self::auto_update(tools, at(1).unwrap_or(""))?,
             "by-size" if at(1) == Some("review") => Self::by_size_review(tools, at(2).unwrap_or(""), at(3).unwrap_or(""), at(4).unwrap_or(""))?,
             "by-size" => Self::by_size_cell(tools, at(1).unwrap_or(""), at(2).unwrap_or(""), at(3).unwrap_or(""))?,
-            job if JOBS.iter().any(|(k, ..)| *k == job) || TIMED.iter().any(|(k, _)| *k == job) => Self::job_part(tools, job, at(1).unwrap_or(""), at(2).unwrap_or(""))?,
+            job if JOBS.iter().any(|(k, ..)| *k == job) => Self::job_part(tools, job, at(1).unwrap_or(""), at(2).unwrap_or(""))?,
             runner => Self::lane_part(tools, runner, at(1).unwrap_or(""), at(2))?,
         };
         Self::tell(tools, board, said);

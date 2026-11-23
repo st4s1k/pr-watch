@@ -1,12 +1,11 @@
-// What the watchdog starts by the clock, each in a tmux session of its own, so it never waits for one: the cut of what pushes
-// left unreleased, the three systems' daily run (cmds/systemsday.rs), the Refactor lane's finder pass (cmds/refactorfind.rs),
+// What the watchdog starts on its own rules, each in a tmux session of its own, so it never waits for one: the cut of what pushes
+// left unreleased, the three systems' run (cmds/systemsday.rs), the Refactor lane's finder pass (cmds/refactorfind.rs),
 // the queue groom's model sweep when its code check says one is due (the maintainer, 2026-11-06 10:27: "I need a scheduled or
 // conditional grooming sweep of all queue items"). Twins of these parts of runner/ts/watchdog.ts and of groomtick.ts, release.ts, which are
-// gone; tests/watchdaily.rs. The systems run starts at its When time
-// (state/sessions.json, reader/jobclock.rs: a time of the cron line passed since the job last started, so a time missed while
-// the Mac sleeps runs at the next look); the job's own rule then says whether there is work, and its own Pause holds it.
-// The release cut has no When time: it starts on a feature, or a fix 24 h old, once the newest tag is 1 h old and nothing it
-// waits for is left (with a 1 h floor between tries). The groom's sweep has no When time: its own rule (cmds/groomcheck/sweep.rs)
+// gone; tests/watchdaily.rs. The systems run starts after each release (a tag newer than its last start, so a release made while
+// the Mac sleeps starts it at the next look); the job's own rule then says whether there is work, and its own Pause holds it.
+// The release cut: it starts on a feature, or a fix 24 h old, once the newest tag is 1 h old and nothing it
+// waits for is left (with a 1 h floor between tries). The groom's sweep: its own rule (cmds/groomcheck/sweep.rs)
 // starts it, on news once in 24 h and weekly.
 use super::trouble::CUT;
 use super::WatchWorld;
@@ -14,11 +13,10 @@ pub use crate::cmds::groomcheck::SWEEP;
 use crate::program::Program;
 use crate::devchat::NAME as DEV;
 use crate::reader::holds::pause_id;
-use crate::reader::jobclock::{JobClock, DAY};
+use crate::reader::jobclock::DAY;
 use crate::ship::release::ReleaseCut;
 use crate::ship::world::KIND;
 use crate::ship::World as Ship;
-use jiff::{tz::TimeZone, Timestamp};
 use regex::Regex;
 use std::path::Path;
 
@@ -29,7 +27,7 @@ const SYSTEMS_TRIED: &str = ".watchdog-systems"; // when it last started that ru
 pub const FINDER: &str = "pr-watch-finder"; // the tmux session of the Refactor lane's finder pass
 pub const FINDER_TRIED: &str = ".watchdog-finder"; // when it last started that pass: once a day
 
-/// The jobs the watchdog starts by the clock
+/// The jobs the watchdog starts on their own rules
 pub struct Daily;
 
 impl Daily {
@@ -63,14 +61,6 @@ impl Daily {
         w.read(name).trim().parse().unwrap_or(0)
     }
 
-    /// Whether the When line of that job (state/sessions.json) says it is due: a time of it passed since `last` (seconds since
-    /// 1970; none or 0: never started, so due). An Off line is never due
-    fn at_time(w: &mut dyn WatchWorld, key: &str, last: Option<i64>) -> bool {
-        let line = JobClock::line_in(&w.read("sessions.json"), key);
-        let now = Timestamp::from_second(w.seconds()).unwrap_or_default().to_zoned(TimeZone::system());
-        JobClock::due(&line, last.and_then(JobClock::stamp), &now)
-    }
-
     /// The cut of what pushes left unreleased, when it is due and nothing it waits for is left: `prw-dev run release` in its own
     /// session. A 1 h floor since the last start keeps a failed cut or uncounted suite from starting every minute; waiting writes
     /// no queue.log line
@@ -98,11 +88,10 @@ impl Daily {
         w.start(session, &format!("LANE=refactor {} {command}", Program::run_line(Path::new(&w.tools()))));
     }
 
-    /// The three systems' run, with the Refactor lane's tag in queue.log, at its When time (18:40 till set) unless you paused it.
-    /// The copy's run takes up to an hour when a machine is off
+    /// The three systems' run, with the Refactor lane's tag in queue.log, after each release (a tag newer than its last start)
+    /// unless you paused it. The copy's run takes up to an hour when a machine is off
     pub fn systems_due(w: &mut dyn WatchWorld) {
-        let last = Some(Daily::tried(w, SYSTEMS_TRIED));
-        if w.has(SYSTEMS) || Daily::paused(w, "systems") || !Daily::at_time(w, "systems", last) {
+        if w.has(SYSTEMS) || Daily::paused(w, "systems") || w.tag_at() <= Daily::tried(w, SYSTEMS_TRIED) {
             return;
         }
         Daily::start_refactor(w, SYSTEMS, SYSTEMS_TRIED, "systems-day");

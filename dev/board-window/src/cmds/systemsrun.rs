@@ -1,4 +1,4 @@
-// One run of the three systems on the private github.com copy, for the daily run (systemsday.rs): the commit goes to the branch
+// One run of the three systems on the private github.com copy, for the check after a release (systemsday.rs): the commit goes to the branch
 // ci/<sha7> there (by its URL, not origin: the company server gets no branch), its run of .github/workflows/rust.yml is looked
 // at with gh every 30 s, each job's conclusion is read, and the branch is deleted at the end. A failed job's log is saved the
 // moment its job ends, and its first error is said. Everything gh and git print goes into the log. The twin of

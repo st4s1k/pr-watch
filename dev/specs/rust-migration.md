@@ -34,7 +34,7 @@ Rust lane had shipped nothing: its one item parked on "no answer from windows, l
    own test the same way ("Tests"). Unit tests only for the state machine tables and the time math. Nothing else. A
    test that cannot fail first says why in the commit.
 5. **It ships on this Mac.** An item ships when `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
-   `cargo test` pass on this Mac. Windows and Linux run once a day on main's head, never before a ship; a red system is
+   `cargo test` pass on this Mac. Windows and Linux run after each release on main's head, never before a ship; a red system is
    a line in queue.log and a dev board notification, a silent one a line (the runner's `board-window/src/ship/cargo.rs` and
    `board-window/src/cmds/systemsday.rs`). A fix item in this lane waits for the maintainer's word: `QUEUE_FIX_ITEMS` there is off
    ("I wanna see as much progress as possible on mac first", 2026-10-29). No item makes a release; only the switch item
@@ -358,7 +358,7 @@ of a process's short name, so `top` shows `pr-watch-sessio`; `ps -f` shows it wh
 | the updater | updates | the app swapped from the release | after the switch (Tauri) | after the switch (Tauri) | tauri-plugin-updater after the switch |
 | start at login | the window | the Swift app's login item | after the switch | after the switch | tauri-plugin-autostart after the switch |
 
-Each adapter has its stand-in, and every item's tests run on all three systems once a day.
+Each adapter has its stand-in, and every item's tests run on all three systems after each release.
 
 ## Logs
 
@@ -553,7 +553,7 @@ state machine and rust-* items among them).
 
 The maintainer, 2026-10-29 evening, "yes to all five and the split" (DECISIONS a935071cc):
 
-1. A Rust item ships when cargo fmt, clippy and its tests pass on this Mac; Windows and Linux run once a day on main's
+1. A Rust item ships when cargo fmt, clippy and its tests pass on this Mac; Windows and Linux run after each release on main's
    head, a red system becomes a fix item. (Later that night, "I wanna see as much progress as possible on mac first": a
    red system is a line in queue.log and a dev board notification for now; the fix item waits behind `QUEUE_FIX_ITEMS`.)
 2. Python gets only the fixes you need now; a feature waits for its part in Rust.
@@ -564,7 +564,7 @@ The maintainer, 2026-10-29 evening, "yes to all five and the split" (DECISIONS a
 
 Still true from "The Rust plan's choices" (2026-10-29, "all your picks"): only prw opens pr-watch.db; logs through
 tracing, not tracing-appender; Windows and Linux on the private github.com copy (the Windows PC as its self-hosted
-runner, Linux in Docker on this Mac); macOS installers at every release, Windows and Linux once a day and on the maintainer's word;
+runner, Linux in Docker on this Mac); macOS installers at every release, Windows and Linux after each release and on the maintainer's word;
 the dev tools stay on this Mac (WSL2 when the maintainer builds from Windows); the weight budget raised for htmx (from
 rust-install, the first htmx pages); live sessions capped by a setting, 4 by default; the state folder `%USERPROFILE%\.pr-watch` on Windows,
 `~/.pr-watch` on macOS and Linux.

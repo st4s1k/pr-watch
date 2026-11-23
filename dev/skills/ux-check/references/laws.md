@@ -123,7 +123,7 @@ what could the system fill in? PR Watch: Ask › quotes the criterion into the c
 https://lawsofux.com/parkinsons-law/
 
 **Paradox of the active user.** Users never read manuals; help must sit in the moment of use. Check: does the screen
-work with no tour? PR Watch: tour stops as tooltips, not manuals. https://lawsofux.com/paradox-of-the-active-user/
+work with no help? PR Watch has no tour: the words on the screen carry it. https://lawsofux.com/paradox-of-the-active-user/
 
 ## 4. Perception (Gestalt)
 

@@ -34,8 +34,8 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   shared.
 - A build that touches a card's CSS turns that card's raw padding, margin and gap px into `var(--space-*)` tokens.
 - PR Watch assumes no repo language or build tool: only Git, GitHub, Jira, Claude Code, tmux, macOS.
-- A change people can see needs a rendered picture and the maintainer's yes before it is built; its docs page and
-  the TOUR follow it. Pictures: the egui window drawn headless by egui_kittest (the egui skill, rule 4), never a visible
+- A change people can see needs a rendered picture and the maintainer's yes before it is built; its docs page
+  follows it. Pictures: the egui window drawn headless by egui_kittest (the egui skill, rule 4), never a visible
   window; saved under `~/.pr-watch-dev/mockups/<name>/`, never in git (the dev chat added this on 2026-11-19, from dev/topics/no-default-presets.md; the web page and its Chrome pictures went on 2026-11-23, part 36 of the egui window, the dev chat changed it).
 - Before calling a feature done, check: can the user do this without leaving the dashboard?
 - A commit to main that touches the files of a running tools build makes that build's merge refuse and the item parks

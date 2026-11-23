@@ -94,7 +94,6 @@ The check runs first. Then the rules in `DECISIONS.md` and `dev/memory/` still h
 - the look rules are `dev/specs/design-system.md`, read before step 1. A case it has no rule for takes its area's
   outside system, and the table says so;
 - queuing (memory): a mockup before a build; the table and the mockup go in the reply, the item is queued after a yes;
-- tour-follows-features: a moved control moves its tour stop.
 
 When a law and a house rule disagree, the house rule wins and the table says so.
 

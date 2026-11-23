@@ -27,7 +27,7 @@ Write the plan by the `writing-std` skill (`skills-prw/prw-writing-std/SKILL.md`
      the boy-scout rule asks (DECISIONS.md), at most about one function each.
    - Tests: only for PR Watch's pushes, merges, replies and state; none for looks; Write no page test (a test that draws the dashboard or panel in a browser); do not fix one. each by file and name,
      what it asserts, its command run alone.
-   - Docs, tour and changelog parts the item changes.
+   - Docs and changelog parts the item changes.
    - Risks, and what is out of scope.
 4. A decision only the maintainer can make (a look not settled, a choice the item leaves open): do not guess; write no
    plan and end with WAITING and the question in one line (the build session then asks it where the maintainer reads it).

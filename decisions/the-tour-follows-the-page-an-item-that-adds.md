@@ -2,10 +2,10 @@
 name: the-tour-follows-the-page-an-item-that-adds
 date: 2026-10-09
 section: how-we-build
-state: in force
+state: retired
 ---
 
-# The tour follows the page: an item that adds, removes or changes a part changes its stop in the same commit.
+# (Retired 2026-11-23) The tour follows the page: an item that adds, removes or changes a part changes its stop in the same commit.
 
 It runs in chapters, in this order. They are Main page, My PRs, Panels and menus, Settings, Menu-bar panel
 (`dashboard/ui/tourchapters/`). Inside a chapter the stops follow the page's reading order. Each one is below the one
@@ -59,3 +59,7 @@ tickets' Connect Jira, with the token).
 Then (2026-11-20): there is no tour. The egui window gets none, and from now on an item no longer changes a tour stop.
 The web tour stays only until the web window goes, and gets no new work. Why: the maintainer, 2026-11-20: "we can
 drop the setup and tour guide shenanigans, it should be intuitive enough".
+Retired (2026-11-23, the dev chat added this on the maintainer's word). The egui window has no tour, and part 36b deleted
+the web tour (`dashboard/ui/tour*`). An item changes no tour stop, and BUILDING.md, the build prompts and the ux-check
+skill no longer ask for one. The maintainer, 2026-11-23, from the live try of the egui window: "no tour at all". The
+Welcome tab stays and lists what the setup lacks. The name stays.

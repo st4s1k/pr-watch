@@ -95,6 +95,16 @@ pub const SESSION_BEAT: &str = "sessionbeat";
 pub const PASS_ENDED: &str = "pass-ended";
 /// When it ended (the stamp), for the card's "reviewed at".
 pub const PASS_ENDED_AT: &str = "pass-ended-at";
+
+pub struct PassEnded;
+
+impl PassEnded {
+    pub fn keep(conn: &Connection, key: &str, head: &str, now: i64) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_put(PASS_ENDED, key, head)?;
+        keep::Keep::on(conn).note_put(PASS_ENDED_AT, key, &clock::stamp(now))
+    }
+}
+
 /// What the last pass began with (a `Mark`, key: the PR): news is what came after it.
 pub const PASS_MARK: &str = "pass-mark";
 /// When a reply went up, and that its post got no answer (it may be there: the next try reads the thread first);

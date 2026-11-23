@@ -25,5 +25,5 @@ marks the new head reviewed. It sends each pushed finding the read did not name 
 differs still gets its pass, and so does a push no pass read while staged. Why: the read was not carried over the
 push, so each fix round got a second review session for the same change. A rebase that changed no patch already
 carries its read. The cost comes from the code and was not measured. The maintainer, 11:39: "workflow-duplications -
-your picks", on [workflow-duplications-1]. Not built yet: the queued app item `push-carries-read` (topic
-workflow-duplications).
+your picks", on [workflow-duplications-1]. Built 2026-11-23, part 2 of the item
+`push-carries-read`.

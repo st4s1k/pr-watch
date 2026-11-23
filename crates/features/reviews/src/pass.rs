@@ -7,7 +7,10 @@ use prw_core::store::Connection;
 use prw_core::table::{Registry, TableDef, Who};
 use prw_core::wire::{refused, Failure};
 use prw_core::{clock, keep};
-use prw_pr::engine::{Ctx, PASS_MARK, PASS_SESSION, PASS_SHORT};
+use prw_pr::debate::Debate;
+use prw_pr::engine::{
+    Ctx, PassEnded, PASS_ENDED, PASS_MARK, PASS_SESSION, PASS_SHORT, STAGED_UNREAD,
+};
 use prw_pr::jobs::Job;
 use prw_pr::picture::Mark;
 use prw_pr::request::PullRequest;
@@ -218,18 +221,13 @@ impl<'a> ReviewPass<'a> {
         {
             return keep::Keep::on(ctx.conn).note_del(PASS_SHORT, key);
         }
-        keep::Keep::on(ctx.conn).note_del(prw_pr::engine::STAGED_UNREAD, key)?;
+        keep::Keep::on(ctx.conn).note_del(STAGED_UNREAD, key)?;
         let began = keep::Keep::on(ctx.conn)
-            .note_get(prw_pr::engine::PASS_MARK, key)?
-            .and_then(|mark| serde_json::from_str::<prw_pr::picture::Mark>(&mark).ok())
+            .note_get(PASS_MARK, key)?
+            .and_then(|mark| serde_json::from_str::<Mark>(&mark).ok())
             .map(|mark| mark.at);
-        prw_pr::debate::Debate::of(key).pass_ended(ctx.conn, began.as_deref())?;
-        keep::Keep::on(ctx.conn).note_put(prw_pr::engine::PASS_ENDED, key, head)?;
-        keep::Keep::on(ctx.conn).note_put(
-            prw_pr::engine::PASS_ENDED_AT,
-            key,
-            &clock::stamp(ctx.now),
-        )?;
+        Debate::of(key).pass_ended(ctx.conn, began.as_deref())?;
+        PassEnded::keep(ctx.conn, key, head, ctx.now)?;
         keep::Keep::on(ctx.conn).note_del(NEWS, key)?;
         keep::Keep::on(ctx.conn).note_del(RESUME, key)
     }
@@ -249,7 +247,7 @@ impl<'a> ReviewPass<'a> {
     }
 
     pub fn ended_head(&self, ctx: &Ctx) -> Result<Option<String>, Failure> {
-        keep::Keep::on(ctx.conn).note_get(prw_pr::engine::PASS_ENDED, self.key)
+        keep::Keep::on(ctx.conn).note_get(PASS_ENDED, self.key)
     }
 
     /// A paused pass goes on first at the next free worker, once `after` (the PR that took its worker) has started; ""

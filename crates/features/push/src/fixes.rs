@@ -23,6 +23,7 @@ use crate::nopush::NoPush;
 use crate::note::PushNote;
 use crate::push::{Push, REBASED_FROM};
 use crate::rangediff::{Compared, Span};
+use crate::treeread::TreeRead;
 use prw_pr::items::ItemRow;
 
 /// The jobs whose done is "fixes staged", and the word each one ends with.
@@ -142,6 +143,7 @@ impl Staged {
             read: read.clone(),
         };
         keep::Keep::on(ctx.conn).put_staged(&key, &staged, ctx.now)?;
+        TreeRead::forget(ctx, &key)?;
         if let Some(text) = note {
             PushNote::keep_for(ctx, &key, text)?;
         }

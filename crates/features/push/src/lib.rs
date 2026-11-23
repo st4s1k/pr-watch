@@ -20,6 +20,7 @@ pub mod rangediff;
 pub mod reply;
 mod reread;
 pub mod stopped;
+pub mod treeread;
 pub mod waiting;
 pub mod world;
 pub mod yourcall;

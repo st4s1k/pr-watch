@@ -296,6 +296,9 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   with **Review now** (not with **Go first**), and by itself when the PR changed a lot since its last full review
   (40 % of its lines or more; measured when a push adds commits, not across a rebase) or a merge commit came since
   the last review (Update branch: it can hold any edit).
+  A fix the review read while it was staged, pushed as it was read, gets no recheck: the new head counts as reviewed and
+  the findings it fixed are Done at the push. One more change after the read, or a fix to a teammate's comment alone,
+  gets its recheck as before.
 - The review keeps what it read of the ticket and its story. An edit of either, or a new Jira comment on either,
   makes the review out of date. The card says *"Changed since its private review: ABC-123 edited"*. A recheck then
   starts by itself, with no wait for your pushes. It reads the ticket again first and checks each criterion again.

@@ -4,6 +4,7 @@
 // card under it (Your turn and Ready show theirs always). It draws what `prw` gave and returns what was pressed; the window
 // does it. A Quiet row of a PR held by hand has Back to Your turn.
 use crate::ask::Ask;
+use crate::did::DidPanel;
 use crate::folds::Folds;
 use crate::list::List;
 use crate::merged::Which;
@@ -46,6 +47,14 @@ pub enum ReviewsGo {
     Ask(Ask),
     /// Open terminal: the session whose screen the Sessions pane shows.
     Watch(Watch),
+    /// Stages on a row: the map of the PR `key` in its dialog.
+    Stages { key: String },
+    /// What it did on a card: the pass's panel of the PR `repo` #`number` in its dialog.
+    Did {
+        repo: String,
+        number: u32,
+        panel: Box<DidPanel>,
+    },
     /// A press on the Merged list under the bands.
     Merged(MergedGo),
 }
@@ -199,7 +208,11 @@ impl ReviewsPane<'_> {
         if state.takes_scroll(&row.key) {
             painted.response.scroll_to_me(Some(Align::TOP));
         }
-        if let Some(back) = row.back.as_ref().filter(|_| painted.back) {
+        if painted.stages {
+            go = Some(ReviewsGo::Stages {
+                key: row.key.clone(),
+            });
+        } else if let Some(back) = row.back.as_ref().filter(|_| painted.back) {
             go = Some(ReviewsGo::Card(CardAction::Press {
                 key: row.key.clone(),
                 repo: row.repo.clone(),

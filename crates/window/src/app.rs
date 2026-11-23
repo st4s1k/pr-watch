@@ -6,6 +6,8 @@ use crate::addrepo::AddRepo;
 use crate::ask::Ask;
 use crate::bars::Bars;
 use crate::busyask::BusyAsk;
+use crate::did::DidView;
+use crate::diddialog::DidDialog;
 use crate::errors::{ErrorsAsk, Reveal};
 use crate::expand::ExpandView;
 use crate::expanddialog::ExpandDialog;
@@ -26,6 +28,7 @@ use crate::presence::Presence;
 use crate::prw::{CardAction, Prw, TicketPress};
 use crate::queue::QueueOpens;
 use crate::queuepane::QueueGo;
+use crate::raisedialog::RaiseDialog;
 use crate::recentpane::RecentGo;
 use crate::reviewnow::Polled;
 use crate::reviewspane::ReviewsGo;
@@ -36,7 +39,7 @@ use crate::sessions::Watch;
 use crate::sessionspane::SessionsGo;
 use crate::settings::{Section, SettingsAsk};
 use crate::shutdownask::ShutdownAsk;
-use crate::stages::{StagesView, TICKET};
+use crate::stages::{StagesView, REVIEW, TICKET};
 use crate::stagesdialog::StagesDialog;
 use crate::startask::StartAsk;
 use crate::state::{SidebarView, State};
@@ -633,6 +636,15 @@ impl App {
             }
             Some(ReviewsGo::Ask(ask)) => self.state.asking = Some(ask),
             Some(ReviewsGo::Watch(watch)) => self.watch(watch),
+            Some(ReviewsGo::Stages { key }) => {
+                self.state.expand = None;
+                self.state.stages = Some(StagesView::open(&*self.prw, format!("{REVIEW}{key}")));
+            }
+            Some(ReviewsGo::Did {
+                repo,
+                number,
+                panel,
+            }) => self.state.did = Some(DidView::open(&*self.prw, repo, number, *panel)),
             Some(ReviewsGo::Merged(go)) => self.merged_go(go),
             None => {}
         }
@@ -663,6 +675,11 @@ impl App {
                 self.said = "Copied the prompt".into();
             }
             Some(QueueGo::Ask(ask)) => self.state.asking = Some(ask),
+            Some(QueueGo::Order(reorder)) => self.state.queue.press.order(reorder, &*self.prw),
+            Some(QueueGo::Reset) => self.state.queue.press.reset(&*self.prw),
+            Some(QueueGo::Workers { queue, n }) => {
+                self.state.queue.press.workers(&queue, n, false, &*self.prw);
+            }
             None => {}
         }
     }
@@ -684,6 +701,20 @@ impl App {
 
     /// Open terminal: the Sessions pane comes to the front and shows the screen of the session named, view only. Typing
     /// stays in your own terminal (`prw attach`).
+    /// The panel of a pass that runs follows the card it came from: its steps move as the review does, and it leaves the live pass
+    /// when the pass ends.
+    fn follow_did(&mut self) {
+        let (Some(view), Some(reviews)) =
+            (self.state.did.as_mut(), self.state.reviews.answer.as_ref())
+        else {
+            return;
+        };
+        let fresh = reviews
+            .card_of(&format!("{}#{}", view.repo, view.number))
+            .and_then(|card| card.did.as_ref());
+        view.follow(&*self.prw, fresh);
+    }
+
     fn watch(&mut self, watch: Watch) {
         self.focus_pane(Pane::Sessions);
         self.state.sessions.open(&*self.prw, watch.id, watch.name);
@@ -1265,6 +1296,8 @@ impl App {
         let answered = Ask::show(ui.ctx(), &mut self.state.asking);
         ScreenDialog::show(ui.ctx(), &mut self.state.sessions.screen);
         StagesDialog::show(ui.ctx(), &mut self.state.stages, &*self.prw);
+        self.follow_did();
+        DidDialog::show(ui.ctx(), &mut self.state.did, &*self.prw);
         ExpandDialog::show(
             ui.ctx(),
             &mut self.state.expand,
@@ -1280,6 +1313,7 @@ impl App {
         }
         UpdateDialog::show(ui.ctx(), &mut self.state.update, &*self.prw);
         WhatsNewDialog::show(ui.ctx(), &mut self.state.whats_new);
+        RaiseDialog::show(ui.ctx(), &mut self.state.queue.press, &*self.prw);
         MergedAsk::show(ui.ctx(), &mut self.state.merged, &*self.prw);
         if let Some(words) = AddRepo::show(ui.ctx(), &mut self.state.add_repo, &*self.prw) {
             self.said = words;

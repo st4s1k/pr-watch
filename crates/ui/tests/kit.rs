@@ -67,6 +67,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("widgets.rs::badge", "badge"),
     ("widgets.rs::switch", "switch"),
     ("widgets.rs::icon_button", "icon-button"),
+    ("widgets.rs::icon_button_tip", "icon-button"),
     ("widgets.rs::chip", "chip"),
     ("widgets.rs::link", "link"),
     ("widgets.rs::stop_link", "link"),

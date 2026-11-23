@@ -12,12 +12,14 @@ use crate::keysettings::{KeysSection, KeysState};
 use crate::prw::Prw;
 use crate::tools::{ToolAsk, Tools};
 use crate::undodialog::UndoDialog;
+use crate::uninstalldialog::UninstallDialog;
 use crate::updatecheck::UpdateCheck;
 use eframe::egui::{self, CentralPanel, Frame, Panel, RichText, ScrollArea, TextEdit, Ui};
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
 use prw_ui::theme;
+use prw_ui::widgets;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -629,13 +631,16 @@ impl Settings<'_> {
         if let Some(mark) = UndoDialog::show(ui.ctx(), &mut self.state.tools.undo) {
             asks.push(SettingsAsk::Tool(ToolAsk::UndoNow(mark)));
         }
+        if let Some(keep) = UninstallDialog::show(ui.ctx(), &mut self.state.tools.uninstall) {
+            asks.push(SettingsAsk::Tool(ToolAsk::Uninstall { keep }));
+        }
         let index_frame = Frame::new().fill(t.side).inner_margin(theme::KIT_MARGIN);
         Panel::left("settings_index")
             .resizable(true)
             .default_size(index_default)
             .size_range(index_min..=index_max)
             .frame(index_frame)
-            .show(ui, |ui| self.index(ui));
+            .show(ui, |ui| asks.extend(self.index(ui)));
 
         let page_frame = Frame::new().fill(t.bg).inner_margin(theme::KIT_MARGIN);
         CentralPanel::default()
@@ -654,10 +659,15 @@ impl Settings<'_> {
         Some(fields.section(key).len())
     }
 
-    fn index(&mut self, ui: &mut Ui) {
+    /// The sections, and under them Uninstall PR Watch, which asks first.
+    fn index(&mut self, ui: &mut Ui) -> Option<SettingsAsk> {
+        let mut ask = None;
+        // the sections scroll above Uninstall, which stays in view
+        let foot = theme::ROW + theme::KIT_SECTION_GAP;
         ScrollArea::vertical()
             .id_salt("settings_index_scroll")
             .auto_shrink([false, false])
+            .max_height((ui.available_height() - foot).max(theme::ROW))
             .show(ui, |ui| {
                 for section in Section::ALL {
                     let active = self.state.section == section;
@@ -681,6 +691,11 @@ impl Settings<'_> {
                     ui.add_space(theme::KIT_ROW_GAP);
                 }
             });
+        ui.separator();
+        if widgets::stop_link(ui, "Uninstall PR Watch").clicked() {
+            ask = Some(SettingsAsk::Tool(ToolAsk::UninstallAsk));
+        }
+        ask
     }
 
     fn page(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {

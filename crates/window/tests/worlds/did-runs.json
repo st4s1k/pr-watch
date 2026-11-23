@@ -1,0 +1,7 @@
+{
+  "runs": [
+    {"at": "2026-11-22T11:17:00Z", "label": "yesterday 11:17 · 9f8e7d6 · 2 findings", "tone": "amber", "findings": 2},
+    {"at": "2026-11-21T09:30:00Z", "label": "Sat 09:30 · 41ac0e2 · nothing new", "tone": "", "findings": 0}
+  ],
+  "pick": "2026-11-22T11:17:00Z"
+}

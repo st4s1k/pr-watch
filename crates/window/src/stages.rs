@@ -12,6 +12,9 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 /// The key of a ticket's map: `ticket:KEY`; any other key is a PR's, `repo#number`.
 pub const TICKET: &str = "ticket:";
 
+/// The key of the map of a teammate's PR you review: `review:repo#number`.
+pub const REVIEW: &str = "review:";
+
 /// What a map is of.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -20,6 +23,8 @@ pub enum Kind {
     Pr,
     Ticket,
     Story,
+    /// A teammate's PR you review: its ten states.
+    Review,
 }
 
 /// A piece of the line under the head: its words, bold or not, and the tone it is coloured in (`waits`, `run` or `merged`).
@@ -45,6 +50,8 @@ pub struct StageRow {
     pub ids: Vec<String>,
     /// A ticket's PR open row lists the ticket's PRs, each a map of its own.
     pub links: Vec<PrLink>,
+    /// A teammate's PR's Reviewing now: a line for each round, "09:05 · review · reviewed".
+    pub rounds: Vec<String>,
 }
 
 /// A step still to go and whose move it is.
@@ -322,9 +329,10 @@ impl StagesView {
 
     /// What the map before this one is called, for the Back button: `ABC-1`, `api #7`; none for the first.
     pub fn back_name(&self) -> Option<String> {
-        self.trail
-            .last()
-            .map(|key| key.trim_start_matches(TICKET).replace('#', " #"))
+        self.trail.last().map(|key| {
+            let name = key.trim_start_matches(TICKET);
+            name.trim_start_matches(REVIEW).replace('#', " #")
+        })
     }
 
     fn load(&mut self, prw: &dyn Prw, key: String) {

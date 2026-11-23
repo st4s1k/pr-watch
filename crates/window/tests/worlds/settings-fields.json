@@ -22,6 +22,57 @@
     "automation": [
       {
         "advanced": false,
+        "group": "Your tickets",
+        "help": "Your To Do tickets get a session that writes a plan.",
+        "name": "Plan by itself",
+        "parts": [
+          {
+            "choices": [],
+            "default": "false",
+            "key": "tickets.auto_plan",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "false"
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "A ready plan is built, with a test per criterion and a PR.",
+        "name": "Build by itself",
+        "parts": [
+          {
+            "choices": [],
+            "default": "false",
+            "key": "tickets.auto_build",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "false"
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "Started tickets' PRs get Auto-fix and Auto-push; their Jira moves ask nothing.",
+        "name": "Fully automatic",
+        "parts": [
+          {
+            "choices": [],
+            "default": "false",
+            "key": "tickets.auto_full",
+            "kind": "switch",
+            "label": "",
+            "live": true,
+            "value": "false"
+          }
+        ]
+      },
+      {
+        "advanced": false,
         "group": "Your PRs",
         "help": "Each new PR and push of yours gets a private review. Automatic review off stops these too.",
         "name": "Private review",

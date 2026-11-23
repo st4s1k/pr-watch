@@ -647,3 +647,44 @@ fn the_card_carries_review_now_the_queued_line_and_move_to_quiet() {
         "a Quiet row has no card, so no button"
     );
 }
+
+#[test]
+fn a_finished_pass_with_steps_offers_what_it_did_with_the_result_the_line_says() {
+    let mut one = pr("author");
+    one["reviewDecision"] = json!("APPROVED");
+    one["background"] = json!({
+        "phase": "done", "closesAt": clock::stamp(now() + 1800),
+        "reviewed": {
+            "head": "9f8e7d6c5b4a", "startedAt": clock::stamp(now() - 1800), "endedAt": clock::stamp(now() - 1620),
+            "steps": [{"name": "Lock", "what": "takes the lock", "state": "done", "actions": 2}],
+            "did": [["Lock", "read `PR` metadata", "to take the lock", 2, "read"]],
+        },
+    });
+    let did = card(&one, "author")["did"].clone();
+    assert_eq!(did["key"], "api#212");
+    assert_eq!(did["running"], false);
+    assert_eq!(did["title"], "What the review did");
+    assert_eq!(did["result"], json!({"tone": "green", "words": "Approved"}));
+    assert_eq!(did["steps"][0]["rows"][0]["why"], "to take the lock");
+}
+
+#[test]
+fn a_pass_with_no_steps_and_a_pr_never_reviewed_offer_no_what_it_did() {
+    let mut one = pr("author");
+    one["reviewDecision"] = json!("APPROVED");
+    one["background"] = json!({"phase": "done", "reviewed": {"head": "9f8e7d6", "steps": []}});
+    assert_eq!(card(&one, "author")["did"], Value::Null);
+    assert_eq!(card(&pr("author"), "author")["did"], Value::Null);
+}
+
+#[test]
+fn a_running_review_offers_what_it_is_doing_open_on_its_running_step() {
+    let one = running();
+    let shown = ReviewCard::of(&one, &answer(), "reviewing", RUNNING, now());
+    let did = &shown["did"];
+    assert_eq!(did["running"], true);
+    assert_eq!(did["title"], "What the review is doing");
+    assert_eq!(did["steps"].as_array().unwrap().len(), 6);
+    assert_eq!(did["first"], 2, "it opens on Code, the step that works");
+    assert_eq!(did["result"], Value::Null);
+}

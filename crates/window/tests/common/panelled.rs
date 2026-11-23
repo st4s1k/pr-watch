@@ -1,0 +1,143 @@
+// A `prw` that answers only the menu-bar panel: `/api/panel` with a world (each read gives the next one it was given, the last
+// again), and it keeps every press of the panel it was sent. Every other read never answers.
+use prw_window::accounts::{Access, Accounts};
+use prw_window::activity::{ActivityAnswer, ActivityAsk};
+use prw_window::addrepo::SeenRepo;
+use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal};
+use prw_window::health::Health;
+use prw_window::logs::{LogsAnswer, LogsAsk};
+use prw_window::myprs::MyPrs;
+use prw_window::panel::{PanelAnswer, PanelPress};
+use prw_window::prw::{CardAction, Prw};
+use prw_window::reviews::Reviews;
+use prw_window::sessions::{Screen, SessionsAnswer};
+use prw_window::tickets::{Tickets, TicketsRead};
+use prw_window::welcome::Welcome;
+use std::collections::{BTreeMap, VecDeque};
+use std::sync::mpsc::{channel, Receiver};
+use std::sync::{Arc, Mutex};
+
+type Reply<T> = Receiver<Result<T, String>>;
+
+/// What the fake was asked.
+#[derive(Default)]
+pub struct Asked {
+    pub panel_reads: usize,
+    pub presses: Vec<PanelPress>,
+}
+
+pub struct Panelled {
+    worlds: Mutex<VecDeque<String>>,
+    pub asked: Arc<Mutex<Asked>>,
+}
+
+impl Panelled {
+    pub fn new(worlds: &[&str]) -> (Self, Arc<Mutex<Asked>>) {
+        let asked = Arc::new(Mutex::new(Asked::default()));
+        let fake = Panelled {
+            worlds: Mutex::new(worlds.iter().map(|w| w.to_string()).collect()),
+            asked: asked.clone(),
+        };
+        (fake, asked)
+    }
+}
+
+fn silent<T>() -> Reply<T> {
+    channel().1
+}
+
+impl Prw for Panelled {
+    fn panel(&self) -> Reply<PanelAnswer> {
+        self.asked.lock().unwrap().panel_reads += 1;
+        let mut worlds = self.worlds.lock().unwrap();
+        let world = if worlds.len() > 1 {
+            worlds.pop_front()
+        } else {
+            worlds.front().cloned()
+        };
+        let (send, receive) = channel();
+        let _ = send
+            .send(PanelAnswer::parse(&world.unwrap_or_default()).map_err(|why| why.to_string()));
+        receive
+    }
+
+    fn panel_press(&self, press: PanelPress) -> Reply<String> {
+        self.asked.lock().unwrap().presses.push(press);
+        let (send, receive) = channel();
+        let _ = send.send(Ok("done".to_string()));
+        receive
+    }
+
+    fn check_now(&self) -> Receiver<String> {
+        channel().1
+    }
+    fn my_prs(&self) -> Reply<MyPrs> {
+        silent()
+    }
+    fn reviews(&self) -> Reply<Reviews> {
+        silent()
+    }
+    fn card_action(&self, _action: CardAction) -> Reply<String> {
+        silent()
+    }
+    fn seen_repos(&self) -> Reply<Vec<SeenRepo>> {
+        silent()
+    }
+    fn add_repo(&self, _repo: String) -> Reply<String> {
+        silent()
+    }
+    fn accounts(&self) -> Reply<Accounts> {
+        silent()
+    }
+    fn set_setting(&self, _key: String, _value: String) -> Reply<String> {
+        silent()
+    }
+    fn sign_in(&self) -> Reply<String> {
+        silent()
+    }
+    fn check_access(&self) -> Reply<Access> {
+        silent()
+    }
+    fn test_jira(&self, _site: String, _email: String, _token: String) -> Reply<String> {
+        silent()
+    }
+    fn save_jira_login(&self, _email: String, _token: String) -> Reply<String> {
+        silent()
+    }
+    fn keys(&self) -> Reply<BTreeMap<String, String>> {
+        silent()
+    }
+    fn keep_keys(&self, _keys: BTreeMap<String, String>) -> Reply<String> {
+        silent()
+    }
+    fn welcome(&self) -> Reply<Welcome> {
+        silent()
+    }
+    fn tickets(&self, _read: TicketsRead) -> Reply<Tickets> {
+        silent()
+    }
+    fn errors(&self) -> Reply<ErrorsAnswer> {
+        silent()
+    }
+    fn acknowledge_errors(&self, _which: Acknowledge) -> Reply<String> {
+        silent()
+    }
+    fn health(&self, _fresh: bool) -> Reply<Health> {
+        silent()
+    }
+    fn activity(&self, _ask: ActivityAsk) -> Reply<ActivityAnswer> {
+        silent()
+    }
+    fn logs(&self, _ask: LogsAsk) -> Reply<LogsAnswer> {
+        silent()
+    }
+    fn sessions(&self, _page: usize) -> Reply<SessionsAnswer> {
+        silent()
+    }
+    fn session_screen(&self, _id: String) -> Reply<Screen> {
+        silent()
+    }
+    fn reveal(&self, _reveal: Reveal) -> Reply<String> {
+        silent()
+    }
+}

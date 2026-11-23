@@ -2,7 +2,11 @@
 use crate::app::App;
 use crate::fonts::SystemFont;
 use crate::icon::AppIcon;
+#[cfg(target_os = "macos")]
+use crate::macbar::MacBar;
 use crate::prw::Prw;
+#[cfg(target_os = "macos")]
+use crate::tray::Tray;
 use eframe::egui;
 use prw_ui::theme;
 use std::path::PathBuf;
@@ -36,7 +40,10 @@ impl Window {
             Self::options(),
             Box::new(|cc| {
                 Self::setup(&cc.egui_ctx);
-                Ok(Box::new(App::new(layout, prw)))
+                let app = App::new(layout, prw);
+                #[cfg(target_os = "macos")]
+                let app = app.with_tray(Tray::new(Box::new(MacBar)));
+                Ok(Box::new(app))
             }),
         )
     }

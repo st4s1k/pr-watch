@@ -19,6 +19,7 @@ use prw_window::health::Health;
 use prw_window::icon::AppIcon;
 use prw_window::logs::{LogsAnswer, LogsAsk};
 use prw_window::myprs::MyPrs;
+use prw_window::panel::{PanelAnswer, PanelPress};
 use prw_window::prw::{CardAction, Prw, TicketPress};
 use prw_window::query::Query;
 use prw_window::queue::QueueAnswer;
@@ -112,6 +113,27 @@ impl Served {
                 press,
             } => Self::ticket_request(key, version, press),
         }
+    }
+
+    /// The address and the body of the page's own press that a press of the menu-bar panel is: Power on and Shut down (with
+    /// what a review that runs does), the check interval, and a switch by its word, `<id>-on` or `<id>-off`.
+    fn panel_request(press: PanelPress) -> (&'static str, serde_json::Value) {
+        let body = match press {
+            PanelPress::PowerOn => json!({"action": ButtonWord::PowerOn.as_str()}),
+            PanelPress::Shutdown { review: None } => {
+                json!({"action": ButtonWord::Shutdown.as_str()})
+            }
+            PanelPress::Shutdown {
+                review: Some(review),
+            } => json!({"action": ButtonWord::Shutdown.as_str(), "review": review}),
+            PanelPress::Interval { seconds } => {
+                json!({"action": ButtonWord::Interval.as_str(), "seconds": seconds})
+            }
+            PanelPress::Switch { id, on } => {
+                json!({"action": format!("{id}-{}", if on { "on" } else { "off" })})
+            }
+        };
+        ("/api/action", body)
     }
 
     /// The address and the body of the page's own press on a Sessions row: Export names the session, End it the host's
@@ -281,6 +303,18 @@ impl Prw for Served {
     /// Reads `GET /api/queue` from the running `prw serve` on its own thread: the Review queue's two queues, or why not.
     fn queue(&self) -> Receiver<Result<QueueAnswer, String>> {
         self.read("/api/queue".into(), "Review queue", QueueAnswer::parse)
+    }
+
+    /// Reads `GET /api/panel` from the running `prw serve` on its own thread: the menu-bar icon's look and count and the
+    /// panel's state, tiles and switches, or why not.
+    fn panel(&self) -> Receiver<Result<PanelAnswer, String>> {
+        self.read("/api/panel".into(), "menu-bar panel", PanelAnswer::parse)
+    }
+
+    /// Posts a press of the menu-bar panel to the running `prw serve`: the page's own Power on, Shut down, interval or switch.
+    fn panel_press(&self, press: PanelPress) -> Receiver<Result<String, String>> {
+        let (path, body) = Self::panel_request(press);
+        self.post(path, body)
     }
 
     /// Reads `GET /api/usage` from the running `prw serve` on its own thread: your plan's numbers, what PR Watch used, the

@@ -45,6 +45,7 @@ impl CardRoutes {
             .route("/api/reviews", get(Self::reviews))
             .route("/api/reviews/band", post(Self::keep_band))
             .route("/api/queue", get(Self::queue))
+            .route("/api/panel", get(Self::panel))
             .route(
                 "/api/map",
                 get(|app: State<App>, ask: Ask| Self::map(app, ask, Which::Pr)),
@@ -204,6 +205,17 @@ impl CardRoutes {
             .await
             .map(|answer| ReviewQueue::window(&answer, now));
         Self::answered(read)
+    }
+
+    /// `GET /api/panel`: the menu-bar icon (its count, its badges and its hover) and the panel under it (the state in full,
+    /// the four tiles with their first rows, the switches and the check interval's choices), as the window draws them.
+    async fn panel(State(app): State<App>) -> Response {
+        let now = clock::now();
+        Self::answered(
+            Self::state(&app)
+                .await
+                .map(|answer| prw_cards::panel::Panel::of(&answer, now)),
+        )
     }
 
     /// `POST /api/reviews/band`: keeps a band's fold, open or closed, in the page's small memory

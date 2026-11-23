@@ -307,7 +307,7 @@ fn switch(setup: &Value, name: &str, default: bool) -> Value {
 }
 
 /// The header's check buttons, in seconds (0 is manual).
-const CHECK_PRESETS: [i64; 6] = [0, 60, 300, 900, 1800, 3600];
+pub(crate) const CHECK_PRESETS: [i64; 6] = [0, 60, 300, 900, 1800, 3600];
 
 /// /api/summary: what the menu bar shows, with no GitHub call.
 pub fn summary(

@@ -68,6 +68,8 @@ minijinja = { version = "2.24.0", features = ["loader"] }
 minijinja-autoreload = { version = "2.24.0", default-features = false }
 minijinja-embed = "2.24.0"
 notify = "8.2.1"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSStatusItem"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString"] }
 portable-pty = "0.9.0"
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "json", "rustls"] }
 qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
@@ -82,6 +84,7 @@ tower-livereload = "0.10.3"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal", "io-util"] }
 tracing = "0.1.44"
+tray-icon = { version = "0.21", default-features = false }
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["registry"] }
 vt100 = "0.18.1"
 which = "8.0.6"

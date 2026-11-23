@@ -9,6 +9,7 @@ use crate::expand::ExpandView;
 use crate::folds::Folds;
 use crate::logs::LogsState;
 use crate::myprs::MyPrs;
+use crate::panelstate::PanelState;
 use crate::queue::QueueState;
 use crate::reviews::ReviewsState;
 use crate::rowactions::Show;
@@ -109,6 +110,7 @@ pub struct State {
     pub sessions: SessionsState, // the last /api/sessions answer, the read in flight, and the screen open in its dialog
     pub reviews: ReviewsState,   // the last /api/reviews answer, and the read in flight
     pub queue: QueueState,       // the last /api/queue answer, and the read in flight
+    pub panel: PanelState,       // the last /api/panel answer: the menu-bar icon and its panel
     pub usage: UsageState, // the last /api/usage answer, the read in flight, the limits being saved and the chart's view
     pub update: UpdateState, // the last /api/update/line answer, its dialog and Update now
 }
@@ -146,6 +148,7 @@ impl State {
             sessions: SessionsState::default(),
             reviews: ReviewsState::default(),
             queue: QueueState::default(),
+            panel: PanelState::default(),
             usage: UsageState::default(),
             update: UpdateState::default(),
         }

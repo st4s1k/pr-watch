@@ -27,6 +27,12 @@ no line, or a file whose first heading differs from its line.
 - **Added** `GET /api/settings/fields` gives each section's plain settings with their values and choices, and `POST /api/settings/set` now takes every one of them: a switch is on or off, a list takes one of its choices, a text is saved as it is. The settings that need Jira wait for it.
 - **Changed** Usage keeps Resume and its gap under an Advanced fold, as the page does, and has the *Model per review ›* link, which opens Settings › Reviews at the model of each kind of session.
 
+### The menu-bar icon and its panel in the new window
+
+- **Added** `prw window` shows PR Watch's menu-bar icon. It is the pull-request glyph with a number after it. A red power badge means shut down, and a red dot means a critical error. The glyph greys when shut down, in Manual or without network. It is drawn from the same glyph as the app's icon and matches it. The icon keeps the place you cmd-drag it to, after a quit, a restart and an update.
+- **Added** A click on the icon opens the panel under it, a second small window of the same app. It has the power button, the check interval and **Check now**. It shows the state in full and four count tiles (your turn, reviewing, queued, my PRs), each with its first five PRs. A waiting release shows with its Update. Then come the four switches and rows that open the window's panes, Errors with its count among them. A click on a PR opens it on GitHub. **Shut down** and **Quit** ask first. Escape or a click elsewhere closes it.
+- **Added** `GET /api/panel` gives the icon's look and count, the state in full, the tiles with their rows, the switches and the interval's choices. The window draws it and works nothing out.
+
 ### A fold in the new window no longer bounces
 
 - **Fixed** A fold, group or band you press in the new window stays as you left it, through every read and after a

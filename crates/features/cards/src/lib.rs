@@ -37,6 +37,7 @@ mod minesettled;
 pub mod minestate;
 pub mod minesteps;
 mod minewait;
+pub mod panel;
 mod picture;
 mod push_notes;
 mod queueorder;

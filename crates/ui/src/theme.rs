@@ -341,6 +341,7 @@ pub const ICON: f32 = 15.0;
 pub const CARET: f32 = 16.0; // the fold arrow's box
 pub const PAD: f32 = 8.0; // the side padding of a row
 pub const NO_GAP: f32 = 0.0;
+pub const NO_MARGIN: i8 = 0;
 pub const TIGHT_GAP: f32 = 2.0;
 pub const SMALL_GAP: f32 = 6.0;
 pub const WIDE_GAP: f32 = 12.0;
@@ -375,6 +376,9 @@ pub const DIALOG_LIST: f32 = 264.0; // that list's height: twelve rows
 pub const UPDATE_WIDTH: f32 = 360.0; // the top bar's update line: its most width
 pub const SEARCH_WIDTH: f32 = 560.0; // the search popup over the window
 pub const SEARCH_TOP: f32 = 72.0; // its distance from the top of the window
+pub const PANEL_WIDTH: f32 = 300.0; // the menu-bar panel, as the page's 300 px
+pub const PANEL_GAP: f32 = 6.0; // between the menu-bar icon and the panel under it
+pub const PANEL_EDGE: f32 = 8.0; // the panel keeps this far from the screen's edge
 
 // Left index sizes (points), shared by the UI kit and Settings panes
 pub const INDEX_WIDTH: f32 = 180.0;

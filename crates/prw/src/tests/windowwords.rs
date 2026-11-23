@@ -144,6 +144,32 @@ fn start_a_fix_session_posts_the_pages_thread_tell_start() {
 }
 
 #[test]
+fn stop_ticket_posts_key_and_version() {
+    let serving = Answering::new(
+        "stop-ticket",
+        "200 OK",
+        r#"{"ok":true,"message":"stopped"}"#,
+    );
+    let said = Served(serving.state_dir.clone())
+        .card_action(CardAction::StopTicket {
+            key: "API-191".into(),
+            version: "1.4".into(),
+        })
+        .recv()
+        .unwrap();
+    let request = serving.finish();
+    assert_eq!(said, Ok("stopped".to_string()));
+    assert!(
+        request.starts_with("POST /api/tickets/stop?"),
+        "the page's own Stop: {request}"
+    );
+    assert!(
+        request.ends_with(r#"{"key":"API-191","version":"1.4"}"#),
+        "{request}"
+    );
+}
+
+#[test]
 fn a_press_that_prw_serve_accepted_gives_its_words() {
     assert_eq!(
         Served::accepted(200, r#"{"ok": true, "message": "acme/web added"}"#),

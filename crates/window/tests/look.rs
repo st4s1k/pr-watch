@@ -11,7 +11,9 @@
 // another action holds asks), `welcome-all-missing.png` (the Welcome tab with every row), `welcome-jira-token.png`
 // (the Welcome tab with the Jira row only), `search-actions.png` (the search popup over the window, on "tab") and
 // `search-mixed.png` (the popup with Jira signed in, on a word that finds a setting, a PR and tickets) and
-// `my-tickets.png` (the My tickets pane from a test world, its first story opened).
+// `my-tickets.png` (the My tickets pane from a test world, its first story opened), `my-tickets-waiting.png` (the
+// band of rows that wait for you) and `my-tickets-started-no-pr.png` (a started ticket opened to its five steps, its
+// plan and Stop, and a started story with the bar of its worked subtask above its subtasks).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 23 adds light palettes.
 use eframe::egui::os::OperatingSystem;
@@ -39,6 +41,7 @@ const WORLD: &str = include_str!("worlds/my-prs.json");
 const ADD_REPO_WORLD: &str = include_str!("worlds/add-repo.json");
 const TICKETS_WORLD: &str = include_str!("worlds/my-tickets.json");
 const WAITING_WORLD: &str = include_str!("worlds/my-tickets-waiting.json");
+const STARTED_WORLD: &str = include_str!("worlds/my-tickets-started.json");
 
 fn world() -> MyPrs {
     MyPrs::parse(WORLD).expect("valid my-prs world fixture")
@@ -324,8 +327,8 @@ fn settings_jira_signed_out_picture() {
         .unwrap();
 }
 
-/// The My tickets pane drawn from `tickets` (a world file), with API-31 opened, saved as `picture`.
-fn tickets_picture(tickets: &'static str, picture: &str) {
+/// The My tickets pane drawn from `tickets` (a world file), with the rows of `opened` open, saved as `picture`.
+fn tickets_picture(tickets: &'static str, picture: &str, opened: &'static [&str]) {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
@@ -340,7 +343,10 @@ fn tickets_picture(tickets: &'static str, picture: &str) {
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(Fixed(data, tickets)));
             app.focus_pane(Pane::Tickets);
-            app.state.tickets.opened.insert("API-31".into());
+            app.state
+                .tickets
+                .opened
+                .extend(opened.iter().map(|key| key.to_string()));
             app
         });
     harness.run_steps(8);
@@ -349,12 +355,21 @@ fn tickets_picture(tickets: &'static str, picture: &str) {
 
 #[test]
 fn my_tickets_picture() {
-    tickets_picture(TICKETS_WORLD, "my-tickets.png");
+    tickets_picture(TICKETS_WORLD, "my-tickets.png", &["API-31"]);
 }
 
 #[test]
 fn my_tickets_waiting_picture() {
-    tickets_picture(WAITING_WORLD, "my-tickets-waiting.png");
+    tickets_picture(WAITING_WORLD, "my-tickets-waiting.png", &["API-31"]);
+}
+
+#[test]
+fn my_tickets_started_picture() {
+    tickets_picture(
+        STARTED_WORLD,
+        "my-tickets-started-no-pr.png",
+        &["API-191", "API-180", "API-182"],
+    );
 }
 
 /// Settings › Keys on a Mac (so the keys draw as ⌘), with the keys read; `Fixed` has one changed.

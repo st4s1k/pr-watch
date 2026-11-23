@@ -48,6 +48,9 @@ pub enum CardAction {
     /// A press on a group's title line (a story, a ticket with several PRs, "No ticket"): `prw` keeps it open or closed
     /// for the window. `group` is the group's key, `open` the state the press gives it.
     Group { group: String, open: bool },
+    /// Stop on a started ticket of My tickets, after the question it asks: ends the session of `key` (or of a story's
+    /// subtasks). `version` is the ticket's kept step's, from the answer.
+    StopTicket { key: String, version: String },
 }
 
 pub trait Prw {

@@ -1,0 +1,139 @@
+{
+  "login": true,
+  "kept": true,
+  "lastRead": "as of 14:41",
+  "note": "",
+  "stale": false,
+  "refused": false,
+  "count": 3,
+  "waiting": 0,
+  "checking": false,
+  "versions": { "API-191": "1.4", "API-182": "2.1" },
+  "groups": [
+    {
+      "id": "status:24:in-progress",
+      "title": "In Progress",
+      "note": "3",
+      "fold": true,
+      "open": true,
+      "rows": [
+        {
+          "key": "API-191",
+          "title": "Void the market state",
+          "url": "https://jira.example/browse/API-191",
+          "status": "In Progress",
+          "tone": "prog",
+          "points": "3 pts",
+          "priority": "↑ High",
+          "ptone": "high",
+          "now": { "kind": "session", "tone": "run", "label": "", "text": "Its build session is working" },
+          "stage": { "state": "build", "word": "Building", "text": "Building · its session works", "reminded": "" },
+          "work": {
+            "key": "API-191",
+            "parts": [
+              { "name": "Read", "state": "done" },
+              { "name": "Plan", "state": "done" },
+              { "name": "Build", "state": "run" },
+              { "name": "Test", "state": "" },
+              { "name": "PR", "state": "" }
+            ]
+          },
+          "card": {
+            "stop": true,
+            "criteria": [
+              {
+                "text": "A event with ce_type `a-b.v1` adds it",
+                "pieces": [
+                  { "kind": "text", "text": "A event with ce_type " },
+                  { "kind": "code", "text": "a-b.v1" },
+                  { "kind": "text", "text": " adds it" }
+                ],
+                "status": "done"
+              },
+              {
+                "text": "A voided order is flagged",
+                "pieces": [{ "kind": "text", "text": "A voided order is flagged" }],
+                "status": ""
+              }
+            ],
+            "empty": ""
+          },
+          "stop": true,
+          "stopAsk": {
+            "title": "Stop the session on API-191?",
+            "sub": "Its session ends. Its branch, worktree and plan stay."
+          },
+          "subtasks": []
+        },
+        {
+          "key": "API-180",
+          "title": "Void the market",
+          "url": "https://jira.example/browse/API-180",
+          "status": "In Progress",
+          "tone": "prog",
+          "points": "8 pts",
+          "priority": "= Medium",
+          "ptone": "medium",
+          "now": { "kind": "session", "tone": "run", "label": "", "text": "API-182 builds" },
+          "stage": { "state": "build", "word": "Building", "text": "Building · API-182", "reminded": "" },
+          "work": {
+            "key": "API-182",
+            "parts": [
+              { "name": "Read", "state": "done" },
+              { "name": "Plan", "state": "done" },
+              { "name": "Build", "state": "run" },
+              { "name": "Test", "state": "" },
+              { "name": "PR", "state": "" }
+            ]
+          },
+          "card": null,
+          "stop": true,
+          "stopAsk": {
+            "title": "Stop the work on API-180?",
+            "sub": "The subtask that runs ends its session. The ones waiting are dropped and never start. Branches, worktrees and plans stay."
+          },
+          "subtasks": [
+            {
+              "key": "API-181",
+              "title": "Keep the void flag in the order",
+              "url": "https://jira.example/browse/API-181",
+              "status": "Done",
+              "tone": "done",
+              "points": "2 pts",
+              "priority": "= Medium",
+              "ptone": "medium",
+              "now": null
+            },
+            {
+              "key": "API-182",
+              "title": "Show the void flag on the page",
+              "url": "https://jira.example/browse/API-182",
+              "status": "In Progress",
+              "tone": "prog",
+              "points": "3 pts",
+              "priority": "= Medium",
+              "ptone": "medium",
+              "now": { "kind": "session", "tone": "run", "label": "", "text": "Its build session is working" },
+              "work": {
+                "key": "API-182",
+                "parts": [
+                  { "name": "Read", "state": "done" },
+                  { "name": "Plan", "state": "done" },
+                  { "name": "Build", "state": "run" },
+                  { "name": "Test", "state": "" },
+                  { "name": "PR", "state": "" }
+                ]
+              },
+              "card": { "stop": true, "criteria": [], "empty": "Its plan lists no criterion yet." },
+              "stop": true,
+              "stopAsk": {
+                "title": "Stop the session on API-182?",
+                "sub": "Its session ends. Its branch, worktree and plan stay."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

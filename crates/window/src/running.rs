@@ -36,7 +36,7 @@ impl Running {
             return None;
         }
         let segs: Vec<Seg> = review.steps.iter().map(Self::seg).collect();
-        step_bar(ui, &segs);
+        step_bar(ui, "Review steps", &segs);
         ui.add_space(theme::ROW_GAP);
         for step in &review.steps {
             Self::row(ui, step);

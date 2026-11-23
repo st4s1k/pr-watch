@@ -27,6 +27,7 @@ pub mod search;
 pub mod settings;
 pub mod sidebar;
 pub mod state;
+pub mod ticketcard;
 pub mod ticketlist;
 pub mod ticketrow;
 pub mod tickets;

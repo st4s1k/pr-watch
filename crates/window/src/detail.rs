@@ -2,7 +2,7 @@
 // presses `prw` offers in its owner cells (Push, Mark it ready on GitHub) and opened item bodies, Plan row with inline
 // code pieces, and Review row.
 use crate::ask::Ask;
-use crate::myprs::{parts, Card, CardFold, CardReview, CardStep, FoldRow, Piece};
+use crate::myprs::{parts, Card, CardFold, CardReview, CardStep, FoldRow, Piece, PlanCriterion};
 use crate::offer::OwnerOffer;
 use crate::prw::CardAction;
 use crate::replies::Replies;
@@ -21,6 +21,25 @@ use prw_ui::widgets::{self, selectable, FoldNote};
 /// The detail pane, over the window's state.
 pub struct Detail<'a> {
     pub state: &'a mut State,
+}
+
+/// One acceptance criterion of a plan: a dot for how far it got, then its words with the code pieces drawn as code.
+pub(crate) fn criterion(ui: &mut Ui, item: &PlanCriterion) {
+    let t = theme::tokens(ui.ctx());
+    ui.horizontal_top(|ui| {
+        let (dot_colour, filled) = match item.status.as_str() {
+            "done" => (t.green, true),
+            "test written" => (t.blue, true),
+            _ => (t.muted, false),
+        };
+        controls::dot(ui, dot_colour, filled);
+        let pieces: Vec<UiPiece> = if item.pieces.is_empty() {
+            vec![UiPiece::Text(item.text.clone())]
+        } else {
+            item.pieces.iter().map(Piece::to_ui).collect()
+        };
+        InlineText::draw(ui, &pieces, t.text);
+    });
 }
 
 impl Detail<'_> {
@@ -677,7 +696,6 @@ impl Detail<'_> {
 
     /// The Plan row: each acceptance criterion drawn with `InlineText::draw` for inline code pieces.
     fn plan(ui: &mut Ui, card: &Card) -> Option<CardAction> {
-        let t = theme::tokens(ui.ctx());
         let count = card.plan.len().to_string();
         let note = card.ticket.as_deref().unwrap_or("");
         let (open, action) = Self::fold_header(
@@ -694,20 +712,7 @@ impl Detail<'_> {
         }
         ui.add_space(theme::ROW_GAP);
         for item in &card.plan {
-            ui.horizontal_top(|ui| {
-                let (dot_colour, filled) = match item.status.as_str() {
-                    "done" => (t.green, true),
-                    "test written" => (t.blue, true),
-                    _ => (t.muted, false),
-                };
-                controls::dot(ui, dot_colour, filled);
-                let pieces: Vec<UiPiece> = if item.pieces.is_empty() {
-                    vec![UiPiece::Text(item.text.clone())]
-                } else {
-                    item.pieces.iter().map(Piece::to_ui).collect()
-                };
-                InlineText::draw(ui, &pieces, t.text);
-            });
+            criterion(ui, item);
             ui.add_space(theme::ROW_GAP);
         }
         action

@@ -8,15 +8,19 @@ use prw_ui::theme::{self, Tone, SPRING_NIGHT, STEP_BAR_GAP};
 const ROOM: f32 = 200.0;
 const MARGIN: f32 = 8.0; // the root ui's margin, as the grid test counts it
 
-fn bar(segs: &'static [Seg]) -> Harness<'static> {
+fn bar_of(what: &'static str, segs: &'static [Seg]) -> Harness<'static> {
     let mut harness = Harness::builder()
         .with_size(vec2(ROOM, 24.0))
         .with_context_setup(|ctx| theme::install(ctx, &SPRING_NIGHT))
         .build_ui(move |ui| {
-            step_bar(ui, segs);
+            step_bar(ui, what, segs);
         });
     harness.run();
     harness
+}
+
+fn bar(segs: &'static [Seg]) -> Harness<'static> {
+    bar_of("Review steps", segs)
 }
 
 #[test]
@@ -24,6 +28,17 @@ fn the_label_counts_the_done_parts() {
     let harness = bar(&[Seg::Done, Seg::Done, Seg::Now, Seg::Wait]);
     assert!(harness
         .query_by_label("Review steps: 2 of 4 done")
+        .is_some());
+}
+
+#[test]
+fn the_label_names_what_the_steps_are() {
+    let harness = bar_of(
+        "Ticket steps",
+        &[Seg::Done, Seg::Done, Seg::Held, Seg::Wait, Seg::Wait],
+    );
+    assert!(harness
+        .query_by_label("Ticket steps: 2 of 5 done")
         .is_some());
 }
 

@@ -20,7 +20,12 @@ const CLAUDE: &str = "Claude";
 /// The link's tone: the lowest % left of the Claude models in either span: 0 is red, under 25 amber, else (or unknown) plain
 pub fn tone(quota: &Option<Result<Quota, Error>>) -> Tone {
     let Some(Ok(q)) = quota else { return Tone::Plain };
-    let lowest = q.limits.iter().flatten().filter(|l| l.family.starts_with(CLAUDE)).filter_map(|l| l.left).min();
+    tone_of(q.limits.iter().flatten())
+}
+
+/// The tone of some limits: the lowest % left among those of the Claude models
+pub fn tone_of<'a>(limits: impl Iterator<Item = &'a Limit>) -> Tone {
+    let lowest = limits.filter(|l| l.family.starts_with(CLAUDE)).filter_map(|l| l.left).min();
     match lowest {
         Some(0) => Tone::Bad,
         Some(n) if n < LOW => Tone::Warn,
@@ -90,10 +95,10 @@ pub fn popup_rows(quota: &Option<Result<Quota, Error>>, now: i64) -> Vec<Row> {
     }
 }
 
-/// "HH:MM" of `secs` since 1970 on this Mac's clock
-fn hm(secs: i64) -> String {
+/// "HH:MM" of `secs` since 1970 in `zone`
+pub fn hm(secs: i64, zone: &TimeZone) -> String {
     let at = Timestamp::from_second(secs).unwrap_or_default();
-    at.to_zoned(TimeZone::system()).strftime("%H:%M").to_string()
+    at.to_zoned(zone.clone()).strftime("%H:%M").to_string()
 }
 
 /// The Quota link, as the Billing link beside it looks, tinted by its tone; a click opens the popup. True on the click that
@@ -110,7 +115,7 @@ pub fn link(ui: &mut Ui, quota: &Option<Result<Quota, Error>>) -> bool {
         ui.set_max_width(430.0);
         ui.label(RichText::new("Antigravity quota").font(semibold(BODY)).color(TEXT));
         if let Some(Ok(q)) = quota {
-            ui.label(RichText::new(format!("read {}", hm(q.at))).color(TEXT3));
+            ui.label(RichText::new(format!("read {}", hm(q.at, &TimeZone::system()))).color(TEXT3));
         }
         let now = Timestamp::now().as_second();
         let mut reds: Vec<String> = vec![];

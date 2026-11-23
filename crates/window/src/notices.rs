@@ -42,7 +42,11 @@ impl Notices<'_> {
         if let Some(banner) = &self.answer.banner {
             let (fill, ink) = match banner.tone {
                 PanelTone::Amber => (t.raised, t.amber),
-                _ => (t.red_wash, t.red),
+                PanelTone::Grey
+                | PanelTone::Blue
+                | PanelTone::Green
+                | PanelTone::Red
+                | PanelTone::Plain => (t.red_wash, t.red),
             };
             Self::strip(ui, fill, |ui| {
                 let said = ui.label(RichText::new(&banner.text).color(ink));

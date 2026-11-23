@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
 
@@ -60,6 +61,8 @@ pub struct Fake {
     files: BTreeMap<String, String>,
     /// Every folder answers "not a git repository".
     pub outside_git: bool,
+    /// Each ask for a repo's push runs, as "<host_repo> <branch>" (shared by the copies; `Facts` is `Sync`).
+    pub push_asked: Arc<Mutex<Vec<String>>>,
 }
 
 pub(crate) fn fixture() -> PathBuf {
@@ -96,6 +99,7 @@ impl Fake {
             facts: serde_json::from_str(&facts).expect("facts.json is JSON"),
             files,
             outside_git: false,
+            push_asked: Arc::default(),
         }
     }
 
@@ -333,7 +337,10 @@ impl Facts for Fake {
         self.runs_of(&self.facts["runs"][branch])
     }
 
-    fn push_runs(&self, host_repo: &str, _branch: &str) -> Option<Vec<Run>> {
+    fn push_runs(&self, host_repo: &str, branch: &str) -> Option<Vec<Run>> {
+        if let Ok(mut asked) = self.push_asked.lock() {
+            asked.push(format!("{host_repo} {branch}"));
+        }
         let none = self.facts.get("key_prs") == Some(&Value::Null);
         (!none).then(|| self.runs_of(&self.facts["push_runs"][host_repo]))
     }

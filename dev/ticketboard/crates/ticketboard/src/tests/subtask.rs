@@ -1,7 +1,8 @@
 use serde_json::{json, Value};
 
 use super::*;
-use crate::board::{board, states, sub};
+use crate::board::{board, states, sub, Board};
+use crate::clock;
 use crate::fake::Fake;
 
 fn prs() -> Value {
@@ -510,4 +511,76 @@ fn with_no_feature_branch_the_first_other_branch_by_name_is_the_subtasks() {
         json!({"acme-invoices": ["hotfix/ABC-103", "bugfix/ABC-103", "feature/ABC-102", "main"]});
     let b = board(&Fake::new().with(json!({"refs": refs}), Value::Null), "");
     assert_eq!(sub(&b, "ABC-103").branch, "bugfix/ABC-103");
+}
+
+#[test]
+fn an_open_pr_carries_its_head_and_checks_a_pr_with_none_carries_neither() {
+    let head = format!("1edced6{}", "a".repeat(33));
+    let job = "https://github.example/acme/acme-invoices/actions/runs/7/job/9";
+    let fake = Fake::new();
+    let mut checks = fake.fact("checks");
+    checks["152"]
+        .as_array_mut()
+        .expect("a list")
+        .push(json!({"name": "test", "bucket": "fail", "required": true, "url": job}));
+    let b = board(
+        &fake.with(
+            json!({"reviews": {"152": {"head": head}}, "checks": checks}),
+            Value::Null,
+        ),
+        "",
+    );
+    let pr = &sub(&b, "ABC-102").prs[0];
+    let last = pr.checks.last().expect("a check");
+    assert_eq!(pr.head, head);
+    assert_eq!(
+        (
+            last.name.as_str(),
+            last.bucket.as_str(),
+            last.required,
+            last.url.as_str(),
+            last.note.as_str()
+        ),
+        ("test", "fail", true, job, "")
+    );
+    // no review head, no deploy run: the fixture's own PRs carry neither
+    let bare = board(&Fake::new(), "");
+    assert!(sub(&bare, "ABC-103").prs.is_empty());
+    for p in bare.subtasks.iter().flat_map(|s| &s.prs) {
+        assert_eq!((p.head.as_str(), p.deploy.is_none()), ("", true));
+    }
+}
+
+#[test]
+fn a_pr_merged_in_the_last_3_days_carries_its_deploy_run_asked_once_for_a_repo_and_base_an_older_one_is_not_asked(
+) {
+    const RUN: &str = "https://github.example/acme/acme-platform/actions/runs/424049";
+    let now = 1_791_547_200; // 2026-10-09 12:00 UTC, in seconds
+    let day = |n: i64| clock::stamp(now - n * clock::DAY);
+    let mut p = prs();
+    merged(&mut p, "feature/ABC-101", &day(1));
+    merged(&mut p, "feature/ABC-102", &day(4));
+    let ok = json!({"status": "completed", "conclusion": "success", "workflowName": "CI / Deploy",
+        "createdAt": clock::stamp(now - 3600), "url": RUN});
+    let world = Fake::new().with(
+        json!({"prs": p, "now_ms": now * 1000, "push_runs": {"github.example/acme/acme-platform": [ok]}}),
+        Value::Null,
+    );
+    let b = board(&world, "");
+    let deploy = |b: &Board, key: &str| sub(b, key).prs[0].deploy.clone();
+    assert_eq!(
+        deploy(&b, "ABC-101"),
+        Some(Deploy {
+            state: "deployed".into(),
+            run: RUN.into()
+        })
+    );
+    assert_eq!(deploy(&b, "ABC-102"), None);
+    assert_eq!(
+        *world.push_asked.lock().expect("the record"),
+        ["github.example/acme/acme-platform main"]
+    );
+    // GitHub gives no answer: no deploy, not "merged" by mistake
+    let none = board(&world.with(json!({"key_prs": null}), Value::Null), "");
+    assert_eq!(deploy(&none, "ABC-101"), None);
 }

@@ -129,7 +129,7 @@ fn the_files_the_reader_saves_are_its_own_and_wake_no_read() {
     tag_head(t, "v1.0.0");
     commit_files(t, "Release v1.0.1", &[("b.txt", "b")]);
     tag_head(t, "v1.0.1");
-    commit_at(t, &ago(1), "Ticketboard 1.27.3: faster", &[("plugins/ticketboard/ticketboard/.claude-plugin/plugin.json", r#"{"version": "1.27.3"}"#)]);
+    commit_at(t, &ago(1), "Ticketboard 1.27.3: faster", &[("dev/ticketboard/ticketboard/.claude-plugin/plugin.json", r#"{"version": "1.27.3"}"#)]);
     git(t.path().parent().unwrap(), &ago(0), &["update-ref", "refs/remotes/origin/main", "HEAD"]);
     t.file("state/queue.log", &format!("{}   released v1.0.1\n", jiff::Zoned::now().strftime("%Y-%m-%d %H:%M")));
     t.file("usage/usage-calibration.json", &json!({"week_per_pct": 2500000, "week_reset": "2999-01-01T00:00:00"}).to_string());

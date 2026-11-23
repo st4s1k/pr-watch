@@ -12,7 +12,9 @@ use common::{ago, at, commit_at, commit_files, drawn_from, git, tag_head, texts_
 use jiff::tz::TimeZone;
 use serde_json::{json, Value};
 
-const TICKETBOARD: &str = "plugins/ticketboard/ticketboard/.claude-plugin/plugin.json";
+const TICKETBOARD: &str = "dev/ticketboard/ticketboard/.claude-plugin/plugin.json";
+/// Where the board's plugin.json was before the move to dev/ticketboard (2026-11-23)
+const BEFORE_THE_MOVE: &str = "plugins/ticketboard/ticketboard/.claude-plugin/plugin.json";
 
 /// 2026-10-31 12:00, this Mac's time
 fn now() -> jiff::Zoned {
@@ -69,6 +71,19 @@ fn only_the_ticket_boards_plugin_json_makes_a_board_row() {
     let seen: Vec<_> = got.rows.iter().map(|r| (r.made, r.tag.as_str(), r.titles[0].as_str(), r.sha.as_str())).collect();
     assert_eq!(seen, [(Made::Ticketboard, "Ticket board 0.37.4", "links", ticket.as_str())], "the board's own name cut off the subject");
     assert!(got.rows.iter().all(|r| r.at > 0 && !r.when.is_empty()));
+}
+
+#[test]
+fn a_board_version_from_before_the_move_keeps_its_row() {
+    let t = Tools::new("moved");
+    commit_files(&t, "First", &[("a.txt", "a")]);
+    commit_at(&t, &ago(2), "Ticket board 0.46.0: the old place", &[(BEFORE_THE_MOVE, r#"{"version": "0.46.0"}"#)]);
+    commit_at(&t, &ago(1), "Ticket board 0.46.1: the new place", &[(TICKETBOARD, r#"{"version": "0.46.1"}"#)]);
+    push(&t);
+    let got = read(&t, &[]);
+    assert!(got.bad.is_empty(), "{:?}", got.bad);
+    let seen: Vec<_> = got.rows.iter().map(|r| (r.tag.as_str(), r.titles[0].as_str())).collect();
+    assert_eq!(seen, [("Ticket board 0.46.1", "the new place"), ("Ticket board 0.46.0", "the old place")]);
 }
 
 #[test]

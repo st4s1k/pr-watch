@@ -158,7 +158,7 @@ pub(crate) fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
 /// check copies it too, cmds/check/); the ticket board's tsconfig extends them too
 fn plugin_types(copy: &Path) {
     let types = copy.join("dev/settle-mod/plugin-types");
-    for plugin in ["dev/settle-mod", "plugins/ticketboard/ticketboard"] {
+    for plugin in ["dev/settle-mod", "dev/ticketboard/ticketboard"] {
         if types.is_dir() && copy.join(plugin).is_dir() {
             let _ = copy_tree(&types, &copy.join(plugin).join(".claude-plugin/types"));
         }

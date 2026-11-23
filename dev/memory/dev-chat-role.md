@@ -56,6 +56,6 @@ An idle session with nothing open that blocks other work (Auto-fix's three place
 
 ## Where work is built
 
-- The ticket board (plugins/ticketboard) is built here since 2026-10-13. Follow plugins/ticketboard/CLAUDE.md, queue it in the tools lane. Never ask for a ticket board session.
+- The ticket board (dev/ticketboard) is built here since 2026-10-13. Follow dev/ticketboard/CLAUDE.md, queue it in the tools lane. Never ask for a ticket board session.
 - A tool for ticket sessions is its own skill or mod and shares no code with the dev chat's. A break in the dev tool must not stop job sessions. This outranks [[least-code-same-features]] (2026-11-08, /settle for ticket-workflow).
 - Gemini in Antigravity also works this repo by the root AGENTS.md since 2026-10-25. At a session start, read its lines in the hand-over and check its commits. When a rule here changes (queues, release, commits, pictures), update AGENTS.md in the same push.

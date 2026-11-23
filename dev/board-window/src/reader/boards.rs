@@ -22,8 +22,10 @@ use std::sync::LazyLock;
 /// The commits looked at, newest first
 const READ: &str = "40";
 
-/// The Ticket board's plugin.json, and the name its tag starts with
-const PLUGIN: &str = "plugins/ticketboard/ticketboard/.claude-plugin/plugin.json";
+/// The Ticket board's plugin.json: where it is now, then where it was before 2026-11-23 (the move to dev/ticketboard); an old
+/// version keeps its row
+const PLUGINS: [&str; 2] = ["dev/ticketboard/ticketboard/.claude-plugin/plugin.json", "plugins/ticketboard/ticketboard/.claude-plugin/plugin.json"];
+/// The name a board row's tag starts with
 const NAME: &str = "Ticket board";
 
 static SKIP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(work\.md:|WORK\.md:|Merge |Release )").expect("a fixed pattern"));
@@ -65,11 +67,17 @@ impl Boards<'_> {
         rows
     }
 
+    /// The plugin.json's text at a commit: at the new place, else at the old
+    fn plugin_at(repo: &Path, sha: &str) -> Result<String, Error> {
+        let shown = git(repo, &["show", &format!("{sha}:{}", PLUGINS[0])], "git show of a plugin.json");
+        shown.or_else(|_| git(repo, &["show", &format!("{sha}:{}", PLUGINS[1])], "git show of a plugin.json"))
+    }
+
     /// The Ticket board's own releases of main's newest commits
     fn ticketboard(&self, kept: &mut Kept, bad: &mut Vec<String>) -> Vec<Release> {
         let (tools, now) = (self.tools, self.now);
         let repo = tools.parent().unwrap_or(tools);
-        let args = ["log", "--first-parent", "--format=%x00%H%x09%cI%x09%s", "-n", READ, "origin/main", "--", PLUGIN];
+        let args = ["log", "--first-parent", "--format=%x00%H%x09%cI%x09%s", "-n", READ, "origin/main", "--", PLUGINS[0], PLUGINS[1]];
         let log = match kept_git(kept, repo, MAIN, &args, "git log of main") {
             Ok(log) => log,
             Err(why) => {
@@ -96,8 +104,8 @@ impl Boards<'_> {
             let version = match versions.get(&key).and_then(Value::as_str).filter(|v| !v.is_empty()) {
                 Some(v) => v.to_string(),
                 None => {
-                    let text = git(repo, &["show", &format!("{sha}:{PLUGIN}")], "git show of a plugin.json");
-                    match text.and_then(|t| Self::version_of(&t).ok_or_else(|| Error::Unread(format!("{PLUGIN} at {} has no version", &sha[..7.min(sha.len())])))) {
+                    let text = Self::plugin_at(repo, sha);
+                    match text.and_then(|t| Self::version_of(&t).ok_or_else(|| Error::Unread(format!("{} at {} has no version", PLUGINS[0], &sha[..7.min(sha.len())])))) {
                         Ok(v) => {
                             versions.insert(key, Value::from(v.clone()));
                             changed = true;

@@ -330,7 +330,7 @@ fn a_day_after_the_last_sweep_runs_one_session_then_queues() {
         "docs/",
         "tourchapters.js",
         "How it works",
-        "plugins/ticketboard/README.md",
+        "dev/ticketboard/ticketboard/README.md",
         "dev/specs/devboard.md",
         "dev/runner/charter.md",
         "/t/board-window/target/release/prw-dev run docsweep drift <page> \"<what it still says, a few words>\" \"<what is true now",

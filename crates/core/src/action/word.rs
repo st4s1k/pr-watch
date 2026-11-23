@@ -68,7 +68,6 @@ crate::worded! {
         CheckStaged = "check-staged",
         CheckCall = "check-call",
         Jira = "jira",
-        Ticketboard = "ticketboard",
         Tickets = "tickets",
         Step = "step",
         PrStaged = "pr-staged",

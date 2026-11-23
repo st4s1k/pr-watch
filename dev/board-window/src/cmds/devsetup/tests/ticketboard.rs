@@ -82,3 +82,46 @@ fn a_real_folder_in_claude_skills_is_left_alone() {
     assert_eq!(fs::read_to_string(mine.join("SKILL.md")).unwrap(), "mine");
     let _ = fs::remove_dir_all(home.parent().unwrap());
 }
+
+/// The program as a build leaves it: a file that runs
+fn build_the_program(s: &Setup) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let program = s.repo.join("dev/ticketboard/crates/ticketboard/target/release/ticketboard");
+    fs::create_dir_all(program.parent().unwrap()).unwrap();
+    fs::write(&program, "#!/bin/sh\n").unwrap();
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    program
+}
+
+#[test]
+fn the_program_is_linked_in_local_bin() {
+    let (s, home) = world("bin");
+    let link = home.join(".local/bin/ticketboard");
+    TicketBoard::ensure_at(&s, &home);
+    assert!(link.symlink_metadata().is_err(), "no link to a program that is not built");
+    let program = build_the_program(&s);
+    TicketBoard::ensure_at(&s, &home);
+    assert_eq!(fs::read_link(&link).unwrap(), program);
+    let made = fs::symlink_metadata(&link).unwrap().modified().unwrap();
+    TicketBoard::ensure_at(&s, &home);
+    assert_eq!(fs::read_link(&link).unwrap(), program);
+    assert_eq!(fs::symlink_metadata(&link).unwrap().modified().unwrap(), made, "run twice, the same");
+    fs::remove_file(&link).unwrap();
+    symlink("/elsewhere/ticketboard", &link).unwrap();
+    TicketBoard::ensure_at(&s, &home);
+    assert_eq!(fs::read_link(&link).unwrap(), program, "a link elsewhere is replaced");
+    let _ = fs::remove_dir_all(home.parent().unwrap());
+}
+
+#[test]
+fn a_real_file_in_local_bin_is_left_alone() {
+    let (s, home) = world("binfile");
+    build_the_program(&s);
+    let mine = home.join(".local/bin/ticketboard");
+    fs::create_dir_all(mine.parent().unwrap()).unwrap();
+    fs::write(&mine, "mine").unwrap();
+    TicketBoard::ensure_at(&s, &home);
+    assert!(!mine.is_symlink());
+    assert_eq!(fs::read_to_string(&mine).unwrap(), "mine");
+    let _ = fs::remove_dir_all(home.parent().unwrap());
+}

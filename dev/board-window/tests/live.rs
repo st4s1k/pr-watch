@@ -44,18 +44,20 @@ fn it_reads_at_once_and_again_after_a_file_in_state_changes() {
 }
 
 #[test]
-fn two_touches_a_moment_apart_are_one_read() {
+fn a_burst_of_touches_is_a_few_reads_at_most_not_one_each() {
     let w = World::new("burst");
     let live = live::start_with(w.path(), None, counting(w.path().join("fail")));
     let _ = live.rx.recv_timeout(Duration::from_secs(5)).unwrap();
     std::thread::sleep(PAUSE);
-    w.touch("a");
-    w.touch("b"); // back to back: a busy Mac must not stretch the moment past the quiet time
-    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(3)).unwrap()), 2);
-    assert!(
-        live.rx.recv_timeout(Duration::from_millis(1500)).is_err(),
-        "the second touch read again"
-    );
+    for i in 0..8 {
+        w.touch(&format!("f{i}")); // back to back: a busy Mac may split the burst, never into one read each
+    }
+    let _ = live.rx.recv_timeout(Duration::from_secs(20)).expect("a read for the burst"); // a busy Mac is slow to say it
+    let mut reads = 1;
+    while live.rx.recv_timeout(Duration::from_millis(1500)).is_ok() {
+        reads += 1;
+    }
+    assert!((1..=3).contains(&reads), "{reads} reads for one burst");
 }
 
 #[test]

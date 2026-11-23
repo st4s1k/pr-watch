@@ -1,0 +1,22 @@
+# The ticket board's reader: its own crate and program, never shipped, not in the PR Watch workspace (the maintainer,
+# 2026-11-22: "I want this to be a separate tool, isolated, independent").
+[package]
+name = "ticketboard"
+description = "The ticket board's reader: probe, jira and jira-probe"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+serde_json = "1"
+sha2 = "0.11.1"
+thiserror = "2.0.21"
+chrono = { version = "0.4.42", default-features = false, features = ["clock"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "json", "rustls"] }
+
+[lib]
+doctest = false
+
+[[bin]]
+name = "ticketboard"
+path = "src/main.rs"

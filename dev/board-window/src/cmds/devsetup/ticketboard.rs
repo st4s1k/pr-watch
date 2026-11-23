@@ -1,7 +1,7 @@
 // The part `ticketboard`: this Mac pointed at the ticket board in the clone's dev/ticketboard, a tool of its own, local and
-// never shipped (the maintainer, 2026-11-22: "keep it local"). Three things, each said in one line ("there" when already
-// right). The skill link. The marketplace in settings.json. The marketplace Claude Code has noted. The board's program and
-// its link in ~/.local/bin come in part 2 of the item.
+// never shipped (the maintainer, 2026-11-22: "keep it local"). The board's program is built with cargo (its own crate, out
+// of the workspace), then four things, each said in one line ("there" when already right). The program's link in
+// ~/.local/bin. The skill link. The marketplace in settings.json. The marketplace Claude Code has noted.
 use super::Setup;
 use serde_json::{json, Value};
 use std::fs;
@@ -16,32 +16,49 @@ pub struct TicketBoard;
 
 impl TicketBoard {
     pub fn ensure(s: &mut Setup) {
+        let manifest = s.repo.join("dev/ticketboard/crates/ticketboard/Cargo.toml");
+        s.build_release("ticketboard", "program", "ticketboard", &manifest);
         Self::ensure_at(s, &Setup::home());
     }
 
-    /// The three things, for the Claude Code files under `home`
+    /// The four things, for the files under `home`
     fn ensure_at(s: &Setup, home: &Path) {
         let plugin = s.repo.join("dev/ticketboard");
         println!("The ticket board, in {}", plugin.display());
         let folder = plugin.to_string_lossy().into_owned();
+        Self::link_bin(s, &home.join(".local/bin/ticketboard"), &plugin.join("crates/ticketboard/target/release/ticketboard"));
         Self::link_skill(s, &home.join(".claude/skills/ticketboard"), &plugin.join("ticketboard"));
         Self::rewrite(s, &home.join(".claude/settings.json"), true, |v| Self::put_in_settings(v, &folder));
         Self::rewrite(s, &home.join(".claude/plugins/known_marketplaces.json"), false, |v| Self::put_in_known(v, &folder));
     }
 
-    /// ~/.claude/skills/ticketboard a link to the plugin's folder; a link elsewhere is replaced, a real folder is left and named
+    /// ~/.local/bin/ticketboard a link to the built program; none while it is not built (the build said why)
+    fn link_bin(s: &Setup, link: &Path, target: &Path) {
+        if Setup::executable(target) {
+            Self::link(s, "program", link, target, "");
+        } else {
+            s.say(format!("program: {} is not built: no link", target.display()));
+        }
+    }
+
+    /// ~/.claude/skills/ticketboard a link to the plugin's folder
     fn link_skill(s: &Setup, link: &Path, target: &Path) {
+        Self::link(s, "skill", link, target, " (a Claude Code session loads it at its next reload)");
+    }
+
+    /// The path `link` made a link to `target`; a link elsewhere is replaced, a real file or folder is left and named
+    fn link(s: &Setup, what: &str, link: &Path, target: &Path, note: &str) {
         let (l, t) = (link.display(), target.display());
         if link.is_symlink() && fs::read_link(link).is_ok_and(|to| to == target) {
-            s.say(format!("skill: {l} -> {t}: there"));
+            s.say(format!("{what}: {l} -> {t}: there"));
         } else if link.symlink_metadata().is_ok() && !link.is_symlink() {
-            s.say(format!("skill: {l} is a folder, no link: left as it is"));
+            s.say(format!("{what}: {l} is not a link: left as it is"));
         } else {
             let _ = fs::create_dir_all(link.parent().unwrap_or(link));
             let _ = fs::remove_file(link); // a link that points elsewhere
             match symlink(target, link) {
-                Ok(()) => s.say(format!("skill: {l} -> {t} (a Claude Code session loads it at its next reload)")),
-                Err(why) => s.say(format!("skill: {l} not linked: {why}")),
+                Ok(()) => s.say(format!("{what}: {l} -> {t}{note}")),
+                Err(why) => s.say(format!("{what}: {l} not linked: {why}")),
             }
         }
     }

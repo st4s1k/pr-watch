@@ -158,16 +158,23 @@ pub enum Form {
     Card,
 }
 
+impl Form {
+    /// The words `prw` gives a message's kind, each with the form it is drawn in; any other kind is a card.
+    const ALL: [(&'static str, Form); 5] = [
+        ("say", Form::Says),
+        ("ask", Form::Asks),
+        ("status", Form::Status),
+        ("changed", Form::Changed),
+        ("working", Form::Working),
+    ];
+}
+
 impl Message {
     pub fn form(&self) -> Form {
-        match self.kind.as_str() {
-            "say" => Form::Says,
-            "ask" => Form::Asks,
-            "status" => Form::Status,
-            "changed" => Form::Changed,
-            "working" => Form::Working,
-            _ => Form::Card,
-        }
+        Form::ALL
+            .iter()
+            .find(|(word, _)| *word == self.kind)
+            .map_or(Form::Card, |(_, form)| *form)
     }
 
     pub fn is_yours(&self) -> bool {

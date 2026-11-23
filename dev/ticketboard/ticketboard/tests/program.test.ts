@@ -1,10 +1,10 @@
 // The asks the hooks make of the program are the ones the program takes (tests/fixture/asks.js, which the Rust crate's
-// tests run through its own words). The engine here answers the program with the TypeScript reader, so a field renamed in
+// tests run through its own words). The engine here answers the program from its recorded answers, so a field renamed in
 // an ask, or an answer's key changed in the engine, would pass without this.
 import { expect, test } from 'claude-code/testing'
 import ASKS from './fixture/asks.js'
 import { BIN } from './engine.ts'
-import { CWD, FIXTURE, has, hasNot, opened, picked, settle, start, stubs } from './kit.ts'
+import { CWD, has, hasNot, opened, picked, settle, start, STAMPS, stubs } from './kit.ts'
 
 const keys = (ask: unknown) => Object.keys(ask as object).sort()
 const askedOf = (runs: string[][], word: string) => runs.filter((r) => r[0] === BIN && r[1] === word).map((r) => (r[3] ? JSON.parse(r[3]) : null))
@@ -26,7 +26,7 @@ test('every ask the hooks make has the keys of its example, for each of the four
 test('the engine answers a Jira probe with the keys the hooks read', async (_$, on) => {
   const { program } = stubs(on, { store: picked() })
   const ask = ASKS['jira-probe']!.ask as { card: { tickets: { key: string; updated: string }[] } }
-  const card = { ...ask.card, tickets: FIXTURE.f.jira ? Object.keys(FIXTURE.f.jira.issues!).map((key) => ({ key, rel: key === 'ABC-100' ? 'story' : 'sub', updated: '' })) : [] }
+  const card = { ...ask.card, tickets: Object.keys(STAMPS).map((key) => ({ key, rel: key === 'ABC-100' ? 'story' : 'sub', updated: '' })) }
   const r = await program([BIN, 'jira-probe', CWD, JSON.stringify({ ...ask, card })])
   expect(r.code).toBe(0)
   expect(keys(JSON.parse(r.stdout))).toEqual([...ASKS['jira-probe']!.answer!].sort())

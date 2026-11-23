@@ -1,18 +1,23 @@
-// What the board's tests share: the stubs that stand for the engine (the reader's git, gh, files and Jira answered from
-// the ABC-100 fixture by tests/engine.ts), the pane mounted as a surface draws it, and a few reads of the laid-out rows.
-// Nothing real runs.
+// What the board's tests share: the stubs that stand for the engine (the program's answers, as it recorded them in the
+// made-up worlds of tests/fixture/scenarios.json, given by tests/engine.ts), the pane mounted as a surface draws it, and a
+// few reads of the laid-out rows. Nothing real runs.
 import { expect, mock } from 'claude-code/testing'
 import type { On } from 'claude-code'
 import type { Engine, Mounted } from 'claude-code/testing'
 import { board, cardWidth, innerWidth, rowWidth, type View } from '../hooks/lines.ts'
 import type { BoardData } from '../hooks/model.ts'
 import type { BoardNode, Row } from '../hooks/rows/text.ts'
-import { answerFrom, type World } from './engine.ts'
-import { CWD, FakeFacts } from './fakefacts.ts'
+import { answerFrom, BIN, CWD, DEFAULT_SCENARIO, type World } from './engine.ts'
 import BOARD from './fixture/board.js'
 
-export { BOARD, CWD, FakeFacts }
-export const FIXTURE = new FakeFacts()
+export { BOARD, CWD }
+
+// Each Jira ticket's `updated` as the fixture's card says it: what the Jira probe sees while nothing has moved
+export const STAMPS: Record<string, string> = Object.fromEntries(BOARD.jira.tickets.map((t) => [t.key, t.updated]))
+
+// The URLs of the check WORK.md declares, and what they answer in the fixture: the first not yet, the second 200
+export const A = 'https://registry.example/schemas/invoice/issued/0.1.60'
+export const B = 'https://registry.example/schemas/invoice/issued/0.1.60/revision'
 
 export const pane = (columns: number, offset = 0) => ({
   plugin: 'ticketboard',
@@ -24,13 +29,13 @@ export const pane = (columns: number, offset = 0) => ({
 
 // The store of a session that was told the fixture's one Jira comment (ABC-102, QA passed on dev) already, or the first
 // read of every test would tell it (comments.ts); a test of comments.test.ts that wants it new gives an empty store
-export const told = () => new Map<string, unknown>([['comments:s-own', ['jira:ABC-102:0']]])
+export const told = () => new Map<string, unknown>([['comments:s-own', ['jira:ABC-102:1']]])
 
 // The same, with the story kept as this session's pick: its board counts as opened (state.ts activate) without a pane
 export const picked = () => new Map<string, unknown>([...told(), ['pick:s-own', 'ABC-100']])
 
 type Options = {
-  fake?: FakeFacts; messages?: object[]
+  scenario?: string; http?: Record<string, string>; messages?: object[]
   placed?: boolean; store?: Map<string, unknown>; sendFails?: string
 }
 export type Calls = {
@@ -41,8 +46,8 @@ export type Calls = {
 export function stubs(on: On, opts: Options = {}) {
   const calls: Calls = { sends: [], commands: [], prompts: [], blits: [], runs: [], registered: [], tools: [], status: [], toasts: [], opened: [], logs: [] }
   const clock = mock.clock(on)
-  const world: World = { fake: opts.fake || FIXTURE, written: new Map(), synced: [] }
-  const program = answerFrom(on, world, calls.runs, () => clock.now())
+  const world: World = { scenario: opts.scenario || DEFAULT_SCENARIO, http: opts.http || { [A]: '404', [B]: '200' }, synced: [] }
+  const program = answerFrom(on, world, calls.runs)
   on('session.start', ($, e) => ({ cwd: e.cwd }) as never)
   on('session.messages', () => ({ value: opts.messages || [] }) as never)
   on('command.register', ($, e) => {
@@ -136,7 +141,7 @@ export const clickHead = (ui: Ui, key: string) => ui.pointer({ type: 'down', x: 
 export const has = async (ui: Pick<Ui, 'find'>, text: string | RegExp) => expect(await ui.find({ type: 'Text', text })).toBeDefined()
 export const hasNot = async (ui: Pick<Ui, 'find'>, text: string | RegExp) => expect(await ui.find({ type: 'Text', text })).toBeUndefined()
 export const opens = (calls: Calls) => calls.runs.filter((r) => r[0] === '/usr/bin/open').map((r) => r[1])
-// An answer the test holds back until it lets go (world.hold)
+// An answer the program holds back until the test lets go (world.hold)
 export const held = () => { let go!: () => void; const until = new Promise<void>((r) => { go = r }); return { until, go } }
 // Until `done` says so: the clock moved on a little at a time, so a read a timer started can finish (it awaits many
 // engine calls); at most `ms`
@@ -150,9 +155,12 @@ export async function sees(ui: Pick<Ui, 'find'>, clock: { advance: (ms: number) 
   await has(ui, text)
 }
 
-// GitHub asked: the board's own gh calls so far (the reader caches them 30 s; a fresh read asks again); the Jira card's,
-// a linked ticket's PRs and their deploy runs on Jira's own timer, left out
-export const ghAsked = (calls: Calls) => calls.runs.filter((r) => r[0] === 'gh' && !r.includes('-R') && !r.some((a) => a.startsWith('q='))).length
+// The program's runs of one word, in order: its asks as JSON (probe has none)
+export const called = (calls: Calls, word: string) => calls.runs.filter((r) => r[0] === BIN && r[1] === word)
+export const asks = (calls: Calls, word: string) => called(calls, word).map((r) => (r[3] ? JSON.parse(r[3]) : null))
+// GitHub asked: the board's reads past the program's cache (`fresh`: the scheduled one, a press on Refresh). The reads
+// between them take what the cache keeps (`keep_s`), and what the program asks GitHub then is its own
+export const ghAsked = (calls: Calls) => asks(calls, 'board').filter((ask) => ask.fresh === true).length
 
 // Reads of the laid-out board: a card by key, a row's text (button labels in place)
 export const cardOf = (nodes: BoardNode[], key: string): Row[] => {

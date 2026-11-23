@@ -17,14 +17,13 @@ const LONG = { timeoutMs: 120000 }
 const shownText = (status: (string | undefined)[]) => status.filter(Boolean)
 
 test('a session where no board was opened shows no status line, not even the pause, and reads nothing on timers', LONG, async ($, on) => {
-  const { calls, clock, world } = stubs(on)
-  world.fetched = []
+  const { calls, clock } = stubs(on)
   await start($)
   await pass(clock, 10 * S)                                   // the first reads, for the session's name
-  const before = ghAsked(calls) + (world.fetched || []).length
+  const before = calls.runs.length
   await pass(clock, 2 * 3600 * S + 120 * S, 20 * S)           // two hours on, as the old auto-pause would have waited
   expect(shownText(calls.status)).toEqual([])
-  expect(ghAsked(calls) + (world.fetched || []).length).toBe(before)
+  expect(calls.runs.length).toBe(before)                      // the program is asked nothing more
 })
 
 test('opening the board in that session shows the story line and starts the reads', LONG, async ($, on) => {
@@ -41,7 +40,7 @@ test('opening the board in that session shows the story line and starts the read
 })
 
 test('a story picked for the session earlier opens the board by itself after a resume', LONG, async ($, on) => {
-  const store = new Map<string, unknown>([['comments:s-own', ['jira:ABC-102:0']], ['pick:s-own', 'ABC-100']])
+  const store = new Map<string, unknown>([['comments:s-own', ['jira:ABC-102:1']], ['pick:s-own', 'ABC-100']])
   const { calls, clock } = stubs(on, { store })
   await start($)
   await clock.advance(3000)
@@ -50,7 +49,7 @@ test('a story picked for the session earlier opens the board by itself after a r
 })
 
 test('the pause is the board\'s own: kept under paused:<session id>, and another board\'s pause does not pause this one', async ($, on) => {
-  const store = new Map<string, unknown>([['comments:s-own', ['jira:ABC-102:0']], ['paused:s-other', { on: true, since: 1000, by: 'hand' }], ['paused', { on: true, since: 1000, by: 'hand' }]])
+  const store = new Map<string, unknown>([['comments:s-own', ['jira:ABC-102:1']], ['paused:s-other', { on: true, since: 1000, by: 'hand' }], ['paused', { on: true, since: 1000, by: 'hand' }]])
   const { clock } = stubs(on, { store })
   const ui = await opened($)
   await pass(clock, 12 * S)

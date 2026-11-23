@@ -153,6 +153,15 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   `tools/fixture.mjs` turns into a module since a test has no file system); the pane tests now answer the engine's own
   calls (git, gh, find, ps, the files, Jira) from the fixture (`tests/engine.ts`), so they run the real reader end to
   end. A press now hands its work back, so a test waits for it.
+- 2026-11-23 (part 6 of the item): the hook tests mock the program with its recorded answers, not with the TypeScript
+  reader. `tests/fixture/boards.js` holds what the program answered to `probe`, `board` and `jira`. It has one entry for
+  each made-up world of `tests/fixture/scenarios.json`, and one for each story picked in it ("<world>, <key>"). The
+  program's own test writes the file (`UPDATE_FIXTURE=1 cargo test answer`) and holds it the rest of the time. The same
+  test holds `board.js`. A hook test names its world with `world.scenario` and moves Jira's times with `world.stamps`.
+  What the program decides on its own, the hook tests no longer say. GitHub's cache is one case. `ghAsked` counts the
+  reads that ask past it (`fresh`). A closed pane's read is not one, so "after 45 quiet minutes" says the board is still
+  read with a 15 minute cache. The Jira probe never reading Jira's cache is another case, and only `src/tests/real.rs`
+  holds it.
 - **0.21.0 a pick is seen at once, and reads are faster** (the maintainer: "stories open very slow, when I switched from
   BIL-018 to BIL-013 I've waited quite a bit without any indication of something happening, as if clicking on the story
   ignored me"): a pick switches the pane at once to "Opening ABC-3334  BIL-013: …" with a spinner and "reading WORK.md,
@@ -638,7 +647,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   hooks keep the times last saved (`jiraSynced:<story>`) and the last try. The limits are 60 s for `board` and `jira`,
   and 30 s for `probe`. `jira-probe` has 120 s, since its save is in the call and had 120 s as `prw jira sync`. The
   tests' engine answers a run of the program with the TypeScript reader on the fixture, and `world.synced` replaces the
-  `prw jira sync` runs. The TypeScript reader stays for those tests until part 6. The tests are `pane.test.ts` ("it asks
+  `prw jira sync` runs. The TypeScript reader stays for those tests until part 7. The tests are `pane.test.ts` ("it asks
   the program which repo the folder is" and "a read asks the program for the board with the pick and the GitHub
   cache"), `jira-probe.test.ts`, and `asked_sets_fresh_and_the_gh_keep` in `src/tests/real.rs`. Live after `prw-dev
   run setup ticketboard`.
@@ -652,7 +661,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   `tests/binary.rs` and `src/tests/jirasync.rs`. The first check found that `kept` was left out of the Jira probe's ask
   when nothing was kept, and now it says `null`.
   Two more things the next review found. (4) `tools/compare.mjs` always read `~/tickets`. It now reads `tickets_dir`
-  from `~/.config/ticketboard/config.json` as the program does, until part 6 deletes it. (5) No test ran the hooks
+  from `~/.config/ticketboard/config.json` as the program does, until part 7 deletes it. (5) No test ran the hooks
   against a program that fails. The engine can now fail a word (`world.fails`, its first line on stderr) or have no
   program (`world.gone`). Three tests in `program.test.ts` say what the pane shows. A failed board shows its why. A
   failed Jira card shows its why. A missing program gives one log line and no board.

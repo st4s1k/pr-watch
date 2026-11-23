@@ -1,11 +1,14 @@
+use std::fs;
 use std::path::Path;
 
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 use super::*;
 use crate::clock;
 use crate::facts::{text, Facts};
-use crate::fake::{fixture_board, fixture_json, Fake, CWD, TICKETS};
+use crate::fake::{fixture, fixture_json, fixture_module, Fake, CWD, TICKETS};
+use crate::jira;
+use crate::locate::Probe;
 
 const AWAY: &str = "/work/acme-architecture";
 
@@ -17,16 +20,64 @@ fn answer(fake: &Fake, cwd: &str, ask: &Value) -> Value {
     board(fake, Path::new(cwd), Path::new(TICKETS), ask)
 }
 
-/// `got` is `want`: field by field first, so the failing field shows, then the fields' names, then the whole.
-fn assert_same(what: &str, got: &Value, want: &Value) {
-    for (key, value) in want.as_object().expect("an object") {
-        assert_eq!(&got[key], value, "{what}: field {key}");
+/// The first place where `got` is not `want`, named by its path, with both values; none when they are the same.
+/// A field on one side only is a difference, even when its value is `null`.
+fn difference(path: &str, got: &Value, want: &Value) -> Option<String> {
+    if got == want {
+        return None;
     }
-    let names = |v: &Value| -> Vec<String> {
-        v.as_object().expect("an object").keys().cloned().collect()
+    let short = |value: Option<&Value>| {
+        value.map_or("no field".to_string(), |v| {
+            v.to_string().chars().take(160).collect()
+        })
     };
-    assert_eq!(names(got), names(want), "{what}: the fields");
-    assert_eq!(got, want, "{what}");
+    if let (Some(got_fields), Some(want_fields)) = (got.as_object(), want.as_object()) {
+        let mut names = got_fields.keys().chain(want_fields.keys());
+        return names.find_map(|name| {
+            let at = format!("{path}/{name}");
+            match (got_fields.get(name), want_fields.get(name)) {
+                (Some(g), Some(w)) => difference(&at, g, w),
+                (g, w) => Some(format!(
+                    "{at}: the program says {}, the recording {}",
+                    short(g),
+                    short(w)
+                )),
+            }
+        });
+    }
+    Some(format!(
+        "{path}: the program says {}, the recording {}",
+        short(Some(got)),
+        short(Some(want))
+    ))
+}
+
+/// The recording `name` of the plugin's fixture folder (`export default <JSON>`) is `value`. With `UPDATE_FIXTURE=1` the
+/// file is written instead: that is how a recording is made, and made again after a change on purpose.
+fn record(name: &str, head: &str, value: &Value) {
+    if std::env::var("UPDATE_FIXTURE").is_ok_and(|v| v == "1") {
+        // serde_json indents by two spaces; the recordings keep one (a line of JSON text starts with its indent only)
+        let pretty = serde_json::to_string_pretty(value).expect("JSON");
+        let lines: Vec<String> = pretty
+            .lines()
+            .map(|line| {
+                let text = line.trim_start_matches(' ');
+                format!("{}{text}", " ".repeat((line.len() - text.len()) / 2))
+            })
+            .collect();
+        let text = format!("// {head}\nexport default {}\n", lines.join("\n"));
+        fs::write(fixture().join(name), text).expect("the recording is written");
+        return;
+    }
+    let Some(recorded) = fixture_module(name) else {
+        panic!("{name} is not there (run the test with UPDATE_FIXTURE=1 to record it)");
+    };
+    let said = difference(name, value, &recorded);
+    assert!(
+        said.is_none(),
+        "{} (run the test with UPDATE_FIXTURE=1 to record it)",
+        said.unwrap_or_default()
+    );
 }
 
 /// A scenario's world (tests/fixture/scenarios.json): the fixture with facts and files changed, a file's text edited,
@@ -44,33 +95,66 @@ fn world(scenario: &Value) -> Fake {
     fake
 }
 
+/// The names and asks a scenario is read under: its own, and its ask with each of its `keys` picked, named
+/// "<name>, <key>". The plugin's tests pick a story in a world, and the program answers that pick.
+fn asks(scenario: &Value) -> Vec<(String, Value)> {
+    let name = text(scenario, "name");
+    let mut found = vec![(name.clone(), scenario["ask"].clone())];
+    for key in scenario["keys"].as_array().into_iter().flatten() {
+        let mut ask = scenario["ask"].clone();
+        ask["key"] = key.clone();
+        found.push((format!("{name}, {}", key.as_str().expect("a key")), ask));
+    }
+    found
+}
+
 #[test]
 fn the_board_equals_the_fixtures_board_js() {
-    assert_same(
-        "the fixture",
+    record(
+        "board.js",
+        "Written by the program's test (UPDATE_FIXTURE=1 cargo test answer): its board on the fixture.",
         &answer(&Fake::new(), CWD, &ask()),
-        &fixture_board(),
+    );
+}
+
+/// The program's `probe`, `board` and `jira` answers in each world of scenarios.json, by name.
+fn answers_in_every_world() -> Value {
+    let scenarios = fixture_json("scenarios.json");
+    let mut found = Map::new();
+    for scenario in scenarios.as_array().expect("a list of scenarios") {
+        let fake = world(scenario);
+        let cwd = scenario["cwd"].as_str().unwrap_or(CWD);
+        for (name, ask) in asks(scenario) {
+            let card = json!({"key": text(&ask, "key"), "seen": {}});
+            let said = json!({
+                "probe": Probe::of(&fake, Path::new(cwd), Path::new(TICKETS)).to_json(),
+                "board": answer(&fake, cwd, &ask),
+                "jira": jira::card(&fake, cwd, Path::new(TICKETS), &card),
+            });
+            assert!(found.insert(name.clone(), said).is_none(), "{name} twice");
+        }
+    }
+    Value::Object(found)
+}
+
+#[test]
+fn every_made_up_world_gives_its_recorded_answers() {
+    record(
+        "boards.js",
+        "Written by the program's test (UPDATE_FIXTURE=1 cargo test answer): its answers in the made-up worlds of scenarios.json.",
+        &answers_in_every_world(),
     );
 }
 
 #[test]
-fn the_board_equals_the_typescript_readers_in_every_made_up_world() {
-    let (scenarios, boards) = (
-        fixture_json("scenarios.json"),
-        fixture_json("boards.json"),
-    );
-    let scenarios = scenarios.as_array().expect("a list of scenarios");
-    assert_eq!(
-        boards.as_object().map(|b| b.len()),
-        Some(scenarios.len()),
-        "a board for each scenario, none more: run node tools/fixture.mjs"
-    );
-    for scenario in scenarios {
-        let name = text(scenario, "name");
-        let cwd = scenario["cwd"].as_str().unwrap_or(CWD);
-        let got = answer(&world(scenario), cwd, &scenario["ask"]);
-        assert_same(&name, &got, &boards[&name]);
+fn a_field_that_is_null_on_one_side_and_absent_on_the_other_is_a_difference() {
+    let with = json!({"card": {"a": 1, "b": null}});
+    let without = json!({"card": {"a": 1}});
+    for (got, want) in [(&with, &without), (&without, &with)] {
+        let said = difference("x", got, want).expect("a difference");
+        assert!(said.starts_with("x/card/b:"), "{said}");
     }
+    assert_eq!(difference("x", &with, &with), None);
 }
 
 #[test]

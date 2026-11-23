@@ -5,7 +5,7 @@ import { expect, test } from 'claude-code/testing'
 import { allRows, board as layout } from '../hooks/lines.ts'
 import type { BoardData, Data } from '../hooks/model.ts'
 import { build } from '../hooks/reader/build.ts'
-import { cardOf, command, FIXTURE, fits, has, hasNot, mount, said, settle, start, stubs, type Calls } from './kit.ts'
+import { cardOf, command, fits, has, hasNot, mount, said, settle, start, stubs, type Calls } from './kit.ts'
 import { board, FAKE, TICKETS } from './readkit.ts'
 
 const AWAY = '/work/acme-architecture'
@@ -39,7 +39,7 @@ test('layout: away, the story card names the repo its branch is in, and there is
 })
 
 test('outside a service repo /ticketboard is there and the open tool is not; with no key it says why and opens nothing', async ($, on) => {
-  const { calls } = stubs(on)
+  const { calls } = stubs(on, { scenario: 'away' })
   await start($, true, AWAY)
   expect([calls.registered, calls.tools]).toEqual([['ticketboard'], []])
   await command($)
@@ -48,7 +48,7 @@ test('outside a service repo /ticketboard is there and the open tool is not; wit
 
 test('/ticketboard KEY outside a service repo shows the story, asks nothing, names the session after its own repo; a wrong key keeps it', async ($, on) => {
   const saved = new Map<string, unknown>()
-  const { calls, clock } = stubs(on, { store: saved })
+  const { calls, clock } = stubs(on, { scenario: 'away', store: saved })
   await start($, true, AWAY)
   await command($, 'ABC-100')
   expect([calls.opened, shows(calls, 'ABC-100'), saved.get('pick:s-own')]).toEqual([['ticketboard'], true, 'ABC-100'])
@@ -68,7 +68,7 @@ test('/ticketboard KEY outside a service repo shows the story, asks nothing, nam
 })
 
 test('outside a service repo a new start shows the kept pick again', async ($, on) => {
-  const { calls, clock } = stubs(on, { store: new Map<string, unknown>([['pick:s-own', 'ABC-110']]) })
+  const { calls, clock } = stubs(on, { scenario: 'away', store: new Map<string, unknown>([['pick:s-own', 'ABC-110']]) })
   await start($, true, AWAY)
   await settle(clock, () => shows(calls, 'ABC-110'))
   await command($)
@@ -76,12 +76,12 @@ test('outside a service repo a new start shows the kept pick again', async ($, o
 })
 
 test('outside a service repo a merged PR is not told to the session (notices.test.ts: it is in a service repo)', async ($, on) => {
-  const { calls, clock, world } = stubs(on)
+  const { calls, clock, world } = stubs(on, { scenario: 'away' })
   await start($, true, AWAY)
   await command($, 'ABC-100')
   const ui = await mount($)
   await clock.advance(2000)
-  world.fake = FIXTURE.with({ prs: { ...FIXTURE.f.prs!, 'feature/ABC-101': { ...FIXTURE.f.prs!['feature/ABC-101']!, state: 'MERGED' } } })
+  world.scenario = 'away, PR merged'
   await ui.press({ key: 'refresh' })
   await settle(clock, () => /^#353 merged/.test(String(calls.status.at(-1))) || calls.prompts.length > 0)
   await clock.advance(2000)
@@ -89,8 +89,7 @@ test('outside a service repo a merged PR is not told to the session (notices.tes
 })
 
 test('outside a service repo a new comment is not told to the session either', async ($, on) => {
-  const { calls, clock } = stubs(on, { fake: FIXTURE.with({ pulls: { '152': { reviewThreads: { nodes: [{ id: 'T1', isResolved: false, path: 'src/A.kt', line: 3,
-    comments: { nodes: [{ id: 'C1', url: 'https://github.example/c1', body: 'Why null?', author: { login: 'rev.one', __typename: 'User' } }] } }] } } } }) })
+  const { calls, clock } = stubs(on, { scenario: 'away, a thread' })
   await start($, true, AWAY)
   await command($, 'ABC-100')
   await mount($)

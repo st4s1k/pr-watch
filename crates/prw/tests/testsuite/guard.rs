@@ -71,6 +71,33 @@ fn a_plan_session_may_read_a_prs_diff_and_not_open_its_page() {
     assert!(refused(&bash(&s, &plan, &folder, "gh pr diff 221 --web")));
 }
 
+/// A plan session names its remotes (`-v`, `get-url`); adding or changing one stays refused.
+#[test]
+fn a_plan_session_may_read_its_remotes_and_not_change_them() {
+    let (s, folder) = world();
+    let plan = limits("plan", &folder, &[]);
+    for read in ["git remote", "git remote -v", "git remote get-url origin"] {
+        let out = bash(&s, &plan, &folder, read);
+        assert_eq!(out.code, 0, "{read}: {}", out.err);
+    }
+    let dir = &folder;
+    let named = bash(
+        &s,
+        &plan,
+        &folder,
+        &format!("git -C {dir} remote get-url origin"),
+    );
+    assert_eq!(named.code, 0, "{}", named.err);
+    for write in [
+        "git remote add x https://example.com/x.git",
+        "git remote set-url origin https://example.com/x.git",
+        "git remote remove origin",
+        "git remote update",
+    ] {
+        assert!(refused(&bash(&s, &plan, &folder, write)), "{write}");
+    }
+}
+
 #[test]
 fn the_guard_keeps_a_session_inside_its_kind() {
     let (s, folder) = world();

@@ -24,6 +24,8 @@ const READS: [&str; 12] = [
     "range-diff",
     "merge-tree",
 ];
+/// The forms of `git remote` that only name the remotes; any other word after it adds, removes or changes one.
+const REMOTE_READS: &str = "remote, remote -v, remote get-url <name>";
 const CHMOD_ONLY: &str = "git update-index runs only as --chmod=+x <path> in your folder";
 const RESTORE_ONLY: &str =
     "git checkout runs only as `git checkout HEAD -- <path>` and git restore only as `git restore <path>`, each path in your folder";
@@ -36,6 +38,16 @@ const DENIED: [&str; 6] = [
     "--textconv",
     "--no-index",
 ];
+
+/// `git remote`, `git remote -v` and `git remote get-url <name>` read; the rest of `git remote` writes.
+fn is_remote_read(rest: &[String]) -> bool {
+    match rest {
+        [] => true,
+        [flag] => flag == "-v" || flag == "--verbose",
+        [get, name] => get == "get-url" && !name.starts_with('-'),
+        _ => false,
+    }
+}
 
 /// A `git` call: the folder it runs in (`-C <folder>`) and the words after it.
 pub(crate) struct GitCall<'a> {
@@ -74,9 +86,13 @@ impl<'a> GitCall<'a> {
         if let Some(line) = KeptOff::line(&format!("git {sub}")) {
             return Err(Error::KeptOff(line));
         }
-        if !READS.contains(&sub.as_str()) && !spec.git_writes.contains(&sub.as_str()) {
+        let remote_read = sub == "remote" && is_remote_read(&args[1..]);
+        if !READS.contains(&sub.as_str())
+            && !remote_read
+            && !spec.git_writes.contains(&sub.as_str())
+        {
             return Err(Error::Refused(format!(
-                "PR Watch does git {sub}. You may read ({}){}",
+                "PR Watch does git {sub}. You may read ({}, {REMOTE_READS}){}",
                 READS.join(", "),
                 if spec.git_writes.is_empty() {
                     String::new()

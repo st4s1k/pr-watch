@@ -9,6 +9,7 @@ use axum::{Json, Router};
 use prw_cards::mineband::MineBand;
 use prw_cards::minegroups::MineGroups;
 use prw_cards::reviewband::ReviewBand;
+use prw_cards::reviewqueue::ReviewQueue;
 use prw_cards::{Part, Which};
 use prw_core::clock;
 use prw_core::config::Settings;
@@ -43,6 +44,7 @@ impl CardRoutes {
             .route("/api/my-prs/group", post(Self::keep_group))
             .route("/api/reviews", get(Self::reviews))
             .route("/api/reviews/band", post(Self::keep_band))
+            .route("/api/queue", get(Self::queue))
             .route(
                 "/api/map",
                 get(|app: State<App>, ask: Ask| Self::map(app, ask, Which::Pr)),
@@ -190,6 +192,16 @@ impl CardRoutes {
                 "cover": prw_cards::cover::Cover::of(&answer, now),
             }))
         });
+        Self::answered(read)
+    }
+
+    /// `GET /api/queue`: the Review queue's two queues (the reviews that run, then the PRs that wait, each with its workers)
+    /// and the notes under them, as the window draws them.
+    async fn queue(State(app): State<App>) -> Response {
+        let now = clock::now();
+        let read = Self::state(&app)
+            .await
+            .map(|answer| ReviewQueue::window(&answer, now));
         Self::answered(read)
     }
 

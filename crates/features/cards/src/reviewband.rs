@@ -127,7 +127,7 @@ impl ReviewBand {
     /// the ones with no known time last. A tie keeps the order the status gave.
     fn in_order<'a>(band: &Band, own: Vec<&'a Value>) -> Vec<&'a Value> {
         if band.name == "queued" {
-            return QueueOrder::theirs(&own);
+            return QueueOrder::of(&own);
         }
         let mut sorted = own;
         sorted

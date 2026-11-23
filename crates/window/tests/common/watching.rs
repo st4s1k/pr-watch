@@ -1,7 +1,7 @@
-// What the Activity, Logs, Sessions and PR reviews test files share: a `prw` that answers each read of Activity, of each
-// log, of the sessions, of a session's screen and of PR reviews with the next answer it was given (the last one again when
-// they run out) and keeps what it was asked and pressed, the clock fixed so that days and ages read the same on every run,
-// and the window built over it.
+// What the Activity, Logs, Sessions, PR reviews and Review queue test files share: a `prw` that answers each read of
+// Activity, of each log, of the sessions, of a session's screen, of PR reviews and of the Review queue with the next answer
+// it was given (the last one again when they run out) and keeps what it was asked and pressed, the clock fixed so that days
+// and ages read the same on every run, and the window built over it.
 #![allow(dead_code)]
 use eframe::egui;
 use egui_kittest::Harness;
@@ -14,6 +14,7 @@ use prw_window::health::Health;
 use prw_window::logs::{LogName, LogsAnswer, LogsAsk};
 use prw_window::myprs::MyPrs;
 use prw_window::prw::{CardAction, Prw};
+use prw_window::queue::QueueAnswer;
 use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, SessionsAnswer};
@@ -32,6 +33,7 @@ pub const SESSIONS_WORLD: &str = include_str!("../worlds/sessions.json");
 pub const REVIEWS_WORLD: &str = include_str!("../worlds/reviews.json");
 pub const REVIEWS_CARDS_WORLD: &str = include_str!("../worlds/reviews-cards.json");
 pub const REVIEWS_GO_WORLD: &str = include_str!("../worlds/reviews-go.json");
+pub const QUEUE_WORLD: &str = include_str!("../worlds/queue.json");
 pub const SCREEN_WORLD: &str = include_str!("../worlds/session-screen.json");
 pub const ENDED_SCREEN_WORLD: &str = include_str!("../worlds/session-screen-ended.json");
 
@@ -69,10 +71,39 @@ pub fn cards_world() -> Reviews {
     Reviews::parse(REVIEWS_CARDS_WORLD).expect("valid reviews cards world fixture")
 }
 
+/// PR reviews with web #78 as the first row of the band `band`, left folded or open as `folded` says, under a Your turn band of
+/// cards tall enough that the rows below it stand out of the pane. Two of these, with the PR in two bands, are a PR that moved
+/// between two reads.
+pub fn with_row_in(band: &str, folded: bool) -> Reviews {
+    let mut world = cards_world();
+    let bands = &mut world.band.bands;
+    let me = bands.iter_mut().find(|b| b.name == "me").unwrap();
+    let first = me.rows[0].clone();
+    for at in 0..12 {
+        let mut row = first.clone();
+        row.key = format!("api#{}", 300 + at);
+        row.number = 300 + at;
+        me.rows.push(row);
+    }
+    let target = bands.iter_mut().find(|b| b.name == band).unwrap();
+    target.folded = folded;
+    let row = &mut target.rows[0];
+    row.key = "web#78".into();
+    row.repo = "web".into();
+    row.number = 78;
+    world
+}
+
 /// PR reviews with the buttons that start a review: Review now on Your turn beside Move to Quiet, Queued and Go first on
 /// the Queued band (one with the line of a pass a limit holds), and Back to Your turn on a Quiet row.
 pub fn go_world() -> Reviews {
     Reviews::parse(REVIEWS_GO_WORLD).expect("valid reviews go world fixture")
+}
+
+/// The Review queue: PR reviews with a review that runs, one a Pause holds, a PR that waits for its author and one a limit
+/// holds, and My PRs with one PR queued.
+pub fn queue_world() -> QueueAnswer {
+    QueueAnswer::parse(QUEUE_WORLD).expect("valid queue world fixture")
 }
 
 pub fn screen_world() -> Screen {
@@ -95,6 +126,8 @@ pub struct Seen {
     pub screens: Vec<String>,
     /// How many times PR reviews was read.
     pub reviews: usize,
+    /// How many times the Review queue was read.
+    pub queue: usize,
     /// How many checks of everything were asked for.
     pub checks: usize,
     /// The presses sent to `prw`, in order.
@@ -140,6 +173,7 @@ pub struct Watching {
     sessions: Mutex<Queue<SessionsAnswer>>,
     screens: Mutex<Queue<Screen>>,
     reviews: Mutex<Queue<Reviews>>,
+    queue: Mutex<Queue<QueueAnswer>>,
     review_now: Mutex<Queue<Pressed>>,
     open_errors: usize,
     /// Whether a press waits for its answer (`Seen::held`) instead of being answered at once.
@@ -162,6 +196,7 @@ impl Watching {
             sessions: Mutex::new(Queue::new(vec![], Ok(sessions_world()))),
             screens: Mutex::new(Queue::new(vec![], Ok(screen_world()))),
             reviews: Mutex::new(Queue::new(vec![], Ok(reviews_world()))),
+            queue: Mutex::new(Queue::new(vec![], Ok(queue_world()))),
             review_now: Mutex::new(Queue::new(vec![], Ok(Pressed::default()))),
             open_errors: 2,
             holding: false,
@@ -207,6 +242,12 @@ impl Watching {
     /// The answers of PR reviews, one for each read.
     pub fn review_answers(self, answers: Vec<Answer<Reviews>>) -> Self {
         *self.reviews.lock().unwrap() = Queue::new(answers, Ok(reviews_world()));
+        self
+    }
+
+    /// The answers of the Review queue, one for each read.
+    pub fn queue_answers(self, answers: Vec<Answer<QueueAnswer>>) -> Self {
+        *self.queue.lock().unwrap() = Queue::new(answers, Ok(queue_world()));
         self
     }
 
@@ -288,6 +329,12 @@ impl Prw for Watching {
         }
         drop(seen);
         let answer = self.reviews.lock().unwrap().take();
+        Self::answered(answer)
+    }
+
+    fn queue(&self) -> Receiver<Answer<QueueAnswer>> {
+        self.seen.lock().unwrap().queue += 1;
+        let answer = self.queue.lock().unwrap().take();
         Self::answered(answer)
     }
 

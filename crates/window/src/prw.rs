@@ -7,6 +7,7 @@ use crate::errors::{Acknowledge, ErrorsAnswer, Reveal};
 use crate::health::Health;
 use crate::logs::{LogsAnswer, LogsAsk};
 use crate::myprs::MyPrs;
+use crate::queue::QueueAnswer;
 use crate::reviewnow::Pressed;
 use crate::reviews::Reviews;
 use crate::sessions::{Screen, SessionsAnswer};
@@ -134,6 +135,12 @@ pub trait Prw {
     /// Reads `GET /api/reviews` from `prw serve`: the open PRs of others in their bands, with the offline cover, or why the
     /// read failed.
     fn reviews(&self) -> Receiver<Result<Reviews, String>>;
+
+    /// Reads `GET /api/queue` from `prw serve`: the Review queue's two queues, the reviews that run and the PRs that wait,
+    /// or why the read failed. It never answers by default, for a `Prw` that does not read it.
+    fn queue(&self) -> Receiver<Result<QueueAnswer, String>> {
+        std::sync::mpsc::channel().1
+    }
 
     /// Posts a card action (a switch, or a press `prw` offered) to `prw serve`.
     fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>>;

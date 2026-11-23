@@ -6,7 +6,7 @@
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, text, truthy};
-use crate::minequeue::{ordinal, Queue, Workers};
+use crate::minequeue::{hours_on, ordinal, Queue, Workers};
 use crate::reviewcard::{Runs, COMMENTS_WHY};
 
 const NOW_TIP: &str = "A full review of this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs";
@@ -65,11 +65,6 @@ impl<'a> ReviewGo<'a> {
         truthy(&background["active"]) || truthy(&background["asks"])
     }
 
-    /// The review hours are on (they are unless the status says they are off).
-    fn hours_on(&self) -> bool {
-        self.answer["autoReview"]["hours"]["active"] != false
-    }
-
     /// The press of the bar's one review button: `{do, words, tip, off}`, or null when the card offers none. `off` is a
     /// word that says what is so, and cannot be pressed.
     ///
@@ -89,7 +84,7 @@ impl<'a> ReviewGo<'a> {
             && !Self::sent_ahead(queued)
             && !truthy(&queued["quietUntil"])
             && queued["why"] == "auto"
-            && self.hours_on();
+            && hours_on(self.answer);
         let waits_less = !truthy(queued)
             || truthy(&queued["quietUntil"])
             || (!in_line && !Self::sent_ahead(queued));
@@ -132,7 +127,7 @@ impl<'a> ReviewGo<'a> {
             && !truthy(&background["failing"])
             && !truthy(&watcher["off"])
             && watcher["interval"].as_f64() != Some(0.0)
-            && self.hours_on()
+            && hours_on(self.answer)
             && queued["place"].as_i64().unwrap_or(0) <= free
     }
 
@@ -155,7 +150,7 @@ impl<'a> ReviewGo<'a> {
         json!({
             "words": words.clone().unwrap_or_else(|| STARTING.to_string()),
             "spin": words.is_none(),
-            "held": self.held(),
+            "held": Self::held(self.pr),
         })
     }
 
@@ -268,13 +263,13 @@ impl<'a> ReviewGo<'a> {
 
     /// Copy as prompt and Open in my session, for a pass a limit of Settings › Usage holds: the prompt and the PR's key they
     /// send, and the words and hover text of each.
-    fn held(&self) -> Value {
-        let prompt = text(&self.pr["queued"]["usageWait"]["prompt"]);
+    pub(crate) fn held(pr: &Value) -> Value {
+        let prompt = text(&pr["queued"]["usageWait"]["prompt"]);
         if prompt.is_empty() {
             return Value::Null;
         }
-        let repo = text(&self.pr["repo"]);
-        let key = format!("{repo}#{}", self.pr["number"]);
+        let repo = text(&pr["repo"]);
+        let key = format!("{repo}#{}", pr["number"]);
         let mine_tip = format!(
             "Your own Claude session on this PR, in your folder of {repo}, started with that line"
         );

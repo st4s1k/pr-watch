@@ -5,7 +5,9 @@
 // failed read keeps the rows and says why. Drawn headless by egui_kittest; nothing opens a window.
 mod common;
 
-use common::watching::{cards_world, fix_clock, reviews_world, window, Seen, Watching};
+use common::watching::{
+    cards_world, fix_clock, reviews_world, window, with_row_in, Seen, Watching,
+};
 use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_ui::theme::Tone;
@@ -242,6 +244,87 @@ fn a_refresh_while_a_read_runs_reads_once_that_one_is_in() {
     state.poll(&prw, 0.0, false);
     state.poll(&prw, 0.0, false);
     assert_eq!(reads(&seen), 2, "and no more");
+}
+
+/// Whether the band `name` draws open in the answer the state holds.
+fn band_open(state: &ReviewsState, name: &str) -> bool {
+    let answer = state.answer.as_ref().expect("an answer is in");
+    let band = answer.band.bands.iter().find(|b| b.name == name).unwrap();
+    state.band_is_open(band)
+}
+
+#[test]
+fn a_link_to_a_card_waits_for_an_answer_read_after_it() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.review_answers(vec![
+        Ok(with_row_in("author", false)),
+        Ok(with_row_in("queued", true)),
+    ]);
+    let mut state = ReviewsState::default();
+    state.poll(&prw, 1.0, true);
+    state.poll(&prw, 1.1, true);
+    assert_eq!(
+        reads(&seen),
+        1,
+        "the old answer is in, with the PR in Author's turn"
+    );
+
+    state.show("web#78");
+    assert!(
+        !state.takes_scroll("web#78"),
+        "the old answer is no reason to scroll"
+    );
+    state.poll(&prw, 2.0, true);
+    assert_eq!(
+        reads(&seen),
+        2,
+        "a read is asked at once, though none is due"
+    );
+    state.poll(&prw, 2.1, true);
+    assert!(
+        band_open(&state, "queued"),
+        "the band the PR stands in now opens"
+    );
+    assert!(state.takes_scroll("web#78"), "and the pane scrolls to it");
+    assert!(!state.takes_scroll("web#78"), "once");
+}
+
+#[test]
+fn a_read_in_flight_when_a_link_is_pressed_is_not_the_answer_it_waits_for() {
+    let (prw, seen) = Watching::new();
+    seen.lock().unwrap().holding_reviews = true;
+    let mut state = ReviewsState::default();
+    state.poll(&prw, 1.0, true);
+    state.show("web#78");
+    let held = seen.lock().unwrap().held_reviews.remove(0);
+    held.send(Ok(with_row_in("author", false))).unwrap();
+    state.poll(&prw, 1.1, true);
+    assert!(!state.takes_scroll("web#78"), "it left before the link");
+    assert_eq!(reads(&seen), 2, "the link has its own read");
+
+    let held = seen.lock().unwrap().held_reviews.remove(0);
+    held.send(Ok(with_row_in("queued", true))).unwrap();
+    state.poll(&prw, 1.2, true);
+    assert!(band_open(&state, "queued"));
+    assert!(state.takes_scroll("web#78"));
+}
+
+#[test]
+fn a_link_to_a_card_that_no_band_holds_in_the_fresh_answer_is_let_go() {
+    let (prw, _) = Watching::new();
+    let mut gone = with_row_in("author", false);
+    gone.band.bands.iter_mut().for_each(|b| b.rows.clear());
+    let prw = prw.review_answers(vec![Ok(with_row_in("author", false)), Ok(gone)]);
+    let mut state = ReviewsState::default();
+    state.poll(&prw, 1.0, true);
+    state.poll(&prw, 1.1, true);
+    state.show("web#78");
+    state.poll(&prw, 2.0, true);
+    state.poll(&prw, 2.1, true);
+    assert!(
+        !state.takes_scroll("web#78"),
+        "nothing to show: the wish is gone"
+    );
 }
 
 #[test]

@@ -18,6 +18,7 @@ use prw_window::logs::{LogsAnswer, LogsAsk};
 use prw_window::myprs::MyPrs;
 use prw_window::prw::{CardAction, Prw, TicketPress};
 use prw_window::query::Query;
+use prw_window::queue::QueueAnswer;
 use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, SessionsAnswer};
@@ -279,6 +280,11 @@ impl Prw for Served {
     /// why not.
     fn reviews(&self) -> Receiver<Result<Reviews, String>> {
         self.read("/api/reviews".into(), "PR reviews", Reviews::parse)
+    }
+
+    /// Reads `GET /api/queue` from the running `prw serve` on its own thread: the Review queue's two queues, or why not.
+    fn queue(&self) -> Receiver<Result<QueueAnswer, String>> {
+        self.read("/api/queue".into(), "Review queue", QueueAnswer::parse)
     }
 
     /// Posts a card action to the running `prw serve`: a switch or a press to `POST /api/action`, a fold to

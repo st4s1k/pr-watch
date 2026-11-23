@@ -150,6 +150,16 @@ impl Workers {
         }
     }
 
+    /// How many workers the queue has at once.
+    pub(crate) fn most(&self) -> i64 {
+        self.most
+    }
+
+    /// How many of them a pass takes now.
+    pub(crate) fn busy(&self) -> i64 {
+        self.busy
+    }
+
     /// The workers no pass takes.
     pub(crate) fn free(&self) -> i64 {
         self.most - self.busy
@@ -168,6 +178,12 @@ impl Workers {
         };
         format!(" · {most} workers, {taken}")
     }
+}
+
+/// The review hours are on (they are unless the status says they are off): the one reader, which a card's Review now and a
+/// queue row's wait for the hours both ask.
+pub(crate) fn hours_on(answer: &Value) -> bool {
+    answer["autoReview"]["hours"]["active"] != false
 }
 
 /// When the review hours start, as the cards say it: the time the status gives, else "the start of the hours". The My PRs

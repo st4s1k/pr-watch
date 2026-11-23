@@ -1,7 +1,8 @@
 #!/bin/bash
-# Builds the desktop app (app/*.swift, compiled with swiftc; no Xcode project) and, for a release, its DMG.
+# Builds the desktop app (the egui window of prw, crates/window; no Xcode project, no Swift) and, for a release, its DMG.
 #   bin/build-app.sh [--version vX.Y.Z] [--out DIR] [--arch "arm64 x86_64"] [--no-dmg]
-#       the app of a release: <out>/PR Watch.app (out: dist/ by default) with prw and the session host (bin/prw and
+#       the app of a release: <out>/PR Watch.app (out: dist/ by default). Its program, Contents/MacOS/PR Watch, is prw
+#       itself: started with no word it runs `prw window --app`. The app also carries prw and the session host (bin/prw and
 #       bin/pr-watch-session) and the files prw reads (dashboard, skills-prw, ...; no Python and no shell
 #       script) in Contents/Resources/pr-watch, its version in the VERSION file there and the repo it takes updates
 #       from (host/owner/repo) in UPSTREAM. Then <out>/PR-Watch-vX.Y.Z.dmg (the app and an
@@ -21,7 +22,7 @@
 # hardened runtime, and the DMG; without it the app is signed ad hoc (macOS then asks once: Open Anyway).
 # Notarizing, only when signed: PR_WATCH_NOTARY_PROFILE (a `notarytool store-credentials` profile), or
 # PR_WATCH_NOTARY_APPLE_ID + PR_WATCH_NOTARY_PASSWORD (an app-specific password) + PR_WATCH_NOTARY_TEAM_ID.
-# PR_WATCH_UPSTREAM (host/owner/repo) replaces the repo read from the origin remote. SWIFTC replaces swiftc, CARGO cargo.
+# PR_WATCH_UPSTREAM (host/owner/repo) replaces the repo read from the origin remote. CARGO replaces cargo.
 set -euo pipefail
 REPO_DIR=$(cd "$(dirname "$0")/.." && pwd)
 NAME="PR Watch"
@@ -39,7 +40,6 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-SWIFTC=${SWIFTC:-swiftc}
 IDENTITY=${PR_WATCH_SIGN_IDENTITY:-}
 say()  { echo "• $*"; }
 fail() { echo "✗ $*" >&2; exit 1; }
@@ -78,7 +78,6 @@ build_prw() {
     if [ ${#built[@]} = 1 ]; then cp "${built[0]}" "$into/$name"; else lipo -create -output "$into/$name" "${built[@]}"; fi
   done
 }
-command -v "$SWIFTC" > /dev/null || fail "no swiftc: install Apple's Command Line Tools (xcode-select --install)"
 # this copy's version: the newest release tag, "+N" for N commits after it (v1.2.0+3), or the commit with no tag yet
 [ -n "$VERSION" ] || VERSION=$(git -C "$REPO_DIR" describe --tags --match 'v[0-9]*' --always 2>/dev/null |
   sed -E 's/-([0-9]+)-g[0-9a-f]+$/+\1/') || VERSION=v0.0.0
@@ -96,28 +95,24 @@ fi
 APP="$WORK/$TITLE.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-# 1. The binary: one swiftc per CPU, side by side, then one file for both
-pids=(); binaries=()
-for arch in $ARCHS; do
-  "$SWIFTC" -O -swift-version 5 -target "$arch-apple-macos13.0" -o "$WORK/PRWatch-$arch" "$REPO_DIR"/app/*.swift &
-  pids+=($!); binaries+=("$WORK/PRWatch-$arch")
-done
-for pid in "${pids[@]}"; do wait "$pid" || fail "swiftc failed (the lines above)"; done
-if [ ${#binaries[@]} = 1 ]; then cp "${binaries[0]}" "$APP/Contents/MacOS/PR Watch"
-else lipo -create -output "$APP/Contents/MacOS/PR Watch" "${binaries[@]}"; fi
-
-# 1b. prw and the session host: one cargo build per CPU, then one file for both. A release carries them in the app (an
+# 1. prw and the session host: one cargo build per CPU, then one file for both. A release carries them in the app (an
 # app has no Rust to build them with); a checkout's app runs the ones in the checkout's bin/ (this Mac's CPU).
 build_prw "$ARCHS" "$WORK"
 
-# 2. Info.plist; the app of a checkout names the checkout and its config
+# 1b. The app's own program is prw too: the egui window. Started by the system with no word it runs `prw window --app`
+# (crates/prw/src/main.rs, by its name). It must be a file of its own in Contents/MacOS: the system knows the app, and its
+# notifications, by the program in the bundle.
+cp "$WORK/prw" "$APP/Contents/MacOS/PR Watch"
+
+# 2. Info.plist; the app of a checkout names the checkout and its config for the program the system starts (LSEnvironment)
 sed -e "s|__NAME__|$TITLE|g" -e "s|__ID__|$BUNDLE_ID|g" -e "s|__SHORT_VERSION__|$SHORT|g" -e "s|__VERSION__|$SHORT|g" \
-  "$REPO_DIR/app/Info.plist.template" > "$APP/Contents/Info.plist"
+  "$REPO_DIR/crates/window/assets/Info.plist.template" > "$APP/Contents/Info.plist"
 if [ -n "$LINK" ]; then
-  plutil -insert PRWatchHome -string "$REPO_DIR" "$APP/Contents/Info.plist"
+  plutil -insert LSEnvironment -dictionary "$APP/Contents/Info.plist"
+  plutil -insert LSEnvironment.PRW_RELEASE_DIR -string "$REPO_DIR" "$APP/Contents/Info.plist"
   CONFIG=${PR_WATCH_CONFIG:-$HOME/.pr-watch/config.json}
   if [ "$CONFIG" != "$HOME/.pr-watch/config.json" ]; then   # only another one: the app finds ~/.pr-watch by itself
-    plutil -insert PRWatchConfig -string "$CONFIG" "$APP/Contents/Info.plist"
+    plutil -insert LSEnvironment.PR_WATCH_CONFIG -string "$CONFIG" "$APP/Contents/Info.plist"
   fi
 fi
 plutil -lint -s "$APP/Contents/Info.plist"

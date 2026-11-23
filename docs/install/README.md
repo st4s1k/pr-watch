@@ -20,19 +20,13 @@ The setup checks what a DMG cannot hold, each with a button (**Install GitHub CL
 
 ### Its menus and keys
 
-The app's menus are a Mac app's, so the dashboard works from the keyboard:
+The app is the new window (`prw window --app`): it has its own menu bar and keys, and **Settings › Keys** lists every action with
+its key. Closing the window hides it and PR Watch goes on from the menu bar. **Quit** (⌘Q, the panel or the icon's menu) stops
+everything, and opening the app starts it again. If the app ends any other way, such as a crash, it opens again within a minute.
 
-| Menu | Items |
-|---|---|
-| **PR Watch** | **About PR Watch** (its version), **Check for Updates…**, **Settings…** ⌘,, **Take the Tour**, **Hide** ⌘H, **Quit** ⌘Q (it stops everything; opening the app starts it again). If the app ends any other way, such as a crash, it opens again within a minute. |
-| **Edit** | Undo, Redo, Cut, Copy, Paste, Select All, and **Find…** ⌘F: the search of what is open (Settings' search, the Logs sheet's Events filter). |
-| **View** | **Dashboard** ⌘1, **Logs** ⌘L (the dashboard's Logs sheet), **Errors**, **Open the new window** ([the preview of the native window](../using/README.md#the-new-window-preview)). |
-| **PR** | **Check Now** ⌘R, then **Manual** and **1 min between checks** to **1 h between checks**: the interval in use is ticked, as in the header's picker. |
-| **Window** | Minimize ⌘M, Zoom, **Close** ⌘W (the watcher goes on), Bring All to Front. |
-
-The window keeps its size and place, and comes up painted in your theme (no white flash). A right click shows no web
-menu (Reload, Inspect Element); text you can copy (PR titles, findings, errors, logs, code) selects, the app's own
-labels and buttons do not. A hidden window runs nothing: it reads again the moment it shows.
+A left click on the menu-bar icon opens the panel. A right click opens a menu with **Open PR Watch**, **Check Now**,
+**Power On** while PR Watch is shut down, **Settings…**, **Update to …** when a release waits, **Open at Login** (on once by
+default; when you log in, only the icon shows), **Uninstall PR Watch…** and **Quit**.
 
 The menu bar, the panel and the app's notifications:
 [Using → The menu-bar panel](../using/menu-bar-panel/README.md).
@@ -69,7 +63,7 @@ To change the code, or to run PR watch from its source:
 git clone <this repo> ~/pr-watch
 ```
 
-Then build the app from it with `bin/build-app.sh --link ~/Desktop/PR\ Watch.app` (it needs Rust and `swiftc`) and open it. A setup page opens in the app.
+Then build the app from it with `bin/build-app.sh --link ~/Desktop/PR\ Watch.app` (it needs Rust) and open it. A setup page opens in the app.
 
 ### The setup, step by step
 
@@ -104,7 +98,6 @@ You can change every setting on the dashboard (⚙ Settings), or run the setup a
 A git checkout gets the same window and menu bar, built on your Mac.
 
 - `bin/build-app.sh --link ~/Desktop/PR\ Watch.app` puts it on the Desktop, running the checkout's own files and `config.json`.
-- It needs `swiftc`, from the Command Line Tools.
 - Only the PR Watch app posts notifications.
 - It opens at login only once you tick **Open at Login**.
 
@@ -134,7 +127,6 @@ The setup page checks all of this for you. For reference:
 | Jira API token *(optional)* | My tickets, Jira moves and worklogs, and the `jira-ticket` skill | `prw jira login` |
 | Docker *(optional)* | extra checks some reviews run (e.g. `promtool`) | `brew install --cask docker` |
 | Claude Code *(optional)* | automatic reviews | `brew install --cask claude-code` |
-| `swiftc` *(a checkout's Desktop app, and releases)* | building the app | `xcode-select --install` |
 
 - `gh` needs the scopes `repo` and `read:org`, logged in as the login in `me`.
 - `prw install --check` tests all of this in one go: it lists git, `gh`, sign-in, config, Claude Code, Docker and

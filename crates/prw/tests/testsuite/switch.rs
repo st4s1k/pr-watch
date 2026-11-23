@@ -365,8 +365,8 @@ fn prw_serve_makes_the_switch_at_its_first_start_and_not_again() {
 }
 
 mod switch_app {
-    //! The switch, part 9: the app, the page and the release as the switch leaves them. The Swift app starts `bin/prw
-    //! serve` and names no Python; the page `prw serve` sends has none of the old Settings dialog's parts, its gear and
+    //! The switch, part 9: the app, the page and the release as the switch leaves them. The app (`prw` itself,
+    //! started as `prw window --app`) starts `bin/prw serve` and names no Python; the page `prw serve` sends has none of the old Settings dialog's parts, its gear and
     //! Connect Jira open /settings, and no file of `dashboard/` asks for the old setup state; what `bin/build-app.sh` puts in
     //! the app holds no `.sh` and no `.py` file; the release notes say the history starts empty. `prw` runs as a program in
     //! the testkit's sandbox; the test reads the app, the page and the script as files.
@@ -400,32 +400,33 @@ mod switch_app {
     }
 
     #[test]
-    fn the_app_starts_prw_and_names_no_python() {
-        let swift = read("app/PRWatch.swift");
-        assert!(!swift.contains("python3"), "the app still names python3");
+    fn the_app_is_prw_itself_and_names_no_python() {
+        // the app's own program is a copy of prw, started with no word as `prw window --app`
+        let build = read("bin/build-app.sh");
         assert!(
-            !swift.contains("pr-watch-ctl.sh"),
-            "the app still runs the control script"
+            build.contains(r#"cp "$WORK/prw" "$APP/Contents/MacOS/PR Watch""#),
+            "the bundle's program is not prw"
+        );
+        assert!(!build.contains("swiftc"), "the build still compiles Swift");
+        let plist = read("crates/window/assets/Info.plist.template");
+        assert!(
+            plist.contains("<key>CFBundleExecutable</key><string>PR Watch</string>"),
+            "the bundle does not start PR Watch"
         );
         assert!(
-            !swift.contains("prwatch.py"),
-            "the app still runs prwatch.py"
+            plist.contains("<key>LSUIElement</key><false/>"),
+            "a Dock click on a running app reaches it only with a regular activation policy"
         );
-        assert!(
-            !swift.contains("server.py"),
-            "the app still starts the old server"
-        );
+        let app = read("crates/prw/src/appshell.rs");
+        for python in ["python3", "pr-watch-ctl.sh", "prwatch.py", "server.py"] {
+            assert!(!app.contains(python), "the app still names {python}");
+        }
         for arguments in [
-            r#"home + "/bin/prw""#,
             r#"["serve", "--app"]"#,
-            r#"["quit"]"#,
-            r#"["reopen"]"#,
-            r#"["report", "\(message). \(hint)", "--detail", detail]"#,
+            "Serve::of(&shared.state_dir).quit()",
+            "LoopButton::Reopen",
         ] {
-            assert!(
-                swift.contains(arguments),
-                "the app does not run {arguments}"
-            );
+            assert!(app.contains(arguments), "the app does not run {arguments}");
         }
     }
 

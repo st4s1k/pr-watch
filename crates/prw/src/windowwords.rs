@@ -4,14 +4,18 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver};
 
-use prw_core::action::{ButtonWord, LoopButton};
+use prw_core::action::{ButtonWord, LoopButton, Word};
+use prw_core::here::Here;
+use prw_core::open;
 use prw_core::statedir::StateDir;
-use prw_core::wire::{usage, Reply};
+use prw_core::wire::{refused, usage, Failure, Reply};
 use prw_sessions::page::Page;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
 use prw_window::appearance::Appearance;
+use prw_window::appstart::AppStart;
+use prw_window::banner::Banner;
 use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal};
 use prw_window::expand::Comments;
 use prw_window::fields::Fields;
@@ -20,12 +24,15 @@ use prw_window::icon::AppIcon;
 use prw_window::logs::{LogsAnswer, LogsAsk};
 use prw_window::merged::{MergedAnswer, MergedPr, MergedPress};
 use prw_window::myprs::MyPrs;
+#[cfg(target_os = "macos")]
+use prw_window::notifier::{Notifier, Posted};
 use prw_window::panel::{PanelAnswer, PanelPress};
 use prw_window::prw::{CardAction, Prw, TicketPress, Told};
 use prw_window::query::Query;
 use prw_window::queue::QueueAnswer;
 use prw_window::rebaseask::RebaseFacts;
 use prw_window::recent::{RecentAnswer, RecentAsk};
+use prw_window::refusal::Refusal;
 use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, SessionsAnswer};
@@ -39,21 +46,89 @@ use prw_window::window::Window;
 use serde_json::json;
 
 use crate::app::App;
+use crate::appshell::AppAround;
 
 pub struct WindowWords<'a> {
     pub(crate) app: &'a App,
 }
 
 impl WindowWords<'_> {
-    /// Opens the window and answers when it is closed.
-    pub fn open(&self) -> Reply {
+    /// The call the app's own program (`PR Watch`, in `Contents/MacOS`, where the system starts it with no word) got, as the
+    /// window as the app. A word it is given (`window notify`) is run as it is.
+    pub fn as_the_app(program: Option<&std::ffi::OsStr>, raw: Vec<String>) -> Vec<String> {
+        let own = program
+            .and_then(|program| Path::new(program).file_name())
+            .is_some_and(|name| name == "PR Watch");
+        if !own || raw.first().and_then(|first| Word::parse(first)).is_some() {
+            return raw;
+        }
+        ["window".to_string(), "--app".to_string()]
+            .into_iter()
+            .chain(raw.into_iter().filter(|arg| !arg.starts_with("-psn_")))
+            .collect()
+    }
+
+    /// Opens the window and answers when it is closed. `app`: it is the PR Watch app, which `PR Watch.app` starts so.
+    /// `relaunched`: an update's swap or a crash opened the app again, in the background, its window as it was.
+    pub fn open(&self, app: bool, relaunched: Option<open::Window>) -> Reply {
         let state_dir = self.app.state_dir();
+        let start = if app {
+            Some(self.app_start(relaunched)?)
+        } else {
+            None
+        };
         Window::open(
             state_dir.window_layout(),
             Box::new(Served(state_dir.clone())),
+            start,
         )
         .map_err(|failed| usage(format!("the window did not open: {failed}")))?;
         Ok(String::new())
+    }
+
+    /// What the PR Watch app needs around its window. A copy that must not start (on the disk image, with no program) says why
+    /// and starts nothing.
+    fn app_start(&self, relaunched: Option<open::Window>) -> Result<AppStart, Failure> {
+        let here = Here::find().map_err(|why| usage(why.to_string()))?;
+        let state_dir = self.app.state_dir();
+        let program = std::env::current_exe().map_err(|why| usage(why.to_string()))?;
+        let bundle = program
+            .ancestors()
+            .find(|up| up.extension().is_some_and(|ext| ext == "app"))
+            .unwrap_or(&program);
+        let refusal = Refusal::of(bundle, &here.dir.join("bin/prw"));
+        let around = AppAround::new(state_dir.clone(), &here);
+        if refusal.is_none() {
+            around.begin(relaunched.is_some());
+        }
+        Ok(AppStart {
+            around: Box::new(around),
+            refusal,
+            relaunched: relaunched.map(|window| window == open::Window::Shown),
+            state_dir: state_dir.to_path_buf(),
+            program,
+            checkout: here.app.is_none(),
+        })
+    }
+
+    /// `window notify <json>`: one notification in the app's name (a Mac's; the app's bundle is what the system knows it by).
+    pub fn notify(json: &str) -> Reply {
+        let banner = Banner::parse(json)
+            .map_err(|why| usage(format!("the notification is not read: {why}")))?;
+        Self::post(&banner)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn post(banner: &Banner) -> Reply {
+        match Notifier::post(banner) {
+            Posted::Done => Ok(String::new()),
+            other => Err(refused(other.said())),
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn post(_banner: &Banner) -> Reply {
+        Err(usage("notifications are posted by the Mac app only"))
     }
 
     /// Writes PR Watch's app icon to `path` (`.icns`, `.ico`, or `.png`).

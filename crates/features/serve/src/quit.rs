@@ -43,6 +43,14 @@ impl<'a> Serve<'a> {
         Ok(serve.url(path))
     }
 
+    /// The app's stream (`/api/stream?app=1`), held open until serve ends it or goes quiet: while it is open, serve knows an app is
+    /// there and does not open one. Why not, when none runs.
+    pub fn hold_app(&self) -> Result<(), wire::Failure> {
+        let serve = Running::find(self.0)?
+            .ok_or_else(|| refused("prw serve is not running: nothing to hold"))?;
+        serve.hold("/api/stream?app=1", Duration::from_secs(45))
+    }
+
     /// `prw ui-kit`: asks the app to show the UI kit in its own window. Why not, when no app is open.
     pub fn ui_kit(&self) -> Result<(), wire::Failure> {
         let serve = Running::find(self.0)?.ok_or_else(|| {

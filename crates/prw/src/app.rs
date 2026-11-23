@@ -235,7 +235,11 @@ impl App {
             Action::Uninstall => InstallWords { app, args }.uninstall(),
             Action::Setup => InstallWords { app, args }.setup(),
             Action::UiKit => InstallWords { app, args }.ui_kit(),
-            Action::Window => WindowWords { app }.open(),
+            Action::Window {
+                app: is_app,
+                relaunched,
+            } => WindowWords { app }.open(is_app, relaunched),
+            Action::WindowNotify(json) => WindowWords::notify(json),
             Action::WindowIcon { path, size } => WindowWords::icon(path, size),
             Action::Watch(said) => WatchWords::of(app)?.run(said),
             Action::Update(said) => UpdateWords {

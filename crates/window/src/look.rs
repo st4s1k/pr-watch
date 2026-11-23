@@ -16,7 +16,7 @@ use crate::reviewspane::{ReviewsGo, ReviewsPane};
 use crate::sessionspane::{SessionsGo, SessionsPane};
 use crate::settings::{Settings, SettingsAsk};
 use crate::sidebar::Sidebar;
-use crate::state::{SidebarView, State};
+use crate::state::{IconButton, State};
 use crate::ticketlist::MyTickets;
 use crate::tickets::TicketsRead;
 use crate::uikit::UiKit;
@@ -61,8 +61,6 @@ pub struct Look<'a> {
     pub recent_go: Option<RecentGo>,
     /// A press in the Chat pane or the Draft pane during this frame, handled by `App` after `tree.ui`
     pub chat_go: Option<ChatGo>,
-    /// A pane the sidebar asked to show during this frame, handled by `App` after `tree.ui`
-    pub show: Option<Pane>,
 }
 
 impl egui_tiles::Behavior<Pane> for Look<'_> {
@@ -78,11 +76,7 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
             *self.focused = Some(*pane);
         }
         match pane {
-            Pane::Sidebar => {
-                if let Some(pane) = (Sidebar { state: self.state }).ui(ui) {
-                    self.show = Some(pane);
-                }
-            }
+            Pane::Sidebar => (Sidebar { state: self.state }).ui(ui),
             Pane::List => {
                 if let Some(action) = (List { state: self.state }).ui(ui) {
                     self.action = Some(action);
@@ -231,15 +225,7 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
 
     fn tab_title_for_pane(&mut self, pane: &Pane) -> WidgetText {
         match pane {
-            Pane::Sidebar => {
-                let view =
-                    if self.state.sidebar == SidebarView::MyTickets && !self.state.jira_signed_in {
-                        SidebarView::Repos
-                    } else {
-                        self.state.sidebar
-                    };
-                view.title().into()
-            }
+            Pane::Sidebar => IconButton::Repos.title().into(),
             Pane::Tickets => match self.state.tickets.answer.as_ref() {
                 Some(answer) if answer.waiting > 0 => {
                     widgets::badge_job(self.t, pane.title(), &answer.waiting.to_string()).into()

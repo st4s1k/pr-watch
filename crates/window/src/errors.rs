@@ -239,7 +239,7 @@ impl Reveal {
     }
 }
 
-/// What the Errors tab, or the sidebar's list of them, asks of the window in a frame.
+/// What the Errors tab asks of the window in a frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ErrorsAsk {
     Acknowledge(Acknowledge),

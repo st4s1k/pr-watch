@@ -12,7 +12,6 @@ use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::settings::SIGN_IN_EVERY;
-use prw_window::state::SidebarView;
 use prw_window::window::Window;
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -724,7 +723,7 @@ fn while_jira_is_signed_out_no_ticket_view_or_tab_is_listed() {
     let mut h = harness("jira-shown.json", prw);
     h.get_by_label("My tickets").click();
     h.run_steps(3);
-    assert_eq!(h.state().state.sidebar, SidebarView::MyTickets);
+    assert!(h.state().tree.tiles.find_pane(&Pane::Tickets).is_some());
 }
 
 #[test]
@@ -892,10 +891,12 @@ fn settings_jira_test_and_save_call_prw_and_update_state() {
         "Save clears the typed token once saved"
     );
 
-    // Clearing Jira site signs Jira back out, hides My tickets, and falls back from MyTickets.
+    // Clearing Jira site signs Jira back out, hides My tickets and closes its tab.
     h.get_by_label("My tickets").click();
     h.run_steps(3);
-    assert_eq!(h.state().state.sidebar, SidebarView::MyTickets);
+    assert!(h.state().tree.tiles.find_pane(&Pane::Tickets).is_some());
+    h.state_mut().focus_pane(Pane::Settings);
+    h.run_steps(3);
 
     let site = h.get_by_label("Site");
     site.focus();
@@ -909,5 +910,5 @@ fn settings_jira_test_and_save_call_prw_and_update_state() {
         h.query_by_label("My tickets").is_none(),
         "My tickets hides again when Site is cleared"
     );
-    assert_eq!(h.state().state.sidebar, SidebarView::Repos);
+    assert!(h.state().tree.tiles.find_pane(&Pane::Tickets).is_none());
 }

@@ -217,15 +217,13 @@ pub enum ActivityGo {
 type Reading = Receiver<Result<ActivityAnswer, String>>;
 
 /// What the window keeps of Activity: the last answer and why a read failed, what it was asked, whether "Models this week"
-/// is open, the one read in flight, and the sidebar view's own read. Nothing here is saved.
+/// is open, and the one read in flight. Nothing here is saved.
 pub struct ActivityState {
     pub answer: Option<ActivityAnswer>,
     pub failed: Option<String>,
     pub ask: ActivityAsk,
     /// The "Models this week" fold: open at start, and kept as you leave it through each read.
     pub models_open: bool,
-    /// The sidebar's view: its own read of the newest page.
-    pub newest: Newest,
     reading: Option<Reading>,
     /// A read asked for while another ran: it goes out when that one is in, so it asks what was picked meanwhile.
     again: bool,
@@ -239,7 +237,6 @@ impl Default for ActivityState {
             failed: None,
             ask: ActivityAsk::default(),
             models_open: true,
-            newest: Newest::default(),
             reading: None,
             again: false,
             was_shown: false,
@@ -315,45 +312,6 @@ impl ActivityState {
         if self.again && self.reading.is_none() {
             self.again = false;
             self.reading = Some(prw.activity(self.ask.clone()));
-        }
-    }
-}
-
-/// What the sidebar's Activity view keeps: the newest page with no filter, read apart from the tab's page, so a kind or a
-/// page picked in the tab does not change what the view lists. A failed read keeps the last rows.
-#[derive(Default)]
-pub struct Newest {
-    pub answer: Option<ActivityAnswer>,
-    reading: Option<Reading>,
-    was_shown: bool,
-}
-
-impl Newest {
-    pub fn is_reading(&self) -> bool {
-        self.reading.is_some()
-    }
-
-    /// Reads the newest page once as the view comes into sight, and not again while it stays: each read of Activity works
-    /// out "Models this week" from the logs of the week's sessions. Nothing while a read runs.
-    pub fn opened(&mut self, prw: &dyn Prw, shown: bool) {
-        if shown && !self.was_shown && self.reading.is_none() {
-            self.reading = Some(prw.activity(ActivityAsk::default()));
-        }
-        self.was_shown = shown;
-    }
-
-    /// Takes the answer that has come.
-    pub fn poll(&mut self) {
-        let Some(receiver) = &self.reading else {
-            return;
-        };
-        match receiver.try_recv() {
-            Err(TryRecvError::Empty) => {}
-            Ok(Ok(answer)) => {
-                self.reading = None;
-                self.answer = Some(answer);
-            }
-            Ok(Err(_)) | Err(TryRecvError::Disconnected) => self.reading = None,
         }
     }
 }

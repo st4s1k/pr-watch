@@ -1,5 +1,5 @@
-// The three bars around the tiles: the top bar (View and Help menus, status, Check now, icons), the icon bar that picks
-// the sidebar's view, and the status bar. They are fixed; only what is inside the tiles can be moved.
+// The three bars around the tiles: the top bar (View and Help menus, status, Check now, icons), the icon bar (each button
+// shows its pane) and the status bar. They are fixed; only what is inside the tiles can be moved.
 use crate::app::App;
 use crate::checksteps::CheckSteps;
 use crate::errors::Severity;
@@ -9,7 +9,7 @@ use crate::pane::Pane;
 use crate::panel::PanelAnswer;
 use crate::panelstate::PanelGo;
 use crate::queue::QueueBar;
-use crate::state::SidebarView;
+use crate::state::IconButton;
 use crate::thememenu::ThemeMenu;
 use crate::updateline::UpdateSpot;
 use eframe::egui::{
@@ -40,7 +40,6 @@ impl Bars<'_> {
                 ui.horizontal_centered(|ui| {
                     ui.label(RichText::new("PR Watch").font(theme::semibold(theme::BODY)));
                     self.version(ui);
-                    ui.label(RichText::new("Sample data").color(t.muted));
                     ui.separator();
                     self.view_menu(ui);
                     self.help_menu(ui);
@@ -333,7 +332,7 @@ impl Bars<'_> {
         }
     }
 
-    /// The icon bar: it picks what the sidebar shows
+    /// The icon bar: each button shows its pane, or brings it to the front when it is open
     pub fn icons(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let frame = Frame::new()
@@ -347,12 +346,12 @@ impl Bars<'_> {
                 ui.spacing_mut().item_spacing.y = 4.0;
                 let open = self.app.state.errors.open();
                 let worst = self.app.state.errors.worst();
-                for view in SidebarView::shown(self.app.state.jira_signed_in)
+                for view in IconButton::shown(self.app.state.jira_signed_in)
                     .iter()
                     .copied()
                 {
-                    let picked = self.app.state.sidebar == view;
-                    let name = if view == SidebarView::Errors && open > 0 {
+                    let picked = self.app.on_screen(view.pane());
+                    let name = if view == IconButton::Errors && open > 0 {
                         format!("Errors: {open} open")
                     } else {
                         view.title().to_string()
@@ -375,14 +374,14 @@ impl Bars<'_> {
                         if picked { t.text } else { t.muted },
                     );
                     let (count, tone) = match view {
-                        SidebarView::Repos => ("2".to_string(), Tone::Amber),
-                        SidebarView::Errors if open > 0 => {
+                        IconButton::Repos => ("2".to_string(), Tone::Amber),
+                        IconButton::Errors if open > 0 => {
                             (open.to_string(), worst.map_or(Tone::Amber, Severity::tone))
                         }
-                        SidebarView::Errors
-                        | SidebarView::MyPrs
-                        | SidebarView::MyTickets
-                        | SidebarView::Activity => (String::new(), Tone::Plain),
+                        IconButton::Errors
+                        | IconButton::MyPrs
+                        | IconButton::MyTickets
+                        | IconButton::Activity => (String::new(), Tone::Plain),
                     };
                     if !count.is_empty() {
                         let badge = Rect::from_min_size(
@@ -392,8 +391,7 @@ impl Bars<'_> {
                         widgets::badge(ui, badge, &count, tone);
                     }
                     if response.on_hover_text(view.title()).clicked() {
-                        self.app.state.sidebar = view;
-                        self.app.focus_pane(Pane::Sidebar);
+                        self.app.focus_pane(view.pane());
                     }
                 }
             });

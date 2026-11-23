@@ -1,4 +1,4 @@
-// What the window keeps while it runs, apart from the layout: which sidebar view is picked, the last My PRs read,
+// What the window keeps while it runs, apart from the layout: the last My PRs read,
 // which rows are opened, which PR the detail pane shows. The panes read and change it; only `folds` is saved, with the layout.
 use crate::activity::ActivityState;
 use crate::addrepo::AddRepo;
@@ -12,6 +12,7 @@ use crate::folds::Folds;
 use crate::logs::LogsState;
 use crate::mergedstate::MergedState;
 use crate::myprs::MyPrs;
+use crate::pane::Pane;
 use crate::panelstate::PanelState;
 use crate::prw::CardAction;
 use crate::queue::QueueState;
@@ -34,8 +35,9 @@ use crate::whatsnew::WhatsNewState;
 use prw_ui::icons::Icon;
 use std::collections::HashSet;
 
+/// A button of the icon bar: it shows the pane it names, or focuses it when it is open.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum SidebarView {
+pub enum IconButton {
     Repos,
     MyPrs,
     MyTickets,
@@ -43,22 +45,22 @@ pub enum SidebarView {
     Errors,
 }
 
-impl SidebarView {
-    pub const ALL: [SidebarView; 5] = [
-        SidebarView::Repos,
-        SidebarView::MyPrs,
-        SidebarView::MyTickets,
-        SidebarView::Activity,
-        SidebarView::Errors,
+impl IconButton {
+    pub const ALL: [IconButton; 5] = [
+        IconButton::Repos,
+        IconButton::MyPrs,
+        IconButton::MyTickets,
+        IconButton::Activity,
+        IconButton::Errors,
     ];
-    pub const WITHOUT_JIRA: [SidebarView; 4] = [
-        SidebarView::Repos,
-        SidebarView::MyPrs,
-        SidebarView::Activity,
-        SidebarView::Errors,
+    pub const WITHOUT_JIRA: [IconButton; 4] = [
+        IconButton::Repos,
+        IconButton::MyPrs,
+        IconButton::Activity,
+        IconButton::Errors,
     ];
 
-    pub fn shown(jira_signed_in: bool) -> &'static [SidebarView] {
+    pub fn shown(jira_signed_in: bool) -> &'static [IconButton] {
         if jira_signed_in {
             &Self::ALL
         } else {
@@ -68,27 +70,37 @@ impl SidebarView {
 
     pub fn title(self) -> &'static str {
         match self {
-            SidebarView::Repos => "Repos",
-            SidebarView::MyPrs => "My PRs",
-            SidebarView::MyTickets => "My tickets",
-            SidebarView::Activity => "Activity",
-            SidebarView::Errors => "Errors",
+            IconButton::Repos => "Repos",
+            IconButton::MyPrs => "My PRs",
+            IconButton::MyTickets => "My tickets",
+            IconButton::Activity => "Activity",
+            IconButton::Errors => "Errors",
         }
     }
 
     pub fn icon(self) -> Icon {
         match self {
-            SidebarView::Repos => Icon::Repos,
-            SidebarView::MyPrs => Icon::PullRequest,
-            SidebarView::MyTickets => Icon::Tickets,
-            SidebarView::Activity => Icon::Activity,
-            SidebarView::Errors => Icon::Warning,
+            IconButton::Repos => Icon::Repos,
+            IconButton::MyPrs => Icon::PullRequest,
+            IconButton::MyTickets => Icon::Tickets,
+            IconButton::Activity => Icon::Activity,
+            IconButton::Errors => Icon::Warning,
+        }
+    }
+
+    /// The pane the button shows: the sidebar for Repos, the tab of the other four.
+    pub fn pane(self) -> Pane {
+        match self {
+            IconButton::Repos => Pane::Sidebar,
+            IconButton::MyPrs => Pane::List,
+            IconButton::MyTickets => Pane::Tickets,
+            IconButton::Activity => Pane::Activity,
+            IconButton::Errors => Pane::Errors,
         }
     }
 }
 
 pub struct State {
-    pub sidebar: SidebarView,
     pub jira_signed_in: bool,
     pub repo_filter: Option<String>, // the repo picked in the Repos list by its name, None: all repos
     pub auto_review: bool,           // the switch of all repos
@@ -135,7 +147,6 @@ pub struct State {
 impl State {
     pub fn new() -> Self {
         State {
-            sidebar: SidebarView::Repos,
             jira_signed_in: false,
             repo_filter: None,
             auto_review: true,
@@ -180,14 +191,11 @@ impl State {
         }
     }
 
-    /// Updates whether Jira is signed in, hides `MyTickets` when signed out, and returns whether it changed. A sign-in
+    /// Updates whether Jira is signed in, and returns whether it changed. A sign-in
     /// makes the tickets read again what they answered while signed out.
     pub fn set_jira_signed_in(&mut self, signed_in: bool) -> bool {
         let changed = self.jira_signed_in != signed_in;
         self.jira_signed_in = signed_in;
-        if !signed_in && self.sidebar == SidebarView::MyTickets {
-            self.sidebar = SidebarView::Repos;
-        }
         if changed && signed_in {
             self.tickets.signed_in();
         }

@@ -258,7 +258,10 @@ impl ExpandDialog {
                     let depth = match kind {
                         BlockKind::Item(depth) => depth,
                         BlockKind::Quote => 1,
-                        _ => 0,
+                        BlockKind::Paragraph
+                        | BlockKind::Heading
+                        | BlockKind::Code
+                        | BlockKind::Rule => 0,
                     };
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing.x = theme::NO_GAP;

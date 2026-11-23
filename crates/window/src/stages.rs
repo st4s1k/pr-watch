@@ -91,8 +91,22 @@ pub struct SubRow {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct LegendItem {
-    pub mark: String,
+    pub mark: LegendMark,
     pub text: String,
+}
+
+/// The sign a legend part shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LegendMark {
+    Done,
+    Waits,
+    Run,
+    Go,
+    Holds,
+    /// The faint one: it has no sign of its own.
+    #[default]
+    Off,
 }
 
 /// How a box is lit.

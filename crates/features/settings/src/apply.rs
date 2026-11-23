@@ -276,7 +276,18 @@ impl<'a> Apply<'a> {
                     _ => format!("one of {}", names.join(", ")),
                 }))
             }
-            _ => Ok(json!(text)),
+            Kind::Text
+            | Kind::Number
+            | Kind::Time(_)
+            | Kind::Status(_)
+            | Kind::Look
+            | Kind::Clock
+            | Kind::Pick(_)
+            | Kind::Lines(_)
+            | Kind::Repos
+            | Kind::Action(_)
+            | Kind::Rules
+            | Kind::Tool(_) => Ok(json!(text)),
         }
     }
 

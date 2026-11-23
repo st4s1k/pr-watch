@@ -170,7 +170,7 @@ impl Stages<'_> {
         let state = text(&self.map["now"], "state");
         match kind {
             Kind::Pr => state == "Merged",
-            _ => state == "Done",
+            Kind::Ticket | Kind::Story => state == "Done",
         }
     }
 

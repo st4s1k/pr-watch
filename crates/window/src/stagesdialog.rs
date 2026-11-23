@@ -4,7 +4,7 @@
 // dimmed behind it; Close, Escape and a press on the dim close it. It is read when it opens and when another map is picked,
 // never by a timer. A PR's dialog with several PRs on its ticket picks between them in a list of its own.
 use crate::prw::Prw;
-use crate::stages::{Kind, Piece, StagesAnswer, StagesView};
+use crate::stages::{Kind, LegendMark, Piece, StagesAnswer, StagesView};
 use crate::stagesdiagram::Diagram;
 use crate::stageslist::{List, ListGo};
 use eframe::egui::{
@@ -238,8 +238,8 @@ impl StagesDialog {
             for item in &answer.legend {
                 let (rect, _) =
                     ui.allocate_exact_size(egui::vec2(theme::MARK_BOX, theme::ROW), Sense::hover());
-                match item.mark.as_str() {
-                    "done" => {
+                match item.mark {
+                    LegendMark::Done => {
                         let size = Vec2::splat(theme::ICON);
                         Icon::Check.paint(
                             ui,
@@ -247,10 +247,10 @@ impl StagesDialog {
                             t.green,
                         );
                     }
-                    "waits" => widgets::mark(ui, rect.center(), Mark::Ring(Tone::Amber)),
-                    "run" => widgets::mark(ui, rect.center(), Mark::Ring(Tone::Blue)),
-                    "go" => widgets::mark(ui, rect.center(), Mark::Hollow),
-                    "holds" => {
+                    LegendMark::Waits => widgets::mark(ui, rect.center(), Mark::Ring(Tone::Amber)),
+                    LegendMark::Run => widgets::mark(ui, rect.center(), Mark::Ring(Tone::Blue)),
+                    LegendMark::Go => widgets::mark(ui, rect.center(), Mark::Hollow),
+                    LegendMark::Holds => {
                         let swatch = egui::Rect::from_center_size(
                             rect.center(),
                             Vec2::splat(theme::SMALL_GAP * 2.0),
@@ -261,7 +261,7 @@ impl StagesDialog {
                             t.blue.gamma_multiply(theme::MAP_WASH),
                         );
                     }
-                    _ => {}
+                    LegendMark::Off => {}
                 }
                 ui.label(RichText::new(item.text.as_str()).color(t.muted));
             }

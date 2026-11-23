@@ -3,8 +3,7 @@
 // it writes `my-prs-card-controls.png` (the bar with Review now, Send all, the session's moves, Wait for someone, Stop the
 // ticket's session, What it did and Stages; the fold's rows opened to a finding with Send and its mark, a comment with its mark
 // and Post, a failing check with Re-run, the conflict with Solve and Rebase now, a wait with its Clear), `my-prs-rebase-ask.png`
-// (the question Rebase now asks), `my-prs-did.png` (What it did), `my-prs-wait-form.png` (Waits for someone) and
-// `my-prs-card-opened-in-list.png` (the first card opened under its row in the list).
+// (the question Rebase now asks), `my-prs-did.png` (What it did) and `my-prs-wait-form.png` (Waits for someone).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 mod common;
 
@@ -110,16 +109,6 @@ fn world() -> MyPrs {
 
 /// The window over the world, the first card picked and its rows opened, then `press` on the drawn window, then the picture.
 fn picture(file: &str, height: f32, press: impl FnOnce(&mut Harness<'static, App>)) {
-    picture_of(file, height, false, press);
-}
-
-/// The same, with the first card opened under its row in the list when `in_list`.
-fn picture_of(
-    file: &str,
-    height: f32,
-    in_list: bool,
-    press: impl FnOnce(&mut Harness<'static, App>),
-) {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
@@ -137,9 +126,6 @@ fn picture_of(
                 Box::new(Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD)),
             );
             app.state.selected = Some(key.clone());
-            if in_list {
-                app.state.opened.insert(key.clone());
-            }
             for part in [
                 "row f1",
                 "row t1",
@@ -163,11 +149,6 @@ fn picture_of(
 #[test]
 fn card_controls_picture() {
     picture("my-prs-card-controls.png", 1500.0, |_| {});
-}
-
-#[test]
-fn card_opened_in_the_list_picture() {
-    picture_of("my-prs-card-opened-in-list.png", 1500.0, true, |_| {});
 }
 
 #[test]

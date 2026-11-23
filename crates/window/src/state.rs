@@ -1,5 +1,5 @@
 // What the window keeps while it runs, apart from the layout: the last My PRs read,
-// which rows are opened, which PR the detail pane shows. The panes read and change it; only `folds` is saved, with the layout.
+// which PR the detail pane shows. The panes read and change it; only `folds` is saved, with the layout.
 use crate::activity::ActivityState;
 use crate::addrepo::AddRepo;
 use crate::ask::Ask;
@@ -34,69 +34,57 @@ use crate::waitform::WaitForm;
 use crate::welcome::WelcomeState;
 use crate::whatsnew::WhatsNewState;
 use prw_ui::icons::Icon;
-use std::collections::HashSet;
 
 /// A button of the icon bar: it shows the pane it names, or focuses it when it is open.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum IconButton {
-    Repos,
+    Reviews,
     MyPrs,
     MyTickets,
-    Activity,
-    Errors,
+    Repos,
 }
 
 impl IconButton {
-    pub const ALL: [IconButton; 5] = [
-        IconButton::Repos,
+    pub const TOP: [IconButton; 3] = [
+        IconButton::Reviews,
         IconButton::MyPrs,
         IconButton::MyTickets,
-        IconButton::Activity,
-        IconButton::Errors,
     ];
-    pub const WITHOUT_JIRA: [IconButton; 4] = [
-        IconButton::Repos,
-        IconButton::MyPrs,
-        IconButton::Activity,
-        IconButton::Errors,
-    ];
+    pub const TOP_WITHOUT_JIRA: [IconButton; 2] = [IconButton::Reviews, IconButton::MyPrs];
+    pub const BOTTOM: [IconButton; 1] = [IconButton::Repos];
 
-    pub fn shown(jira_signed_in: bool) -> &'static [IconButton] {
+    pub fn top(jira_signed_in: bool) -> &'static [IconButton] {
         if jira_signed_in {
-            &Self::ALL
+            &Self::TOP
         } else {
-            &Self::WITHOUT_JIRA
+            &Self::TOP_WITHOUT_JIRA
         }
     }
 
     pub fn title(self) -> &'static str {
         match self {
-            IconButton::Repos => "Repos",
+            IconButton::Reviews => "PR reviews",
             IconButton::MyPrs => "My PRs",
             IconButton::MyTickets => "My tickets",
-            IconButton::Activity => "Activity",
-            IconButton::Errors => "Errors",
+            IconButton::Repos => "Repos",
         }
     }
 
     pub fn icon(self) -> Icon {
         match self {
-            IconButton::Repos => Icon::Repos,
+            IconButton::Reviews => Icon::Review,
             IconButton::MyPrs => Icon::PullRequest,
             IconButton::MyTickets => Icon::Tickets,
-            IconButton::Activity => Icon::Activity,
-            IconButton::Errors => Icon::Warning,
+            IconButton::Repos => Icon::Repos,
         }
     }
 
-    /// The pane the button shows: the sidebar for Repos, the tab of the other four.
     pub fn pane(self) -> Pane {
         match self {
-            IconButton::Repos => Pane::Sidebar,
+            IconButton::Reviews => Pane::Reviews,
             IconButton::MyPrs => Pane::List,
             IconButton::MyTickets => Pane::Tickets,
-            IconButton::Activity => Pane::Activity,
-            IconButton::Errors => Pane::Errors,
+            IconButton::Repos => Pane::Sidebar,
         }
     }
 }
@@ -108,7 +96,6 @@ pub struct State {
     pub my_prs: Option<MyPrs>,       // the last /api/my-prs answer
     pub read_failed: Option<String>, // why the last /api/my-prs read failed
     pub read_at: Option<f64>,        // egui input time of the last /api/my-prs answer
-    pub opened: HashSet<String>,     // rows opened in place, by card key ("repo#num")
     pub folds: Folds,                // what is open or closed, kept with the layout
     pub selected: Option<String>,    // the card the detail pane shows, by card key
     pub asking: Option<Ask>, // a question over the window, answered before its press is sent
@@ -155,7 +142,6 @@ impl State {
             my_prs: None,
             read_failed: None,
             read_at: None,
-            opened: HashSet::new(),
             folds: Folds::default(),
             selected: None,
             asking: None,

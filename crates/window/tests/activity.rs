@@ -350,7 +350,6 @@ fn status_bar_activity_opens_the_tab() {
         "the default layout has no Activity tab"
     );
     assert!(asked(&seen).is_empty(), "nothing on screen: no read");
-    // the status bar's item, not the icon bar's button: only that one says whether it is picked
     harness
         .query_all_by_label("Activity")
         .find(|node| node.accesskit_node().toggled().is_none())

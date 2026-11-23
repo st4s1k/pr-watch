@@ -953,12 +953,8 @@ fn clicking_the_pr_number_link_on_a_row_opens_its_url_without_selecting_the_row(
         harness.state().selected.is_none(),
         "clicking #42 ↗ must not select the row"
     );
-    assert!(
-        harness.state().opened.is_empty(),
-        "clicking #42 ↗ must not toggle the row open"
-    );
 
-    // Clicking the row outside the link still selects and opens it without opening a URL.
+    // Clicking the row outside the link still selects it without opening a URL.
     harness.get_by_label("Retry upload on timeout").click();
     harness.step();
     let has_open_url = harness
@@ -975,10 +971,6 @@ fn clicking_the_pr_number_link_on_a_row_opens_its_url_without_selecting_the_row(
         harness.state().selected.as_deref(),
         Some(expected_key.as_str()),
         "clicking the row must select it"
-    );
-    assert!(
-        harness.state().opened.contains(&expected_key),
-        "clicking the row must toggle it open"
     );
 }
 
@@ -2665,14 +2657,7 @@ fn a_press_on_a_part_of_one_card_leaves_the_same_part_of_another_closed() {
     harness.run_steps(3);
     assert!(harness.query_by_label(REVIEW_SUMMARY).is_some());
 
-    // The first card folds away under its row; the second opens under its own.
-    harness
-        .get_by_role_and_label(egui::Role::Button, "Retry upload on timeout")
-        .click();
-    harness.run_steps(3);
-    harness
-        .get_by_role_and_label(egui::Role::Button, "Drop the old client")
-        .click();
+    harness.get_by_label("Drop the old client").click();
     harness.run_steps(3);
     assert!(
         harness.query_by_label(REVIEW_SUMMARY).is_none(),
@@ -2813,11 +2798,74 @@ fn a_pressed_group_is_as_left_after_a_restart() {
     );
 }
 
-/// The My PRs list over one opened-card world, drawn alone, as wide as the window's list pane.
-fn list_over(card: Card) -> Harness<'static, State> {
+fn caret_lines(harness: &Harness<'static, State>) -> usize {
+    fn count(shape: &egui::Shape) -> usize {
+        match shape {
+            egui::Shape::Vec(shapes) => shapes.iter().map(count).sum(),
+            egui::Shape::Path(path) if path.points.len() == 3 && path.stroke.width == 1.4 => 1,
+            _ => 0,
+        }
+    }
+    harness
+        .output()
+        .shapes
+        .iter()
+        .map(|clipped| count(&clipped.shape))
+        .sum()
+}
+
+#[test]
+fn a_card_in_the_list_draws_no_chevron() {
     let mut state = State::new();
-    state.my_prs = Some(world_with(card));
-    Harness::builder()
+    state.my_prs = Some(world_with(opened_card()));
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(720.0, 400.0))
+        .with_context_setup(Window::setup)
+        .build_ui_state(
+            |ui, state: &mut State| {
+                List { state }.ui(ui);
+            },
+            state,
+        );
+    harness.run_steps(2);
+    assert_eq!(caret_lines(&harness), 0, "a closed card has no chevron");
+
+    harness.get_by_label("Retry upload on timeout").click();
+    harness.run_steps(3);
+    assert_eq!(caret_lines(&harness), 0, "a picked card has no chevron");
+}
+
+#[test]
+fn a_click_on_a_card_shows_its_details_in_detail_and_no_body_under_its_row() {
+    let (prw, _, _, _) = FakePrw::recording(vec![], Ok(world_with(opened_card())));
+    let mut harness = harness("click-shows-detail.json", prw);
+    assert!(
+        harness.query_by_label("Not ready").is_none(),
+        "nothing is shown before a card is picked"
+    );
+
+    harness.get_by_label("Retry upload on timeout").click();
+    harness.run_steps(3);
+
+    assert_eq!(harness.state().state.selected.as_deref(), Some("api#221"));
+    assert!(
+        harness.query_by_label("Opened in the list").is_none(),
+        "Detail draws the body itself"
+    );
+    for words in ["Not ready", "Plan", "Auto-fix"] {
+        assert_eq!(
+            harness.query_all_by_label(words).count(),
+            1,
+            "{words:?} is drawn once, in Detail"
+        );
+    }
+}
+
+#[test]
+fn the_pr_numbers_stand_first_in_one_column_across_the_cards() {
+    let mut state = State::new();
+    state.my_prs = Some(grouped());
+    let mut harness = Harness::builder()
         .with_size(egui::vec2(720.0, 640.0))
         .with_context_setup(Window::setup)
         .build_ui_state(
@@ -2825,69 +2873,65 @@ fn list_over(card: Card) -> Harness<'static, State> {
                 List { state }.ui(ui);
             },
             state,
-        )
-}
-
-#[test]
-fn a_card_opened_in_the_list_draws_its_body_under_its_row() {
-    let mut harness = list_over(opened_card());
-    harness.run_steps(2);
-    assert!(
-        harness.query_by_label("Not ready").is_none(),
-        "a closed card draws no body"
-    );
-
-    harness.get_by_label("Retry upload on timeout").click();
-    harness.run_steps(3);
-
-    assert!(
-        harness.state().opened.contains("api#221"),
-        "the click opens the card"
-    );
-    for words in [
-        "Not ready",
-        "Retry cap is never enforced",
-        "Plan",
-        "Auto-fix",
-    ] {
-        assert!(
-            harness.query_by_label(words).is_some(),
-            "the opened card shows {words:?} under its row"
         );
-    }
+    harness.run_steps(2);
 
-    harness.get_by_label("Retry upload on timeout").click();
-    harness.run_steps(3);
+    let lefts: Vec<f32> = ["#241 ↗", "#243 ↗", "#219 ↗", "#88 ↗"]
+        .iter()
+        .map(|number| harness.get_by_label(number).rect().left())
+        .collect();
     assert!(
-        harness.query_by_label("Not ready").is_none(),
-        "a second click folds the body again"
+        lefts.windows(2).all(|pair| pair[0] == pair[1]),
+        "the numbers share one left edge: {lefts:?}"
+    );
+    assert!(
+        lefts[0] < 60.0,
+        "the number starts the row, before the title: {lefts:?}"
     );
 }
 
-#[test]
-fn the_detail_pane_does_not_draw_the_body_of_a_card_opened_in_the_list() {
-    let card = opened_card();
+fn list_of(card: Card, width: f32) -> Harness<'static, State> {
     let mut state = State::new();
-    state.selected = Some(card.key.clone());
-    state.opened.insert(card.key.clone());
     state.my_prs = Some(world_with(card));
     let mut harness = Harness::builder()
-        .with_size(egui::vec2(480.0, 400.0))
+        .with_size(egui::vec2(width, 200.0))
         .with_context_setup(Window::setup)
         .build_ui_state(
             |ui, state: &mut State| {
-                Detail { state }.ui(ui);
+                List { state }.ui(ui);
             },
             state,
         );
     harness.run_steps(2);
+    harness
+}
 
-    assert!(
-        harness.query_by_label("Opened in the list").is_some(),
-        "the pane says where the body is"
+#[test]
+fn hovering_a_card_whose_title_fits_shows_no_tooltip() {
+    let card = opened_card();
+    let title = card.title.clone();
+    let mut harness = list_of(card, 900.0);
+    harness.get_by_label(&title).hover();
+    harness.run_steps(8);
+    assert_eq!(
+        harness.query_all_by_label_contains(&title).count(),
+        1,
+        "only the row names the title: no tooltip repeats it"
     );
-    assert!(
-        harness.query_by_label("Not ready").is_none(),
-        "the body is drawn once, under the row"
+}
+
+#[test]
+fn hovering_a_card_whose_title_is_cut_shows_the_full_title_only() {
+    let mut card = opened_card();
+    card.title =
+        "Retry upload on timeout and back off with a jitter that never goes over the cap".into();
+    let title = card.title.clone();
+    let mut harness = list_of(card, 420.0);
+    harness.get_by_label(&title).hover();
+    harness.run_steps(8);
+    assert_eq!(
+        harness.query_all_by_label(&title).count(),
+        2,
+        "the row, and a tooltip of exactly the title"
     );
 }

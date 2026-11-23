@@ -622,7 +622,6 @@ fn status_bar_errors_opens_the_pane() {
     let (recorder, _) = Recorder::new(Ok(world()), vec![]);
     let mut harness = window("status-opens.json", recorder);
     assert!(!shown(&harness), "the default layout has no Errors tab");
-    // the status bar's item, not the icon bar's button: only that one says whether it is picked
     harness
         .query_all_by_label("Errors: 2 open")
         .find(|node| node.accesskit_node().toggled().is_none())
@@ -633,13 +632,13 @@ fn status_bar_errors_opens_the_pane() {
 }
 
 #[test]
-fn icon_bar_and_status_bar_show_the_open_count() {
+fn the_status_bar_shows_the_open_count() {
     let (recorder, _) = Recorder::new(Ok(world()), vec![]);
     let harness = window("count.json", recorder);
     assert_eq!(
         harness.query_all_by_label("Errors: 2 open").count(),
-        2,
-        "the status bar's item and the icon bar's button"
+        1,
+        "the status bar's item alone"
     );
     let calm =
         ErrorsAnswer::parse(r#"{"summary": {"open": 0, "worst": null}, "errors": []}"#).unwrap();
@@ -651,7 +650,7 @@ fn icon_bar_and_status_bar_show_the_open_count() {
         "none open: no count"
     );
     assert!(
-        harness.query_all_by_label("Errors").count() >= 2,
+        harness.query_all_by_label("Errors").count() >= 1,
         "just the name"
     );
 }

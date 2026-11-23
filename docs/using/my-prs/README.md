@@ -93,10 +93,10 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 
 ## A card
 
-- Each PR is a row, as on the other tabs: a muted **›** and its title, then the repo, number and size under it; a
-  mark and the state's words, what it waits for under them; at the right, when it last moved. No coloured edge, no
-  box. The **›** points right on a closed row and down on an opened one. A closed row lights up a little under the
-  mouse, and its **›** takes the text's colour.
+- Each PR is a row, as on the other tabs: its number first as a link to GitHub, in one column down the list, then its
+  title and the repo and size; a mark and the state's words at the right, and when it last moved. No chevron, no
+  coloured edge, no box. A click on the row picks it and the Detail pane shows the PR in full; the picked row stays
+  tinted. A row lights up a little under the mouse. A title that is cut shows in full as a hover, and nothing else does.
 - In a window wider than 1,240 px the page grows, up to 1,600 px, on every tab. Text that wraps (the review's summary,
   a criterion's words, a finding's details, the chat) stops at about 85 characters; one-line rows use the full width.
 - The mark and the words carry the state's colour: amber **2 findings** (*"2 findings · 1 critical"*
@@ -131,8 +131,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 - A card whose findings or comments a session fixes stays amber, but it is not counted in *N need you* and does not
   open by itself. With Auto-fix off, it needs you.
 - The ones that need you come first, open; the rest are one line each. Within each state, the PR that last moved
-  is on top. A click on the row opens or folds it, and its **›** turns (with the keys: Tab to the row, then
-  Enter); it stays so until you press it again.
+  is on top. A click on the row shows it in the Detail pane.
 - Under the row's state words, *"ready"* (*"ready · waits for an approval"* while it has none) or the first thing
   missing with who acts: *"2 findings · API-12"*, *"test failed · API-12"*, *"Conflicts with main · you"*, *"Behind main · you claimed API-12"* (a ticket you claimed). A thing a
   session is on names that session, never you.

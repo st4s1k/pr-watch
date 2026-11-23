@@ -336,7 +336,8 @@ impl Bars<'_> {
         }
     }
 
-    /// The icon bar: each button shows its pane, or brings it to the front when it is open
+    /// The icon bar: the main features from the top, Repos apart at the bottom edge; each button shows its pane, or brings it
+    /// to the front when it is open
     pub fn icons(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let frame = Frame::new()
@@ -348,57 +349,45 @@ impl Bars<'_> {
             .resizable(false)
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 4.0;
-                let open = self.app.state.errors.open();
-                let worst = self.app.state.errors.worst();
-                for view in IconButton::shown(self.app.state.jira_signed_in)
-                    .iter()
-                    .copied()
-                {
-                    let picked = self.app.on_screen(view.pane());
-                    let name = if view == IconButton::Errors && open > 0 {
-                        format!("Errors: {open} open")
-                    } else {
-                        view.title().to_string()
-                    };
-                    let (rect, response) =
-                        ui.allocate_exact_size(egui::vec2(30.0, 30.0), Sense::click());
-                    response.widget_info(|| {
-                        egui::WidgetInfo::selected(egui::Role::Button, true, picked, name.as_str())
-                    });
-                    if picked || response.hovered() {
-                        ui.painter().rect_filled(
-                            rect,
-                            theme::corner(),
-                            if picked { t.raised } else { t.hover },
-                        );
-                    }
-                    view.icon().paint(
-                        ui,
-                        Rect::from_center_size(rect.center(), Vec2::splat(theme::ICON + 2.0)),
-                        if picked { t.text } else { t.muted },
-                    );
-                    let (count, tone) = match view {
-                        IconButton::Repos => ("2".to_string(), Tone::Amber),
-                        IconButton::Errors if open > 0 => {
-                            (open.to_string(), worst.map_or(Tone::Amber, Severity::tone))
-                        }
-                        IconButton::Errors
-                        | IconButton::MyPrs
-                        | IconButton::MyTickets
-                        | IconButton::Activity => (String::new(), Tone::Plain),
-                    };
-                    if !count.is_empty() {
-                        let badge = Rect::from_min_size(
-                            rect.right_top() + egui::vec2(-9.0, -3.0),
-                            egui::vec2(13.0, 13.0),
-                        );
-                        widgets::badge(ui, badge, &count, tone);
-                    }
-                    if response.on_hover_text(view.title()).clicked() {
-                        self.app.focus_pane(view.pane());
-                    }
+                for view in IconButton::top(self.app.state.jira_signed_in) {
+                    self.icon_button(ui, *view);
                 }
+                ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
+                    for view in IconButton::BOTTOM {
+                        self.icon_button(ui, view);
+                    }
+                });
             });
+    }
+
+    fn icon_button(&mut self, ui: &mut Ui, view: IconButton) {
+        let t = theme::tokens(ui.ctx());
+        let picked = self.app.on_screen(view.pane());
+        let name = view.title();
+        let (rect, response) = ui.allocate_exact_size(egui::vec2(30.0, 30.0), Sense::click());
+        response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, picked, name));
+        if picked || response.hovered() {
+            ui.painter().rect_filled(
+                rect,
+                theme::corner(),
+                if picked { t.raised } else { t.hover },
+            );
+        }
+        view.icon().paint(
+            ui,
+            Rect::from_center_size(rect.center(), Vec2::splat(theme::ICON + 2.0)),
+            if picked { t.text } else { t.muted },
+        );
+        if view == IconButton::Repos {
+            let badge = Rect::from_min_size(
+                rect.right_top() + egui::vec2(-9.0, -3.0),
+                egui::vec2(13.0, 13.0),
+            );
+            widgets::badge(ui, badge, "2", Tone::Amber);
+        }
+        if response.on_hover_text(name).clicked() {
+            self.app.focus_pane(view.pane());
+        }
     }
 
     pub fn status(&mut self, ui: &mut Ui) {

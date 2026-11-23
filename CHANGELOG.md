@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The new window has fourteen themes
+
+- **Added** ⚙ Settings → **Appearance** picks **Mode** (Dark, Light or System, which follows your system) and a theme for each side, and the window recolours at once. Dark: Spring Night, Darcula, Gruvbox Dark, GitHub Dark, Catppuccin Frappé, Macchiato and Mocha, Ocean Breeze Dark. Light: Spring, Light, Gruvbox Light, GitHub Light, Catppuccin Latte, Ocean Breeze Light.
+- **Added** `GET /api/ui` gives the kept look, and `POST /api/ui` keeps `mode`, `darkTheme` and `lightTheme` in `ui.json` beside `motion`. A pick is a look, not a setting: it is kept at once, with no Save and no Undo, and a pick `prw` refuses goes back with its reason.
+
 ### The new window shows a waiting update beside its buttons
 
 - **Added** `GET /api/update/line` says what the window shows of a found release: with auto-update on, a green download icon and *"v1.261.17 available"* with the reason it waits in grey (*"· this copy has local changes"*), with auto-update off the Update button. A release that installs by itself shows nothing. The reasons are the update's own: a try that waits, local changes, a diverged copy and a try that failed.

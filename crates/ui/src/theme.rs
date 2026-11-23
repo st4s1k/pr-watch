@@ -182,6 +182,101 @@ impl Palette {
     }
 }
 
+/// The colours a theme is made from.
+#[derive(Clone, Copy)]
+pub struct Roles {
+    pub chrome: Color32, // the top bar and the status bar
+    pub side: Color32,   // the icon bar and the sidebar
+    pub bg: Color32,     // the list
+    pub panel: Color32,  // a menu, a popup
+    pub raised: Color32, // a button
+    pub line: Color32,   // the line between two surfaces and two rows
+    pub selected: Color32,
+    pub text: Color32,
+    pub muted: Color32,
+    pub faint: Color32,
+    pub blue: Color32,
+    pub amber: Color32,
+    pub green: Color32,
+    pub red: Color32,
+    pub violet: Color32,
+    pub teal: Color32,
+    pub orange: Color32,
+}
+
+pub const fn hex(v: u32) -> Color32 {
+    Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8)
+}
+
+/// `a` with `pct` percent of `b` mixed in
+const fn mix(a: Color32, b: Color32, pct: u32) -> Color32 {
+    Color32::from_rgb(
+        part(a.r(), b.r(), pct),
+        part(a.g(), b.g(), pct),
+        part(a.b(), b.b(), pct),
+    )
+}
+
+const fn part(x: u8, y: u8, pct: u32) -> u8 {
+    ((x as u32 * (100 - pct) + y as u32 * pct + 50) / 100) as u8
+}
+
+/// The ink on a filled green: dark on a light green, white on a dark one.
+const fn on(fill: Color32) -> Color32 {
+    let light = fill.r() as u32 * 299 + fill.g() as u32 * 587 + fill.b() as u32 * 114 > 140_000;
+    if light {
+        hex(0x10_14_10)
+    } else {
+        hex(0xff_ff_ff)
+    }
+}
+
+impl Palette {
+    /// The palette of `r`: its grounds and colours as they are, the washes and fills mixed from them.
+    pub const fn from_roles(r: Roles) -> Palette {
+        let fill = mix(r.raised, r.text, 10);
+        let press = mix(r.raised, r.text, 16);
+        Palette {
+            chrome: r.chrome,
+            side: r.side,
+            bg: r.bg,
+            head: mix(r.bg, r.text, 5),
+            stripe: mix(r.bg, r.text, 3),
+            panel: r.panel,
+            raised: r.raised,
+            edge: r.line,
+            hair: r.line,
+            raised_edge: mix(r.line, r.text, 15),
+            window_edge: r.line,
+            selected: r.selected,
+            hover: mix(r.bg, r.text, 6),
+            text: r.text,
+            muted: r.muted,
+            faint: r.faint,
+            dim: mix(r.bg, r.text, 35),
+            blue: r.blue,
+            amber: r.amber,
+            green: r.green,
+            red: r.red,
+            violet: r.violet,
+            builds: r.blue,
+            prwatch: r.teal,
+            sessions: r.orange,
+            on_green: on(r.green),
+            green_wash: mix(r.bg, r.green, 20),
+            green_edge: mix(r.bg, r.green, 42),
+            blue_wash: mix(r.bg, r.blue, 20),
+            blue_edge: mix(r.bg, r.blue, 42),
+            red_wash: mix(r.bg, r.red, 20),
+            red_edge: mix(r.bg, r.red, 42),
+            hovered_fill: fill,
+            active_fill: press,
+            active_weak: press,
+            knob: hex(0xff_ff_ff),
+        }
+    }
+}
+
 /// A colour of a terminal screen as `prw` gives it: the screen's own text or ground, one of the terminal's 16, or a value
 /// of its own. The palette says what each looks like (`Palette::term_ink`, `Palette::term_fill`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -288,6 +383,8 @@ pub const INDEX_MAX: f32 = 280.0;
 pub const INDEX_MAX_SHARE: f32 = 0.4;
 pub const KEY_LABEL_WIDTH: f32 = 140.0; // Settings › Keys: the column of an action's name
 pub const KEY_FACE_WIDTH: f32 = 120.0; // and the face of its key
+pub const SWATCH: egui::Vec2 = egui::vec2(88.0, 22.0); // Settings › Appearance: a theme's ground with its colours on it
+pub const SWATCH_DOT: f32 = 4.0; // one of those colours
 pub const LOG_FILTER_WIDTH: f32 = 280.0; // the Logs pane's filter field, wide enough for its hint
 pub const KIT_MARGIN: i8 = 12;
 pub const KIT_CARD_PAD: i8 = 10;
@@ -416,12 +513,21 @@ pub fn tokens(ctx: &Context) -> &'static Palette {
         .unwrap_or(&SPRING_NIGHT)
 }
 
-/// The style of a palette: dark, flat, dense. Set once at start; the fonts are the window's own.
+/// Whether a palette is a dark one: its ground is nearer black than white.
+pub fn is_dark(palette: &Palette) -> bool {
+    let g = palette.bg;
+    g.r() as u32 * 299 + g.g() as u32 * 587 + g.b() as u32 * 114 < 128_000
+}
+
+/// The style of a palette: flat, dense, dark or light as the palette is. Set at start and again when another theme is
+/// picked; the fonts are the window's own.
 pub fn install(ctx: &Context, palette: &'static Palette) {
     let p = palette;
+    let dark = is_dark(p);
+    let theme = if dark { Theme::Dark } else { Theme::Light };
     ctx.data_mut(|d| d.insert_temp(palette_id(), palette));
-    ctx.set_theme(Theme::Dark);
-    ctx.style_mut_of(Theme::Dark, |s| {
+    ctx.set_theme(theme);
+    ctx.style_mut_of(theme, |s| {
         s.text_styles = [
             (TextStyle::Small, regular(BODY)),
             (TextStyle::Body, regular(BODY)),
@@ -440,7 +546,11 @@ pub fn install(ctx: &Context, palette: &'static Palette) {
         s.spacing.scroll.kinetic.rubber_band = false;
 
         let v = &mut s.visuals;
-        *v = egui::Visuals::dark();
+        *v = if dark {
+            egui::Visuals::dark()
+        } else {
+            egui::Visuals::light()
+        };
         v.panel_fill = p.bg;
         v.window_fill = p.panel;
         v.extreme_bg_color = p.chrome; // egui_tiles paints its tab bar with this

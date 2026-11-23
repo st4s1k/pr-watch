@@ -11,6 +11,7 @@ use prw_sessions::page::Page;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
+use prw_window::appearance::Appearance;
 use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal};
 use prw_window::expand::Comments;
 use prw_window::fields::Fields;
@@ -286,6 +287,16 @@ impl Prw for Served {
     /// limits and the chart, or why not.
     fn usage(&self) -> Receiver<Result<UsageAnswer, String>> {
         self.read("/api/usage".into(), "Usage", UsageAnswer::parse)
+    }
+
+    /// Reads `GET /api/ui` from the running `prw serve` on its own thread: the mode and the theme of each side.
+    fn look(&self) -> Receiver<Result<Appearance, String>> {
+        self.read("/api/ui".into(), "look", Appearance::parse)
+    }
+
+    /// Posts `POST /api/ui`: keeps the mode and the theme of each side, with the rest of the look.
+    fn keep_look(&self, look: Appearance) -> Receiver<Result<String, String>> {
+        self.post("/api/ui", look.body())
     }
 
     /// Reads `GET /api/update/line` from the running `prw serve` on its own thread: the line, the Update button or nothing, or why not.

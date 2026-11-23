@@ -1,0 +1,447 @@
+// The window's themes: the look `prw` keeps recolours the whole window, System follows the look of the system it is given,
+// Settings › Appearance keeps a pick at once and gives it back when `prw` refuses it. Drawn headless by egui_kittest; nothing
+// opens a window. With `PRW_PICTURES=<folder>` it writes `themes-all.png` (the window in every theme) and `theme-picker.png`
+// (Settings › Appearance with the Dark theme list open).
+use eframe::egui::{self, Role, Theme};
+use egui_kittest::{kittest::Queryable, Harness};
+use image::{imageops, RgbaImage};
+use prw_ui::theme::{self, Palette};
+use prw_ui::themes::{self, Mode, Scheme};
+use prw_window::accounts::{Access, Accounts};
+use prw_window::addrepo::SeenRepo;
+use prw_window::app::App;
+use prw_window::appearance::Appearance;
+use prw_window::myprs::MyPrs;
+use prw_window::pane::Pane;
+use prw_window::prw::{CardAction, Prw};
+use prw_window::settings::Section;
+use prw_window::window::Window;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex};
+
+const WORLD: &str = include_str!("worlds/my-prs.json");
+
+fn answered<T>(answer: T) -> Receiver<T> {
+    let (send, receive) = mpsc::channel();
+    let _ = send.send(answer);
+    receive
+}
+
+/// A `prw` that keeps a look: it answers the read with `read` (never, with None), notes each keep, and answers each with
+/// `reply`.
+struct Looking {
+    read: Option<Appearance>,
+    reply: Result<String, String>,
+    keeps: Arc<Mutex<Vec<Appearance>>>,
+}
+
+impl Prw for Looking {
+    fn look(&self) -> Receiver<Result<Appearance, String>> {
+        match &self.read {
+            Some(look) => answered(Ok(look.clone())),
+            None => mpsc::channel().1,
+        }
+    }
+
+    fn keep_look(&self, look: Appearance) -> Receiver<Result<String, String>> {
+        self.keeps.lock().unwrap().push(look);
+        answered(self.reply.clone())
+    }
+
+    fn check_now(&self) -> Receiver<String> {
+        mpsc::channel().1
+    }
+
+    fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
+        answered(MyPrs::parse(WORLD).map_err(|err| err.to_string()))
+    }
+
+    fn reviews(&self) -> Receiver<Result<prw_window::reviews::Reviews, String>> {
+        mpsc::channel().1
+    }
+
+    fn card_action(&self, _action: CardAction) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>> {
+        mpsc::channel().1
+    }
+
+    fn add_repo(&self, _repo: String) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn accounts(&self) -> Receiver<Result<Accounts, String>> {
+        mpsc::channel().1
+    }
+
+    fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn sign_in(&self) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn check_access(&self) -> Receiver<Result<Access, String>> {
+        mpsc::channel().1
+    }
+
+    fn test_jira(
+        &self,
+        _site: String,
+        _email: String,
+        _token: String,
+    ) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn keys(&self) -> Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
+        mpsc::channel().1
+    }
+
+    fn keep_keys(
+        &self,
+        _keys: std::collections::BTreeMap<String, String>,
+    ) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn welcome(&self) -> Receiver<Result<prw_window::welcome::Welcome, String>> {
+        mpsc::channel().1
+    }
+
+    fn tickets(
+        &self,
+        _read: prw_window::tickets::TicketsRead,
+    ) -> Receiver<Result<prw_window::tickets::Tickets, String>> {
+        mpsc::channel().1
+    }
+
+    fn errors(&self) -> Receiver<Result<prw_window::errors::ErrorsAnswer, String>> {
+        mpsc::channel().1
+    }
+
+    fn acknowledge_errors(
+        &self,
+        _which: prw_window::errors::Acknowledge,
+    ) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+
+    fn health(&self, _fresh: bool) -> Receiver<Result<prw_window::health::Health, String>> {
+        mpsc::channel().1
+    }
+
+    fn activity(
+        &self,
+        _ask: prw_window::activity::ActivityAsk,
+    ) -> Receiver<Result<prw_window::activity::ActivityAnswer, String>> {
+        mpsc::channel().1
+    }
+
+    fn logs(
+        &self,
+        _ask: prw_window::logs::LogsAsk,
+    ) -> Receiver<Result<prw_window::logs::LogsAnswer, String>> {
+        mpsc::channel().1
+    }
+
+    fn sessions(
+        &self,
+        _page: usize,
+    ) -> Receiver<Result<prw_window::sessions::SessionsAnswer, String>> {
+        mpsc::channel().1
+    }
+
+    fn session_screen(
+        &self,
+        _id: String,
+    ) -> Receiver<Result<prw_window::sessions::Screen, String>> {
+        mpsc::channel().1
+    }
+
+    fn reveal(&self, _reveal: prw_window::errors::Reveal) -> Receiver<Result<String, String>> {
+        mpsc::channel().1
+    }
+}
+
+fn look(mode: Mode, dark: &str, light: &str) -> Appearance {
+    Appearance {
+        mode,
+        dark: dark.into(),
+        light: light.into(),
+    }
+}
+
+fn layout(name: &str) -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("appearance");
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join(name);
+    let _ = std::fs::remove_file(&file);
+    file
+}
+
+struct Opened {
+    harness: Harness<'static, App>,
+    keeps: Arc<Mutex<Vec<Appearance>>>,
+}
+
+impl Opened {
+    fn palette(&self) -> Palette {
+        *theme::tokens(&self.harness.ctx)
+    }
+
+    fn keeps(&self) -> Vec<Appearance> {
+        self.keeps.lock().unwrap().clone()
+    }
+
+    /// Opens the list `name` and picks `words` in it.
+    fn pick(&mut self, name: &str, words: &str) {
+        self.harness
+            .get_by_role_and_label(Role::ComboBox, name)
+            .click();
+        self.harness.run_steps(3);
+        self.harness.get_by_label(words).click();
+        self.harness.run_steps(4);
+    }
+}
+
+/// The window over a `prw` that holds `read` and answers a keep with `reply`; with `settings` it is on Settings ›
+/// Appearance.
+fn open(
+    name: &str,
+    read: Option<Appearance>,
+    reply: Result<String, String>,
+    settings: bool,
+) -> Opened {
+    let keeps = Arc::new(Mutex::new(Vec::new()));
+    let prw = Looking {
+        read,
+        reply,
+        keeps: keeps.clone(),
+    };
+    let layout = layout(name);
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1600.0, 900.0))
+        .with_context_setup(Window::setup)
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(layout, Box::new(prw));
+            if settings {
+                app.focus_pane(Pane::Settings);
+                app.state.settings.section = Section::Appearance;
+            }
+            app
+        });
+    harness.run_steps(4);
+    Opened { harness, keeps }
+}
+
+fn ok() -> Result<String, String> {
+    Ok("Kept.".into())
+}
+
+#[test]
+fn the_look_prw_keeps_recolours_the_window() {
+    let window = open(
+        "recolours.json",
+        Some(look(Mode::Dark, "darcula", "latte")),
+        ok(),
+        false,
+    );
+    assert_eq!(window.palette(), themes::DARCULA);
+}
+
+#[test]
+fn the_window_keeps_its_first_theme_until_the_look_has_come() {
+    let window = open("waits.json", None, ok(), false);
+    assert_eq!(window.palette(), theme::SPRING_NIGHT);
+}
+
+#[test]
+fn system_follows_the_look_of_the_system_it_is_given() {
+    let mut window = open(
+        "system.json",
+        Some(look(Mode::System, "mocha", "latte")),
+        ok(),
+        false,
+    );
+    window.harness.input_mut().system_theme = Some(Theme::Light);
+    window.harness.run_steps(3);
+    assert_eq!(window.palette(), themes::LATTE, "a light system");
+    window.harness.input_mut().system_theme = Some(Theme::Dark);
+    window.harness.run_steps(3);
+    assert_eq!(window.palette(), themes::MOCHA, "a dark system");
+}
+
+#[test]
+fn a_light_theme_makes_a_light_window() {
+    let window = open(
+        "light.json",
+        Some(look(Mode::Light, "mocha", "gruvboxlight")),
+        ok(),
+        false,
+    );
+    assert_eq!(window.palette(), themes::GRUVBOX_LIGHT);
+    assert!(!window.harness.ctx.global_style().visuals.dark_mode);
+}
+
+#[test]
+fn a_dark_pick_in_settings_recolours_the_window_and_is_kept_at_once() {
+    let mut window = open(
+        "pick-dark.json",
+        Some(look(Mode::Dark, "springnight", "spring")),
+        ok(),
+        true,
+    );
+    window.pick("Dark theme", "Gruvbox Dark");
+    assert_eq!(window.palette(), themes::GRUVBOX_DARK);
+    assert_eq!(
+        window.keeps(),
+        vec![look(Mode::Dark, "gruvboxdark", "spring")],
+        "one keep, with the rest of the look as it was"
+    );
+    for words in ["Save", "Undo"] {
+        assert!(
+            window.harness.query_by_label(words).is_none(),
+            "a look has no {words}"
+        );
+    }
+}
+
+#[test]
+fn the_mode_pick_is_kept_and_shows_the_other_side() {
+    let mut window = open(
+        "pick-mode.json",
+        Some(look(Mode::Dark, "springnight", "latte")),
+        ok(),
+        true,
+    );
+    window.pick("Mode", "Light");
+    assert_eq!(window.palette(), themes::LATTE);
+    assert_eq!(
+        window.keeps(),
+        vec![look(Mode::Light, "springnight", "latte")]
+    );
+}
+
+#[test]
+fn a_pick_prw_refuses_goes_back_and_says_why() {
+    let mut window = open(
+        "refused.json",
+        Some(look(Mode::Dark, "springnight", "spring")),
+        Err("not kept: darkTheme".into()),
+        true,
+    );
+    window.pick("Dark theme", "Darcula");
+    assert_eq!(window.palette(), theme::SPRING_NIGHT, "the look before");
+    window.harness.get_by_label_contains("not kept: darkTheme");
+}
+
+#[test]
+fn each_list_holds_its_own_sides_themes_only() {
+    let mut window = open(
+        "lists.json",
+        Some(look(Mode::Dark, "springnight", "spring")),
+        ok(),
+        true,
+    );
+    window
+        .harness
+        .get_by_role_and_label(Role::ComboBox, "Light theme")
+        .click();
+    window.harness.run_steps(3);
+    assert!(window.harness.query_by_label("Catppuccin Latte").is_some());
+    assert!(window.harness.query_by_label("Darcula").is_none());
+}
+
+/// The window on `scheme`, its tab bar and My PRs drawn, as a picture.
+fn frame_in(scheme: &Scheme) -> RgbaImage {
+    let mode = if scheme.dark { Mode::Dark } else { Mode::Light };
+    let name = format!("frame-{}.json", scheme.id);
+    let mut window = open(&name, Some(look(mode, scheme.id, scheme.id)), ok(), false);
+    window.harness.render().expect("draw the window")
+}
+
+#[test]
+fn themes_all_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let (cols, wide, high) = (3u32, 800u32, 450u32);
+    let rows = (Scheme::ALL.len() as u32).div_ceil(cols);
+    let mut sheet = RgbaImage::new(cols * wide, rows * high);
+    for (i, scheme) in Scheme::ALL.iter().enumerate() {
+        let picture = frame_in(scheme);
+        let small = imageops::resize(&picture, wide, high, imageops::FilterType::Lanczos3);
+        let (x, y) = (i as u32 % cols * wide, i as u32 / cols * high);
+        imageops::overlay(&mut sheet, &small, x as i64, y as i64);
+    }
+    std::fs::create_dir_all(&folder).unwrap();
+    sheet
+        .save(Path::new(&folder).join("themes-all.png"))
+        .unwrap();
+}
+
+#[test]
+fn theme_picker_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let mut window = open(
+        "picker.json",
+        Some(look(Mode::Dark, "darcula", "latte")),
+        ok(),
+        true,
+    );
+    window
+        .harness
+        .get_by_role_and_label(Role::ComboBox, "Dark theme")
+        .click();
+    window.harness.run_steps(3);
+    let image = window.harness.render().expect("draw the window");
+    std::fs::create_dir_all(&folder).unwrap();
+    image
+        .save(Path::new(&folder).join("theme-picker.png"))
+        .unwrap();
+}
+
+#[test]
+fn an_answer_of_the_look_reads_with_its_missing_and_unknown_words_as_the_default() {
+    let kept = Appearance::parse(
+        r#"{"ui": {"mode": "light", "darkTheme": "darcula", "lightTheme": "gruvboxlight", "motion": "reduce"}}"#,
+    )
+    .unwrap();
+    assert_eq!(kept, look(Mode::Light, "darcula", "gruvboxlight"));
+
+    let nothing = Appearance::parse(r#"{"ui": {}}"#).unwrap();
+    assert_eq!(nothing, Appearance::default());
+    assert_eq!(nothing, look(Mode::System, "springnight", "spring"));
+
+    let odd = Appearance::parse(
+        r#"{"ui": {"mode": "auto", "darkTheme": "latte", "lightTheme": "cosmic"}}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        odd,
+        Appearance::default(),
+        "a mode, a theme of the other side or a theme this window lacks is the default's"
+    );
+    assert!(Appearance::parse("<html>").is_err());
+}
+
+#[test]
+fn a_look_is_kept_as_the_three_words_prw_checks() {
+    let body = look(Mode::System, "mocha", "latte").body();
+    assert_eq!(
+        body,
+        serde_json::json!({"mode": "system", "darkTheme": "mocha", "lightTheme": "latte"})
+    );
+}

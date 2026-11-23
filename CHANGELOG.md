@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket folder that cannot move says what to do next
+
+- **Fixed** A build session whose folder cannot move onto its base now hears what to do: "Make your change fit and end
+  your turn: PR Watch tries again at each check. Stage only after it says your folder moved." The line no longer
+  carries git's "Recorded preimage" notes.
+- **Fixed** A folder with a new file marked intent-to-add (`git add -N`) now moves onto its base like any other. The
+  file stays in the folder and is marked again after the move, also when the change does not fit.
+
 ### PR reviews open a card in the new window
 
 - **Added** In the new window (`prw window`), a click on a row of **PR reviews** opens its card under it. A second click folds it.

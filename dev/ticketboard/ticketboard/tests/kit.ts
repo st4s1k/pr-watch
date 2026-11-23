@@ -30,19 +30,19 @@ export const told = () => new Map<string, unknown>([['comments:s-own', ['jira:AB
 export const picked = () => new Map<string, unknown>([...told(), ['pick:s-own', 'ABC-100']])
 
 type Options = {
-  fake?: FakeFacts; state?: string; messages?: object[]
+  fake?: FakeFacts; messages?: object[]
   placed?: boolean; store?: Map<string, unknown>; sendFails?: string
 }
 export type Calls = {
   sends: { to: unknown; text: string }[]; commands: string[]; prompts: string[]; blits: string[]; runs: string[][]
-  registered: string[]; tools: string[]; status: (string | undefined)[]; toasts: string[]; opened: string[]
+  registered: string[]; tools: string[]; status: (string | undefined)[]; toasts: string[]; opened: string[]; logs: string[]
 }
 
 export function stubs(on: On, opts: Options = {}) {
-  const calls: Calls = { sends: [], commands: [], prompts: [], blits: [], runs: [], registered: [], tools: [], status: [], toasts: [], opened: [] }
+  const calls: Calls = { sends: [], commands: [], prompts: [], blits: [], runs: [], registered: [], tools: [], status: [], toasts: [], opened: [], logs: [] }
   const clock = mock.clock(on)
-  const world: World = { fake: opts.fake || FIXTURE, state: opts.state, written: new Map() }
-  answerFrom(on, world, calls.runs, () => clock.now())
+  const world: World = { fake: opts.fake || FIXTURE, written: new Map(), synced: [] }
+  const program = answerFrom(on, world, calls.runs, () => clock.now())
   on('session.start', ($, e) => ({ cwd: e.cwd }) as never)
   on('session.messages', () => ({ value: opts.messages || [] }) as never)
   on('command.register', ($, e) => {
@@ -61,7 +61,10 @@ export function stubs(on: On, opts: Options = {}) {
     calls.toasts.push(e.text)
     return { value: undefined } as never
   })
-  on('ui.log', () => ({ value: undefined }) as never)
+  on('ui.log', ($, e) => {
+    calls.logs.push(e.text)
+    return { value: undefined } as never
+  })
   on('config.list', () => ({ value: [{ key: 'theme', value: 'dark' }] }) as never)
   on('prompt.submit', ($, e) => {
     calls.prompts.push(e.text)
@@ -90,7 +93,7 @@ export function stubs(on: On, opts: Options = {}) {
     calls.opened.push(e.id)
     return { value: opts.placed === false ? { isPlaced: false, reason: '100 columns, 144 needed unasked' } : { isPlaced: true } } as never
   })
-  return { calls, clock, world }
+  return { calls, clock, world, program }
 }
 
 // A turn of the model, as the engine raises it: its start, its end (a subagent's with its id) and the end of a step of tools
@@ -133,6 +136,8 @@ export const clickHead = (ui: Ui, key: string) => ui.pointer({ type: 'down', x: 
 export const has = async (ui: Pick<Ui, 'find'>, text: string | RegExp) => expect(await ui.find({ type: 'Text', text })).toBeDefined()
 export const hasNot = async (ui: Pick<Ui, 'find'>, text: string | RegExp) => expect(await ui.find({ type: 'Text', text })).toBeUndefined()
 export const opens = (calls: Calls) => calls.runs.filter((r) => r[0] === '/usr/bin/open').map((r) => r[1])
+// An answer the test holds back until it lets go (world.hold)
+export const held = () => { let go!: () => void; const until = new Promise<void>((r) => { go = r }); return { until, go } }
 // Until `done` says so: the clock moved on a little at a time, so a read a timer started can finish (it awaits many
 // engine calls); at most `ms`
 export async function settle(clock: { advance: (ms: number) => Promise<void> }, done: () => boolean, ms = 2000) {

@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path'
 import { build, jiraOnly } from '../hooks/reader/build.ts'
 import { makeFacts } from '../hooks/reader/real.ts'
 
-// The reader's Io from Node, as hooks/facts.ts makes it from $
+// The reader's Io from Node, as tests/engine.ts makes it from the fixture
 export const io = {
   run: (argv, cwd, timeoutMs = 30000) => new Promise((resolve, reject) => {
     execFile(argv[0], argv.slice(1), { cwd, timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
@@ -36,7 +36,15 @@ export const io = {
 
 const [cwd, key = ''] = process.argv.slice(2).filter((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--against')
 const facts = makeFacts(io)
-const tickets = (await facts.config('tickets_dir')) || join(process.env.HOME, 'tickets')
+// The tickets folder as the program reads it (crates/ticketboard/src/config.rs): `tickets_dir` of
+// ~/.config/ticketboard/config.json, a leading `~/` below the home folder; a missing or broken file or key: ~/tickets
+const home = process.env.HOME
+let dir = ''
+try {
+  const said = JSON.parse((await io.read(join(home, '.config/ticketboard/config.json'))) || '{}')
+  if (typeof said?.tickets_dir === 'string') dir = said.tickets_dir
+} catch { /* a broken file: the default */ }
+const tickets = !dir ? join(home, 'tickets') : dir.startsWith('~/') ? join(home, dir.slice(2)) : dir
 const now = new Date().toTimeString().slice(0, 5)
 const jira = process.argv.includes('--jira')
 const mine = JSON.parse(JSON.stringify(jira ? await jiraOnly(facts, cwd, key, tickets, {})

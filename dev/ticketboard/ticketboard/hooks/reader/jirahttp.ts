@@ -1,17 +1,17 @@
-// Jira over HTTP, for the reader's Facts (real.ts): the login from the credentials file and the pr-watch config, every
+// Jira over HTTP, for the reader's Facts (real.ts): the login from the credentials file, every
 // answer cached 2 minutes in the temp folder, shared by every session; the issues with their links, and a ticket's
 // changes and comments.
 import { JiraError, type Facts, type JiraEvent, type JiraIssue } from './facts.ts'
 import { adfFirstLine } from './jira.ts'
 import type { Io } from './real.ts'
-import { join } from './words.ts'
+import { join, trimChars } from './words.ts'
 
 const JIRA_CACHE_S = 120
 const NO_CREDENTIALS = 'No Jira credentials. Put JIRA_EMAIL and JIRA_TOKEN in ~/.config/jira/credentials.'
 
 export type Cached = <T>(name: string, maxS: number, ask: () => Promise<T | null>) => Promise<T | null>
 
-export function jiraFacts(io: Io, cached: Cached, config: (key: string) => Promise<string>, home: () => Promise<string>):
+export function jiraFacts(io: Io, cached: Cached, home: () => Promise<string>):
   Pick<Facts, 'jiraSite' | 'jiraIssues' | 'jiraEvents' | 'jiraProbe'> {
   let login: Promise<[string, string]> | null = null
   const jiraLogin = () => (login ||= (async (): Promise<[string, string]> => {
@@ -24,7 +24,7 @@ export function jiraFacts(io: Io, cached: Cached, config: (key: string) => Promi
       const [k, ...v] = line.trim().split('=')
       values[k!] = v.join('=').trim().replace(/^["']|["']$/g, '')
     }
-    const site = ((await config('jira_site')) || values['JIRA_SITE'] || '').replace(/\/+$/, '')
+    const site = trimChars(values['JIRA_SITE'] || '', '/')
     if (!site || !values['JIRA_EMAIL'] || !values['JIRA_TOKEN']) throw new JiraError(NO_CREDENTIALS)
     return [site, 'Basic ' + btoa(values['JIRA_EMAIL'] + ':' + values['JIRA_TOKEN'])]
   })())

@@ -626,3 +626,33 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   gone from PR Watch, a removal on purpose (its usage test in `sessions.rs` went with it). Nothing calls the program
   yet: the hooks keep their `prw config` and `prw jira sync` calls until part 4. Tests: `tests/binary.rs` runs the
   program with no `prw` on `PATH`; the unit tests of `config`, `jiraapi`, `export` and `call`.
+- **0.48.0 The hooks call the program** (part 5 of the item, the maintainer, 2026-11-22: "I wish ticketboard wouldn't rely
+  on prw being installed, I want this to be a separate tool, isolated, independent"). The board reads through
+  `~/.local/bin/ticketboard`, and the pane looks the same. `program.ts` makes one call for each read. The words are
+  `probe`, `board`, `jira` and `jira-probe`, and the ask is one JSON argument. The engine starts the program itself
+  with no shell between, because the program takes its parent as the Claude Code session. Exit 0 gives one JSON line.
+  Any other exit throws the first line of stderr. The hooks make no `prw` call, and `facts.ts` and `jirasync.ts` are
+  gone. A read of the board tells the program `fresh` and `keep_s`. `keep_s` is how long a GitHub answer is kept. It
+  is 30 s, and it grows as the pace slows, or a slow pace would ask GitHub every 30 s. The program takes both in
+  `Real::asked`. The 30 s probe is one `jira-probe` call, which saves the story's exports itself when they are due. The
+  hooks keep the times last saved (`jiraSynced:<story>`) and the last try. The limits are 60 s for `board` and `jira`,
+  and 30 s for `probe`. `jira-probe` has 120 s, since its save is in the call and had 120 s as `prw jira sync`. The
+  tests' engine answers a run of the program with the TypeScript reader on the fixture, and `world.synced` replaces the
+  `prw jira sync` runs. The TypeScript reader stays for those tests until part 6. The tests are `pane.test.ts` ("it asks
+  the program which repo the folder is" and "a read asks the program for the board with the pick and the GitHub
+  cache"), `jira-probe.test.ts`, and `asked_sets_fresh_and_the_gh_keep` in `src/tests/real.rs`. Live after `prw-dev
+  run setup ticketboard`.
+  Three things the review of this part found. (1) The hooks used to ask `prw config tickets_dir`, and the program reads
+  only the board's own `~/.config/ticketboard/config.json`. So `prw-dev run setup ticketboard` moves PR Watch's
+  `tickets_dir` there, once, when the board has none (tests in `devsetup/tests/ticketboard.rs`). (2) A save always
+  reads the card again. A read that ran during the call saw the old exports, so it does not count (the test "a read
+  that runs while the save is made does not stand in for the read after the save"). (3) The engine here answers with the
+  TypeScript reader, so nothing tied the hooks' asks to the program's words. `tests/fixture/asks.js` holds one ask for
+  each word. `program.test.ts` checks that the hooks' asks have its keys. The Rust crate runs the same asks through
+  `tests/binary.rs` and `src/tests/jirasync.rs`. The first check found that `kept` was left out of the Jira probe's ask
+  when nothing was kept, and now it says `null`.
+  Two more things the next review found. (4) `tools/compare.mjs` always read `~/tickets`. It now reads `tickets_dir`
+  from `~/.config/ticketboard/config.json` as the program does, until part 6 deletes it. (5) No test ran the hooks
+  against a program that fails. The engine can now fail a word (`world.fails`, its first line on stderr) or have no
+  program (`world.gone`). Three tests in `program.test.ts` say what the pane shows. A failed board shows its why. A
+  failed Jira card shows its why. A missing program gives one log line and no board.

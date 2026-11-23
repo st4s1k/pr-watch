@@ -1,4 +1,4 @@
-// The Jira card's own read (the reader's jiraOnly), never holding up the board's read, since a cold Jira takes about
+// The Jira card's own read (the program's `jira` word), never holding up the board's read, since a cold Jira takes about
 // 15 s; and its "mark read" button, whose record is kept in $.store for every session. register.tsx asks for a read
 // through wire.refreshJira after a pick, and a fresh one on Refresh.
 //
@@ -13,16 +13,12 @@
 // Jira calls per hour, for one story and one session: 120 probes + a full read of 21 calls for each change (about 6 an
 // hour) = 246; the 2-minute timer made 15 full reads = 315. The timer also reads in full every 4 minutes (a tick that
 // reads does not probe), for what the probe cannot see: a linked ticket's PRs on GitHub, whose news must come as fast as
-// before. A change to the story's own tickets also re-saves their exports (prw jira sync), with zero extra Jira calls.
+// before. A change to the story's own tickets also re-saves their exports (the program's `jira-probe` does it, in the same call), with zero extra Jira calls.
 // That is 105 probes + 15 reads x 21 + 6 changes x 21 = 546 an hour, more than 315; Jira's points quota does not
 // apply to API-token traffic, only its burst limits (0.7 calls a second at most), so the maintainer accepted it
 // (2026-11-05). A card that failed asks again every 2 minutes, as its words say.
 import type { EngineInterface, On } from 'claude-code'
 import type { Jira } from './model.ts'
-import { jiraOnly } from './reader/build.ts'
-import { ownStamps, syncDue } from './jirasync.ts'
-import { stampsDiffer, stampsOf } from './reader/jira.ts'
-import { makeFacts } from './reader/real.ts'
 import { BASE_MS } from './backoff.ts'
 import { board, jira, observe, PANE, pace, shown, wire } from './state.ts'
 import { message } from './text.ts'
@@ -38,9 +34,9 @@ const failed = (text: string): Jira => ({ ok: false, why: 'The board could not r
 let fresh = false                            // Refresh pressed, or the probe saw a change: the next read skips the 2-minute cache
 let probed: Record<string, string> | null = null   // what the probe saw, for the read it asked for (jira.stamps)
 let ticks = 0
-let tried: Record<string, string> | null = null   // the times of the last sync tried, so a failed one waits for the next change
+let tried: Record<string, string> | null = null   // the times of the last save tried, so a failed one waits for the next change
 let triedFor = ''                                  // the story that belongs to
-let syncing = false
+let probing = false                                // the program's probe, which may save the exports, runs now
 
 async function readJira($: EngineInterface) {
   const asked = board.pinned
@@ -51,7 +47,7 @@ async function readJira($: EngineInterface) {
   jira.stamps = probed                           // a read the probe did not ask for compares with its own card next time
   probed = null
   try {
-    const card = await jiraOnly(makeFacts(wire.io!, skip), board.cwd, board.pinned, board.tickets, jira.seen)
+    const card = await wire.call!('jira', board.cwd, { key: board.pinned, seen: jira.seen, fresh: skip })
     if (asked !== board.pinned) return         // a pick came meanwhile: this answer is the last story's
     jira.last = card
   } catch (err) {
@@ -67,7 +63,7 @@ async function readJira($: EngineInterface) {
 async function probe($: EngineInterface, now: number): Promise<boolean | null> {
   const card = jira.last
   const story = card?.tickets.find((t) => t.rel === 'story')
-  if (!board.known || jira.inflight) return null
+  if (!board.known || jira.inflight || probing) return null
   const full = async () => {
     const before = JSON.stringify(jira.last)
     await refreshJira($, true)
@@ -76,31 +72,29 @@ async function probe($: EngineInterface, now: number): Promise<boolean | null> {
   if (now - jira.fullAt >= BACKSTOP_MS) return full()
   const retry = () => (now - jira.fullAt >= RETRY_MS ? full() : null)
   if (!card?.ok || !story) return retry()
-  let seen: Record<string, string>
+  const kept = (await $.store.get(SYNCED_KEY + story.key).catch(() => null) ?? null) as Record<string, string> | null   // null, not none: the ask names all four
+  let said: { ok: boolean; seen: Record<string, string>; own: Record<string, string>; sync: string; changed: boolean } | null
+  probing = true
   try {
-    seen = await makeFacts(wire.io!).jiraProbe(card.tickets.map((t) => t.key), story.key)
+    said = await wire.call!('jira-probe', board.cwd, { card, stamps: jira.stamps, kept, tried })   // the program saves the exports when due
   } catch {
-    return retry()                               // Jira does not answer: the full read shows why, in 2 minutes
+    said = null
+  } finally {
+    probing = false
   }
-  const own = ownStamps(card, seen)
-  const kept = await $.store.get(SYNCED_KEY + story.key).catch(() => null) as Record<string, string> | null
-  if (!syncing && !jira.inflight && card === jira.last && syncDue(kept ?? ownStamps(card, stampsOf(card)), tried, own)) {
-    syncing = true
-    tried = own
-    try {
-      if (await makeFacts(wire.io!).jiraSync(story.key, board.cwd)) await $.store.set(SYNCED_KEY + story.key, own).catch(() => {})
-    } finally {
-      syncing = false
-    }
-    probed = seen
-    await refreshJira($, true)                 // the full read sees the new exports
-    return true
+  if (!said || !said.ok) return retry()          // Jira does not answer: the full read shows why, in 2 minutes
+  const synced = said.sync !== 'none'
+  if (synced) {
+    tried = said.own
+    if (said.sync === 'saved') await $.store.set(SYNCED_KEY + story.key, said.own).catch(() => {})
   }
-  if (jira.inflight || card !== jira.last || !stampsDiffer(jira.stamps ?? stampsOf(card), seen)) return false
+  // A save always reads the card again, whatever ran during the call: a read that began before it saw the old exports
+  if (!synced && (jira.inflight || card !== jira.last || !said.changed)) return false
   // The card's subtasks come from the story's saved export, so a subtask new in Jira is not on the card after the read:
   // the next probe compares with this answer, not with the card, or it would read at every tick
-  probed = seen
-  void refreshJira($, true)
+  probed = said.seen
+  if (synced) await refreshJira($, true)         // a read under way is followed by one more, which sees the new exports
+  else void refreshJira($, true)
   return true
 }
 

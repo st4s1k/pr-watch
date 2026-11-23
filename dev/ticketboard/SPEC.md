@@ -148,9 +148,10 @@ yet", so a saved export is enough for a story to be listed.
   `ABC-200's PR #44 in acme-ledger (…) is merged into main, and its deploy run on main ended green. ABC-100 links
   ABC-200 as "relates to".`
 - A ticket of the picked story that changed in Jira (the story, a subtask, a new subtask) re-saves the story's exports.
-  The 30 s probe sees it, and the board runs one `prw jira sync <story>` in the repo. The times last synced are kept in
-  $.store `jiraSynced:<story>` for every session, so a reload or a second session does not sync again. A failed sync
-  tries again at the next change. A linked ticket's change runs no sync.
+  The 30 s probe sees it, and the program's `jira-probe` saves the exports itself, in the same call, with no
+  `prw jira sync`. The times last saved are kept in $.store `jiraSynced:<story>` for every session, so a reload or a
+  second session does not save again. A failed save tries again at the next change. A linked ticket's change saves
+  nothing.
 - A comment that waits for an answer is told the same way, once, as it is seen (within about 90 s): on an open PR of
   the story a review thread, a conversation comment, a review that asks for changes or has text (a comment review of
   5 words or more, an approval of 9 or more, as PR Watch counts them), and in Jira a comment by someone else on the story

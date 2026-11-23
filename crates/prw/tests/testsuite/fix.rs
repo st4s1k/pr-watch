@@ -1545,6 +1545,33 @@ mod fix_beside_ticket {
         );
     }
 
+    #[test]
+    fn a_fix_session_does_not_start_again_for_comments_it_handed_over() {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        let threads = json!({"nodes": [thread("t-1", "why?"), thread("t-2", "and this?")]});
+        github(&w, &remote, json!({"reviewThreads": threads}));
+        then_check(&w, T0);
+        let on = prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
+        assert_eq!(on.code, 0, "{}", on.err);
+        then_check(&w, T10);
+        let session = w.session(fix_id()).expect("the fix session runs");
+        let why = "the ticket's session has it";
+        for id in ["t-1", "t-2"] {
+            let said = prw(&w, T10, &["your-call", "orders", "167", id, why]);
+            assert_eq!(said.code, 0, "{}", said.err);
+        }
+        let quit = w.s.prw(&["send", session["id"].as_str().unwrap(), "quit"]);
+        assert_eq!(quit.code, 0, "{}", quit.err);
+        assert!(wait(|| w.session(fix_id()).is_none()), "the session ended");
+        then_check(&w, T20);
+        assert!(
+            w.session(fix_id()).is_none(),
+            "a new fix session started for comments handed over: {:?}",
+            w.sessions()
+        );
+    }
+
     fn card(server: &Server) -> Value {
         let said = server.api("GET", "/api/status", &json!({}));
         assert_eq!(said.code, 200, "{}", said.body);

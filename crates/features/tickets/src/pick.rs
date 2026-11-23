@@ -1,5 +1,6 @@
-//! The repo a ticket is built in. The ticket's own words win: a watched repo's name in its title, its components or
-//! its "Deployable:" line. Only when they name none, a parent's merged PRs that changed code do (one repo, not
+//! The repo a ticket is built in. A "Repo / Module:" line of the ticket, else of its story, decides first. Then the
+//! ticket's own words win: a watched repo's name in its title, its components or
+//! its "Deployable:" line. Only when they name none, the story's open PRs and the PRs of its sibling subtasks (merged ones only when they changed code) do (one repo, not
 //! several), then the same words of its story, then the code names its text uses (`by_code`). Two repos named at
 //! one step is no pick. Nothing else is guessed: no pick means the plan session names the repo (`prw repo`).
 //!
@@ -40,18 +41,38 @@ impl<'a> RepoPick<'a> {
             .collect()
     }
 
-    /// The ticket's own text for the pick: title, components and the "Deployable:" line of its description.
-    pub fn own_text(title: &str, components: &[&str], description: &str) -> String {
-        let deployable = description
+    /// What follows `label` on the first line of `description` that starts with it ("" for none).
+    fn after_label(description: &str, labels: &[&str]) -> String {
+        description
             .lines()
             .find_map(|line| {
-                line.trim()
-                    .to_lowercase()
-                    .strip_prefix("deployable:")
-                    .map(str::to_string)
+                let line = line.trim().to_lowercase();
+                labels
+                    .iter()
+                    .find_map(|label| line.strip_prefix(label).map(str::to_string))
             })
-            .unwrap_or_default();
+            .unwrap_or_default()
+    }
+
+    /// The ticket's own text for the pick: title, components and the "Deployable:" line of its description.
+    pub fn own_text(title: &str, components: &[&str], description: &str) -> String {
+        let deployable = Self::after_label(description, &["deployable:"]);
         format!("{title} {} {deployable}", components.join(" "))
+    }
+
+    /// The "Repo / Module:" line of a description: the author saying where the work goes ("" for none).
+    pub fn module_line(description: &str) -> String {
+        Self::after_label(description, &["repo / module:", "repo/module:"])
+    }
+
+    /// The repo a "Repo / Module:" line names: the ticket's line first, else its story's; a line that names no
+    /// watched repo is no clue, and one that names two is no pick.
+    pub fn by_line(&self, own: &str, story: &str) -> Option<&'a str> {
+        let found = [self.named(own), self.named(story)];
+        match found.iter().find(|found| !found.is_empty()) {
+            Some(found) if found.len() == 1 => Some(found[0]),
+            _ => None,
+        }
     }
 
     /// The repo of the ticket, or none. `parent` holds the repos of the parent's merged PRs that changed code, `story`

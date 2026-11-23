@@ -80,6 +80,21 @@ impl Pr {
         found
     }
 
+    /// The repos of `prs`, each once: an open PR counts, a merged one when `changes_code` says it did; a closed one never.
+    pub(crate) fn repos_of<'a>(
+        prs: impl Iterator<Item = &'a Pr>,
+        changes_code: impl Fn(&Pr) -> bool,
+    ) -> Vec<String> {
+        let mut found: Vec<String> = Vec::new();
+        for pr in prs {
+            let counts = pr.open() || (pr.merged && changes_code(pr));
+            if counts && !found.contains(&pr.repo) {
+                found.push(pr.repo.clone());
+            }
+        }
+        found
+    }
+
     pub fn open(&self) -> bool {
         !self.merged && !self.closed
     }
@@ -245,3 +260,7 @@ pub fn open(prs: &[Pr]) -> Option<&Pr> {
 pub fn shown(prs: &[Pr]) -> Option<&Pr> {
     open(prs).or(prs.first())
 }
+
+#[cfg(test)]
+#[path = "tests/prs.rs"]
+mod tests;

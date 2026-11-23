@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A "Repo / Module:" line decides the repo of a ticket
+
+- **Fixed** A ticket starts in the repo its "Repo / Module:" line names. The line counts in the ticket and in its story, and the ticket's own line wins. Before, a stray repo word in the ticket beat the story's line.
+- **Fixed** The story's open PRs and its sibling subtasks' PRs now tell the repo too. A merged one counts only when it changed code.
+
+### A "Repo / Module:" line decides the repo of a ticket
+
+- **Fixed** A ticket starts in the repo its "Repo / Module:" line names. The line counts in the ticket and in its story, and the ticket's own line wins. Before, a stray repo word in the ticket beat the story's line.
+- **Fixed** The story's open PRs and its sibling subtasks' PRs now tell the repo too. A merged one counts only when it changed code.
+
 ### A ticket folder that cannot move says what to do next
 
 - **Fixed** A build session whose folder cannot move onto its base now hears what to do: "Make your change fit and end

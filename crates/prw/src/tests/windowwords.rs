@@ -147,6 +147,36 @@ fn start_a_fix_session_posts_the_pages_thread_tell_start() {
 }
 
 #[test]
+fn reviews_asks_for_the_bands() {
+    let serving = Answering::new(
+        "reviews",
+        "200 OK",
+        r#"{"band":{"bands":[{"name":"author","title":"Author's turn","count":1,"said":"nothing needs you","empty":"","folded":false,"rows":[{"key":"api#212","repo":"api","number":212,"title":"Void a market","url":"https://github.com/acme/api/pull/212","author":"lena","authorName":"Lena Kim","lines":40,"mark":"fix","words":"CI is red","tone":"","at":"2026-11-23T11:00:00Z","old":false,"checks":"red"}]}],"loading":null,"none":null},"cover":null}"#,
+    );
+    let answer = Served(serving.state_dir.clone())
+        .reviews()
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = serving.finish();
+    assert!(request.starts_with("GET /api/reviews"), "{request}");
+    assert_eq!(answer.count(), 1);
+    let row = &answer.band.bands[0].rows[0];
+    assert_eq!((row.key.as_str(), row.number), ("api#212", 212));
+    assert_eq!(row.mark, prw_window::reviews::RowKind::Fix);
+}
+
+#[test]
+fn a_band_press_posts_its_band_and_open() {
+    let (path, body) = Served::request(CardAction::Band {
+        band: "done".into(),
+        open: true,
+    });
+    assert_eq!(path, "/api/reviews/band");
+    assert_eq!(body, json!({"band": "done", "open": true}));
+}
+
+#[test]
 fn stop_ticket_posts_key_and_version() {
     let serving = Answering::new(
         "stop-ticket",

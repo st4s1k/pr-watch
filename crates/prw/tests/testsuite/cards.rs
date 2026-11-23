@@ -5654,6 +5654,118 @@ mod my_prs_band {
         assert_eq!(kept_fold(&s, "orders#999", "ready"), None);
     }
 
+    /// What the page's small memory holds for a PR reviews band's fold (`fold.band.<name>`), none when never pressed.
+    fn kept_band(s: &Sandbox, band: &str) -> Option<String> {
+        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        db.query_row(
+            "SELECT value FROM memory WHERE key = ?1",
+            [format!("fold.band.{band}")],
+            |row| row.get(0),
+        )
+        .ok()
+    }
+
+    /// The names of the bands `GET /api/reviews` gave, and the one that holds PR `number`.
+    fn bands_of(read: &Value, number: u64) -> (Vec<String>, Option<Value>) {
+        let bands = read["band"]["bands"].as_array().unwrap();
+        let names = bands
+            .iter()
+            .map(|band| band["name"].as_str().unwrap().to_string())
+            .collect();
+        let holds = |band: &&Value| {
+            let rows = band["rows"].as_array().unwrap();
+            rows.iter().any(|row| row["number"] == number)
+        };
+        (names, bands.iter().find(holds).cloned())
+    }
+
+    #[test]
+    fn reviews_answers_the_bands() {
+        let s = watching(&[
+            (401, node(401, "me", "Mine", json!({}))),
+            (301, node(301, "lena", "Void a market", json!({}))),
+        ]);
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let reply = server.api("GET", "/api/reviews", &Value::Null);
+        server.stop();
+        assert_eq!(reply.code, 200, "{}", reply.body);
+        let read = reply.json();
+        let (names, held) = bands_of(&read, 301);
+        assert_eq!(names.first().map(String::as_str), Some("me"), "{read}");
+        let band = held.unwrap_or_else(|| panic!("no band holds PR 301: {read}"));
+        let row = band["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["number"] == 301)
+            .unwrap();
+        assert_eq!(row["key"], "orders#301");
+        assert_eq!(row["title"], "Void a market");
+        assert_eq!(row["authorName"], "Name of lena");
+        assert!(
+            row["url"]
+                .as_str()
+                .unwrap()
+                .ends_with("/acme/orders/pull/301"),
+            "{row}"
+        );
+        let mine = band["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["number"] == 401);
+        assert!(!mine, "a PR of yours is on My PRs, not here: {read}");
+        assert!(read["band"]["none"].is_null(), "a repo is watched: {read}");
+        assert!(read["cover"].is_null(), "GitHub answered: {read}");
+    }
+
+    #[test]
+    fn a_band_press_keeps_the_fold() {
+        let s = watching(&[(301, node(301, "lena", "Void a market", json!({})))]);
+        let server = Server::start(&s, &[("PRW_NOW", T0)]);
+        let first = server.api("GET", "/api/reviews", &Value::Null).json();
+        let (_, held) = bands_of(&first, 301);
+        let band = held.expect("a band holds PR 301");
+        let (name, folded) = (
+            band["name"].as_str().unwrap(),
+            band["folded"].as_bool().unwrap(),
+        );
+
+        let press = |name: &str, open: bool| {
+            server.api(
+                "POST",
+                "/api/reviews/band",
+                &json!({"band": name, "open": open}),
+            )
+        };
+        let flipped = press(name, folded);
+        assert_eq!(flipped.code, 200, "{}", flipped.body);
+        assert_eq!(flipped.json()["ok"], true, "{}", flipped.body);
+        assert_eq!(kept_band(&s, name), Some(folded.to_string()));
+        let read = server.api("GET", "/api/reviews", &Value::Null).json();
+        let (_, held) = bands_of(&read, 301);
+        assert_eq!(
+            held.unwrap()["folded"],
+            !folded,
+            "the read shows the kept fold"
+        );
+
+        // a band the table lacks, or a press that does not say what it wants, keeps nothing
+        let unknown = press("mine", true);
+        assert_eq!(unknown.code, 400, "{}", unknown.body);
+        assert_eq!(unknown.json()["message"], "No such band.");
+        for body in [
+            json!({"band": "", "open": true}),
+            json!({"band": name}),
+            json!({"open": true}),
+        ] {
+            let refused = server.api("POST", "/api/reviews/band", &body);
+            assert_eq!(refused.code, 400, "{body}: {}", refused.body);
+        }
+        server.stop();
+        assert_eq!(kept_band(&s, "mine"), None);
+    }
+
     /// What the page's small memory holds for a group's fold (`fold.group.<key>`), none when never pressed.
     fn kept_group(s: &Sandbox, group: &str) -> Option<String> {
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();

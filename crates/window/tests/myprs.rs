@@ -139,6 +139,10 @@ impl FakePrw {
 }
 
 impl Prw for FakePrw {
+    fn reviews(&self) -> std::sync::mpsc::Receiver<Result<prw_window::reviews::Reviews, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn sessions(
         &self,
         _page: usize,
@@ -234,6 +238,7 @@ impl Prw for FakePrw {
                 }
                 CardAction::Start { .. }
                 | CardAction::Session { .. }
+                | CardAction::Band { .. }
                 | CardAction::Ticket { .. } => {}
                 CardAction::Fold { key, part, open } => {
                     let card = world.band.cards.iter_mut().find(|c| c.key == *key);
@@ -466,6 +471,10 @@ impl PendingPrw {
 }
 
 impl Prw for PendingPrw {
+    fn reviews(&self) -> std::sync::mpsc::Receiver<Result<prw_window::reviews::Reviews, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn sessions(
         &self,
         _page: usize,
@@ -1236,6 +1245,10 @@ struct SilentPrw {
 }
 
 impl Prw for SilentPrw {
+    fn reviews(&self) -> std::sync::mpsc::Receiver<Result<prw_window::reviews::Reviews, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn sessions(
         &self,
         _page: usize,
@@ -1515,6 +1528,10 @@ struct FailingActionPrw {
 }
 
 impl Prw for FailingActionPrw {
+    fn reviews(&self) -> std::sync::mpsc::Receiver<Result<prw_window::reviews::Reviews, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn sessions(
         &self,
         _page: usize,

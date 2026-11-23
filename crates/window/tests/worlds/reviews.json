@@ -1,0 +1,277 @@
+{
+  "band": {
+    "bands": [
+      {
+        "name": "me",
+        "title": "Your turn",
+        "count": 2,
+        "said": "",
+        "empty": "Nothing needs you right now",
+        "folded": false,
+        "rows": [
+          {
+            "key": "api#212",
+            "repo": "api",
+            "number": 212,
+            "title": "Void a market once its bets settle",
+            "url": "https://github.com/acme/api/pull/212",
+            "author": "lena",
+            "authorName": "Lena Kim",
+            "lines": 142,
+            "mark": "you",
+            "words": "Lena asked you for a review",
+            "tone": "",
+            "at": "2026-11-23T14:20:00Z",
+            "old": false,
+            "checks": "green"
+          },
+          {
+            "key": "web#80",
+            "repo": "web",
+            "number": 80,
+            "title": "Show the settled bets on the account page",
+            "url": "https://github.com/acme/web/pull/80",
+            "author": "omar",
+            "authorName": "Omar Haddad",
+            "lines": 38,
+            "mark": "you",
+            "words": "Omar pushed the changes you asked for",
+            "tone": "",
+            "at": "2026-11-23T13:40:00Z",
+            "old": false,
+            "checks": ""
+          }
+        ]
+      },
+      {
+        "name": "reviewing",
+        "title": "Reviewing now",
+        "count": 3,
+        "said": "",
+        "empty": "",
+        "folded": false,
+        "rows": [
+          {
+            "key": "api#214",
+            "repo": "api",
+            "number": 214,
+            "title": "Cap the daily limit per player",
+            "url": "https://github.com/acme/api/pull/214",
+            "author": "lena",
+            "authorName": "Lena Kim",
+            "lines": 64,
+            "mark": "run",
+            "words": "Reviewing",
+            "tone": "",
+            "at": "2026-11-23T14:45:00Z",
+            "old": false,
+            "checks": "green"
+          },
+          {
+            "key": "web#81",
+            "repo": "web",
+            "number": 81,
+            "title": "Rework the lock around the review",
+            "url": "https://github.com/acme/web/pull/81",
+            "author": "omar",
+            "authorName": "Omar Haddad",
+            "lines": 210,
+            "mark": "run",
+            "words": "Lock stuck: no update for 12 min",
+            "tone": "stuck",
+            "at": "2026-11-23T14:34:00Z",
+            "old": false,
+            "checks": ""
+          },
+          {
+            "key": "api#215",
+            "repo": "api",
+            "number": 215,
+            "title": "Round the payouts to cents",
+            "url": "https://github.com/acme/api/pull/215",
+            "author": "ines",
+            "authorName": "Inês Duarte",
+            "lines": 12,
+            "mark": "run",
+            "words": "Paused · goes on next",
+            "tone": "paused",
+            "at": "2026-11-23T14:30:00Z",
+            "old": false,
+            "checks": "green"
+          }
+        ]
+      },
+      {
+        "name": "queued",
+        "title": "Queued",
+        "count": 2,
+        "said": "nothing needs you",
+        "empty": "",
+        "folded": false,
+        "rows": [
+          {
+            "key": "api#216",
+            "repo": "api",
+            "number": 216,
+            "title": "Log the rejected bets",
+            "url": "https://github.com/acme/api/pull/216",
+            "author": "lena",
+            "authorName": "Lena Kim",
+            "lines": 22,
+            "mark": "idle",
+            "words": "Review queued · starts next",
+            "tone": "",
+            "at": "2026-11-23T14:10:00Z",
+            "old": false,
+            "checks": "green"
+          },
+          {
+            "key": "web#82",
+            "repo": "web",
+            "number": 82,
+            "title": "Move the odds table into its own component so every page that shows it draws it the same way",
+            "url": "https://github.com/acme/web/pull/82",
+            "author": "omar",
+            "authorName": "Omar Haddad",
+            "lines": 480,
+            "mark": "idle",
+            "words": "Review queued · starts after api #214, one at a time in its own folder",
+            "tone": "",
+            "at": "2026-11-23T13:05:00Z",
+            "old": false,
+            "checks": ""
+          }
+        ]
+      },
+      {
+        "name": "author",
+        "title": "Author's turn",
+        "count": 2,
+        "said": "nothing needs you",
+        "empty": "",
+        "folded": false,
+        "rows": [
+          {
+            "key": "api#209",
+            "repo": "api",
+            "number": 209,
+            "title": "Retry the payout when the bank is slow",
+            "url": "https://github.com/acme/api/pull/209",
+            "author": "ines",
+            "authorName": "Inês Duarte",
+            "lines": 91,
+            "mark": "fix",
+            "words": "Checks failed · Ines fixes them",
+            "tone": "",
+            "at": "2026-11-23T10:15:00Z",
+            "old": true,
+            "checks": "red"
+          },
+          {
+            "key": "web#77",
+            "repo": "web",
+            "number": 77,
+            "title": "Fix the rounding on the odds",
+            "url": "https://github.com/acme/web/pull/77",
+            "author": "omar",
+            "authorName": "Omar Haddad",
+            "lines": 17,
+            "mark": "idle",
+            "words": "Omar answers your comments",
+            "tone": "",
+            "at": "2026-11-23T14:02:00Z",
+            "old": false,
+            "checks": "green"
+          }
+        ]
+      },
+      {
+        "name": "done",
+        "title": "Quiet",
+        "count": 3,
+        "said": "nothing needs you",
+        "empty": "",
+        "folded": true,
+        "rows": [
+          {
+            "key": "api#201",
+            "repo": "api",
+            "number": 201,
+            "title": "Add the bet history endpoint",
+            "url": "https://github.com/acme/api/pull/201",
+            "author": "lena",
+            "authorName": "Lena Kim",
+            "lines": 120,
+            "mark": "idle",
+            "words": "Approved by you",
+            "tone": "",
+            "at": null,
+            "old": false,
+            "checks": "green"
+          },
+          {
+            "key": "web#70",
+            "repo": "web",
+            "number": 70,
+            "title": "Draft: a new header",
+            "url": "https://github.com/acme/web/pull/70",
+            "author": "omar",
+            "authorName": "Omar Haddad",
+            "lines": 300,
+            "mark": "idle",
+            "words": "Draft",
+            "tone": "",
+            "at": null,
+            "old": false,
+            "checks": ""
+          },
+          {
+            "key": "api#199",
+            "repo": "api",
+            "number": 199,
+            "title": "Bump the logging library",
+            "url": "https://github.com/acme/api/pull/199",
+            "author": "ines",
+            "authorName": "Inês Duarte",
+            "lines": 4,
+            "mark": "idle",
+            "words": "Approved by you",
+            "tone": "",
+            "at": null,
+            "old": false,
+            "checks": "green"
+          }
+        ]
+      },
+      {
+        "name": "skipped",
+        "title": "Not reviewed",
+        "count": 1,
+        "said": "a rule in Settings leaves them out",
+        "empty": "",
+        "folded": true,
+        "rows": [
+          {
+            "key": "web#69",
+            "repo": "web",
+            "number": 69,
+            "title": "Regenerate the lock file",
+            "url": "https://github.com/acme/web/pull/69",
+            "author": "dependabot",
+            "authorName": "",
+            "lines": 900,
+            "mark": "idle",
+            "words": "Left out by a rule: too many lines",
+            "tone": "",
+            "at": "2026-11-22T11:00:00Z",
+            "old": true,
+            "checks": ""
+          }
+        ]
+      }
+    ],
+    "loading": null,
+    "none": null
+  },
+  "cover": null
+}

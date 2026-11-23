@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR reviews move to the new window
+
+- **Added** The new window (`prw window`) has a **PR reviews** tab. Open it with **View › Show PR reviews**.
+  It lists the open PRs of others in the dashboard's bands, two lines for each PR.
+- **Added** Each band folds at its heading. `prw` keeps the fold, so it stays as you left it after a restart.
+  **Quiet** and **Not reviewed** start folded.
+- **Added** A running review says when its lock is slow or stuck, or when it is paused, in amber or red.
+  With GitHub out of reach, a red cover with **Retry** sits over the list.
+- **Changed** `GET /api/reviews` gives the bands with their rows, and `POST /api/reviews/band` keeps a band's fold.
+
 ### Open terminal and the session presses move to the new window
 
 - **Added** In the new window (`prw window`), **Open terminal** shows a session's screen in the Sessions pane, for watching only.

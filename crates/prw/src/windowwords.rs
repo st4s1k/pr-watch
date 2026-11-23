@@ -18,6 +18,7 @@ use prw_window::logs::{LogsAnswer, LogsAsk};
 use prw_window::myprs::MyPrs;
 use prw_window::prw::{CardAction, Prw, TicketPress};
 use prw_window::query::Query;
+use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, SessionsAnswer};
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::welcome::Welcome;
@@ -85,6 +86,9 @@ impl Served {
             ),
             CardAction::Group { group, open } => {
                 ("/api/my-prs/group", json!({"group": group, "open": open}))
+            }
+            CardAction::Band { band, open } => {
+                ("/api/reviews/band", json!({"band": band, "open": open}))
             }
             CardAction::Session { id, repo, pr, word } => Self::session_request(id, repo, pr, word),
             CardAction::Ticket {
@@ -243,9 +247,15 @@ impl Prw for Served {
         )
     }
 
+    /// Reads `GET /api/reviews` from the running `prw serve` on its own thread: the open PRs of others in their bands, or
+    /// why not.
+    fn reviews(&self) -> Receiver<Result<Reviews, String>> {
+        self.read("/api/reviews".into(), "PR reviews", Reviews::parse)
+    }
+
     /// Posts a card action to the running `prw serve`: a switch or a press to `POST /api/action`, a fold to
-    /// `POST /api/my-prs/fold`, a group's fold to `POST /api/my-prs/group`, a ticket's press (Stop, Start, Resume, ...) to
-    /// `POST /api/tickets/<act>`.
+    /// `POST /api/my-prs/fold`, a group's fold to `POST /api/my-prs/group`, a band's fold to `POST /api/reviews/band`, a
+    /// ticket's press (Stop, Start, Resume, ...) to `POST /api/tickets/<act>`.
     fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>> {
         let (path, body) = Self::request(action);
         self.post(path, body)

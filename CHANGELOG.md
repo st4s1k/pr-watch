@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A fix the review read while staged is not reviewed again after the push
+
+- **Changed** With Private review on, a fix to a finding of the review on your own PR gets no second review after the push. When the pushed files are the ones the review read, the new head counts as reviewed and the findings it fixed are Done.
+- **Changed** `prw` notes the tree a review read of a staged fix, and the findings it did not name again. It notes nothing when the read was cut at 20000 characters, when a change was not staged, or when the pass stopped.
+- **Changed** A pushed tree that differs from the read gets its review as before. So does a round whose only fix answers a teammate's comment, and a push made outside PR Watch.
+
 ### The UI kit is for the developer edition
 
 - **Changed** The View menu has no UI kit in the app you install. The pane, with its made-up PRs and tickets, is built only into the developer edition (the `dev` feature of the window). A kept layout that names it opens without it.

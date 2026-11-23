@@ -3695,16 +3695,20 @@ mod reviews_private {
         one_line(&prw(&w, T5, &["mine-review-on"]));
         one_line(&prw(&w, T5, &["switch", "orders#167", "auto_push", "on"]));
         check(&w, T5);
-        assert_eq!(state(&w), "in_review", "the push carried the fixes");
-        assert_ne!(remote.branch_head(&w.s), remote.head);
-        assert!(
-            wait(|| w.state_of(review_id()) == "working"),
-            "the new head starts the review by itself: {}",
-            w.state_of(review_id())
+        assert_eq!(
+            state(&w),
+            "waits_for_github",
+            "the push carried the fixes the review already read: the new head counts as reviewed"
         );
+        assert_ne!(remote.branch_head(&w.s), remote.head);
         github(&w, &remote.branch_head(&w.s));
         check(&w, T6);
-        assert_eq!(w.sessions().len(), 1, "one review, not one per check");
+        assert_eq!(w.sessions().len(), 0, "no second review of the same change");
+        let server = serve(&w, T6);
+        let (code, said) = press(&server, "review-mine");
+        assert_eq!((code, &said["ok"]), (200, &json!(true)), "{said}");
+        server.stop();
+        assert_eq!(state(&w), "in_review", "Review now starts a review by hand");
 
         // a "fixes staged" word handed after its push asks the review nothing
         let late = refused(&prw(&w, T6, &["fixes-staged", "orders", "167"]));

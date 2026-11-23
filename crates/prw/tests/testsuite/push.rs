@@ -234,18 +234,20 @@ mod pushes {
         use crate::common::session_id;
         use prw_core::session::Kind;
 
+        use std::path::PathBuf;
         use std::time::Duration;
 
         use common::ghworld::{answer, node, world_for};
-        use common::gitworld::{kept, picture, remote, send, stage, Remote, BRANCH, TITLE};
+        use common::gitworld::{git, kept, picture, remote, send, stage, Remote, BRANCH, TITLE};
         use common::server::Server;
         use common::{wait, World, CONFIG};
-        use serde_json::json;
+        use serde_json::{json, Value};
 
         const FIXING: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
         const T0: &str = "2026-11-02T10:00:00Z";
         const T1: &str = "2026-11-02T10:01:00Z";
+        const T2: &str = "2026-11-02T10:02:00Z";
         const T10: &str = "2026-11-02T10:10:00Z";
         fn fix_id() -> &'static str {
             session_id(Kind::Fix, "ORD-5", "orders", "167")
@@ -326,10 +328,16 @@ mod pushes {
             assert!(!resolved, "prw itself resolves no thread");
         }
 
-        #[test]
-        fn staged_fixes_wait_for_the_private_review_to_read_them() {
+        fn staged_for_the_review(file: &str, text: &str) -> (World, Remote, PathBuf) {
+            staged_before(file, text, |_| {})
+        }
+
+        fn staged_before(
+            file: &str,
+            text: &str,
+            before: impl FnOnce(&World),
+        ) -> (World, Remote, PathBuf) {
             let (w, remote) = staged_world();
-            // the tests' config has Private review off; this one is about the wait for it
             w.s.config(&CONFIG.replace(
                 r#""auto_review": {"#,
                 r#""auto_review": {"mine": {"on": true}, "#,
@@ -354,7 +362,8 @@ mod pushes {
             ];
             assert_eq!(w.s.prw(&item).code, 0);
             assert_eq!(w.s.prw(&["ack", "orders", "167", "f1"]).code, 0);
-            let folder = stage(&w.s, "fix.txt", "the fix\n");
+            before(&w);
+            let folder = stage(&w.s, file, text);
             let said = w.s.prw(&[
                 "settled",
                 "orders",
@@ -380,37 +389,334 @@ mod pushes {
                 "nothing is pushed yet"
             );
             assert_eq!(kept(&w.s, "orders#167")["state"], "in_review");
+            (w, remote, folder)
+        }
 
-            // the check starts the private review; the fixes wait while it reads them
-            at(&w, T0, &["check", "--once"]);
-            // its session starts on its own time: wait for it to read
+        fn as_review(w: &World, words: &[&str]) -> testkit::Run {
+            w.run(&[("PR_WATCH_BACKGROUND", review_id())], "", words)
+        }
+
+        fn review_starts(w: &World, remote: &Remote) -> (String, String) {
+            at(w, T0, &["check", "--once"]);
             assert!(
                 wait(|| w.state_of(review_id()) == "working"),
                 "the review reads the staged fix: {}",
                 w.state_of(review_id())
             );
             assert_eq!(remote.branch_head(&w.s), remote.head, "still waiting");
-            let as_review =
-                |words: &[&str]| w.run(&[("PR_WATCH_BACKGROUND", review_id())], "", words);
-            let start = as_review(&["review", "self-start", "orders", "167"]);
+            let start = as_review(w, &["review", "self-start", "orders", "167"]);
             assert_eq!(start.code, 0, "{}", start.err);
-            assert!(start.out.contains("+the fix"), "{}", start.out);
             let file = start
                 .out
                 .lines()
                 .find_map(|line| line.strip_prefix("findings file: "))
                 .expect("the findings file")
                 .to_string();
+            (start.out, file)
+        }
+
+        fn review_ends(w: &World, remote: &Remote, file: &str, findings: Value) {
             let written =
-                json!({"head": remote.head, "summary": "fine", "findings": [], "fixed": []});
-            std::fs::write(&file, written.to_string()).unwrap();
-            let end = as_review(&["review", "self-end", "orders", "167", "--file", &file]);
+                json!({"head": remote.head, "summary": "fine", "findings": findings, "fixed": []});
+            std::fs::write(file, written.to_string()).unwrap();
+            let end = as_review(w, &["review", "self-end", "orders", "167", "--file", file]);
             assert_eq!(end.code, 0, "{}", end.err);
+        }
+
+        fn review_reads(w: &World, remote: &Remote, findings: Value) -> String {
+            let (told, file) = review_starts(w, remote);
+            review_ends(w, remote, &file, findings);
+            told
+        }
+
+        #[test]
+        fn staged_fixes_wait_for_the_private_review_to_read_them() {
+            let (w, remote, _) = staged_for_the_review("fix.txt", "the fix\n");
+            let told = review_reads(&w, &remote, json!([]));
+            assert!(told.contains("+the fix"), "{told}");
 
             // it read them: the next check pushes, with the lease
             at(&w, T1, &["check", "--once"]);
             assert_eq!(remote.over_main(&w.s), (1, TITLE.to_string()));
             assert_ne!(remote.branch_head(&w.s), remote.head);
+        }
+
+        fn note_of(w: &World, name: &str) -> Option<String> {
+            let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+            db.query_row("SELECT value FROM serve WHERE name = ?1", [name], |row| {
+                row.get(0)
+            })
+            .ok()
+        }
+
+        fn private_head(w: &World) -> Option<String> {
+            note_of(w, "note:privreviewed:orders#167")
+        }
+
+        fn tree_note(w: &World) -> Option<String> {
+            note_of(w, "note:read-tree:orders#167")
+        }
+
+        fn pass_state(w: &World) -> String {
+            let list = w.s.prw(&["state", "list", "pass", "--json"]).json();
+            list["states"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|one| one["key"] == "orders#167")
+                .map_or("none".into(), |one| one["state"].as_str().unwrap().into())
+        }
+
+        fn new_finding() -> Value {
+            json!({"file": "b.txt", "line": 1, "title": "t", "problem": "p", "severity": "minor", "fix": "do it"})
+        }
+
+        fn pushed_at(w: &World, remote: &Remote, now: &str) -> String {
+            at(w, now, &["check", "--once"]);
+            let new = remote.branch_head(&w.s);
+            assert_ne!(new, remote.head, "the fix is pushed");
+            github_at(w, &new, false);
+            new
+        }
+
+        #[test]
+        fn a_fix_read_while_staged_is_not_reviewed_again() {
+            let (w, remote, _) = staged_for_the_review("fix.txt", "the fix\n");
+            review_reads(&w, &remote, json!([]));
+            let new = pushed_at(&w, &remote, T1);
+            assert_eq!(item_state(&w, "f1"), "done");
+            assert_eq!(private_head(&w), Some(new.clone()));
+            assert_eq!(tree_note(&w), None, "the note goes with the push");
+            at(&w, T2, &["check", "--once"]);
+            assert_eq!(pass_state(&w), "ended", "no pass for the new head");
+            assert_eq!(
+                note_of(&w, "note:pass-ended:orders#167"),
+                Some(new),
+                "the card shows the new head as reviewed"
+            );
+        }
+
+        #[test]
+        fn a_file_staged_after_the_read_gets_its_pass() {
+            let (w, remote, folder) = staged_for_the_review("fix.txt", "the fix\n");
+            review_reads(&w, &remote, json!([]));
+            std::fs::write(folder.join("more.txt"), "more\n").unwrap();
+            git(&w.s, &folder, &["add", "more.txt"]);
+            pushed_at(&w, &remote, T1);
+            assert_eq!(item_state(&w, "f1"), "pushed");
+            at(&w, T2, &["check", "--once"]);
+            assert_ne!(pass_state(&w), "ended", "the pass reads the new head");
+        }
+
+        #[test]
+        fn a_cut_read_notes_nothing() {
+            let long = format!("{}\n", "x".repeat(25_000));
+            let (w, remote, _) = staged_for_the_review("fix.txt", &long);
+            let told = review_reads(&w, &remote, json!([]));
+            assert!(told.contains("(cut at 20000 characters)"), "{told}");
+            assert_eq!(tree_note(&w), None);
+            pushed_at(&w, &remote, T1);
+            assert_eq!(item_state(&w, "f1"), "pushed");
+            at(&w, T2, &["check", "--once"]);
+            assert_ne!(pass_state(&w), "ended", "the pass reads the new head");
+        }
+
+        #[test]
+        fn a_commit_made_in_the_worktree_after_staging_notes_nothing() {
+            let (w, remote, folder) = staged_for_the_review("fix.txt", "the fix\n");
+            git(&w.s, &folder, &["commit", "-q", "-m", "made by hand"]);
+            review_reads(&w, &remote, json!([]));
+            assert_eq!(tree_note(&w), None);
+            pushed_at(&w, &remote, T1);
+            assert_eq!(item_state(&w, "f1"), "pushed");
+            at(&w, T2, &["check", "--once"]);
+            assert_ne!(pass_state(&w), "ended", "the pass reads the new head");
+        }
+
+        #[test]
+        fn a_change_not_staged_notes_nothing() {
+            let (w, remote, folder) = staged_for_the_review("fix.txt", "the fix\n");
+            std::fs::write(folder.join("fix.txt"), "the fix\nand a change not staged\n").unwrap();
+            review_reads(&w, &remote, json!([]));
+            assert_eq!(tree_note(&w), None);
+            pushed_at(&w, &remote, T1);
+            assert_eq!(item_state(&w, "f1"), "pushed");
+            at(&w, T2, &["check", "--once"]);
+            assert_ne!(pass_state(&w), "ended", "the pass reads the new head");
+        }
+
+        #[test]
+        fn a_finding_the_read_named_again_is_not_sent_to_done() {
+            let (w, remote, _) = staged_for_the_review("fix.txt", "the fix\n");
+            let mut again = new_finding();
+            again["earlier"] = json!("f1");
+            review_reads(&w, &remote, json!([again]));
+            let new = pushed_at(&w, &remote, T1);
+            assert_eq!(item_state(&w, "f1"), "pushed");
+            assert_eq!(private_head(&w), Some(new), "the head itself is reviewed");
+        }
+
+        #[test]
+        fn a_new_finding_from_the_first_read_is_open_on_the_new_head() {
+            let (w, remote, _) = staged_for_the_review("fix.txt", "the fix\n");
+            review_reads(&w, &remote, json!([new_finding()]));
+            let new = pushed_at(&w, &remote, T1);
+            github_with(&w, &new, false, true);
+            at(&w, T2, &["check", "--once"]);
+            assert_eq!(item_state(&w, "f1"), "done");
+            assert_eq!(item_state(&w, "orders-167-f2"), "open");
+            assert_eq!(private_head(&w), Some(new));
+            assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+        }
+
+        #[test]
+        fn no_new_finding_from_the_first_read_leaves_nothing_to_fix_on_the_new_head() {
+            let (w, remote, _) = staged_for_the_review("fix.txt", "the fix\n");
+            review_reads(&w, &remote, json!([]));
+            let new = pushed_at(&w, &remote, T1);
+            github_with(&w, &new, false, true);
+            at(&w, T2, &["check", "--once"]);
+            assert_ne!(kept(&w.s, "orders#167")["state"], "fixing");
+        }
+
+        #[test]
+        fn a_pass_stopped_before_its_end_notes_nothing() {
+            let (w, remote, _) = staged_for_the_review("fix.txt", "the fix\n");
+            review_starts(&w, &remote);
+            at(&w, T0, &["review-stop", "orders", "167"]);
+            pushed_at(&w, &remote, T1);
+            assert_eq!(item_state(&w, "f1"), "pushed");
+            assert_eq!(tree_note(&w), None);
+            at(&w, T2, &["check", "--once"]);
+            assert_ne!(pass_state(&w), "ended", "the pass reads the new head");
+        }
+
+        #[test]
+        fn a_fix_to_a_teammates_comment_alone_gets_its_one_pass_after_the_push() {
+            let (w, remote) = staged_world();
+            w.s.config(&CONFIG.replace(
+                r#""auto_review": {"#,
+                r#""auto_review": {"mine": {"on": true}, "#,
+            ));
+            github(&w, &remote, true);
+            plan_session(&w);
+            stage(&w.s, "fix.txt", "the fix\n");
+            let run = w.s.prw(&["fixes-staged", "orders", "167", "--json"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+            assert_eq!(run.json()["outcome"], "pushed");
+            let new = remote.branch_head(&w.s);
+            github_at(&w, &new, true);
+            at(&w, T1, &["check", "--once"]);
+            assert_ne!(pass_state(&w), "none", "the pass reads the new head");
+            assert_ne!(private_head(&w), Some(new));
+        }
+
+        #[test]
+        fn a_fix_staged_beside_a_teammates_comment_fix_is_marked_like_any_other() {
+            let (w, remote, _) = staged_for_the_review("fix.txt", "the fix\n");
+            let job = kept(&w.s, "orders#167")["job"]
+                .as_str()
+                .unwrap()
+                .to_string();
+            for (event, by) in [
+                ("found", "app"),
+                ("agree", "session"),
+                ("fixed", "session"),
+                ("stage", "session"),
+            ] {
+                let moved = w.s.prw(&[
+                    "state",
+                    "item",
+                    "orders#167",
+                    "c1",
+                    event,
+                    "--by",
+                    by,
+                    "--job",
+                    &job,
+                    "--kind",
+                    "change",
+                ]);
+                assert_eq!(moved.code, 0, "{event}: {}", moved.err);
+            }
+            review_reads(&w, &remote, json!([]));
+            assert!(tree_note(&w).is_some(), "the read noted the tree");
+            pushed_at(&w, &remote, T1);
+            assert_eq!(item_state(&w, "f1"), "done");
+            assert_eq!(item_state(&w, "c1"), "pushed");
+            at(&w, T2, &["check", "--once"]);
+            assert_eq!(pass_state(&w), "ended", "no second pass for the same tree");
+        }
+
+        #[test]
+        fn a_lost_lease_marks_nothing_and_drops_the_note() {
+            let (w, remote, _) = staged_for_the_review("fix.txt", "the fix\n");
+            review_reads(&w, &remote, json!([]));
+            assert!(tree_note(&w).is_some(), "the read is noted");
+            let theirs = remote.teammate_pushes(&w.s);
+            at(&w, T1, &["check", "--once"]);
+            assert_eq!(remote.branch_head(&w.s), theirs, "nothing was pushed");
+            assert_eq!(tree_note(&w), None);
+            assert_ne!(private_head(&w), Some(theirs));
+            assert_eq!(item_state(&w, "f1"), "open");
+        }
+
+        #[test]
+        fn a_push_that_failed_keeps_the_note_and_the_next_try_marks_the_head() {
+            let (w, remote, _) = staged_for_the_review("fix.txt", "the fix\n");
+            review_reads(&w, &remote, json!([]));
+            let away = remote.dir.with_extension("away");
+            std::fs::rename(&remote.dir, &away).unwrap();
+            at(&w, T1, &["check", "--once"]);
+            assert!(tree_note(&w).is_some(), "kept for the next try");
+            assert_eq!(item_state(&w, "f1"), "staged");
+            std::fs::rename(&away, &remote.dir).unwrap();
+            let new = pushed_at(&w, &remote, T2);
+            assert_eq!(item_state(&w, "f1"), "done");
+            assert_eq!(private_head(&w), Some(new));
+        }
+
+        #[test]
+        fn a_second_push_after_the_push_moves_each_finding_once() {
+            let (w, remote, _) = staged_for_the_review("fix.txt", "the fix\n");
+            review_reads(&w, &remote, json!([]));
+            let new = pushed_at(&w, &remote, T1);
+            at(&w, T2, &["check", "--once"]);
+            let server = Server::start(&w.s, &[("PRW_NOW", T2)]);
+            let body = json!({"action": "pr-push", "repo": "orders", "pr": 167});
+            let again = server.api("POST", "/api/action", &body).json();
+            server.stop();
+            assert_eq!(again["ok"], false, "nothing is staged any more: {again}");
+            let moves =
+                w.s.prw(&["state", "moves", "--since", "2000-01-01", "--json"])
+                    .json();
+            let read = moves["moves"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|one| one["key"] == "orders#167/f1" && one["to"] == "done")
+                .count();
+            assert_eq!(read, 1, "{moves}");
+            assert_eq!(private_head(&w), Some(new));
+        }
+
+        #[test]
+        fn the_push_press_marks_the_head_with_auto_push_off() {
+            let (w, remote, _) = staged_before("fix.txt", "the fix\n", |w| {
+                let off = w.s.prw(&["switch", "orders#167", "auto_push", "off"]);
+                assert_eq!(off.code, 0, "{}", off.err);
+            });
+            review_reads(&w, &remote, json!([]));
+            at(&w, T1, &["check", "--once"]);
+            assert_eq!(remote.branch_head(&w.s), remote.head, "held for your press");
+            let server = Server::start(&w.s, &[("PRW_NOW", T1)]);
+            let body = json!({"action": "pr-push", "repo": "orders", "pr": 167});
+            assert_eq!(server.api("POST", "/api/action", &body).json()["ok"], true);
+            server.stop();
+            let new = remote.branch_head(&w.s);
+            assert_ne!(new, remote.head);
+            assert_eq!(item_state(&w, "f1"), "done");
+            assert_eq!(private_head(&w), Some(new));
         }
 
         #[test]
@@ -464,8 +770,16 @@ mod pushes {
 
         /// GitHub's world: PR 167 of yours with a teammate's comment (`ann`, t-1) and a finding of yours.
         fn github(w: &World, remote: &Remote, comment: bool) {
+            github_at(w, &remote.head, comment);
+        }
+
+        fn github_at(w: &World, head: &str, comment: bool) {
+            github_with(w, head, comment, false);
+        }
+
+        fn github_with(w: &World, head: &str, comment: bool, mine_resolved: bool) {
             let thread = |id: &str, by: &str, body: &str| {
-                json!({"id": id, "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 1,
+                json!({"id": id, "isResolved": mine_resolved && id == "PRRT_me", "isOutdated": false, "path": "b.txt", "line": 1,
             "comments": {"nodes": [{"author": {"login": by, "name": by}, "body": body,
                 "url": format!("https://github.com/acme/orders/pull/167#{id}"), "createdAt": "2026-11-02T09:00:00Z"}]}})
             };
@@ -473,7 +787,7 @@ mod pushes {
             if comment {
                 threads.push(thread("t-1", "ann", "why?"));
             }
-            let fields = json!({"headRefOid": remote.head, "headRefName": BRANCH,
+            let fields = json!({"headRefOid": head, "headRefName": BRANCH,
         "reviewThreads": {"nodes": threads}});
             let prs = [(167, node(167, "me", TITLE, fields))];
             w.s.world(

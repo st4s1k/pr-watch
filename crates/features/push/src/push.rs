@@ -21,6 +21,7 @@ use crate::lease::Sent;
 use crate::local::Local;
 use crate::note::PushNote;
 use crate::post::Post;
+use crate::treeread::TreeRead;
 use crate::yourcall::YourCall;
 use crate::Error;
 use prw_pr::items::ItemRow;
@@ -155,8 +156,18 @@ impl Push {
                 Self::end(ctx, &repo, key, job, &outcome)?;
                 if outcome == Outcome::LeaseLost {
                     keep::Keep::on(ctx.conn).note_put(LOST, key, &staged.read)?;
+                    TreeRead::forget(ctx, key)?;
                 }
                 if let Some(head) = &pushed {
+                    TreeRead::after_push(
+                        ctx,
+                        &git,
+                        Path::new(&staged.folder),
+                        key,
+                        &staged.read,
+                        head,
+                        job,
+                    );
                     Self::tell_pushed(ctx, state_dir, key, head, &ids);
                 }
                 outcome

@@ -3,6 +3,7 @@
 // holds Health. The window works out nothing of the errors: which is open, its times line and its count are what `prw`
 // gave.
 use crate::health::HealthState;
+use crate::logs::LogName;
 use crate::prw::Prw;
 use prw_ui::theme::{board::Tone as BoardTone, Tone};
 use serde::Deserialize;
@@ -209,11 +210,14 @@ impl Filter {
     }
 }
 
-/// The Logs folder and the Support bundle: a press `prw` does on this computer, by the word the page sends.
+/// The Logs folder, the Support bundle and one log's file: a press `prw` does on this computer, by the word the page
+/// sends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reveal {
     Logs,
     SupportBundle,
+    /// One log's file, shown where it lives.
+    Log(LogName),
 }
 
 impl Reveal {
@@ -222,6 +226,15 @@ impl Reveal {
         match self {
             Reveal::Logs => "reveal-logs",
             Reveal::SupportBundle => "support-bundle",
+            Reveal::Log(_) => "reveal-log",
+        }
+    }
+
+    /// What `POST /api/action` is sent: the word, and the log's name for one log's file.
+    pub fn body(self) -> serde_json::Value {
+        match self {
+            Reveal::Log(name) => serde_json::json!({"action": self.word(), "name": name.key()}),
+            Reveal::Logs | Reveal::SupportBundle => serde_json::json!({"action": self.word()}),
         }
     }
 }

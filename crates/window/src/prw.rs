@@ -1,9 +1,11 @@
 // What the window asks of `prw`: the one door to it. The window works nothing out itself; a call here reads a pane's
 // JSON from `prw serve` or presses a button of the page (Check now, card switches, the presses a row offers, a fold).
 use crate::accounts::{Access, Accounts};
+use crate::activity::{ActivityAnswer, ActivityAsk};
 use crate::addrepo::SeenRepo;
 use crate::errors::{Acknowledge, ErrorsAnswer, Reveal};
 use crate::health::Health;
+use crate::logs::{LogsAnswer, LogsAsk};
 use crate::myprs::MyPrs;
 use crate::tickets::{Tickets, TicketsRead};
 use crate::welcome::Welcome;
@@ -157,6 +159,15 @@ pub trait Prw {
     /// Check again does; otherwise the last result comes back. An answer without its checks is a failed read.
     fn health(&self, fresh: bool) -> Receiver<Result<Health, String>>;
 
-    /// Posts `POST /api/action` with the word of the Logs folder or the Support bundle: `prw` shows it in Finder.
+    /// Reads `GET /api/activity` from `prw serve`: what PR Watch did under your name, the page `ask` names, filtered by `prw`,
+    /// or why the read failed.
+    fn activity(&self, ask: ActivityAsk) -> Receiver<Result<ActivityAnswer, String>>;
+
+    /// Reads `GET /api/logs` from `prw serve`: the lines of the events log or the errors log that `ask` names, or why the
+    /// read failed.
+    fn logs(&self, ask: LogsAsk) -> Receiver<Result<LogsAnswer, String>>;
+
+    /// Posts `POST /api/action` with the word of the Logs folder, the Support bundle or one log's file: `prw` shows it in
+    /// Finder.
     fn reveal(&self, reveal: Reveal) -> Receiver<Result<String, String>>;
 }

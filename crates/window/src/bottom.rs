@@ -1,11 +1,11 @@
-// The bottom tabs: Recent (what happened), Logs, Sessions. Each is a plain list.
+// The bottom tabs that are still plain lists of sample data: Recent (what happened) and Sessions.
 use crate::data::{self, Kind};
 use eframe::egui::{containers::Sides, Pos2, Rect, RichText, ScrollArea, Sense, Ui, Vec2};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};
 use prw_ui::widgets::{self, selectable};
 
-/// The three plain lists under the panes
+/// The two plain lists under the panes
 pub struct Bottom;
 
 impl Bottom {
@@ -47,24 +47,6 @@ impl Bottom {
                             ui.label(RichText::new(time).color(t.muted));
                         },
                     );
-                });
-            }
-        });
-    }
-
-    pub fn logs(ui: &mut Ui) {
-        let t = theme::tokens(ui.ctx());
-        Self::scroll(ui, |ui| {
-            for line in data::LOGS {
-                ui.horizontal(|ui| {
-                    ui.set_height(theme::ROW - 2.0);
-                    ui.add_space(theme::PAD);
-                    let colour = if line.contains(" warn ") {
-                        t.amber
-                    } else {
-                        t.muted
-                    };
-                    ui.add(selectable(RichText::new(line).monospace().color(colour)));
                 });
             }
         });

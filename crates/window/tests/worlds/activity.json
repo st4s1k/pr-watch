@@ -1,0 +1,20 @@
+{
+  "items": [
+    {"at": "2026-11-23T14:30:00Z", "kind": "review", "repo": "api", "number": 215, "text": "api #215: review pass, changes requested", "detail": "2026-11-23T14:30:00Z review api#215 changes requested", "url": "https://github.com/acme/api/pull/215"},
+    {"at": "2026-11-23T13:44:00Z", "kind": "guard", "repo": "web", "number": 80, "text": "web #80 held by the old Stale-main guard", "detail": "2026-11-23T13:44:00Z guard web#80 held", "url": "https://github.com/acme/web/pull/80"},
+    {"at": "2026-11-22T09:10:00Z", "kind": "update", "repo": null, "number": null, "text": "Updated to v1.261.17", "detail": "2026-11-22T09:10:00Z update v1.261.17", "url": null},
+    {"at": "2026-11-21T18:02:00Z", "kind": "config", "repo": null, "number": null, "text": "Settings changed: auto review on", "detail": "2026-11-21T18:02:00Z settings auto_review on", "url": null},
+    {"at": "2026-11-20T08:00:00Z", "kind": "mystery", "repo": null, "number": null, "text": "Something a newer prw says", "detail": "", "url": null}
+  ],
+  "page": 1,
+  "pages": 3,
+  "total": 120,
+  "kinds": {"guard": 1, "review": 90, "update": 4, "config": 25},
+  "repos": ["api", "web"],
+  "path": "/home/user/.pr-watch",
+  "models": [
+    {"kind": "full", "label": "Full review of others' PRs", "model": "Opus", "passes": 9, "found": null, "missed": null, "units": 2100000, "share": 61, "facts": "9 passes · 2.1 M units a pass · 61 % of the use"},
+    {"kind": "mine_first", "label": "Your first private review", "model": "Opus · high effort", "passes": 3, "found": null, "missed": null, "units": 1500000, "share": 21, "facts": "3 passes · 1.5 M units a pass · 21 % of the use"},
+    {"kind": "mine_recheck", "label": "Your private recheck", "model": "Sonnet", "passes": 1, "found": null, "missed": null, "units": null, "share": null, "facts": "1 pass"}
+  ]
+}

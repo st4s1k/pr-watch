@@ -69,3 +69,13 @@ Each check looks for them; one found again at the next check is one warning in [
 recovered once none is left.
 
 It is read from the records in `pr-watch.db` and the session hosts.
+
+## In the new window
+
+**Activity** in the status bar of `prw window` opens an Activity tab beside **My PRs**. The sidebar's Activity view lists the newest eight rows, whatever kind or page the tab shows, and a click shows the tab. The tab and the view each read `prw serve` (`/api/activity`) as they come on screen. The tab reads again on the refresh icon, a filter or a page, as each read works out **Models this week** from the logs of the week's sessions.
+
+- A row has its kind's icon and what PR Watch did, and under it when and how long ago. A click opens the PR on GitHub, or Settings for a settings change. An update row opens nothing yet, as What's new has not moved to the window.
+- **Kind** and **Repo** filter the list and show its first page. Each kind says how many rows it has in all. The old Stale-main guard is listed only while it has rows.
+- **Models this week** folds one line for each kind of session and model of the last 7 days: its passes, its use a pass and its share of the use. It stays as you leave it through each read.
+- **Newer**, **Page 2 of 3** and **Older** show only with more than one page. The foot counts every action, whatever the filters.
+- **Refresh Activity**, the round arrow, reads it again. A read that failed says why in amber and keeps the last rows.

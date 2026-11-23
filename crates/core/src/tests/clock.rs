@@ -55,3 +55,22 @@ fn a_long_time_names_its_weekday_day_and_month() {
     assert_eq!(long(at("2026-11-19T14:02:00Z")), "Thu 19 Nov 14:02");
     std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
 }
+
+#[test]
+fn day_name_says_today_yesterday_then_the_day() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let now = at("2026-11-23T10:00:00Z");
+    assert_eq!(day_name(at("2026-11-23T00:05:00Z"), now), "Today");
+    assert_eq!(day_name(at("2026-11-22T23:50:00Z"), now), "Yesterday");
+    assert_eq!(day_name(at("2026-11-20T14:41:00Z"), now), "Friday 20 Nov");
+    assert_eq!(day_name(at("2026-09-25T14:41:00Z"), now), "Friday 25 Sept");
+    assert_eq!(
+        day_name(at("2025-12-24T07:05:00Z"), now),
+        "Wednesday 24 Dec 2025"
+    );
+    assert_eq!(day_name(at("2026-11-24T08:00:00Z"), now), "Tuesday 24 Nov");
+    // the day is the local one: two hours ahead, 23:50 UTC is already today
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "120");
+    assert_eq!(day_name(at("2026-11-22T23:50:00Z"), now), "Today");
+    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+}

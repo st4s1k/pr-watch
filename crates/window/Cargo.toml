@@ -12,6 +12,7 @@ egui_extras.workspace = true
 egui_tiles.workspace = true
 fontique.workspace = true
 image.workspace = true
+prw-core.workspace = true
 prw-ui.workspace = true
 resvg.workspace = true
 serde.workspace = true
@@ -20,4 +21,3 @@ thiserror.workspace = true
 
 [dev-dependencies]
 egui_kittest.workspace = true
-prw-core.workspace = true

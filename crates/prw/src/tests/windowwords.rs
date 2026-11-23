@@ -1,5 +1,7 @@
 use super::*;
 use prw_core::action::ButtonWord;
+use prw_window::activity::ActivityKind;
+use prw_window::logs::{LogName, Which};
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::thread::JoinHandle;
@@ -501,6 +503,111 @@ fn reveal_posts_its_action_word() {
         );
         assert!(
             request.ends_with(&format!(r#"{{"action":"{word}"}}"#)),
+            "{word}: {request}"
+        );
+    }
+}
+
+#[test]
+fn activity_asks_kind_repo_and_page() {
+    let serving = Answering::new(
+        "activity",
+        "200 OK",
+        r#"{"items":[{"at":"2026-11-23T14:30:00Z","kind":"review","repo":"api","number":215,"text":"api #215: review pass","detail":"a line","url":"https://github.com/acme/api/pull/215"}],"page":2,"pages":3,"total":120,"kinds":{"review":90,"update":4},"repos":["api"],"path":"/state","models":[{"label":"Your private recheck","model":"Sonnet","facts":"1 pass"}]}"#,
+    );
+    let ask = ActivityAsk {
+        kind: Some(ActivityKind::Review),
+        repo: Some("acme/api".into()),
+        page: 2,
+    };
+    let answer = Served(serving.state_dir.clone())
+        .activity(ask)
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = serving.finish();
+    assert!(
+        request.starts_with("GET /api/activity?kind=review&repo=acme%2Fapi&page=2&t="),
+        "{request}"
+    );
+    assert_eq!((answer.page, answer.pages, answer.total), (2, 3, 120));
+    assert_eq!(answer.items[0].number, Some(215));
+    assert_eq!(answer.count(ActivityKind::Review), 90);
+    assert_eq!(answer.models[0].facts, "1 pass");
+}
+
+#[test]
+fn a_failed_answer_of_activity_says_why() {
+    let serving = Answering::new(
+        "activity-failed",
+        "500 Internal Server Error",
+        r#"{"error":"failed","message":"the logs could not be read"}"#,
+    );
+    let said = Served(serving.state_dir.clone())
+        .activity(ActivityAsk::default())
+        .recv()
+        .unwrap();
+    serving.finish();
+    assert_eq!(said, Err("the logs could not be read".to_string()));
+}
+
+#[test]
+fn logs_asks_name_and_after_or_before() {
+    for (which, query) in [
+        (Which::Last, "name=events&t="),
+        (Which::After(820), "name=events&after=820&t="),
+        (Which::Before(-3), "name=events&before=-3&t="),
+    ] {
+        let serving = Answering::new(
+            "logs",
+            "200 OK",
+            r#"{"name":"events","file":"events.log","path":"/state/logs/events.log","lines":[{"n":120,"at":"2026-11-23T14:41:00Z","repo":"web","number":81,"url":null,"kind":"update","text":"new PR","details":[]}],"end":820,"older":true,"total":1}"#,
+        );
+        let ask = LogsAsk {
+            name: LogName::Events,
+            which,
+        };
+        let answer = Served(serving.state_dir.clone())
+            .logs(ask)
+            .recv()
+            .unwrap()
+            .unwrap();
+        let request = serving.finish();
+        assert!(
+            request.starts_with(&format!("GET /api/logs?{query}")),
+            "{which:?}: {request}"
+        );
+        assert_eq!(
+            (answer.end, answer.older, answer.total),
+            (820, true, Some(1))
+        );
+        assert_eq!(answer.lines[0].text, "new PR");
+    }
+}
+
+#[test]
+fn reveal_log_posts_its_name() {
+    for (name, word) in [(LogName::Events, "events"), (LogName::Errors, "errors")] {
+        let serving = Answering::new(
+            "reveal-log",
+            "200 OK",
+            r#"{"ok":true,"message":"Showing the file"}"#,
+        );
+        let said = Served(serving.state_dir.clone())
+            .reveal(Reveal::Log(name))
+            .recv()
+            .unwrap();
+        let request = serving.finish();
+        assert_eq!(said, Ok("Showing the file".to_string()), "{word}");
+        assert!(
+            request.starts_with("POST /api/action?"),
+            "{word}: {request}"
+        );
+        assert!(
+            request.ends_with(&format!(
+                r#"{{"action":"{}","name":"{word}"}}"#,
+                ButtonWord::RevealLog.as_str()
+            )),
             "{word}: {request}"
         );
     }

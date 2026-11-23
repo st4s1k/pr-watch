@@ -1,6 +1,6 @@
 // The sidebar: what the icon bar picked. Repos with their switches and counts, or one of the plain lists.
+use crate::activity::ActivityKind;
 use crate::addrepo::AddRepo;
-use crate::data;
 use crate::errors::Filter;
 use crate::pane::Pane;
 use crate::state::{SidebarView, State};
@@ -8,6 +8,9 @@ use eframe::egui::{self, Margin, Pos2, Rect, RichText, Sense, Ui, UiBuilder, Vec
 use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
+
+/// How many of the newest rows of Activity the sidebar lists.
+const ACTIVITY_LINES: usize = 8;
 
 /// The sidebar pane, over the window's state
 pub struct Sidebar<'a> {
@@ -27,7 +30,7 @@ impl Sidebar<'_> {
                     SidebarView::MyPrs => self.my_prs_lines(ui),
                     SidebarView::MyTickets if self.state.jira_signed_in => self.ticket_lines(ui),
                     SidebarView::MyTickets => self.repos(ui),
-                    SidebarView::Activity => Self::lines(ui, &data::LOGS[..4]),
+                    SidebarView::Activity => show = self.activity_lines(ui),
                     SidebarView::Errors => show = self.error_lines(ui),
                 }
             });
@@ -160,6 +163,28 @@ impl Sidebar<'_> {
             widgets::dot(ui, dot, row.severity().tone().colour(t));
             if response.clicked() {
                 show = Some(Pane::Errors);
+            }
+        }
+        show
+    }
+
+    /// The newest rows of Activity, whatever page or kind the tab shows, each a line behind its kind's icon. A click asks for
+    /// the Activity tab.
+    fn activity_lines(&self, ui: &mut Ui) -> Option<Pane> {
+        let t = theme::tokens(ui.ctx());
+        let answer = self.state.activity.newest.answer.as_ref()?;
+        let mut show = None;
+        for row in answer.items.iter().take(ACTIVITY_LINES) {
+            let (rect, response) = Self::item(ui, &row.text, false);
+            let kind = row.kind();
+            let at = Pos2::new(rect.left() + 16.0, rect.center().y);
+            kind.map_or(Icon::Activity, ActivityKind::icon).paint(
+                ui,
+                Rect::from_center_size(at, Vec2::splat(theme::ICON)),
+                kind.map_or(t.muted, |kind| kind.tone().colour(t)),
+            );
+            if response.clicked() {
+                show = Some(Pane::Activity);
             }
         }
         show

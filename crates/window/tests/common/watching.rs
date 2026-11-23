@@ -1,0 +1,252 @@
+// What the Activity and Logs test files share: a `prw` that answers each read of Activity and of each log with the next
+// answer it was given (the last one again when they run out) and keeps what it was asked, the clock fixed so that days and
+// ages read the same on every run, and the window built over it.
+#![allow(dead_code)]
+use eframe::egui;
+use egui_kittest::Harness;
+use prw_window::accounts::{Access, Accounts};
+use prw_window::activity::{ActivityAnswer, ActivityAsk};
+use prw_window::addrepo::SeenRepo;
+use prw_window::app::App;
+use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal, Summary};
+use prw_window::health::Health;
+use prw_window::logs::{LogName, LogsAnswer, LogsAsk};
+use prw_window::myprs::MyPrs;
+use prw_window::prw::{CardAction, Prw};
+use prw_window::tickets::{Tickets, TicketsRead};
+use prw_window::welcome::Welcome;
+use prw_window::window::Window;
+use std::collections::{BTreeMap, VecDeque};
+use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex};
+
+pub const ACTIVITY_WORLD: &str = include_str!("../worlds/activity.json");
+pub const EVENTS_WORLD: &str = include_str!("../worlds/logs-events.json");
+pub const ERRORS_WORLD: &str = include_str!("../worlds/logs-errors.json");
+
+pub type Answer<T> = Result<T, String>;
+
+/// 14:46 on a Monday, in a zone on UTC: the worlds' rows are minutes, a day and three days old.
+pub fn fix_clock() {
+    std::env::set_var("PRW_NOW", "2026-11-23T14:46:00Z");
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+}
+
+pub fn activity_world() -> ActivityAnswer {
+    ActivityAnswer::parse(ACTIVITY_WORLD).expect("valid activity world fixture")
+}
+
+pub fn events_world() -> LogsAnswer {
+    LogsAnswer::parse(EVENTS_WORLD).expect("valid events world fixture")
+}
+
+pub fn errors_world() -> LogsAnswer {
+    LogsAnswer::parse(ERRORS_WORLD).expect("valid errors log world fixture")
+}
+
+/// What the window asked of its `prw`, kept for a test to read.
+#[derive(Default)]
+pub struct Seen {
+    pub activity: Vec<ActivityAsk>,
+    pub logs: Vec<LogsAsk>,
+    pub revealed: Vec<Reveal>,
+}
+
+/// The answers one kind of read is given: each read gets the next, the last again when they run out.
+struct Queue<T> {
+    next: VecDeque<Answer<T>>,
+    last: Answer<T>,
+}
+
+impl<T: Clone> Queue<T> {
+    fn new(answers: Vec<Answer<T>>, first: Answer<T>) -> Self {
+        Queue {
+            next: answers.into(),
+            last: first,
+        }
+    }
+
+    fn take(&mut self) -> Answer<T> {
+        if let Some(next) = self.next.pop_front() {
+            self.last = next;
+        }
+        self.last.clone()
+    }
+}
+
+pub struct Watching {
+    activity: Mutex<Queue<ActivityAnswer>>,
+    events: Mutex<Queue<LogsAnswer>>,
+    errors: Mutex<Queue<LogsAnswer>>,
+    open_errors: usize,
+    pub seen: Arc<Mutex<Seen>>,
+}
+
+impl Watching {
+    /// A `prw` that answers every read with the worlds, and says two errors are open.
+    pub fn new() -> (Self, Arc<Mutex<Seen>>) {
+        let seen = Arc::new(Mutex::new(Seen::default()));
+        let fake = Watching {
+            activity: Mutex::new(Queue::new(vec![], Ok(activity_world()))),
+            events: Mutex::new(Queue::new(vec![], Ok(events_world()))),
+            errors: Mutex::new(Queue::new(vec![], Ok(errors_world()))),
+            open_errors: 2,
+            seen: seen.clone(),
+        };
+        (fake, seen)
+    }
+
+    /// The answers of Activity, one for each read.
+    pub fn activity_answers(self, answers: Vec<Answer<ActivityAnswer>>) -> Self {
+        *self.activity.lock().unwrap() = Queue::new(answers, Ok(activity_world()));
+        self
+    }
+
+    /// The answers of one log, one for each read.
+    pub fn log_answers(self, name: LogName, answers: Vec<Answer<LogsAnswer>>) -> Self {
+        let first = match name {
+            LogName::Events => events_world(),
+            LogName::Errors => errors_world(),
+        };
+        let queue = Queue::new(answers, Ok(first));
+        match name {
+            LogName::Events => *self.events.lock().unwrap() = queue,
+            LogName::Errors => *self.errors.lock().unwrap() = queue,
+        }
+        self
+    }
+
+    fn answered<T>(answer: T) -> Receiver<T> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(answer);
+        receive
+    }
+}
+
+impl Prw for Watching {
+    /// The next answer, with the page `prw` clamps to: the one asked for, or the last.
+    fn activity(&self, ask: ActivityAsk) -> Receiver<Answer<ActivityAnswer>> {
+        self.seen.lock().unwrap().activity.push(ask.clone());
+        let answer = self.activity.lock().unwrap().take().map(|mut answer| {
+            answer.page = ask.page.min(answer.pages).max(1);
+            answer
+        });
+        Self::answered(answer)
+    }
+
+    fn logs(&self, ask: LogsAsk) -> Receiver<Answer<LogsAnswer>> {
+        self.seen.lock().unwrap().logs.push(ask);
+        let queue = match ask.name {
+            LogName::Events => &self.events,
+            LogName::Errors => &self.errors,
+        };
+        let answer = queue.lock().unwrap().take();
+        Self::answered(answer)
+    }
+
+    fn reveal(&self, reveal: Reveal) -> Receiver<Answer<String>> {
+        self.seen.lock().unwrap().revealed.push(reveal);
+        Self::answered(Ok("Shown in Finder".into()))
+    }
+
+    /// Only the count of open errors, which the pane's link says.
+    fn errors(&self) -> Receiver<Answer<ErrorsAnswer>> {
+        Self::answered(Ok(ErrorsAnswer {
+            summary: Summary {
+                open: self.open_errors,
+                worst: Some("error".into()),
+            },
+            ..ErrorsAnswer::default()
+        }))
+    }
+
+    fn my_prs(&self) -> Receiver<Answer<MyPrs>> {
+        Self::answered(Ok(MyPrs::default()))
+    }
+
+    fn check_now(&self) -> Receiver<String> {
+        mpsc::channel().1
+    }
+
+    fn card_action(&self, _action: CardAction) -> Receiver<Answer<String>> {
+        mpsc::channel().1
+    }
+
+    fn seen_repos(&self) -> Receiver<Answer<Vec<SeenRepo>>> {
+        mpsc::channel().1
+    }
+
+    fn add_repo(&self, _repo: String) -> Receiver<Answer<String>> {
+        mpsc::channel().1
+    }
+
+    fn accounts(&self) -> Receiver<Answer<Accounts>> {
+        mpsc::channel().1
+    }
+
+    fn set_setting(&self, _key: String, _value: String) -> Receiver<Answer<String>> {
+        mpsc::channel().1
+    }
+
+    fn sign_in(&self) -> Receiver<Answer<String>> {
+        mpsc::channel().1
+    }
+
+    fn check_access(&self) -> Receiver<Answer<Access>> {
+        mpsc::channel().1
+    }
+
+    fn test_jira(&self, _site: String, _email: String, _token: String) -> Receiver<Answer<String>> {
+        mpsc::channel().1
+    }
+
+    fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Answer<String>> {
+        mpsc::channel().1
+    }
+
+    fn keys(&self) -> Receiver<Answer<BTreeMap<String, String>>> {
+        mpsc::channel().1
+    }
+
+    fn keep_keys(&self, _keys: BTreeMap<String, String>) -> Receiver<Answer<String>> {
+        mpsc::channel().1
+    }
+
+    fn welcome(&self) -> Receiver<Answer<Welcome>> {
+        mpsc::channel().1
+    }
+
+    fn tickets(&self, _read: TicketsRead) -> Receiver<Answer<Tickets>> {
+        mpsc::channel().1
+    }
+
+    fn acknowledge_errors(&self, _which: Acknowledge) -> Receiver<Answer<String>> {
+        mpsc::channel().1
+    }
+
+    fn health(&self, _fresh: bool) -> Receiver<Answer<Health>> {
+        mpsc::channel().1
+    }
+}
+
+pub fn fresh(name: &str) -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("watching");
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join(name);
+    let _ = std::fs::remove_file(&file);
+    file
+}
+
+/// The window over `prw`, with its first reads in.
+pub fn window(name: &str, prw: Watching) -> Harness<'static, App> {
+    fix_clock();
+    let layout = fresh(name);
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_context_setup(Window::setup)
+        .with_accessibility_check(true)
+        .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
+    harness.run_steps(3);
+    harness
+}

@@ -1,13 +1,15 @@
 // The window: the egui_tiles tree that holds every pane, its kept layout, the keys and Check now. The top bar, the icon
 // bar and the status bar are outside the tree (bars.rs); the sidebar, list, detail and bottom tabs are inside it, so each
 // can be dragged, split, tabbed or closed.
+use crate::activity::ActivityGo;
 use crate::addrepo::AddRepo;
 use crate::ask::Ask;
 use crate::bars::Bars;
-use crate::errors::ErrorsAsk;
+use crate::errors::{ErrorsAsk, Reveal};
 use crate::keys::{Act, DoubleShift, Keys};
 use crate::layout::Layout;
 use crate::list::ListAction;
+use crate::logspane::LogsGo;
 use crate::look::Look;
 use crate::myprs::{Card, Group, MyPrs};
 use crate::pane::Pane;
@@ -79,6 +81,8 @@ impl App {
         self.poll_read(ui.ctx());
         self.poll_tickets(now);
         self.poll_errors(now);
+        self.poll_activity();
+        self.poll_logs(now);
         match self.state.welcome.poll() {
             Shown::Open => self.focus_pane(Pane::Welcome),
             Shown::Close => self.close_pane(Pane::Welcome),
@@ -279,6 +283,68 @@ impl App {
         }
     }
 
+    /// Whether `pane` is on screen: in the tree, its tab the one shown, and no group above it hidden.
+    fn on_screen(&self, pane: Pane) -> bool {
+        let id = self.tree.tiles.find_pane(&pane);
+        id.is_some_and(|id| self.tree.active_tiles().contains(&id))
+    }
+
+    /// Whether the Activity tab is on screen.
+    fn activity_tab_shown(&self) -> bool {
+        self.on_screen(Pane::Activity)
+    }
+
+    /// Whether the sidebar's Activity view is on screen.
+    fn activity_side_shown(&self) -> bool {
+        self.state.sidebar == SidebarView::Activity && self.on_screen(Pane::Sidebar)
+    }
+
+    /// Takes the answers of `/api/activity` (the tab's page and the sidebar's newest page), and reads each once as it comes
+    /// on screen.
+    fn poll_activity(&mut self) {
+        let (tab, side) = (self.activity_tab_shown(), self.activity_side_shown());
+        self.state.activity.opened(&*self.prw, tab);
+        self.state.activity.poll(&*self.prw);
+        self.state.activity.newest.opened(&*self.prw, side);
+        self.state.activity.newest.poll();
+    }
+
+    /// Takes the answer of `/api/logs`, and follows the picked log while the Logs pane is on screen.
+    fn poll_logs(&mut self, now: f64) {
+        let shown = self.on_screen(Pane::Logs);
+        self.state.logs.poll(&*self.prw, now, shown);
+    }
+
+    /// Does what the Activity tab asked: a read or a pick goes to `prw`, a row opens its page or Settings.
+    fn activity_go(&mut self, go: Option<ActivityGo>, ctx: &Context) {
+        let prw = &*self.prw;
+        let activity = &mut self.state.activity;
+        match go {
+            Some(ActivityGo::Read) => activity.read(prw),
+            Some(ActivityGo::Kind(kind)) => activity.pick_kind(prw, kind),
+            Some(ActivityGo::Repo(repo)) => activity.pick_repo(prw, repo),
+            Some(ActivityGo::Page(page)) => activity.page(prw, page),
+            Some(ActivityGo::Open(url)) => ctx.open_url(egui::OpenUrl::new_tab(url)),
+            Some(ActivityGo::Settings) => self.focus_pane(Pane::Settings),
+            None => {}
+        }
+    }
+
+    /// Does what the Logs pane asked: the other log is read at once, older lines are asked for, the file is shown in Finder
+    /// (through the Errors press, which says its words in the status bar), or the Errors tab opens.
+    fn logs_go(&mut self, go: Option<LogsGo>) {
+        match go {
+            Some(LogsGo::Pick(name)) => self.state.logs.pick(&*self.prw, name),
+            Some(LogsGo::Older) => self.state.logs.older(&*self.prw),
+            Some(LogsGo::ShowFile(name)) => {
+                let ask = ErrorsAsk::Reveal(Reveal::Log(name));
+                self.state.errors.ask(&*self.prw, ask);
+            }
+            Some(LogsGo::OpenErrors) => self.focus_pane(Pane::Errors),
+            None => {}
+        }
+    }
+
     /// Does what the Errors tab asked: its presses go to `prw`, a copy says so in the status bar.
     fn errors_ask(&mut self, ask: Option<ErrorsAsk>) {
         match ask {
@@ -297,6 +363,9 @@ impl App {
             || self.state.welcome.is_reading()
             || self.state.tickets.is_reading()
             || self.state.errors.is_reading()
+            || self.state.activity.is_reading()
+            || self.state.activity.newest.is_reading()
+            || self.state.logs.is_reading()
             || self.state.search.as_ref().is_some_and(Search::is_reading)
         {
             ctx.request_repaint_after(POLL_EVERY);
@@ -307,6 +376,9 @@ impl App {
             ctx.request_repaint_after(Duration::from_secs_f64(wait));
         }
         if let Some(wait) = self.state.errors.next_wait(now) {
+            ctx.request_repaint_after(Duration::from_secs_f64(wait));
+        }
+        if let Some(wait) = self.state.logs.next_wait(now, self.on_screen(Pane::Logs)) {
             ctx.request_repaint_after(Duration::from_secs_f64(wait));
         }
         if let Some(at) = self.state.read_at {
@@ -705,6 +777,8 @@ impl App {
             go: None,
             tickets_read: None,
             errors_ask: None,
+            activity_go: None,
+            logs_go: None,
             show: None,
         };
         self.tree.ui(&mut look, ui);
@@ -716,8 +790,11 @@ impl App {
             look.tickets_read,
         );
         let (errors_ask, show) = (look.errors_ask, look.show);
+        let (activity_go, logs_go) = (look.activity_go, look.logs_go);
         self.go(go);
         self.errors_ask(errors_ask);
+        self.activity_go(activity_go, ui.ctx());
+        self.logs_go(logs_go);
         if let Some(pane) = show {
             self.focus_pane(pane);
         }

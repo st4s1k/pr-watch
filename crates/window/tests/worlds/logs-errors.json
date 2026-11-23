@@ -1,0 +1,13 @@
+{
+  "name": "errors",
+  "file": "pr-watch.db",
+  "path": "/home/user/.pr-watch/pr-watch.db",
+  "lines": [
+    {"n": 10, "at": "2026-11-22T08:30:00Z", "id": "e2", "source": "reviews", "severity": "warning", "repo": "web", "message": "A review could not start", "detail": null},
+    {"n": 11, "at": "2026-11-23T14:41:00Z", "id": "e1", "source": "loop", "severity": "critical", "repo": null, "message": "GitHub rejected the token", "detail": "HTTP 401\nbody: Bad credentials"},
+    {"n": 12, "at": "2026-11-23T14:42:00Z", "id": "e3", "source": "updates", "severity": "info", "repo": null, "message": "The update check was late", "detail": null}
+  ],
+  "end": 12,
+  "older": false,
+  "total": 3
+}

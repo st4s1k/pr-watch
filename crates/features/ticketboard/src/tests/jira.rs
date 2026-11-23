@@ -197,8 +197,7 @@ fn jira_mark_read_hides_what_was_read_a_later_change_shows_again_no_credentials_
 
 #[test]
 fn the_card_equals_the_fixtures_board_js() {
-    let text =
-        include_str!("../../../../../dev/ticketboard/ticketboard/tests/fixture/board.js");
+    let text = include_str!("../../../../../dev/ticketboard/ticketboard/tests/fixture/board.js");
     let json = text
         .split_once("export default ")
         .expect("a default export")

@@ -34,3 +34,13 @@ Events and Errors:
 The Support bundle holds `logs/*.log` and `errors.json`.
 
 In a terminal: `prw events --follow`, `prw logs open events|actions`.
+
+## In the new window
+
+**Logs** in the status bar of `prw window` shows the Logs tab in the strip under the panes. It follows one log at a time, picked in **Log**: Events (what the watcher saw on GitHub) or Errors (every error as it happened). It reads `prw serve` (`/api/logs`) as it comes on screen, and the lines written since every 3 seconds while it shows.
+
+- Lines stand newest first, under **Today**, **Yesterday** or the day in full. An event reads *"api #215: new PR by Lena Kim"*, then its time, how long ago and its details, and a click opens its PR. An error reads its message, then its time, how long ago, severity, source and repo, with a **Details** fold.
+- **Repo** and a filter field (a PR number, a person, a word) filter Events. **Severity** and **Source** filter Errors. Each log keeps its own rows, so a switch back finds them where they were.
+- New lines come on top. While you have scrolled down, the view holds still, and **3 new** over the list takes you up. **Show older** loads the lines before the last 1000.
+- The foot names the file and counts its lines. **Show the file** shows it in Finder, on the Mac itself.
+- **Errors · 2 open** opens the Errors tab. Activity has a tab of its own, see [Activity](../activity/README.md).

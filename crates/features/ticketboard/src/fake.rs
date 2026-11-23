@@ -27,8 +27,7 @@ pub struct Fake {
 }
 
 fn fixture() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../dev/ticketboard/ticketboard/tests/fixture")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../dev/ticketboard/ticketboard/tests/fixture")
 }
 
 /// Every file under `dir`, named by `as_path` plus its own path below `dir`.

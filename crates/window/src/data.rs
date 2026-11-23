@@ -1,6 +1,6 @@
-// The remaining sample data for the panes that have not moved to `prw serve` yet (Activity, Recent, Logs, Sessions).
-// My PRs reads from `/api/my-prs`, My tickets from `/api/tickets` and Errors from `/api/errors`; this file goes when
-// the rest move.
+// The remaining sample data for the panes that have not moved to `prw serve` yet (Recent, Sessions). My PRs reads from
+// `/api/my-prs`, My tickets from `/api/tickets`, Errors from `/api/errors`, Activity from `/api/activity` and Logs from
+// `/api/logs`; this file goes when the rest move.
 use prw_ui::theme::Tone;
 
 #[derive(Clone, Copy)]
@@ -17,17 +17,6 @@ pub const RECENT: [(Kind, &str, &str); 5] = [
     (Kind::Reply, "api #209: reply from James Okafor", "13:42"),
     (Kind::Push, "web #80: new push by James Okafor", "09:30"),
     (Kind::NewPr, "web #81: new PR by Lena Kim", "08:30"),
-];
-
-pub const LOGS: [&str; 8] = [
-    "14:30:02  info   check done: 2 repos, 15 open, 1 new",
-    "14:30:01  info   api: 9 open, 1 new (#215)",
-    "14:30:01  info   web: 6 open, 0 new",
-    "14:29:02  info   check start (every 1 m)",
-    "13:44:10  warn   web #80 held: old Stale-main guard",
-    "13:42:31  info   api #209: reply from James Okafor",
-    "13:10:44  info   web #80: review finished, changes requested",
-    "13:02:07  info   web #80: review start",
 ];
 
 /// A session: its name, what it does, and how long it has run

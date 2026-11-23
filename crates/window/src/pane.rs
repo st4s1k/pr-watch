@@ -14,10 +14,11 @@ pub enum Pane {
     Welcome,
     Tickets,
     Errors,
+    Activity,
 }
 
 impl Pane {
-    pub const ALL: [Pane; 11] = [
+    pub const ALL: [Pane; 12] = [
         Pane::Sidebar,
         Pane::List,
         Pane::Tickets,
@@ -26,6 +27,7 @@ impl Pane {
         Pane::Logs,
         Pane::Sessions,
         Pane::Errors,
+        Pane::Activity,
         Pane::UiKit,
         Pane::Settings,
         Pane::Welcome,
@@ -35,7 +37,12 @@ impl Pane {
     pub fn opens_in_the_main_tabs(self) -> bool {
         matches!(
             self,
-            Pane::UiKit | Pane::Settings | Pane::Welcome | Pane::Tickets | Pane::Errors
+            Pane::UiKit
+                | Pane::Settings
+                | Pane::Welcome
+                | Pane::Tickets
+                | Pane::Errors
+                | Pane::Activity
         )
     }
 
@@ -52,6 +59,7 @@ impl Pane {
             | Pane::Logs
             | Pane::Sessions
             | Pane::Errors
+            | Pane::Activity
             | Pane::UiKit
             | Pane::Settings => true,
         }
@@ -70,6 +78,7 @@ impl Pane {
             Pane::Welcome => "Welcome",
             Pane::Tickets => "My tickets",
             Pane::Errors => "Errors",
+            Pane::Activity => "Activity",
         }
     }
 }

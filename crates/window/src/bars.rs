@@ -254,8 +254,7 @@ impl Bars<'_> {
                         self.app.focus_pane(Pane::Logs);
                     }
                     if Self::status_item(ui, Some(Icon::Activity), "Activity", None).clicked() {
-                        self.app.state.sidebar = SidebarView::Activity;
-                        self.app.focus_pane(Pane::Sidebar);
+                        self.app.focus_pane(Pane::Activity);
                     }
                     if Self::status_item(ui, Some(Icon::Repos), "Sessions", None).clicked() {
                         self.app.focus_pane(Pane::Sessions);

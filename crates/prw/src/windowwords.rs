@@ -8,10 +8,12 @@ use prw_core::action::LoopButton;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Reply};
 use prw_window::accounts::{Access, Accounts};
+use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
 use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal};
 use prw_window::health::Health;
 use prw_window::icon::AppIcon;
+use prw_window::logs::{LogsAnswer, LogsAsk};
 use prw_window::myprs::MyPrs;
 use prw_window::prw::{CardAction, Prw, TicketPress};
 use prw_window::tickets::{Tickets, TicketsRead};
@@ -361,9 +363,38 @@ impl Prw for Served {
         )
     }
 
-    /// Posts `POST /api/action` with the word of the Logs folder or the Support bundle.
+    /// Reads `GET /api/activity` from the running `prw serve` on its own thread: what PR Watch did under your name, the
+    /// page `ask` names, or why not.
+    fn activity(&self, ask: ActivityAsk) -> Receiver<Result<ActivityAnswer, String>> {
+        let path = format!("/api/activity?{}", ask.query());
+        self.on_thread(
+            move |state_dir| match prw_serve::Serve::of(state_dir).get(&path) {
+                Ok((200, body)) => ActivityAnswer::parse(&body)
+                    .map_err(|err| format!("could not read the Activity answer: {err}")),
+                Ok((status, body)) => Err(Self::why(status, &body)),
+                Err(failure) => Err(failure.line),
+            },
+        )
+    }
+
+    /// Reads `GET /api/logs` from the running `prw serve` on its own thread: the lines of one log that `ask` names, or
+    /// why not.
+    fn logs(&self, ask: LogsAsk) -> Receiver<Result<LogsAnswer, String>> {
+        let path = format!("/api/logs?{}", ask.query());
+        self.on_thread(
+            move |state_dir| match prw_serve::Serve::of(state_dir).get(&path) {
+                Ok((200, body)) => LogsAnswer::parse(&body)
+                    .map_err(|err| format!("could not read the Logs answer: {err}")),
+                Ok((status, body)) => Err(Self::why(status, &body)),
+                Err(failure) => Err(failure.line),
+            },
+        )
+    }
+
+    /// Posts `POST /api/action` with the word of the Logs folder, the Support bundle or one log's file (`reveal-log` with its
+    /// name).
     fn reveal(&self, reveal: Reveal) -> Receiver<Result<String, String>> {
-        self.post("/api/action", json!({"action": reveal.word()}))
+        self.post("/api/action", reveal.body())
     }
 }
 

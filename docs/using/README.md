@@ -322,9 +322,13 @@ or run `prw window` in a terminal. The dashboard stays as it is beside it, until
   first asks how far PR Watch goes: **Build it, then I decide**, or **Fully automatic**, where its PRs get Auto-fix and
   Auto-push from their first push. An opened ticket shows its buttons at its foot, beside **Stop**, under a **Fully
   automatic** switch that sets the same for the ticket's PRs. A press that PR Watch refuses says why in the status bar.
+- **Activity** in the status bar opens an **Activity** tab: what PR Watch did under your name, newest first, with **Kind** and
+  **Repo** filters, **Models this week** and pages. A click on a row opens its PR, or Settings for a settings change. The
+  **Logs** pane in the strip under the panes follows the events log and the errors log, newest first under their day, with
+  **Show older**, filters and **Show the file**. See [Activity](activity/README.md) and [Logs](logs/README.md).
 - **Ctrl+Tab** shows the next tab of the group whose tab or pane you clicked last, and wraps round. **Cmd+1** to **Cmd+9** (**Ctrl+1** to **Ctrl+9**) show the pane in that place.
 
-The panes show sample data for now, and the top bar says so. Each screen draws real data when it moves.
+The Recent and Sessions panes show sample data for now, and the top bar says so. Each screen draws real data when it moves.
 
 ## The same in a terminal
 

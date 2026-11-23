@@ -47,6 +47,17 @@ impl UsageWords {
         }
     }
 
+    /// One line of Activity's "Models this week": "3 passes · 1.5 M units a pass · 21 % of the use", with no word for a
+    /// fact that is not known (`units` or `share` None).
+    pub fn week_facts(passes: usize, units: Option<i64>, share: Option<i64>) -> String {
+        let facts = [
+            Some(Self::passes(passes)),
+            units.map(|units| format!("{} a pass", Self::units(units as f64))),
+            share.map(|share| format!("{share} % of the use")),
+        ];
+        facts.into_iter().flatten().collect::<Vec<_>>().join(" · ")
+    }
+
     /// The weekday of a day counted from 1970-01-01: "Sun" to "Sat".
     pub fn weekday(day: i64) -> &'static str {
         DAYS[usize::try_from((day + 4).rem_euclid(7)).unwrap_or(0)]

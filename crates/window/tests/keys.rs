@@ -45,7 +45,8 @@ struct Keyed {
 impl Prw for Keyed {
     fn tickets(
         &self,
-    ) -> std::sync::mpsc::Receiver<Result<Vec<prw_window::search::TicketLine>, String>> {
+        _read: prw_window::tickets::TicketsRead,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::tickets::Tickets, String>> {
         std::sync::mpsc::channel().1
     }
 

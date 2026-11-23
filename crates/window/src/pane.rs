@@ -12,12 +12,14 @@ pub enum Pane {
     UiKit,
     Settings,
     Welcome,
+    Tickets,
 }
 
 impl Pane {
-    pub const ALL: [Pane; 9] = [
+    pub const ALL: [Pane; 10] = [
         Pane::Sidebar,
         Pane::List,
+        Pane::Tickets,
         Pane::Detail,
         Pane::Recent,
         Pane::Logs,
@@ -29,7 +31,27 @@ impl Pane {
 
     /// Whether the pane opens as a tab of the main group, where it has room, and not as a strip of its own.
     pub fn opens_in_the_main_tabs(self) -> bool {
-        matches!(self, Pane::UiKit | Pane::Settings | Pane::Welcome)
+        matches!(
+            self,
+            Pane::UiKit | Pane::Settings | Pane::Welcome | Pane::Tickets
+        )
+    }
+
+    /// Whether the View menu lists the pane: Welcome has its place in Help, and My tickets exists only while Jira is
+    /// signed in (`jira`).
+    pub fn in_view_menu(self, jira: bool) -> bool {
+        match self {
+            Pane::Welcome => false,
+            Pane::Tickets => jira,
+            Pane::Sidebar
+            | Pane::List
+            | Pane::Detail
+            | Pane::Recent
+            | Pane::Logs
+            | Pane::Sessions
+            | Pane::UiKit
+            | Pane::Settings => true,
+        }
     }
 
     pub fn title(self) -> &'static str {
@@ -43,6 +65,7 @@ impl Pane {
             Pane::UiKit => "UI kit",
             Pane::Settings => "Settings",
             Pane::Welcome => "Welcome",
+            Pane::Tickets => "My tickets",
         }
     }
 }

@@ -10,9 +10,10 @@
 // `settings-keys.png` (Settings › Keys with one key changed), `settings-keys-conflict.png` (the question a key that
 // another action holds asks), `welcome-all-missing.png` (the Welcome tab with every row), `welcome-jira-token.png`
 // (the Welcome tab with the Jira row only), `search-actions.png` (the search popup over the window, on "tab") and
-// `search-mixed.png` (the popup with Jira signed in, on a word that finds a setting, a PR and tickets).
+// `search-mixed.png` (the popup with Jira signed in, on a word that finds a setting, a PR and tickets) and
+// `my-tickets.png` (the My tickets pane from a test world, its first story opened).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
-// Dark only: Spring Night is the one theme until Part 20 adds light palettes.
+// Dark only: Spring Night is the one theme until Part 23 adds light palettes.
 use eframe::egui::os::OperatingSystem;
 use eframe::egui::{Key, Modifiers};
 use egui_kittest::{kittest::Queryable, Harness};
@@ -24,8 +25,9 @@ use prw_window::icon::AppIcon;
 use prw_window::myprs::{Cover, MyPrs};
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
-use prw_window::search::{Scope, Search, TicketLine};
+use prw_window::search::{Scope, Search};
 use prw_window::settings::Section;
+use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::uikit::{UiKit, UiKitState};
 use prw_window::welcome::Welcome;
 use prw_window::window::Window;
@@ -35,6 +37,7 @@ use std::sync::mpsc::{self, Receiver};
 
 const WORLD: &str = include_str!("worlds/my-prs.json");
 const ADD_REPO_WORLD: &str = include_str!("worlds/add-repo.json");
+const TICKETS_WORLD: &str = include_str!("worlds/my-tickets.json");
 
 fn world() -> MyPrs {
     MyPrs::parse(WORLD).expect("valid my-prs world fixture")
@@ -45,12 +48,9 @@ struct Fixed(MyPrs);
 
 impl Prw for Fixed {
     /// Your tickets from a world file, as `/api/tickets` gives them.
-    fn tickets(&self) -> Receiver<Result<Vec<TicketLine>, String>> {
+    fn tickets(&self, _read: TicketsRead) -> Receiver<Result<Tickets, String>> {
         let (send, receive) = mpsc::channel();
-        let _ = send.send(
-            TicketLine::parse(include_str!("worlds/search-tickets.json"))
-                .map_err(|err| err.to_string()),
-        );
+        let _ = send.send(Tickets::parse(TICKETS_WORLD).map_err(|err| err.to_string()));
         receive
     }
 
@@ -322,6 +322,29 @@ fn settings_jira_signed_out_picture() {
         .unwrap();
 }
 
+#[test]
+fn my_tickets_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("look-my-tickets.json");
+    let _ = std::fs::remove_file(&layout);
+    let mut data = world();
+    data.jira_signed_in = true;
+    let mut harness = Harness::builder()
+        .with_size(eframe::egui::vec2(1600.0, 900.0))
+        .with_context_setup(Window::setup)
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(layout, Box::new(Fixed(data)));
+            app.focus_pane(Pane::Tickets);
+            app.state.tickets.opened.insert("API-31".into());
+            app
+        });
+    harness.run_steps(8);
+    save_picture(&mut harness, Path::new(&folder), "my-tickets.png");
+}
+
 /// Settings › Keys on a Mac (so the keys draw as ⌘), with the keys read; `Fixed` has one changed.
 fn keys_window(name: &str) -> Harness<'static, App> {
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
@@ -457,7 +480,7 @@ fn search_mixed_picture() {
     save_picture(&mut harness, Path::new(&folder), "search-mixed.png");
 }
 
-/// Renders the UI kit pane for one part (Spring Night dark only; light palettes arrive in Part 20).
+/// Renders the UI kit pane for one part (Spring Night dark only; light palettes arrive in Part 23).
 fn ui_kit_shot(part_id: &'static str) -> RgbaImage {
     let mut state = UiKitState::new();
     state.select(part_id);

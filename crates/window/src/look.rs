@@ -7,6 +7,8 @@ use crate::prw::CardAction;
 use crate::settings::{Settings, SettingsAsk};
 use crate::sidebar::Sidebar;
 use crate::state::{SidebarView, State};
+use crate::ticketlist::MyTickets;
+use crate::tickets::TicketsRead;
 use crate::uikit::UiKit;
 use crate::welcome::{Go, WelcomePane};
 use eframe::egui::{self, Ui, WidgetText};
@@ -26,6 +28,8 @@ pub struct Look<'a> {
     pub settings_asks: Vec<SettingsAsk>,
     /// A button of the Welcome pane pressed during this frame, handled by `App` after `tree.ui`
     pub go: Option<Go>,
+    /// A read the My tickets pane asked for during this frame (its refresh icon), handled by `App` after `tree.ui`
+    pub tickets_read: Option<TicketsRead>,
 }
 
 impl egui_tiles::Behavior<Pane> for Look<'_> {
@@ -76,6 +80,15 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
                     self.go = Some(go);
                 }
             }
+            Pane::Tickets => {
+                if let Some(read) = (MyTickets {
+                    state: &mut self.state.tickets,
+                })
+                .ui(ui)
+                {
+                    self.tickets_read = Some(read);
+                }
+            }
         }
         UiResponse::None
     }
@@ -98,7 +111,8 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
             | Pane::Sessions
             | Pane::UiKit
             | Pane::Settings
-            | Pane::Welcome => pane.title().into(),
+            | Pane::Welcome
+            | Pane::Tickets => pane.title().into(),
         }
     }
 

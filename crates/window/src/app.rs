@@ -13,9 +13,9 @@ use crate::pane::Pane;
 use crate::prw::{CardAction, Prw};
 use crate::search::{Found, Scope, Search, Sources};
 use crate::settings::Section;
-use crate::state::State;
+use crate::state::{SidebarView, State};
 use crate::welcome::{Go, Shown};
-use eframe::egui::{self, Context, Frame, OpenUrl, Ui};
+use eframe::egui::{self, Context, Frame, Ui};
 use egui_tiles::{Container, Tile, TileId, Tree};
 use prw_ui::theme;
 use std::path::PathBuf;
@@ -74,6 +74,7 @@ impl App {
         self.poll_check();
         self.poll_actions();
         self.poll_read(ui.ctx());
+        self.poll_tickets(now);
         match self.state.welcome.poll() {
             Shown::Open => self.focus_pane(Pane::Welcome),
             Shown::Close => self.close_pane(Pane::Welcome),
@@ -81,7 +82,7 @@ impl App {
         }
         if self.state.settings.poll(&*self.prw, now) {
             if let Some(accounts) = &self.state.settings.accounts {
-                if self.state.set_jira_signed_in(accounts.jira.signed_in) {
+                if self.set_jira_signed_in(accounts.jira.signed_in) {
                     self.read_my_prs_fresh();
                 }
             }
@@ -124,7 +125,7 @@ impl App {
     }
 
     /// Does what Enter or a click on a find of the search popup says.
-    fn open_found(&mut self, ctx: &Context, found: Found) {
+    fn open_found(&mut self, found: Found) {
         match found {
             Found::Action(act) => self.act(act),
             Found::Setting(section) => self.open_setting(section),
@@ -132,7 +133,10 @@ impl App {
                 self.state.selected = Some(key);
                 self.focus_pane(Pane::Detail);
             }
-            Found::Ticket(line) => ctx.open_url(OpenUrl::new_tab(&line.url)),
+            Found::Ticket(line) => {
+                self.state.tickets.show_row(line.key);
+                self.focus_pane(Pane::Tickets);
+            }
         }
     }
 
@@ -215,7 +219,7 @@ impl App {
                     self.state.read_failed = None;
                     self.state.read_at = Some(now);
                     self.reading = None;
-                    self.state.set_jira_signed_in(signed_in);
+                    self.set_jira_signed_in(signed_in);
                     self.state.settings.keys.read_unloaded(&*self.prw);
                 }
                 Ok(Err(why)) => {
@@ -241,6 +245,24 @@ impl App {
         }
     }
 
+    /// Notes whether Jira is signed in. Signed out, My tickets goes: its pane closes. True when it changed.
+    fn set_jira_signed_in(&mut self, signed_in: bool) -> bool {
+        if !signed_in {
+            self.close_pane(Pane::Tickets);
+        }
+        self.state.set_jira_signed_in(signed_in)
+    }
+
+    /// Takes the answer of `/api/tickets` when it has come, and reads what is due while My tickets is shown, in its pane
+    /// or as the sidebar's view.
+    fn poll_tickets(&mut self, now: f64) {
+        self.state.tickets.poll(&*self.prw, now);
+        let sidebar = self.state.sidebar == SidebarView::MyTickets && self.state.jira_signed_in;
+        if sidebar || self.tree.tiles.find_pane(&Pane::Tickets).is_some() {
+            self.state.tickets.read_when_due(&*self.prw, now);
+        }
+    }
+
     /// Schedules the next frame while a check or read is in flight, or when the next 10 s refresh is due.
     fn schedule_repaint(&self, ctx: &Context) {
         if self.checking.is_some()
@@ -248,6 +270,7 @@ impl App {
             || !self.acting.is_empty()
             || self.state.settings.has_pending()
             || self.state.welcome.is_reading()
+            || self.state.tickets.is_reading()
             || self.state.search.as_ref().is_some_and(Search::is_reading)
         {
             ctx.request_repaint_after(POLL_EVERY);
@@ -596,11 +619,20 @@ impl App {
             card_action: None,
             settings_asks: Vec::new(),
             go: None,
+            tickets_read: None,
         };
         self.tree.ui(&mut look, ui);
-        let (action, card_action, mut settings_asks, go) =
-            (look.action, look.card_action, look.settings_asks, look.go);
+        let (action, card_action, mut settings_asks, go, tickets_read) = (
+            look.action,
+            look.card_action,
+            look.settings_asks,
+            look.go,
+            look.tickets_read,
+        );
         self.go(go);
+        if let Some(read) = tickets_read {
+            self.state.tickets.read(&*self.prw, read);
+        }
         self.state.settings.finish_frame(&mut settings_asks);
         for ask in settings_asks {
             self.state.settings.send(ask, &*self.prw);
@@ -620,7 +652,7 @@ impl App {
             jira_signed_in: self.state.jira_signed_in,
         };
         if let Some(found) = Search::show(ui.ctx(), &mut self.state.search, &sources, &*self.prw) {
-            self.open_found(ui.ctx(), found);
+            self.open_found(found);
         }
         match action {
             Some(ListAction::Refresh) => self.read_my_prs(),

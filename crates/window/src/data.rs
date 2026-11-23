@@ -1,15 +1,6 @@
-// The remaining sample data for the panes that have not moved to `prw serve` yet (My tickets, Activity, Errors,
-// Recent, Logs, Sessions). My PRs reads from `/api/my-prs`; this file goes when the rest move.
+// The remaining sample data for the panes that have not moved to `prw serve` yet (Activity, Errors, Recent, Logs,
+// Sessions). My PRs reads from `/api/my-prs` and My tickets from `/api/tickets`; this file goes when the rest move.
 use prw_ui::theme::Tone;
-
-pub const MY_TICKETS: [&str; 6] = [
-    "PW-412 Retry upload on timeout",
-    "PW-418 Paging for the order list",
-    "PW-420 Cache the price list",
-    "PW-431 New login page",
-    "PW-433 Rename the cart events",
-    "PW-440 Bump the date library",
-];
 
 pub const ERRORS: [&str; 1] = ["13:44  web #80 held: old Stale-main guard"];
 

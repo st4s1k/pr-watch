@@ -1,0 +1,231 @@
+// The wire types of `/api/tickets`: your Jira tickets by sprint and status, as `prw` works them out (`Tab::answer`),
+// parsed straight from `prw serve`. Kept in `prw-window`, never in `prw-ui`, so the shared toolkit knows nothing of PR
+// Watch's state. The window draws what is here; it never sorts, counts or groups a ticket itself.
+use crate::myprs::null_default;
+use serde::Deserialize;
+
+/// Which read of the tickets the window asks `prw serve` for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TicketsRead {
+    /// The list `prw` kept, with no call to Jira: `GET /api/tickets`.
+    Kept,
+    /// The tab is open: Jira is read first when the kept list is older than a minute: `POST /api/tickets/read`.
+    Opened,
+    /// The refresh icon: Jira is read now: `POST /api/tickets/read` with `{"now": true}`.
+    Now,
+}
+
+/// Why `/api/tickets` gave no tickets.
+#[derive(Debug, thiserror::Error)]
+pub enum TicketsError {
+    /// The body is not the answer's JSON.
+    #[error("{0}")]
+    Unreadable(#[from] serde_json::Error),
+    /// `prw serve` could not read its tickets: `{"ok": false, "message": ...}`.
+    #[error("{0}")]
+    Failed(String),
+}
+
+/// The whole `/api/tickets` answer. Signed out, it holds no group and its note says how to connect Jira.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Tickets {
+    /// Whether Jira is signed in.
+    #[serde(deserialize_with = "null_default")]
+    pub login: bool,
+    /// Whether a read of Jira was ever kept.
+    #[serde(deserialize_with = "null_default")]
+    pub kept: bool,
+    /// The words for the kept read: "as of 14:41", or "Jira did not answer 14:46 · as of 14:41".
+    #[serde(deserialize_with = "null_default")]
+    pub last_read: String,
+    /// A line of its own under the header: "Jira refused your login", "No open ticket of yours".
+    #[serde(deserialize_with = "null_default")]
+    pub note: String,
+    /// The last read failed and the list shown is the one before it.
+    #[serde(deserialize_with = "null_default")]
+    pub stale: bool,
+    /// Jira refused the login.
+    #[serde(deserialize_with = "null_default")]
+    pub refused: bool,
+    /// How many of your tickets are not done.
+    #[serde(deserialize_with = "null_default")]
+    pub count: usize,
+    /// A check of everything is running now.
+    #[serde(deserialize_with = "null_default")]
+    pub checking: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub groups: Vec<TicketGroup>,
+}
+
+/// A group as `prw` orders them: a sprint's heading or a status fold, a future sprint, Backlog.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct TicketGroup {
+    #[serde(deserialize_with = "null_default")]
+    pub id: String,
+    #[serde(deserialize_with = "null_default")]
+    pub title: String,
+    /// The count, or the sprint's dates and count ("ends Wed 14 Oct · 5").
+    #[serde(deserialize_with = "null_default")]
+    pub note: String,
+    /// Whether the title line folds its rows. Without it the title is a heading and the rows stand under it.
+    #[serde(deserialize_with = "null_default")]
+    pub fold: bool,
+    /// Whether the fold starts open.
+    #[serde(deserialize_with = "null_default")]
+    pub open: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub rows: Vec<TicketRow>,
+}
+
+/// One ticket or story, with the subtasks under it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct TicketRow {
+    #[serde(deserialize_with = "null_default")]
+    pub key: String,
+    #[serde(deserialize_with = "null_default")]
+    pub title: String,
+    /// The ticket's page in Jira.
+    #[serde(deserialize_with = "null_default")]
+    pub url: String,
+    #[serde(deserialize_with = "null_default")]
+    pub status: String,
+    /// What kind of status it is: "todo", "prog", "rev", "block" or "done".
+    #[serde(deserialize_with = "null_default")]
+    pub tone: String,
+    #[serde(deserialize_with = "null_default")]
+    pub points: String,
+    /// The priority with Jira's arrow: "↑ High".
+    #[serde(deserialize_with = "null_default")]
+    pub priority: String,
+    #[serde(deserialize_with = "null_default")]
+    pub ptone: String,
+    /// Who the ticket waits for now.
+    pub now: Option<OwnerLine>,
+    /// The step the ticket is at, in grey.
+    pub stage: Option<Note>,
+    /// A new Jira comment by someone else.
+    pub comment: Option<Note>,
+    /// What a To Do ticket of a future sprint waits for.
+    #[serde(deserialize_with = "null_default")]
+    pub later: String,
+    /// Someone else's ticket, that holds one of yours.
+    #[serde(deserialize_with = "null_default")]
+    pub theirs: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub subtasks: Vec<TicketRow>,
+}
+
+/// The line under a row's title: a dot, who it waits for in its tone, then the words.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct OwnerLine {
+    /// "you" waits for you, "run" is at work, "fix" needs a fix; any other is calm.
+    #[serde(deserialize_with = "null_default")]
+    pub tone: String,
+    /// "You:", "Nothing for you now:".
+    #[serde(deserialize_with = "null_default")]
+    pub label: String,
+    #[serde(deserialize_with = "null_default")]
+    pub text: String,
+}
+
+/// A line of words and, beside it, when `prw` last reminded you of it ("reminded 17:05", else empty).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Note {
+    #[serde(deserialize_with = "null_default")]
+    pub text: String,
+    #[serde(deserialize_with = "null_default")]
+    pub reminded: String,
+}
+
+/// A ticket as the search popup lists it: its key, title and page.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TicketLine {
+    pub key: String,
+    pub title: String,
+    pub url: String,
+}
+
+/// Where a ticket stands in the answer: the group that lists it, and its story when it is a subtask.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Place<'a> {
+    pub group: &'a str,
+    pub story: Option<&'a str>,
+}
+
+/// `ok` and `message` are only in the answer when the read failed.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Answer {
+    ok: Option<bool>,
+    #[serde(deserialize_with = "null_default")]
+    message: String,
+    #[serde(flatten)]
+    tickets: Tickets,
+}
+
+impl Tickets {
+    /// The tickets of an answer. Signed out gives no group. A failed read (`ok` false) is an error with its message,
+    /// never "signed out".
+    pub fn parse(body: &str) -> Result<Tickets, TicketsError> {
+        let answer: Answer = serde_json::from_str(body)?;
+        if answer.ok == Some(false) {
+            let why = match answer.message.as_str() {
+                "" => "the tickets could not be read",
+                why => why,
+            };
+            return Err(TicketsError::Failed(why.into()));
+        }
+        let mut tickets = answer.tickets;
+        if !tickets.login {
+            tickets.groups.clear();
+        }
+        Ok(tickets)
+    }
+
+    /// Each ticket and each subtask under it, each key once, in the answer's order.
+    pub fn lines(&self) -> Vec<TicketLine> {
+        let mut lines = Vec::new();
+        for row in self.groups.iter().flat_map(|group| &group.rows) {
+            row.collect(&mut lines);
+        }
+        lines
+    }
+
+    /// Where the ticket of this key stands, the first time the answer lists it.
+    pub fn place_of(&self, key: &str) -> Option<Place<'_>> {
+        self.groups.iter().find_map(|group| {
+            group.rows.iter().find_map(|row| {
+                let story = (row.key != key).then_some(row.key.as_str());
+                (row.key == key || row.subtasks.iter().any(|sub| sub.key == key)).then_some(Place {
+                    group: &group.id,
+                    story,
+                })
+            })
+        })
+    }
+}
+
+impl TicketRow {
+    /// A story: it has subtasks under it, and a click opens them.
+    pub fn is_story(&self) -> bool {
+        !self.subtasks.is_empty()
+    }
+
+    fn collect(&self, lines: &mut Vec<TicketLine>) {
+        if !self.key.is_empty() && lines.iter().all(|seen| seen.key != self.key) {
+            lines.push(TicketLine {
+                key: self.key.clone(),
+                title: self.title.clone(),
+                url: self.url.clone(),
+            });
+        }
+        for subtask in &self.subtasks {
+            subtask.collect(lines);
+        }
+    }
+}

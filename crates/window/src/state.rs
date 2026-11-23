@@ -5,6 +5,7 @@ use crate::ask::Ask;
 use crate::myprs::MyPrs;
 use crate::search::Search;
 use crate::settings::SettingsState;
+use crate::ticketlist::TicketsState;
 use crate::uikit::UiKitState;
 use crate::welcome::WelcomeState;
 use prw_ui::icons::Icon;
@@ -80,6 +81,7 @@ pub struct State {
     pub ui_kit: UiKitState,  // in-memory state of the UI kit pane; never saved
     pub settings: SettingsState, // in-memory state of the Settings pane; never saved
     pub welcome: WelcomeState, // the last /api/welcome answer, and the one read in flight
+    pub tickets: TicketsState, // the last /api/tickets answer, the read in flight, and what you opened
 }
 
 impl State {
@@ -101,15 +103,20 @@ impl State {
             ui_kit: UiKitState::new(),
             settings: SettingsState::new(),
             welcome: WelcomeState::new(),
+            tickets: TicketsState::new(),
         }
     }
 
-    /// Updates whether Jira is signed in, hides `MyTickets` when signed out, and returns whether it changed.
+    /// Updates whether Jira is signed in, hides `MyTickets` when signed out, and returns whether it changed. A sign-in
+    /// makes the tickets read again what they answered while signed out.
     pub fn set_jira_signed_in(&mut self, signed_in: bool) -> bool {
         let changed = self.jira_signed_in != signed_in;
         self.jira_signed_in = signed_in;
         if !signed_in && self.sidebar == SidebarView::MyTickets {
             self.sidebar = SidebarView::Repos;
+        }
+        if changed && signed_in {
+            self.tickets.signed_in();
         }
         changed
     }

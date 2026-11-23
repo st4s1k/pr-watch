@@ -9586,7 +9586,8 @@ mod tickets_work {
             "{yes}"
         );
         assert_eq!(stage(&w, "PRJ-7")["repo"], "orders");
-        assert!(w.session(id.0).unwrap()["folder"]
+        let moved = session_id(Kind::Plan, "PRJ-7", "orders", "");
+        assert!(w.session(moved).unwrap()["folder"]
             .as_str()
             .unwrap()
             .contains("orders-PRJ-7"));
@@ -9621,6 +9622,79 @@ mod tickets_work {
         assert!(say(&w, id, &["repo", "PRJ-8", "orders"])
             .err
             .contains("already"));
+        server.stop();
+    }
+
+    #[test]
+    fn a_repo_move_renames_the_session_and_everything_that_keys_on_its_name() {
+        let (w, _jira) = setup(&[ticket("PRJ-8", "Fix the thing")]);
+        let server = serve(&w, "rename");
+        let said = post(&server, "/api/tickets/start", &json!({"key": "PRJ-8"}));
+        assert_eq!(said["ok"], true, "{said}");
+        w.launches("rename", 1);
+        let old = (session_id(Kind::Plan, "PRJ-8", "", ""), "rename");
+        let new = (session_id(Kind::Plan, "PRJ-8", "orders", ""), "rename");
+        assert_eq!(say(&w, old, &["step", "PRJ-8", "plan"]).code, 0);
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let by = |sql: &str, who: &str| -> i64 {
+            db.query_row(sql, [format!("session:{who}")], |row| row.get(0))
+                .unwrap()
+        };
+        let (held, moved) = (
+            "SELECT COUNT(*) FROM states WHERE \"by\" = ?1",
+            "SELECT COUNT(*) FROM moves WHERE \"by\" = ?1",
+        );
+        let rows: Vec<String> = db
+            .prepare("SELECT tbl || ' ' || key || ' ' || \"by\" || ' ' || state FROM states")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!((by(held, old.0), by(moved, old.0)), (1, 1), "{rows:?}");
+
+        // refused moves rename nothing
+        assert_eq!(say(&w, old, &["repo", "PRJ-8", "nowhere"]).code, 2);
+        assert!(w.session(old.0).is_some(), "a repo not watched");
+
+        let run = say(&w, old, &["repo", "PRJ-8", "orders"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let again = w.launches("rename", 2).remove(1);
+        assert_eq!(
+            again["env"]["PR_WATCH_BACKGROUND"], new.0,
+            "the restart runs under the new name"
+        );
+        assert!(
+            w.session(new.0).is_some(),
+            "the session is named for the new repo"
+        );
+        let host: String = db
+            .query_row("SELECT host FROM sessions WHERE id = ?1", [new.0], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(host, new.0);
+        assert!(w.session(old.0).is_none(), "no record keeps the old id");
+        assert_eq!(
+            (by(held, old.0), by(moved, old.0)),
+            (0, 0),
+            "nothing keeps the old name"
+        );
+        assert_eq!(
+            (by(held, new.0), by(moved, new.0)),
+            (1, 1),
+            "the step counts as the new one's"
+        );
+
+        let now = say(&w, new, &["now", "PRJ-8", "Plan written"]);
+        assert_eq!(now.code, 0, "{}", now.err);
+        assert!(
+            now.out.contains(new.0) && !now.out.contains(old.0),
+            "{}",
+            now.out
+        );
+        let step = say(&w, new, &["step", "PRJ-8", "plan"]);
+        assert_eq!(step.code, 0, "{}", step.err);
         server.stop();
     }
 

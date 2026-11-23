@@ -1,4 +1,5 @@
 use super::*;
+use prw_core::action::ButtonWord;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::thread::JoinHandle;
@@ -388,4 +389,119 @@ fn an_answer_of_keys_reads_as_the_changed_keys() {
     assert!(Served::kept_keys(r#"{"keys": {}}"#).unwrap().is_empty());
     assert!(Served::kept_keys(r#"{"nothing": 1}"#).is_none());
     assert!(Served::kept_keys("<html>").is_none());
+}
+
+#[test]
+fn errors_reads_api_errors() {
+    let serving = Answering::new(
+        "errors",
+        "200 OK",
+        r#"{"ok":true,"message":null,"summary":{"open":1,"worst":"error"},"path":"/state/db","errors":[{"id":"e1","source":"loop","severity":"error","message":"A check failed","fixHint":null,"link":null,"count":1,"firstSeen":"2026-11-23T14:41:00Z","lastSeen":"2026-11-23T14:41:00Z","recoveredAt":null,"acknowledged":false,"acknowledgedAt":null,"resolved":false,"times":"once · 14:41","text":"loop error A check failed"}]}"#,
+    );
+    let answer = Served(serving.state_dir.clone())
+        .errors()
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = serving.finish();
+    assert!(request.starts_with("GET /api/errors?"), "{request}");
+    assert_eq!(answer.summary.open, 1);
+    assert_eq!(answer.errors[0].message, "A check failed");
+    assert_eq!(answer.errors[0].times, "once · 14:41");
+    assert!(!answer.errors[0].resolved);
+    assert_eq!(answer.path, "/state/db");
+}
+
+#[test]
+fn acknowledge_posts_ids_or_all() {
+    for (which, body) in [
+        (Acknowledge::All, r#"{"all":true}"#),
+        (
+            Acknowledge::These(vec!["e1".into(), "e2".into()]),
+            r#"{"ids":["e1","e2"]}"#,
+        ),
+    ] {
+        let serving = Answering::new(
+            "acknowledge",
+            "200 OK",
+            r#"{"ok":true,"message":"Acknowledged 2 errors","errors":[]}"#,
+        );
+        let said = Served(serving.state_dir.clone())
+            .acknowledge_errors(which.clone())
+            .recv()
+            .unwrap();
+        let request = serving.finish();
+        assert_eq!(said, Ok("Acknowledged 2 errors".to_string()), "{which:?}");
+        assert!(
+            request.starts_with("POST /api/errors/acknowledge?"),
+            "{which:?}: {request}"
+        );
+        assert!(request.ends_with(body), "{which:?}: {request}");
+    }
+}
+
+#[test]
+fn health_fresh_asks_with_fresh_1() {
+    for (fresh, address) in [
+        (false, "GET /api/health?t=tok"),
+        (true, "GET /api/health?fresh=1&t=tok"),
+    ] {
+        let serving = Answering::new(
+            "health",
+            "200 OK",
+            r#"{"ok":true,"green":true,"at":"2026-11-23T14:41:00Z","checks":[{"id":"gh","level":"green","name":"GitHub","text":"ok","fix":""}],"problems":[]}"#,
+        );
+        let health = Served(serving.state_dir.clone())
+            .health(fresh)
+            .recv()
+            .unwrap()
+            .unwrap();
+        let request = serving.finish();
+        assert!(request.starts_with(address), "fresh {fresh}: {request}");
+        assert_eq!(health.checks.len(), 1);
+        assert_eq!(health.checks[0].name, "GitHub");
+    }
+}
+
+#[test]
+fn an_answer_of_health_without_checks_is_no_answer() {
+    let serving = Answering::new(
+        "health-none",
+        "200 OK",
+        r#"{"ok":true,"at":"2026-11-23T14:41:00Z"}"#,
+    );
+    let answer = Served(serving.state_dir.clone())
+        .health(false)
+        .recv()
+        .unwrap();
+    serving.finish();
+    assert!(answer.is_err(), "no checks: no answer");
+}
+
+#[test]
+fn reveal_posts_its_action_word() {
+    for (reveal, word) in [
+        (Reveal::Logs, ButtonWord::RevealLogs.as_str()),
+        (Reveal::SupportBundle, ButtonWord::SupportBundle.as_str()),
+    ] {
+        let serving = Answering::new(
+            "reveal",
+            "200 OK",
+            r#"{"ok":true,"message":"Shown in Finder"}"#,
+        );
+        let said = Served(serving.state_dir.clone())
+            .reveal(reveal)
+            .recv()
+            .unwrap();
+        let request = serving.finish();
+        assert_eq!(said, Ok("Shown in Finder".to_string()), "{word}");
+        assert!(
+            request.starts_with("POST /api/action?"),
+            "{word}: {request}"
+        );
+        assert!(
+            request.ends_with(&format!(r#"{{"action":"{word}"}}"#)),
+            "{word}: {request}"
+        );
+    }
 }

@@ -1,7 +1,7 @@
 // The three bars around the tiles: the top bar (View and Help menus, status, Check now, icons), the icon bar that picks
 // the sidebar's view, and the status bar. They are fixed; only what is inside the tiles can be moved.
 use crate::app::App;
-use crate::data;
+use crate::errors::Severity;
 use crate::keys::Act;
 use crate::pane::Pane;
 use crate::state::SidebarView;
@@ -177,15 +177,22 @@ impl Bars<'_> {
             .resizable(false)
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 4.0;
+                let open = self.app.state.errors.open();
+                let worst = self.app.state.errors.worst();
                 for view in SidebarView::shown(self.app.state.jira_signed_in)
                     .iter()
                     .copied()
                 {
                     let picked = self.app.state.sidebar == view;
+                    let name = if view == SidebarView::Errors && open > 0 {
+                        format!("Errors: {open} open")
+                    } else {
+                        view.title().to_string()
+                    };
                     let (rect, response) =
                         ui.allocate_exact_size(egui::vec2(30.0, 30.0), Sense::click());
                     response.widget_info(|| {
-                        egui::WidgetInfo::selected(egui::Role::Button, true, picked, view.title())
+                        egui::WidgetInfo::selected(egui::Role::Button, true, picked, name.as_str())
                     });
                     if picked || response.hovered() {
                         ui.painter().rect_filled(
@@ -200,18 +207,21 @@ impl Bars<'_> {
                         if picked { t.text } else { t.muted },
                     );
                     let (count, tone) = match view {
-                        SidebarView::Repos => ("2", Tone::Amber),
-                        SidebarView::Errors => ("1", Tone::Red),
-                        SidebarView::MyPrs | SidebarView::MyTickets | SidebarView::Activity => {
-                            ("", Tone::Plain)
+                        SidebarView::Repos => ("2".to_string(), Tone::Amber),
+                        SidebarView::Errors if open > 0 => {
+                            (open.to_string(), worst.map_or(Tone::Amber, Severity::tone))
                         }
+                        SidebarView::Errors
+                        | SidebarView::MyPrs
+                        | SidebarView::MyTickets
+                        | SidebarView::Activity => (String::new(), Tone::Plain),
                     };
                     if !count.is_empty() {
                         let badge = Rect::from_min_size(
                             rect.right_top() + egui::vec2(-9.0, -3.0),
                             egui::vec2(13.0, 13.0),
                         );
-                        widgets::badge(ui, badge, count, tone);
+                        widgets::badge(ui, badge, &count, tone);
                     }
                     if response.on_hover_text(view.title()).clicked() {
                         self.app.state.sidebar = view;
@@ -250,16 +260,16 @@ impl Bars<'_> {
                     if Self::status_item(ui, Some(Icon::Repos), "Sessions", None).clicked() {
                         self.app.focus_pane(Pane::Sessions);
                     }
-                    if Self::status_item(
-                        ui,
-                        Some(Icon::Warning),
-                        "Errors",
-                        Some(data::ERRORS.len()),
-                    )
-                    .clicked()
-                    {
-                        self.app.state.sidebar = SidebarView::Errors;
-                        self.app.focus_pane(Pane::Sidebar);
+                    let open = self.app.state.errors.open();
+                    let worst = self
+                        .app
+                        .state
+                        .errors
+                        .worst()
+                        .map_or(Tone::Amber, Severity::tone);
+                    let count = (open > 0).then_some((open, worst));
+                    if Self::status_item(ui, Some(Icon::Warning), "Errors", count).clicked() {
+                        self.app.focus_pane(Pane::Errors);
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         Self::queue_item(ui, "My PRs: idle, 1 worker", t.muted);
@@ -269,21 +279,28 @@ impl Bars<'_> {
             });
     }
 
-    /// One item of the status bar: a small icon, its name, a red count when there is one
-    fn status_item(ui: &mut Ui, icon: Option<Icon>, text: &str, count: Option<usize>) -> Response {
+    /// One item of the status bar: a small icon, its name, and a count (how many are open) in its tone when there is one
+    fn status_item(
+        ui: &mut Ui,
+        icon: Option<Icon>,
+        text: &str,
+        count: Option<(usize, Tone)>,
+    ) -> Response {
         let t = theme::tokens(ui.ctx());
         let font = theme::regular(12.0);
         let galley = ui.painter().layout_no_wrap(text.to_owned(), font, t.muted);
         let width = 16.0 + galley.size().x + if count.is_some() { 22.0 } else { 0.0 };
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(width, theme::STATUS), Sense::click());
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, text));
-        let colour = if response.hovered() {
-            t.text
-        } else if count.is_some() {
-            t.red
-        } else {
-            t.muted
+        let name = match count {
+            Some((open, _)) => format!("{text}: {open} open"),
+            None => text.to_owned(),
+        };
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.as_str()));
+        let colour = match count {
+            _ if response.hovered() => t.text,
+            Some((_, tone)) => tone.colour(t),
+            None => t.muted,
         };
         if let Some(icon) = icon {
             icon.paint(
@@ -298,12 +315,12 @@ impl Bars<'_> {
         let text_pos = Pos2::new(rect.left() + 16.0, rect.center().y - galley.size().y / 2.0);
         let x_end = text_pos.x + galley.size().x;
         ui.painter().galley(text_pos, galley, colour);
-        if let Some(n) = count {
+        if let Some((open, tone)) = count {
             let badge = Rect::from_min_size(
                 Pos2::new(x_end + 5.0, rect.center().y - 7.0),
                 egui::vec2(14.0, 14.0),
             );
-            widgets::badge(ui, badge, &n.to_string(), Tone::Red);
+            widgets::badge(ui, badge, &open.to_string(), tone);
         }
         response.on_hover_cursor(egui::CursorIcon::PointingHand)
     }

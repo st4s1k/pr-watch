@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Errors and Health move to the new window
+
+- **Added** The new window (`prw window`) has an Errors tab. Press **Errors** in its status bar to open it. Health stands on top
+  with **Check again**, and every error follows with its filters, **Acknowledge**, **Copy details** and **Details**.
+- **Added** The icon bar and the status bar of the new window show how many errors are open, in the colour of the worst one.
+  The sidebar's Errors view lists them.
+
 ### A ticket's buttons stand by weight in the new window
 
 - **Added** In the new window, a row of **My tickets** shows its buttons by weight. A row has one green box at most, at its right. It is **Start**, **Resume**, **Move** or **Write the note**.

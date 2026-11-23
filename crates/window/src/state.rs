@@ -2,6 +2,7 @@
 // which rows are opened, which PR the detail pane shows. The panes read and change it; nothing here is saved.
 use crate::addrepo::AddRepo;
 use crate::ask::Ask;
+use crate::errors::ErrorsState;
 use crate::myprs::MyPrs;
 use crate::search::Search;
 use crate::settings::SettingsState;
@@ -84,6 +85,7 @@ pub struct State {
     pub settings: SettingsState, // in-memory state of the Settings pane; never saved
     pub welcome: WelcomeState, // the last /api/welcome answer, and the one read in flight
     pub tickets: TicketsState, // the last /api/tickets answer, the read in flight, and what you opened
+    pub errors: ErrorsState, // the last /api/errors answer, the filters, the checks of Health and the press in flight
 }
 
 impl State {
@@ -107,6 +109,7 @@ impl State {
             settings: SettingsState::new(),
             welcome: WelcomeState::new(),
             tickets: TicketsState::new(),
+            errors: ErrorsState::default(),
         }
     }
 

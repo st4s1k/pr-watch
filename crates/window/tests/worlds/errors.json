@@ -1,0 +1,52 @@
+{
+  "ok": true,
+  "message": null,
+  "summary": {"open": 2, "worst": "critical"},
+  "path": "/home/user/.pr-watch/pr-watch.db",
+  "errors": [
+    {
+      "id": "e1", "source": "loop", "severity": "critical",
+      "message": "GitHub rejected the token", "detail": null,
+      "fixHint": "Sign in again in Settings, GitHub.", "link": "https://github.com/settings/tokens/",
+      "repo": null, "pr": null, "reporter": "loop", "count": 3,
+      "firstSeen": "2026-11-20T08:30:00Z", "lastSeen": "2026-11-23T14:41:00Z",
+      "recoveredAt": null, "acknowledged": false, "acknowledgedAt": null,
+      "resolved": false, "times": "3 times · first Fri 08:30 · last 14:41",
+      "back": null, "notice": null, "noticeAt": null, "failingSince": null, "version": null,
+      "text": "loop critical GitHub rejected the token\nHTTP 401"
+    },
+    {
+      "id": "e2", "source": "reviews", "severity": "warning",
+      "message": "A review could not start", "detail": null,
+      "fixHint": null, "link": null,
+      "repo": "api", "pr": 214, "reporter": "reviews", "count": 1,
+      "firstSeen": "2026-11-23T13:02:00Z", "lastSeen": "2026-11-23T13:02:00Z",
+      "recoveredAt": null, "acknowledged": false, "acknowledgedAt": null,
+      "resolved": false, "times": "once · 13:02",
+      "back": null, "notice": null, "noticeAt": null, "failingSince": null, "version": null,
+      "text": "reviews warning A review could not start"
+    },
+    {
+      "id": "e3", "source": "loop", "severity": "error",
+      "message": "A check ran out of time", "detail": null,
+      "fixHint": "Run Check now again.", "link": null,
+      "repo": null, "pr": null, "reporter": "loop", "count": 2,
+      "firstSeen": "2026-11-21T09:00:00Z", "lastSeen": "2026-11-22T09:10:00Z",
+      "recoveredAt": null, "acknowledged": true, "acknowledgedAt": "2026-11-22T10:00:00Z",
+      "resolved": true, "times": "2 times · first Sat 09:00 · last yesterday 09:10 · acknowledged yesterday 10:00",
+      "back": null, "notice": null, "noticeAt": null, "failingSince": null, "version": null,
+      "text": "loop error A check ran out of time"
+    },
+    {
+      "id": "e4", "source": "updates", "severity": "info",
+      "message": "The update check was slow", "detail": null,
+      "fixHint": null, "link": null,
+      "repo": null, "pr": null, "reporter": "updates", "count": 4,
+      "firstSeen": "2026-11-19T07:00:00Z", "lastSeen": "2026-11-20T07:05:00Z",
+      "recoveredAt": "2026-11-20T08:00:00Z", "acknowledged": false, "acknowledgedAt": null,
+      "resolved": true, "times": "4 times · first Thu 07:00 · last Fri 07:05 · works again since Fri 08:00",
+      "back": null, "notice": null, "noticeAt": null, "failingSince": null, "version": null,
+      "text": "updates info The update check was slow"
+    }
+  ]
+}

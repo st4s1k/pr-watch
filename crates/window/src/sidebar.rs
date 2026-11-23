@@ -1,10 +1,10 @@
 // The sidebar: what the icon bar picked. Repos with their switches and counts, or one of the plain lists.
 use crate::addrepo::AddRepo;
 use crate::data;
+use crate::errors::Filter;
+use crate::pane::Pane;
 use crate::state::{SidebarView, State};
-use eframe::egui::{
-    self, Align2, Margin, Pos2, Rect, RichText, Sense, Ui, UiBuilder, Vec2, WidgetInfo,
-};
+use eframe::egui::{self, Margin, Pos2, Rect, RichText, Sense, Ui, UiBuilder, Vec2, WidgetInfo};
 use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -15,7 +15,9 @@ pub struct Sidebar<'a> {
 }
 
 impl Sidebar<'_> {
-    pub fn ui(&mut self, ui: &mut Ui) {
+    /// The sidebar; the pane a click on one of its lines asks to show, when there was one this frame.
+    pub fn ui(&mut self, ui: &mut Ui) -> Option<Pane> {
+        let mut show = None;
         egui::Frame::new()
             .inner_margin(Margin::symmetric(6, 6))
             .show(ui, |ui| {
@@ -26,9 +28,10 @@ impl Sidebar<'_> {
                     SidebarView::MyTickets if self.state.jira_signed_in => self.ticket_lines(ui),
                     SidebarView::MyTickets => self.repos(ui),
                     SidebarView::Activity => Self::lines(ui, &data::LOGS[..4]),
-                    SidebarView::Errors => Self::lines(ui, &data::ERRORS),
+                    SidebarView::Errors => show = self.error_lines(ui),
                 }
             });
+        show
     }
 
     fn repos(&mut self, ui: &mut Ui) {
@@ -114,13 +117,10 @@ impl Sidebar<'_> {
         } else {
             theme::regular(theme::BODY)
         };
-        ui.painter().text(
-            Pos2::new(rect.left() + 30.0, rect.center().y),
-            Align2::LEFT_CENTER,
-            name,
-            font,
-            t.text,
-        );
+        let room = rect.width() - 30.0 - theme::PAD;
+        let galley = widgets::truncated(ui, name, font, t.text, room);
+        let at = Pos2::new(rect.left() + 30.0, rect.center().y - galley.size().y / 2.0);
+        ui.painter().galley(at, galley, t.text);
         (rect, response)
     }
 
@@ -146,6 +146,23 @@ impl Sidebar<'_> {
             .collect();
         let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
         Self::lines(ui, &lines);
+    }
+
+    /// The open errors of the last read, each a line behind a dot in its severity's colour. A click asks for the Errors tab.
+    fn error_lines(&self, ui: &mut Ui) -> Option<Pane> {
+        let t = theme::tokens(ui.ctx());
+        let answer = self.state.errors.answer.as_ref()?;
+        let (open, _) = Filter::default().shown(&answer.errors);
+        let mut show = None;
+        for row in open {
+            let (rect, response) = Self::item(ui, &row.message, false);
+            let dot = Pos2::new(rect.left() + 16.0, rect.center().y);
+            widgets::dot(ui, dot, row.severity().tone().colour(t));
+            if response.clicked() {
+                show = Some(Pane::Errors);
+            }
+        }
+        show
     }
 
     fn my_prs_lines(&self, ui: &mut Ui) {

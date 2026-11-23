@@ -613,3 +613,5 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   model. Comments, merges and moves are still marked when built. Test: `tests/checknews.test.ts` (held until the turn's
   end, one message of two news, red then green, a replaced head, told in the turn and not again at idle, a subagent,
   a comment and a CI line in one message; the idle path is the existing red-check test).
+- **0.46.1 The board moves to dev/ticketboard** (the dev chat, 2026-11-22, topic ticketboard-apart). It runs as before,
+  from `dev/ticketboard/`; `prw-dev run setup ticketboard` points the skill link and the marketplace there and makes it live.

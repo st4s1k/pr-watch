@@ -1,4 +1,4 @@
-//! The reader's facts from the plugin's own fixture (plugins/ticketboard/ticketboard/tests/fixture): git from
+//! The reader's facts from the plugin's own fixture (dev/ticketboard/ticketboard/tests/fixture): git from
 //! facts.json, the files of tickets/ and sessions/ under /fixture. A test changes either with `with` or `edit`.
 use std::collections::BTreeMap;
 use std::fs;
@@ -28,7 +28,7 @@ pub struct Fake {
 
 fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../plugins/ticketboard/ticketboard/tests/fixture")
+        .join("../../../dev/ticketboard/ticketboard/tests/fixture")
 }
 
 /// Every file under `dir`, named by `as_path` plus its own path below `dir`.

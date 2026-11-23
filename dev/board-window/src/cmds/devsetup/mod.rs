@@ -2,8 +2,8 @@
 // maintainer, 2026-10-13: "what if I clone the main repo, how do I continue work"). After `git clone`; again at any
 // time: it changes only what is missing or points elsewhere, and says what it did. Each part is a file here; the lines it
 // prints, their order and the exit codes (0 ready, 1 something still needed, 2 a wrong call) are the shell script's.
-// The parts are in folders.rs (work, state, memory), agent.rs, board.rs (board, githooks), hooks.rs, machine.rs (rust,
-// sonar, check), ci.rs, macos.rs and mirror.rs (mirror, which is also `prw-dev run release-mirror`).
+// The parts are in folders.rs (work, state, memory), agent.rs, board.rs (board, githooks), hooks.rs, ticketboard.rs,
+// machine.rs (rust, sonar, check), ci.rs, macos.rs and mirror.rs (mirror, which is also `prw-dev run release-mirror`).
 mod agent;
 mod board;
 mod ci;
@@ -12,6 +12,7 @@ mod hooks;
 mod machine;
 mod macos;
 pub mod mirror;
+mod ticketboard;
 
 use agent::LaunchAgent;
 use board::BoardTools;
@@ -21,17 +22,19 @@ use hooks::SessionHooks;
 use machine::Machine;
 use macos::FirstStart;
 use mirror::Mirror;
+use ticketboard::TicketBoard;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// Each part: its name and what it does (the words of the usage)
-const PARTS: [(&str, &str); 13] = [
+const PARTS: [(&str, &str); 14] = [
     ("work", "the work folders, together in pr-watch-work.noindex beside the clone (Spotlight skips a name ending in .noindex), pr-watch-work a link to it (PR_WATCH_WORK names another place), each a worktree of this clone at origin/main; and dev/queue, the worktree of the branch queue"),
     ("state", "dev/state/ given the defaults in dev/defaults/ (gate.json, sessions.json) where it has none; a Mac whose runner never ran also gets STOPPED, its runner waits for Start on the dev board"),
     ("agent", "the LaunchAgent local.pr-watch-runner: at login prw-dev run boot, which starts the runners unless you stopped them; this shell's PATH, so it finds node, tmux, gh and claude"),
     ("board", "the dev board: node 22.18 or newer, TypeScript's tsc, one link for each skill folder of dev/skills/ and for each agent file of dev/agents/ (the dev chat's agent types), and the board's window built (board-window/, cargo)"),
     ("hooks", "the dev session's hooks in the clone's .claude/settings.local.json: the usage gate, the guard, the topic check, the session size reminder, the chat's room, the open topics, the settle mod, the open-choice check, and the runner's commands allowed"),
+    ("ticketboard", "the ticket board (dev/ticketboard): ~/.claude/skills/ticketboard a link to its plugin folder, and the ticket-tools marketplace pointed at dev/ticketboard"),
     ("memory", "Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory"),
     ("githooks", "core.hooksPath at state/git-hooks, for every worktree: links to dev-git-hook (pre-commit, commit-msg, pre-push, post-merge)"),
     ("rust", "Rust (rustup, the minimal profile, both Mac targets), the pinned cargo-nextest and cargo-sweep"),
@@ -97,7 +100,7 @@ impl Setup {
     fn usage() {
         println!("prw-dev run setup [part]...  this Mac ready to develop pr-watch from this clone: every part below, or only those named");
         for (name, words) in PARTS {
-            println!("{name:<8} {words}");
+            println!("{name:<11} {words}");
         }
     }
 
@@ -127,6 +130,7 @@ impl Setup {
                 "agent" => LaunchAgent::ensure(&mut s),
                 "board" => BoardTools::board(&mut s),
                 "hooks" => SessionHooks::ensure(&mut s),
+                "ticketboard" => TicketBoard::ensure(&mut s),
                 "memory" => Folders::memory(&mut s),
                 "githooks" => BoardTools::githooks(&mut s),
                 "rust" => Machine::rust(&mut s),

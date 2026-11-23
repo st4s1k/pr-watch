@@ -1,0 +1,88 @@
+# Ticket board: work
+
+## Now
+
+Done 2026-10-09: 0.28.4, Refresh in the Stories view takes clicks and spins beside itself; 0.29.0, the start
+question asks in the pane, and `/ticketboard KEY` asks too for a story with no branch; both checked with real mouse
+events in tmux; 0.29.1, a subtask's state says "no branch", "drafted" or "ready for PR"; see DECISIONS.md. pr-watch-dev took devboard's same fault (queued in pr-watch-tools work.md, a6ac6ff)
+and added the fault and the tmux click check to create-mod; it reports back only if its fix differs.
+
+Done 2026-10-10: 0.30.0, a click on any card's heading folds the card, remembered for every session (the
+maintainer's ask for the dev board, brought by pr-watch-dev, which builds the same there). Checked with real mouse
+clicks in tmux. 0.31.0, the Sessions card shows only sessions that run (16 of 22 were dead, left by closed IntelliJ
+tabs), with repeated names told apart; one rule with pr-watch-dev, which fixes PR Watch's sessionlist.py and the dev
+board the same way; 0.31.1, one dim line says how many closed terminals the card hid.
+
+Done 2026-10-12: 0.32.0, `/ticketboard KEY` outside a service repo (the maintainer hit "Unknown command" in
+acme-architecture) shows the story from its own repo, and only shows it. 0.32.1, it names the session after its
+own repo (`ABC-7833-architecture`). Both checked in tmux there. 0.33.0, a ticket with no subtasks is its own one
+subtask (ABC-7833 showed planning 1 of 6 with PR #198 open); read on the real ABC-7833. 0.34.0, a subtask closed
+in Jira with no PR of its own open is done (ABC-7775-billing's report: a bug fixed under other tickets' PRs showed
+0/6); read on the real ABC-7775.
+
+Done 2026-10-13: 0.35.0, a linked ticket's new status (a blocker moved, say) is told to the session as the plugin's
+message; the story and its subtasks are not. Not yet seen live. 0.36.0, a linked ticket's PRs in any repo and their
+deploy run on main, on the card and told the same way (ABC-7833-pricing's a and b). Not yet seen live. 0.37.0, a
+check WORK.md declares (`Check: AC 5 waits on 404 from <urls>`), read every 2 minutes since 0.37.1 (the four ticket sessions told), its changes told (their c).
+The skill's table and rule changed with it. Told the four ticket sessions about 0.36.0 and 0.37.0;
+ABC-7833-pricing got the check syntax for AC 5 and drops its poller. Told the open ticket sessions (ABC-7833-pricing,
+ABC-7833-platform, PRC-652-pricing, BIL-637-billing); no reply asked. Nothing in progress: pick from Open.
+0.37.2, pr-watch-dev's read-under-way fault: a read asked for while one runs gets one more after it (the Jira card
+after a pick, a planning step); "Starting" no longer ends on the last story's board. No reply asked.
+0.37.3, no real names or machine paths in the current files, for the move into pr-watch (pr-watch-dev's ask).
+The dev board's press counter (pr-watch-tools 20d8e2e) is not mirrored: here only read() writes the board's data, so
+an old read never replaces a press's result; the pin guard and 0.37.2's read-again cover the rest.
+
+Plan 2026-11-11 (the item ticketboard-logic-to-prw). The logic moves from `ticketboard/hooks/` to `prw ticketboard`
+words in Rust. The pane and the hooks Claude Code must load stay JavaScript. The 57 files of `hooks/`, each marked:
+
+- Pane, 21, stay: `components/{Card,Pane}.tsx`, `ui/{HitLayer,Line,Segment}.tsx`, `ui/context.ts`, `hit.tsx`, `paint.ts`,
+  `lines.ts`, `fold.ts`, `scroll.ts`, `rows/{jira,next,prs,sessions,stack,stories,story,subtasks,text}.ts`, `model.ts`
+  (the types of prw's answer).
+- Hook, 14, stay: `register.tsx`, `facts.ts`, `state.ts`, `tool.ts`, `timing.ts`, `text.ts`, `jira.ts`, `checks.ts`,
+  `notices.ts`, `pause.ts`, `planning.ts`, `rename.ts`, `start.ts`, `talk.ts`.
+- Logic, 22, move: all 17 of `reader/`, and `jirasync.ts`, `checknews.ts`, `comments.ts`, `peers.ts`, `backoff.ts`.
+
+Six parts, one item each:
+
+1. The story's files: the crate `prw-ticketboard`, `prw ticketboard probe <folder>`, and the reading of `words`, `work`,
+   `checks`, `tickets` and `locate`. Built.
+2. Subtasks from git and GitHub: `reader/{real,ci,says,subtask,stack,acceptance}.ts`. Tests: `reader-work`,
+   `reader-story`, `single`. Built. Some work came early. The story half of `build.ts` is `board.rs`. Three pure
+   functions of `linked.ts` are in `linked.rs` (`host_repo`, `followed`, `pr_state`). Three tests of `comments.test.ts`
+   are in `says.rs` (the ones that call only `prInfo`).
+3. Jira: `reader/{jira,jirahttp}.ts`, `linkedPrs` of `linked.ts` and `jirasync.ts`, on `prw_core::jira::Jira`. Tests:
+   `jira-probe`, the Jira tests of `reader-around`. Built. Two words, and nothing calls them until part 5.
+   `prw ticketboard jira <folder> <ask>` gives the card. The ask is one JSON argument:
+   `{"key":"","seen":{..},"fresh":false}`. `prw ticketboard jira-probe <folder> <ask>` asks Jira the `updated` of the
+   card's keys and the story's subtasks. Its ask is `{"card":..,"stamps":..,"kept":..,"tried":..}`. When a save is due
+   it runs `prw jira sync` in the same process. It says `{ok, seen, own, sync, changed}`. The timer, the backoff and
+   the 4-minute read stay in the hooks (part 6). What differs: the login is core's. It is the config's `jira_site` and
+   what `prw jira login` saved. `JIRA_SITE` in the credentials file and `JIRA_CREDENTIALS` are no longer read. The
+   search is a POST. A linked ticket's PRs are asked on the host of the session repo's origin.
+4. Sessions, stories, Slack and the whole board: `reader/sessions.ts` and the rest of `build.ts`. That is the clock, the
+   repo's name, sessions, stories, Jira, Slack, the buttons and the answers with no story. `prw ticketboard board`
+   equals `tests/fixture/board.js`. Tests: `sessions`, `reader-around`, `reader-snapshot`.
+5. The switch: the hooks call `<HOME>/.local/bin/prw ticketboard ...`, `hooks/reader/` goes, `tests/engine.ts` answers
+   prw from the fixture. First `prw ticketboard --help` must exit 0 in the installed prw; if it does not, this part waits
+   for an app release that has `prw ticketboard`.
+6. The rules left in the hooks and rows: `checknews.ts`, `comments.ts`, `peers.ts` and `backoff.ts`. Also the
+   merged-PR rule of `notices.ts`, the name rule of `rename.ts` and the counts in `rows/`.
+
+Why Rust first. The plugin changes at the merge (the link `~/.claude/skills/ticketboard`), but the installed `prw`
+changes only at an app release. Part 1 changes no plugin code, and nothing calls `probe` until part 5.
+
+## Open
+
+- At 60 columns (the pane's floor) the subtasks card overflows: it needs about 76. Width tests start at 80 until then.
+- Slack: thread links only. Reading replies needs a Slack token; the maintainer has not decided (asked 2026-10-06).
+- Offered, not chosen: Claude starting the other repo's session itself (tmux) when none runs.
+- check.sh's "ALL CHECKS PASSED" stays. If it ever changes, pr-watch-dev changes create-mod and the devboard first,
+  then tells this session (agreed 2026-10-07; the board's three writing exceptions are now general rules in
+  pr-watch-tools specs/writing-std.md, "Where a rule gives way").
+- A linked ticket's PRs (0.36.0), known limits, left until a real case (the maintainer, 2026-10-13: "skip it"): the
+  search asks gh's default host only (prw, part 3, asks the origin's host), so a repo on another GitHub address shows
+  no PRs; a deploy is only a workflow whose name says deploy; the search is not limited to an org.
+- Moved into the pr-watch repo 2026-10-13 22:55 (pushed as d5cbb490), with its history. Keep
+  `.claude-plugin/marketplace.json`: the ticket-tools registration uses it, and PR Watch will later install the board
+  through its own marketplace (pr-watch-dev). The config is read through `prw config`.

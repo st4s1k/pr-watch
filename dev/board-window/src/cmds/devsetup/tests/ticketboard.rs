@@ -1,0 +1,84 @@
+use super::*;
+use std::path::PathBuf;
+
+/// A temp home and a temp clone, and a Setup over the clone
+fn world(tag: &str) -> (Setup, PathBuf) {
+    let base = std::env::temp_dir().join(format!("prw-ticketboard-setup-{tag}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    let (repo, home) = (base.join("clone"), base.join("home"));
+    fs::create_dir_all(repo.join("dev/ticketboard/ticketboard")).unwrap();
+    fs::create_dir_all(home.join(".claude/plugins")).unwrap();
+    (Setup { t: repo.join("dev"), work: repo.join("work"), repo, ran_before: false, missing: Vec::new() }, home)
+}
+
+/// The Mac as it was before the move: the link and both files name plugins/ticketboard, each with one other key
+fn before_the_move(s: &Setup, home: &Path) {
+    let old = s.repo.join("plugins/ticketboard");
+    fs::create_dir_all(home.join(".claude/skills")).unwrap();
+    symlink(old.join("ticketboard"), home.join(".claude/skills/ticketboard")).unwrap();
+    let settings = json!({"theme": "dark", "extraKnownMarketplaces": {"ticket-tools": {"source": {"source": "directory", "path": old}}, "mine": {"x": 1}}});
+    fs::write(home.join(".claude/settings.json"), settings.to_string()).unwrap();
+    let known = json!({"mine": {"y": 2}, "ticket-tools": {"source": {"source": "directory", "path": old}, "installLocation": old, "lastUpdated": "2026-10-06T23:10:43.641Z"}});
+    fs::write(home.join(".claude/plugins/known_marketplaces.json"), known.to_string()).unwrap();
+}
+
+fn read(home: &Path, file: &str) -> Value {
+    serde_json::from_str(&fs::read_to_string(home.join(file)).unwrap()).unwrap()
+}
+
+#[test]
+fn the_skill_link_and_the_marketplace_point_at_dev_ticketboard() {
+    let (s, home) = world("point");
+    before_the_move(&s, &home);
+    TicketBoard::ensure_at(&s, &home);
+    let plugin = s.repo.join("dev/ticketboard");
+    assert_eq!(fs::read_link(home.join(".claude/skills/ticketboard")).unwrap(), plugin.join("ticketboard"));
+    let settings = read(&home, ".claude/settings.json");
+    assert_eq!(settings["extraKnownMarketplaces"]["ticket-tools"]["source"]["path"], json!(plugin));
+    assert_eq!(settings["theme"], "dark");
+    assert_eq!(settings["extraKnownMarketplaces"]["mine"], json!({"x": 1}));
+    let known = read(&home, ".claude/plugins/known_marketplaces.json");
+    assert_eq!(known["ticket-tools"]["source"]["path"], json!(plugin));
+    assert_eq!(known["ticket-tools"]["installLocation"], json!(plugin));
+    assert_eq!(known["ticket-tools"]["lastUpdated"], "2026-10-06T23:10:43.641Z");
+    assert_eq!(known["mine"], json!({"y": 2}));
+    let _ = fs::remove_dir_all(home.parent().unwrap());
+}
+
+#[test]
+fn a_second_run_changes_nothing() {
+    let (s, home) = world("twice");
+    before_the_move(&s, &home);
+    TicketBoard::ensure_at(&s, &home);
+    let (settings, known) = (".claude/settings.json", ".claude/plugins/known_marketplaces.json");
+    let texts = (fs::read_to_string(home.join(settings)).unwrap(), fs::read_to_string(home.join(known)).unwrap());
+    let link = home.join(".claude/skills/ticketboard");
+    let made = fs::symlink_metadata(&link).unwrap().modified().unwrap();
+    TicketBoard::ensure_at(&s, &home);
+    assert_eq!((fs::read_to_string(home.join(settings)).unwrap(), fs::read_to_string(home.join(known)).unwrap()), texts);
+    assert_eq!(fs::symlink_metadata(&link).unwrap().modified().unwrap(), made);
+    let _ = fs::remove_dir_all(home.parent().unwrap());
+}
+
+#[test]
+fn no_ticket_tools_in_known_marketplaces_adds_none() {
+    let (s, home) = world("none");
+    let known = home.join(".claude/plugins/known_marketplaces.json");
+    fs::write(&known, "{\"mine\": {\"y\": 2}}").unwrap();
+    TicketBoard::ensure_at(&s, &home);
+    assert_eq!(fs::read_to_string(&known).unwrap(), "{\"mine\": {\"y\": 2}}");
+    assert_eq!(read(&home, ".claude/settings.json")["extraKnownMarketplaces"]["ticket-tools"]["source"]["path"], json!(s.repo.join("dev/ticketboard")));
+    let _ = fs::remove_dir_all(home.parent().unwrap());
+}
+
+#[test]
+fn a_real_folder_in_claude_skills_is_left_alone() {
+    let (s, home) = world("folder");
+    let mine = home.join(".claude/skills/ticketboard");
+    fs::create_dir_all(&mine).unwrap();
+    fs::write(mine.join("SKILL.md"), "mine").unwrap();
+    TicketBoard::ensure_at(&s, &home);
+    assert!(!mine.is_symlink());
+    assert_eq!(fs::read_to_string(mine.join("SKILL.md")).unwrap(), "mine");
+    let _ = fs::remove_dir_all(home.parent().unwrap());
+}

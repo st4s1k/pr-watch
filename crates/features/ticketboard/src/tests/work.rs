@@ -1,6 +1,6 @@
 use super::*;
 
-const WORK: &str = include_str!("../../../../../plugins/ticketboard/ticketboard/tests/fixture/tickets/acme-invoices/ABC-100/WORK.md");
+const WORK: &str = include_str!("../../../../../dev/ticketboard/ticketboard/tests/fixture/tickets/acme-invoices/ABC-100/WORK.md");
 
 #[test]
 fn the_fixtures_work_md_parses() {

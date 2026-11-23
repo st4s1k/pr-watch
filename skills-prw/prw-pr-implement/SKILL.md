@@ -220,7 +220,8 @@ too; once your PR is open it ends it as well.
    Jira, or the change or a criterion's test needs code only that PR has. PR Watch's first prompt names the story's PR
    still open and its branch; when it says Jira links them, that branch is your base. You pick the base yourself,
    never ask your user, and write it with why in `plan.md`'s `Base:` line, the branch's name first. Work in your folder
-   as it is, and only stage (`git add`).
+   as it is, and only stage (`git add`). Between your turns PR Watch puts the folder on origin/<your base> and says
+   so. When the base is not main, end your turn after writing `Base:` and wait for that line before you compile.
    A PR whose base the plan got wrong, while the PR below it is open or its base is a plain branch: run
    `prw pr-edit <repo#number> --base <new base>`; PR Watch makes the edit and pushes the fix. After the PR below merged you never set the
    base: Auto-rebase does, and a base change is refused then ("Who you work with").

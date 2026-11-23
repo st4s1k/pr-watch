@@ -14,6 +14,7 @@ use crate::welcome::{Go, WelcomePane};
 use eframe::egui::{self, Ui, WidgetText};
 use egui_tiles::{SimplificationOptions, Tile, TileId, Tiles, UiResponse};
 use prw_ui::theme::{self, Palette};
+use prw_ui::widgets;
 
 pub struct Look<'a> {
     pub state: &'a mut State,
@@ -104,6 +105,12 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
                     };
                 view.title().into()
             }
+            Pane::Tickets => match self.state.tickets.answer.as_ref() {
+                Some(answer) if answer.waiting > 0 => {
+                    widgets::badge_job(self.t, pane.title(), &answer.waiting.to_string()).into()
+                }
+                _ => pane.title().into(),
+            },
             Pane::List
             | Pane::Detail
             | Pane::Recent
@@ -111,8 +118,7 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
             | Pane::Sessions
             | Pane::UiKit
             | Pane::Settings
-            | Pane::Welcome
-            | Pane::Tickets => pane.title().into(),
+            | Pane::Welcome => pane.title().into(),
         }
     }
 

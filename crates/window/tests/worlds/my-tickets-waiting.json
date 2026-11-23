@@ -1,0 +1,200 @@
+{
+  "login": true,
+  "kept": true,
+  "lastRead": "as of 14:41",
+  "note": "",
+  "stale": false,
+  "refused": false,
+  "count": 6,
+  "checking": false,
+  "groups": [
+    {
+      "id": "waiting",
+      "title": "Waiting for you",
+      "note": "2",
+      "fold": false,
+      "open": false,
+      "rows": [
+        {
+          "key": "API-31",
+          "title": "Rotate the keys of the upload client",
+          "url": "https://jira.example/browse/API-31",
+          "status": "In Progress",
+          "tone": "prog",
+          "points": "8 pts",
+          "priority": "↑ High",
+          "ptone": "high",
+          "now": {
+            "kind": "sub",
+            "tone": "you",
+            "label": "You:",
+            "text": "API-32: answer the plan's question"
+          },
+          "stage": {
+            "state": "plan",
+            "word": "Plan",
+            "text": "Plan · yours",
+            "reminded": "reminded 17:05"
+          },
+          "subtasks": [
+            {
+              "key": "API-32",
+              "title": "Keep the old keys for one release",
+              "url": "https://jira.example/browse/API-32",
+              "status": "In Progress",
+              "tone": "prog",
+              "points": "3 pts",
+              "priority": "= Medium",
+              "ptone": "medium",
+              "now": {
+                "kind": "pr",
+                "tone": "run",
+                "label": "",
+                "text": "PR #194 · on My PRs"
+              }
+            },
+            {
+              "key": "API-33",
+              "title": "Drop the old keys",
+              "url": "https://jira.example/browse/API-33",
+              "status": "To Do",
+              "tone": "todo",
+              "points": "1 pt",
+              "priority": "↓ Low",
+              "ptone": "",
+              "now": null
+            }
+          ]
+        },
+        {
+          "key": "API-40",
+          "title": "Cache the price list",
+          "url": "https://jira.example/browse/API-40",
+          "status": "In Progress",
+          "tone": "prog",
+          "points": "2 pts",
+          "priority": "= Medium",
+          "ptone": "medium",
+          "now": {
+            "kind": "ask",
+            "tone": "you",
+            "label": "You:",
+            "text": "choose how long the list is kept"
+          },
+          "comment": {
+            "kind": "comment",
+            "tone": "you",
+            "text": "Lena Kim asks you",
+            "reminded": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "active:24",
+      "title": "Sprint 24",
+      "note": "ends Wed 14 Oct · 2",
+      "fold": false,
+      "open": false,
+      "rows": []
+    },
+    {
+      "id": "status:24:in-progress",
+      "title": "In Progress",
+      "note": "1",
+      "fold": true,
+      "open": true,
+      "rows": [
+        {
+          "key": "WEB-9",
+          "title": "Fix the header on small screens",
+          "url": "https://jira.example/browse/WEB-9",
+          "status": "In Progress",
+          "tone": "prog",
+          "points": "",
+          "priority": "",
+          "ptone": "",
+          "now": {
+            "kind": "theirs",
+            "tone": "",
+            "text": "James Okafor"
+          },
+          "theirs": true
+        }
+      ]
+    },
+    {
+      "id": "status:24:to-do",
+      "title": "To Do",
+      "note": "2",
+      "fold": true,
+      "open": false,
+      "rows": [
+        {
+          "key": "API-44",
+          "title": "Bump the date library",
+          "url": "https://jira.example/browse/API-44",
+          "status": "To Do",
+          "tone": "todo",
+          "points": "1 pt",
+          "priority": "= Medium",
+          "ptone": "medium",
+          "now": null
+        },
+        {
+          "key": "API-45",
+          "title": "Paging for the order list",
+          "url": "https://jira.example/browse/API-45",
+          "status": "To Do",
+          "tone": "todo",
+          "points": "3 pts",
+          "priority": "= Medium",
+          "ptone": "medium",
+          "now": null
+        }
+      ]
+    },
+    {
+      "id": "future:25",
+      "title": "Sprint 25",
+      "note": "starts Mon 19 Oct · 1",
+      "fold": true,
+      "open": false,
+      "rows": [
+        {
+          "key": "WEB-12",
+          "title": "New login page",
+          "url": "https://jira.example/browse/WEB-12",
+          "status": "To Do",
+          "tone": "todo",
+          "points": "5 pts",
+          "priority": "= Medium",
+          "ptone": "medium",
+          "now": null,
+          "later": "Sprint 25 has not begun: Plan takes it when it starts"
+        }
+      ]
+    },
+    {
+      "id": "backlog",
+      "title": "Backlog",
+      "note": "1",
+      "fold": true,
+      "open": false,
+      "rows": [
+        {
+          "key": "WEB-20",
+          "title": "Rename the cart events",
+          "url": "https://jira.example/browse/WEB-20",
+          "status": "To Do",
+          "tone": "todo",
+          "points": "",
+          "priority": "",
+          "ptone": "",
+          "now": null
+        }
+      ]
+    }
+  ],
+  "waiting": 2
+}

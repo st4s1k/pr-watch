@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My tickets has a Waiting for you band
+
+- **Added** The tickets that wait for you stand in a **Waiting for you** band above the first sprint.
+  They leave their sprint, and its count drops. With none waiting, there is no band.
+- **Added** In the new window, the **My tickets** tab shows that count in amber.
+
 ### The new window shows My tickets
 
 - **Added** The new window has a **My tickets** pane, opened with **View › Show My tickets**. It shows your Jira tickets sprint by sprint, with a fold for each status. A story shows its subtasks when you click it. The pane shows only while Jira is signed in.

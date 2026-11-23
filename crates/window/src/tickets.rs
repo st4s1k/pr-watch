@@ -51,6 +51,9 @@ pub struct Tickets {
     /// How many of your tickets are not done.
     #[serde(deserialize_with = "null_default")]
     pub count: usize,
+    /// How many rows wait for you: the band's count and the tab's badge.
+    #[serde(deserialize_with = "null_default")]
+    pub waiting: usize,
     /// A check of everything is running now.
     #[serde(deserialize_with = "null_default")]
     pub checking: bool,
@@ -183,6 +186,7 @@ impl Tickets {
         let mut tickets = answer.tickets;
         if !tickets.login {
             tickets.groups.clear();
+            tickets.waiting = 0;
         }
         Ok(tickets)
     }

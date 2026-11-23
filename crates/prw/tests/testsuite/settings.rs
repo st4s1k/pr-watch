@@ -603,7 +603,6 @@ mod settings_claude {
 
     const SKILL: &str = "---\nname: prw-ticket-workflow\n---\n# prw-ticket-workflow\nHow a ticket gets delivered.\n\n\
 ## 1. Read the ticket\nRead the ticket and its parent first.\n\n## 2. Plan\nWrite the plan.\n\n## Rules\nKeep it small.\n";
-    const README: &str = "# Ticket board\n\n## 1. Open the pane\nThe pane lists your stories.\n";
 
     struct World {
         s: Sandbox,
@@ -641,9 +640,6 @@ mod settings_claude {
                 "the team\n",
             )
             .unwrap();
-            let board = release.join("plugins/ticketboard/ticketboard");
-            fs::create_dir_all(&board).unwrap();
-            fs::write(board.join("README.md"), README).unwrap();
             let place = release.to_string_lossy().into_owned();
             let open_log = s.root().join("open.log").to_string_lossy().into_owned();
             let mut all = vec![
@@ -918,25 +914,16 @@ mod settings_claude {
             [
                 "Review skills",
                 "Show waiting PRs when you start Claude",
-                "Ticket-workflow skill",
-                "Ticket board"
+                "Ticket-workflow skill"
             ]
         );
         assert_eq!(inside, ["Your instructions", "Permission rules"]);
         assert!(!is_open(&html), "the fold is closed at first");
         assert!(html.contains("How it works"), "{html}");
-        for which in [
-            "review_skills",
-            "waiting_prs",
-            "ticket_workflow",
-            "ticket_board",
-        ] {
+        for which in ["review_skills", "waiting_prs", "ticket_workflow"] {
             assert!(!on(&html, which), "{which} is off at first");
         }
-        assert!(
-            html.contains("data:image/png;base64,"),
-            "the board's picture"
-        );
+        assert!(!html.contains("data:image/png;base64,"), "no picture");
         assert!(
             html.contains(r#"<option value="prw-pr-review" selected>"#),
             "How it works opens on the review skill"
@@ -1024,54 +1011,16 @@ mod settings_claude {
         assert!(!on(&html, "ticket_workflow"));
         assert!(!link("prw-ticket-workflow").exists());
 
-        // Ticket board: --ticket-board. It turns the skill on too; off removes the plugin and leaves the skill.
-        let html = w.switch("ticket_board", true);
-        assert!(
-            on(&html, "ticket_board") && on(&html, "ticket_workflow"),
-            "{html}"
-        );
-        let plugins = fs::read_to_string(w.claude("plugins/installed_plugins.json")).unwrap();
-        assert!(plugins.contains("ticketboard@pr-watch"), "{plugins}");
-        assert!(link("prw-ticket-workflow").is_symlink());
-        let html = w.switch("ticket_board", false);
-        assert!(!on(&html, "ticket_board") && on(&html, "ticket_workflow"));
-        assert!(
-            !fs::read_to_string(w.claude("plugins/installed_plugins.json"))
-                .unwrap()
-                .contains("ticketboard")
-        );
-        // Turning the skill off with the board on turns the board off too.
-        w.switch("ticket_board", true);
-        let html = w.switch("ticket_workflow", false);
-        assert!(
-            !on(&html, "ticket_board") && !on(&html, "ticket_workflow"),
-            "{html}"
-        );
-
-        // A developer's linked copy of the board shows "Linked from your copy" and is never touched.
-        #[cfg(unix)]
-        {
-            let live = w.s.root().join("live-board");
-            fs::create_dir_all(&live).unwrap();
-            std::os::unix::fs::symlink(&live, link("ticketboard")).unwrap();
-            let html = w.page("/settings/claude");
-            assert!(
-                on(&html, "ticket_board") && html.contains("Linked from your copy"),
-                "{html}"
-            );
-            w.switch("ticket_board", false);
-            assert!(link("ticketboard").is_symlink(), "a linked copy stays");
-        }
         assert_eq!(w.server.page("/settings/claude/nowhere").code, 404);
-        assert_eq!(
-            w.server
-                .form(
-                    "/settings/claude/switch",
-                    &[("which", "nothing"), ("on", "1")]
-                )
-                .code,
-            400
-        );
+        for which in ["nothing", "ticket_board"] {
+            assert_eq!(
+                w.server
+                    .form("/settings/claude/switch", &[("which", which), ("on", "1")])
+                    .code,
+                400,
+                "{which}"
+            );
+        }
     }
 
     /// Every file under `dir` with its bytes: what "byte for byte the same" compares.
@@ -1139,11 +1088,6 @@ mod settings_claude {
             !w.claude("skill-backups").exists(),
             "nothing of yours was moved aside"
         );
-        // The board's switch and its off do the same.
-        w.switch("ticket_board", true);
-        w.switch("ticket_board", false);
-        w.switch("ticket_workflow", false);
-        assert_eq!(bytes_under(&mine), before, "after the board");
     }
 
     fn how_it_works_reads_your_copy_else_the_release() {
@@ -1211,15 +1155,11 @@ mod settings_claude {
             "no skill of PR Watch's has a TEAM.md to show: {refused}"
         );
         assert_eq!(w.opened().len(), 1, "a refused one opens nothing");
-        // The board reads its README.
-        let html = w.page("/settings/claude/how?name=ticketboard");
-        assert!(
-            html.contains(
-                "1 step and 0 rules that apply throughout · from the README of the board"
-            ),
-            "{html}"
+        assert_eq!(
+            w.server.page("/settings/claude/how?name=ticketboard").code,
+            404,
+            "the board has no How it works"
         );
-        assert!(html.contains("The pane lists your stories."));
         assert_eq!(w.server.page("/settings/claude/how?name=nothing").code, 404);
         assert_eq!(w.server.page("/settings/claude/how?name=..%2Fx").code, 404);
     }

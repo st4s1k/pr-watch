@@ -1,4 +1,4 @@
-//! A story's WORK.md as the ticket-workflow skill writes it (its section "What the ticket board reads" is the
+//! A story's WORK.md as the ticket-workflow skill writes it (`plugins/ticketboard/SPEC.md`, "What the board reads in WORK.md", is the
 //! contract): the heading, the subtask table, the blocker, the build order, Done, In progress, Todo per subtask,
 //! Acceptance. Pure.
 use std::collections::{BTreeMap, BTreeSet};

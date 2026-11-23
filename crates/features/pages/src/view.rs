@@ -99,10 +99,10 @@ fn error_of<'a>(errors: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
         .and_then(Value::as_str)
 }
 
-/// The template of a tool (`tool_<template>.html`): the four Claude Code switches share one.
+/// The template of a tool (`tool_<template>.html`): the three Claude Code switches share one.
 fn template(tool: &str) -> &str {
     match tool {
-        "review_skills" | "waiting_prs" | "ticket_workflow" | "ticket_board" => "extra",
+        "review_skills" | "waiting_prs" | "ticket_workflow" => "extra",
         other => other,
     }
 }

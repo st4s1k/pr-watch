@@ -23,33 +23,6 @@ const PAINT: &str = "\x1b[31mred\x1b[0m \x1b[92mbright-green\x1b[0m \x1b[44mblue
 \x1b[38;2;1;2;3mrgb\x1b[0m \x1b[48;2;250;240;230mrgb-ground\x1b[0m\r\n\
 \x1b[1mbold\x1b[0m \x1b[2mdim\x1b[0m \x1b[3mitalic\x1b[0m \x1b[4munder\x1b[0m \x1b[7minverse\x1b[0m \x1b[1;7;31mred-inverse\x1b[0m\r\n";
 
-/// `claude plugin install|uninstall <name> ...`: the plugin listed in (or taken out of) `~/.claude/plugins/
-/// installed_plugins.json`, as Claude Code keeps it; `marketplace add` and the rest just succeed.
-fn plugin(arguments: &[String]) {
-    let (Some(word), Some(name)) = (arguments.first(), arguments.get(1)) else {
-        return;
-    };
-    let Some(home) = std::env::var_os("HOME") else {
-        return;
-    };
-    let file = std::path::Path::new(&home).join(".claude/plugins/installed_plugins.json");
-    let mut kept: serde_json::Value = std::fs::read_to_string(&file)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_else(|| serde_json::json!({"plugins": {}}));
-    match word.as_str() {
-        "install" => kept["plugins"][name.as_str()] = serde_json::json!([{"scope": "user"}]),
-        "uninstall" => {
-            kept["plugins"]
-                .as_object_mut()
-                .map(|plugins| plugins.remove(name.as_str()));
-        }
-        _ => return,
-    }
-    let _ = std::fs::create_dir_all(file.parent().unwrap());
-    let _ = std::fs::write(&file, kept.to_string());
-}
-
 /// Every start, whatever it is for, is one JSON line in `$HOME/claude-starts.jsonl`: its first word and the telemetry
 /// variables it got (`null` when unset).
 fn log_start(arguments: &[String]) {
@@ -73,9 +46,6 @@ fn log_start(arguments: &[String]) {
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     log_start(&arguments);
-    if arguments.first().is_some_and(|word| word == "plugin") {
-        return plugin(&arguments[1..]);
-    }
     if arguments.starts_with(&["auth".to_string(), "status".to_string()]) {
         // `claude auth status`: logged in unless FAKE_CLAUDE_LOGGED_OUT is set. Like the real one, it cannot run in a
         // folder that no longer exists.

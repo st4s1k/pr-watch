@@ -323,40 +323,6 @@ only place that says which test proves which AC. The ticket board reads it.
   tells you when a URL's code changes. A URL that does not answer is no change. Once the AC is met, update its row
   and delete the check line.
 
-### What the ticket board reads — keep both in step
-
-The ticket board (a Claude Code plugin, `/ticketboard` in a session) draws the story from `WORK.md` and the
-folder. This skill owns the shape; the board's reader (`ticketboard/hooks/reader/` in the board's code) parses exactly
-this. **Change one, change the other in the same change**, and say so in the reply.
-
-The board also starts this skill, one way only: its Stories view runs `/ticket-workflow start KEY` once the person
-confirms (see "Started from the board" at the top). A story folder without a local branch shows there as "no branch
-yet", so a saved export is enough for a story to be listed.
-
-| In `WORK.md` or the folder | The board shows |
-|---|---|
-| the branch checked out in the session's own folder (`feature/KEY…`) | which story: the one holding that key, until another is picked in the stories view (step 7) |
-| the story folder's first folder under the tickets folder (`tickets/<service>/…`) | outside a service repo (the architecture repo, say), `/ticketboard KEY` reads the story from that service's repo beside it and shows it; the session is named after its own repo (`<CODE>-architecture`) |
-| the repo's local branches; each key's story folder (`KEY.xml`, a subtask's export sitting in its story's folder) | the stories view: one row per story of a local branch, its branches under it, title, Jira status, closed ones folded; branches whose key has no export: "No story folder" |
-| a session's name carrying a story's key, a subtask's key or its code (`<CODE>`) | that session listed on that story in the stories view, whatever branch the shared folder is on |
-| H1 `# KEY — CODE: title`, the line under it (`Story · …`) | the header: key, code, title, kind; a chosen story renames the session to CODE, else KEY, plus the repo (`<CODE>-<repo>`) |
-| the subtask table (`Subtask`, `Title`, …, `Where`); `Where` starting with the repos, home first (`service-a, service-b`) | one row per repo, each read in its repo: `feature/KEY` and `feature/KEY-<suffix>`, their PRs |
-| a branch with a subtask's key in any repo beside this one, named in `Where` or not | that repo's own row for the subtask, after the ones `Where` names (0.18.0) |
-| no subtask table and no subtasks in the export (a task, a bug) | the ticket is its own one subtask: its `feature/KEY` branch and PRs, in every repo, make its rows; an Acceptance row's `In` is the ticket's key; planning is over once its branch exists (0.33.0) |
-| a subtask's own export `<status>` Closed, Done, Resolved, Won't do or Cancelled (keep it synced with the jira-ticket skill) | with no PR of its own open: done, every step, "closed in Jira"; its ACs met. A bug fixed under other tickets' PRs needs nothing else in `WORK.md` (0.34.0) |
-| `## Build order`, lines `1. **KEY** …` | row order; on old files without an Acceptance table, the ACs a line names |
-| `## Blocker …` (`none` = no blocker): a bullet starting with a subtask key; `(blocked on #N)` on its Todo heading | blocked, the reason, the blocker text under the opened steps |
-| `## Stack` with `#N \`feature/KEY\`` | "after #N merges" |
-| `## Done` checkboxes; `BRIEFING.md`; the XML exports; the check-architecture, check-reference or ticket-briefing skill loaded in a session while the story is shown | planning steps 1–6; Next leaves out the brief, and a brief not written shows "skipped" once a later step is done |
-| `## In progress` bullets `- **KEY**: …` | active subtasks; PR numbers; test counts (`full reactor run green: N tests`) |
-| `## Todo`: `### KEY (…), branch \`feature/KEY\` from \`base\`` with `- [ ]` items; a heading naming one of `Where`'s other repos belongs to that repo's row | steps 7–11 from the items, the base, the next item |
-| in a Todo block: `**Drafted:**` (or `draft-KEY/`), `push only after #N merges` (a PR in another repo: `push only after service-b #N merges`), `X → Y once released` | drafted, and what it waits on |
-| `## Acceptance` table (above) | each AC's state |
-| `## Hand-over <name>` (the Settle section: a session's note to its next chat) | nothing: the board ignores it; keep it free of the rows above |
-| `Check: <AC> waits on <code> from <url>, …` in `WORK.md` (the URLs on that line or on the lines right under it) | the acceptance card: how many URLs answer the code; read every 2 minutes; a URL whose code changes is told to the session (0.37.0, 2 minutes since 0.37.1) |
-| Slack thread links (`https://….slack.com/archives/…`) in `WORK.md`, `SLACK-*.md`, `JIRA-*.md` | the Slack card: each link with its file and the words beside it; keep the words saying what the thread is |
-| the story and subtask keys (H1, subtask table) | the Jira card, read from Jira itself: the tickets as a tree (story, every subtask in order with its status, closed ones too; linked tickets under Jira's own link words, each over its PRs in any repo and their deploy; the closed linked tickets folded into the last line), and what is new (a linked ticket's status, assignee and comments only); a linked ticket's new status, a PR of it that opens, merges or closes, and its deploy ending green or red are told to the session (0.35.0, 0.36.0) |
-
 Three more files in the same folder when they apply:
 
 - `INCONSISTENCIES.md` — where the ticket and the code or the ADRs disagree. Say who asked for it:

@@ -49,7 +49,7 @@ const LATER: [(&str, &str, &str); 4] = [
     (
         "claude",
         "Claude Code",
-        "The ticket board, and waiting PRs when you open Claude.",
+        "Skills, and waiting PRs when you open Claude.",
     ),
     ("updates", "Updates", "That install by themselves."),
 ];

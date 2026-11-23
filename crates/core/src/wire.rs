@@ -68,7 +68,7 @@ const VALUED: [&str; 55] = [
     "--what",
     "--why",
 ];
-const PLAIN: [&str; 34] = [
+const PLAIN: [&str; 32] = [
     "--app",
     "--none",
     "--drop",
@@ -98,11 +98,9 @@ const PLAIN: [&str; 34] = [
     "--keep",
     "--leave-app",
     "--old-files",
-    "--no-ticket-board",
     "--session-list",
     "--skills",
     "--switch",
-    "--ticket-board",
     "--ticket-workflow",
 ];
 

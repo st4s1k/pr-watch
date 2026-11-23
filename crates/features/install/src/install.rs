@@ -6,7 +6,6 @@ use prw_core::programs;
 use prw_core::statedir::StateDir;
 use serde_json::json;
 
-use crate::board::Board;
 use crate::config::Config;
 use crate::hook::Hook;
 use crate::skills::{Ask, Skills, OPTIONAL};
@@ -20,8 +19,6 @@ pub struct Install<'a> {
     pub skills: bool,
     pub force: bool,
     pub ticket_workflow: bool,
-    pub ticket_board: bool,
-    pub no_ticket_board: bool,
     pub session_list: bool,
     /// For a first config.json.
     pub host: &'a str,
@@ -72,7 +69,7 @@ impl Install<'_> {
         if self.session_list && !self.dry {
             Settings::put(state_dir, &["session_list"], json!(true))?;
         }
-        let extras: Vec<&str> = if self.ticket_workflow || self.ticket_board {
+        let extras: Vec<&str> = if self.ticket_workflow {
             OPTIONAL.to_vec()
         } else {
             Vec::new()
@@ -85,14 +82,6 @@ impl Install<'_> {
                 extras: &extras,
             };
             lines.extend(Skills::new(state_dir).install(&wanted)?);
-        }
-        if self.ticket_board || self.no_ticket_board {
-            let step = if self.no_ticket_board {
-                Board::remove(self.dry)
-            } else {
-                Board::install(self.dry)
-            };
-            lines.push(step.unwrap_or_else(|why| why.to_string()));
         }
         let on =
             self.session_list || Settings::of(state_dir).setting("session_list") == json!(true);

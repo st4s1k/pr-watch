@@ -503,8 +503,8 @@ mod switch_app {
         );
     }
 
-    #[test]
-    fn the_app_the_script_builds_holds_no_script() {
+    /// The files `bin/build-app.sh --list` puts in a release.
+    fn release_list() -> String {
         let listed = Command::new("bash")
             .arg(repo().join("bin/build-app.sh"))
             .arg("--list")
@@ -516,7 +516,25 @@ mod switch_app {
             "{}",
             String::from_utf8_lossy(&listed.stderr)
         );
-        let files = String::from_utf8(listed.stdout).unwrap();
+        String::from_utf8(listed.stdout).unwrap()
+    }
+
+    #[test]
+    fn the_release_carries_no_ticket_board() {
+        let listed = release_list();
+        let board: Vec<&str> = listed
+            .lines()
+            .filter(|file| file.starts_with("plugins/") || file.starts_with(".claude-plugin"))
+            .collect();
+        assert!(
+            board.is_empty(),
+            "the release would carry the board: {board:?}"
+        );
+    }
+
+    #[test]
+    fn the_app_the_script_builds_holds_no_script() {
+        let files = release_list();
         let files: Vec<&str> = files.lines().collect();
         let scripts: Vec<&&str> = files
             .iter()

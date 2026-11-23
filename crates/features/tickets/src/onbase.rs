@@ -21,6 +21,9 @@ const NOTE: &str = "ticket-base";
 /// The steps whose session works in the folder before it stages.
 const WORKING: [&str; 2] = ["build", "test"];
 
+/// What a session whose folder did not move does next: PR Watch retries at each check.
+const NEXT_STEP: &str = "Make your change fit and end your turn: PR Watch tries again at each check. Stage only after it says your folder moved.";
+
 /// The hook words of a session that is between turns: only then does its folder move under it.
 const BETWEEN_TURNS: [&str; 2] = ["stop", "idle"];
 
@@ -48,14 +51,23 @@ impl OnBase {
                 "Your folder moved to origin/{base} at {short}. Your changes are kept."
             )),
             OnBase::NotMoved { base, why } => Some(format!(
-                "Your folder was not put on origin/{base}. {}.",
-                why.trim().trim_end_matches('.').replace('\n', " ")
+                "Your folder was not put on origin/{base}. {}. {NEXT_STEP}",
+                Self::reason(why)
             )),
         }
     }
 }
 
 impl OnBase {
+    /// Git's own why on one line, without its "Recorded preimage" notes.
+    fn reason(why: &str) -> String {
+        let kept: Vec<&str> = why
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("Recorded preimage"))
+            .collect();
+        kept.join(" ").trim().trim_end_matches('.').to_string()
+    }
+
     /// Puts the folder on `origin/<base>`. A clean folder is checked out there (detached, untracked files stay). With
     /// `carry` (the build runs) a folder whose HEAD is behind the base takes its tracked changes along; git refuses a
     /// change that does not fit, and the folder stays. HEAD must be behind the base, or a commit origin has, on every path. A target that did
@@ -157,6 +169,30 @@ type Tried = Result<OnBase, (String, String)>;
 impl Try<'_> {
     fn run(&self) -> Tried {
         let git = Git::find().map_err(|why| fail(&why.to_string()))?;
+        let marked = if self.carry {
+            let run = |args: &[&str]| git.run(self.folder, args).map_err(git::said);
+            run(&["diff", "--name-only", "--diff-filter=A"]).unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let marked: Vec<&str> = marked.lines().filter(|path| !path.is_empty()).collect();
+        // a file marked intent-to-add (`git add -N`) blocks the stash; only its index entry leaves, the file stays
+        if !marked.is_empty() {
+            let mut args = vec!["rm", "--cached", "--quiet", "--"];
+            args.extend(&marked);
+            git.run(self.folder, &args)
+                .map_err(|said| fail(&git::said(said)))?;
+        }
+        let tried = self.move_onto(&git);
+        if !marked.is_empty() {
+            let mut args = vec!["add", "-N", "--"];
+            args.extend(&marked);
+            let _ = git.run(self.folder, &args);
+        }
+        tried
+    }
+
+    fn move_onto(&self, git: &Git) -> Tried {
         let run = |args: &[&str]| git.run(self.folder, args).map_err(git::said);
         let base = self.target.strip_prefix("origin/").unwrap_or(self.target);
         run(&["fetch", "--quiet", "origin"])

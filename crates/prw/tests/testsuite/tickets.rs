@@ -3136,6 +3136,20 @@ mod tickets_first_pr {
         common::gitworld::Remote,
         (common::server::Server, testkit::FakeJira),
     ) {
+        base_moved_under_an_edit_and(name, mine_on_10, hook, |_, _| {})
+    }
+
+    /// `base_moved_under_an_edit`, with `also` changing the folder before main moves again.
+    fn base_moved_under_an_edit_and(
+        name: &str,
+        mine_on_10: bool,
+        hook: &str,
+        also: impl FnOnce(&common::World, &std::path::Path),
+    ) -> (
+        common::World,
+        common::gitworld::Remote,
+        (common::server::Server, testkit::FakeJira),
+    ) {
         let ten = |last: &str| format!("{}{last}\n", "line\n".repeat(9));
         let (w, remote, held) = planned_for_auto(name, "main", |w, remote| {
             remote.main_moves(&w.s, "big.txt", &ten("last"));
@@ -3151,6 +3165,7 @@ mod tickets_first_pr {
         };
         std::fs::write(folder.join("big.txt"), mine).unwrap();
         git(&w.s, &folder, &["add", "big.txt"]);
+        also(&w, &folder);
         remote.main_moves(&w.s, "big.txt", &ten("theirs"));
         check_with(&w, "2026-11-02T09:02:00Z", name);
         (w, remote, held)
@@ -3264,6 +3279,70 @@ mod tickets_first_pr {
         assert_ne!(head_of_folder(&w), remote.head_of(&w.s, "main"));
         let kept = std::fs::read_to_string(folder_of(&w).join("big.txt")).unwrap();
         assert!(kept.ends_with("mine\n"), "{kept}");
+    }
+
+    #[test]
+    fn a_folder_that_does_not_fit_hears_the_next_step_and_no_recorded_preimage() {
+        let (w, _remote, _held) =
+            base_moved_under_an_edit_and("nextstep", true, "stop", |w, folder| {
+                git(&w.s, folder, &["config", "rerere.enabled", "true"]);
+            });
+        assert!(heard_once(
+            &w,
+            "nextstep",
+            "Make your change fit and end your turn: PR Watch tries again at each check. Stage only after it says your folder moved."
+        ));
+        assert_eq!(heard(&w, "nextstep", "Recorded preimage"), 0);
+    }
+
+    fn mark_intent_to_add(w: &common::World, folder: &std::path::Path) {
+        std::fs::write(folder.join("new.txt"), "new\n").unwrap();
+        git(&w.s, folder, &["add", "-N", "new.txt"]);
+    }
+
+    #[test]
+    fn a_folder_with_an_intent_to_add_file_moves_and_the_file_stays_marked() {
+        let (w, remote, _held) =
+            base_moved_under_an_edit_and("merged-n", false, "stop", mark_intent_to_add);
+        assert!(heard_once(
+            &w,
+            "merged-n",
+            "Your folder moved to origin/main at"
+        ));
+        assert_eq!(head_of_folder(&w), remote.head_of(&w.s, "main"));
+        let folder = folder_of(&w);
+        assert_eq!(
+            std::fs::read_to_string(folder.join("new.txt")).unwrap(),
+            "new\n"
+        );
+        let status = git(&w.s, &folder, &["status", "--porcelain"]);
+        assert!(status.lines().any(|line| line == " A new.txt"), "{status}");
+    }
+
+    #[test]
+    fn a_move_that_does_not_fit_keeps_the_intent_to_add_file_and_its_mark() {
+        let (w, remote, _held) =
+            base_moved_under_an_edit_and("nofit-n", true, "stop", mark_intent_to_add);
+        assert!(heard_once(&w, "nofit-n", "does not fit on origin/main"));
+        assert_ne!(head_of_folder(&w), remote.head_of(&w.s, "main"));
+        let folder = folder_of(&w);
+        assert_eq!(
+            std::fs::read_to_string(folder.join("new.txt")).unwrap(),
+            "new\n"
+        );
+        let status = git(&w.s, &folder, &["status", "--porcelain"]);
+        assert!(status.lines().any(|line| line == " A new.txt"), "{status}");
+    }
+
+    #[test]
+    fn an_untracked_file_stays_untracked_after_a_move() {
+        let (w, remote, _held) =
+            base_moved_under_an_edit_and("merged-u", false, "stop", |_, folder| {
+                std::fs::write(folder.join("new.txt"), "new\n").unwrap();
+            });
+        assert_eq!(head_of_folder(&w), remote.head_of(&w.s, "main"));
+        let status = git(&w.s, &folder_of(&w), &["status", "--porcelain"]);
+        assert!(status.lines().any(|line| line == "?? new.txt"), "{status}");
     }
 
     #[test]

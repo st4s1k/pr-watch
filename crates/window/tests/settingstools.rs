@@ -4,7 +4,7 @@
 // a refusal says its words and leaves what was kept. Drawn headless by egui_kittest; nothing opens a window.
 mod common;
 
-use common::watching::{window, Seen, Watching};
+use common::watching::{window, window_sized, Seen, Watching};
 use eframe::egui::{Key, Role};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -544,4 +544,78 @@ fn press_nth(harness: &mut Harness<'static, App>, name: &str, at: usize) {
         .expect("the control")
         .click();
     harness.run_steps(4);
+}
+
+/// The pane's narrow width the Jira moves are drawn at.
+const NARROW: f32 = 1100.0;
+
+/// The window narrowed, Settings on Tickets.
+fn narrow_tickets(name: &str) -> Harness<'static, App> {
+    let (prw, _) = Watching::new();
+    let mut harness = window_sized(name, prw, eframe::egui::vec2(NARROW, 900.0));
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().state.settings.section = Section::Tickets;
+    harness.state_mut().focus_pane(Pane::Settings);
+    harness.run_steps(8);
+    harness
+}
+
+#[test]
+fn the_jira_moves_are_a_table_one_row_a_step_with_the_pickers_in_aligned_columns_inside_the_pane() {
+    let harness = narrow_tickets("tools-jira-moves-table.json");
+    let steps = [
+        "Start",
+        "PR opened",
+        "Merged",
+        "Story done",
+        "A part by hand is left",
+    ];
+    let picker = |step: &str, which: &str| {
+        harness
+            .get_by_role_and_label(Role::ComboBox, &format!("Jira moves, {step} · {which}"))
+            .rect()
+    };
+    let (status_x, how_x) = (
+        picker(steps[0], "status").left(),
+        picker(steps[0], "how").left(),
+    );
+    assert!(status_x < how_x);
+    let mut last_y = f32::MIN;
+    for step in steps {
+        let (status, how) = (picker(step, "status"), picker(step, "how"));
+        assert_eq!(status.left(), status_x, "{step}: Status column");
+        assert_eq!(how.left(), how_x, "{step}: How column");
+        assert_eq!(status.center().y, how.center().y, "{step}: one row");
+        assert!(status.top() > last_y, "{step}: under the row before");
+        last_y = status.top();
+        assert!(
+            how.right() <= NARROW,
+            "{step}: runs past the pane's right edge ({})",
+            how.right()
+        );
+        let name = harness.get_by_label(step).rect();
+        assert!(
+            name.right() <= status_x,
+            "{step}: its name is in the first column"
+        );
+    }
+    for header in ["Status", "How"] {
+        assert!(has(&harness, header), "{header} header");
+    }
+}
+
+/// With `PRW_PICTURES=<folder>`, the Jira moves at the pane's narrow width, as `jira-moves-table.png`.
+#[test]
+fn jira_moves_table_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let mut harness = narrow_tickets("tools-jira-moves-picture.json");
+    harness.get_by_label("Jira moves").scroll_to_me();
+    harness.run_steps(4);
+    let image = harness.render().expect("draw the window");
+    let folder = std::path::Path::new(&folder);
+    std::fs::create_dir_all(folder).unwrap();
+    image.save(folder.join("jira-moves-table.png")).unwrap();
 }

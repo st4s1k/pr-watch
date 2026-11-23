@@ -2665,7 +2665,14 @@ fn a_press_on_a_part_of_one_card_leaves_the_same_part_of_another_closed() {
     harness.run_steps(3);
     assert!(harness.query_by_label(REVIEW_SUMMARY).is_some());
 
-    harness.get_by_label("Drop the old client").click();
+    // The first card folds away under its row; the second opens under its own.
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Retry upload on timeout")
+        .click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Drop the old client")
+        .click();
     harness.run_steps(3);
     assert!(
         harness.query_by_label(REVIEW_SUMMARY).is_none(),
@@ -2803,5 +2810,84 @@ fn a_pressed_group_is_as_left_after_a_restart() {
     assert!(
         harness.query_by_label("Retry failed uploads").is_some(),
         "a group never pressed starts open"
+    );
+}
+
+/// The My PRs list over one opened-card world, drawn alone, as wide as the window's list pane.
+fn list_over(card: Card) -> Harness<'static, State> {
+    let mut state = State::new();
+    state.my_prs = Some(world_with(card));
+    Harness::builder()
+        .with_size(egui::vec2(720.0, 640.0))
+        .with_context_setup(Window::setup)
+        .build_ui_state(
+            |ui, state: &mut State| {
+                List { state }.ui(ui);
+            },
+            state,
+        )
+}
+
+#[test]
+fn a_card_opened_in_the_list_draws_its_body_under_its_row() {
+    let mut harness = list_over(opened_card());
+    harness.run_steps(2);
+    assert!(
+        harness.query_by_label("Not ready").is_none(),
+        "a closed card draws no body"
+    );
+
+    harness.get_by_label("Retry upload on timeout").click();
+    harness.run_steps(3);
+
+    assert!(
+        harness.state().opened.contains("api#221"),
+        "the click opens the card"
+    );
+    for words in [
+        "Not ready",
+        "Retry cap is never enforced",
+        "Plan",
+        "Auto-fix",
+    ] {
+        assert!(
+            harness.query_by_label(words).is_some(),
+            "the opened card shows {words:?} under its row"
+        );
+    }
+
+    harness.get_by_label("Retry upload on timeout").click();
+    harness.run_steps(3);
+    assert!(
+        harness.query_by_label("Not ready").is_none(),
+        "a second click folds the body again"
+    );
+}
+
+#[test]
+fn the_detail_pane_does_not_draw_the_body_of_a_card_opened_in_the_list() {
+    let card = opened_card();
+    let mut state = State::new();
+    state.selected = Some(card.key.clone());
+    state.opened.insert(card.key.clone());
+    state.my_prs = Some(world_with(card));
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(480.0, 400.0))
+        .with_context_setup(Window::setup)
+        .build_ui_state(
+            |ui, state: &mut State| {
+                Detail { state }.ui(ui);
+            },
+            state,
+        );
+    harness.run_steps(2);
+
+    assert!(
+        harness.query_by_label("Opened in the list").is_some(),
+        "the pane says where the body is"
+    );
+    assert!(
+        harness.query_by_label("Not ready").is_none(),
+        "the body is drawn once, under the row"
     );
 }

@@ -1,7 +1,7 @@
 # Using the dashboard
 
 What you see when you open PR Watch, and where each part is explained, with its picture.
-Back to the [README](../../README.md). One task in a line or two: [How do I…](how-do-i/README.md). Two optional extras: [ticket-workflow and the ticket board](ticket-workflow-and-ticket-board/README.md).
+Back to the [README](../../README.md). One task in a line or two: [How do I…](how-do-i/README.md). One optional extra: [the ticket-workflow skill](ticket-workflow/README.md).
 
 ![Dashboard: your turn first, then reviews running, then the author's turn](dashboard-all.png)
 
@@ -96,7 +96,7 @@ Stop (it asks first, on either card) keeps the branch, the worktree and the plan
 **Start** when no session runs. PR Watch reads Jira at each check, without making the check wait, and when you open the
 tab. It needs the Jira login of Settings, **Jira**; without it the tab says *"Connect Jira to see your
 tickets."* The check after each read looks for branches with the tickets' keys. `prw claims` lists every claim, who holds it, since when and whether that session still runs. `prw claim-ticket <KEY>`
-says you are on a ticket, for the ticket board or any tool. PR Watch's own session on it then stops before its next
+says you are on a ticket, for any tool. PR Watch's own session on it then stops before its next
 step, and PR Watch starts no rebase, conflict, fix or check session on the ticket's PRs (a story's claim covers its
 subtasks'); `unclaim-ticket <KEY>` lets it go. On a PR a session of yours holds, a conflict with main is told to that session once; it rebases and runs `prw fixes-staged`, and PR Watch pushes with a lease. A fall Behind main is told to it once in each stay: it rebases and pushes. A claimed row on My tickets has **Give back** (not a claim made by `prw yield`): with a PR
 of yours on the ticket it goes to PR open and PR Watch looks after the PR again; with none, PR Watch plans it again. A teammate's PR or a branch on origin still refuses.

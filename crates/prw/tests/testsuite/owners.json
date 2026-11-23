@@ -203,7 +203,7 @@
       "contains_as_str": 2
     },
     "testkit": {
-      "match_as_str": 2
+      "match_as_str": 1
     },
     "tickets": {
       "contains_as_str": 9,

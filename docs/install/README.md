@@ -81,7 +81,7 @@ Then build the app from it with `bin/build-app.sh --link ~/Desktop/PR\ Watch.app
      your team and **Use it**: it ticks its repos with their switches and fills its hours and interval.
 3. **Start watching**: one button.
    - It ends with **Watching N repos, first check passed**, then the dashboard.
-   - The skills, the ticket-workflow skill, the ticket board and Jira are set in ⚙ Settings. Reviews run in copies pr-watch
+   - The skills, the ticket-workflow skill and Jira are set in ⚙ Settings. Reviews run in copies pr-watch
      keeps of your repos. A repo's own local folder and the
      [permission rules](../reviews/README.md#permission-rules) are in ⚙ Settings too.
 

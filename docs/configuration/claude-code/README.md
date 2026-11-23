@@ -6,8 +6,6 @@ your tickets. PR Watch's own sessions need only Review skills. Back to [Configur
 
 Open it with ⚙, or the link `#settings/claude`.
 
-![Settings, Claude Code](settings-claude-code.png)
-
 ### Review skills
 
 The skills Claude reviews, fixes and rebases with, such as `prw-pr-review`. **How it works** shows each one's steps.
@@ -32,15 +30,8 @@ Key `session_list`, default `false`.
 
 Claude takes a Jira ticket from plan to merge in your own session. On installs PR Watch's `prw-ticket-workflow` as
 your copy. Your own `ticket-workflow` skill holds the team rules (`TEAM.md`); PR Watch writes a small one when you
-have none, then never changes it. Off removes `prw-ticket-workflow` and the Ticket board too. More in
-[The ticket-workflow skill and the ticket board](../../using/ticket-workflow-and-ticket-board/README.md).
-
-### Ticket board
-
-A Claude Code pane with your stories, their PRs and checks. It is a Claude Code plugin. On installs it and turns
-**Ticket-workflow skill** on too. Off removes only the board. A board linked from your own copy shows on and grey:
-the switch leaves it alone. More in
-[The ticket-workflow skill and the ticket board](../../using/ticket-workflow-and-ticket-board/README.md).
+have none, then never changes it. Off removes `prw-ticket-workflow`. More in
+[The ticket-workflow skill](../../using/ticket-workflow/README.md).
 
 ### Your instructions
 

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch no longer ships the ticket board
+
+- **Changed** Settings › Claude Code has no **Ticket board** row, and `prw install` refuses `--ticket-board` and `--no-ticket-board`.
+- **Changed** A board you installed before stays in Claude Code until you remove it there.
+
 ### The new window has a search popup
 
 - **Added** The new window has a search popup. **Cmd+Shift+P** (**Ctrl+Shift+P** on Windows and Linux) or a double tap of **Shift** opens it. It finds actions, Settings sections, your PRs and your tickets as you type, in groups.

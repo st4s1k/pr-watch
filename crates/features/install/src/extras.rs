@@ -1,14 +1,11 @@
-//! Settings › Claude Code's four switches, each one `prw install` flag: the review skills (`--skills`), the waiting-PRs
-//! hook (`--session-list`), PR Watch's prw-ticket-workflow skill (`--ticket-workflow`) and the ticket board (`--ticket-board`).
-//! On does what the flag does; off undoes it. The board needs the skill, so the board on turns the skill on and the skill
-//! off turns the board off, but a developer's linked board is never touched. Your own `ticket-workflow` folder is never read,
-//! moved or removed.
+//! Settings › Claude Code's three switches, each one `prw install` flag: the review skills (`--skills`), the waiting-PRs
+//! hook (`--session-list`) and PR Watch's prw-ticket-workflow skill (`--ticket-workflow`). On does what the flag does;
+//! off undoes it. Your own `ticket-workflow` folder is never read, moved or removed.
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 
 use serde_json::json;
 
-use crate::board::Board;
 use crate::hook::Hook;
 use crate::skills::{self, Skills, Which};
 use crate::Error;
@@ -18,7 +15,6 @@ pub enum Extra {
     ReviewSkills,
     WaitingPrs,
     TicketWorkflow,
-    TicketBoard,
 }
 
 impl Extra {
@@ -27,7 +23,6 @@ impl Extra {
             "review_skills" => Extra::ReviewSkills,
             "waiting_prs" => Extra::WaitingPrs,
             "ticket_workflow" => Extra::TicketWorkflow,
-            "ticket_board" => Extra::TicketBoard,
             _ => return None,
         })
     }
@@ -60,29 +55,17 @@ impl Extra {
                 Ok(Skills::new(state_dir).install(&Extra::ask(false, &skills::OPTIONAL))?)
             }
             (Extra::TicketWorkflow, false) => {
-                let mut lines = Skills::new(state_dir).remove_links(false, Which::Optional);
-                if Board::now() == Board::On {
-                    lines.push(Board::remove(false)?);
-                }
-                Ok(lines)
+                Ok(Skills::new(state_dir).remove_links(false, Which::Optional))
             }
-            (Extra::TicketBoard, true) => {
-                let mut lines =
-                    Skills::new(state_dir).install(&Extra::ask(false, &skills::OPTIONAL))?;
-                lines.push(Board::install(false)?);
-                Ok(lines)
-            }
-            (Extra::TicketBoard, false) => Ok(vec![Board::remove(false)?]),
         }
     }
 }
 
-/// How the four stand now.
+/// How the three stand now.
 pub struct State {
     pub review_skills: bool,
     pub waiting_prs: bool,
     pub ticket_workflow: bool,
-    pub ticket_board: Board,
 }
 
 impl State {
@@ -92,7 +75,6 @@ impl State {
             review_skills: skills.review_on(),
             waiting_prs: Hook::on(),
             ticket_workflow: skills.installed("prw-ticket-workflow"),
-            ticket_board: Board::now(),
         }
     }
 }

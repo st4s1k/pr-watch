@@ -17,7 +17,6 @@
   details.step .gist { color: var(--muted); margin-left: var(--space-s); }
   .steptext { white-space: pre-wrap; color: var(--muted); margin: var(--space-xs) 0 var(--space-s) var(--space-m); }
   .howpanel .where { color: var(--muted); font-size: var(--size-small); font-weight: 650; text-transform: uppercase; letter-spacing: .04em; margin-top: var(--space-s); }
-  img.boardpic { flex-basis: 100%; max-width: 360px; border: 1px solid var(--line); border-radius: var(--radius-m); }
   .yours { display: flex; flex-direction: column; gap: var(--space-xs); align-items: stretch; }
   .rules-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); }
   .rules-add code { background: var(--hair); border-radius: var(--radius-s); padding: 0 var(--space-xs); }

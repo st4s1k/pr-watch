@@ -1,8 +1,6 @@
-//! Settings › Claude Code: the four switches (each one `prw install` flag, on does it and off undoes it), "How it works"
-//! for a skill or the board, the board's picture, and Permission rules' "Add them for me". They act at once: they are
-//! never a change for Save.
+//! Settings › Claude Code: the three switches (each one `prw install` flag, on does it and off undoes it), "How it works"
+//! for a skill, and Permission rules' "Add them for me". They act at once: they are never a change for Save.
 use std::collections::HashMap;
-use std::fs;
 
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
@@ -10,7 +8,6 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Form as Posted, Router};
 use prw_core::open;
-use prw_install::board::Board;
 use prw_install::extras::{Extra, State as Extras};
 use prw_install::howto::{self, HowTo};
 use prw_install::skills::Skills;
@@ -33,7 +30,7 @@ pub fn routes() -> Router<Pages> {
 }
 
 fn extra(which: &str, on: bool, status: &str, how: &[String]) -> Value {
-    json!({"which": which, "on": on, "status": status, "how": how, "locked": false, "picture": ""})
+    json!({"which": which, "on": on, "status": status, "how": how})
 }
 
 fn status<'a>(on: bool, yes: &'a str, no: &'a str) -> &'a str {
@@ -42,26 +39,6 @@ fn status<'a>(on: bool, yes: &'a str, no: &'a str) -> &'a str {
     } else {
         no
     }
-}
-
-/// The base64 text of `bytes`.
-fn base64(bytes: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    bytes
-        .chunks(3)
-        .flat_map(|chunk| {
-            let group = chunk.iter().enumerate().fold(0u32, |all, (at, byte)| {
-                all | u32::from(*byte) << (16 - 8 * at)
-            });
-            (0..4).map(move |at| {
-                if at <= chunk.len() {
-                    char::from(ALPHABET[(group >> (18 - 6 * at) & 63) as usize])
-                } else {
-                    '='
-                }
-            })
-        })
-        .collect()
 }
 
 /// One switch pressed: it does its `prw install` flag, or undoes it, and the section is drawn again with what happened.
@@ -197,33 +174,9 @@ impl<'a> ClaudeSection<'a> {
         Self { pages }
     }
 
-    /// The board's picture as a data address: the self' policy allows no other image.
-    fn board_picture(&self) -> String {
-        fs::read(
-            self.pages
-                .look_dir
-                .join("img")
-                .join("ticketboard-preview.png"),
-        )
-        .map(|bytes| format!("data:image/png;base64,{}", base64(&bytes)))
-        .unwrap_or_default()
-    }
-
     /// What the tools of the section show: each switch as it stands, and the rules Permission rules adds.
     pub(crate) fn data(&self) -> Value {
         let now = Extras::of(&self.pages.state_dir);
-        let mut board = extra(
-            "ticket_board",
-            now.ticket_board != Board::Off,
-            match now.ticket_board {
-                Board::Linked => "Linked from your copy: this switch leaves it alone.",
-                Board::On => "Installed as a Claude Code plugin.",
-                Board::Off => "Not installed.",
-            },
-            &[howto::BOARD.to_string()],
-        );
-        board["locked"] = json!(now.ticket_board == Board::Linked);
-        board["picture"] = json!(self.board_picture());
         json!({
             "review_skills": extra("review_skills", now.review_skills,
                 status(now.review_skills, "Installed as your copy: your edits stay.", "Not installed."), &Skills::review_names()),
@@ -232,7 +185,6 @@ impl<'a> ClaudeSection<'a> {
             "ticket_workflow": extra("ticket_workflow", now.ticket_workflow,
                 status(now.ticket_workflow, "Installed. Your own ticket-workflow skill holds the team rules (TEAM.md).", "Not installed."),
                 &["prw-ticket-workflow".to_string()]),
-            "ticket_board": board,
             "instructions": InstructionsSection::new(self.pages).listed(),
             "permission_rules": {"rules": Permissions::rules()},
         })

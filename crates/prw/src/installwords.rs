@@ -43,8 +43,8 @@ impl InstallWords<'_> {
         Self::bullets(&lines)
     }
 
-    /// `prw install [--check] [--dry-run] [--skills [--force]] [--ticket-workflow] [--ticket-board | --no-ticket-board]
-    /// [--session-list] [--fix <tool>] [--host <host>] [--repo <owner/name>]...`
+    /// `prw install [--check] [--dry-run] [--skills [--force]] [--ticket-workflow] [--session-list]
+    /// [--fix <tool>] [--host <host>] [--repo <owner/name>]...`
     pub fn install(&self) -> Reply {
         let (state_dir, args) = (self.app.state_dir(), self.args);
         if let Some(tool) = args.flag("--fix") {
@@ -62,17 +62,12 @@ impl InstallWords<'_> {
             }
             return Ok(lines);
         }
-        if args.has("--ticket-board") && args.has("--no-ticket-board") {
-            return Err(usage("--ticket-board and --no-ticket-board together"));
-        }
         let repos = args.all("--repo");
         let ask = Install {
             dry: args.has("--dry-run"),
             skills: args.has("--skills"),
             force: args.has("--force"),
             ticket_workflow: args.has("--ticket-workflow"),
-            ticket_board: args.has("--ticket-board"),
-            no_ticket_board: args.has("--no-ticket-board"),
             session_list: args.has("--session-list"),
             host: args.flag("--host").unwrap_or(""),
             repos: &repos,

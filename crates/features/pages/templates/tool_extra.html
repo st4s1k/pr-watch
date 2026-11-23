@@ -1,5 +1,5 @@
 <div class="extra" data-extra="{{ data.which }}" data-on="{{ 1 if data.on else 0 }}">
-  <input type="checkbox" class="cb" id="f-{{ data.which }}" aria-label="{{ item.name }}"{% if data.on %} checked{% endif %}{% if data.locked %} disabled{% endif %} hx-post="/settings/claude/switch?t={{ token }}" hx-vals='{"which": "{{ data.which }}", "on": "{{ "0" if data.on else "1" }}"}' hx-trigger="change" hx-target="#section-claude" hx-swap="outerHTML" hx-disabled-elt="this">
+  <input type="checkbox" class="cb" id="f-{{ data.which }}" aria-label="{{ item.name }}"{% if data.on %} checked{% endif %} hx-post="/settings/claude/switch?t={{ token }}" hx-vals='{"which": "{{ data.which }}", "on": "{{ "0" if data.on else "1" }}"}' hx-trigger="change" hx-target="#section-claude" hx-swap="outerHTML" hx-disabled-elt="this">
   <span class="meta">{{ data.status }}</span>
   {% if data.how %}
   <details class="how">
@@ -9,6 +9,5 @@
     <div class="howbox" hx-get="/settings/claude/how?t={{ token }}" hx-include="closest details" hx-trigger="toggle from:closest details" hx-swap="innerHTML"></div>
   </details>
   {% endif %}
-  {% if data.picture %}<img class="boardpic" src="{{ data.picture|safe }}" alt="The ticket board's pane">{% endif %}
   <div class="err" id="e-{{ p.fid }}">{{ p.error }}</div>
 </div>

@@ -660,11 +660,54 @@ fn a_small_skill_you_deleted_stays_gone() {
 }
 
 #[test]
-fn the_ticket_board_install_starts_claude_with_telemetry_off() {
+fn the_ticket_board_flags_are_refused_as_unknown() {
     let w = World::new(&signed_in());
-    let done = w.prw(&["install", "--ticket-board", "--repo", "acme/api"]);
+    for flag in ["--ticket-board", "--no-ticket-board"] {
+        let run = w.prw(&["install", flag, "--repo", "acme/api"]);
+        assert_eq!(run.code, 2, "{flag}: {}{}", run.out, run.err);
+        assert!(
+            run.err.contains("is not a flag of any word"),
+            "{flag}: {}",
+            run.err
+        );
+    }
+}
+
+/// Guards the removal: an install never writes the board's folder in `~/.claude` and leaves a developer's link alone.
+#[cfg(unix)]
+#[test]
+fn an_install_leaves_the_ticketboard_folder_alone() {
+    let linked = World::new(&signed_in());
+    let target = linked.s.root().join("my-board");
+    fs::create_dir_all(&target).unwrap();
+    let link = skill_link(&linked, "ticketboard");
+    fs::create_dir_all(link.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+    let done = linked.prw(&[
+        "install",
+        "--skills",
+        "--ticket-workflow",
+        "--repo",
+        "acme/api",
+    ]);
     assert_eq!(done.code, 0, "{}{}", done.out, done.err);
-    assert!(common::quiet_starts(&w.s) >= 1);
+    assert_eq!(fs::read_link(&link).unwrap(), target, "still your link");
+    assert!(!linked
+        .s
+        .home()
+        .join(".claude/plugins/installed_plugins.json")
+        .exists());
+
+    let bare = World::new(&signed_in());
+    let done = bare.prw(&[
+        "install",
+        "--skills",
+        "--ticket-workflow",
+        "--repo",
+        "acme/api",
+    ]);
+    assert_eq!(done.code, 0, "{}{}", done.out, done.err);
+    assert!(fs::symlink_metadata(skill_link(&bare, "ticketboard")).is_err());
 }
 
 mod first_run {
@@ -1605,7 +1648,7 @@ mod first_run {
 mod install_error_words {
     #[test]
     fn the_install_errors_keep_their_words() {
-        use prw_install::{BoardError, Error, HookError, ReleaseError, SkillsError};
+        use prw_install::{Error, HookError, ReleaseError, SkillsError};
         use std::io;
         use std::path::PathBuf;
         let path = || PathBuf::from("/a/b");
@@ -1690,30 +1733,6 @@ mod install_error_words {
                 why: "not valid".into()
             }),
             "config.json is not written: me: not valid"
-        );
-        assert_eq!(
-            said(BoardError::NoClaude.into()),
-            "Claude Code was not found"
-        );
-        assert_eq!(
-            said(BoardError::TimedOut.into()),
-            "claude did not answer in time"
-        );
-        assert_eq!(
-            said(Error::from(BoardError::Said("it said".into()))),
-            "it said"
-        );
-        assert_eq!(
-            said(Error::from(BoardError::NotInstalled(Box::new(
-                BoardError::NoClaude
-            )))),
-            "ticket board: not installed, Claude Code was not found"
-        );
-        assert_eq!(
-            said(Error::from(BoardError::NotRemoved(Box::new(
-                BoardError::TimedOut
-            )))),
-            "ticket board: not removed, claude did not answer in time"
         );
         assert_eq!(
             said(Error::from(SkillsError::Skill {

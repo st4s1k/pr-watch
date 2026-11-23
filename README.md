@@ -30,7 +30,7 @@ With Claude Code, it also reviews PRs, fixes yours and works on your Jira ticket
   **Build it** it writes the code and opens the PR.
 
 **Optional extras**
-- A ticket-workflow skill and a ticket board for Claude Code.
+- A ticket-workflow skill for Claude Code.
 
 **Everywhere**
 - The menu bar shows your turn, and its panel acts without the dashboard.

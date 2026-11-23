@@ -1,4 +1,4 @@
-//! A skill's "How it works": its SKILL.md (the board's README for the ticket board) cut into numbered steps, each with
+//! A skill's "How it works": its SKILL.md cut into numbered steps, each with
 //! its one-line gist, and the other sections that apply throughout. It reads your installed copy, else the release's, and
 //! writes nothing.
 use prw_core::statedir::StateDir;
@@ -8,8 +8,6 @@ use std::path::{Path, PathBuf};
 use crate::release::Release;
 use crate::SkillsError;
 
-/// The ticket board has no installed copy of its text: its README in the release.
-pub const BOARD: &str = "ticketboard";
 const GIST: usize = 200;
 
 /// One section: a step (`n` is its number) or a rule that applies throughout.
@@ -23,7 +21,7 @@ pub struct Part {
 pub struct Sections {
     pub steps: Vec<Part>,
     pub throughout: Vec<Part>,
-    /// "SKILL.md of your installed copy", "SKILL.md of the release" or "the README of the board".
+    /// "SKILL.md of your installed copy" or "SKILL.md of the release".
     pub from: &'static str,
     /// The text is your installed copy's.
     pub installed: bool,
@@ -146,10 +144,6 @@ impl<'a> HowTo<'a> {
 
     /// Where the text is read from, and whether that is your installed copy.
     fn place(&self, release: &Path) -> (PathBuf, bool) {
-        if self.name == BOARD {
-            let board = release.join("plugins").join(BOARD).join(BOARD);
-            return (board.join("README.md"), false);
-        }
         let mine = self
             .state_dir
             .join("skills")
@@ -187,10 +181,10 @@ impl<'a> HowTo<'a> {
         let (steps, throughout) = Sections::split(&text);
         let base = state_dir.join("skills-base").join(name).join("SKILL.md");
         let edited = installed && fs::read_to_string(base).is_ok_and(|base| base != text);
-        let from = match (name == BOARD, installed) {
-            (true, _) => "the README of the board",
-            (false, true) => "SKILL.md of your installed copy",
-            (false, false) => "SKILL.md of the release",
+        let from = if installed {
+            "SKILL.md of your installed copy"
+        } else {
+            "SKILL.md of the release"
         };
         Some(Sections {
             steps,

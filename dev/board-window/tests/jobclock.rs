@@ -54,13 +54,14 @@ fn the_next_run_says_its_time_and_the_line_in_words() {
 
 #[test]
 fn the_line_is_the_stored_one_else_the_default_and_a_stored_wrong_one_reads_as_off() {
-    let stored = r#"{"docsweep": {"model": "opus", "when": "0 6 * * *"}, "systems": {"when": "99 * * * *"}}"#;
-    assert_eq!(JobClock::line_in(stored, "docsweep"), "0 6 * * *");
-    assert_eq!(JobClock::line_in(stored, "systems"), "", "a line that does not read is Off");
+    let stored = r#"{"systems": {"model": "opus", "when": "0 6 * * *"}, "finder": {"when": "99 * * * *"}}"#;
+    assert_eq!(JobClock::line_in(stored, "systems"), "0 6 * * *");
+    assert_eq!(JobClock::line_in(r#"{"systems": {"when": "99 * * * *"}}"#, "systems"), "", "a line that does not read is Off");
+    assert_eq!(JobClock::line_in(stored, "docsweep"), "", "the docs sweep has no line: the release runs it");
     assert_eq!(JobClock::line_in(stored, "tests"), "", "the tests job has no line: the release cut runs its suite");
     assert_eq!(JobClock::line_in(stored, "release"), "", "the release cut has no line");
     assert_eq!(JobClock::line_in("not json", "systems"), "40 18 * * *");
-    assert_eq!(TIMED.map(|(k, _)| k), ["docsweep", "systems"]);
+    assert_eq!(TIMED.map(|(k, _)| k), ["systems"]);
     assert_eq!(JobClock::stamp(0), None);
 }
 
@@ -77,8 +78,8 @@ fn the_night_run_is_due_after_two() {
 
 #[test]
 fn a_when_that_is_no_line_reads_as_off() {
-    assert_eq!(JobClock::line_in(r#"{"docsweep": {"when": 5}}"#, "docsweep"), "");
-    assert_eq!(JobClock::line_in(r#"{"docsweep": {"when": null}}"#, "docsweep"), "30 13 * * *", "null is not set");
+    assert_eq!(JobClock::line_in(r#"{"systems": {"when": 5}}"#, "systems"), "");
+    assert_eq!(JobClock::line_in(r#"{"systems": {"when": null}}"#, "systems"), "40 18 * * *", "null is not set");
 }
 
 #[test]

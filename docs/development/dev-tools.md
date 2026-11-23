@@ -316,18 +316,23 @@ Run now is an icon on every row. Where it cannot act it is greyed and its hover 
 their own cause, and the Refactor finder once a day by itself (its Run now is greyed too); the release cut on its rule, the systems check at its time, the full suite in the release cut (their Run now is greyed, with the reason). Groom and Docs sweep wait while their session runs. The Groom row shows when its last sweep began and when the next is due; the code check and the last weekly sweep are in its hover. Groom's Run now (2026-11-07) runs `groom-check start`, which starts
 `prw-dev run groom sweep` with `PRW_GROOM_NOW=1` in `pr-watch-groom-sweep`. While that session lives the icon is greyed
 and says "Running", so a second never starts. Under the table the card has its own Settings part, folded at first. It has
-Job, Model, Effort, Source and When, one line a job. When is the cron line of the Docs sweep (croner's words beside it; a wrong line has a red frame and is not written; empty is Off; Groom says "on news", the doctors and the triage "on trouble", the Refactor finder "once a day"). A second table, Timer and When, sets only the systems check (`set-setting <job> when "<line>"`). A job whose Source is Antigravity picks its Model from the models agy
+Job, Model, Effort, Source and When, one line a job. When is a label for every job. Groom says "on news", the Docs sweep "in each release", the doctors and the triage "on trouble", the Refactor finder "once a day". A second table, Timer and When, sets only the systems check (`set-setting <job> when "<line>"`). A job whose Source is Antigravity picks its Model from the models agy
 offers, by agy's names, and its Effort from that model's efforts. A model with no efforts shows "none", greyed. A stored
 effort the model lacks shows red, as stored. The Runners card's Settings holds the five runners and By size. Every
 dropdown face of a column is one width, and By size stands under the runners' columns.
 
 The docs sweep (2026-10-13, the maintainer, "dont forget a docs sweep periodically to keep everything up to date,
-images docs etc") runs at its When time (13:30 till set). The watchdog starts one short session in `pr-watch-docs-sweep`
-that checks the pages the new releases touch. The top Pause holds it, and so does its own (`pause docsweep`). Its Run now button in the Jobs table runs `docsweep start`. It changes
-nothing itself, and each drift becomes one docs item. Only four dev pages are swept: this page, `specs/devboard.md`,
-`specs/model-effort-tree.md` and `runner/charter.md`. Their item goes to the tools lane. The list is `DEV_PAGES`, in
-`board-window/src/cmds/docsweep/item.rs`. The sweep runs in Rust (`docsweep run`, `board-window/src/cmds/docsweep/sweep.rs`).
-The watchdog's look that starts it is `Daily::docs_look` in `board-window/src/watchdog/daily.rs`.
+images docs etc") runs in each release, after the green suite and before the tag (the maintainer, 2026-11-15: "before
+release, after tests are green"). It has no When line. One short session checks the pages the changes since the last sweep
+touch. The top Pause holds it, and so does its own (`pause docsweep`). The release then goes without it. A sweep that
+fails never stops the release. Its Run now button in the Jobs table runs `docsweep start`; a sweep begun after the newest
+tag counts as the release's own. It changes nothing itself, and each drift becomes one docs item. A drift in an app page
+makes the next cut wait for that item, 3 hours at most from when the item was queued. Only four dev pages are swept. They are this page,
+`specs/devboard.md`, `specs/model-effort-tree.md` and `runner/charter.md`. Their item goes to the tools lane and holds
+nothing. The list is `DEV_PAGES`, in `board-window/src/cmds/docsweep/item.rs`. The sweep runs in Rust (`docsweep run`,
+`board-window/src/cmds/docsweep/sweep.rs`). The release's step that starts it is `Docs::step` in
+`board-window/src/ship/docs.rs`. It starts the sweep in the tmux session `pr-watch-docs-sweep` and waits for it, so the
+Jobs row shows it running and Run now does not start a second one.
 
 ## The API credit (2026-10-21)
 

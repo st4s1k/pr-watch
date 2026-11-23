@@ -27,7 +27,7 @@ fn docs_job(t: &Tools) -> Job {
 fn no_docs_sweep_says_not_yet() {
     let t = Tools::new("nosweep");
     let job = docs_job(&t);
-    assert_eq!((job.last.as_str(), job.next.as_str(), job.why), ("not yet", "at the next look · after a release · every page weekly", None));
+    assert_eq!((job.last.as_str(), job.next.as_str(), job.why), ("not yet", "in each release, before the tag", None));
 }
 
 #[test]

@@ -60,6 +60,10 @@ pub struct Kit {
     pub suites: Vec<Suite>,                      // each release suite's end, Green when none left
     pub parked: BTreeMap<String, (String, String)>, // by id, a parked item of the tests lane: its title and text
     pub topics: Vec<(String, String)>,           // each topic written: its name and text
+    pub swept_at: Option<i64>,                   // when the last docs sweep began; the default is after the newest tag
+    pub docs_stop: Option<String>,               // why the docs sweep may not start
+    pub docs: Vec<Result<Vec<String>, String>>,  // each docs sweep's end, Ok(none) when none left
+    pub docs_wait_at: Option<i64>,               // when the docs item was queued (the wait for it counts from here)
 }
 
 /// A fix session that ended with that last line on that model
@@ -121,6 +125,10 @@ pub fn kit() -> Kit {
         suites: vec![],
         parked: BTreeMap::new(),
         topics: vec![],
+        swept_at: Some(i64::MAX), // a sweep after any tag: the old tests have none to run; a test of the docs step sets none
+        docs_stop: None,
+        docs: vec![],
+        docs_wait_at: None,
     }
 }
 
@@ -297,6 +305,24 @@ impl World for Kit {
     }
     fn seconds(&mut self) -> i64 {
         self.seconds
+    }
+    fn docs_swept_at(&mut self) -> Option<i64> {
+        self.swept_at
+    }
+    fn docs_wait_began(&mut self) -> Option<i64> {
+        self.docs_wait_at
+    }
+    fn docs_stopped(&mut self) -> Option<String> {
+        self.docs_stop.clone()
+    }
+    fn docs_sweep(&mut self, head: &str) -> Result<Vec<String>, Error> {
+        self.step(format!("docs sweep at {head}"));
+        self.swept_at = Some(self.seconds); // it began now
+        let end = if self.docs.is_empty() { Ok(vec![]) } else { self.docs.remove(0).map_err(Error::Failed) };
+        if end.as_ref().is_ok_and(|ids| !ids.is_empty()) {
+            self.docs_wait_at = Some(self.seconds); // the item is queued now
+        }
+        end
     }
 }
 

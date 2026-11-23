@@ -10,6 +10,7 @@ pub mod cargo;
 pub mod checked;
 pub mod clash;
 pub mod covered;
+pub mod docs;
 pub mod each;
 pub mod flight;
 pub mod freeze;
@@ -120,6 +121,14 @@ pub trait World {
     fn tag_at(&mut self) -> i64;
     /// Now, in seconds since 1970
     fn seconds(&mut self) -> i64;
+    /// When the last docs sweep began (state/.docswept, seconds since 1970); none: never
+    fn docs_swept_at(&mut self) -> Option<i64>;
+    /// When the docs item of the release's sweep was queued (seconds since 1970); none: not yet
+    fn docs_wait_began(&mut self) -> Option<i64>;
+    /// Why the docs sweep may not start (the sessions held, or its own Pause); none: it may
+    fn docs_stopped(&mut self) -> Option<String>;
+    /// The docs sweep of that sha, in this process: the ids of the app docs items it queued, or why it failed
+    fn docs_sweep(&mut self, head: &str) -> Result<Vec<String>, Error>;
 }
 
 /// A commit of a build's branch that is not on main

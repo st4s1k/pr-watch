@@ -309,8 +309,4 @@ impl WatchWorld for Real {
             self.say(&line);
         }
     }
-
-    fn swept_ago(&mut self) -> Option<u64> {
-        files::age_of(&self.ship.state(".docswept"))
-    }
 }

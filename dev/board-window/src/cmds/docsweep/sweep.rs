@@ -1,11 +1,12 @@
 // The docs sweep's session (the maintainer, 2026-10-13: "dont forget a docs sweep periodically to keep everything up to date,
-// images docs etc"): at its When time the watchdog starts one short session in its own tmux session (pr-watch-docs-sweep) that reads what
+// images docs etc"): the release starts it (ship/docs.rs: after the green suite, before the tag; the maintainer, 2026-11-15 01:08:
+// "before release, after tests are green"), or Run now: one short session in its own tmux session (pr-watch-docs-sweep) that reads what
 // shipped since the last sweep (CHANGELOG.md, the releases' items) and checks the pages those touch; once a week every page. Each page
 // that no longer matches the app becomes one S · docs item (mod.rs's queue, after the session); only the dev pages of DEV_PAGES are
 // swept (the maintainer, 2026-10-27), their item in the tools lane; the session changes nothing itself. No release since the last
 // sweep: no session. A session that did not end READY: the next sweep starts from the same release again. state/.docswept (when the
 // last one began), state/.docswept-all (the last that read every page). The twin of what runner/ts/docsweep.ts's `docsDay` and
-// docsweepworld.mjs were; the watchdog's look is `docs_look` in watchdog/daily.rs. `docs_day` takes the world as a `SweepWorld`; the real
+// docsweepworld.mjs were. `docs_day` takes the world as a `SweepWorld`; the real
 // one is below.
 use super::item::DEV_PAGES;
 use crate::program::{Program, PROGRAM};
@@ -37,14 +38,12 @@ pub trait SweepWorld {
     fn tools(&self) -> String;
     /// The pr-watch clone
     fn repo(&self) -> String;
-    /// Seconds since the last sweep began (state/.docswept); none: never
-    fn swept_ago(&mut self) -> Option<u64>;
     /// Since the last one of every page (state/.docswept-all); none: never
     fn all_ago(&mut self) -> Option<u64>;
     /// It began now; of every page: state/.docswept-all too
     fn swept(&mut self, all: bool);
-    /// docsweep begin: state/docsweep.json afresh
-    fn begin(&mut self) -> Releases;
+    /// docsweep begin: state/docsweep.json afresh, up to `upto` ("": the newest release)
+    fn begin(&mut self, upto: &str) -> Releases;
     /// docsweep queue: one item for the pages that drifted; what it did
     fn queue(&mut self, finished: bool) -> String;
     /// One Claude session in the clone: its result line ("" when none)
@@ -67,14 +66,14 @@ board's README (plugins/ticketboard/README.md, once it is there)",
         "This is the weekly sweep: read every page below, whatever shipped. ".to_string()
     } else {
         format!(
-            "What shipped since the last sweep: the releases after {from} up to {upto}, the release files of changelog/ above \
-{from}'s (CHANGELOG.md lists them newest first), git -C {repo} log --oneline {from}..origin/main and git -C {repo} diff --stat {from} \
+            "What shipped since the last sweep: the changes after {from} up to {upto}, \
+git -C {repo} log --oneline {from}..origin/main and git -C {repo} diff --stat {from} \
 origin/main. Read the pages below that those changes touch: a page about a part of the app that changed, or \
 one a release changed. "
         )
     };
     format!(
-        "Once a day the pr-watch queue \
+        "The pr-watch queue \
 runner sweeps the docs for words and pictures that no longer match the app, and you are that short session, \
 started by the runner; nobody is watching. First git -C {repo} fetch -q origin; read everything as it is on \
 origin/main (git -C {repo} show origin/main:<path>, git -C {repo} grep -n <words> origin/main -- <paths>). \
@@ -91,22 +90,25 @@ or FAILED docs · <why>."
     )
 }
 
-/// The docs sweep, started at its When time by the watchdog (watchdog/daily.rs), or by Run now. True when it ran
-pub fn docs_day(w: &mut dyn SweepWorld) -> bool {
+/// The docs sweep up to `upto` (a sha, or "": the newest release), started by the release (ship/docs.rs) or by Run now. True when
+/// nothing was released or the session ended READY; false when it did not
+pub fn docs_day(w: &mut dyn SweepWorld, upto: &str) -> bool {
     let weekly = w.all_ago().is_none_or(|ago| ago >= WEEK);
-    w.swept(weekly); // first: a session that dies is not run again before its next When time
-    let r = w.begin();
+    w.swept(weekly); // first: a session that dies is not run again before its next release
+    let r = w.begin(upto);
     let all = weekly || r.from.is_empty(); // no last sweep to start from: every page
     if !all && r.from == r.upto {
         w.say(&format!("docs sweep: nothing released since {}", r.from));
+        w.queue(true); // the record is closed: this one is finished
         return true;
     }
     w.say(&if all { "docs sweep: the weekly read of every page".to_string() } else { format!("docs sweep: the pages the releases after {} touched", r.from) });
     let task = sweep_prompt(&w.tools(), &w.repo(), all, &r);
     let result = w.session(&task, "docsweep");
-    let did = w.queue(result.starts_with("READY")); // what it found is queued, finished or not
+    let ready = result.starts_with("READY");
+    let did = w.queue(ready); // what it found is queued, finished or not
     w.say(&format!("docs sweep: {did}"));
-    true
+    ready
 }
 
 /// The real world of the sweep in a tools folder
@@ -143,10 +145,6 @@ impl SweepWorld for Real {
         self.q().branch.repo.display().to_string()
     }
 
-    fn swept_ago(&mut self) -> Option<u64> {
-        age_of(&self.state(".docswept"))
-    }
-
     fn all_ago(&mut self) -> Option<u64> {
         age_of(&self.state(".docswept-all"))
     }
@@ -159,8 +157,8 @@ impl SweepWorld for Real {
     }
 
     /// What it printed was no record: every page
-    fn begin(&mut self) -> Releases {
-        let record: Value = serde_json::from_str(&self.record(&["begin"])).unwrap_or_default();
+    fn begin(&mut self, upto: &str) -> Releases {
+        let record: Value = serde_json::from_str(&self.record(&["begin", upto])).unwrap_or_default();
         let word = |key: &str| record[key].as_str().unwrap_or("").to_string();
         Releases { from: word("from"), upto: word("upto") }
     }
@@ -179,9 +177,9 @@ impl SweepWorld for Real {
     }
 }
 
-/// `docsweep run`: the sweep in this process
-pub fn run(q: &Queue) {
-    docs_day(&mut real(q));
+/// `docsweep run [<upto>]`: the sweep in this process, up to `upto` ("": the newest release)
+pub fn run(q: &Queue, upto: &str) {
+    docs_day(&mut real(q), upto);
 }
 
 /// `docsweep start`: the sweep now in its own tmux session, none while it runs. What the call prints; `say`: a queue.log line

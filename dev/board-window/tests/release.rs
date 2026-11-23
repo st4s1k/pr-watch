@@ -10,6 +10,7 @@ mod shipkit;
 use prw_dev::ship::macwait::{MacWait, POLL};
 use prw_dev::ship::release::{ReleaseCut, RECUTS};
 use prw_dev::ship::world::Real;
+use prw_dev::ship::docs::Docs;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::suite::Suite;
 use shipkit::{kit, log, Kit};
@@ -522,4 +523,137 @@ fn the_watchdogs_look_at_the_chain_writes_no_list_and_says_nothing() {
     assert_eq!(parked.topics[0].0, "red-prw-a-b");
     assert!(ReleaseCut::waits(&mut parked, true).is_some());
     assert_eq!(parked.topics.len(), 1, "the topic is written once");
+}
+
+// The docs sweep in the chain (src/ship/docs.rs): after the green suite, before the tag; an app page that drifted holds the next
+// cut for its docs item, 3 hours at most.
+
+/// A world whose last release has no docs sweep yet, at 10 h on its clock
+fn unswept() -> Kit {
+    let mut w = kit();
+    w.swept_at = None;
+    w.seconds = 10 * 3600;
+    w
+}
+
+#[test]
+fn a_green_suite_and_a_clean_docs_sweep_cut_the_tag() {
+    let mut w = unswept();
+    ReleaseCut::cut(&mut w);
+    assert_eq!(w.steps, ["fetch", "suite at main0", "docs sweep at main0", "cut v1.3.0 at main0"]);
+    assert_eq!(w.said[w.said.len() - 2..], ["  docs sweep: no drift in an app page", "  released v1.3.0"]);
+}
+
+#[test]
+fn docs_drift_in_an_app_page_cuts_nothing_and_says_it_waits() {
+    let mut w = unswept();
+    w.docs = vec![Ok(vec!["docs-sweep".into()])];
+    ReleaseCut::cut(&mut w);
+    assert!(w.steps_of("cut ").is_empty(), "{:?}", w.steps);
+    assert_eq!(w.said.last().unwrap(), "  release waits for the docs item the sweep queued");
+    assert_eq!(listed(&w, "app"), ids(&["docs-sweep"]));
+}
+
+#[test]
+fn the_next_cut_waits_2_h_for_the_docs_item_and_goes_at_3_h() {
+    let mut w = unswept();
+    w.docs = vec![Ok(vec!["docs-sweep".into()])];
+    w.bugs_now.insert("app".into(), vec!["docs-sweep".into()]); // the item is still queued
+    ReleaseCut::cut(&mut w);
+    let began = w.swept_at.unwrap();
+    w.steps.clear();
+    w.seconds = began + 2 * 3600;
+    ReleaseCut::cut(&mut w);
+    assert_eq!(w.steps_of("suite"), Vec::<&str>::new());
+    assert_eq!(w.said.last().unwrap(), "  release waits for the docs item of the release's sweep");
+    w.seconds = began + 3 * 3600;
+    ReleaseCut::cut(&mut w);
+    assert!(w.said.contains(&"  release goes out: the docs item waited 3 hours".to_string()), "{:?}", w.said);
+    assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
+    assert!(w.steps_of("docs sweep").is_empty(), "no second sweep: {:?}", w.steps);
+}
+
+#[test]
+fn the_docs_item_done_lets_the_next_cut_go() {
+    let mut w = unswept();
+    w.docs = vec![Ok(vec!["docs-sweep".into()])];
+    w.bugs_now.insert("app".into(), vec!["docs-sweep".into()]);
+    ReleaseCut::cut(&mut w);
+    w.bugs_now.insert("app".into(), vec![]); // built and shipped
+    ReleaseCut::cut(&mut w);
+    assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
+    assert_eq!(w.steps_of("docs sweep").len(), 1);
+}
+
+#[test]
+fn a_failed_docs_sweep_cuts_the_tag() {
+    let mut w = unswept();
+    w.docs = vec![Err("the session did not end READY".into())];
+    ReleaseCut::cut(&mut w);
+    assert!(w.said.contains(&"  docs sweep failed (the session did not end READY): release goes".to_string()), "{:?}", w.said);
+    assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
+}
+
+#[test]
+fn a_paused_docs_sweep_cuts_the_tag_and_runs_no_sweep() {
+    let mut w = unswept();
+    w.docs_stop = Some("its Pause is on".into());
+    ReleaseCut::cut(&mut w);
+    assert!(w.steps_of("docs sweep").is_empty());
+    assert!(w.said.contains(&"  docs sweep not run (its Pause is on): release goes".to_string()), "{:?}", w.said);
+    assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
+}
+
+#[test]
+fn a_sweep_begun_after_the_newest_tag_is_not_run_again() {
+    let mut w = unswept();
+    w.swept_at = Some(5 * 3600); // a Run now after the tag (tag_at 0)
+    ReleaseCut::cut(&mut w);
+    assert!(w.steps_of("docs sweep").is_empty());
+    assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
+}
+
+#[test]
+fn a_release_clears_the_docs_list() {
+    let mut w = unswept();
+    w.freeze.insert("app".into(), vec!["old".into()]); // the item is gone from the queue
+    ReleaseCut::cut(&mut w);
+    assert_eq!(listed(&w, "app"), ids(&[]));
+}
+
+#[test]
+fn a_run_now_during_the_wait_does_not_move_the_3_hours() {
+    let mut w = unswept();
+    w.docs = vec![Ok(vec!["docs-sweep".into()])];
+    w.bugs_now.insert("app".into(), vec!["docs-sweep".into()]);
+    ReleaseCut::cut(&mut w);
+    let queued = w.docs_wait_at.unwrap();
+    w.swept_at = Some(queued + 2 * 3600); // a Run now began a sweep, 2 h in
+    w.seconds = queued + 3 * 3600;
+    w.steps.clear();
+    ReleaseCut::cut(&mut w);
+    assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"], "{:?}", w.said);
+}
+
+fn record(json: &str) -> serde_json::Map<String, serde_json::Value> {
+    serde_json::from_str::<serde_json::Value>(json).unwrap().as_object().cloned().unwrap()
+}
+
+#[test]
+fn a_waiting_app_page_makes_the_cut_wait_for_its_docs_item() {
+    let now = vec!["docs-sweep".to_string(), "other".to_string()];
+    let r = record(r#"{"queued": [], "waiting": ["README.md"], "failed": []}"#);
+    assert_eq!(Docs::app_ids(&r, now), Ok(vec!["docs-sweep".to_string()]));
+}
+
+#[test]
+fn an_app_page_that_did_not_queue_is_a_failed_sweep_not_no_drift() {
+    let r = record(r#"{"queued": [], "waiting": [], "failed": [{"page": "README.md", "why": "x"}]}"#);
+    assert!(Docs::app_ids(&r, vec![]).is_err());
+}
+
+#[test]
+fn no_app_page_is_no_ids_and_no_error() {
+    let r = record(r#"{"queued": ["docs/development/dev-tools.md"], "waiting": [], "failed": []}"#);
+    assert_eq!(Docs::app_ids(&r, vec!["docs-sweep".to_string()]), Ok(vec![]));
 }

@@ -116,7 +116,6 @@ pub struct Made {
     pub app: Result<Value, String>,        // what prw health --json gave
     pub tells: VecDeque<Option<String>>, // what the dev chat answers, one a message; none left: sent
     pub groom: String,
-    pub swept: Option<u64>,
     pub start_fails: bool,  // tmux is gone: a start panics
     pub tables_fail: bool,  // the tables read panics
     // what it did
@@ -172,7 +171,6 @@ pub fn world() -> Made {
         app: Ok(json!({"version": 1, "green": true, "checks": []})),
         tells: VecDeque::new(),
         groom: String::new(),
-        swept: Some(0),
         start_fails: false,
         tables_fail: false,
         started: vec![],
@@ -381,8 +379,4 @@ impl WatchWorld for Made {
         self.groom.clone()
     }
     fn target_net(&mut self) {}
-    fn orphan_net(&mut self) {}
-    fn swept_ago(&mut self) -> Option<u64> {
-        self.swept
-    }
-}
+    fn orphan_net(&mut self) {}}

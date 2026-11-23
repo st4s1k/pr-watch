@@ -214,13 +214,12 @@ fn row<'a>(rows: &'a [Job], key: &str) -> &'a Job {
 fn eight_rows_with_their_words() {
     let t = Tools::new("jobs-seven");
     let now = local("2026-11-06T14:00:00").unwrap().timestamp().as_second();
-    t.file("state/sessions.json", &json!({"docsweep": {"when": ""}}).to_string());
-    t.file("state/.watchdog-cut", &format!("{}\n", now - 7200));
+        t.file("state/.watchdog-cut", &format!("{}\n", now - 7200));
     t.file("state/tests-job.json", &json!({"state": "idle", "since": "2026-11-06T02:10:00"}).to_string());
     t.file("state/.watchdog-systems", &format!("{}\n", now - 3600));
     let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![("pr-watch-release-again".into(), "1".into())]);
     assert_eq!(rows.len(), 8);
-    assert_eq!(row(&rows, "docsweep").next, "Off", "an empty line is Off");
+    assert_eq!(row(&rows, "docsweep").next, "in each release, before the tag", "no clock time");
     assert_eq!(row(&rows, "groom").next, "after an add · DECISIONS news · weekly");
     assert_eq!(row(&rows, "doctor").next, "on trouble · at most 3 per lane in 12 h");
     assert_eq!(row(&rows, "triage").next, "on new errors · one batch per 10 min");

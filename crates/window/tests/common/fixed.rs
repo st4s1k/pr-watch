@@ -36,6 +36,8 @@ pub const TICKETS_WORLD: &str = include_str!("../worlds/my-tickets.json");
 pub const WAITING_WORLD: &str = include_str!("../worlds/my-tickets-waiting.json");
 pub const STARTED_WORLD: &str = include_str!("../worlds/my-tickets-started.json");
 pub const ACTIONS_WORLD: &str = include_str!("../worlds/my-tickets-actions.json");
+pub const ASKS_WORLD: &str = include_str!("../worlds/my-tickets-asks.json");
+pub const NEEDED_WORLD: &str = include_str!("../worlds/needed.json");
 pub const CLAIMED_WORLD: &str = include_str!("../worlds/my-tickets-claimed.json");
 pub const STAGES_TICKETS_WORLD: &str = include_str!("../worlds/my-tickets-stages.json");
 pub const STAGES_STORY: &str = include_str!("../worlds/stages-story.json");
@@ -117,6 +119,8 @@ pub struct Fixed {
     pub accounts: Option<Accounts>,
     /// The look `prw` keeps (the theme), when the controls test gives the world one.
     pub look: Option<Appearance>,
+    /// The asks for a ticket `GET /api/newticket/needed` gives; none unless the controls test gives the world some.
+    pub needed: Option<&'static str>,
     pub calls: Calls,
 }
 
@@ -131,6 +135,7 @@ impl Fixed {
             pressed: Pressed::default(),
             accounts: None,
             look: None,
+            needed: None,
             calls: Calls::default(),
         }
     }
@@ -162,6 +167,9 @@ impl Fixed {
                     TicketPress::Mine => "mine",
                     TicketPress::JiraMove { .. } => "jiramove",
                     TicketPress::Auto { .. } => "auto",
+                    TicketPress::Build => "build",
+                    TicketPress::Answer { .. } => "answer",
+                    TicketPress::Choose { .. } => "choose",
                 };
                 format!("POST /api/tickets/{act}")
             }
@@ -199,7 +207,13 @@ impl Prw for Fixed {
         self.log(format!("GET {path}"));
         let (send, receive) = mpsc::channel();
         let key = path.split('?').next().unwrap_or_default();
-        let _ = send.send(Watching::tool_world(key));
+        let _ = send.send(match (key, self.needed) {
+            ("/api/newticket/needed", Some(world)) => Told {
+                ok: true,
+                body: serde_json::from_str(world).expect("a valid needed world"),
+            },
+            _ => Watching::tool_world(key),
+        });
         receive
     }
 

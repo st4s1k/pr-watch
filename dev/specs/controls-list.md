@@ -78,22 +78,22 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Open the tab and Read again (link) · `POST /api/tickets/read` `GET /api/tickets` · rust-tickets · test: tickets_last_list · window: My tickets › Refresh My tickets
 - Start (button) · `POST /api/tickets/start` · rust-tickets · test: tickets_work · window: My tickets › Start
 - Resume (button) · `POST /api/tickets/resume` · rust-tickets · test: tickets_work · window: My tickets › Resume · sends POST /api/tickets/start
-- Build it (button) · `POST /api/tickets/build` · rust-tickets · test: tickets_work · window: missing My tickets › Build it
+- Build it (button) · `POST /api/tickets/build` · rust-tickets · test: tickets_work · window: My tickets › Build it
 - Stop (button) · `POST /api/tickets/stop` · rust-tickets · test: tickets_work · window: My tickets › Stop · asks first
 - Fully automatic on one ticket (switch) · `POST /api/tickets/auto` · rust-tickets · test: tickets_auto · window: My tickets › Fully automatic
-- Send your answer to a ticket's question (button) · `POST /api/tickets/answer` · rust-tickets · test: tickets_work · window: missing My tickets › Send your answer
-- Pick one choice of a question (button) · `POST /api/tickets/choose` · rust-tickets · test: tickets_choose · window: missing My tickets › Pick a choice
-- Questions for others, Send (button) · `POST /api/tickets/question` · rust-tickets · test: tickets_others · window: missing My tickets › Send the question
-- Decide in the side column (button) · `POST /api/tickets/decision` · rust-tickets · test: tickets_others · window: missing My tickets › Decide
+- Send your answer to a ticket's question (button) · `POST /api/tickets/answer` · rust-tickets · test: tickets_work · window: My tickets › Send your answer
+- Pick one choice of a question (button) · `POST /api/tickets/choose` · rust-tickets · test: tickets_choose · window: My tickets › Pick a choice
+- Questions for others, Send (button) · `POST /api/tickets/question` · rust-tickets · test: tickets_others · window: My tickets › Send to the session
+- Decide in the side column (button) · `POST /api/tickets/decision` · rust-tickets · test: tickets_others · window: My tickets › Decide
 - Move and Not now, a Jira move asked of you (button) · `POST /api/tickets/jiramove` · rust-tickets · test: tickets_jira · window: My tickets › Move · window: My tickets › Not now
 - Plan by itself (switch) · `POST /api/action ticket-plan-on` `POST /api/action ticket-plan-off` · rust-settings · test: settings · window: missing Settings › Plan by itself
 - Build by itself (switch) · `POST /api/action ticket-build-on` `POST /api/action ticket-build-off` · rust-settings · test: settings · window: missing Settings › Build by itself
 - Fully automatic, all tickets (switch) · `POST /api/action ticket-full-on` `POST /api/action ticket-full-off` · rust-settings · test: settings · window: missing Settings › Fully automatic
-- A ticket is needed: Open a ticket and Chat about it (button) · `POST /api/newticket/needed/open` · rust-chat · test: newticket · window: missing My tickets › Open a ticket
-- A ticket is needed: Not needed (button) · `POST /api/newticket/needed/dismiss` · rust-chat · test: newticket · window: missing My tickets › Not needed
-- The asks for a ticket (read) · `GET /api/newticket/needed` · rust-chat · test: newticket · window: missing My tickets › A ticket is needed
+- A ticket is needed: Open a ticket and Chat about it (button) · `POST /api/newticket/needed/open` · rust-chat · test: newticket · window: My tickets › Open a ticket · window: My tickets › Chat about it
+- A ticket is needed: Not needed (button) · `POST /api/newticket/needed/dismiss` · rust-chat · test: newticket · window: My tickets › Not needed
+- The asks for a ticket (read) · `GET /api/newticket/needed` · rust-chat · test: newticket · window: My tickets › A ticket is needed · sends GET /api/newticket/needed
 - Comments in the side column (read) · `GET /api/tickets/comments` · rust-tickets · test: controls_own · window: My tickets › Expand ticket
-- Draft under a question, the fold and Copy (read) · `GET /api/tickets/draft` · rust-tickets · test: tickets_instructions · window: missing My tickets › Draft
+- Draft under a question, the fold and Copy (read) · `GET /api/tickets/draft` · rust-tickets · test: tickets_instructions · window: My tickets › Draft · sends GET /api/tickets/draft?key=API-301&name=jira-comment-API-301.md
 - Stages of a ticket (link) · `GET /api/map` · rust-serve · test: serve · window: My tickets › Stages · sends GET /api/stages
 - Open terminal of your session on a ticket (button) · `POST /api/terminal/open` · rust-sessions · test: session_page · window: My tickets › Open terminal · sends GET /api/sessions/screen
 - page only: the sprint folds, the sort, Copy.

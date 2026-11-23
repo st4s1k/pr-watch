@@ -1,0 +1,146 @@
+{
+  "login": true,
+  "kept": true,
+  "lastRead": "as of 14:41",
+  "note": "",
+  "stale": false,
+  "refused": false,
+  "count": 3,
+  "waiting": 3,
+  "checking": false,
+  "startFull": false,
+  "versions": { "API-301": "1.1", "API-302": "1.2", "API-303": "1.3" },
+  "questions": [
+    {
+      "key": "API-301",
+      "id": "q1",
+      "kind": "blocks",
+      "title": "A booking cancelled after check-in: refund the price, or keep the fee?",
+      "role": "Architect",
+      "at": "2026-11-23T14:30:00Z",
+      "blocks": "AC 3, the cancel after check-in. AC 1 and 2 are built.",
+      "parts": {
+        "title": "A booking cancelled after check-in: refund the price, or keep the fee?",
+        "why": "The two rules say opposite things after check-in.",
+        "case": "Booking 4471, price 10.00, fee 5.00, checked in. The guest cancels an hour later.",
+        "rules": [
+          { "name": "ADR-012 · Cancels", "link": "https://example.org/adr/012", "says": "a cancel refunds the price." }
+        ],
+        "today": "The code refunds the price and keeps the fee.",
+        "choices": ["Refund the price and the fee.", "Keep the booking and refund nothing."],
+        "pick": "a",
+        "pickWhy": "a cancel undoes the booking.",
+        "checked": "API-301's notes and Jira comments. Not answered there."
+      },
+      "copies": {
+        "text": { "html": "<p>Short</p>", "plain": "Short form of the question" },
+        "jira": { "html": "<p>Whole</p>", "plain": "Whole form of the question" }
+      },
+      "answer": null
+    }
+  ],
+  "groups": [
+    {
+      "id": "status:24:in-progress",
+      "title": "In Progress",
+      "note": "3",
+      "fold": true,
+      "open": true,
+      "rows": [
+        {
+          "key": "API-301",
+          "title": "Refund after check-in",
+          "url": "https://jira.example/browse/API-301",
+          "status": "In Progress",
+          "tone": "prog",
+          "points": "3 pts",
+          "priority": "↑ High",
+          "ptone": "high",
+          "now": { "kind": "asks", "tone": "you", "label": "You:", "text": "answer its question before it plans the build." },
+          "work": {
+            "key": "API-301",
+            "parts": [
+              { "name": "Read", "state": "done" },
+              { "name": "Plan", "state": "you" },
+              { "name": "Build", "state": "" },
+              { "name": "Test", "state": "" },
+              { "name": "PR", "state": "" }
+            ]
+          },
+          "card": {
+            "stop": true,
+            "criteria": [],
+            "empty": "No plan yet.",
+            "questions": [
+              {
+                "key": "API-301",
+                "text": "Post jira-comment-API-301.md on API-300 as it is?",
+                "answer": null,
+                "version": "1.1",
+                "drafts": [{ "key": "API-301", "name": "jira-comment-API-301.md" }]
+              }
+            ]
+          },
+          "side": { "type": "Story", "sprint": "Sprint 42", "points": "3", "assignee": "Sam Ortiz", "doc": null, "decisions": [] },
+          "subtasks": []
+        },
+        {
+          "key": "API-302",
+          "title": "Void the market state",
+          "url": "https://jira.example/browse/API-302",
+          "status": "In Progress",
+          "tone": "prog",
+          "points": "3 pts",
+          "priority": "= Medium",
+          "ptone": "medium",
+          "now": { "kind": "asks", "tone": "you", "label": "You:", "text": "its plan is ready, 1 criterion. Build it starts the build." },
+          "button": { "label": "Build it", "act": "build", "primary": true },
+          "work": {
+            "key": "API-302",
+            "parts": [
+              { "name": "Read", "state": "done" },
+              { "name": "Plan", "state": "done" },
+              { "name": "Build", "state": "you" },
+              { "name": "Test", "state": "" },
+              { "name": "PR", "state": "" }
+            ]
+          },
+          "card": {
+            "criteria": [
+              { "text": "A voided market settles at stake", "pieces": [{ "kind": "text", "text": "A voided market settles at stake" }], "status": "" }
+            ],
+            "empty": ""
+          },
+          "subtasks": []
+        },
+        {
+          "key": "API-303",
+          "title": "Pick the target branch",
+          "url": "https://jira.example/browse/API-303",
+          "status": "In Progress",
+          "tone": "prog",
+          "points": "2 pts",
+          "priority": "= Medium",
+          "ptone": "medium",
+          "now": { "kind": "asks", "tone": "you", "label": "You:", "text": "pick an answer in its window." },
+          "work": {
+            "key": "API-303",
+            "parts": [
+              { "name": "Read", "state": "done" },
+              { "name": "Plan", "state": "you" },
+              { "name": "Build", "state": "" },
+              { "name": "Test", "state": "" },
+              { "name": "PR", "state": "" }
+            ]
+          },
+          "card": {
+            "criteria": [],
+            "empty": "No plan yet.",
+            "dialog": { "id": "toolu_1", "n": 0, "of": 1, "text": "Which branch should the PR target?", "header": "Base", "choices": ["main", "release/2.4"], "multi": false }
+          },
+          "subtasks": []
+        }
+      ]
+    }
+  ]
+}

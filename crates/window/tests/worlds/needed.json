@@ -1,0 +1,32 @@
+{
+  "asks": [
+    {
+      "id": "ab12cd34",
+      "key": "API-301",
+      "story": "API-301",
+      "what": "Close the payment check when an order is voided",
+      "why": "agreed with the payments team today; it is outside this story's criteria, so this PR leaves it.",
+      "at": "2026-11-23T14:30:00Z",
+      "count": 1,
+      "state": "open",
+      "say": "A ticket is needed",
+      "from": "From: API-301's session and its notes."
+    },
+    {
+      "id": "cd34ef56",
+      "key": "API-302",
+      "story": "API-302",
+      "what": "Keep the old column",
+      "why": "the migration reads it.",
+      "at": "2026-11-23T13:30:00Z",
+      "count": 2,
+      "state": "created",
+      "created": "API-321",
+      "told": true,
+      "say": "A ticket is needed",
+      "again": "asked again",
+      "line": "API-321 created · API-302's session told the key",
+      "from": "From: API-302's session and its notes."
+    }
+  ]
+}

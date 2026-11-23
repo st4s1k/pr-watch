@@ -3,10 +3,13 @@
 // The window sorts and counts nothing: the groups, their order and their counts are what `prw` gave.
 use crate::ask::Ask;
 use crate::folds::Folds;
+use crate::neededcard::NeededCard;
+use crate::othersband::OthersBand;
 use crate::prw::{CardAction, Prw, TicketPress};
 use crate::rowactions::{Does, RowAction, RowActions, Show};
 use crate::sessions::Watch;
 use crate::startask::StartAsk;
+use crate::ticketasks::{NeededAsk, TicketAsks};
 use crate::ticketcard::{Pressed, TicketCardView};
 use crate::ticketrow::{RowLook, RowView};
 use crate::tickets::{TicketCard, TicketGroup, TicketRow, Tickets, TicketsRead};
@@ -34,6 +37,8 @@ type Reading = (TicketsRead, Receiver<Result<Tickets, String>>);
 #[derive(Default)]
 pub struct TicketsState {
     pub answer: Option<Tickets>,
+    /// What stands beside the list: the asks for a ticket, the words typed in answer boxes, the drafts and the presses.
+    pub asks: TicketAsks,
     pub failed: Option<String>,
     /// The row last clicked, or shown from the search popup, by key.
     pub picked: Option<String>,
@@ -60,6 +65,7 @@ impl TicketsState {
             Some(_) => self.again = Some(read),
             None => {
                 self.jira_asked |= read != TicketsRead::Kept;
+                self.asks.read_needed(prw);
                 self.reading = Some((read, prw.tickets(read)));
             }
         }
@@ -99,6 +105,10 @@ impl TicketsState {
 
     /// Takes the answer when it has come, and sends the read that waited for it. A failed read keeps the last rows.
     pub fn poll(&mut self, prw: &dyn Prw, now: f64) {
+        if self.asks.poll(prw) {
+            // a press went through: the list shows what `prw` kept now
+            self.read(prw, TicketsRead::Kept);
+        }
         let Some((_, receiver)) = &self.reading else {
             return;
         };
@@ -113,6 +123,7 @@ impl TicketsState {
         self.read_at = Some(now);
         match result {
             Ok(answer) => {
+                self.asks.listed();
                 self.answer = Some(answer);
                 self.failed = None;
             }
@@ -194,7 +205,12 @@ impl MyTickets<'_> {
         let refresh = self.header(ui);
         self.says(ui);
         let scroll = self.state.reveal(self.folds);
-        let TicketsState { answer, picked, .. } = &mut *self.state;
+        let TicketsState {
+            answer,
+            picked,
+            asks,
+            ..
+        } = &mut *self.state;
         let (folds, asking, starting, pressed, watch, show) = (
             &mut *self.folds,
             &mut *self.asking,
@@ -211,8 +227,16 @@ impl MyTickets<'_> {
                 let Some(answer) = answer.as_ref() else {
                     return;
                 };
+                let wanted = asks
+                    .needed
+                    .answer
+                    .as_ref()
+                    .map_or_else(Vec::new, |needed| needed.asks.clone());
+                let needs = NeededCard::placed(&wanted, answer);
                 let mut opening = Opening {
                     folds,
+                    asks,
+                    needs: &needs,
                     picked,
                     versions: &answer.versions,
                     asking,
@@ -224,6 +248,11 @@ impl MyTickets<'_> {
                     stale: answer.stale,
                     scroll,
                 };
+                OthersBand {
+                    questions: &answer.questions,
+                }
+                .show(ui, opening.folds, opening.asks);
+                opening.needed(ui, "");
                 for group in &answer.groups {
                     opening.group(ui, group);
                 }
@@ -324,6 +353,9 @@ impl MyTickets<'_> {
 /// is the frame to scroll to the picked row in.
 struct Opening<'a> {
     folds: &'a mut Folds,
+    asks: &'a mut TicketAsks,
+    /// The asks for a ticket, by the row each stands under (none: the top).
+    needs: &'a BTreeMap<String, Vec<NeededAsk>>,
     picked: &'a mut Option<String>,
     /// The version of each ticket's kept step, by key: what a press sends.
     versions: &'a BTreeMap<String, String>,
@@ -368,6 +400,8 @@ impl Opening<'_> {
         let actions = RowActions::of(row, version);
         self.row(ui, row, indent, &actions);
         if !(row.opens() && self.folds.open(&key, false)) {
+            // the asks for a ticket stand under their row, open or not
+            self.needed(ui, &row.key);
             return;
         }
         if row.has_card() {
@@ -377,8 +411,9 @@ impl Opening<'_> {
                 indent,
                 actions: &actions,
             };
-            match card.show(ui, self.asking) {
+            match card.show(ui, self.asking, self.folds, self.asks) {
                 Some(Pressed::Action(n)) => self.run(ui, row, version, &actions[n]),
+                Some(Pressed::Ticket(press)) => *self.pressed = Some(press),
                 Some(Pressed::Watch(session)) => *self.watch = Some(session),
                 Some(Pressed::Auto(on)) => {
                     *self.pressed = Some(CardAction::Ticket {
@@ -390,8 +425,16 @@ impl Opening<'_> {
                 None => {}
             }
         }
+        self.needed(ui, &row.key);
         for subtask in &row.subtasks {
             self.tree(ui, subtask, true);
+        }
+    }
+
+    /// The asks for a ticket that stand under the row of `key` ("" for the top of the list).
+    fn needed(&mut self, ui: &mut Ui, key: &str) {
+        for ask in self.needs.get(key).into_iter().flatten() {
+            NeededCard { ask }.show(ui, self.asks);
         }
     }
 

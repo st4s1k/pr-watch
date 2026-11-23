@@ -1309,3 +1309,58 @@ fn settings_tools_pictures() {
             .unwrap();
     }
 }
+
+/// My tickets over the world of tickets that ask: the question of the first opened with its draft, the plan with Build it, the
+/// dialog of the third opened, the question for others opened at the top and the asks for a ticket under their rows. `press` presses
+/// on the drawn window, as a person would, before the picture.
+fn asks_picture(picture: &str, press: impl FnOnce(&mut Harness<'static, App>) + 'static) {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("look-{picture}.json"));
+    let _ = std::fs::remove_file(&layout);
+    let mut data = world();
+    data.jira_signed_in = true;
+    let mut harness = Harness::builder()
+        .with_size(eframe::egui::vec2(1600.0, 1500.0))
+        .with_context_setup(Window::setup)
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| {
+            let mut prw = Fixed::new(data, ASKS_WORLD, REVIEWS_WORLD);
+            prw.needed = Some(NEEDED_WORLD);
+            let mut app = App::new(layout, Box::new(prw));
+            app.focus_pane(Pane::Tickets);
+            for key in ["API-301", "API-303"] {
+                app.state.folds.keep(&Folds::ticket(key), true);
+            }
+            app.state
+                .folds
+                .keep(&Folds::question("API-301", "q1"), true);
+            app.state
+                .folds
+                .keep(&Folds::draft("API-301", "jira-comment-API-301.md"), true);
+            app
+        });
+    harness.run_steps(8);
+    press(&mut harness);
+    harness.run_steps(4);
+    save_picture(&mut harness, Path::new(&folder), picture);
+}
+
+#[test]
+fn my_tickets_asks_picture() {
+    asks_picture("my-tickets-asks.png", |_| {});
+}
+
+#[test]
+fn ticket_decision_picture() {
+    asks_picture("ticket-decision.png", |harness| {
+        harness
+            .get_all_by_label("Expand ticket")
+            .next()
+            .unwrap()
+            .click();
+        harness.run_steps(4);
+        harness.get_by_label("Add a decision").click();
+    });
+}

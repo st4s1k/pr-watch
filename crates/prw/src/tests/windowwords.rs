@@ -337,6 +337,23 @@ fn each_ticket_press_posts_to_its_address() {
             "/api/tickets/auto",
             json!({"on": false}),
         ),
+        (TicketPress::Build, "/api/tickets/build", json!({})),
+        (
+            TicketPress::Answer {
+                text: "Both".into(),
+            },
+            "/api/tickets/answer",
+            json!({"text": "Both"}),
+        ),
+        (
+            TicketPress::Choose {
+                id: "toolu_1".into(),
+                question: 0,
+                choice: 2,
+            },
+            "/api/tickets/choose",
+            json!({"id": "toolu_1", "question": 0, "choice": 2}),
+        ),
     ];
     for (press, address, more) in table {
         let (path, body) = Served::request(CardAction::Ticket {

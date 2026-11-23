@@ -296,6 +296,8 @@ type Reading = Receiver<Result<Comments, String>>;
 pub struct ExpandView {
     pub key: String,
     pub comments: Option<Result<Comments, String>>,
+    /// Add a decision is open: its box shows under the decisions.
+    pub adding: bool,
     reading: Option<Reading>,
 }
 
@@ -306,6 +308,7 @@ impl ExpandView {
         ExpandView {
             key,
             comments: None,
+            adding: false,
             reading,
         }
     }

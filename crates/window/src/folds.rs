@@ -53,4 +53,14 @@ impl Folds {
     pub fn ticket(key: &str) -> String {
         format!("ticket {key}")
     }
+
+    /// A draft a ticket's question names, folded under it, by the ticket's key and the draft's name
+    pub fn draft(key: &str, name: &str) -> String {
+        format!("draft {key}/{name}")
+    }
+
+    /// A question for others, opened in the band at the top of My tickets, by its ticket's key and its id
+    pub fn question(key: &str, id: &str) -> String {
+        format!("question {key}/{id}")
+    }
 }

@@ -376,6 +376,41 @@ impl Record {
         tx.commit().map_err(Error::Db)
     }
 
+    /// The session goes by another name (its ticket's repo moved): the record's id, and with it the reader of each step it
+    /// reported (`states.by`, `moves.by`) and the chats and asks that name it, in one write. The host keeps its old name
+    /// until the session starts again (`restart`), so the old host can still be closed. A name already kept refuses.
+    pub fn rename(conn: &mut Connection, id: &str, new: &str) -> Result<(), Error> {
+        let tx = store::Store::write(conn)?;
+        let taken: bool = tx.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sessions WHERE id = ?1)",
+            [new],
+            |row| row.get(0),
+        )?;
+        if taken && id != new {
+            return Err(Error::Stored(format!(
+                "a session named {new} is kept already"
+            )));
+        }
+        let (old_by, new_by) = (format!("session:{id}"), format!("session:{new}"));
+        tx.execute(
+            "UPDATE sessions SET id = ?2 WHERE id = ?1",
+            params![id, new],
+        )?;
+        for table in ["states", "moves"] {
+            tx.execute(
+                &format!("UPDATE {table} SET \"by\" = ?2 WHERE \"by\" = ?1"),
+                params![old_by, new_by],
+            )?;
+        }
+        for table in ["chats", "chat_asks"] {
+            tx.execute(
+                &format!("UPDATE {table} SET session = ?2 WHERE session = ?1"),
+                params![id, new],
+            )?;
+        }
+        tx.commit().map_err(Error::Db)
+    }
+
     /// The record's kind (and job) changed and nothing else: a short pass runs as a review session and is named for its own job.
     pub fn relabel(conn: &mut Connection, id: &str, kind: Kind) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
@@ -410,7 +445,7 @@ impl Record {
     pub fn restart(conn: &mut Connection, id: &str, began: i64) -> Result<(), Error> {
         let tx = store::Store::write(conn)?;
         tx.execute(
-            "UPDATE sessions SET state = 'starting', began = ?2 WHERE id = ?1",
+            "UPDATE sessions SET state = 'starting', host = id, began = ?2 WHERE id = ?1",
             params![id, began],
         )?;
         tx.commit().map_err(Error::Db)

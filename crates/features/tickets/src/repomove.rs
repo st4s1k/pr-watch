@@ -5,7 +5,7 @@ use crate::Error;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_sessions::launch::Launcher;
-use prw_sessions::{end::End, record::Record};
+use prw_sessions::{end::End, options::Job, record::Record};
 
 use crate::ticket::Ticket;
 use crate::words::Words;
@@ -73,6 +73,8 @@ impl RepoMove {
             .last_session(conn)
             .ok_or_else(|| Error::NoSessionWorks(key.to_string()))?;
         let folder = Work::checkout(state_dir, name, key)?.unwrap_or_default();
+        // first: a name that cannot be given stops the move before anything else changes
+        let id = Self::renamed(conn, &session, name)?;
         Work {
             repo: name.into(),
             folder: folder.clone(),
@@ -81,13 +83,33 @@ impl RepoMove {
                 .unwrap_or_default(),
         }
         .keep(conn, key)?;
-        Record::retarget(conn, &session.id, session.kind, &folder)?;
+        Record::retarget(conn, &id, session.kind, &folder)?;
         let line = Words::moved_line(name);
         how.run(
             state_dir,
-            &session.id,
+            &id,
             &format!("{line} Your folder is now {folder}: go on there."),
         )?;
         Ok(line)
+    }
+
+    /// The session renamed for the repo it moves to (`Job::name`): its id, and every record that keys on it.
+    fn renamed(conn: &mut Connection, session: &Record, repo: &str) -> Result<String, Error> {
+        let pr = session
+            .pr
+            .parse::<prw_core::prkey::PrKey>()
+            .map_or(String::new(), |pr| pr.number().to_string());
+        let id = Job {
+            kind: session.kind,
+            repo,
+            pr: &pr,
+            ticket: &session.key,
+            folder: None,
+            input: "",
+            short: false,
+        }
+        .name();
+        Record::rename(conn, &session.id, &id)?;
+        Ok(id)
     }
 }

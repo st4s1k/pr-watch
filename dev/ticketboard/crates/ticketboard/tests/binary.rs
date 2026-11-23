@@ -6,6 +6,8 @@ use std::process::{Command, Output};
 
 use serde_json::Value;
 
+#[path = "../src/tests/module.rs"]
+mod module;
 #[path = "../src/tests/temp.rs"]
 mod temp;
 use temp::Temp;
@@ -115,4 +117,33 @@ fn a_wrong_call_says_the_usage_and_exits_2() {
         );
         assert!(run.stdout.is_empty(), "{args:?}");
     }
+}
+
+/// The ask the plugin's hooks make for `word` (`tests/fixture/asks.js`, which the plugin's own test holds them to).
+fn hooks_ask(word: &str) -> String {
+    let text = include_str!("../../../ticketboard/tests/fixture/asks.js");
+    module::module_json(text)[word]["ask"].to_string()
+}
+
+#[test]
+fn the_asks_the_hooks_make_are_taken_by_each_word() {
+    let (home, repo) = world();
+    let probe = board(&home, &["probe", &repo]);
+    assert_eq!(said(&probe)["key"], "ABC-100");
+    let drawn = said(&board(&home, &["board", &repo, &hooks_ask("board")]));
+    assert_eq!(drawn["ok"], true, "{drawn}");
+    assert_eq!(drawn["story"]["key"], "ABC-100");
+    let card = board(&home, &["jira", &repo, &hooks_ask("jira")]);
+    assert_eq!(card.status.code(), Some(0));
+    assert_eq!(said(&card)["ok"], false, "no credentials in this home");
+    let probed = board(&home, &["jira-probe", &repo, &hooks_ask("jira-probe")]);
+    assert_eq!(probed.status.code(), Some(0), "the ask was read");
+    let said = said(&probed);
+    assert_eq!(said["ok"], false, "no credentials in this home");
+    assert!(
+        said["why"]
+            .as_str()
+            .is_some_and(|why| why.contains("credentials")),
+        "{said}"
+    );
 }

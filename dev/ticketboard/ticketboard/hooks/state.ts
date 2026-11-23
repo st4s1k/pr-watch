@@ -3,15 +3,12 @@
 import { BASE_MS, fresh, observed, pausedLine, sooner } from './backoff.ts'
 import { statusLine, type View } from './lines.ts'
 import type { Convos, Data, Jira, Tone } from './model.ts'
-import type { Io } from './reader/real.ts'
 
 export const PANE = 'ticketboard'
 
 export const board = {
   service: '',                         // this repo's name, set once the session is in a git repo
   away: false,                         // that repo is no service repo: a story by key only, shown, and the session named
-  tickets: '',                         // the tickets folder (pr-watch's config, else $HOME/tickets)
-  stateDir: '',                        // pr-watch's state folder (its own sessions, left off the Sessions card)
   cwd: '',
   pinned: '',                          // a key given to /ticketboard, the tool or a pick; '' follows the checked-out branch
   named: '',                           // the name this module last gave the session (/rename)
@@ -108,7 +105,7 @@ export const talk = {
 // closure over its own $: the validator follows $ within one file only, so $ never crosses a file. A feature's own
 // buttons and fields reach it through its own ui.press and ui.input hooks, matched by element key.
 export const wire = {
-  io: null as Io | null,                                   // facts.ts: the reader's way out, through $
+  call: null as ((word: string, folder: string, ask?: object) => Promise<any>) | null,   // program.ts: ask the program `ticketboard`; throws why it failed
   refresh: (_fresh?: boolean): void => {},                 // register.tsx: read the board again (a planning step was seen; fresh: past gh's cache)
   read: async (): Promise<void> => {},                     // register.tsx: the board's first read, awaited (the start prompt's name needs the stories)
   pick: async (key: string): Promise<void> => {},          // register.tsx: show this story, as a press in the Stories view

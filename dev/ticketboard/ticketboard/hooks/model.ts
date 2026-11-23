@@ -1,4 +1,4 @@
-// What the reader (reader/build.ts) gives, as the board uses it. Types only, no code. The reader is the source of truth:
+// What the program (answer.rs) gives, as the board uses it. Types only, no code. The program is the source of truth:
 // a field it adds is typed here when the board starts to read it.
 
 // A colour in the reader's words; the drawing turns it into a theme key
@@ -7,16 +7,16 @@ export type StepState = 'done' | 'now' | 'failed' | 'todo'
 
 export type Step = { name: string; state: StepState; fact: string }
 
-// A comment of someone else on an open PR that waits for an answer (reader/says.ts). key: the comment's own id, what is
+// A comment of someone else on an open PR that waits for an answer (says.rs). key: the comment's own id, what is
 // told once; id: what to answer by (a thread's id for a reply); kind: thread, comment, review, or changes (a review
 // that asks for them); where: file and line, '' on a comment or a review
 export type PrSay = { key: string; id: string; kind: 'thread' | 'comment' | 'review' | 'changes'; by: string; where: string; text: string; url: string }
 
-// A check of a PR's last commit (reader/ci.ts), for checknews.ts only: the card draws none of it. bucket: pass, skipping,
+// A check of a PR's last commit (ci.rs), for checknews.ts only: the card draws none of it. bucket: pass, skipping,
 // pending, fail or cancel; url: the job's or the status's own page; note: a status's description
 export type PrCheck = { name: string; bucket: string; required: boolean; url: string; note: string }
 
-// A merged PR's deploy run on its base while it is followed (reader/linked.ts prState): deploying, deployed or deploy failed
+// A merged PR's deploy run on its base while it is followed (linked.rs pr_state): deploying, deployed or deploy failed
 export type PrDeploy = { state: string; run: string }
 
 export type Pr = {

@@ -181,7 +181,7 @@ test('several repos: a suffix-only branch is the subtask\'s; a wait names the re
   expect(b.subtasks.filter((x) => x.key === 'ABC-101').map((x) => x.id)).toEqual(['ABC-101'])   // its Where names platform: read there already
 })
 
-// ticket-settle's section (skills-prw/ticket-settle): a fresh chat reads it, the board does not. Written with bullets,
+// the ticket-settle skill's section: a fresh chat reads it, the board does not. Written with bullets,
 // boxes, a table and a subtask key, the shapes the board does read elsewhere in the file.
 test('a Hand-over section changes nothing on the board', async () => {
   const handOver = '\n## Hand-over ABC-7-acme-invoices\n\nCut off: ABC-101 pushed.\n\n- [ ] AC 1 still to check\n- **ABC-101**: waiting on review\n\n' +

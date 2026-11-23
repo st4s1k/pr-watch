@@ -40,11 +40,11 @@ and the hooks Claude Code must load stay JavaScript. The 57 files of `hooks/`, e
 - Pane, 21, stay: `components/{Card,Pane}.tsx`, `ui/{HitLayer,Line,Segment}.tsx`, `ui/context.ts`, `hit.tsx`, `paint.ts`,
   `lines.ts`, `fold.ts`, `scroll.ts`, `rows/{jira,next,prs,sessions,stack,stories,story,subtasks,text}.ts`, `model.ts`
   (the types of prw's answer).
-- Hook, 14, stay: `register.tsx`, `facts.ts`, `state.ts`, `tool.ts`, `timing.ts`, `text.ts`, `jira.ts`, `checks.ts`,
+- Hook, 14, stay: `register.tsx`, `program.ts` (was `facts.ts`), `state.ts`, `tool.ts`, `timing.ts`, `text.ts`, `jira.ts`, `checks.ts`,
   `notices.ts`, `pause.ts`, `planning.ts`, `rename.ts`, `start.ts`, `talk.ts`.
-- Logic, 22, move: all 17 of `reader/`, and `jirasync.ts`, `checknews.ts`, `comments.ts`, `peers.ts`, `backoff.ts`.
+- Logic, 22, move: all 17 of `reader/`, and `jirasync.ts` (gone in part 5), `checknews.ts`, `comments.ts`, `peers.ts`, `backoff.ts`.
 
-Six parts, one item each:
+Seven parts, one item each:
 
 1. The story's files: the crate `ticketboard`, `ticketboard probe <folder>`, and the reading of `words`, `work`,
    `checks`, `tickets` and `locate`. Built.
@@ -53,13 +53,13 @@ Six parts, one item each:
    functions of `linked.ts` are in `linked.rs` (`host_repo`, `followed`, `pr_state`). Three tests of `comments.test.ts`
    are in `says.rs` (the ones that call only `prInfo`).
 3. Jira: `reader/{jira,jirahttp}.ts`, `linkedPrs` of `linked.ts` and `jirasync.ts`, on the board's own `Jira`
-   (`jiraapi.rs`). Tests: `jira-probe`, the Jira tests of `reader-around`. Built. Two words, and nothing calls them
+   (`jiraapi.rs`). Tests: `jira-probe`, the Jira tests of `reader-around`. Built. Two words, and nothing called them
    until part 5.
    `ticketboard jira <folder> <ask>` gives the card. The ask is one JSON argument:
    `{"key":"","seen":{..},"fresh":false}`. `ticketboard jira-probe <folder> <ask>` asks Jira the `updated` of the
    card's keys and the story's subtasks. Its ask is `{"card":..,"stamps":..,"kept":..,"tried":..}`. When a save is due
    it saves the story's exports itself, in the same process (`export.rs`). It says `{ok, seen, own, sync, changed}`.
-   The timer, the backoff and the 4-minute read stay in the hooks (part 6). What differs: the login is the plain
+   The timer, the backoff and the 4-minute read stay in the hooks (part 7). What differs: the login is the plain
    `~/.config/jira/credentials` (`JIRA_SITE`, `JIRA_EMAIL`, `JIRA_TOKEN`). The site is `JIRA_SITE`, else the
    `jira_site` of `~/.config/ticketboard/config.json`. `JIRA_CREDENTIALS` is no longer read. The search is a POST.
    A linked ticket's PRs are asked on the host of the session repo's origin.
@@ -67,18 +67,25 @@ Six parts, one item each:
    repo's name, sessions, stories, Jira, Slack, the buttons and the answers with no story. `ticketboard board`
    equals `tests/fixture/board.js`. Tests: `sessions`, `reader-around`, `reader-snapshot`.
    Built. Sessions, stories and Slack are in `sessions.rs`; the state folder rule went. The board's JSON is
-   `answer.rs`. `ticketboard board <folder> <ask>` gives the whole board; nothing calls it until part 5.
+   `answer.rs`. `ticketboard board <folder> <ask>` gives the whole board; nothing called it until part 5.
    It also equals the TypeScript reader in 16 made-up worlds, in `tests/fixture/scenarios.json`. They are away,
    outside git, no story, closed terminals, a PR with changes asked, an acceptance table and more.
-   `node tools/fixture.mjs` writes the TypeScript answers into `tests/fixture/boards.json`. Part 5 keeps that file
+   `node tools/fixture.mjs` writes the TypeScript answers into `tests/fixture/boards.json`. Part 6 keeps that file
    when the reader goes.
-5. The switch: the hooks call `<HOME>/.local/bin/ticketboard ...`, `hooks/reader/` goes, `tests/engine.ts` answers
-   the program from the fixture. The program is linked there by `prw-dev run setup ticketboard`.
-6. The rules left in the hooks and rows: `checknews.ts`, `comments.ts`, `peers.ts` and `backoff.ts`. Also the
+5. The hooks call the program: `program.ts` runs `<HOME>/.local/bin/ticketboard <word> <folder> <ask>` for the
+   probe, the board, the Jira card and the Jira probe, with no shell between. `facts.ts` and `jirasync.ts` are gone,
+   and the hooks make no `prw` call. The program's `jira-probe` saves the exports itself. A read tells it `fresh` and
+   `keep_s` (the GitHub cache grows with the wait). Built. `tests/engine.ts` answers a run of the program with the
+   TypeScript reader on the fixture, so the pane tests still run. `tests/fixture/asks.js` holds one ask for each word:
+   the hooks' asks have its keys (`program.test.ts`), and the Rust crate runs them through the words. The program is
+   linked by `prw-dev run setup ticketboard`, which also moves PR Watch's `tickets_dir` into the board's own config.
+6. The TypeScript reader goes: `hooks/reader/`, `tools/compare.mjs` and `tools/fixture.mjs`. The engine answers from
+   recorded boards (`tests/fixture/boards.json`), and the `reader-*` tests whose Rust twins exist go.
+7. The rules left in the hooks and rows: `checknews.ts`, `comments.ts`, `peers.ts` and `backoff.ts`. Also the
    merged-PR rule of `notices.ts`, the name rule of `rename.ts` and the counts in `rows/`.
 
 Why Rust first. The plugin changes at the merge (the link `~/.claude/skills/ticketboard`), and the program at
-`prw-dev run setup ticketboard`. Part 1 changes no plugin code, and nothing calls `probe` until part 5.
+`prw-dev run setup ticketboard`. Part 1 changes no plugin code, and nothing called `probe` until part 5.
 
 ## Open
 
@@ -93,4 +100,4 @@ Why Rust first. The plugin changes at the merge (the link `~/.claude/skills/tick
   no PRs; a deploy is only a workflow whose name says deploy; the search is not limited to an org.
 - Moved into the pr-watch repo 2026-10-13 22:55 (pushed as d5cbb490), with its history. Keep
   `.claude-plugin/marketplace.json`: the ticket-tools registration uses it, and PR Watch will later install the board
-  through its own marketplace (pr-watch-dev). The config is read through `prw config`.
+  through its own marketplace (pr-watch-dev).

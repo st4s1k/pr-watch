@@ -1,5 +1,5 @@
 // Everything the reader learns from outside, as one interface: git and gh, the files, the session files, Jira, the
-// clock. The mod's own Facts (hooks/facts.ts) answers through $; the tests answer from the fixture (tests/fakefacts.ts).
+// clock. The tests answer from the fixture (tests/fakefacts.ts); the mod asks the program `ticketboard` instead.
 // The reader never sees $. Types only.
 
 import type { PrSay } from '../model.ts'
@@ -66,10 +66,6 @@ export interface Facts {
   // and its state ("Ss+"; "?Es" stuck exiting). Without ps, kill -0 for each, start and state ''.
   processes(pids: number[]): Promise<Map<number, { start: string; stat: string }>>
   nowMs(): Promise<number>
-  // the pr-watch config (tickets_dir, state_dir, jira_site); '' when it cannot say
-  config(key: string): Promise<string>
-  // one `prw jira sync <story>` in the repo; true when it exited 0
-  jiraSync(story: string, cwd: string): Promise<boolean>
   // Jira; each rejects with JiraError when Jira cannot be read
   jiraSite(): Promise<string>
   jiraIssues(keys: string[]): Promise<JiraIssue[]>

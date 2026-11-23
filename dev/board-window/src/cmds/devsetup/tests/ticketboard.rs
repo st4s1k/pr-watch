@@ -125,3 +125,48 @@ fn a_real_file_in_local_bin_is_left_alone() {
     assert_eq!(fs::read_to_string(&mine).unwrap(), "mine");
     let _ = fs::remove_dir_all(home.parent().unwrap());
 }
+
+const OWN: &str = ".config/ticketboard/config.json";
+
+/// PR Watch's config on this Mac, with the folder its tickets are in
+fn prw_config(home: &Path, text: &str) {
+    fs::create_dir_all(home.join(".pr-watch")).unwrap();
+    fs::write(home.join(".pr-watch/config.json"), text).unwrap();
+}
+
+#[test]
+fn the_tickets_dir_moves_to_the_boards_own_config() {
+    let (s, home) = world("config");
+    prw_config(&home, r#"{"tickets_dir": "~/Workspace/tickets", "jira_site": "https://jira.example"}"#);
+    TicketBoard::ensure_at(&s, &home);
+    assert_eq!(read(&home, OWN), json!({"tickets_dir": "~/Workspace/tickets"}), "that one key, no other of PR Watch's");
+    let text = fs::read_to_string(home.join(OWN)).unwrap();
+    TicketBoard::ensure_at(&s, &home);
+    assert_eq!(fs::read_to_string(home.join(OWN)).unwrap(), text, "run twice, the same");
+    let _ = fs::remove_dir_all(home.parent().unwrap());
+}
+
+#[test]
+fn a_tickets_dir_the_board_has_is_kept_and_its_other_keys_stay() {
+    let (s, home) = world("own");
+    prw_config(&home, r#"{"tickets_dir": "~/Workspace/tickets"}"#);
+    fs::create_dir_all(home.join(".config/ticketboard")).unwrap();
+    fs::write(home.join(OWN), r#"{"jira_site": "https://jira.example"}"#).unwrap();
+    TicketBoard::ensure_at(&s, &home);
+    assert_eq!(read(&home, OWN), json!({"jira_site": "https://jira.example", "tickets_dir": "~/Workspace/tickets"}));
+    fs::write(home.join(OWN), r#"{"tickets_dir": "/mine"}"#).unwrap();
+    TicketBoard::ensure_at(&s, &home);
+    assert_eq!(read(&home, OWN), json!({"tickets_dir": "/mine"}), "a choice of the board is not overwritten");
+    let _ = fs::remove_dir_all(home.parent().unwrap());
+}
+
+#[test]
+fn no_tickets_dir_in_prw_makes_no_config() {
+    let (s, home) = world("noold");
+    TicketBoard::ensure_at(&s, &home);
+    assert!(!home.join(OWN).exists(), "no PR Watch config at all");
+    prw_config(&home, r#"{"jira_site": "https://jira.example"}"#);
+    TicketBoard::ensure_at(&s, &home);
+    assert!(!home.join(OWN).exists(), "a PR Watch config with no tickets_dir");
+    let _ = fs::remove_dir_all(home.parent().unwrap());
+}

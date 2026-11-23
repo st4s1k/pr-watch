@@ -1,6 +1,6 @@
 // The comments that wait for an answer, told to the session as the plugin's message (the maintainer, 2026-11-05: "update
 // ticketboard to notify chat when there's a new comment to be addressed asap instead of me asking you"): on an open PR of
-// the story a review thread, a conversation comment, a review that asks for changes or has text (reader/says.ts decides
+// the story a review thread, a conversation comment, a review that asks for changes or has text (says.rs decides
 // which), and in Jira a comment by someone else on the story or a subtask (the card's events). Once per comment: the keys
 // told are kept in $.store per session (notices.ts). A session named plan- or build- is PR Watch's own; PR Watch's fix
 // session answers there (DECISIONS.md: each PR gets a fix session of its own), so it is told nothing. Pure.

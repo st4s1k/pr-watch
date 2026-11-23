@@ -94,8 +94,6 @@ export class FakeFacts implements Facts {
       .map((p) => [p, { start: starts[p] || STARTED, stat: exiting.includes(p) ? '?Es' : 'S+' }] as const))
   }
   async nowMs() { return this.f.now_ms || 0 }
-  async config() { return '' }
-  async jiraSync() { return true }
   async keyPrs(key: string) { return this.f.key_prs === null ? null : (this.f.key_prs?.[key] || []).filter((p) => namesKey(p.title + ' ' + p.headRefName, key)) }
   async pushRuns(repo: string, _branch: string) { return this.f.key_prs === null ? null : this.f.push_runs?.[repo] || [] }
   async httpCode(url: string) { return this.f.http_codes?.[url] || '' }

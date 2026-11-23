@@ -1,5 +1,5 @@
 // The reader's Facts from the real world: git and gh by their commands, the files, this Mac's session files and
-// processes, Jira over HTTP. Everything goes through an Io (hooks/facts.ts makes one from $; tools/compare.mjs one from
+// processes, Jira over HTTP. Everything goes through an Io (tests/engine.ts makes one from the fixture; tools/compare.mjs one from
 // Node), so this file holds the commands and their parsing once; Jira's are in jirahttp.ts. gh answers are cached 30 s
 // in the temp folder, shared by every session; a few gh calls at a time per module.
 import { prInfo, PR_QUERY } from './ci.ts'
@@ -83,7 +83,6 @@ export function makeFacts(io: Io, fresh = false, ghCacheS = GH_CACHE_S): Facts {
   const gh = <T>(argv: string[], repo: string) => cached<T>(JSON.stringify([repo, ...argv]), ghCacheS, () => {
     return ghSlot(() => ran(['gh', ...argv], repo, 60000)).then((out) => (out ? JSON.parse(out) as T : null))
   })
-  const config = async (key: string) => (await ran([join(await home(), '.local/bin/prw'), 'config', key], undefined, 20000))?.trim() || ''
   const root = async (cwd: string) => (await ran(['git', 'rev-parse', '--show-toplevel'], cwd))?.trim() || null
   const head = async (repo: string) => (await ran(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], repo))?.trim() || ''
   const ownPid = async () => {
@@ -226,8 +225,6 @@ export function makeFacts(io: Io, fresh = false, ghCacheS = GH_CACHE_S): Facts {
       return found
     },
     nowMs: () => io.now(),
-    config,
-    jiraSync: async (story, cwd) => (await ran([join(await home(), '.local/bin/prw'), 'jira', 'sync', story], cwd, 120000)) !== null,
-    ...jiraFacts(io, cached, config, home),
+    ...jiraFacts(io, cached, home),
   }
 }

@@ -2,11 +2,9 @@
 // came back from a read that began before it, then the result again): the read under way began before the change, so
 // one more follows it; and "Starting" holds until the board shows the started story, not the last one
 import { expect, test } from 'claude-code/testing'
-import { command, FIXTURE, has, mount, opened, sees, settle, start, stubs, type Calls } from './kit.ts'
+import { command, FIXTURE, has, held, mount, opened, sees, settle, start, stubs, type Calls } from './kit.ts'
 import { STORY, WORK } from './readkit.ts'
 
-// An answer the test holds back until it lets go
-const held = () => { let go!: () => void; const until = new Promise<void>((r) => { go = r }); return { until, go } }
 const started = (calls: Calls) => calls.commands.some((c) => c.startsWith('/ticket-workflow'))
 const reads = (calls: Calls) => calls.runs.filter((r) => r[0] !== 'gh' && r[0] !== 'curl').length   // the board's own, not Jira's or a check's
 

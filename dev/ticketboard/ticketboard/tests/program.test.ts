@@ -1,0 +1,62 @@
+// The asks the hooks make of the program are the ones the program takes (tests/fixture/asks.js, which the Rust crate's
+// tests run through its own words). The engine here answers the program with the TypeScript reader, so a field renamed in
+// an ask, or an answer's key changed in the engine, would pass without this.
+import { expect, test } from 'claude-code/testing'
+import ASKS from './fixture/asks.js'
+import { BIN } from './engine.ts'
+import { CWD, FIXTURE, has, hasNot, opened, picked, settle, start, stubs } from './kit.ts'
+
+const keys = (ask: unknown) => Object.keys(ask as object).sort()
+const askedOf = (runs: string[][], word: string) => runs.filter((r) => r[0] === BIN && r[1] === word).map((r) => (r[3] ? JSON.parse(r[3]) : null))
+
+test('every ask the hooks make has the keys of its example, for each of the four words', async ($, on) => {
+  const { calls, clock } = stubs(on, { store: picked() })
+  await start($)                                                            // a picked story: the board and the Jira card are read at once
+  await clock.advance(3000)
+  await settle(clock, () => askedOf(calls.runs, 'jira').length > 0, 5000)
+  for (let t = 0; t < 2 * 60 * 1000 && askedOf(calls.runs, 'jira-probe').length === 0; t += 1000) await clock.advance(1000)   // the first probe, at 30 s
+  for (const word of Object.keys(ASKS)) {
+    const asks = askedOf(calls.runs, word)
+    expect(asks.length, word + ' was asked').toBeGreaterThan(0)
+    const example = ASKS[word]!.ask
+    for (const ask of asks) expect(ask === null ? null : keys(ask), word).toEqual(example === null ? null : keys(example))
+  }
+})
+
+test('the engine answers a Jira probe with the keys the hooks read', async (_$, on) => {
+  const { program } = stubs(on, { store: picked() })
+  const ask = ASKS['jira-probe']!.ask as { card: { tickets: { key: string; updated: string }[] } }
+  const card = { ...ask.card, tickets: FIXTURE.f.jira ? Object.keys(FIXTURE.f.jira.issues!).map((key) => ({ key, rel: key === 'ABC-100' ? 'story' : 'sub', updated: '' })) : [] }
+  const r = await program([BIN, 'jira-probe', CWD, JSON.stringify({ ...ask, card })])
+  expect(r.code).toBe(0)
+  expect(keys(JSON.parse(r.stdout))).toEqual([...ASKS['jira-probe']!.answer!].sort())
+})
+
+// The program is the only way the board reads anything: when it fails, the pane says why, and never makes one up
+test('a program that exits with an error: its first line on stderr is the board\'s why, and no more', async ($, on) => {
+  const { world, calls, clock } = stubs(on, { store: picked() })
+  world.fails = { board: 'boom' }
+  const ui = await opened($)
+  await settle(clock, () => askedOf(calls.runs, 'board').length > 0)
+  await has(ui, 'The board could not read the story (boom). Press Refresh to try again.')
+  await hasNot(ui, /lines after the first/)
+})
+
+test('a program that fails the Jira card: its first line on stderr is the card\'s why', async ($, on) => {
+  const { world, calls, clock } = stubs(on, { store: picked() })
+  world.fails = { jira: 'Jira said 401' }
+  const ui = await opened($)
+  await clock.advance(3000)
+  await settle(clock, () => askedOf(calls.runs, 'jira').length > 0)
+  await has(ui, /^The board could not read Jira \(Jira said 401\)\. It asks again in 2 minutes\.$/)
+})
+
+test('no program on the machine: the start asks once, logs one line, and no board is read', async ($, on) => {
+  const { world, calls, clock } = stubs(on, { store: picked() })
+  world.gone = true
+  await start($)
+  await clock.advance(60000)
+  expect(calls.logs.filter((line) => /the program did not answer/.test(line))).toHaveLength(1)
+  expect(calls.runs.filter((r) => r[0] === BIN).map((r) => r[1])).toEqual(['probe'])
+  expect(calls.status.some((s) => s?.startsWith('ABC-100'))).toBe(false)
+})

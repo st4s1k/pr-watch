@@ -256,10 +256,11 @@ pub fn board(facts: &dyn Facts, cwd: &Path, tickets: &Path, ask: &Value) -> Valu
     }
 }
 
-/// `ticketboard board <folder> <ask>`: the board, one JSON line.
+/// `ticketboard board <folder> <ask>`: the board, one JSON line. The ask also says `"fresh": true` (ask GitHub again,
+/// past its cache) and `"keep_s": 90` (how long a GitHub answer is kept; 30 when left out).
 pub(crate) fn word(config: &Config, folder: &str, ask: &str) -> Result<String, Error> {
     let ask = asked(ask)?;
-    let real = Real::open(config)?;
+    let real = Real::open(config)?.asked(&ask);
     let said = board(&real, Path::new(folder), &config.tickets_dir, &ask);
     Ok(format!("{said}\n"))
 }

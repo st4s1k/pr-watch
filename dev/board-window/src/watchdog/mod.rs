@@ -128,6 +128,4 @@ pub trait WatchWorld {
     fn target_net(&mut self);
     /// Ends the processes with no parent in the work folders, and says so once
     fn orphan_net(&mut self);
-    /// Seconds since the last docs sweep began; none: never
-    fn swept_ago(&mut self) -> Option<u64>;
 }

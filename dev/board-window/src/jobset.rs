@@ -1,8 +1,7 @@
 // The Jobs card's Settings part (DECISIONS "Background Claude jobs are jobs, not runners", 2026-11-07; the maintainer,
 // 2026-11-07: "I think we need a jobs section ... with a separate settings section"): one line for each of the five Claude jobs,
-// Groom, Docs sweep, Doctors, Errors triage and Refactor finder, with its model, effort, source and When (the cron line of the Docs sweep,
-// croner's words beside it; "on news" for Groom, "on trouble" for the doctors and the triage, "once a day" for the finder, which
-// have no time). Under it a table of its
+// Groom, Docs sweep, Doctors, Errors triage and Refactor finder, with its model, effort, source and When ("on news" for Groom, "in each release" for the Docs sweep, "on trouble" for the doctors
+// and the triage, "once a day" for the finder: none has a time). Under it a table of its
 // own, Timer and When, for the Windows and Linux check, which has no model, effort or
 // source. A When line that croner refuses has a red frame and its words on hover, and is not written; Enter or leaving the field
 // writes a line that is right and changed (`set-setting <job> when <line>`, an empty line is Off). Faces are one width a column, as the
@@ -123,7 +122,7 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                             row.col(|ui| sized(ui, faces[1], |ui| job_pick(ui, b, &set, key, "effort")));
                             row.col(|ui| sized(ui, faces[2], |ui| Sources::pick(ui, b, &set, key)));
                             row.col(|ui| match key {
-                                "docsweep" => when_cell(ui, b, &set, key),
+                                "docsweep" => drop(ui.label(RichText::new("in each release").color(TEXT3))), // no time: it runs inside each release
                                 "groom" => drop(ui.label(RichText::new("on news").color(TEXT3))), // no time: it starts on news and weekly
                                 "finder" => drop(ui.label(RichText::new("once a day").color(TEXT3))), // no time: it starts at the watchdog's daily look
                                 _ => drop(ui.label(RichText::new("on trouble").color(TEXT3))), // no time: they start on their cause

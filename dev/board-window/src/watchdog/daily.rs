@@ -1,9 +1,8 @@
 // What the watchdog starts by the clock, each in a tmux session of its own, so it never waits for one: the cut of what pushes
 // left unreleased, the three systems' daily run (cmds/systemsday.rs), the Refactor lane's finder pass (cmds/refactorfind.rs),
 // the queue groom's model sweep when its code check says one is due (the maintainer, 2026-11-06 10:27: "I need a scheduled or
-// conditional grooming sweep of all queue items"), and the daily docs sweep (the maintainer, 2026-10-13: "dont forget a docs
-// sweep periodically"). Twins of these parts of runner/ts/watchdog.ts and of groomtick.ts, docsweep.ts and release.ts, which are
-// gone; tests/watchdaily.rs. The docs sweep and the systems run each start at their When time
+// conditional grooming sweep of all queue items"). Twins of these parts of runner/ts/watchdog.ts and of groomtick.ts, release.ts, which are
+// gone; tests/watchdaily.rs. The systems run starts at its When time
 // (state/sessions.json, reader/jobclock.rs: a time of the cron line passed since the job last started, so a time missed while
 // the Mac sleeps runs at the next look); the job's own rule then says whether there is work, and its own Pause holds it.
 // The release cut has no When time: it starts on a feature, or a fix 24 h old, once the newest tag is 1 h old and nothing it
@@ -11,7 +10,6 @@
 // starts it, on news once in 24 h and weekly.
 use super::trouble::CUT;
 use super::WatchWorld;
-pub use crate::cmds::docsweep::sweep::DOCS_SWEEP;
 pub use crate::cmds::groomcheck::SWEEP;
 use crate::program::Program;
 use crate::devchat::NAME as DEV;
@@ -142,17 +140,5 @@ impl Daily {
         let Some(kind) = due.filter(|_| !w.has(SWEEP) && !w.held()) else { return };
         w.start(SWEEP, &format!("{} groom sweep", Program::run_line(Path::new(&w.tools()))));
         w.say(&format!("watchdog: groom: a {kind} sweep is due, started"));
-    }
-
-    /// The look at the docs sweep: started at its When time (13:30 till set: a time of its line passed since the last sweep began)
-    /// and nothing holds it (the sessions held, or its own Pause)
-    pub fn docs_look(w: &mut dyn WatchWorld) -> bool {
-        let began = w.swept_ago().map(|ago| w.seconds() - ago as i64);
-        if w.has(DOCS_SWEEP) || w.held() || Daily::paused(w, "docsweep") || !Daily::at_time(w, "docsweep", began) {
-            return false;
-        }
-        w.start(DOCS_SWEEP, &format!("{} docsweep run", Program::run_line(Path::new(&w.tools()))));
-        w.say(&format!("watchdog: started {DOCS_SWEEP}"));
-        true
     }
 }

@@ -1,23 +1,21 @@
 // ticketboard: one story's ticket-workflow progress in a pane (/ticketboard [key], or the skill's open tool) and a status
-// line; the story is the branch's until one is picked (Stories, command, tool), kept and naming the session. reader/ reads,
-// lines.ts lays out, components/ draw. The board's own events are here (validate follows $ within one file); features have theirs.
+// line; the story is the branch's until one is picked (Stories, command, tool), kept and naming the session. The program
+// `ticketboard` reads (program.ts asks it), lines.ts lays out, components/ draw. The board's own events are here (validate
+// follows $ within one file); features have theirs.
 import type { Elements, EngineInterface, Register } from 'claude-code'
 import { registerChecks } from './checks.ts'
 import { cacheSeconds, signature } from './backoff.ts'
-import { registerFacts } from './facts.ts'
 import { registerFold } from './fold.ts'
 import { registerJira } from './jira.ts'
 import { registerNotices } from './notices.ts'
 import { registerPause } from './pause.ts'
 import { registerPlanning } from './planning.ts'
+import { registerProgram } from './program.ts'
 import { registerRename, sessionName, wantName } from './rename.ts'
 import { registerScroll } from './scroll.ts'
 import { registerStart, unstarted } from './start.ts'
 import { Pane } from './components/Pane.tsx'
 import { board as layout, height } from './lines.ts'
-import { build } from './reader/build.ts'
-import { probe } from './reader/locate.ts'
-import { makeFacts } from './reader/real.ts'
 import { encode, paletteFor, spinCells } from './paint.ts'
 import { activate, board, jira, look, observe, PANE, pace, press as pressed, sessionOf, sessionsView, shown, viewNow, viewPress, why, wire } from './state.ts'
 import { registerTalk } from './talk.ts'
@@ -33,8 +31,7 @@ async function read($: EngineInterface, fresh: boolean) {
   const theme = await $.config.list().then((rows) => rows.find((r) => r.key === 'theme'), () => null)   // else as it was
   if (theme) look.theme = String(theme.value)
   try {
-    const data = await build(makeFacts(wire.io!, fresh, cacheSeconds(pace.github)), { cwd: board.cwd, key: board.pinned, tickets: board.tickets, state: board.stateDir,
-      jiraSeen: null, planned: board.planned })
+    const data = await wire.call!('board', board.cwd, { key: board.pinned, seen: null, planned: board.planned, fresh, keep_s: cacheSeconds(pace.github) })
     if (asked !== board.pinned) return                      // started before a new pin: its story is not the one asked for
     board.data = data
     board.problem = ''
@@ -209,7 +206,7 @@ async function press($: EngineInterface, what: string) {
 }
 
 export const register: Register = (on) => {
-  registerFacts(on)                          // first: its start hands the reader its Io before the others run
+  registerProgram(on)                        // first: its start hands the others their way to the program
   registerTalk(on)
   registerJira(on)
   registerPause(on)
@@ -222,14 +219,12 @@ export const register: Register = (on) => {
   registerFold(on)
 
   on('session.start', async ($, e, next) => {
-    if (!e.isInteractive || !wire.io) return next(e)
-    const facts = makeFacts(wire.io)
-    board.tickets = (await facts.config('tickets_dir')) || (await wire.io.vars()).HOME + '/tickets'
-    const found = await probe(facts, e.cwd, board.tickets).catch(() => null)
+    if (!e.isInteractive || !wire.call) return next(e)
+    const found = await wire.call('probe', e.cwd).catch(() => null)
+    if (!found) $.ui.log('ticketboard: the program did not answer (~/.local/bin/ticketboard)')
     if (!found || !found.service) return next(e)
     board.service = found.service
     board.away = found.away                  // the architecture repo, say: /ticketboard KEY shows a story and names the session
-    board.stateDir = await facts.config('state_dir')
     board.cwd = e.cwd
     board.known = Boolean(found.key)
     wire.refresh = (fresh = false) => { if (board.known && !pace.paused) void refresh($, fresh) }

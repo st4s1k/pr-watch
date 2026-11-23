@@ -4,15 +4,12 @@
 import type { On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
-import { FIXTURE, picked, settle, start, stubs } from './kit.ts'
-import { HOME } from './engine.ts'
+import { FIXTURE, held, mount, picked, settle, start, stubs } from './kit.ts'
 import type { World } from './engine.ts'
 
 const JIRA = FIXTURE.f.jira!
 const ISSUES = JIRA.issues!
 const probes = (world: World) => world.fetched!.filter((u) => u.includes('fields=updated'))
-const syncs = (calls: { runs: string[][] }) => calls.runs.filter((r) => r[1] === 'jira' && r[2] === 'sync')
-const PRW = HOME + '/.local/bin/prw'
 const moved = (key: string, updated = '2026-11-05T12:30:00+0000') => FIXTURE.with({ jira: { ...JIRA, issues: { ...ISSUES, [key]: { ...ISSUES[key]!, updated } } } })
 const fullReads = (world: World) => world.fetched!.filter((u) => u.includes('fields=summary') && u.includes('ABC-100')).length   // the search of the story and its subtasks
 
@@ -91,56 +88,72 @@ test('with nothing changed, a full read at the first probe 4 minutes after the l
   expect(fullReads(world)).toBe(1)
 })
 
-test('a changed subtask runs one prw jira sync for the story, and the next probe runs none', async ($, on) => {
+test('a changed subtask saves the story\'s exports once, and the next probe saves none', async ($, on) => {
   const store = picked()
-  const { clock, world, calls } = await warm($, on, { store })
+  const { clock, world } = await warm($, on, { store })
   world.fake = moved('ABC-102')
   await ticks(clock, world, 3)
-  expect(syncs(calls)).toEqual([[PRW, 'jira', 'sync', 'ABC-100']])
+  expect(world.synced).toEqual(['ABC-100'])
   expect((store.get('jiraSynced:ABC-100') as Record<string, string>)['ABC-102']).toBe('2026-11-05T12:30:00+0000')
 })
 
-test('nothing changed: no sync, tick after tick', async ($, on) => {
-  const { clock, world, calls } = await warm($, on)
+test('nothing changed: no save, tick after tick', async ($, on) => {
+  const { clock, world } = await warm($, on)
   await ticks(clock, world, 3)
-  expect(syncs(calls)).toEqual([])
+  expect(world.synced).toEqual([])
 })
 
-test('a linked ticket that changed reads the card but runs no sync', async ($, on) => {
-  const { clock, world, calls } = await warm($, on)
+test('a linked ticket that changed reads the card but saves nothing', async ($, on) => {
+  const { clock, world } = await warm($, on)
   world.fake = moved('ABC-200')
   await ticks(clock, world, 1)
   expect(fullReads(world)).toBe(1)
-  expect(syncs(calls)).toEqual([])
+  expect(world.synced).toEqual([])
 })
 
-test('a new subtask in Jira runs one sync', async ($, on) => {
-  const { clock, world, calls } = await warm($, on)
+test('a new subtask in Jira saves the story once', async ($, on) => {
+  const { clock, world } = await warm($, on)
   const extra = { ...ISSUES['ABC-103']!, key: 'ABC-104', updated: '2026-11-05T12:31:00+0000' }
   world.fake = FIXTURE.with({ jira: { ...JIRA, issues: { ...ISSUES, 'ABC-104': extra }, children: { 'ABC-100': ['ABC-104'] } } })
   await ticks(clock, world, 3)
-  expect(syncs(calls).length).toBe(1)
+  expect(world.synced.length).toBe(1)
 })
 
-test('a kept time from an earlier session that differs runs one sync at the first probe', async ($, on) => {
+test('a kept time from an earlier session that differs saves the story at the first probe', async ($, on) => {
   const store = picked()
   const kept = Object.fromEntries(Object.entries(ISSUES).filter(([, v]) => v).map(([k, v]) => [k, v.updated]))
   kept['ABC-101'] = '2026-01-01T00:00:00+0000'
   store.set('jiraSynced:ABC-100', kept)
-  const { clock, world, calls } = await warm($, on, { store })
+  const { clock, world } = await warm($, on, { store })
   await ticks(clock, world, 1)
-  expect(syncs(calls).length).toBe(1)
+  expect(world.synced.length).toBe(1)
 })
 
-test('a failed sync is not retried until a ticket changes again', async ($, on) => {
+test('a failed save is not retried until a ticket changes again', async ($, on) => {
   const store = picked()
-  const { clock, world, calls } = await warm($, on, { store })
+  const { clock, world } = await warm($, on, { store })
   world.syncFails = true
   world.fake = moved('ABC-102')
   await ticks(clock, world, 3)
-  expect(syncs(calls).length).toBe(1)
+  expect(world.synced.length).toBe(1)
   expect(store.has('jiraSynced:ABC-100')).toBe(false)
   world.fake = moved('ABC-102', '2026-11-05T12:40:00+0000')
   await ticks(clock, world, 1)
-  expect(syncs(calls).length).toBe(2)
+  expect(world.synced.length).toBe(2)
+})
+
+// The save takes up to 120 s, and a read that began before it saw the old exports (the review of part 5)
+test('a read that runs while the save is made does not stand in for the read after the save', async ($, on) => {
+  const { clock, world } = await warm($, on)
+  const ui = await mount($)
+  const gate = held()
+  world.fake = moved('ABC-102')
+  world.hold = { http: gate.until }
+  for (let t = 0; t < 60000 && probes(world).length === 0; t += 1000) await clock.advance(1000)   // the probe's search, held
+  await ui.press({ key: 'refresh' })                                        // a read starts while the call runs
+  world.hold = {}
+  gate.go()
+  await settle(clock, () => fullReads(world) >= 2, 20000)
+  expect(world.synced).toEqual(['ABC-100'])
+  expect(fullReads(world)).toBe(2)                                          // the Refresh's read, and one more after the save
 })

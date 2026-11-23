@@ -1,5 +1,5 @@
 use super::*;
-use crate::fake::{Fake, CWD, TICKETS};
+use crate::fake::{fixture_asks, Fake, CWD, TICKETS};
 use crate::jira::Card;
 use crate::locate::Story;
 
@@ -138,4 +138,14 @@ fn jira_not_answering_is_its_why_and_a_card_with_no_story_is_no_ask() {
     );
     assert!(Ask::of(&json!({"card": {"tickets": [{"key": "ABC-1", "rel": "linked"}]}})).is_none());
     assert!(Ask::of(&json!({})).is_none());
+}
+
+#[test]
+fn the_ask_the_hooks_make_is_taken_and_its_answer_has_the_keys_they_read() {
+    let example = &fixture_asks()["jira-probe"];
+    let ask = Ask::of(&example["ask"]).expect("the hooks' ask names a card with a story row");
+    let said = probe(&Fake::new(), &ask);
+    let mut keys: Vec<&String> = said.as_object().expect("an object").keys().collect();
+    keys.sort();
+    assert_eq!(json!(keys), example["answer"]);
 }

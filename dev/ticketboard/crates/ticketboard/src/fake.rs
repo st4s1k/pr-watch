@@ -10,6 +10,7 @@ use crate::config::Config;
 use crate::facts::{
     strings, text, Check, Entry, Facts, GhPr, JiraEvent, JiraIssue, PrSay, Proc, Review, Run,
 };
+use crate::module::module_json;
 use crate::words::Words;
 use crate::Error;
 
@@ -31,12 +32,12 @@ pub fn config(jira_site: &str) -> Config {
 
 /// The plugin's own board on the fixture, `tests/fixture/board.js`, as JSON: what the reader must give.
 pub fn fixture_board() -> Value {
-    let text = include_str!("../../../ticketboard/tests/fixture/board.js");
-    let json = text
-        .split_once("export default ")
-        .expect("a default export")
-        .1;
-    serde_json::from_str(json.trim().trim_end_matches(';')).expect("JSON")
+    module_json(include_str!("../../../ticketboard/tests/fixture/board.js"))
+}
+
+/// What the plugin's hooks ask of the program, `tests/fixture/asks.js`: an example ask for each word.
+pub fn fixture_asks() -> Value {
+    module_json(include_str!("../../../ticketboard/tests/fixture/asks.js"))
 }
 
 /// One JSON file of the plugin's fixture folder: `scenarios.json` (the made-up worlds) or `boards.json` (what the

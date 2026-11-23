@@ -1,7 +1,8 @@
 // The part `ticketboard`: this Mac pointed at the ticket board in the clone's dev/ticketboard, a tool of its own, local and
 // never shipped (the maintainer, 2026-11-22: "keep it local"). The board's program is built with cargo (its own crate, out
-// of the workspace), then four things, each said in one line ("there" when already right). The program's link in
-// ~/.local/bin. The skill link. The marketplace in settings.json. The marketplace Claude Code has noted.
+// of the workspace), then five things, each said in one line ("there" when already right). The program's link in
+// ~/.local/bin. The skill link. The marketplace in settings.json. The marketplace Claude Code has noted. The tickets
+// folder PR Watch has, moved to the board's own config (the board reads no config of PR Watch).
 use super::Setup;
 use serde_json::{json, Value};
 use std::fs;
@@ -21,7 +22,7 @@ impl TicketBoard {
         Self::ensure_at(s, &Setup::home());
     }
 
-    /// The four things, for the files under `home`
+    /// The five things, for the files under `home`
     fn ensure_at(s: &Setup, home: &Path) {
         let plugin = s.repo.join("dev/ticketboard");
         println!("The ticket board, in {}", plugin.display());
@@ -30,6 +31,28 @@ impl TicketBoard {
         Self::link_skill(s, &home.join(".claude/skills/ticketboard"), &plugin.join("ticketboard"));
         Self::rewrite(s, &home.join(".claude/settings.json"), true, |v| Self::put_in_settings(v, &folder));
         Self::rewrite(s, &home.join(".claude/plugins/known_marketplaces.json"), false, |v| Self::put_in_known(v, &folder));
+        Self::move_tickets_dir(s, home);
+    }
+
+    /// The board's own config gets the `tickets_dir` PR Watch has, when it has none of its own: the board never reads
+    /// PR Watch's config, so without this it would look in ~/tickets. Only that key moves; a value of the board's stays
+    fn move_tickets_dir(s: &Setup, home: &Path) {
+        let old = fs::read_to_string(home.join(".pr-watch/config.json")).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok());
+        let dir = old.as_ref().and_then(|v| v["tickets_dir"].as_str()).filter(|dir| !dir.is_empty());
+        match dir {
+            Some(dir) => Self::rewrite(s, &home.join(".config/ticketboard/config.json"), true, |c| Self::put_tickets_dir(c, dir)),
+            None => s.say("config: PR Watch has no tickets_dir to move: the board reads its own config, else ~/tickets"),
+        }
+    }
+
+    /// config.json: `tickets_dir` set when there is none; its other keys stay
+    fn put_tickets_dir(config: &mut Value, dir: &str) {
+        if !config.is_object() {
+            *config = json!({});
+        }
+        if config["tickets_dir"].as_str().is_none_or(str::is_empty) {
+            config["tickets_dir"] = json!(dir);
+        }
     }
 
     /// ~/.local/bin/ticketboard a link to the built program; none while it is not built (the build said why)
@@ -101,8 +124,9 @@ impl TicketBoard {
         }
         let tmp = file.with_extension("json.tmp");
         let text = serde_json::to_string_pretty(&json).unwrap_or_default() + "\n";
+        let _ = fs::create_dir_all(file.parent().unwrap_or(file)); // the board's own config folder is new
         if fs::write(&tmp, text).and_then(|()| fs::rename(&tmp, file)).is_ok() {
-            s.say(format!("{f}: written, {MARKET} at the plugin's folder"));
+            s.say(format!("{f}: written"));
         } else {
             s.say(format!("{f}: not written"));
         }

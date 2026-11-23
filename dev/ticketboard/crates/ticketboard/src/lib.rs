@@ -29,6 +29,9 @@ pub mod jirasync;
 pub mod linked;
 pub mod locate;
 pub mod model;
+#[cfg(test)]
+#[path = "tests/module.rs"]
+mod module;
 mod process;
 pub mod real;
 pub mod says;

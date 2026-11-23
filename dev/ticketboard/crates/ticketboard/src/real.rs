@@ -52,6 +52,8 @@ pub struct Real {
     github: Option<Github>,
     /// Ask again whatever the cache holds.
     fresh: bool,
+    /// How long a GitHub answer is kept, in seconds.
+    keep_s: i64,
     /// Where the cached answers are kept: `ticketboard-cache` in the temp folder.
     pub(crate) cache: PathBuf,
     /// The board's own settings: the tickets folder, where the exports are saved, and Jira's site.
@@ -102,6 +104,7 @@ impl Real {
             git: Git::find().ok_or(Error::NoGit)?,
             github: Github::find(),
             fresh: false,
+            keep_s: GH_KEEP_S,
             cache: std::env::temp_dir().join("ticketboard-cache"),
             config: config.clone(),
             jira: OnceLock::new(),
@@ -113,6 +116,20 @@ impl Real {
         Real {
             fresh: true,
             ..self
+        }
+    }
+
+    /// The same, as the caller asked: `"fresh": true` asks again whatever the cache holds, and a number `"keep_s"` is
+    /// how long a GitHub answer is kept (the plugin's wait grows, so its cache does too).
+    pub fn asked(self, ask: &Value) -> Real {
+        let real = if ask["fresh"] == true {
+            self.fresh()
+        } else {
+            self
+        };
+        match ask["keep_s"].as_i64() {
+            Some(keep_s) => Real { keep_s, ..real },
+            None => real,
         }
     }
 
@@ -135,7 +152,7 @@ impl Real {
     pub(crate) fn gh(&self, host: &str, args: Vec<String>) -> Option<Value> {
         let github = self.github.as_ref()?;
         let name = json!([host, args]).to_string();
-        self.cached(&name, GH_KEEP_S, || {
+        self.cached(&name, self.keep_s, || {
             let out = github.read_within(host, &args, GH_LIMIT).ok()?;
             serde_json::from_str(&out).ok()
         })

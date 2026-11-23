@@ -1,15 +1,38 @@
-// The checks WORK.md declares (reader/checks.ts: "Check: AC 5 waits on 404 from <url>, <url>"), run at the board's pace
+// The checks WORK.md declares (the program's checks.rs: "Check: AC 5 waits on 404 from <url>, <url>"), run at the board's pace
 // (backoff.ts): 2 min after a change or a press, then 4, 8, then every 15 min while no code changes; a changed code is a
 // change for every reader and sets them all back. A plain GET of each URL, no credentials, its status code kept in $.store for this session, so a reload or a resume
 // compares with the last code read. A code that changed goes to Claude as the plugin's message (notices.ts's), with
 // what the check gates and how many of its URLs answer the code it waits on. A URL that did not answer (a timeout, off
 // the VPN) is no change, and a URL's first code only learns. The acceptance card shows each check.
-import type { On } from 'claude-code'
+import type { EngineInterface, On } from 'claude-code'
 import type { UrlCheck } from './model.ts'
-import { makeFacts } from './reader/real.ts'
-import { pool } from './reader/words.ts'
 import { board, checks, observe, pace, sessionOf, wire } from './state.ts'
 import { TICK_MS } from './timing.ts'
+
+// The status code of a plain GET, by curl for its time limit: a host off the VPN never answers. '' when none does
+async function httpCode($: EngineInterface, url: string): Promise<string> {
+  try {
+    const r = await $.process.run(['curl', '-s', '-o', '/dev/null', '-w', '%{http_code}', '--max-time', '20', url], { timeoutMs: 30000 })
+    const code = r.exitCode === 0 ? r.stdout.trim() : ''
+    return /^[1-5]\d\d$/.test(code) ? code : ''
+  } catch {
+    return ''
+  }
+}
+
+// Run `work` over `items`, at most `n` at a time, keeping their order
+async function pool<T, R>(items: readonly T[], n: number, work: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length)
+  let next = 0
+  const lane = async () => {
+    while (next < items.length) {
+      const i = next++
+      out[i] = await work(items[i]!)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, lane))
+  return out
+}
 
 // A notice for each check with a URL whose code changed from one read before. Pure.
 export function checkNews(list: UrlCheck[], before: Record<string, string>, now: Record<string, string>): string[] {
@@ -49,7 +72,7 @@ export function registerChecks(on: On) {
           loaded = id
         }
         const before = checks.codes
-        const read = await pool(urls, 4, async (u) => [u, await makeFacts(wire.io!).httpCode(u)] as const)
+        const read = await pool(urls, 4, async (u) => [u, await httpCode($, u)] as const)
         checks.codes = { ...before, ...Object.fromEntries(read.filter(([, code]) => code)) }
         asked = urls.join(' ')
         pace.urlsDue = now + pace.urls                   // the wait that ran; a quiet read below lengthens the next

@@ -32,6 +32,7 @@ pub mod model;
 #[cfg(test)]
 #[path = "tests/module.rs"]
 mod module;
+pub mod news;
 mod process;
 pub mod real;
 pub mod says;

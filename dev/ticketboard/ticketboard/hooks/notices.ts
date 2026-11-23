@@ -1,7 +1,8 @@
 // What the board tells the session, as the plugin's message: one message once the session is idle, or, while a turn runs,
 // the news held until the end of its next step of tools (hidden context, classic.PostToolBatch) or the turn's end
 // (2026-11-19, board-prompt-stale: Claude Code queues a prompt until idle, so a long turn held news that was stale when
-// it arrived). The CI part is built from the board as it is when sent, and a CI key is marked told when it is sent:
+// it arrived). The program decides what is news (news.rs, the board's `news`); this file keeps the keys told and sends.
+// The CI part is built from the board as it is when sent, and a CI key is marked told when it is sent:
 // - a merged PR of the story (the maintainer, 2026-10-07: "ticketboard should notify session when a PR is merged"): a
 //   PR seen open that a later read shows merged;
 // - a linked ticket's new status (2026-10-13: "any change in status of those tickets, even if they're not mine, should
@@ -11,38 +12,47 @@
 // - a linked ticket's PR, in any repo (ABC-4766-pricing, 2026-10-13: a blocker's code merges in another team's repo and
 //   its deploy puts it in dev, while its Jira status says so late or never): one that opens, merges or closes, and a
 //   merged one's deploy run on its base that ends green or red.
-// - a new comment that waits for an answer, on the story's PRs or in Jira (comments.ts; 2026-11-05): the first read of a
-//   session tells the open ones once, a reload with its store only the new ones.
+// - a new comment that waits for an answer, on the story's PRs or in Jira (2026-11-05): the first read of a session tells
+//   the open ones once, a reload with its store only the new ones.
 // - a required check of the story's open PRs that turns red, green or skipped on a head, and a merged PR's deploy run on
-//   its base that ends (checknews.ts; 2026-11-05): once each, the first read of a session tells only the red ones.
+//   its base that ends (2026-11-05): once each, the first read of a session tells only the red ones.
 // The first read of the merges and the linked tickets only learns, so a reload or a pick tells nothing old. Sent from this file's own timer, because a read
 // can run inside /ticketboard's command hook.
 import type { EngineInterface, On } from 'claude-code'
-import { checkNews } from './checknews.ts'
-import { commentNews } from './comments.ts'
-import type { Data, Jira, LinkedPr } from './model.ts'
+import type { BoardData, Data, Jira, LinkedPr, NewsItem } from './model.ts'
 import { renameFirst, renameWaits } from './rename.ts'
 import { board, jira, wire } from './state.ts'
 import { message } from './text.ts'
 import { TICK_MS } from './timing.ts'
 
-// The PRs open now (by URL), and a notice for each PR that was open before and is merged now. Pure.
-export function merges(open: ReadonlySet<string>, data: Data | null): { open: Set<string>; said: string[] } {
-  if (!data || !data.ok) return { open: new Set(open), said: [] }
-  const now = new Set<string>()
-  const said: string[] = []
-  for (const s of data.subtasks) {
-    for (const p of s.prs) {
-      if (p.state === 'OPEN') now.add(p.url)
-      if (p.state !== 'MERGED' || !open.has(p.url)) continue
-      const repo = p.url.split('/').slice(-3, -2)[0] || ''
-      const waited = [...new Set(data.subtasks.filter((x) => new RegExp('#' + p.number + '\\b').test(x.waits)).map((x) => x.key))]
-      said.push(`PR #${p.number} in ${repo} (${s.key}: ${p.title}) is merged into ${p.base}.` +
-        (waited.length ? ' ' + waited.join(', ') + ' waited for it.' : ''))
-    }
-  }
-  return { open: now, said: [...new Set(said)] }
+const MOST = 8              // lines in one message; the rest are counted
+const KEPT = 500            // keys kept per session
+
+// The message for the news items not told yet, and the keys told after it. `told` null: no store yet, so the loud items
+// are told once and the quiet ones only learned. Null items (nothing read, or PR Watch's own session) give `told` back as
+// it was. `head` is the message's first line for a count of lines. Pure.
+export function unsaid(items: NewsItem[] | null, told: readonly string[] | null, head: (n: number) => string): { text: string; told: string[] | null } {
+  if (!items) return { text: '', told: told && [...told] }
+  const known = new Set(told || [])
+  const once = new Set<string>()
+  const fresh = items.filter((i) => !known.has(i.key) && !once.has(i.key) && once.add(i.key))
+  const lines = fresh.filter((i) => told !== null || !i.quiet)        // the first read tells the loud ones only
+  if (told && !fresh.length) return { text: '', told: [...told] }
+  const more = lines.length - MOST
+  const text = !lines.length ? '' : [head(lines.length), ...lines.slice(0, MOST).map((i) => '- ' + i.line), ...(more > 0 ? [`and ${more} more.`] : [])].join('\n')
+  return { text, told: [...(told || []), ...fresh.map((i) => i.key)].slice(-KEPT) }
 }
+
+// The merges to tell and the PRs open now. A merged PR is told only when it was open at the last read (`open`), so the
+// first read tells none of the old ones. A board that was not read (null) keeps `open`, so a merge after it is still told.
+// Pure.
+export function mergesTold(open: ReadonlySet<string>, news: BoardData['news'] | null): { said: string[]; open: ReadonlySet<string> } {
+  if (!news) return { said: [], open }
+  return { said: news.merged.filter((m) => open.has(m.key)).map((m) => m.line), open: new Set(news.open) }
+}
+
+const ciHead = (n: number) => (n === 1 ? 'CI news:' : `CI news, ${n} lines:`)
+const commentHead = (n: number) => (n === 1 ? 'A new comment to answer:' : `${n} new comments to answer:`)
 
 // The linked tickets' statuses and their PRs' states (ticket key → PR URL → state), for the story they were read for
 export type Known = { story: string; status: Map<string, string>; prs: Map<string, Map<string, string>> }
@@ -118,6 +128,18 @@ async function kept($: EngineInterface, what: string, id: string): Promise<strin
   return own || old
 }
 
+// The program's news of a board that was read; none while it is not, or while an older program (before its setup) gives none
+const newsOf = (data: Data | null) => (data && data.ok && data.news) || null
+
+// The comments to tell: the story's PRs' (the board's news), then the Jira ones (the card's, when it is this story's card).
+// Null when the program gives none to tell (nothing read, or PR Watch's own session).
+export function comments(data: Data | null, card: Jira | null): NewsItem[] | null {
+  const news = newsOf(data)
+  if (!data || !data.ok || !news || !news.comments) return null
+  const own = card && card.ok && card.story === data.story.key ? card.comments || [] : []
+  return [...news.comments, ...own]
+}
+
 export function registerNotices(on: On) {
   const running = new Set<string>()                  // the turns that run (turn.start .. turn.complete): turn.start does not say whose it is, turn.complete does not need to
   let held: string[] = []                            // the news built and not sent yet
@@ -144,7 +166,7 @@ export function registerNotices(on: On) {
   })
   on('session.start', { isInteractive: true }, async ($, e, next) => {
     let seen: Data | null = null
-    let open = new Set<string>()
+    let open: ReadonlySet<string> = new Set()
     let card: Jira | null = null
     let known: Known = { story: '', status: new Map(), prs: new Map() }
     let told: string[] | null = null                   // the comments told about this story, from $.store comments:<story>:<repo>
@@ -157,7 +179,7 @@ export function registerNotices(on: On) {
     drain = (): string => {
       const id = storeKey(board.data)
       if (id && loaded === id) {
-        const ci = checkNews(board.data, seenCi)
+        const ci = unsaid(newsOf(board.data)?.ci ?? null, seenCi, ciHead)
         if (ci.told && ci.told.length !== seenCi?.length) void $.store.set('ci:' + id, ci.told).catch(() => {})
         seenCi = ci.told
         if (ci.text) held.push(ci.text)
@@ -172,9 +194,9 @@ export function registerNotices(on: On) {
       if (board.picking) return                        // a pick under way names the session first
       if (board.data !== seen) {
         seen = board.data
-        const found = merges(open, seen)
-        open = found.open
+        const found = mergesTold(open, newsOf(seen))
         held.push(...found.said)
+        open = found.open
       }
       if (jira.last !== card) {
         card = jira.last
@@ -192,7 +214,7 @@ export function registerNotices(on: On) {
             loaded = id
           }
           heard = [board.data, jira.last]
-          const found = commentNews(board.data, jira.last, told)
+          const found = unsaid(comments(board.data, jira.last), told, commentHead)
           if (found.told && found.told.length !== told?.length) await $.store.set('comments:' + id, found.told).catch(() => {})
           told = found.told
           if (found.text) held.push(found.text)

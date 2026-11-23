@@ -1,111 +1,14 @@
 // What the board tells the session when a required check of the story's PRs turns red or green, and when a merged PR's
-// deploy run ends (checknews.ts; the program reads them, crates/ticketboard ci.rs and subtask.rs): once per check per
-// head, required by GitHub's own flag, `Stale main` (a status) and `stale-main` (a job) apart. Made-up names only.
+// deploy run ends, from the first read to the prompt. The program decides each line (news.rs, tested in its crate, as
+// `unsaid` keeps the told keys in notices.test.ts): once per check per head, required by GitHub's own flag, `Stale main`
+// (a status) and `stale-main` (a job) apart. Made-up names only.
 import { expect, test } from 'claude-code/testing'
-import { checkNews } from '../hooks/checknews.ts'
-import type { BoardData, PrCheck } from '../hooks/model.ts'
-import { BOARD, opened, settle, stubs, turns } from './kit.ts'
+import { opened, settle, stubs, turns } from './kit.ts'
 
-const HEAD = '1edced6' + 'a'.repeat(33)
-const HEAD2 = '9bc0d3e' + 'b'.repeat(33)
 const JOB = 'https://github.example/acme/acme-invoices/actions/runs/7/job/9'
 const PAGE = 'https://github.example/acme/acme-invoices/pull/152'
 const LEAD = 'PR #152 in acme-invoices (ABC-102: Publish revision from invoices.revision): '
-const MOVED = 'main moved to c275aab: update this branch so the checks run on it'
-
-const check = (o: Partial<PrCheck> = {}): PrCheck => ({ name: 'test', bucket: 'fail', required: true, url: JOB, note: '', ...o })
-const stale = (o: Partial<PrCheck> = {}): PrCheck => check({ name: 'Stale main', url: 'https://github.example/acme/acme-invoices/actions/runs/1', note: MOVED, ...o })
-const withPr = (data: BoardData, number: number, change: object): BoardData =>
-  ({ ...data, subtasks: data.subtasks.map((s) => ({ ...s, prs: s.prs.map((p) => (p.number === number ? { ...p, ...change } : p)) })) })
-const checks = (list: PrCheck[], head = HEAD, more: object = {}) => withPr(BOARD, 152, { head, checks: list, ...more })
 const one = (line: string) => 'CI news:\n- ' + line
-const names = (text: string) => text.split('\n').slice(1)
-
-test('a required check red on a head gives one message with its job link; the same read again gives none', () => {
-  const first = checkNews(checks([check()]), [])
-  expect(first).toEqual({ text: one(LEAD + `test on 1edced6: red (${JOB})`), told: [`${PAGE} 1edced6 test red`] })
-  expect(checkNews(checks([check()]), first.told)).toEqual({ text: '', told: first.told })
-})
-
-test('green on the same head after red gives one; the first green on a new head gives one; a skipped one says skipped', () => {
-  const red = checkNews(checks([check()]), [])
-  const green = checkNews(checks([check({ bucket: 'pass' })]), red.told)
-  expect(green.text).toBe(one(LEAD + 'test on 1edced6: green'))
-  expect(checkNews(checks([check({ bucket: 'pass' })]), green.told).text).toBe('')
-  const next = checkNews(checks([check({ bucket: 'pass' })], HEAD2), green.told)
-  expect(next.text).toBe(one(LEAD + 'test on 9bc0d3e: green'))
-  expect(checkNews(checks([check({ bucket: 'skipping' })], HEAD2), next.told).text).toBe(one(LEAD + 'test on 9bc0d3e: skipped'))
-})
-
-test('only a check GitHub marks required is told; pending and cancelled are not', () => {
-  const list = [check({ required: false }), check({ name: 'build', bucket: 'pending' }), check({ name: 'lint', bucket: 'cancel' }), check({ name: 'scan', required: false, bucket: 'pass' })]
-  expect(checkNews(checks(list), [])).toEqual({ text: '', told: [] })
-  expect(checkNews(checks([...list, check({ name: 'build', bucket: 'fail' })]), []).text).toBe(one(LEAD + `build on 1edced6: red (${JOB})`))
-})
-
-test('Stale main (a status) is told with its own words and the PR\'s page; stale-main (a job) is another check; each move of main is told once', () => {
-  const red = checkNews(checks([stale(), check({ name: 'stale-main', bucket: 'pass' })]), [])
-  expect(red.text).toBe('CI news, 2 lines:\n- ' + LEAD + `Stale main on 1edced6: red, "${MOVED}" (${PAGE})` + '\n- ' + LEAD + 'stale-main on 1edced6: green')
-  expect(red.told).toEqual([`${PAGE} 1edced6 Stale main@c275aab red`, `${PAGE} 1edced6 stale-main green`])
-  expect(checkNews(checks([stale()]), red.told).text).toBe('')
-  const moved = checkNews(checks([stale({ note: 'main moved to d00d1e5: update this branch so the checks run on it' })]), red.told)
-  expect(moved.text).toBe(one(LEAD + `Stale main on 1edced6: red, "main moved to d00d1e5: update this branch so the checks run on it" (${PAGE})`))
-  const green = checkNews(checks([stale({ bucket: 'pass', note: 'Checks run on the latest main (d00d1e5)' })], HEAD2), moved.told)
-  expect([green.text, green.told!.at(-1)]).toEqual([one(LEAD + 'Stale main on 9bc0d3e: green'), `${PAGE} 9bc0d3e Stale main@d00d1e5 green`])
-})
-
-test('the first read with no store tells the red ones and learns the green ones; a store tells only the new ones', () => {
-  const list = [check({ name: 'build', bucket: 'pass' }), check(), check({ name: 'lint', bucket: 'skipping' })]
-  const first = checkNews(checks(list), null)
-  expect(first.text).toBe(one(LEAD + `test on 1edced6: red (${JOB})`))
-  expect(first.told).toEqual([`${PAGE} 1edced6 build green`, `${PAGE} 1edced6 test red`, `${PAGE} 1edced6 lint skipped`])
-  expect(checkNews(checks(list), first.told).text).toBe('')                                      // a reload: nothing old
-  expect(checkNews(checks([...list.slice(0, 1), check({ bucket: 'pass' })]), first.told).text).toBe(one(LEAD + 'test on 1edced6: green'))
-  expect(checkNews(checks([check({ bucket: 'pending' })]), null)).toEqual({ text: '', told: [] })    // a PR seen: the store starts
-  expect(checkNews(BOARD, null)).toEqual({ text: '', told: null })                                // nothing read yet (GitHub did not answer)
-})
-
-test('all lines of one read are one message, 8 at most, then "and N more"; every key is kept, 500 at most', () => {
-  const many = Array.from({ length: 11 }, (_, i) => check({ name: 'job' + i }))
-  const got = checkNews(checks(many), [])
-  const lines = got.text.split('\n')
-  expect([lines[0], lines.length, lines.at(-1)]).toEqual(['CI news, 11 lines:', 1 + 8 + 1, 'and 3 more.'])
-  expect(got.told).toHaveLength(11)
-  const old = Array.from({ length: 500 }, (_, i) => 'old ' + i)
-  const kept = checkNews(checks([check()]), old).told!
-  expect([kept.length, kept.at(-1), kept[0]]).toEqual([500, `${PAGE} 1edced6 test red`, 'old 1'])
-})
-
-test('a closed or merged PR is told no checks; a session named plan- or build- is told nothing and learns nothing', () => {
-  for (const state of ['MERGED', 'CLOSED']) expect(checkNews(checks([check()], HEAD, { state }), [])).toEqual({ text: '', told: [] })
-  expect(checkNews(checks([check()], ''), [])).toEqual({ text: '', told: [] })                    // no head to key it by
-  for (const name of ['plan-ABC-100-invoices', 'build-ABC-100']) {
-    expect(checkNews({ ...checks([check()]), me: { name, sessionId: 's-own' } }, null)).toEqual({ text: '', told: null })
-  }
-  expect(checkNews({ ...checks([check()]), me: { name: 'ABC-100-planning', sessionId: 's-own' } }, []).text).toContain('test on 1edced6: red')
-  expect(checkNews(null, ['k'])).toEqual({ text: '', told: ['k'] })
-})
-
-const RUN = 'https://github.example/acme/acme-invoices/actions/runs/424049'
-const merged = (deploy?: { state: string; run: string }) => withPr(BOARD, 152, { state: 'MERGED', base: 'main', ...(deploy ? { deploy } : {}) })
-const DONE = 'PR #152 in acme-invoices (ABC-102: Publish revision from invoices.revision) is merged into main, and its deploy run on main'
-
-test('a merged PR\'s deploy run ending green gives one message, failed gives one with its link; one still running gives none', () => {
-  const green = checkNews(merged({ state: 'deployed', run: RUN }), [])
-  expect(green).toEqual({ text: one(`${DONE} ended green (${RUN})`), told: [`${PAGE} deployed`] })
-  expect(checkNews(merged({ state: 'deployed', run: RUN }), green.told).text).toBe('')
-  expect(checkNews(merged({ state: 'deploy failed', run: RUN }), green.told).text).toBe(one(`${DONE} failed (${RUN})`))
-  expect(checkNews(merged({ state: 'deploying', run: RUN }), [])).toEqual({ text: '', told: [] })
-  expect(checkNews(merged(), [])).toEqual({ text: '', told: [] })                                  // older than 3 days, or none yet
-})
-
-test('with no store a deploy that failed is told and one that ended green is learned; a check line and a deploy line share one message', () => {
-  expect(checkNews(merged({ state: 'deployed', run: RUN }), null)).toEqual({ text: '', told: [`${PAGE} deployed`] })
-  expect(checkNews(merged({ state: 'deploy failed', run: RUN }), null).text).toBe(one(`${DONE} failed (${RUN})`))
-  const both = withPr(withPr(BOARD, 152, { head: HEAD, checks: [check()] }), 353, { state: 'MERGED', base: 'main', deploy: { state: 'deployed', run: RUN } })
-  expect(names(checkNews(both, []).text)).toHaveLength(2)
-  expect(checkNews(both, []).text.split('\n')[0]).toBe('CI news, 2 lines:')
-})
 
 // The whole path: GitHub's answer in a read, the timer, the session's prompt
 const SEEN = ['jira:ABC-102:1']                                                                   // the fixture's own Jira comment, told before

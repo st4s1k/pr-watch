@@ -257,3 +257,17 @@ fn a_time_shows_as_the_hour_today_else_as_the_date_and_twelve_linked_tickets_sho
         .collect();
     assert_eq!(linked, want);
 }
+
+#[test]
+fn the_jira_word_gives_the_comments_by_someone_else_on_the_story_and_its_subtasks() {
+    let ask = |key: &str| json!({"key": key, "seen": {}});
+    let got = card(&Fake::new(), CWD, Path::new(TICKETS), &ask(""));
+    let line = "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)";
+    assert_eq!(
+        got["comments"],
+        json!([{"key": "jira:ABC-102:1", "line": line}])
+    );
+    let none = card(&Fake::new(), CWD, Path::new(TICKETS), &ask("ABC-999"));
+    assert_eq!(none["ok"], false); // a story that is not found has no comments to tell
+    assert_eq!(none.get("comments"), None);
+}

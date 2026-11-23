@@ -7,26 +7,15 @@ export type StepState = 'done' | 'now' | 'failed' | 'todo'
 
 export type Step = { name: string; state: StepState; fact: string }
 
-// A comment of someone else on an open PR that waits for an answer (says.rs). key: the comment's own id, what is
-// told once; id: what to answer by (a thread's id for a reply); kind: thread, comment, review, or changes (a review
-// that asks for them); where: file and line, '' on a comment or a review
-export type PrSay = { key: string; id: string; kind: 'thread' | 'comment' | 'review' | 'changes'; by: string; where: string; text: string; url: string }
-
-// A check of a PR's last commit (ci.rs), for checknews.ts only: the card draws none of it. bucket: pass, skipping,
-// pending, fail or cancel; url: the job's or the status's own page; note: a status's description
-export type PrCheck = { name: string; bucket: string; required: boolean; url: string; note: string }
-
-// A merged PR's deploy run on its base while it is followed (linked.rs pr_state): deploying, deployed or deploy failed
-export type PrDeploy = { state: string; run: string }
+// One piece of news the program decided (news.rs): key is what is told once, line the words; quiet is only learned on a
+// first read, never told
+export type NewsItem = { key: string; line: string; quiet?: true }
 
 export type Pr = {
   number: number; url: string; state: string; title: string; follow: boolean
   ci: string; ci_state: string; ci_failed: string[]; ci_optional: number
   branch: string; base: string; status: string; tone: Tone; todo: string
   approvals: number; changes: number; comments: number; threads: number
-  said?: PrSay[]                               // absent when none
-  head?: string; checks?: PrCheck[]            // the commit the checks ran on, and the checks; absent when GitHub gave none
-  deploy?: PrDeploy                            // a merged PR's deploy run; absent when none is followed
 }
 
 // A subtask in one repo: `id` is its key, or key@repo for a key whose Where names several repos
@@ -70,7 +59,8 @@ export type JiraTicket = {
 // A linked ticket's PR. state: open, closed, merged, or a merged one's deploy: deploying, deployed, deploy failed;
 // run: that deploy run's page
 export type LinkedPr = { number: number; url: string; repo: string; title: string; base: string; state: string; run: string }
-export type Jira = { ok: boolean; why?: string; new: number; events: JiraEvent[]; tickets: JiraTicket[]; story?: string }
+// comments: the card's comments of someone else, told once (news.rs), only on the card of a story that was found
+export type Jira = { ok: boolean; why?: string; new: number; events: JiraEvent[]; tickets: JiraTicket[]; story?: string; comments?: NewsItem[] }
 
 export type SlackLink = { url: string; file: string; what: string }
 // A check WORK.md declares: what it gates ("AC 5"), the HTTP code it waits on, the URLs that must all answer it
@@ -89,6 +79,9 @@ export type BoardData = {
   next: string; waits: string
   attention: PrRef[]; approved: PrRef[]
   sessions: Session[]; me: { name: string; sessionId: string } | null
+  // What the program decides to tell (news.rs): the CI news and the PRs' comments (null: nothing read, or PR Watch's own
+  // session), the PRs open now (URLs), and the merged ones
+  news: { ci: NewsItem[] | null; comments: NewsItem[] | null; open: string[]; merged: NewsItem[] }
   closed_terminals?: number                    // sessions of closed terminals left off the Sessions card
   stories: StoryRow[]; no_story?: string[]
   jira: Jira | null

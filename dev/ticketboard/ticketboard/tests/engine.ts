@@ -73,6 +73,23 @@ export function answerFrom(on: On, world: World, runs: string[][]) {
     return { ok: true, seen, own, sync: world.syncFails ? 'failed' : 'saved', changed: true }
   }
 
+  // The Jira news: the program's `moves`. Its `known` is only a world's name here (the opaque thing the hooks pass back); a
+  // card read in the world it was learned in tells nothing, and a card that was not read forgets nothing (`known` comes
+  // back as it went in). What moved since the default world is what the program recorded for the card's story in this
+  // world (tests/fixture/boards.js, "moves"), as it would have told it. The hooks swallow a failed call, so a world that
+  // has the story's card recorded (a test of the news) but no `moves` to give says why as the line it gives, where the
+  // test's own expectation shows it; a world with no card of the story is no test of the news, and tells nothing
+  function moves(ask: { known: string | null; card: Jira | null }) {
+    if (!ask.card?.ok) return { known: ask.known, said: [] }
+    const known = world.scenario
+    const keyed = BOARDS[`${known}, ${ask.card.story}`]
+    if (!ask.known || ask.known === known || !keyed) return { known, said: [] }
+    const why = ask.known !== DEFAULT_SCENARIO
+      ? `moves are recorded from the default world only, not from "${ask.known}"`
+      : !keyed.moves && `no recorded answer for "moves" of ${ask.card.story} in "${known}": add the world to tests/fixture/scenarios.json`
+    return { known, said: why ? ['test engine: ' + why] : keyed.moves }
+  }
+
   // `ticketboard <word> <folder> [<ask>]`: one JSON line, exit 0; a failure says its line on stderr, exit 1
   async function program(argv: readonly string[]): Promise<Ran> {
     const [, word = '', , text] = argv
@@ -89,7 +106,8 @@ export function answerFrom(on: On, world: World, runs: string[][]) {
         if (world.hold?.jira) await world.hold.jira
         return ran(JSON.stringify(word === 'jira' ? card(ask) : probe(ask)) + '\n')
       }
-      return { code: 2, stdout: '', stderr: 'ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask>' }
+      if (word === 'moves') return ran(JSON.stringify(moves(ask)) + '\n')
+      return { code: 2, stdout: '', stderr: 'ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask> | moves <folder> <ask>' }
     } catch (err) {
       return { code: 1, stdout: '', stderr: message(err) }
     }

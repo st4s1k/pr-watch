@@ -9,6 +9,7 @@ use crate::facts::{text, Facts};
 use crate::fake::{fixture, fixture_json, fixture_module, Fake, CWD, TICKETS};
 use crate::jira;
 use crate::locate::Probe;
+use crate::moves::{moves, Known};
 
 const AWAY: &str = "/work/acme-architecture";
 
@@ -117,7 +118,21 @@ fn the_board_equals_the_fixtures_board_js() {
     );
 }
 
-/// The program's `probe`, `board` and `jira` answers in each world of scenarios.json, by name.
+/// The first world of scenarios.json: the plugin's tests start in it (`DEFAULT_SCENARIO` of tests/engine.ts).
+const FIRST_WORLD: &str = "jira is read apart";
+
+/// What `moves` says of `card`, when the first world's card of the same story was read before it: the lines to tell.
+/// Null when the first world has no card for `key`. The plugin's engine answers `moves` with it.
+fn moves_said(found: &Map<String, Value>, key: &str, card: &Value) -> Value {
+    let Some(first) = found.get(&format!("{FIRST_WORLD}, {key}")) else {
+        return Value::Null;
+    };
+    let (learned, _) = moves(&Known::default(), &first["jira"]);
+    json!(moves(&learned, card).1)
+}
+
+/// The program's `probe`, `board`, `jira` and `moves` answers in each world of scenarios.json, by name; `moves` only
+/// where a story is picked.
 fn answers_in_every_world() -> Value {
     let scenarios = fixture_json("scenarios.json");
     let mut found = Map::new();
@@ -126,11 +141,15 @@ fn answers_in_every_world() -> Value {
         let cwd = scenario["cwd"].as_str().unwrap_or(CWD);
         for (name, ask) in asks(scenario) {
             let card = json!({"key": text(&ask, "key"), "seen": {}});
-            let said = json!({
+            let mut said = json!({
                 "probe": Probe::of(&fake, Path::new(cwd), Path::new(TICKETS)).to_json(),
                 "board": answer(&fake, cwd, &ask),
                 "jira": jira::card(&fake, cwd, Path::new(TICKETS), &card),
             });
+            let key = text(&ask, "key");
+            if !key.is_empty() {
+                said["moves"] = moves_said(&found, &key, &said["jira"]);
+            }
             assert!(found.insert(name.clone(), said).is_none(), "{name} twice");
         }
     }

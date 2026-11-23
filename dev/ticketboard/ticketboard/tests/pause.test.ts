@@ -14,8 +14,8 @@ const S = 1000
 const probes = (calls: Calls) => called(calls, 'jira-probe').length
 // At the top wait every tick is the 4-minute backstop's full read, not a probe: both are Jira asked
 const jiraAsked = (calls: Calls) => probes(calls) + called(calls, 'jira').length
-// Everything the mod asked of the outside: the program's runs
-const asked = (calls: Calls) => calls.runs.length
+// Everything the mod asked of the outside: the program's runs, but `moves`, which only turns a card it has into news
+const asked = (calls: Calls) => calls.runs.length - called(calls, 'moves').length
 
 // Jira moved: a linked ticket and a subtask are Done. The probe sees their times, and a full read gives the card of that world
 function jiraMoves(world: World, at: string) {

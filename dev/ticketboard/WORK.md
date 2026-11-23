@@ -98,7 +98,9 @@ Eleven parts, one item each (part 8 was too big for one build, so it is cut in f
    `comments.ts` are gone, and `merges` of `notices.ts`. `notices.ts` keeps `unsaid`: the 8-line limit, the first read and
    the 500 keys kept. A PR's `said`, `head`, `checks` and `deploy` left the board's JSON, because no hook reads them. Live
    after `prw-dev run setup ticketboard`.
-9. The Jira news comes from the program. It is `moves` and `prNews` of `notices.ts`.
+9. The Jira news comes from the program. Built. `moves.rs` decides a linked ticket's new status and its PRs' news. The
+   word is `ticketboard moves <folder> <ask>`: `{known, card}` in, `{known, said}` out, and the hook keeps `known` as it
+   is. `moves` and `prNews` are gone from `notices.ts`. Live after `prw-dev run setup ticketboard`.
 10. The pace comes from the program. It is `backoff.ts`.
 11. The names, the peers and the counts come from the program. They are the name rules of `rename.ts` and `peers.ts`,
     and the counts in `rows/`. Each part's plan decides what of its file is a rule.

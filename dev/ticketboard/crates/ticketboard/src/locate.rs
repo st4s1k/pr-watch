@@ -12,6 +12,7 @@ use crate::config::Config;
 use crate::facts::Facts;
 use crate::jira;
 use crate::jirasync;
+use crate::moves;
 use crate::real::Real;
 use crate::tickets::{Tickets, Xml};
 use crate::words::Words;
@@ -363,6 +364,7 @@ pub fn run(config: &Config, call: Call) -> Result<String, Error> {
         Call::Jira { folder, ask } => jira::word(config, &folder, &ask),
         Call::JiraProbe { folder, ask } => jirasync::word(config, &folder, &ask),
         Call::Board { folder, ask } => answer::word(config, &folder, &ask),
+        Call::Moves { ask } => moves::word(&ask),
     }
 }
 

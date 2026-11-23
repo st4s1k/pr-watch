@@ -33,8 +33,14 @@ fn every_form_parses_and_any_other_is_a_wrong_call() {
             ask: ask.clone()
         }
     );
+    assert_eq!(
+        Call::parse(&jira("moves")).expect("the Jira news"),
+        Call::Moves { ask: ask.clone() }
+    );
     for wrong in [
         "",
+        "moves .",
+        "moves a b c",
         "probe",
         "probe a b",
         "jira a",

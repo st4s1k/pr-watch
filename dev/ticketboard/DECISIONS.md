@@ -696,3 +696,23 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   only for a PR seen open before. A board that was not read keeps what was open. The tests that run the engine stay, and
   compare whole messages. Part 8 was too big for one build, so the item is cut in four. Part 9 takes `moves` and `prNews`. Part
   10 takes `backoff.ts`. Part 11 takes the name rules and the counts. Live after `prw-dev run setup ticketboard`.
+
+- **0.48.3 The program decides the Jira news** (part 9 of the item, the maintainer, 2026-11-22: "I wish ticketboard
+  wouldn't rely on prw being installed, I want this to be a separate tool, isolated, independent"). A linked ticket's
+  new status and what its PRs did are decided in `crates/ticketboard/src/moves.rs`, with the words and rules the hooks
+  had. The new word is `ticketboard moves <folder> <ask>`. The folder is not read; it keeps the one call form of the
+  hooks. The ask is `{"known": <the last known or null>, "card": <the Jira card or null>}` and the answer is one JSON
+  line, `{"known", "said"}`. The program keeps no state: `known` goes out with the lines and comes back with the next
+  card. The hook keeps it as it is, without reading it. `moves` and `prNews` are gone from `notices.ts`, and the notices
+  tick asks the program when `jira.last` changes. A call is out at most once, so a second tick never asks with the same
+  `known`. A call that fails keeps `known`, and the next card tells the change. The first read, another story's card and
+  a ticket's first PRs only learn, as before. The pure tests have Rust twins in `src/tests/moves.rs`. The tests that run
+  the engine stay and compare whole messages. The engine answers `moves` from the recording. For each world with a
+  story picked, `boards.js` holds the lines `moves` says of its card when the default world's card was known. The
+  engine's `known` is only the name of a world, so it tells from the default world only. A card that was not read
+  leaves `known` as it was, as in the program. The hooks swallow a failed call. A world that has the story's card
+  recorded but no lines to give says why in a line starting `test engine`. The test's expectation shows it. Two
+  hook tests cover a failed Jira read and a failed `moves` call. The next card still tells the move. `pause.test.ts` counts the
+  program's runs but `moves`, which asks nothing of the outside. Live after `prw-dev run setup ticketboard`: an older
+  program has no `moves`, so nothing is told until then. Part 10 takes `backoff.ts`. Part 11 takes the name rules and the
+  counts.

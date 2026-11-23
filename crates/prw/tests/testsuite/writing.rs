@@ -12,6 +12,8 @@ mod writing_tells {
 
     /// A line that has the tell: (the rule's id, the file's text). The tell is on line 3.
     const TELLS: &[(u32, &str)] = &[
+        (26, "# Title\n\nThis is the nexus of the change.\n"),
+        (26, "# Title\n\nNexus of the change is here.\n"),
         (13, "# Title\n\nThe build is slow \u{2014} very slow.\n"),
         (13, "# Title\n\nPages 3\u{2013}5 are slow.\n"),
         (
@@ -66,6 +68,7 @@ mod writing_tells {
 
     /// Text with no tell: the rules' examples in quotes and code, a proper name, a label that adds news.
     const PLAIN: &[&str] = &[
+    "# Title\n\nWe push the jar to Sonatype Nexus.\n",
     "# Title\n\nAvoid \"utilize\" and \"leverage\" and \"in the event that\" here.\n",
     "# Title\n\nThe word `utilize` is a tell.\n",
     "# Title\n\n```\nWe utilize the cache \u{2014} very much. -> done\n```\n",

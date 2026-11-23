@@ -226,12 +226,30 @@ fn shown(chars: &[char], from: usize, to: usize) -> String {
         .replace('\n', " ")
 }
 
+/// Whether the word at `at` is capitalised in the middle of a sentence: a name, not a rule 26 word.
+fn is_mid_sentence_name(chars: &[char], at: usize) -> bool {
+    chars[at].is_uppercase()
+        && chars[..at]
+            .iter()
+            .rev()
+            .find(|c| !c.is_whitespace())
+            .is_some_and(|c| !".!?:#>*-".contains(*c))
+        && !chars[..at]
+            .iter()
+            .rev()
+            .take_while(|c| c.is_whitespace())
+            .any(|c| *c == '\n')
+}
+
 /// Rules 7, 8, 20, 22, 23, 26, 31: the phrase tables.
 fn phrases(line: usize, chars: &[char], low: &[char], out: &mut Vec<Tell>) {
     for (id, label, list) in PHRASES {
         for phrase in *list {
             let length = phrase.chars().count();
             for at in find_all(low, phrase) {
+                if *id == 26 && is_mid_sentence_name(chars, at) {
+                    continue;
+                }
                 let what = format!("{label} \"{}\"", shown(chars, at, at + length));
                 out.push(Tell {
                     line: line_at(line, chars, at),

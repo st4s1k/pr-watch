@@ -305,6 +305,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[SOLID, in this app's terms; the maintainer leaves keeping it to the builder.](decisions/solid-in-this-apps-terms-the-maintainer-leaves.md)** — 2026-10-03
 - **[The boy-scout rule: each change leaves the code it touches a bit cleaner](decisions/the-boy-scout-rule-each-change-leaves-the-code-it.md)** — 2026-10-19
 - **[Guard tests hold the code to it, as ratchets that only go down](decisions/guard-tests-hold-the-code-to-it-as-ratchets-that.md)** — 2026-10-03
+- **[The code carries no comments](decisions/the-code-carries-no-comments.md)** — 2026-11-24
 - **[PR Watch has a plugin architecture: a small core, its hook points, features as plugins; tests by feature](decisions/pr-watch-has-a-plugin-architecture-a-small-core.md)** — 2026-10-06
 - **[A feature's api is typed, and its own tests check the types.](decisions/a-features-api-is-typed-and-its-own-tests-check.md)** — 2026-10-06
 - **[Speed and weight are budgets, measured by tests.](decisions/speed-and-weight-are-budgets-measured-by-tests.md)** — 2026-10-22

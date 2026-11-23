@@ -162,6 +162,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   reads that ask past it (`fresh`). A closed pane's read is not one, so "after 45 quiet minutes" says the board is still
   read with a 15 minute cache. The Jira probe never reading Jira's cache is another case, and only `src/tests/real.rs`
   holds it.
+- Gone 2026-11-23 (0.48.1): the reader is the program.
 - **0.21.0 a pick is seen at once, and reads are faster** (the maintainer: "stories open very slow, when I switched from
   BIL-018 to BIL-013 I've waited quite a bit without any indication of something happening, as if clicking on the story
   ignored me"): a pick switches the pane at once to "Opening ABC-3334  BIL-013: …" with a spinner and "reading WORK.md,
@@ -665,3 +666,17 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   against a program that fails. The engine can now fail a word (`world.fails`, its first line on stderr) or have no
   program (`world.gone`). Three tests in `program.test.ts` say what the pane shows. A failed board shows its why. A
   failed Jira card shows its why. A missing program gives one log line and no board.
+
+- **0.48.1 The TypeScript reader is gone** (part 7 of the item, the maintainer, 2026-11-22: "I wish ticketboard wouldn't
+  rely on prw being installed, I want this to be a separate tool, isolated, independent"). The board has one reader, the
+  program. `hooks/reader/` (17 files), `tools/compare.mjs`, `tools/fixture.mjs`, `tests/fakefacts.ts`,
+  `tests/readkit.ts` and `tests/fixture/data.js` are deleted, with the five test files that called them
+  (`reader-around`, `reader-snapshot`, `reader-story`, `reader-work`, `single`). The pane looks and works the same. Each
+  deleted test has a twin in `crates/ticketboard`, checked by name first. Three had none and were ported, each red before
+  green. They are the check head (`src/tests/ci.rs`), the open PR's checks and the merged PR's deploy run
+  (`src/tests/subtask.rs`). The check found two more. The away board had no twin (`answer.rs`). The "key with
+  no story" twin asserted less than the TypeScript test. Both now assert the same values. The deploy test needed to
+  know what the fake was asked, so `Fake` keeps `push_asked`. The tests that stay lost only their reader cases:
+  `sessions`, `checks`, `pure`, `comments`, `checknews` and `away`. The away layout test takes its board from the
+  recording (`BOARDS['away, ABC-100']`). `check.sh` no longer runs `tools/fixture.mjs`. Live after `prw-dev run setup
+  ticketboard`.

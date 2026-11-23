@@ -178,7 +178,10 @@ fn a_key_with_no_story_gives_the_repos_stories_to_pick_from() {
         &json!({"key": "ABC-999", "seen": {}, "now": "12:52"}),
     );
     assert_eq!(got["ok"], false);
-    assert!(got["why"].as_str().expect("a line").contains("ABC-999"));
+    assert_eq!(
+        got["why"],
+        "ABC-999 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill."
+    );
     assert_eq!(got["service"], "acme-invoices");
     assert_eq!(got["repo"], "invoices");
     let keys: Vec<&Value> = got["stories"]
@@ -188,10 +191,37 @@ fn a_key_with_no_story_gives_the_repos_stories_to_pick_from() {
         .map(|s| &s["key"])
         .collect();
     assert_eq!(keys, ["ABC-100", "ABC-110", "ABC-140", "ABC-130"]);
-    assert_eq!(got["stories"][0]["shown"], false); // nothing is shown: no story is picked
+    for story in got["stories"].as_array().expect("stories") {
+        assert_eq!(story["shown"], false); // nothing is shown: no story is picked
+    }
     assert_eq!(got["no_story"], json!(["feature/ABC-99", "feature/ABC-98"]));
     assert_eq!(got["me"], json!({"name": "ABC-100", "sessionId": "s-own"}));
     assert_eq!(got.as_object().map(|o| o.len()), Some(7));
+    // checked out on main: none of the stories is this branch's either
+    let on_main = Fake::new().with(
+        json!({"head": "main", "local": ["main", "feature/ABC-111", "feature/ABC-98"]}),
+        Value::Null,
+    );
+    let got = answer(
+        &on_main,
+        CWD,
+        &json!({"key": "ABC-120", "seen": {}, "now": "12:52"}),
+    );
+    let keys: Vec<&Value> = got["stories"]
+        .as_array()
+        .expect("stories")
+        .iter()
+        .map(|s| &s["key"])
+        .collect();
+    assert_eq!(keys, ["ABC-110", "ABC-140", "ABC-100", "ABC-130"]);
+    for story in got["stories"].as_array().expect("stories") {
+        assert_eq!(
+            (&story["shown"], &story["this"]),
+            (&json!(false), &json!(false))
+        );
+    }
+    assert_eq!(got["no_story"], json!(["feature/ABC-98"]));
+    assert_eq!(got["me"], json!({"name": "ABC-100", "sessionId": "s-own"}));
 }
 
 #[test]
@@ -216,6 +246,25 @@ fn away_gives_only_who_this_session_is() {
     assert_eq!(got.as_object().map(|o| o.len()), Some(3));
 }
 
+#[test]
+fn a_key_read_outside_a_service_repo_gives_the_board_its_own_repo_gives_marked_away_with_the_sessions_repo(
+) {
+    let fake = Fake::new();
+    let ask = |key: &str| json!({"key": key, "seen": {}, "now": "12:52"});
+    let home = answer(&fake, CWD, &ask("ABC-100"));
+    let mut away = answer(&fake, AWAY, &ask("ABC-100"));
+    assert_eq!(away["ok"], true);
+    assert_eq!(
+        (&away["away"], &away["repo"]),
+        (&json!(true), &json!("architecture"))
+    ); // for the session's name
+    away["repo"] = home["repo"].clone();
+    away.as_object_mut().expect("a board").remove("away");
+    let mut home = home;
+    home.as_object_mut().expect("a board").remove("away");
+    assert_eq!(away, home);
+    assert_eq!(answer(&fake, AWAY, &ask("ABC-102"))["ok"], true); // a subtask's key: its story
+}
 #[test]
 fn now_is_the_clock_when_the_ask_has_none() {
     let fake = Fake::new();

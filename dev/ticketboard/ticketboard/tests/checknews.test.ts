@@ -1,12 +1,10 @@
 // What the board tells the session when a required check of the story's PRs turns red or green, and when a merged PR's
-// deploy run ends (checknews.ts, reader/ci.ts's prInfo, reader/subtask.ts): once per check per head, required by
-// GitHub's own flag, `Stale main` (a status) and `stale-main` (a job) apart. Made-up names only.
+// deploy run ends (checknews.ts; the program reads them, crates/ticketboard ci.rs and subtask.rs): once per check per
+// head, required by GitHub's own flag, `Stale main` (a status) and `stale-main` (a job) apart. Made-up names only.
 import { expect, test } from 'claude-code/testing'
 import { checkNews } from '../hooks/checknews.ts'
 import type { BoardData, PrCheck } from '../hooks/model.ts'
-import { prInfo } from '../hooks/reader/ci.ts'
 import { BOARD, opened, settle, stubs, turns } from './kit.ts'
-import { board, FAKE, sub } from './readkit.ts'
 
 const HEAD = '1edced6' + 'a'.repeat(33)
 const HEAD2 = '9bc0d3e' + 'b'.repeat(33)
@@ -22,31 +20,6 @@ const withPr = (data: BoardData, number: number, change: object): BoardData =>
 const checks = (list: PrCheck[], head = HEAD, more: object = {}) => withPr(BOARD, 152, { head, checks: list, ...more })
 const one = (line: string) => 'CI news:\n- ' + line
 const names = (text: string) => text.split('\n').slice(1)
-
-// GitHub's answer
-const user = (login: string) => ({ login, __typename: 'User' })
-const run = (name: string, conclusion: string, required = true, status = 'COMPLETED') =>
-  ({ __typename: 'CheckRun', name, status, conclusion, detailsUrl: 'https://github.example/job/' + name, isRequired: required })
-const status = (context: string, state: string, description: string, required = true) =>
-  ({ __typename: 'StatusContext', context, state, description, targetUrl: 'https://github.example/status/' + context, isRequired: required })
-const raw = (nodes: object[], oid = HEAD) =>
-  ({ data: { repository: { pullRequest: { author: user('dev-one'), commits: { nodes: [{ commit: { oid, statusCheckRollup: { contexts: { nodes } } } }] } } } } })
-
-test('prInfo: the head is the checks\' own commit; each check keeps its link and a status its words; skipped has its own bucket', () => {
-  const got = prInfo(raw([run('test', 'FAILURE'), run('build', 'SKIPPED'), run('lint', 'CANCELLED', false), run('scan', 'SUCCESS', false, 'IN_PROGRESS'),
-    status('Stale main', 'FAILURE', MOVED), status('ok', 'SUCCESS', ''), status('wait', 'EXPECTED', '')]))
-  expect(got.head).toBe(HEAD)
-  expect(got.checks).toEqual([
-    { name: 'test', bucket: 'fail', required: true, url: 'https://github.example/job/test' },
-    { name: 'build', bucket: 'skipping', required: true, url: 'https://github.example/job/build' },
-    { name: 'lint', bucket: 'cancel', required: false, url: 'https://github.example/job/lint' },
-    { name: 'scan', bucket: 'pending', required: false, url: 'https://github.example/job/scan' },
-    { name: 'Stale main', bucket: 'fail', required: true, url: 'https://github.example/status/Stale main', note: MOVED },
-    { name: 'ok', bucket: 'pass', required: true, url: 'https://github.example/status/ok', note: '' },
-    { name: 'wait', bucket: 'pending', required: true, url: 'https://github.example/status/wait', note: '' },
-  ])
-  expect(prInfo({}).head).toBe('')
-})
 
 test('a required check red on a head gives one message with its job link; the same read again gives none', () => {
   const first = checkNews(checks([check()]), [])
@@ -132,32 +105,6 @@ test('with no store a deploy that failed is told and one that ended green is lea
   const both = withPr(withPr(BOARD, 152, { head: HEAD, checks: [check()] }), 353, { state: 'MERGED', base: 'main', deploy: { state: 'deployed', run: RUN } })
   expect(names(checkNews(both, []).text)).toHaveLength(2)
   expect(checkNews(both, []).text.split('\n')[0]).toBe('CI news, 2 lines:')
-})
-
-// The reader: what a PR carries from GitHub's answer, and the merged PR's deploy
-test('reader: an open PR carries its head and checks; a PR with none carries neither', async () => {
-  const b = await board({ facts: FAKE.with({ reviews: { '152': { head: HEAD } }, checks: { ...FAKE.f.checks, '152': [...FAKE.f.checks!['152']!, { name: 'test', bucket: 'fail', required: true, url: JOB }] } }) })
-  const pr = sub(b, 'ABC-102').prs[0]!
-  expect([pr.head, pr.checks!.at(-1)]).toEqual([HEAD, { name: 'test', bucket: 'fail', required: true, url: JOB, note: '' }])
-  const bare = sub(await board(), 'ABC-103').prs
-  expect(bare.every((p) => !('head' in p) && !('checks' in p) && !('deploy' in p))).toBe(true)
-})
-
-test('reader: a PR of the story merged in the last 3 days carries its deploy run, asked once for a repo and base; an older one is not asked', async () => {
-  const day = (n: number) => new Date(1000000 - n * 24 * 3600 * 1000).toISOString()
-  const prs = { ...FAKE.f.prs!, 'feature/ABC-101': { ...FAKE.f.prs!['feature/ABC-101']!, state: 'MERGED', mergedAt: day(1) },
-    'feature/ABC-102': { ...FAKE.f.prs!['feature/ABC-102']!, state: 'MERGED', mergedAt: day(4) } }
-  const ok = { status: 'completed', conclusion: 'success', workflowName: 'CI / Deploy', createdAt: new Date(1000000 - 3600000).toISOString(), url: RUN }
-  const asked: string[] = []
-  const facts = FAKE.with({ prs, push_runs: { 'github.example/acme/acme-platform': [ok as never] } })
-  const real = facts.pushRuns.bind(facts)
-  facts.pushRuns = async (repo, branch) => (asked.push(repo + ' ' + branch), real(repo, branch))
-  const b = await board({ facts })
-  expect(sub(b, 'ABC-101').prs[0]!.deploy).toEqual({ state: 'deployed', run: RUN })
-  expect(sub(b, 'ABC-102').prs[0]!.deploy).toBeUndefined()
-  expect(asked).toEqual(['github.example/acme/acme-platform main'])
-  const none = await board({ facts: FAKE.with({ prs, key_prs: null }) })                          // GitHub gives no answer: no deploy, not "merged" by mistake
-  expect(sub(none, 'ABC-101').prs[0]!.deploy).toBeUndefined()
 })
 
 // The whole path: GitHub's answer in a read, the timer, the session's prompt

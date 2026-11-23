@@ -1477,6 +1477,329 @@
     ],
     "tickets": [
       {
+        "advanced": false,
+        "group": "",
+        "help": "The status a ticket moves to at each step, and whether PR Watch moves it or asks you. With Fully automatic on, every move is made by itself.",
+        "name": "Jira moves",
+        "parts": [
+          {
+            "choices": [
+              [
+                "—",
+                "— (no move)"
+              ],
+              [
+                "Open",
+                "Open"
+              ],
+              [
+                "In Progress",
+                "In Progress"
+              ],
+              [
+                "Pending",
+                "Pending"
+              ],
+              [
+                "Code Review",
+                "Code Review"
+              ],
+              [
+                "Done",
+                "Done"
+              ]
+            ],
+            "default": "In Progress",
+            "key": "tickets.jira_moves.start.status",
+            "kind": "pick",
+            "label": "Start · status",
+            "live": true,
+            "value": "In Progress"
+          },
+          {
+            "choices": [
+              [
+                "auto",
+                "By itself"
+              ],
+              [
+                "ask",
+                "Ask me"
+              ]
+            ],
+            "default": "auto",
+            "key": "tickets.jira_moves.start.how",
+            "kind": "pick",
+            "label": "Start · how",
+            "live": true,
+            "value": "auto"
+          },
+          {
+            "choices": [
+              [
+                "—",
+                "— (no move)"
+              ],
+              [
+                "Open",
+                "Open"
+              ],
+              [
+                "In Progress",
+                "In Progress"
+              ],
+              [
+                "Pending",
+                "Pending"
+              ],
+              [
+                "Code Review",
+                "Code Review"
+              ],
+              [
+                "Done",
+                "Done"
+              ]
+            ],
+            "default": "Pending",
+            "key": "tickets.jira_moves.pr.status",
+            "kind": "pick",
+            "label": "PR opened · status",
+            "live": true,
+            "value": "Code Review"
+          },
+          {
+            "choices": [
+              [
+                "auto",
+                "By itself"
+              ],
+              [
+                "ask",
+                "Ask me"
+              ]
+            ],
+            "default": "auto",
+            "key": "tickets.jira_moves.pr.how",
+            "kind": "pick",
+            "label": "PR opened · how",
+            "live": true,
+            "value": "auto"
+          },
+          {
+            "choices": [
+              [
+                "—",
+                "— (no move)"
+              ],
+              [
+                "Open",
+                "Open"
+              ],
+              [
+                "In Progress",
+                "In Progress"
+              ],
+              [
+                "Pending",
+                "Pending"
+              ],
+              [
+                "Code Review",
+                "Code Review"
+              ],
+              [
+                "Done",
+                "Done"
+              ],
+              [
+                "Closed",
+                "Closed · gone"
+              ]
+            ],
+            "default": "Closed",
+            "key": "tickets.jira_moves.merge.status",
+            "kind": "pick",
+            "label": "Merged · status",
+            "live": true,
+            "value": "Closed"
+          },
+          {
+            "choices": [
+              [
+                "auto",
+                "By itself"
+              ],
+              [
+                "ask",
+                "Ask me"
+              ]
+            ],
+            "default": "auto",
+            "key": "tickets.jira_moves.merge.how",
+            "kind": "pick",
+            "label": "Merged · how",
+            "live": true,
+            "value": "auto"
+          },
+          {
+            "choices": [
+              [
+                "—",
+                "— (no move)"
+              ],
+              [
+                "Open",
+                "Open"
+              ],
+              [
+                "In Progress",
+                "In Progress"
+              ],
+              [
+                "Pending",
+                "Pending"
+              ],
+              [
+                "Code Review",
+                "Code Review"
+              ],
+              [
+                "Done",
+                "Done"
+              ],
+              [
+                "Ready to Test",
+                "Ready to Test · gone"
+              ]
+            ],
+            "default": "Ready to Test",
+            "key": "tickets.jira_moves.story.status",
+            "kind": "pick",
+            "label": "Story done · status",
+            "live": true,
+            "value": "Ready to Test"
+          },
+          {
+            "choices": [
+              [
+                "auto",
+                "By itself"
+              ],
+              [
+                "ask",
+                "Ask me"
+              ]
+            ],
+            "default": "ask",
+            "key": "tickets.jira_moves.story.how",
+            "kind": "pick",
+            "label": "Story done · how",
+            "live": true,
+            "value": "ask"
+          },
+          {
+            "choices": [
+              [
+                "—",
+                "— (no move)"
+              ],
+              [
+                "Open",
+                "Open"
+              ],
+              [
+                "In Progress",
+                "In Progress"
+              ],
+              [
+                "Pending",
+                "Pending"
+              ],
+              [
+                "Code Review",
+                "Code Review"
+              ],
+              [
+                "Done",
+                "Done"
+              ]
+            ],
+            "default": "Pending",
+            "key": "tickets.jira_moves.hand.status",
+            "kind": "pick",
+            "label": "A part by hand is left · status",
+            "live": true,
+            "value": "Pending"
+          },
+          {
+            "choices": [
+              [
+                "auto",
+                "By itself"
+              ],
+              [
+                "ask",
+                "Ask me"
+              ]
+            ],
+            "default": "auto",
+            "key": "tickets.jira_moves.hand.how",
+            "kind": "pick",
+            "label": "A part by hand is left · how",
+            "live": true,
+            "value": "auto"
+          },
+          {
+            "choices": [],
+            "default": "",
+            "key": "tools.statuses",
+            "kind": "tool",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "On My tickets, each active sprint's status groups start open up to this status, in the board's order. The rest start folded.",
+        "name": "Open groups up to",
+        "parts": [
+          {
+            "choices": [
+              [
+                "Open",
+                "Open"
+              ],
+              [
+                "In Progress",
+                "In Progress"
+              ],
+              [
+                "Pending",
+                "Pending"
+              ],
+              [
+                "Code Review",
+                "Code Review"
+              ],
+              [
+                "Done",
+                "Done"
+              ]
+            ],
+            "default": "Pending",
+            "key": "tickets.open_up_to",
+            "kind": "pick",
+            "label": "",
+            "live": true,
+            "value": "Pending"
+          }
+        ]
+      },
+      {
         "advanced": true,
         "group": "",
         "help": "A ticket of yours in a testing status stays on My tickets, whoever tests it. A status with \"test\" or \"QA\" in its name counts by itself. Name your team's others here, split by commas.",
@@ -1506,7 +1829,7 @@
             "kind": "number",
             "label": "",
             "live": true,
-            "value": "2"
+            "value": ""
           }
         ]
       },
@@ -1522,6 +1845,23 @@
             "key": "tickets.remind_hours",
             "kind": "number",
             "label": "(h)",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "Pick a skill of yours, such as ticket-workflow. A row's menu on My tickets then offers Start in my session, which opens your own session with it on that ticket, and PR Watch keeps off the ticket. A pick is kept at once, with no Save.",
+        "name": "Start in my session",
+        "parts": [
+          {
+            "choices": [],
+            "default": "",
+            "key": "tools.mine",
+            "kind": "tool",
+            "label": "",
             "live": true,
             "value": ""
           }
@@ -1636,6 +1976,225 @@
             "label": "",
             "live": true,
             "value": "21600"
+          }
+        ]
+      }
+    ],
+    "repos": [
+      {
+        "advanced": false,
+        "group": "",
+        "help": "The repos whose PRs you watch: Auto review for each, and under its details a short name, a host, a local folder and the Auto-rebase check. Search yours to add one.",
+        "name": "Repos",
+        "parts": [
+          {
+            "choices": [],
+            "default": "[]",
+            "key": "repos",
+            "kind": "repos",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "A team's repos with their switches, and its hours, check interval, Jira team, groups and rules when it has them. Use saves at once and never removes a repo. Undo last save puts it back.",
+        "name": "Team presets",
+        "parts": [
+          {
+            "choices": [],
+            "default": "",
+            "key": "tools.presets",
+            "kind": "tool",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "Each rule answers one question: how are these PRs reviewed? Higher wins, everywhere. The settings in Automation and Reviews are the defaults, the lowest line of their kind.",
+        "name": "Rules",
+        "parts": [
+          {
+            "choices": [],
+            "default": "[]",
+            "key": "rules",
+            "kind": "rules",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "The result of the rules above, for every repo and author. Hover or focus a cell to see the rule that decided it. It follows your edits before you save.",
+        "name": "Effective settings",
+        "parts": [
+          {
+            "choices": [],
+            "default": "",
+            "key": "tools.effective",
+            "kind": "tool",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "A name for a list of GitHub logins. A rule takes it as its author, and Ask for reviewers asks its logins. Edit opens the list, where you type a login and press Enter.",
+        "name": "Groups",
+        "parts": [
+          {
+            "choices": [],
+            "default": "{}",
+            "key": "groups",
+            "kind": "groups",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "Local folders the review skills read for decisions and contracts, one per line. A git folder is read at its latest main and never changed. A folder with no git is read as it is on disk.",
+        "name": "Reference repos",
+        "parts": [
+          {
+            "choices": [],
+            "default": "[]",
+            "key": "reference_repos",
+            "kind": "lines",
+            "label": "",
+            "live": true,
+            "value": "~/work/decisions"
+          },
+          {
+            "choices": [],
+            "default": "",
+            "key": "tools.refs",
+            "kind": "tool",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      }
+    ],
+    "claude": [
+      {
+        "advanced": false,
+        "group": "",
+        "help": "The skills Claude reviews, fixes and rebases with. Your copy: your edits stay and an update merges them. PR Watch's own sessions load them too, so keep this on while it reviews, fixes or builds for you.",
+        "name": "Review skills",
+        "parts": [
+          {
+            "choices": [],
+            "default": "",
+            "key": "tools.review_skills",
+            "kind": "tool",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "A Claude session you open in a watched repo's folder starts with that repo's PRs that wait for you. On adds one hook to ~/.claude/settings.json after a backup, and off removes it.",
+        "name": "Show waiting PRs when you start Claude",
+        "parts": [
+          {
+            "choices": [],
+            "default": "",
+            "key": "tools.waiting_prs",
+            "kind": "tool",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
+        "help": "Claude takes a Jira ticket from plan to merge in your own session. Installs PR Watch's prw-ticket-workflow. Your own ticket-workflow skill holds the team rules (TEAM.md); PR Watch writes a small one when you have none, then never changes it.",
+        "name": "Ticket-workflow skill",
+        "parts": [
+          {
+            "choices": [],
+            "default": "",
+            "key": "tools.ticket_workflow",
+            "kind": "tool",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "Your own files, skills and texts for the session PR Watch starts on a ticket of yours, on top of its own skill. A repo's own win over Every repo's. Each change counts at once, with no Save.",
+        "name": "Your instructions",
+        "parts": [
+          {
+            "choices": [],
+            "default": "",
+            "key": "tools.instructions",
+            "kind": "tool",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": true,
+        "group": "",
+        "help": "Lets Claude Code run PR Watch's prw without asking you, so a coding agent in auto mode can change PR Watch's switches. Add them for me puts the rule in permissions.allow of ~/.claude/settings.json after a backup.",
+        "name": "Permission rules",
+        "parts": [
+          {
+            "choices": [],
+            "default": "",
+            "key": "tools.permission_rules",
+            "kind": "tool",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      }
+    ],
+    "phone": [
+      {
+        "advanced": false,
+        "group": "",
+        "help": "See your PRs and press their buttons from your phone, on the same Wi-Fi as this Mac. It turns on and off at once, with no Save. Nothing is opened to the internet. It is plain http, so use it at home, not on public Wi-Fi.",
+        "name": "Open on your phone",
+        "parts": [
+          {
+            "choices": [],
+            "default": "",
+            "key": "tools.phone",
+            "kind": "tool",
+            "label": "",
+            "live": true,
+            "value": ""
           }
         ]
       }

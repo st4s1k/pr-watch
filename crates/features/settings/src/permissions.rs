@@ -27,6 +27,23 @@ impl Permissions {
         }
     }
 
+    /// What Add them for me tells of what `add` answered: where it went, or that it was there, or why it did not.
+    pub fn said(done: &Value) -> String {
+        let path = done["path"].as_str().unwrap_or("~/.claude/settings.json");
+        let status = done["status"].as_str();
+        if status == Some("present") {
+            return "The rules are already there.".to_string();
+        }
+        if status != Some("added") {
+            return done["message"].as_str().unwrap_or("Not added.").to_string();
+        }
+        if let Some(backup) = done["backup"].as_str() {
+            format!("Added to {path}. The file before: {backup}.")
+        } else {
+            format!("Added to {path}.")
+        }
+    }
+
     /// POST /api/setup/rules: the rules in permissions.allow, keeping everything else in the file; a rule already there is
     /// not added twice. A file that is not JSON, or not shaped as Claude Code's settings, is left as it is.
     pub fn add(state_dir: &StateDir) -> Value {
@@ -80,3 +97,7 @@ impl Permissions {
         json!({"ok": true, "status": "added", "added": added, "present": present, "path": Self::short(&path), "backup": backup.map(|b| Self::short(&b))})
     }
 }
+
+#[cfg(test)]
+#[path = "tests/permissions.rs"]
+mod tests;

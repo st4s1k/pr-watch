@@ -3,17 +3,19 @@
 //! `POST /api/settings/set` (one setting checked and saved), `POST /api/settings/github/sign-in` (the device sign-in)
 //! and `POST /api/settings/github/access` (Check GitHub access). What each does is in prw-settings and prw-firstrun.
 //! The guard keeps every address on the computer itself.
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_core::config::Settings;
+use prw_core::jira::Jira;
 use prw_firstrun::login::DeviceLogin;
 use prw_settings::accounts::Accounts;
 use prw_settings::apply::Apply;
 use prw_settings::jiralogin::JiraLogin;
 use prw_settings::sectionview::SectionView;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 
 use crate::app::App;
 
@@ -48,9 +50,23 @@ impl AccountRoutes {
             .await
     }
 
-    async fn fields(app: State<App>) -> Response {
+    /// Every section's settings, or those a search (`?find=words`) keeps. A Jira status lists the names of the last read (no
+    /// call to Jira), once Jira is signed in.
+    async fn fields(app: State<App>, Query(ask): Query<HashMap<String, String>>) -> Response {
+        let find = ask.get("find").cloned().unwrap_or_default();
         app.0
-            .work(|shared| (200, SectionView::of(&shared.state_dir).answer()))
+            .work(move |shared| {
+                let jira = Jira::signed_in(&shared.state_dir);
+                let names = if jira {
+                    shared.with_db(|conn| prw_tickets::Statuses::kept_names(conn))
+                } else {
+                    Vec::new()
+                };
+                (
+                    200,
+                    SectionView::of(&shared.state_dir).answer_found(jira, &names, &find),
+                )
+            })
             .await
     }
 

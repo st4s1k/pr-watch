@@ -1,0 +1,19 @@
+{
+  "switches": [
+    {"which": "review_skills", "on": true, "status": "Installed as your copy: your edits stay.", "how": ["prw-pr-review", "prw-pr-fix"]},
+    {"which": "waiting_prs", "on": false, "status": "Off.", "how": []},
+    {"which": "ticket_workflow", "on": true, "status": "Installed. Your own ticket-workflow skill holds the team rules (TEAM.md).", "how": ["prw-ticket-workflow"]}
+  ],
+  "rules": ["\"Bash(/Applications/PR Watch.app/Contents/MacOS/prw:*)\""],
+  "instructions": {
+    "items": [
+      {"id": 1, "where": "", "kind": "text", "value": "text-1.md", "text": "Be brief and kind.\nNo emojis.", "gone": "", "watched": true,
+       "words": {"place": "Every repo", "kind": "Text", "shown": "Be brief and kind.", "places": [{"v": "", "l": "Every repo"}, {"v": "api", "l": "api"}, {"v": "web", "l": "web"}]}},
+      {"id": 2, "where": "api", "kind": "file", "value": "~/Notes/coding-rules.md", "text": "", "gone": "No file at ~/Notes/coding-rules.md", "watched": true,
+       "words": {"place": "api", "kind": "File", "shown": "~/Notes/coding-rules.md", "places": [{"v": "", "l": "Every repo"}, {"v": "api", "l": "api"}, {"v": "web", "l": "web"}]}}
+    ],
+    "repos": ["api", "web"],
+    "skills": ["ticket-workflow", "review-helper"],
+    "mine": {"skill": "ticket-workflow", "gone": "", "said": "", "choices": [["", "None"], ["ticket-workflow", "ticket-workflow"], ["review-helper", "review-helper"]]}
+  }
+}

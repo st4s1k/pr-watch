@@ -123,6 +123,23 @@ impl<'a> Apply<'a> {
     /// The answer of a save: `{"ok", "errors", "notes", "config", "applied"}`. The notes are what GitHub was asked and did
     /// not answer: they refuse nothing.
     pub fn apply(&self, raw: &Value, check_only: bool, remote: bool, by: Option<&str>) -> Value {
+        self.run(raw, check_only, remote, by, true)
+    }
+
+    /// A save that checks the shape of the form and asks GitHub nothing, for a change that names no repo or login GitHub
+    /// could refuse (a rule, a group, the reference repos, a repo's switch).
+    pub fn keep(&self, raw: &Value, by: &str) -> Value {
+        self.run(raw, false, false, Some(by), false)
+    }
+
+    fn run(
+        &self,
+        raw: &Value,
+        check_only: bool,
+        remote: bool,
+        by: Option<&str>,
+        github: bool,
+    ) -> Value {
         if let Some(why) = self.file().broken().filter(|_| by != Some(UNDO_BY)) {
             return json!({"ok": false, "errors": {"_": format!("{why}: Undo last save, or fix it by hand first")}, "config": raw});
         }
@@ -132,7 +149,18 @@ impl<'a> Apply<'a> {
             Some(saved) => Self::omitted(saved, raw),
             None => raw.clone(),
         };
-        let (found, mut clean) = asked(raw);
+        let (found, mut clean) = if github {
+            asked(raw)
+        } else {
+            let (errors, clean) = validate(raw, false);
+            (
+                crate::github::Asked {
+                    errors,
+                    notes: Map::new(),
+                },
+                clean,
+            )
+        };
         let (mut errors, notes) = (found.errors, found.notes);
         if remote && errors.is_empty() {
             errors = self.phone_errors(&clean);

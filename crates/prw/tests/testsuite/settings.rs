@@ -1335,6 +1335,14 @@ mod settings_claude {
             ("GET", "/api/settings"),
             ("GET", "/api/settings/fields"),
             ("POST", "/api/settings/set"),
+            ("GET", "/api/settings/repos"),
+            ("POST", "/api/settings/repos"),
+            ("GET", "/api/settings/claude"),
+            ("POST", "/api/settings/claude/switch"),
+            ("GET", "/api/settings/claude/how"),
+            ("POST", "/api/settings/claude/reveal"),
+            ("POST", "/api/settings/claude/rules"),
+            ("GET", "/api/settings/undo"),
             ("GET", "/api/welcome"),
         ] {
             let reply = ask(method, path);
@@ -5251,7 +5259,8 @@ fn the_settings_fields_answer_lists_the_plain_settings_and_a_switch_set_shows_in
     let general = &answer["sections"]["general"];
     assert_eq!(general[0]["name"], "Title", "{answer}");
     assert_eq!(general[0]["parts"][0]["value"], "Our PRs");
-    assert!(answer["sections"].get("repos").is_none(), "{answer}");
+    assert!(answer["sections"].get("github").is_none(), "{answer}");
+    assert_eq!(answer["sections"]["repos"][0]["parts"][0]["kind"], "repos");
 
     let reply = server.api(
         "POST",
@@ -5269,5 +5278,97 @@ fn the_settings_fields_answer_lists_the_plain_settings_and_a_switch_set_shows_in
         .cloned()
         .expect("Auto-rebase");
     assert_eq!(rebase["parts"][0]["value"], "true");
+    let found = server
+        .api(
+            "GET",
+            "/api/settings/fields?find=merge%20squash",
+            &json!({}),
+        )
+        .json();
+    assert!(found["sections"].get("general").is_none(), "{found}");
+    assert_eq!(
+        found["sections"]["mine"][0]["name"], "Merge my PRs with",
+        "{found}"
+    );
+    server.stop();
+}
+
+#[test]
+fn the_repos_and_rules_answer_lists_the_section_and_a_press_saves_a_rule_at_once() {
+    let s = Sandbox::new(PRW);
+    s.config(
+        r#"{"me": "me", "repos": [{"repo": "acme/api", "name": "api"}], "groups": {"core": ["ann"]}}"#,
+    );
+    world(&s);
+    let server = Server::start(&s, &[]);
+    let view = server.api("GET", "/api/settings/repos", &json!({})).json();
+    assert_eq!(view["repos"][0]["repo"], "acme/api", "{view}");
+    assert_eq!(view["groups"][0]["name"], "core");
+
+    let reply = server.api(
+        "POST",
+        "/api/settings/repos",
+        &json!({"do": "rule.save", "who": "core", "level": "comments"}),
+    );
+    assert_eq!(reply.code, 200, "{}", reply.body);
+    assert_eq!(
+        saved(&s)["rules"],
+        json!([{"group": "core", "review_level": "comments"}])
+    );
+    let reply = server.api(
+        "POST",
+        "/api/settings/repos",
+        &json!({"do": "rule.save", "who": "nobody-here-1", "n": 0}),
+    );
+    assert_eq!(reply.code, 400, "{}", reply.body);
+    assert!(reply.json()["errors"].is_object(), "{}", reply.body);
+    server.stop();
+}
+
+#[test]
+fn the_claude_code_answer_lists_the_switches_the_rules_and_your_instructions_and_undo_words_the_last_save(
+) {
+    let s = Sandbox::new(PRW);
+    s.config(r#"{"me": "me", "repos": [{"repo": "acme/api", "name": "api"}]}"#);
+    world(&s);
+    let server = Server::start(&s, &[]);
+    let claude = server.api("GET", "/api/settings/claude", &json!({})).json();
+    let which: Vec<&str> = claude["switches"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["which"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        which,
+        ["review_skills", "waiting_prs", "ticket_workflow"],
+        "{claude}"
+    );
+    assert!(
+        claude["rules"][0].as_str().unwrap().contains("Bash("),
+        "{claude}"
+    );
+    assert_eq!(claude["instructions"]["items"], json!([]));
+
+    let reply = server.api(
+        "POST",
+        "/api/settings/claude/switch",
+        &json!({"which": "nope", "on": true}),
+    );
+    assert_eq!(reply.code, 400, "{}", reply.body);
+
+    server.api(
+        "POST",
+        "/api/settings/set",
+        &json!({"key": "title", "value": "One"}),
+    );
+    server.api(
+        "POST",
+        "/api/settings/set",
+        &json!({"key": "title", "value": "Two"}),
+    );
+    let undo = server.api("GET", "/api/settings/undo", &json!({})).json();
+    assert_eq!(undo["rows"][0]["label"], "Title", "{undo}");
+    assert_eq!(undo["rows"][0]["what"], "Two → One", "{undo}");
     server.stop();
 }

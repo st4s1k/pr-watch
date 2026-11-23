@@ -1,7 +1,7 @@
 //! The Rules rows and the Effective settings grid as the templates draw them: each row in the group of its kind with
 //! what the check found on it, and the grid of what every repo and author gets.
-use prw_settings::defaults::Defaults;
-use prw_settings::effective;
+use crate::defaults::Defaults;
+use crate::effective;
 use serde_json::{json, Map, Value};
 
 use crate::rules::{self, Row, GROUPS};
@@ -26,6 +26,20 @@ const WORDS: [(&str, &str, &str, &str); 3] = [
 
 fn choice(value: &str, label: &str, chosen: &str) -> Value {
     json!({"v": value, "l": label, "on": value == chosen})
+}
+
+/// The choices of a rule that is not kept yet: its levels and switches, each on "default".
+pub fn blank() -> Value {
+    let mut levels = vec![choice("", "default", "")];
+    levels.extend(LEVELS.iter().map(|(v, l)| choice(v, l, "")));
+    let switches: Vec<Value> = WORDS
+        .iter()
+        .map(|(key, word, yes, no)| {
+            json!({"key": key, "name": format!("rules.{key}"), "label": word, "choices": [
+                choice("", "default", ""), choice("on", yes, ""), choice("off", no, "")]})
+        })
+        .collect();
+    json!({"levels": levels, "switches": switches})
 }
 
 /// The label of "default" for a setting a row leaves to the rules below: the value they give, else just "default".
@@ -117,7 +131,10 @@ pub fn build(raw: &Value, rows: &[Row], errors: &Map<String, Value>) -> View {
             card(
                 row,
                 groups,
-                (place(posted), rules::zone(row, groups)),
+                Place {
+                    n: place(posted),
+                    zone: rules::zone(row, groups),
+                },
                 levels,
                 switches,
                 found,
@@ -232,15 +249,22 @@ fn fixed(config: &Value) -> Value {
         "source": "Automatic review switch · Settings › Automation"}})
 }
 
+/// Where a row stands: its place in the list and the group of its kind.
+struct Place {
+    n: usize,
+    zone: usize,
+}
+
 fn card(
     row: &Row,
     groups: &Value,
-    (n, zone): (usize, usize),
+    place: Place,
     levels: Vec<Value>,
     switches: Vec<Value>,
     found: &Value,
     error: &str,
 ) -> Value {
+    let Place { n, zone } = place;
     json!({"n": n, "repo": row.repo, "who": row.who, "level": row.level, "new": row.new,
         "levels": levels, "switches": switches, "found": found, "error": error,
         "hidden": row.level == "none", "zone": zone, "rank": row.rank(groups)})

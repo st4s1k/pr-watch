@@ -1,0 +1,9 @@
+{
+  "names": ["Open", "In Progress", "Pending", "Code Review", "Done"],
+  "projects": ["ABC"],
+  "at": "2026-11-23T14:00:00Z",
+  "failed": "",
+  "line": "Statuses read from Jira, project ABC, at 14:00.",
+  "error": "",
+  "rows": {}
+}

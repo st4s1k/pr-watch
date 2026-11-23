@@ -495,7 +495,7 @@ fn the_sections_are_github_jira_credentials_and_keys() {
         .click();
     h.run_steps(3);
     h.get_by_label("The logins PR Watch uses beside GitHub and Jira.");
-    h.get_by_label("Claude Code");
+    h.get_by_role_and_label(egui::Role::Label, "Claude Code");
     h.get_by_label("Signed in");
 }
 
@@ -542,7 +542,7 @@ fn leaving_a_field_by_clicking_a_button_or_another_section_saves_it() {
         ],
         "clicking Credentials saves Your login"
     );
-    h.get_by_label("Claude Code");
+    h.get_by_role_and_label(egui::Role::Label, "Claude Code");
 }
 
 #[test]

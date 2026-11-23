@@ -128,3 +128,7 @@ pub const SECTIONS: [Section; 14] = [
 pub fn find(key: &str) -> Option<&'static Section> {
     SECTIONS.iter().find(|section| section.key == key)
 }
+
+#[cfg(test)]
+#[path = "tests/sections.rs"]
+mod tests;

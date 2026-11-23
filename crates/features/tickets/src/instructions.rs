@@ -119,8 +119,9 @@ impl Instructions<'_> {
         }
     }
 
-    /// GET /api/tickets/instructions: the list with each one's text, what is gone and whether its repo is still
-    /// watched, the watched repos, the installed skills and the skill of Start in my session.
+    /// GET /api/tickets/instructions: the list with each one's text, what is gone, whether its repo is still watched and
+    /// its words (`words`: where it applies, its kind, what it says in a line and the places to pick), the watched repos,
+    /// the installed skills and the skill of Start in my session.
     pub fn listed(&self) -> Value {
         let repos = self.repos();
         let shown: Vec<Value> = self
@@ -135,10 +136,48 @@ impl Instructions<'_> {
                         .text_of(one["value"].as_str().unwrap_or(""))
                         .unwrap_or_default());
                 }
+                one["words"] = Self::words(&one, &repos);
                 one
             })
             .collect();
         json!({"items": shown, "repos": repos, "skills": Self::skills(), "mine": self.mine_shown()})
+    }
+
+    /// One instruction in the words Settings lists it with.
+    fn words(one: &Value, repos: &[String]) -> Value {
+        let kind = one["kind"].as_str().unwrap_or("");
+        let value = one["value"].as_str().unwrap_or("");
+        let shown = match kind {
+            "skill" => format!("{value}, loaded at the start"),
+            "text" => one["text"]
+                .as_str()
+                .unwrap_or("")
+                .lines()
+                .map(str::trim)
+                .find(|line| !line.is_empty())
+                .unwrap_or("")
+                .to_string(),
+            _ => value.to_string(),
+        };
+        let place = one["where"].as_str().unwrap_or("");
+        let label = match kind {
+            "file" => "File",
+            "skill" => "Skill",
+            _ => "Text",
+        };
+        json!({"place": if place.is_empty() { "Every repo" } else { place }, "kind": label, "shown": shown,
+            "places": Self::places(one, repos)})
+    }
+
+    /// The places an instruction may apply to: every repo, each watched repo, and its own when that is no longer watched.
+    pub(crate) fn places(one: &Value, repos: &[String]) -> Value {
+        let mut places = vec![json!({"v": "", "l": "Every repo"})];
+        places.extend(repos.iter().map(|repo| json!({"v": repo, "l": repo})));
+        let place = one["where"].as_str().unwrap_or("");
+        if !place.is_empty() && !repos.iter().any(|repo| repo == place) {
+            places.push(json!({"v": place, "l": format!("{place} · not watched")}));
+        }
+        json!(places)
     }
 
     /// What the sorting turn reads of your instructions for every repo: a file's words, a text's words, and for a skill a
@@ -385,7 +424,8 @@ impl Instructions<'_> {
             .unwrap_or_default()
     }
 
-    /// Settings' row: {"skill", "gone": its words when it is no longer installed, else ""}.
+    /// Settings' row: {"skill", "gone": its words when it is no longer installed, else "", "choices": [[value, words]],
+    /// "said": `gone` with a capital}. The choices are None, each installed skill and the pick when it is gone.
     pub fn mine_shown(&self) -> Value {
         let skill = self.mine_picked();
         let missing = if skill.is_empty() {
@@ -393,7 +433,17 @@ impl Instructions<'_> {
         } else {
             self.gone(&json!({"kind": "skill", "value": skill}))
         };
-        json!({"skill": skill, "gone": missing})
+        let skills = Self::skills();
+        let mut choices = vec![json!(["", "None"])];
+        choices.extend(skills.iter().map(|name| json!([name, name])));
+        if !skill.is_empty() && !skills.contains(&skill) {
+            choices.push(json!([skill, format!("{skill} · gone")]));
+        }
+        let mut first = missing.chars();
+        let said = first.next().map_or(String::new(), |c| {
+            c.to_uppercase().collect::<String>() + first.as_str()
+        });
+        json!({"skill": skill, "gone": missing, "choices": choices, "said": said})
     }
 
     /// Settings' pick ({"skill"}, "" for none): refused for a skill that is not installed.

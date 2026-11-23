@@ -13,8 +13,8 @@ use serde_json::{json, Map, Value};
 
 use crate::form::Form;
 use crate::look::Pages;
-use crate::presetform::{editing_of, facts, request, text, typed, Editing};
 use crate::settings::blocking;
+use prw_settings::presetform::{facts, request, text, Editing};
 pub fn routes() -> Router<Pages> {
     Router::new()
         .route("/settings/repos/presets", get(show))
@@ -81,31 +81,15 @@ async fn show(
     State(pages): State<Pages>,
     Query(query): Query<HashMap<String, String>>,
 ) -> Response {
-    let editing = if let Some(title) = query.get("edit") {
-        Presets::new(&pages)
-            .find(title)
-            .map(|preset| editing_of(&preset, format!("Edit {title}"), text(&preset, "title")))
+    let (how, title) = if let Some(title) = query.get("edit") {
+        ("edit", title.as_str())
     } else if let Some(title) = query.get("copy") {
-        Presets::new(&pages).find(title).map(|preset| {
-            let mut copy = preset.clone();
-            copy["title"] = json!(format!("{title} copy"));
-            editing_of(&copy, format!("New preset: a copy of {title}"), "")
-        })
+        ("copy", title.as_str())
     } else {
-        match query.get("new").map(String::as_str) {
-            Some("blank") => Some(editing_of(
-                &json!({"host": Presets::new(&pages).host()}),
-                "New preset".into(),
-                "",
-            )),
-            Some("config") => Some(editing_of(
-                &Presets::new(&pages).config(),
-                "New preset from your config".into(),
-                "",
-            )),
-            _ => None,
-        }
+        (query.get("new").map_or("", String::as_str), "")
     };
+    let dir = pages.state_dir.clone();
+    let editing = TeamPresets::of(&dir).open(how, title);
     box_of(&pages, editing.as_ref(), &Map::new(), "")
 }
 
@@ -171,42 +155,30 @@ impl<'a> Presets<'a> {
             .to_string()
     }
 
-    fn find(&self, title: &str) -> Option<Value> {
-        TeamPresets::of(&self.pages.state_dir).answer()["presets"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|preset| text(preset, "title").eq_ignore_ascii_case(title))
-            .cloned()
-    }
-
-    /// Your config as a preset: the repos you watch with their switches, your hours, check interval and Jira team.
-    fn config(&self) -> Value {
-        let settings = Settings::of(&self.pages.state_dir);
-        let host = self.host();
-        let hours = settings.setting("working_hours");
-        let on = hours["on"] == json!(true);
-        let repos: Vec<Value> = settings.setting("repos")
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|repo| {
-                let own = text(repo, "host");
-                json!({"repo": repo["repo"], "name": repo["name"], "auto_review": repo["auto_review"] != json!(false),
-                    "host": if own.eq_ignore_ascii_case(&host) { "" } else { own }})
-            })
-            .collect();
-        let mut preset = json!({"title": "", "host": host, "jira_team": settings.setting("jira_team"),
-            "check_interval": settings.setting("check_interval"), "repos": repos,
-            "groups": settings.setting("groups"), "rules": settings.setting("rules")});
-        if on {
-            preset["hours"] = json!({"from": hours["from"], "to": hours["to"]});
-        }
-        preset
-    }
-
     /// The box as the section first shows it: the list, no editor.
     pub(crate) fn listed(&self) -> Value {
         data(self.pages, None, &Map::new(), "")
+    }
+}
+
+/// The editor as its form sent it.
+fn typed(sent: &Form) -> Editing {
+    let heading = if sent.one("p_was").is_empty() {
+        "New preset".to_string()
+    } else {
+        format!("Edit {}", sent.one("p_was"))
+    };
+    Editing {
+        heading,
+        was: sent.one("p_was").into(),
+        base: sent.one("p_base").into(),
+        carry: sent.one("p_carry").into(),
+        title: sent.one("p_title").into(),
+        host: sent.one("p_host").into(),
+        jira_team: sent.one("p_jira_team").into(),
+        hours_from: sent.one("p_hours_from").into(),
+        hours_to: sent.one("p_hours_to").into(),
+        check_interval: sent.one("p_check_interval").into(),
+        repos: sent.one("p_repos").into(),
     }
 }

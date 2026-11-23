@@ -12,6 +12,7 @@ use crate::defaults::Defaults;
 use crate::file::ConfigFile;
 use crate::pattern;
 use crate::preset::Preset;
+use crate::presetform::{self, editing_of, Editing};
 
 pub const LOCAL: &str = "presets.json";
 const LOCAL_HELP: &str = "Your own team presets: written by the dashboard (Settings, Team presets). Each preset has its title, host, Jira team and repos; the evidence of a repo is optional.";
@@ -308,6 +309,89 @@ impl<'a> Presets<'a> {
             json!({"ok": true, "message": format!("Deleted {}", Preset::text(&gone["title"])), "activity": format!("team preset deleted: {}", Preset::text(&gone["title"]))})
         });
         self.with(said)
+    }
+
+    /// One of yours by its title, in any case.
+    pub fn find(&self, title: &str) -> Option<Value> {
+        self.answer()["presets"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|preset| Preset::text(&preset["title"]).eq_ignore_ascii_case(title))
+            .cloned()
+    }
+
+    /// Your config as a preset with no title: the repos you watch with their switches, your hours, check interval and Jira
+    /// team, and your groups and rules.
+    pub fn of_config(&self) -> Value {
+        let raw = ConfigFile::of(self.state_dir).read_or_empty();
+        let host = prw_core::config::Settings::of(self.state_dir).github_host();
+        let hours = &raw["working_hours"];
+        let repos: Vec<Value> = raw["repos"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|repo| {
+                let own = repo["host"].as_str().unwrap_or("");
+                json!({"repo": repo["repo"], "name": repo["name"], "auto_review": repo["auto_review"] != json!(false),
+                    "host": if own.eq_ignore_ascii_case(&host) { "" } else { own }})
+            })
+            .collect();
+        let mut preset = json!({"title": "", "host": host, "jira_team": raw["jira_team"],
+            "check_interval": raw["check_interval"], "repos": repos, "groups": raw["groups"], "rules": raw["rules"]});
+        if hours["on"] == json!(true) {
+            preset["hours"] = json!({"from": hours["from"], "to": hours["to"]});
+        }
+        preset
+    }
+
+    /// The editor a press opens: `edit` one of yours, `copy` one of yours as a new one, `blank` or `config` (your config as a
+    /// preset). None when `title` is not one of yours.
+    pub fn open(&self, how: &str, title: &str) -> Option<Editing> {
+        let host = prw_core::config::Settings::of(self.state_dir).github_host();
+        match how {
+            "edit" => self.find(title).map(|preset| {
+                editing_of(
+                    &preset,
+                    format!("Edit {title}"),
+                    presetform::text(&preset, "title"),
+                )
+            }),
+            "copy" => self.find(title).map(|preset| {
+                let mut copy = preset.clone();
+                copy["title"] = json!(format!("{title} copy"));
+                editing_of(&copy, format!("New preset: a copy of {title}"), "")
+            }),
+            "blank" => Some(editing_of(&json!({"host": host}), "New preset".into(), "")),
+            "config" => Some(editing_of(
+                &self.of_config(),
+                "New preset from your config".into(),
+                "",
+            )),
+            _ => None,
+        }
+    }
+
+    /// A sentence for what a preset changed: "Core: 1 repo added, Check PRs every 1 minute → 2 minutes."
+    pub fn said(title: &str, changes: &Value) -> String {
+        let count = |key: &str| changes[key].as_array().map_or(0, Vec::len);
+        let plural = |n: usize, word: &str| format!("{n} {word}{}", if n == 1 { "" } else { "s" });
+        let mut parts = vec![format!("{} added", plural(count("added"), "repo"))];
+        if count("changed") > 0 {
+            parts.push(format!("{} changed", plural(count("changed"), "repo")));
+        }
+        for one in changes["settings"].as_array().into_iter().flatten() {
+            parts.push(format!(
+                "{} {} → {}",
+                one["what"].as_str().unwrap_or(""),
+                one["from"].as_str().unwrap_or(""),
+                one["to"].as_str().unwrap_or("")
+            ));
+        }
+        format!(
+            "{title}: {}. Undo last save puts it back.",
+            parts.join(", ")
+        )
     }
 
     /// POST /api/presets/preview {"title", "config"}: that preset merged into the page's config, with the changes.

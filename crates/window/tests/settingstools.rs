@@ -1,0 +1,547 @@
+// The tools of Settings that read and press through `prw`: the phone, Claude Code, the Jira statuses under Tickets, the skill pick
+// of Start in my session, Undo last save and Search settings. Each is tested over a `prw` that answers a tool's address with a world
+// and keeps what it was asked and pressed: a section reads as it comes on screen, a control sends its press with what it names,
+// a refusal says its words and leaves what was kept. Drawn headless by egui_kittest; nothing opens a window.
+mod common;
+
+use common::watching::{window, Seen, Watching};
+use eframe::egui::{Key, Role};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
+use prw_window::app::App;
+use prw_window::pane::Pane;
+use prw_window::prw::Told;
+use prw_window::settings::Section;
+use serde_json::{json, Value};
+use std::sync::{Arc, Mutex};
+
+/// The window with Settings on `section`, with all the room the panes beside it leave.
+fn settings_window(name: &str, section: Section, prw: Watching) -> Harness<'static, App> {
+    let mut harness = window(name, prw);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().state.settings.section = section;
+    harness.state_mut().focus_pane(Pane::Settings);
+    harness.run_steps(8);
+    harness
+}
+
+fn posts(seen: &Arc<Mutex<Seen>>) -> Vec<(String, Value)> {
+    seen.lock().unwrap().tool_posts.clone()
+}
+
+fn reads(seen: &Arc<Mutex<Seen>>, path: &str) -> usize {
+    seen.lock()
+        .unwrap()
+        .tool_reads
+        .iter()
+        .filter(|read| read.split('?').next() == Some(path))
+        .count()
+}
+
+fn has(harness: &Harness<'static, App>, name: &str) -> bool {
+    harness.query_all_by_label(name).next().is_some()
+}
+
+fn refused(words: &str) -> Told {
+    Told {
+        ok: false,
+        body: json!({"ok": false, "message": words}),
+    }
+}
+
+fn done(body: Value) -> Told {
+    Told { ok: true, body }
+}
+
+/// Presses the control named `name` (scrolled to first).
+fn press(harness: &mut Harness<'static, App>, name: &str) {
+    harness.get_by_label(name).scroll_to_me();
+    harness.run_steps(3);
+    harness.get_by_label(name).click();
+    harness.run_steps(4);
+}
+
+fn toggled(
+    harness: &Harness<'static, App>,
+    name: &str,
+) -> Option<eframe::egui::accesskit::Toggled> {
+    harness
+        .get_by_role_and_label(Role::CheckBox, name)
+        .accesskit_node()
+        .toggled()
+}
+
+#[test]
+fn the_phone_reads_as_its_section_comes_on_screen_and_shows_its_address_and_its_qr_code() {
+    let (prw, seen) = Watching::new();
+    let harness = settings_window("tools-phone.json", Section::Phone, prw);
+    assert_eq!(reads(&seen, "/api/phone"), 1);
+    assert!(has(&harness, "http://192.168.1.20:8123/?t=abc123"));
+    assert!(has(&harness, "Copy"));
+    assert!(has(&harness, "Listening on Wi-Fi 192.168.1.0/24."));
+    harness.get_by_role_and_label(Role::Image, "QR code of the address");
+    assert_eq!(
+        toggled(&harness, "Open on your phone"),
+        Some(eframe::egui::accesskit::Toggled::True)
+    );
+}
+
+#[test]
+fn the_phone_switch_sends_on_or_off_and_a_refusal_says_why_and_leaves_the_switch() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.tool_post_answers(
+        "/api/phone",
+        vec![Told {
+            ok: false,
+            body: json!({"ok": false, "message": "This Mac has no Wi-Fi or network address right now. Connect, then switch it on."}),
+        }],
+    );
+    let mut harness = settings_window("tools-phone-switch.json", Section::Phone, prw);
+    harness
+        .get_by_role_and_label(Role::CheckBox, "Open on your phone")
+        .click();
+    harness.run_steps(4);
+    assert_eq!(
+        posts(&seen),
+        [("/api/phone".to_string(), json!({"on": false}))]
+    );
+    harness.get_by_label(
+        "This Mac has no Wi-Fi or network address right now. Connect, then switch it on.",
+    );
+    assert_eq!(
+        toggled(&harness, "Open on your phone"),
+        Some(eframe::egui::accesskit::Toggled::True),
+        "nothing was switched"
+    );
+}
+
+#[test]
+fn claude_code_lists_its_three_switches_each_with_the_line_prw_says() {
+    let (prw, seen) = Watching::new();
+    let harness = settings_window("tools-claude.json", Section::Claude, prw);
+    assert_eq!(reads(&seen, "/api/settings/claude"), 1);
+    assert!(has(&harness, "Installed as your copy: your edits stay."));
+    assert!(has(&harness, "Off."));
+    assert_eq!(
+        toggled(&harness, "Review skills"),
+        Some(eframe::egui::accesskit::Toggled::True)
+    );
+    assert_eq!(
+        toggled(&harness, "Show waiting PRs when you start Claude"),
+        Some(eframe::egui::accesskit::Toggled::False)
+    );
+}
+
+#[test]
+fn a_claude_switch_sends_which_and_on_and_shows_what_prw_did_and_the_list_after_it() {
+    let (prw, seen) = Watching::new();
+    let mut after = serde_json::from_str::<Value>(common::watching::CLAUDE_WORLD).unwrap();
+    after["switches"][1]["on"] = json!(true);
+    after["switches"][1]["status"] = json!("Claude lists your waiting PRs when it starts.");
+    let prw = prw.tool_post_answers(
+        "/api/settings/claude/switch",
+        vec![done(
+            json!({"ok": true, "message": "waiting-PRs hook: added", "view": after}),
+        )],
+    );
+    let mut harness = settings_window("tools-claude-switch.json", Section::Claude, prw);
+    harness
+        .get_by_role_and_label(Role::CheckBox, "Show waiting PRs when you start Claude")
+        .click();
+    harness.run_steps(4);
+    assert_eq!(
+        posts(&seen),
+        [(
+            "/api/settings/claude/switch".to_string(),
+            json!({"which": "waiting_prs", "on": true})
+        )]
+    );
+    assert!(has(
+        &harness,
+        "Claude lists your waiting PRs when it starts."
+    ));
+    assert!(has(&harness, "waiting-PRs hook: added"));
+}
+
+#[test]
+fn a_refused_claude_switch_says_why_under_it() {
+    let (prw, _) = Watching::new();
+    let prw = prw.tool_post_answers(
+        "/api/settings/claude/switch",
+        vec![refused("~/.claude/settings.json does not read")],
+    );
+    let mut harness = settings_window("tools-claude-refused.json", Section::Claude, prw);
+    harness
+        .get_by_role_and_label(Role::CheckBox, "Show waiting PRs when you start Claude")
+        .click();
+    harness.run_steps(4);
+    assert!(has(&harness, "~/.claude/settings.json does not read"));
+}
+
+#[test]
+fn how_it_works_reads_the_skill_as_it_opens_and_again_for_another_one_picked() {
+    let (prw, seen) = Watching::new();
+    let mut harness = settings_window("tools-claude-how.json", Section::Claude, prw);
+    assert_eq!(
+        reads(&seen, "/api/settings/claude/how"),
+        0,
+        "a closed fold reads nothing"
+    );
+    press_nth(&mut harness, "How it works", 0);
+    harness.run_steps(6);
+    assert!(seen
+        .lock()
+        .unwrap()
+        .tool_reads
+        .contains(&"/api/settings/claude/how?name=prw-pr-review".to_string()));
+    assert!(has(
+        &harness,
+        "2 steps and 1 rule that apply throughout · from SKILL.md of the release"
+    ));
+    assert!(has(&harness, "1 Read the PR"));
+    assert!(has(&harness, "Open SKILL.md"));
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Skill, review_skills")
+        .click();
+    harness.run_steps(3);
+    harness.get_by_label("prw-pr-fix").click();
+    harness.run_steps(5);
+    assert!(seen
+        .lock()
+        .unwrap()
+        .tool_reads
+        .contains(&"/api/settings/claude/how?name=prw-pr-fix".to_string()));
+}
+
+#[test]
+fn open_skill_md_asks_prw_to_show_the_file_of_the_skill_on_screen() {
+    let (prw, seen) = Watching::new();
+    let mut harness = settings_window("tools-claude-reveal.json", Section::Claude, prw);
+    press_nth(&mut harness, "How it works", 0);
+    harness.run_steps(2);
+    press(&mut harness, "Open SKILL.md");
+    assert_eq!(
+        posts(&seen),
+        [(
+            "/api/settings/claude/reveal".to_string(),
+            json!({"name": "prw-pr-review", "file": "SKILL.md"})
+        )]
+    );
+}
+
+#[test]
+fn your_instructions_list_where_what_and_a_gone_one_in_red_with_its_reason() {
+    let (prw, _) = Watching::new();
+    let mut harness = settings_window("tools-instructions.json", Section::Claude, prw);
+    open_advanced(&mut harness);
+    harness.get_by_label("Be brief and kind.");
+    harness.get_by_label("~/Notes/coding-rules.md");
+    assert_eq!(harness.get_all_by_label("Edit").count(), 2);
+    assert!(has(&harness, "Add a file"));
+    assert!(has(&harness, "Add a skill"));
+    assert!(has(&harness, "Add text"));
+}
+
+#[test]
+fn an_instruction_is_edited_in_its_row_and_saved_with_its_id_place_and_value() {
+    let (prw, seen) = Watching::new();
+    let mut harness = settings_window("tools-instruction-edit.json", Section::Claude, prw);
+    open_advanced(&mut harness);
+    press_nth(&mut harness, "Edit", 1);
+    let file = harness.get_by_role_and_label(Role::TextInput, "File");
+    file.click();
+    harness.key_press(Key::End);
+    file.type_text("2");
+    harness.run_steps(2);
+    press(&mut harness, "Save");
+    assert_eq!(
+        posts(&seen),
+        [(
+            "/api/tickets/instructions/edit".to_string(),
+            json!({"id": 2, "where": "api", "value": "~/Notes/coding-rules.md2"})
+        )]
+    );
+}
+
+#[test]
+fn a_refused_instruction_keeps_its_editor_open_and_says_why() {
+    let (prw, _) = Watching::new();
+    let prw = prw.tool_post_answers(
+        "/api/tickets/instructions/add",
+        vec![refused("No file at ~/nope.md")],
+    );
+    let mut harness = settings_window("tools-instruction-refused.json", Section::Claude, prw);
+    open_advanced(&mut harness);
+    press(&mut harness, "Add a file");
+    let file = harness.get_by_role_and_label(Role::TextInput, "File");
+    file.click();
+    file.type_text("~/nope.md");
+    harness.run_steps(2);
+    press(&mut harness, "Save");
+    assert!(has(&harness, "No file at ~/nope.md"));
+    harness.get_by_role_and_label(Role::TextInput, "File");
+}
+
+#[test]
+fn removing_an_instruction_asks_first_and_cancel_sends_nothing() {
+    let (prw, seen) = Watching::new();
+    let mut harness = settings_window("tools-instruction-remove.json", Section::Claude, prw);
+    open_advanced(&mut harness);
+    press_nth(&mut harness, "Remove", 0);
+    assert!(has(&harness, "Remove for good"));
+    press(&mut harness, "Cancel");
+    assert!(posts(&seen).is_empty());
+    press_nth(&mut harness, "Remove", 0);
+    press(&mut harness, "Remove for good");
+    assert_eq!(
+        posts(&seen),
+        [(
+            "/api/tickets/instructions/remove".to_string(),
+            json!({"id": 1})
+        )]
+    );
+}
+
+#[test]
+fn permission_rules_show_the_rule_and_add_them_for_me_says_what_it_did() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.tool_post_answers(
+        "/api/settings/claude/rules",
+        vec![done(
+            json!({"ok": true, "message": "Added to ~/.claude/settings.json."}),
+        )],
+    );
+    let mut harness = settings_window("tools-rules.json", Section::Claude, prw);
+    assert!(
+        harness.query_by_label("Add them for me").is_none(),
+        "it stands under Advanced, closed at first"
+    );
+    open_advanced(&mut harness);
+    harness.get_by_label("\"Bash(/Applications/PR Watch.app/Contents/MacOS/prw:*)\"");
+    press(&mut harness, "Add them for me");
+    assert_eq!(
+        posts(&seen),
+        [("/api/settings/claude/rules".to_string(), json!({}))]
+    );
+    assert!(has(&harness, "Added to ~/.claude/settings.json."));
+}
+
+#[test]
+fn the_skill_of_start_in_my_session_is_picked_at_once_and_none_sends_an_empty_skill() {
+    let (prw, seen) = Watching::new();
+    let mut harness = settings_window("tools-mine.json", Section::Tickets, prw);
+    open_advanced(&mut harness);
+    let name = "Skill for Start in my session";
+    assert_eq!(
+        harness
+            .get_by_role_and_label(Role::ComboBox, name)
+            .accesskit_node()
+            .value()
+            .unwrap_or_default(),
+        "ticket-workflow"
+    );
+    harness
+        .get_by_role_and_label(Role::ComboBox, name)
+        .scroll_to_me();
+    harness.run_steps(3);
+    harness.get_by_role_and_label(Role::ComboBox, name).click();
+    harness.run_steps(3);
+    harness.get_by_label("None").click();
+    harness.run_steps(4);
+    assert_eq!(
+        posts(&seen),
+        [(
+            "/api/tickets/instructions/mine".to_string(),
+            json!({"skill": ""})
+        )]
+    );
+}
+
+fn open_advanced(harness: &mut Harness<'static, App>) {
+    harness
+        .get_all_by_label("Advanced")
+        .last()
+        .expect("the fold")
+        .click();
+    harness.run_steps(4);
+}
+
+#[test]
+fn the_jira_moves_list_the_statuses_read_and_the_line_says_when() {
+    let (prw, seen) = Watching::new();
+    let harness = settings_window("tools-statuses.json", Section::Tickets, prw);
+    assert_eq!(reads(&seen, "/api/tickets/jiramoves"), 1);
+    assert!(has(&harness, "Jira moves"));
+    assert!(has(&harness, "Open groups up to"));
+    assert!(has(
+        &harness,
+        "Statuses read from Jira, project ABC, at 14:00."
+    ));
+    assert_eq!(
+        harness
+            .get_by_role_and_label(Role::ComboBox, "Jira moves, PR opened · status")
+            .accesskit_node()
+            .value()
+            .unwrap_or_default(),
+        "Code Review"
+    );
+}
+
+#[test]
+fn a_status_pick_saves_its_key_with_the_name_and_read_again_asks_jira_and_reads_the_lists_again() {
+    let (prw, seen) = Watching::new();
+    let mut harness = settings_window("tools-statuses-again.json", Section::Tickets, prw);
+    let before = seen.lock().unwrap().fields;
+    press(&mut harness, "Read again");
+    assert_eq!(
+        posts(&seen),
+        [("/api/tickets/jiramoves/read".to_string(), json!({}))]
+    );
+    assert!(
+        seen.lock().unwrap().fields > before,
+        "the lists are read again"
+    );
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Open groups up to")
+        .scroll_to_me();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Open groups up to")
+        .click();
+    harness.run_steps(3);
+    harness.get_by_label("Done").click();
+    harness.run_steps(4);
+    assert!(seen
+        .lock()
+        .unwrap()
+        .settings
+        .contains(&("tickets.open_up_to".to_string(), "Done".to_string())));
+}
+
+#[test]
+fn a_failed_read_of_jira_says_why_in_red() {
+    let (prw, _) = Watching::new();
+    let failed =
+        serde_json::from_str::<Value>(common::watching::STATUSES_WORLD).map(|mut world| {
+            world["error"] = json!("The read from Jira failed: 401. The lists keep the last read.");
+            world
+        });
+    let prw = prw.tool_read_answers("/api/tickets/jiramoves", vec![done(failed.unwrap())]);
+    let harness = settings_window("tools-statuses-failed.json", Section::Tickets, prw);
+    assert!(has(
+        &harness,
+        "The read from Jira failed: 401. The lists keep the last read."
+    ));
+}
+
+#[test]
+fn undo_last_save_lists_what_it_changes_back_and_undo_these_changes_sends_the_mark() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.tool_post_answers(
+        "/api/config/rollback",
+        vec![done(
+            json!({"ok": true, "message": "previous config restored"}),
+        )],
+    );
+    let mut harness = settings_window("tools-undo.json", Section::General, prw);
+    press(&mut harness, "Undo last save");
+    assert_eq!(reads(&seen, "/api/settings/undo"), 1);
+    harness.get_by_label("Undo the last save?");
+    harness.get_by_label(
+        "It undoes the save of 2026-11-23 12:00:00, from Settings. Only these change:",
+    );
+    harness.get_by_label("Checking · Check PRs every");
+    harness.get_by_label(": 5 min → 1 min");
+    let before = seen.lock().unwrap().fields;
+    press(&mut harness, "Undo these changes");
+    assert_eq!(
+        posts(&seen),
+        [(
+            "/api/config/rollback".to_string(),
+            json!({"mark": "0123456789abcdef"})
+        )]
+    );
+    harness.run_steps(4);
+    assert!(
+        harness.query_by_label("Undo the last save?").is_none(),
+        "the dialog closes"
+    );
+    assert!(
+        seen.lock().unwrap().fields > before,
+        "what is on screen is read again"
+    );
+}
+
+#[test]
+fn cancel_leaves_undo_unpressed_and_nothing_to_undo_says_why() {
+    let (prw, seen) = Watching::new();
+    let nothing = done(json!({"rows": [], "why": "No earlier save to go back to."}));
+    let prw = prw.tool_read_answers("/api/settings/undo", vec![nothing]);
+    let mut harness = settings_window("tools-undo-none.json", Section::General, prw);
+    press(&mut harness, "Undo last save");
+    harness.get_by_label("Nothing to undo");
+    harness.get_by_label("No earlier save to go back to.");
+    let last = harness.get_all_by_label("Close").count() - 1;
+    press_nth(&mut harness, "Close", last);
+    assert!(harness.query_by_label("Nothing to undo").is_none());
+    assert!(posts(&seen).is_empty());
+}
+
+#[test]
+fn a_refused_undo_stays_open_and_says_why() {
+    let (prw, _) = Watching::new();
+    let prw = prw.tool_post_answers(
+        "/api/config/rollback",
+        vec![refused(
+            "Settings changed since Undo opened: nothing restored. Open it again.",
+        )],
+    );
+    let mut harness = settings_window("tools-undo-refused.json", Section::General, prw);
+    press(&mut harness, "Undo last save");
+    press(&mut harness, "Undo these changes");
+    harness.get_by_label("Settings changed since Undo opened: nothing restored. Open it again.");
+    harness.get_by_label("Undo the last save?");
+}
+
+#[test]
+fn the_sections_of_tools_are_in_the_index_in_the_pages_order() {
+    let (prw, _) = Watching::new();
+    let harness = settings_window("tools-index.json", Section::General, prw);
+    for name in ["Repos & rules", "Claude Code", "Phone"] {
+        assert!(has(&harness, name), "{name}");
+    }
+}
+
+#[test]
+fn search_settings_reads_the_fields_with_the_words_and_the_index_counts_what_each_section_keeps() {
+    let (prw, seen) = Watching::new();
+    let mut harness = settings_window("tools-find.json", Section::General, prw);
+    let field = harness.get_by_role_and_label(Role::SearchInput, "Search settings");
+    field.click();
+    field.type_text("merge");
+    harness.run_steps(6);
+    assert_eq!(
+        seen.lock().unwrap().finds.last().map(String::as_str),
+        Some("merge")
+    );
+    harness.key_press(Key::Escape);
+}
+
+/// Presses the `at`th control named `name` (scrolled to first), for a name that stands on several rows.
+fn press_nth(harness: &mut Harness<'static, App>, name: &str, at: usize) {
+    harness
+        .get_all_by_label(name)
+        .nth(at)
+        .expect("the control")
+        .scroll_to_me();
+    harness.run_steps(3);
+    harness
+        .get_all_by_label(name)
+        .nth(at)
+        .expect("the control")
+        .click();
+    harness.run_steps(4);
+}

@@ -129,7 +129,37 @@ impl Statuses<'_> {
             .unwrap_or_default()
     }
 
-    /// The part's answer: {"names", "projects", "at", "failed", "rows": {point: {"status": a name or "—", "how"}}}. "failed" is
+    /// The status names of the last read in the board's order; no call to Jira, none before a first read.
+    pub fn kept_names(conn: &Connection) -> Vec<String> {
+        let names: Vec<String> =
+            serde_json::from_value(Self::kept(conn)["names"].clone()).unwrap_or_default();
+        Columns::in_order(conn, names)
+    }
+
+    /// The words under the lists: "Statuses read from Jira, project ABC, at 09:00." (`at` the read's time of day on this
+    /// Mac), or why there are none yet, and the red line of a read that failed (`kept`: an earlier read's list still shows).
+    fn words(at: &str, projects: &[String], failed: &str) -> (String, String) {
+        let line = if !at.is_empty() {
+            format!(
+                "Statuses read from Jira, project {}, at {at}.",
+                projects.join(", ")
+            )
+        } else if projects.is_empty() && failed.is_empty() {
+            "PR Watch knows no Jira project yet. The lists fill once My tickets shows a ticket of yours.".into()
+        } else {
+            "Statuses not read from Jira yet.".into()
+        };
+        let error = match (failed.is_empty(), at.is_empty()) {
+            (true, _) => String::new(),
+            (false, false) => {
+                format!("The read from Jira failed: {failed}. The lists keep the last read.")
+            }
+            (false, true) => format!("The read from Jira failed: {failed}."),
+        };
+        (line, error)
+    }
+
+    /// The part's answer: {"names", "projects", "at", "failed", "line", "error", "rows": {point: {"status": a name or "—", "how"}}}. "failed" is
     /// why this read of Jira failed, or ""; the names are then the last read's, or none for a new site or project.
     pub fn shown(&self, conn: &mut Connection, fresh: bool) -> Value {
         let found = self.statuses(conn, fresh, clock::now());
@@ -150,8 +180,13 @@ impl Statuses<'_> {
             .filter(|at| *at > 0)
             .map_or(String::new(), clock::stamp);
         let names: Vec<String> = serde_json::from_value(found["names"].clone()).unwrap_or_default();
+        let failed = found["failed"].as_str().unwrap_or("");
+        let projects: Vec<String> =
+            serde_json::from_value(found["projects"].clone()).unwrap_or_default();
+        let on_this_mac = clock::parse(&at).map_or_else(|| at.clone(), clock::local_time);
+        let (line, error) = Self::words(&on_this_mac, &projects, failed);
         json!({"names": Columns::in_order(conn, names), "projects": found["projects"], "at": at,
-        "failed": found["failed"].as_str().unwrap_or(""), "rows": rows})
+        "failed": failed, "line": line, "error": error, "rows": rows})
     }
 }
 

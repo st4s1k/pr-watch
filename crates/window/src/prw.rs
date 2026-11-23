@@ -120,6 +120,54 @@ impl TicketPress {
     }
 }
 
+/// What `prw serve` answered to a Settings tool: `ok` when it did what was asked (a 200 that says `ok`, or a read), and the
+/// JSON of the answer. A failure to reach `prw serve` is `{"message": <why>}` with `ok` false.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Told {
+    pub ok: bool,
+    pub body: serde_json::Value,
+}
+
+impl Told {
+    /// An answer that did not come: `why`, in the place of its `message`.
+    pub fn failed(why: String) -> Told {
+        Told {
+            ok: false,
+            body: serde_json::json!({"message": why}),
+        }
+    }
+
+    /// What `prw` said: its `message`, else nothing.
+    pub fn message(&self) -> String {
+        self.body["message"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string()
+    }
+
+    /// The answer as the tool's own type, or why it did not read.
+    pub fn read<T: serde::de::DeserializeOwned>(&self, key: &str) -> Result<T, ToldError> {
+        let part = if key.is_empty() {
+            &self.body
+        } else {
+            &self.body[key]
+        };
+        serde_json::from_value(part.clone()).map_err(|why| ToldError::Unread {
+            what: if key.is_empty() { "tool" } else { key }.to_string(),
+            why,
+        })
+    }
+}
+
+/// Why a tool's answer did not read as the type the window asked for.
+#[derive(Debug, thiserror::Error)]
+pub enum ToldError {
+    #[error("could not read the {what} answer: {why}")]
+    Unread {
+        what: String,
+        why: serde_json::Error,
+    },
+}
 pub trait Prw {
     /// Runs a check of everything now, as the page's Check now does. The receiver gets the answer's words, once: what
     /// `prw run` says, or why it could not.
@@ -180,6 +228,12 @@ pub trait Prw {
     /// or why the read failed. It never answers by default, for a `Prw` that does not read it.
     fn fields(&self) -> Receiver<Result<Fields, String>> {
         std::sync::mpsc::channel().1
+    }
+
+    /// Reads `GET /api/settings/fields?find=` from `prw serve`: only the settings Search keeps for `find` (all with none). A `Prw`
+    /// that does not search gives all of them.
+    fn fields_found(&self, _find: String) -> Receiver<Result<Fields, String>> {
+        self.fields()
     }
 
     /// Posts `POST /api/settings/set`: saves one setting (`key` = `value`, empty clears it to its default). The receiver
@@ -305,4 +359,16 @@ pub trait Prw {
     /// Posts `POST /api/action` with the word of the Logs folder, the Support bundle or one log's file: `prw` shows it in
     /// Finder.
     fn reveal(&self, reveal: Reveal) -> Receiver<Result<String, String>>;
+
+    /// Reads the JSON of a Settings tool from `prw serve` (`path` is its address, with its query): what `prw` answered, or why
+    /// it did not. It never answers by default, for a `Prw` that does not read it.
+    fn tool_read(&self, _path: String) -> Receiver<Told> {
+        std::sync::mpsc::channel().1
+    }
+
+    /// Posts `body` to a Settings tool's address: what `prw` answered, whether it did the press or refused it with its
+    /// words, its errors by key and the view after it. It never answers by default, for a `Prw` that does not press it.
+    fn tool_post(&self, _path: String, _body: serde_json::Value) -> Receiver<Told> {
+        std::sync::mpsc::channel().1
+    }
 }

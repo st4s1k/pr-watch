@@ -1,0 +1,11 @@
+{
+  "rows": [
+    {"section": "Checking", "label": "Check PRs every", "what": "5 min → 1 min", "key": "check_interval"},
+    {"section": "Repos & rules", "label": "Repos", "what": "+ web", "key": "repos"}
+  ],
+  "at": "2026-11-23 12:00:00",
+  "by": "Settings",
+  "mark": "0123456789abcdef",
+  "broken": "",
+  "why": ""
+}

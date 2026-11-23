@@ -1533,3 +1533,85 @@ fn recent_picture() {
         |_| {},
     );
 }
+
+/// Settings on `section` over the world of every tool, drawn `height` tall: the pane alone, each tool read as `prw` words it.
+fn settings_tools_shot(section: Section, height: f32, advanced: bool, undo: bool) -> RgbaImage {
+    use prw_window::prw::Told;
+    let told = |text: &str| Told {
+        ok: true,
+        body: serde_json::from_str(text).expect("a tool world"),
+    };
+    let mut state = prw_window::settings::SettingsState::new();
+    state.section = section;
+    state.fields.answer = Some(
+        prw_window::fields::Fields::parse(include_str!("worlds/settings-fields.json")).unwrap(),
+    );
+    state.accounts = Accounts::parse(include_str!("worlds/settings.json")).ok();
+    let tools = &mut state.tools;
+    tools
+        .repos
+        .feed
+        .take(&told(include_str!("worlds/settings-repos.json")));
+    tools
+        .claude
+        .feed
+        .take(&told(include_str!("worlds/settings-claude.json")));
+    tools
+        .phone
+        .feed
+        .take(&told(include_str!("worlds/settings-phone.json")));
+    tools
+        .statuses
+        .feed
+        .take(&told(include_str!("worlds/settings-statuses.json")));
+    if undo {
+        tools.undo.open = true;
+        tools
+            .undo
+            .feed
+            .take(&told(include_str!("worlds/settings-undo.json")));
+    }
+    let mut folds = Folds::default();
+    folds.keep(
+        &Folds::advanced(section.table_key().unwrap_or_default()),
+        advanced,
+    );
+    let mut harness = Harness::builder()
+        .with_size(eframe::egui::vec2(1000.0, height))
+        .with_context_setup(Window::setup)
+        .with_render_cursor(false)
+        .build_ui_state(
+            |ui, (state, folds): &mut (prw_window::settings::SettingsState, Folds)| {
+                prw_window::settings::Settings { state, folds }.ui(ui);
+            },
+            (state, folds),
+        );
+    harness.run_steps(6);
+    harness.render().expect("draw Settings")
+}
+
+/// Repos & rules, Claude Code, Phone and Undo last save's dialog, each over the world of its tool: `settings-repos.png`,
+/// `settings-claude.png`, `settings-phone.png` and `settings-undo.png`.
+#[test]
+fn settings_tools_pictures() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    for (name, section, height, advanced, undo) in [
+        (
+            "settings-repos.png",
+            Section::ReposRules,
+            2400.0,
+            true,
+            false,
+        ),
+        ("settings-claude.png", Section::Claude, 1500.0, true, false),
+        ("settings-phone.png", Section::Phone, 520.0, false, false),
+        ("settings-undo.png", Section::Checking, 700.0, false, true),
+    ] {
+        settings_tools_shot(section, height, advanced, undo)
+            .save(Path::new(&folder).join(name))
+            .unwrap();
+    }
+}

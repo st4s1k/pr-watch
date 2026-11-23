@@ -38,25 +38,10 @@ fn kind_label(kind: &str) -> &str {
         .map_or("", |(_, label)| label)
 }
 
-fn first_line(text: &str) -> &str {
-    text.lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .unwrap_or("")
-}
-
 fn row(item: &Value) -> Value {
-    let kind = item["kind"].as_str().unwrap_or("");
-    let value = item["value"].as_str().unwrap_or("");
-    let shown = match kind {
-        "skill" => format!("{value}, loaded at the start"),
-        "text" => first_line(item["text"].as_str().unwrap_or("")).to_string(),
-        _ => value.to_string(),
-    };
-    let place = item["where"].as_str().unwrap_or("");
+    let words = &item["words"];
     json!({
-        "id": item["id"], "place": if place.is_empty() { "Every repo" } else { place },
-        "kind": kind_label(kind), "shown": shown,
+        "id": item["id"], "place": words["place"], "kind": words["kind"], "shown": words["shown"],
         "gone": item["gone"], "off": item["watched"] == json!(false),
     })
 }

@@ -4119,7 +4119,7 @@ mod tickets_instructions {
         let (_, said) = change(&server, "mine", &json!({"skill": "my-style"}));
         assert_eq!(
             said["mine"],
-            json!({"skill": "my-style", "gone": ""}),
+            json!({"skill": "my-style", "gone": "", "said": "", "choices": [["", "None"], ["my-style", "my-style"]]}),
             "{said}"
         );
         std::fs::remove_dir_all(w.s.home().join(".claude/skills/my-style")).unwrap();

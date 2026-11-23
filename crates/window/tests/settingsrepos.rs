@@ -1,0 +1,516 @@
+// Settings › Repos & rules in the window: the repos you watch (their Auto review switch, details and Stop watching), the team
+// presets, the rules by kind, the effective settings, the groups and the reference repos. Each reads through `prw`
+// (`GET /api/settings/repos`) and each change is one press saved at once (`POST /api/settings/repos`, `{do: ...}`); a refusal
+// says its rule under the control and keeps what was typed. Tested over a `prw` that answers with a world and keeps what it was
+// pressed. Drawn headless by egui_kittest; nothing opens a window.
+mod common;
+
+use common::watching::{window, Seen, Watching};
+use eframe::egui::{Key, Role};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
+use prw_window::app::App;
+use prw_window::pane::Pane;
+use prw_window::prw::Told;
+use prw_window::settings::Section;
+use serde_json::{json, Value};
+use std::sync::{Arc, Mutex};
+
+const ADDRESS: &str = "/api/settings/repos";
+
+fn repos_window(name: &str, prw: Watching) -> Harness<'static, App> {
+    let mut harness = window(name, prw);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().state.settings.section = Section::ReposRules;
+    harness.state_mut().focus_pane(Pane::Settings);
+    harness.run_steps(8);
+    harness
+}
+
+fn posts(seen: &Arc<Mutex<Seen>>) -> Vec<Value> {
+    seen.lock()
+        .unwrap()
+        .tool_posts
+        .iter()
+        .filter(|(path, _)| path == ADDRESS)
+        .map(|(_, body)| body.clone())
+        .collect()
+}
+
+fn has(harness: &Harness<'static, App>, name: &str) -> bool {
+    harness.query_all_by_label(name).next().is_some()
+}
+
+fn world() -> Value {
+    serde_json::from_str(common::watching::REPOS_WORLD).unwrap()
+}
+
+/// What `prw` answers a refused press with: its words, the errors by key and the view after it.
+fn refused(words: &str, errors: Value) -> Told {
+    Told {
+        ok: false,
+        body: json!({"ok": false, "message": words, "errors": errors, "view": world()}),
+    }
+}
+
+fn kept(extra: Value) -> Told {
+    let mut body = json!({"ok": true, "message": "Saved.", "errors": {}, "view": world()});
+    if let Some(more) = extra.as_object() {
+        for (key, value) in more {
+            body[key] = value.clone();
+        }
+    }
+    Told { ok: true, body }
+}
+
+fn press(harness: &mut Harness<'static, App>, name: &str) {
+    press_nth(harness, name, 0);
+}
+
+fn press_nth(harness: &mut Harness<'static, App>, name: &str, at: usize) {
+    harness
+        .get_all_by_label(name)
+        .nth(at)
+        .unwrap_or_else(|| panic!("no {name}"))
+        .scroll_to_me();
+    harness.run_steps(3);
+    harness.get_all_by_label(name).nth(at).unwrap().click();
+    harness.run_steps(4);
+}
+
+/// Types `text` in the box named `name` and leaves it with Enter.
+fn type_in(harness: &mut Harness<'static, App>, role: Role, name: &str, text: &str) {
+    harness.get_by_role_and_label(role, name).scroll_to_me();
+    harness.run_steps(3);
+    let field = harness.get_by_role_and_label(role, name);
+    field.click();
+    field.type_text(text);
+    harness.run_steps(2);
+}
+
+fn open_advanced(harness: &mut Harness<'static, App>) {
+    harness
+        .get_all_by_label("Advanced")
+        .last()
+        .expect("the fold")
+        .scroll_to_me();
+    harness.run_steps(3);
+    harness
+        .get_all_by_label("Advanced")
+        .last()
+        .expect("the fold")
+        .click();
+    harness.run_steps(4);
+}
+
+#[test]
+fn the_repos_are_listed_with_their_auto_review_switch_and_the_count_and_read_once() {
+    let (prw, seen) = Watching::new();
+    let harness = repos_window("repos-list.json", prw);
+    assert_eq!(
+        seen.lock()
+            .unwrap()
+            .tool_reads
+            .iter()
+            .filter(|p| *p == ADDRESS)
+            .count(),
+        1
+    );
+    assert!(has(&harness, "2 watched"));
+    assert_eq!(
+        harness
+            .get_by_role_and_label(Role::CheckBox, "Auto review acme/api")
+            .accesskit_node()
+            .toggled(),
+        Some(eframe::egui::accesskit::Toggled::True)
+    );
+    assert_eq!(
+        harness
+            .get_by_role_and_label(Role::CheckBox, "Auto review acme/web")
+            .accesskit_node()
+            .toggled(),
+        Some(eframe::egui::accesskit::Toggled::False)
+    );
+}
+
+#[test]
+fn a_repos_auto_review_switch_is_pressed_at_once_with_the_value_it_gives() {
+    let (prw, seen) = Watching::new();
+    let mut harness = repos_window("repos-switch.json", prw);
+    harness
+        .get_by_role_and_label(Role::CheckBox, "Auto review acme/web")
+        .click();
+    harness.run_steps(4);
+    assert_eq!(
+        posts(&seen),
+        [json!({"do": "repo.set", "repo": "acme/web", "key": "auto_review", "value": "true"})]
+    );
+}
+
+#[test]
+fn a_repos_details_are_closed_at_first_and_a_typed_detail_is_kept_when_you_leave_it() {
+    let (prw, seen) = Watching::new();
+    let mut harness = repos_window("repos-details.json", prw);
+    assert!(!has(&harness, "Short name"));
+    press(&mut harness, "Details");
+    assert!(has(&harness, "Local folder"));
+    type_in(&mut harness, Role::TextInput, "Short name of acme/api", "x");
+    harness.key_press(Key::Enter);
+    harness.run_steps(4);
+    assert_eq!(
+        posts(&seen),
+        [json!({"do": "repo.set", "repo": "acme/api", "key": "name", "value": "apix"})]
+    );
+}
+
+#[test]
+fn a_refused_detail_says_its_rule_under_the_repo_and_keeps_what_was_typed() {
+    let (prw, _) = Watching::new();
+    let prw = prw.tool_post_answers(
+        ADDRESS,
+        vec![refused(
+            "short name must be unique, letters/digits/dashes",
+            json!({"repos.acme/api": "short name must be unique, letters/digits/dashes"}),
+        )],
+    );
+    let mut harness = repos_window("repos-refused.json", prw);
+    press(&mut harness, "Details");
+    type_in(&mut harness, Role::TextInput, "Short name of acme/api", "!");
+    harness.key_press(Key::Enter);
+    harness.run_steps(4);
+    assert!(has(
+        &harness,
+        "short name must be unique, letters/digits/dashes"
+    ));
+    harness.get_by_role_and_label(Role::TextInput, "Short name of acme/api");
+}
+
+#[test]
+fn stop_watching_asks_first_and_cancel_sends_nothing() {
+    let (prw, seen) = Watching::new();
+    let mut harness = repos_window("repos-stop.json", prw);
+    press(&mut harness, "Details");
+    press(&mut harness, "Stop watching api");
+    assert!(has(
+        &harness,
+        "Stop watching acme/api? Its PRs leave PR Watch."
+    ));
+    press(&mut harness, "Cancel");
+    assert!(posts(&seen).is_empty());
+    press(&mut harness, "Stop watching api");
+    press(&mut harness, "Stop watching for good");
+    assert_eq!(
+        posts(&seen),
+        [json!({"do": "repo.stop", "repo": "acme/api"})]
+    );
+}
+
+#[test]
+fn add_repo_opens_the_dialog_and_a_typed_owner_name_is_added_and_the_list_read_again() {
+    let (prw, seen) = Watching::new();
+    let mut harness = repos_window("repos-add.json", prw);
+    press(&mut harness, "Add repo…");
+    assert!(
+        harness.state().state.add_repo.is_some(),
+        "the Add repo dialog is open"
+    );
+    harness.state_mut().state.add_repo = None;
+    harness.run_steps(2);
+    type_in(
+        &mut harness,
+        Role::TextInput,
+        "Add a repo: owner/name",
+        "acme/new",
+    );
+    press(&mut harness, "Add");
+    assert_eq!(seen.lock().unwrap().added, ["acme/new"]);
+    assert_eq!(
+        seen.lock()
+            .unwrap()
+            .tool_reads
+            .iter()
+            .filter(|p| *p == ADDRESS)
+            .count(),
+        2,
+        "the list is read again after the add"
+    );
+}
+
+#[test]
+fn a_typed_repo_that_is_refused_says_why_under_the_box() {
+    let (prw, _) = Watching::new();
+    let prw = prw.add_answers(vec![Err("acme/nope is not a repo you can read".into())]);
+    let mut harness = repos_window("repos-add-refused.json", prw);
+    type_in(
+        &mut harness,
+        Role::TextInput,
+        "Add a repo: owner/name",
+        "acme/nope",
+    );
+    press(&mut harness, "Add");
+    assert!(has(&harness, "acme/nope is not a repo you can read"));
+}
+
+#[test]
+fn the_rules_stand_in_their_groups_each_as_a_sentence_with_what_the_check_found() {
+    let (prw, _) = Watching::new();
+    let harness = repos_window("rules-list.json", prw);
+    for title in ["Repo + author", "Authors", "Each repo"] {
+        assert!(has(&harness, title), "{title}");
+    }
+    assert!(has(&harness, "wins over everything below"));
+    harness.get_by_role_and_label(Role::ComboBox, "How PRs of rule 0 are reviewed");
+    assert!(has(&harness, "Everyone · the fallback"));
+    assert!(has(&harness, "· Auto review switch off · Repos, above"));
+}
+
+#[test]
+fn a_rules_level_is_picked_and_pressed_with_its_whole_row() {
+    let (prw, seen) = Watching::new();
+    let mut harness = repos_window("rules-level.json", prw);
+    let name = "How PRs of rule 0 are reviewed";
+    harness
+        .get_by_role_and_label(Role::ComboBox, name)
+        .scroll_to_me();
+    harness.run_steps(3);
+    harness.get_by_role_and_label(Role::ComboBox, name).click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(Role::Button, "Comments only")
+        .click();
+    harness.run_steps(4);
+    assert_eq!(
+        posts(&seen),
+        [
+            json!({"do": "rule.save", "n": 0, "repo": "", "who": "dora", "level": "comments",
+            "auto_approve": "", "suggest_conflicts": "", "investigate_checks": ""})
+        ]
+    );
+}
+
+#[test]
+fn a_rule_moves_up_or_down_beside_its_own_kind_and_is_removed() {
+    let (prw, seen) = Watching::new();
+    let mut harness = repos_window("rules-move.json", prw);
+    press(&mut harness, "Down");
+    press(&mut harness, "Up");
+    press(&mut harness, "Remove rule 2");
+    assert_eq!(
+        posts(&seen),
+        [
+            json!({"do": "rule.move", "n": 0, "dir": "down"}),
+            json!({"do": "rule.move", "n": 1, "dir": "up"}),
+            json!({"do": "rule.drop", "n": 2}),
+        ]
+    );
+}
+
+#[test]
+fn a_new_rule_is_kept_once_it_says_where_and_what_and_a_refusal_says_why_under_its_row() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.tool_post_answers(
+        ADDRESS,
+        vec![refused("rule 1: set what it changes (review level, approval or conflicts)", json!({"rules.0": "rule 1: set what it changes (review level, approval or conflicts)"})), kept(json!({}))],
+    );
+    let mut harness = repos_window("rules-new.json", prw);
+    press(&mut harness, "+ Add rule");
+    type_in(
+        &mut harness,
+        Role::TextInput,
+        "Author of the new rule",
+        "erin",
+    );
+    harness.key_press(Key::Enter);
+    harness.run_steps(4);
+    assert!(has(
+        &harness,
+        "rule 1: set what it changes (review level, approval or conflicts)"
+    ));
+    let name = "How the new rule's PRs are reviewed";
+    harness
+        .get_by_role_and_label(Role::ComboBox, name)
+        .scroll_to_me();
+    harness.run_steps(3);
+    harness.get_by_role_and_label(Role::ComboBox, name).click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(Role::Button, "Not reviewed")
+        .click();
+    harness.run_steps(4);
+    let sent = posts(&seen);
+    assert_eq!(sent.len(), 2);
+    assert_eq!(sent[0]["do"], "rule.save");
+    assert!(sent[0].get("n").is_none(), "a new rule has no place yet");
+    assert_eq!(
+        (sent[1]["who"].as_str(), sent[1]["level"].as_str()),
+        (Some("erin"), Some("none"))
+    );
+    assert!(
+        harness
+            .query_by_label("rule 1: set what it changes (review level, approval or conflicts)")
+            .is_none(),
+        "the row is kept and the draft is gone"
+    );
+}
+
+#[test]
+fn the_effective_settings_show_each_repo_and_author_with_a_legend() {
+    let (prw, _) = Watching::new();
+    let harness = repos_window("effective.json", prw);
+    assert!(has(&harness, "anyone else"));
+    assert!(has(&harness, "Full review"));
+    assert!(has(&harness, "Not reviewed"));
+    assert!(has(&harness, "Comments only"));
+}
+
+#[test]
+fn groups_list_their_logins_and_an_edited_one_is_pressed_with_its_old_and_new_name() {
+    let (prw, seen) = Watching::new();
+    let mut harness = repos_window("groups-edit.json", prw);
+    assert!(has(&harness, "ann, bob"));
+    press_nth(&mut harness, "Edit", 1);
+    type_in(
+        &mut harness,
+        Role::TextInput,
+        "Add a GitHub login to this group",
+        "cy",
+    );
+    harness.key_press(Key::Enter);
+    harness.run_steps(3);
+    press(&mut harness, "Save group");
+    assert_eq!(
+        posts(&seen),
+        [
+            json!({"do": "group.save", "was": "core", "name": "core", "logins": ["ann", "bob", "cy"]})
+        ]
+    );
+}
+
+#[test]
+fn a_group_is_removed_after_the_question_and_a_refusal_names_the_rule_that_holds_it() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.tool_post_answers(
+        ADDRESS,
+        vec![refused(
+            "rule 2: no group named core",
+            json!({"rules.2": "rule 2: no group named core"}),
+        )],
+    );
+    let mut harness = repos_window("groups-drop.json", prw);
+    press(&mut harness, "Remove");
+    press(&mut harness, "Cancel");
+    assert!(posts(&seen).is_empty());
+    press(&mut harness, "Remove");
+    assert!(has(&harness, "Remove for good"), "asks again");
+    press(&mut harness, "Remove for good");
+    assert_eq!(posts(&seen), [json!({"do": "group.drop", "name": "core"})]);
+    assert!(has(&harness, "rule 2: no group named core"));
+}
+
+#[test]
+fn a_new_group_is_named_given_logins_and_saved() {
+    let (prw, seen) = Watching::new();
+    let mut harness = repos_window("groups-new.json", prw);
+    press(&mut harness, "+ Add group");
+    type_in(&mut harness, Role::TextInput, "Group name", "web");
+    type_in(
+        &mut harness,
+        Role::TextInput,
+        "Add a GitHub login to this group",
+        "@eve",
+    );
+    harness.key_press(Key::Enter);
+    harness.run_steps(3);
+    press(&mut harness, "Save group");
+    assert_eq!(
+        posts(&seen),
+        [json!({"do": "group.save", "was": "", "name": "web", "logins": ["eve"]})]
+    );
+}
+
+#[test]
+fn a_team_preset_is_used_edited_duplicated_and_deleted_with_a_question_first() {
+    let (prw, seen) = Watching::new();
+    let mut harness = repos_window("presets.json", prw);
+    assert!(has(&harness, "Core"));
+    assert!(has(&harness, "2 repos: api, web"));
+    press(&mut harness, "Use");
+    press(&mut harness, "Edit");
+    press(&mut harness, "Duplicate");
+    press(&mut harness, "Delete");
+    press(&mut harness, "Cancel");
+    press(&mut harness, "Delete");
+    press(&mut harness, "Delete for good");
+    assert_eq!(
+        posts(&seen),
+        [
+            json!({"do": "preset.use", "title": "Core"}),
+            json!({"do": "preset.open", "how": "edit", "title": "Core"}),
+            json!({"do": "preset.open", "how": "copy", "title": "Core"}),
+            json!({"do": "preset.delete", "title": "Core"}),
+        ]
+    );
+}
+
+#[test]
+fn a_preset_editor_opens_with_the_fields_prw_gave_and_save_sends_them_back_with_a_refusal_under_its_field(
+) {
+    let (prw, seen) = Watching::new();
+    let editor = json!({"heading": "New preset", "was": "", "base": "", "carry": "", "title": "", "host": "github.com",
+        "jira_team": "", "hours_from": "", "hours_to": "", "check_interval": "", "repos": ""});
+    let prw = prw.tool_post_answers(
+        ADDRESS,
+        vec![
+            kept(json!({"editor": editor})),
+            refused("a title", json!({"title": "give it a title"})),
+        ],
+    );
+    let mut harness = repos_window("preset-editor.json", prw);
+    press(&mut harness, "New preset");
+    assert_eq!(
+        harness.get_all_by_label("New preset").count(),
+        2,
+        "the button and the editor's heading"
+    );
+    type_in(&mut harness, Role::TextInput, "Jira team", "Core");
+    press(&mut harness, "Save preset");
+    let sent = posts(&seen);
+    assert_eq!(
+        sent[0],
+        json!({"do": "preset.open", "how": "blank", "title": ""})
+    );
+    assert_eq!(sent[1]["do"], "preset.save");
+    assert_eq!(sent[1]["editor"]["jira_team"], "Core");
+    assert_eq!(sent[1]["editor"]["host"], "github.com");
+    assert!(has(&harness, "give it a title"));
+    press(&mut harness, "Cancel");
+    assert!(harness.query_by_label("give it a title").is_none());
+}
+
+#[test]
+fn reference_repos_are_kept_when_you_leave_the_box_and_fetch_now_asks_prw_to_fetch() {
+    let (prw, seen) = Watching::new();
+    let mut harness = repos_window("refs.json", prw);
+    open_advanced(&mut harness);
+    assert!(has(&harness, "decisions"));
+    assert!(has(&harness, "read at its latest main, fetched 14:02"));
+    type_in(
+        &mut harness,
+        Role::MultilineTextInput,
+        "Reference repos",
+        "\n~/work/contracts",
+    );
+    harness.key_press(Key::Tab);
+    harness.run_steps(4);
+    press(&mut harness, "Fetch now");
+    let sent = posts(&seen);
+    assert_eq!(sent[0]["do"], "refs.save");
+    assert!(sent[0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("~/work/contracts"));
+    assert_eq!(sent[1], json!({"do": "refs.fetch"}));
+}

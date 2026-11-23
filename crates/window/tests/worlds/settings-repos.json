@@ -1,0 +1,847 @@
+{
+  "grid": {
+    "approve": null,
+    "cells": [
+      [
+        {
+          "approve": true,
+          "auto": true,
+          "decided": "decided by: PRs by core get Full review · approval auto",
+          "label": "Full review · auto approve",
+          "level": "full",
+          "over": "it wins over \"In api, PRs by anyone get Comments only\": an author's rule wins over a repo's",
+          "text": "Full review",
+          "tone": "full",
+          "where": "for core in api"
+        },
+        {
+          "approve": false,
+          "auto": false,
+          "decided": "decided by: PRs by carl are Not reviewed",
+          "label": "Not reviewed",
+          "level": "none",
+          "over": "it wins over \"In api, PRs by anyone get Comments only\": an author's rule wins over a repo's",
+          "text": "Not reviewed",
+          "tone": "off",
+          "where": "for carl in api"
+        },
+        {
+          "approve": false,
+          "auto": true,
+          "decided": "decided by: PRs by dora get Full review",
+          "label": "Full review · manual approve",
+          "level": "full",
+          "over": "it wins over \"In api, PRs by anyone get Comments only\": an author's rule wins over a repo's",
+          "text": "Full review",
+          "tone": "full",
+          "where": "for dora in api"
+        },
+        {
+          "approve": false,
+          "auto": true,
+          "decided": "decided by: In api, PRs by anyone get Comments only",
+          "label": "Comments only",
+          "level": "comments",
+          "over": null,
+          "text": "Comments only",
+          "tone": "comments",
+          "where": "for anyone else in api"
+        }
+      ],
+      [
+        {
+          "approve": true,
+          "auto": true,
+          "decided": "decided by: PRs by core get Full review · approval auto",
+          "label": "Full review · auto approve",
+          "level": "full",
+          "over": "it wins over \"In web, PRs are reviewed only when you ask\": an author's rule wins over a repo's",
+          "text": "Full review",
+          "tone": "full",
+          "where": "for core in web"
+        },
+        {
+          "approve": false,
+          "auto": false,
+          "decided": "decided by: PRs by carl are Not reviewed",
+          "label": "Not reviewed",
+          "level": "none",
+          "over": "it wins over \"In web, PRs are reviewed only when you ask\": an author's rule wins over a repo's",
+          "text": "Not reviewed",
+          "tone": "off",
+          "where": "for carl in web"
+        },
+        {
+          "approve": false,
+          "auto": true,
+          "decided": "decided by: PRs by dora get Full review",
+          "label": "Full review · manual approve",
+          "level": "full",
+          "over": "it wins over \"In web, PRs are reviewed only when you ask\": an author's rule wins over a repo's",
+          "text": "Full review",
+          "tone": "full",
+          "where": "for dora in web"
+        },
+        {
+          "approve": false,
+          "auto": false,
+          "decided": "decided by: In web, PRs are reviewed only when you ask",
+          "label": "Only when you ask",
+          "level": "ask",
+          "over": "it wins over \"PRs get Comments only · approval manual · conflicts on · checks on\": a repo's rule wins over Everyone's rule",
+          "text": "Only when you ask",
+          "tone": "off",
+          "where": "for anyone else in web"
+        }
+      ]
+    ],
+    "columns": [
+      {
+        "count": 2,
+        "members": [
+          "ann",
+          "bob"
+        ],
+        "name": "core"
+      },
+      {
+        "count": null,
+        "members": [
+          "carl"
+        ],
+        "name": "carl"
+      },
+      {
+        "count": null,
+        "members": [
+          "dora"
+        ],
+        "name": "dora"
+      },
+      {
+        "count": null,
+        "members": [],
+        "name": "anyone else"
+      }
+    ],
+    "legend": [
+      {
+        "tone": "full",
+        "word": "Full review"
+      },
+      {
+        "tone": "comments",
+        "word": "Comments only"
+      },
+      {
+        "tone": "off",
+        "word": "Not reviewed"
+      },
+      {
+        "tone": "off",
+        "word": "Only when you ask"
+      }
+    ],
+    "note": null,
+    "repos": [
+      "api",
+      "web"
+    ]
+  },
+  "groups": [
+    {
+      "logins": [
+        "ann",
+        "bob"
+      ],
+      "name": "core"
+    }
+  ],
+  "host": "github.com",
+  "presets": {
+    "broken": null,
+    "items": [
+      {
+        "facts": "2 repos: api, web",
+        "title": "Core"
+      }
+    ]
+  },
+  "refs": {
+    "rows": [
+      {
+        "name": "decisions",
+        "path": "/Users/me/work/decisions",
+        "line": "read at its latest main, fetched 14:02",
+        "bad": false
+      }
+    ],
+    "said": ""
+  },
+  "repos": [
+    {
+      "folder": "~/work/api",
+      "host": "",
+      "name": "api",
+      "on": true,
+      "rebase_check": "",
+      "repo": "acme/api"
+    },
+    {
+      "folder": "",
+      "host": "",
+      "name": "web",
+      "on": false,
+      "rebase_check": "",
+      "repo": "acme/web"
+    }
+  ],
+  "review_off": false,
+  "rules": {
+    "authors": [
+      "core",
+      "ann",
+      "bob",
+      "carl",
+      "dora"
+    ],
+    "blank": {
+      "levels": [
+        {
+          "l": "default",
+          "on": true,
+          "v": ""
+        },
+        {
+          "l": "Full review",
+          "on": false,
+          "v": "full"
+        },
+        {
+          "l": "Comments only",
+          "on": false,
+          "v": "comments"
+        },
+        {
+          "l": "Only when you ask",
+          "on": false,
+          "v": "ask"
+        },
+        {
+          "l": "Not reviewed",
+          "on": false,
+          "v": "none"
+        }
+      ],
+      "switches": [
+        {
+          "choices": [
+            {
+              "l": "default",
+              "on": true,
+              "v": ""
+            },
+            {
+              "l": "auto",
+              "on": false,
+              "v": "on"
+            },
+            {
+              "l": "manual",
+              "on": false,
+              "v": "off"
+            }
+          ],
+          "key": "auto_approve",
+          "label": "approval",
+          "name": "rules.auto_approve"
+        },
+        {
+          "choices": [
+            {
+              "l": "default",
+              "on": true,
+              "v": ""
+            },
+            {
+              "l": "on",
+              "on": false,
+              "v": "on"
+            },
+            {
+              "l": "off",
+              "on": false,
+              "v": "off"
+            }
+          ],
+          "key": "suggest_conflicts",
+          "label": "conflicts",
+          "name": "rules.suggest_conflicts"
+        },
+        {
+          "choices": [
+            {
+              "l": "default",
+              "on": true,
+              "v": ""
+            },
+            {
+              "l": "on",
+              "on": false,
+              "v": "on"
+            },
+            {
+              "l": "off",
+              "on": false,
+              "v": "off"
+            }
+          ],
+          "key": "investigate_checks",
+          "label": "checks",
+          "name": "rules.investigate_checks"
+        }
+      ]
+    },
+    "count": 4,
+    "fixed": {
+      "everyone": {
+        "level": "Comments only",
+        "source": "Automatic review switch · Settings › Automation",
+        "switches": [
+          {
+            "value": "manual",
+            "word": "approval"
+          },
+          {
+            "value": "on",
+            "word": "conflicts"
+          },
+          {
+            "value": "on",
+            "word": "checks"
+          }
+        ],
+        "verb": "get"
+      },
+      "repos": [
+        {
+          "level": "Comments only",
+          "name": "api",
+          "source": "Auto review switch on · Repos, above",
+          "verb": "get"
+        },
+        {
+          "level": "Only when you ask",
+          "name": "web",
+          "source": "Auto review switch off · Repos, above",
+          "verb": "are reviewed"
+        }
+      ]
+    },
+    "groups": [
+      {
+        "key": "pair",
+        "line": "wins over everything below",
+        "ranks": [
+          5,
+          4
+        ],
+        "rows": [],
+        "title": "Repo + author"
+      },
+      {
+        "key": "authors",
+        "line": "wins over Each repo and Everyone · a login above a group",
+        "ranks": [
+          3,
+          2
+        ],
+        "rows": [
+          {
+            "down": true,
+            "error": "",
+            "found": [
+              {
+                "kind": "wins",
+                "text": "wins over \"In api, PRs by anyone get Comments only\" for dora"
+              },
+              {
+                "kind": "wins",
+                "text": "wins over \"In web, PRs are reviewed only when you ask\" for dora"
+              }
+            ],
+            "hidden": false,
+            "level": "full",
+            "levels": [
+              {
+                "l": "default",
+                "on": false,
+                "v": ""
+              },
+              {
+                "l": "Full review",
+                "on": true,
+                "v": "full"
+              },
+              {
+                "l": "Comments only",
+                "on": false,
+                "v": "comments"
+              },
+              {
+                "l": "Only when you ask",
+                "on": false,
+                "v": "ask"
+              },
+              {
+                "l": "Not reviewed",
+                "on": false,
+                "v": "none"
+              }
+            ],
+            "n": 0,
+            "new": false,
+            "rank": 3,
+            "repo": "",
+            "switches": [
+              {
+                "choices": [
+                  {
+                    "l": "default (manual)",
+                    "on": true,
+                    "v": ""
+                  },
+                  {
+                    "l": "auto",
+                    "on": false,
+                    "v": "on"
+                  },
+                  {
+                    "l": "manual",
+                    "on": false,
+                    "v": "off"
+                  }
+                ],
+                "key": "auto_approve",
+                "label": "approval",
+                "name": "rules.auto_approve"
+              },
+              {
+                "choices": [
+                  {
+                    "l": "default (on)",
+                    "on": true,
+                    "v": ""
+                  },
+                  {
+                    "l": "on",
+                    "on": false,
+                    "v": "on"
+                  },
+                  {
+                    "l": "off",
+                    "on": false,
+                    "v": "off"
+                  }
+                ],
+                "key": "suggest_conflicts",
+                "label": "conflicts",
+                "name": "rules.suggest_conflicts"
+              },
+              {
+                "choices": [
+                  {
+                    "l": "default (on)",
+                    "on": true,
+                    "v": ""
+                  },
+                  {
+                    "l": "on",
+                    "on": false,
+                    "v": "on"
+                  },
+                  {
+                    "l": "off",
+                    "on": false,
+                    "v": "off"
+                  }
+                ],
+                "key": "investigate_checks",
+                "label": "checks",
+                "name": "rules.investigate_checks"
+              }
+            ],
+            "up": false,
+            "who": "dora",
+            "zone": 1
+          },
+          {
+            "down": false,
+            "error": "",
+            "found": [
+              {
+                "kind": "wins",
+                "text": "wins over \"In api, PRs by anyone get Comments only\" for carl"
+              },
+              {
+                "kind": "wins",
+                "text": "wins over \"In web, PRs are reviewed only when you ask\" for carl"
+              }
+            ],
+            "hidden": true,
+            "level": "none",
+            "levels": [
+              {
+                "l": "default",
+                "on": false,
+                "v": ""
+              },
+              {
+                "l": "Full review",
+                "on": false,
+                "v": "full"
+              },
+              {
+                "l": "Comments only",
+                "on": false,
+                "v": "comments"
+              },
+              {
+                "l": "Only when you ask",
+                "on": false,
+                "v": "ask"
+              },
+              {
+                "l": "Not reviewed",
+                "on": true,
+                "v": "none"
+              }
+            ],
+            "n": 1,
+            "new": false,
+            "rank": 3,
+            "repo": "",
+            "switches": [
+              {
+                "choices": [
+                  {
+                    "l": "default (manual)",
+                    "on": true,
+                    "v": ""
+                  },
+                  {
+                    "l": "auto",
+                    "on": false,
+                    "v": "on"
+                  },
+                  {
+                    "l": "manual",
+                    "on": false,
+                    "v": "off"
+                  }
+                ],
+                "key": "auto_approve",
+                "label": "approval",
+                "name": "rules.auto_approve"
+              },
+              {
+                "choices": [
+                  {
+                    "l": "default (on)",
+                    "on": true,
+                    "v": ""
+                  },
+                  {
+                    "l": "on",
+                    "on": false,
+                    "v": "on"
+                  },
+                  {
+                    "l": "off",
+                    "on": false,
+                    "v": "off"
+                  }
+                ],
+                "key": "suggest_conflicts",
+                "label": "conflicts",
+                "name": "rules.suggest_conflicts"
+              },
+              {
+                "choices": [
+                  {
+                    "l": "default (on)",
+                    "on": true,
+                    "v": ""
+                  },
+                  {
+                    "l": "on",
+                    "on": false,
+                    "v": "on"
+                  },
+                  {
+                    "l": "off",
+                    "on": false,
+                    "v": "off"
+                  }
+                ],
+                "key": "investigate_checks",
+                "label": "checks",
+                "name": "rules.investigate_checks"
+              }
+            ],
+            "up": true,
+            "who": "carl",
+            "zone": 1
+          },
+          {
+            "down": false,
+            "error": "",
+            "found": [
+              {
+                "kind": "wins",
+                "text": "wins over \"In api, PRs by anyone get Comments only\" for core"
+              },
+              {
+                "kind": "wins",
+                "text": "wins over \"In web, PRs are reviewed only when you ask\" for core"
+              }
+            ],
+            "hidden": false,
+            "level": "full",
+            "levels": [
+              {
+                "l": "default",
+                "on": false,
+                "v": ""
+              },
+              {
+                "l": "Full review",
+                "on": true,
+                "v": "full"
+              },
+              {
+                "l": "Comments only",
+                "on": false,
+                "v": "comments"
+              },
+              {
+                "l": "Only when you ask",
+                "on": false,
+                "v": "ask"
+              },
+              {
+                "l": "Not reviewed",
+                "on": false,
+                "v": "none"
+              }
+            ],
+            "n": 2,
+            "new": false,
+            "rank": 2,
+            "repo": "",
+            "switches": [
+              {
+                "choices": [
+                  {
+                    "l": "default",
+                    "on": false,
+                    "v": ""
+                  },
+                  {
+                    "l": "auto",
+                    "on": true,
+                    "v": "on"
+                  },
+                  {
+                    "l": "manual",
+                    "on": false,
+                    "v": "off"
+                  }
+                ],
+                "key": "auto_approve",
+                "label": "approval",
+                "name": "rules.auto_approve"
+              },
+              {
+                "choices": [
+                  {
+                    "l": "default (on)",
+                    "on": true,
+                    "v": ""
+                  },
+                  {
+                    "l": "on",
+                    "on": false,
+                    "v": "on"
+                  },
+                  {
+                    "l": "off",
+                    "on": false,
+                    "v": "off"
+                  }
+                ],
+                "key": "suggest_conflicts",
+                "label": "conflicts",
+                "name": "rules.suggest_conflicts"
+              },
+              {
+                "choices": [
+                  {
+                    "l": "default (on)",
+                    "on": true,
+                    "v": ""
+                  },
+                  {
+                    "l": "on",
+                    "on": false,
+                    "v": "on"
+                  },
+                  {
+                    "l": "off",
+                    "on": false,
+                    "v": "off"
+                  }
+                ],
+                "key": "investigate_checks",
+                "label": "checks",
+                "name": "rules.investigate_checks"
+              }
+            ],
+            "up": false,
+            "who": "core",
+            "zone": 1
+          }
+        ],
+        "title": "Authors"
+      },
+      {
+        "key": "repo",
+        "line": "wins over Everyone",
+        "ranks": [
+          1
+        ],
+        "rows": [
+          {
+            "down": false,
+            "error": "",
+            "found": [
+              {
+                "kind": "nothing",
+                "text": "Changes nothing: \"PRs get Comments only · approval manual · conflicts on · checks on\" already gives this."
+              }
+            ],
+            "hidden": false,
+            "level": "comments",
+            "levels": [
+              {
+                "l": "default",
+                "on": false,
+                "v": ""
+              },
+              {
+                "l": "Full review",
+                "on": false,
+                "v": "full"
+              },
+              {
+                "l": "Comments only",
+                "on": true,
+                "v": "comments"
+              },
+              {
+                "l": "Only when you ask",
+                "on": false,
+                "v": "ask"
+              },
+              {
+                "l": "Not reviewed",
+                "on": false,
+                "v": "none"
+              }
+            ],
+            "n": 3,
+            "new": false,
+            "rank": 1,
+            "repo": "acme/api",
+            "switches": [
+              {
+                "choices": [
+                  {
+                    "l": "default (manual)",
+                    "on": true,
+                    "v": ""
+                  },
+                  {
+                    "l": "auto",
+                    "on": false,
+                    "v": "on"
+                  },
+                  {
+                    "l": "manual",
+                    "on": false,
+                    "v": "off"
+                  }
+                ],
+                "key": "auto_approve",
+                "label": "approval",
+                "name": "rules.auto_approve"
+              },
+              {
+                "choices": [
+                  {
+                    "l": "default (on)",
+                    "on": true,
+                    "v": ""
+                  },
+                  {
+                    "l": "on",
+                    "on": false,
+                    "v": "on"
+                  },
+                  {
+                    "l": "off",
+                    "on": false,
+                    "v": "off"
+                  }
+                ],
+                "key": "suggest_conflicts",
+                "label": "conflicts",
+                "name": "rules.suggest_conflicts"
+              },
+              {
+                "choices": [
+                  {
+                    "l": "default (on)",
+                    "on": true,
+                    "v": ""
+                  },
+                  {
+                    "l": "on",
+                    "on": false,
+                    "v": "on"
+                  },
+                  {
+                    "l": "off",
+                    "on": false,
+                    "v": "off"
+                  }
+                ],
+                "key": "investigate_checks",
+                "label": "checks",
+                "name": "rules.investigate_checks"
+              }
+            ],
+            "up": false,
+            "who": "",
+            "zone": 2
+          }
+        ],
+        "title": "Each repo"
+      }
+    ],
+    "repos": [
+      "api",
+      "web"
+    ]
+  }
+}

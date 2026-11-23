@@ -53,24 +53,6 @@ pub struct View {
 /// The settings that share one grid: PR Watch's share of the plan, and where it stops.
 const GRID: [&str; 2] = ["PR Watch may use", "Stop PR Watch when I'm at"];
 
-fn matches(setting: &Setting, find: &str) -> bool {
-    let hay = format!(
-        "{} {} {}",
-        setting.name,
-        setting.help,
-        setting
-            .parts
-            .iter()
-            .map(|p| p.label)
-            .collect::<Vec<_>>()
-            .join(" ")
-    )
-    .to_lowercase();
-    find.to_lowercase()
-        .split_whitespace()
-        .all(|word| hay.contains(word))
-}
-
 /// The settings of a section that show: those Search keeps, and not those that wait for Jira.
 fn shown_settings<'a>(
     section: &'a str,
@@ -78,7 +60,7 @@ fn shown_settings<'a>(
     connected: bool,
 ) -> impl Iterator<Item = &'static Setting> + 'a {
     let all = find.trim().is_empty();
-    table::of_section(section).filter(move |s| all || (matches(s, find) && (connected || !s.jira)))
+    table::of_section(section).filter(move |s| all || (s.matches(find) && (connected || !s.jira)))
 }
 
 /// How many settings of a section Search keeps (all of them with no search).

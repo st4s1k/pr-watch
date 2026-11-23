@@ -59,31 +59,6 @@ async fn script() -> Response {
         .into_response()
 }
 
-/// A sentence for what a preset changed: "Core: 1 repo added, Check PRs every 1 minute → 2 minutes."
-fn said(title: &str, changes: &Value) -> String {
-    let count = |key: &str| changes[key].as_array().map_or(0, Vec::len);
-    let mut parts = vec![format!("{} added", plural(count("added"), "repo"))];
-    if count("changed") > 0 {
-        parts.push(format!("{} changed", plural(count("changed"), "repo")));
-    }
-    for one in changes["settings"].as_array().into_iter().flatten() {
-        parts.push(format!(
-            "{} {} → {}",
-            one["what"].as_str().unwrap_or(""),
-            one["from"].as_str().unwrap_or(""),
-            one["to"].as_str().unwrap_or("")
-        ));
-    }
-    format!(
-        "{title}: {}. Undo last save puts it back.",
-        parts.join(", ")
-    )
-}
-
-fn plural(n: usize, word: &str) -> String {
-    format!("{n} {word}{}", if n == 1 { "" } else { "s" })
-}
-
 /// Use a team preset: its repos are added and take its switches, then it is saved like any save (Undo last save puts
 /// it back). With an unsaved change in the form it waits, so no typed line is lost.
 async fn use_preset(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> Response {
@@ -120,7 +95,10 @@ async fn use_preset(State(pages): State<Pages>, Posted(sent): Posted<Form>) -> R
         page.note = &note;
         return SettingsPage::new(&pages).shown("settings_main.html", &page);
     }
-    let (merged, note) = (preview["config"].clone(), said(&title, &preview["changes"]));
+    let (merged, note) = (
+        preview["config"].clone(),
+        TeamPresets::said(&title, &preview["changes"]),
+    );
     let done =
         blocking(move || Apply::of(&dir).apply(&merged, false, false, Some("Settings"))).await;
     let done =
@@ -213,28 +191,18 @@ impl<'a> ToolsSection<'a> {
     /// The pick of Start in my session: its choices, and why a pick was refused.
     fn mine(&self, error: &str) -> Value {
         let listed = (self.pages.setup.tickets.instructions)(&self.pages.state_dir);
-        let (skill, gone) = (
-            listed["mine"]["skill"].as_str().unwrap_or(""),
-            listed["mine"]["gone"].as_str().unwrap_or(""),
-        );
-        let mut choices = vec![json!({"v": "", "l": "None", "on": skill.is_empty()})];
-        let skills = listed["skills"].as_array().cloned().unwrap_or_default();
-        choices.extend(
-            skills
-                .iter()
-                .filter_map(Value::as_str)
-                .map(|name| json!({"v": name, "l": name, "on": name == skill})),
-        );
-        if !skill.is_empty() && !skills.iter().any(|name| name == skill) {
-            choices.push(json!({"v": skill, "l": format!("{skill} · gone"), "on": true}));
-        }
-        let said = if error.is_empty() && !gone.is_empty() {
-            let mut first = gone.chars();
-            first.next().map_or(String::new(), |c| {
-                c.to_uppercase().collect::<String>() + first.as_str()
-            })
+        let mine = &listed["mine"];
+        let skill = mine["skill"].as_str().unwrap_or("");
+        let choices: Vec<Value> = mine["choices"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|pair| json!({"v": pair[0], "l": pair[1], "on": pair[0] == skill}))
+            .collect();
+        let said = if error.is_empty() {
+            mine["said"].as_str().unwrap_or("")
         } else {
-            error.to_string()
+            error
         };
         json!({"choices": choices, "error": said})
     }

@@ -2,26 +2,51 @@
 //! line each (`owner/name | short name | host | off | why`), the fields as typed, and what a preset says in one line.
 use serde_json::{json, Map, Value};
 
-use crate::form::Form;
-
 /// The editor's fields as they are typed. `was` is the title of the preset of yours it replaces ("" for a new one),
 /// `base` that preset as it was opened, and `carry` its groups and rules, which the editor keeps as they are.
 #[derive(Default, Clone)]
-pub(crate) struct Editing {
-    pub(crate) heading: String,
-    pub(crate) was: String,
-    pub(crate) base: String,
-    pub(crate) carry: String,
-    pub(crate) title: String,
-    pub(crate) host: String,
-    pub(crate) jira_team: String,
-    pub(crate) hours_from: String,
-    pub(crate) hours_to: String,
-    pub(crate) check_interval: String,
-    pub(crate) repos: String,
+pub struct Editing {
+    pub heading: String,
+    pub was: String,
+    pub base: String,
+    pub carry: String,
+    pub title: String,
+    pub host: String,
+    pub jira_team: String,
+    pub hours_from: String,
+    pub hours_to: String,
+    pub check_interval: String,
+    pub repos: String,
 }
 
-pub(crate) fn text<'a>(value: &'a Value, key: &str) -> &'a str {
+impl Editing {
+    /// The fields as JSON, for the window's editor.
+    pub fn json(&self) -> Value {
+        json!({"heading": self.heading, "was": self.was, "base": self.base, "carry": self.carry,
+            "title": self.title, "host": self.host, "jira_team": self.jira_team, "hours_from": self.hours_from,
+            "hours_to": self.hours_to, "check_interval": self.check_interval, "repos": self.repos})
+    }
+
+    /// The fields as the window sends them back.
+    pub fn of_json(sent: &Value) -> Editing {
+        let field = |key: &str| text(sent, key).to_string();
+        Editing {
+            heading: field("heading"),
+            was: field("was"),
+            base: field("base"),
+            carry: field("carry"),
+            title: field("title"),
+            host: field("host"),
+            jira_team: field("jira_team"),
+            hours_from: field("hours_from"),
+            hours_to: field("hours_to"),
+            check_interval: field("check_interval"),
+            repos: field("repos"),
+        }
+    }
+}
+
+pub fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value[key].as_str().unwrap_or("")
 }
 
@@ -67,7 +92,7 @@ fn parse_repos(lines: &str) -> Vec<Value> {
 }
 
 /// A preset as the editor holds it. `was` is its title when it is one of yours being changed.
-pub(crate) fn editing_of(preset: &Value, heading: String, was: &str) -> Editing {
+pub fn editing_of(preset: &Value, heading: String, was: &str) -> Editing {
     let carry: Map<String, Value> = ["groups", "rules"]
         .into_iter()
         .filter(|key| {
@@ -114,7 +139,7 @@ fn text_of(value: &Value) -> String {
 }
 
 /// What a preset says in one line: its repos, hours, check interval and Jira team.
-pub(crate) fn facts(preset: &Value, host: &str) -> String {
+pub fn facts(preset: &Value, host: &str) -> String {
     let repos = preset["repos"].as_array().cloned().unwrap_or_default();
     let names: Vec<&str> = repos.iter().map(|repo| text(repo, "name")).collect();
     let mut parts = vec![format!(
@@ -145,29 +170,8 @@ pub(crate) fn facts(preset: &Value, host: &str) -> String {
     parts.join(" · ")
 }
 
-pub(crate) fn typed(sent: &Form) -> Editing {
-    let heading = if sent.one("p_was").is_empty() {
-        "New preset".to_string()
-    } else {
-        format!("Edit {}", sent.one("p_was"))
-    };
-    Editing {
-        heading,
-        was: sent.one("p_was").into(),
-        base: sent.one("p_base").into(),
-        carry: sent.one("p_carry").into(),
-        title: sent.one("p_title").into(),
-        host: sent.one("p_host").into(),
-        jira_team: sent.one("p_jira_team").into(),
-        hours_from: sent.one("p_hours_from").into(),
-        hours_to: sent.one("p_hours_to").into(),
-        check_interval: sent.one("p_check_interval").into(),
-        repos: sent.one("p_repos").into(),
-    }
-}
-
 /// The form as `presets::save` takes it.
-pub(crate) fn request(e: &Editing) -> Value {
+pub fn request(e: &Editing) -> Value {
     let mut preset = json!({"title": e.title, "host": e.host, "jira_team": e.jira_team,
         "hours": {"from": e.hours_from, "to": e.hours_to}, "check_interval": e.check_interval, "repos": parse_repos(&e.repos)});
     if let (Some(map), Some(carry)) = (

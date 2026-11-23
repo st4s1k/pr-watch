@@ -1,0 +1,10 @@
+{
+  "name": "prw-pr-review",
+  "about": "2 steps and 1 rule that apply throughout · from SKILL.md of the release",
+  "steps": [
+    {"label": "1 Read the PR", "gist": "Reads the diff, the description and the ticket.", "text": "Read the diff in full before you comment."},
+    {"label": "2 Leave comments", "gist": "One comment a finding, each one actionable.", "text": "Leave one comment per finding."}
+  ],
+  "throughout": [{"label": "Never merge", "gist": "", "text": "A review never merges."}],
+  "edited": false
+}

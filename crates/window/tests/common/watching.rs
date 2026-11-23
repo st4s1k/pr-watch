@@ -15,7 +15,7 @@ use prw_window::health::Health;
 use prw_window::logs::{LogName, LogsAnswer, LogsAsk};
 use prw_window::merged::{MergedAnswer, MergedPress};
 use prw_window::myprs::MyPrs;
-use prw_window::prw::{CardAction, Prw};
+use prw_window::prw::{CardAction, Prw, Told};
 use prw_window::queue::QueueAnswer;
 use prw_window::recent::{RecentAnswer, RecentAsk};
 use prw_window::reviewnow::Pressed;
@@ -41,6 +41,12 @@ pub const REVIEWS_GO_WORLD: &str = include_str!("../worlds/reviews-go.json");
 pub const QUEUE_WORLD: &str = include_str!("../worlds/queue.json");
 pub const USAGE_WORLD: &str = include_str!("../worlds/usage.json");
 pub const FIELDS_WORLD: &str = include_str!("../worlds/settings-fields.json");
+pub const REPOS_WORLD: &str = include_str!("../worlds/settings-repos.json");
+pub const CLAUDE_WORLD: &str = include_str!("../worlds/settings-claude.json");
+pub const HOW_WORLD: &str = include_str!("../worlds/settings-how.json");
+pub const PHONE_WORLD: &str = include_str!("../worlds/settings-phone.json");
+pub const UNDO_WORLD: &str = include_str!("../worlds/settings-undo.json");
+pub const STATUSES_WORLD: &str = include_str!("../worlds/settings-statuses.json");
 pub const UPDATE_WORLD: &str = include_str!("../worlds/update-line.json");
 pub const MERGED_WORLD: &str = include_str!("../worlds/merged.json");
 pub const RECENT_WORLD: &str = include_str!("../worlds/recent.json");
@@ -199,6 +205,14 @@ pub struct Seen {
     pub recent: Vec<RecentAsk>,
     /// How many pages Recent has, whatever the answers say: set by a test to make pages go.
     pub recent_pages: Option<usize>,
+    /// The addresses of the tools read, in order, with their query.
+    pub tool_reads: Vec<String>,
+    /// The addresses of the tools pressed and what was sent, in order.
+    pub tool_posts: Vec<(String, serde_json::Value)>,
+    /// The searches the fields were read with, in order.
+    pub finds: Vec<String>,
+    /// The repos typed and added from Settings, in order.
+    pub added: Vec<String>,
 }
 
 /// The answers one kind of read is given: each read gets the next, the last again when they run out.
@@ -235,6 +249,9 @@ pub struct Watching {
     fields: Mutex<Queue<Fields>>,
     settings: Mutex<Queue<String>>,
     review_now: Mutex<Queue<Pressed>>,
+    added: Mutex<Queue<String>>,
+    tool_reads: Mutex<BTreeMap<String, Queue<Told>>>,
+    tool_posts: Mutex<BTreeMap<String, Queue<Told>>>,
     update: Mutex<Queue<UpdateLine>>,
     update_now: Mutex<Queue<String>>,
     merged: Mutex<Queue<MergedAnswer>>,
@@ -269,6 +286,9 @@ impl Watching {
             fields: Mutex::new(Queue::new(vec![], Ok(fields_world()))),
             settings: Mutex::new(Queue::new(vec![], Ok("Saved.".into()))),
             review_now: Mutex::new(Queue::new(vec![], Ok(Pressed::default()))),
+            added: Mutex::new(Queue::new(vec![], Ok("added".into()))),
+            tool_reads: Mutex::new(BTreeMap::new()),
+            tool_posts: Mutex::new(BTreeMap::new()),
             update: Mutex::new(Queue::new(vec![], Ok(UpdateLine::default()))),
             update_now: Mutex::new(Queue::new(
                 vec![],
@@ -396,6 +416,61 @@ impl Watching {
     pub fn recent_answers(self, answers: Vec<Answer<RecentAnswer>>) -> Self {
         *self.recent.lock().unwrap() = Queue::new(answers, Ok(recent_world()));
         self
+    }
+
+    /// The answers of a typed repo's add, one for each add.
+    pub fn add_answers(self, answers: Vec<Answer<String>>) -> Self {
+        *self.added.lock().unwrap() = Queue::new(answers, Ok("added".into()));
+        self
+    }
+
+    /// The answers a tool's address gives to its reads, one for each read (the last again when they run out).
+    pub fn tool_read_answers(self, path: &str, answers: Vec<Told>) -> Self {
+        let first = Self::tool_world(path);
+        self.tool_reads.lock().unwrap().insert(
+            path.to_string(),
+            Queue::new(answers.into_iter().map(Ok).collect(), Ok(first)),
+        );
+        self
+    }
+
+    /// The answers a tool's address gives to its presses, one for each press.
+    pub fn tool_post_answers(self, path: &str, answers: Vec<Told>) -> Self {
+        let first = Self::tool_done(path);
+        self.tool_posts.lock().unwrap().insert(
+            path.to_string(),
+            Queue::new(answers.into_iter().map(Ok).collect(), Ok(first)),
+        );
+        self
+    }
+
+    /// What the worlds say of each tool's address.
+    fn tool_world(path: &str) -> Told {
+        let world = match path {
+            "/api/phone" => PHONE_WORLD,
+            "/api/settings/claude" => CLAUDE_WORLD,
+            "/api/settings/claude/how" => HOW_WORLD,
+            "/api/settings/repos" => REPOS_WORLD,
+            "/api/tickets/jiramoves" | "/api/tickets/jiramoves/read" => STATUSES_WORLD,
+            "/api/settings/undo" => UNDO_WORLD,
+            other => panic!("the fake `prw` knows no world for {other}"),
+        };
+        Told {
+            ok: true,
+            body: serde_json::from_str(world).expect("a valid tool world"),
+        }
+    }
+
+    /// What a press is answered with unless a test says otherwise: done, with the view after it where the tool has one.
+    fn tool_done(path: &str) -> Told {
+        let mut body = serde_json::json!({"ok": true, "message": "Saved."});
+        match path {
+            "/api/settings/repos" => body["view"] = Self::tool_world(path).body,
+            "/api/tickets/jiramoves/read" => body = Self::tool_world(path).body,
+            "/api/phone" => body["phone"] = Self::tool_world("/api/phone").body,
+            _ => {}
+        }
+        Told { ok: true, body }
     }
 
     /// A Review now gets no answer until the test sends one through `Seen::held_now`.
@@ -587,8 +662,10 @@ impl Prw for Watching {
         mpsc::channel().1
     }
 
-    fn add_repo(&self, _repo: String) -> Receiver<Answer<String>> {
-        mpsc::channel().1
+    fn add_repo(&self, repo: String) -> Receiver<Answer<String>> {
+        self.seen.lock().unwrap().added.push(repo);
+        let answer = self.added.lock().unwrap().take();
+        Self::answered(answer)
     }
 
     fn accounts(&self) -> Receiver<Answer<Accounts>> {
@@ -605,6 +682,36 @@ impl Prw for Watching {
         self.seen.lock().unwrap().fields += 1;
         let answer = self.fields.lock().unwrap().take();
         Self::answered(answer)
+    }
+
+    fn tool_read(&self, path: String) -> Receiver<Told> {
+        self.seen.lock().unwrap().tool_reads.push(path.clone());
+        let key = path.split('?').next().unwrap_or_default().to_string();
+        let mut all = self.tool_reads.lock().unwrap();
+        let queue = all
+            .entry(key.clone())
+            .or_insert_with(|| Queue::new(vec![], Ok(Self::tool_world(&key))));
+        let told = queue.take().expect("a tool read answers");
+        Self::answered(told)
+    }
+
+    fn tool_post(&self, path: String, body: serde_json::Value) -> Receiver<Told> {
+        self.seen
+            .lock()
+            .unwrap()
+            .tool_posts
+            .push((path.clone(), body));
+        let mut all = self.tool_posts.lock().unwrap();
+        let queue = all
+            .entry(path.clone())
+            .or_insert_with(|| Queue::new(vec![], Ok(Self::tool_done(&path))));
+        let told = queue.take().expect("a tool press answers");
+        Self::answered(told)
+    }
+
+    fn fields_found(&self, find: String) -> Receiver<Answer<Fields>> {
+        self.seen.lock().unwrap().finds.push(find.clone());
+        self.fields()
     }
 
     fn usage(&self) -> Receiver<Answer<UsageAnswer>> {

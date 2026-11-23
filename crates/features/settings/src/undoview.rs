@@ -4,7 +4,7 @@
 //! differs; this only words it.
 use serde_json::{json, Value};
 
-use crate::sections::{self, SECTIONS};
+use crate::labels::Labels;
 use crate::table::{self, Kind, Part, Setting};
 
 /// A repo's own settings beyond the fields.
@@ -23,10 +23,6 @@ impl UndoView {
             .iter()
             .flat_map(|setting| setting.parts.iter().map(move |part| (setting, part)))
             .find(|(_, part)| part.key == key)
-    }
-
-    fn section_label(key: &str) -> &'static str {
-        sections::find(key).map_or("Settings", |section| section.label)
     }
 
     /// "5 min", "1.5 min", "2 h", "1 day", "30 s": a time as Settings words it.
@@ -145,7 +141,7 @@ impl UndoView {
             } else {
                 format!("{} · {}", setting.name, part.label)
             };
-            return (Self::section_label(setting.section), label);
+            return (Labels::of(setting.section), label);
         }
         let own = |key: &str| {
             let rest = key.strip_prefix("repos.")?;
@@ -158,13 +154,13 @@ impl UndoView {
         };
         if key == "repos" || key.starts_with("repos.") {
             return (
-                Self::section_label("repos"),
+                Labels::of("repos"),
                 own(key).unwrap_or_else(|| "Repos".into()),
             );
         }
         for (prefix, label) in [("rules", "Rules"), ("groups", "Groups")] {
             if key == prefix || key.starts_with(&format!("{prefix}.")) {
-                return (Self::section_label("repos"), label.into());
+                return (Labels::of("repos"), label.into());
             }
         }
         ("Settings", key.split('.').collect::<Vec<_>>().join(" · "))
@@ -180,7 +176,7 @@ impl UndoView {
             let key = change["key"].as_str().unwrap_or("");
             let (section, label) = Self::named(key);
             let part = Self::find(key).map(|(_, part)| part);
-            let at = SECTIONS.iter().position(|s| s.label == section).unwrap_or(SECTIONS.len());
+            let at = Labels::position(section);
             (at, json!({"section": section, "label": label, "what": Self::what(&change["now"], &change["back"], part, key), "key": key}))
         })
         .collect();

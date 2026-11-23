@@ -1,7 +1,7 @@
 //! Settings' Rules as rows: a rule is a row (repo, a login or a group, how its PRs are reviewed and three switches), the
 //! rows are listed the most specific on top and, inside one kind, the higher wins. The form posts the rows one after
 //! the other (`rules.new` starts each); config.json keeps them lowest first.
-use prw_settings::effective;
+use crate::effective;
 use serde_json::{json, Map, Value};
 
 /// The fields of a row in the order the form posts them, after `rules.new`.
@@ -91,7 +91,7 @@ pub fn listed(raw: &Value) -> Vec<Row> {
         .flatten()
         .filter(|rule| rule.is_object())
         .enumerate()
-        .map(|(at, rule)| (prw_settings::rows::Rows::rank(rule), at, of_rule(rule)))
+        .map(|(at, rule)| (crate::rows::Rows::rank(rule), at, of_rule(rule)))
         .collect();
     rules.sort_by_key(|(rank, at, _)| (std::cmp::Reverse(*rank), std::cmp::Reverse(*at)));
     rules.into_iter().map(|(_, _, row)| row).collect()

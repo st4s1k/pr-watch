@@ -24,6 +24,16 @@ pub enum FieldKind {
     Pick,
     /// An interval in seconds: a list of presets.
     Time,
+    /// The watched repos, one row each.
+    Repos,
+    /// The rules of how PRs are reviewed.
+    Rules,
+    /// Named lists of GitHub logins.
+    Groups,
+    /// Lines of text, one entry each, saved when focus leaves it.
+    Lines,
+    /// A tool with a screen of its own, drawn by its key.
+    Tool,
     #[default]
     #[serde(other)]
     Other,
@@ -33,6 +43,18 @@ impl FieldKind {
     /// Whether the part is typed in (saved on Enter or when focus leaves it) and not chosen.
     pub fn is_typed(self) -> bool {
         matches!(self, FieldKind::Text | FieldKind::Number | FieldKind::Clock)
+    }
+
+    /// Whether the part is a tool drawn by its key and kept through `prw` by presses of its own, and not saved as a key.
+    pub fn is_tool(self) -> bool {
+        matches!(
+            self,
+            FieldKind::Repos
+                | FieldKind::Rules
+                | FieldKind::Groups
+                | FieldKind::Lines
+                | FieldKind::Tool
+        )
     }
 }
 
@@ -137,6 +159,8 @@ type Reading = Receiver<Result<Fields, String>>;
 pub struct FieldsState {
     pub answer: Option<Fields>,
     pub failed: Option<String>,
+    /// The Search settings text the answer is for: only the settings it keeps are in the answer.
+    pub find: String,
     reading: Option<Reading>,
     /// A read asked for while another ran: it goes out when that one is in.
     again: bool,
@@ -148,8 +172,14 @@ impl FieldsState {
         if self.reading.is_some() {
             self.again = true;
         } else {
-            self.reading = Some(prw.fields());
+            self.reading = Some(prw.fields_found(self.find.clone()));
         }
+    }
+
+    /// Reads with this Search text.
+    pub fn read_found(&mut self, find: String, prw: &dyn Prw) {
+        self.find = find;
+        self.read(prw);
     }
 
     pub fn is_busy(&self) -> bool {
@@ -201,7 +231,7 @@ impl FieldsState {
             }
         }
         if self.reading.is_none() && std::mem::take(&mut self.again) {
-            self.reading = Some(prw.fields());
+            self.reading = Some(prw.fields_found(self.find.clone()));
         }
     }
 }

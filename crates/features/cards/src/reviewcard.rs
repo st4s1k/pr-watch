@@ -3,11 +3,12 @@
 //! line (how the last review ended), the facts of its session, Approve (or Approve again), and while a review runs its
 //! nine steps with their presses. The page works the same out in `cardOf`, `lockHtml` and `approveButton` of
 //! `dashboard/index.html` and `ui/`; the window only draws what is here. Review now, Go first, the queued line and Move to
-//! Quiet are `ReviewGo`'s. Not here yet, with no part to carry them: the "✓ Reviewed in 6 min · 6 steps · 61 actions" line
-//! of Your turn and Ready, and What it did with its panel.
+//! Quiet are `ReviewGo`'s. What it did (`did`) is the pass's panel, worded by `Did`. Not here yet, with no part to carry it:
+//! the "✓ Reviewed in 6 min · 6 steps · 61 actions" line of Your turn and Ready.
 use prw_core::clock;
 use serde_json::{json, Value};
 
+use crate::did::Did;
 use crate::mineentry::{list, said, text, truthy};
 use crate::minequeue::hours_start;
 use crate::reviewgo::ReviewGo;
@@ -109,6 +110,7 @@ impl<'a> ReviewCard<'a> {
         json!({
             "pills": pills, "more": more, "notes": card.notes(), "line": card.line(),
             "session": card.session(), "gone": card.gone(), "approve": card.approve(), "run": card.run(),
+            "did": card.did(),
             "go": go.go(), "queued": go.queued(), "quiet": go.quiet(), "stamp": go.stamp(),
         })
     }
@@ -539,6 +541,38 @@ impl<'a> ReviewCard<'a> {
             return Value::Null;
         };
         json!({"words": words, "tip": tip, "head": head})
+    }
+
+    /// What it did, for the panel the card's What it did opens: the running pass's steps and rows while a review runs, else the
+    /// last finished pass with its result. Null when the pass has no step kept (a stopped one, or none at all).
+    fn did(&self) -> Value {
+        let (pr, key) = (
+            self.pr,
+            format!("{}#{}", text(&self.pr["repo"]), self.pr["number"]),
+        );
+        let given = if self.runs.shown {
+            let progress = &pr["background"]["progress"];
+            let lock = &pr["lock"];
+            let from = if list(&progress["steps"]).is_empty() {
+                lock
+            } else {
+                progress
+            };
+            json!({"key": key, "running": true, "done": {"steps": from["steps"], "did": from["did"], "title": ""}, "result": null})
+        } else {
+            let done = match truthy(&pr["background"]) {
+                true => &pr["background"]["reviewed"],
+                false => &pr["past"]["reviewed"],
+            };
+            let Some(result) = self.result() else {
+                return Value::Null;
+            };
+            json!({"key": key, "running": false, "done": done, "result": {"tone": result.tone, "words": result.words}})
+        };
+        if list(&given["done"]["steps"]).is_empty() {
+            return Value::Null;
+        }
+        Did::panel(&given, self.now)
     }
 
     /// A running review: its meta line (the actions so far, the claim while no background runs it, the facts of its

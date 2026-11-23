@@ -1,0 +1,15 @@
+{
+  "panel": {
+    "key": "api#209", "running": false, "title": "What the review did",
+    "head": "review of 41ac0e2 · Sat 09:30 · 2 min", "at": "2026-11-21T09:30:00Z",
+    "summary": ["2 steps done", "5 actions"],
+    "result": {"tone": "green", "words": "nothing new"},
+    "steps": [
+      {"name": "Lock", "state": "done", "says": "takes the lock", "count": "2 actions", "empty": "",
+       "rows": [{"what": [{"t": "read ", "code": false}, {"t": "PR", "code": true}, {"t": " metadata", "code": false}], "why": "to take the lock", "count": "", "book": false}]},
+      {"name": "Code", "state": "done", "says": "reads the diff", "count": "3 actions", "empty": "",
+       "rows": [{"what": [{"t": "read ", "code": false}, {"t": "Cargo.toml", "code": true}], "why": "to see what changed", "count": "×3", "book": false}]}
+    ],
+    "first": 0, "none": ""
+  }
+}

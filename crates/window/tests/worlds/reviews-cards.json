@@ -156,6 +156,19 @@
                   }
                 ],
                 "session": {"id": "review-web-81", "name": "web #81: its review session"}
+              },
+              "did": {
+                "key": "web#81", "running": true, "title": "What the review is doing", "head": "", "at": "",
+                "summary": ["2 steps done", "12 actions"], "result": null,
+                "steps": [
+                  {"name": "Lock", "state": "done", "says": "takes the lock", "count": "2 actions", "empty": "",
+                   "rows": [{"what": [{"t": "read ", "code": false}, {"t": "PR", "code": true}, {"t": " metadata", "code": false}], "why": "to take the lock", "count": "", "book": false}]},
+                  {"name": "Ticket", "state": "done", "says": "reads the ticket", "count": "1 action", "rows": [], "empty": "Nothing recorded in this step."},
+                  {"name": "Code", "state": "working", "says": "reads the diff", "count": "", "empty": "",
+                   "rows": [{"what": [{"t": "read ", "code": false}, {"t": "src/lock.rs", "code": true}], "why": "to see how the lock is taken", "count": "", "book": false}]},
+                  {"name": "Find", "state": "waiting", "says": "looks for problems", "count": "", "rows": [], "empty": "Nothing recorded in this step."}
+                ],
+                "first": 2, "none": ""
               }
             }
           }
@@ -255,6 +268,24 @@
                 "head": "9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1908"
               },
               "run": null,
+              "did": {
+                "key": "api#209", "running": false, "title": "What the review did",
+                "head": "review of 9f8e7d6 · yesterday 11:17 · 3 min", "at": "2026-11-22T11:17:00Z",
+                "summary": ["3 steps done", "1 skipped", "26 actions"],
+                "result": {"tone": "amber", "words": "2 findings"},
+                "steps": [
+                  {"name": "Lock", "state": "done", "says": "takes the lock", "count": "10 actions", "empty": "",
+                   "rows": [{"what": [{"t": "read ", "code": false}, {"t": "PR", "code": true}, {"t": " metadata", "code": false}], "why": "to take the lock", "count": "×2", "book": false}]},
+                  {"name": "Ticket", "state": "skipped", "says": "no ticket linked", "count": "", "rows": [], "empty": "Skipped: it did nothing here."},
+                  {"name": "Code", "state": "done", "says": "reads the diff", "count": "16 actions", "empty": "",
+                   "rows": [
+                     {"what": [{"t": "pr-watch bookkeeping: step moved", "code": false}], "why": "", "count": "", "book": true},
+                     {"what": [{"t": "read ", "code": false}, {"t": "values.yaml", "code": true}], "why": "to see the new defaults", "count": "", "book": false}
+                   ]},
+                  {"name": "Find", "state": "done", "says": "looks for problems", "count": "", "rows": [], "empty": "Nothing recorded in this step."}
+                ],
+                "first": 0, "none": ""
+              },
               "go": {
                 "do": "review-now",
                 "words": "Review now",

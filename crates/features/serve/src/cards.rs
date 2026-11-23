@@ -384,13 +384,18 @@ impl CardRoutes {
 
     /// A teammate's PR's map: its ten states, read from the card.
     async fn reviewed(State(app): State<App>, Query(ask): Ask) -> Response {
+        Self::answered_map(Self::review_read(&app, &ask))
+    }
+
+    /// The map of a teammate's PR (`?repo=&number=`), none when no card is kept for it.
+    fn review_read(app: &App, ask: &HashMap<String, String>) -> Result<Option<Value>, Read> {
         let shared = &app.shared;
         let key = PrKey::new(
             ask.get("repo").map_or("", String::as_str),
             ask.get("number").and_then(|n| n.parse().ok()).unwrap_or(0),
         )
         .to_string();
-        let read = shared.reader().and_then(|conn| {
+        shared.reader().and_then(|conn| {
             prw_cards::Card::all_in(&conn, &shared.registry, &shared.state_dir)
                 .and_then(|cards| {
                     let card = cards.iter().find(|card| card.key == key);
@@ -398,18 +403,23 @@ impl CardRoutes {
                         .transpose()
                 })
                 .map_err(Read::from)
-        });
-        Self::answered_map(read)
+        })
     }
 
     async fn map(State(app): State<App>, Query(ask): Ask, which: Which) -> Response {
         Self::answered_map(Self::map_read(&app, &ask, which))
     }
 
-    /// `GET /api/stages?ticket=KEY` or `?repo=&number=`: the same map, worded for the native window with its picture lit.
+    /// `GET /api/stages?ticket=KEY`, `?repo=&number=` or, for a teammate's PR you review, `?repo=&number=&review=1`: the same
+    /// map, worded for the native window with its picture lit.
     async fn stages(State(app): State<App>, Query(ask): Ask) -> Response {
         let shared = &app.shared;
-        let read = Self::map_read(&app, &ask, Which::Pr).map(|map| {
+        let map = if ask.contains_key("review") {
+            Self::review_read(&app, &ask)
+        } else {
+            Self::map_read(&app, &ask, Which::Pr)
+        };
+        let read = map.map(|map| {
             map.and_then(|map| prw_cards::Stages::of(&map, &shared.registry, clock::now()))
         });
         Self::answered_map(read)

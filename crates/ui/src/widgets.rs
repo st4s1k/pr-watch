@@ -150,8 +150,13 @@ pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
 
 /// A button that is only an icon, 28 x 24, lit while `on` or under the pointer. `name` is its tooltip and its name.
 pub fn icon_button(ui: &mut Ui, icon: Icon, name: &str, on: bool) -> Response {
+    icon_button_tip(ui, icon, name, name, on)
+}
+
+/// `icon_button` whose tooltip says more than its name: why it is greyed, or what it does.
+pub fn icon_button_tip(ui: &mut Ui, icon: Icon, name: &str, tip: &str, on: bool) -> Response {
     let t = theme::tokens(ui.ctx());
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(28.0, 24.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(theme::ICON_BUTTON, Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
     let hovered = response.hovered() || theme::forced_hover(ui.ctx());
     if on || hovered {
@@ -164,7 +169,7 @@ pub fn icon_button(ui: &mut Ui, icon: Icon, name: &str, on: bool) -> Response {
         Rect::from_center_size(rect.center(), egui::Vec2::splat(theme::ICON)),
         colour,
     );
-    response.on_hover_text(name)
+    response.on_hover_text(tip)
 }
 
 /// A pill-shaped chip in `rect`, as the "Stages" chip: blue words on a blue wash

@@ -4,6 +4,7 @@ use crate::activity::ActivityState;
 use crate::addrepo::AddRepo;
 use crate::ask::Ask;
 use crate::busyask::BusyAsk;
+use crate::did::DidView;
 use crate::errors::ErrorsState;
 use crate::expand::ExpandView;
 use crate::folds::Folds;
@@ -97,6 +98,7 @@ pub struct State {
     pub watch: Option<Watch>, // an Open terminal pressed this frame: the session whose screen the Sessions pane shows
     pub show: Option<Show>, // a Stages or an Expand pressed this frame: the map or the ticket to open in its dialog
     pub stages: Option<StagesView>, // the Stages map open in its dialog
+    pub did: Option<DidView>, // What the review did, open in its dialog
     pub expand: Option<ExpandView>, // the ticket open whole in its dialog
     pub starting: Option<StartAsk>, // Start's question over the window: how far PR Watch goes
     pub busy: Option<BusyAsk>, // the question over the window when every worker is busy: how to start a review now
@@ -137,6 +139,7 @@ impl State {
             watch: None,
             show: None,
             stages: None,
+            did: None,
             expand: None,
             starting: None,
             busy: None,

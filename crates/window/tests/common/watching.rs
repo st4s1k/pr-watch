@@ -49,6 +49,10 @@ pub const UNDO_WORLD: &str = include_str!("../worlds/settings-undo.json");
 pub const STATUSES_WORLD: &str = include_str!("../worlds/settings-statuses.json");
 pub const DRAFT_WORLD: &str = include_str!("../worlds/ticket-draft.json");
 pub const UPDATE_WORLD: &str = include_str!("../worlds/update-line.json");
+/// The runs of a PR as the picker lists them, and the panel of the second of them.
+pub const STAGES_REVIEW_WORLD: &str = include_str!("../worlds/stages-review.json");
+pub const DID_RUNS_WORLD: &str = include_str!("../worlds/did-runs.json");
+pub const DID_RUN_WORLD: &str = include_str!("../worlds/did-run.json");
 pub const MERGED_WORLD: &str = include_str!("../worlds/merged.json");
 pub const RECENT_WORLD: &str = include_str!("../worlds/recent.json");
 pub const SCREEN_WORLD: &str = include_str!("../worlds/session-screen.json");
@@ -168,6 +172,8 @@ pub struct Seen {
     pub sessions: Vec<usize>,
     /// The ids of the sessions whose screens were asked for, in order.
     pub screens: Vec<String>,
+    /// The keys of the Stages maps asked for, in order.
+    pub stages: Vec<String>,
     /// How many times PR reviews was read.
     pub reviews: usize,
     /// How many times the Review queue was read.
@@ -456,6 +462,8 @@ impl Watching {
             "/api/settings/undo" => UNDO_WORLD,
             "/api/newticket/needed" => r#"{"asks": []}"#,
             "/api/tickets/draft" => DRAFT_WORLD,
+            "/api/did" => DID_RUNS_WORLD,
+            "/api/did?at" => DID_RUN_WORLD,
             other => panic!("the fake `prw` knows no world for {other}"),
         };
         Told {
@@ -529,6 +537,14 @@ impl Prw for Watching {
             answer.page = page.min(answer.pages).max(1);
             answer
         });
+        Self::answered(answer)
+    }
+
+    /// The Stages map of a teammate's PR you review, whatever key is asked for: the keys asked for are kept.
+    fn stages(&self, key: String) -> Receiver<Answer<prw_window::stages::StagesAnswer>> {
+        self.seen.lock().unwrap().stages.push(key);
+        let answer = prw_window::stages::StagesAnswer::parse(STAGES_REVIEW_WORLD)
+            .map_err(|why| why.to_string());
         Self::answered(answer)
     }
 
@@ -689,7 +705,10 @@ impl Prw for Watching {
 
     fn tool_read(&self, path: String) -> Receiver<Told> {
         self.seen.lock().unwrap().tool_reads.push(path.clone());
-        let key = path.split('?').next().unwrap_or_default().to_string();
+        let mut key = path.split('?').next().unwrap_or_default().to_string();
+        if path.contains("&at=") {
+            key.push_str("?at"); // one run of a PR, not its runs
+        }
         let mut all = self.tool_reads.lock().unwrap();
         let queue = all
             .entry(key.clone())

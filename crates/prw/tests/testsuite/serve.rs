@@ -1718,6 +1718,34 @@ mod status_runs {
             json!([{"at": at, "head": "h201", "outcome": "2 findings", "tone": "amber", "findings": 2, "kind": "full"}])
         );
 
+        // the window's picker: the same run worded for it, and the one to show while none runs
+        let did = get(&server, "/api/did?repo=orders&pr=201");
+        let label = did["runs"][0]["label"].as_str().unwrap();
+        assert!(label.ends_with(" \u{b7} h201 \u{b7} 2 findings"), "{did}");
+        assert_eq!(
+            (did["runs"][0]["tone"].as_str(), did["pick"].as_str()),
+            (Some("amber"), Some(at)),
+            "{did}"
+        );
+        let panel = get(&server, &format!("/api/did?repo=orders&pr=201&at={at}"));
+        assert_eq!(panel["panel"]["title"], "What the review did", "{panel}");
+        assert_eq!(
+            panel["panel"]["steps"].as_array().unwrap().len(),
+            6,
+            "{panel}"
+        );
+        assert_eq!(
+            panel["panel"]["result"],
+            json!({"tone": "amber", "words": "2 findings"}),
+            "{panel}"
+        );
+        assert_eq!(
+            server
+                .api("GET", "/api/did?repo=orders&pr=201&at=today", &json!({}))
+                .code,
+            400
+        );
+
         // the run: six steps with their counts, and every row in the order it ran, a repeat merged
         let one = get(&server, &format!("/api/runs?repo=orders&pr=201&at={at}"));
         reads(&one, "run");

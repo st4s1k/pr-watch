@@ -10,6 +10,7 @@
 //! `reviewqueue` the Review queue's two queues.
 mod card;
 pub mod cover;
+mod did;
 mod filenames;
 mod github;
 mod items;
@@ -64,6 +65,7 @@ mod turn;
 pub mod watched;
 
 pub use card::Card;
+pub use did::Did;
 pub use map::{map, Which};
 pub use picture::Part;
 pub use review_map::ReviewMap;

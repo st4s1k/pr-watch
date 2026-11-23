@@ -6,9 +6,10 @@ use crate::controls::{self, Barred, Controls, Kind};
 use crate::icons::Icon;
 use crate::parts::{self, fact};
 use crate::tables::{col, nothing, table, Cell, Row, Table};
-use crate::theme::{regular, BODY, TEXT2, TEXT3, Tone};
+use crate::theme::{regular, BODY, CONTROL_HIGH, TEXT2, TEXT3, Tone};
 use crate::Board;
 use eframe::egui::{RichText, Ui};
+use egui_extras::Column;
 
 /// The four looks a cell of the sheet can show
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -139,6 +140,17 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
         part(ui, b, "web_link", NORMAL, |ui, _, _, _| controls::web_link(ui, "A page", "https://example.invalid"));
         part(ui, b, "dot", NORMAL, |ui, _, l, _| {
             controls::dot(ui, tone(l).colour(), true);
+        });
+        part(ui, b, "striped", NORMAL, |ui, _, _, id| {
+            Table::striped(ui, id)
+                .column(Column::remainder())
+                .body(|mut body| {
+                    for n in ["first", "second"] {
+                        body.row(CONTROL_HIGH, |mut row| {
+                            row.col(|ui| drop(ui.label(n)));
+                        });
+                    }
+                });
         });
     });
     ui.separator();

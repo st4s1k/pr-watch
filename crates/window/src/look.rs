@@ -1,7 +1,9 @@
 // How the tiles look and what each pane draws: the egui_tiles behaviour, over the window's state and the installed palette.
 use crate::activity::ActivityGo;
 use crate::activitypane::ActivityPane;
+use crate::chatpane::{ChatGo, ChatPane};
 use crate::detail::Detail;
+use crate::draftpane::DraftPane;
 use crate::errors::ErrorsAsk;
 use crate::errorspane::ErrorsPane;
 use crate::list::{List, ListAction};
@@ -57,6 +59,8 @@ pub struct Look<'a> {
     pub usage_go: Option<UsageGo>,
     /// A press in the Recent pane during this frame, handled by `App` after `tree.ui`
     pub recent_go: Option<RecentGo>,
+    /// A press in the Chat pane or the Draft pane during this frame, handled by `App` after `tree.ui`
+    pub chat_go: Option<ChatGo>,
     /// A pane the sidebar asked to show during this frame, handled by `App` after `tree.ui`
     pub show: Option<Pane>,
 }
@@ -203,6 +207,24 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
                     self.tickets_read = Some(read);
                 }
             }
+            Pane::Chat => {
+                if let Some(go) = (ChatPane {
+                    state: &mut self.state.chat,
+                })
+                .ui(ui)
+                {
+                    self.chat_go = Some(go);
+                }
+            }
+            Pane::Draft => {
+                if let Some(go) = (DraftPane {
+                    state: &mut self.state.chat.draft,
+                })
+                .ui(ui)
+                {
+                    self.chat_go = Some(ChatGo::Draft(go));
+                }
+            }
         }
         UiResponse::None
     }
@@ -234,6 +256,8 @@ impl egui_tiles::Behavior<Pane> for Look<'_> {
             | Pane::Errors
             | Pane::Activity
             | Pane::Usage
+            | Pane::Chat
+            | Pane::Draft
             | Pane::UiKit
             | Pane::Settings
             | Pane::Welcome => pane.title().into(),

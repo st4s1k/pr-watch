@@ -56,6 +56,9 @@ pub const DID_RUN_WORLD: &str = include_str!("../worlds/did-run.json");
 pub const MERGED_WORLD: &str = include_str!("../worlds/merged.json");
 pub const RECENT_WORLD: &str = include_str!("../worlds/recent.json");
 pub const SCREEN_WORLD: &str = include_str!("../worlds/session-screen.json");
+pub const CHAT_WORLD: &str = include_str!("../worlds/chat-thread.json");
+pub const CHAT_DRAFT_WORLD: &str = include_str!("../worlds/chat-draft.json");
+pub const TICKET_CHATS_WORLD: &str = include_str!("../worlds/ticket-chats.json");
 pub const ENDED_SCREEN_WORLD: &str = include_str!("../worlds/session-screen-ended.json");
 
 pub type Answer<T> = Result<T, String>;
@@ -464,6 +467,9 @@ impl Watching {
             "/api/tickets/draft" => DRAFT_WORLD,
             "/api/did" => DID_RUNS_WORLD,
             "/api/did?at" => DID_RUN_WORLD,
+            "/api/chat" => CHAT_WORLD,
+            "/api/newticket/draft" => CHAT_DRAFT_WORLD,
+            "/api/ticketchat" => TICKET_CHATS_WORLD,
             other => panic!("the fake `prw` knows no world for {other}"),
         };
         Told {
@@ -479,6 +485,9 @@ impl Watching {
             "/api/settings/repos" => body["view"] = Self::tool_world(path).body,
             "/api/tickets/jiramoves/read" => body = Self::tool_world(path).body,
             "/api/phone" => body["phone"] = Self::tool_world("/api/phone").body,
+            "/api/chat/open" | "/api/newticket/needed/open" => {
+                body["chat"] = Self::tool_world("/api/chat").body["chat"].clone();
+            }
             _ => {}
         }
         Told { ok: true, body }

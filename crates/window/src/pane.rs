@@ -18,10 +18,12 @@ pub enum Pane {
     Errors,
     Activity,
     Usage,
+    Chat,
+    Draft,
 }
 
 impl Pane {
-    pub const ALL: [Pane; 15] = [
+    pub const ALL: [Pane; 17] = [
         Pane::Sidebar,
         Pane::List,
         Pane::Reviews,
@@ -34,6 +36,8 @@ impl Pane {
         Pane::Errors,
         Pane::Activity,
         Pane::Usage,
+        Pane::Chat,
+        Pane::Draft,
         Pane::UiKit,
         Pane::Settings,
         Pane::Welcome,
@@ -52,14 +56,24 @@ impl Pane {
                 | Pane::Errors
                 | Pane::Activity
                 | Pane::Usage
+                | Pane::Draft
         )
     }
 
-    /// Whether the View menu lists the pane: Welcome has its place in Help, and My tickets exists only while Jira is
-    /// signed in (`jira`).
+    /// How much room a pane that opens as a strip of its own takes next to the others: a chat needs twice a list's width.
+    pub fn strip_share(self) -> f32 {
+        if self == Pane::Chat {
+            2.0
+        } else {
+            1.0
+        }
+    }
+
+    /// Whether the View menu lists the pane: Welcome has its place in Help, the Draft opens from the chat that drafts it, and My
+    /// tickets exists only while Jira is signed in (`jira`).
     pub fn in_view_menu(self, jira: bool) -> bool {
         match self {
-            Pane::Welcome => false,
+            Pane::Welcome | Pane::Draft => false,
             Pane::Tickets => jira,
             Pane::Sidebar
             | Pane::List
@@ -72,6 +86,7 @@ impl Pane {
             | Pane::Errors
             | Pane::Activity
             | Pane::Usage
+            | Pane::Chat
             | Pane::UiKit
             | Pane::Settings => true,
         }
@@ -94,6 +109,8 @@ impl Pane {
             Pane::Errors => "Errors",
             Pane::Activity => "Activity",
             Pane::Usage => "Usage",
+            Pane::Chat => "Chat",
+            Pane::Draft => "Draft",
         }
     }
 }

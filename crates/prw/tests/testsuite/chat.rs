@@ -61,6 +61,22 @@ mod chats {
         assert_eq!(words[0]["text"], "One.\n\nTwo, with `a\\nb` kept.");
         assert_eq!(words[0]["who"], "session");
 
+        // the window's words come with it: each message says whether it follows the one before closely, whether its card's wait is
+        // over and which buttons it shows; the working line has its words
+        let all = thread(&server, &id);
+        assert!(
+            all.iter().all(|one| one["run"].is_boolean()
+                && one["settled"].is_boolean()
+                && one["buttons"].is_array()),
+            "{all:?}"
+        );
+        assert_eq!(chat(&server, &id)["working"], "");
+        // a session that runs is named so that its terminal can be shown (Open terminal on a chat that did not answer)
+        assert_eq!(
+            chat(&server, &id)["terminal"],
+            json!({"id": session, "name": "The chat's session"})
+        );
+
         // a kind that is not one of its words is refused, and another session's use of this chat
         let odd = say(&w, (session, "chat"), &["chat", &id, "ponder", "x"]);
         assert_eq!(odd.code, 2, "{}", odd.out);

@@ -77,17 +77,27 @@ fn a_row_with_a_step_kept_has_stages_and_every_row_has_expand() {
         "Expand ticket".to_string(),
         Weight::Icon(prw_ui::icons::Icon::Expand),
     );
+    // every row also has Chat, the ticket's own chat (tests/chat.rs)
+    let chat = ("Chat".to_string(), Weight::Word);
     assert_eq!(
         views("API-212"),
-        [("Stages".to_string(), Weight::Chip), expand.clone()]
+        [
+            ("Stages".to_string(), Weight::Chip),
+            chat.clone(),
+            expand.clone()
+        ]
     );
     assert_eq!(
         views("API-214"),
-        [("Stages".to_string(), Weight::Chip), expand.clone()]
+        [
+            ("Stages".to_string(), Weight::Chip),
+            chat.clone(),
+            expand.clone()
+        ]
     );
     assert_eq!(
         views("API-230"),
-        [expand],
+        [chat, expand],
         "no step is kept for it: nothing to map"
     );
 }

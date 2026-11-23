@@ -3,6 +3,7 @@
 use crate::list::Control;
 use crate::scene::Scene;
 use crate::scenes_bars::BarScenes;
+use crate::scenes_chat::ChatScenes;
 use crate::scenes_panel::PanelScenes;
 use crate::scenes_panes::PaneScenes;
 use crate::scenes_prs::PrScenes;
@@ -19,6 +20,7 @@ impl Scenes {
     pub fn all() -> Scenes {
         let mut all = Vec::new();
         all.extend(BarScenes::all());
+        all.extend(ChatScenes::all());
         all.extend(ToolScenes::all());
         all.extend(PanelScenes::all());
         all.extend(PaneScenes::all());

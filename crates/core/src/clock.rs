@@ -290,6 +290,19 @@ pub fn span(secs: i64) -> String {
     format!("{} w", (secs as f64 / 604_800.0 + 0.5) as i64)
 }
 
+/// How long a session has worked, as a ticking line says it: "40 s", "2 min 59 s", "1 h 05 min".
+pub fn held(secs: i64) -> String {
+    let secs = secs.max(0);
+    let (minutes, hours) = (secs / 60, secs / 3600);
+    if hours > 0 {
+        format!("{hours} h {:02} min", minutes % 60)
+    } else if minutes > 0 {
+        format!("{minutes} min {:02} s", secs % 60)
+    } else {
+        format!("{secs} s")
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/clock.rs"]
 mod tests;

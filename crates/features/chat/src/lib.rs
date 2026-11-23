@@ -13,6 +13,7 @@ mod error;
 pub mod members;
 pub mod session;
 pub mod spec;
+pub mod thread;
 pub mod view;
 pub mod words;
 

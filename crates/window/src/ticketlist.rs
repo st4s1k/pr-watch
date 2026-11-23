@@ -11,6 +11,7 @@ use crate::sessions::Watch;
 use crate::startask::StartAsk;
 use crate::ticketasks::{NeededAsk, TicketAsks};
 use crate::ticketcard::{Pressed, TicketCardView};
+use crate::ticketchats::TicketChats;
 use crate::ticketrow::{RowLook, RowView};
 use crate::tickets::{TicketCard, TicketGroup, TicketRow, Tickets, TicketsRead};
 use eframe::egui::{
@@ -40,6 +41,8 @@ pub struct TicketsState {
     /// What stands beside the list: the asks for a ticket, the words typed in answer boxes, the drafts and the presses.
     pub asks: TicketAsks,
     pub failed: Option<String>,
+    /// What each ticket's Chat button says: whether it has new words.
+    pub chats: TicketChats,
     /// The row last clicked, or shown from the search popup, by key.
     pub picked: Option<String>,
     /// Egui time of the last answer, or of the last read that failed.
@@ -209,8 +212,10 @@ impl MyTickets<'_> {
             answer,
             picked,
             asks,
+            chats,
             ..
         } = &mut *self.state;
+        let chats = &*chats;
         let (folds, asking, starting, pressed, watch, show) = (
             &mut *self.folds,
             &mut *self.asking,
@@ -247,6 +252,7 @@ impl MyTickets<'_> {
                     start_full: answer.start_full,
                     stale: answer.stale,
                     scroll,
+                    chats,
                 };
                 OthersBand {
                     questions: &answer.questions,
@@ -367,6 +373,8 @@ struct Opening<'a> {
     start_full: bool,
     stale: bool,
     scroll: bool,
+    /// What each ticket's Chat button says.
+    chats: &'a TicketChats,
 }
 
 impl Opening<'_> {
@@ -397,7 +405,8 @@ impl Opening<'_> {
     fn tree(&mut self, ui: &mut Ui, row: &TicketRow, indent: bool) {
         let key = Folds::ticket(&row.key);
         let version = row.version_in(self.versions);
-        let actions = RowActions::of(row, version);
+        let mut actions = RowActions::of(row, version);
+        self.chats.label(&mut actions, &row.key);
         self.row(ui, row, indent, &actions);
         if !(row.opens() && self.folds.open(&key, false)) {
             // the asks for a ticket stand under their row, open or not

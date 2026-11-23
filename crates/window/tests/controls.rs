@@ -17,6 +17,8 @@ mod scene;
 mod scenes;
 #[path = "controls/scenes_bars.rs"]
 mod scenes_bars;
+#[path = "controls/scenes_chat.rs"]
+mod scenes_chat;
 #[path = "controls/scenes_panel.rs"]
 mod scenes_panel;
 #[path = "controls/scenes_panes.rs"]

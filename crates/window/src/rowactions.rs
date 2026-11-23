@@ -29,6 +29,8 @@ pub enum Show {
     Stages(String),
     /// The whole ticket in a dialog, by its key.
     Expand(String),
+    /// The ticket's own chat, in the Chat pane, by its key.
+    Chat(String),
 }
 
 /// What pressing a button does.
@@ -134,8 +136,8 @@ impl Of<'_> {
         }
     }
 
-    /// The two views of the ticket, which every row has: Stages while `prw` keeps a step for it (`mapped`), the chip of the
-    /// row's right end, then Expand, the icon at its very end.
+    /// The views of the ticket, which every row has: Stages while `prw` keeps a step for it (`mapped`), the chip of the
+    /// row's right end, then Chat (the ticket's own chat, for every ticket) and Expand, the icon at its very end.
     fn views(&self, mapped: bool) -> Vec<RowAction> {
         let show = |label: &str, hover: &str, weight, show| RowAction {
             label: label.to_string(),
@@ -153,6 +155,8 @@ impl Of<'_> {
                 stages,
             ));
         }
+        let chat = Show::Chat(self.key.to_string());
+        views.push(show("Chat", "Chat about this ticket", Weight::Word, chat));
         let expand = Show::Expand(self.key.to_string());
         views.push(show(
             "Expand ticket",

@@ -141,9 +141,16 @@ pub struct TicketAsks {
     refused: BTreeMap<String, String>,
     presses: Presses,
     outbox: Vec<AskPress>,
+    /// The asks whose chat `prw` opened (Open a ticket, Chat about it): the window shows each in the Chat pane.
+    opened: Vec<String>,
 }
 
 impl TicketAsks {
+    /// The asks whose New ticket chat was opened since the last call.
+    pub fn take_opened(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.opened)
+    }
+
     /// Reads the asks for a ticket: now, or after the read in flight.
     pub fn read_needed(&mut self, prw: &dyn Prw) {
         self.needed.reread(|| prw.tool_read(NEEDED.into()));
@@ -282,7 +289,14 @@ impl TicketAsks {
         self.needed.poll(|| prw.tool_read(NEEDED.into()));
         let done = self.presses.poll();
         let went = done.iter().any(|(_, told)| told.ok);
-        for (id, _) in done.iter().filter(|(_, told)| told.ok) {
+        for (id, told) in done.iter().filter(|(_, told)| told.ok) {
+            // an ask's chat was opened: the Chat pane shows it
+            if let (Some(ask), true) = (
+                id.strip_prefix("needed "),
+                told.body["chat"]["id"].is_string(),
+            ) {
+                self.opened.push(ask.to_string());
+            }
             // what was written went: the boxes of that press are empty again
             self.typed.remove(&format!("{id} text"));
             self.typed.remove(&format!("{id} link"));

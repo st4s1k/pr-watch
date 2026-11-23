@@ -2,9 +2,11 @@
 // hand because egui has no widget with that look; each takes its colours and sizes from theme.rs.
 use crate::controls;
 use crate::icons::Icon;
-use crate::theme::{self, Tone};
+use crate::theme::{self, Palette, Tone};
 use egui::{
-    self, Align2, Color32, Pos2, Rect, Response, Role, Sense, Shape, Stroke, Ui, WidgetInfo,
+    self,
+    text::{LayoutJob, TextFormat},
+    Align2, Color32, Pos2, Rect, Response, Role, Sense, Shape, Stroke, Ui, WidgetInfo,
 };
 
 /// The dot at the start of a row
@@ -66,22 +68,46 @@ pub fn dot(ui: &Ui, c: Pos2, colour: Color32) {
     ui.painter().circle_filled(c, 3.5, colour);
 }
 
-/// A count in a small box ("2" by All repos, the badge on the icon bar): red for an error, amber for the rest
-pub fn badge(ui: &Ui, rect: Rect, text: &str, tone: Tone) {
-    let t = theme::tokens(ui.ctx());
-    let (fill, ink) = if tone == Tone::Red {
+/// The fill and the ink of a count in a box: red for an error, an amber wash for the rest
+fn badge_colours(t: &Palette, tone: Tone) -> (Color32, Color32) {
+    if tone == Tone::Red {
         (t.red, t.chrome)
     } else {
         (t.amber.gamma_multiply(0.22), t.amber)
-    };
+    }
+}
+
+/// A count in a small box ("2" by All repos, the badge on the icon bar): red for an error, amber for the rest
+pub fn badge(ui: &Ui, rect: Rect, text: &str, tone: Tone) {
+    let t = theme::tokens(ui.ctx());
+    let (fill, ink) = badge_colours(t, tone);
     ui.painter().rect_filled(rect, theme::corner(), fill);
     ui.painter().text(
         rect.center(),
         Align2::CENTER_CENTER,
         text,
-        theme::semibold(11.0),
+        theme::semibold(theme::BADGE_TEXT),
         ink,
     );
+}
+
+/// A tab's title with an amber count after it: `title` in the colour the tab gives it, a space, then `count` in the
+/// amber badge's ink on its wash (a text background, so its corners are square)
+pub fn badge_job(t: &Palette, title: &str, count: &str) -> LayoutJob {
+    let (fill, ink) = badge_colours(t, Tone::Amber);
+    let plain = TextFormat::simple(theme::regular(theme::BODY), theme::INHERITED);
+    let mut job = LayoutJob::default();
+    job.append(title, 0.0, plain.clone());
+    job.append(" ", 0.0, plain);
+    let badge = TextFormat {
+        font_id: theme::semibold(theme::BADGE_TEXT),
+        color: ink,
+        background: fill,
+        expand_bg: theme::BADGE_PAD,
+        ..Default::default()
+    };
+    job.append(count, 0.0, badge);
+    job
 }
 
 /// The on/off switch: a track and a knob. `label` is its accessible name.

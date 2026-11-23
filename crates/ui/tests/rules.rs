@@ -11,7 +11,7 @@ const KEPT: &[(&str, usize, usize, usize)] = &[
     ("crates/ui/src/parts.rs", 0, 3, 0),
     ("crates/ui/src/usage.rs", 0, 4, 0),
     ("crates/ui/src/weekchart.rs", 0, 2, 0),
-    ("crates/ui/src/widgets.rs", 0, 13, 0),
+    ("crates/ui/src/widgets.rs", 0, 12, 0),
     ("crates/window/src/bars.rs", 0, 16, 0),
     ("crates/window/src/bottom.rs", 0, 3, 0),
     ("crates/window/src/sidebar.rs", 0, 7, 0),

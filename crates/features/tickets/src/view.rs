@@ -1,4 +1,5 @@
-//! My tickets' words: the kept read as the tab draws it. The groups go by where the work is, top to bottom: each active
+//! My tickets' words: the kept read as the tab draws it. The groups go by where the work is, top to bottom: a band of
+//! the rows that wait for you (when there are any: a row there is in no sprint), each active
 //! sprint open (its tickets in a fold per Jira status under it, in the board's order), "Started, outside this sprint", a fold per future sprint,
 //! "Backlog", a fold per past sprint, "Done, no sprint". A story goes as one unit with its subtasks under it, placed
 //! by the story's row. A row that is someone else's is grey and says whose it is.
@@ -32,6 +33,8 @@ use crate::who::OnTicket;
 use crate::{path, statusfolds::Folds};
 
 const NOBODY: &str = "Nobody";
+/// The id of the band of rows that wait for you, above the first sprint.
+const WAITING: &str = "waiting";
 const PRIORITIES: [(&str, &str, &str); 5] = [
     ("highest", "⇈", "highest"),
     ("high", "↑", "high"),
@@ -316,10 +319,32 @@ fn drawn_all(units: &[&Unit], lines: &HashMap<String, Value>) -> Vec<Value> {
     units.iter().map(|unit| drawn(unit, lines)).collect()
 }
 
+/// Whether the unit waits for you: its head's owner line has the tone "you". The owner line is the row's `now`, and the
+/// card's when a started ticket with no PR leaves `now` empty. It is read after `lift_owner`, so a story whose subtask
+/// waits for you goes whole.
+fn waits(unit: &Unit, lines: &HashMap<String, Value>) -> bool {
+    lines
+        .get(unit.head["key"].as_str().unwrap_or(""))
+        .is_some_and(|line| match line["now"].as_object() {
+            Some(now) if !now.is_empty() => now.get("tone").is_some_and(|tone| tone == "you"),
+            _ => line["card"]["tone"] == "you",
+        })
+}
+
+/// The units that wait for you, then the rest, each in the order given.
+fn split<'a>(
+    units: Vec<&'a Unit<'a>>,
+    lines: &HashMap<String, Value>,
+) -> (Vec<&'a Unit<'a>>, Vec<&'a Unit<'a>>) {
+    units.into_iter().partition(|unit| waits(unit, lines))
+}
+
 /// A project without sprints: the open units, then the Done ones folded.
-fn flat_groups(units: &[Unit], lines: &HashMap<String, Value>) -> Vec<Value> {
-    let (left, done): (Vec<&Unit>, Vec<&Unit>) =
-        units.iter().partition(|unit| !read::done(unit.head));
+fn flat_groups(units: &[&Unit], lines: &HashMap<String, Value>) -> Vec<Value> {
+    let (left, done): (Vec<&Unit>, Vec<&Unit>) = units
+        .iter()
+        .copied()
+        .partition(|unit| !read::done(unit.head));
     let mut out = Vec::new();
     if !left.is_empty() {
         out.push(group(
@@ -468,15 +493,14 @@ fn unsprinted_group(kind: &str, held: &[&Unit], lines: &HashMap<String, Value>) 
     )
 }
 
-fn groups(
-    units: &[Unit],
+/// The groups of a project with sprints, in the order they show. The units that wait for you go to `band` in that order,
+/// out of the sprint that holds them: a sprint left with none is not drawn.
+fn sprint_groups<'a>(
+    units: &'a [Unit<'a>],
     lines: &HashMap<String, Value>,
-    read: &Value,
     folds: &Folds,
+    band: &mut Vec<&'a Unit<'a>>,
 ) -> Vec<Value> {
-    if read["sprints"] != true {
-        return flat_groups(units, lines);
-    }
     let began = |unit: &Unit| {
         std::iter::once(unit.head)
             .chain(unit.subtasks.iter().copied())
@@ -493,11 +517,16 @@ fn groups(
     let mut out = Vec::new();
     for kind in ["active", "started", "future", "backlog", "past", "done"] {
         for (id, sprint) in sprints_of(&found, kind) {
-            let held: Vec<&Unit> = found
+            let in_sprint: Vec<&Unit> = found
                 .iter()
                 .filter(|(k, i, ..)| *k == kind && *i == id)
                 .map(|(.., unit)| *unit)
                 .collect();
+            let (waiting, held) = split(in_sprint, lines);
+            band.extend(waiting);
+            if held.is_empty() {
+                continue;
+            }
             match kind {
                 "active" => out.extend(active_groups(&id, &sprint, &held, lines, folds)),
                 "future" | "past" => out.push(dated_group(kind, &id, &sprint, &held, lines)),
@@ -506,6 +535,46 @@ fn groups(
         }
     }
     out
+}
+
+/// The tab's groups: the "Waiting for you" band first, only when a row waits, then the sprints (or, with none, the open
+/// rows and the Done ones). A row in the band is in no other group, so every count is of the rest.
+fn groups<'a>(
+    units: &'a [Unit<'a>],
+    lines: &HashMap<String, Value>,
+    read: &Value,
+    folds: &Folds,
+) -> Vec<Value> {
+    let mut band: Vec<&Unit> = Vec::new();
+    let mut out = if read["sprints"] == true {
+        sprint_groups(units, lines, folds, &mut band)
+    } else {
+        let (waiting, rest) = split(units.iter().collect(), lines);
+        band = waiting;
+        flat_groups(&rest, lines)
+    };
+    if !band.is_empty() {
+        out.insert(
+            0,
+            group(
+                WAITING,
+                "Waiting for you",
+                band.len().to_string(),
+                drawn_all(&band, lines),
+                false,
+            ),
+        );
+    }
+    out
+}
+
+/// How many rows wait for you: the band's, or none when there is no band.
+fn waiting(shown: &[Value]) -> usize {
+    shown
+        .iter()
+        .find(|group| group["id"] == WAITING)
+        .and_then(|band| band["rows"].as_array())
+        .map_or(0, Vec::len)
 }
 
 /// A story's header shows the owner line of its subtask in work, with the key (the one that waits for you first), and
@@ -601,7 +670,8 @@ impl Tab {
             .to_string()
     }
 
-    /// The tab's answer: {"login", "kept" (a read was ever kept), "lastRead", "note", "stale", "refused", "count", "points", "groups"}, and the flow's
+    /// The tab's answer: {"login", "kept" (a read was ever kept), "lastRead", "note", "stale", "refused", "count", "points",
+    /// "waiting" (how many rows wait for you: the band's count and the tab's badge), "groups"}, and the flow's
     /// switches, versions and questions the page reads (their owners are the ticket work part).
     pub fn answer(state_dir: &StateDir, conn: &Connection) -> Value {
         let site = Self::site_of(state_dir);
@@ -616,7 +686,7 @@ impl Tab {
             json!({"flow": flow, "startFull": flow["full"], "versions": {}, "questions": []});
         if !signed {
             let shown = json!({"login": false, "kept": false, "lastRead": "", "note": "Connect Jira to see your tickets.", "stale": false,
-                "refused": false, "count": 0, "points": false, "groups": []});
+                "refused": false, "count": 0, "points": false, "waiting": 0, "groups": []});
             return merged(shown, &base);
         }
         let all = read::all(&data);
@@ -692,7 +762,8 @@ impl Tab {
             .iter()
             .map(|(key, ticket)| (key.clone(), json!(ticket.version().to_string())))
             .collect();
-        for group in &mut shown {
+        // the band keeps the sprints' order: it is the rows that wait, as the sprints stand
+        for group in shown.iter_mut().filter(|group| group["id"] != WAITING) {
             let mut rows: Vec<Value> = group["rows"].as_array().cloned().unwrap_or_default();
             rows.sort_by_key(rank);
             group["rows"] = json!(rows);
@@ -709,7 +780,7 @@ impl Tab {
         let questions = Others::questions(conn, &keys, &site);
         let answer = json!({"login": true, "kept": data["at"].is_string(), "lastRead": last_read(&data, signed), "note": note,
             "stale": failed && !rows.is_empty(), "refused": data["refused"] == true, "count": open,
-            "points": data["points"] == true, "groups": shown, "versions": versions,
+            "points": data["points"] == true, "waiting": waiting(&shown), "groups": shown, "versions": versions,
             "questions": questions});
         merged(base, &answer)
     }

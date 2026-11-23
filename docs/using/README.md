@@ -27,7 +27,9 @@ again (the list then changes in place), or *"Jira did not answer 14:46 · as of 
 *"Reading your tickets…"* shows only before the first read. The first line has the key,
 the title and, at the right, the row's button. The second is the **owner line**: a dot, then *"You:"* in amber when
 the ticket waits for you, else *"Nothing for you now:"*, and what is going on (*"You: answer its question before it
-plans the build."*, *"Nothing for you now: it builds the change, 1 of 3 criteria."*). The status, points and priority
+plans the build."*, *"Nothing for you now: it builds the change, 1 of 3 criteria."*). The tickets that wait for you stand
+in a **Waiting for you** band above the first sprint, in sprint order, and leave their sprint, whose count drops. With none
+waiting there is no band. The status, points and priority
 are in the side column. Who is on a
 ticket without a PR Watch session is your PR, your Claude session, your claim or your `WORK.md` in the tickets folder,
 a teammate's PR or a branch on origin with the key; a ticket with none says *"No session on it"*. Each active sprint
@@ -310,7 +312,8 @@ or run `prw window` in a terminal. The dashboard stays as it is beside it, until
   heading, then a fold for each status. Future sprints and Backlog are folds too. Press a fold to open or close it; a new
   list keeps what you pressed. A row has the ticket's key (a link to Jira), its title, status, points and priority, and who
   it waits for now. A click on a story shows its subtasks. **Refresh My tickets**, the round arrow in the header, reads Jira
-  now. The header says when the list was read, and in amber when Jira did not answer.
+  now. The header says when the list was read, and in amber when Jira did not answer. The tickets that wait for you stand
+  in a **Waiting for you** band above the first sprint, and the tab shows how many in amber.
 - **Ctrl+Tab** shows the next tab of the group whose tab or pane you clicked last, and wraps round. **Cmd+1** to **Cmd+9** (**Ctrl+1** to **Ctrl+9**) show the pane in that place.
 
 The panes show sample data for now, and the top bar says so. Each screen draws real data when it moves.

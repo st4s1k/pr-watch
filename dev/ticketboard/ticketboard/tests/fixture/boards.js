@@ -216,6 +216,15 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -431,29 +440,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -538,29 +524,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -711,6 +674,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -1115,6 +1084,15 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -1343,29 +1321,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -1450,29 +1405,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -1623,6 +1555,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -1935,6 +1873,15 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -2163,29 +2110,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -2270,29 +2194,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -2443,6 +2344,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -2768,6 +2675,19 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [
+     {
+      "key": "https://github.example/acme/acme-platform/pull/353",
+      "line": "PR #353 in acme-platform (ABC-101: Add optional revision to InvoiceIssued) is merged into main. ABC-103 waited for it."
+     }
+    ],
+    "open": [
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -3080,29 +3000,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -3253,6 +3150,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -3605,6 +3508,21 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": [
+     {
+      "key": "https://github.example/acme/acme-invoices/pull/152 9bc0d3e stale-main green",
+      "line": "PR #152 in acme-invoices (ABC-102: Publish revision from invoices.revision): stale-main on 9bc0d3e: green",
+      "quiet": true
+     }
+    ],
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -3833,29 +3751,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -3940,36 +3835,12 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
        "ci_state": "running",
        "comments": 0,
        "follow": false,
-       "head": "9bc0d3ebbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
        "number": 152,
        "state": "OPEN",
        "status": "CI running",
@@ -4114,6 +3985,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -4544,6 +4421,15 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -4774,29 +4660,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -4881,29 +4744,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -5054,6 +4894,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -5227,6 +5073,12 @@ export default {
    "me": {
     "name": "ABC-100",
     "sessionId": "s-own"
+   },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": []
    },
    "next": "Check the architecture",
    "no_story": [
@@ -5503,6 +5355,7 @@ export default {
    "waits": ""
   },
   "jira": {
+   "comments": [],
    "events": [],
    "new": 0,
    "ok": true,
@@ -5732,6 +5585,16 @@ export default {
    "me": {
     "name": "ABC-100",
     "sessionId": "s-own"
+   },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152",
+     "https://github.example/acme/acme-platform/pull/360"
+    ]
    },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
@@ -5976,29 +5839,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -6083,29 +5923,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -6340,6 +6157,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -6777,6 +6600,15 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -7005,29 +6837,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -7112,29 +6921,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -7285,6 +7071,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -7637,6 +7429,15 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -7865,29 +7666,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -7972,29 +7750,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -8145,6 +7900,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -8505,6 +8266,15 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -8733,29 +8503,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -8840,29 +8587,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -9013,6 +8737,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -9381,6 +9111,15 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -9609,29 +9348,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -9716,29 +9432,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -9889,6 +9582,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -10271,6 +9970,12 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": []
+   },
    "next": "Check the architecture",
    "no_story": [],
    "now": "12:52",
@@ -10596,6 +10301,12 @@ export default {
    "waits": ""
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -10892,6 +10603,12 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": []
+   },
    "next": "Survey the repo",
    "no_story": [],
    "now": "12:52",
@@ -11217,6 +10934,12 @@ export default {
    "waits": ""
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -11385,6 +11108,12 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": []
+   },
    "next": "Survey the repo",
    "no_story": [],
    "now": "12:52",
@@ -11710,6 +11439,12 @@ export default {
    "waits": ""
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -12046,6 +11781,14 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -12318,29 +12061,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -12491,6 +12211,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -12827,6 +12553,14 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -13099,29 +12833,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -13272,6 +12983,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -13608,6 +13325,14 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -13880,29 +13605,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -14053,6 +13755,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -14226,6 +13934,12 @@ export default {
    "me": {
     "name": "ABC-100",
     "sessionId": "s-own"
+   },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": []
    },
    "next": "Check the architecture",
    "no_story": [
@@ -14500,6 +14214,7 @@ export default {
    "waits": ""
   },
   "jira": {
+   "comments": [],
    "events": [],
    "new": 0,
    "ok": true,
@@ -14713,6 +14428,14 @@ export default {
    "me": {
     "name": "ABC-100",
     "sessionId": "s-own"
+   },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
    },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
@@ -14986,29 +14709,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -15159,6 +14859,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -15495,6 +15201,14 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -15767,29 +15481,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -15940,6 +15631,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -16292,6 +15989,26 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": [
+     {
+      "key": "https://github.example/acme/acme-invoices/pull/152 1edced6 stale-main green",
+      "line": "PR #152 in acme-invoices (ABC-102: Publish revision from invoices.revision): stale-main on 1edced6: green",
+      "quiet": true
+     },
+     {
+      "key": "https://github.example/acme/acme-invoices/pull/152 1edced6 test green",
+      "line": "PR #152 in acme-invoices (ABC-102: Publish revision from invoices.revision): test on 1edced6: green",
+      "quiet": true
+     }
+    ],
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -16520,29 +16237,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -16627,43 +16321,12 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "test",
-         "note": "",
-         "required": true,
-         "url": "https://github.example/acme/acme-invoices/actions/runs/7/job/9"
-        }
-       ],
        "ci": "CI 402668: 2 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
        "ci_state": "running",
        "comments": 0,
        "follow": false,
-       "head": "1edced6aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
        "number": 152,
        "state": "OPEN",
        "status": "CI running",
@@ -16808,6 +16471,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -17167,6 +16836,25 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": [
+     {
+      "key": "https://github.example/acme/acme-invoices/pull/152 1edced6 stale-main green",
+      "line": "PR #152 in acme-invoices (ABC-102: Publish revision from invoices.revision): stale-main on 1edced6: green",
+      "quiet": true
+     },
+     {
+      "key": "https://github.example/acme/acme-invoices/pull/152 1edced6 test red",
+      "line": "PR #152 in acme-invoices (ABC-102: Publish revision from invoices.revision): test on 1edced6: red (https://github.example/acme/acme-invoices/actions/runs/7/job/9)"
+     }
+    ],
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Fix CI on PR #152 (test) (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -17395,29 +17083,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -17502,36 +17167,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "test",
-         "note": "",
-         "required": true,
-         "url": "https://github.example/acme/acme-invoices/actions/runs/7/job/9"
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running, 1 failed (test) · 1 optional check failed",
        "ci_failed": [
         "test"
@@ -17540,7 +17175,6 @@ export default {
        "ci_state": "failed",
        "comments": 0,
        "follow": false,
-       "head": "1edced6aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
        "number": 152,
        "state": "OPEN",
        "status": "CI failed",
@@ -17685,6 +17319,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -18037,6 +17677,29 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": [
+     {
+      "key": "https://github.example/acme/acme-invoices/pull/152 1edced6 stale-main green",
+      "line": "PR #152 in acme-invoices (ABC-102: Publish revision from invoices.revision): stale-main on 1edced6: green",
+      "quiet": true
+     },
+     {
+      "key": "https://github.example/acme/acme-invoices/pull/152 1edced6 test red",
+      "line": "PR #152 in acme-invoices (ABC-102: Publish revision from invoices.revision): test on 1edced6: red (https://github.example/acme/acme-invoices/actions/runs/7/job/9)"
+     }
+    ],
+    "comments": [],
+    "merged": [
+     {
+      "key": "https://github.example/acme/acme-platform/pull/353",
+      "line": "PR #353 in acme-platform (ABC-101: Add optional revision to InvoiceIssued) is merged into main. ABC-103 waited for it."
+     }
+    ],
+    "open": [
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Fix CI on PR #152 (test) (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -18349,36 +18012,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "test",
-         "note": "",
-         "required": true,
-         "url": "https://github.example/acme/acme-invoices/actions/runs/7/job/9"
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running, 1 failed (test) · 1 optional check failed",
        "ci_failed": [
         "test"
@@ -18387,7 +18020,6 @@ export default {
        "ci_state": "failed",
        "comments": 0,
        "follow": false,
-       "head": "1edced6aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
        "number": 152,
        "state": "OPEN",
        "status": "CI failed",
@@ -18532,6 +18164,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -18891,6 +18529,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-cleared"
    },
+   "news": {
+    "ci": null,
+    "comments": [
+     {
+      "key": "C1",
+      "line": "PR #152 in acme-invoices (ABC-102: Publish revision from invoices.revision): review thread by rev.one on src/Invoice.kt:42: \"Why null?\" (thread T1, https://github.example/c1)"
+     }
+    ],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Answer 1 comment on PR #152 (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -19132,29 +18784,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -19239,29 +18868,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -19269,17 +18875,6 @@ export default {
        "comments": 1,
        "follow": false,
        "number": 152,
-       "said": [
-        {
-         "by": "rev.one",
-         "id": "T1",
-         "key": "C1",
-         "kind": "thread",
-         "text": "Why null?",
-         "url": "https://github.example/c1",
-         "where": "src/Invoice.kt:42"
-        }
-       ],
        "state": "OPEN",
        "status": "1 comment",
        "threads": 1,
@@ -19423,6 +19018,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -19782,6 +19383,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-cleared"
    },
+   "news": {
+    "ci": null,
+    "comments": [
+     {
+      "key": "C1",
+      "line": "PR #152 in acme-invoices (ABC-102: Publish revision from invoices.revision): review thread by rev.one on src/Invoice.kt:42: \"Why null?\" (thread T1, https://github.example/c1)"
+     }
+    ],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Answer 1 comment on PR #152 (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -20023,29 +19638,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -20130,29 +19722,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -20160,17 +19729,6 @@ export default {
        "comments": 1,
        "follow": false,
        "number": 152,
-       "said": [
-        {
-         "by": "rev.one",
-         "id": "T1",
-         "key": "C1",
-         "kind": "thread",
-         "text": "Why null?",
-         "url": "https://github.example/c1",
-         "where": "src/Invoice.kt:42"
-        }
-       ],
        "state": "OPEN",
        "status": "1 comment",
        "threads": 1,
@@ -20314,6 +19872,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -20650,6 +20214,14 @@ export default {
     "name": "INV-8-invoices",
     "sessionId": "s-cleared"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -20935,29 +20507,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -21108,6 +20657,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -21281,6 +20836,12 @@ export default {
    "me": {
     "name": "INV-8-invoices",
     "sessionId": "s-cleared"
+   },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": []
    },
    "next": "Check the architecture",
    "no_story": [
@@ -21568,6 +21129,7 @@ export default {
    "waits": ""
   },
   "jira": {
+   "comments": [],
    "events": [],
    "new": 0,
    "ok": true,
@@ -21804,6 +21366,20 @@ export default {
    "me": {
     "name": "INV-7-invoices",
     "sessionId": "s-cleared"
+   },
+   "news": {
+    "ci": null,
+    "comments": [
+     {
+      "key": "C1",
+      "line": "PR #152 in acme-invoices (ABC-102: Publish revision from invoices.revision): review thread by rev.one on src/Invoice.kt:42: \"Why null?\" (thread T1, https://github.example/c1)"
+     }
+    ],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
    },
    "next": "Answer 1 comment on PR #152 (ABC-102)",
    "no_story": [
@@ -22046,29 +21622,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -22153,29 +21706,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -22183,17 +21713,6 @@ export default {
        "comments": 1,
        "follow": false,
        "number": 152,
-       "said": [
-        {
-         "by": "rev.one",
-         "id": "T1",
-         "key": "C1",
-         "kind": "thread",
-         "text": "Why null?",
-         "url": "https://github.example/c1",
-         "where": "src/Invoice.kt:42"
-        }
-       ],
        "state": "OPEN",
        "status": "1 comment",
        "threads": 1,
@@ -22337,6 +21856,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -22673,6 +22198,14 @@ export default {
     "name": "ABC-130",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -22945,29 +22478,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -23118,6 +22628,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -23454,6 +22970,14 @@ export default {
     "name": "INV-7",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -23726,29 +23250,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -23899,6 +23400,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -24336,6 +23843,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [
+     {
+      "key": "C1",
+      "line": "PR #152 in acme-invoices (ABC-102: Publish revision from invoices.revision): review thread by rev.one on src/Invoice.kt:42: \"Why null?\" (thread T1, https://github.example/c1)"
+     }
+    ],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Answer 1 comment on PR #152 (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -24564,29 +24085,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -24671,29 +24169,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -24701,17 +24176,6 @@ export default {
        "comments": 1,
        "follow": false,
        "number": 152,
-       "said": [
-        {
-         "by": "rev.one",
-         "id": "T1",
-         "key": "C1",
-         "kind": "thread",
-         "text": "Why null?",
-         "url": "https://github.example/c1",
-         "where": "src/Invoice.kt:42"
-        }
-       ],
        "state": "OPEN",
        "status": "1 comment",
        "threads": 1,
@@ -24855,6 +24319,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -25214,6 +24684,15 @@ export default {
     "name": "plan-ABC-100-invoices",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": null,
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Answer 1 comment on PR #152 (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -25442,29 +24921,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -25549,29 +25005,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -25579,17 +25012,6 @@ export default {
        "comments": 1,
        "follow": false,
        "number": 152,
-       "said": [
-        {
-         "by": "rev.one",
-         "id": "T1",
-         "key": "C1",
-         "kind": "thread",
-         "text": "Why null?",
-         "url": "https://github.example/c1",
-         "where": "src/Invoice.kt:42"
-        }
-       ],
        "state": "OPEN",
        "status": "1 comment",
        "threads": 1,
@@ -25733,6 +25155,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -26102,6 +25530,15 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -26330,29 +25767,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -26437,29 +25851,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -26610,6 +26001,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -26962,6 +26359,15 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -27202,29 +26608,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -27309,29 +26692,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -27482,6 +26842,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -27655,6 +27021,12 @@ export default {
    "me": {
     "name": "ABC-100",
     "sessionId": "s-own"
+   },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": []
    },
    "next": "Check the architecture",
    "no_story": [
@@ -27882,6 +27254,7 @@ export default {
    "waits": ""
   },
   "jira": {
+   "comments": [],
    "events": [],
    "new": 0,
    "ok": true,
@@ -28135,6 +27508,15 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -28363,29 +27745,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -28470,29 +27829,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -28643,6 +27979,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -28816,6 +28158,12 @@ export default {
    "me": {
     "name": "ABC-100",
     "sessionId": "s-own"
+   },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": []
    },
    "next": "Check the architecture",
    "no_story": [
@@ -29090,6 +28438,7 @@ export default {
    "waits": ""
   },
   "jira": {
+   "comments": [],
    "events": [],
    "new": 0,
    "ok": true,
@@ -29141,6 +28490,12 @@ export default {
    "me": {
     "name": "ABC-100",
     "sessionId": "s-own"
+   },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": []
    },
    "next": "Check the architecture",
    "no_story": [
@@ -29356,6 +28711,7 @@ export default {
    "waits": ""
   },
   "jira": {
+   "comments": [],
    "events": [],
    "new": 0,
    "ok": true,
@@ -29622,6 +28978,19 @@ export default {
    "me": {
     "name": "ABC-100",
     "sessionId": "s-own"
+   },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [
+     {
+      "key": "https://github.example/acme/acme-platform/pull/353",
+      "line": "PR #353 in acme-platform (ABC-101: Add optional revision to InvoiceIssued) is merged into main. ABC-103 waited for it."
+     }
+    ],
+    "open": [
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
    },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
@@ -29935,29 +29304,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -30108,6 +29454,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -30489,6 +29841,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [
+     {
+      "key": "C1",
+      "line": "PR #152 in acme-invoices (ABC-102: Publish revision from invoices.revision): review thread by rev.one on src/Invoice.kt:42: \"Why null?\" (thread T1, https://github.example/c1)"
+     }
+    ],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Answer 1 comment on PR #152 (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -30717,29 +30083,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -30824,29 +30167,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -30854,17 +30174,6 @@ export default {
        "comments": 1,
        "follow": false,
        "number": 152,
-       "said": [
-        {
-         "by": "rev.one",
-         "id": "T1",
-         "key": "C1",
-         "kind": "thread",
-         "text": "Why null?",
-         "url": "https://github.example/c1",
-         "where": "src/Invoice.kt:42"
-        }
-       ],
        "state": "OPEN",
        "status": "1 comment",
        "threads": 1,
@@ -31008,6 +30317,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -31372,6 +30687,25 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": [
+     {
+      "key": "https://github.example/acme/acme-invoices/pull/152 637f1c8 build red",
+      "line": "PR #152 in acme-invoices (ABC-102: Publish revision from invoices.revision): build on 637f1c8: red"
+     }
+    ],
+    "comments": [
+     {
+      "key": "T1",
+      "line": "PR #152 in acme-invoices (ABC-102: Publish revision from invoices.revision): review thread by rev.one on src/A.kt:3: \"Why null?\" (thread C1, https://github.example/c1)"
+     }
+    ],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Fix CI on PR #152 (build) (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -31684,22 +31018,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 1,
-       "checks": [
-        {
-         "bucket": "fail",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 running, 1 failed (build)",
        "ci_failed": [
         "build"
@@ -31708,19 +31026,7 @@ export default {
        "ci_state": "failed",
        "comments": 1,
        "follow": false,
-       "head": "637f1c83",
        "number": 152,
-       "said": [
-        {
-         "by": "rev.one",
-         "id": "C1",
-         "key": "T1",
-         "kind": "thread",
-         "text": "Why null?",
-         "url": "https://github.example/c1",
-         "where": "src/A.kt:3"
-        }
-       ],
        "state": "OPEN",
        "status": "CI failed",
        "threads": 1,
@@ -31864,6 +31170,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -32087,6 +31399,15 @@ export default {
    "me": {
     "name": "ABC-100",
     "sessionId": "s-own"
+   },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
    },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
@@ -32316,29 +31637,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -32423,29 +31721,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -32596,6 +31871,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -32820,6 +32101,15 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -33048,29 +32338,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -33155,29 +32422,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -33328,6 +32572,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -33552,6 +32802,15 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -33780,29 +33039,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -33887,29 +33123,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -34060,6 +33273,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -34227,6 +33446,12 @@ export default {
    "me": {
     "name": "ABC-100",
     "sessionId": "s-own"
+   },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": []
    },
    "next": "Check the architecture",
    "no_story": [
@@ -34501,6 +33726,7 @@ export default {
    "waits": ""
   },
   "jira": {
+   "comments": [],
    "events": [],
    "new": 0,
    "ok": true,
@@ -34546,6 +33772,12 @@ export default {
    "me": {
     "name": "ABC-100",
     "sessionId": "s-own"
+   },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": []
    },
    "next": "Check the architecture",
    "no_story": [
@@ -34761,6 +33993,7 @@ export default {
    "waits": ""
   },
   "jira": {
+   "comments": [],
    "events": [],
    "new": 0,
    "ok": true,
@@ -35067,6 +34300,15 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Get PR #152 reviewed (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -35295,29 +34537,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -35402,29 +34621,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI: 1 passed · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -35575,6 +34771,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -35805,6 +35007,15 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -36033,29 +35244,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -36140,29 +35328,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -36313,6 +35478,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [],
    "events": [],
    "new": 0,
    "ok": false,
@@ -36641,6 +35807,15 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
+   },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
     "feature/ABC-99",
@@ -36882,29 +36057,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -36989,29 +36141,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -37162,6 +36291,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",
@@ -37513,6 +36648,15 @@ export default {
    "me": {
     "name": "ABC-100",
     "sessionId": "s-own"
+   },
+   "news": {
+    "ci": null,
+    "comments": [],
+    "merged": [],
+    "open": [
+     "https://github.example/acme/acme-platform/pull/353",
+     "https://github.example/acme/acme-invoices/pull/152"
+    ]
    },
    "next": "Wait for CI on PR #152, then for its review (ABC-102)",
    "no_story": [
@@ -37872,29 +37016,6 @@ export default {
        "base": "main",
        "branch": "feature/ABC-101",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "build",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "validate-schemas",
-         "note": "",
-         "required": true,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "Code Quality",
-         "note": "",
-         "required": false,
-         "url": ""
-        }
-       ],
        "ci": "CI: 2 passed",
        "ci_failed": [],
        "ci_optional": 0,
@@ -37979,29 +37100,6 @@ export default {
        "base": "feature/ABC-99",
        "branch": "feature/ABC-102",
        "changes": 0,
-       "checks": [
-        {
-         "bucket": "pass",
-         "name": "labeler",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "fail",
-         "name": "scan",
-         "note": "",
-         "required": false,
-         "url": ""
-        },
-        {
-         "bucket": "pass",
-         "name": "stale-main",
-         "note": "",
-         "required": true,
-         "url": ""
-        }
-       ],
        "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
        "ci_failed": [],
        "ci_optional": 1,
@@ -38152,6 +37250,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "comments": [
+    {
+     "key": "jira:ABC-102:1",
+     "line": "ABC-102 (Publish revision): Jira comment by qa.one: \"QA passed on dev\" (comment 1, https://jira.example/browse/ABC-102?focusedCommentId=1)"
+    }
+   ],
    "events": [
     {
      "at": "Oct 6",

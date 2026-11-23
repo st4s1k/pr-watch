@@ -214,6 +214,15 @@ export default {
   "name": "ABC-100",
   "sessionId": "s-own"
  },
+ "news": {
+  "ci": null,
+  "comments": [],
+  "merged": [],
+  "open": [
+   "https://github.example/acme/acme-platform/pull/353",
+   "https://github.example/acme/acme-invoices/pull/152"
+  ]
+ },
  "next": "Wait for CI on PR #152, then for its review (ABC-102)",
  "no_story": [
   "feature/ABC-99",
@@ -442,29 +451,6 @@ export default {
      "base": "main",
      "branch": "feature/ABC-101",
      "changes": 0,
-     "checks": [
-      {
-       "bucket": "pass",
-       "name": "build",
-       "note": "",
-       "required": true,
-       "url": ""
-      },
-      {
-       "bucket": "pass",
-       "name": "validate-schemas",
-       "note": "",
-       "required": true,
-       "url": ""
-      },
-      {
-       "bucket": "pass",
-       "name": "Code Quality",
-       "note": "",
-       "required": false,
-       "url": ""
-      }
-     ],
      "ci": "CI: 2 passed",
      "ci_failed": [],
      "ci_optional": 0,
@@ -549,29 +535,6 @@ export default {
      "base": "feature/ABC-99",
      "branch": "feature/ABC-102",
      "changes": 0,
-     "checks": [
-      {
-       "bucket": "pass",
-       "name": "labeler",
-       "note": "",
-       "required": false,
-       "url": ""
-      },
-      {
-       "bucket": "fail",
-       "name": "scan",
-       "note": "",
-       "required": false,
-       "url": ""
-      },
-      {
-       "bucket": "pass",
-       "name": "stale-main",
-       "note": "",
-       "required": true,
-       "url": ""
-      }
-     ],
      "ci": "CI 402668: 1 passed, 1 running · 1 optional check failed",
      "ci_failed": [],
      "ci_optional": 1,

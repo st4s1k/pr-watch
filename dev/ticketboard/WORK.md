@@ -44,7 +44,7 @@ and the hooks Claude Code must load stay JavaScript. The 57 files of `hooks/`, e
   `notices.ts`, `pause.ts`, `planning.ts`, `rename.ts`, `start.ts`, `talk.ts`.
 - Logic, 22, move: all 17 of `reader/`, and `jirasync.ts` (gone in part 5), `checknews.ts`, `comments.ts`, `peers.ts`, `backoff.ts`.
 
-Eight parts, one item each:
+Eleven parts, one item each (part 8 was too big for one build, so it is cut in four):
 
 1. The story's files: the crate `ticketboard`, `ticketboard probe <folder>`, and the reading of `words`, `work`,
    `checks`, `tickets` and `locate`. Built.
@@ -93,8 +93,15 @@ Eight parts, one item each:
    less and now asserts the same (`a_key_with_no_story_gives_the_repos_stories_to_pick_from`). The tests that stay lost only
    their reader cases: `sessions`, `checks`, `pure`, `comments`, `checknews` and `away`. `tests/fixture/asks.js` and
    `program.test.ts` stay. They tie the hooks' asks to the program's words. Live after `prw-dev run setup ticketboard`.
-8. The rules left in the hooks and rows: `checknews.ts`, `comments.ts`, `peers.ts` and `backoff.ts`. Also the
-   merged-PR rule of `notices.ts`, the name rule of `rename.ts` and the counts in `rows/`.
+8. The news comes from the program. Built. `news.rs` decides the CI news, the comments to answer and the merged PRs. The
+   board's JSON has `news` (`ci`, `comments`, `open`, `merged`) and the Jira card has `comments`. `checknews.ts` and
+   `comments.ts` are gone, and `merges` of `notices.ts`. `notices.ts` keeps `unsaid`: the 8-line limit, the first read and
+   the 500 keys kept. A PR's `said`, `head`, `checks` and `deploy` left the board's JSON, because no hook reads them. Live
+   after `prw-dev run setup ticketboard`.
+9. The Jira news comes from the program. It is `moves` and `prNews` of `notices.ts`.
+10. The pace comes from the program. It is `backoff.ts`.
+11. The names, the peers and the counts come from the program. They are the name rules of `rename.ts` and `peers.ts`,
+    and the counts in `rows/`. Each part's plan decides what of its file is a rule.
 
 Why Rust first. The plugin changes at the merge (the link `~/.claude/skills/ticketboard`), and the program at
 `prw-dev run setup ticketboard`. Part 1 changes no plugin code, and nothing called `probe` until part 5.

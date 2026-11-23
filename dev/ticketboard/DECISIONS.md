@@ -680,3 +680,19 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   `sessions`, `checks`, `pure`, `comments`, `checknews` and `away`. The away layout test takes its board from the
   recording (`BOARDS['away, ABC-100']`). `check.sh` no longer runs `tools/fixture.mjs`. Live after `prw-dev run setup
   ticketboard`.
+
+- **0.48.2 The program decides the board's news** (part 8 of the item, the maintainer, 2026-11-22: "I wish ticketboard
+  wouldn't rely on prw being installed, I want this to be a separate tool, isolated, independent"). The CI news, the
+  comments to answer and the merged PRs are decided in `crates/ticketboard/src/news.rs`, with the words and keys the
+  hooks had. The board's JSON has `news`: `ci`, `comments`, `open` and `merged`. Each item is `{key, line}`, and
+  `quiet: true` for a line a first read only learns (a green check). `ci` and `comments` are null for a session named
+  `plan-` or `build-`, which is PR Watch's own. `ci` is also null while no PR has a head or a deploy. The Jira card has
+  `comments`, the comments of someone else on the story and its subtasks. `hooks/checknews.ts` and `hooks/comments.ts`
+  are gone, and so is `merges` of `notices.ts`. `notices.ts` keeps `unsaid`: the first read, the 8-line limit and the
+  500 keys kept. A PR's `said`, `head`, `checks` and `deploy` left the board's JSON, because no hook reads them. The
+  pane and the messages stay the same. One word differs: a PR that shows under two subtasks is told merged once, not
+  once for each subtask. The pure tests have Rust twins in `src/tests/news.rs`, and the tests of the 8-line limit and the
+  first read are `unsaid`'s in `notices.test.ts`. The merge rule, `mergesTold`, is tested there too. It tells a merge
+  only for a PR seen open before. A board that was not read keeps what was open. The tests that run the engine stay, and
+  compare whole messages. Part 8 was too big for one build, so the item is cut in four. Part 9 takes `moves` and `prNews`. Part
+  10 takes `backoff.ts`. Part 11 takes the name rules and the counts. Live after `prw-dev run setup ticketboard`.

@@ -28,7 +28,7 @@ export const pane = (columns: number, offset = 0) => ({
 }) as const
 
 // The store of a session that was told the fixture's one Jira comment (ABC-102, QA passed on dev) already, or the first
-// read of every test would tell it (comments.ts); a test of comments.test.ts that wants it new gives an empty store
+// read of every test would tell it (notices.ts); a test of comments.test.ts that wants it new gives an empty store
 export const told = () => new Map<string, unknown>([['comments:s-own', ['jira:ABC-102:1']]])
 
 // The same, with the story kept as this session's pick: its board counts as opened (state.ts activate) without a pane

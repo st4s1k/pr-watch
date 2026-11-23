@@ -14,6 +14,7 @@ use crate::facts::{text, Facts, JiraEvent, JiraIssue};
 use crate::jirasync;
 use crate::linked::{linked_prs, LinkedPr};
 use crate::locate::Story;
+use crate::news;
 use crate::real::Real;
 use crate::words::CLOSED;
 use crate::Error;
@@ -412,11 +413,17 @@ pub(crate) fn asked(ask: &str) -> Result<Value, Error> {
     serde_json::from_str(ask).map_err(|_| Error::WrongCall)
 }
 
-/// The Jira card of the story of `folder`, as the board's JSON; the card of a story that is not found says why.
+/// The Jira card of the story of `folder`, as the board's JSON, with the `comments` to tell (news.rs); the card of a story
+/// that is not found says why.
 pub(crate) fn card(facts: &dyn Facts, folder: &str, tickets: &Path, ask: &Value) -> Value {
     let seen: BTreeMap<String, String> = jirasync::times(&ask["seen"]).unwrap_or_default();
     match Story::locate(facts, Path::new(folder), &text(ask, "key"), tickets) {
-        Ok(story) => Card::read(facts, &story, &seen).to_json(),
+        Ok(story) => {
+            let card = Card::read(facts, &story, &seen);
+            let mut said = card.to_json();
+            said["comments"] = news::items(&news::jira_comments(&card)); // the comments to tell
+            said
+        }
         Err(not) => Card::failed(&not.why).to_json(),
     }
 }

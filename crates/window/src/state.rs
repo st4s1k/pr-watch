@@ -4,6 +4,7 @@ use crate::activity::ActivityState;
 use crate::addrepo::AddRepo;
 use crate::ask::Ask;
 use crate::busyask::BusyAsk;
+use crate::chatstate::ChatState;
 use crate::did::DidView;
 use crate::errors::ErrorsState;
 use crate::expand::ExpandView;
@@ -120,6 +121,7 @@ pub struct State {
     pub whats_new: Option<WhatsNewState>, // the What's new dialog over the window, while it is open
     pub merged: MergedState, // the last /api/merged answer, the lines taken off at once, the presses and the question
     pub recent: RecentState, // the last /api/recent answer, its page and repo, and the read in flight
+    pub chat: ChatState, // the chat open, its thread, the box, the draft of a New ticket chat and the calls in flight
 }
 
 impl State {
@@ -161,6 +163,7 @@ impl State {
             whats_new: None,
             merged: MergedState::default(),
             recent: RecentState::default(),
+            chat: ChatState::default(),
         }
     }
 

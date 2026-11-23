@@ -98,19 +98,19 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - page only: the sprint folds, the sort, Copy.
 
 ### Chats (side column)
-- Chat, read the thread (read) · `GET /api/chat` · rust-chat · test: chats · window: missing Chat › the thread
-- Chat, open a chat (button) · `POST /api/chat/open` · rust-chat · test: chats · window: missing Chat › Open a chat
-- Chat, Send (input) · `POST /api/chat/send` · rust-chat · test: chats · window: missing Chat › Send
-- Chat, Send again and Start the session and send (button) · `POST /api/chat/send` · rust-chat · test: chats · window: missing Chat › Send again
-- Chat, Undo a message (button) · `POST /api/chat/undo` · rust-chat · test: newticket · window: missing Chat › Undo
-- Chat, mark seen (read) · `POST /api/chat/seen` · rust-chat · test: newticket · window: missing Chat › the thread
-- Chat, Stop (button) · `POST /api/chat/stop` · rust-chat · test: controls_own · window: missing Chat › Stop
-- Chat, End chat session (button) · `POST /api/chat/close` · rust-chat · test: controls_own · window: missing Chat › End chat session
-- Ticket chat, the buttons a card shows (read) · `GET /api/ticketchat` · rust-chat · test: chats · window: missing Chat › the buttons of a card
-- New ticket, the draft (read) · `GET /api/newticket/draft` · rust-chat · test: newticket · window: missing Chat › the draft
-- New ticket, Create it and Create anyway (button) · `POST /api/newticket/create` · rust-chat · test: newticket · window: missing Chat › Create it
-- New ticket, Update (button) · `POST /api/newticket/update` · rust-chat · test: newticket · window: missing Chat › Update
-- New ticket, take a link off (button) · `POST /api/newticket/unlink` · rust-chat · test: controls_own · window: missing Chat › take a link off
+- Chat, read the thread (read) · `GET /api/chat` · rust-chat · test: chats · window: Chat › the thread · sends GET /api/chat?id=ab12cd34
+- Chat, open a chat (button) · `POST /api/chat/open` · rust-chat · test: chats · window: Chat › New ticket · window: My tickets › Chat
+- Chat, Send (input) · `POST /api/chat/send` · rust-chat · test: chats · window: Chat › Send
+- Chat, Send again and Start the session and send (button) · `POST /api/chat/send` · rust-chat · test: chats · window: Chat › Send again · window: Chat › Start the session and send
+- Chat, Undo a message (button) · `POST /api/chat/undo` · rust-chat · test: newticket · window: Chat › Undo
+- Chat, mark seen (read) · `POST /api/chat/seen` · rust-chat · test: newticket · window: Chat › the end of the thread
+- Chat, Stop (button) · `POST /api/chat/stop` · rust-chat · test: controls_own · window: Chat › Stop
+- Chat, End chat session (button) · `POST /api/chat/close` · rust-chat · test: controls_own · window: Chat › End chat session
+- Ticket chat, the buttons a card shows (read) · `GET /api/ticketchat` · rust-chat · test: chats · window: My tickets › Chat, new messages · sends POST /api/chat/open
+- New ticket, the draft (read) · `GET /api/newticket/draft` · rust-chat · test: newticket · window: Chat › the draft · sends GET /api/newticket/draft?chat=ab12cd34
+- New ticket, Create it and Create anyway (button) · `POST /api/newticket/create` · rust-chat · test: newticket · window: Chat › Create it
+- New ticket, Update (button) · `POST /api/newticket/update` · rust-chat · test: newticket · window: Chat › Update
+- New ticket, take a link off (button) · `POST /api/newticket/unlink` · rust-chat · test: controls_own · window: Chat › Remove a link
 
 ### Review queue
 - Pause a running review (button) · `POST /api/action review-pause` · rust-reviews · test: reviews_queue · window: Review queue › Pause

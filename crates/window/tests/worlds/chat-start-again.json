@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "chat": {"id": "ab12cd34", "spec": "New ticket", "state": "started", "hold": "", "view": "ticket-draft",
+    "buttons": {"draft": ["Create in Jira…"]}, "settles": ["draft"], "borrowed": false},
+  "messages": [
+    {"n": 1, "at": "2026-11-23T14:30:00Z", "who": "you", "kind": "say", "run": false, "settled": false, "buttons": [], "fields": {},
+      "text": "We agreed the void should close the payment check. Make a ticket for it."},
+    {"n": 2, "at": "2026-11-23T14:31:00Z", "who": "session", "kind": "say", "run": false, "settled": false, "buttons": [],
+      "text": "Read the thread, SHOP-4664 and its 3 subtasks, and 2 open PRs.\n\n**Looks close:** SHOP-4512 (Done). Different: cancel, not void.",
+      "fields": {"sources": [{"label": "SHOP-4664", "link": "https://example.test/browse/SHOP-4664"}, {"label": "RetentionJob:88", "link": ""}]}},
+    {"n": 3, "at": "2026-11-23T14:33:00Z", "who": "session", "kind": "changed", "run": false, "settled": false, "buttons": [],
+      "text": "Changed: type", "fields": {"old": "Task", "new": "Story", "undo": "1"}},
+    {"n": 4, "at": "2026-11-23T14:34:00Z", "who": "session", "kind": "draft", "run": false, "settled": false, "buttons": [], "text": "",
+      "fields": {"label": "Draft 2 · Task · \"Close the payment check when an order is voided\" · 6 criteria"}},
+    {"n": 5, "at": "2026-11-23T14:45:00Z", "who": "app", "kind": "status", "run": false, "settled": false, "buttons": [], "text": "Not sent: its session is gone.", "fields": {"action": "start-and-send"}}
+  ],
+  "live": null, "busy": false, "now": "", "nowSince": "", "noAnswer": false, "seen": 4, "working": ""
+}

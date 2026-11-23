@@ -1,0 +1,31 @@
+{
+  "ok": true,
+  "mode": "edit",
+  "key": "SHOP-4987",
+  "version": 2,
+  "type": "Task",
+  "summary": "Retry a timed-out request",
+  "body": "# Retry\nA timeout drops a request.\nIt retries on a timeout.\nIt keeps the order.\nThe retry stops after five tries.",
+  "criteria": 0,
+  "lines": ["Changing SHOP-4987", "Its summary and description change; nothing else does."],
+  "labels": [],
+  "links": [],
+  "missing": [],
+  "parent": "",
+  "like": "",
+  "copied": [],
+  "empty": [],
+  "before": {"summary": "Retry a request", "body": "# Retry\nA timeout drops a request.\nIt retries on a timeout.\nIt keeps the order.\nThe retry stops after three tries."},
+  "diff": {
+    "head": "Description · 1 changed · 4 lines unchanged",
+    "same": false,
+    "rows": [
+      {"kind": "fold", "n": 3, "text": "3 lines unchanged", "lines": ["# Retry", "A timeout drops a request.", "It retries on a timeout."]},
+      {"kind": "context", "text": "It keeps the order."},
+      {"kind": "removed", "parts": [{"text": "The retry stops after ", "marked": false}, {"text": "three", "marked": true}, {"text": " tries.", "marked": false}]},
+      {"kind": "added", "parts": [{"text": "The retry stops after ", "marked": false}, {"text": "five", "marked": true}, {"text": " tries.", "marked": false}]}
+    ]
+  },
+  "change": null,
+  "ready": true
+}

@@ -27,6 +27,13 @@ no line, or a file whose first heading differs from its line.
 - **Added** Settings has **Uninstall PR Watch** under the sections (it asks first, then says what it removed and what still runs) and the **Plan by itself**, **Build by itself** and **Fully automatic** switches under Automation.
 - **Changed** The list of controls no longer holds two lines the page never had: Re-run on PR reviews, and the ticket board's picture, which PR Watch does not ship any more. The page's drag handle in the queue is not in the window: its two move buttons do the same.
 
+### The new window has the chat dock
+
+- **Added** The **Chat** pane (View menu) holds one chat at a time, as the page's side column does. The thread shows your words at the right and the session's at the left, with *"Read in …"* sources, changes with **Undo**, cards with their buttons, a working line with its time and **Stop**, and *"New"* before what came since you looked. **New ticket** opens the chat that drafts a Jira ticket, and a ticket's **Chat** on My tickets opens its own chat, which reads *"Chat, new messages"* when its session wrote something new. **Open a ticket** and **Chat about it** on a ticket's ask open its chat there too.
+- **Added** The box sends with **Send** or Ctrl+Return (⌘Return on a Mac). A paste over 500 characters becomes a text row, **Attach › Text…** adds a text by hand, and a file dropped on the chat goes with the message. **End chat session** ends the chat, and a session that is gone offers **Start the session and send** or **Send again**.
+- **Added** The New ticket chat shows its draft as one row above the box, with **Open ›** and **Create it** (**Update KEY** for an edit, **Create anyway** after a possible duplicate). **Open ›** shows the **Draft** pane beside the chat: the fields, the title you edit, a **×** that takes a link off, and the body, as a diff against Jira for an edit. Nothing is written to Jira before **Create it**.
+- **Changed** `GET /api/chat` also says, for each message, whether it follows the one before closely and which buttons its card still shows, and gives the working line's words, so the window compares and words nothing itself. The page ignores them.
+
 ### The new window's controls are listed and each one is pressed in a test
 
 - **Changed** Every control of the old page now has a line that says where the new window has it. A control dropped on purpose, or still missing, says so. One test presses each control the window has and checks what it sends. A missing control stays on the list until it is built, so the old page cannot go before it.

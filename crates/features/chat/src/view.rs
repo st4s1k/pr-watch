@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use crate::ask::Ask;
 use crate::session::ChatSession;
 use crate::spec::Spec;
+use crate::thread::Thread;
 
 const LONGEST: usize = 120;
 /// What the session puts to you: it waits for your move.
@@ -77,7 +78,13 @@ impl<'a> View<'a> {
             );
         };
         let doing = ChatSession::live(self.conn, &chat);
-        let all = Chat::messages(self.conn, &chat.id, 0);
+        let public = Spec::public(&chat);
+        let mut all = Chat::messages(self.conn, &chat.id, 0);
+        Thread::worded(&public, &mut all);
+        let working = Thread::working(
+            &all,
+            doing.as_ref().map_or("", |record| record.tool.as_str()),
+        );
         let unanswered = doing.is_some()
             && all.last().is_some_and(|last| {
                 last["who"] == "you"
@@ -88,6 +95,11 @@ impl<'a> View<'a> {
             .into_iter()
             .filter(|one| one["n"].as_i64().unwrap_or(0) > since)
             .collect();
+        // the session that runs, named so that its terminal can be shown
+        let terminal = doing.as_ref().map_or(
+            Value::Null,
+            |record| json!({"id": record.id, "name": "The chat's session"}),
+        );
         let (live, busy, doing_now, since_tool) = doing.map_or(
             (Value::Null, false, String::new(), String::new()),
             |record| {
@@ -109,8 +121,9 @@ impl<'a> View<'a> {
         );
         (
             200,
-            json!({"ok": true, "chat": Spec::public(&chat), "messages": messages, "live": live, "busy": busy,
-                "now": doing_now, "nowSince": since_tool, "noAnswer": unanswered, "seen": chat.seen}),
+            json!({"ok": true, "chat": public, "messages": messages, "live": live, "busy": busy,
+                "now": doing_now, "nowSince": since_tool, "noAnswer": unanswered, "seen": chat.seen, "working": working,
+                "terminal": terminal}),
         )
     }
 

@@ -69,9 +69,10 @@ fn a_search_answer_gives_the_times() {
     );
 }
 
-/// A reader with `config` on a fake Jira, its login made by hand.
-fn real_with(config: &Config, jira: &FakeJira) -> Real {
-    let real = Real::open(config).expect("a reader");
+/// A reader with `config` on a fake Jira, its login made by hand, its cache in `temp`.
+fn real_with(config: &Config, jira: &FakeJira, temp: &Temp) -> Real {
+    let mut real = Real::open(config).expect("a reader");
+    real.cache = temp.0.join("cache");
     let login = Login {
         email: "me@example.com".into(),
         token: "t".into(),
@@ -81,9 +82,9 @@ fn real_with(config: &Config, jira: &FakeJira) -> Real {
     real
 }
 
-/// A reader on a fake Jira, in the fixture's settings.
-fn real_on(jira: &FakeJira) -> Real {
-    real_with(&config(""), jira)
+/// A reader on a fake Jira, in the fixture's settings, its cache in `temp`.
+fn real_on(jira: &FakeJira, temp: &Temp) -> Real {
+    real_with(&config(""), jira, temp)
 }
 
 /// Settings whose tickets folder is `tickets` below the temp folder.
@@ -103,7 +104,7 @@ fn a_sync_saves_the_story_in_its_own_folder_below_the_tickets_dir() {
         "<item>old</item>",
     );
     let fake = FakeJira::start(&[(STORY_ROUTE, STORY_XML), (SUB_ROUTE, SUB_XML)]);
-    let real = real_with(&config_in(&temp), &fake);
+    let real = real_with(&config_in(&temp), &fake, &temp);
     assert!(real.jira_sync("ABC-100", &repo));
     let folder = "tickets/acme-invoices/ABC-100";
     assert_eq!(
@@ -125,7 +126,7 @@ fn a_sync_of_a_story_with_no_folder_saves_nothing_and_asks_nothing() {
         "<item>other</item>",
     );
     let fake = FakeJira::start(&[(STORY_ROUTE, STORY_XML), (SUB_ROUTE, SUB_XML)]);
-    let real = real_with(&config_in(&temp), &fake);
+    let real = real_with(&config_in(&temp), &fake, &temp);
     assert!(!real.jira_sync("ABC-100", &repo));
     assert_eq!(temp.text("tickets/acme-invoices/ABC-100/ABC-100.xml"), None);
     assert!(fake.seen().is_empty(), "Jira was not asked");
@@ -133,6 +134,7 @@ fn a_sync_of_a_story_with_no_folder_saves_nothing_and_asks_nothing() {
 
 #[test]
 fn the_probe_never_reads_the_cache_nor_writes_one() {
+    let temp = Temp::new();
     let search = |stamp: &str| {
         json!({"issues": [{"key": "PROBECACHE-1", "fields": {"updated": stamp}}]}).to_string()
     };
@@ -142,9 +144,11 @@ fn the_probe_never_reads_the_cache_nor_writes_one() {
     let name = json!(["jira", &body]).to_string();
     // an old answer kept under the name the cache would use
     let stale = json!({"issues": [{"key": "PROBECACHE-1", "fields": {"updated": "old"}}]});
-    real_on(&jira).fresh().cached(&name, 120, || Some(stale));
+    real_on(&jira, &temp)
+        .fresh()
+        .cached(&name, 120, || Some(stale));
 
-    let real = real_on(&jira);
+    let real = real_on(&jira, &temp);
     for _ in 0..2 {
         let stamps = real.probe(&keys, "PROBECACHE-0").expect("stamps");
         assert_eq!(stamps.get("PROBECACHE-1").map(String::as_str), Some("new"));

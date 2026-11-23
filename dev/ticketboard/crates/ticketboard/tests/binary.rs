@@ -1,4 +1,5 @@
-//! The program itself, run as the plugin runs it: `HOME` a temp folder, `PATH` with git and nothing of this repo.
+//! The program itself, run as the plugin runs it: `HOME` a temp folder, `PATH` with git and nothing of this repo, and
+//! `TMPDIR` inside the home, so its cache goes with it.
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -32,6 +33,7 @@ fn board(home: &Temp, args: &[&str]) -> Output {
         .args(args)
         .env_clear()
         .env("HOME", &home.0)
+        .env("TMPDIR", home.0.join("tmp"))
         .env("PATH", "/usr/bin:/bin")
         .output()
         .expect("the program runs")

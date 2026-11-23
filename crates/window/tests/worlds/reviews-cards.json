@@ -77,7 +77,18 @@
                 "tip": "Post your approval of 5baf4e2c0a1b, the head its review found nothing outstanding in. A new push takes this away.",
                 "head": "5baf4e2c0a1b2c3d4e5f60718293a4b5c6d7e8f9"
               },
-              "run": null
+              "run": null,
+              "go": {
+                "do": "review-now",
+                "words": "Review now",
+                "tip": "A full review of this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs",
+                "off": false
+              },
+              "quiet": {
+                "do": "quiet-move",
+                "words": "Move to Quiet",
+                "tip": "Set this PR aside. It stays in Quiet until you bring it back, or it is merged or closed."
+              }
             }
           }
         ]
@@ -243,7 +254,18 @@
                 "tip": "Post your approval of 9f8e7d6c5b4a again, over the findings that stand. A new push takes this away.",
                 "head": "9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1908"
               },
-              "run": null
+              "run": null,
+              "go": {
+                "do": "review-now",
+                "words": "Review now",
+                "tip": "A full review of this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs",
+                "off": false
+              },
+              "quiet": {
+                "do": "quiet-move",
+                "words": "Move to Quiet",
+                "tip": "Set this PR aside. It stays in Quiet until you bring it back, or it is merged or closed."
+              }
             }
           }
         ]

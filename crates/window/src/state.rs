@@ -3,6 +3,7 @@
 use crate::activity::ActivityState;
 use crate::addrepo::AddRepo;
 use crate::ask::Ask;
+use crate::busyask::BusyAsk;
 use crate::errors::ErrorsState;
 use crate::logs::LogsState;
 use crate::myprs::MyPrs;
@@ -83,10 +84,11 @@ pub struct State {
     pub asking: Option<Ask>, // a question over the window, answered before its press is sent
     pub watch: Option<Watch>, // an Open terminal pressed this frame: the session whose screen the Sessions pane shows
     pub starting: Option<StartAsk>, // Start's question over the window: how far PR Watch goes
+    pub busy: Option<BusyAsk>, // the question over the window when every worker is busy: how to start a review now
     pub add_repo: Option<AddRepo>, // the Add repo dialog over the window, while it is open
     pub search: Option<Search>, // the search popup over the window, while it is open
-    pub every: &'static str,  // the check interval picked in the status menu
-    pub ui_kit: UiKitState,   // in-memory state of the UI kit pane; never saved
+    pub every: &'static str,   // the check interval picked in the status menu
+    pub ui_kit: UiKitState,    // in-memory state of the UI kit pane; never saved
     pub settings: SettingsState, // in-memory state of the Settings pane; never saved
     pub welcome: WelcomeState, // the last /api/welcome answer, and the one read in flight
     pub tickets: TicketsState, // the last /api/tickets answer, the read in flight, and what you opened
@@ -112,6 +114,7 @@ impl State {
             asking: None,
             watch: None,
             starting: None,
+            busy: None,
             add_repo: None,
             search: None,
             every: "1m",

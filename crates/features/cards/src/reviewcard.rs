@@ -2,21 +2,22 @@
 //! a change request, a conflict, each failing check, the level), the note of what the background does next, the review
 //! line (how the last review ended), the facts of its session, Approve (or Approve again), and while a review runs its
 //! nine steps with their presses. The page works the same out in `cardOf`, `lockHtml` and `approveButton` of
-//! `dashboard/index.html` and `ui/`; the window only draws what is here. Review now, Go first and the queued line are part
-//! 26's. Not here yet, with no part to carry them: the "✓ Reviewed in 6 min · 6 steps · 61 actions" line of Your turn and
-//! Ready, and What it did with its panel.
+//! `dashboard/index.html` and `ui/`; the window only draws what is here. Review now, Go first, the queued line and Move to
+//! Quiet are `ReviewGo`'s. Not here yet, with no part to carry them: the "✓ Reviewed in 6 min · 6 steps · 61 actions" line
+//! of Your turn and Ready, and What it did with its panel.
 use prw_core::clock;
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, said, text, truthy};
 use crate::minequeue::hours_start;
+use crate::reviewgo::ReviewGo;
 use crate::reviewrun::ReviewRun;
 
 /// How many failing checks a card shows before "+N more".
 const SHOWN: usize = 3;
 const MODEL_TIP: &str = "The model it runs with: Settings → Reviews, Model per review";
 const NOTHING: &str = "Open terminal starts a closed review session again only while Claude Code still has it and its folder can be made again";
-const COMMENTS_WHY: &str = ": the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request";
+pub(crate) const COMMENTS_WHY: &str = ": the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request";
 /// The turns whose opened card has the review line.
 const LINE_TURNS: [&str; 4] = ["reviewing", "author", "skipped", "queued"];
 
@@ -83,7 +84,9 @@ impl<'a> ReviewCard<'a> {
     ///   session, each a list of `{words, tone, tip}` (the tone empty for muted);
     /// - `gone` says a review dropped your approval, `approve` is `{words, tip, head}` or null;
     /// - `run` is `{meta, steps, presses, session}` while a review runs, with no steps for a lock only on GitHub, and
-    ///   null when it runs with nothing to draw.
+    ///   null when it runs with nothing to draw;
+    /// - `go`, `queued` and `quiet` are `ReviewGo`'s: Review now (or Queued, or Go first), the line of a PR put in line, and
+    ///   Move to Quiet, each null when the card offers none; `stamp` is what a refusal of Review now depends on.
     pub(crate) fn of(
         pr: &'a Value,
         answer: &'a Value,
@@ -102,10 +105,17 @@ impl<'a> ReviewCard<'a> {
             now,
         };
         let (pills, more) = card.pills();
+        let go = card.go();
         json!({
             "pills": pills, "more": more, "notes": card.notes(), "line": card.line(),
             "session": card.session(), "gone": card.gone(), "approve": card.approve(), "run": card.run(),
+            "go": go.go(), "queued": go.queued(), "quiet": go.quiet(), "stamp": go.stamp(),
         })
+    }
+
+    /// What the card offers to start its review.
+    fn go(&self) -> ReviewGo<'a> {
+        ReviewGo::new(self.pr, self.answer, self.runs, self.now)
     }
 
     /// The card has the review line: the turns of a review that ran or waits, not Your turn and Ready.
@@ -227,14 +237,11 @@ impl<'a> ReviewCard<'a> {
     }
 
     /// What the background does next with a PR that waits in line, one note; "" when it says nothing (a PR sent ahead says
-    /// it on its own line, in the next part).
+    /// it on its own line, `ReviewGo`'s).
     fn notes(&self) -> String {
         let (pr, bg) = (self.pr, &self.answer["background"]);
         let queued = &pr["queued"];
-        let quiet = truthy(&queued["quietUntil"]);
-        let active = truthy(&bg["active"]) || truthy(&bg["asks"]);
-        let asked = Self::sent_ahead(queued) && !quiet && active && !self.runs.live;
-        if self.runs.live || asked {
+        if self.runs.live || self.go().asked() {
             return String::new();
         }
         if truthy(queued) && truthy(&bg["active"]) {
@@ -255,14 +262,6 @@ impl<'a> ReviewCard<'a> {
             }
             _ => String::new(),
         }
-    }
-
-    /// Review now or Go first put it in line: a retry waits last unless Go first sent it, and one you placed since stands
-    /// in your order.
-    fn sent_ahead(queued: &Value) -> bool {
-        truthy(&queued["asked"])
-            && (truthy(&queued["front"]) || !truthy(&queued["retried"]))
-            && !truthy(&queued["placed"])
     }
 
     /// A PR that waits for a background pass: for its author, for the hours, for a retry, or for its turn.

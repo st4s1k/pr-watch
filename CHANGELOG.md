@@ -11,6 +11,18 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR reviews start a review in the new window
+
+- **Added** In the new window (`prw window`), a card on **PR reviews** has **Review now**. It starts a full review at the front of the queue.
+  It says *"Queuing…"* while `prw` answers, then **Queued**. A PR in line that no free worker takes has **Go first**.
+- **Added** A PR that was put in line shows when its pass starts, such as *"Review queued · starts after api #90"*. The line also says a limit,
+  a busy folder or why a start fails. A press that did not start a review says why in red, until a push or a pass changes the card.
+- **Added** When every worker is busy, **Review now** asks how. You can pause the review that started last, add a worker, or wait at the front.
+  **Do this every time** keeps the answer.
+- **Added** **Move to Quiet** sets a PR of others aside, and **Back to Your turn** on its Quiet row brings it back. A pass that a limit holds
+  has **Copy as prompt** and **Open in my session**.
+- **Changed** `GET /api/reviews` gives each card `go`, `queued`, `quiet` and `stamp`, and each row `back`.
+
 ### A fix session reads the verify-changes skill on the first try
 
 - **Fixed** A fix, check or build session no longer has a read refused when it loads the verify-changes, tests or diagnose skill. Their skills named a file that is not in the session's folder; they now name the skill, which the session loads by name.

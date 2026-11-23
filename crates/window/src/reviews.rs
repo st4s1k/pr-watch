@@ -3,6 +3,7 @@
 // state's words and how quiet its lock is) and keeps each band's fold; the window works out only how long a row waited.
 use crate::myprs::{null_default, Cover, Run};
 use crate::prw::Prw;
+use crate::reviewnow::ReviewNow;
 use prw_core::clock;
 use prw_ui::theme::{board::Tone as BoardTone, Tone};
 use prw_ui::widgets::Mark;
@@ -177,6 +178,60 @@ pub struct Approve {
     pub head: String,
 }
 
+/// Review now, Go first or Queued, the bar's one review button: `does` is the press's word (`review-now`), `off` says it
+/// is a word that cannot be pressed (Queued).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct CardGo {
+    #[serde(rename = "do", deserialize_with = "null_default")]
+    pub does: String,
+    #[serde(deserialize_with = "null_default")]
+    pub words: String,
+    #[serde(deserialize_with = "null_default")]
+    pub tip: String,
+    #[serde(deserialize_with = "null_default")]
+    pub off: bool,
+}
+
+/// A press of a card `prw` offers by its button word: Move to Quiet, and Back to Your turn on a Quiet row.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct CardPress {
+    #[serde(rename = "do", deserialize_with = "null_default")]
+    pub does: String,
+    #[serde(deserialize_with = "null_default")]
+    pub words: String,
+    #[serde(deserialize_with = "null_default")]
+    pub tip: String,
+}
+
+/// The line `prw` gives a card whose review was asked for (Review now or Go first): when it starts, or why it cannot. `spin`
+/// turns while it has nothing to wait for. `held` is for a pass a limit holds.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct QueuedLine {
+    #[serde(deserialize_with = "null_default")]
+    pub words: String,
+    #[serde(deserialize_with = "null_default")]
+    pub spin: bool,
+    pub held: Option<Held>,
+}
+
+/// What lets you carry on yourself while a limit of Settings › Usage holds the pass: the line a session of yours runs (Copy
+/// as prompt) and the PR (Open in my session), each with the words and the hover text `prw` gives it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Held {
+    #[serde(deserialize_with = "null_default")]
+    pub prompt: String,
+    #[serde(deserialize_with = "null_default")]
+    pub key: String,
+    #[serde(deserialize_with = "null_default")]
+    pub copy: Said,
+    #[serde(deserialize_with = "null_default")]
+    pub mine: Said,
+}
+
 /// A review that runs on the PR: the line of its facts and what a running review draws.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
@@ -206,6 +261,16 @@ pub struct ReviewCard {
     pub gone: String,
     pub approve: Option<Approve>,
     pub run: Option<CardRun>,
+    /// Review now, Queued or Go first.
+    pub go: Option<CardGo>,
+    /// The line of a PR put in line.
+    pub queued: Option<QueuedLine>,
+    /// Move to Quiet.
+    pub quiet: Option<CardPress>,
+    /// What the card stands on (its turn, head, reason, whether it is queued and its review's words): a refusal of Review
+    /// now holds while it stays the same.
+    #[serde(deserialize_with = "null_default")]
+    pub stamp: String,
 }
 
 impl ReviewCard {
@@ -218,6 +283,9 @@ impl ReviewCard {
             && self.gone.is_empty()
             && self.approve.is_none()
             && self.run.is_none()
+            && self.go.is_none()
+            && self.queued.is_none()
+            && self.quiet.is_none()
     }
 
     /// The pills to draw in the order `prw` gave them, the failing checks past the third only while `all` of them show. The
@@ -283,6 +351,8 @@ pub struct ReviewRow {
     pub checks: Checks,
     /// The card that opens under the row; none on a Quiet row, which has no card.
     pub card: Option<ReviewCard>,
+    /// Back to Your turn: only the Quiet row of a PR held by hand has it.
+    pub back: Option<CardPress>,
 }
 
 impl ReviewRow {
@@ -390,6 +460,12 @@ impl Reviews {
     pub fn count(&self) -> usize {
         self.band.bands.iter().map(|band| band.count).sum()
     }
+
+    /// The card of the row `key`, none when it has no row or no card.
+    pub fn card_of(&self, key: &str) -> Option<&ReviewCard> {
+        let mut rows = self.band.bands.iter().flat_map(|band| &band.rows);
+        rows.find(|row| row.key == key)?.card.as_ref()
+    }
 }
 
 type Reading = Receiver<Result<Reviews, String>>;
@@ -405,6 +481,8 @@ pub struct ReviewsState {
     opened: HashSet<String>,
     /// The rows whose card shows every failing check, by key.
     all_checks: HashSet<String>,
+    /// The Review now presses: the ones in flight, and why one did not start its review.
+    pub now: ReviewNow,
     /// A read asked for while another ran: it goes out when that one is in.
     again: bool,
     /// When the next read is due while the pane shows, on egui's clock.
@@ -447,6 +525,7 @@ impl ReviewsState {
                 match result {
                     Ok(answer) => {
                         self.failed = None;
+                        self.now.settle(&answer);
                         self.answer = Some(answer);
                     }
                     Err(why) => self.failed = Some(why),
@@ -461,6 +540,13 @@ impl ReviewsState {
     /// Seconds until the next read is due by itself: while the pane shows and no read runs.
     pub fn next_wait(&self, now: f64, shown: bool) -> Option<f64> {
         (shown && self.reading.is_none()).then(|| (self.next - now).max(0.0))
+    }
+
+    /// A Review now press was answered: reads PR reviews again, for the card it changed. A read in flight left before `prw`
+    /// answered, so its answer is let go: the first one that comes is of the card as `prw` left it.
+    pub fn read_after_press(&mut self, prw: &dyn Prw) {
+        self.reading = None;
+        self.refresh(prw);
     }
 
     /// Whether a click opened the card of the row `key`.

@@ -4916,6 +4916,14 @@ mod reviews_queue {
             "a pause is a reviewing pass that is paused"
         );
         assert!(paused["background"]["paused"].is_string(), "{paused}");
+        // Review now on a paused pass is refused: the line is also given without the PR's name, for its card
+        let (code, again) = press(&server, with("review-now", json!({})));
+        assert_eq!((code, &again["ok"]), (400, &json!(false)), "{again}");
+        assert_eq!(
+            again["message"], "orders #202: its review is paused: Resume it",
+            "{again}"
+        );
+        assert_eq!(again["line"], "its review is paused: Resume it", "{again}");
         let (code, resumed) = press(&server, with("review-resume", json!({})));
         assert_eq!((code, &resumed["ok"]), (200, &json!(true)), "{resumed}");
         assert_eq!(card(&w, "orders#202")["background"]["phase"], "reviewing");

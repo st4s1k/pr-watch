@@ -6,10 +6,13 @@
 // press; a pill with a page opens it, and "+2 more" shows every failing check.
 use crate::prw::CardAction;
 use crate::reviewrow::ReviewRowView;
-use crate::reviews::{CardPill, CardTone, MorePill, PillItem, ReviewCard, ReviewRow, Said};
+use crate::reviews::{
+    CardPill, CardTone, MorePill, PillItem, QueuedLine, ReviewCard, ReviewRow, Said,
+};
 use crate::reviewspane::ReviewsGo;
 use crate::running::{PrOf, Running};
 use eframe::egui::{self, Frame, Margin, OpenUrl, RichText, Sense, Stroke, Ui};
+use prw_ui::spin::Spin;
 use prw_ui::{parts, theme, widgets};
 
 /// A card, with whether it shows every failing check and whether its row has a caret before its mark.
@@ -18,6 +21,10 @@ pub struct ReviewCardView<'a> {
     pub card: &'a ReviewCard,
     pub all_checks: bool,
     pub caret: bool,
+    /// Review now was pressed and `prw` has not answered yet: the bar says "Queuing…".
+    pub queuing: bool,
+    /// Why `prw` did not start the review, while the card is what it was at the press.
+    pub refused: Option<&'a str>,
 }
 
 impl ReviewCardView<'_> {
@@ -56,24 +63,13 @@ impl ReviewCardView<'_> {
             Self::said_line(ui, &run.meta);
         }
         self.pills(ui, go);
+        self.waits(ui, go);
         Self::said_line(ui, &card.session);
         if !card.gone.is_empty() {
             ui.label(RichText::new(&card.gone).color(t.amber));
         }
         Self::said_line(ui, &card.line);
-        if let Some(approve) = &card.approve {
-            let pressed = widgets::link(ui, &approve.words, false)
-                .on_hover_text(&approve.tip)
-                .clicked();
-            if pressed {
-                *go = Some(ReviewsGo::Card(CardAction::Approve {
-                    key: row.key.clone(),
-                    repo: row.repo.clone(),
-                    number: row.number,
-                    head: approve.head.clone(),
-                }));
-            }
-        }
+        self.bar(ui, go);
         if let Some(run) = &card.run {
             let (mut asking, mut watch) = (None, None);
             let on = PrOf {
@@ -90,6 +86,106 @@ impl ReviewCardView<'_> {
             if let Some(shown) = watch {
                 *go = Some(ReviewsGo::Watch(shown));
             }
+        }
+    }
+
+    /// The line of a review that was asked for: when it starts, or why it cannot, with the two words `prw` gives for a pass a
+    /// limit holds (Copy as prompt, Open in my session). Else why Review now did not start one, in red.
+    fn waits(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
+        let t = theme::tokens(ui.ctx());
+        if let Some(line) = &self.card.queued {
+            self.queued(ui, line, go);
+        } else if let Some(why) = self.refused {
+            ui.label(RichText::new(why).color(t.red));
+        }
+    }
+
+    fn queued(&self, ui: &mut Ui, line: &QueuedLine, go: &mut Option<ReviewsGo>) {
+        let t = theme::tokens(ui.ctx());
+        ui.horizontal_wrapped(|ui| {
+            if line.spin {
+                Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
+            }
+            ui.label(RichText::new(&line.words).color(t.muted));
+            let Some(held) = &line.held else { return };
+            let copy = widgets::link(ui, &held.copy.words, false).on_hover_text(&held.copy.tip);
+            if copy.clicked() {
+                *go = Some(ReviewsGo::Copy(held.prompt.clone()));
+            }
+            let mine = widgets::link(ui, &held.mine.words, false).on_hover_text(&held.mine.tip);
+            if mine.clicked() {
+                *go = Some(ReviewsGo::Card(CardAction::HeldMine {
+                    key: held.key.clone(),
+                }));
+            }
+        });
+    }
+
+    /// The bar, one line of blue words: Approve (or Approve again), Review now (Queuing… while `prw` answers, Queued once it
+    /// is in line, Go first while it waits for a worker) and Move to Quiet.
+    fn bar(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
+        let (card, row) = (self.card, self.row);
+        let words =
+            card.approve.is_some() || card.go.is_some() || self.queuing || card.quiet.is_some();
+        if !words {
+            return;
+        }
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
+            if let Some(approve) = &card.approve {
+                let pressed = widgets::link(ui, &approve.words, false)
+                    .on_hover_text(&approve.tip)
+                    .clicked();
+                if pressed {
+                    *go = Some(ReviewsGo::Card(CardAction::Approve {
+                        key: row.key.clone(),
+                        repo: row.repo.clone(),
+                        number: row.number,
+                        head: approve.head.clone(),
+                    }));
+                }
+            }
+            self.review_now(ui, go);
+            if let Some(quiet) = &card.quiet {
+                if widgets::link(ui, &quiet.words, false)
+                    .on_hover_text(&quiet.tip)
+                    .clicked()
+                {
+                    *go = Some(ReviewsGo::Card(CardAction::Press {
+                        key: row.key.clone(),
+                        repo: row.repo.clone(),
+                        number: row.number,
+                        word: quiet.does.clone(),
+                    }));
+                }
+            }
+        });
+    }
+
+    /// The bar's review word: "Queuing…" while the press waits, else what `prw` offers. A word that cannot be pressed (Queued)
+    /// says why on hover.
+    fn review_now(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
+        let t = theme::tokens(ui.ctx());
+        if self.queuing {
+            Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
+            ui.add_enabled_ui(false, |ui| widgets::link(ui, "Queuing…", false));
+            return;
+        }
+        let Some(press) = &self.card.go else { return };
+        if press.off {
+            let drawn = ui.add_enabled_ui(false, |ui| widgets::link(ui, &press.words, false));
+            drawn.inner.on_disabled_hover_text(&press.tip);
+            return;
+        }
+        if widgets::link(ui, &press.words, false)
+            .on_hover_text(&press.tip)
+            .clicked()
+        {
+            *go = Some(ReviewsGo::ReviewNow {
+                key: self.row.key.clone(),
+                repo: self.row.repo.clone(),
+                number: self.row.number,
+            });
         }
     }
 

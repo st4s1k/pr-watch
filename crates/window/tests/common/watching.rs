@@ -14,6 +14,7 @@ use prw_window::health::Health;
 use prw_window::logs::{LogName, LogsAnswer, LogsAsk};
 use prw_window::myprs::MyPrs;
 use prw_window::prw::{CardAction, Prw};
+use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, SessionsAnswer};
 use prw_window::tickets::{Tickets, TicketsRead};
@@ -30,6 +31,7 @@ pub const ERRORS_WORLD: &str = include_str!("../worlds/logs-errors.json");
 pub const SESSIONS_WORLD: &str = include_str!("../worlds/sessions.json");
 pub const REVIEWS_WORLD: &str = include_str!("../worlds/reviews.json");
 pub const REVIEWS_CARDS_WORLD: &str = include_str!("../worlds/reviews-cards.json");
+pub const REVIEWS_GO_WORLD: &str = include_str!("../worlds/reviews-go.json");
 pub const SCREEN_WORLD: &str = include_str!("../worlds/session-screen.json");
 pub const ENDED_SCREEN_WORLD: &str = include_str!("../worlds/session-screen-ended.json");
 
@@ -67,6 +69,12 @@ pub fn cards_world() -> Reviews {
     Reviews::parse(REVIEWS_CARDS_WORLD).expect("valid reviews cards world fixture")
 }
 
+/// PR reviews with the buttons that start a review: Review now on Your turn beside Move to Quiet, Queued and Go first on
+/// the Queued band (one with the line of a pass a limit holds), and Back to Your turn on a Quiet row.
+pub fn go_world() -> Reviews {
+    Reviews::parse(REVIEWS_GO_WORLD).expect("valid reviews go world fixture")
+}
+
 pub fn screen_world() -> Screen {
     Screen::parse(SCREEN_WORLD).expect("valid session screen world fixture")
 }
@@ -97,6 +105,10 @@ pub struct Seen {
     pub holding_reviews: bool,
     /// The way to answer each read of PR reviews that was held, in the order they came.
     pub held_reviews: Vec<Sender<Answer<Reviews>>>,
+    /// The PRs Review now was pressed on (repo and number), in order.
+    pub review_now: Vec<(String, u32)>,
+    /// The way to answer each Review now that was held (`holding_review_now`), in the order they came.
+    pub held_now: Vec<Sender<Answer<Pressed>>>,
 }
 
 /// The answers one kind of read is given: each read gets the next, the last again when they run out.
@@ -128,9 +140,12 @@ pub struct Watching {
     sessions: Mutex<Queue<SessionsAnswer>>,
     screens: Mutex<Queue<Screen>>,
     reviews: Mutex<Queue<Reviews>>,
+    review_now: Mutex<Queue<Pressed>>,
     open_errors: usize,
     /// Whether a press waits for its answer (`Seen::held`) instead of being answered at once.
     holding: bool,
+    /// Whether Review now waits for its answer (`Seen::held_now`) instead of being answered at once.
+    holding_now: bool,
     /// Whether Check now answers at once; it never answers otherwise.
     checking: bool,
     pub seen: Arc<Mutex<Seen>>,
@@ -147,8 +162,10 @@ impl Watching {
             sessions: Mutex::new(Queue::new(vec![], Ok(sessions_world()))),
             screens: Mutex::new(Queue::new(vec![], Ok(screen_world()))),
             reviews: Mutex::new(Queue::new(vec![], Ok(reviews_world()))),
+            review_now: Mutex::new(Queue::new(vec![], Ok(Pressed::default()))),
             open_errors: 2,
             holding: false,
+            holding_now: false,
             checking: false,
             seen: seen.clone(),
         };
@@ -190,6 +207,18 @@ impl Watching {
     /// The answers of PR reviews, one for each read.
     pub fn review_answers(self, answers: Vec<Answer<Reviews>>) -> Self {
         *self.reviews.lock().unwrap() = Queue::new(answers, Ok(reviews_world()));
+        self
+    }
+
+    /// The answers of Review now, one for each press.
+    pub fn review_now_answers(self, answers: Vec<Answer<Pressed>>) -> Self {
+        *self.review_now.lock().unwrap() = Queue::new(answers, Ok(Pressed::default()));
+        self
+    }
+
+    /// A Review now gets no answer until the test sends one through `Seen::held_now`.
+    pub fn holding_review_now(mut self) -> Self {
+        self.holding_now = true;
         self
     }
 
@@ -288,6 +317,19 @@ impl Prw for Watching {
         }
         self.seen.lock().unwrap().checks += 1;
         Self::answered("Checked".to_string())
+    }
+
+    fn review_now(&self, repo: String, number: u32) -> Receiver<Answer<Pressed>> {
+        let mut seen = self.seen.lock().unwrap();
+        seen.review_now.push((repo, number));
+        if self.holding_now {
+            let (send, receive) = mpsc::channel();
+            seen.held_now.push(send);
+            return receive;
+        }
+        drop(seen);
+        let answer = self.review_now.lock().unwrap().take();
+        Self::answered(answer)
     }
 
     fn card_action(&self, action: CardAction) -> Receiver<Answer<String>> {

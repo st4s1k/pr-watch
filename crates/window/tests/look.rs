@@ -20,7 +20,8 @@
 // first page), `logs.png` (the Logs pane on Events, two days, with "3 new" over them), `sessions.png` (the Sessions pane
 // with a row of each kind), `session-screen.png` (a live session's screen open in its dialog) and `reviews.png` (the PR
 // reviews pane with a band of each kind), `reviews-card.png` (an opened Author's turn card, a Ready card with Approve) and
-// `reviews-running.png` (a running review opened, with its nine steps).
+// `reviews-running.png` (a running review opened, with its nine steps) and `reviews-busy.png` (PR reviews with the question
+// every busy worker asks, over a queued card's line).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 23 adds light palettes.
 use eframe::egui::os::OperatingSystem;
@@ -31,6 +32,7 @@ use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::{AddRepo, SeenRepo};
 use prw_window::app::App;
+use prw_window::busyask::{BusyAsk, BusyQuestion, BusyWay};
 use prw_window::errors::ErrorsAnswer;
 use prw_window::health::{Check, Health, Moved};
 use prw_window::icon::AppIcon;
@@ -63,6 +65,7 @@ const EVENTS_WORLD: &str = include_str!("worlds/logs-events.json");
 const ERRORS_LOG_WORLD: &str = include_str!("worlds/logs-errors.json");
 const REVIEWS_WORLD: &str = include_str!("worlds/reviews.json");
 const REVIEWS_CARDS_WORLD: &str = include_str!("worlds/reviews-cards.json");
+const REVIEWS_GO_WORLD: &str = include_str!("worlds/reviews-go.json");
 const SESSIONS_WORLD: &str = include_str!("worlds/sessions.json");
 const SCREEN_WORLD: &str = include_str!("worlds/session-screen.json");
 
@@ -683,6 +686,47 @@ fn reviews_card_picture() {
             app.close_pane(Pane::Detail);
             app.state.reviews.flip_open("api#209");
             app.state.reviews.flip_open("api#216");
+        },
+        |_| {},
+    );
+}
+
+/// PR reviews with the question every busy worker asks over the window: Pause the review that started last, Add another
+/// worker or Wait at the front, "Do this every time" and Cancel, above a queued card's line and its Queued word.
+#[test]
+fn reviews_busy_picture() {
+    let way = |title: &str, text: &str| {
+        Some(BusyWay {
+            title: title.into(),
+            text: text.into(),
+        })
+    };
+    let question = BusyQuestion {
+        key: "api#212".into(),
+        queue: "prs".into(),
+        title: "All 2 PR-review workers are busy".into(),
+        sub: "Start api #212 now?".into(),
+        pause: way(
+            "Pause web #81 and start it",
+            "web #81 started by itself at 11:02. It keeps its work and goes on next, in its own session. Its lock stays on GitHub.",
+        ),
+        add: way(
+            "Add another worker and start it",
+            "3 reviews at the same time: more of your usage at once.",
+        ),
+        wait: way("Wait at the front", "It starts when a worker is free."),
+        kept: None,
+    };
+    reviews_shot(
+        "reviews-busy.png",
+        Pane::Reviews,
+        eframe::egui::vec2(1600.0, 900.0),
+        REVIEWS_GO_WORLD,
+        move |app| {
+            app.close_pane(Pane::List);
+            app.close_pane(Pane::Detail);
+            app.state.reviews.flip_open("api#216");
+            app.state.busy = Some(BusyAsk::new(question));
         },
         |_| {},
     );

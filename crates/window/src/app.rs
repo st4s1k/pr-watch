@@ -5,6 +5,7 @@ use crate::activity::ActivityGo;
 use crate::addrepo::AddRepo;
 use crate::ask::Ask;
 use crate::bars::Bars;
+use crate::busyask::BusyAsk;
 use crate::errors::{ErrorsAsk, Reveal};
 use crate::keys::{Act, DoubleShift, Keys};
 use crate::layout::Layout;
@@ -14,6 +15,7 @@ use crate::look::Look;
 use crate::myprs::{Card, Group, MyPrs};
 use crate::pane::Pane;
 use crate::prw::{CardAction, Prw, TicketPress};
+use crate::reviewnow::Polled;
 use crate::reviewspane::ReviewsGo;
 use crate::screendialog::ScreenDialog;
 use crate::search::{Found, Scope, Search, Sources};
@@ -89,6 +91,7 @@ impl App {
         self.poll_logs(now);
         self.poll_sessions(now);
         self.poll_reviews(now);
+        self.poll_review_now();
         match self.state.welcome.poll() {
             Shown::Open => self.focus_pane(Pane::Welcome),
             Shown::Close => self.close_pane(Pane::Welcome),
@@ -337,10 +340,39 @@ impl App {
         self.state.reviews.poll(&*self.prw, now, shown);
     }
 
+    /// Takes the answers of the Review now presses. `prw` queued the review (or says why it did not), and PR reviews is read
+    /// again for the card it changed. When every worker is busy the question of how comes: asked here, or answered at once
+    /// with the answer kept by "Do this every time".
+    fn poll_review_now(&mut self) {
+        let polled = self.state.reviews.now.poll();
+        if polled.is_empty() {
+            return;
+        }
+        for one in polled {
+            match one {
+                Polled::Done(words) => {
+                    if !words.is_empty() {
+                        self.said = words;
+                    }
+                }
+                Polled::Refused => {}
+                Polled::Busy(question) => match question.kept.clone() {
+                    Some(how) => {
+                        if let Some(press) = question.answer(&how, false) {
+                            self.send_card_action(press);
+                        }
+                    }
+                    None => self.state.busy = Some(BusyAsk::new(*question)),
+                },
+            }
+        }
+        self.state.reviews.read_after_press(&*self.prw);
+    }
+
     /// Does what the PR reviews pane asked: a read goes to `prw`, Retry runs a check, a band's fold is flipped at once and
-    /// kept by `prw`, a click opens or folds a card in the window, and a press of a card is sent (after its question, when
-    /// it asks one) or shows a session's screen.
-    fn reviews_go(&mut self, go: Option<ReviewsGo>) {
+    /// kept by `prw`, a click opens or folds a card in the window, Review now is pressed, a press of a card is sent (after its
+    /// question, when it asks one) or shows a session's screen.
+    fn reviews_go(&mut self, go: Option<ReviewsGo>, ctx: &Context) {
         match go {
             Some(ReviewsGo::Refresh) => self.state.reviews.refresh(&*self.prw),
             Some(ReviewsGo::CheckNow) => self.act(Act::CheckNow),
@@ -350,6 +382,13 @@ impl App {
             Some(ReviewsGo::Open { key }) => self.state.reviews.flip_open(&key),
             Some(ReviewsGo::Checks { key }) => self.state.reviews.flip_checks(&key),
             Some(ReviewsGo::Card(action)) => self.send_card_action(action),
+            Some(ReviewsGo::ReviewNow { key, repo, number }) => {
+                self.state.reviews.now.send(&*self.prw, &key, &repo, number);
+            }
+            Some(ReviewsGo::Copy(prompt)) => {
+                ctx.copy_text(prompt);
+                self.said = "Copied the prompt".into();
+            }
             Some(ReviewsGo::Ask(ask)) => self.state.asking = Some(ask),
             Some(ReviewsGo::Watch(watch)) => self.watch(watch),
             None => {}
@@ -431,6 +470,7 @@ impl App {
             || self.state.logs.is_reading()
             || self.state.sessions.is_reading()
             || self.state.reviews.is_reading()
+            || self.state.reviews.now.is_pressing()
             || self.state.search.as_ref().is_some_and(Search::is_reading)
         {
             ctx.request_repaint_after(POLL_EVERY);
@@ -508,6 +548,8 @@ impl App {
             }
             CardAction::Press { .. }
             | CardAction::Approve { .. }
+            | CardAction::Busy { .. }
+            | CardAction::HeldMine { .. }
             | CardAction::Start { .. }
             | CardAction::Session { .. }
             | CardAction::Ticket { .. } => {}
@@ -539,7 +581,11 @@ impl App {
             let ticket_press = matches!(action, CardAction::Ticket { .. });
             let reviews_press = matches!(
                 action,
-                CardAction::Band { .. } | CardAction::Approve { .. } | CardAction::Press { .. }
+                CardAction::Band { .. }
+                    | CardAction::Approve { .. }
+                    | CardAction::Press { .. }
+                    | CardAction::Busy { .. }
+                    | CardAction::HeldMine { .. }
             );
             let finished = match rx.try_recv() {
                 Ok(Ok(words)) => {
@@ -591,6 +637,8 @@ impl App {
         match action {
             CardAction::Press { .. }
             | CardAction::Approve { .. }
+            | CardAction::Busy { .. }
+            | CardAction::HeldMine { .. }
             | CardAction::Start { .. }
             | CardAction::Session { .. } => true,
             CardAction::Ticket { press, .. } => !matches!(press, TicketPress::Auto { .. }),
@@ -615,7 +663,9 @@ impl App {
                 },
             ) => x == y && wx == wy,
             (CardAction::Start { key: x, .. }, CardAction::Start { key: y, .. })
-            | (CardAction::Approve { key: x, .. }, CardAction::Approve { key: y, .. }) => x == y,
+            | (CardAction::Approve { key: x, .. }, CardAction::Approve { key: y, .. })
+            | (CardAction::Busy { key: x, .. }, CardAction::Busy { key: y, .. })
+            | (CardAction::HeldMine { key: x }, CardAction::HeldMine { key: y }) => x == y,
             (
                 CardAction::Session {
                     id: x, word: wx, ..
@@ -699,6 +749,8 @@ impl App {
             }
             CardAction::Press { .. }
             | CardAction::Approve { .. }
+            | CardAction::Busy { .. }
+            | CardAction::HeldMine { .. }
             | CardAction::Start { .. }
             | CardAction::Session { .. }
             | CardAction::Ticket { .. } => {}
@@ -917,7 +969,7 @@ impl App {
         self.activity_go(activity_go, ui.ctx());
         self.logs_go(logs_go);
         self.sessions_go(sessions_go);
-        self.reviews_go(reviews_go);
+        self.reviews_go(reviews_go, ui.ctx());
         if let Some(pane) = show {
             self.focus_pane(pane);
         }
@@ -934,6 +986,7 @@ impl App {
         let answered = Ask::show(ui.ctx(), &mut self.state.asking);
         ScreenDialog::show(ui.ctx(), &mut self.state.sessions.screen);
         let started = StartAsk::show(ui.ctx(), &mut self.state.starting);
+        let busy = BusyAsk::show(ui.ctx(), &mut self.state.busy);
         if let Some(words) = AddRepo::show(ui.ctx(), &mut self.state.add_repo, &*self.prw) {
             self.said = words;
             self.read_my_prs_fresh();
@@ -956,7 +1009,7 @@ impl App {
             Some(ListAction::Press(press)) => self.send_card_action(press),
             None => {}
         }
-        if let Some(card_action) = card_action.or(answered).or(started) {
+        if let Some(card_action) = card_action.or(answered).or(started).or(busy) {
             self.send_card_action(card_action);
         }
     }

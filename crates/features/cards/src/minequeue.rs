@@ -42,6 +42,7 @@ impl<'a> Queue<'a> {
             };
         }
         let place = queued["place"].as_i64().unwrap_or(0);
+        let workers = Workers::of(self.answer, "mine");
         let said = if self.limited() {
             self.limit()
         } else if queued["why"] == "hours" {
@@ -51,8 +52,8 @@ impl<'a> Queue<'a> {
             format!("after {ahead} (one at a time in its own folder)")
         } else if truthy(&queued["blockedBy"]) {
             self.blocked()
-        } else if place > self.free().max(1) {
-            format!("{}{}", ordinal(place), self.workers_note())
+        } else if place > workers.free().max(1) {
+            format!("{}{}", ordinal(place), workers.note())
         } else {
             "starts next".to_string()
         };
@@ -74,7 +75,7 @@ impl<'a> Queue<'a> {
     }
 
     /// Claude's plan limit or a Usage limit holds it.
-    fn limited(&self) -> bool {
+    pub(crate) fn limited(&self) -> bool {
         truthy(&self.queued["planUntil"]) || truthy(&self.queued["usageWait"])
     }
 
@@ -88,7 +89,7 @@ impl<'a> Queue<'a> {
     }
 
     /// Which limit holds it and until when.
-    fn limit(&self) -> String {
+    pub(crate) fn limit(&self) -> String {
         let (plan, usage) = (&self.queued["planUntil"], &self.queued["usageWait"]);
         if truthy(plan) {
             let about = said(plan, self.now);
@@ -128,24 +129,35 @@ impl<'a> Queue<'a> {
             text(&by["session"])
         )
     }
+}
 
-    /// The My PRs queue's workers: how many it has, and how many a pass takes now.
-    fn workers(&self) -> (i64, i64) {
-        let background = &self.answer["background"];
-        let most = background["atOnce"]["mine"].as_i64().filter(|n| *n != 0);
-        let busy = list(&background["runs"]["mine"]).len() as i64;
-        (most.unwrap_or(1), busy)
+/// The workers of one review queue (`mine` or `prs`): how many it has at once and how many of them a pass takes now. The My
+/// PRs queue's words and a PR of someone else's queued line both say them.
+pub(crate) struct Workers {
+    most: i64,
+    busy: i64,
+}
+
+impl Workers {
+    /// The workers of `queue` in the status `answer`: one when it names no number.
+    pub(crate) fn of(answer: &Value, queue: &str) -> Workers {
+        let background = &answer["background"];
+        let most = background["atOnce"][queue].as_i64().filter(|n| *n != 0);
+        let busy = list(&background["runs"][queue]).len() as i64;
+        Workers {
+            most: most.unwrap_or(1),
+            busy,
+        }
     }
 
     /// The workers no pass takes.
-    fn free(&self) -> i64 {
-        let (most, busy) = self.workers();
-        most - busy
+    pub(crate) fn free(&self) -> i64 {
+        self.most - self.busy
     }
 
     /// " · 2 workers, both busy": said only of a queue with several workers and one of them busy.
-    fn workers_note(&self) -> String {
-        let (most, busy) = self.workers();
+    pub(crate) fn note(&self) -> String {
+        let (most, busy) = (self.most, self.busy);
         if most < 2 || busy == 0 {
             return String::new();
         }
@@ -168,7 +180,7 @@ pub(crate) fn hours_start(answer: &Value) -> &str {
 }
 
 /// "1st", "2nd", "3rd", "11th": a place in line.
-fn ordinal(place: i64) -> String {
+pub(crate) fn ordinal(place: i64) -> String {
     let end = match (place % 100, place % 10) {
         (11..=13, _) => "th",
         (_, 1) => "st",

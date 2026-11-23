@@ -243,6 +243,8 @@ impl Prw for FakePrw {
                 }
                 CardAction::Start { .. }
                 | CardAction::Approve { .. }
+                | CardAction::Busy { .. }
+                | CardAction::HeldMine { .. }
                 | CardAction::Session { .. }
                 | CardAction::Band { .. }
                 | CardAction::Ticket { .. } => {}

@@ -2,7 +2,7 @@
 // Reviewing now, Queued, Author's turn, Quiet and Not reviewed), each PR a two-line row. A head line with the count and the
 // refresh icon, the offline cover over the list only, then each band under a heading that folds. A click on a row opens its
 // card under it (Your turn and Ready show theirs always). It draws what `prw` gave and returns what was pressed; the window
-// does it.
+// does it. A Quiet row of a PR held by hand has Back to Your turn.
 use crate::ask::Ask;
 use crate::list::List;
 use crate::panehead::PaneHead;
@@ -29,8 +29,17 @@ pub enum ReviewsGo {
     Open { key: String },
     /// "+2 more" or "Show less" on a card: shows every failing check, or the first three. The window keeps it.
     Checks { key: String },
-    /// A press of a card `prw` does: Approve, or Pause and Stop of a running review.
+    /// A press of a card `prw` does: Approve, Move to Quiet, Back to Your turn, Open in my session, or Pause and Stop of a
+    /// running review.
     Card(CardAction),
+    /// Review now or Go first on the card of `key`, the PR `repo` #`number`: `prw` queues a full review at the front.
+    ReviewNow {
+        key: String,
+        repo: String,
+        number: u32,
+    },
+    /// Copy as prompt: the line a session of yours runs, to the clipboard.
+    Copy(String),
     /// A press that asks first (Stop): the question to show.
     Ask(Ask),
     /// Open terminal: the session whose screen the Sessions pane shows.
@@ -163,7 +172,15 @@ impl ReviewsPane<'_> {
             joined: shown.is_some(),
         };
         let mut go = None;
-        if view.show(ui).clicked() && can_open {
+        let painted = view.show(ui);
+        if let Some(back) = row.back.as_ref().filter(|_| painted.back) {
+            go = Some(ReviewsGo::Card(CardAction::Press {
+                key: row.key.clone(),
+                repo: row.repo.clone(),
+                number: row.number,
+                word: back.does.clone(),
+            }));
+        } else if painted.response.clicked() && can_open {
             go = Some(ReviewsGo::Open {
                 key: row.key.clone(),
             });
@@ -174,6 +191,8 @@ impl ReviewsPane<'_> {
                 card,
                 all_checks: state.shows_all_checks(&row.key),
                 caret: can_open,
+                queuing: state.now.is_queuing(&row.key),
+                refused: state.now.refused(&row.key, &card.stamp),
             };
             go = view.show(ui).or(go);
         }

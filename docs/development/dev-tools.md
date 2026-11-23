@@ -150,6 +150,7 @@ The week past 100 % is extra usage, read from the account with the usage answer 
 With extra usage off or no cap, the line is the log's guess, "Past 100 % (estimate)".
 The Day view draws the same line over its day, and its axis goes up to that day's highest extra, with no % marks above 100 (that height is extra usage, not week %).
 Under the chart, rows show the month's extra usage ("$12.40 of $50 this month · 25 %") and the API credit ("$0.30 this week · $137.24 since on", from `state/api-credit.json`). The block shows only when a row has something to say.
+The Antigravity rows follow while its switch is on, one per quota group from the last quota read (the Quota link in Settings makes it; nothing here reads again; "week 9 % left · refills Sat 28 Nov · 5 h 100 %", amber under 25 % left and red at 0 % for a Claude model, "off" for a disabled limit, a line it could not read in red), with a grey "read 17:35" beside them. Before the first read the row says "not read yet".
 
 A reset inside the week is a fall, and the week never starts again (the maintainer, 2026-11-11: "this reset only resets
 fable's usage there's no full reset"). The week's % went down by more than a point with the same reset time. The lines fall

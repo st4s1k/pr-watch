@@ -802,10 +802,15 @@ pub fn fresh(name: &str) -> PathBuf {
 
 /// The window over `prw`, with its first reads in.
 pub fn window(name: &str, prw: Watching) -> Harness<'static, App> {
+    window_sized(name, prw, egui::vec2(1400.0, 900.0))
+}
+
+/// The window over `prw` at `size`, with its first reads in.
+pub fn window_sized(name: &str, prw: Watching, size: egui::Vec2) -> Harness<'static, App> {
     fix_clock();
     let layout = fresh(name);
     let mut harness = Harness::builder()
-        .with_size(egui::vec2(1400.0, 900.0))
+        .with_size(size)
         .with_context_setup(Window::setup)
         .with_accessibility_check(true)
         .build_eframe(move |_cc| App::new(layout, Box::new(prw)));

@@ -3098,7 +3098,6 @@ mod json_answers {
     const POSTS: &[&str] = &[
         "/api/action",
         "/api/app/leaving",
-        "/api/app/ui-kit",
         "/api/approve",
         "/api/chat/close",
         "/api/chat/open",

@@ -74,7 +74,11 @@ impl Bars<'_> {
             }
             ui.separator();
             let jira = self.app.state.jira_signed_in;
-            for pane in Pane::ALL.into_iter().filter(|pane| pane.in_view_menu(jira)) {
+            for pane in Pane::ALL
+                .iter()
+                .copied()
+                .filter(|pane| pane.in_view_menu(jira))
+            {
                 let shown = self.app.tree.tiles.find_pane(&pane).is_some();
                 if ui
                     .add_enabled(!shown, egui::Button::new(format!("Show {}", pane.title())))

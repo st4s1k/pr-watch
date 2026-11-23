@@ -61,7 +61,6 @@ pub mod sonarscan;
 pub mod splitchangelog;
 pub mod splitdecisions;
 pub mod strings;
-pub mod uikit;
 pub mod survived;
 pub mod switches;
 pub mod systemsday;
@@ -188,7 +187,6 @@ const HELP: &[(&str, &str, &str)] = &[
     ("ship-docs", shipdocs::ARGS, shipdocs::HELP),
     ("check", check::ARGS, check::HELP),
     ("strings", strings::ARGS, strings::HELP),
-    ("ui-kit", uikit::ARGS, uikit::HELP),
     ("session", crate::session::cmd::ARGS, "one runner session in that folder (claude, or agy when the lane runs on Antigravity), until it answers or stops for good.\nIts end is written to the end file as JSON. Exit 0 written, 2 a wrong call, 1 the end could not be written."),
     ("settings", "[lane] [--stage plan|build] [--size S|M|L|XL] | --job <key> | [lane|--job <key>] --source", "a runner's or a job's session settings from state/sessions.json: \"<model> <effort> <workflows>\", or its source alone."),
     ("loop", "", "the runner loop for LANE (feature, bug, tests, Refactor or tools), one queue item at a time; start runs it in tmux.\nFIRST: a built commit shipped first while the next item builds on it. Exit 0 stopped, 1 stopping (said why in queue.log: the watchdog looks)."),
@@ -206,7 +204,6 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "usage" => usage::World::run(tools, rest),
         "set-setting" => SetSetting::run(tools, rest, board),
         "side-by-side" => sidebyside::run(tools, rest),
-        "ui-kit" => uikit::UiKit::run(),
         "set-order" => SetOrder::run(tools, rest, board),
         "source" => source(tools, rest, board),
         "prw-dev" | "board-window" => Relaunch::run(tools, rest),

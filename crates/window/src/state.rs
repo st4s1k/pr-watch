@@ -26,6 +26,7 @@ use crate::settings::SettingsState;
 use crate::stages::StagesView;
 use crate::startask::StartAsk;
 use crate::ticketlist::TicketsState;
+#[cfg(feature = "dev")]
 use crate::uikit::UiKitState;
 use crate::updateline::UpdateState;
 use crate::usage::UsageState;
@@ -125,9 +126,10 @@ pub struct State {
     pub busy: Option<BusyAsk>, // the question over the window when every worker is busy: how to start a review now
     pub add_repo: Option<AddRepo>, // the Add repo dialog over the window, while it is open
     pub search: Option<Search>, // the search popup over the window, while it is open
-    pub ui_kit: UiKitState,    // in-memory state of the UI kit pane; never saved
+    #[cfg(feature = "dev")]
+    pub ui_kit: UiKitState,
     pub settings: SettingsState, // in-memory state of the Settings pane; never saved
-    pub welcome: WelcomeState, // the last /api/welcome answer, and the one read in flight
+    pub welcome: WelcomeState,   // the last /api/welcome answer, and the one read in flight
     pub tickets: TicketsState, // the last /api/tickets answer, the read in flight, and what you opened
     pub errors: ErrorsState, // the last /api/errors answer, the filters, the checks of Health and the press in flight
     pub activity: ActivityState, // the last /api/activity answer, what it was asked, and the read in flight
@@ -171,6 +173,7 @@ impl State {
             busy: None,
             add_repo: None,
             search: None,
+            #[cfg(feature = "dev")]
             ui_kit: UiKitState::new(),
             settings: SettingsState::new(),
             welcome: WelcomeState::new(),

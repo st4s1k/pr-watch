@@ -1,0 +1,34 @@
+{
+  "ok": true,
+  "mode": "edit",
+  "key": "SHOP-4987",
+  "summary": "Retry a timed-out request",
+  "body": "# Retry\nA timeout drops a request.\nIt retries on a timeout.\nIt keeps the order.\nThe retry stops after five tries.\nEach try waits longer.\nIt logs each try.\nIt never retries a refusal.\nA retry keeps its first request id.\nIt sends no mail.\nIt shows no banner.\nIt adds no setting.\nSee the ticket.\nThat is all.",
+  "diff": {
+    "head": "Description · 4 added, 1 changed · 9 lines unchanged",
+    "same": false,
+    "rows": [
+      {"kind": "fold", "n": 3, "text": "3 lines unchanged", "lines": ["# Retry", "A timeout drops a request.", "It retries on a timeout."]},
+      {"kind": "context", "text": "It keeps the order."},
+      {"kind": "removed", "parts": [
+        {"text": "The retry stops after ", "marked": false},
+        {"text": "three", "marked": true},
+        {"text": " tries.", "marked": false}
+      ]},
+      {"kind": "added", "parts": [
+        {"text": "The retry stops after ", "marked": false},
+        {"text": "five", "marked": true},
+        {"text": " tries.", "marked": false}
+      ]},
+      {"kind": "context", "text": "Each try waits longer."},
+      {"kind": "context", "text": "It logs each try."},
+      {"kind": "context", "text": "It never retries a refusal."},
+      {"kind": "added", "parts": [{"text": "A retry keeps its first request id.", "marked": false}]},
+      {"kind": "added", "parts": [{"text": "It sends no mail.", "marked": false}]},
+      {"kind": "added", "parts": [{"text": "It shows no banner.", "marked": false}]},
+      {"kind": "added", "parts": [{"text": "It adds no setting.", "marked": false}]},
+      {"kind": "context", "text": "See the ticket."},
+      {"kind": "context", "text": "That is all."}
+    ]
+  }
+}

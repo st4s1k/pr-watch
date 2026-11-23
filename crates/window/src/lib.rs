@@ -12,6 +12,7 @@ pub mod bottom;
 pub mod busyask;
 pub mod data;
 pub mod detail;
+pub mod draftbody;
 pub mod errors;
 pub mod errorspane;
 pub mod fonts;

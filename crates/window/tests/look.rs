@@ -23,7 +23,7 @@
 // `claim-row.png` (My tickets rows of a claim: by a session that is idle, by one that works, by a terminal),
 // `reviews-running.png` (a running review opened, with its nine steps) and `reviews-busy.png` (PR reviews with the question
 // every busy worker asks, over a queued card's line) and `review-queue.png` (the Review queue: a review that runs, one a
-// Pause holds, two PRs that wait and one of yours).
+// Pause holds, two PRs that wait and one of yours) and `draft-diff.png` (a New ticket edit's body as a diff).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 23 adds light palettes.
 use eframe::egui::os::OperatingSystem;
@@ -35,6 +35,7 @@ use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::{AddRepo, SeenRepo};
 use prw_window::app::App;
 use prw_window::busyask::{BusyAsk, BusyQuestion, BusyWay};
+use prw_window::draftbody::DraftBody;
 use prw_window::errors::ErrorsAnswer;
 use prw_window::health::{Check, Health, Moved};
 use prw_window::icon::AppIcon;
@@ -71,6 +72,7 @@ const REVIEWS_WORLD: &str = include_str!("worlds/reviews.json");
 const REVIEWS_CARDS_WORLD: &str = include_str!("worlds/reviews-cards.json");
 const REVIEWS_GO_WORLD: &str = include_str!("worlds/reviews-go.json");
 const QUEUE_WORLD: &str = include_str!("worlds/queue.json");
+const DRAFT_DIFF_WORLD: &str = include_str!("worlds/draft-diff.json");
 const SESSIONS_WORLD: &str = include_str!("worlds/sessions.json");
 const SCREEN_WORLD: &str = include_str!("worlds/session-screen.json");
 
@@ -1069,4 +1071,30 @@ fn icon_picture() {
 
     std::fs::create_dir_all(&folder).unwrap();
     canvas.save(Path::new(&folder).join("icon.png")).unwrap();
+}
+
+/// An edit's New ticket draft body as a diff: the count line, a fold of three unchanged lines, a reworded line with its
+/// changed word marked on both sides, four added lines, and the unchanged lines between and after.
+#[test]
+fn draft_diff_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let draft = DraftBody::parse(DRAFT_DIFF_WORLD).expect("valid draft-diff world fixture");
+    let mut open = std::collections::HashSet::new();
+    let mut harness = Harness::builder()
+        .with_size(eframe::egui::vec2(760.0, 420.0))
+        .with_context_setup(Window::setup)
+        .with_render_cursor(false)
+        .build_ui(move |ui| {
+            let fill = ui.visuals().panel_fill;
+            ui.painter().rect_filled(ui.max_rect(), 0.0, fill);
+            draft.show(ui, &mut open);
+        });
+    harness.run_steps(6);
+    let image = harness.render().expect("draw the draft");
+    std::fs::create_dir_all(&folder).unwrap();
+    image
+        .save(Path::new(&folder).join("draft-diff.png"))
+        .unwrap();
 }

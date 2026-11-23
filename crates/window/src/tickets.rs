@@ -67,6 +67,9 @@ pub struct Tickets {
     /// Whether Start's dialog opens on Fully automatic: the choice of the flow's top switch.
     #[serde(deserialize_with = "null_default")]
     pub start_full: bool,
+    /// What its sessions need someone else to decide, newest first.
+    #[serde(deserialize_with = "null_default")]
+    pub questions: Vec<OtherQuestion>,
 }
 
 /// A group as `prw` orders them: a sprint's heading or a status fold, a future sprint, Backlog.
@@ -296,6 +299,11 @@ pub struct TicketCard {
     pub prs: CardPrs,
     /// The session of PR Watch's that works on the ticket now, for Open terminal; none while no session runs.
     pub term: Option<Watch>,
+    /// What its session asks you: each question under its ticket's key, a story's under its subtasks'.
+    #[serde(deserialize_with = "null_default")]
+    pub questions: Vec<CardQuestion>,
+    /// Claude Code's own question dialog, open in the session's window.
+    pub dialog: Option<CardDialog>,
 }
 
 /// The switches on a ticket's card: Fully automatic.
@@ -478,4 +486,165 @@ impl TicketRow {
             subtask.collect(lines);
         }
     }
+}
+
+/// A question the ticket's session asks you, under the key of the ticket it asks on.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct CardQuestion {
+    #[serde(deserialize_with = "null_default")]
+    pub key: String,
+    #[serde(deserialize_with = "null_default")]
+    pub text: String,
+    /// Once your answer went: its line ("Your answer: ..."); none while the question waits.
+    pub answer: Option<String>,
+    /// The session's reply, when your answer was a question.
+    pub reply: Option<String>,
+    /// The words you wrote that a send did not carry, kept by `prw`.
+    #[serde(deserialize_with = "null_default")]
+    pub unsent: String,
+    /// The version of the ticket's kept step the question was read at: a press sends it.
+    #[serde(deserialize_with = "null_default")]
+    pub version: String,
+    /// The drafts the question names, each folded under it.
+    #[serde(deserialize_with = "null_default")]
+    pub drafts: Vec<DraftRef>,
+    /// A round of questions, each with its recommended answer. They are answered in the session.
+    #[serde(deserialize_with = "null_default")]
+    pub round: Vec<RoundQuestion>,
+}
+
+/// A draft file a question names: the ticket whose folder holds it, and its name.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct DraftRef {
+    #[serde(deserialize_with = "null_default")]
+    pub key: String,
+    #[serde(deserialize_with = "null_default")]
+    pub name: String,
+}
+
+/// One question of a round, with the answer `prw` recommends and, once answered, the words of the answer.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct RoundQuestion {
+    #[serde(deserialize_with = "null_default")]
+    pub text: String,
+    #[serde(deserialize_with = "null_default")]
+    pub recommended: String,
+    #[serde(deserialize_with = "null_default")]
+    pub said: String,
+}
+
+/// The dialog of Claude Code's AskUserQuestion tool, open in a ticket session's window: the question `n` of `of`, and its
+/// choices, each answered by one press. One that takes several choices is answered in the window.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct CardDialog {
+    #[serde(deserialize_with = "null_default")]
+    pub id: String,
+    #[serde(deserialize_with = "null_default")]
+    pub n: usize,
+    #[serde(deserialize_with = "null_default")]
+    pub of: usize,
+    #[serde(deserialize_with = "null_default")]
+    pub text: String,
+    #[serde(deserialize_with = "null_default")]
+    pub choices: Vec<String>,
+    #[serde(deserialize_with = "null_default")]
+    pub multi: bool,
+}
+
+/// A question a ticket's session needs someone else to decide, as Questions for others lists it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct OtherQuestion {
+    #[serde(deserialize_with = "null_default")]
+    pub key: String,
+    #[serde(deserialize_with = "null_default")]
+    pub id: String,
+    /// "blocks" or "built" (the ticket is built as it says).
+    #[serde(deserialize_with = "null_default")]
+    pub kind: String,
+    #[serde(deserialize_with = "null_default")]
+    pub title: String,
+    /// Who decides.
+    #[serde(deserialize_with = "null_default")]
+    pub role: String,
+    /// When it was asked, as `YYYY-MM-DDTHH:MM:SSZ`.
+    #[serde(deserialize_with = "null_default")]
+    pub at: String,
+    /// What it blocks, empty for nothing.
+    #[serde(deserialize_with = "null_default")]
+    pub blocks: String,
+    #[serde(deserialize_with = "null_default")]
+    pub parts: QuestionParts,
+    #[serde(deserialize_with = "null_default")]
+    pub copies: Copies,
+    /// What you sent back, once you did.
+    pub answer: Option<OtherAnswer>,
+}
+
+/// The parts of a question for others, in the order they are read.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct QuestionParts {
+    #[serde(deserialize_with = "null_default")]
+    pub why: String,
+    #[serde(rename = "case", deserialize_with = "null_default")]
+    pub case: String,
+    #[serde(deserialize_with = "null_default")]
+    pub rules: Vec<QuestionRule>,
+    #[serde(deserialize_with = "null_default")]
+    pub today: String,
+    #[serde(deserialize_with = "null_default")]
+    pub choices: Vec<String>,
+    #[serde(deserialize_with = "null_default")]
+    pub pick: String,
+    #[serde(rename = "pickWhy", deserialize_with = "null_default")]
+    pub pick_why: String,
+    #[serde(deserialize_with = "null_default")]
+    pub checked: String,
+}
+
+/// A rule a question rests on: its name, the page it was read at and what it says.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct QuestionRule {
+    #[serde(deserialize_with = "null_default")]
+    pub name: String,
+    #[serde(deserialize_with = "null_default")]
+    pub link: String,
+    #[serde(deserialize_with = "null_default")]
+    pub says: String,
+}
+
+/// The two copies of a question: the short one for any chat and the whole one for Jira, as plain text.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Copies {
+    #[serde(deserialize_with = "null_default")]
+    pub text: CopyText,
+    #[serde(deserialize_with = "null_default")]
+    pub jira: CopyText,
+}
+
+/// One copy of a question; its rich text is the page's, the window copies the plain one.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct CopyText {
+    #[serde(deserialize_with = "null_default")]
+    pub plain: String,
+}
+
+/// What you answered a question for others: the words, the link to where it was decided and when it went.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct OtherAnswer {
+    #[serde(deserialize_with = "null_default")]
+    pub text: String,
+    #[serde(deserialize_with = "null_default")]
+    pub link: String,
+    #[serde(deserialize_with = "null_default")]
+    pub at: String,
 }

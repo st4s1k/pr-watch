@@ -13,7 +13,7 @@ use prw_window::app::App;
 use prw_window::expand::Comments;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
-use prw_window::prw::{CardAction, Prw};
+use prw_window::prw::{CardAction, Prw, Told};
 use prw_window::stages::StagesAnswer;
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::welcome::Welcome;
@@ -33,6 +33,11 @@ pub const STAGES_STORY: &str = include_str!("../worlds/stages-story.json");
 pub const STAGES_TICKET: &str = include_str!("../worlds/stages-ticket.json");
 pub const STAGES_PR: &str = include_str!("../worlds/stages-pr.json");
 const COMMENTS: &str = include_str!("../worlds/ticket-comments.json");
+/// The world of tickets that ask: a question to answer, a plan to build, a dialog to pick in, a question for others.
+pub const ASKS_WORLD: &str = include_str!("../worlds/my-tickets-asks.json");
+/// The asks for a ticket, as `GET /api/newticket/needed` gives them.
+pub const NEEDED_WORLD: &str = include_str!("../worlds/needed.json");
+const DRAFT_WORLD: &str = include_str!("../worlds/ticket-draft.json");
 
 pub type Answer = Result<Tickets, String>;
 
@@ -89,6 +94,14 @@ pub struct Jira {
     pub stages: Arc<Mutex<Vec<String>>>,
     /// The keys of the tickets whose comments were asked for, in order. They are answered at once from the comments world.
     pub comments: Arc<Mutex<Vec<String>>>,
+    /// What `GET /api/newticket/needed` answers: no ask unless a test gives the world some.
+    pub needed: Arc<Mutex<&'static str>>,
+    /// The presses through the tools' door (a question for others, a decision, Open a ticket, Not needed), each with its body.
+    pub posts: Arc<Mutex<Vec<(String, serde_json::Value)>>>,
+    /// What such a press is answered with: done, unless a test says it was refused.
+    pub told: Arc<Mutex<Told>>,
+    /// The addresses the tools' door was asked to read, each with its query.
+    pub tool_reads: Arc<Mutex<Vec<String>>>,
 }
 
 impl Jira {
@@ -105,6 +118,13 @@ impl Jira {
             screens: Arc::default(),
             stages: Arc::default(),
             comments: Arc::default(),
+            needed: Arc::new(Mutex::new(r#"{"asks": []}"#)),
+            posts: Arc::default(),
+            told: Arc::new(Mutex::new(Told {
+                ok: true,
+                body: serde_json::json!({"ok": true}),
+            })),
+            tool_reads: Arc::default(),
         };
         (fake, reads)
     }
@@ -191,6 +211,28 @@ impl Prw for Jira {
 
     fn check_now(&self) -> Receiver<String> {
         mpsc::channel().1
+    }
+
+    fn tool_read(&self, path: String) -> Receiver<Told> {
+        self.tool_reads.lock().unwrap().push(path.clone());
+        let body = match path.split('?').next().unwrap_or_default() {
+            "/api/newticket/needed" => *self.needed.lock().unwrap(),
+            "/api/tickets/draft" => DRAFT_WORLD,
+            other => panic!("the fake `prw` knows no world for {other}"),
+        };
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Told {
+            ok: true,
+            body: serde_json::from_str(body).expect("a valid tool world"),
+        });
+        receive
+    }
+
+    fn tool_post(&self, path: String, body: serde_json::Value) -> Receiver<Told> {
+        self.posts.lock().unwrap().push((path, body));
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(self.told.lock().unwrap().clone());
+        receive
     }
 
     fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>> {
@@ -326,6 +368,14 @@ pub struct Handles {
     pub stages: Arc<Mutex<Vec<String>>>,
     /// The keys of the tickets whose comments were asked for.
     pub comments: Arc<Mutex<Vec<String>>>,
+    /// What `GET /api/newticket/needed` answers.
+    pub needed: Arc<Mutex<&'static str>>,
+    /// The presses through the tools' door, with their bodies.
+    pub posts: Arc<Mutex<Vec<(String, serde_json::Value)>>>,
+    /// What such a press is answered with.
+    pub told: Arc<Mutex<Told>>,
+    /// The addresses the tools' door was asked to read.
+    pub tool_reads: Arc<Mutex<Vec<String>>>,
 }
 
 impl Handles {
@@ -349,6 +399,10 @@ pub fn window_answering(
         screens: prw.screens.clone(),
         stages: prw.stages.clone(),
         comments: prw.comments.clone(),
+        needed: prw.needed.clone(),
+        posts: prw.posts.clone(),
+        told: prw.told.clone(),
+        tool_reads: prw.tool_reads.clone(),
     };
     let mut harness = window_at(fresh(name), prw);
     harness.state_mut().focus_pane(Pane::Tickets);

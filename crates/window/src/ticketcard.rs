@@ -3,11 +3,14 @@
 // runs on it, then the row's own buttons (Resume where Stop stood). A story's card shows the bar of the subtask being worked; its subtasks follow in the list. The window draws
 // what `prw` gave: the parts, their states, the question Stop asks and the buttons.
 use crate::ask::Ask;
+use crate::cardquestion::CardQuestions;
 use crate::detail::criterion;
+use crate::folds::Folds;
 use crate::openterminal::OpenTerminal;
 use crate::prw::{CardAction, TicketPress};
 use crate::rowactions::RowAction;
 use crate::sessions::Watch;
+use crate::ticketasks::TicketAsks;
 use crate::tickets::{TicketRow, Work, WorkPart};
 use eframe::egui::{Color32, RichText, Ui};
 use prw_ui::stepbar::{step_bar, Seg};
@@ -67,6 +70,8 @@ pub enum Pressed {
     Auto(bool),
     /// Open terminal: the session whose screen the Sessions pane shows.
     Watch(Watch),
+    /// An answer to the question the ticket asks, or a choice of its dialog: the press to send.
+    Ticket(CardAction),
 }
 
 /// The card of the row `row`: `version` is its kept step's, which Stop and the switch send. `indent` is a subtask's row,
@@ -81,7 +86,13 @@ pub struct TicketCardView<'a> {
 impl TicketCardView<'_> {
     /// Draws the card. Stop does not send: it puts its question into `asking`. A press on the switch or a button is the
     /// answer.
-    pub fn show(&self, ui: &mut Ui, asking: &mut Option<Ask>) -> Option<Pressed> {
+    pub fn show(
+        &self,
+        ui: &mut Ui,
+        asking: &mut Option<Ask>,
+        folds: &mut Folds,
+        asks: &mut TicketAsks,
+    ) -> Option<Pressed> {
         let in_by = if self.indent {
             theme::CARET
         } else {
@@ -94,13 +105,23 @@ impl TicketCardView<'_> {
             ui.vertical(|ui| {
                 ui.set_max_width(ui.available_width() - theme::PAD);
                 ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
+                let asked = self.row.card.as_ref().and_then(|card| {
+                    let questions = CardQuestions {
+                        row: self.row,
+                        version: self.version,
+                    };
+                    questions.show(ui, card, folds, asks)
+                });
                 if let Some(work) = &self.row.work {
                     self.steps(ui, work);
                 }
                 self.plan(ui);
                 let auto = self.flow(ui);
                 let foot = self.foot(ui, asking);
-                pressed = auto.map(Pressed::Auto).or(foot);
+                pressed = asked
+                    .map(Pressed::Ticket)
+                    .or(auto.map(Pressed::Auto))
+                    .or(foot);
             });
         });
         ui.add_space(theme::ROW_GAP);

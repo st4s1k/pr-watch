@@ -6,6 +6,9 @@ use crate::worlds::Worlds;
 use prw_window::pane::Pane;
 
 const STARTED_ROW: Target = Target::row("Void the market state");
+const ASKING_ROW: Target = Target::row("Refund after check-in");
+const OTHERS_QUESTION: &str =
+    "A booking cancelled after check-in: refund the price, or keep the fee?";
 
 pub struct TicketScenes;
 
@@ -57,6 +60,56 @@ impl TicketScenes {
                 Worlds::tickets(STAGES_TICKETS_WORLD)
             })
             .sends("GET /api/tickets/comments"),
+            Scene::of("My tickets › Build it", Pane::Tickets, Worlds::asks)
+                .sends("POST /api/tickets/build"),
+            Scene::of("My tickets › Send your answer", Pane::Tickets, Worlds::asks)
+                .after(&[ASKING_ROW])
+                .typing("Your answer", "Both, Voided and Cancelled")
+                .sends("POST /api/tickets/answer"),
+            Scene::of("My tickets › Pick a choice", Pane::Tickets, Worlds::asks)
+                .after(&[Target::row("Pick the target branch")])
+                .pressing(Target::label("release/2.4"))
+                .sends("POST /api/tickets/choose"),
+            Scene::of(
+                "My tickets › Send to the session",
+                Pane::Tickets,
+                Worlds::asks,
+            )
+            .after(&[Target::row(OTHERS_QUESTION)])
+            .typing("Their answer", "Both, per ADR-012")
+            .typing(
+                "Link to where it was decided",
+                "https://example.org/thread/1",
+            )
+            .sends("POST /api/tickets/question"),
+            Scene::of("My tickets › Decide", Pane::Tickets, Worlds::asks)
+                .after(&[
+                    Target::label("Expand ticket"),
+                    Target::label("Add a decision"),
+                ])
+                .typing("Decision", "A refund never exceeds the amount captured.")
+                .typing(
+                    "Link to where it was decided",
+                    "https://example.org/thread/2",
+                )
+                .sends("POST /api/tickets/decision"),
+            Scene::of("My tickets › Open a ticket", Pane::Tickets, Worlds::asks)
+                .sends("POST /api/newticket/needed/open"),
+            Scene::of("My tickets › Chat about it", Pane::Tickets, Worlds::asks)
+                .sends("POST /api/newticket/needed/open"),
+            Scene::of("My tickets › Not needed", Pane::Tickets, Worlds::asks)
+                .sends("POST /api/newticket/needed/dismiss"),
+            Scene::of(
+                "My tickets › A ticket is needed",
+                Pane::Tickets,
+                Worlds::asks,
+            )
+            .pressing(Target::label("Refresh My tickets"))
+            .sends("GET /api/newticket/needed"),
+            Scene::of("My tickets › Draft", Pane::Tickets, Worlds::asks)
+                .after(&[ASKING_ROW])
+                .pressing(Target::label("Draft · jira-comment-API-301.md"))
+                .sends("GET /api/tickets/draft?key=API-301&name=jira-comment-API-301.md"),
         ]
     }
 }

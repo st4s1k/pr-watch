@@ -47,6 +47,7 @@ pub const HOW_WORLD: &str = include_str!("../worlds/settings-how.json");
 pub const PHONE_WORLD: &str = include_str!("../worlds/settings-phone.json");
 pub const UNDO_WORLD: &str = include_str!("../worlds/settings-undo.json");
 pub const STATUSES_WORLD: &str = include_str!("../worlds/settings-statuses.json");
+pub const DRAFT_WORLD: &str = include_str!("../worlds/ticket-draft.json");
 pub const UPDATE_WORLD: &str = include_str!("../worlds/update-line.json");
 pub const MERGED_WORLD: &str = include_str!("../worlds/merged.json");
 pub const RECENT_WORLD: &str = include_str!("../worlds/recent.json");
@@ -453,6 +454,8 @@ impl Watching {
             "/api/settings/repos" => REPOS_WORLD,
             "/api/tickets/jiramoves" | "/api/tickets/jiramoves/read" => STATUSES_WORLD,
             "/api/settings/undo" => UNDO_WORLD,
+            "/api/newticket/needed" => r#"{"asks": []}"#,
+            "/api/tickets/draft" => DRAFT_WORLD,
             other => panic!("the fake `prw` knows no world for {other}"),
         };
         Told {

@@ -162,7 +162,7 @@ impl Served {
     }
 
     /// The address and the body of the web page's own ticket press (it sends `{key, version, ...more}` to
-    /// `/api/tickets/<act>`): `full` only when Start's dialog picked it, `{point, yes}` of a Jira move, `{on}` of the switch.
+    /// `/api/tickets/<act>`): `full` only when Start's dialog picked it, `{point, yes}` of a Jira move, `{on}` of the switch, `{text}` of an answer, `{id, question, choice}` of a choice.
     fn ticket_request(
         key: String,
         version: String,
@@ -187,6 +187,21 @@ impl Served {
             TicketPress::Auto { on } => {
                 body["on"] = json!(on);
                 "/api/tickets/auto"
+            }
+            TicketPress::Build => "/api/tickets/build",
+            TicketPress::Answer { text } => {
+                body["text"] = json!(text);
+                "/api/tickets/answer"
+            }
+            TicketPress::Choose {
+                id,
+                question,
+                choice,
+            } => {
+                body["id"] = json!(id);
+                body["question"] = json!(question);
+                body["choice"] = json!(choice);
+                "/api/tickets/choose"
             }
         };
         (path, body)

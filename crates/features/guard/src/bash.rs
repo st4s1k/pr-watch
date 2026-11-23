@@ -21,8 +21,17 @@ impl BashCall<'_> {
     /// What a refused call is told to do instead, for a program that is not the kind's.
     fn not_yours(&self, program: &str) -> String {
         let spec = &self.call.limits.spec;
+        let git = if spec.git_writes.is_empty() {
+            "git reads".to_string()
+        } else {
+            format!("git reads and git {}", spec.git_writes.join(", "))
+        };
+        let instead = match program {
+            "mv" | "rm" if spec.git_writes.contains(&program) => format!(" Use git {program}."),
+            _ => String::new(),
+        };
         format!(
-            "{program} is not one of this session's commands. Use `prw` with the words of your list, git reads, `gh` reads \
+            "{program} is not one of this session's commands.{instead} Use `prw` with the words of your list, {git}, `gh` reads \
              ({}), grep, rg, find, ls, cat, pgrep -fl, ps -o <fields> -p <pid>, bash -n, sed -n{}.",
             spec.gh.join(", "),
             if spec.builds {

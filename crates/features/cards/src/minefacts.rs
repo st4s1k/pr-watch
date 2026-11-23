@@ -8,6 +8,7 @@
 use prw_core::clock;
 use serde_json::{json, Value};
 
+use crate::did::Did;
 use crate::mineentry::{list, said, text, truthy, Entry};
 
 const MODEL_TIP: &str = "The model it runs with: Settings → Reviews, Model per review";
@@ -116,6 +117,19 @@ impl<'a> Facts<'a> {
     pub(crate) fn ran(&self) -> bool {
         self.finished()
             .is_some_and(|pass| !list(&pass["steps"]).is_empty())
+    }
+
+    /// What it did, for the panel the card's What it did opens (`Did::panel`): the finished pass's steps and every row each
+    /// recorded. Null when no pass with steps is kept.
+    pub(crate) fn did(&self, key: &str) -> Value {
+        let Some(pass) = self
+            .finished()
+            .filter(|pass| !list(&pass["steps"]).is_empty())
+        else {
+            return Value::Null;
+        };
+        let given = json!({"key": key, "running": false, "done": pass, "result": null});
+        Did::panel(&given, self.now)
     }
 
     /// The line for a page on the Mac and for one on the phone.

@@ -27,6 +27,8 @@ pub enum Weight {
 pub enum Show {
     /// The ticket's Stages map (for a story, its subtasks'), by the ticket's key.
     Stages(String),
+    /// A PR's Stages map, by the PR's key (`repo#number`): the chip of its card on My PRs.
+    Pr(String),
     /// The whole ticket in a dialog, by its key.
     Expand(String),
     /// The ticket's own chat, in the Chat pane, by its key.

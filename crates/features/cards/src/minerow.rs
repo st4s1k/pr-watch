@@ -9,10 +9,13 @@ use prw_core::clock;
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, text, truthy, Entry};
+use crate::minefacts::Facts;
 use crate::minefold;
+use crate::minego::MineGo;
 use crate::mineopens;
 use crate::minequeue::Queue;
 use crate::minereview::MineReview;
+use crate::minetell::MineTell;
 
 /// The row's mark by the state's colour: amber needs you, red is yours to fix, blue moves. The rest waits.
 const MARKS: [(&str, &str); 3] = [("amber", "you"), ("red", "fix"), ("blue", "run")];
@@ -201,6 +204,18 @@ impl<'a> Row<'a> {
             "fact": fact.map(Fact::json), "steps": steps, "fold": fold, "review": review,
             "autoFix": truthy(&pr["autoFix"]["on"]), "autoPush": truthy(&pr["fixPush"]["on"]),
             "ticket": pr["ticket"], "plan": [], "needs": self.needs(),
+        })
+    }
+
+    /// What only the native window draws on a card, besides its row: the review button, Send all to my session, the session
+    /// told with its moves, the ticket a wait for someone is set on and what the finished review did (`did`, the panel What it
+    /// did opens, null with no pass kept).
+    pub(crate) fn window_extras(&self, answer: &Value, now: i64) -> Value {
+        let pr = &self.pr;
+        json!({
+            "go": MineGo::json(pr.0, answer, now), "sendAll": MineTell::of(pr.0).send_all(),
+            "tell": MineTell::of(pr.0).json(), "waitTicket": text(&pr["wait"]["ticket"]),
+            "did": Facts::of(pr.0, answer, now).did(&self.key()),
         })
     }
 }

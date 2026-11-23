@@ -208,6 +208,22 @@ impl MineGroups {
             .collect::<Vec<_>>())
     }
 
+    /// Puts `ticketStop: {key, version}` on each card whose ticket's session can be stopped: Stop on the card ends it. The
+    /// ticket is the card's own, else its story, whichever `tickets` (`GET /api/tickets/groups`) says can stop.
+    pub fn stops(band: &mut Value, tickets: &Value) {
+        let known = &tickets["tickets"];
+        for card in band["cards"].as_array_mut().into_iter().flatten() {
+            let ticket = text(&card["ticket"]).to_string();
+            let story = text(&known[ticket.as_str()]["story"]).to_string();
+            let stoppable = |key: &str| !key.is_empty() && truthy(&known[key]["card"]["stop"]);
+            let Some(key) = [ticket, story].into_iter().find(|key| stoppable(key)) else {
+                continue;
+            };
+            card["ticketStop"] =
+                json!({"key": key, "version": text(&known[key.as_str()]["version"])});
+        }
+    }
+
     /// Whether `groups` has a group of this key that folds: only those keep a fold.
     pub fn has(groups: &Value, key: &str) -> bool {
         list(groups)

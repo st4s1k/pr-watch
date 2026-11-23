@@ -4,6 +4,7 @@ use crate::list::Control;
 use crate::scene::Scene;
 use crate::scenes_bars::BarScenes;
 use crate::scenes_chat::ChatScenes;
+use crate::scenes_mine::MineScenes;
 use crate::scenes_panel::PanelScenes;
 use crate::scenes_panes::PaneScenes;
 use crate::scenes_prs::PrScenes;
@@ -25,6 +26,7 @@ impl Scenes {
         all.extend(PanelScenes::all());
         all.extend(PaneScenes::all());
         all.extend(PrScenes::all());
+        all.extend(MineScenes::all());
         all.extend(ReviewScenes::all());
         all.extend(SettingsScenes::all());
         all.extend(TicketScenes::all());

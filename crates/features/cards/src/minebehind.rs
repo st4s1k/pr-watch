@@ -63,6 +63,20 @@ impl<'a> BehindBody<'a> {
             .any(|one| text(one) == key)
     }
 
+    /// The keys of the cards behind main that no rebase runs on: Rebase all behind takes them one after another.
+    pub(crate) fn all_behind(cards: &[&Value], answer: &Value) -> Vec<String> {
+        let kept = &|_: &str| -> Option<Value> { None };
+        let behind: Vec<BehindBody> = cards
+            .iter()
+            .map(|card| BehindBody::of(card, answer, 0, kept))
+            .collect();
+        behind
+            .iter()
+            .filter(|body| body.behind_main() && !body.running())
+            .map(BehindBody::key)
+            .collect()
+    }
+
     /// The row `kind` ("conflict" or "behind"); null when the PR is not behind its base.
     pub(crate) fn json(&self, kind: &str) -> Value {
         let behind = &self.pr["behindMain"];

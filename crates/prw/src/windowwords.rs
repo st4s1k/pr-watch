@@ -24,6 +24,7 @@ use prw_window::panel::{PanelAnswer, PanelPress};
 use prw_window::prw::{CardAction, Prw, TicketPress, Told};
 use prw_window::query::Query;
 use prw_window::queue::QueueAnswer;
+use prw_window::rebaseask::RebaseFacts;
 use prw_window::recent::{RecentAnswer, RecentAsk};
 use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
@@ -115,6 +116,12 @@ impl Served {
                 version,
                 press,
             } => Self::ticket_request(key, version, press),
+            CardAction::Mine {
+                repo,
+                number,
+                press,
+                ..
+            } => press.wire(&repo, number),
         }
     }
 
@@ -659,6 +666,20 @@ impl Prw for Served {
             }
         };
         self.read(path, "Stages", StagesAnswer::parse)
+    }
+
+    /// Asks `POST /api/action rebase-now` with `ask`, on a thread of its own: what the rebase would do, read from GitHub
+    /// now, which changes nothing. A refusal says why.
+    fn rebase_ask(&self, keys: Vec<String>) -> Receiver<Result<RebaseFacts, String>> {
+        self.on_thread(move |state_dir| {
+            let body = json!({"action": "rebase-now", "prs": keys, "ask": true}).to_string();
+            match prw_serve::Serve::of(state_dir).post("/api/action", &body) {
+                Ok((200, raw)) if Self::accepted(200, &raw).is_some() => RebaseFacts::parse(&raw)
+                    .map_err(|err| format!("could not read the Rebase answer: {err}")),
+                Ok((status, raw)) => Err(Self::why(status, &raw)),
+                Err(failure) => Err(failure.line),
+            }
+        })
     }
 
     /// Reads `GET /api/tickets/comments?key=`: the Jira comments of the ticket, on a thread of its own as Jira is slow.

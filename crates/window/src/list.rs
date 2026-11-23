@@ -41,6 +41,8 @@ impl List<'_> {
             action = Some(ListAction::Refresh);
         }
 
+        self.rebase_all(ui);
+
         if let Some(why) = self.state.read_failed.as_deref() {
             if Self::cover_bar(ui, "PR Watch's state is unknown", why, true, false) {
                 action = Some(ListAction::Refresh);
@@ -94,6 +96,27 @@ impl List<'_> {
             });
 
         action
+    }
+
+    /// Rebase all behind (N): two or more of your PRs are behind main and no rebase runs on them. It asks first, in the
+    /// window's question, what it would push.
+    fn rebase_all(&mut self, ui: &mut Ui) {
+        let keys = match self.state.my_prs.as_ref() {
+            Some(data) if data.band.rebase_all.len() > 1 => data.band.rebase_all.clone(),
+            _ => return,
+        };
+        ui.horizontal(|ui| {
+            ui.add_space(theme::PAD);
+            let words = format!("Rebase all behind ({})", keys.len());
+            let tip = "Rebase each of your PRs behind main on it and push them, one after another (asks first)";
+            let response = widgets::link(ui, &words, false).on_hover_text(tip);
+            response.widget_info(|| {
+                WidgetInfo::labeled(egui::Role::Button, true, "Rebase all behind")
+            });
+            if response.clicked() {
+                self.state.rebase_wanted = Some(keys);
+            }
+        });
     }
 
     /// The band's cards, or the words that say why there are none.

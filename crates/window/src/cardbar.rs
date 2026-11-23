@@ -1,0 +1,199 @@
+// The bar of an opened My PRs card: its two switches (Auto-fix, Auto-push), then what the card offers besides, each as `prw`
+// words it: Review now or Go first, Send all to my session, the moves of the session told (Stop telling, Tell again, Start a
+// new fix session, Keep in a fix session, Set aside), Wait for someone, Stop the ticket's session, and the two views of the PR,
+// Stages and What it did. A press that cannot be taken back asks first (DECISIONS "Every dangerous action asks first").
+use crate::ask::Ask;
+use crate::cardouts::Outs;
+use crate::minepress::MinePress;
+use crate::myprs::{Card, Tell, TellMove, TicketStop};
+use crate::prw::{CardAction, TicketPress};
+use crate::rowactions::{RowAction, Show};
+use crate::waitform::WaitForm;
+use eframe::egui::{self, Response, RichText, Ui};
+use prw_ui::theme;
+use prw_ui::widgets;
+
+pub struct CardBar;
+
+impl CardBar {
+    pub fn show(ui: &mut Ui, card: &Card, outs: &mut Outs) -> Option<CardAction> {
+        let switches = Self::switches(ui, card);
+        let offers = Self::offers(ui, card, outs);
+        switches.or(offers)
+    }
+
+    /// Auto-fix and Auto-push (disabled while Auto-fix is off).
+    fn switches(ui: &mut Ui, card: &Card) -> Option<CardAction> {
+        let t = theme::tokens(ui.ctx());
+        let mut action = None;
+        ui.horizontal_wrapped(|ui| {
+            let mut auto_fix = card.auto_fix;
+            let fix_label = ui.label(RichText::new("Auto-fix").color(t.muted));
+            let fix_switch =
+                widgets::switch(ui, &mut auto_fix, "Auto-fix").labelled_by(fix_label.id);
+            if fix_switch.changed() {
+                action = Some(CardAction::AutoFix {
+                    key: card.key.clone(),
+                    repo: card.repo.clone(),
+                    number: card.number,
+                    on: auto_fix,
+                });
+            }
+
+            ui.add_space(theme::BAR_GAP);
+            let push_colour = if card.auto_fix { t.muted } else { t.dim };
+            ui.add_enabled_ui(card.auto_fix, |ui| {
+                let mut auto_push = card.auto_push;
+                let push_label = ui.label(RichText::new("Auto-push").color(push_colour));
+                let push_switch =
+                    widgets::switch(ui, &mut auto_push, "Auto-push").labelled_by(push_label.id);
+                if push_switch.changed() {
+                    action = Some(CardAction::AutoPush {
+                        key: card.key.clone(),
+                        repo: card.repo.clone(),
+                        number: card.number,
+                        on: auto_push,
+                    });
+                }
+            });
+        });
+        action
+    }
+
+    /// The line of what else the card offers; its Stages chip is always there.
+    fn offers(ui: &mut Ui, card: &Card, outs: &mut Outs) -> Option<CardAction> {
+        let did = card.did.as_ref();
+        ui.add_space(theme::ROW_GAP);
+        let mut action = None;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = egui::vec2(theme::WIDE_GAP, theme::ROW_GAP);
+            action = Self::go(ui, card);
+            if card.send_all {
+                let tip = "The open findings not told yet, to the PR's ticket's Claude session in one message";
+                if Self::words(ui, "Send all to my session", tip).clicked() {
+                    let all = MinePress::Send { id: None };
+                    action = Some(Self::press(card, all));
+                }
+            }
+            if let Some(tell) = &card.tell {
+                action = Self::tell(ui, card, tell, outs).or(action.take());
+            }
+            if !card.wait_ticket.is_empty() {
+                let tip = format!(
+                    "This PR and the ones on it, or every PR of {}, turn amber; Merge holds them until you clear it",
+                    card.wait_ticket
+                );
+                if Self::words(ui, "Wait for someone", &tip).clicked() {
+                    *outs.wait = Some(WaitForm::new(card));
+                }
+            }
+            if let Some(stop) = &card.ticket_stop {
+                Self::stop(ui, stop, outs);
+            }
+            if let Some(panel) = did {
+                let tip = "Every step and what it did, in a panel";
+                if Self::words(ui, "What it did", tip).clicked() {
+                    *outs.did_wanted = Some((card.repo.clone(), card.number, panel.clone()));
+                }
+            }
+            let stages = RowAction::chip(ui, "Stages")
+                .on_hover_text("Where this PR is: its steps, Review to Merged");
+            if stages.clicked() {
+                *outs.show = Some(Show::Pr(card.key.clone()));
+            }
+        });
+        action
+    }
+
+    /// Blue words that act, with their hover.
+    fn words(ui: &mut Ui, words: &str, tip: &str) -> Response {
+        widgets::link(ui, words, false).on_hover_text(tip)
+    }
+
+    fn press(card: &Card, press: MinePress) -> CardAction {
+        CardAction::Mine {
+            key: card.key.clone(),
+            repo: card.repo.clone(),
+            number: card.number,
+            press,
+        }
+    }
+
+    /// Review now or Go first; cut off, with the reason in its hover, while private reviews do not run.
+    fn go(ui: &mut Ui, card: &Card) -> Option<CardAction> {
+        let go = card.go.as_ref()?;
+        let pressed = ui
+            .add_enabled_ui(!go.off, |ui| Self::words(ui, &go.words, &go.tip))
+            .inner
+            .clicked();
+        pressed.then(|| CardAction::Press {
+            key: card.key.clone(),
+            repo: card.repo.clone(),
+            number: card.number,
+            word: go.word.clone(),
+        })
+    }
+
+    /// The session told, and the moves `prw` offers on it. Keep and Set aside ask first (Set aside names the files).
+    fn tell(ui: &mut Ui, card: &Card, tell: &Tell, outs: &mut Outs) -> Option<CardAction> {
+        let t = theme::tokens(ui.ctx());
+        if !tell.name.is_empty() {
+            ui.label(RichText::new(format!("Session {}", tell.name)).color(t.muted));
+        }
+        let mut action = None;
+        for one in &tell.moves {
+            if !Self::words(ui, &one.words, &one.tip).clicked() {
+                continue;
+            }
+            let go = Self::press(
+                card,
+                MinePress::Tell {
+                    how: one.word.clone(),
+                    session: tell.session.clone(),
+                    name: tell.name.clone(),
+                },
+            );
+            match Self::ask_of(card, tell, one, &go) {
+                Some(ask) => *outs.asking = Some(ask),
+                None => action = Some(go),
+            }
+        }
+        action
+    }
+
+    /// The question a move asks first: Set aside moves files into a git stash.
+    fn ask_of(card: &Card, tell: &Tell, one: &TellMove, go: &CardAction) -> Option<Ask> {
+        if one.word != "throw" {
+            return None;
+        }
+        let n = tell.leftovers.len();
+        let title = format!(
+            "Set aside {n} leftover file{} of {}#{} and start the fix on a clean copy?",
+            if n == 1 { "" } else { "s" },
+            card.repo,
+            card.number
+        );
+        let mut sub = vec!["They are kept in a git stash until the PR merges.".to_string()];
+        sub.extend(tell.leftovers.iter().cloned());
+        Some(Ask::new(&title, &sub.join("\n"), "Set aside", go.clone()))
+    }
+
+    /// Stop the ticket's session: it ends; its branch and plan stay. Asks first.
+    fn stop(ui: &mut Ui, stop: &TicketStop, outs: &mut Outs) {
+        let tip = "Ends the ticket's session; its branch and plan stay";
+        if !widgets::stop_link(ui, "Stop the ticket's session")
+            .on_hover_text(tip)
+            .clicked()
+        {
+            return;
+        }
+        let go = CardAction::Ticket {
+            key: stop.key.clone(),
+            version: stop.version.clone(),
+            press: TicketPress::Stop,
+        };
+        let title = format!("Stop the session on {}?", stop.key);
+        let sub = "Its session ends. Its PRs stay open.";
+        *outs.asking = Some(Ask::new(&title, sub, "Stop", go));
+    }
+}

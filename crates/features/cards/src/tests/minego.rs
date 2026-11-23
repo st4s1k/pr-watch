@@ -1,0 +1,83 @@
+use prw_core::clock;
+use serde_json::{json, Value};
+
+use super::MineGo;
+
+fn now() -> i64 {
+    clock::parse("2026-11-23T12:00:00Z").unwrap()
+}
+
+/// The status: the background runs, one worker is free, the hours are on.
+fn answer() -> Value {
+    json!({
+        "background": {"active": true, "atOnce": {"mine": 1}, "runs": {"mine": []}},
+        "autoReview": {"hours": {"from": "09:00", "active": true}},
+        "watcher": {"interval": 60, "off": false},
+        "repos": [],
+    })
+}
+
+/// An open PR of yours that nothing waits on.
+fn pr() -> Value {
+    json!({"repo": "api", "number": 221, "queued": null, "background": null, "startsByItself": false})
+}
+
+fn words(pr: &Value, answer: &Value) -> Value {
+    MineGo::json(pr, answer, now())["words"].clone()
+}
+
+#[test]
+fn a_card_nothing_waits_on_offers_review_now() {
+    let press = MineGo::json(&pr(), &answer(), now());
+    assert_eq!(press["do"], "review-mine");
+    assert_eq!(press["words"], "Review now");
+    assert_eq!(press["off"], false);
+}
+
+#[test]
+fn a_review_that_runs_offers_nothing_here() {
+    let mut running = pr();
+    running["background"] = json!({"phase": "reviewing"});
+    assert!(MineGo::json(&running, &answer(), now()).is_null());
+}
+
+#[test]
+fn a_card_the_check_starts_by_itself_offers_nothing() {
+    let mut by_itself = pr();
+    by_itself["startsByItself"] = json!(true);
+    assert!(MineGo::json(&by_itself, &answer(), now()).is_null());
+}
+
+#[test]
+fn in_line_behind_a_worker_it_offers_go_first() {
+    let mut waiting = pr();
+    waiting["queued"] = json!({"why": "auto", "place": 2});
+    assert_eq!(words(&waiting, &answer()), "Go first");
+}
+
+#[test]
+fn in_line_with_a_free_worker_it_offers_nothing() {
+    let mut next = pr();
+    next["queued"] = json!({"why": "auto", "place": 1});
+    assert!(MineGo::json(&next, &answer(), now()).is_null());
+}
+
+#[test]
+fn sent_ahead_it_offers_nothing_more() {
+    let mut sent = pr();
+    sent["queued"] = json!({"why": "auto", "place": 2, "asked": true});
+    assert!(MineGo::json(&sent, &answer(), now()).is_null());
+}
+
+#[test]
+fn with_the_background_off_review_now_is_cut_off_and_says_why() {
+    let mut off = answer();
+    off["background"] = json!({"active": false, "why": "the usage limit is reached"});
+    let press = MineGo::json(&pr(), &off, now());
+    assert_eq!(press["words"], "Review now");
+    assert_eq!(press["off"], true);
+    assert_eq!(
+        press["tip"],
+        "Private reviews run in the background: the usage limit is reached"
+    );
+}

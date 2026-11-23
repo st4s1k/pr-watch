@@ -1,5 +1,6 @@
 // The wire types of `GET /api/my-prs`: the My PRs band and its optional offline cover, parsed straight from `prw serve`.
 // Kept in `prw-window`, never in `prw-ui`, so the shared toolkit knows nothing of PR Watch's state.
+use crate::did::DidPanel;
 use crate::sessions::Watch;
 use prw_ui::theme::Tone;
 use prw_ui::widgets::Mark;
@@ -69,6 +70,9 @@ pub struct Band {
     /// The cards by ticket, as `prw` groups them: none while Jira is signed out, or when an older `prw serve` does not say.
     #[serde(deserialize_with = "null_default")]
     pub groups: Vec<Group>,
+    /// The keys of the cards behind main that no rebase runs on, when there are two or more: Rebase all behind takes them.
+    #[serde(rename = "rebaseAll", deserialize_with = "null_default")]
+    pub rebase_all: Vec<String>,
 }
 
 impl Band {
@@ -511,6 +515,71 @@ pub struct Card {
     pub ticket: Option<String>,
     #[serde(deserialize_with = "null_default")]
     pub plan: Vec<PlanCriterion>,
+    /// The card's review button (Review now, Go first), as `prw` words it; none when it offers none.
+    pub go: Option<Go>,
+    /// An open finding is not told to the session yet: Send all to my session is offered.
+    #[serde(deserialize_with = "null_default")]
+    pub send_all: bool,
+    /// The session told about the PR and the moves it offers; none with nothing to offer.
+    pub tell: Option<Tell>,
+    /// The ticket a wait for someone is set on, empty while Jira does not say.
+    #[serde(deserialize_with = "null_default")]
+    pub wait_ticket: String,
+    /// The ticket's session Stop on the card ends, when it can be stopped.
+    pub ticket_stop: Option<TicketStop>,
+    /// What the finished review did, as `prw` words it for the panel What it did opens; none while no pass is kept.
+    pub did: Option<DidPanel>,
+}
+
+/// The card's review button: the word `prw` takes back, its words and hover, and whether it is cut off.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Go {
+    #[serde(rename = "do", deserialize_with = "null_default")]
+    pub word: String,
+    #[serde(deserialize_with = "null_default")]
+    pub words: String,
+    #[serde(deserialize_with = "null_default")]
+    pub tip: String,
+    #[serde(deserialize_with = "null_default")]
+    pub off: bool,
+}
+
+/// The session told about a PR: its name, and the moves `prw` offers on it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Tell {
+    #[serde(deserialize_with = "null_default")]
+    pub name: String,
+    #[serde(deserialize_with = "null_default")]
+    pub session: String,
+    #[serde(deserialize_with = "null_default")]
+    pub moves: Vec<TellMove>,
+    /// The files an earlier session left in the PR's copy.
+    #[serde(deserialize_with = "null_default")]
+    pub leftovers: Vec<String>,
+}
+
+/// One move of the telling row (Stop telling, Tell again, Start a new fix session, Keep, Set aside).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct TellMove {
+    #[serde(rename = "do", deserialize_with = "null_default")]
+    pub word: String,
+    #[serde(deserialize_with = "null_default")]
+    pub words: String,
+    #[serde(deserialize_with = "null_default")]
+    pub tip: String,
+}
+
+/// The ticket whose session Stop on a PR's card ends, and its kept step's version, which the press sends.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct TicketStop {
+    #[serde(deserialize_with = "null_default")]
+    pub key: String,
+    #[serde(deserialize_with = "null_default")]
+    pub version: String,
 }
 
 /// The names the window keeps a card's folds under, after the card's key (see `Folds::part`).

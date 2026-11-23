@@ -5,7 +5,7 @@ use crate::addrepo::AddRepo;
 use crate::ask::Ask;
 use crate::busyask::BusyAsk;
 use crate::chatstate::ChatState;
-use crate::did::DidView;
+use crate::did::{DidPanel, DidView};
 use crate::errors::ErrorsState;
 use crate::expand::ExpandView;
 use crate::folds::Folds;
@@ -14,6 +14,7 @@ use crate::mergedstate::MergedState;
 use crate::myprs::MyPrs;
 use crate::panelstate::PanelState;
 use crate::queue::QueueState;
+use crate::rebaseask::RebaseState;
 use crate::recent::RecentState;
 use crate::reviews::ReviewsState;
 use crate::rowactions::Show;
@@ -26,6 +27,7 @@ use crate::ticketlist::TicketsState;
 use crate::uikit::UiKitState;
 use crate::updateline::UpdateState;
 use crate::usage::UsageState;
+use crate::waitform::WaitForm;
 use crate::welcome::WelcomeState;
 use crate::whatsnew::WhatsNewState;
 use prw_ui::icons::Icon;
@@ -101,7 +103,11 @@ pub struct State {
     pub stages: Option<StagesView>, // the Stages map open in its dialog
     pub did: Option<DidView>, // What the review did, open in its dialog
     pub expand: Option<ExpandView>, // the ticket open whole in its dialog
-    pub starting: Option<StartAsk>, // Start's question over the window: how far PR Watch goes
+    pub did_wanted: Option<(String, u32, DidPanel)>, // What it did pressed on a My PRs card this frame: its PR and the pass's panel
+    pub rebase_wanted: Option<Vec<String>>, // Rebase now or Rebase all behind pressed this frame: the PRs to ask about
+    pub rebase: RebaseState,                // the ask of what the rebase would do, in flight
+    pub wait_form: Option<WaitForm>, // the form of Waits for someone over the window, while it is open
+    pub starting: Option<StartAsk>,  // Start's question over the window: how far PR Watch goes
     pub busy: Option<BusyAsk>, // the question over the window when every worker is busy: how to start a review now
     pub add_repo: Option<AddRepo>, // the Add repo dialog over the window, while it is open
     pub search: Option<Search>, // the search popup over the window, while it is open
@@ -143,6 +149,10 @@ impl State {
             stages: None,
             did: None,
             expand: None,
+            did_wanted: None,
+            rebase_wanted: None,
+            rebase: RebaseState::default(),
+            wait_form: None,
             starting: None,
             busy: None,
             add_repo: None,

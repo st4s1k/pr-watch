@@ -19,6 +19,8 @@ mod scenes;
 mod scenes_bars;
 #[path = "controls/scenes_chat.rs"]
 mod scenes_chat;
+#[path = "controls/scenes_mine.rs"]
+mod scenes_mine;
 #[path = "controls/scenes_panel.rs"]
 mod scenes_panel;
 #[path = "controls/scenes_panes.rs"]
@@ -39,6 +41,8 @@ mod shown;
 mod stage;
 #[path = "controls/worlds.rs"]
 mod worlds;
+#[path = "controls/worlds_mine.rs"]
+mod worlds_mine;
 
 use list::{Control, Listed};
 use scenes::Scenes;

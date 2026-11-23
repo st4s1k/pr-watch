@@ -250,5 +250,20 @@ when it comes on screen, every 10 seconds, and again after **Check now**.
 - A running review says *"Reviewing"*. After 5 quiet minutes it says *"Reviewing · no update 6 min"* in amber. After 10 it says
   *"Lock stuck: no update for 12 min"* in red. A paused one says *"Paused · goes on next"* in amber.
 - When PR Watch cannot reach GitHub, a red cover with **Retry** sits over the list, as on My PRs. The last rows stay underneath.
-- Not here yet: a click on a row to open its card, **Approve**, **Review now**, **Go first**, the ⋯ menu, **Stages**, the repo
-  filter and the Merged list.
+- A click on a row opens its card under it, and a second click folds it. A caret before the mark shows that a row opens. Your
+  turn and Ready for your approval show their cards always. A Quiet row has no card.
+- The card lists what the background does next, the pills, the facts of its review session, how the last review ended and
+  **Approve**. A note reads, for example, *"waits: 2 of your 3 comments unanswered · starts by 10:52 at the latest"*.
+- The pills are **Stale main**, **Changes requested**, **Conflicts**, each failing check, **Checks running**, the base branch
+  and the level. A failing check is red where GitHub requires it and amber where it does not. Past the third, **+2 more** shows
+  them all and **Show less** folds them back. A pill with a page opens it on GitHub.
+- The review line reads *"Approved · eae8a23 · yesterday 11:17 · 3 min, 4 steps, 26 actions"*. These are the result, the head
+  the review read, when it ended and its numbers. *"comments only"* shows its why on hover. A pass with no step says
+  *"Stopped early"* in red.
+- **Approve** stands on a card that is ready for your approval. **Approve again** stands on one whose approval a review's lock
+  dropped, with a line in amber that says so. Both post your approval at the head the review read.
+- A running review shows its actions and the nine steps with a bar over them. It has **Pause** (**Resume** once paused),
+  **Stop**, which asks first, and **Open terminal**, as a My PRs card does. Pause and Stop work with no network.
+  A lock that only GitHub shows has its actions and who claimed it, and no steps.
+- Not here yet: **Review now**, **Go first**, the ⋯ menu, **What it did**, the *"Reviewed in 6 min"* line of Your turn and
+  Ready for your approval, **Stages**, the repo filter and the Merged list.

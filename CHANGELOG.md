@@ -11,6 +11,18 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR reviews open a card in the new window
+
+- **Added** In the new window (`prw window`), a click on a row of **PR reviews** opens its card under it. A second click folds it.
+  **Your turn** and **Ready for your approval** show their cards always.
+- **Added** The card lists the pills, such as **Stale main**, **Changes requested**, **Conflicts**, each failing check and **Checks running**.
+  It also says what the background does next, the facts of its review session and how the last review ended.
+  A failing check is red where GitHub requires it. **+2 more** shows every check past the third.
+- **Added** **Approve** stands on a card that is ready, and **Approve again** where a review dropped your approval.
+  It posts the approval at the head `prw` names. A running review shows its nine steps with **Pause**, **Stop** and **Open terminal**.
+  A lock that only GitHub shows has its actions and who claimed it, and no steps.
+- **Changed** `GET /api/reviews` gives each row a `card` and each band `closed`. `GET /api/status` gives others' PRs `base` and `defaultBranch`.
+
 ### PR reviews move to the new window
 
 - **Added** The new window (`prw window`) has a **PR reviews** tab. Open it with **View › Show PR reviews**.

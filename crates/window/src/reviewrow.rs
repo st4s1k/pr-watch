@@ -1,7 +1,7 @@
 // One PR of someone else in the PR reviews pane, painted by hand as a My PRs row is: a first line with the mark of whose
 // move it is, the title and the checks mark; under it, muted, the repo, the PR's number as a link, who wrote it, how long
 // it has waited and the state's words in the colour of its tone. The words are cut with "…" at the row's right edge and
-// show whole on hover.
+// show whole on hover. A row whose card can open has a caret before its mark, and a click on the row opens the card under it.
 use crate::reviews::{Checks, ReviewRow};
 use eframe::egui::{
     self, Color32, FontId, Pos2, Rect, Response, Role, Sense, Stroke, TextWrapMode, Ui, UiBuilder,
@@ -18,33 +18,55 @@ const LINES: usize = 2;
 pub struct ReviewRowView<'a> {
     pub row: &'a ReviewRow,
     pub now: i64,
+    /// The caret before the mark while the card can open: `Some(open)`. None for a row with no card to open, or whose card
+    /// always shows.
+    pub caret: Option<bool>,
+    /// A card stands under the row, so the row draws no line at its foot: the card does.
+    pub joined: bool,
 }
 
 impl ReviewRowView<'_> {
-    /// Paints the row across the free width and gives its response.
+    /// How far the row's words start from its left edge: after the mark, and after the caret when it has one. A card under
+    /// the row starts its words there too.
+    pub fn text_left(caret: bool) -> f32 {
+        let lead = if caret { theme::CARET } else { theme::NO_GAP };
+        theme::PAD + lead + theme::CARET + theme::SMALL_GAP
+    }
+
+    /// Paints the row across the free width and gives its response: a click on a row that has a caret opens its card.
     pub fn show(&self, ui: &mut Ui) -> Response {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let high = theme::ROW * LINES as f32;
+        let sense = match self.caret {
+            Some(_) => Sense::click(),
+            None => Sense::hover(),
+        };
         let (rect, response) =
-            ui.allocate_exact_size(egui::vec2(ui.available_width(), high), Sense::hover());
-        response.widget_info(|| WidgetInfo::labeled(Role::Label, true, row.label()));
+            ui.allocate_exact_size(egui::vec2(ui.available_width(), high), sense);
+        response.widget_info(|| match self.caret {
+            Some(open) => WidgetInfo::selected(Role::Button, true, open, row.label()),
+            None => WidgetInfo::labeled(Role::Label, true, row.label()),
+        });
         if response.hovered() {
             ui.painter().rect_filled(rect, 0.0, t.hover);
         }
-        ui.painter().hline(
-            rect.x_range(),
-            rect.bottom(),
-            Stroke::new(theme::KIT_STROKE, t.hair),
-        );
+        if !self.joined {
+            ui.painter().hline(
+                rect.x_range(),
+                rect.bottom(),
+                Stroke::new(theme::KIT_STROKE, t.hair),
+            );
+        }
         let first = rect.top() + theme::ROW / 2.0;
         let second = first + theme::ROW;
-        widgets::mark(
-            ui,
-            Pos2::new(rect.left() + theme::PAD + theme::CARET / 2.0, first),
-            row.mark.mark(),
-        );
-        let left = rect.left() + theme::PAD + theme::CARET + theme::SMALL_GAP;
+        let mut mark_at = rect.left() + theme::PAD + theme::CARET / 2.0;
+        if let Some(open) = self.caret {
+            widgets::caret(ui, Pos2::new(mark_at, first), open);
+            mark_at += theme::CARET;
+        }
+        widgets::mark(ui, Pos2::new(mark_at, first), row.mark.mark());
+        let left = rect.left() + Self::text_left(self.caret.is_some());
         let right = rect.right() - theme::PAD;
         self.title(ui, left, right, first);
         let cut = self.details(ui, left, right, second);

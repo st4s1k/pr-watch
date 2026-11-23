@@ -95,7 +95,12 @@ impl FakePrw {
         } else {
             (RunState::Held, RunState::Now)
         };
-        for step in review.steps.iter_mut().filter(|step| step.state == from) {
+        for step in review
+            .run
+            .steps
+            .iter_mut()
+            .filter(|step| step.state == from)
+        {
             step.state = to;
         }
         let (word, words) = if pause {
@@ -103,7 +108,7 @@ impl FakePrw {
         } else {
             ("review-pause", "Pause")
         };
-        review.presses[0] = FoldPress {
+        review.run.presses[0] = FoldPress {
             word: word.into(),
             words: words.into(),
             ..Default::default()
@@ -237,6 +242,7 @@ impl Prw for FakePrw {
                     }
                 }
                 CardAction::Start { .. }
+                | CardAction::Approve { .. }
                 | CardAction::Session { .. }
                 | CardAction::Band { .. }
                 | CardAction::Ticket { .. } => {}
@@ -2418,7 +2424,7 @@ fn a_running_review_opens_its_session() {
 #[test]
 fn a_running_review_with_no_session_yet_has_no_open_terminal() {
     let mut world = running_world();
-    world.band.cards[0].review.as_mut().unwrap().session = None;
+    world.band.cards[0].review.as_mut().unwrap().run.session = None;
     let (prw, _, _, _) = FakePrw::recording(vec![], Ok(world));
     let mut harness = harness("running-no-terminal.json", prw);
     harness.get_by_label("Cache the ledger totals").click();

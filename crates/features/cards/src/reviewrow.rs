@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 
 use crate::mineentry::{text, truthy};
 use crate::minestate::MineState;
+use crate::reviewcard::{ReviewCard, Runs};
 
 /// The words of a review that runs, how quiet its lock is and since when.
 struct Running {
@@ -25,12 +26,12 @@ impl<'a> ReviewRow<'a> {
     /// The row of `pr` in `band` (its turn), as the window draws it: `key`, `repo`, `number`, `title`, `url`, `author`,
     /// `authorName`, `lines`, the `mark` (`you`, `run`, `fix` or `idle`), the state's `words` and their `tone` (`slow`,
     /// `stuck`, `paused` or empty), `at` (when it last moved, null when unknown and on a Quiet row), `old` and the
-    /// `checks` mark (`green`, `red` or empty).
-    pub(crate) fn of(pr: &'a Value, band: &'a str, now: i64) -> Value {
-        ReviewRow { pr, band, now }.json()
+    /// `checks` mark (`green`, `red` or empty) and its `card` (`ReviewCard`, null on a Quiet row).
+    pub(crate) fn of(pr: &'a Value, band: &'a str, answer: &'a Value, now: i64) -> Value {
+        ReviewRow { pr, band, now }.json(answer)
     }
 
-    fn json(&self) -> Value {
+    fn json(&self, answer: &Value) -> Value {
         let pr = self.pr;
         let (words, tone, at, old) = if self.running() {
             let run = self.lock();
@@ -47,13 +48,27 @@ impl<'a> ReviewRow<'a> {
             "author": pr["author"], "authorName": pr["authorName"], "lines": pr["lines"],
             "mark": self.mark(), "words": words, "tone": tone, "at": at, "old": old,
             "checks": self.checks(),
+            "card": ReviewCard::of(pr, answer, self.band, self.runs(), self.now),
         })
     }
 
-    /// A review runs on it, whatever band it is in: its band is Reviewing now, or Not reviewed while a pass reads it.
+    /// A lock or a pass of this Mac is reviewing it, whatever band it is in: the one owner of that rule, as `runs` hands it
+    /// to the card.
+    fn runs_now(&self) -> bool {
+        truthy(&self.pr["liveLock"]) || self.pr["background"]["phase"] == "reviewing"
+    }
+
+    /// The row shows a review that runs: its band is Reviewing now, or Not reviewed while a pass reads it.
     fn running(&self) -> bool {
-        let runs = truthy(&self.pr["liveLock"]) || self.pr["background"]["phase"] == "reviewing";
-        self.band == "reviewing" || self.band == "skipped" && runs
+        self.band == "reviewing" || self.band == "skipped" && self.runs_now()
+    }
+
+    /// What the card is told of the review that runs.
+    fn runs(&self) -> Runs {
+        Runs {
+            live: self.runs_now(),
+            shown: self.running(),
+        }
     }
 
     /// Whose move it is, as a mark: you, a review that runs, the author with something to fix, or nobody's now.

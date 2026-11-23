@@ -1,0 +1,284 @@
+{
+  "band": {
+    "bands": [
+      {
+        "name": "me",
+        "title": "Your turn",
+        "count": 1,
+        "said": "",
+        "empty": "Nothing needs you right now",
+        "folded": false,
+        "closed": false,
+        "rows": [
+          {
+            "key": "api#212",
+            "repo": "api",
+            "number": 212,
+            "title": "Void a market once its bets settle",
+            "url": "https://github.com/acme/api/pull/212",
+            "author": "lena",
+            "authorName": "Lena Kim",
+            "lines": 142,
+            "mark": "you",
+            "words": "Lena asked you for a review",
+            "tone": "",
+            "at": "2026-11-23T14:20:00Z",
+            "old": false,
+            "checks": "green",
+            "card": {
+              "pills": [],
+              "more": null,
+              "notes": "",
+              "line": [],
+              "session": [
+                {"words": "review done · open for questions until 15:40", "tone": "", "tip": "tmux attach -t prw-review-212 in a terminal opens it"},
+                {"words": "Opus", "tone": "", "tip": "The model it runs with: Settings → Reviews, Model per review"}
+              ],
+              "gone": "",
+              "approve": null,
+              "run": null
+            }
+          }
+        ]
+      },
+      {
+        "name": "ready",
+        "title": "Ready for your approval",
+        "count": 1,
+        "said": "",
+        "empty": "",
+        "folded": false,
+        "closed": false,
+        "rows": [
+          {
+            "key": "api#220",
+            "repo": "api",
+            "number": 220,
+            "title": "Round the payouts to cents",
+            "url": "https://github.com/acme/api/pull/220",
+            "author": "ines",
+            "authorName": "Inês Duarte",
+            "lines": 12,
+            "mark": "you",
+            "words": "Nothing outstanding · yours to approve",
+            "tone": "",
+            "at": "2026-11-23T14:30:00Z",
+            "old": false,
+            "checks": "green",
+            "card": {
+              "pills": [],
+              "more": null,
+              "notes": "",
+              "line": [],
+              "session": [],
+              "gone": "",
+              "approve": {
+                "words": "Approve",
+                "tip": "Post your approval of 5baf4e2c0a1b, the head its review found nothing outstanding in. A new push takes this away.",
+                "head": "5baf4e2c0a1b2c3d4e5f60718293a4b5c6d7e8f9"
+              },
+              "run": null
+            }
+          }
+        ]
+      },
+      {
+        "name": "reviewing",
+        "title": "Reviewing now",
+        "count": 1,
+        "said": "",
+        "empty": "",
+        "folded": false,
+        "closed": true,
+        "rows": [
+          {
+            "key": "web#81",
+            "repo": "web",
+            "number": 81,
+            "title": "Rework the lock around the review",
+            "url": "https://github.com/acme/web/pull/81",
+            "author": "omar",
+            "authorName": "Omar Haddad",
+            "lines": 210,
+            "mark": "run",
+            "words": "Reviewing",
+            "tone": "",
+            "at": "2026-11-23T14:44:00Z",
+            "old": false,
+            "checks": "",
+            "card": {
+              "pills": [
+                {"words": "Checks running", "tone": "plain", "url": "https://github.com/acme/web/pull/81/checks", "tip": "The PR's checks, on GitHub", "busy": true, "folded": false}
+              ],
+              "more": null,
+              "notes": "",
+              "line": [],
+              "session": [],
+              "gone": "",
+              "approve": null,
+              "run": {
+                "meta": [
+                  {"words": "12 actions", "tone": "", "tip": ""},
+                  {"words": "Opus", "tone": "", "tip": "The model it runs with: Settings → Reviews, Model per review"}
+                ],
+                "steps": [
+                  {"name": "Next check", "state": "done", "words": "seen 14:35"},
+                  {"name": "Queue", "state": "done", "words": "waited 20 s"},
+                  {"name": "Get code", "state": "done", "words": "9f8e7d6"},
+                  {"name": "Lock", "state": "done", "words": ""},
+                  {"name": "Ticket", "state": "done", "words": ""},
+                  {"name": "Code", "state": "now", "words": "reading 4 files"},
+                  {"name": "Find", "state": "wait", "words": ""},
+                  {"name": "Comments", "state": "wait", "words": ""},
+                  {"name": "Verdict", "state": "wait", "words": ""}
+                ],
+                "presses": [
+                  {"do": "review-pause", "words": "Pause", "tip": "Pause it: Esc in its session, which keeps its work; its worker takes the next PR, and it goes on next. Its lock stays on GitHub"},
+                  {
+                    "do": "review-stop",
+                    "words": "Stop",
+                    "tip": "End this review now: its session closes, its claim and its lock come off",
+                    "ask": {
+                      "title": "Stop the review of web #81?",
+                      "sub": "Its session closes, its claim and its lock come off. It is not tried again by itself: its next event, or Review now on its card, starts a new pass."
+                    }
+                  }
+                ],
+                "session": {"id": "review-web-81", "name": "web #81: its review session"}
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "queued",
+        "title": "Queued",
+        "count": 1,
+        "said": "nothing needs you",
+        "empty": "",
+        "folded": false,
+        "closed": true,
+        "rows": [
+          {
+            "key": "api#216",
+            "repo": "api",
+            "number": 216,
+            "title": "Keep the player's limit across sessions",
+            "url": "https://github.com/acme/api/pull/216",
+            "author": "lena",
+            "authorName": "Lena Kim",
+            "lines": 88,
+            "mark": "idle",
+            "words": "Review queued · waits for its author",
+            "tone": "",
+            "at": "2026-11-23T14:10:00Z",
+            "old": false,
+            "checks": "green",
+            "card": {
+              "pills": [],
+              "more": null,
+              "notes": "waits: 2 of your 3 comments unanswered · starts by 15:10 at the latest",
+              "line": [],
+              "session": [],
+              "gone": "",
+              "approve": null,
+              "run": null
+            }
+          }
+        ]
+      },
+      {
+        "name": "author",
+        "title": "Author's turn",
+        "count": 1,
+        "said": "nothing needs you",
+        "empty": "",
+        "folded": false,
+        "closed": true,
+        "rows": [
+          {
+            "key": "api#209",
+            "repo": "api",
+            "number": 209,
+            "title": "Cap the daily limit per player",
+            "url": "https://github.com/acme/api/pull/209",
+            "author": "ines",
+            "authorName": "Inês Duarte",
+            "lines": 64,
+            "mark": "fix",
+            "words": "Checks failed · Inês fixes them",
+            "tone": "",
+            "at": "2026-11-23T09:50:00Z",
+            "old": true,
+            "checks": "red",
+            "card": {
+              "pills": [
+                {"words": "Changes requested", "tone": "plain", "url": "https://github.com/acme/api/pull/209#pullrequestreview-9", "tip": "The change request, on GitHub", "busy": false, "folded": false},
+                {"words": "Conflicts", "tone": "red", "url": null, "tip": "", "busy": false, "folded": false},
+                {"words": "test", "tone": "red", "url": "https://github.com/acme/api/runs/test", "tip": "test failed. GitHub requires it: it blocks the merge", "busy": false, "folded": false},
+                {"words": "lint", "tone": "amber", "url": "https://github.com/acme/api/runs/lint", "tip": "lint failed. Not required: it does not block the merge", "busy": false, "folded": false},
+                {"words": "build", "tone": "red", "url": "https://github.com/acme/api/runs/build", "tip": "build failed. GitHub requires it: it blocks the merge", "busy": false, "folded": false},
+                {"words": "PR Size Labeler", "tone": "amber", "url": "https://github.com/acme/api/runs/size", "tip": "PR Size Labeler failed. Not required: it does not block the merge", "busy": false, "folded": true},
+                {"words": "e2e", "tone": "red", "url": "https://github.com/acme/api/runs/e2e", "tip": "e2e failed. GitHub requires it: it blocks the merge", "busy": false, "folded": true}
+              ],
+              "more": {
+                "words": "+2 more",
+                "less": "Show less",
+                "tip": "PR Size Labeler (not required), e2e (required)",
+                "lessTip": "Show the first 3 only",
+                "tone": "red"
+              },
+              "notes": "",
+              "line": [
+                {"words": "2 findings", "tone": "amber", "tip": ""},
+                {"words": "comments only", "tone": "", "tip": "a draft → Comments only: the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request (Settings → Rules)"},
+                {"words": "9f8e7d6", "tone": "", "tip": ""},
+                {"words": "yesterday 11:17", "tone": "", "tip": ""},
+                {"words": "3 min, 4 steps, 26 actions", "tone": "", "tip": ""}
+              ],
+              "session": [],
+              "gone": "Your approval of 9f8e7d6 was dropped by this review: its findings stand",
+              "approve": {
+                "words": "Approve again",
+                "tip": "Post your approval of 9f8e7d6c5b4a again, over the findings that stand. A new push takes this away.",
+                "head": "9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1908"
+              },
+              "run": null
+            }
+          }
+        ]
+      },
+      {
+        "name": "done",
+        "title": "Quiet",
+        "count": 1,
+        "said": "nothing needs you",
+        "empty": "",
+        "folded": true,
+        "closed": true,
+        "rows": [
+          {
+            "key": "api#201",
+            "repo": "api",
+            "number": 201,
+            "title": "Settle bets in one pass",
+            "url": "https://github.com/acme/api/pull/201",
+            "author": "lena",
+            "authorName": "Lena Kim",
+            "lines": 31,
+            "mark": "idle",
+            "words": "Approved by you",
+            "tone": "",
+            "at": null,
+            "old": false,
+            "checks": "green",
+            "card": null
+          }
+        ]
+      }
+    ],
+    "loading": null,
+    "none": null
+  },
+  "cover": null
+}

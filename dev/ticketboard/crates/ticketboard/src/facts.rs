@@ -336,9 +336,26 @@ pub fn strings(v: &Value) -> Vec<String> {
         .collect()
 }
 
+/// A process as `ps` writes it: when it started ("Fri Oct 9 02:17:24 2026") and its state ("S+", "?Es", "Z"). Both are ""
+/// when only `kill -0` could say it is there.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Proc {
+    pub start: String,
+    pub stat: String,
+}
+
 pub trait Facts: Sync {
     /// The git repo's top folder that holds `cwd`; none outside git.
     fn root(&self, cwd: &Path) -> Option<PathBuf>;
+    /// The repo's name and the checked-out branch of a folder; both "" outside git or when it is no folder.
+    fn git_info(&self, cwd: &Path) -> (String, String);
+    /// Claude Code's folder of session files.
+    fn sessions_dir(&self) -> PathBuf;
+    /// The pid of the Claude Code session that started this program, -1 when none is known. A hook starts the program
+    /// itself, so its parent is that session.
+    fn own_pid(&self) -> i64;
+    /// The processes among `pids` that are there, by pid.
+    fn processes(&self, pids: &[i64]) -> BTreeMap<i64, Proc>;
     /// The checked-out branch of the repo, "" when it cannot say.
     fn head(&self, repo: &Path) -> String;
     /// The local branches, newest commit first.

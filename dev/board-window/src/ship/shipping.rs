@@ -1,5 +1,5 @@
 // A built item shipped (it was runner/ts/ship.ts; `prw-dev run ship <sha> [answer file] [title]`): the parse check
-// (checked.rs), the cargo check of a commit under crates/ (cargo.rs: this Mac's; the three systems run once a day on main's
+// (checked.rs), the cargo check of a commit under crates/ (cargo.rs: this Mac's; the three systems run after each release on main's
 // head) and, for a feature or a bug, the coverage check (covered.rs), one fix session for each check that fails, then the push
 // (none when its item was parked, dropped or edited meanwhile: held) under the ship lock (push.rs); the push keeps its bump for the
 // next cut, which runs the full suite (release.rs). Shipping never waits for the full suite. A check that timed

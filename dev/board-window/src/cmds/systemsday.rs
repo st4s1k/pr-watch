@@ -1,12 +1,12 @@
-// The three systems' daily run, `prw-dev run systems-day` (the maintainer, 2026-10-29: "all your picks", then "yes to all five
+// The three systems' run, `prw-dev run systems-day` (the maintainer, 2026-10-29: "all your picks", then "yes to all five
 // and the split"; DECISIONS "PR Watch's backend is rebuilt in Rust beside the old app", (1)): a Refactor item ships when cargo
-// passes on this Mac, and Windows and Linux run once a day on main's head. When that head changed a Rust file since the last
-// daily run, it runs on the private github.com copy (systemsrun.rs) and is green only when windows, linux and macos all are.
+// passes on this Mac, and Windows and Linux run after each release on main's head. When that head changed a Rust file since the last
+// run, it runs on the private github.com copy (systemsrun.rs) and is green only when windows, linux and macos all are.
 // A system that fails is one queue.log line, which the devboard turns into a notification (src/reader/systems.rs reads "fails
 // on"), and with QUEUE_FIX_ITEMS on also one fix item in the Bugs lane, titled with the system and the sha. A system that does
 // not answer (a machine that is off, GitHub silent, a job cut off) is a line and nothing more: no code can mend that. Its lines
 // start with "systems <sha7>:", no ship's stage to the watchdog. The head is kept after the run, so a second run on the same sha
-// asks nothing and queues nothing, and a run that died is run again by the next day's. The watchdog starts it at its When time (18:40 till set) in a
+// asks nothing and queues nothing, and a run that died is run again by the next release's. The watchdog starts it after each new tag in a
 // session of its own: the copy's run takes up to an hour when a machine is off, and no runner waits for it. The twin of
 // runner/ts/systems.ts, systemsday.ts and systemsdayworld.mjs; tests/systemsday.rs.
 use super::{queueadd, systemsrun};
@@ -24,18 +24,18 @@ pub const SYSTEMS: [&str; 3] = ["windows", "linux", "macos"];
 pub const WAIT_MINUTES: u64 = 60; // how long a run may take before a system counts as silent
 const SILENT: [&str; 2] = ["cancelled", "timed_out"]; // a job cut off (the machine went away) says nothing about the code
 pub const QUEUE_FIX_ITEMS: bool = false; // the maintainer, 2026-10-29: "I wanna see as much progress as possible on mac first"
-const SEEN: &str = ".systems-day"; // in state/: the head the last daily run looked at, one line
+const SEEN: &str = ".systems-day"; // in state/: the head the last run looked at, one line
 
 static SHA: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[0-9a-f]{7,64}$").expect("a fixed pattern"));
 
-/// What the daily run needs of the world: main's head, the head it kept, the run on the copy, queue-add and queue.log
+/// What the run needs of the world: main's head, the head it kept, the run on the copy, queue-add and queue.log
 pub trait DayWorld {
     /// origin/main, fetched first; "" when it could not be read
     fn head(&mut self) -> String;
-    /// The head the last daily run looked at; "" when none
+    /// The head the last run looked at; "" when none
     fn seen(&mut self) -> String;
     fn see(&mut self, sha: &str);
-    /// The files `sha` changed since the last daily run (all of the Rust files when none)
+    /// The files `sha` changed since the last run (all of the Rust files when none)
     fn changed(&mut self, sha: &str) -> Vec<String>;
     /// Push the branch, watch the run: each system's conclusion ("success", "failure", "cancelled"; "" when it did not answer in time)
     fn systems(&mut self, sha: &str, log: &str) -> BTreeMap<String, String>;
@@ -91,19 +91,19 @@ pub fn fix_item(system: &str, sha: &str, log: &str, at: &str) -> (String, String
     let title = format!("{system} fails on {sha7}.");
     let file = log.rsplit('/').next().unwrap_or(log); // in the clone's dev/sessions/, where a session in the clone finds it
     let text = format!(
-        "**{title}** *(S · bug)* Found by the daily run of the three systems on main's head {sha7} ({at}): \
+        "**{title}** *(S · bug)* Found by the check of the three systems on main's head {sha7} ({at}): \
          cargo fmt, clippy or test fails on {system}. The failed job's log is dev/sessions/{file}: read it and find the cause. \
          Fix the code for that system, and keep what differs per system behind the core adapter (dev/specs/rust-migration.md, \
-         rule 4). Add a test that fails without the fix, where this Mac can run it. The next daily run checks {system} again.\n"
+         rule 4). Add a test that fails without the fix, where this Mac can run it. The next check runs after the next release and checks {system} again.\n"
     );
     (format!("systems-{system}-{sha7}"), title, text)
 }
 
-/// One daily run: nothing when main did not move since the last one, or changed no Rust file
+/// One run: nothing when main did not move since the last one, or changed no Rust file
 pub fn systems_day(w: &mut dyn DayWorld, fix_items: bool) {
     let head = w.head();
     if head.is_empty() || head == w.seen() {
-        return; // main did not move since the last daily run: nothing to ask
+        return; // main did not move since the last run: nothing to ask
     }
     let found = systems_check(w, &head); // says each system in queue.log; no Rust file changed: no run, no word
     if fix_items {
@@ -113,10 +113,10 @@ pub fn systems_day(w: &mut dyn DayWorld, fix_items: bool) {
             w.say(&format!("  {system}: {said}"));
         }
     }
-    w.see(&head); // after the run: one that died is run again by the next day's
+    w.see(&head); // after the run: one that died is run again by the next release's
 }
 
-/// The daily run's world for real: the clone's git, state/.systems-day, the run on the copy, queue-add and queue.log with
+/// The run's world for real: the clone's git, state/.systems-day, the run on the copy, queue-add and queue.log with
 /// LANE's tag (the watchdog starts it with LANE=refactor)
 pub struct Real {
     pub w: Ship,
@@ -142,7 +142,7 @@ impl DayWorld for Real {
         let _ = fs::write(self.w.state(SEEN), format!("{sha}\n"));
     }
 
-    /// The files changed since the last daily run; none kept, or the kept one gone from git: every Rust file at `sha`
+    /// The files changed since the last run; none kept, or the kept one gone from git: every Rust file at `sha`
     fn changed(&mut self, sha: &str) -> Vec<String> {
         let since = self.seen();
         let diff = Some(&since).filter(|s| SHA.is_match(s)).map(|s| self.w.git(&["diff", "--name-only", s, sha])).filter(Ran::ok);
@@ -174,7 +174,7 @@ impl DayWorld for Real {
     }
 }
 
-/// `prw-dev run systems-day`: one daily run. Always 0: what it found is in queue.log
+/// `prw-dev run systems-day`: one run. Always 0: what it found is in queue.log
 pub fn main(tools: &Path) -> i32 {
     systems_day(&mut Real::at(tools), QUEUE_FIX_ITEMS);
     0

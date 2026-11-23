@@ -10,6 +10,7 @@ use egui_kittest::kittest::{By, NodeT, Queryable};
 use prw_dev::reader::jobrows::Job;
 use prw_dev::reader::moment::local;
 use prw_dev::reader::{Kept, Moment};
+use prw_dev::theme::{regular, BODY};
 use prw_dev::{Board, Recorder};
 use serde_json::{json, Value};
 
@@ -230,21 +231,7 @@ fn eight_rows_with_their_words() {
     assert_eq!((suite.last.as_str(), suite.next.as_str()), ("02:10", "in each release cut, before the tag"));
     let systems = row(&rows, "systems");
     assert_eq!((systems.last.as_str(), systems.state.as_str()), ("13:00", "Idle"));
-    assert!(systems.next.starts_with("18:40 · ") && systems.next.ends_with(" · when crates/ changed"), "{}", systems.next);
-}
-
-#[test]
-fn a_changed_line_shows_at_once() {
-    let t = Tools::new("jobs-line-changed");
-    let now = local("2026-11-06T14:00:00").unwrap().timestamp().as_second();
-    t.file("state/.watchdog-systems", &format!("{}\n", now - 3600));
-    let before = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
-    assert!(row(&before, "systems").next.starts_with("18:40 · "), "{}", row(&before, "systems").next);
-    t.file("state/sessions.json", &json!({"systems": {"when": "50 19 * * *"}}).to_string());
-    let after = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
-    assert!(row(&after, "systems").next.starts_with("19:50 · "), "{}", row(&after, "systems").next);
-    t.file("state/sessions.json", &json!({"systems": {"when": ""}}).to_string());
-    assert_eq!(row(&jobs_of(&t, "2026-11-06T14:00:00", vec![]), "systems").next, "Off");
+    assert_eq!(systems.next, "after each release that changed crates/ · blocks nothing");
 }
 
 #[test]
@@ -255,4 +242,33 @@ fn a_paused_timer_and_the_tests_job_show_paused() {
     assert_eq!((row(&rows, "release").state.as_str(), row(&rows, "release").next.as_str()), ("Paused by you · 13:20", "on Resume"));
     assert_eq!(row(&rows, "tests").state, "Paused by you · 13:25", "the tests job's own Pause, not a hold of a job key");
     assert!(!row(&rows, "systems").paused);
+}
+
+#[test]
+fn no_next_run_has_a_clock_time() {
+    let t = Tools::new("jobs-no-clock");
+    let now = local("2026-11-06T14:00:00").unwrap().timestamp().as_second();
+    t.file("state/.watchdog-systems", &format!("{}\n", now - 3600));
+    t.file("state/.watchdog-cut", &format!("{}\n", now - 7200));
+    t.file("state/groom-check.json", &json!({"daily": now - 3600, "full": now - 86400}).to_string());
+    let clock = regex::Regex::new(r"\b\d\d:\d\d\b").unwrap();
+    for job in jobs_of(&t, "2026-11-06T14:00:00", vec![]) {
+        if job.key == "finder" {
+            continue; // the one row that shows a time: a day after its last start
+        }
+        assert!(!clock.is_match(&job.next), "{}: {}", job.key, job.next);
+    }
+}
+
+#[test]
+fn groom_next_run_fits_its_column_at_960_points() {
+    let t = Tools::new("jobs-groom-fits");
+    let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
+    let words = row(&rows, "groom").next.clone();
+    let rec = Recorder::new();
+    let h = running(board_with_jobs(rows), &rec, 960.0);
+    let shown = h.query_all_by_label(&words).last().unwrap_or_else(|| panic!("no Groom Next run text: {words}")).rect();
+    let letters = h.ctx.fonts_mut(|f| f.layout_no_wrap(words.clone(), regular(BODY), eframe::egui::Color32::WHITE).size().x);
+    assert!(shown.width() >= letters - 1.0, "Groom's Next run is cut: {} wide, its letters {letters}", shown.width());
+    assert!(card(&h, "JOBS").frame.contains(shown.max), "Groom's Next run runs past the card: {shown:?}");
 }

@@ -128,13 +128,13 @@ A problem's key holds no time (`dev: <rule>: <what>`, `app: <id>: <level>`). `st
 Each new key is told once, one line, in one message to `pr-watch-dev`; one that clears leaves `told` and is told again when it
 comes back. A read that fails is one queue.log line, "watchdog: health: <why>", said again only when it changes. A chat not reached is one line on each look that has something to tell.
 
-## The three systems' daily run
+## The three systems' run
 
-The watchdog starts `prw-dev run systems-day` at its cron line (`daily.rs`; 18:40 till set in Settings; `state/.watchdog-systems` keeps when it last started; its own Pause `systems` holds it)
+The watchdog starts `prw-dev run systems-day` after each release, at the first look after a new tag (`daily.rs`; `state/.watchdog-systems` keeps when it last started; its own Pause `systems` holds it)
 in tmux `pr-watch-systems`, with the Refactor lane's tag in queue.log, and never waits for it: the run on the github.com copy
 takes up to an hour when a machine is off (the maintainer, 2026-10-29: "yes to all five and the split": a Refactor item ships
-on this Mac's cargo, the other systems run once a day on main's head). `board-window/src/cmds/systemsday.rs` fetches origin/main and
-runs `systems_check` on its head when it changed a file under `crates/` since the last daily run (`state/.systems-day` keeps
+on this Mac's cargo, the other systems run after each release, on main's head). `board-window/src/cmds/systemsday.rs` fetches origin/main and
+runs `systems_check` on its head when it changed a file under `crates/` since the last run (`state/.systems-day` keeps
 that head; none yet: every file of `crates/`). A system that fails is one line, "systems <sha7>: fails on windows", which the
 dev board turns into one amber notification for each system and sha; one that does not answer is "systems <sha7>: no answer
 from linux (log …)" and nothing more. A fix item in the Bugs lane (S · bug, titled "windows fails on <sha7>.", queue-add

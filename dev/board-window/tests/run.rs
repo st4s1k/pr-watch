@@ -471,7 +471,7 @@ fn a_red_system_is_one_amber_notification_per_system_and_sha() {
     fold(&mut h, "Notifications"); // starts folded
     tall(&mut h);
     for system in ["windows", "linux"] {
-        let said = format!("{system} fails on a1b2c3d in the daily run of the three systems");
+        let said = format!("{system} fails on a1b2c3d in the check of the three systems");
         assert_eq!(h.query_all_by_label_contains(&said).count(), 1, "{said}");
     }
 }

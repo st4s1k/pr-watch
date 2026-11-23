@@ -188,7 +188,7 @@ fn two_systems_in_one_line_are_two_notes_the_same_twice_one() {
     let mut h = drawn_from(Board::new(r), WIDE);
     common::fold(&mut h, "Notifications");
     let (texts, _) = texts_and_dots(&h);
-    let said = |system: &str, sha: &str| format!("{system} fails on {sha} in the daily run of the three systems");
+    let said = |system: &str, sha: &str| format!("{system} fails on {sha} in the check of the three systems");
     for (system, sha) in [("windows", "abc1234"), ("linux", "abc1234"), ("linux", "def5678")] {
         assert_eq!(texts.iter().filter(|x| x.words == said(system, sha)).count(), 1, "{system} {sha}");
     }

@@ -82,16 +82,6 @@ impl Served {
                 "/api/action",
                 json!({"action": "thread-tell", "repo": repo, "pr": number, "do": "start"}),
             ),
-            CardAction::Fold { key, part, open } => (
-                "/api/my-prs/fold",
-                json!({"key": key, "part": part, "open": open}),
-            ),
-            CardAction::Group { group, open } => {
-                ("/api/my-prs/group", json!({"group": group, "open": open}))
-            }
-            CardAction::Band { band, open } => {
-                ("/api/reviews/band", json!({"band": band, "open": open}))
-            }
             CardAction::Approve {
                 repo, number, head, ..
             } => (
@@ -287,8 +277,7 @@ impl Prw for Served {
         self.read("/api/queue".into(), "Review queue", QueueAnswer::parse)
     }
 
-    /// Posts a card action to the running `prw serve`: a switch or a press to `POST /api/action`, a fold to
-    /// `POST /api/my-prs/fold`, a group's fold to `POST /api/my-prs/group`, a band's fold to `POST /api/reviews/band`, a
+    /// Posts a card action to the running `prw serve`: a switch or a press to `POST /api/action`, a
     /// ticket's press (Stop, Start, Resume, ...) to `POST /api/tickets/<act>`.
     fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>> {
         let (path, body) = Self::request(action);

@@ -318,12 +318,9 @@ fn a_press_on_the_heading_of_a_band_a_click_opened_folds_it_again() {
             .is_none(),
         "the band is closed again"
     );
-    assert_eq!(
-        pressed(&seen),
-        [CardAction::Band {
-            band: "queued".into(),
-            open: false
-        }]
+    assert!(
+        pressed(&seen).is_empty(),
+        "the window keeps the fold, `prw` is told nothing"
     );
 }
 

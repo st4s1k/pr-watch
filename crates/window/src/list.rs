@@ -1,8 +1,8 @@
 // The My PRs pane: one header line ("My PRs N", the state counts, "private reviews", and the Refresh button), an
 // optional offline or failed-read cover over the list only, and one dense row per card from `/api/my-prs`.
+use crate::folds::Folds;
 use crate::myprs::{Band, Card, Group, MyPrs, Sub};
 use crate::panehead::PaneHead;
-use crate::prw::CardAction;
 use crate::state::State;
 use eframe::egui::{
     self, containers::Sides, text::LayoutJob, Frame, Margin, Pos2, Rect, RichText, ScrollArea,
@@ -21,8 +21,6 @@ use std::collections::HashSet;
 pub enum ListAction {
     Refresh,
     CheckNow,
-    /// A press `prw` keeps (a group's fold), sent as it is.
-    Press(CardAction),
 }
 
 /// The My PRs list pane, over the window's state.
@@ -59,6 +57,7 @@ impl List<'_> {
             read_failed,
             opened,
             selected,
+            folds,
             ..
         } = &mut *self.state;
 
@@ -73,9 +72,7 @@ impl List<'_> {
                         }
                     }
                     Some(data) => {
-                        if let Some(press) = Self::band(ui, &data.band, opened, selected) {
-                            action = Some(ListAction::Press(press));
-                        }
+                        Self::band(ui, &data.band, opened, selected, folds);
                     }
                     None if read_failed.is_none() => {
                         Self::empty(ui, "Reading My PRs…");
@@ -191,26 +188,23 @@ impl List<'_> {
     }
 
     /// The band's cards: under the title lines `prw` groups them by, or one plain list when it names no group (Jira
-    /// signed out, or an older `prw serve`). A press on a title line is returned.
+    /// signed out, or an older `prw serve`). A press on a title line is kept in `folds`.
     fn band(
         ui: &mut Ui,
         band: &Band,
         opened: &mut HashSet<String>,
         selected: &mut Option<String>,
-    ) -> Option<CardAction> {
+        folds: &mut Folds,
+    ) {
         if band.groups.is_empty() {
             for card in &band.cards {
                 Self::row(ui, card, opened, selected);
             }
-            return None;
+            return;
         }
-        let mut pressed = None;
         for group in &band.groups {
-            if let Some(press) = Self::group(ui, band, group, opened, selected) {
-                pressed = Some(press);
-            }
+            Self::group(ui, band, group, opened, selected, folds);
         }
-        pressed
     }
 
     /// One group: a plain card, or a title line that folds its cards (a story's own, then each subtask's line and cards).
@@ -220,12 +214,15 @@ impl List<'_> {
         group: &Group,
         opened: &mut HashSet<String>,
         selected: &mut Option<String>,
-    ) -> Option<CardAction> {
+        folds: &mut Folds,
+    ) {
         if !group.fold {
             Self::rows(ui, band, &group.cards, opened, selected);
-            return None;
+            return;
         }
-        let mut open = group.open;
+        let key = Folds::group(&group.key);
+        let kept = folds.open(&key, true);
+        let mut open = kept;
         let note = FoldNote {
             lead: &group.owner,
             warm: group.needs,
@@ -241,10 +238,9 @@ impl List<'_> {
                 Self::rows(ui, band, &sub.cards, opened, selected);
             }
         }
-        (open != group.open).then(|| CardAction::Group {
-            group: group.key.clone(),
-            open,
-        })
+        if open != kept {
+            folds.keep(&key, open);
+        }
     }
 
     fn rows(

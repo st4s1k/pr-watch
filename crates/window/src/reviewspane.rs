@@ -4,6 +4,7 @@
 // card under it (Your turn and Ready show theirs always). It draws what `prw` gave and returns what was pressed; the window
 // does it. A Quiet row of a PR held by hand has Back to Your turn.
 use crate::ask::Ask;
+use crate::folds::Folds;
 use crate::list::List;
 use crate::panehead::PaneHead;
 use crate::prw::CardAction;
@@ -23,8 +24,6 @@ pub enum ReviewsGo {
     Refresh,
     /// Retry on the offline cover: a check of everything.
     CheckNow,
-    /// A press on a band's heading: `prw` keeps it open or closed. `open` is the state the press gives it.
-    Band { band: String, open: bool },
     /// A click on a row of a band whose cards stay closed: opens its card, or folds it again. The window keeps it.
     Open { key: String },
     /// "+2 more" or "Show less" on a card: shows every failing check, or the first three. The window keeps it.
@@ -49,6 +48,8 @@ pub enum ReviewsGo {
 /// The PR reviews pane over the window's state.
 pub struct ReviewsPane<'a> {
     pub state: &'a ReviewsState,
+    /// What is open: a band's heading press is kept here, over the start `prw` says
+    pub folds: &'a mut Folds,
 }
 
 impl ReviewsPane<'_> {
@@ -98,7 +99,7 @@ impl ReviewsPane<'_> {
     }
 
     /// The bands, or why there are none: nothing until the first answer, no repo watched, no card read yet.
-    fn body(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
+    fn body(&mut self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
         let t = theme::tokens(ui.ctx());
         let Some(answer) = &self.state.answer else {
             if self.state.failed.is_none() {
@@ -124,22 +125,29 @@ impl ReviewsPane<'_> {
 
     /// One band: its heading, and under it its rows (or its empty words) while it is open. A row of a band whose cards
     /// stay closed opens its card on a click; Your turn and Ready draw theirs under every row.
-    fn band(&self, ui: &mut Ui, band: &ReviewBand, now: i64) -> Option<ReviewsGo> {
+    fn band(&mut self, ui: &mut Ui, band: &ReviewBand, now: i64) -> Option<ReviewsGo> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
-        let before = self.state.band_is_open(band);
+        let key = Folds::band(&band.name);
+        if self.state.take_shown_band(&band.name) {
+            self.folds.keep(&key, true);
+        }
+        let before = self.folds.open(&key, !band.folded);
         let mut open = before;
         let said = format!("· {}", band.said);
         let note = FoldNote {
             lead: "",
             warm: false,
-            rest: if !open && !band.said.is_empty() {
+            rest: if !before && !band.said.is_empty() {
                 &said
             } else {
                 ""
             },
         };
         widgets::fold_header(ui, &band.title, &band.count_words(), note, None, &mut open);
+        if open != before {
+            self.folds.keep(&key, open);
+        }
         if open {
             if band.rows.is_empty() {
                 PaneHead::line(ui, &band.empty, t.muted);
@@ -150,11 +158,7 @@ impl ReviewsPane<'_> {
                 }
             }
         }
-        let folded = (open != before).then(|| ReviewsGo::Band {
-            band: band.name.clone(),
-            open,
-        });
-        folded.or(go)
+        go
     }
 
     /// One row, and its card under it while it shows.

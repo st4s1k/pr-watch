@@ -871,7 +871,7 @@ The **My PRs** pane in `prw window` reads your open PRs from `prw serve` (`/api/
 - Each PR is one row with its mark, title, `#N ↗`, repo, line count, draft tag, age, state word, and *"needs your call"* badge. Point at a row to read its fact.
 - Click a row to open its card in the **Detail** pane.
 - A story, a ticket with two PRs or more and *"No ticket"* fold at a title line. It shows the PR count and who acts first, such as *"You: 2 findings"*, with *"You:"* in amber when a PR needs you. A long title is cut with "…" to keep these and the ticket link readable. A story lists its own PRs, then a line for each subtask, such as *"API-8 ↗ · Settle its bets"*, with its PRs under it.
-- `prw` keeps a closed fold, so it stays closed after a restart. A ticket with one PR is a plain card with no title line.
+- The window keeps what is open, so a fold stays as you left it, also after a restart. A ticket with one PR is a plain card with no title line.
 - A started ticket with no PR yet has no card here and shows on **My tickets**. While Jira is signed out, the PRs are one plain list.
 - The card bar shows the **Auto-fix** and **Auto-push** switches. **Auto-push** stays grey and disabled while **Auto-fix** is off.
 - **Push** and **Mark it ready on GitHub** are blue words in the owner cell of the **Not ready** row that asks for them, "Fixes not pushed" and "It is a draft". `prw` decides when a row has one, and the window sends the press back.

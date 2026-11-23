@@ -9,6 +9,7 @@ use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_ui::theme;
 use prw_window::app::App;
+use prw_window::folds::Folds;
 use prw_window::myprs::Piece;
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, TicketPress};
@@ -439,7 +440,11 @@ fn a_pick_the_answer_lacks_is_shown_when_a_later_answer_lists_it() {
 
     harness.get_by_label("Refresh My tickets").click();
     harness.run_steps(4);
-    assert!(harness.state().state.tickets.opened.contains("API-31"));
+    assert!(harness
+        .state()
+        .state
+        .folds
+        .open(&Folds::ticket("API-31"), false));
     harness.get_by_label("Drop the old keys");
 }
 
@@ -459,7 +464,11 @@ fn a_pick_the_answer_lacks_is_dropped_when_another_row_is_clicked() {
 
     harness.get_by_label("Refresh My tickets").click();
     harness.run_steps(4);
-    assert!(harness.state().state.tickets.opened.is_empty());
+    assert!(!harness
+        .state()
+        .state
+        .folds
+        .open(&Folds::ticket("API-31"), false));
     assert!(harness.query_by_label("Drop the old keys").is_none());
 }
 
@@ -644,8 +653,12 @@ fn a_stopped_ticket_keeps_no_card_open_and_nothing_to_close() {
     );
     assert!(harness.query_by_label("Plan").is_none());
     assert!(
-        !harness.state().state.tickets.opened.contains("API-191"),
-        "a row that no longer opens holds nothing open"
+        harness
+            .state()
+            .state
+            .folds
+            .open(&Folds::ticket("API-191"), false),
+        "an answer writes no fold: the press stays kept"
     );
 }
 
@@ -700,4 +713,54 @@ fn the_step_line_hides_while_the_row_is_open() {
         closed,
         "closed again, the step line is back"
     );
+}
+
+#[test]
+fn a_status_fold_starts_as_prw_says_and_a_press_wins() {
+    let (mut harness, _) = tickets_window("fold-start.json", vec![]);
+    assert!(
+        harness.query_by_label("Rename the cart events").is_none(),
+        "Backlog starts closed, as `prw` says"
+    );
+    harness.get_by_label("Backlog").click();
+    harness.run_steps(3);
+    harness.get_by_label("Rename the cart events");
+
+    // a newer answer says Backlog starts closed again: a start, and the press wins over it
+    harness.get_by_label("Refresh My tickets").click();
+    harness.run_steps(4);
+    harness.get_by_label("Rename the cart events");
+}
+
+#[test]
+fn a_status_fold_press_stays_when_a_new_answer_lands() {
+    let (mut harness, _) = tickets_window("fold-stays.json", vec![]);
+    harness.get_by_label("In Progress").click();
+    harness.run_steps(3);
+    assert!(harness
+        .query_by_label("Rotate the keys of the upload client")
+        .is_none());
+
+    harness.get_by_label("Refresh My tickets").click();
+    harness.run_steps(4);
+    assert!(
+        harness
+            .query_by_label("Rotate the keys of the upload client")
+            .is_none(),
+        "the fold pressed closed stays closed"
+    );
+}
+
+#[test]
+fn a_story_opened_stays_open_when_a_new_answer_lands() {
+    let (mut harness, _) = tickets_window("story-stays.json", vec![]);
+    harness
+        .get_by_label("Rotate the keys of the upload client")
+        .click();
+    harness.run_steps(3);
+    harness.get_by_label("Drop the old keys");
+
+    harness.get_by_label("Refresh My tickets").click();
+    harness.run_steps(4);
+    harness.get_by_label("Drop the old keys");
 }

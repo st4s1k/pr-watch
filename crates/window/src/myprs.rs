@@ -76,11 +76,6 @@ impl Band {
     pub fn card(&self, key: &str) -> Option<&Card> {
         self.cards.iter().find(|card| card.key == key)
     }
-
-    /// The group of this key (a ticket or story key, `none` for "No ticket"), to show a press at once.
-    pub fn group_mut(&mut self, key: &str) -> Option<&mut Group> {
-        self.groups.iter_mut().find(|group| group.key == key)
-    }
 }
 
 /// A group of the band: a story, a ticket with several PRs or "No ticket" fold at their title line (`fold`); a ticket
@@ -110,9 +105,6 @@ pub struct Group {
     pub needs: bool,
     #[serde(deserialize_with = "null_default")]
     pub fold: bool,
-    /// Whether the fold is open, as `prw` kept it; it starts open.
-    #[serde(default = "open_at_start")]
-    pub open: bool,
     /// The group's own cards (a story's, not its subtasks'), by key.
     #[serde(deserialize_with = "null_default")]
     pub cards: Vec<String>,
@@ -358,8 +350,6 @@ pub struct FoldRow {
     #[serde(deserialize_with = "null_default")]
     pub body: bool,
     #[serde(deserialize_with = "null_default")]
-    pub open: bool,
-    #[serde(deserialize_with = "null_default")]
     pub part: String,
     #[serde(deserialize_with = "null_default")]
     pub owner: FoldOwner,
@@ -385,8 +375,6 @@ pub struct SoftFold {
     #[serde(deserialize_with = "null_default")]
     pub summary: String,
     #[serde(deserialize_with = "null_default")]
-    pub open: bool,
-    #[serde(deserialize_with = "null_default")]
     pub rows: Vec<FoldRow>,
 }
 
@@ -396,8 +384,6 @@ pub struct SoftFold {
 pub struct CardFold {
     #[serde(deserialize_with = "null_default")]
     pub line: FoldLine,
-    #[serde(deserialize_with = "null_default")]
-    pub open: bool,
     #[serde(deserialize_with = "null_default")]
     pub rows: Vec<FoldRow>,
     #[serde(deserialize_with = "null_default")]
@@ -435,8 +421,6 @@ pub struct CardReview {
     pub running: bool,
     #[serde(deserialize_with = "null_default")]
     pub count: String,
-    #[serde(deserialize_with = "null_default")]
-    pub open: bool,
     #[serde(deserialize_with = "null_default")]
     pub summary: String,
     pub criteria: Option<ReviewCriteria>,
@@ -527,17 +511,9 @@ pub struct Card {
     pub ticket: Option<String>,
     #[serde(deserialize_with = "null_default")]
     pub plan: Vec<PlanCriterion>,
-    /// Whether the Plan row is open, as `prw` kept it; it starts open.
-    #[serde(default = "open_at_start")]
-    pub plan_open: bool,
 }
 
-/// What a fold part is before you press it, for one `prw` does not say.
-fn open_at_start() -> bool {
-    true
-}
-
-/// The names `prw` keeps a card's folds under, after the card's key.
+/// The names the window keeps a card's folds under, after the card's key (see `Folds::part`).
 pub mod parts {
     pub const READY: &str = "ready";
     pub const SOFT: &str = "soft";
@@ -546,25 +522,6 @@ pub mod parts {
 }
 
 impl Card {
-    /// The state of a part of this card's folds by the name `prw` keeps it under (`ready`, `soft`, `row f1`, `review`,
-    /// `plan`), none when the card has no such part. The window shows a press at once through it, until the next read
-    /// says what `prw` kept.
-    pub fn open_mut(&mut self, part: &str) -> Option<&mut bool> {
-        match part {
-            parts::READY => self.fold.as_mut().map(|fold| &mut fold.open),
-            parts::SOFT => self.fold.as_mut()?.soft.as_mut().map(|soft| &mut soft.open),
-            parts::REVIEW => self.review.as_mut().map(|review| &mut review.open),
-            parts::PLAN => Some(&mut self.plan_open),
-            row => {
-                let fold = self.fold.as_mut()?;
-                let soft = fold.soft.iter_mut().flat_map(|soft| soft.rows.iter_mut());
-                let mut rows = fold.rows.iter_mut().chain(soft);
-                rows.find(|found| found.part == row)
-                    .map(|found| &mut found.open)
-            }
-        }
-    }
-
     /// The state colour name as a toolkit `Tone`.
     pub fn tone(&self) -> Tone {
         match self.colour {

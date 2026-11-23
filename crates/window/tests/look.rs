@@ -37,6 +37,7 @@ use prw_window::app::App;
 use prw_window::busyask::{BusyAsk, BusyQuestion, BusyWay};
 use prw_window::draftbody::DraftBody;
 use prw_window::errors::ErrorsAnswer;
+use prw_window::folds::Folds;
 use prw_window::health::{Check, Health, Moved};
 use prw_window::icon::AppIcon;
 use prw_window::logs::{LogName, LogsAnswer, LogsAsk, Which};
@@ -491,10 +492,9 @@ fn settings_jira_signed_out_picture() {
 /// The My tickets pane drawn from `tickets` (a world file), with the rows of `opened` open, saved as `picture`.
 fn tickets_picture(tickets: &'static str, picture: &str, opened: &'static [&str]) {
     tickets_shot(tickets, picture, move |app| {
-        app.state
-            .tickets
-            .opened
-            .extend(opened.iter().map(|key| key.to_string()));
+        for key in opened {
+            app.state.folds.keep(&Folds::ticket(key), true);
+        }
     });
 }
 

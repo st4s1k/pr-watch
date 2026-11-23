@@ -191,16 +191,6 @@ fn queue_reads_api_queue() {
 }
 
 #[test]
-fn a_band_press_posts_its_band_and_open() {
-    let (path, body) = Served::request(CardAction::Band {
-        band: "done".into(),
-        open: true,
-    });
-    assert_eq!(path, "/api/reviews/band");
-    assert_eq!(body, json!({"band": "done", "open": true}));
-}
-
-#[test]
 fn stop_ticket_posts_key_and_version() {
     let serving = Answering::new(
         "stop-ticket",

@@ -1,6 +1,6 @@
 //! The menu-bar icon and its panel for the native window (`GET /api/panel`): the icon's count and look, the state in full,
 //! the four tiles with their first rows, the switches and the check interval's choices. The page works the same out in
-//! `panelLists` and `panelChip` of `dashboard/index.html` and `menuBarIcon` of `app/PRWatch.swift`; the window draws
+//! `panelLists` and `panelChip` of `dashboard/index.html` and `menuBarIcon` of the Swift app (gone with part 36a); the window draws
 //! what is here and works nothing out.
 use prw_core::clock;
 use prw_settings::actions::interval_text;

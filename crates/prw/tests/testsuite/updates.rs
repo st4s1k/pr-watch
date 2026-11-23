@@ -1075,9 +1075,7 @@ mod release_cut {
                     s.root().join("prw.log").display()
                 ),
             );
-            for tool in ["swiftc", "cargo"] {
-                program(&stub.join(tool), "exit 0\n"); // the DMG cut only asks that they exist
-            }
+            program(&stub.join("cargo"), "exit 0\n"); // the DMG cut only asks that it exists
             World { s, work, remote }
         }
 
@@ -1419,8 +1417,8 @@ fn after_the_swap_the_app_opens_once_after_its_old_pid_has_gone() {
     );
 }
 
-/// The menu bar app's four posts. Its client must send serve's own Origin: the guard refuses a POST without it.
-/// This cannot fail first: the guard is unchanged and the fix is in `app/PRWatch.swift`; it pins the rule the app meets.
+/// The menu bar app's four posts. Its client must send serve's own Origin: the guard refuses a POST without it (`Running::request`
+/// sends it). This cannot fail first: the guard is unchanged; it pins the rule the app meets.
 #[test]
 fn the_apps_posts_need_serves_own_origin() {
     let s = Sandbox::new(PRW);

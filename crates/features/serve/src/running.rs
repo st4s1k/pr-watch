@@ -43,6 +43,28 @@ impl Running {
         format!("http://127.0.0.1:{}{path}?t={}", self.port, self.token)
     }
 
+    /// A GET that stays open, as the app holds its stream (`/api/stream?app=1`): what comes is read and dropped until serve
+    /// ends it, or says nothing for `quiet` (the stream's comment line comes every 15 s, so a silence is a serve that is gone).
+    pub fn hold(&self, path: &str, quiet: Duration) -> Result<(), Failure> {
+        let mut stream = TcpStream::connect_timeout(&self.to, Duration::from_secs(2))
+            .map_err(|why| usage(why.to_string()))?;
+        stream
+            .set_read_timeout(Some(quiet))
+            .map_err(|why| usage(why.to_string()))?;
+        let (port, token) = (self.port, &self.token);
+        let join = if path.contains('?') { '&' } else { '?' };
+        let text = format!(
+            "GET {path}{join}t={token} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://127.0.0.1:{port}\r\n\
+             Accept: text/event-stream\r\n\r\n"
+        );
+        stream
+            .write_all(text.as_bytes())
+            .map_err(|why| usage(why.to_string()))?;
+        let mut sink = [0u8; 1024];
+        while matches!(stream.read(&mut sink), Ok(read) if read > 0) {}
+        Ok(())
+    }
+
     /// One request, as the page makes it: (the status, the body).
     pub fn request(&self, method: &str, path: &str, body: &str) -> Result<(u16, String), Failure> {
         let mut stream = TcpStream::connect_timeout(&self.to, Duration::from_secs(2))
@@ -71,3 +93,7 @@ impl Running {
         Ok((status, body.to_string()))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/running.rs"]
+mod tests;

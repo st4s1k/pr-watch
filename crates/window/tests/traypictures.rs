@@ -1,14 +1,10 @@
 #![allow(clippy::disallowed_methods)]
 // The menu-bar icon's pictures (part 33), drawn headless by egui_kittest. With `PRW_PICTURES=<folder>` it writes `tray-icon.png`
-// (each look of the icon, made from the SVG, beside today's template from app/Icon.swift: a light menu bar with the Swift
-// icon and ours, and a dark one with ours) and `menu-panel.png` (the panel on a working day, shut down, and asking before
+// (each look of the icon, made from the SVG, on a light menu bar and on a dark one) and `menu-panel.png` (the panel on a working day, shut down, and asking before
 // Shut down). Without it nothing is drawn, so a plain test run opens no GPU and writes nothing. Dark only: Spring Night is the
 // one theme until part 37.
 #[path = "common/panelled.rs"]
 mod panelled;
-#[cfg(target_os = "macos")]
-#[path = "common/swifticon.rs"]
-mod swifticon;
 
 use eframe::egui;
 use egui_kittest::Harness;
@@ -76,7 +72,7 @@ fn menu_panel_picture() {
         .unwrap();
 }
 
-/// The looks of the icon, by the names `app/Icon.swift`'s driver draws them under.
+/// The looks of the icon, by the names the picture gives them.
 fn looks() -> [(&'static str, IconLook); 6] {
     let off = Some(Badge::Off);
     [
@@ -131,19 +127,12 @@ fn over_bar(icon: &RgbaImage, bar: [u8; 4], to: u32) -> RgbaImage {
     imageops::resize(&cell, to, to, imageops::FilterType::Nearest)
 }
 
-#[cfg(target_os = "macos")]
 #[test]
 fn tray_icon_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
-    let work = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("prw-tray-picture-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&work);
-    std::fs::create_dir_all(&work).unwrap();
-    let today = swifticon::draw(&work);
-    let _ = std::fs::remove_dir_all(&work);
-    let side = swifticon::SIDE;
+    let side = 72;
     let (light, dark) = ([236, 236, 238, 255], [44, 44, 48, 255]);
     let ours = |look: &IconLook, ink: Ink| {
         let rgba = MenuIcon::rgba(look, ink, side).expect("draw the icon");
@@ -163,14 +152,8 @@ fn tray_icon_picture() {
     let names = looks();
     let mut cells: Vec<(String, RgbaImage)> = Vec::new();
     for (name, look) in &names {
-        let swift = today
-            .iter()
-            .find(|(n, _)| n == name)
-            .map(|(_, image)| image)
-            .unwrap();
-        cells.push((format!("{name}: today"), over_bar(swift, light, cell)));
         cells.push((
-            format!("{name}: ours"),
+            format!("{name}: light bar"),
             over_bar(&ours(look, Ink::Dark), light, cell),
         ));
         let on_dark = if MenuIcon::template(look) {
@@ -178,13 +161,10 @@ fn tray_icon_picture() {
         } else {
             ours(look, Ink::Light)
         };
-        cells.push((
-            format!("{name}: ours, dark bar"),
-            over_bar(&on_dark, dark, cell),
-        ));
+        cells.push((format!("{name}: dark bar"), over_bar(&on_dark, dark, cell)));
     }
     let pad = 16u32;
-    let columns = 3u32;
+    let columns = 2u32;
     let rows = names.len() as u32;
     let width = pad + columns * (cell + pad);
     let height = pad + rows * (cell + pad);

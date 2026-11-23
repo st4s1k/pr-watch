@@ -1449,3 +1449,38 @@ fn settings_fields_found_asks_with_the_words_encoded_and_with_none_asks_for_all(
         "no search in it: {request}"
     );
 }
+
+fn raw(words: &[&str]) -> Vec<String> {
+    words.iter().map(|word| word.to_string()).collect()
+}
+
+#[test]
+fn the_apps_own_program_starts_the_window_as_the_app() {
+    let program = Some(std::ffi::OsStr::new(
+        "/Applications/PR Watch.app/Contents/MacOS/PR Watch",
+    ));
+    assert_eq!(
+        WindowWords::as_the_app(program, raw(&[])),
+        raw(&["window", "--app"])
+    );
+    // an update's relaunch, and the `-psn_` an older macOS adds
+    assert_eq!(
+        WindowWords::as_the_app(program, raw(&["-psn_0_123", "--relaunched", "hidden"])),
+        raw(&["window", "--app", "--relaunched", "hidden"])
+    );
+}
+
+#[test]
+fn the_apps_own_program_still_runs_a_word_it_is_given_and_prw_is_left_as_it_is() {
+    let program = Some(std::ffi::OsStr::new(
+        "/x/PR Watch.app/Contents/MacOS/PR Watch",
+    ));
+    let notify = raw(&["window", "notify", "{}"]);
+    assert_eq!(WindowWords::as_the_app(program, notify.clone()), notify);
+    let prw = Some(std::ffi::OsStr::new("/usr/local/bin/prw"));
+    assert_eq!(WindowWords::as_the_app(prw, raw(&[])), raw(&[]));
+    assert_eq!(
+        WindowWords::as_the_app(prw, raw(&["window"])),
+        raw(&["window"])
+    );
+}

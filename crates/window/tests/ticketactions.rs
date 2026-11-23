@@ -1,0 +1,457 @@
+// The buttons of a My tickets row, by weight: which `prw` gives a row, which of them is its one green box (Start, Resume,
+// Move or Write the note) and which are blue words; where an opened card shows them (at its foot, not twice); and what
+// each press sends. Drawn headless by egui_kittest with a `prw` that keeps the presses it is sent.
+mod common;
+
+use common::*;
+use eframe::egui;
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
+use prw_ui::theme;
+use prw_window::app::App;
+use prw_window::prw::{CardAction, TicketPress};
+use prw_window::rowactions::{Does, RowAction, RowActions, Weight};
+use prw_window::tickets::{TicketRow, Tickets};
+
+/// Every row of the world and each subtask under it.
+fn rows_of(tickets: &Tickets) -> Vec<&TicketRow> {
+    tickets
+        .groups
+        .iter()
+        .flat_map(|group| &group.rows)
+        .flat_map(|row| std::iter::once(row).chain(&row.subtasks))
+        .collect()
+}
+
+fn row_in<'a>(tickets: &'a Tickets, key: &str) -> &'a TicketRow {
+    rows_of(tickets)
+        .into_iter()
+        .find(|row| row.key == key)
+        .unwrap_or_else(|| panic!("the world has {key}"))
+}
+
+/// What a row's buttons are: each one's words and weight, in the order they stand.
+fn weights(key: &str) -> Vec<(String, Weight)> {
+    let tickets = actions_world();
+    RowActions::of(row_in(&tickets, key), "1.0")
+        .into_iter()
+        .map(|action| (action.label, action.weight))
+        .collect()
+}
+
+fn named(words: &[(&str, Weight)]) -> Vec<(String, Weight)> {
+    words
+        .iter()
+        .map(|(label, weight)| (label.to_string(), *weight))
+        .collect()
+}
+
+/// The world with only the rows of `keys`, so each button's words are in the window once.
+fn only(keys: &[&str]) -> Tickets {
+    let mut tickets = actions_world();
+    tickets.groups[0]
+        .rows
+        .retain(|row| keys.contains(&row.key.as_str()));
+    assert_eq!(tickets.groups[0].rows.len(), keys.len(), "{keys:?}");
+    tickets
+}
+
+fn window_on(name: &str, tickets: Tickets) -> (Harness<'static, App>, Reads, Handles) {
+    window_answering(name, vec![Ok(tickets)])
+}
+
+fn ticket(key: &str, version: &str, press: TicketPress) -> CardAction {
+    CardAction::Ticket {
+        key: key.into(),
+        version: version.into(),
+        press,
+    }
+}
+
+fn button<'a>(harness: &'a Harness<'static, App>, words: &'a str) -> egui_kittest::Node<'a> {
+    harness.get_by_role_and_label(egui::Role::Button, words)
+}
+
+fn link<'a>(harness: &'a Harness<'static, App>, words: &'a str) -> egui_kittest::Node<'a> {
+    harness.get_by_role_and_label(egui::Role::Link, words)
+}
+
+#[test]
+fn no_row_has_two_boxes() {
+    let tickets = actions_world();
+    let mut boxes = 0;
+    for row in rows_of(&tickets) {
+        let here = RowActions::of(row, "1.0")
+            .iter()
+            .filter(|action| action.weight == Weight::Main)
+            .count();
+        assert!(here <= 1, "{} has {here} boxes", row.key);
+        boxes += here;
+    }
+    assert_eq!(boxes, 7, "a world where the rule has something to do");
+}
+
+#[test]
+fn move_takes_the_box_and_start_becomes_a_word_on_one_row() {
+    assert_eq!(
+        weights("API-206"),
+        named(&[
+            ("Move", Weight::Main),
+            ("Not now", Weight::Word),
+            ("Start", Weight::Word),
+        ])
+    );
+}
+
+#[test]
+fn the_web_weights_hold() {
+    assert_eq!(
+        weights("API-201"),
+        named(&[
+            ("Start", Weight::Main),
+            ("Start in my session", Weight::Word)
+        ])
+    );
+    assert_eq!(weights("API-202"), named(&[("Resume", Weight::Main)]));
+    assert_eq!(weights("API-203"), named(&[("Give back", Weight::Word)]));
+    assert_eq!(
+        weights("API-204"),
+        named(&[("Move", Weight::Main), ("Not now", Weight::Word)])
+    );
+    assert_eq!(
+        weights("API-205"),
+        named(&[
+            ("Write the note", Weight::Main),
+            ("It needs none", Weight::Word)
+        ])
+    );
+    assert_eq!(
+        weights("API-209"),
+        named(&[("Start in my session", Weight::Word)])
+    );
+    assert!(
+        weights("API-210").is_empty(),
+        "Open terminal waits for the Sessions pane"
+    );
+    assert_eq!(weights("API-208"), named(&[("Resume", Weight::Main)]));
+    assert_eq!(
+        weights("API-207"),
+        named(&[("Start", Weight::Main)]),
+        "a story's Start is on its row"
+    );
+}
+
+#[test]
+fn each_button_does_what_its_words_say() {
+    let tickets = actions_world();
+    let does = |key: &str, label: &str| -> Does {
+        let actions = RowActions::of(row_in(&tickets, key), "1.0");
+        let found: &RowAction = actions
+            .iter()
+            .find(|action| action.label == label)
+            .unwrap_or_else(|| panic!("{key} has {label}"));
+        found.does.clone()
+    };
+    assert_eq!(does("API-201", "Start"), Does::AskStart);
+    assert_eq!(
+        does("API-202", "Resume"),
+        Does::Send(ticket("API-202", "1.0", TicketPress::Start { full: None }))
+    );
+    assert_eq!(
+        does("API-205", "Write the note"),
+        Does::Open("https://jira.example/browse/API-205".into())
+    );
+    assert_eq!(
+        does("API-205", "It needs none"),
+        Does::Send(ticket(
+            "API-205",
+            "1.0",
+            TicketPress::JiraMove {
+                point: "qa".into(),
+                yes: true
+            }
+        ))
+    );
+}
+
+#[test]
+fn a_failed_move_has_a_line_of_its_own_under_the_row() {
+    let high = |tickets: Tickets, name: &str| {
+        let (harness, _, _) = window_on(name, tickets);
+        harness.get_by_label("Close the old limits").rect().height()
+    };
+    let failed = only(&["API-211"]);
+    let mut quiet = only(&["API-211"]);
+    quiet.groups[0].rows[0].jira = None;
+    assert_eq!(high(quiet, "action-quiet.json"), theme::ROW);
+    assert_eq!(
+        high(failed, "action-failed.json"),
+        theme::ROW * 2.0,
+        "the first line, and the words of the failure under it"
+    );
+}
+
+#[test]
+fn what_a_move_waits_for_links_to_its_page() {
+    let mut tickets = only(&["API-211"]);
+    let line = tickets.groups[0].rows[0].jira.as_mut().unwrap();
+    line.failed = false;
+    line.waits = true;
+    line.text = "Waits for main to be green".into();
+    line.href = "https://ci.example/run/9".into();
+    let (harness, _, _) = window_on("action-waits.json", tickets);
+    link(&harness, "Waits for main to be green");
+}
+
+#[test]
+fn an_opened_row_shows_its_buttons_at_its_foot_only() {
+    let (mut harness, _, _) = window_on("action-foot.json", only(&["API-202"]));
+    let row = harness.get_by_label("Void the market state").rect();
+    let closed = harness.query_all_by_label("Resume").count();
+    assert_eq!(closed, 1, "closed: on the row");
+    assert!(
+        button(&harness, "Resume").rect().max.y <= row.max.y,
+        "on the row's first line"
+    );
+
+    harness.get_by_label("Void the market state").click();
+    harness.run_steps(3);
+    let row = harness.get_by_label("Void the market state").rect();
+    assert_eq!(
+        harness.query_all_by_label("Resume").count(),
+        1,
+        "open: once, not on the row too"
+    );
+    assert!(
+        button(&harness, "Resume").rect().min.y >= row.max.y,
+        "under the plan, at the card's foot"
+    );
+
+    harness.get_by_label("Void the market state").click();
+    harness.run_steps(3);
+    assert_eq!(
+        harness.query_all_by_label("Resume").count(),
+        1,
+        "closed again"
+    );
+}
+
+/// The Start button of the dialog is the one that stands lowest: the row's button is at the top of the pane.
+fn dialog_start<'a>(harness: &'a Harness<'static, App>) -> egui_kittest::Node<'a> {
+    harness
+        .get_all_by_role_and_label(egui::Role::Button, "Start")
+        .max_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y))
+        .expect("the dialog has Start")
+}
+
+fn picked<'a>(harness: &'a Harness<'static, App>, words: &'a str) -> bool {
+    harness
+        .get_by_role_and_label(egui::Role::RadioButton, words)
+        .accesskit_node()
+        .toggled()
+        == Some(egui::accesskit::Toggled::True)
+}
+
+#[test]
+fn start_asks_how_far_then_sends_start_once() {
+    let (mut harness, _, handles) = window_on("action-start.json", only(&["API-201"]));
+    button(&harness, "Start").click();
+    harness.run_steps(3);
+    harness.get_by_label("Start API-201");
+    assert!(
+        picked(&harness, "Build it, then I decide"),
+        "startFull is off"
+    );
+    assert!(handles.actions.lock().unwrap().is_empty(), "nothing yet");
+
+    harness.get_by_label("Cancel").click();
+    harness.run_steps(3);
+    assert!(harness.query_by_label("Start API-201").is_none());
+    assert!(
+        handles.actions.lock().unwrap().is_empty(),
+        "Cancel sends nothing"
+    );
+
+    button(&harness, "Start").click();
+    harness.run_steps(3);
+    harness.key_press(egui::Key::Escape);
+    harness.run_steps(3);
+    assert!(harness.query_by_label("Start API-201").is_none());
+    assert!(
+        handles.actions.lock().unwrap().is_empty(),
+        "Escape sends nothing"
+    );
+
+    button(&harness, "Start").click();
+    harness.run_steps(3);
+    harness.get_by_label("Fully automatic").click();
+    harness.run_steps(2);
+    assert!(picked(&harness, "Fully automatic"));
+    dialog_start(&harness).click();
+    harness.run_steps(4);
+    assert_eq!(
+        *handles.actions.lock().unwrap(),
+        [ticket(
+            "API-201",
+            "1.0",
+            TicketPress::Start { full: Some(true) }
+        )],
+        "once, with the ticket's version and the choice"
+    );
+    assert!(harness.query_by_label("Start API-201").is_none(), "closed");
+}
+
+#[test]
+fn start_opens_on_the_fully_automatic_choice_when_prw_says_so() {
+    let mut tickets = only(&["API-201"]);
+    tickets.start_full = true;
+    let (mut harness, _, handles) = window_on("action-start-full.json", tickets);
+    button(&harness, "Start").click();
+    harness.run_steps(3);
+    assert!(picked(&harness, "Fully automatic"));
+    dialog_start(&harness).click();
+    harness.run_steps(4);
+    assert_eq!(
+        *handles.actions.lock().unwrap(),
+        [ticket(
+            "API-201",
+            "1.0",
+            TicketPress::Start { full: Some(true) }
+        )]
+    );
+}
+
+#[test]
+fn resume_give_back_move_and_not_now_send_their_press_once() {
+    let move_to = |yes| TicketPress::JiraMove {
+        point: "review".into(),
+        yes,
+    };
+    let cases = [
+        (
+            "API-202",
+            "Resume",
+            "2.2",
+            TicketPress::Start { full: None },
+        ),
+        ("API-203", "Give back", "1.1", TicketPress::Unclaim),
+        ("API-204", "Move", "1.2", move_to(true)),
+        ("API-204", "Not now", "1.2", move_to(false)),
+        (
+            "API-205",
+            "It needs none",
+            "1.3",
+            TicketPress::JiraMove {
+                point: "qa".into(),
+                yes: true,
+            },
+        ),
+        ("API-209", "Start in my session", "1.5", TicketPress::Mine),
+    ];
+    for (key, words, version, press) in cases {
+        let name = format!("action-{key}-{}.json", words.replace(' ', "-"));
+        let (mut harness, reads, handles) = window_on(&name, only(&[key]));
+        let before = reads_of(&reads).len();
+        if words == "Resume" || words == "Move" {
+            button(&harness, words).click();
+        } else {
+            link(&harness, words).click();
+        }
+        harness.run_steps(4);
+        assert_eq!(
+            *handles.actions.lock().unwrap(),
+            [ticket(key, version, press)],
+            "{words}: once"
+        );
+        assert!(
+            harness.state().state.tickets.opened.is_empty(),
+            "{words}: the press is not a click on the row"
+        );
+        assert!(
+            reads_of(&reads).len() > before
+                && reads_of(&reads).last() == Some(&prw_window::tickets::TicketsRead::Kept),
+            "{words}: the kept list is read after"
+        );
+    }
+}
+
+#[test]
+fn the_note_is_written_in_jira_and_sends_nothing() {
+    let (mut harness, _, handles) = window_on("action-note.json", only(&["API-205"]));
+    button(&harness, "Write the note").click();
+    let mut opened = false;
+    for _ in 0..4 {
+        harness.step();
+        opened |= harness
+            .output()
+            .platform_output
+            .commands
+            .iter()
+            .any(|command| {
+                matches!(command, egui::OutputCommand::OpenUrl(open)
+                if open.url == "https://jira.example/browse/API-205" && open.new_tab)
+            });
+    }
+    assert!(handles.actions.lock().unwrap().is_empty());
+    assert!(opened, "its page in Jira opens in a new tab");
+}
+
+/// `API-202`'s plan, drawn with the switch of a started ticket, as `prw` would answer after the press: `full` on.
+fn world_after_auto(full: bool) -> Tickets {
+    let mut tickets = only(&["API-202"]);
+    tickets.groups[0].rows[0].card.as_mut().unwrap().prs.full = full;
+    tickets
+}
+
+fn full_of(harness: &Harness<'static, App>) -> bool {
+    harness
+        .state()
+        .state
+        .tickets
+        .answer
+        .as_ref()
+        .and_then(|answer| answer.groups[0].rows[0].card.as_ref())
+        .map(|card| card.prs.full)
+        .expect("the answer has the card")
+}
+
+#[test]
+fn the_fully_automatic_switch_sends_auto_and_shows_at_once() {
+    let answers = vec![Ok(world_after_auto(false))];
+    let (mut harness, _, handles) = window_answering("action-auto.json", answers);
+    *handles.answer.lock().unwrap() = None; // `prw` answers when the test says
+    harness.get_by_label("Void the market state").click();
+    harness.run_steps(3);
+    assert!(!full_of(&harness));
+    harness.get_by_label("Fully automatic").click();
+    harness.run_steps(3);
+    assert_eq!(
+        *handles.actions.lock().unwrap(),
+        [ticket("API-202", "2.2", TicketPress::Auto { on: true })],
+        "once"
+    );
+    assert!(full_of(&harness), "on before `prw` has answered");
+
+    handles.answer_first_held(Err("This ticket changed: reload".into()));
+    harness.run_steps(4);
+    assert!(!full_of(&harness), "refused: the switch is back off");
+    assert_eq!(harness.state().said, "This ticket changed: reload");
+}
+
+#[test]
+fn the_fully_automatic_switch_keeps_what_prw_kept() {
+    let answers = vec![
+        Ok(world_after_auto(false)),
+        Ok(world_after_auto(false)),
+        Ok(world_after_auto(true)),
+    ];
+    let (mut harness, _, handles) = window_answering("action-auto-kept.json", answers);
+    harness.get_by_label("Void the market state").click();
+    harness.run_steps(3);
+    harness.get_by_label("Fully automatic").click();
+    harness.run_steps(6);
+    assert_eq!(handles.actions.lock().unwrap().len(), 1);
+    assert!(full_of(&harness), "the kept list says on");
+}

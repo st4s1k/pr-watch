@@ -12,6 +12,7 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
         Box::new(WalkButtonPart),
         Box::new(IconButtonPart),
         Box::new(ChipPart),
+        Box::new(MainButtonPart),
         Box::new(LinkPart),
         Box::new(WebLinkPart),
     ]
@@ -212,6 +213,46 @@ impl Part for ChipPart {
         let text = fixture.text("text").to_string();
         let (rect, _) = ui.allocate_exact_size(theme::KIT_CHIP_SIZE, Sense::hover());
         let _ = widgets::chip(ui, rect, &text);
+    }
+}
+
+/// UI kit entry for `widgets::main_button`
+pub struct MainButtonPart;
+
+impl Part for MainButtonPart {
+    fn id(&self) -> &'static str {
+        "main-button"
+    }
+
+    fn title(&self) -> &'static str {
+        "Main button"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Button
+    }
+
+    fn note(&self) -> &'static str {
+        "The one filled green box of a view, such as Start or Resume on a ticket row; lesser actions are links."
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::text("words", "Start", "Label inside the box.")]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. A press sends at once and the list reads again."),
+            error: StateEntry::Lacks("None. A refused press says why in the status bar."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let words = fixture.text("words").to_string();
+        let _ = widgets::main_button(ui, &words);
     }
 }
 

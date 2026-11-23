@@ -10,10 +10,12 @@ use crate::list::ListAction;
 use crate::look::Look;
 use crate::myprs::{Card, Group, MyPrs};
 use crate::pane::Pane;
-use crate::prw::{CardAction, Prw};
+use crate::prw::{CardAction, Prw, TicketPress};
 use crate::search::{Found, Scope, Search, Sources};
 use crate::settings::Section;
+use crate::startask::StartAsk;
 use crate::state::{SidebarView, State};
+use crate::tickets::TicketsRead;
 use crate::welcome::{Go, Shown};
 use eframe::egui::{self, Context, Frame, Ui};
 use egui_tiles::{Container, Tile, TileId, Tree};
@@ -294,11 +296,7 @@ impl App {
                 .iter()
                 .any(|(pending, _)| Self::same_control(pending, &action))
         };
-        if matches!(
-            action,
-            CardAction::Press { .. } | CardAction::Start { .. } | CardAction::StopTicket { .. }
-        ) && in_flight()
-        {
+        if Self::sent_once(&action) && in_flight() {
             return;
         }
         match &action {
@@ -322,8 +320,16 @@ impl App {
                     shown.open = *open;
                 }
             }
-            CardAction::Press { .. } | CardAction::Start { .. } | CardAction::StopTicket { .. } => {
+            CardAction::Ticket {
+                key,
+                press: TicketPress::Auto { on },
+                ..
+            } => {
+                if let Some(card) = self.state.tickets.card_mut(key) {
+                    card.prs.full = *on;
+                }
             }
+            CardAction::Press { .. } | CardAction::Start { .. } | CardAction::Ticket { .. } => {}
         }
         let receiver = self.prw.card_action(action.clone());
         self.acting.push((action, receiver));
@@ -346,9 +352,9 @@ impl App {
         let mut remaining = Vec::with_capacity(self.acting.len());
         let mut failed = Vec::new();
         let mut refresh = false;
-        let mut stopped = false;
+        let mut ticket_pressed = false;
         for (action, rx) in std::mem::take(&mut self.acting) {
-            let ticket_stop = matches!(action, CardAction::StopTicket { .. });
+            let ticket_press = matches!(action, CardAction::Ticket { .. });
             let finished = match rx.try_recv() {
                 Ok(Ok(words)) => {
                     if !words.is_empty() {
@@ -372,7 +378,7 @@ impl App {
                 }
             };
             refresh |= finished;
-            stopped |= finished && ticket_stop;
+            ticket_pressed |= finished && ticket_press;
         }
         self.acting = remaining;
         for action in &failed {
@@ -381,11 +387,22 @@ impl App {
         if refresh {
             self.read_my_prs_fresh();
         }
-        if stopped {
-            // the ticket's step moved (or did not): the list shows what `prw` kept now
-            self.state
-                .tickets
-                .read(&*self.prw, crate::tickets::TicketsRead::Kept);
+        if ticket_pressed {
+            // the ticket's step moved or its switch flipped (or neither did): the list shows what `prw` kept now
+            self.state.tickets.read(&*self.prw, TicketsRead::Kept);
+        }
+    }
+
+    /// Whether a press is sent once while it is in flight: the presses `prw` answers with words, not the switches and folds,
+    /// which show at once and may be flipped back before `prw` answers.
+    fn sent_once(action: &CardAction) -> bool {
+        match action {
+            CardAction::Press { .. } | CardAction::Start { .. } => true,
+            CardAction::Ticket { press, .. } => !matches!(press, TicketPress::Auto { .. }),
+            CardAction::AutoFix { .. }
+            | CardAction::AutoPush { .. }
+            | CardAction::Fold { .. }
+            | CardAction::Group { .. } => false,
         }
     }
 
@@ -401,10 +418,15 @@ impl App {
                     key: y, word: wy, ..
                 },
             ) => x == y && wx == wy,
-            (CardAction::Start { key: x, .. }, CardAction::Start { key: y, .. })
-            | (CardAction::StopTicket { key: x, .. }, CardAction::StopTicket { key: y, .. }) => {
-                x == y
-            }
+            (CardAction::Start { key: x, .. }, CardAction::Start { key: y, .. }) => x == y,
+            (
+                CardAction::Ticket {
+                    key: x, press: px, ..
+                },
+                CardAction::Ticket {
+                    key: y, press: py, ..
+                },
+            ) => x == y && px.same_control(py),
             (
                 CardAction::Fold {
                     key: x, part: px, ..
@@ -449,8 +471,21 @@ impl App {
                     shown.open = !*open;
                 }
             }
-            CardAction::Press { .. } | CardAction::Start { .. } | CardAction::StopTicket { .. } => {
+            CardAction::Ticket {
+                key,
+                press: TicketPress::Auto { on },
+                ..
+            } => {
+                if let Some(card) = self
+                    .state
+                    .tickets
+                    .card_mut(key)
+                    .filter(|card| card.prs.full == *on)
+                {
+                    card.prs.full = !*on;
+                }
             }
+            CardAction::Press { .. } | CardAction::Start { .. } | CardAction::Ticket { .. } => {}
         }
     }
 
@@ -660,6 +695,7 @@ impl App {
             self.state.settings.send(ask, &*self.prw);
         }
         let answered = Ask::show(ui.ctx(), &mut self.state.asking);
+        let started = StartAsk::show(ui.ctx(), &mut self.state.starting);
         if let Some(words) = AddRepo::show(ui.ctx(), &mut self.state.add_repo, &*self.prw) {
             self.said = words;
             self.read_my_prs_fresh();
@@ -682,7 +718,7 @@ impl App {
             Some(ListAction::Press(press)) => self.send_card_action(press),
             None => {}
         }
-        if let Some(card_action) = card_action.or(answered) {
+        if let Some(card_action) = card_action.or(answered).or(started) {
             self.send_card_action(card_action);
         }
     }

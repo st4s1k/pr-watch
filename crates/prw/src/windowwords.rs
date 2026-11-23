@@ -11,7 +11,7 @@ use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::icon::AppIcon;
 use prw_window::myprs::MyPrs;
-use prw_window::prw::{CardAction, Prw};
+use prw_window::prw::{CardAction, Prw, TicketPress};
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::welcome::Welcome;
 use prw_window::window::Window;
@@ -79,10 +79,43 @@ impl Served {
             CardAction::Group { group, open } => {
                 ("/api/my-prs/group", json!({"group": group, "open": open}))
             }
-            CardAction::StopTicket { key, version } => {
-                ("/api/tickets/stop", json!({"key": key, "version": version}))
-            }
+            CardAction::Ticket {
+                key,
+                version,
+                press,
+            } => Self::ticket_request(key, version, press),
         }
+    }
+
+    /// The address and the body of the web page's own ticket press (it sends `{key, version, ...more}` to
+    /// `/api/tickets/<act>`): `full` only when Start's dialog picked it, `{point, yes}` of a Jira move, `{on}` of the switch.
+    fn ticket_request(
+        key: String,
+        version: String,
+        press: TicketPress,
+    ) -> (&'static str, serde_json::Value) {
+        let mut body = json!({"key": key, "version": version});
+        let path = match press {
+            TicketPress::Stop => "/api/tickets/stop",
+            TicketPress::Start { full } => {
+                if let Some(full) = full {
+                    body["full"] = json!(full);
+                }
+                "/api/tickets/start"
+            }
+            TicketPress::Unclaim => "/api/tickets/unclaim",
+            TicketPress::Mine => "/api/tickets/mine",
+            TicketPress::JiraMove { point, yes } => {
+                body["point"] = json!(point);
+                body["yes"] = json!(yes);
+                "/api/tickets/jiramove"
+            }
+            TicketPress::Auto { on } => {
+                body["on"] = json!(on);
+                "/api/tickets/auto"
+            }
+        };
+        (path, body)
     }
 }
 
@@ -164,8 +197,8 @@ impl Prw for Served {
     }
 
     /// Posts a card action to the running `prw serve`: a switch or a press to `POST /api/action`, a fold to
-    /// `POST /api/my-prs/fold`, a group's fold to `POST /api/my-prs/group`, a started ticket's Stop to
-    /// `POST /api/tickets/stop`.
+    /// `POST /api/my-prs/fold`, a group's fold to `POST /api/my-prs/group`, a ticket's press (Stop, Start, Resume, ...) to
+    /// `POST /api/tickets/<act>`.
     fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>> {
         let (path, body) = Self::request(action);
         self.post(path, body)

@@ -13,7 +13,8 @@
 // `search-mixed.png` (the popup with Jira signed in, on a word that finds a setting, a PR and tickets) and
 // `my-tickets.png` (the My tickets pane from a test world, its first story opened), `my-tickets-waiting.png` (the
 // band of rows that wait for you) and `my-tickets-started-no-pr.png` (a started ticket opened to its five steps, its
-// plan and Stop, and a started story with the bar of its worked subtask above its subtasks).
+// plan and Stop, and a started story with the bar of its worked subtask above its subtasks), `my-tickets-buttons.png`
+// (a row of every button weight, one card open at its foot) and `ticket-start.png` (Start's dialog over the pane).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 23 adds light palettes.
 use eframe::egui::os::OperatingSystem;
@@ -29,6 +30,7 @@ use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::search::{Scope, Search};
 use prw_window::settings::Section;
+use prw_window::startask::StartAsk;
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::uikit::{UiKit, UiKitState};
 use prw_window::welcome::Welcome;
@@ -42,6 +44,7 @@ const ADD_REPO_WORLD: &str = include_str!("worlds/add-repo.json");
 const TICKETS_WORLD: &str = include_str!("worlds/my-tickets.json");
 const WAITING_WORLD: &str = include_str!("worlds/my-tickets-waiting.json");
 const STARTED_WORLD: &str = include_str!("worlds/my-tickets-started.json");
+const ACTIONS_WORLD: &str = include_str!("worlds/my-tickets-actions.json");
 
 fn world() -> MyPrs {
     MyPrs::parse(WORLD).expect("valid my-prs world fixture")
@@ -329,6 +332,16 @@ fn settings_jira_signed_out_picture() {
 
 /// The My tickets pane drawn from `tickets` (a world file), with the rows of `opened` open, saved as `picture`.
 fn tickets_picture(tickets: &'static str, picture: &str, opened: &'static [&str]) {
+    tickets_shot(tickets, picture, move |app| {
+        app.state
+            .tickets
+            .opened
+            .extend(opened.iter().map(|key| key.to_string()));
+    });
+}
+
+/// The same pane, set up by `set_up` before its first frame.
+fn tickets_shot(tickets: &'static str, picture: &str, set_up: impl FnOnce(&mut App) + 'static) {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
@@ -343,16 +356,12 @@ fn tickets_picture(tickets: &'static str, picture: &str, opened: &'static [&str]
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(Fixed(data, tickets)));
             app.focus_pane(Pane::Tickets);
-            app.state
-                .tickets
-                .opened
-                .extend(opened.iter().map(|key| key.to_string()));
+            set_up(&mut app);
             app
         });
     harness.run_steps(8);
     save_picture(&mut harness, Path::new(&folder), picture);
 }
-
 #[test]
 fn my_tickets_picture() {
     tickets_picture(TICKETS_WORLD, "my-tickets.png", &["API-31"]);
@@ -370,6 +379,19 @@ fn my_tickets_started_picture() {
         "my-tickets-started-no-pr.png",
         &["API-191", "API-180", "API-182"],
     );
+}
+
+#[test]
+fn my_tickets_buttons_picture() {
+    tickets_picture(ACTIONS_WORLD, "my-tickets-buttons.png", &["API-202"]);
+}
+
+#[test]
+fn ticket_start_picture() {
+    tickets_shot(ACTIONS_WORLD, "ticket-start.png", |app| {
+        let title = "Audit log for limit changes";
+        app.state.starting = Some(StartAsk::new("API-201", title, "1.0", false));
+    });
 }
 
 /// Settings › Keys on a Mac (so the keys draw as ⌘), with the keys read; `Fixed` has one changed.

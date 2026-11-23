@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed a product name flagged by the writing check
+
+- **Fixed** `prw writing check` no longer flags a name like `Nexus` written with a capital in the middle of a sentence.
+  It had matched rule 26 words in any case. The lowercase word and a capitalised word first in a sentence are still flagged.
+
 ### PR reviews start a review in the new window
 
 - **Added** In the new window (`prw window`), a card on **PR reviews** has **Review now**. It starts a full review at the front of the queue.

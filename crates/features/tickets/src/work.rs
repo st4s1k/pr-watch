@@ -80,15 +80,20 @@ impl Work {
         Ok(Some(folder.display().to_string()))
     }
 
-    /// The repos of the parent's merged PRs that changed code (a docs-only PR says nothing of where the work is).
-    fn parent_repos(state_dir: &StateDir, conn: &Connection, parent: &str) -> Vec<String> {
-        let mut found: Vec<String> = Vec::new();
-        for pr in Pr::by_ticket(conn).get(parent).into_iter().flatten() {
-            if pr.merged && !found.contains(&pr.repo) && pr.changes_code(state_dir) {
-                found.push(pr.repo.clone());
-            }
-        }
-        found
+    /// The repos of the story's PRs and of its sibling subtasks' PRs: an open one counts, a merged one only when it
+    /// changed code (a docs-only PR says nothing of where the work is).
+    fn parent_repos(
+        state_dir: &StateDir,
+        conn: &Connection,
+        parent: &str,
+        siblings: &[&str],
+    ) -> Vec<String> {
+        let by_ticket = Pr::by_ticket(conn);
+        let prs = std::iter::once(parent)
+            .chain(siblings.iter().copied())
+            .filter_map(|key| by_ticket.get(key))
+            .flatten();
+        Pr::repos_of(prs, |pr| pr.changes_code(state_dir))
     }
 
     /// The watched repo `row` belongs to, "" for none: the words of the ticket, its story and its parent's PRs name it,
@@ -99,13 +104,20 @@ impl Work {
         let text = adf::plain(&row["descriptionDoc"]);
         let title = row["title"].as_str().unwrap_or("");
         let own = RepoPick::own_text(title, &texts(&row["components"]), &text);
-        let story = story_text(&read::all(&Read::kept(conn)), row);
-        let parent = row["parent"]["key"].as_str().unwrap_or("");
-        let from_parent = Work::parent_repos(state_dir, conn, parent);
+        let kept = Read::kept(conn);
+        let rows = read::all(&kept);
+        let story = story_text(&rows, row);
+        let story_line = RepoPick::module_line(&story_description(&rows, row));
+        let pick = RepoPick { names: &names };
+        if let Some(named) = pick.by_line(&RepoPick::module_line(&text), &story_line) {
+            return named.to_string();
+        }
+        let parent = parent_key(row);
+        let siblings = sibling_keys(&rows, row);
+        let from_parent = Work::parent_repos(state_dir, conn, parent, &siblings);
         let from_parent: Vec<&str> = from_parent.iter().map(String::as_str).collect();
         let by_code = || RepoPick::by_code(&watched, &format!("{title} {text}"));
-        RepoPick { names: &names }
-            .repo(&own, &story, &from_parent)
+        pick.repo(&own, &story, &from_parent)
             .map(String::from)
             .or_else(by_code)
             .or_else(|| (names.len() == 1).then(|| names[0].to_string()))
@@ -212,9 +224,27 @@ fn started(started: launch::Started, key: &str) -> String {
     }
 }
 
+/// The keys of the other subtasks of `row`'s story.
+fn sibling_keys<'a>(rows: &[&'a Value], row: &Value) -> Vec<&'a str> {
+    let parent = parent_key(row);
+    rows.iter()
+        .filter(|one| !parent.is_empty() && parent_key(one) == parent && one["key"] != row["key"])
+        .filter_map(|one| one["key"].as_str())
+        .collect()
+}
+
+/// The description of `row`'s story, as plain text ("" for none).
+fn story_description(rows: &[&Value], row: &Value) -> String {
+    let parent = parent_key(row);
+    rows.iter()
+        .find(|one| !parent.is_empty() && one["key"] == parent)
+        .map(|story| adf::plain(&story["descriptionDoc"]))
+        .unwrap_or_default()
+}
+
 /// The words of the ticket's story for the pick: its title, components and "Deployable:" line, from its read row.
 fn story_text(rows: &[&Value], row: &Value) -> String {
-    let parent = row["parent"]["key"].as_str().unwrap_or("");
+    let parent = parent_key(row);
     rows.iter()
         .find(|one| !parent.is_empty() && one["key"] == parent)
         .map(|story| {
@@ -233,4 +263,9 @@ fn texts(list: &Value) -> Vec<&str> {
         .flatten()
         .filter_map(Value::as_str)
         .collect()
+}
+
+/// The key of the ticket's parent as Jira gives it, "" for none.
+fn parent_key(row: &Value) -> &str {
+    row["parent"]["key"].as_str().unwrap_or("")
 }

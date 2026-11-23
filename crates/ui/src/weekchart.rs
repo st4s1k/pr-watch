@@ -13,7 +13,7 @@ use std::cell::Cell;
 
 const CHART_HIGH: f32 = 200.0;
 /// The percent axis's width, as "100 %" makes it: the plot keeps its width when the pointer's number takes that one's place
-const AXIS: f32 = 46.0;
+pub const AXIS: f32 = 46.0;
 /// How near a number on the axis is to the pointer's, in %, before it is left out: about their half heights together
 const NEAR: f64 = 10.0;
 const LIT: f32 = 2.5; // a lit line's width

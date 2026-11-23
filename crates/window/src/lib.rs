@@ -61,5 +61,8 @@ pub mod ticketlist;
 pub mod ticketrow;
 pub mod tickets;
 pub mod uikit;
+pub mod usage;
+pub mod usagechart;
+pub mod usagepane;
 pub mod welcome;
 pub mod window;

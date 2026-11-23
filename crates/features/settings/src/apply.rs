@@ -9,6 +9,7 @@ use serde_json::{json, Map, Value};
 
 use crate::check::{asked, validate};
 use crate::file::ConfigFile;
+use crate::usagekeys::UsageKey;
 
 /// A Settings save from the phone may not change these.
 pub const RISKY: [&str; 9] = [
@@ -163,8 +164,12 @@ impl<'a> Apply<'a> {
     }
 
     /// Saves one setting `key` = `value` into `config.json` as it is, with its `FIELDS` check, backup and log.
-    /// An empty string removes the key, so it is its default.
+    /// An empty string removes the key, so it is its default. A key of the `usage` block (`usage.week`) is checked by its own
+    /// rule, and turning the read on with no limit set starts with the page's limits, as a save of the page does.
     pub fn set(&self, key: &str, value: &Value, by: &str) -> Value {
+        if let Some(usage) = UsageKey::of(key) {
+            return self.set_usage(key, usage, value, by);
+        }
         let rule = crate::fields::field(key);
         if rule.is_none() && key != "jira_team" {
             return json!({"ok": false, "errors": {key: "not a setting"}});
@@ -211,8 +216,35 @@ impl<'a> Apply<'a> {
             };
             ConfigFile::put(&mut merged, &path, clean);
         }
+        self.written(&merged, by)
+    }
+
+    /// One key of the usage block saved (`UsageKey` says what it takes). Turning the read on starts with the page's limits
+    /// when none is set.
+    fn set_usage(&self, key: &str, usage: &UsageKey, value: &Value, by: &str) -> Value {
+        if let Some(why) = self.file().broken() {
+            return json!({"ok": false, "errors": {"_": format!("{why}: Undo last save, or fix it by hand first")}});
+        }
+        let kept = match usage.value(value) {
+            Ok(kept) => kept,
+            Err(rule) => return json!({"ok": false, "errors": {key: rule}}),
+        };
+        let saved = self.file().read_raw().ok().flatten();
+        let mut merged = saved.clone().unwrap_or_else(|| json!({}));
+        let path = ["usage", usage.name];
+        if kept.is_null() {
+            Self::remove(&mut merged, &path);
+        } else {
+            ConfigFile::put(&mut merged, &path, kept);
+        }
+        Self::read_turned_on(saved.as_ref(), &mut merged);
+        self.written(&merged, by)
+    }
+
+    /// `merged` saved as config.json, the old one kept as config.json.bak: the answer of a save of one key.
+    fn written(&self, merged: &Value, by: &str) -> Value {
         let existed = self.state_dir.config().exists();
-        if let Err(why) = self.file().save(&merged, true, by) {
+        if let Err(why) = self.file().save(merged, true, by) {
             return json!({"ok": false, "errors": {"_": why.to_string()}});
         }
         let applied = format!(
@@ -278,3 +310,7 @@ impl<'a> Apply<'a> {
         kept
     }
 }
+
+#[cfg(test)]
+#[path = "tests/apply.rs"]
+mod tests;

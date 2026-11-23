@@ -69,6 +69,7 @@ mod tableerror;
 pub mod turn;
 mod turnerror;
 pub mod uncounted;
+pub mod usagelimits;
 pub mod version;
 pub mod wire;
 

@@ -27,6 +27,12 @@ no line, or a file whose first heading differs from its line.
 - **Fixed** A build session that runs a plain `mv` is now told to use `git mv`. Its refusal also lists the kind's git writes
   (`add`, `rm`, `mv`, …) with the git reads. A kind with no git writes sees no change.
 
+### Usage in the new window
+
+- **Added** `prw window` has a Usage tab (View › Show Usage). It shows what Settings › Usage shows: your plan's numbers, PR Watch's share and its use against its limits, the sessions' table and the chart of the week and the day.
+- **Added** The limits are saved from the tab, at once: the read switch, what PR Watch may use and where it stops (the 5-hour window and the week), and Resume with its gap. A refused limit says its rule.
+- **Changed** `prw serve` answers `GET /api/usage` with the choices each limit list offers, and `POST /api/settings/set` takes the keys of the usage block (`usage.week`, `usage.read` and the rest). Turning the read on with no limit set starts with the page's limits, here too.
+
 ### The Review queue in the new window
 
 - **Added** `prw window` has a Review queue tab (View › Show Review queue). It lists the reviews that run and the PRs that wait, in PR reviews and in My PRs, with why each waits.

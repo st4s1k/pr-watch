@@ -23,6 +23,7 @@ use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, SessionsAnswer};
 use prw_window::tickets::{Tickets, TicketsRead};
+use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
 use prw_window::window::Window;
 use serde_json::json;
@@ -275,6 +276,12 @@ impl Prw for Served {
     /// Reads `GET /api/queue` from the running `prw serve` on its own thread: the Review queue's two queues, or why not.
     fn queue(&self) -> Receiver<Result<QueueAnswer, String>> {
         self.read("/api/queue".into(), "Review queue", QueueAnswer::parse)
+    }
+
+    /// Reads `GET /api/usage` from the running `prw serve` on its own thread: your plan's numbers, what PR Watch used, the
+    /// limits and the chart, or why not.
+    fn usage(&self) -> Receiver<Result<UsageAnswer, String>> {
+        self.read("/api/usage".into(), "Usage", UsageAnswer::parse)
     }
 
     /// Posts a card action to the running `prw serve`: a switch or a press to `POST /api/action`, a

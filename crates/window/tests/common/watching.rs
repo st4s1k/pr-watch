@@ -19,6 +19,7 @@ use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, SessionsAnswer};
 use prw_window::tickets::{Tickets, TicketsRead};
+use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
 use prw_window::window::Window;
 use std::collections::{BTreeMap, VecDeque};
@@ -34,6 +35,7 @@ pub const REVIEWS_WORLD: &str = include_str!("../worlds/reviews.json");
 pub const REVIEWS_CARDS_WORLD: &str = include_str!("../worlds/reviews-cards.json");
 pub const REVIEWS_GO_WORLD: &str = include_str!("../worlds/reviews-go.json");
 pub const QUEUE_WORLD: &str = include_str!("../worlds/queue.json");
+pub const USAGE_WORLD: &str = include_str!("../worlds/usage.json");
 pub const SCREEN_WORLD: &str = include_str!("../worlds/session-screen.json");
 pub const ENDED_SCREEN_WORLD: &str = include_str!("../worlds/session-screen-ended.json");
 
@@ -106,6 +108,12 @@ pub fn queue_world() -> QueueAnswer {
     QueueAnswer::parse(QUEUE_WORLD).expect("valid queue world fixture")
 }
 
+/// Usage with the plan read: the week 6 % of PR Watch's 20 % budget, its limits and resume row on, the sessions' table and the
+/// chart of the week and the day.
+pub fn usage_world() -> UsageAnswer {
+    UsageAnswer::parse(USAGE_WORLD).expect("valid usage world fixture")
+}
+
 pub fn screen_world() -> Screen {
     Screen::parse(SCREEN_WORLD).expect("valid session screen world fixture")
 }
@@ -128,6 +136,10 @@ pub struct Seen {
     pub reviews: usize,
     /// How many times the Review queue was read.
     pub queue: usize,
+    /// How many times Usage was read.
+    pub usage: usize,
+    /// The settings saved, in order: the key and the value sent.
+    pub settings: Vec<(String, String)>,
     /// How many checks of everything were asked for.
     pub checks: usize,
     /// The presses sent to `prw`, in order.
@@ -174,6 +186,8 @@ pub struct Watching {
     screens: Mutex<Queue<Screen>>,
     reviews: Mutex<Queue<Reviews>>,
     queue: Mutex<Queue<QueueAnswer>>,
+    usage: Mutex<Queue<UsageAnswer>>,
+    settings: Mutex<Queue<String>>,
     review_now: Mutex<Queue<Pressed>>,
     open_errors: usize,
     /// Whether a press waits for its answer (`Seen::held`) instead of being answered at once.
@@ -197,6 +211,8 @@ impl Watching {
             screens: Mutex::new(Queue::new(vec![], Ok(screen_world()))),
             reviews: Mutex::new(Queue::new(vec![], Ok(reviews_world()))),
             queue: Mutex::new(Queue::new(vec![], Ok(queue_world()))),
+            usage: Mutex::new(Queue::new(vec![], Ok(usage_world()))),
+            settings: Mutex::new(Queue::new(vec![], Ok("Saved.".into()))),
             review_now: Mutex::new(Queue::new(vec![], Ok(Pressed::default()))),
             open_errors: 2,
             holding: false,
@@ -248,6 +264,18 @@ impl Watching {
     /// The answers of the Review queue, one for each read.
     pub fn queue_answers(self, answers: Vec<Answer<QueueAnswer>>) -> Self {
         *self.queue.lock().unwrap() = Queue::new(answers, Ok(queue_world()));
+        self
+    }
+
+    /// The answers of Usage, one for each read.
+    pub fn usage_answers(self, answers: Vec<Answer<UsageAnswer>>) -> Self {
+        *self.usage.lock().unwrap() = Queue::new(answers, Ok(usage_world()));
+        self
+    }
+
+    /// The answers of a saved setting, one for each save: `Saved.`, or the rule that refuses it.
+    pub fn setting_answers(self, answers: Vec<Answer<String>>) -> Self {
+        *self.settings.lock().unwrap() = Queue::new(answers, Ok("Saved.".into()));
         self
     }
 
@@ -402,8 +430,16 @@ impl Prw for Watching {
         mpsc::channel().1
     }
 
-    fn set_setting(&self, _key: String, _value: String) -> Receiver<Answer<String>> {
-        mpsc::channel().1
+    fn set_setting(&self, key: String, value: String) -> Receiver<Answer<String>> {
+        self.seen.lock().unwrap().settings.push((key, value));
+        let answer = self.settings.lock().unwrap().take();
+        Self::answered(answer)
+    }
+
+    fn usage(&self) -> Receiver<Answer<UsageAnswer>> {
+        self.seen.lock().unwrap().usage += 1;
+        let answer = self.usage.lock().unwrap().take();
+        Self::answered(answer)
     }
 
     fn sign_in(&self) -> Receiver<Answer<String>> {

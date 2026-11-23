@@ -304,6 +304,7 @@ pub const KIT_SPINNER: f32 = 14.0;
 pub const KIT_TABLE_COL: f32 = 110.0;
 pub const KIT_PLOT_WIDTH: f32 = 340.0;
 pub const KIT_PLOT_HEIGHT: f32 = 110.0;
+pub const USAGE_PLOT_HIGH: f32 = 190.0; // the Usage pane's chart
 pub const KIT_CUT_WIDTH: f32 = 160.0;
 pub const KIT_STROKE: f32 = 1.0;
 pub const TERM_WASH: f32 = 0.18; // a terminal ground: its colour at this strength over the panel

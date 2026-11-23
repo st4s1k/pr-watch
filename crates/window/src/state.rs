@@ -16,6 +16,7 @@ use crate::settings::SettingsState;
 use crate::startask::StartAsk;
 use crate::ticketlist::TicketsState;
 use crate::uikit::UiKitState;
+use crate::usage::UsageState;
 use crate::welcome::WelcomeState;
 use prw_ui::icons::Icon;
 use std::collections::HashSet;
@@ -101,6 +102,7 @@ pub struct State {
     pub sessions: SessionsState, // the last /api/sessions answer, the read in flight, and the screen open in its dialog
     pub reviews: ReviewsState,   // the last /api/reviews answer, and the read in flight
     pub queue: QueueState,       // the last /api/queue answer, and the read in flight
+    pub usage: UsageState, // the last /api/usage answer, the read in flight, the limits being saved and the chart's view
 }
 
 impl State {
@@ -133,6 +135,7 @@ impl State {
             sessions: SessionsState::default(),
             reviews: ReviewsState::default(),
             queue: QueueState::default(),
+            usage: UsageState::default(),
         }
     }
 

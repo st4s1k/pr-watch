@@ -114,6 +114,9 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         "PR Watch: week 12 % of its 20 % · under the budget line, now at 13 %"
     );
     assert_eq!(tab["limits"]["week"], 20);
+    // the choices of the limits' lists are the answer's, so the window offers what a save takes
+    assert_eq!(tab["limits"]["shares"], json!([5, 10, 20, 30, 50]));
+    assert_eq!(tab["limits"]["stops"], json!([70, 80, 90]));
     assert_eq!(tab["failed"], Value::Null);
     api(&server, "/api/usage");
     assert_eq!(fake.seen().len(), 1);

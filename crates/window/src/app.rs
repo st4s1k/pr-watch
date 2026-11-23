@@ -27,6 +27,7 @@ use crate::settings::Section;
 use crate::startask::StartAsk;
 use crate::state::{SidebarView, State};
 use crate::tickets::TicketsRead;
+use crate::usagepane::UsageGo;
 use crate::welcome::{Go, Shown};
 use eframe::egui::{self, Context, Frame, Ui};
 use egui_tiles::{Container, Tile, TileId, Tree};
@@ -97,6 +98,7 @@ impl App {
         self.poll_sessions(now);
         self.poll_reviews(now);
         self.poll_queue();
+        self.poll_usage();
         self.poll_review_now();
         match self.state.welcome.poll() {
             Shown::Open => self.focus_pane(Pane::Welcome),
@@ -355,6 +357,26 @@ impl App {
         self.state.queue.poll(&*self.prw);
     }
 
+    /// Takes the answers of `/api/usage` and of the limits being saved, and reads Usage once as the pane comes on screen.
+    fn poll_usage(&mut self) {
+        let shown = self.on_screen(Pane::Usage);
+        self.state.usage.opened(&*self.prw, shown);
+        self.state.usage.poll(&*self.prw);
+    }
+
+    /// Does what the Usage pane asked: a read or a limit goes to `prw`, the gap as typed and the chart's view stay here.
+    fn usage_go(&mut self, go: Option<UsageGo>) {
+        let prw = &*self.prw;
+        let usage = &mut self.state.usage;
+        match go {
+            Some(UsageGo::Refresh) => usage.refresh(prw),
+            Some(UsageGo::Save(key, value)) => usage.save(key, value, prw),
+            Some(UsageGo::Gap(text)) => usage.gap_draft = text,
+            Some(UsageGo::View(view)) => usage.view = view,
+            None => {}
+        }
+    }
+
     /// Takes the answers of the Review now presses. `prw` queued the review (or says why it did not), and PR reviews is read
     /// again for the card it changed. When every worker is busy the question of how comes: asked here, or answered at once
     /// with the answer kept by "Do this every time".
@@ -512,6 +534,7 @@ impl App {
             || self.state.sessions.is_reading()
             || self.state.reviews.is_reading()
             || self.state.queue.is_reading()
+            || self.state.usage.is_reading()
             || self.state.reviews.now.is_pressing()
             || self.state.search.as_ref().is_some_and(Search::is_reading)
         {
@@ -947,6 +970,7 @@ impl App {
             sessions_go: None,
             reviews_go: None,
             queue_go: None,
+            usage_go: None,
             show: None,
         };
         self.tree.ui(&mut look, ui);
@@ -960,7 +984,7 @@ impl App {
         let (errors_ask, show) = (look.errors_ask, look.show);
         let (activity_go, logs_go, sessions_go) =
             (look.activity_go, look.logs_go, look.sessions_go);
-        let (reviews_go, queue_go) = (look.reviews_go, look.queue_go);
+        let (reviews_go, queue_go, usage_go) = (look.reviews_go, look.queue_go, look.usage_go);
         self.go(go);
         self.errors_ask(errors_ask);
         self.activity_go(activity_go, ui.ctx());
@@ -968,6 +992,7 @@ impl App {
         self.sessions_go(sessions_go);
         self.reviews_go(reviews_go, ui.ctx());
         self.queue_go(queue_go, ui.ctx());
+        self.usage_go(usage_go);
         if let Some(pane) = show {
             self.focus_pane(pane);
         }

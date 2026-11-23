@@ -191,6 +191,46 @@ fn queue_reads_api_queue() {
 }
 
 #[test]
+fn usage_reads_api_usage_and_a_limit_is_saved_through_the_settings_door() {
+    let serving = Answering::new(
+        "usage",
+        "200 OK",
+        r#"{"ok":true,"read":true,"lines":["PR Watch: about 12 % of your week on this Mac"],"kinds":[{"label":"Reviews","facts":"1 pass · Opus","share":"12 %"}],"failed":null,"spend":"Spend less","limits":{"week":20,"window":null,"stop_week":90,"stop_window":90,"resume":true,"gap":2.4,"resumeAt":4.1,"shares":[5,10,20,30,50],"stops":[70,80,90],"gaps":{"5":0.2}},"head":"PR Watch: week 12 % of its 20 %","waits":"","chart":{"week":{"name":"Week","ymin":0,"ymax":20,"yticks":[0,10,20],"xticks":[{"x":0.0,"label":"Sun"}],"budget":[[0.0,0.0],[100.0,20.0]],"used":[[0.0,0.0],[23.1,6.4]],"resume":null,"zig":null,"now":[23.1,6.4],"rings":[{"x":27.0,"y":7.7,"kind":"pause"}],"out":null,"catch":{"x":40.0,"y":6.4,"time":"Tue 09:10"},"texts":["catches up"]},"day":{"name":"Day"}}}"#,
+    );
+    let answer = Served(serving.state_dir.clone())
+        .usage()
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = serving.finish();
+    assert!(request.starts_with("GET /api/usage"), "{request}");
+    assert!(answer.ok && answer.read);
+    assert_eq!(answer.kinds[0].share, "12 %");
+    assert_eq!(answer.limits.week, Some(20.0));
+    assert_eq!(answer.limits.window, None);
+    assert_eq!(answer.limits.shares, [5, 10, 20, 30, 50]);
+    assert_eq!(answer.limits.stops, [70, 80, 90]);
+    let week = answer.chart.expect("the chart").week;
+    assert_eq!(week.budget[1], [100.0, 20.0]);
+    assert_eq!(week.rings[0].kind, "pause");
+    assert_eq!(week.catch.map(|mark| mark.time), Some("Tue 09:10".into()));
+
+    let serving = Answering::new("usage-save", "200 OK", r#"{"ok":true,"message":"Saved."}"#);
+    let said = Served(serving.state_dir.clone())
+        .set_setting("usage.week".into(), "30".into())
+        .recv()
+        .unwrap();
+    let request = serving.finish();
+    assert_eq!(said, Ok("Saved.".to_string()));
+    assert!(request.starts_with("POST /api/settings/set"), "{request}");
+    let sent = request.split("\r\n\r\n").nth(1).unwrap();
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(sent).unwrap(),
+        json!({"key": "usage.week", "value": "30"})
+    );
+}
+
+#[test]
 fn stop_ticket_posts_key_and_version() {
     let serving = Answering::new(
         "stop-ticket",

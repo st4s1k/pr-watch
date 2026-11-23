@@ -25,6 +25,7 @@ use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, SessionsAnswer};
 use prw_window::stages::{StagesAnswer, TICKET};
 use prw_window::tickets::{Tickets, TicketsRead};
+use prw_window::updateline::UpdateLine;
 use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
 use prw_window::window::Window;
@@ -284,6 +285,16 @@ impl Prw for Served {
     /// limits and the chart, or why not.
     fn usage(&self) -> Receiver<Result<UsageAnswer, String>> {
         self.read("/api/usage".into(), "Usage", UsageAnswer::parse)
+    }
+
+    /// Reads `GET /api/update/line` from the running `prw serve` on its own thread: the line, the Update button or nothing, or why not.
+    fn update_line(&self) -> Receiver<Result<UpdateLine, String>> {
+        self.read("/api/update/line".into(), "update line", UpdateLine::parse)
+    }
+
+    /// Posts `POST /api/update`: installs the newest release, on a thread of its own (the download takes a while).
+    fn update_now(&self) -> Receiver<Result<String, String>> {
+        self.post("/api/update", json!({}))
     }
 
     /// Posts a card action to the running `prw serve`: a switch or a press to `POST /api/action`, a

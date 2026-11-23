@@ -19,6 +19,7 @@ use crate::stages::StagesView;
 use crate::startask::StartAsk;
 use crate::ticketlist::TicketsState;
 use crate::uikit::UiKitState;
+use crate::updateline::UpdateState;
 use crate::usage::UsageState;
 use crate::welcome::WelcomeState;
 use prw_ui::icons::Icon;
@@ -109,6 +110,7 @@ pub struct State {
     pub reviews: ReviewsState,   // the last /api/reviews answer, and the read in flight
     pub queue: QueueState,       // the last /api/queue answer, and the read in flight
     pub usage: UsageState, // the last /api/usage answer, the read in flight, the limits being saved and the chart's view
+    pub update: UpdateState, // the last /api/update/line answer, its dialog and Update now
 }
 
 impl State {
@@ -145,6 +147,7 @@ impl State {
             reviews: ReviewsState::default(),
             queue: QueueState::default(),
             usage: UsageState::default(),
+            update: UpdateState::default(),
         }
     }
 

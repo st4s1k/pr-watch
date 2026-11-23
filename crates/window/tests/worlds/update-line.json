@@ -1,0 +1,23 @@
+{
+  "show": "line",
+  "words": "v1.261.17 available",
+  "why": "a PR check still ran after 5 min; nothing was changed",
+  "dialog": {
+    "sub": "v1.261.16 → v1.261.17 · the newest release on github.com/st4s1k/pr-watch",
+    "warnings": ["a PR check still ran after 5 min; nothing was changed"],
+    "notes": [
+      {
+        "title": "v1.261.17 · 2026-11-23",
+        "lines": ["The update line shows a waiting update beside the top bar's buttons."],
+        "parts": [
+          {"title": "Fixed", "lines": ["A paused review keeps its place in line after a restart."]}
+        ]
+      },
+      {
+        "title": "v1.261.16 · 2026-11-22",
+        "lines": ["Usage shows the week's pace."],
+        "parts": []
+      }
+    ]
+  }
+}

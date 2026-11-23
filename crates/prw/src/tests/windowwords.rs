@@ -1145,6 +1145,63 @@ fn a_panel_press_is_the_pages_own_press() {
         on: false,
     });
     assert_eq!(body, json!({"action": "notify-off"}));
+
+    let (path, body) = Served::panel_request(PanelPress::PauseNoteSeen);
+    assert_eq!(
+        (path, body),
+        ("/api/action", json!({"action": "pause-note-seen"}))
+    );
+    let (_, body) = Served::panel_request(PanelPress::TakeWatcher);
+    assert_eq!(body, json!({"action": "take-watcher"}));
+}
+
+#[test]
+fn update_check_posts_api_update_check_and_gives_its_words_or_why_not() {
+    let serving = Answering::new(
+        "update-check",
+        "200 OK",
+        r#"{"ok":true,"message":"up to date","install":false,"update":{}}"#,
+    );
+    let said = Served(serving.state_dir.clone())
+        .update_check()
+        .recv()
+        .unwrap();
+    let request = serving.finish();
+    assert!(request.starts_with("POST /api/update/check?"), "{request}");
+    assert_eq!(said, Ok("up to date".to_string()));
+
+    let failing = Answering::new(
+        "update-check-failed",
+        "500 Internal Server Error",
+        r#"{"ok":false,"message":"could not reach GitHub"}"#,
+    );
+    let failed = Served(failing.state_dir.clone())
+        .update_check()
+        .recv()
+        .unwrap();
+    failing.finish();
+    assert_eq!(failed, Err("could not reach GitHub".to_string()));
+}
+
+#[test]
+fn whats_new_reads_the_notes_of_one_version() {
+    let serving = Answering::new(
+        "whats-new",
+        "200 OK",
+        r#"{"ok":true,"entries":[{"title":"v1.261.16 · 2026-11-23","lines":[],"parts":[{"title":"A fix","lines":["It works."]}]}],"more":false}"#,
+    );
+    let answer = Served(serving.state_dir.clone())
+        .whats_new("v1.261.16".into())
+        .recv()
+        .unwrap()
+        .expect("a read answer");
+    let request = serving.finish();
+    assert!(
+        request.starts_with("GET /api/whatsnew?at=v1.261.16"),
+        "{request}"
+    );
+    assert!(answer.ok);
+    assert_eq!(answer.entries[0].parts[0].lines, ["It works."]);
 }
 
 #[test]

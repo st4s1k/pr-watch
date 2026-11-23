@@ -1,0 +1,190 @@
+use prw_core::clock;
+use serde_json::{json, Value};
+
+use crate::panel::Panel;
+
+fn now() -> i64 {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0"); // the same on every Mac, and in the windows' worlds
+    clock::parse("2026-11-23T12:00:00Z").unwrap()
+}
+
+/// The whole state of a quiet, set-up watcher that last finished a check at 11:58.
+fn quiet() -> Value {
+    json!({
+        "configured": true, "loading": false, "repos": [], "myPrs": [],
+        "watcher": {"off": null, "paused": null, "interval": 60, "checking": false, "lastEnd": "2026-11-23T11:58:40Z",
+            "lastFinished": "2026-11-23T11:58:40Z", "notify": true, "pauseNote": null, "elsewhere": false, "steps": {}},
+        "health": {"level": "green", "kind": "ok", "text": "OK", "detail": ""},
+        "errors": {"open": 0, "worst": null}, "autoReview": {"enabled": true}, "autoRebase": {"on": false},
+        "mineReview": {"on": true}, "update": {"version": "v1.261.16", "behind": 0}, "configProblem": null, "github": null,
+    })
+}
+
+fn bar(answer: &Value) -> Value {
+    Panel::of(answer, now())
+}
+
+fn step(key: &str, name: &str, state: &str, seconds: f64, summary: &str) -> Value {
+    json!({"key": key, "name": name, "state": state, "seconds": seconds, "summary": summary, "lines": [], "atOnce": null})
+}
+
+fn round(ended: Option<&str>, steps: Vec<Value>) -> Value {
+    json!({"startedAt": "2026-11-23T11:58:02Z", "endedAt": ended, "steps": steps})
+}
+
+#[test]
+fn the_version_is_the_one_this_copy_runs() {
+    assert_eq!(bar(&quiet())["version"], "v1.261.16");
+    let mut none = quiet();
+    none["update"] = Value::Null;
+    assert_eq!(bar(&none)["version"], "");
+}
+
+#[test]
+fn a_pause_from_before_leaves_a_note_that_offers_the_old_interval_while_manual() {
+    assert!(bar(&quiet())["pauseNote"].is_null(), "no pause: no note");
+    let mut paused = quiet();
+    paused["watcher"]["pauseNote"] = json!({"interval": 300});
+    paused["watcher"]["interval"] = json!(0);
+    let note = &bar(&paused)["pauseNote"];
+    assert_eq!(
+        note["text"],
+        "Pause is now Manual: press Check now, or pick 5 min to check by itself again."
+    );
+    assert_eq!(
+        note["back"],
+        json!({"seconds": 300, "text": "Back to 5 min"})
+    );
+
+    paused["watcher"]["interval"] = json!(60);
+    assert!(
+        bar(&paused)["pauseNote"]["back"].is_null(),
+        "the interval is back already: only OK"
+    );
+    paused["watcher"]["interval"] = json!(0);
+    paused["watcher"]["pauseNote"] = json!({"interval": 7});
+    assert!(bar(&paused)["pauseNote"]["back"].is_null(), "a preset only");
+}
+
+#[test]
+fn the_banner_is_one_line_for_the_worst_thing() {
+    assert!(bar(&quiet())["banner"].is_null());
+
+    let mut typo = quiet();
+    typo["configProblem"] = json!({"text": "config.json line 4: expected a comma", "hasBackup": true, "path": "/x/config.json"});
+    typo["watcher"]["elsewhere"] = json!({"where": "from the other copy"});
+    let banner = &bar(&typo)["banner"];
+    assert_eq!(
+        banner["text"],
+        "config.json line 4: expected a comma · nothing is checked until it reads again."
+    );
+    assert_eq!(banner["detail"], "Undo last save is there");
+    assert_eq!(banner["button"], "settings");
+    assert_eq!(banner["tone"], "red", "a typo outranks the other copy");
+
+    typo["configProblem"] = Value::Null;
+    let banner = &bar(&typo)["banner"];
+    assert_eq!(
+        banner["text"],
+        "The watcher runs from the other copy, with its settings, not this copy."
+    );
+    assert_eq!(
+        (banner["button"].as_str(), banner["tone"].as_str()),
+        (Some("take"), Some("amber"))
+    );
+}
+
+#[test]
+fn github_that_cannot_be_reached_is_amber_and_a_login_that_is_gone_is_red() {
+    let mut offline = quiet();
+    offline["github"] = json!({"kind": "offline", "hosts": ["github.acme.test"], "since": "2026-11-23T11:30:00Z",
+        "every": true, "repos": [], "detail": "dial tcp: no route", "asOf": null});
+    let banner = bar(&offline)["banner"].clone();
+    assert_eq!(
+        banner["text"],
+        format!(
+            "Can't reach github.acme.test from this Mac since {} · check the VPN or the network",
+            clock::when(clock::parse("2026-11-23T11:30:00Z").unwrap(), now())
+        )
+    );
+    assert_eq!(
+        (banner["tone"].as_str(), banner["detail"].as_str()),
+        (Some("amber"), Some("dial tcp: no route"))
+    );
+    assert!(banner["button"].is_null());
+
+    let mut auth = quiet();
+    auth["github"] = json!({"kind": "auth", "every": false, "repos": ["api", "web"], "detail": ""});
+    let banner = &bar(&auth)["banner"];
+    assert_eq!(banner["text"], "gh not logged in for api, web");
+    assert_eq!(banner["tone"], "red");
+}
+
+#[test]
+fn the_check_says_its_last_round_its_steps_and_when_the_next_is() {
+    let mut done = quiet();
+    done["watcher"]["steps"] = round(
+        Some("2026-11-23T11:58:40Z"),
+        vec![
+            step("github", "Read GitHub", "done", 11.0, "9 repos, 19 PRs"),
+            step("cards", "Write the cards", "done", 5.0, ""),
+        ],
+    );
+    let check = &bar(&done)["check"];
+    let (start, end) = (
+        clock::parse("2026-11-23T11:58:02Z").unwrap(),
+        clock::parse("2026-11-23T11:58:40Z").unwrap(),
+    );
+    assert_eq!(check["head"][0], "Last check");
+    assert_eq!(
+        check["head"][1],
+        format!(
+            "{} – {} · 38 s",
+            clock::local_time(start),
+            clock::local_time(end)
+        )
+    );
+    assert_eq!(check["steps"][0]["name"], "Read GitHub");
+    assert_eq!(check["steps"][0]["summary"], "9 repos, 19 PRs");
+    assert_eq!(
+        check["foot"],
+        format!(
+            "Next check {} · 1 min between checks",
+            clock::local_time(end + 60)
+        )
+    );
+}
+
+#[test]
+fn a_check_that_runs_says_so_and_manual_says_only_check_now_checks() {
+    let mut running = quiet();
+    running["watcher"]["checking"] = json!(true);
+    running["watcher"]["steps"] = round(
+        None,
+        vec![step("github", "Read GitHub", "running", 0.0, "")],
+    );
+    let check = &bar(&running)["check"];
+    assert_eq!(check["head"][0], "This check");
+    assert!(
+        check["head"][1]
+            .as_str()
+            .unwrap()
+            .ends_with("· 118 s so far"),
+        "{check}"
+    );
+
+    let mut manual = quiet();
+    manual["watcher"]["interval"] = json!(0);
+    manual["watcher"]["steps"] = round(
+        Some("2026-11-23T11:58:40Z"),
+        vec![step("github", "Read GitHub", "done", 11.0, "")],
+    );
+    assert_eq!(
+        bar(&manual)["check"]["foot"],
+        "Manual: only Check now checks"
+    );
+
+    let never = bar(&quiet());
+    assert_eq!(never["check"]["head"], json!(["No check yet", ""]));
+    assert_eq!(never["check"]["steps"], json!([]));
+}

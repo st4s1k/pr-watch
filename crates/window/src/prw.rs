@@ -22,6 +22,7 @@ use crate::tickets::{Tickets, TicketsRead};
 use crate::updateline::UpdateLine;
 use crate::usage::UsageAnswer;
 use crate::welcome::Welcome;
+use crate::whatsnew::WhatsNew;
 use std::collections::BTreeMap;
 use std::sync::mpsc::Receiver;
 
@@ -187,9 +188,12 @@ pub trait Prw {
     }
 
     /// Reads `GET /api/panel` from `prw serve`: the menu-bar icon's look and count and the panel's state, tiles and switches,
-    /// or why the read failed. It never answers by default, for a `Prw` that does not read it.
+    /// or why the read failed. By default it says at once that it does not read it: the top bar reads the answer in every
+    /// window, so a read that never came back would keep the window repainting.
     fn panel(&self) -> Receiver<Result<PanelAnswer, String>> {
-        std::sync::mpsc::channel().1
+        let (send, receive) = std::sync::mpsc::channel();
+        let _ = send.send(Err("no answer".into()));
+        receive
     }
 
     /// Posts a press of the menu-bar panel (Power on, Shut down, the check interval, a switch) to `prw serve`: `prw`'s words,
@@ -341,6 +345,22 @@ pub trait Prw {
     /// answers by default, for a `Prw` that does not press it.
     fn update_now(&self) -> Receiver<Result<String, String>> {
         std::sync::mpsc::channel().1
+    }
+
+    /// Posts `POST /api/update/check`: looks for a new release now. The receiver gets `prw`'s words ("You have the latest
+    /// version", "Update available: v1.2.0"), or why the look failed. By default it says at once that it does not look.
+    fn update_check(&self) -> Receiver<Result<String, String>> {
+        let (send, receive) = std::sync::mpsc::channel();
+        let _ = send.send(Err("no answer".into()));
+        receive
+    }
+
+    /// Reads `GET /api/whatsnew?at=<version>` from `prw serve`: the changelog's notes of `version`, or why they could not be
+    /// read. By default it says at once that it does not read them.
+    fn whats_new(&self, _version: String) -> Receiver<Result<WhatsNew, String>> {
+        let (send, receive) = std::sync::mpsc::channel();
+        let _ = send.send(Err("no answer".into()));
+        receive
     }
 
     /// Reads `GET /api/stages` from `prw serve`: the Stages map of `key` (`ticket:KEY` for a ticket's or a story's, `repo#number`

@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 
 use crate::mineband::MineBand;
 use crate::mineentry::{list, text, truthy};
+use crate::panelbar::PanelBar;
 use crate::reviewband::ReviewBand;
 use crate::status::CHECK_PRESETS;
 
@@ -25,7 +26,8 @@ pub struct Panel<'a> {
 
 impl<'a> Panel<'a> {
     /// The panel from the whole state `answer` (`/api/status`, header included): `{configured, yourTurn, needsYou, count,
-    /// look, line, tip, state, off, manual, interval, presets, tiles, switches, errors, running, update}`. `look` is
+    /// look, line, tip, state, off, manual, interval, presets, tiles, switches, errors, running, update, version, pauseNote,
+    /// banner, check}`. `look` is
     /// `{badge, dot, grey}`: shut down gives the `off` badge, a critical error the dot, and shut down, Manual or no network
     /// grey the icon. `state` is the chip in full, `{text, since, tone, off}`.
     pub fn of(answer: &'a Value, now: i64) -> Value {
@@ -42,6 +44,7 @@ impl<'a> Panel<'a> {
         let paused = truthy(&watcher["paused"]);
         let critical = self.answer["errors"]["worst"] == "critical";
         let line = self.line(turn, needs);
+        let bar = PanelBar::new(self.answer, self.now);
         json!({
             "configured": truthy(&self.answer["configured"]),
             "yourTurn": turn, "needsYou": needs, "count": turn + needs,
@@ -55,6 +58,7 @@ impl<'a> Panel<'a> {
             "errors": {"open": self.answer["errors"]["open"].as_u64().unwrap_or(0), "worst": self.answer["errors"]["worst"]},
             "running": self.running(),
             "update": self.update(),
+            "version": bar.version(), "pauseNote": bar.pause_note(), "banner": bar.banner(), "check": bar.check(),
         })
     }
 

@@ -19,6 +19,62 @@ pub enum PanelAsk {
     Quit,
 }
 
+impl PanelAsk {
+    /// The question's title and the line under it, as the panel and the top bar both say them.
+    pub fn words(self, answer: &PanelAnswer) -> (String, String) {
+        let running = !answer.running.is_empty();
+        let them = answer.them();
+        let names = answer.running.join(", ");
+        match (self, running) {
+            (PanelAsk::Shutdown, false) => (
+                "Shut down PR Watch?".to_string(),
+                "Nothing is checked, reviewed or updated until you power it on.".to_string(),
+            ),
+            (PanelAsk::Shutdown, true) => (
+                "Shut down PR Watch?".to_string(),
+                format!("{names}: a review runs. Let {them} finish, or stop {them} now."),
+            ),
+            (PanelAsk::Quit, _) => (
+                "Quit PR Watch?".to_string(),
+                format!("A review runs ({names}). Quitting stops {them}."),
+            ),
+        }
+    }
+
+    /// The answers it offers, each with its words, what it presses and whether it is a red one; Cancel is the last.
+    pub fn choices(self, answer: &PanelAnswer) -> Vec<(String, PanelGo, bool)> {
+        let them = answer.them();
+        let cancel = ("Cancel".to_string(), PanelGo::Cancel, false);
+        match (self, !answer.running.is_empty()) {
+            (PanelAsk::Shutdown, true) => vec![
+                (
+                    format!("Shut down, let {them} finish"),
+                    PanelGo::Sure {
+                        review: Some("finish".into()),
+                    },
+                    true,
+                ),
+                (
+                    format!("Shut down and stop {them}"),
+                    PanelGo::Sure {
+                        review: Some("stop".into()),
+                    },
+                    true,
+                ),
+                cancel,
+            ],
+            (PanelAsk::Shutdown, false) => vec![
+                ("Shut down".into(), PanelGo::Sure { review: None }, true),
+                cancel,
+            ],
+            (PanelAsk::Quit, _) => vec![
+                ("Quit".into(), PanelGo::Sure { review: None }, true),
+                cancel,
+            ],
+        }
+    }
+}
+
 /// What a press of the panel asks. Most of it is the panel's own, and a few are for the window to do.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PanelGo {
@@ -29,6 +85,12 @@ pub enum PanelGo {
     Power,
     /// A choice of the check interval.
     Every(i64),
+    /// OK on the pause note: it has been read.
+    NoteSeen,
+    /// Back to the interval the pause had: the note goes once it is set.
+    Back(i64),
+    /// Run it from here, on the banner: the watcher of another copy comes to this one.
+    Take,
     Switch {
         id: String,
         on: bool,
@@ -183,6 +245,7 @@ impl PanelState {
         match go {
             PanelGo::Pick(id) => self.pick = id,
             PanelGo::CheckNow => return Some(Outside::CheckNow),
+            PanelGo::Power if self.answer.is_none() => {} // nothing known yet: not off, not on
             PanelGo::Power => {
                 if self.answer.as_ref().is_some_and(|answer| answer.off) {
                     self.press(PanelPress::PowerOn, prw);
@@ -197,6 +260,22 @@ impl PanelState {
                 }
                 self.press(PanelPress::Interval { seconds }, prw);
             }
+            PanelGo::NoteSeen => {
+                if let Some(answer) = &mut self.answer {
+                    answer.pause_note = None;
+                }
+                self.press(PanelPress::PauseNoteSeen, prw);
+            }
+            PanelGo::Back(seconds) => {
+                if let Some(answer) = &mut self.answer {
+                    answer.interval = seconds;
+                    answer.manual = false;
+                    answer.pause_note = None;
+                }
+                self.press(PanelPress::Interval { seconds }, prw);
+                self.press(PanelPress::PauseNoteSeen, prw);
+            }
+            PanelGo::Take => self.press(PanelPress::TakeWatcher, prw),
             PanelGo::Switch { id, on } => {
                 if let Some(one) = self
                     .answer

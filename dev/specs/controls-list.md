@@ -7,24 +7,24 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 ### header
 - Check now (button) · `POST /api/action run` · rust-check-loop · test: check_loop · window: Top bar › Check now
 - Retry on the grey cover (button), the same as Check now · `POST /api/action run` · rust-check-loop · test: check_loop · window: My PRs › Retry
-- Status chip, opens the check's steps (button) · reads status.watcher.steps, no request · rust-check-loop · test: check_loop · window: missing Top bar › Check steps
-- Interval picker: manual, 1m, 5m, 1h, also the after-hours one (menu) · `POST /api/action interval` · rust-settings · test: settings · window: Menu-bar panel › Check every · window: missing Top bar › Every
+- Status chip, opens the check's steps (button) · reads status.watcher.steps, no request · rust-check-loop · test: check_loop · window: Top bar › Check steps
+- Interval picker: manual, 1m, 5m, 1h, also the after-hours one (menu) · `POST /api/action interval` · rust-settings · test: settings · window: Menu-bar panel › Check every · window: Top bar › Every
 - Working hours in the picker: from, to, on or off (menu) · `POST /api/action hours` · rust-switch · test: controls · window: Settings › Working hours · sends POST /api/settings/set working_hours.on
-- Power: Shut down and Power on (button) · `POST /api/action shutdown` `POST /api/action power-on` · rust-check-loop · test: check_loop · window: Menu-bar panel › Shut down · asks first · window: Menu-bar panel › Power on · window: missing Top bar › Shut down
-- Notifications bell (switch) · `POST /api/action notify-on` `POST /api/action notify-off` · rust-settings · test: settings · window: Menu-bar panel › Notifications · window: Settings › Notifications · sends POST /api/settings/set notifications.on · window: missing Top bar › Notifications
+- Power: Shut down and Power on (button) · `POST /api/action shutdown` `POST /api/action power-on` · rust-check-loop · test: check_loop · window: Menu-bar panel › Shut down · asks first · window: Menu-bar panel › Power on · window: Top bar › Shut down · asks first · window: Top bar › Power on
+- Notifications bell (switch) · `POST /api/action notify-on` `POST /api/action notify-off` · rust-settings · test: settings · window: Menu-bar panel › Notifications · window: Settings › Notifications · sends POST /api/settings/set notifications.on · window: Top bar › Notifications
 - Settings gear (button) · opens /settings · rust-install · test: settings_page · window: Top bar › Settings
-- Theme and motion menu (menu) · `POST /api/ui` · rust-serve · test: serve · window: Settings › Appearance · window: missing Top bar › Theme
-- Version button, opens What's new (button) · `GET /api/whatsnew` · rust-install · test: updates · window: missing Top bar › What's new
+- Theme and motion menu (menu) · `POST /api/ui` · rust-serve · test: serve · window: Settings › Appearance · window: Top bar › Theme
+- Version button, opens What's new (button) · `GET /api/whatsnew` · rust-install · test: updates · window: Top bar › What's new
 - Update available, Install (button) · `POST /api/update` · rust-install · test: updates · window: Top bar › Update now
-- Check for updates (link) · `POST /api/update/check` · rust-install · test: updates · window: missing Settings › Check for updates
+- Check for updates (link) · `POST /api/update/check` · rust-install · test: updates · window: Settings › Check for updates
 - What's new, Don't show this after updates (switch) · `POST /api/action whats-new` · rust-settings · test: settings · window: Settings › Show What's new · sends POST /api/settings/set update_show_whats_new
 - page only: Coffee, Needs you, the repo tabs, the side column grip, the tour.
 
 ### Notices
-- Pause note, OK (button) · `POST /api/action pause-note-seen` · rust-switch · test: controls · window: missing Top bar › OK
-- Pause note, Back to 5m (button) · `POST /api/action interval` `POST /api/action pause-note-seen` · rust-switch · test: controls · window: missing Top bar › Back to 5m
-- Banner, Run it from here (button) · `POST /api/action take-watcher` · rust-switch · test: controls · window: missing Top bar › Run it from here
-- Banner, Open Settings (button) · opens /settings · rust-install · test: settings_page · window: missing Top bar › Open Settings
+- Pause note, OK (button) · `POST /api/action pause-note-seen` · rust-switch · test: controls · window: Top bar › OK
+- Pause note, Back to 5m (button) · `POST /api/action interval` `POST /api/action pause-note-seen` · rust-switch · test: controls · window: Top bar › Back to 5 min
+- Banner, Run it from here (button) · `POST /api/action take-watcher` · rust-switch · test: controls · window: Top bar › Run it from here
+- Banner, Open Settings (button) · opens /settings · rust-install · test: settings_page · window: Top bar › Open Settings
 
 ### PRs of others (All and the repo tabs)
 - Approve and Approve again (button) · `POST /api/approve` · rust-reviews · test: act_review_post · window: PR reviews › Approve · window: PR reviews › Approve again

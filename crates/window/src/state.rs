@@ -25,6 +25,7 @@ use crate::uikit::UiKitState;
 use crate::updateline::UpdateState;
 use crate::usage::UsageState;
 use crate::welcome::WelcomeState;
+use crate::whatsnew::WhatsNewState;
 use prw_ui::icons::Icon;
 use std::collections::HashSet;
 
@@ -101,7 +102,6 @@ pub struct State {
     pub busy: Option<BusyAsk>, // the question over the window when every worker is busy: how to start a review now
     pub add_repo: Option<AddRepo>, // the Add repo dialog over the window, while it is open
     pub search: Option<Search>, // the search popup over the window, while it is open
-    pub every: &'static str,   // the check interval picked in the status menu
     pub ui_kit: UiKitState,    // in-memory state of the UI kit pane; never saved
     pub settings: SettingsState, // in-memory state of the Settings pane; never saved
     pub welcome: WelcomeState, // the last /api/welcome answer, and the one read in flight
@@ -115,6 +115,7 @@ pub struct State {
     pub panel: PanelState,       // the last /api/panel answer: the menu-bar icon and its panel
     pub usage: UsageState, // the last /api/usage answer, the read in flight, the limits being saved and the chart's view
     pub update: UpdateState, // the last /api/update/line answer, its dialog and Update now
+    pub whats_new: Option<WhatsNewState>, // the What's new dialog over the window, while it is open
     pub merged: MergedState, // the last /api/merged answer, the lines taken off at once, the presses and the question
     pub recent: RecentState, // the last /api/recent answer, its page and repo, and the read in flight
 }
@@ -141,7 +142,6 @@ impl State {
             busy: None,
             add_repo: None,
             search: None,
-            every: "1m",
             ui_kit: UiKitState::new(),
             settings: SettingsState::new(),
             welcome: WelcomeState::new(),
@@ -155,6 +155,7 @@ impl State {
             panel: PanelState::default(),
             usage: UsageState::default(),
             update: UpdateState::default(),
+            whats_new: None,
             merged: MergedState::default(),
             recent: RecentState::default(),
         }

@@ -33,6 +33,7 @@ use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::updateline::UpdateLine;
 use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
+use prw_window::whatsnew::WhatsNew;
 use prw_window::window::Window;
 use serde_json::json;
 
@@ -134,6 +135,8 @@ impl Served {
             PanelPress::Switch { id, on } => {
                 json!({"action": format!("{id}-{}", if on { "on" } else { "off" })})
             }
+            PanelPress::PauseNoteSeen => json!({"action": ButtonWord::PauseNoteSeen.as_str()}),
+            PanelPress::TakeWatcher => json!({"action": ButtonWord::TakeWatcher.as_str()}),
         };
         ("/api/action", body)
     }
@@ -394,6 +397,17 @@ impl Prw for Served {
     /// Posts `POST /api/update`: installs the newest release, on a thread of its own (the download takes a while).
     fn update_now(&self) -> Receiver<Result<String, String>> {
         self.post("/api/update", json!({}))
+    }
+
+    /// Posts `POST /api/update/check`: looks for a new release now, on a thread of its own. `prw`'s words, or why it did not look.
+    fn update_check(&self) -> Receiver<Result<String, String>> {
+        self.post("/api/update/check", json!({}))
+    }
+
+    /// Reads `GET /api/whatsnew?at=<version>` on a thread of its own: the changelog's notes of that version, or why not.
+    fn whats_new(&self, version: String) -> Receiver<Result<WhatsNew, String>> {
+        let path = format!("/api/whatsnew?at={}", Query::encoded(&version));
+        self.read(path, "What's new", WhatsNew::parse)
     }
 
     /// Posts a card action to the running `prw serve`: a switch or a press to `POST /api/action`, a

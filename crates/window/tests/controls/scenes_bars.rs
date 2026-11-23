@@ -1,11 +1,45 @@
-// The scenes of the bars around the panes: the top bar and the status bar.
+// The scenes of the bars around the panes: the top bar and the status bar. The top bar's Power, interval, bell, status chip,
+// notices and version are read from the panel's answer (`/api/panel`), so these scenes run over a world that has one.
+use crate::common::fixed::Fixed;
 use crate::scene::{Scene, Target};
+use crate::scenes_panel::PanelScenes;
 use crate::worlds::Worlds;
+use eframe::egui::Role;
 use prw_window::pane::Pane;
+use prw_window::panel::{
+    BannerButton, PanelAnswer, PanelBack, PanelBanner, PanelPauseNote, PanelTone,
+};
 
 pub struct BarScenes;
 
 impl BarScenes {
+    /// The window over the panel's working-day answer, changed by `change`.
+    fn over(change: fn(&mut PanelAnswer)) -> Fixed {
+        let mut fixed = PanelScenes::working_day();
+        change(fixed.panel.as_mut().expect("the panel world has an answer"));
+        fixed
+    }
+
+    fn pause_note(answer: &mut PanelAnswer) {
+        answer.pause_note = Some(PanelPauseNote {
+            text: "Pause is now Manual: press Check now, or pick 5 min to check by itself again."
+                .into(),
+            back: Some(PanelBack {
+                seconds: 300,
+                text: "Back to 5 min".into(),
+            }),
+        });
+    }
+
+    fn banner(answer: &mut PanelAnswer, button: BannerButton) {
+        answer.banner = Some(PanelBanner {
+            text: "The watcher runs from another copy, with its settings, not this copy.".into(),
+            detail: String::new(),
+            tone: PanelTone::Amber,
+            button,
+        });
+    }
+
     pub fn all() -> Vec<Scene> {
         vec![
             Scene::of("Top bar › Check now", Pane::List, Worlds::prs).sends("POST /api/action run"),
@@ -13,6 +47,47 @@ impl BarScenes {
             Scene::of("Top bar › Update now", Pane::List, Worlds::update_button)
                 .after(&[Target::label("Update")])
                 .sends("POST /api/update"),
+            Scene::of("Top bar › Shut down", Pane::List, || Self::over(|_| {}))
+                .sends("POST /api/action shutdown")
+                .asks(Target::last("Shut down")),
+            Scene::of("Top bar › Power on", Pane::List, PanelScenes::shut_down)
+                .sends("POST /api/action power-on"),
+            Scene::of("Top bar › Every", Pane::List, || Self::over(|_| {}))
+                .after(&[Target::role(Role::ComboBox, "Every")])
+                .pressing(Target::label("5 min"))
+                .sends("POST /api/action interval"),
+            Scene::of("Top bar › Check steps", Pane::List, || Self::over(|_| {}))
+                .pressing(Target::label("2 min ago"))
+                .shows("Check steps"),
+            Scene::of("Top bar › Notifications", Pane::List, || {
+                Self::over(|_| {})
+            })
+            .sends("POST /api/action notify-off"),
+            Scene::of("Top bar › Theme", Pane::List, Worlds::appearance)
+                .after(&[Target::label("Theme")])
+                .pressing(Target::label("Darcula"))
+                .sends("POST /api/ui"),
+            Scene::of("Top bar › What's new", Pane::List, || Self::over(|_| {}))
+                .shows("Version v1.261.16"),
+            Scene::of("Top bar › OK", Pane::List, || {
+                Self::over(Self::pause_note)
+            })
+            .sends("POST /api/action pause-note-seen"),
+            Scene::of("Top bar › Back to 5 min", Pane::List, || {
+                Self::over(Self::pause_note)
+            })
+            .sends("POST /api/action interval"),
+            Scene::of("Top bar › Run it from here", Pane::List, || {
+                Self::over(|answer| Self::banner(answer, BannerButton::Take))
+            })
+            .sends("POST /api/action take-watcher"),
+            Scene::of("Top bar › Open Settings", Pane::List, || {
+                Self::over(|answer| Self::banner(answer, BannerButton::Settings))
+            })
+            .shows("Credentials"),
+            Scene::of("Settings › Check for updates", Pane::Settings, Worlds::prs)
+                .after(&[Target::label("Updates")])
+                .sends("POST /api/update/check"),
         ]
     }
 }

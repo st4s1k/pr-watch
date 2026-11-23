@@ -20,8 +20,9 @@ use crate::mergedask::MergedAsk;
 use crate::mergedview::MergedGo;
 use crate::myprs::{Card, MyPrs};
 use crate::pane::Pane;
-use crate::panelstate::Outside;
+use crate::panelstate::{Outside, PanelGo};
 use crate::panelwindow::PanelWindow;
+use crate::presence::Presence;
 use crate::prw::{CardAction, Prw, TicketPress};
 use crate::queue::QueueOpens;
 use crate::queuepane::QueueGo;
@@ -34,6 +35,7 @@ use crate::search::{Found, Scope, Search, Sources};
 use crate::sessions::Watch;
 use crate::sessionspane::SessionsGo;
 use crate::settings::{Section, SettingsAsk};
+use crate::shutdownask::ShutdownAsk;
 use crate::stages::{StagesView, TICKET};
 use crate::stagesdialog::StagesDialog;
 use crate::startask::StartAsk;
@@ -44,6 +46,7 @@ use crate::tray::Tray;
 use crate::updateline::UpdateDialog;
 use crate::usagepane::UsageGo;
 use crate::welcome::{Go, Shown};
+use crate::whatsnew::{WhatsNewDialog, WhatsNewState};
 use eframe::egui::{self, Context, Frame, Ui};
 use egui_tiles::{Container, Tile, TileId, Tree};
 use prw_ui::theme;
@@ -75,6 +78,8 @@ pub struct App {
     tray: Option<Tray>,
     /// Where the icon's panel stands, and what it has seen of its focus.
     panel_window: PanelWindow,
+    /// Whether the main window shows or is hidden by its close, and what shows it again.
+    presence: Presence,
 }
 
 impl App {
@@ -98,6 +103,7 @@ impl App {
             reread: false,
             tray: None,
             panel_window: PanelWindow::default(),
+            presence: Presence::default(),
         };
         app.read_my_prs();
         app.state.welcome.read(&*app.prw);
@@ -112,8 +118,36 @@ impl App {
         self
     }
 
-    /// The whole window: the three bars, then the tiles in what is left
+    /// Whether the window's close hid it: the app runs on from the menu bar.
+    pub fn is_hidden(&self) -> bool {
+        self.presence.is_hidden()
+    }
+
+    /// Opens What's new for `version` and reads its notes.
+    pub fn open_whats_new(&mut self, version: &str) {
+        self.state.whats_new = Some(WhatsNewState::open(version, &*self.prw));
+    }
+
+    /// Keeps the look a pick of the top bar's theme menu asks for: it shows at once and `prw` keeps it.
+    pub fn keep_look(&mut self, look: crate::appearance::Appearance) {
+        self.state.settings.appearance.keep(look, &*self.prw);
+    }
+
+    /// Where a click on the Dock icon is sent: it shows the window again.
+    pub fn dock_clicks(&self) -> std::sync::mpsc::Sender<()> {
+        self.presence.dock_clicks()
+    }
+
+    /// The whole window: the three bars, then the tiles in what is left. A hidden window draws nothing and does only what the
+    /// menu-bar icon and its panel need.
     pub fn show(&mut self, ui: &mut Ui) {
+        self.presence.frame(ui.ctx());
+        if self.presence.is_hidden() {
+            let now = ui.ctx().input(|i| i.time);
+            self.poll_panel(ui.ctx(), now);
+            self.schedule_panel(ui.ctx(), now);
+            return;
+        }
         self.state.settings.appearance.apply(ui.ctx());
         let t = theme::tokens(ui.ctx());
         let now = ui.ctx().input(|i| i.time);
@@ -156,6 +190,7 @@ impl App {
         }
         let mut bars = Bars { app: self };
         bars.top(ui);
+        bars.notices(ui);
         bars.status(ui);
         bars.icons(ui);
         egui::CentralPanel::default()
@@ -392,19 +427,16 @@ impl App {
         self.state.queue.poll(&*self.prw);
     }
 
-    /// Reads `/api/panel` for the menu-bar icon (every few seconds, faster while its panel is open), sets the icon, opens the
-    /// panel on a click on it and draws the panel while it is open.
+    /// Reads `/api/panel` for the top bar and the menu-bar icon (every few seconds, faster while its panel is open), sets the
+    /// icon, opens the panel on a click on it and draws the panel while it is open.
     fn poll_panel(&mut self, ctx: &Context, now: f64) {
-        if self.tray.is_none() && !self.state.panel.open {
-            return; // no icon, no panel: nothing reads it
-        }
         self.state.panel.poll(&*self.prw, now);
-        let ink = if ctx.system_theme() == Some(egui::Theme::Dark) {
-            Ink::Light
-        } else {
-            Ink::Dark
-        };
         if let Some(tray) = &mut self.tray {
+            let ink = if ctx.system_theme() == Some(egui::Theme::Dark) {
+                Ink::Light
+            } else {
+                Ink::Dark
+            };
             tray.show(ctx, self.state.panel.shown(ink));
             if let Some(click) = tray.clicked() {
                 if self.state.panel.open {
@@ -425,15 +457,16 @@ impl App {
             self.close_panel(now);
         }
         if let Some(go) = shown.go {
-            if let Some(outside) = self.state.panel.go(go, &*self.prw) {
-                self.panel_outside(outside, ctx, now);
-            }
+            self.panel_go(go, ctx, now);
         }
     }
 
-    /// Whether the window keeps the menu-bar icon's answer: it runs the icon, or its panel is open.
-    fn shows_panel(&self) -> bool {
-        self.tray.is_some() || self.state.panel.open
+    /// Does a press of the panel (its own, or the top bar's Power and interval, which are the same words): `PanelState` does
+    /// its part through `prw`, and what is the window's comes back.
+    pub fn panel_go(&mut self, go: PanelGo, ctx: &Context, now: f64) {
+        if let Some(outside) = self.state.panel.go(go, &*self.prw) {
+            self.panel_outside(outside, ctx, now);
+        }
     }
 
     fn close_panel(&mut self, now: f64) {
@@ -441,24 +474,32 @@ impl App {
         self.panel_window.closed(now);
     }
 
-    /// Does what the panel left to the window: a check, a PR on GitHub, a pane of the window, or the end of the app.
-    fn panel_outside(&mut self, outside: Outside, ctx: &Context, now: f64) {
+    /// Does what the panel left to the window: a check, a PR on GitHub, a pane of the window (shown if the close hid it), or
+    /// the end of the app.
+    pub fn panel_outside(&mut self, outside: Outside, ctx: &Context, now: f64) {
         match outside {
             Outside::CheckNow => self.act(Act::CheckNow),
             Outside::Url(url) => ctx.open_url(egui::OpenUrl::new_tab(url)),
             Outside::Pane(pane) => {
                 self.focus_pane(pane);
-                ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
+                self.presence.show(ctx);
                 self.close_panel(now);
             }
             Outside::Update => {
                 self.state.update.open();
-                ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
+                self.presence.show(ctx);
                 self.close_panel(now);
             }
-            Outside::Quit => {
-                ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Close);
-            }
+            Outside::Quit => self.presence.quit(ctx),
+        }
+    }
+
+    /// The next read of the panel while the window is hidden, and the repaints its panel wants while it is open.
+    fn schedule_panel(&self, ctx: &Context, now: f64) {
+        if self.state.panel.is_busy() || self.state.panel.open {
+            ctx.request_repaint_after(POLL_EVERY);
+        } else if let Some(wait) = self.state.panel.next_wait(now) {
+            ctx.request_repaint_after(Duration::from_secs_f64(wait));
         }
     }
 
@@ -718,7 +759,13 @@ impl App {
             || self.state.queue.is_reading()
             || self.state.usage.is_reading()
             || self.state.update.is_busy()
-            || self.shows_panel() && (self.state.panel.is_busy() || self.state.panel.open)
+            || self
+                .state
+                .whats_new
+                .as_ref()
+                .is_some_and(WhatsNewState::is_reading)
+            || self.state.panel.is_busy()
+            || self.state.panel.open
             || self.state.merged.is_reading()
             || self.state.recent.is_reading()
             || self.state.reviews.now.is_pressing()
@@ -728,12 +775,7 @@ impl App {
             return;
         }
         let now = ctx.input(|i| i.time);
-        if let Some(wait) = self
-            .state
-            .panel
-            .next_wait(now)
-            .filter(|_| self.shows_panel())
-        {
+        if let Some(wait) = self.state.panel.next_wait(now) {
             ctx.request_repaint_after(Duration::from_secs_f64(wait));
         }
         if let Some(wait) = self.state.settings.next_sign_in_wait(now) {
@@ -1220,7 +1262,12 @@ impl App {
         );
         let started = StartAsk::show(ui.ctx(), &mut self.state.starting);
         let busy = BusyAsk::show(ui.ctx(), &mut self.state.busy);
+        if let Some(go) = ShutdownAsk::show(ui.ctx(), &self.state.panel) {
+            let now = ui.ctx().input(|i| i.time);
+            self.panel_go(go, ui.ctx(), now);
+        }
         UpdateDialog::show(ui.ctx(), &mut self.state.update, &*self.prw);
+        WhatsNewDialog::show(ui.ctx(), &mut self.state.whats_new);
         MergedAsk::show(ui.ctx(), &mut self.state.merged, &*self.prw);
         if let Some(words) = AddRepo::show(ui.ctx(), &mut self.state.add_repo, &*self.prw) {
             self.said = words;
@@ -1252,6 +1299,11 @@ impl App {
 }
 
 impl eframe::App for App {
+    /// At each wake of the app, shown or not: a hidden window asks for one pass of `ui` for the icon and the panel.
+    fn logic(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        self.presence.keep_running(ctx);
+    }
+
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.show(ui);
     }

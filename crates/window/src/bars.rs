@@ -1,16 +1,22 @@
 // The three bars around the tiles: the top bar (View and Help menus, status, Check now, icons), the icon bar that picks
 // the sidebar's view, and the status bar. They are fixed; only what is inside the tiles can be moved.
 use crate::app::App;
+use crate::checksteps::CheckSteps;
 use crate::errors::Severity;
 use crate::keys::Act;
+use crate::notices::Notices;
 use crate::pane::Pane;
+use crate::panel::PanelAnswer;
+use crate::panelstate::PanelGo;
 use crate::queue::QueueBar;
 use crate::state::SidebarView;
+use crate::thememenu::ThemeMenu;
 use crate::updateline::UpdateSpot;
 use eframe::egui::{
-    self, Align, Frame, Layout, Margin, Panel, Pos2, Rect, Response, RichText, Sense, Stroke, Ui,
-    Vec2,
+    self, Align, Frame, Layout, Margin, Panel, Popup, Pos2, Rect, Response, RichText, Role, Sense,
+    Stroke, Ui, Vec2,
 };
+use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};
 use prw_ui::widgets;
@@ -33,11 +39,13 @@ impl Bars<'_> {
             .show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
                     ui.label(RichText::new("PR Watch").font(theme::semibold(theme::BODY)));
+                    self.version(ui);
                     ui.label(RichText::new("Sample data").color(t.muted));
                     ui.separator();
                     self.view_menu(ui);
                     self.help_menu(ui);
                     self.status_chip(ui);
+                    self.interval(ui);
                     self.check_now(ui);
                     self.update_spot(ui);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -80,41 +88,111 @@ impl Bars<'_> {
         });
     }
 
-    /// "OK · 20 s ago  next in 40 s": the check's state; it opens a menu for the interval
+    /// The state `prw` gives ("2 min ago", "Shut down since 21:50", "Checking · step 2 of 4") with a dot in its colour. It opens the
+    /// check's steps.
     fn status_chip(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
-        let (ring, _) = ui.allocate_exact_size(Vec2::splat(15.0), Sense::hover());
-        ui.painter()
-            .circle_stroke(ring.center(), 5.5, Stroke::new(2.0, t.edge));
-        let arc: Vec<Pos2> = (0..=18)
-            .map(|i| {
-                let a =
-                    -std::f32::consts::FRAC_PI_2 + i as f32 / 18.0 * std::f32::consts::TAU * 0.68;
-                ring.center() + 5.5 * egui::vec2(a.cos(), a.sin())
-            })
-            .collect();
-        ui.painter()
-            .add(egui::Shape::line(arc, Stroke::new(2.0, t.green)));
-        let words = (
-            RichText::new("OK · 20 s ago").font(theme::semibold(theme::BODY)),
-            RichText::new("next in 40 s").color(t.muted),
-        );
-        ui.menu_button(words, |ui| {
-            ui.horizontal(|ui| {
-                ui.label("Every");
-                egui::ComboBox::from_id_salt("every")
-                    .selected_text(self.app.state.every)
-                    .width(50.0)
-                    .show_ui(ui, |ui| {
-                        for every in ["30s", "1m", "5m", "15m"] {
-                            ui.selectable_value(&mut self.app.state.every, every, every);
-                        }
-                    });
-                ui.label(RichText::new("between checks").color(t.muted));
-            });
-            ui.separator();
-            let _ = ui.button("Check steps");
+        let panel = &self.app.state.panel;
+        let (text, colour) = match (&panel.answer, &panel.lost) {
+            (Some(answer), _) => (
+                format!(
+                    "{}{}{}",
+                    answer.state.text,
+                    answer
+                        .state
+                        .since
+                        .as_ref()
+                        .map_or(String::new(), |since| format!(" since {since}")),
+                    Self::step_tail(answer)
+                ),
+                answer.state.tone.tone().colour(t),
+            ),
+            (None, Some(why)) => (why.clone(), t.red),
+            (None, None) => ("Starting…".to_string(), t.muted),
+        };
+        controls::dot(ui, colour, true);
+        let words = RichText::new(text).font(theme::semibold(theme::BODY));
+        let checking = self.app.is_checking();
+        let menu = ui.menu_button(words, |ui| {
+            let answer = self.app.state.panel.answer.as_ref()?;
+            Some(
+                CheckSteps {
+                    check: &answer.check,
+                    checking,
+                }
+                .ui(ui),
+            )
         });
+        if menu.inner.flatten() == Some(true) {
+            self.app.act(Act::CheckNow);
+        }
+    }
+
+    /// " · step 2 of 4" while a check runs.
+    fn step_tail(answer: &PanelAnswer) -> String {
+        let steps = &answer.check.steps;
+        match steps.iter().position(|step| step.state == "running") {
+            Some(at) if answer.state.text == "Checking" => {
+                format!(" · step {} of {}", at + 1, steps.len())
+            }
+            _ => String::new(),
+        }
+    }
+
+    /// The check interval's choices, as the panel gives them: manual, 1 min and so on; the one in force shows.
+    fn interval(&mut self, ui: &mut Ui) {
+        let Some(answer) = self.app.state.panel.answer.as_ref().filter(|a| !a.off) else {
+            return;
+        };
+        let options: Vec<String> = answer.presets.iter().map(|p| p.text.clone()).collect();
+        let chevron = |ui: &Ui, rect: Rect, open: bool| widgets::caret(ui, rect.center(), open);
+        let picked = controls::dropdown_with(
+            ui,
+            "Every",
+            &answer.every(),
+            &options,
+            &[],
+            Some("How often PR Watch checks GitHub"),
+            &Barred::default(),
+            chevron,
+        );
+        let seconds = picked.and_then(|words| {
+            answer
+                .presets
+                .iter()
+                .find(|preset| preset.text == words)
+                .map(|preset| preset.seconds)
+        });
+        if let Some(seconds) = seconds {
+            let now = ui.ctx().input(|i| i.time);
+            self.app.panel_go(PanelGo::Every(seconds), ui.ctx(), now);
+        }
+    }
+
+    /// The version this copy runs; a press opens What's new.
+    fn version(&mut self, ui: &mut Ui) {
+        let t = theme::tokens(ui.ctx());
+        let Some(version) = self
+            .app
+            .state
+            .panel
+            .answer
+            .as_ref()
+            .map(|a| a.version.clone())
+            .filter(|v| !v.is_empty())
+        else {
+            return;
+        };
+        let button =
+            egui::Button::new(RichText::new(&version).color(t.muted).monospace()).frame(false);
+        let response = ui.add(button);
+        response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, "What's new"));
+        if response
+            .on_hover_text(format!("What's new in version {version}"))
+            .clicked()
+        {
+            self.app.open_whats_new(&version);
+        }
     }
 
     /// The "Check now" button: a green wash with a green edge. It runs a check of everything now, as Cmd/Ctrl+R does,
@@ -150,7 +228,13 @@ impl Bars<'_> {
 
     fn top_icons(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
-        let power = widgets::icon_button(ui, Icon::Power, "Shut down", false);
+        let off = self.app.state.panel.answer.as_ref().is_some_and(|a| a.off);
+        let power = widgets::icon_button(
+            ui,
+            Icon::Power,
+            if off { "Power on" } else { "Shut down" },
+            false,
+        );
         ui.painter().rect(
             power.rect,
             theme::corner(),
@@ -163,12 +247,16 @@ impl Bars<'_> {
             Rect::from_center_size(power.rect.center(), Vec2::splat(14.0)),
             t.red,
         );
+        if power.clicked() {
+            let now = ui.ctx().input(|i| i.time);
+            self.app.panel_go(PanelGo::Power, ui.ctx(), now);
+        }
         ui.separator();
         if widgets::icon_button(ui, Icon::Gear, "Settings", false).clicked() {
             self.app.focus_pane(Pane::Settings);
         }
-        widgets::icon_button(ui, Icon::Bell, "Notifications", false);
-        widgets::icon_button(ui, Icon::Moon, "Theme", false);
+        self.bell(ui);
+        self.theme_button(ui);
         let bottom_shown = self
             .app
             .tree
@@ -177,6 +265,66 @@ impl Bars<'_> {
             .is_some_and(|id| self.app.tree.is_visible(id));
         if widgets::icon_button(ui, Icon::BottomPanel, "Bottom panel", bottom_shown).clicked() {
             self.app.toggle_bottom();
+        }
+    }
+
+    /// The bell: Notifications on or off, as the panel's own switch; it lights while they are on.
+    fn bell(&mut self, ui: &mut Ui) {
+        let on = self.app.state.panel.answer.as_ref().and_then(|answer| {
+            answer
+                .switches
+                .iter()
+                .find(|switch| switch.id == "notify")
+                .map(|switch| switch.on)
+        });
+        let response = widgets::icon_button(ui, Icon::Bell, "Notifications", on == Some(true));
+        let response = response.on_hover_text(match on {
+            Some(true) => {
+                "Notifications on: click to turn them off (a critical error always notifies)"
+            }
+            _ => "Notifications off: click to turn them on",
+        });
+        if let (true, Some(on)) = (response.clicked(), on) {
+            let now = ui.ctx().input(|i| i.time);
+            let go = PanelGo::Switch {
+                id: "notify".into(),
+                on: !on,
+            };
+            self.app.panel_go(go, ui.ctx(), now);
+        }
+    }
+
+    /// The theme button: the mode and the theme of each side, kept at once.
+    fn theme_button(&mut self, ui: &mut Ui) {
+        let response = widgets::icon_button(ui, Icon::Moon, "Theme", false);
+        let look = self.app.state.settings.appearance.look.clone();
+        let asked = Popup::menu(&response)
+            .show(|ui| ThemeMenu { look: &look }.ui(ui))
+            .and_then(|shown| shown.inner);
+        if let Some(next) = asked {
+            self.app.keep_look(next);
+        }
+    }
+
+    /// The notices under the top bar, when there are any: a pause note and a banner.
+    pub fn notices(&mut self, ui: &mut Ui) {
+        let go = {
+            let Some(answer) = self.app.state.panel.answer.as_ref() else {
+                return;
+            };
+            let notices = Notices { answer };
+            if !notices.any() {
+                return;
+            }
+            Panel::top("notices")
+                .frame(Frame::new().fill(theme::tokens(ui.ctx()).bg))
+                .show_separator_line(false)
+                .show(ui, |ui| notices.ui(ui))
+                .inner
+        };
+        if let Some(go) = go {
+            let now = ui.ctx().input(|i| i.time);
+            self.app.panel_go(go, ui.ctx(), now);
         }
     }
 

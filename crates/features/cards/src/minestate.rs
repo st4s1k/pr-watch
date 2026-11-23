@@ -212,33 +212,41 @@ impl MineState {
         }
     }
 
+    /// Where a paused review goes on: ahead of the others (`first`, when you sent it) or in its turn (`next`).
+    fn goes_on(background: &Value) -> &'static str {
+        if truthy(&background["resume"]) {
+            "first"
+        } else {
+            "next"
+        }
+    }
+
+    /// The words of a review held by a Pause, by its `background`: none for one that runs. The My PRs card and a PR
+    /// reviews row say them alike (`cardWord` in dashboard/ui/queuerow/queuerow.js says them on the page).
+    pub(crate) fn held_word(background: &Value) -> Option<String> {
+        if truthy(&background["pausing"]) {
+            return Some("Pausing after its step".to_string());
+        }
+        truthy(&background["paused"])
+            .then(|| format!("Paused · goes on {}", Self::goes_on(background)))
+    }
+
     /// A review that runs, blue, or one paused, amber: a paused one needs nobody. The paused words are the queue
     /// row's too (`cardWord` and `pausedWhy` in dashboard/ui/queuerow/queuerow.js): keep both alike.
     fn reviewing(pr: &Entry, number: &str, now: i64) -> MineState {
         let background = &pr["background"];
-        let goes = if truthy(&background["resume"]) {
-            "first"
-        } else {
-            "next"
-        };
-        if truthy(&background["pausing"]) {
-            return MineState {
-                icon: Some(Icon::Pause),
-                when: format!("{number} · pausing once its start or end step ends"),
-                ..Self::new(Kind::Reviewing, "Pausing after its step", Colour::Amber, 2)
+        if let Some(word) = Self::held_word(background) {
+            let when = if truthy(&background["pausing"]) {
+                format!("{number} · pausing once its start or end step ends")
+            } else {
+                let at = said(&background["paused"], now);
+                let goes = Self::goes_on(background);
+                format!("{number} · paused at {at} · goes on {goes}, in its own session")
             };
-        }
-        if truthy(&background["paused"]) {
-            let at = said(&background["paused"], now);
             return MineState {
                 icon: Some(Icon::Pause),
-                when: format!("{number} · paused at {at} · goes on {goes}, in its own session"),
-                ..Self::new(
-                    Kind::Reviewing,
-                    format!("Paused · goes on {goes}"),
-                    Colour::Amber,
-                    2,
-                )
+                when,
+                ..Self::new(Kind::Reviewing, word, Colour::Amber, 2)
             };
         }
         MineState {

@@ -18,7 +18,8 @@
 // `errors.png` (the Errors tab: Health all green, two open errors, the resolved ones and a row's details) and `health.png`
 // (the same tab after Check again: one check turned red, lit, with its fix), `activity.png` (the Activity tab on its
 // first page), `logs.png` (the Logs pane on Events, two days, with "3 new" over them), `sessions.png` (the Sessions pane
-// with a row of each kind) and `session-screen.png` (a live session's screen open in its dialog).
+// with a row of each kind), `session-screen.png` (a live session's screen open in its dialog) and `reviews.png` (the PR
+// reviews pane with a band of each kind).
 // Without it nothing is drawn, so a plain test run opens no GPU and writes nothing.
 // Dark only: Spring Night is the one theme until Part 23 adds light palettes.
 use eframe::egui::os::OperatingSystem;
@@ -36,6 +37,7 @@ use prw_window::logs::{LogName, LogsAnswer, LogsAsk, Which};
 use prw_window::myprs::{Cover, MyPrs};
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
+use prw_window::reviews::Reviews;
 use prw_window::search::{Scope, Search};
 use prw_window::sessions::{Screen, SessionsAnswer};
 use prw_window::settings::Section;
@@ -58,6 +60,7 @@ const ERRORS_WORLD: &str = include_str!("worlds/errors.json");
 const ACTIVITY_WORLD: &str = include_str!("worlds/activity.json");
 const EVENTS_WORLD: &str = include_str!("worlds/logs-events.json");
 const ERRORS_LOG_WORLD: &str = include_str!("worlds/logs-errors.json");
+const REVIEWS_WORLD: &str = include_str!("worlds/reviews.json");
 const SESSIONS_WORLD: &str = include_str!("worlds/sessions.json");
 const SCREEN_WORLD: &str = include_str!("worlds/session-screen.json");
 
@@ -137,6 +140,13 @@ impl Prw for Fixed {
     fn sessions(&self, _page: usize) -> Receiver<Result<SessionsAnswer, String>> {
         let (send, receive) = mpsc::channel();
         let _ = send.send(SessionsAnswer::parse(SESSIONS_WORLD).map_err(|err| err.to_string()));
+        receive
+    }
+
+    /// The PR reviews world, as `/api/reviews` gives its bands.
+    fn reviews(&self) -> Receiver<Result<Reviews, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Reviews::parse(REVIEWS_WORLD).map_err(|err| err.to_string()));
         receive
     }
 
@@ -617,6 +627,22 @@ fn logs_picture() {
             logs.scroll.to = Some(60.0);
             logs.events.fresh = 3;
         },
+    );
+}
+
+/// PR reviews with room for every band: Your turn with two PRs, Reviewing now with a calm review, a stuck lock and a
+/// paused one, Queued with a long title, Author's turn with red checks, and Quiet and Not reviewed folded at the foot.
+#[test]
+fn reviews_picture() {
+    sized_shot(
+        "reviews.png",
+        Pane::Reviews,
+        eframe::egui::vec2(1600.0, 900.0),
+        |app| {
+            app.close_pane(Pane::List);
+            app.close_pane(Pane::Detail);
+        },
+        |_| {},
     );
 }
 

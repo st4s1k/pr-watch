@@ -61,6 +61,22 @@ impl<'a> Memory<'a> {
         self.set(&Self::group_fold(group), &open.to_string(), now)
     }
 
+    /// The key a PR reviews band's fold is kept by: the band's name (`fold.band.done`).
+    fn band_fold(band: &str) -> String {
+        format!("fold.band.{band}")
+    }
+
+    /// A PR reviews band's fold as kept: open or closed, none when it was never pressed.
+    pub fn kept_band_fold(&self, band: &str) -> Option<bool> {
+        let text = self.get(&Self::band_fold(band)).ok().flatten()?;
+        serde_json::from_str(&text).ok()
+    }
+
+    /// Keeps a PR reviews band's fold open or closed. The caller has checked that the band exists.
+    pub fn keep_band_fold(&self, band: &str, open: bool, now: i64) -> Result<(), Failure> {
+        self.set(&Self::band_fold(band), &open.to_string(), now)
+    }
+
     /// The row the window's changed keys are kept in.
     const KEYS: &'static str = "keys";
 

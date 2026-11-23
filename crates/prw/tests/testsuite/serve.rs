@@ -3128,6 +3128,7 @@ mod json_answers {
         "/api/presets/save",
         "/api/refs/fetch",
         "/api/repos/add",
+        "/api/reviews/band",
         "/api/rules/check",
         "/api/settings/github/access",
         "/api/settings/jira/login",

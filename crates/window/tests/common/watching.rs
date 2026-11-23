@@ -1,6 +1,7 @@
-// What the Activity, Logs and Sessions test files share: a `prw` that answers each read of Activity, of each log, of the
-// sessions and of a session's screen with the next answer it was given (the last one again when they run out) and keeps what
-// it was asked and pressed, the clock fixed so that days and ages read the same on every run, and the window built over it.
+// What the Activity, Logs, Sessions and PR reviews test files share: a `prw` that answers each read of Activity, of each
+// log, of the sessions, of a session's screen and of PR reviews with the next answer it was given (the last one again when
+// they run out) and keeps what it was asked and pressed, the clock fixed so that days and ages read the same on every run,
+// and the window built over it.
 #![allow(dead_code)]
 use eframe::egui;
 use egui_kittest::Harness;
@@ -13,6 +14,7 @@ use prw_window::health::Health;
 use prw_window::logs::{LogName, LogsAnswer, LogsAsk};
 use prw_window::myprs::MyPrs;
 use prw_window::prw::{CardAction, Prw};
+use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, SessionsAnswer};
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::welcome::Welcome;
@@ -26,6 +28,7 @@ pub const ACTIVITY_WORLD: &str = include_str!("../worlds/activity.json");
 pub const EVENTS_WORLD: &str = include_str!("../worlds/logs-events.json");
 pub const ERRORS_WORLD: &str = include_str!("../worlds/logs-errors.json");
 pub const SESSIONS_WORLD: &str = include_str!("../worlds/sessions.json");
+pub const REVIEWS_WORLD: &str = include_str!("../worlds/reviews.json");
 pub const SCREEN_WORLD: &str = include_str!("../worlds/session-screen.json");
 pub const ENDED_SCREEN_WORLD: &str = include_str!("../worlds/session-screen-ended.json");
 
@@ -53,6 +56,10 @@ pub fn sessions_world() -> SessionsAnswer {
     SessionsAnswer::parse(SESSIONS_WORLD).expect("valid sessions world fixture")
 }
 
+pub fn reviews_world() -> Reviews {
+    Reviews::parse(REVIEWS_WORLD).expect("valid reviews world fixture")
+}
+
 pub fn screen_world() -> Screen {
     Screen::parse(SCREEN_WORLD).expect("valid session screen world fixture")
 }
@@ -71,10 +78,18 @@ pub struct Seen {
     pub sessions: Vec<usize>,
     /// The ids of the sessions whose screens were asked for, in order.
     pub screens: Vec<String>,
+    /// How many times PR reviews was read.
+    pub reviews: usize,
+    /// How many checks of everything were asked for.
+    pub checks: usize,
     /// The presses sent to `prw`, in order.
     pub presses: Vec<CardAction>,
     /// The way to answer each press that was held, in the order they came.
     pub held: Vec<Sender<Answer<String>>>,
+    /// Whether the next reads of PR reviews wait for the test's answer (`held_reviews`) instead of being answered at once.
+    pub holding_reviews: bool,
+    /// The way to answer each read of PR reviews that was held, in the order they came.
+    pub held_reviews: Vec<Sender<Answer<Reviews>>>,
 }
 
 /// The answers one kind of read is given: each read gets the next, the last again when they run out.
@@ -105,9 +120,12 @@ pub struct Watching {
     errors: Mutex<Queue<LogsAnswer>>,
     sessions: Mutex<Queue<SessionsAnswer>>,
     screens: Mutex<Queue<Screen>>,
+    reviews: Mutex<Queue<Reviews>>,
     open_errors: usize,
     /// Whether a press waits for its answer (`Seen::held`) instead of being answered at once.
     holding: bool,
+    /// Whether Check now answers at once; it never answers otherwise.
+    checking: bool,
     pub seen: Arc<Mutex<Seen>>,
 }
 
@@ -121,8 +139,10 @@ impl Watching {
             errors: Mutex::new(Queue::new(vec![], Ok(errors_world()))),
             sessions: Mutex::new(Queue::new(vec![], Ok(sessions_world()))),
             screens: Mutex::new(Queue::new(vec![], Ok(screen_world()))),
+            reviews: Mutex::new(Queue::new(vec![], Ok(reviews_world()))),
             open_errors: 2,
             holding: false,
+            checking: false,
             seen: seen.clone(),
         };
         (fake, seen)
@@ -160,9 +180,21 @@ impl Watching {
         self
     }
 
+    /// The answers of PR reviews, one for each read.
+    pub fn review_answers(self, answers: Vec<Answer<Reviews>>) -> Self {
+        *self.reviews.lock().unwrap() = Queue::new(answers, Ok(reviews_world()));
+        self
+    }
+
     /// A press gets no answer until the test sends one through `Seen::held`.
     pub fn holding_presses(mut self) -> Self {
         self.holding = true;
+        self
+    }
+
+    /// Check now answers at once, with a word.
+    pub fn answering_checks(mut self) -> Self {
+        self.checking = true;
         self
     }
 
@@ -210,6 +242,19 @@ impl Prw for Watching {
         Self::answered(answer)
     }
 
+    fn reviews(&self) -> Receiver<Answer<Reviews>> {
+        let mut seen = self.seen.lock().unwrap();
+        seen.reviews += 1;
+        if seen.holding_reviews {
+            let (send, receive) = mpsc::channel();
+            seen.held_reviews.push(send);
+            return receive;
+        }
+        drop(seen);
+        let answer = self.reviews.lock().unwrap().take();
+        Self::answered(answer)
+    }
+
     fn reveal(&self, reveal: Reveal) -> Receiver<Answer<String>> {
         self.seen.lock().unwrap().revealed.push(reveal);
         Self::answered(Ok("Shown in Finder".into()))
@@ -231,7 +276,11 @@ impl Prw for Watching {
     }
 
     fn check_now(&self) -> Receiver<String> {
-        mpsc::channel().1
+        if !self.checking {
+            return mpsc::channel().1;
+        }
+        self.seen.lock().unwrap().checks += 1;
+        Self::answered("Checked".to_string())
     }
 
     fn card_action(&self, action: CardAction) -> Receiver<Answer<String>> {

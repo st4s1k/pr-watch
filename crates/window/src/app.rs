@@ -14,6 +14,7 @@ use crate::look::Look;
 use crate::myprs::{Card, Group, MyPrs};
 use crate::pane::Pane;
 use crate::prw::{CardAction, Prw, TicketPress};
+use crate::reviewspane::ReviewsGo;
 use crate::screendialog::ScreenDialog;
 use crate::search::{Found, Scope, Search, Sources};
 use crate::sessions::Watch;
@@ -87,6 +88,7 @@ impl App {
         self.poll_activity();
         self.poll_logs(now);
         self.poll_sessions(now);
+        self.poll_reviews(now);
         match self.state.welcome.poll() {
             Shown::Open => self.focus_pane(Pane::Welcome),
             Shown::Close => self.close_pane(Pane::Welcome),
@@ -181,6 +183,9 @@ impl App {
                 self.said = words;
                 self.checking = None;
                 self.read_my_prs_fresh();
+                if self.on_screen(Pane::Reviews) {
+                    self.state.reviews.refresh(&*self.prw);
+                }
             }
             Err(TryRecvError::Empty) => {}
             Err(TryRecvError::Disconnected) => {
@@ -326,6 +331,25 @@ impl App {
         self.state.sessions.poll(&*self.prw, now, shown);
     }
 
+    /// Takes the answer of `/api/reviews`, and reads again while the PR reviews pane is on screen.
+    fn poll_reviews(&mut self, now: f64) {
+        let shown = self.on_screen(Pane::Reviews);
+        self.state.reviews.poll(&*self.prw, now, shown);
+    }
+
+    /// Does what the PR reviews pane asked: a read goes to `prw`, Retry runs a check, a band's fold is flipped at once and
+    /// kept by `prw`.
+    fn reviews_go(&mut self, go: Option<ReviewsGo>) {
+        match go {
+            Some(ReviewsGo::Refresh) => self.state.reviews.refresh(&*self.prw),
+            Some(ReviewsGo::CheckNow) => self.act(Act::CheckNow),
+            Some(ReviewsGo::Band { band, open }) => {
+                self.send_card_action(CardAction::Band { band, open });
+            }
+            None => {}
+        }
+    }
+
     /// Does what the Sessions pane asked: a read or a page goes to `prw`, a row opens its screen in the dialog, a press is
     /// sent (after its question, when it asks one).
     fn sessions_go(&mut self, go: Option<SessionsGo>) {
@@ -400,6 +424,7 @@ impl App {
             || self.state.activity.newest.is_reading()
             || self.state.logs.is_reading()
             || self.state.sessions.is_reading()
+            || self.state.reviews.is_reading()
             || self.state.search.as_ref().is_some_and(Search::is_reading)
         {
             ctx.request_repaint_after(POLL_EVERY);
@@ -417,6 +442,10 @@ impl App {
         }
         let sessions_shown = self.on_screen(Pane::Sessions);
         if let Some(wait) = self.state.sessions.next_wait(now, sessions_shown) {
+            ctx.request_repaint_after(Duration::from_secs_f64(wait));
+        }
+        let reviews_shown = self.on_screen(Pane::Reviews);
+        if let Some(wait) = self.state.reviews.next_wait(now, reviews_shown) {
             ctx.request_repaint_after(Duration::from_secs_f64(wait));
         }
         if let Some(at) = self.state.read_at {
@@ -457,6 +486,11 @@ impl App {
                     shown.open = *open;
                 }
             }
+            CardAction::Band { band, open } => {
+                if let Some(folded) = self.state.reviews.fold_mut(band) {
+                    *folded = !*open;
+                }
+            }
             CardAction::Ticket {
                 key,
                 press: TicketPress::Auto { on },
@@ -493,8 +527,10 @@ impl App {
         let mut failed = Vec::new();
         let mut refresh = false;
         let mut ticket_pressed = false;
+        let mut band_pressed = false;
         for (action, rx) in std::mem::take(&mut self.acting) {
             let ticket_press = matches!(action, CardAction::Ticket { .. });
+            let band_press = matches!(action, CardAction::Band { .. });
             let finished = match rx.try_recv() {
                 Ok(Ok(words)) => {
                     if !words.is_empty() {
@@ -519,6 +555,7 @@ impl App {
             };
             refresh |= finished;
             ticket_pressed |= finished && ticket_press;
+            band_pressed |= finished && band_press;
         }
         self.acting = remaining;
         for action in &failed {
@@ -530,6 +567,10 @@ impl App {
         if ticket_pressed {
             // the ticket's step moved or its switch flipped (or neither did): the list shows what `prw` kept now
             self.state.tickets.read(&*self.prw, TicketsRead::Kept);
+        }
+        if band_pressed {
+            // a read that left before `prw` kept the fold may have landed after the flip: read again, once it is in
+            self.state.reviews.refresh(&*self.prw);
         }
     }
 
@@ -544,7 +585,8 @@ impl App {
             CardAction::AutoFix { .. }
             | CardAction::AutoPush { .. }
             | CardAction::Fold { .. }
-            | CardAction::Group { .. } => false,
+            | CardAction::Group { .. }
+            | CardAction::Band { .. } => false,
         }
     }
 
@@ -586,6 +628,7 @@ impl App {
                 },
             ) => x == y && px == py,
             (CardAction::Group { group: x, .. }, CardAction::Group { group: y, .. }) => x == y,
+            (CardAction::Band { band: x, .. }, CardAction::Band { band: y, .. }) => x == y,
             _ => false,
         }
     }
@@ -619,6 +662,12 @@ impl App {
             CardAction::Group { group, open } => {
                 if let Some(shown) = self.group_mut(group).filter(|shown| shown.open == *open) {
                     shown.open = !*open;
+                }
+            }
+            CardAction::Band { band, open } => {
+                let folded = self.state.reviews.fold_mut(band);
+                if let Some(folded) = folded.filter(|folded| **folded == !*open) {
+                    *folded = *open;
                 }
             }
             CardAction::Ticket {
@@ -834,6 +883,7 @@ impl App {
             activity_go: None,
             logs_go: None,
             sessions_go: None,
+            reviews_go: None,
             show: None,
         };
         self.tree.ui(&mut look, ui);
@@ -847,11 +897,13 @@ impl App {
         let (errors_ask, show) = (look.errors_ask, look.show);
         let (activity_go, logs_go, sessions_go) =
             (look.activity_go, look.logs_go, look.sessions_go);
+        let reviews_go = look.reviews_go;
         self.go(go);
         self.errors_ask(errors_ask);
         self.activity_go(activity_go, ui.ctx());
         self.logs_go(logs_go);
         self.sessions_go(sessions_go);
+        self.reviews_go(reviews_go);
         if let Some(pane) = show {
             self.focus_pane(pane);
         }

@@ -14,6 +14,10 @@ use std::sync::mpsc;
 struct Quiet;
 
 impl Prw for Quiet {
+    fn reviews(&self) -> std::sync::mpsc::Receiver<Result<prw_window::reviews::Reviews, String>> {
+        std::sync::mpsc::channel().1
+    }
+
     fn sessions(
         &self,
         _page: usize,

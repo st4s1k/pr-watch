@@ -1,0 +1,186 @@
+// One PR of someone else in the PR reviews pane, painted by hand as a My PRs row is: a first line with the mark of whose
+// move it is, the title and the checks mark; under it, muted, the repo, the PR's number as a link, who wrote it, how long
+// it has waited and the state's words in the colour of its tone. The words are cut with "…" at the row's right edge and
+// show whole on hover.
+use crate::reviews::{Checks, ReviewRow};
+use eframe::egui::{
+    self, Color32, FontId, Pos2, Rect, Response, Role, Sense, Stroke, TextWrapMode, Ui, UiBuilder,
+    Vec2, WidgetInfo,
+};
+use prw_ui::icons::Icon;
+use prw_ui::theme;
+use prw_ui::{controls, widgets};
+
+/// How many lines a row has.
+const LINES: usize = 2;
+
+/// A row, with `now` to say how long it has waited.
+pub struct ReviewRowView<'a> {
+    pub row: &'a ReviewRow,
+    pub now: i64,
+}
+
+impl ReviewRowView<'_> {
+    /// Paints the row across the free width and gives its response.
+    pub fn show(&self, ui: &mut Ui) -> Response {
+        let t = theme::tokens(ui.ctx());
+        let row = self.row;
+        let high = theme::ROW * LINES as f32;
+        let (rect, response) =
+            ui.allocate_exact_size(egui::vec2(ui.available_width(), high), Sense::hover());
+        response.widget_info(|| WidgetInfo::labeled(Role::Label, true, row.label()));
+        if response.hovered() {
+            ui.painter().rect_filled(rect, 0.0, t.hover);
+        }
+        ui.painter().hline(
+            rect.x_range(),
+            rect.bottom(),
+            Stroke::new(theme::KIT_STROKE, t.hair),
+        );
+        let first = rect.top() + theme::ROW / 2.0;
+        let second = first + theme::ROW;
+        widgets::mark(
+            ui,
+            Pos2::new(rect.left() + theme::PAD + theme::CARET / 2.0, first),
+            row.mark.mark(),
+        );
+        let left = rect.left() + theme::PAD + theme::CARET + theme::SMALL_GAP;
+        let right = rect.right() - theme::PAD;
+        self.title(ui, left, right, first);
+        let cut = self.details(ui, left, right, second);
+        if cut {
+            response.on_hover_text(format!("{}\n{}", row.tip(), row.words))
+        } else {
+            response.on_hover_text(row.tip())
+        }
+    }
+
+    /// The title, then the checks mark, cut before `right`.
+    fn title(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) {
+        let t = theme::tokens(ui.ctx());
+        let row = self.row;
+        let mark = match row.checks {
+            Checks::Green => Some((Icon::Check, t.green)),
+            Checks::Red => Some((Icon::Cross, t.red)),
+            Checks::None => None,
+        };
+        let taken = mark.map_or(0.0, |_| theme::ICON + theme::SMALL_GAP);
+        let galley = widgets::truncated(
+            ui,
+            &row.title,
+            theme::semibold(theme::BODY),
+            t.text,
+            right - left - taken,
+        );
+        let width = galley.size().x;
+        ui.painter()
+            .galley(Pos2::new(left, cy - galley.size().y / 2.0), galley, t.text);
+        if let Some((icon, colour)) = mark {
+            let at = Pos2::new(left + width + theme::SMALL_GAP + theme::ICON / 2.0, cy);
+            icon.paint(
+                ui,
+                Rect::from_center_size(at, Vec2::splat(theme::ICON)),
+                colour,
+            );
+        }
+    }
+
+    /// The muted line: "api · #212 ↗ · by Lena Kim · 1 h · Lena asked for a look". True when the state's words were cut.
+    fn details(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> bool {
+        let t = theme::tokens(ui.ctx());
+        let row = self.row;
+        let mut line = Line { ui, x: left, cy };
+        line.put(&row.repo, theme::regular(theme::BODY), t.muted);
+        line.put(" · ", theme::regular(theme::BODY), t.faint);
+        line.link(&format!("#{} ↗", row.number), &row.url, &row.key);
+        if let Some(by) = row.by() {
+            line.put(" · ", theme::regular(theme::BODY), t.faint);
+            let words = format!("by {by}");
+            let tip = (!row.author.is_empty()).then_some(row.author.as_str());
+            line.hover(&words, theme::regular(theme::BODY), t.muted, tip);
+        }
+        if let Some(age) = row.age(self.now) {
+            line.put(" · ", theme::regular(theme::BODY), t.faint);
+            let colour = if row.old { t.amber } else { t.muted };
+            line.put(&age, theme::regular(theme::BODY), colour);
+        }
+        if row.words.is_empty() {
+            return false;
+        }
+        line.put(" · ", theme::regular(theme::BODY), t.faint);
+        let colour = row.words_tone().colour(t);
+        line.fit(&row.words, theme::semibold(theme::BODY), colour, right)
+    }
+}
+
+/// A line of words laid left to right from `x` at height `cy`, each piece after the one before.
+struct Line<'a> {
+    ui: &'a mut Ui,
+    x: f32,
+    cy: f32,
+}
+
+impl Line<'_> {
+    /// One piece in `colour`, as it is.
+    fn put(&mut self, words: &str, font: FontId, colour: Color32) {
+        let galley = self
+            .ui
+            .painter()
+            .layout_no_wrap(words.to_string(), font, colour);
+        let at = Pos2::new(self.x, self.cy - galley.size().y / 2.0);
+        self.x += galley.size().x;
+        self.ui.painter().galley(at, galley, colour);
+    }
+
+    /// A piece with a hover text of its own (the author's login), when there is one.
+    fn hover(&mut self, words: &str, font: FontId, colour: Color32, tip: Option<&str>) {
+        let from = self.x;
+        self.put(words, font, colour);
+        if let Some(tip) = tip {
+            let size = Vec2::new(self.x - from, theme::ROW);
+            let rect = Rect::from_min_size(Pos2::new(from, self.cy - size.y / 2.0), size);
+            // its own id: the next widget of this Ui must not get the same one
+            let id = self.ui.next_auto_id();
+            self.ui.skip_ahead_auto_ids(1);
+            self.ui
+                .interact(rect, id, Sense::hover())
+                .on_hover_text(tip);
+        }
+    }
+
+    /// A link that opens `url`, a child of its own so a click on it is no click on the row.
+    fn link(&mut self, words: &str, url: &str, key: &str) {
+        let t = theme::tokens(self.ui.ctx());
+        let size = self
+            .ui
+            .painter()
+            .layout_no_wrap(words.to_string(), theme::regular(theme::BODY), t.blue)
+            .size();
+        let at = Rect::from_min_size(Pos2::new(self.x, self.cy - size.y / 2.0), size);
+        self.x += size.x;
+        let mut child = self
+            .ui
+            .new_child(UiBuilder::new().max_rect(at).id_salt(("review-link", key)));
+        child.style_mut().wrap_mode = Some(TextWrapMode::Extend);
+        if url.is_empty() {
+            child.label(egui::RichText::new(words).color(t.blue));
+        } else {
+            controls::web_link(&mut child, words, url);
+        }
+    }
+
+    /// The last piece, cut with "…" before `right`. True when it was cut.
+    fn fit(&mut self, words: &str, font: FontId, colour: Color32, right: f32) -> bool {
+        let room = (right - self.x).max(0.0);
+        let galley = widgets::truncated(self.ui, words, font.clone(), colour, room);
+        let natural = self
+            .ui
+            .painter()
+            .layout_no_wrap(words.to_string(), font, colour)
+            .size()
+            .x;
+        let at = Pos2::new(self.x, self.cy - galley.size().y / 2.0);
+        self.ui.painter().galley(at, galley, colour);
+        natural > room
+    }
+}

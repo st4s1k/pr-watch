@@ -1,6 +1,7 @@
 // The My PRs pane: one header line ("My PRs N", the state counts, "private reviews", and the Refresh button), an
 // optional offline or failed-read cover over the list only, and one dense row per card from `/api/my-prs`.
 use crate::myprs::{Band, Card, Group, MyPrs, Sub};
+use crate::panehead::PaneHead;
 use crate::prw::CardAction;
 use crate::state::State;
 use eframe::egui::{
@@ -89,34 +90,12 @@ impl List<'_> {
     /// One head line: "My PRs N", the counts, " · private reviews", and the Refresh My PRs icon button at the right.
     fn header(&self, ui: &mut Ui) -> bool {
         let t = theme::tokens(ui.ctx());
-        let mut refresh = false;
-        let frame = Frame::new()
-            .fill(t.head)
-            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::NO_GAP as i8));
-        let bar = frame.show(ui, |ui| {
-            ui.set_min_height(theme::HEAD_ROW);
-            Sides::new().shrink_left().truncate().show(
-                ui,
-                |ui| {
-                    ui.horizontal_centered(|ui| {
-                        let job = Self::header_job(t, self.state.my_prs.as_ref());
-                        ui.label(job);
-                    });
-                },
-                |ui| {
-                    if widgets::icon_button(ui, Icon::Refresh, "Refresh My PRs", false).clicked() {
-                        refresh = true;
-                    }
-                },
-            );
-        });
-        let rect = bar.response.rect;
-        ui.painter().hline(
-            rect.x_range(),
-            rect.bottom(),
-            Stroke::new(theme::KIT_STROKE, t.edge),
-        );
-        refresh
+        PaneHead {
+            title: Self::header_job(t, self.state.my_prs.as_ref()),
+            refresh: "Refresh My PRs",
+            reading: false,
+        }
+        .show(ui)
     }
 
     fn header_job(t: &Palette, data: Option<&MyPrs>) -> LayoutJob {
@@ -162,7 +141,7 @@ impl List<'_> {
     }
 
     /// The offline or failed-read cover over the list only: red callout + optional Retry button or spinner.
-    fn cover_bar(ui: &mut Ui, line: &str, sub: &str, retry: bool, spin: bool) -> bool {
+    pub(crate) fn cover_bar(ui: &mut Ui, line: &str, sub: &str, retry: bool, spin: bool) -> bool {
         let t = theme::tokens(ui.ctx());
         let mut retried = false;
         Frame::new()

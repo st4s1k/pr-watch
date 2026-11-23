@@ -7,14 +7,15 @@ use crate::errors::{Acknowledge, ErrorsAnswer, Reveal};
 use crate::health::Health;
 use crate::logs::{LogsAnswer, LogsAsk};
 use crate::myprs::MyPrs;
+use crate::reviews::Reviews;
 use crate::sessions::{Screen, SessionsAnswer};
 use crate::tickets::{Tickets, TicketsRead};
 use crate::welcome::Welcome;
 use std::collections::BTreeMap;
 use std::sync::mpsc::Receiver;
 
-/// A press on My PRs (a switch of an opened card's bar, a press a row offers, or a fold of a card or a group), on My tickets
-/// or on a Sessions row, posted to `prw serve`.
+/// A press on My PRs (a switch of an opened card's bar, a press a row offers, or a fold of a card or a group), on PR reviews
+/// (a band's fold), on My tickets or on a Sessions row, posted to `prw serve`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CardAction {
     AutoFix {
@@ -53,6 +54,9 @@ pub enum CardAction {
     /// A press on a group's title line (a story, a ticket with several PRs, "No ticket"): `prw` keeps it open or closed
     /// for the window. `group` is the group's key, `open` the state the press gives it.
     Group { group: String, open: bool },
+    /// A press on a PR reviews band's heading: `prw` keeps it open or closed for the window. `band` is its name, `open` the
+    /// state the press gives it.
+    Band { band: String, open: bool },
     /// A press on a Sessions row (Stop, End session, Export, End it): `word` is the button word `prw` gave it, `repo` and
     /// `pr` the review it is for, `id` the session.
     Session {
@@ -105,6 +109,10 @@ pub trait Prw {
 
     /// Reads `/api/my-prs` from `prw serve`: the My PRs band and its optional offline cover, or why the read failed.
     fn my_prs(&self) -> Receiver<Result<MyPrs, String>>;
+
+    /// Reads `GET /api/reviews` from `prw serve`: the open PRs of others in their bands, with the offline cover, or why the
+    /// read failed.
+    fn reviews(&self) -> Receiver<Result<Reviews, String>>;
 
     /// Posts a card action (a switch, or a press `prw` offered) to `prw serve`.
     fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>>;

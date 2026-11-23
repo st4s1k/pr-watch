@@ -5,7 +5,7 @@
 // own, so it is no click on the row.
 use crate::ask::Ask;
 use crate::prw::CardAction;
-use crate::queue::{QueueMark, QueueRow};
+use crate::queue::{QueueMark, QueueRow, Reorder};
 use crate::reviews::HeldGo;
 use crate::running::{PrOf, Running};
 use eframe::egui::{
@@ -15,6 +15,7 @@ use eframe::egui::{
 use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
 use prw_ui::theme;
+use prw_ui::widgets;
 
 /// One row of a queue.
 pub struct QueueRowView<'a> {
@@ -30,6 +31,8 @@ pub struct Painted {
     pub copy: Option<String>,
     /// The question a press asks first (Stop).
     pub ask: Option<Ask>,
+    /// Your own order after a Move up or a Move down.
+    pub reorder: Option<Reorder>,
 }
 
 impl QueueRowView<'_> {
@@ -60,8 +63,13 @@ impl QueueRowView<'_> {
         let left = theme::PAD + theme::QUEUE_MARK + theme::SMALL_GAP;
         let room = width - left - theme::PAD;
         let presses = self.presses_width(ui);
-        let reach = if presses > 0.0 {
-            presses + theme::WIDE_GAP
+        let moves = if row.moves.is_some() {
+            2.0 * theme::ICON_BUTTON.x
+        } else {
+            0.0
+        };
+        let reach = if presses.max(moves) > 0.0 {
+            presses.max(moves) + theme::WIDE_GAP
         } else {
             0.0
         };
@@ -126,6 +134,7 @@ impl QueueRowView<'_> {
             card: None,
             copy: None,
             ask: None,
+            reorder: None,
         };
         self.held(
             ui,
@@ -137,6 +146,11 @@ impl QueueRowView<'_> {
             Vec2::new(presses, theme::ROW),
         );
         self.presses(ui, strip, &mut painted);
+        let places = Rect::from_min_size(
+            Pos2::new(rect.right() - theme::PAD - moves, top),
+            Vec2::new(moves, theme::ROW),
+        );
+        self.places(ui, places, &mut painted);
         if opens {
             painted.response = painted.response.on_hover_cursor(CursorIcon::PointingHand);
         }
@@ -181,6 +195,32 @@ impl QueueRowView<'_> {
             Some(HeldGo::Copy(prompt)) => painted.copy = Some(prompt),
             Some(HeldGo::Mine(key)) => painted.card = Some(CardAction::HeldMine { key }),
             None => {}
+        }
+    }
+
+    /// Move up and Move down at the right of the first line of a PR that waits: each greyed at its end of the queue. A press is
+    /// your own order as the move leaves it, which `prw` worked out.
+    fn places(&self, ui: &mut Ui, strip: Rect, painted: &mut Painted) {
+        let Some(moves) = &self.row.moves else { return };
+        let mut child = ui.new_child(
+            UiBuilder::new()
+                .max_rect(strip)
+                .layout(Layout::left_to_right(Align::Center))
+                .id_salt(("queue-moves", &self.row.key)),
+        );
+        child.spacing_mut().item_spacing.x = theme::NO_GAP;
+        for (icon, name, way) in [
+            (Icon::ArrowUp, "Move up", &moves.up),
+            (Icon::ArrowDown, "Move down", &moves.down),
+        ] {
+            let pressed = child
+                .add_enabled_ui(way.is_some(), |ui| {
+                    widgets::icon_button_tip(ui, icon, name, name, false).clicked()
+                })
+                .inner;
+            if let (true, Some(reorder)) = (pressed, way) {
+                painted.reorder = Some(reorder.clone());
+            }
         }
     }
 

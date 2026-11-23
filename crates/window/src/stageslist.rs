@@ -36,6 +36,8 @@ struct Entry<'a> {
     time: &'a str,
     words: &'a str,
     detail: &'a str,
+    /// A teammate's PR's Reviewing now: a line for each round, under its words.
+    rounds: &'a [String],
     /// The name of the row for a screen reader and a test: the same as `name` unless a title follows it.
     label: String,
     /// Dim the name: a step still to go.
@@ -130,6 +132,7 @@ impl List<'_> {
             time: &since,
             words: &row.words,
             detail: if open { &row.detail } else { "" },
+            rounds: &row.rounds,
             label: row.label.clone(),
             quiet: false,
             tone,
@@ -151,6 +154,7 @@ impl List<'_> {
             time: "",
             words: &one.who,
             detail: "",
+            rounds: &[],
             label: one.label.clone(),
             quiet: true,
             tone: None,
@@ -173,6 +177,7 @@ impl List<'_> {
             time: "",
             words: &one.words,
             detail: "",
+            rounds: &[],
             label: one.key.clone(),
             quiet: false,
             tone: None,
@@ -226,10 +231,19 @@ impl List<'_> {
         );
         let words =
             (!entry.words.is_empty()).then(|| Self::wrapped(ui, entry.words, t.muted, room));
+        let rounds: Vec<_> = entry
+            .rounds
+            .iter()
+            .map(|round| Self::wrapped(ui, round, t.muted, room))
+            .collect();
         let detail =
             (!entry.detail.is_empty()).then(|| Self::wrapped(ui, entry.detail, t.muted, room));
         let high = theme::ROW
             + words.as_ref().map_or(0.0, |galley| galley.size().y)
+            + rounds
+                .iter()
+                .map(|galley| galley.size().y + theme::TIGHT_GAP)
+                .sum::<f32>()
             + detail
                 .as_ref()
                 .map_or(0.0, |galley| galley.size().y + theme::TIGHT_GAP)
@@ -271,7 +285,8 @@ impl List<'_> {
             t.muted,
         );
         top = rect.top() + theme::ROW;
-        for galley in [words, detail].into_iter().flatten() {
+        let lines = words.into_iter().chain(rounds).chain(detail);
+        for galley in lines {
             let next = top + galley.size().y + theme::TIGHT_GAP;
             ui.painter().galley(Pos2::new(left, top), galley, t.muted);
             top = next;

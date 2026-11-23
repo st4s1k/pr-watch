@@ -131,6 +131,11 @@ impl<'a> Line<'a> {
         truthy(&background["paused"]) || truthy(&background["pausing"])
     }
 
+    /// It waits for a review of its own, so it has a place in your order.
+    fn movable(&self) -> bool {
+        !self.running && !self.stub && self.short().is_none()
+    }
+
     /// The short pass its note or its background names.
     fn short(&self) -> Option<&'static Short> {
         let note = match self.running {
@@ -138,6 +143,64 @@ impl<'a> Line<'a> {
             false => &self.pr["queued"],
         };
         SHORT.iter().find(|short| truthy(&note[short.key]))
+    }
+}
+
+/// The PRs you can put in your own order, each queue apart, in the order they start: the ones that wait for a review of their
+/// own (a short pass and a pass that runs have no place in it). The page keeps the same list in `queueKeys`.
+struct Order {
+    theirs: Vec<String>,
+    mine: Vec<String>,
+}
+
+impl Order {
+    fn of(lines: &[Line]) -> Order {
+        let list = |mine: bool| -> Vec<String> {
+            let mut keys: Vec<String> = Vec::new();
+            for line in lines
+                .iter()
+                .filter(|line| line.movable() && line.mine == mine)
+            {
+                if !keys.contains(&line.key()) {
+                    keys.push(line.key());
+                }
+            }
+            keys
+        };
+        Order {
+            theirs: list(false),
+            mine: list(true),
+        }
+    }
+
+    /// The move of `line` one place by `by` (-1 up, 1 down): the whole order after it and the key it puts first; null at the end
+    /// of its queue, and for a row that takes no part in the order.
+    fn step(&self, line: &Line, by: i64) -> Value {
+        let own = if line.mine { &self.mine } else { &self.theirs };
+        let key = line.key();
+        let Some(at) = own.iter().position(|one| *one == key) else {
+            return Value::Null;
+        };
+        let to = at as i64 + by;
+        if to < 0 || to >= own.len() as i64 {
+            return Value::Null;
+        }
+        let mut moved = own.clone();
+        moved.swap(at, to as usize);
+        let first = (moved[0] == key).then(|| key.clone());
+        let order: Vec<&String> = match line.mine {
+            true => self.theirs.iter().chain(&moved).collect(),
+            false => moved.iter().chain(&self.mine).collect(),
+        };
+        json!({"order": order, "moved": first})
+    }
+
+    /// `{up, down}` for a row of the order, null for one that is not in it.
+    fn moves(&self, line: &Line) -> Value {
+        if !line.movable() {
+            return Value::Null;
+        }
+        json!({"up": self.step(line, -1), "down": self.step(line, 1)})
     }
 }
 
@@ -155,16 +218,22 @@ impl ReviewQueue<'_> {
     /// its place in line ("–" when you ordered the queue and the server gives it none), `tone` is `amber` on a paused row,
     /// `next` the lines of its PR's later jobs, `held` what lets you carry on yourself while a limit holds it (or null),
     /// `presses` Pause or Resume and Stop on a running row, and `opens` the card its click shows (`reviews`, `mine`, or
-    /// null for a pass with no card). `notes` say why nothing starts and how many passes ran today.
+    /// null for a pass with no card). `notes` say why nothing starts and how many passes ran today. A waiting row also has
+    /// `move`: null when it takes no part in your order (a short pass), else `{up, down}`, each null at an end of its queue or
+    /// `{order, moved}`: the keys of both queues as the move leaves them (the press `queue-order` sends) and the key it puts
+    /// first, if it does. `workers` adds the stepper: `n`, and `less` and `more`, each `{on, tip}`. `placed` says you ordered
+    /// the queue, so that Reset to automatic order has something to undo.
     pub fn window(answer: &Value, now: i64) -> Value {
         let queue = ReviewQueue { answer, now };
         let prs = queue.prs();
         let lines = queue.lines(&prs);
+        let order = Order::of(&lines);
         let queues: Vec<Value> = QUEUES
             .iter()
-            .map(|which| queue.json(which, &lines))
+            .map(|which| queue.json(which, &lines, &order))
             .collect();
-        json!({"queues": queues, "notes": queue.notes(!lines.is_empty())})
+        let placed = prs.iter().any(|pr| truthy(&pr.value["queued"]["placed"]));
+        json!({"queues": queues, "notes": queue.notes(!lines.is_empty()), "placed": placed})
     }
 
     /// Every PR of the status: the ones of others, then yours.
@@ -290,12 +359,12 @@ impl ReviewQueue<'_> {
     }
 
     /// One queue: its title, its workers, its status bar item and its rows.
-    fn json(&self, which: &Which, lines: &[Line]) -> Value {
+    fn json(&self, which: &Which, lines: &[Line], order: &Order) -> Value {
         let own: Vec<&Line> = lines
             .iter()
             .filter(|line| line.mine == which.mine)
             .collect();
-        let rows: Vec<Value> = own.iter().map(|line| self.row(line)).collect();
+        let rows: Vec<Value> = own.iter().map(|line| self.row(line, order)).collect();
         let workers = Workers::of(self.answer, which.name);
         let (most, busy) = (workers.most(), workers.busy());
         let count = |wanted: &str| rows.iter().filter(|row| row["mark"] == wanted).count();
@@ -310,16 +379,28 @@ impl ReviewQueue<'_> {
             (most - busy).max(0),
             which.whose
         );
+        let top = self.answer["background"]["atOnceMost"]
+            .as_i64()
+            .unwrap_or(most);
+        let step = |on: bool, tip: String| json!({"on": on, "tip": tip});
         json!({
             "name": which.name, "title": which.title,
-            "workers": {"words": format!("{number} · {busy} busy"), "tip": tip},
+            "workers": {
+                "words": format!("{number} · {busy} busy"), "tip": tip, "n": most,
+                "less": if most > 1 { step(true, "One worker less".into()) } else { step(false, "1 at least".into()) },
+                "more": if most < top {
+                    step(true, "One more worker: more usage at the same time, asks first".into())
+                } else {
+                    step(false, format!("{top} at most"))
+                },
+            },
             "empty": rows.is_empty().then_some("Nothing queued"),
             "bar": {"words": format!("{}: {state}, {number}", which.title), "tone": tone},
             "rows": rows,
         })
     }
 
-    fn row(&self, line: &Line) -> Value {
+    fn row(&self, line: &Line, order: &Order) -> Value {
         let pr = &*line.pr;
         let mark = match (line.running, truthy(&pr["background"]["paused"])) {
             (true, true) => "paused",
@@ -353,7 +434,7 @@ impl ReviewQueue<'_> {
         json!({
             "key": line.key(), "repo": pr["repo"], "number": pr["number"], "mine": line.mine, "stub": line.stub,
             "mark": mark, "place": line.place, "what": what, "why": self.why(line), "tone": tone, "next": line.next,
-            "held": held, "presses": presses, "opens": opens,
+            "held": held, "presses": presses, "opens": opens, "move": order.moves(line),
         })
     }
 

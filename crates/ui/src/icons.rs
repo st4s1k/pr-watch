@@ -41,6 +41,10 @@ pub enum Icon {
     Merge,
     /// An open padlock: a hold that was released.
     Unlock,
+    /// An arrow up: Move up, a place earlier in a queue.
+    ArrowUp,
+    /// An arrow down: Move down, a place later in a queue.
+    ArrowDown,
 }
 
 impl Icon {
@@ -99,6 +103,8 @@ impl Icon {
             Icon::Unlock => svg!(
                 r#"<rect x="3" y="7.5" width="10" height="6" rx="1.5"/><path d="M5.5 7.5V5a2.5 2.5 0 0 1 4.8-1"/>"#
             ),
+            Icon::ArrowUp => svg!(r#"<path d="M8 13V3"/><path d="M4 7l4-4 4 4"/>"#),
+            Icon::ArrowDown => svg!(r#"<path d="M8 3v10"/><path d="M4 9l4 4 4-4"/>"#),
         }
     }
 

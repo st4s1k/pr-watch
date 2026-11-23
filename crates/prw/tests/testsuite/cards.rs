@@ -3738,7 +3738,35 @@ mod cards_rounds {
         assert_eq!(rounds[0]["kind"], "review", "{rounds}");
         assert_eq!(rounds[0]["outcome"], "reviewed", "{rounds}");
         assert_eq!(rounds[0]["at"], row("Reviewing now")["first"], "{rounds}");
+        // the window's Stages asks the same map worded: its kind, its head and the rounds as lines under their row
+        let said = server
+            .api(
+                "GET",
+                "/api/stages?repo=orders&number=301&review=1",
+                &json!({}),
+            )
+            .json();
         server.stop();
+        assert_eq!(said["kind"], "review", "{said}");
+        assert!(
+            said["sub"]
+                .as_str()
+                .unwrap()
+                .starts_with("orders #301 \u{b7} by "),
+            "{said}"
+        );
+        let reviewing = said["done"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["label"] == "Reviewing now")
+            .unwrap_or_else(|| panic!("{said}"));
+        assert_eq!(reviewing["rounds"].as_array().unwrap().len(), 1, "{said}");
+        let boxes = said["picture"]["boxes"].as_array().unwrap();
+        assert!(
+            boxes.iter().any(|one| one["id"] == "review:Reviewing now"),
+            "the picture is the review's own: {said}"
+        );
     }
 }
 
@@ -5857,6 +5885,14 @@ mod my_prs_band {
             .find(|row| row["key"] == "orders#301")
             .unwrap_or_else(|| panic!("the queued PR is in PR reviews: {read}"));
         assert_eq!(row["opens"], "reviews", "{row}");
+        assert_eq!(row["move"]["up"], Value::Null, "it stands alone: {row}");
+        assert_eq!(read["placed"], false, "{read}");
+        let workers = &read["queues"][0]["workers"];
+        assert_eq!(
+            workers["more"]["on"], true,
+            "up to the status's most: {workers}"
+        );
+        assert_eq!(workers["less"]["tip"], "1 at least", "{workers}");
         assert!(read["queues"][1]["rows"].as_array().unwrap().is_empty());
         assert!(read["notes"].is_array(), "{read}");
     }

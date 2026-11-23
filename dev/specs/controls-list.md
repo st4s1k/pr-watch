@@ -33,9 +33,8 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - End session of a finished review (button) · `POST /api/action review-close` · rust-reviews · test: status_runs · window: Sessions › End session
 - Open terminal and Reopen terminal (button) · `POST /api/terminal/open` · rust-sessions · test: session_page · window: PR reviews › Open terminal · sends GET /api/sessions/screen
 - Export of a session (button) · `POST /api/terminal/export` · rust-sessions · test: session_page · window: Sessions › Export
-- Re-run on a failing check's pill (button) · `POST /api/action check-rerun` · rust-pr-actions · test: controls · window: missing PR reviews › Re-run
-- What it did, the run picker (link) · `GET /api/runs` · rust-switch · test: status_runs · window: missing PR reviews › What it did
-- Stages, the map (link) · `GET /api/map/review` `GET /api/map/review/diagram` · rust-serve · test: serve · window: missing PR reviews › Stages
+- What it did, the run picker (link) · `GET /api/runs` · rust-switch · test: status_runs · window: PR reviews › What it did · sends GET /api/did?repo=api&pr=209
+- Stages, the map (link) · `GET /api/map/review` `GET /api/map/review/diagram` · rust-serve · test: serve · window: PR reviews › Stages · sends GET /api/stages
 - page only: Copy as prompt, the folds, the sort.
 
 ### My PRs
@@ -86,12 +85,12 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Questions for others, Send (button) · `POST /api/tickets/question` · rust-tickets · test: tickets_others · window: My tickets › Send to the session
 - Decide in the side column (button) · `POST /api/tickets/decision` · rust-tickets · test: tickets_others · window: My tickets › Decide
 - Move and Not now, a Jira move asked of you (button) · `POST /api/tickets/jiramove` · rust-tickets · test: tickets_jira · window: My tickets › Move · window: My tickets › Not now
-- Plan by itself (switch) · `POST /api/action ticket-plan-on` `POST /api/action ticket-plan-off` · rust-settings · test: settings · window: missing Settings › Plan by itself
-- Build by itself (switch) · `POST /api/action ticket-build-on` `POST /api/action ticket-build-off` · rust-settings · test: settings · window: missing Settings › Build by itself
-- Fully automatic, all tickets (switch) · `POST /api/action ticket-full-on` `POST /api/action ticket-full-off` · rust-settings · test: settings · window: missing Settings › Fully automatic
 - A ticket is needed: Open a ticket and Chat about it (button) · `POST /api/newticket/needed/open` · rust-chat · test: newticket · window: My tickets › Open a ticket · window: My tickets › Chat about it
 - A ticket is needed: Not needed (button) · `POST /api/newticket/needed/dismiss` · rust-chat · test: newticket · window: My tickets › Not needed
 - The asks for a ticket (read) · `GET /api/newticket/needed` · rust-chat · test: newticket · window: My tickets › A ticket is needed · sends GET /api/newticket/needed
+- Plan by itself (switch) · `POST /api/action ticket-plan-on` `POST /api/action ticket-plan-off` · rust-settings · test: settings · window: Settings › Plan by itself · sends POST /api/settings/set tickets.auto_plan
+- Build by itself (switch) · `POST /api/action ticket-build-on` `POST /api/action ticket-build-off` · rust-settings · test: settings · window: Settings › Build by itself · sends POST /api/settings/set tickets.auto_build
+- Fully automatic, all tickets (switch) · `POST /api/action ticket-full-on` `POST /api/action ticket-full-off` · rust-settings · test: settings · window: Settings › Fully automatic · sends POST /api/settings/set tickets.auto_full
 - Comments in the side column (read) · `GET /api/tickets/comments` · rust-tickets · test: controls_own · window: My tickets › Expand ticket
 - Draft under a question, the fold and Copy (read) · `GET /api/tickets/draft` · rust-tickets · test: tickets_instructions · window: My tickets › Draft · sends GET /api/tickets/draft?key=API-301&name=jira-comment-API-301.md
 - Stages of a ticket (link) · `GET /api/map` · rust-serve · test: serve · window: My tickets › Stages · sends GET /api/stages
@@ -117,9 +116,9 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Pause a running review (button) · `POST /api/action review-pause` · rust-reviews · test: reviews_queue · window: Review queue › Pause
 - Resume a paused review (button) · `POST /api/action review-resume` · rust-reviews · test: reviews_queue · window: Review queue › Resume
 - Stop a review (button) · `POST /api/action review-stop` · rust-reviews · test: reviews_queue · window: Review queue › Stop · asks first
-- Move up, Move down, drag (button) · `POST /api/action queue-order` · rust-reviews · test: reviews_queue · window: missing Review queue › Move up
-- Reset to automatic order (button) · `POST /api/action queue-order` · rust-reviews · test: reviews_queue · window: missing Review queue › Reset to automatic order
-- Workers minus and plus, and the question before a raise (button) · `POST /api/action at-once` · rust-reviews · test: reviews_queue · window: missing Review queue › Workers
+- Move up, Move down, drag (button; the window has no drag handle, its two buttons make the same move) · `POST /api/action queue-order` · rust-reviews · test: reviews_queue · window: Review queue › Move up · window: Review queue › Move down
+- Reset to automatic order (button) · `POST /api/action queue-order` · rust-reviews · test: reviews_queue · window: Review queue › Reset to automatic order
+- Workers minus and plus, and the question before a raise (button) · `POST /api/action at-once` · rust-reviews · test: reviews_queue · window: Review queue › PR reviews: one worker less · window: Review queue › PR reviews: one more worker · window: Review queue › Add a worker
 - Every worker is busy: how? (button) · `POST /api/action review-busy` · rust-reviews · test: reviews_queue · window: PR reviews › Wait at the front
 - Held pass, Open in my session (button) · `POST /api/usage/mine` · rust-switch · test: usage · window: Review queue › Open in my session
 - page only: Copy as prompt of a held pass, the fold of Next.
@@ -185,7 +184,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Undo last save (button), now Undo of each section · `GET /api/config/undo` `POST /api/config/rollback` · rust-settings · test: settings · window: Settings › Undo last save · asks first
 - Take the tour (link), now Take the tour on /settings · opens the page's tour · rust-install · test: settings_page · window: dropped · DECISIONS "The tour follows the page"
 - Re-run setup (link), now Re-run setup on /settings, opens /setup · opens /setup · rust-install · test: settings_page · window: dropped · DECISIONS "The first run is one screen, two when something blocks, and Settings holds the rest"
-- Uninstall (button), now Uninstall on /settings · `POST /api/setup/uninstall` · rust-install · test: install · window: missing Settings › Uninstall
+- Uninstall (button), now Uninstall on /settings · `POST /api/setup/uninstall` · rust-install · test: install · window: Settings › Uninstall · asks first
 - Rule lines, Add rule, the effective grid (input), now Repos and rules then Effective settings · `POST /api/rules/check` · rust-settings · test: controls_own · window: Settings › + Add rule
 - Add them for me (button), now Permission rules then Add them for me · `POST /api/setup/rules` · rust-settings · test: settings · window: Settings › Add them for me · sends POST /api/settings/claude/rules
 - Open on your phone (switch) and its link, now Phone then Open on your phone · `GET /api/phone` `POST /api/phone` · rust-serve · test: serve · window: Settings › Open on your phone
@@ -199,7 +198,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Usage chart (read), now Usage then Read my plan's usage, under the kinds: Week and Day in a dropdown (select), no request of its own · `GET /api/usage` · rust-switch · test: usage_chart · window: Usage › Read my plan's usage · sends POST /api/settings/set usage.read
 - Add a repo, with suggestions (input), now Repos and GitHub access on /settings · /api/setup/repos is not served; /settings reads GitHub itself · rust-install · test: settings_page · window: Sidebar › Add repo · sends POST /api/repos/add
 - How a skill works and Show file (button), now Claude Code then How it works · /api/setup/skill and /api/setup/reveal-skill are not served; now POST /settings/claude/how and /settings/claude/reveal · rust-install · test: settings_page · window: Settings › How it works · sends GET /api/settings/claude/how?name=prw-pr-review · window: Settings › Open SKILL.md · sends POST /api/settings/claude/reveal
-- The ticket board's picture (read), now Claude Code then Ticket board · /api/setup/board-preview is not served; the picture is in the page · rust-install · test: settings_page · window: missing Settings › Ticket board
+- The ticket board's picture (read), now Claude Code then Ticket board · /api/setup/board-preview is not served; the picture is in the page · rust-install · test: settings_page · window: dropped · DECISIONS "One optional extra: ticket-workflow"
 - Jira site, email, token and Test (input), now Jira then Test and Save · /api/setup/jira is not served; now POST /settings/jira/test and /settings/jira/login · rust-install · test: settings_page · window: Settings › Test · sends POST /api/settings/jira/test · window: Settings › Save · sends POST /api/settings/jira/login
 - Banner, Undo last save (button), now Undo of each section on /settings; the banner keeps Open Settings · opens /settings · rust-install · test: settings_page · window: Settings › Undo last save · asks first · sends POST /api/config/rollback
 
@@ -212,7 +211,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - The options: name, limits, hours, skills, sessions, Jira (input), now Settings after the first run · /api/setup/jira and /api/setup/skill are not served; now /settings · rust-install · test: settings_page · window: dropped · DECISIONS "The first run is one screen, two when something blocks, and Settings holds the rest"
 - Install and Save and reinstall (button), now Start watching on /setup · /api/setup/install and /api/setup/progress are not served; now POST /setup/start · rust-install · test: first_run · window: dropped · DECISIONS "The first run is one screen, two when something blocks, and Settings holds the rest"
 - Back, Next, the stepper, Cancel (button), now Back on /setup · no request; now POST /setup/back · rust-install · test: first_run · window: dropped · DECISIONS "The first run is one screen, two when something blocks, and Settings holds the rest"
-- Uninstall PR Watch (button), the same as Uninstall on /settings · `POST /api/setup/uninstall` · rust-install · test: install · window: missing Settings › Uninstall
+- Uninstall PR Watch (button), the same as Uninstall on /settings · `POST /api/setup/uninstall` · rust-install · test: install · window: Settings › Uninstall · asks first
 
 ## Missing
 

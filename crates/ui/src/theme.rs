@@ -401,6 +401,8 @@ pub const KIT_FIELDS_MIN: f32 = 260.0;
 pub const KIT_ICON_SAMPLE: egui::Vec2 = egui::vec2(24.0, 24.0);
 pub const KIT_CHIP_SIZE: egui::Vec2 = egui::vec2(72.0, 22.0);
 pub const KIT_BADGE_SIZE: egui::Vec2 = egui::vec2(28.0, 18.0);
+/// A button that is only an icon.
+pub const ICON_BUTTON: egui::Vec2 = egui::vec2(28.0, 24.0);
 pub const KIT_MARK_SIZE: egui::Vec2 = egui::vec2(24.0, 22.0);
 pub const KIT_SPINNER: f32 = 14.0;
 pub const KIT_TABLE_COL: f32 = 110.0;

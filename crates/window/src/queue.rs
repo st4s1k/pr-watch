@@ -4,6 +4,7 @@
 // window works out nothing.
 use crate::myprs::{null_default, FoldPress};
 use crate::prw::Prw;
+use crate::queuepress::QueuePress;
 use crate::reviews::Held;
 use prw_ui::theme::Tone;
 use serde::Deserialize;
@@ -49,7 +50,18 @@ pub enum QueueOpens {
     Mine,
 }
 
-/// A queue's workers as `prw` words them: "2 workers · 1 busy" and the hover text.
+/// One end of the workers' stepper: whether it can go that way and what its hover says (why not, when it cannot).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Step {
+    #[serde(deserialize_with = "null_default")]
+    pub on: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub tip: String,
+}
+
+/// A queue's workers as `prw` words them: "2 workers · 1 busy" and the hover text, the number there are now and the stepper's
+/// two ends.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct QueueWorkers {
@@ -57,6 +69,30 @@ pub struct QueueWorkers {
     pub words: String,
     #[serde(deserialize_with = "null_default")]
     pub tip: String,
+    #[serde(deserialize_with = "null_default")]
+    pub n: u32,
+    #[serde(deserialize_with = "null_default")]
+    pub less: Step,
+    #[serde(deserialize_with = "null_default")]
+    pub more: Step,
+}
+
+/// Your own order of the queue as one move leaves it: the keys of both queues, first to last, and the key the move puts
+/// first, which is asked for as Go first is.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Reorder {
+    #[serde(deserialize_with = "null_default")]
+    pub order: Vec<String>,
+    pub moved: Option<String>,
+}
+
+/// The two moves of a waiting row: none at an end of its queue.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Moves {
+    pub up: Option<Reorder>,
+    pub down: Option<Reorder>,
 }
 
 /// A queue's item of the status bar: "PR reviews: 2 running, 1 worker" in its tone.
@@ -108,6 +144,9 @@ pub struct QueueRow {
     #[serde(deserialize_with = "null_default")]
     pub presses: Vec<FoldPress>,
     pub opens: Option<QueueOpens>,
+    /// Move up and Move down, on a PR that waits for a review of its own.
+    #[serde(rename = "move")]
+    pub moves: Option<Moves>,
 }
 
 impl QueueRow {
@@ -149,6 +188,9 @@ pub struct QueueAnswer {
     /// Why nothing starts and how many passes ran today, under the list.
     #[serde(deserialize_with = "null_default")]
     pub notes: Vec<String>,
+    /// You ordered a queue: Reset to automatic order has something to give up.
+    #[serde(deserialize_with = "null_default")]
+    pub placed: bool,
 }
 
 impl QueueAnswer {
@@ -165,6 +207,8 @@ type Reading = Receiver<Result<QueueAnswer, String>>;
 pub struct QueueState {
     pub answer: Option<QueueAnswer>,
     pub failed: Option<String>,
+    /// Your order, the workers and the question a raise asks.
+    pub press: QueuePress,
     reading: Option<Reading>,
     /// A read asked for while another ran: it goes out when that one is in.
     again: bool,
@@ -173,9 +217,9 @@ pub struct QueueState {
 }
 
 impl QueueState {
-    /// Whether a read is in flight.
+    /// Whether a read or a press is in flight.
     pub fn is_reading(&self) -> bool {
-        self.reading.is_some()
+        self.reading.is_some() || self.press.is_busy()
     }
 
     fn ask(&mut self, prw: &dyn Prw) {
@@ -213,6 +257,9 @@ impl QueueState {
 
     /// Takes the answer that has come. A failed read keeps the last rows.
     pub fn poll(&mut self, prw: &dyn Prw) {
+        if self.press.poll() {
+            self.read_after_press(prw);
+        }
         if let Some(receiver) = &self.reading {
             let result = match receiver.try_recv() {
                 Ok(result) => Some(result),

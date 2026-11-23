@@ -28,6 +28,7 @@ macro_rules! click_in {
         let node = match target.nth {
             Nth::First => found.first(),
             Nth::Last => found.last(),
+            Nth::At(at) => found.get(at),
         };
         match node {
             Some(node) => {

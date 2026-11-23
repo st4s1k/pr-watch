@@ -123,8 +123,11 @@ impl ReviewCardView<'_> {
     /// is in line, Go first while it waits for a worker) and Move to Quiet.
     fn bar(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
         let (card, row) = (self.card, self.row);
-        let words =
-            card.approve.is_some() || card.go.is_some() || self.queuing || card.quiet.is_some();
+        let words = card.approve.is_some()
+            || card.go.is_some()
+            || self.queuing
+            || card.quiet.is_some()
+            || card.did.is_some();
         if !words {
             return;
         }
@@ -155,6 +158,23 @@ impl ReviewCardView<'_> {
                         number: row.number,
                         word: quiet.does.clone(),
                     }));
+                }
+            }
+            if let Some(did) = &card.did {
+                let tip = if did.running {
+                    "Every step and what it did so far, in a panel"
+                } else {
+                    "Every step and what it did, in a panel"
+                };
+                if widgets::link(ui, "What it did", false)
+                    .on_hover_text(tip)
+                    .clicked()
+                {
+                    *go = Some(ReviewsGo::Did {
+                        repo: row.repo.clone(),
+                        number: row.number,
+                        panel: Box::new(did.clone()),
+                    });
                 }
             }
         });

@@ -95,6 +95,20 @@ fn pr() -> Value {
         "toGo": [{"part": "pr", "state": "Merging", "label": "Merging", "who": "you"}, {"part": "pr", "state": "Merged", "label": "Merged", "who": "GitHub"}]})
 }
 
+/// A teammate's PR you review (`GET /api/map/review`): queued twice, reviewed in two rounds, now in the author's turn.
+fn review() -> Value {
+    json!({"ok": true, "pr": "web#78", "title": "", "ticket": null, "story": null, "prs": [], "partial": false,
+        "keptFrom": "2026-11-23T09:00:00Z", "review": "web#78", "repo": "web", "number": 78, "author": "Ines Ramos",
+        "done": [
+            {"table": "review", "state": "Queued", "label": "Queued", "kind": "app", "first": "2026-11-23T09:00:00Z", "last": "2026-11-23T09:00:00Z", "count": 2, "by": "app", "why": "", "rounds": []},
+            {"table": "review", "state": "Reviewing now", "label": "Reviewing now", "kind": "session", "first": "2026-11-23T09:05:00Z", "last": "2026-11-23T10:30:00Z", "count": 2, "by": "session", "why": "",
+             "rounds": [{"at": "2026-11-23T09:05:00Z", "kind": "review", "outcome": "reviewed"}, {"at": "2026-11-23T10:00:00Z", "kind": "recheck", "outcome": "stopped"}]},
+        ],
+        "taken": ["review:>Queued", "review:Queued>Reviewing now", "review:Reviewing now>Author's turn"],
+        "now": {"part": "review", "state": "Author's turn", "label": "Author's turn", "since": "2026-11-23T11:00:00Z", "words": "the author answers", "running": false},
+        "toGo": [{"part": "review", "state": "Queued", "label": "Queued", "who": "the app, on a new push"}, {"part": "review", "state": "Approved", "label": "Approved", "who": "you"}]})
+}
+
 fn lit(map: &Value, part: Part, id: &str) -> String {
     let said = answer(map, part);
     said["picture"]["boxes"]
@@ -347,6 +361,7 @@ fn the_windows_worlds_are_what_stages_answers() {
         ("stages-story.json", story(), Part::Step),
         ("stages-ticket.json", pr_open_ticket(), Part::Step),
         ("stages-pr.json", pr(), Part::Pr),
+        ("stages-review.json", review(), Part::Review),
     ] {
         let want = format!("{}\n", answer(&map, part));
         let file = dir.join(name);
@@ -359,4 +374,62 @@ fn the_windows_worlds_are_what_stages_answers() {
             "{name} is not what Stages answers: run with PRW_WORLD_WRITE=1"
         );
     }
+}
+
+#[test]
+fn a_reviewed_prs_map_says_whose_it_is_and_what_kind_it_is() {
+    let said = answer(&review(), Part::Review);
+    assert_eq!(said["kind"], "review");
+    assert_eq!(said["sub"], "web #78 \u{b7} by Ines Ramos");
+    assert_eq!(said["key"], "web#78");
+    assert_eq!(
+        said["note"], "",
+        "it keeps no PR Watch session to say so of"
+    );
+}
+
+#[test]
+fn a_reviewed_prs_reviewing_now_row_lists_its_rounds_one_line_each() {
+    let said = answer(&review(), Part::Review);
+    let done = said["done"].as_array().unwrap();
+    let reviewing = done
+        .iter()
+        .find(|row| row["label"] == "Reviewing now")
+        .unwrap();
+    assert_eq!(reviewing["words"], "2 rounds");
+    assert_eq!(
+        reviewing["rounds"],
+        json!([
+            "09:05 \u{b7} review \u{b7} reviewed",
+            "10:00 \u{b7} recheck \u{b7} stopped"
+        ])
+    );
+    let queued = done.iter().find(|row| row["label"] == "Queued").unwrap();
+    assert_eq!(
+        queued["rounds"],
+        json!([]),
+        "only a review's rounds are listed"
+    );
+}
+
+#[test]
+fn a_reviewed_prs_line_says_since_when_it_is_in_its_state() {
+    let said = answer(&review(), Part::Review);
+    let line: Vec<String> = said["line"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|piece| piece["t"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(
+        line.join(""),
+        "2 done \u{b7} now Author's turn since 11:00: the author answers \u{b7} 2 to go"
+    );
+}
+
+#[test]
+fn a_reviewed_prs_picture_is_the_review_part_lit_as_a_prs_is() {
+    assert_eq!(lit(&review(), Part::Review, "review:Author's turn"), "now");
+    assert_eq!(lit(&review(), Part::Review, "review:Queued"), "done");
+    assert_eq!(lit(&review(), Part::Review, "review:Approved"), "go");
 }

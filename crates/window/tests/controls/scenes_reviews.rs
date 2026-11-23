@@ -47,6 +47,15 @@ impl ReviewScenes {
             .after(&[RUNNING_ROW])
             .sends("POST /api/action review-stop")
             .asks(Target::last("Stop")),
+            Scene::of("PR reviews › Stages", Pane::Reviews, || {
+                Worlds::reviews(REVIEWS_CARDS_WORLD)
+            })
+            .sends("GET /api/stages"),
+            Scene::of("PR reviews › What it did", Pane::Reviews, || {
+                Worlds::reviews(REVIEWS_CARDS_WORLD)
+            })
+            .after(&[AUTHOR_ROW])
+            .sends("GET /api/did?repo=api&pr=209"),
             Scene::of("PR reviews › Open terminal", Pane::Reviews, || {
                 Worlds::reviews(REVIEWS_CARDS_WORLD)
             })
@@ -65,6 +74,33 @@ impl ReviewScenes {
                 Worlds::prs,
             )
             .sends("POST /api/usage/mine"),
+            Scene::of("Review queue › Move up", Pane::Queue, Worlds::prs)
+                .pressing(Target::at("Move up", 1))
+                .sends("POST /api/action queue-order"),
+            Scene::of("Review queue › Move down", Pane::Queue, Worlds::prs)
+                .pressing(Target::at("Move down", 0))
+                .sends("POST /api/action queue-order"),
+            Scene::of(
+                "Review queue › Reset to automatic order",
+                Pane::Queue,
+                Worlds::prs,
+            )
+            .sends("POST /api/action queue-order"),
+            Scene::of(
+                "Review queue › PR reviews: one worker less",
+                Pane::Queue,
+                Worlds::prs,
+            )
+            .sends("POST /api/action at-once"),
+            Scene::of(
+                "Review queue › PR reviews: one more worker",
+                Pane::Queue,
+                Worlds::prs,
+            )
+            .sends("POST /api/action at-once"),
+            Scene::of("Review queue › Add a worker", Pane::Queue, Worlds::prs)
+                .after(&[Target::label("PR reviews: one more worker")])
+                .sends("POST /api/action at-once"),
             Scene::of("Sessions › Stop", Pane::Sessions, Worlds::prs)
                 .sends("POST /api/action review-stop")
                 .asks(Target::last("Stop")),

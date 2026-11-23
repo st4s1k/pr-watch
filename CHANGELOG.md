@@ -20,6 +20,13 @@ no line, or a file whose first heading differs from its line.
 - **Added** On My tickets, an opened ticket shows the question its session asks, with the drafts it names folded under it (*"Draft · jira-comment-API-301.md"*, read when you open it, with **Copy**). **Send your answer** sends what you wrote; ⌘Return does too. A refused answer brings the box back with your words and the reason under it. A question Claude Code has open in its window shows a button for each choice.
 - **Added** **Build it** on a row whose plan is ready, **Questions for others** at the top of the pane (its parts, **Copy**, **Copy for Jira**, and **Send to the session** with the link to where it was decided, which it needs), **Add a decision** in Expand (**Decide**), and **A ticket is needed** under its story's row, with **Open a ticket**, **Chat about it** and **Not needed**.
 
+### The new window's PR reviews, Review queue and Settings get their last controls
+
+- **Added** A PR of someone else on PR reviews has **Stages**: the ten states it went through and is in, the rounds of its review under *Reviewing now*, and the picture. A card whose review ran has **What it did**: every step of the pass, every row each step recorded, and a picker over the PR's earlier runs. A running review's panel follows it. `GET /api/did` words the runs.
+- **Added** In the Review queue a PR that waits has **Move up** and **Move down**, the queue has **Reset to automatic order** once you ordered it, and each queue has its workers' − and +. A raise asks what a worker costs before it saves.
+- **Added** Settings has **Uninstall PR Watch** under the sections (it asks first, then says what it removed and what still runs) and the **Plan by itself**, **Build by itself** and **Fully automatic** switches under Automation.
+- **Changed** The list of controls no longer holds two lines the page never had: Re-run on PR reviews, and the ticket board's picture, which PR Watch does not ship any more. The page's drag handle in the queue is not in the window: its two move buttons do the same.
+
 ### The new window's controls are listed and each one is pressed in a test
 
 - **Changed** Every control of the old page now has a line that says where the new window has it. A control dropped on purpose, or still missing, says so. One test presses each control the window has and checks what it sends. A missing control stays on the list until it is built, so the old page cannot go before it.

@@ -1364,3 +1364,81 @@ fn ticket_decision_picture() {
         harness.get_by_label("Add a decision").click();
     });
 }
+
+/// PR reviews with Stages pressed on its first row: the dialog of that PR's map, its rounds under Reviewing now.
+#[test]
+fn reviews_stages_picture() {
+    reviews_shot(
+        "reviews-stages.png",
+        Pane::Reviews,
+        eframe::egui::vec2(1600.0, 900.0),
+        REVIEWS_CARDS_WORLD,
+        |app| {
+            app.close_pane(Pane::List);
+            app.close_pane(Pane::Detail);
+        },
+        |harness| {
+            harness
+                .query_all_by_label("Stages")
+                .next()
+                .expect("a row has Stages")
+                .click();
+        },
+    );
+}
+
+/// What the review did, pressed on a finished review's card: its steps, the picked step's rows (the app's own faint) and the
+/// picker over the PR's runs.
+#[test]
+fn reviews_did_picture() {
+    reviews_shot(
+        "reviews-did.png",
+        Pane::Reviews,
+        eframe::egui::vec2(1600.0, 900.0),
+        REVIEWS_CARDS_WORLD,
+        |app| {
+            app.close_pane(Pane::List);
+            app.close_pane(Pane::Detail);
+            app.state.reviews.flip_open("api#209");
+        },
+        |harness| {
+            harness.get_by_label("What it did").click();
+            harness.run_steps(6);
+            harness.get_by_label("Code").click();
+        },
+    );
+}
+
+/// The Review queue with a raise asked: what a worker would cost, and Cancel or the yes.
+#[test]
+fn review_queue_raise_picture() {
+    sized_shot(
+        "review-queue-raise.png",
+        Pane::Queue,
+        eframe::egui::vec2(1600.0, 640.0),
+        |app| {
+            app.close_pane(Pane::List);
+            app.close_pane(Pane::Detail);
+        },
+        |harness| {
+            harness.get_by_label("PR reviews: one more worker").click();
+        },
+    );
+}
+
+/// The question Uninstall PR Watch asks first.
+#[test]
+fn settings_uninstall_picture() {
+    sized_shot(
+        "settings-uninstall.png",
+        Pane::Settings,
+        eframe::egui::vec2(1600.0, 700.0),
+        |app| {
+            app.close_pane(Pane::List);
+            app.close_pane(Pane::Detail);
+        },
+        |harness| {
+            harness.get_by_label("Uninstall PR Watch").click();
+        },
+    );
+}

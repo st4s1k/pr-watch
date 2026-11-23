@@ -28,7 +28,7 @@ use prw_window::recent::{RecentAnswer, RecentAsk};
 use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, SessionsAnswer};
-use prw_window::stages::{StagesAnswer, TICKET};
+use prw_window::stages::{StagesAnswer, REVIEW, TICKET};
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::updateline::UpdateLine;
 use prw_window::usage::UsageAnswer;
@@ -645,14 +645,17 @@ impl Prw for Served {
         self.read(path, "session screen", Screen::parse)
     }
 
-    /// Reads `GET /api/stages`: a ticket's or a story's map for `ticket:KEY`, a PR's for `repo#number`.
+    /// Reads `GET /api/stages`: a ticket's or a story's map for `ticket:KEY`, a teammate's PR you review for
+    /// `review:repo#number`, a PR's of yours for `repo#number`.
     fn stages(&self, key: String) -> Receiver<Result<StagesAnswer, String>> {
-        let path = match key.strip_prefix(TICKET) {
-            Some(ticket) => format!("/api/stages?ticket={}", Query::encoded(ticket)),
-            None => {
-                let (repo, number) = key.split_once('#').unwrap_or((&key, ""));
+        let path = match (key.strip_prefix(TICKET), key.strip_prefix(REVIEW)) {
+            (Some(ticket), _) => format!("/api/stages?ticket={}", Query::encoded(ticket)),
+            (None, review) => {
+                let pr = review.unwrap_or(&key);
+                let (repo, number) = pr.split_once('#').unwrap_or((pr, ""));
                 let (repo, number) = (Query::encoded(repo), Query::encoded(number));
-                format!("/api/stages?repo={repo}&number={number}")
+                let one = if review.is_some() { "&review=1" } else { "" };
+                format!("/api/stages?repo={repo}&number={number}{one}")
             }
         };
         self.read(path, "Stages", StagesAnswer::parse)

@@ -2,6 +2,7 @@
 // each PR as a row, with the offline cover) and the state that reads them. `prw` words each row (whose move it is, the
 // state's words and how quiet its lock is) and says which bands start folded; the window keeps what is open and works out
 // only how long a row waited.
+use crate::did::DidPanel;
 use crate::myprs::{null_default, Cover, Run};
 use crate::prw::Prw;
 use crate::reviewnow::ReviewNow;
@@ -290,6 +291,8 @@ pub struct ReviewCard {
     pub gone: String,
     pub approve: Option<Approve>,
     pub run: Option<CardRun>,
+    /// What it did: the pass that runs, or the last one that finished, as the panel shows it. None with no step kept.
+    pub did: Option<DidPanel>,
     /// Review now, Queued or Go first.
     pub go: Option<CardGo>,
     /// The line of a PR put in line.
@@ -312,6 +315,7 @@ impl ReviewCard {
             && self.gone.is_empty()
             && self.approve.is_none()
             && self.run.is_none()
+            && self.did.is_none()
             && self.go.is_none()
             && self.queued.is_none()
             && self.quiet.is_none()

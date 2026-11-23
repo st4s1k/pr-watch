@@ -18,6 +18,21 @@ impl SettingsScenes {
     pub fn all() -> Vec<Scene> {
         vec![
             Self::switch(
+                "Settings › Plan by itself",
+                "Automation",
+                "POST /api/settings/set tickets.auto_plan",
+            ),
+            Self::switch(
+                "Settings › Build by itself",
+                "Automation",
+                "POST /api/settings/set tickets.auto_build",
+            ),
+            Self::switch(
+                "Settings › Fully automatic",
+                "Automation",
+                "POST /api/settings/set tickets.auto_full",
+            ),
+            Self::switch(
                 "Settings › Private review",
                 "Automation",
                 "POST /api/settings/set auto_review.mine.on",
@@ -65,6 +80,10 @@ impl SettingsScenes {
                 "POST /api/settings/set auto_review.on",
             ),
             Scene::of("Settings › Checking", Pane::Settings, Worlds::prs).shows("Check PRs every"),
+            Scene::of("Settings › Uninstall", Pane::Settings, Worlds::prs)
+                .pressing(Target::label("Uninstall PR Watch"))
+                .asks(Target::last("Uninstall"))
+                .sends("POST /api/setup/uninstall"),
             Scene::of(
                 "Settings › Sign in",
                 Pane::Settings,

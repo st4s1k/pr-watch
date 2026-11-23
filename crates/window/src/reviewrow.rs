@@ -4,6 +4,7 @@
 // show whole on hover. A row whose card can open has a caret before its mark, and a click on the row opens the card under it.
 // The Quiet row of a PR held by hand has Back to Your turn, a blue word at the right of its first line, a press of its own.
 use crate::reviews::{CardPress, Checks, ReviewRow};
+use crate::rowactions::RowAction;
 use eframe::egui::{
     self, Align, Color32, FontId, Layout, Pos2, Rect, Response, Role, Sense, Stroke, TextWrapMode,
     Ui, UiBuilder, Vec2, WidgetInfo,
@@ -21,6 +22,8 @@ pub struct Painted {
     pub response: Response,
     /// Back to Your turn was pressed.
     pub back: bool,
+    /// The row's Stages chip was pressed.
+    pub stages: bool,
 }
 
 /// A row, with `now` to say how long it has waited.
@@ -78,7 +81,7 @@ impl ReviewRowView<'_> {
         widgets::mark(ui, Pos2::new(mark_at, first), row.mark.mark());
         let left = rect.left() + Self::text_left(self.caret.is_some());
         let right = rect.right() - theme::PAD;
-        let (back, title_right) = self.back(ui, left, right, first);
+        let (stages, back, title_right) = self.tools(ui, left, right, first);
         self.title(ui, left, title_right, first);
         let cut = self.details(ui, left, right, second);
         let response = if cut {
@@ -86,27 +89,38 @@ impl ReviewRowView<'_> {
         } else {
             response.on_hover_text(row.tip())
         };
-        Painted { response, back }
+        Painted {
+            response,
+            back,
+            stages,
+        }
     }
 
-    /// Back to Your turn at the right of the first line, in a child of its own so a press on it is no click on the row: whether
-    /// it was pressed, and how far the title may reach.
-    fn back(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (bool, f32) {
-        let Some(CardPress { words, tip, .. }) = &self.row.back else {
-            return (false, right);
-        };
+    /// Stages and, on a Quiet row, Back to Your turn at the right of the first line, in a child of its own so a press on them is
+    /// no click on the row: whether each was pressed, and how far the title may reach.
+    fn tools(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (bool, bool, f32) {
         let half = theme::ROW / 2.0;
         let strip = Rect::from_min_max(Pos2::new(left, cy - half), Pos2::new(right, cy + half));
         let mut child = ui.new_child(
             UiBuilder::new()
                 .max_rect(strip)
                 .layout(Layout::right_to_left(Align::Center))
-                .id_salt(("review-back", &self.row.key)),
+                .id_salt(("review-tools", &self.row.key)),
         );
-        let pressed = widgets::link(&mut child, words, false)
-            .on_hover_text(tip)
+        child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
+        let stages = RowAction::chip(&mut child, "Stages")
+            .on_hover_text("The states this PR went through and is in")
             .clicked();
-        (pressed, child.min_rect().left() - theme::WIDE_GAP)
+        let back = self
+            .row
+            .back
+            .as_ref()
+            .is_some_and(|CardPress { words, tip, .. }| {
+                widgets::link(&mut child, words, false)
+                    .on_hover_text(tip)
+                    .clicked()
+            });
+        (stages, back, child.min_rect().left() - theme::WIDE_GAP)
     }
 
     /// The title, then the checks mark, cut before `right`.

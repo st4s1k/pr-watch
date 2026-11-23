@@ -942,6 +942,18 @@ fn stages_asks_a_tickets_map_by_its_key_and_a_prs_by_repo_and_number() {
         request.starts_with("GET /api/stages?repo=api&number=195&t="),
         "{request}"
     );
+
+    let review = Answering::new("stages-review", "200 OK", body);
+    Served(review.state_dir.clone())
+        .stages("review:web#78".into())
+        .recv()
+        .unwrap()
+        .unwrap();
+    let request = review.finish();
+    assert!(
+        request.starts_with("GET /api/stages?repo=web&number=78&review=1&t="),
+        "a teammate's PR you review asks for its own map: {request}"
+    );
 }
 
 #[test]

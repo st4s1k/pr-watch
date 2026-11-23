@@ -72,7 +72,7 @@ impl RowAction {
     }
 
     /// The tinted chip as wide as its words: blue on a blue wash.
-    fn chip(ui: &mut Ui, label: &str) -> Response {
+    pub fn chip(ui: &mut Ui, label: &str) -> Response {
         let t = theme::tokens(ui.ctx());
         let words = ui.painter().layout_no_wrap(
             label.to_string(),

@@ -36,12 +36,16 @@ enum Kind {
     Pr,
     Ticket,
     Story,
+    /// A teammate's PR you review: its ten states, never a ticket's.
+    Review,
 }
 
 impl Kind {
     fn of(map: &Value) -> Kind {
         if map["subtasks"].is_array() {
             Kind::Story
+        } else if map["review"].is_string() {
+            Kind::Review
         } else if text(&map["now"], "part") == "step" {
             Kind::Ticket
         } else {
@@ -54,6 +58,7 @@ impl Kind {
             Kind::Pr => "pr",
             Kind::Ticket => "ticket",
             Kind::Story => "story",
+            Kind::Review => "review",
         }
     }
 }
@@ -82,10 +87,10 @@ pub struct Stages<'a> {
 impl Stages<'_> {
     /// The answer for a map `/api/map` gave, with the picture of its part; none for a part whose table is not kept.
     pub fn of(map: &Value, reg: &Registry, at: i64) -> Option<Value> {
-        let part = if Kind::of(map) == Kind::Pr {
-            Part::Pr
-        } else {
-            Part::Step
+        let part = match Kind::of(map) {
+            Kind::Pr => Part::Pr,
+            Kind::Review => Part::Review,
+            Kind::Ticket | Kind::Story => Part::Step,
         };
         Some(
             Stages {
@@ -140,7 +145,7 @@ impl Stages<'_> {
         match kind {
             Kind::Story => text(self.map, "story").to_string(),
             Kind::Ticket => text(self.map, "ticket").to_string(),
-            Kind::Pr => text(self.map, "pr").to_string(),
+            Kind::Pr | Kind::Review => text(self.map, "pr").to_string(),
         }
     }
 
@@ -159,6 +164,12 @@ impl Stages<'_> {
                 };
                 join([ticket, repo], " · ")
             }
+            Kind::Review => format!(
+                "{} #{} · by {}",
+                text(map, "repo"),
+                map["number"],
+                text(map, "author")
+            ),
             Kind::Ticket | Kind::Story => {
                 join([self.key(kind), text(map, "title").to_string()], " · ")
             }
@@ -169,7 +180,7 @@ impl Stages<'_> {
     fn ended(&self, kind: Kind) -> bool {
         let state = text(&self.map["now"], "state");
         match kind {
-            Kind::Pr => state == "Merged",
+            Kind::Pr | Kind::Review => state == "Merged",
             Kind::Ticket | Kind::Story => state == "Done",
         }
     }
@@ -215,6 +226,10 @@ impl Stages<'_> {
             seg(" done · now ", false, ""),
             seg(text(now, "label"), true, tone),
         ];
+        // a teammate's PR says since when it is there (the page's "now X since 11:00")
+        if Kind::of(self.map) == Kind::Review && !text(now, "since").is_empty() {
+            line.push(seg(format!(" since {}", text(now, "since")), false, ""));
+        }
         if !text(now, "words").is_empty() {
             line.push(seg(format!(": {}", text(now, "words")), false, ""));
         }
@@ -236,7 +251,8 @@ impl Stages<'_> {
             );
             let app = text(row, "kind") == "app";
             let mut shown = json!({"label": label, "words": self.words(row), "time": when(text(row, "last"), self.at),
-                "detail": join([when(text(row, "last"), self.at), text(row, "by").into(), text(row, "why").into()], " · ")});
+                "detail": join([when(text(row, "last"), self.at), text(row, "by").into(), text(row, "why").into()], " · "),
+                "rounds": self.rounds(row)});
             match rows.last_mut() {
                 Some((true, last)) if app => {
                     last["label"] = json!(format!("{}, {label}", text(last, "label")));
@@ -266,6 +282,23 @@ impl Stages<'_> {
             .map(|one| json!({"label": one["label"], "who": one["who"]}))
             .collect();
         json!({"done": done, "now": now, "toGo": to_go})
+    }
+
+    /// A review map's Reviewing now: a line for each round, "09:05 · review · reviewed", muted under its row.
+    fn rounds(&self, row: &Value) -> Value {
+        json!(row["rounds"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|round| join(
+                [
+                    when(text(round, "at"), self.at),
+                    text(round, "kind").into(),
+                    text(round, "outcome").into()
+                ],
+                " · "
+            ))
+            .collect::<Vec<_>>())
     }
 
     /// "3 rounds" or "3 times", then why.

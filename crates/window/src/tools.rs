@@ -8,6 +8,7 @@ use crate::repostool::ReposState;
 use crate::settings::Section;
 use crate::statuses::StatusesState;
 use crate::undo::UndoState;
+use crate::uninstall::UninstallState;
 use serde_json::Value;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -45,6 +46,12 @@ pub enum ToolAsk {
     Undo,
     /// Undo these changes, of the list with this mark.
     UndoNow(String),
+    /// Uninstall PR Watch pressed: its question opens.
+    UninstallAsk,
+    /// The yes of the Uninstall question: keep the settings or not.
+    Uninstall {
+        keep: bool,
+    },
 }
 
 /// What a poll found that Settings must read again.
@@ -64,6 +71,7 @@ pub struct Tools {
     pub statuses: StatusesState,
     pub repos: ReposState,
     pub undo: UndoState,
+    pub uninstall: UninstallState,
     /// A typed repo being added, and why the last add was refused.
     adding: Option<Receiver<Result<String, String>>>,
     pub add_failed: String,
@@ -117,6 +125,8 @@ impl Tools {
             ToolAsk::OpenAddRepo => {}
             ToolAsk::Undo => self.undo.open(prw),
             ToolAsk::UndoNow(mark) => self.undo.undo(&mark, prw),
+            ToolAsk::UninstallAsk => self.uninstall.ask(),
+            ToolAsk::Uninstall { keep } => self.uninstall.uninstall(keep, prw),
         }
     }
 
@@ -129,6 +139,7 @@ impl Tools {
         self.repos.poll(prw);
         polled.fields |= std::mem::take(&mut self.repos.changed);
         self.undo.poll(prw);
+        self.uninstall.poll();
         if std::mem::take(&mut self.undo.undone) {
             polled.undone = true;
             polled.fields = true;
@@ -171,6 +182,7 @@ impl Tools {
             || self.statuses.is_busy()
             || self.repos.is_busy()
             || self.undo.is_busy()
+            || self.uninstall.is_busy()
             || self.adding.is_some()
     }
 }

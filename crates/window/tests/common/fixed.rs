@@ -43,6 +43,7 @@ pub const STAGES_TICKETS_WORLD: &str = include_str!("../worlds/my-tickets-stages
 pub const STAGES_STORY: &str = include_str!("../worlds/stages-story.json");
 pub const STAGES_TICKET: &str = include_str!("../worlds/stages-ticket.json");
 pub const STAGES_PR: &str = include_str!("../worlds/stages-pr.json");
+pub const STAGES_REVIEW: &str = include_str!("../worlds/stages-review.json");
 pub const COMMENTS_WORLD: &str = include_str!("../worlds/ticket-comments.json");
 pub const ERRORS_WORLD: &str = include_str!("../worlds/errors.json");
 pub const ACTIVITY_WORLD: &str = include_str!("../worlds/activity.json");
@@ -54,6 +55,7 @@ pub const REVIEWS_GO_WORLD: &str = include_str!("../worlds/reviews-go.json");
 pub const QUEUE_WORLD: &str = include_str!("../worlds/queue.json");
 pub const DRAFT_DIFF_WORLD: &str = include_str!("../worlds/draft-diff.json");
 pub const UPDATE_WORLD: &str = include_str!("../worlds/update-line.json");
+pub const DID_RUN_WORLD: &str = include_str!("../worlds/did-run.json");
 pub const USAGE_WORLD: &str = include_str!("../worlds/usage.json");
 pub const MERGED_WORLD: &str = include_str!("../worlds/merged.json");
 pub const RECENT_WORLD: &str = include_str!("../worlds/recent.json");
@@ -176,6 +178,23 @@ impl Fixed {
         }
     }
 
+    /// What `prw` answers a press that is not simply done: a raise of the workers without its yes is answered with the question.
+    fn answer_of(body: &serde_json::Value) -> Option<prw_window::prw::Told> {
+        let raise = body["action"] == "at-once" && body["ack"] != true;
+        raise.then(|| prw_window::prw::Told {
+            ok: false,
+            body: serde_json::json!({
+                "ok": false, "message": "Add another PR review worker?",
+                "ask": {
+                    "title": "Add another PR review worker?",
+                    "sub": "3 reviews would run at the same time, each using your Claude usage.",
+                    "queue": body["queue"], "n": body["n"], "yes": "Add a worker",
+                    "costs": [{"reviews": "PR reviews", "mb": null, "of": null}], "least": 5, "always": false, "past": 4,
+                }
+            }),
+        })
+    }
+
     /// The page's request that a press of the Merged lists is.
     pub fn merged_request(press: &MergedPress) -> &'static str {
         match press {
@@ -207,10 +226,16 @@ impl Prw for Fixed {
         self.log(format!("GET {path}"));
         let (send, receive) = mpsc::channel();
         let key = path.split('?').next().unwrap_or_default();
+        // a PR's runs, or with `at` one run's panel
+        let one_run = path.contains("&at=");
         let _ = send.send(match (key, self.needed) {
             ("/api/newticket/needed", Some(world)) => Told {
                 ok: true,
                 body: serde_json::from_str(world).expect("a valid needed world"),
+            },
+            ("/api/did", _) if one_run => Told {
+                ok: true,
+                body: serde_json::from_str(DID_RUN_WORLD).expect("a valid run world"),
             },
             _ => Watching::tool_world(key),
         });
@@ -219,13 +244,14 @@ impl Prw for Fixed {
 
     /// A press of a Settings tool, done, with the view after it where the tool has one.
     fn tool_post(&self, path: String, body: serde_json::Value) -> Receiver<Told> {
-        // the Repos & rules tool has one address for every press, and the press names itself in `do`
-        match body["do"].as_str() {
+        // the Repos & rules tool has one address for every press, and the press names itself in `do`; the page's own
+        // `/api/action` names it in `action`
+        match body["do"].as_str().or(body["action"].as_str()) {
             Some(word) => self.log(format!("POST {path} {word}")),
             None => self.log(format!("POST {path}")),
         }
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Watching::tool_done(&path));
+        let _ = send.send(Self::answer_of(&body).unwrap_or_else(|| Watching::tool_done(&path)));
         receive
     }
 
@@ -418,6 +444,7 @@ impl Prw for Fixed {
         let world = match key.as_str() {
             "ticket:API-212" => STAGES_STORY,
             "ticket:API-214" => STAGES_TICKET,
+            review if review.starts_with("review:") => STAGES_REVIEW,
             _ => STAGES_PR,
         };
         let (send, receive) = mpsc::channel();

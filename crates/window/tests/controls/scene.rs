@@ -9,6 +9,9 @@ use prw_window::pane::Pane;
 pub enum Nth {
     First,
     Last,
+    /// The one at this place among the nodes of the label, from the top of the pane (a button every row of a list has, as Move
+    /// up, where the first and the last stand greyed).
+    At(usize),
 }
 
 /// A control found by its label (its accessible name), as the window draws it.
@@ -33,6 +36,15 @@ impl Target {
         Target {
             label,
             nth: Nth::Last,
+            role: None,
+        }
+    }
+
+    /// The `at`th node of this label, counted from the top from 0.
+    pub const fn at(label: &'static str, at: usize) -> Self {
+        Target {
+            label,
+            nth: Nth::At(at),
             role: None,
         }
     }

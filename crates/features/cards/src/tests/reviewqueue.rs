@@ -601,3 +601,122 @@ fn a_why_nothing_starts_is_said_only_while_a_row_stands() {
         ["Nothing starts by itself: a rule in Settings leaves it off"]
     );
 }
+
+/// The `order` a move of the row `at` of `name` offers, `up` or `down`: the keys of the whole queue after it (PR reviews, then
+/// My PRs) and the key that goes first, or null when the row cannot move that way.
+fn moved(answer: &Value, name: &str, at: usize, way: &str) -> Value {
+    row_of(answer, name, at)["move"][way].clone()
+}
+
+fn three_waiting() -> Value {
+    let mut status = answer();
+    with_theirs(
+        &mut status,
+        vec![
+            waiting(78, json!({"place": 1})),
+            waiting(79, json!({"place": 2})),
+            waiting(80, json!({"place": 3})),
+            running(77),
+        ],
+    );
+    with_mine(
+        &mut status,
+        vec![
+            mine_waiting(5, json!({"place": 1})),
+            mine_waiting(6, json!({"place": 2})),
+        ],
+    );
+    status
+}
+
+#[test]
+fn a_waiting_row_moves_up_and_down_with_the_order_the_move_makes() {
+    let status = three_waiting();
+    // rows: web#77 runs, then 78, 79, 80
+    assert_eq!(
+        moved(&status, "prs", 2, "up"),
+        json!({"order": ["web#79", "web#78", "web#80", "api#5", "api#6"], "moved": "web#79"})
+    );
+    assert_eq!(
+        moved(&status, "prs", 2, "down"),
+        json!({"order": ["web#78", "web#80", "web#79", "api#5", "api#6"], "moved": null})
+    );
+}
+
+#[test]
+fn the_first_waiting_row_cannot_move_up_and_the_last_cannot_move_down() {
+    let status = three_waiting();
+    assert_eq!(moved(&status, "prs", 1, "up"), Value::Null);
+    assert_eq!(
+        moved(&status, "prs", 1, "down")["order"][0],
+        "web#79",
+        "78 goes after 79"
+    );
+    assert_eq!(moved(&status, "prs", 3, "down"), Value::Null);
+    assert_eq!(moved(&status, "mine", 1, "down"), Value::Null);
+    assert_eq!(
+        moved(&status, "mine", 1, "up")["order"],
+        json!(["web#78", "web#79", "web#80", "api#6", "api#5"]),
+        "a move in My PRs leaves PR reviews as it is"
+    );
+}
+
+#[test]
+fn a_row_that_runs_or_is_alone_has_no_move() {
+    let status = three_waiting();
+    assert_eq!(row_of(&status, "prs", 0)["move"], Value::Null);
+    let mut alone = answer();
+    with_theirs(&mut alone, vec![waiting(78, json!({"place": 1}))]);
+    let row = row_of(&alone, "prs", 0);
+    assert_eq!(row["move"]["up"], Value::Null);
+    assert_eq!(row["move"]["down"], Value::Null);
+}
+
+#[test]
+fn a_short_pass_waits_in_the_queue_but_has_no_place_to_move_to() {
+    let mut status = answer();
+    with_theirs(
+        &mut status,
+        vec![
+            waiting(78, json!({"place": 1})),
+            waiting(79, json!({"place": 2, "conflict": true})),
+            waiting(80, json!({"place": 3})),
+        ],
+    );
+    assert_eq!(row_of(&status, "prs", 1)["move"], Value::Null);
+    assert_eq!(
+        moved(&status, "prs", 0, "down")["order"],
+        json!(["web#80", "web#78"]),
+        "78 goes after 80: the short pass is not in the order"
+    );
+}
+
+#[test]
+fn your_own_order_is_said_so_that_it_can_be_given_up() {
+    let mut status = three_waiting();
+    assert_eq!(queues(&status)["placed"], false);
+    status["repos"][0]["prs"][0]["queued"]["placed"] = json!(true);
+    assert_eq!(queues(&status)["placed"], true);
+}
+
+#[test]
+fn a_queues_workers_say_their_number_and_how_far_it_goes_each_way() {
+    let mut status = three_waiting();
+    status["background"]["atOnceMost"] = json!(8);
+    let theirs = queue(&status, "prs");
+    assert_eq!(theirs["workers"]["n"], 2);
+    assert_eq!(theirs["workers"]["less"]["on"], true);
+    assert_eq!(theirs["workers"]["less"]["tip"], "One worker less");
+    assert_eq!(theirs["workers"]["more"]["on"], true);
+    assert_eq!(
+        theirs["workers"]["more"]["tip"],
+        "One more worker: more usage at the same time, asks first"
+    );
+    let mine = queue(&status, "mine");
+    assert_eq!(mine["workers"]["less"]["on"], false);
+    assert_eq!(mine["workers"]["less"]["tip"], "1 at least");
+    status["background"]["atOnce"]["prs"] = json!(8);
+    let full = queue(&status, "prs");
+    assert_eq!(full["workers"]["more"]["on"], false);
+    assert_eq!(full["workers"]["more"]["tip"], "8 at most");
+}

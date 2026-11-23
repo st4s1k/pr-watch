@@ -454,27 +454,7 @@ impl PanelView {
     /// The question that stands in place of the state and the tiles: its title, what goes, and one row for each answer.
     fn ask(ui: &mut Ui, ask: PanelAsk, answer: &PanelAnswer) -> Option<PanelGo> {
         let t = theme::tokens(ui.ctx());
-        let running = !answer.running.is_empty();
-        let them = if answer.running.len() == 1 {
-            "it"
-        } else {
-            "them"
-        };
-        let names = answer.running.join(", ");
-        let (title, sub) = match (ask, running) {
-            (PanelAsk::Shutdown, false) => (
-                "Shut down PR Watch?".to_string(),
-                "Nothing is checked, reviewed or updated until you power it on.".to_string(),
-            ),
-            (PanelAsk::Shutdown, true) => (
-                "Shut down PR Watch?".to_string(),
-                format!("{names}: a review runs. Let {them} finish, or stop {them} now."),
-            ),
-            (PanelAsk::Quit, _) => (
-                "Quit PR Watch?".to_string(),
-                format!("A review runs ({names}). Quitting stops {them}."),
-            ),
-        };
+        let (title, sub) = ask.words(answer);
         ui.separator();
         ui.add_space(theme::SMALL_GAP);
         ui.horizontal(|ui| {
@@ -492,35 +472,8 @@ impl PanelView {
                 );
             });
         ui.add_space(theme::SMALL_GAP);
-        let rows: Vec<(String, PanelGo, bool)> = match (ask, running) {
-            (PanelAsk::Shutdown, true) => vec![
-                (
-                    format!("Shut down, let {them} finish"),
-                    PanelGo::Sure {
-                        review: Some("finish".into()),
-                    },
-                    true,
-                ),
-                (
-                    format!("Shut down and stop {them}"),
-                    PanelGo::Sure {
-                        review: Some("stop".into()),
-                    },
-                    true,
-                ),
-                ("Cancel".into(), PanelGo::Cancel, false),
-            ],
-            (PanelAsk::Shutdown, false) => vec![
-                ("Shut down".into(), PanelGo::Sure { review: None }, true),
-                ("Cancel".into(), PanelGo::Cancel, false),
-            ],
-            (PanelAsk::Quit, _) => vec![
-                ("Quit".into(), PanelGo::Sure { review: None }, true),
-                ("Cancel".into(), PanelGo::Cancel, false),
-            ],
-        };
         let mut go = None;
-        for (words, press, danger) in rows {
+        for (words, press, danger) in ask.choices(answer) {
             let (rect, response) = Self::row(ui, theme::ROW);
             response.widget_info(|| WidgetInfo::labeled(Role::Button, true, words.as_str()));
             if response.hovered() {

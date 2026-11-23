@@ -15,6 +15,14 @@ no line, or a file whose first heading differs from its line.
 
 - **Changed** Every control of the old page now has a line that says where the new window has it. A control dropped on purpose, or still missing, says so. One test presses each control the window has and checks what it sends. A missing control stays on the list until it is built, so the old page cannot go before it.
 
+### The new window stays in the menu bar, and its top bar works
+
+- **Added** Closing the new window hides it, and PR Watch goes on from the menu bar: the icon, its panel and the watcher stay. The panel's **Open PR Watch** and a click on the Dock icon show the window again. **Quit** in the panel ends the app.
+- **Added** The top bar's power button works as the panel's: **Shut down** asks first, and offers to let a running review finish or to stop it. **Power on** acts at once. **Every** picks how often PR Watch checks, and the bell turns notifications on or off.
+- **Added** The state next to **Check now** says what `prw` says, and a click on it opens the check's steps: the last check's times, each step with its seconds and what needs a look, and when the next check is. The version beside the title opens **What's new**, with the notes of that version. The moon opens a menu for the mode and the theme of each side, kept at once.
+- **Added** A note under the top bar says when a pause from before has become Manual, with **OK** and **Back to 5 min**. A banner says when the config has a typo (**Open Settings**), when the watcher runs from another copy (**Run it from here**) or when GitHub cannot be reached. Settings › Updates has **Check for updates**.
+- **Changed** `GET /api/panel` also carries the version, the pause note, the banner and the check's steps, and the window reads it all the time, not only while the icon runs.
+
 ### The new window has fourteen themes
 
 - **Added** ⚙ Settings → **Appearance** picks **Mode** (Dark, Light or System, which follows your system) and a theme for each side, and the window recolours at once. Dark: Spring Night, Darcula, Gruvbox Dark, GitHub Dark, Catppuccin Frappé, Macchiato and Mocha, Ocean Breeze Dark. Light: Spring, Light, Gruvbox Light, GitHub Light, Catppuccin Latte, Ocean Breeze Light.

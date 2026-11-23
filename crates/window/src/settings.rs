@@ -12,6 +12,7 @@ use crate::keysettings::{KeysSection, KeysState};
 use crate::prw::Prw;
 use crate::tools::{ToolAsk, Tools};
 use crate::undodialog::UndoDialog;
+use crate::updatecheck::UpdateCheck;
 use eframe::egui::{self, CentralPanel, Frame, Panel, RichText, ScrollArea, TextEdit, Ui};
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
@@ -179,6 +180,8 @@ pub enum SettingsAsk {
     Tool(ToolAsk),
     /// The section is on screen: its tools read what they show, once.
     Show(Section),
+    /// Check for updates, under the Updates section.
+    CheckUpdates,
     /// The Search settings text changed: the fields read again with it.
     Find(String),
 }
@@ -194,6 +197,7 @@ pub struct SettingsState {
     pub jira: JiraState,
     pub keys: KeysState,
     pub appearance: AppearanceState,
+    pub update_check: UpdateCheck,
     pub fields: FieldsState,
     pub tools: Tools,
     /// The Search settings text.
@@ -264,6 +268,7 @@ impl SettingsState {
             }
             SettingsAsk::KeepKeys(kept) => self.keys.keep(kept, prw),
             SettingsAsk::KeepLook(look) => self.appearance.keep(look, prw),
+            SettingsAsk::CheckUpdates => self.update_check.press(prw),
             SettingsAsk::Tool(ask) => self.tools.send(ask, prw),
             SettingsAsk::Show(section) => self.tools.ensure(section, prw),
             SettingsAsk::Find(find) => {
@@ -375,6 +380,7 @@ impl SettingsState {
         }
         self.keys.poll();
         self.appearance.poll();
+        self.update_check.poll();
         self.fields.poll(prw);
         let polled = self.tools.poll(prw, now, self.section);
         if polled.fields {
@@ -433,6 +439,7 @@ impl SettingsState {
             || self.jira.is_busy()
             || self.keys.is_busy()
             || self.appearance.is_busy()
+            || self.update_check.is_busy()
             || self.fields.is_busy()
             || self.tools.has_pending()
     }
@@ -747,12 +754,20 @@ impl Settings<'_> {
                         settings: self.state,
                     }
                     .ui(ui, asks),
-                    table => FieldsSection {
-                        settings: self.state,
-                        folds: self.folds,
-                        key: table.table_key().unwrap_or_default(),
+                    table => {
+                        FieldsSection {
+                            settings: self.state,
+                            folds: self.folds,
+                            key: table.table_key().unwrap_or_default(),
+                        }
+                        .ui(ui, asks);
+                        if table == Section::Updates {
+                            ui.add_space(theme::SECTION_GAP);
+                            if self.state.update_check.ui(ui) {
+                                asks.push(SettingsAsk::CheckUpdates);
+                            }
+                        }
                     }
-                    .ui(ui, asks),
                 }
                 ui.add_space(theme::KIT_SECTION_GAP);
                 if ui

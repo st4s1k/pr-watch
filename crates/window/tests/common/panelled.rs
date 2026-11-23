@@ -13,6 +13,7 @@ use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, SessionsAnswer};
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::welcome::Welcome;
+use prw_window::whatsnew::WhatsNew;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Arc, Mutex};
@@ -24,6 +25,8 @@ type Reply<T> = Receiver<Result<T, String>>;
 pub struct Asked {
     pub panel_reads: usize,
     pub presses: Vec<PanelPress>,
+    pub update_checks: usize,
+    pub whats_new: Vec<String>,
 }
 
 pub struct Panelled {
@@ -65,6 +68,22 @@ impl Prw for Panelled {
         self.asked.lock().unwrap().presses.push(press);
         let (send, receive) = channel();
         let _ = send.send(Ok("done".to_string()));
+        receive
+    }
+
+    fn update_check(&self) -> Reply<String> {
+        self.asked.lock().unwrap().update_checks += 1;
+        let (send, receive) = channel();
+        let _ = send.send(Ok("up to date".to_string()));
+        receive
+    }
+
+    fn whats_new(&self, version: String) -> Reply<WhatsNew> {
+        self.asked.lock().unwrap().whats_new.push(version);
+        let (send, receive) = channel();
+        let notes = r#"{"ok":true,"more":false,"entries":[{"title":"v1.261.16 · 2026-11-23","lines":[],
+            "parts":[{"title":"The window stays in the menu bar","lines":["Closing it hides it."]}]}]}"#;
+        let _ = send.send(WhatsNew::parse(notes).map_err(|why| why.to_string()));
         receive
     }
 

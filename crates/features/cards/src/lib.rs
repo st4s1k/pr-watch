@@ -41,6 +41,7 @@ pub mod minestate;
 pub mod minesteps;
 mod minewait;
 pub mod panel;
+mod panelbar;
 mod picture;
 mod push_notes;
 mod queueorder;

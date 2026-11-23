@@ -268,7 +268,7 @@ impl Bars<'_> {
         }
     }
 
-    /// The bell: Notifications on or off, as the panel's own switch; it lights while they are on.
+    /// The bell: Notifications on or off, as the panel's own switch; it lights while they are on, and is crossed while they are off.
     fn bell(&mut self, ui: &mut Ui) {
         let on = self.app.state.panel.answer.as_ref().and_then(|answer| {
             answer
@@ -277,7 +277,12 @@ impl Bars<'_> {
                 .find(|switch| switch.id == "notify")
                 .map(|switch| switch.on)
         });
-        let response = widgets::icon_button(ui, Icon::Bell, "Notifications", on == Some(true));
+        let icon = if on == Some(true) {
+            Icon::Bell
+        } else {
+            Icon::BellOff
+        };
+        let response = widgets::icon_button(ui, icon, "Notifications", on == Some(true));
         let response = response.on_hover_text(match on {
             Some(true) => {
                 "Notifications on: click to turn them off (a critical error always notifies)"

@@ -7,6 +7,7 @@ use crate::errors::ErrorsState;
 use crate::logs::LogsState;
 use crate::myprs::MyPrs;
 use crate::search::Search;
+use crate::sessions::SessionsState;
 use crate::settings::SettingsState;
 use crate::startask::StartAsk;
 use crate::ticketlist::TicketsState;
@@ -90,6 +91,7 @@ pub struct State {
     pub errors: ErrorsState, // the last /api/errors answer, the filters, the checks of Health and the press in flight
     pub activity: ActivityState, // the last /api/activity answer, what it was asked, and the read in flight
     pub logs: LogsState, // the rows of the events and errors logs, the filters and where the list is scrolled
+    pub sessions: SessionsState, // the last /api/sessions answer, the read in flight, and the screen open in its dialog
 }
 
 impl State {
@@ -116,6 +118,7 @@ impl State {
             errors: ErrorsState::default(),
             activity: ActivityState::default(),
             logs: LogsState::default(),
+            sessions: SessionsState::default(),
         }
     }
 

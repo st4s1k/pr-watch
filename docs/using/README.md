@@ -326,9 +326,13 @@ or run `prw window` in a terminal. The dashboard stays as it is beside it, until
   **Repo** filters, **Models this week** and pages. A click on a row opens its PR, or Settings for a settings change. The
   **Logs** pane in the strip under the panes follows the events log and the errors log, newest first under their day, with
   **Show older**, filters and **Show the file**. See [Activity](activity/README.md) and [Logs](logs/README.md).
+- **Sessions** in the status bar opens a **Sessions** pane: every session PR Watch started, live or ended, the hosts no session
+  owns (in red) and the ones you opened yourself, live first. A click on a session of PR Watch's opens its screen in a big
+  dialog, for watching only. Its item counts the sessions that run now, in red with the rogue ones. See
+  [Activity](activity/README.md#sessions-in-the-new-window).
 - **Ctrl+Tab** shows the next tab of the group whose tab or pane you clicked last, and wraps round. **Cmd+1** to **Cmd+9** (**Ctrl+1** to **Ctrl+9**) show the pane in that place.
 
-The Recent and Sessions panes show sample data for now, and the top bar says so. Each screen draws real data when it moves.
+The Recent pane shows sample data for now, and the top bar says so. Each screen draws real data when it moves.
 
 ## The same in a terminal
 

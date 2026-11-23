@@ -68,16 +68,20 @@ pub fn dot(ui: &Ui, c: Pos2, colour: Color32) {
     ui.painter().circle_filled(c, 3.5, colour);
 }
 
-/// The fill and the ink of a count in a box: red for an error, an amber wash for the rest
+/// The fill and the ink of a count in a box: red for an error, the raised fill and muted ink for a plain count, an amber
+/// wash for the rest
 fn badge_colours(t: &Palette, tone: Tone) -> (Color32, Color32) {
-    if tone == Tone::Red {
-        (t.red, t.chrome)
-    } else {
-        (t.amber.gamma_multiply(0.22), t.amber)
+    match tone {
+        Tone::Red => (t.red, t.chrome),
+        Tone::Muted => (t.raised, t.muted),
+        Tone::Plain | Tone::Blue | Tone::Amber | Tone::Green => {
+            (t.amber.gamma_multiply(0.22), t.amber)
+        }
     }
 }
 
-/// A count in a small box ("2" by All repos, the badge on the icon bar): red for an error, amber for the rest
+/// A count in a small box ("2" by All repos, the badge on the icon bar): red for an error, muted for a plain count, amber
+/// for the rest
 pub fn badge(ui: &Ui, rect: Rect, text: &str, tone: Tone) {
     let t = theme::tokens(ui.ctx());
     let (fill, ink) = badge_colours(t, tone);

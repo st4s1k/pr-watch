@@ -161,6 +161,120 @@ impl Page {
         })
     }
 
+    /// A text field of a row; empty when it is null.
+    fn text<'a>(row: &'a Value, field: &str) -> &'a str {
+        row[field].as_str().unwrap_or_default()
+    }
+
+    /// The window a row lives in, else its process.
+    fn host_of(row: &Value) -> String {
+        match (Self::text(row, "tmux"), row["pid"].as_u64()) {
+            ("", Some(pid)) => format!("process {pid}"),
+            ("", None) => Self::text(row, "id").to_string(),
+            (tmux, _) => format!("tmux {tmux}"),
+        }
+    }
+
+    /// Where a row is: its PR, else its ticket (a plan or build session has no PR yet), else its window or its process.
+    fn where_is(row: &Value) -> String {
+        let repo = Self::text(row, "repo");
+        if let (false, Some(pr)) = (repo.is_empty(), row["pr"].as_u64()) {
+            return format!("{repo} #{pr}");
+        }
+        let key = Self::text(row, "key");
+        if Self::text(row, "rogue").is_empty() && !key.is_empty() {
+            let ticket = key.split('@').next().unwrap_or(key);
+            return [repo, ticket]
+                .into_iter()
+                .filter(|part| !part.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ");
+        }
+        Self::host_of(row)
+    }
+
+    /// A row's name: where it is and its job; a session of yours has its own name, then its window or its process.
+    fn name(row: &Value) -> String {
+        let own = Self::text(row, "own");
+        if !own.is_empty() {
+            return format!("{own} · {}", Self::host_of(row));
+        }
+        let (place, job) = (Self::where_is(row), Self::text(row, "job"));
+        if job.is_empty() {
+            place
+        } else {
+            format!("{place} · {job}")
+        }
+    }
+
+    /// A row's state now, in words; `when` words one of its stamps.
+    fn state_words(row: &Value, when: &dyn Fn(&str) -> String) -> String {
+        match (Self::text(row, "state"), Self::text(row, "until")) {
+            ("open", _) if row["owes"] == true => "idle, open until it answers your session".into(),
+            ("open", "") => "idle, open for questions".into(),
+            ("open", until) => format!("idle, open for questions until {}", when(until)),
+            ("ended", _) => {
+                let ended = match Self::text(row, "endedAt") {
+                    "" => "ended".to_string(),
+                    at => format!("ended {}", when(at)),
+                };
+                match Self::text(row, "why") {
+                    "" => ended,
+                    why => format!("{ended}: {why}"),
+                }
+            }
+            _ => "running".into(),
+        }
+    }
+
+    /// What a row is now and since when. A rogue host's reason and its window come first; a session of yours has no state.
+    fn facts(row: &Value, when: &dyn Fn(&str) -> String) -> String {
+        let (own, rogue) = (Self::text(row, "own"), Self::text(row, "rogue"));
+        let mut facts = Vec::new();
+        if !rogue.is_empty() {
+            facts.push(format!("rogue: {rogue}"));
+            if !Self::text(row, "repo").is_empty() && !Self::text(row, "tmux").is_empty() {
+                facts.push(format!("tmux {}", Self::text(row, "tmux")));
+            }
+        }
+        if own.is_empty() {
+            facts.push(Self::state_words(row, when));
+        }
+        let started = Self::text(row, "startedAt");
+        if !started.is_empty() {
+            let since = if own.is_empty() && rogue.is_empty() {
+                "started"
+            } else {
+                "since"
+            };
+            facts.push(format!("{since} {}", when(started)));
+        }
+        facts.join(" · ")
+    }
+
+    /// The tone of a row's dot: red for a rogue host, grey for one of yours or an ended one, blue while it works, else green.
+    fn tone(row: &Value) -> &'static str {
+        if !Self::text(row, "rogue").is_empty() {
+            "red"
+        } else if !Self::text(row, "own").is_empty() || Self::text(row, "state") == "ended" {
+            "grey"
+        } else if Self::text(row, "state") == "running" {
+            "blue"
+        } else {
+            "green"
+        }
+    }
+
+    /// Puts a row's `name`, `facts` (its times worded as `now` sees them) and `tone` on it: what the window draws of it.
+    pub fn word(row: &mut Value, now: i64) {
+        let when = |stamp: &str| {
+            clock::parse(stamp).map_or_else(|| stamp.to_string(), |secs| clock::when(secs, now))
+        };
+        row["name"] = json!(Self::name(row));
+        row["facts"] = json!(Self::facts(row, &when));
+        row["tone"] = json!(Self::tone(row));
+    }
+
     /// Live ones first (a red row too), then the ended ones; each newest first.
     fn order(rows: &mut [Value]) {
         let ended = |row: &Value| row["state"] == "ended";
@@ -210,10 +324,15 @@ impl Page {
             .filter(|row| row["state"] != "ended" && row["own"] == "")
             .count();
         let rogue = rows.iter().filter(|row| row["rogue"] != "").count();
+        let now = clock::now();
         let shown: Vec<Value> = rows
             .into_iter()
             .skip((page - 1) * PER_PAGE)
             .take(PER_PAGE)
+            .map(|mut row| {
+                Self::word(&mut row, now);
+                row
+            })
             .collect();
         Ok(json!({
             "rows": shown, "page": page, "pages": pages, "total": total, "live": live, "rogue": rogue,

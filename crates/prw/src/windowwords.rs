@@ -16,6 +16,8 @@ use prw_window::icon::AppIcon;
 use prw_window::logs::{LogsAnswer, LogsAsk};
 use prw_window::myprs::MyPrs;
 use prw_window::prw::{CardAction, Prw, TicketPress};
+use prw_window::query::Query;
+use prw_window::sessions::{Screen, SessionsAnswer};
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::welcome::Welcome;
 use prw_window::window::Window;
@@ -157,6 +159,25 @@ impl Served {
     fn kept_keys(body: &str) -> Option<BTreeMap<String, String>> {
         let answer = serde_json::from_str::<serde_json::Value>(body).ok()?;
         serde_json::from_value(answer["keys"].clone()).ok()
+    }
+
+    /// A GET to `prw serve` on a thread of its own, its 200 body read by `parse`. A body that does not read says "could not
+    /// read the `what` answer"; any other answer says its message, and no `prw serve` running says why.
+    fn read<T: Send + 'static>(
+        &self,
+        path: String,
+        what: &'static str,
+        parse: fn(&str) -> Result<T, serde_json::Error>,
+    ) -> Receiver<Result<T, String>> {
+        self.on_thread(
+            move |state_dir| match prw_serve::Serve::of(state_dir).get(&path) {
+                Ok((200, body)) => {
+                    parse(&body).map_err(|err| format!("could not read the {what} answer: {err}"))
+                }
+                Ok((status, body)) => Err(Self::why(status, &body)),
+                Err(failure) => Err(failure.line),
+            },
+        )
     }
 
     /// A POST to `prw serve` on a thread of its own: `prw`'s words, or why it did not do it.
@@ -367,28 +388,28 @@ impl Prw for Served {
     /// page `ask` names, or why not.
     fn activity(&self, ask: ActivityAsk) -> Receiver<Result<ActivityAnswer, String>> {
         let path = format!("/api/activity?{}", ask.query());
-        self.on_thread(
-            move |state_dir| match prw_serve::Serve::of(state_dir).get(&path) {
-                Ok((200, body)) => ActivityAnswer::parse(&body)
-                    .map_err(|err| format!("could not read the Activity answer: {err}")),
-                Ok((status, body)) => Err(Self::why(status, &body)),
-                Err(failure) => Err(failure.line),
-            },
-        )
+        self.read(path, "Activity", ActivityAnswer::parse)
     }
 
     /// Reads `GET /api/logs` from the running `prw serve` on its own thread: the lines of one log that `ask` names, or
     /// why not.
     fn logs(&self, ask: LogsAsk) -> Receiver<Result<LogsAnswer, String>> {
         let path = format!("/api/logs?{}", ask.query());
-        self.on_thread(
-            move |state_dir| match prw_serve::Serve::of(state_dir).get(&path) {
-                Ok((200, body)) => LogsAnswer::parse(&body)
-                    .map_err(|err| format!("could not read the Logs answer: {err}")),
-                Ok((status, body)) => Err(Self::why(status, &body)),
-                Err(failure) => Err(failure.line),
-            },
-        )
+        self.read(path, "Logs", LogsAnswer::parse)
+    }
+
+    /// Reads `GET /api/sessions` from the running `prw serve` on its own thread: one page of the sessions, worded by `prw`,
+    /// or why not.
+    fn sessions(&self, page: usize) -> Receiver<Result<SessionsAnswer, String>> {
+        let path = format!("/api/sessions?page={page}");
+        self.read(path, "Sessions", SessionsAnswer::parse)
+    }
+
+    /// Reads `GET /api/sessions/screen` from the running `prw serve` on its own thread: the screen of the session `id`, or
+    /// why not; a session with no screen answers 404 and its message.
+    fn session_screen(&self, id: String) -> Receiver<Result<Screen, String>> {
+        let path = format!("/api/sessions/screen?id={}", Query::encoded(&id));
+        self.read(path, "session screen", Screen::parse)
     }
 
     /// Posts `POST /api/action` with the word of the Logs folder, the Support bundle or one log's file (`reveal-log` with its

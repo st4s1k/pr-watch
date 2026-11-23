@@ -1,0 +1,496 @@
+// The Sessions pane in the new window: every session `prw` lists, a row each, and a click on a row that opens its screen, view
+// only, in a dialog (`GET /api/sessions`, `GET /api/sessions/screen`). The types are tested alone (the world's rows, how long a
+// row ran, the reads the state asks for, a screen read once or again), then the window over a `prw` that records what it was
+// asked: the pane draws every row, a page is asked once, a row opens its screen, Escape closes it, and the status bar counts.
+// Drawn headless by egui_kittest; nothing opens a window.
+mod common;
+
+use common::watching::{
+    ended_screen_world, fix_clock, screen_world, sessions_world, window, Seen, Watching,
+};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
+use prw_window::app::App;
+use prw_window::pane::Pane;
+use prw_window::sessions::{ScreenView, SessionRow, SessionsAnswer, SessionsState};
+use prw_window::sessions::{SCREEN_EVERY, SESSIONS_EVERY};
+use std::sync::{Arc, Mutex};
+
+/// The window with the Sessions pane shown and read, with all the room the panes above it leave.
+fn sessions_window(name: &str, prw: Watching) -> Harness<'static, App> {
+    let mut harness = window(name, prw);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().focus_pane(Pane::Sessions);
+    harness.run_steps(6);
+    harness
+}
+
+fn pages(seen: &Arc<Mutex<Seen>>) -> Vec<usize> {
+    seen.lock().unwrap().sessions.clone()
+}
+
+fn screens(seen: &Arc<Mutex<Seen>>) -> Vec<String> {
+    seen.lock().unwrap().screens.clone()
+}
+
+/// The status bar's Sessions item: the one of that name that is not the icon bar's button.
+fn status_item(harness: &Harness<'static, App>, name: &str) -> Option<String> {
+    harness
+        .query_all_by_label_contains(name)
+        .find(|node| node.accesskit_node().toggled().is_none())
+        .and_then(|node| node.accesskit_node().label())
+}
+
+#[test]
+fn the_world_parses_into_rows_with_their_words_and_counts() {
+    let answer = sessions_world();
+    assert_eq!(answer.rows.len(), 5);
+    assert_eq!(
+        (answer.page, answer.pages, answer.live, answer.rogue),
+        (1, 2, 3, 1)
+    );
+    let first = &answer.rows[0];
+    assert_eq!(
+        (
+            first.name.as_str(),
+            first.facts.as_str(),
+            first.state.as_str()
+        ),
+        ("api #212 · review", "running · started 14:41", "running")
+    );
+    assert_eq!(first.watchlog, ["Find: 4 of 6 files read"]);
+    assert!(first.opens(), "a session of PR Watch's opens its screen");
+    assert!(!answer.rows[3].opens(), "a session of yours does not");
+    assert_eq!(answer.live_words(), "3 live sessions");
+    assert_eq!(answer.count_name(), "Sessions: 3 live sessions, 1 rogue");
+    let none = SessionsAnswer {
+        live: 1,
+        ..SessionsAnswer::default()
+    };
+    assert_eq!(none.count_name(), "Sessions: 1 live session");
+}
+
+#[test]
+fn every_row_draws_its_name_facts_and_what_it_does() {
+    let (prw, _) = Watching::new();
+    let harness = sessions_window("sessions-rows.json", prw);
+    for row in &sessions_world().rows {
+        for part in [&row.name, &row.facts, &row.detail] {
+            assert!(
+                part.is_empty() || harness.query_by_label_contains(part).is_some(),
+                "the row of {} draws {part}",
+                row.name
+            );
+        }
+    }
+    assert!(harness.query_by_label("3 live sessions").is_some());
+    assert!(
+        harness.query_by_label("1 rogue").is_some(),
+        "the rogue count has its own words"
+    );
+    assert!(harness
+        .query_by_label_contains("/home/user/.pr-watch/pr-watch.db")
+        .is_some());
+}
+
+#[test]
+fn a_row_says_how_long_it_has_run() {
+    fix_clock(); // 14:46 on 23 November 2026
+    let now = prw_core::clock::now();
+    let answer = sessions_world();
+    let ran: Vec<String> = answer.rows.iter().map(|row| row.ran(now)).collect();
+    assert_eq!(
+        ran,
+        ["5 min", "3 h", "16 min", "26 min", "32 min"],
+        "a live one to now, an ended one to its end"
+    );
+    let unread = SessionRow {
+        started_at: Some("not a time".into()),
+        ..SessionRow::default()
+    };
+    assert_eq!(unread.ran(now), "", "no time that reads says nothing");
+    let died = SessionRow {
+        state: "ended".into(),
+        started_at: Some("2026-11-23T13:30:00Z".into()),
+        ..SessionRow::default()
+    };
+    assert_eq!(died.ran(now), "", "an ended one with no end says nothing");
+}
+
+#[test]
+fn the_pane_reads_with_each_round_and_every_5_s_while_shown() {
+    let (prw, seen) = Watching::new();
+    let mut state = SessionsState::default();
+    state.read_round(&prw);
+    state.read_round(&prw);
+    assert_eq!(pages(&seen), [1], "a round while one runs asks nothing");
+    state.poll(&prw, 0.0, false);
+    assert_eq!(state.answer.as_ref().map(|a| a.rows.len()), Some(5));
+    state.poll(&prw, 100.0, false);
+    assert_eq!(pages(&seen), [1], "not on screen: no read of its own");
+    state.poll(&prw, 100.0, true);
+    assert_eq!(pages(&seen), [1, 1], "on screen and due: a read");
+    state.poll(&prw, 101.0, true);
+    state.poll(&prw, 101.0 + SESSIONS_EVERY - 1.0, true);
+    assert_eq!(pages(&seen), [1, 1], "not due again yet");
+    state.poll(&prw, 101.0 + SESSIONS_EVERY, true);
+    assert_eq!(pages(&seen), [1, 1, 1], "every 5 s while it shows");
+    assert!(state.next_wait(101.0 + SESSIONS_EVERY, true).is_none());
+    state.poll(&prw, 200.0, true);
+    assert!(
+        state.next_wait(200.0, true).is_some_and(|wait| wait > 0.0),
+        "the next read is a wait away"
+    );
+    assert_eq!(state.next_wait(200.0, false), None, "nothing when hidden");
+}
+
+#[test]
+fn a_my_prs_round_reads_the_sessions_for_the_status_bar() {
+    let (prw, seen) = Watching::new();
+    let mut harness = window("sessions-round.json", prw);
+    let first = pages(&seen).len();
+    assert!(first >= 1, "the first round read the sessions");
+    harness.state_mut().read_my_prs();
+    harness.run_steps(4);
+    assert_eq!(pages(&seen).len(), first + 1, "each round reads them once");
+}
+
+#[test]
+fn a_failed_read_keeps_the_rows_and_says_why() {
+    let (prw, _) = Watching::new();
+    let prw = prw.session_answers(vec![Ok(sessions_world()), Err("prw serve is gone".into())]);
+    let mut harness = sessions_window("sessions-failed.json", prw);
+    assert!(harness
+        .query_by_label_contains("api #212 · review")
+        .is_some());
+    harness.get_by_label("Refresh Sessions").click();
+    harness.run_steps(6);
+    assert!(
+        harness
+            .query_by_label_contains("api #212 · review")
+            .is_some(),
+        "the rows stay"
+    );
+    assert!(harness
+        .query_by_label("Sessions did not answer: prw serve is gone")
+        .is_some());
+    assert_eq!(
+        harness.state().state.sessions.failed.as_deref(),
+        Some("prw serve is gone")
+    );
+}
+
+#[test]
+fn older_asks_the_next_page() {
+    let (prw, seen) = Watching::new();
+    let mut harness = sessions_window("sessions-pages.json", prw);
+    assert!(harness.query_by_label("Page 1 of 2").is_some());
+    assert!(harness.query_by_label("Newer").is_some() && harness.query_by_label("Older").is_some());
+    let before = pages(&seen).len();
+    harness.get_by_label("Older").click();
+    harness.run_steps(6);
+    let asked = pages(&seen);
+    assert_eq!(asked[before..], [2], "one read, of page 2");
+    assert!(harness.query_by_label("Page 2 of 2").is_some());
+}
+
+#[test]
+fn a_list_of_one_page_has_no_pager() {
+    let one_page = SessionsAnswer {
+        pages: 1,
+        ..sessions_world()
+    };
+    let (prw, _) = Watching::new();
+    let prw = prw.session_answers(vec![Ok(one_page)]);
+    let harness = sessions_window("sessions-one-page.json", prw);
+    assert!(harness.query_by_label("Older").is_none());
+    assert!(harness.query_by_label("Page 1 of 1").is_none());
+}
+
+#[test]
+fn no_session_says_so() {
+    let (prw, _) = Watching::new();
+    let prw = prw.session_answers(vec![Ok(SessionsAnswer {
+        page: 1,
+        pages: 1,
+        ..SessionsAnswer::default()
+    })]);
+    let harness = sessions_window("sessions-none.json", prw);
+    assert!(harness.query_by_label_contains("No session yet.").is_some());
+}
+
+#[test]
+fn a_row_click_opens_its_screen_and_reads_it() {
+    let (prw, seen) = Watching::new();
+    let mut harness = sessions_window("sessions-open.json", prw);
+    assert!(
+        screens(&seen).is_empty(),
+        "no screen is read before a click"
+    );
+    harness.get_by_label_contains("api #212 · review").click();
+    harness.run_steps(4);
+    assert_eq!(screens(&seen), ["review-api-212"], "its id, once");
+    assert!(
+        harness.state().state.sessions.screen.is_some(),
+        "the dialog is open"
+    );
+    assert!(harness.query_by_label("View only · live").is_some());
+    assert!(harness.query_by_label_contains("running tests").is_some());
+    assert!(harness
+        .query_by_label_contains("Keys are not sent. Every 2 s while open.")
+        .is_some());
+}
+
+#[test]
+fn a_session_of_yours_opens_no_screen() {
+    let (prw, seen) = Watching::new();
+    let mut harness = sessions_window("sessions-yours.json", prw);
+    harness.get_by_label_contains("my chat · /work/api").click();
+    harness.run_steps(4);
+    assert!(screens(&seen).is_empty());
+    assert!(harness.state().state.sessions.screen.is_none());
+}
+
+#[test]
+fn a_live_screen_is_read_every_2_s_and_an_ended_one_once() {
+    let (prw, seen) = Watching::new();
+    let mut state = SessionsState::default();
+    state.open(&prw, "review-api-212".into(), "api #212 · review".into());
+    state.poll(&prw, 0.0, false);
+    assert_eq!(screens(&seen).len(), 1, "read at once");
+    assert!(state.screen.as_ref().is_some_and(ScreenView::is_live));
+    state.poll(&prw, SCREEN_EVERY - 0.5, false);
+    assert_eq!(screens(&seen).len(), 1, "not due yet");
+    state.poll(&prw, SCREEN_EVERY, false);
+    assert_eq!(screens(&seen).len(), 2, "read again after 2 s");
+    state.poll(&prw, SCREEN_EVERY + 0.1, false);
+    assert_eq!(screens(&seen).len(), 2, "the answer taken, none asked");
+    assert!(
+        state.next_wait(SCREEN_EVERY + 0.1, false).is_some(),
+        "a live screen has a next read"
+    );
+
+    let (prw, seen) = Watching::new();
+    let prw = prw.screen_answers(vec![Ok(ended_screen_world())]);
+    let mut state = SessionsState::default();
+    state.open(&prw, "review-api-209".into(), "api #209 · review".into());
+    for now in [0.0, 2.0, 4.0, 60.0] {
+        state.poll(&prw, now, false);
+    }
+    assert_eq!(screens(&seen), ["review-api-209"], "an ended one, once");
+    assert_eq!(state.next_wait(60.0, false), None);
+}
+
+#[test]
+fn a_failed_read_of_a_screen_keeps_the_last_one_and_says_why() {
+    let (prw, _) = Watching::new();
+    let prw = prw.screen_answers(vec![Ok(screen_world()), Err("prw serve is gone".into())]);
+    let mut state = SessionsState::default();
+    state.open(&prw, "review-api-212".into(), "api #212 · review".into());
+    state.poll(&prw, 0.0, false);
+    state.poll(&prw, SCREEN_EVERY, false);
+    state.poll(&prw, SCREEN_EVERY + 0.1, false);
+    let view = state.screen.as_ref().unwrap();
+    assert_eq!(view.failed.as_deref(), Some("prw serve is gone"));
+    assert_eq!(
+        view.screen,
+        Some(screen_world()),
+        "the screen read before stays"
+    );
+}
+
+#[test]
+fn a_failed_first_read_of_a_screen_is_asked_again() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.screen_answers(vec![Err("prw serve is gone".into()), Ok(screen_world())]);
+    let mut state = SessionsState::default();
+    state.open(&prw, "review-api-212".into(), "api #212 · review".into());
+    state.poll(&prw, 0.0, false);
+    let view = state.screen.as_ref().unwrap();
+    assert_eq!(view.failed.as_deref(), Some("prw serve is gone"));
+    assert_eq!(view.screen, None, "no screen came yet");
+    assert_eq!(
+        state.next_wait(0.0, false),
+        Some(SCREEN_EVERY),
+        "a read of it is due"
+    );
+    state.poll(&prw, SCREEN_EVERY, false);
+    assert_eq!(screens(&seen).len(), 2, "asked again after 2 s");
+    state.poll(&prw, SCREEN_EVERY + 0.1, false);
+    let view = state.screen.as_ref().unwrap();
+    assert_eq!(view.failed, None, "the answer takes the failure away");
+    assert_eq!(view.screen, Some(screen_world()));
+}
+
+#[test]
+fn a_session_of_yours_says_its_name_and_folder_once() {
+    let answer = sessions_world();
+    let yours = &answer.rows[3];
+    assert_eq!(
+        yours.under_name(),
+        ["since 14:20"],
+        "the name has what it is; only its facts go under it"
+    );
+    assert_eq!(
+        yours.label(),
+        "my chat · /work/api · process 4321, since 14:20",
+        "a screen reader hears it once"
+    );
+    let ours = &answer.rows[0];
+    assert_eq!(
+        ours.under_name(),
+        [
+            "running · started 14:41",
+            "Reading the diff · Bash",
+            "Find: 4 of 6 files read"
+        ],
+        "a session of PR Watch's keeps what it does"
+    );
+}
+
+#[test]
+fn a_session_with_no_screen_says_so() {
+    let (prw, _) = Watching::new();
+    let prw = prw.screen_answers(vec![Err("No screen for this session.".into())]);
+    let mut harness = sessions_window("sessions-no-screen.json", prw);
+    harness.get_by_label_contains("api #212 · review").click();
+    harness.run_steps(4);
+    assert!(harness
+        .query_by_label("No screen for this session.")
+        .is_some());
+    assert!(harness.query_by_label("View only").is_some());
+    assert!(
+        harness
+            .query_by_label_contains("Keys are not sent")
+            .is_none(),
+        "no foot for a screen that is not there"
+    );
+}
+
+#[test]
+fn an_ended_screen_says_when_it_ended_and_is_not_live() {
+    let (prw, _) = Watching::new();
+    let prw = prw.screen_answers(vec![Ok(ended_screen_world())]);
+    let mut harness = sessions_window("sessions-ended-screen.json", prw);
+    harness.get_by_label_contains("api #209 · review").click();
+    harness.run_steps(4);
+    assert!(harness.query_by_label("View only · ended").is_some());
+    assert!(harness
+        .query_by_label("Ended 14:02 · last screen")
+        .is_some());
+    assert!(harness
+        .query_by_label("The session ended. This is its last screen.")
+        .is_some());
+}
+
+#[test]
+fn escape_closes_the_screen() {
+    let (prw, _) = Watching::new();
+    let mut harness = sessions_window("sessions-escape.json", prw);
+    harness.get_by_label_contains("api #212 · review").click();
+    harness.run_steps(4);
+    assert!(harness.state().state.sessions.screen.is_some());
+    harness.key_press(eframe::egui::Key::Escape);
+    harness.run_steps(4);
+    assert!(
+        harness.state().state.sessions.screen.is_none(),
+        "Escape closes it"
+    );
+}
+
+#[test]
+fn a_closed_screen_is_not_read_again() {
+    let (prw, seen) = Watching::new();
+    let mut state = SessionsState::default();
+    state.open(&prw, "review-api-212".into(), "api #212 · review".into());
+    state.poll(&prw, 0.0, false);
+    state.close_screen();
+    state.poll(&prw, SCREEN_EVERY * 3.0, false);
+    assert_eq!(screens(&seen).len(), 1, "a closed screen is not read again");
+    assert_eq!(state.next_wait(10.0, false), None);
+}
+
+#[test]
+fn the_close_button_closes_the_screen() {
+    let (prw, _) = Watching::new();
+    let mut harness = sessions_window("sessions-close.json", prw);
+    harness.get_by_label_contains("api #212 · review").click();
+    harness.run_steps(4);
+    harness.get_by_label("Close the screen").click();
+    harness.run_steps(4);
+    assert!(harness.state().state.sessions.screen.is_none());
+}
+
+#[test]
+fn the_status_bar_counts_live_sessions_red_with_rogue_ones() {
+    let (prw, _) = Watching::new();
+    let harness = window("sessions-status.json", prw);
+    assert_eq!(
+        status_item(&harness, "Sessions: ").as_deref(),
+        Some("Sessions: 3 live sessions, 1 rogue"),
+        "the rogue one is in the name"
+    );
+
+    let quiet = SessionsAnswer {
+        rogue: 0,
+        ..sessions_world()
+    };
+    let (prw, _) = Watching::new();
+    let harness = window(
+        "sessions-status-quiet.json",
+        prw.session_answers(vec![Ok(quiet)]),
+    );
+    assert_eq!(
+        status_item(&harness, "Sessions: ").as_deref(),
+        Some("Sessions: 3 live sessions")
+    );
+
+    let none = SessionsAnswer {
+        live: 0,
+        rogue: 0,
+        ..sessions_world()
+    };
+    let (prw, _) = Watching::new();
+    let harness = window(
+        "sessions-status-none.json",
+        prw.session_answers(vec![Ok(none)]),
+    );
+    assert!(
+        status_item(&harness, "Sessions: ").is_none(),
+        "no count at 0"
+    );
+    assert_eq!(
+        status_item(&harness, "Sessions").as_deref(),
+        Some("Sessions"),
+        "the item is there, with no count"
+    );
+}
+
+#[test]
+fn the_status_bars_sessions_item_opens_the_pane() {
+    let (prw, _) = Watching::new();
+    let mut harness = window("sessions-status-opens.json", prw);
+    harness.state_mut().close_pane(Pane::Sessions);
+    harness.run_steps(2);
+    assert!(harness
+        .state()
+        .tree
+        .tiles
+        .find_pane(&Pane::Sessions)
+        .is_none());
+    harness
+        .query_all_by_label_contains("Sessions: ")
+        .find(|node| node.accesskit_node().toggled().is_none())
+        .expect("the status bar's Sessions item")
+        .click();
+    harness.run_steps(4);
+    assert!(harness
+        .state()
+        .tree
+        .tiles
+        .find_pane(&Pane::Sessions)
+        .is_some());
+}

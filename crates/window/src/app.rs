@@ -14,7 +14,9 @@ use crate::look::Look;
 use crate::myprs::{Card, Group, MyPrs};
 use crate::pane::Pane;
 use crate::prw::{CardAction, Prw, TicketPress};
+use crate::screendialog::ScreenDialog;
 use crate::search::{Found, Scope, Search, Sources};
+use crate::sessionspane::SessionsGo;
 use crate::settings::Section;
 use crate::startask::StartAsk;
 use crate::state::{SidebarView, State};
@@ -83,6 +85,7 @@ impl App {
         self.poll_errors(now);
         self.poll_activity();
         self.poll_logs(now);
+        self.poll_sessions(now);
         match self.state.welcome.poll() {
             Shown::Open => self.focus_pane(Pane::Welcome),
             Shown::Close => self.close_pane(Pane::Welcome),
@@ -205,6 +208,7 @@ impl App {
         }
         let shown = self.tree.tiles.find_pane(&Pane::Errors).is_some();
         self.state.errors.read_round(&*self.prw, shown);
+        self.state.sessions.read_round(&*self.prw);
     }
 
     /// Reads `/api/my-prs`, or queues one fresh read for as soon as an overlapping earlier read returns.
@@ -315,6 +319,24 @@ impl App {
         self.state.logs.poll(&*self.prw, now, shown);
     }
 
+    /// Takes the answers of `/api/sessions` and of the open screen, and reads the list while the Sessions pane is on screen.
+    fn poll_sessions(&mut self, now: f64) {
+        let shown = self.on_screen(Pane::Sessions);
+        self.state.sessions.poll(&*self.prw, now, shown);
+    }
+
+    /// Does what the Sessions pane asked: a read or a page goes to `prw`, a row opens its screen in the dialog.
+    fn sessions_go(&mut self, go: Option<SessionsGo>) {
+        let prw = &*self.prw;
+        let sessions = &mut self.state.sessions;
+        match go {
+            Some(SessionsGo::Refresh) => sessions.refresh(prw),
+            Some(SessionsGo::Page(page)) => sessions.pick_page(prw, page),
+            Some(SessionsGo::Open { id, name }) => sessions.open(prw, id, name),
+            None => {}
+        }
+    }
+
     /// Does what the Activity tab asked: a read or a pick goes to `prw`, a row opens its page or Settings.
     fn activity_go(&mut self, go: Option<ActivityGo>, ctx: &Context) {
         let prw = &*self.prw;
@@ -366,6 +388,7 @@ impl App {
             || self.state.activity.is_reading()
             || self.state.activity.newest.is_reading()
             || self.state.logs.is_reading()
+            || self.state.sessions.is_reading()
             || self.state.search.as_ref().is_some_and(Search::is_reading)
         {
             ctx.request_repaint_after(POLL_EVERY);
@@ -379,6 +402,10 @@ impl App {
             ctx.request_repaint_after(Duration::from_secs_f64(wait));
         }
         if let Some(wait) = self.state.logs.next_wait(now, self.on_screen(Pane::Logs)) {
+            ctx.request_repaint_after(Duration::from_secs_f64(wait));
+        }
+        let sessions_shown = self.on_screen(Pane::Sessions);
+        if let Some(wait) = self.state.sessions.next_wait(now, sessions_shown) {
             ctx.request_repaint_after(Duration::from_secs_f64(wait));
         }
         if let Some(at) = self.state.read_at {
@@ -779,6 +806,7 @@ impl App {
             errors_ask: None,
             activity_go: None,
             logs_go: None,
+            sessions_go: None,
             show: None,
         };
         self.tree.ui(&mut look, ui);
@@ -790,11 +818,13 @@ impl App {
             look.tickets_read,
         );
         let (errors_ask, show) = (look.errors_ask, look.show);
-        let (activity_go, logs_go) = (look.activity_go, look.logs_go);
+        let (activity_go, logs_go, sessions_go) =
+            (look.activity_go, look.logs_go, look.sessions_go);
         self.go(go);
         self.errors_ask(errors_ask);
         self.activity_go(activity_go, ui.ctx());
         self.logs_go(logs_go);
+        self.sessions_go(sessions_go);
         if let Some(pane) = show {
             self.focus_pane(pane);
         }
@@ -806,6 +836,7 @@ impl App {
             self.state.settings.send(ask, &*self.prw);
         }
         let answered = Ask::show(ui.ctx(), &mut self.state.asking);
+        ScreenDialog::show(ui.ctx(), &mut self.state.sessions.screen);
         let started = StartAsk::show(ui.ctx(), &mut self.state.starting);
         if let Some(words) = AddRepo::show(ui.ctx(), &mut self.state.add_repo, &*self.prw) {
             self.said = words;

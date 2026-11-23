@@ -1,5 +1,6 @@
-//! What the page shows of a session: its screen as rows of runs, each run with the classes and the style it is drawn
-//! in. A live session's screen is the host's (`prw screen`); an ended one's is the last screen its host kept.
+//! What the page and the window show of a session: its screen as rows of runs, each run with the look it is drawn in (the
+//! page gets it as classes and a style, the window as hues and marks). A live session's screen is the host's
+//! (`prw screen`); an ended one's is the last screen its host kept.
 use std::num::NonZeroU16;
 
 use prw_core::clock;
@@ -15,8 +16,7 @@ const MOST: u64 = 500;
 #[derive(Clone, PartialEq)]
 struct Run {
     text: String,
-    class: String,
-    style: String,
+    look: Look,
 }
 
 /// A color before it is a class: the page's text and ground (swapped by inverse), one of the 16, or its own value.
@@ -38,6 +38,16 @@ impl Hue {
                 Hue::Rgb(r, g, b)
             }
             vt100::Color::Rgb(r, g, b) => Hue::Rgb(r, g, b),
+        }
+    }
+
+    /// The window's word for it: `"text"`, `"ground"`, `{"ansi": n}` or `{"rgb": [r, g, b]}`.
+    fn json(self) -> Value {
+        match self {
+            Hue::Text => json!("text"),
+            Hue::Ground => json!("ground"),
+            Hue::Ansi(n) => json!({"ansi": n}),
+            Hue::Rgb(r, g, b) => json!({"rgb": [r, g, b]}),
         }
     }
 
@@ -64,8 +74,21 @@ pub struct Watched {
 }
 
 impl Watched {
-    /// The session's screen: the host's while it runs, else the last one it kept; none for a session that has neither.
+    /// A session's id is a name the page made: letters, digits and `-_.` only, so it never reaches another file.
+    fn fits(id: &str) -> bool {
+        (1..=120).contains(&id.len())
+            && !id.contains("..")
+            && id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+    }
+
+    /// The session's screen: the host's while it runs, else the last one it kept; none for a session that has neither, and
+    /// for an id that is not a session's name.
     pub fn read(state_dir: &StateDir, id: &str) -> Option<Watched> {
+        if !Self::fits(id) {
+            return None;
+        }
         match Client::new(state_dir).screen(id) {
             Ok(screen) => Some(Watched::from(&screen, true, 0)),
             Err(_) => {
@@ -83,11 +106,31 @@ impl Watched {
             .iter()
             .map(|row| {
                 row.iter()
-                    .map(|run| json!({"text": run.text, "class": run.class, "style": run.style}))
+                    .map(|run| json!({"text": run.text, "class": run.look.class(), "style": run.look.style()}))
                     .collect()
             })
             .collect();
         json!({"live": self.live, "ended": self.ended, "rows": rows})
+    }
+
+    /// `{ok, live, ended, rows: [[{text, fg, bg, bold, dim, italic, under}]]}` for the window.
+    pub fn answer(&self) -> Value {
+        let rows: Vec<Vec<Value>> = self
+            .rows
+            .iter()
+            .map(|row| {
+                row.iter()
+                    .map(|run| {
+                        let look = &run.look;
+                        json!({
+                            "text": run.text, "fg": look.text.json(), "bg": look.ground.json(), "bold": look.bold,
+                            "dim": look.dim, "italic": look.italic, "under": look.under,
+                        })
+                    })
+                    .collect()
+            })
+            .collect();
+        json!({"ok": true, "live": self.live, "ended": self.ended, "rows": rows})
     }
 
     /// From a host's answer (`cols`, `rows`, `ansi`; an older host has only `lines`).
@@ -111,16 +154,13 @@ impl Watched {
             .into_iter()
             .flatten()
             .filter_map(Value::as_str)
-            .map(|line| vec![Watched::run(line, &Look::default())])
+            .map(|line| {
+                vec![Run {
+                    text: line.to_string(),
+                    look: Look::default(),
+                }]
+            })
             .collect()
-    }
-
-    fn run(text: &str, look: &Look) -> Run {
-        Run {
-            text: text.to_string(),
-            class: look.class.clone(),
-            style: look.style.clone(),
-        }
     }
 
     /// The screen the terminal's formatted text draws, row by row, equal looks joined, no empty row at the end.
@@ -144,10 +184,11 @@ impl Watched {
                     };
                     let look = Look::of(cell);
                     match runs.last_mut() {
-                        Some(last) if last.class == look.class && last.style == look.style => {
-                            last.text.push_str(text);
-                        }
-                        _ => runs.push(Watched::run(text, &look)),
+                        Some(last) if last.look == look => last.text.push_str(text),
+                        _ => runs.push(Run {
+                            text: text.to_string(),
+                            look,
+                        }),
                     }
                 }
                 Watched::trim_end(&mut runs);
@@ -162,10 +203,7 @@ impl Watched {
 
     /// Spaces at the end of a row that have no look of their own are nothing to draw.
     fn trim_end(runs: &mut Vec<Run>) {
-        if let Some(last) = runs
-            .last_mut()
-            .filter(|run| run.class.is_empty() && run.style.is_empty())
-        {
+        if let Some(last) = runs.last_mut().filter(|run| run.look == Look::default()) {
             last.text.truncate(last.text.trim_end().len());
         }
         if runs.last().is_some_and(|run| run.text.is_empty()) {
@@ -174,11 +212,28 @@ impl Watched {
     }
 }
 
-/// The classes and the style of a cell.
-#[derive(Default)]
+/// How a cell looks: its text and ground colors (swapped by inverse) and its marks.
+#[derive(Clone, PartialEq)]
 struct Look {
-    class: String,
-    style: String,
+    text: Hue,
+    ground: Hue,
+    bold: bool,
+    dim: bool,
+    italic: bool,
+    under: bool,
+}
+
+impl Default for Look {
+    fn default() -> Look {
+        Look {
+            text: Hue::Text,
+            ground: Hue::Ground,
+            bold: false,
+            dim: false,
+            italic: false,
+            under: false,
+        }
+    }
 }
 
 impl Look {
@@ -190,35 +245,57 @@ impl Look {
         if cell.inverse() {
             std::mem::swap(&mut text, &mut ground);
         }
-        let mut classes = Vec::new();
-        let mut style = Vec::new();
-        match text {
-            Hue::Text => {}
-            Hue::Ground => classes.push("fg-ground".to_string()),
-            Hue::Ansi(n) => classes.push(format!("fg{n}")),
-            Hue::Rgb(r, g, b) => style.push(format!("color:#{r:02x}{g:02x}{b:02x}")),
-        }
-        match ground {
-            Hue::Ground => {}
-            Hue::Text => classes.push("bg-text".to_string()),
-            Hue::Ansi(n) => classes.push(format!("bg{n}")),
-            Hue::Rgb(r, g, b) => style.push(format!("background:#{r:02x}{g:02x}{b:02x}")),
-        }
-        let styles = [
-            (cell.bold(), "bold"),
-            (cell.dim(), "dim"),
-            (cell.italic(), "italic"),
-            (cell.underline(), "under"),
-        ];
-        classes.extend(
-            styles
-                .iter()
-                .filter(|(on, _)| *on)
-                .map(|(_, class)| (*class).to_string()),
-        );
         Look {
-            class: classes.join(" "),
-            style: style.join(";"),
+            text,
+            ground,
+            bold: cell.bold(),
+            dim: cell.dim(),
+            italic: cell.italic(),
+            under: cell.underline(),
         }
     }
+
+    /// The page's classes: a text and a ground that are not the page's own, then the marks.
+    fn class(&self) -> String {
+        let mut classes = Vec::new();
+        match self.text {
+            Hue::Text | Hue::Rgb(..) => {}
+            Hue::Ground => classes.push("fg-ground".to_string()),
+            Hue::Ansi(n) => classes.push(format!("fg{n}")),
+        }
+        match self.ground {
+            Hue::Ground | Hue::Rgb(..) => {}
+            Hue::Text => classes.push("bg-text".to_string()),
+            Hue::Ansi(n) => classes.push(format!("bg{n}")),
+        }
+        let marks = [
+            (self.bold, "bold"),
+            (self.dim, "dim"),
+            (self.italic, "italic"),
+            (self.under, "under"),
+        ];
+        classes.extend(
+            marks
+                .iter()
+                .filter(|(on, _)| *on)
+                .map(|(_, mark)| (*mark).to_string()),
+        );
+        classes.join(" ")
+    }
+
+    /// The page's style: a color of its own value.
+    fn style(&self) -> String {
+        let mut style = Vec::new();
+        if let Hue::Rgb(r, g, b) = self.text {
+            style.push(format!("color:#{r:02x}{g:02x}{b:02x}"));
+        }
+        if let Hue::Rgb(r, g, b) = self.ground {
+            style.push(format!("background:#{r:02x}{g:02x}{b:02x}"));
+        }
+        style.join(";")
+    }
 }
+
+#[cfg(test)]
+#[path = "tests/watch.rs"]
+mod tests;

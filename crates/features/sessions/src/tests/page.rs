@@ -86,3 +86,106 @@ fn a_row_with_no_repo_to_find_stays_without_one_and_a_chat_gets_no_links() {
         (Some(false), Some(false))
     );
 }
+
+fn at(stamp: &str) -> i64 {
+    clock::parse(stamp).expect("a stamp")
+}
+
+/// A row as the sheet words it at 14:46 on 23 November 2026, in a zone on UTC.
+fn worded(mut row: Value) -> Value {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    Page::word(&mut row, at("2026-11-23T14:46:00Z"));
+    row
+}
+
+fn said(row: &Value) -> (&str, &str, &str) {
+    let text = |name: &str| row[name].as_str().unwrap_or("missing");
+    (text("name"), text("facts"), text("tone"))
+}
+
+#[test]
+fn a_row_is_worded_with_its_name_facts_and_tone() {
+    let mut review = record("review-api-212", Kind::Review, "", "api#212", "");
+    review.began = at("2026-11-23T14:41:00Z");
+    let running = worded(Page::of_record(&review, true, &settings()));
+    assert_eq!(
+        said(&running),
+        ("api #212 · review", "running · started 14:41", "blue")
+    );
+    // open for questions until a time, then until it answers your session: green
+    let mut open = Page::of_record(&review, true, &settings());
+    open["state"] = json!("open");
+    open["until"] = json!("2026-11-23T18:27:00Z");
+    assert_eq!(
+        said(&worded(open.clone())),
+        (
+            "api #212 · review",
+            "idle, open for questions until 18:27 · started 14:41",
+            "green"
+        )
+    );
+    open["owes"] = json!(true);
+    assert_eq!(
+        said(&worded(open)).1,
+        "idle, open until it answers your session · started 14:41"
+    );
+    // ended, with the time and why: grey
+    let mut ended = record("review-api-209", Kind::Review, "", "api#209", "");
+    ended.began = at("2026-11-23T13:30:00Z");
+    ended.event = "end".into();
+    ended.event_at = at("2026-11-23T14:02:00Z");
+    let mut row = Page::of_record(&ended, false, &settings());
+    row["why"] = json!("finished: 2 findings");
+    assert_eq!(
+        said(&worded(row)),
+        (
+            "api #209 · review",
+            "ended 14:02: finished: 2 findings · started 13:30",
+            "grey"
+        )
+    );
+}
+
+#[test]
+fn a_plan_with_no_pr_is_named_by_its_ticket_and_a_part_loses_its_repo_suffix() {
+    let mut part = record(
+        "build-ABC-5011-orders",
+        Kind::Build,
+        "ABC-5011@orders",
+        "",
+        "",
+    );
+    part.began = at("2026-11-23T14:41:00Z");
+    let mut row = Page::of_record(&part, true, &settings());
+    row["repo"] = json!("orders");
+    assert_eq!(said(&worded(row)).0, "orders ABC-5011 · build session");
+}
+
+#[test]
+fn a_rogue_host_is_red_and_says_why_and_yours_is_grey_with_its_process() {
+    let host = json!({"id": "review-api-12", "job": "review", "pr": "api#12", "ticket": null,
+        "since": "2026-11-23T14:30:00Z"});
+    assert_eq!(
+        said(&worded(Page::of_rogue(&host))),
+        (
+            "api #12 · review",
+            "rogue: no session of PR Watch owns it · tmux review-api-12 · running · since 14:30",
+            "red"
+        )
+    );
+    let mine = Listed {
+        pid: 4321,
+        session: "s-1".into(),
+        name: "my chat".into(),
+        folder: "/work/api".into(),
+        busy: false,
+        waiting: false,
+        socket: String::new(),
+        started: at("2026-11-23T14:20:00Z"),
+        updated: 0,
+    };
+    assert_eq!(
+        said(&worded(Page::of_yours(&mine))),
+        ("my chat · /work/api · process 4321", "since 14:20", "grey")
+    );
+}

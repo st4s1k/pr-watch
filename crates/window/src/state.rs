@@ -13,6 +13,7 @@ use crate::logs::LogsState;
 use crate::mergedstate::MergedState;
 use crate::myprs::MyPrs;
 use crate::panelstate::PanelState;
+use crate::prw::CardAction;
 use crate::queue::QueueState;
 use crate::rebaseask::RebaseState;
 use crate::recent::RecentState;
@@ -105,7 +106,8 @@ pub struct State {
     pub expand: Option<ExpandView>, // the ticket open whole in its dialog
     pub did_wanted: Option<(String, u32, DidPanel)>, // What it did pressed on a My PRs card this frame: its PR and the pass's panel
     pub rebase_wanted: Option<Vec<String>>, // Rebase now or Rebase all behind pressed this frame: the PRs to ask about
-    pub rebase: RebaseState,                // the ask of what the rebase would do, in flight
+    pub repo_switch: Option<CardAction>, // a repo's Auto review switch flipped in the sidebar this frame: the press to send
+    pub rebase: RebaseState,             // the ask of what the rebase would do, in flight
     pub wait_form: Option<WaitForm>, // the form of Waits for someone over the window, while it is open
     pub starting: Option<StartAsk>,  // Start's question over the window: how far PR Watch goes
     pub busy: Option<BusyAsk>, // the question over the window when every worker is busy: how to start a review now
@@ -151,6 +153,7 @@ impl State {
             expand: None,
             did_wanted: None,
             rebase_wanted: None,
+            repo_switch: None,
             rebase: RebaseState::default(),
             wait_form: None,
             starting: None,

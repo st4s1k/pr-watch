@@ -114,6 +114,14 @@ impl Worlds {
         Fixed::new(Self::my_prs(), tickets, REVIEWS_WORLD)
     }
 
+    /// My tickets over the world of tickets that ask: a question to answer, a plan to build, a dialog to pick in, a question for
+    /// others, and the asks for a ticket.
+    pub fn asks() -> Fixed {
+        let mut fixed = Self::tickets(ASKS_WORLD);
+        fixed.needed = Some(NEEDED_WORLD);
+        fixed
+    }
+
     /// PR reviews over the world `reviews`.
     pub fn reviews(reviews: &'static str) -> Fixed {
         Fixed::new(Self::my_prs(), TICKETS_WORLD, reviews)

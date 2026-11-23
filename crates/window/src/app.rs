@@ -750,6 +750,7 @@ impl App {
             || self.state.settings.has_pending()
             || self.state.welcome.is_reading()
             || self.state.tickets.is_reading()
+            || self.state.tickets.asks.is_busy()
             || self.state.errors.is_reading()
             || self.state.activity.is_reading()
             || self.state.activity.newest.is_reading()
@@ -877,6 +878,15 @@ impl App {
                     true
                 }
                 Ok(Err(why)) => {
+                    if let CardAction::Ticket {
+                        key,
+                        press: TicketPress::Answer { text },
+                        ..
+                    } = &action
+                    {
+                        // the box comes back with what was written, and the reason under it
+                        self.state.tickets.asks.unsent(key, text, why.clone());
+                    }
                     self.said = why;
                     failed.push(action);
                     true
@@ -1259,7 +1269,9 @@ impl App {
             ui.ctx(),
             &mut self.state.expand,
             self.state.tickets.answer.as_ref(),
+            &mut self.state.tickets.asks,
         );
+        self.state.tickets.asks.flush(&*self.prw);
         let started = StartAsk::show(ui.ctx(), &mut self.state.starting);
         let busy = BusyAsk::show(ui.ctx(), &mut self.state.busy);
         if let Some(go) = ShutdownAsk::show(ui.ctx(), &self.state.panel) {

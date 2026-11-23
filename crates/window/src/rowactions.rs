@@ -180,7 +180,10 @@ type Doing = fn(&Of, &RowButton) -> Option<Does>;
 /// The acts `prw` gives a row's button or menu: how heavy each is and what pressing it does. Start asks first, and
 /// Resume, its counterpart on a stopped ticket, presses at once. Open terminal (`term`) shows the session `prw` names, and
 /// is left out when it names none. An act that is not here is left out.
-const ACTS: [(&str, Weight, Doing); 4] = [
+const ACTS: [(&str, Weight, Doing); 5] = [
+    ("build", Weight::Main, |of, _| {
+        Some(of.send(TicketPress::Build))
+    }),
     ("start", Weight::Main, |of, button| {
         Some(if button.label == "Start" {
             Does::AskStart

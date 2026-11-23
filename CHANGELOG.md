@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The new window answers what your tickets ask
+
+- **Added** On My tickets, an opened ticket shows the question its session asks, with the drafts it names folded under it (*"Draft · jira-comment-API-301.md"*, read when you open it, with **Copy**). **Send your answer** sends what you wrote; ⌘Return does too. A refused answer brings the box back with your words and the reason under it. A question Claude Code has open in its window shows a button for each choice.
+- **Added** **Build it** on a row whose plan is ready, **Questions for others** at the top of the pane (its parts, **Copy**, **Copy for Jira**, and **Send to the session** with the link to where it was decided, which it needs), **Add a decision** in Expand (**Decide**), and **A ticket is needed** under its story's row, with **Open a ticket**, **Chat about it** and **Not needed**.
+
 ### The new window's controls are listed and each one is pressed in a test
 
 - **Changed** Every control of the old page now has a line that says where the new window has it. A control dropped on purpose, or still missing, says so. One test presses each control the window has and checks what it sends. A missing control stays on the list until it is built, so the old page cannot go before it.

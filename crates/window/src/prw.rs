@@ -108,6 +108,17 @@ pub enum TicketPress {
     JiraMove { point: String, yes: bool },
     /// The card's Fully automatic switch.
     Auto { on: bool },
+    /// Build it, on a plan that is ready: the plan session goes on as the build.
+    Build,
+    /// Send your answer under the question the ticket asks.
+    Answer { text: String },
+    /// A choice of the dialog open in the ticket's session window: the dialog `id`, its question `question` and the choice
+    /// `choice`, both by their place.
+    Choose {
+        id: String,
+        question: usize,
+        choice: usize,
+    },
 }
 
 impl TicketPress {

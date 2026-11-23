@@ -265,7 +265,6 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A new yes joins a queued item until it is on main; only then is it a follow-up item.](decisions/a-new-yes-joins-a-queued-item-until-it-is-on.md)** — 2026-11-18
 - **[A fold is several queued items in one item, built one part per session (2026-10-31; parts since 2026-11-14).](decisions/a-fold-is-several-queued-items-in-one-item-built.md)** — 2026-10-31
 - **[pr-watch is built from its own session](decisions/pr-watch-is-built-from-its-own-session.md)** — 2026-09-25
-- **[The tour follows the page: an item that adds, removes or changes a part changes its stop in the same commit.](decisions/the-tour-follows-the-page-an-item-that-adds.md)** — 2026-10-09
 - **[A test waits for what it checks, never for a time, and holds on a busy Mac.](decisions/a-test-waits-for-what-it-checks-never-for-a-time.md)** — 2026-10-03
 - **[No test shows a notification on the Mac's screen.](decisions/no-test-shows-a-notification-on-the-macs-screen.md)** — 2026-10-04
 - **[Words and logic are tested as plain functions; a server, tmux and Chrome only for what needs them.](decisions/words-and-logic-are-tested-as-plain-functions-a.md)** — 2026-10-04
@@ -540,6 +539,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Each type is tested alone: its parts come in through traits, and its test mocks them (2026-11-22).](decisions/each-type-is-tested-alone-its-parts-come-in.md)** — 2026-11-22
 - **[The window's controls list is its feature map: one test presses each listed control by label](decisions/the-windows-controls-list-is-its-feature-map-one.md)** — 2026-11-23
 - **[The devboard's ship runs fmt and clippy like the app's](decisions/the-devboards-ship-runs-fmt-and-clippy-like-the.md)** — 2026-11-23
+- **[The window never goes through a `prw` command; `prw` commands are for agents.](decisions/the-window-never-goes-through-a-prw-command.md)** — 2026-11-23
 
 ## Retired
 
@@ -550,3 +550,4 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The devboard's Topics fold by state, and only the folds that need the maintainer start open (2026-11-19).](decisions/the-devboards-topics-fold-by-state-only-asking-starts.md)** — 2026-11-19
 - **[(Retired 2026-11-23) A UI kit: `/ui-kit` shows every component in each of its states, and opens in a PR Watch window](decisions/a-component-gallery-gallery-shows-every-component.md)** — 2026-11-13
 - **[(Retired 2026-11-23) The htmx pages' plumbing: pages.rs's crate, a fold sends the state it will have, the live stream is the one address without the token (2026-10-31).](decisions/the-htmx-pages-plumbing-pages-rss-crate-a-fold.md)** — 2026-10-31
+- **[(Retired 2026-11-23) The tour follows the page: an item that adds, removes or changes a part changes its stop in the same commit.](decisions/the-tour-follows-the-page-an-item-that-adds.md)** — 2026-10-09

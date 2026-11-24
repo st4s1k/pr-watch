@@ -49,19 +49,16 @@ impl ChatPane<'_> {
             return self.empty(ui);
         }
         let mut go = None;
-        let ended = self.state.record().is_some_and(|chat| chat.is_ended());
         self.dropped(ui);
         self.head(ui, &mut go);
-        if !ended {
-            Panel::bottom("chat_foot")
-                .frame(
-                    Frame::new()
-                        .fill(t.bg)
-                        .inner_margin(Margin::symmetric(theme::PAD as i8, theme::TIGHT_GAP as i8)),
-                )
-                .show_separator_line(false)
-                .show(ui, |ui| self.foot(ui, &mut go));
-        }
+        Panel::bottom("chat_foot")
+            .frame(
+                Frame::new()
+                    .fill(t.bg)
+                    .inner_margin(Margin::symmetric(theme::PAD as i8, theme::TIGHT_GAP as i8)),
+            )
+            .show_separator_line(false)
+            .show(ui, |ui| self.foot(ui, &mut go));
         self.thread(ui, &mut go);
         go
     }
@@ -100,7 +97,7 @@ impl ChatPane<'_> {
         let on = self
             .state
             .record()
-            .is_some_and(|chat| chat.off().is_empty() && !chat.is_ended());
+            .is_some_and(|chat| chat.off().is_empty());
         let files = ui.ctx().input(|input| input.raw.dropped_files.clone());
         if !on {
             return;

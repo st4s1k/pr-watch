@@ -57,7 +57,14 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   of Live, "Load 12.0 · 10 cores" and 10 cells that fill up to the runners' limit (twice the cores, or `testfix.load` of
   the config). Grey up to the cores, amber above, red above the limit. Read from the system at most every 5 s while the
   header is drawn; it never asks for a frame (`loadmeter.rs`, `tests/loadmeter.rs`). The cores go by the header's fit
-  (below).
+  (below). A click on it opens a panel and a second click closes it (the maintainer, 2026-11-24: "I wanna see memory usage
+  and cpu usage when I click on the load in devboard", "and other relevant info"). It holds the 1, 5 and 15 minute load,
+  the cores and the runners' limit; the CPU in use and the top 8 programs by CPU; RAM used and free, pressure, swap and the
+  top 8 programs by memory, each program once with a count; what we run (cargo and rustc by work folder, claude, agy,
+  prw-dev) with count, CPU and memory; the main disk and the builds disk; and fseventsd's memory, amber over 2 GB. One
+  `ps` read plus `vm_stat`, `sysctl` and `df` on a thread every 2 s while it is open, none while it is closed, and
+  "Reading…" until the first answer (`loadpanel.rs`, `loadreading.rs`, `procs.rs`, `tests/loadpanel.rs`,
+  `tests/procs.rs`, `tests/loadreading.rs`).
 - **Status** (the maintainer, 2026-10-30: "this could be in the top thingy where Live is", then "maybe a more general name
   like Status, that opens a (something) when you click it, instead of Nothing stuck"): in the header, left of the load, one
   small flat button: a green check and "Status" when all is fine, an amber mark and "Status N" when N things want a look, a red

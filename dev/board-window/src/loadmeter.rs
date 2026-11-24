@@ -3,9 +3,11 @@
 // or the setting `testfix.load` in the config when it is set. Above it a ticket session waits and the dev runners yield.
 // Above the cores the hover also names the top three processes (`ps`, run only while the hover is open).
 // The cores go when the header says so (header.rs: it measures its room). It reads the system at most every 5 s while the header is drawn and never asks for a frame of its own.
+use crate::loadpanel::LoadPanel;
+use crate::loadreading::Reading;
 use crate::theme::{regular, semibold, AMBER, BODY, RAISED, RED, TEXT2, TEXT3};
 use crate::widths::Widths;
-use eframe::egui::{pos2, vec2, Color32, Context, Id, Rect, Response, RichText, Sense, Ui};
+use eframe::egui::{pos2, vec2, Color32, Context, Id, Label, Rect, Response, RichText, Sense, Ui};
 use serde_json::Value;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -88,7 +90,7 @@ pub fn limit_from(config: &Value, cores: usize) -> f32 {
     set.and_then(Value::as_f64).filter(|n| *n > 0.0).map_or(2.0 * cores as f32, |n| n as f32)
 }
 
-fn config() -> Value {
+pub(crate) fn config() -> Value {
     let path = std::env::var_os("PR_WATCH_CONFIG")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".pr-watch/config.json")));
@@ -118,7 +120,9 @@ pub fn show(ui: &mut Ui, cores: bool) {
             m
         }
     };
-    draw(ui, meter, cores);
+    let at = draw(ui, meter, cores);
+    let panel = ui.data_mut(|d| d.get_temp_mut_or_insert_with(Id::unique("load-panel"), || LoadPanel::new(Reading::now)).clone());
+    panel.show(&at);
 }
 
 /// How wide the meter is drawn without its cores: "Load", a figure of up to five characters and the cells
@@ -138,37 +142,37 @@ fn cores_words(cores: usize) -> String {
 }
 
 /// The words and the cells; "Load -" with no cells and no colour when there is no reading. The hover sits on each part.
-pub fn draw(ui: &mut Ui, meter: Option<Meter>, cores: bool) {
+pub fn draw(ui: &mut Ui, meter: Option<Meter>, cores: bool) -> Response {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
+        let word = |ui: &mut Ui, s: String, f, c| ui.add(Label::new(RichText::new(s).font(f).color(c)).sense(Sense::click()));
         let Some(m) = meter.filter(|m| m.cores > 0) else {
-            ui.label(RichText::new("Load -").font(regular(BODY)).color(TEXT3));
-            return;
+            return word(ui, "Load -".into(), regular(BODY), TEXT3);
         };
-        let text = |s: String, f, c| RichText::new(s).font(f).color(c);
         let number = if m.load > m.cores as f32 { m.colour() } else { TEXT2 };
-        // the header lays its right side out from the right, and a row inside it follows: the parts come last to first
-        // there, so the meter still reads "Load 3.2 · 10 cores" and its cells left to right
         let order = if ui.layout().prefer_right_to_left() { [3, 2, 1, 0] } else { [0, 1, 2, 3] };
+        let mut parts = vec![];
         for part in order {
             let res = match part {
-                0 => ui.label(text("Load".into(), regular(BODY), TEXT3)),
-                1 => ui.label(text(format!("{:.1}", m.load), semibold(BODY), number)),
-                2 if cores => ui.label(text(cores_words(m.cores), regular(BODY), TEXT3)),
+                0 => word(ui, "Load".into(), regular(BODY), TEXT3),
+                1 => word(ui, format!("{:.1}", m.load), semibold(BODY), number),
+                2 if cores => word(ui, cores_words(m.cores), regular(BODY), TEXT3),
                 3 => cells(ui, &m),
                 _ => continue,
             };
-            res.on_hover_ui(|ui| {
+            parts.push(res.on_hover_ui(|ui| {
                 let top = (m.load > m.cores as f32).then(|| top_now(ui)).filter(|t| !t.is_empty());
                 ui.label(m.tip(top.as_deref()));
-            });
+            }));
         }
-    });
+        parts.into_iter().reduce(|all, part| all.union(part)).unwrap_or_else(|| ui.response())
+    })
+    .inner
 }
 
 /// The 10 cells, the filled ones in the load's colour, the rest the plain track
 fn cells(ui: &mut Ui, m: &Meter) -> Response {
-    let (r, res) = ui.allocate_exact_size(vec2(CELLS as f32 * 4.0 - 1.0, 10.0), Sense::hover());
+    let (r, res) = ui.allocate_exact_size(vec2(CELLS as f32 * 4.0 - 1.0, 10.0), Sense::click());
     let on = m.cells();
     for i in 0..CELLS {
         let at = Rect::from_min_size(pos2(r.min.x + i as f32 * 4.0, r.min.y), vec2(3.0, 10.0));

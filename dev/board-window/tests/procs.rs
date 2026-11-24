@@ -1,0 +1,83 @@
+use prw_dev::procs::{Group, Procs};
+
+const PS: &str = "\
+  PID  %CPU    RSS UCOMM            ARGS
+    1  11.8  20880 launchd          /sbin/launchd
+ 1176   0.0   6272 ClaudeUsageWidge /Applications/Usage for Claude.app/Contents/PlugIns/ClaudeUsageWidgetExtension.appex/Contents/MacOS/ClaudeUsageWidgetExtension -BSServiceDomains
+ 4661  10.0  62064 plugin-container /Applications/Firefox.app/Contents/MacOS/plugin-container.app/Contents/MacOS/plugin-container -isForBrowser -prefs
+ 4662   5.0  67456 plugin-container /Applications/Firefox.app/Contents/MacOS/plugin-container.app/Contents/MacOS/plugin-container -isForBrowser -prefs
+ 4663   1.0  65328 plugin-container /Applications/Firefox.app/Contents/MacOS/plugin-container.app/Contents/MacOS/plugin-container -isForBrowser -prefs
+ 6905   0.0  79952 Usage for Claude /Applications/Usage for Claude.app/Contents/MacOS/Usage for Claude
+14818  83.9 884288 rustc            /Users/x/.rustup/toolchains/stable/bin/rustc --crate-name prw_dev --out-dir /Users/x/.pr-watch-dev/prw-builds/fix-a/dev/board-window/target/debug/deps
+14819  50.0 100000 rustc            /Users/x/.rustup/toolchains/stable/bin/rustc --crate-name y --out-dir /Users/x/Workspace/pr-watch-work.noindex/fix-a/target/debug
+14820   2.0  50000 cargo            /Users/x/.rustup/toolchains/stable/bin/cargo test --manifest-path=/Users/x/Workspace/pr-watch-work.noindex/fix-b/Cargo.toml
+14821   1.5   9000 cargo            /Users/x/.rustup/toolchains/stable/bin/cargo build
+94024  22.2 739744 2.1.330          claude --settings /x.json --continue
+94025   3.0 200000 2.1.330          claude --resume
+ 2043   0.2 326816 agy              /Applications/Gemini.app/Contents/Helpers/agy --hub --hub-port=49342
+12962   0.0  61824 prw-dev          dev/board-window/target/release/prw-dev run watch
+97138   1.0 170352 prw-dev          /Applications/PR Watch (Devboard).app/Contents/MacOS/prw-dev /Users/x/Workspace/pr-watch/dev 0,33
+36608   0.5 3000000 fseventsd        /System/Library/Frameworks/CoreServices.framework/fseventsd
+";
+
+fn group<'a>(all: &'a [Group], name: &str) -> &'a Group {
+    all.iter().find(|g| g.name == name).unwrap_or_else(|| panic!("no group {name}: {all:?}"))
+}
+
+#[test]
+fn a_line_gives_its_pid_cpu_memory_and_name() {
+    let procs = Procs::parse(PS);
+    let all = procs.by_memory(100);
+    let init = group(&all, "launchd");
+    assert_eq!((init.count, init.cpu, init.rss), (1, 11.8, 20880 * 1024));
+}
+
+#[test]
+fn a_name_with_spaces_stays_whole_and_a_version_name_takes_the_program_from_the_args() {
+    let all = Procs::parse(PS).by_memory(100);
+    assert_eq!(group(&all, "Usage for Claude").count, 1);
+    assert_eq!(group(&all, "claude").count, 2);
+    assert!(all.iter().all(|g| g.name != "2.1.330"));
+}
+
+#[test]
+fn the_same_program_is_one_row_with_a_count() {
+    let all = Procs::parse(PS).by_cpu(100);
+    let g = group(&all, "plugin-container");
+    assert_eq!((g.count, g.cpu, g.rss), (3, 16.0, (62064 + 67456 + 65328) * 1024));
+}
+
+#[test]
+fn the_top_rows_are_the_most_cpu_and_the_most_memory_first() {
+    let procs = Procs::parse(PS);
+    let cpu: Vec<_> = procs.by_cpu(3).into_iter().map(|g| g.name).collect();
+    assert_eq!(cpu, ["rustc", "claude", "plugin-container"]);
+    let mem: Vec<_> = procs.by_memory(2).into_iter().map(|g| g.name).collect();
+    assert_eq!(mem, ["fseventsd", "rustc"]);
+}
+
+#[test]
+fn the_total_cpu_adds_every_program() {
+    let total = Procs::parse(PS).cpu();
+    assert!((total - 192.1).abs() < 0.01, "{total}");
+}
+
+#[test]
+fn our_share_is_the_builds_by_work_folder_the_sessions_and_prw_dev() {
+    let ours = Procs::parse(PS).ours();
+    let names: Vec<_> = ours.iter().map(|g| g.name.as_str()).collect();
+    assert_eq!(names, ["All of ours", "rustc fix-a", "claude", "cargo fix-b", "cargo", "prw-dev", "agy"]);
+    let rustc = group(&ours, "rustc fix-a");
+    assert_eq!((rustc.count, rustc.rss), (2, (884288 + 100000) * 1024));
+    assert_eq!(group(&ours, "All of ours").count, 9);
+}
+
+#[test]
+fn a_machine_with_none_of_ours_has_no_rows() {
+    assert!(Procs::parse("  PID  %CPU    RSS UCOMM            ARGS\n    1  11.8  20880 launchd          /sbin/launchd\n").ours().is_empty());
+}
+
+#[test]
+fn a_line_that_is_not_a_process_is_skipped() {
+    assert!(Procs::parse("garbage\n\n").by_cpu(8).is_empty());
+}

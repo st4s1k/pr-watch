@@ -159,3 +159,76 @@ fn the_tests_job_session_keeps_the_files_in_dev_too() {
         assert!(!DevMove::may_run(&tools, &Running(vec![name])), "{name}");
     }
 }
+
+#[test]
+fn the_same_file_in_both_places_does_not_stop_the_move() {
+    let (w, home, mv) = old_world("devmove-same");
+    let tools = w.clone.join("dev");
+    for place in [&home, &tools] {
+        fs::create_dir_all(place.join("mockups/x")).unwrap();
+        fs::write(place.join("mockups/x/a.png"), "same").unwrap();
+    }
+    fs::write(tools.join("mockups/x/b.png"), "b").unwrap();
+    mv.run().unwrap();
+    assert!(home.join("mockups/x/a.png").is_file() && home.join("mockups/x/b.png").is_file());
+    assert!(!tools.join("mockups/x").exists(), "no copy left in dev/");
+    let (w, home, mv) = old_world("devmove-other");
+    let tools = w.clone.join("dev");
+    for (place, text) in [(&home, "home"), (&tools, "dev")] {
+        fs::create_dir_all(place.join("mockups/x")).unwrap();
+        fs::write(place.join("mockups/x/a.png"), text).unwrap();
+    }
+    let why = mv.run().unwrap_err().to_string();
+    assert!(why.contains("a.png"), "{why}");
+    assert!(tools.join("mockups/x/a.png").is_file() && tools.join("state/gate.json").is_file() && tools.join("queue/.git").exists());
+    assert!(!home.join("topics").exists(), "nothing moved");
+}
+
+#[test]
+fn a_link_to_the_same_file_is_not_a_second_copy() {
+    let (w, home, mv) = old_world("devmove-link");
+    let tools = w.clone.join("dev");
+    fs::create_dir_all(home.join("topics")).unwrap();
+    fs::write(home.join("topics/t.md"), "# t").unwrap();
+    fs::remove_dir_all(tools.join("topics")).unwrap();
+    std::os::unix::fs::symlink(home.join("topics"), tools.join("topics")).unwrap();
+    let why = mv.run().unwrap_err().to_string();
+    assert!(why.contains("t.md"), "{why}");
+    assert!(home.join("topics/t.md").is_file(), "the only copy is kept");
+    assert!(tools.join("state/gate.json").is_file(), "nothing moved");
+}
+
+#[test]
+fn only_same_files_left_is_still_pending_and_the_move_removes_them() {
+    let w = ready("devmove-only-same");
+    let tools = w.clone.join("dev");
+    let home = w.clone.join("home/.pr-watch-dev");
+    fs::create_dir_all(tools.join("board-window")).unwrap();
+    fs::write(tools.join("board-window/Cargo.toml"), "").unwrap();
+    for place in [&home, &tools] {
+        fs::create_dir_all(place.join("mockups/x")).unwrap();
+        fs::write(place.join("mockups/x/a.png"), "same").unwrap();
+    }
+    let mv = DevMove { tools: tools.clone(), repo: w.clone.clone(), home: home.clone() };
+    assert!(mv.pending(), "a copy is left in dev/");
+    mv.run().unwrap();
+    assert!(!tools.join("mockups/x").exists());
+    assert!(!mv.pending());
+}
+
+#[test]
+fn two_unreadable_files_are_not_the_same() {
+    use std::os::unix::fs::PermissionsExt;
+    let (w, home, mv) = old_world("devmove-unreadable");
+    let tools = w.clone.join("dev");
+    for (place, text) in [(&home, "home"), (&tools, "dev")] {
+        fs::create_dir_all(place.join("mockups/x")).unwrap();
+        fs::write(place.join("mockups/x/a.png"), text).unwrap();
+        fs::set_permissions(place.join("mockups/x/a.png"), fs::Permissions::from_mode(0o000)).unwrap();
+    }
+    let why = mv.run().unwrap_err().to_string();
+    assert!(why.contains("a.png") && tools.join("mockups/x/a.png").exists(), "{why}");
+    for place in [&home, &tools] {
+        fs::set_permissions(place.join("mockups/x/a.png"), fs::Permissions::from_mode(0o644)).unwrap();
+    }
+}

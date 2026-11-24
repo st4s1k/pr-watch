@@ -32,6 +32,7 @@ impl Repo {
     fn run(&self, cmd: &str, input: &str) -> Output {
         let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
             .args(["settle", cmd])
+            .env("PR_WATCH_TOOLS", self.tools())
             .arg(self.tools())
             .env("HOME", self.0.join("home")) // a made-up home: the chat's transcript is found there
             .stdin(Stdio::piped())
@@ -301,6 +302,7 @@ fn cleared(repo: &Repo, sid: &str, name: Option<&str>) {
     }
     let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
         .args(["topics", "start"])
+        .env("PR_WATCH_TOOLS", repo.tools())
         .arg(repo.tools())
         .env("HOME", &repo.0) // no dev mode file of the real home
         .stdin(Stdio::piped())
@@ -313,7 +315,7 @@ fn cleared(repo: &Repo, sid: &str, name: Option<&str>) {
 
 /// `prw-dev settle resume <tools> <session id> [more]`: what the mod's start hook asks, printing resume or nothing
 fn resume_with(tools: &Path, sid: &str, more: &[&str]) -> String {
-    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(["settle", "resume"]).arg(tools).arg(sid).args(more).output().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(["settle", "resume"]).env("PR_WATCH_TOOLS", tools).arg(tools).arg(sid).args(more).output().unwrap();
     assert_eq!(out.status.code(), Some(0));
     String::from_utf8_lossy(&out.stdout).into_owned()
 }

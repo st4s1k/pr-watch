@@ -188,18 +188,17 @@ impl TargetSweep {
             if targets.is_empty() {
                 continue;
             }
-            let why = if free < LOW_GB {
-                format!("free disk {free:.0} GB")
-            } else {
-                let Some(newest) = targets.iter().map(|t| Disk::newest(t)).collect::<Option<Vec<_>>>().and_then(|t| t.into_iter().max()) else { continue };
-                let idle = now.duration_since(newest).map_or(0, |d| d.as_secs());
-                if idle < IDLE {
-                    continue;
-                }
-                format!("idle {} h", idle / HOUR)
-            };
-            if !seen.get_or_insert_with(|| Busy::of(w)).holds(&folder) {
-                said.extend(targets.iter().filter_map(|t| Self::delete(tools, t, &why)));
+            if seen.get_or_insert_with(|| Busy::of(w)).holds(&folder) {
+                continue;
+            }
+            for target in &targets {
+                let why = if free < LOW_GB {
+                    format!("free disk {free:.0} GB")
+                } else {
+                    let Some(idle) = Disk::newest(target).map(|n| now.duration_since(n).map_or(0, |d| d.as_secs())).filter(|i| *i >= IDLE) else { continue };
+                    format!("idle {} h", idle / HOUR)
+                };
+                said.extend(Self::delete(tools, target, &why));
             }
         }
         said.join("\n")

@@ -1,6 +1,7 @@
 pub(crate) mod agent;
 mod board;
 mod builds;
+pub mod exclude;
 mod ci;
 mod folders;
 mod hooks;

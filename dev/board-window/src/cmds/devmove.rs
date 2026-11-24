@@ -26,7 +26,17 @@ impl DevMove {
     }
 
     pub fn pending(&self) -> bool {
-        self.home != self.tools && !self.steps().0.is_empty()
+        self.home != self.tools && self.has_work()
+    }
+
+    fn has_work(&self) -> bool {
+        let (steps, emptied) = self.steps();
+        !steps.is_empty() || !emptied.is_empty()
+    }
+
+    fn same(a: &Path, b: &Path) -> bool {
+        let one_file = matches!((fs::canonicalize(a), fs::canonicalize(b)), (Ok(x), Ok(y)) if x == y); // a link to itself: the only copy
+        !one_file && matches!((fs::read(a), fs::read(b)), (Ok(x), Ok(y)) if x == y)
     }
 
     fn children(dir: &Path, keep: impl Fn(&str) -> bool) -> Vec<String> {
@@ -35,14 +45,14 @@ impl DevMove {
         names
     }
 
-    /// `from` goes to `to`. A folder that is in both places (a session wrote into the new one early) is merged file by file, so
-    /// only a file that is in both stops the move; the queue's worktree and state/ move whole. A folder left empty is in `emptied`
     fn add(from: PathBuf, to: PathBuf, steps: &mut Vec<Step>, emptied: &mut Vec<PathBuf>) {
         if !from.exists() {
             return;
         }
         let whole = from.join(".git").exists() || from.file_name().is_some_and(|n| n == "state");
-        if !whole && to.is_dir() && from.is_dir() {
+        if from.is_file() && to.is_file() && Self::same(&from, &to) {
+            emptied.push(from);
+        } else if !whole && to.is_dir() && from.is_dir() {
             for name in Self::children(&from, |_| true) {
                 Self::add(from.join(&name), to.join(&name), steps, emptied);
             }
@@ -104,7 +114,9 @@ impl DevMove {
             done.push(step);
         }
         for dir in emptied.iter().chain([&self.tools.join("usage")]) {
-            let _ = fs::remove_dir(dir); // only when empty
+            if fs::remove_dir(dir).is_err() && dir.is_file() {
+                let _ = fs::remove_file(dir);
+            }
         }
         Ok(steps.iter().map(|s| format!("moved {} to {}", s.from.display(), s.to.display())).collect())
     }

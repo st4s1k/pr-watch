@@ -204,3 +204,29 @@ fn the_check_part_says_the_strings_words_file_must_be_copied_by_hand_when_it_is_
     assert!(out.contains(&format!("strings words: {}\n", words.display())) && !out.contains("from another Mac"), "{out}");
     let _ = fs::remove_dir_all(&top);
 }
+
+#[test]
+fn state_excludes_the_unmoved_folders_until_they_move() {
+    let (top, repo) = clone("waiting");
+    write(&repo.join("dev/board-window/Cargo.toml"), "");
+    write(&repo.join("dev/state/queue.log"), "x");
+    write(&repo.join("dev/sessions/a"), "1");
+    let home = top.join("home/.pr-watch-dev");
+    let env = [("PR_WATCH_DEV_HOME", home.to_str().unwrap())];
+    let lines = ["/dev/queue/", "/dev/sessions/", "/dev/topics/", "/dev/shots/", "/dev/usage/*.json", "/dev/pictures/neutral-words.local.txt"];
+    let exclude = repo.join(".git/info/exclude");
+    let count = |text: &str, line: &str| text.lines().filter(|l| *l == line).count();
+    setup(&top, &repo, "state", &env);
+    let text = read(&exclude);
+    assert!(lines.iter().all(|l| count(&text, l) == 1), "{text}");
+    setup(&top, &repo, "state", &env);
+    assert_eq!(read(&exclude), text, "a second run adds none");
+    let mut mine = read(&exclude);
+    mine.push_str("/mine/\n");
+    fs::write(&exclude, mine).unwrap();
+    fs::remove_dir_all(repo.join("dev/state")).unwrap();
+    fs::remove_dir_all(repo.join("dev/sessions")).unwrap();
+    setup(&top, &repo, "state", &env);
+    let text = read(&exclude);
+    assert!(lines.iter().all(|l| count(&text, l) == 0) && count(&text, "/mine/") == 1, "{text}");
+}

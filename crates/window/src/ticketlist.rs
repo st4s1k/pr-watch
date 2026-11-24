@@ -38,6 +38,7 @@ type Reading = (TicketsRead, Receiver<Result<Tickets, String>>);
 #[derive(Default)]
 pub struct TicketsState {
     pub answer: Option<Tickets>,
+    chat_keys: String,
     /// What stands beside the list: the asks for a ticket, the words typed in answer boxes, the drafts and the presses.
     pub asks: TicketAsks,
     pub failed: Option<String>,
@@ -106,6 +107,18 @@ impl TicketsState {
         self.answer.as_mut()?.row_mut(key)?.card.as_mut()
     }
 
+    fn keep(&mut self, answer: Option<Tickets>) {
+        self.chat_keys = answer
+            .as_ref()
+            .map(|answer| answer.keys().join(","))
+            .unwrap_or_default();
+        self.answer = answer;
+    }
+
+    pub fn poll_chats(&mut self, prw: &dyn Prw, now: f64, shown: bool) {
+        self.chats.poll(prw, now, shown, &self.chat_keys);
+    }
+
     /// Takes the answer when it has come, and sends the read that waited for it. A failed read keeps the last rows.
     pub fn poll(&mut self, prw: &dyn Prw, now: f64) {
         if self.asks.poll(prw) {
@@ -127,7 +140,7 @@ impl TicketsState {
         match result {
             Ok(answer) => {
                 self.asks.listed();
-                self.answer = Some(answer);
+                self.keep(Some(answer));
                 self.failed = None;
             }
             Err(why) => self.failed = Some(why),
@@ -141,7 +154,7 @@ impl TicketsState {
     /// Jira included at once after the kept list.
     pub fn signed_in(&mut self) {
         if self.answer.as_ref().is_some_and(|answer| !answer.login) {
-            self.answer = None;
+            self.keep(None);
             self.read_at = None;
             self.jira_asked = false;
         }
@@ -202,7 +215,6 @@ pub struct MyTickets<'a> {
 }
 
 impl MyTickets<'_> {
-    /// The pane. Its answer is the read the person asked for: Some(Now) when the refresh icon was pressed.
     pub fn ui(&mut self, ui: &mut Ui) -> Option<TicketsRead> {
         crate::profile_fn!();
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;
@@ -233,12 +245,9 @@ impl MyTickets<'_> {
                 let Some(answer) = answer.as_ref() else {
                     return;
                 };
-                let wanted = asks
-                    .needed
-                    .answer
-                    .as_ref()
-                    .map_or_else(Vec::new, |needed| needed.asks.clone());
-                let needs = NeededCard::placed(&wanted, answer);
+                let wanted = asks.needed.answer.clone();
+                let listed = wanted.as_deref().map_or(&[][..], |needed| &needed.asks);
+                let needs = NeededCard::placed(listed, answer);
                 let mut opening = Opening {
                     folds,
                     asks,
@@ -362,7 +371,7 @@ struct Opening<'a> {
     folds: &'a mut Folds,
     asks: &'a mut TicketAsks,
     /// The asks for a ticket, by the row each stands under (none: the top).
-    needs: &'a BTreeMap<String, Vec<NeededAsk>>,
+    needs: &'a BTreeMap<&'a str, Vec<&'a NeededAsk>>,
     picked: &'a mut Option<String>,
     /// The version of each ticket's kept step, by key: what a press sends.
     versions: &'a BTreeMap<String, String>,

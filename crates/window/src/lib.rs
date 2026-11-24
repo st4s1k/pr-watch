@@ -59,6 +59,7 @@ pub mod keysettings;
 pub mod layout;
 pub mod linkfield;
 pub mod list;
+pub mod logdays;
 pub mod loginitem;
 #[cfg(target_os = "macos")]
 pub mod loginlaunch;

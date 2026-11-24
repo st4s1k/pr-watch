@@ -753,3 +753,61 @@ fn a_story_opened_stays_open_when_a_new_answer_lands() {
     harness.run_steps(4);
     harness.get_by_label("Drop the old keys");
 }
+
+#[test]
+fn the_keys_are_each_tickets_and_subtasks_once() {
+    let body = r#"{"login": true, "groups": [
+        {"id": "s1", "rows": [
+            {"key": "API-1", "subtasks": [{"key": "API-2"}, {"key": "API-1"}, {"key": ""}]},
+            {"key": "WEB-1"}]},
+        {"id": "s2", "rows": [{"key": "API-2"}]}]}"#;
+    let tickets = Tickets::parse(body).unwrap();
+    assert_eq!(tickets.keys(), ["API-1", "API-2", "WEB-1"]);
+    let lines = tickets.lines();
+    let line_keys: Vec<&str> = lines.iter().map(|line| line.key.as_str()).collect();
+    assert_eq!(tickets.keys(), line_keys, "the same walk as the lines");
+}
+
+fn chat_reads(prw: &Jira) -> Vec<String> {
+    let reads = prw.tool_reads.lock().unwrap();
+    reads
+        .iter()
+        .filter(|path| path.starts_with("/api/ticketchat"))
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn the_chats_are_asked_for_the_keys_of_each_answer() {
+    let first = Tickets::parse(
+        r#"{"login": true, "groups": [{"id": "s1", "rows": [
+            {"key": "API-1", "subtasks": [{"key": "API-2"}]}, {"key": "WEB-1"}]}]}"#,
+    )
+    .unwrap();
+    let second =
+        Tickets::parse(r#"{"login": true, "groups": [{"id": "s1", "rows": [{"key": "API-9"}]}]}"#)
+            .unwrap();
+    let (prw, _) = Jira::new(true, vec![Ok(first), Ok(second)]);
+    let mut state = TicketsState::new();
+    tick(&mut state, &prw, 0.0);
+    state.poll_chats(&prw, 0.2, false);
+    assert!(chat_reads(&prw).is_empty(), "My tickets is not on screen");
+
+    state.poll_chats(&prw, 0.3, true);
+    state.poll_chats(&prw, 0.4, true);
+    assert_eq!(
+        chat_reads(&prw),
+        ["/api/ticketchat?keys=API-1%2CAPI-2%2CWEB-1"],
+        "the keys of the first answer, asked once"
+    );
+
+    state.read(&prw, TicketsRead::Now);
+    state.poll(&prw, 0.5);
+    state.poll_chats(&prw, 0.6, true);
+    assert_eq!(
+        chat_reads(&prw).last().map(String::as_str),
+        Some("/api/ticketchat?keys=API-9"),
+        "the keys of the second answer"
+    );
+    assert_eq!(chat_reads(&prw).len(), 2);
+}

@@ -87,10 +87,9 @@ impl ErrorsAnswer {
         serde_json::from_str(body)
     }
 
-    /// Each source that has a row, once, in order: the Source filter's choices.
-    pub fn sources(&self) -> Vec<String> {
-        let mut sources: Vec<String> = self.errors.iter().map(|row| row.source.clone()).collect();
-        sources.sort();
+    pub fn sources(&self) -> Vec<&str> {
+        let mut sources: Vec<&str> = self.errors.iter().map(|row| row.source.as_str()).collect();
+        sources.sort_unstable();
         sources.dedup();
         sources
     }

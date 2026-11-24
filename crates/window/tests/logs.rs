@@ -155,8 +155,9 @@ fn a_new_line_follows_on_top_and_moves_the_end() {
     assert_eq!(state.follow().total, 6, "the count grows with the lines");
     state.poll(&prw, 8.0, true);
     assert_eq!(asked(&seen)[2], ask(LogName::Events, Which::After(900)));
-    let days = state.days(clock::now());
-    assert_eq!(days[0].lines[0].text, "new push by James Okafor");
+    let (days, follow) = state.days(clock::now());
+    let first = days[0].lines(&follow.lines).next().unwrap();
+    assert_eq!(first.text, "new push by James Okafor");
 }
 
 #[test]
@@ -304,11 +305,12 @@ fn a_first_read_that_failed_asks_the_last_lines_again() {
 
 #[test]
 fn rows_come_newest_first_under_their_day() {
-    let (state, _, _) = followed(vec![]);
-    let days = state.days(clock::now());
+    let (mut state, _, _) = followed(vec![]);
+    let (days, follow) = state.days(clock::now());
+    let all = &follow.lines;
     let names: Vec<&str> = days.iter().map(|day| day.name.as_str()).collect();
     assert_eq!(names, ["Today", "Yesterday", "Friday 20 Nov"]);
-    let today: Vec<&str> = days[0].lines.iter().map(|l| l.text.as_str()).collect();
+    let today: Vec<&str> = days[0].lines(all).map(|l| l.text.as_str()).collect();
     assert_eq!(
         today,
         [
@@ -317,8 +319,11 @@ fn rows_come_newest_first_under_their_day() {
             "comment from James Okafor"
         ]
     );
-    assert_eq!(days[1].lines.len(), 1);
-    assert_eq!(days[2].lines[0].text, "new PR by Lena Kim");
+    assert_eq!(days[1].lines(all).count(), 1);
+    assert_eq!(
+        days[2].lines(all).next().unwrap().text,
+        "new PR by Lena Kim"
+    );
 }
 
 #[test]
@@ -553,4 +558,121 @@ fn the_view_holds_still_under_new_rows_and_the_new_link_takes_you_up() {
     );
     assert_eq!(harness.state().state.logs.events.fresh, 0);
     assert!(harness.query_by_label("2 new").is_none());
+}
+
+fn shown_ns(state: &mut LogsState, now: i64) -> Vec<i64> {
+    let (days, follow) = state.days(now);
+    days.iter()
+        .flat_map(|day| day.lines(&follow.lines).map(|line| line.n))
+        .collect()
+}
+
+#[test]
+fn the_kept_days_show_a_new_line_and_a_changed_filter() {
+    let new = lines(
+        vec![event(
+            820,
+            "2026-11-23T14:45:00Z",
+            "web",
+            "new push by James Okafor",
+        )],
+        900,
+    );
+    let (mut state, prw, _) = followed(vec![Ok(new)]);
+    let now = clock::now();
+    assert_eq!(shown_ns(&mut state, now), [700, 540, 400, 260, 120]);
+    state.poll(&prw, 4.0, true);
+    state.poll(&prw, 4.1, true);
+    assert_eq!(shown_ns(&mut state, now), [820, 700, 540, 400, 260, 120]);
+    state.filter.repo = Some("api".into());
+    assert_eq!(shown_ns(&mut state, now), [540, 400]);
+}
+
+#[test]
+fn the_kept_days_follow_the_log_picked() {
+    let (mut state, prw, _) = followed(vec![]);
+    let now = clock::now();
+    assert_eq!(shown_ns(&mut state, now), [700, 540, 400, 260, 120]);
+    state.pick(&prw, LogName::Errors);
+    state.poll(&prw, 0.2, true);
+    assert_eq!(shown_ns(&mut state, now), [12, 11, 10]);
+}
+
+#[test]
+fn the_kept_days_are_named_again_after_midnight() {
+    let (mut state, _, _) = followed(vec![]);
+    let now = clock::now();
+    assert_eq!(state.days(now).0[0].name, "Today");
+    assert_eq!(state.days(now + clock::DAY).0[0].name, "Yesterday");
+}
+
+#[test]
+fn days_follows_a_switch_and_a_shrinking_reset_without_stale_indices() {
+    let fresh = LogsAnswer {
+        reset: true,
+        total: Some(1),
+        ..lines(
+            vec![event(0, "2026-11-23T14:44:00Z", "web", "a new file")],
+            60,
+        )
+    };
+    let (mut state, prw, _) = followed(vec![Ok(fresh)]);
+    let now = clock::now();
+    assert_eq!(shown_ns(&mut state, now), [700, 540, 400, 260, 120]);
+    state.poll(&prw, 4.0, true);
+    state.poll(&prw, 4.1, true);
+    assert_eq!(shown_ns(&mut state, now), [0]);
+    state.pick(&prw, LogName::Errors);
+    assert_eq!(shown_ns(&mut state, now), Vec::<i64>::new());
+    state.poll(&prw, 4.2, true);
+    assert_eq!(shown_ns(&mut state, now), [12, 11, 10]);
+}
+
+#[test]
+fn the_filter_choices_are_all_then_each_repo_once_in_order() {
+    let new = lines(
+        vec![event(820, "2026-11-23T14:45:00Z", "docs", "new push")],
+        900,
+    );
+    let (mut state, prw, _) = followed(vec![Ok(new)]);
+    assert_eq!(state.events.names, ["All", "api", "web"]);
+    assert_eq!(state.errors.names, ["All"], "an unread log offers no name");
+    state.poll(&prw, 4.0, true);
+    state.poll(&prw, 4.1, true);
+    assert_eq!(state.events.names, ["All", "api", "docs", "web"]);
+    state.pick(&prw, LogName::Errors);
+    state.poll(&prw, 4.2, true);
+    assert_eq!(state.errors.names, ["All", "loop", "reviews", "updates"]);
+}
+
+#[test]
+fn an_empty_follow_or_older_answer_keeps_the_version() {
+    let (mut state, prw, _) = followed(vec![
+        Ok(lines(vec![], 820)),
+        Ok(LogsAnswer {
+            older: false,
+            ..lines(vec![], 0)
+        }),
+        Ok(LogsAnswer {
+            reset: true,
+            total: Some(0),
+            ..lines(vec![], 0)
+        }),
+    ]);
+    let before = state.events.version();
+    state.poll(&prw, 4.0, true);
+    state.poll(&prw, 4.1, true);
+    assert_eq!(state.events.version(), before);
+    assert_eq!(state.events.names, ["All", "api", "web"]);
+
+    state.older(&prw);
+    state.poll(&prw, 4.2, true);
+    assert!(!state.events.older);
+    assert_eq!(state.events.version(), before);
+
+    state.poll(&prw, 4.2 + LOGS_EVERY, true);
+    state.poll(&prw, 4.3 + LOGS_EVERY, true);
+    assert!(state.events.version() > before);
+    assert!(state.events.lines.is_empty());
+    assert_eq!(state.events.names, ["All"]);
 }

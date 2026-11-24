@@ -385,13 +385,30 @@ impl Tickets {
         Ok(tickets)
     }
 
-    /// Each ticket and each subtask under it, each key once, in the answer's order.
     pub fn lines(&self) -> Vec<TicketLine> {
-        let mut lines = Vec::new();
+        self.listed()
+            .into_iter()
+            .map(|row| TicketLine {
+                key: row.key.clone(),
+                title: row.title.clone(),
+                url: row.url.clone(),
+            })
+            .collect()
+    }
+
+    pub fn keys(&self) -> Vec<&str> {
+        self.listed()
+            .into_iter()
+            .map(|row| row.key.as_str())
+            .collect()
+    }
+
+    fn listed(&self) -> Vec<&TicketRow> {
+        let mut rows = Vec::new();
         for row in self.groups.iter().flat_map(|group| &group.rows) {
-            row.collect(&mut lines);
+            row.collect(&mut rows);
         }
-        lines
+        rows
     }
 
     /// The row of this key (a story's subtask too).
@@ -474,16 +491,12 @@ impl TicketRow {
         self.subtasks.iter_mut().find_map(|sub| sub.find_mut(key))
     }
 
-    fn collect(&self, lines: &mut Vec<TicketLine>) {
-        if !self.key.is_empty() && lines.iter().all(|seen| seen.key != self.key) {
-            lines.push(TicketLine {
-                key: self.key.clone(),
-                title: self.title.clone(),
-                url: self.url.clone(),
-            });
+    fn collect<'a>(&'a self, rows: &mut Vec<&'a TicketRow>) {
+        if !self.key.is_empty() && rows.iter().all(|seen| seen.key != self.key) {
+            rows.push(self);
         }
         for subtask in &self.subtasks {
-            subtask.collect(lines);
+            subtask.collect(rows);
         }
     }
 }

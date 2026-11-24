@@ -2,8 +2,9 @@
 // day, "Show older", and the foot with the file. It draws `LogsState` and returns what was pressed that `prw` or the window
 // does; the filters, the "N new" link and the scroll are the pane's own.
 use crate::errors::Severity;
+use crate::logdays::Day;
 use crate::logrow::{self, LogRow};
-use crate::logs::{Day, LogFollow, LogLine, LogName, LogsState, SCROLLED_DOWN};
+use crate::logs::{LogLine, LogName, LogsState, ALL, SCROLLED_DOWN};
 use eframe::egui::{self, Button, Frame, Margin, OpenUrl, RichText, ScrollArea, TextEdit, Ui};
 use prw_core::clock;
 use prw_ui::controls::{self, Barred};
@@ -11,9 +12,6 @@ use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};
 use prw_ui::widgets::{self, FoldNote};
 use std::collections::HashSet;
-
-/// The words of a filter's first choice: no filter.
-const ALL: &str = "All";
 
 /// What an empty log says, and what a log says when the filters hide every line.
 const NO_MATCH: &str = "Nothing matches these filters.";
@@ -98,7 +96,6 @@ impl LogsPane<'_> {
         });
     }
 
-    /// Events: Repo, and a few words every line must have.
     fn event_filters(
         &mut self,
         ui: &mut Ui,
@@ -106,12 +103,19 @@ impl LogsPane<'_> {
         barred: &Barred<'_>,
     ) {
         let t = theme::tokens(ui.ctx());
-        let repos = Self::names(&self.state.events, |line| line.repo.clone());
         ui.label(RichText::new("Repo").color(t.muted));
         let shown = self.state.filter.repo.as_deref().unwrap_or(ALL);
-        if let Some(picked) =
-            controls::dropdown_with(ui, "Repo", shown, &repos, &[], None, barred, chevron)
-        {
+        let picked = controls::dropdown_with(
+            ui,
+            "Repo",
+            shown,
+            &self.state.events.names,
+            &[],
+            None,
+            barred,
+            chevron,
+        );
+        if let Some(picked) = picked {
             self.state.filter.repo = (picked != ALL).then_some(picked);
         }
         ui.add(
@@ -121,7 +125,6 @@ impl LogsPane<'_> {
         );
     }
 
-    /// Errors: Severity and Source.
     fn error_filters(
         &mut self,
         ui: &mut Ui,
@@ -147,26 +150,20 @@ impl LogsPane<'_> {
             self.state.filter.severity = Severity::ALL.into_iter().find(|s| s.word() == picked);
         }
         ui.label(RichText::new("Source").color(t.muted));
-        let sources = Self::names(&self.state.errors, |line| Some(line.source.clone()));
         let shown = self.state.filter.source.as_deref().unwrap_or(ALL);
-        if let Some(picked) =
-            controls::dropdown_with(ui, "Source", shown, &sources, &[], None, barred, chevron)
-        {
+        let picked = controls::dropdown_with(
+            ui,
+            "Source",
+            shown,
+            &self.state.errors.names,
+            &[],
+            None,
+            barred,
+            chevron,
+        );
+        if let Some(picked) = picked {
             self.state.filter.source = (picked != ALL).then_some(picked);
         }
-    }
-
-    /// "All", then each name that some line of the log has, once, in order.
-    fn names(follow: &LogFollow, name: impl Fn(&LogLine) -> Option<String>) -> Vec<String> {
-        let mut names: Vec<String> = follow
-            .lines
-            .iter()
-            .filter_map(name)
-            .filter(|name| !name.is_empty())
-            .collect();
-        names.sort();
-        names.dedup();
-        std::iter::once(ALL.to_string()).chain(names).collect()
     }
 
     /// Why the last read failed, and the link to the lines that came on top while the view was further down.
@@ -216,8 +213,7 @@ impl LogsPane<'_> {
         let name = self.state.picked;
         let now = clock::now();
         let mut details = std::mem::take(&mut self.state.details);
-        let days = self.state.days(now);
-        let follow = self.state.follow();
+        let (days, follow) = self.state.days(now);
         if days.is_empty() {
             let words = match (follow.is_loaded(), follow.lines.is_empty()) {
                 (false, _) if follow.failed.is_some() => "",
@@ -229,10 +225,9 @@ impl LogsPane<'_> {
             ui.add_space(theme::KIT_SECTION_GAP);
             ui.vertical_centered(|ui| ui.label(RichText::new(words).color(t.muted)));
         }
-        for day in &days {
-            Self::day(ui, name, day, now, &mut details);
+        for day in days {
+            Self::day(ui, name, day, &follow.lines, now, &mut details);
         }
-        drop(days);
         self.state.details = details;
         let follow = self.state.follow();
         if follow.older {
@@ -245,7 +240,14 @@ impl LogsPane<'_> {
     }
 
     /// One day: its heading, then its lines.
-    fn day(ui: &mut Ui, name: LogName, day: &Day<'_>, now: i64, details: &mut HashSet<i64>) {
+    fn day(
+        ui: &mut Ui,
+        name: LogName,
+        day: &Day,
+        lines: &[LogLine],
+        now: i64,
+        details: &mut HashSet<i64>,
+    ) {
         let t = theme::tokens(ui.ctx());
         ui.add_space(theme::ROW_GAP);
         ui.horizontal(|ui| {
@@ -256,7 +258,7 @@ impl LogsPane<'_> {
                     .color(t.muted),
             );
         });
-        for line in &day.lines {
+        for line in day.lines(lines) {
             match name {
                 LogName::Events => Self::event(ui, line, now),
                 LogName::Errors => Self::error(ui, line, now, details),

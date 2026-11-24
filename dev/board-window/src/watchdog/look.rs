@@ -66,7 +66,7 @@ impl<'a> Look<'a> {
     /// holds a lock
     pub fn of(l: &Lane, s: &'a Seen, steps_of: &mut dyn FnMut(&str) -> String, mtime_of: &mut dyn FnMut(&str) -> Option<i64>) -> Look<'a> {
         let tree = procs::trees_in(&s.table, &s.panes, &[l.tmux]).remove(0);
-        let (their_lock, their_cargo) = (procs::holds_elsewhere(&s.table, &tree, &s.pid), procs::holds_elsewhere(&s.table, &tree, &s.cargo));
+        let (their_lock, their_cargo) = (procs::holds_elsewhere(&s.table, &tree, &s.pid), s.cargo.iter().any(|pid| procs::holds_elsewhere(&s.table, &tree, pid)));
         let mut steps: HashMap<String, Option<Timestamp>> = HashMap::new();
         for (answer, label) in procs::sessions_in(&s.table, &tree) {
             let step = Look::last_step(&steps_of(&answer), s.now); // a session that works is no hang, though its lane is quiet

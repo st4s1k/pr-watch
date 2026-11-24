@@ -8,7 +8,7 @@ use super::lane::Lane;
 use crate::control::stop::StopAll;
 use crate::progress::lines::Lines;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub const LOOK: u64 = 5; // seconds between two tries
 
@@ -63,31 +63,63 @@ impl LockWorld<'_> {
         at.map(Lines::hm).unwrap_or_default()
     }
 
-    /// Returns once `lock` is held for `pid` (the process that holds it: one that died lets go) doing `step`. Its wait is said once
-    /// for each holder: a new one that took the lock meanwhile is said too
     pub fn hold(&self, lock: &Path, pid: &str, step: &Step) {
-        let mut told = String::new(); // the holder said last
+        self.hold_any(&[lock.to_path_buf()], pid, step);
+    }
+
+    pub fn hold_any(&self, locks: &[PathBuf], pid: &str, step: &Step) -> PathBuf {
+        let mut told = String::new();
         loop {
-            if !StopAll::stops_now(&(self.stopped)()) && fs::create_dir(lock).is_ok() {
-                Self::put(lock, "for", &Self::note_of(step.who, step.what)); // before the pid: one that sees the pid finds the note too
-                Self::put(lock, "pid", pid);
-                if !StopAll::stops_now(&(self.stopped)()) {
-                    return;
+            if !StopAll::stops_now(&(self.stopped)()) {
+                for lock in locks {
+                    if fs::create_dir(lock).is_ok() {
+                        Self::put(lock, "for", &Self::note_of(step.who, step.what));
+                        Self::put(lock, "pid", pid);
+                        if !StopAll::stops_now(&(self.stopped)()) {
+                            return lock.clone();
+                        }
+                        let _ = fs::remove_dir_all(lock);
+                    }
                 }
-                let _ = fs::remove_dir_all(lock); // Stop now came this moment: let go again
             }
-            let holder = Self::read(lock, "pid");
-            if !holder.is_empty() && !(self.alive)(&holder) {
-                let _ = fs::remove_dir_all(lock); // its holder is gone
+            let gone = locks.iter().filter(|lock| {
+                let holder = Self::read(lock, "pid");
+                !holder.is_empty() && !(self.alive)(&holder)
+            });
+            let gone: Vec<&PathBuf> = gone.collect();
+            if !gone.is_empty() {
+                gone.iter().for_each(|lock| drop(fs::remove_dir_all(lock)));
                 continue;
             }
+            let holder = Self::read(&locks[0], "pid");
             if !holder.is_empty() && holder != told {
-                let at = Self::since(lock);
+                let at = Self::since(&locks[0]);
                 let at = if at.is_empty() { String::new() } else { format!(" (since {at})") };
-                (self.say)(&format!("  {}waits for {}{at}, then {}", Self::waiter(step.who), Self::theirs(&Self::read(lock, "for"), &holder), step.next));
+                (self.say)(&format!("  {}waits for {}{at}, then {}", Self::waiter(step.who), Self::theirs(&Self::read(&locks[0], "for"), &holder), step.next));
                 told = holder;
             }
             (self.sleep)(LOOK);
         }
+    }
+}
+
+pub struct Slot(pub(crate) PathBuf);
+
+impl Slot {
+    pub fn here(first: &Path, step: &Step) -> Slot {
+        let _ = first.parent().map(fs::create_dir_all);
+        let w = LockWorld {
+            stopped: &String::new,
+            alive: &|pid| pid.parse::<i32>().is_ok_and(|p| p > 0 && crate::cmds::files::alive(p)),
+            sleep: &|seconds| std::thread::sleep(std::time::Duration::from_secs(seconds)),
+            say: &|line| println!("{line}"),
+        };
+        Slot(w.hold_any(&crate::ship::cargo::Cargo::slots_beside(first), &std::process::id().to_string(), step))
+    }
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
     }
 }

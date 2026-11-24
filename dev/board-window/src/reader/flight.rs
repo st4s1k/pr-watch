@@ -5,6 +5,7 @@
 // and counted in the header: never a guess. Rust only.
 use crate::cmds::devhome::DevHome;
 use crate::control::builder::LaneBuilder;
+use crate::ship::cargo::Cargo;
 use crate::Error;
 use super::building::{Building, Session};
 use super::buildcosts::{self, Built};
@@ -228,8 +229,8 @@ pub fn read(kept: &mut Kept, with: &Inputs, now: Timestamp) -> Vec<(&'static str
     let keys: Vec<&str> = with.runners.iter().map(|(k, _)| *k).collect();
     let trees = runner::trees(with.table, with.panes, &keys);
     let lock = kept.read(&DevHome::of(&with.tools).join("state/.ship.lock/pid")).unwrap_or_default().trim().to_string();
-    let cargo_lock = std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".cargo/prw-test.lock/pid"));
-    let cargo_lock = cargo_lock.and_then(|p| kept.read(&p)).unwrap_or_default().trim().to_string();
+    let home = std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".cargo"));
+    let cargo_lock = home.map(|home| Cargo::holders(&home, &mut |path| kept.read(path))).unwrap_or_default();
     let vip = vipneeds::lifted(kept, with.tools);
     let asleep = hang::notes(&kept.read(&DevHome::of(&with.tools).join("state/.mac-sleep")).unwrap_or_default());
     let none = HashSet::new();
@@ -240,7 +241,7 @@ pub fn read(kept: &mut Kept, with: &Inputs, now: Timestamp) -> Vec<(&'static str
         let held = with.held.pause.is_some() || with.held.lanes.contains_key(LaneBuilder::of_key(row.key).map_or(row.key, |b| b.row.1));
         let own = keys.iter().position(|k| *k == row.key).map_or(&none, |i| &trees[i]);
         let theirs = procs::holds_elsewhere(with.table, own, &lock);
-        let cargo = procs::holds_elsewhere(with.table, own, &cargo_lock);
+        let cargo = cargo_lock.iter().any(|pid| procs::holds_elsewhere(with.table, own, pid));
         let c = Ctx { row, with, runner, lines, now, held, theirs, cargo, asleep: asleep.clone(), vip: &vip };
         out.push((row.key, lane(kept, &c)));
     }

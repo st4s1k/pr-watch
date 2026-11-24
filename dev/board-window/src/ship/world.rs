@@ -14,7 +14,7 @@ use super::clash::Clash;
 use super::docs::Docs;
 use super::flight::Flight;
 use super::freeze::Freeze;
-use super::hold::{LockWorld, Step};
+use super::hold::{LockWorld, Slot, Step};
 use super::lane::Lane;
 use super::leftovers::Leftovers;
 use super::macwait::MacWait;
@@ -147,10 +147,16 @@ impl Real {
         self.q.branch.quiet(&self.q.branch.repo, args, self.loud)
     }
 
-    /// Returns once the lock folder `lock` is held by this process (one that died lets go) for that step; a wait is said in
-    /// queue.log and, with `log`, in that log too
     pub(crate) fn take_lock(&self, lock: &Path, what: &str, next: &str, log: Option<&Path>) {
-        let _ = lock.parent().map(fs::create_dir_all);
+        self.take_any(&[lock.to_path_buf()], what, next, log);
+    }
+
+    pub(crate) fn take_slot(&self, first: &Path, what: &str, next: &str, log: Option<&Path>) -> Slot {
+        Slot(self.take_any(&Cargo::slots_beside(first), what, next, log))
+    }
+
+    fn take_any(&self, locks: &[PathBuf], what: &str, next: &str, log: Option<&Path>) -> PathBuf {
+        let _ = locks[0].parent().map(fs::create_dir_all);
         let stopped = self.state(crate::control::start::STOPPED);
         let (tools, tag, loud) = (&self.q.tools, &self.lane.tag, self.loud);
         let w = LockWorld {
@@ -163,7 +169,7 @@ impl Real {
                 let _ = file.map(|mut file| writeln!(file, "{}", line.trim()));
             },
         };
-        w.hold(lock, &std::process::id().to_string(), &Step { who: &self.lane.who, what, next });
+        w.hold_any(locks, &std::process::id().to_string(), &Step { who: &self.lane.who, what, next })
     }
 
     /// A queued item's whole text, as node reads it; none when its pair cannot be read
@@ -365,6 +371,8 @@ impl World for Real {
         let _ = fs::create_dir_all(DevHome::of(&self.q.tools).join("sessions"));
         let Ok(file) = fs::File::create(&log) else { return false };
         let Ok(errors) = file.try_clone() else { return false };
+        let first = Cargo::slots_in(&Cargo::home())[0].clone();
+        let _slot = self.take_slot(&first, &format!("release {version}"), "cuts the release", None);
         let mut script = Command::new(rel.join("bin/release.sh"));
         script.arg(version).current_dir(&rel).stdin(Stdio::null()).stdout(file).stderr(errors);
         Process::own_env(&mut script);
@@ -397,6 +405,10 @@ impl World for Real {
     /// In the work folder `ship`, never the test folder
     fn free_cargo(&mut self, sha: &str) -> (Vec<String>, String) {
         let log = DevHome::of(&self.q.tools).join("sessions").join(format!("cargo-{}.log", short(sha)));
+        let first = Cargo::slots_in(&Cargo::home())[0].clone();
+        self.say(&format!("  {} waits for the cargo lock", short(sha)));
+        let _slot = self.take_slot(&first, &format!("cargo checks of {}", short(sha)), "runs its cargo checks", Some(&log));
+        self.say(&format!("  {} runs cargo (fmt, clippy)", short(sha)));
         let bad = Cargo { root: &Cargo::rust_root(&self.work.join("ship")), log: &log, program: &Program::cargo() }.free();
         (bad, log.display().to_string())
     }
@@ -614,20 +626,19 @@ impl ShipWorld for Real {
         self.tree_at(&fix, sha) && self.q.branch.run(&fix, &["clean", "-fdq"], "").ok() // no file a session left
     }
 
-    /// fmt and clippy run before the lock; the tests wait for it. After them its test binaries and what they started are ended,
+    /// fmt, clippy and the tests run under a cargo slot. After them its test binaries and what they started are ended,
     /// what the killed ones left in the temp folder goes, and the build files this run did not use
     fn cargo(&mut self, sha: &str, log: &str, guard_only: bool) -> Vec<String> {
         let (fix, tools, build) = (self.fix(), self.q.tools.clone(), short(sha));
-        let home = Cargo::home();
-        let lock = home.join("prw-test.lock"); // one full cargo test run at a time on this Mac
+        let lock = Cargo::slots_in(&Cargo::home())[0].clone();
         if let Err(why) = TargetSweep::stamp(&fix) {
             self.say(&format!("  target-sweep: {why}"));
         }
         let mut flakes: Vec<String> = vec![];
         let mut around = |run: &mut Run| {
             self.say(&format!("  {build} waits for the cargo lock"));
-            let what = format!("cargo tests of {build}");
-            self.take_lock(&lock, &what, &format!("runs {what}"), Some(Path::new(log)));
+            let what = format!("cargo of {build}");
+            let _slot = self.take_slot(&lock, &what, &format!("runs {what}"), Some(Path::new(log)));
             self.say(&format!("  {build} runs cargo tests"));
             let bad = run();
             let ended = Leftovers::end(&fix, "cargo check", &tools);
@@ -635,7 +646,6 @@ impl ShipWorld for Real {
                 self.say(&ended);
             }
             let _ = TestSweep::run(&tools, &[fix.display().to_string()]);
-            let _ = fs::remove_dir_all(&lock);
             bad
         };
         let (root, program) = (Cargo::rust_root(&fix), Program::cargo());

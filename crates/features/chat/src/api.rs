@@ -1,6 +1,6 @@
 //! The page's chat addresses as functions of the db: each answers (status, body). The routes in prw-serve call them.
 
-use prw_core::chat::{Chat, ENDED};
+use prw_core::chat::Chat;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
@@ -71,8 +71,8 @@ impl<'a> Api<'a> {
         let text = request["text"].as_str().unwrap_or("");
         let offered = Offered::of(request);
         let again = request["start"] == true;
-        if chat.state == ENDED || (text.trim().is_empty() && offered.is_empty() && !again) {
-            return Self::answer(400, "There is nothing to send, or the chat has ended.");
+        if text.trim().is_empty() && offered.is_empty() && !again {
+            return Self::answer(400, "There is nothing to send.");
         }
         let session = ChatSession::of(self.state_dir, &chat);
         // start: its session starts again, and what could not go before

@@ -522,3 +522,26 @@ fn the_ticket_a_session_asked_for_opens_its_chat_in_the_chat_pane() {
     assert!(harness.state().tree.tiles.find_pane(&Pane::Chat).is_some());
     assert!(shown(&harness, "New ticket"));
 }
+
+#[test]
+fn an_ended_chat_keeps_its_input_under_the_ended_line_and_sends_to_resume() {
+    let (prw, seen) = Watching::new();
+    let ended = thread(|body| body["chat"]["state"] = json!("ended"));
+    let mut harness = chat_window(
+        "chat-ended-input.json",
+        prw.tool_read_answers("/api/chat", vec![ended]),
+    );
+    let ended_y = harness.get_by_label("This chat has ended.").rect().max.y;
+    let input_y = harness.get_by_label("Message").rect().min.y;
+    assert!(
+        ended_y <= input_y,
+        "the ended line ({ended_y}) stays above the input ({input_y})"
+    );
+    say(&mut harness, "Keep going");
+    harness.get_by_label("Send").click();
+    harness.run_steps(8);
+    assert_eq!(
+        posted(&seen, "/api/chat/send"),
+        vec![json!({"id": "ab12cd34", "text": "Keep going", "texts": [], "files": []})]
+    );
+}

@@ -224,6 +224,46 @@ mod chats {
         server.stop();
     }
 
+    #[test]
+    fn a_message_sent_to_an_ended_chat_resumes_its_claude_conversation() {
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
+        let server = serve_at(&w, "ended-resume", T0);
+        let id = open(&server, "Chat", json!({"key": "PRJ-2121"}));
+        let sent = post(
+            &server,
+            "/api/chat/send",
+            &json!({"id": id, "text": "first words"}),
+        );
+        assert_eq!(sent["ok"], true, "{sent}");
+        let session = session_id(Kind::Chat, "PRJ-2121", "", "");
+        assert!(w.session(session).is_some());
+
+        let closed = post(&server, "/api/chat/close", &json!({"id": id}));
+        assert_eq!(closed["ok"], true, "{closed}");
+        assert_eq!(chat(&server, &id)["chat"]["state"], "ended");
+        assert_eq!(w.state_of(session), "ended");
+
+        let resumed = post(
+            &server,
+            "/api/chat/send",
+            &json!({"id": id, "text": "continue after end"}),
+        );
+        assert_eq!(resumed["ok"], true, "{resumed}");
+        assert_eq!(chat(&server, &id)["chat"]["state"], "started");
+        let launches = w.launches("ended-resume", 2);
+        let args = |n: usize| launches[n]["args"].as_array().unwrap();
+        assert_eq!(
+            common::flag(args(1), "--name"),
+            common::flag(args(0), "--name")
+        );
+        assert_eq!(
+            common::flag(args(1), "--session-id"),
+            common::flag(args(0), "--session-id")
+        );
+        assert!(common::ticketworld::prompt(&w, "ended-resume", 1).contains("continue after end"));
+        server.stop();
+    }
+
     fn pr_view() -> String {
         json!({"title": "PRJ-2121 Add the void flag", "state": "MERGED", "author": {"login": "ann"},
         "headRefName": "feature/void", "baseRefName": "main", "body": "Adds the flag.",

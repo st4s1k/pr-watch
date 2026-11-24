@@ -1,5 +1,6 @@
 // Every pane the window has.
 use crate::mainview::MainView;
+use crate::standalone::Standalone;
 use crate::tool::Tool;
 use serde::{Deserialize, Serialize};
 
@@ -90,6 +91,29 @@ impl Pane {
             | Pane::Draft => None,
             #[cfg(feature = "dev")]
             Pane::UiKit => None,
+        }
+    }
+
+    pub fn standalone(self) -> Option<Standalone> {
+        match self {
+            Pane::Settings => Some(Standalone::Settings),
+            Pane::Welcome => Some(Standalone::Welcome),
+            Pane::Usage => Some(Standalone::Usage),
+            #[cfg(feature = "dev")]
+            Pane::UiKit => Some(Standalone::UiKit),
+            Pane::Sidebar
+            | Pane::List
+            | Pane::Reviews
+            | Pane::Queue
+            | Pane::Detail
+            | Pane::Recent
+            | Pane::Logs
+            | Pane::Sessions
+            | Pane::Tickets
+            | Pane::Errors
+            | Pane::Activity
+            | Pane::Chat
+            | Pane::Draft => None,
         }
     }
 

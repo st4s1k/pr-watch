@@ -1,6 +1,7 @@
 //! The words a review session runs, as `prw review <word> <repo> <pr>`: claim, start-pass, heartbeat, threads, resolve,
 //! hide, post, release, status and tidy. `end-pass` is in `endpass`. Each answers a line or more; a refusal is one line.
 
+use prw_core::claude;
 use prw_core::config::Settings;
 use prw_core::github::{Facts, Github, Inline, Thread};
 use prw_core::log;
@@ -212,10 +213,20 @@ impl SessionWords {
         lock.refresh(ctx.conn, repo, pr, ctx.now, state_dir)
             .map_err(refused)?;
         let _ = Runs::moved(ctx, &key, lock.step as usize);
-        Ok(format!(
-            "{key}: lock at step {} of 6\n",
-            lock.step.clamp(1, 6)
-        ))
+        let step = lock.step.clamp(1, 6);
+        let checklist = if step == 6 {
+            Self::checklist()
+        } else {
+            String::new()
+        };
+        Ok(format!("{key}: lock at step {step} of 6\n{checklist}"))
+    }
+
+    fn checklist() -> String {
+        claude::skills_folder()
+            .map(|folder| folder.join("prw-pr-review/references/checklist.md"))
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .unwrap_or_default()
     }
 
     pub fn threads(repo: &Repo, pr: &PrKey) -> Said {

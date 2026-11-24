@@ -33,7 +33,9 @@ Below, `run` means `dev/board-window/target/release/prw-dev run`.
 2. Write the item in queue-add's form in `~/.pr-watch-dev/sessions/item-<id>.item`. List the titles in DECISIONS.md first (its
    lines starting `- **`), then read the files in `decisions/` that your item touches. The first line is
    `**<title>** *(<size> · <kind>)*`, where the kind is bug, parity, behaviour, feature, docs or polish, never the
-   lane. Then write Why, What you'll see, What happens by itself and Expected. Add a
+   lane. The item is a prompt for a build agent, not a text for people (DECISIONS "A queue item is a prompt for an
+   agent"). Then write its sections in the order that decision gives. Parts is a table, and only a split item has
+   one. Link a decision by its title, never copy its text. Leave out how the item came to be. Add a
    `Follows: DECISIONS <commit or quoted entry title>` line, which a bug or a refactor does not need. When the brief names a topic, add a line `Topic: ~/.pr-watch-dev/topics/<name>.md`: queue-add marks the item VIP when that topic is VIP. End with the
    Confirmed line, on one line, holding the maintainer's yes word for word. Put the mockup's path in What you'll see.
 3. Run `prw writing check` on the file and fix what it says.

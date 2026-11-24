@@ -109,6 +109,7 @@ impl PresetsSection<'_> {
     }
 
     fn item(&mut self, ui: &mut Ui, title: &str, facts: &str, asks: &mut Vec<ToolAsk>) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         ui.horizontal_wrapped(|ui| {
             ui.label(

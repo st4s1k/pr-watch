@@ -29,6 +29,7 @@ pub struct FieldsSection<'a> {
 
 impl FieldsSection<'_> {
     pub fn ui(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
+        crate::profile_fn!();
         let Some(all) = self
             .settings
             .fields
@@ -81,6 +82,7 @@ impl FieldsSection<'_> {
 
     /// A setting: its name, its parts in a row and the help under them. A lone switch stands beside its name.
     fn setting(&mut self, ui: &mut Ui, setting: &FieldSetting, asks: &mut Vec<SettingsAsk>) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let name = |ui: &mut Ui| {
             ui.label(

@@ -272,6 +272,7 @@ impl Search {
         sources: &Sources,
         prw: &dyn Prw,
     ) -> Option<Found> {
+        crate::profile_fn!();
         let search = slot.as_mut()?;
         search.poll(prw, sources.jira_signed_in);
         let findable = Findable::of(
@@ -414,6 +415,7 @@ impl Search {
 
     /// One find: its name at the left, its note (an action's key, a PR's repo) at the right. The picked one is marked.
     fn row(ui: &mut Ui, found: &Found, table: &KeyTable, picked: bool) -> Response {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let (rect, response) =
             ui.allocate_exact_size(Vec2::new(ui.available_width(), theme::ROW), Sense::click());

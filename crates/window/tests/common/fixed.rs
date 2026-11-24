@@ -124,6 +124,7 @@ pub struct Fixed {
     pub look: Option<Appearance>,
     /// The asks for a ticket `GET /api/newticket/needed` gives; none unless the controls test gives the world some.
     pub needed: Option<&'static str>,
+    pub health: Option<Health>,
     /// The world a tool's address answers with instead of its usual one, by address (`/api/chat`).
     pub reads: BTreeMap<&'static str, &'static str>,
     pub calls: Calls,
@@ -141,6 +142,7 @@ impl Fixed {
             accounts: None,
             look: None,
             needed: None,
+            health: None,
             reads: BTreeMap::new(),
             calls: Calls::default(),
         }
@@ -154,6 +156,10 @@ impl Fixed {
 
     fn log(&self, call: impl Into<String>) {
         self.calls.lock().unwrap().push(call.into());
+    }
+
+    fn world(&self, path: &str, own: &'static str) -> &'static str {
+        self.reads.get(path).copied().unwrap_or(own)
     }
 
     /// The page's request that a card action is, as `Served::request` makes it.
@@ -375,7 +381,10 @@ impl Prw for Fixed {
     fn activity(&self, _ask: ActivityAsk) -> Receiver<Result<ActivityAnswer, String>> {
         self.log("GET /api/activity");
         let (send, receive) = mpsc::channel();
-        let _ = send.send(ActivityAnswer::parse(ACTIVITY_WORLD).map_err(|err| err.to_string()));
+        let _ = send.send(
+            ActivityAnswer::parse(self.world("/api/activity", ACTIVITY_WORLD))
+                .map_err(|err| err.to_string()),
+        );
         receive
     }
 
@@ -383,7 +392,7 @@ impl Prw for Fixed {
     fn logs(&self, ask: LogsAsk) -> Receiver<Result<LogsAnswer, String>> {
         self.log("GET /api/logs");
         let world = match ask.name {
-            LogName::Events => EVENTS_WORLD,
+            LogName::Events => self.world("/api/logs", EVENTS_WORLD),
             LogName::Errors => ERRORS_LOG_WORLD,
         };
         let (send, receive) = mpsc::channel();
@@ -400,7 +409,10 @@ impl Prw for Fixed {
     fn sessions(&self, _page: usize) -> Receiver<Result<SessionsAnswer, String>> {
         self.log("GET /api/sessions");
         let (send, receive) = mpsc::channel();
-        let _ = send.send(SessionsAnswer::parse(SESSIONS_WORLD).map_err(|err| err.to_string()));
+        let _ = send.send(
+            SessionsAnswer::parse(self.world("/api/sessions", SESSIONS_WORLD))
+                .map_err(|err| err.to_string()),
+        );
         receive
     }
 
@@ -408,7 +420,10 @@ impl Prw for Fixed {
     fn usage(&self) -> Receiver<Result<UsageAnswer, String>> {
         self.log("GET /api/usage");
         let (send, receive) = mpsc::channel();
-        let _ = send.send(UsageAnswer::parse(USAGE_WORLD).map_err(|err| err.to_string()));
+        let _ = send.send(
+            UsageAnswer::parse(self.world("/api/usage", USAGE_WORLD))
+                .map_err(|err| err.to_string()),
+        );
         receive
     }
 
@@ -416,7 +431,10 @@ impl Prw for Fixed {
     fn queue(&self) -> Receiver<Result<QueueAnswer, String>> {
         self.log("GET /api/queue");
         let (send, receive) = mpsc::channel();
-        let _ = send.send(QueueAnswer::parse(QUEUE_WORLD).map_err(|err| err.to_string()));
+        let _ = send.send(
+            QueueAnswer::parse(self.world("/api/queue", QUEUE_WORLD))
+                .map_err(|err| err.to_string()),
+        );
         receive
     }
 
@@ -471,7 +489,7 @@ impl Prw for Fixed {
     fn stages(&self, key: String) -> Receiver<Result<StagesAnswer, String>> {
         self.log("GET /api/stages");
         let world = match key.as_str() {
-            "ticket:API-212" => STAGES_STORY,
+            "ticket:API-212" => self.world("/api/stages", STAGES_STORY),
             "ticket:API-214" => STAGES_TICKET,
             review if review.starts_with("review:") => STAGES_REVIEW,
             _ => STAGES_PR,
@@ -629,7 +647,10 @@ impl Prw for Fixed {
     fn errors(&self) -> Receiver<Result<ErrorsAnswer, String>> {
         self.log("GET /api/errors");
         let (send, receive) = mpsc::channel();
-        let _ = send.send(ErrorsAnswer::parse(ERRORS_WORLD).map_err(|err| err.to_string()));
+        let _ = send.send(
+            ErrorsAnswer::parse(self.world("/api/errors", ERRORS_WORLD))
+                .map_err(|err| err.to_string()),
+        );
         receive
     }
 
@@ -649,7 +670,7 @@ impl Prw for Fixed {
             "GET /api/health"
         });
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(health_of(fresh)));
+        let _ = send.send(Ok(self.health.clone().unwrap_or_else(|| health_of(fresh))));
         receive
     }
 

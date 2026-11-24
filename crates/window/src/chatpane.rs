@@ -43,6 +43,7 @@ pub struct ChatPane<'a> {
 
 impl ChatPane<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<ChatGo> {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         if self.state.id.is_none() {
             return self.empty(ui);

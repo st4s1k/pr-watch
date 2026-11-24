@@ -316,6 +316,7 @@ pub struct ChatView<'a> {
 
 impl ChatView<'_> {
     pub fn show(&self, ui: &mut Ui) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
         for block in ChatText::blocks(self.text) {

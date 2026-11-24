@@ -618,6 +618,7 @@ pub struct Settings<'a> {
 
 impl Settings<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Vec<SettingsAsk> {
+        crate::profile_fn!();
         let mut asks = Vec::new();
         if !self.state.started && self.state.accounts.is_none() {
             self.state.started = true;

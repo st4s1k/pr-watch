@@ -326,6 +326,7 @@ impl DidDialog {
 
     /// One row: what it did, with the code in monospace, its why under it and "×3" at the right. The app's own is faint.
     fn row(ui: &mut Ui, row: &DidRow) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let ink = if row.book { t.faint } else { t.text };
         let muted = if row.book { t.faint } else { t.muted };

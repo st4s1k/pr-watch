@@ -55,6 +55,7 @@ pub struct List<'a> {
 impl List<'_> {
     /// Draws the list. Gives what was pressed, the first press of the frame.
     pub fn ui(&self, ui: &mut Ui) -> Option<ListGo> {
+        crate::profile_fn!();
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;
         let answer = self.answer;
         let mut go = None;
@@ -203,6 +204,7 @@ impl List<'_> {
     /// the detail. `press` is `Some(open)` for a row that flips (it reports its fold), `None` for one that is a plain press or none.
     /// True when pressed.
     fn entry(ui: &mut Ui, entry: &Entry, press: Option<bool>) -> bool {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let pad = theme::DETAIL_PAD_X as f32;
         let width = ui.available_width();

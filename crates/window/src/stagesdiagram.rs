@@ -68,6 +68,7 @@ pub struct Diagram<'a> {
 impl Diagram<'_> {
     /// The zoom buttons, then the picture filling what is left of `ui`. Gives the id of the box pressed.
     pub fn ui(&mut self, ui: &mut Ui) -> Option<String> {
+        crate::profile_fn!();
         self.controls(ui);
         let size = ui.available_size();
         let (pane, response) = ui.allocate_exact_size(size, Sense::click_and_drag());

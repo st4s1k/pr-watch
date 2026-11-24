@@ -34,6 +34,7 @@ pub struct ActivityPane<'a> {
 impl ActivityPane<'_> {
     /// The tab; what a press asked for, when there was one this frame.
     pub fn ui(&mut self, ui: &mut Ui) -> Option<ActivityGo> {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         Frame::new()
@@ -197,6 +198,7 @@ impl ActivityPane<'_> {
 
     /// One row: its kind's icon, what it says, when and how long ago. A click on it goes where it goes.
     fn row(ui: &mut Ui, row: &ActivityRow, now: i64) -> Option<RowGo> {
+        crate::profile_fn!();
         let kind = row.kind();
         let when = LogRow::when_ago(&row.at, now);
         let go = row.go();

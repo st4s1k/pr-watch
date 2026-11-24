@@ -145,6 +145,7 @@ pub struct WelcomePane<'a> {
 impl WelcomePane<'_> {
     /// The pane; the press of a row's button, when there was one this frame.
     pub fn ui(&self, ui: &mut Ui) -> Option<Go> {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let mut pressed = None;
         Frame::new()
@@ -186,6 +187,7 @@ impl WelcomePane<'_> {
 
     /// One row: its title, what to do, then its fix.
     fn row(ui: &mut Ui, row: &MissingRow) -> Option<Go> {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         ui.label(
             RichText::new(&row.title)

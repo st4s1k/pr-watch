@@ -66,6 +66,7 @@ impl PanelWindow {
 
     /// Draws the panel in its window for this frame.
     pub fn show(&mut self, ctx: &Context, state: &PanelState, checking: bool) -> PanelShown {
+        crate::profile_fn!();
         let builder = ViewportBuilder::default()
             .with_title("PR Watch")
             .with_inner_size(Vec2::new(theme::PANEL_WIDTH, self.height))

@@ -35,6 +35,7 @@ pub struct ErrorsPane<'a> {
 impl ErrorsPane<'_> {
     /// The tab; the press of a button, when there was one this frame.
     pub fn ui(&mut self, ui: &mut Ui) -> Option<ErrorsAsk> {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let now = ui.input(|input| input.time);
         let free = !self.state.is_pressing();
@@ -98,6 +99,7 @@ impl ErrorsPane<'_> {
 
     /// Health: its heading with what Check again found and the button, then a line for each check.
     fn health(&self, ui: &mut Ui, now: f64, ask: &mut Option<ErrorsAsk>) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let health = &self.state.health;
         Sides::new().shrink_left().truncate().show(
@@ -173,6 +175,7 @@ impl ErrorsPane<'_> {
     /// One check: a dot in its colour, its name, what it found, and the fix under one that is not green. A check that moved
     /// at the last Check again stands lit.
     fn check(ui: &mut Ui, check: &Check, lit: bool, t: &Palette) {
+        crate::profile_fn!();
         let fill = if lit {
             t.amber.gamma_multiply(theme::LIT_WASH)
         } else {
@@ -336,6 +339,7 @@ impl ErrorsPane<'_> {
         free: bool,
         ask: &mut Option<ErrorsAsk>,
     ) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         ui.push_id(&row.id, |ui| {
             Self::hair(ui);

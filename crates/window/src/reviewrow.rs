@@ -48,6 +48,7 @@ impl ReviewRowView<'_> {
     /// Paints the row across the free width: its response (a click on a row that has a caret opens its card) and whether Back
     /// to Your turn was pressed.
     pub fn show(&self, ui: &mut Ui) -> Painted {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let high = theme::ROW * LINES as f32;

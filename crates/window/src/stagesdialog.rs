@@ -39,6 +39,7 @@ impl StagesDialog {
     /// Draws the dialog while a map is open, and does what the frame asked: Close, Escape and a press outside drop the map,
     /// and the read with it; Back, a PR picked or a subtask or PR opened reads another map.
     pub fn show(ctx: &Context, slot: &mut Option<StagesView>, prw: &dyn Prw) {
+        crate::profile_fn!();
         let Some(view) = slot.as_mut() else {
             return;
         };

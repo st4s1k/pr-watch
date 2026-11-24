@@ -29,6 +29,8 @@ use crate::pane::Pane;
 use crate::panelstate::{Outside, PanelGo};
 use crate::panelwindow::PanelWindow;
 use crate::presence::Presence;
+#[cfg(feature = "dev")]
+use crate::profile::Profiler;
 use crate::prw::{CardAction, Prw, TicketPress};
 use crate::queue::QueueOpens;
 use crate::queuepane::QueueGo;
@@ -95,11 +97,15 @@ pub struct App {
     shell: Option<Shell>,
     /// Why the app does not start, when it does not: the question that says so stands, and nothing else is drawn.
     refusal: Option<Refusal>,
+    #[cfg(feature = "dev")]
+    pub profiler: Profiler,
 }
 
 impl App {
     /// The window; its layout is read from `layout` when that holds one, else the first layout is written there
     pub fn new(layout: PathBuf, prw: Box<dyn Prw>) -> Self {
+        #[cfg(feature = "dev")]
+        let profile = layout.with_extension("puffin");
         let (layout, tree, folds) = Layout::open(layout);
         let mut app = App {
             tree,
@@ -121,6 +127,8 @@ impl App {
             presence: Presence::default(),
             shell: None,
             refusal: None,
+            #[cfg(feature = "dev")]
+            profiler: Profiler::new(profile),
         };
         app.read_my_prs();
         app.state.welcome.read(&*app.prw);
@@ -182,6 +190,9 @@ impl App {
     /// The whole window: the three bars, then the tiles in what is left. A hidden window draws nothing and does only what the
     /// menu-bar icon and its panel need.
     pub fn show(&mut self, ui: &mut Ui) {
+        #[cfg(feature = "dev")]
+        self.profiler.new_frame();
+        crate::profile_fn!();
         let quit_knocked = self.presence.frame(ui.ctx());
         if let Some(refusal) = &self.refusal {
             ui.painter()
@@ -236,6 +247,8 @@ impl App {
         }
         let doubled = Keys::double_shift(ui.ctx(), &mut self.double_shift);
         if !self.state.settings.keys.is_recording() && self.state.search.is_none() {
+            #[cfg(feature = "dev")]
+            self.profiler.press(ui.ctx());
             if doubled {
                 self.open_search(Scope::All);
             }
@@ -253,6 +266,8 @@ impl App {
             .show(ui, |ui| self.tiles_ui(ui));
         self.schedule_repaint(ui.ctx());
         self.keep_layout();
+        #[cfg(feature = "dev")]
+        self.profiler.show(ui.ctx());
     }
 
     /// Does what a key or a button says
@@ -1496,6 +1511,7 @@ impl App {
 
     /// The panes, drawn
     pub fn tiles_ui(&mut self, ui: &mut Ui) {
+        crate::profile_fn!();
         self.state.settings.begin_frame();
         let mut look = Look {
             state: &mut self.state,

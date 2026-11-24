@@ -21,6 +21,7 @@ impl PanelView {
     /// Draws the panel in `ui` (as wide as `theme::PANEL_WIDTH`) and gives what a press asked. `checking` is a check that runs:
     /// Check now waits for it.
     pub fn show(ui: &mut Ui, state: &PanelState, checking: bool) -> Option<PanelGo> {
+        crate::profile_fn!();
         let fill = ui.visuals().panel_fill;
         ui.painter().rect_filled(ui.max_rect(), 0.0, fill);
         ui.set_width(theme::PANEL_WIDTH);
@@ -298,6 +299,7 @@ impl PanelView {
 
     /// One PR: its repo, its title cut to what is left and how it stands at the right. A click opens it on GitHub.
     fn pr_row(ui: &mut Ui, row: &PanelRow) -> Option<String> {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let (rect, response) = Self::row(ui, theme::ROW);
         let name = format!(

@@ -88,6 +88,7 @@ impl OthersBand<'_> {
 
     /// One question's row. True when it was pressed.
     fn row(ui: &mut Ui, q: &OtherQuestion, open: bool) -> bool {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), theme::ROW), Sense::click());

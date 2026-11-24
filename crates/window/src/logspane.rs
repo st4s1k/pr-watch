@@ -42,6 +42,7 @@ pub struct LogsPane<'a> {
 impl LogsPane<'_> {
     /// The pane; what a press asked for, when there was one this frame.
     pub fn ui(&mut self, ui: &mut Ui) -> Option<LogsGo> {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         Frame::new()
@@ -210,6 +211,7 @@ impl LogsPane<'_> {
     }
 
     fn lines(&mut self, ui: &mut Ui, go: &mut Option<LogsGo>) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let name = self.state.picked;
         let now = clock::now();

@@ -44,6 +44,7 @@ pub struct UsagePane<'a> {
 impl UsagePane<'_> {
     /// The pane; what a press asked for, when there was one this frame.
     pub fn ui(&mut self, ui: &mut Ui) -> Option<UsageGo> {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;

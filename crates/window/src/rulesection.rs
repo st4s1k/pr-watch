@@ -104,6 +104,7 @@ impl RulesSection<'_> {
 
     /// One rule of the list.
     fn row(&mut self, ui: &mut Ui, view: &ReposAnswer, row: &RuleRow, asks: &mut Vec<ToolAsk>) {
+        crate::profile_fn!();
         let key = format!("rule {}", row.n);
         let mut word = None;
         let mut moved = None;

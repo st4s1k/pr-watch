@@ -39,6 +39,7 @@ pub struct MergedView<'a> {
 impl MergedView<'_> {
     /// The heading and the lines; what a press asked for, when there was one this frame. Nothing when every line is off.
     pub fn ui(&mut self, ui: &mut Ui) -> Option<MergedGo> {
+        crate::profile_fn!();
         let state = self.state;
         let (rows, older): (Vec<&MergedRow>, Vec<&MergedRow>) = (
             self.list
@@ -165,6 +166,7 @@ impl MergedView<'_> {
 
     /// One line, and under it the reasons a press was refused.
     fn row(&self, ui: &mut Ui, row: &MergedRow) -> Option<MergedGo> {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         let width = ui.available_width();

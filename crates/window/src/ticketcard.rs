@@ -93,6 +93,7 @@ impl TicketCardView<'_> {
         folds: &mut Folds,
         asks: &mut TicketAsks,
     ) -> Option<Pressed> {
+        crate::profile_fn!();
         let in_by = if self.indent {
             theme::CARET
         } else {

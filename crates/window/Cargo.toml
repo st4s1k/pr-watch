@@ -8,7 +8,7 @@ publish.workspace = true
 
 [features]
 # The developer edition: the UI kit pane, and later the devboard's cards. Off in a release.
-dev = []
+dev = ["dep:puffin"]
 
 [dependencies]
 base64.workspace = true
@@ -20,6 +20,7 @@ fontique.workspace = true
 image.workspace = true
 prw-core.workspace = true
 prw-ui.workspace = true
+puffin = { workspace = true, optional = true }
 resvg.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -39,4 +40,8 @@ egui_kittest.workspace = true
 
 [[test]]
 name = "uikit"
+required-features = ["dev"]
+
+[[test]]
+name = "profile"
 required-features = ["dev"]

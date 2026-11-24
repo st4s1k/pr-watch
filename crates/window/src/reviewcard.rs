@@ -31,6 +31,7 @@ pub struct ReviewCardView<'a> {
 impl ReviewCardView<'_> {
     /// Draws the card across the free width, with a line at its foot. What was pressed, when something was.
     pub fn show(&self, ui: &mut Ui) -> Option<ReviewsGo> {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         let left = ReviewRowView::text_left(self.caret) as i8;

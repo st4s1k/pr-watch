@@ -318,6 +318,7 @@ impl Queue {
         for part in ids {
             let _ = fs::remove_file(self.pairs.root.join(Pairs::rel_of("queued", lane, part))); // after the new JSON: nothing is lost on a crash
         }
+        Vip(self).folded(lane, ids, &id, title)?; // the fold keeps its parts' VIP mark
         self.retarget(ids, Some(&id), &format!("folded into {title}"));
         self.say(&format!("{lane}: folded {} items into {title} by {}", ids.len(), Queue::by()));
         Ok(id)

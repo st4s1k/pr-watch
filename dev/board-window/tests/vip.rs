@@ -140,3 +140,14 @@ fn a_mark_names_who_made_it() {
     assert_eq!(marks(&w.q, "vip-queue.json")[0]["who"], "the release");
     assert_eq!(said(&w.q), ["VIP: First item. (by the release)"]);
 }
+
+#[test]
+fn a_fold_keeps_its_parts_mark_in_place() {
+    let w = items("vip-fold", "app");
+    assert_eq!(vip(&w.q, &["queue", "first-item"]).code, 0);
+    assert_eq!(vip(&w.q, &["queue", "second-item"]).code, 0);
+    assert_eq!(vip(&w.q, &["queue", "second-other"]).code, 0);
+    let id = w.q.fold("app", "S", "Folded.", &["second-item", "second-other"]).expect("fold");
+    assert_eq!(titles(&w.q), ["First item.", "Folded."]);
+    assert_eq!(marks(&w.q, "vip-queue.json")[1]["item"], id.as_str());
+}

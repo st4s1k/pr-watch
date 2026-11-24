@@ -90,7 +90,8 @@ had settled it weeks earlier and deleted the override on that decision.
 What does not survive goes in "Checked and clean" in the record, never on the PR.
 
 **Settle each question, never half-way.** One line with what decided it: yes, or no. A question you could not settle
-is answered no with "not settled: <why>", and its why is also a limit of the review, never a yes. Before the verdict,
+is answered no with "not settled: <why>", and its why is also a limit of the review, never a yes. Each such answer,
+and each thing you did not check, then goes through the merge question below. Before the verdict,
 write down the broad search (the changed files and lines you read for anything else, and how many new problems that
 found) and each thing you did not check. They go in `WORK.md`, not on the PR.
 
@@ -111,3 +112,38 @@ On a risky diff only. A migration, a changed contract, a shared library, a setti
 - Look where grep stops. That means database columns and migrations, Kafka messages and event schemas, OpenAPI contracts and feature flags.
 - Keep a list of what you checked and cleared in the record's "Checked and clean". None of it goes on the PR.
 - Name the cheapest test to run before the merge, in the triage note.
+- This is the deep look the merge question takes on a risky diff.
+
+### The merge question
+
+The verdict comes from one question, answered last. In good conscience, would a reviewer of this repo let this head
+merge now? An approval needs a reason, as a finding needs a source. Why: on 2026-11-24 a pass approved a chart change
+with two questions not settled, and the PR merged 10 minutes later. Both open questions asked whether the service's
+logs still arrived. On 2026-11-25 the maintainer asked the review to judge the merge as a reviewer of the project
+would, in good conscience. A list of findings rewards finding more, and a merge decision weighs what the merge does.
+
+Answer as a reviewer of this repo who lives with the change in production. Write down the worst thing that happens if
+the merge goes wrong, and where. Then answer the question with one line.
+
+- A yes says "Safe because <one fact, with its source>". With no such fact, the answer is no.
+- A no says "Not yet, <what must happen first>, <who does it>". It is an open ask in the triage note, so the pass does
+  not approve.
+
+In good conscience means with your own limits in view. Nothing outstanding is not yet a yes. Read the yes next to each
+question you could not settle and each thing you did not check. If one of them would stop you from signing the
+approval, the answer is no, or a check you run now. A no in good conscience names its doubt and the source of it. A
+doubt you cannot name is not a no.
+
+Weigh each question you could not settle, and each thing you did not check, by what its bad answer could break.
+
+- One cheap read or run settles it. Do it now. An example is the values file that turns a feature on in each
+  environment.
+- The failure would be loud, or a revert undoes it. It does not stop the merge. The triage note names the check to run
+  after the deploy, such as "Check the service's logs on dev after the deploy (AC 1)".
+- The failure would be silent and would last, such as lost logs, wrong data, a migration, or a message other services
+  read. The answer is no until something shows it works.
+- Its bad answer changes nothing. It stays a plain limit of the review.
+
+The bar is this repo's, not yours. Judge by the ticket, the ADRs, the sibling services and the earlier review threads
+that the history search above read. Style never stops a merge ("What to raise", above). A no never blocks by itself.
+It holds back the approval and names who must act, as every open ask does.

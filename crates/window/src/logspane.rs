@@ -11,6 +11,7 @@ use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};
 use prw_ui::widgets::{self, FoldNote};
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 /// What an empty log says, and what a log says when the filters hide every line.
@@ -47,9 +48,7 @@ impl LogsPane<'_> {
             .fill(t.bg)
             .inner_margin(Margin::symmetric(theme::KIT_MARGIN, theme::TIGHT_GAP as i8))
             .show(ui, |ui| {
-                let before = self.state.filter.clone();
-                self.bar(ui, &mut go);
-                if self.state.filter != before {
+                if self.bar(ui, &mut go) {
                     self.state.to_newest();
                 }
                 self.says(ui);
@@ -60,12 +59,13 @@ impl LogsPane<'_> {
     }
 
     /// The log picked and its filters, and the link to the Errors tab at the right.
-    fn bar(&mut self, ui: &mut Ui, go: &mut Option<LogsGo>) {
+    fn bar(&mut self, ui: &mut Ui, go: &mut Option<LogsGo>) -> bool {
         let t = theme::tokens(ui.ctx());
         let chevron = |ui: &Ui, rect: egui::Rect, open: bool| {
             widgets::caret(ui, rect.center(), open);
         };
         let barred = Barred::default();
+        let mut changed = false;
         ui.horizontal(|ui| {
             ui.label(RichText::new("Log").color(t.muted));
             let names: Vec<&str> = LogName::ALL.map(LogName::word).to_vec();
@@ -79,10 +79,10 @@ impl LogsPane<'_> {
                     }
                 }
             }
-            match self.state.picked {
+            changed = match self.state.picked {
                 LogName::Events => self.event_filters(ui, chevron, &barred),
                 LogName::Errors => self.error_filters(ui, chevron, &barred),
-            }
+            };
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let words = match self.errors_open {
                     0 => "Errors · none open".to_string(),
@@ -94,6 +94,7 @@ impl LogsPane<'_> {
                 }
             });
         });
+        changed
     }
 
     fn event_filters(
@@ -101,7 +102,7 @@ impl LogsPane<'_> {
         ui: &mut Ui,
         chevron: impl FnOnce(&Ui, egui::Rect, bool) + Copy + 'static,
         barred: &Barred<'_>,
-    ) {
+    ) -> bool {
         let t = theme::tokens(ui.ctx());
         ui.label(RichText::new("Repo").color(t.muted));
         let shown = self.state.filter.repo.as_deref().unwrap_or(ALL);
@@ -115,14 +116,19 @@ impl LogsPane<'_> {
             barred,
             chevron,
         );
+        let mut changed = false;
         if let Some(picked) = picked {
-            self.state.filter.repo = (picked != ALL).then_some(picked);
+            let repo = (picked != ALL).then_some(picked);
+            changed = repo != self.state.filter.repo;
+            self.state.filter.repo = repo;
         }
+        let words = self.state.filter.words.clone();
         ui.add(
             TextEdit::singleline(&mut self.state.filter.words)
                 .hint_text("Filter: a PR number, a person, a word")
                 .desired_width(theme::LOG_FILTER_WIDTH),
         );
+        changed || self.state.filter.words != words
     }
 
     fn error_filters(
@@ -130,13 +136,14 @@ impl LogsPane<'_> {
         ui: &mut Ui,
         chevron: impl FnOnce(&Ui, egui::Rect, bool) + Copy + 'static,
         barred: &Barred<'_>,
-    ) {
+    ) -> bool {
         let t = theme::tokens(ui.ctx());
         ui.label(RichText::new("Severity").color(t.muted));
         let severities: Vec<&str> = std::iter::once(ALL)
             .chain(Severity::ALL.map(Severity::word))
             .collect();
         let shown = self.state.filter.severity.map_or(ALL, Severity::word);
+        let mut changed = false;
         if let Some(picked) = controls::dropdown_with(
             ui,
             "Severity",
@@ -147,7 +154,9 @@ impl LogsPane<'_> {
             barred,
             chevron,
         ) {
-            self.state.filter.severity = Severity::ALL.into_iter().find(|s| s.word() == picked);
+            let severity = Severity::ALL.into_iter().find(|s| s.word() == picked);
+            changed = severity != self.state.filter.severity;
+            self.state.filter.severity = severity;
         }
         ui.label(RichText::new("Source").color(t.muted));
         let shown = self.state.filter.source.as_deref().unwrap_or(ALL);
@@ -162,8 +171,11 @@ impl LogsPane<'_> {
             chevron,
         );
         if let Some(picked) = picked {
-            self.state.filter.source = (picked != ALL).then_some(picked);
+            let source = (picked != ALL).then_some(picked);
+            changed |= source != self.state.filter.source;
+            self.state.filter.source = source;
         }
+        changed
     }
 
     /// Why the last read failed, and the link to the lines that came on top while the view was further down.
@@ -269,19 +281,18 @@ impl LogsPane<'_> {
     /// An event: "repo #12: what it says", then when, how long ago and the details. A click opens its PR.
     fn event(ui: &mut Ui, line: &LogLine, now: i64) {
         let (icon, tone) = Self::event_look(&line.kind);
-        let place = match (&line.repo, line.number) {
-            (Some(repo), Some(number)) => format!("{repo} #{number}: "),
-            (Some(repo), None) => format!("{repo}: "),
-            (None, _) => String::new(),
+        let what = match (&line.repo, line.number) {
+            (Some(repo), Some(number)) => Cow::Owned(format!("{repo} #{number}: {}", line.text)),
+            (Some(repo), None) => Cow::Owned(format!("{repo}: {}", line.text)),
+            (None, _) => Cow::Borrowed(line.text.as_str()),
         };
-        let what = format!("{place}{}", line.text);
-        let when = Self::when(line, now, line.details.clone());
+        let when = line.when(now, line.details.iter().map(String::as_str));
         let url = line.url.as_deref().filter(|url| !url.is_empty());
         let row = LogRow {
             icon,
             tone,
-            what: &what,
-            when: &when,
+            what,
+            when,
             at: &line.at,
             title: if url.is_some() {
                 "Open the PR on GitHub"
@@ -304,20 +315,14 @@ impl LogsPane<'_> {
             Severity::Warning => (Icon::Warning, Tone::Amber),
             Severity::Info => (Icon::Commit, Tone::Blue),
         };
-        let more = [
-            Some(severity.key().to_string()),
-            Some(line.source.clone()),
-            line.repo.clone(),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        let when = Self::when(line, now, more);
+        let more = [severity.key(), line.source.as_str()]
+            .into_iter()
+            .chain(line.repo.as_deref());
         LogRow {
             icon,
             tone,
-            what: &line.message,
-            when: &when,
+            what: Cow::Borrowed(&line.message),
+            when: line.when(now, more),
             at: &line.at,
             title: "",
             link: false,
@@ -338,19 +343,6 @@ impl LogsPane<'_> {
         } else {
             details.remove(&line.n);
         }
-    }
-
-    /// "14:41 · 5 min ago · what else": the time of day (the day is the heading's), how long ago, then `more`.
-    fn when(line: &LogLine, now: i64, more: Vec<String>) -> String {
-        let time = match clock::parse(&line.at) {
-            Some(secs) => [clock::local_time(secs), LogRow::ago(secs, now)].to_vec(),
-            None => vec![line.at.clone()],
-        };
-        time.into_iter()
-            .chain(more)
-            .filter(|part| !part.is_empty())
-            .collect::<Vec<_>>()
-            .join(" · ")
     }
 
     /// The icon of an event by its kind, and its colour.

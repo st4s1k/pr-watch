@@ -4,7 +4,9 @@
 // nothing of the lines: the order, the offsets and the counts are what `prw` gave.
 use crate::errors::Severity;
 use crate::logdays::{Day, LogDays};
+use crate::logrow::LogRow;
 use crate::prw::Prw;
+use prw_core::clock;
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -72,6 +74,30 @@ pub struct LogLine {
     pub source: String,
     pub message: String,
     pub detail: Option<String>,
+}
+
+impl LogLine {
+    pub fn when<'a>(&'a self, now: i64, more: impl IntoIterator<Item = &'a str>) -> String {
+        let mut when = String::new();
+        let mut part = |part: &str| {
+            if part.is_empty() {
+                return;
+            }
+            if !when.is_empty() {
+                when.push_str(" · ");
+            }
+            when.push_str(part);
+        };
+        match clock::parse(&self.at) {
+            Some(secs) => {
+                part(&clock::local_time(secs));
+                part(&LogRow::ago(secs, now));
+            }
+            None => part(&self.at),
+        }
+        more.into_iter().for_each(part);
+        when
+    }
 }
 
 /// The whole `GET /api/logs` answer.
@@ -530,12 +556,14 @@ impl LogsState {
         self.was_shown = shown;
         let scrolled_down = self.scroll.is_down();
         let picked = self.picked;
-        let filter = self.filter.clone();
-        for name in [LogName::Events, LogName::Errors] {
+        let filter = &self.filter;
+        let follows = [
+            (LogName::Events, &mut self.events),
+            (LogName::Errors, &mut self.errors),
+        ];
+        for (name, follow) in follows {
             let here = name == picked;
-            let took = self
-                .follow_of(name)
-                .take(now, here && scrolled_down, |line| filter.shows(name, line));
+            let took = follow.take(now, here && scrolled_down, |line| filter.shows(name, line));
             if !here {
                 continue;
             }

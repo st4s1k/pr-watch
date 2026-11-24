@@ -434,7 +434,7 @@ impl Opening<'_> {
         let version = row.version_in(self.versions);
         let mut actions = RowActions::of(row, version);
         self.chats.label(&mut actions, &row.key);
-        self.row(ui, row, indent, &actions);
+        self.row(ui, row, indent, &actions, &key);
         if !(row.opens() && self.folds.open(&key, false)) {
             // the asks for a ticket stand under their row, open or not
             self.needed(ui, &row.key);
@@ -477,8 +477,8 @@ impl Opening<'_> {
 
     /// What pressing a button does: sends its press, asks how far Start goes, or opens a page.
     fn run(&mut self, ui: &Ui, row: &TicketRow, version: &str, action: &RowAction) {
-        match &action.does {
-            Does::Send(press) => *self.pressed = Some(press.clone()),
+        match action.does() {
+            Does::Send(press) => *self.pressed = Some(press),
             Does::AskStart => {
                 *self.starting = Some(StartAsk::new(
                     &row.key,
@@ -488,8 +488,8 @@ impl Opening<'_> {
                 ));
             }
             Does::Open(url) => ui.ctx().open_url(egui::OpenUrl::new_tab(url)),
-            Does::Watch(session) => *self.watch = Some(session.clone()),
-            Does::Show(show) => *self.show = Some(show.clone()),
+            Does::Watch(session) => *self.watch = Some(session),
+            Does::Show(show) => *self.show = Some(show),
         }
     }
 
@@ -533,12 +533,19 @@ impl Opening<'_> {
 
     /// One row. A click picks it, and opens or closes what it holds (a story's subtasks, a started ticket's card). A press
     /// on one of its buttons is no click on the row.
-    fn row(&mut self, ui: &mut Ui, row: &TicketRow, indent: bool, actions: &[RowAction]) {
+    fn row(
+        &mut self,
+        ui: &mut Ui,
+        row: &TicketRow,
+        indent: bool,
+        actions: &[RowAction],
+        fold: &str,
+    ) {
         crate::profile_fn!();
         let picked = self.picked.as_deref() == Some(row.key.as_str());
         let look = RowLook {
             indent,
-            open: row.opens() && self.folds.open(&Folds::ticket(&row.key), false),
+            open: row.opens() && self.folds.open(fold, false),
             picked,
             stale: self.stale,
         };
@@ -552,9 +559,8 @@ impl Opening<'_> {
         if painted.response.clicked() {
             *self.picked = Some(row.key.clone());
             if row.opens() {
-                let key = Folds::ticket(&row.key);
-                let open = self.folds.open(&key, false);
-                self.folds.keep(&key, !open);
+                let open = self.folds.open(fold, false);
+                self.folds.keep(fold, !open);
             }
         }
     }

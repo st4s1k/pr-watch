@@ -97,8 +97,8 @@ All screens together, by total self time per frame (the sum of each screen's cos
   all the rows (`RuleLists`, `rulelists.rs`). These are two lists of pointers, no string copied. They are not kept between
   frames. No version number tells when the data changed. 96 % of a rule row is egui drawing it, so keeping the lists
   would save next to nothing. Part 4 took the lists of My tickets, the Search popup, Logs, Activity and Errors out of the
-  frame. They are kept between frames, or borrowed and not copied (see "Part 4"). Part 5 takes the strings. Part 6 takes the
-  threads and the repaint.
+  frame. They are kept between frames, or borrowed and not copied (see "Part 4"). Part 5 took the strings of those five
+  screens (see "Part 5"). Parts 7 to 9 take the strings of the other screens. Part 6 takes the threads and the repaint.
 - Sampling the budget test (`sample`, 1 ms steps) put 4 % of `RulesSection::row` in building strings and 96 % in egui
   drawing. `ErrorsPane::row` took 2 % and `QueueRowView::show` 12 % in strings. So part 3 moved the medians of Settings,
   Chat and New ticket by no more than the noise of a loaded Mac (see "Part 3").
@@ -120,6 +120,8 @@ All screens together, by total self time per frame (the sum of each screen's cos
 The test `every_screen_draws_a_frame_within_its_limit` holds each of the 17 screens to a limit. Run it with
 `cargo nextest run -p prw-window --test budget --no-capture`. It prints one line per screen, with its median and its limit.
 When a screen is over, the test names the screen and its time, as in `<screen> draws a frame in 47.20 ms, its limit is 45.00 ms`.
+Since part 5 it prints the allocations of a frame beside each line too. That is the median over 30 frames of what the
+frame's thread allocates. It holds them to no limit. Parts 5, 7, 8 and 9 read it as the proof of a string borrowed.
 
 - A screen draws one warm-up frame, then 30 frames, and its median is taken. A median over the limit gets two more
   series of 30 frames. The screen passes at the first median within its limit, and fails when all three are over.
@@ -129,8 +131,9 @@ When a screen is over, the test names the screen and its time, as in `<screen> d
 - The limit is 8 ms, half of a 60 Hz frame. The limits stand in `Screen::all()` (`crates/window/tests/profile/screen.rs`):
   a screen over 8 ms has `allowed(<ms>)`. Its limit is its measured median times 1.5, rounded up to 0.5 ms. Usage failed
   at its first limit on a loaded run, so its limit is its highest median seen, times 1.5. The Search popup got its
-  `allowed` in part 4 by the same rule: its highest median seen was 8.53 ms, so its limit is 13 ms.
-- The part that fixes a screen removes its `allowed`. Each of parts 3 to 6 reports the medians of the screens it touched.
+  `allowed` in part 4 by the same rule. Its highest median seen was 8.53 ms, so its limit is 13 ms. Part 5 kept it, and the
+  one of My tickets: the medians did not move beyond the noise.
+- The part that fixes a screen removes its `allowed`. Each of parts 3 to 9 reports the medians of the screens it touched.
   It gives them before and after, from this test.
 - It runs on macOS, in the plain build. Linux and Windows build it and skip it, and so does `--features dev`, because puffin
   would add to each frame. The test `a_screen_over_its_limit_is_named_with_its_time` runs everywhere.
@@ -231,6 +234,67 @@ Part 5 takes what is left of these screens. That is the strings of a row (`RowAc
 `Found::name`, `LogRow::when_ago` and `Filter::shown`) and the `LogFilter` clone in `LogsPane::ui` and `LogsState::poll`. It
 takes the Kind labels of Activity too (`activitypane.rs`), at most five short strings with a count. Drawing only the rows in
 view needs the maintainer's yes. The threads and the repaint are part 6.
+
+### Part 5
+
+Strings borrowed for My tickets, the Search popup, Logs, Activity and Errors. Measured on 2026-11-24 in one sitting. The old
+code ran the budget test 3 times at a load average of 48 to 117. The new code ran it 3 times at 150 to 189. The new runs were
+on a much busier Mac, so their times are higher and are not compared with the old ones. The allocations do not depend on the
+load. They are the proof of this part, and the count is the same in every run.
+
+The budget test counts them (`Counting` in `crates/window/tests/profile/allocs.rs`, the global allocator of the test). It
+counts each `alloc` and `realloc` of the frame's thread, and prints the median over 30 frames beside each screen's time.
+
+| Screen | Allocations before | after | Median before (range) | Median after (range) | Limit |
+|---|---|---|---|---|---|
+| My tickets | 4518 | 4036 | 5.61 ms (5.55 to 5.93) | 6.54 ms (6.49 to 6.73) | 12.5 ms |
+| Search popup | 3923 | 3719 | 4.82 ms (4.56 to 5.07) | 5.64 ms (5.40 to 6.16) | 13 ms |
+| Logs | 3251 | 2903 | 3.57 ms (3.49 to 3.78) | 4.71 ms (4.21 to 5.36) | 8 ms |
+| Activity | 2703 | 2619 | 2.79 ms (2.79 to 3.25) | 3.47 ms (3.34 to 3.87) | 8 ms |
+| Errors | 5780 | 5745 | 9.35 ms (9.01 to 9.96) | 10.88 ms (10.71 to 11.66) | 20.5 ms |
+
+My tickets, the Search popup and Errors keep their `allowed`. The medians did not move beyond the noise, and part 4 saw My
+tickets at 10.30 ms and the Search popup over 8 ms at a load average of 56. Only the part that fixes a screen removes its
+limit.
+
+- My tickets. `RowAction<'a>` borrows its label, hover text, key and version from the row (`rowactions.rs`). It holds what a
+  press does as an `Act<'a>`, and `RowAction::does()` builds the `Does` of the press only when it is pressed. A frame of each
+  row builds no string for its buttons. `Opening::run` takes the `Does` by value, so its three clones are gone. The row takes
+  its fold key from `Opening::tree` and builds none. `TicketRow::owner` borrows the owner line it keeps, and `Under` borrows the
+  link of a Jira line. `TicketChats::label` asks `RowAction::is_chat()`.
+- Search popup. `Find` (`search.rs`) holds a find with its name and its lower-case words, made once when the list is built.
+  `Findable::find` returns `&Find`, and `Search::row` builds no name. A pick clones its `Found`.
+- Logs. `LogLine::when` builds the second line of a row in one `String`, with no list of parts and no join. The details it
+  is given are copied into that `String` once. The time and the age are still built as their own strings and copied in
+  (`clock::local_time`, `LogRow::ago`). `LogRow` owns its words and moves them into the layout, so an event row copies none
+  a second time. `LogsPane::bar` and its filters say whether a filter changed,
+  so the pane keeps no copy of the `LogFilter` to compare, only a copy of the typed words (empty words allocate nothing).
+  `LogsState::poll` borrows its filter beside the follow, as two
+  fields. A pick of the value already kept is no change, and neither is a paste of the same words over the filter: the list
+  stays where it is.
+- Activity. `RowGo<'a>` borrows the address of a row. The `String` of `ActivityGo::Open` is built on the click. The line under a
+  row moves into the row.
+- Errors. `ErrorRow::link_words` borrows. `Filter::has_open` answers the bar's question without two lists. A row writes its
+  Details state only when the fold changes. `ErrorsPane::named` builds its name inside the closure that egui calls for a
+  screen reader.
+
+What stays, and why:
+
+- egui's `layout` and `layout_no_wrap` take a `String`. A row's words, the note of a find and the label of a chip each cost
+  one allocation, borrowed or not.
+- Activity builds at most six short Kind labels a frame. They are not per row.
+- `LogRow::when_ago` is not touched. It builds the line under every Activity and Recent row as `clock::when`, `LogRow::ago`
+  and a `format!`, 3 to 4 strings a row. A borrow needs the clock functions of `prw_core` (`when`, `span`) to write into a
+  buffer, which is a change in another crate. It stays open for a later part, with `LogLine::when`'s time and age.
+- `Filter::shown` in `ErrorsPane::list` builds two lists of pointers a frame. No string is copied.
+- The test's screen reader is on, so the allocations of Errors still hold the two names of `ErrorsPane::named`. That is why
+  Errors falls by 35 only. Its rows are egui labels, pills and folds.
+
+The `.clone()` in `crates/window/src` went from 387 to 375. `format!` plus `to_string()` went from 555 to 545. A string that
+moves to a press still counts.
+
+Part 7 takes the fold keys: `Folds::ticket` and its eight siblings build a `String` per row. Drawing only the rows in view still
+needs the maintainer's yes.
 
 ## In a dev build
 

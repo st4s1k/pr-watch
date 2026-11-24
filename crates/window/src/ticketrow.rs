@@ -64,7 +64,7 @@ pub struct RowLook {
 pub struct RowView<'a> {
     pub row: &'a TicketRow,
     pub look: RowLook,
-    pub actions: &'a [RowAction],
+    pub actions: &'a [RowAction<'a>],
 }
 
 /// What painting a row gave.
@@ -215,7 +215,7 @@ impl RowView<'_> {
 
     /// The lines under the first, in the order they stand: the owner line, the step, the comment, what it waits for. A
     /// started ticket that is open leaves the step out: the bar under it says it.
-    fn under(&self, t: &Palette) -> Vec<Under> {
+    fn under(&self, t: &Palette) -> Vec<Under<'_>> {
         let row = self.row;
         let mut lines = Vec::new();
         if let Some(now) = row.owner().filter(|now| !now.text.is_empty()) {
@@ -243,16 +243,16 @@ impl RowView<'_> {
 }
 
 /// One line under a row's first: its words, and the dot before them when it has one.
-struct Under {
+struct Under<'a> {
     dot: Option<Color32>,
     words: LayoutJob,
     /// The page the whole line opens, when it is a link.
-    link: Option<String>,
+    link: Option<&'a str>,
 }
 
-impl Under {
+impl<'a> Under<'a> {
     /// A dot in the tone, the label in the tone's colour, then the words: calm ones are muted.
-    fn owner(now: &OwnerLine, t: &Palette) -> Under {
+    fn owner(now: &OwnerLine, t: &Palette) -> Under<'a> {
         let tone = ink(&OWNER, &now.tone, t);
         let mut words = LayoutJob::default();
         if !now.label.is_empty() {
@@ -273,7 +273,7 @@ impl Under {
     }
 
     /// The step's words in grey, then when it was last reminded in amber.
-    fn step(stage: &Note, t: &Palette) -> Under {
+    fn step(stage: &Note, t: &Palette) -> Under<'a> {
         let mut words = LayoutJob::default();
         let plain = |colour| TextFormat::simple(theme::regular(theme::BODY), colour);
         words.append(&stage.text, 0.0, plain(t.muted));
@@ -289,7 +289,7 @@ impl Under {
     }
 
     /// A new comment by someone else: an amber dot and amber words.
-    fn comment(note: &Note, t: &Palette) -> Under {
+    fn comment(note: &Note, t: &Palette) -> Under<'a> {
         let mut words = LayoutJob::default();
         words.append(
             &note.text,
@@ -303,7 +303,7 @@ impl Under {
         }
     }
 
-    fn later(words: &str, t: &Palette) -> Under {
+    fn later(words: &str, t: &Palette) -> Under<'a> {
         let mut job = LayoutJob::default();
         job.append(
             words,
@@ -319,9 +319,9 @@ impl Under {
 
     /// A Jira call that failed, or what a story's move waits for: muted words, a link when `prw` gave a page (main's red
     /// run). Its dot is none: the owner line carries the tone.
-    fn jira(line: &JiraLine, t: &Palette) -> Under {
+    fn jira(line: &'a JiraLine, t: &Palette) -> Under<'a> {
         let mut under = Under::later(&line.text, t);
-        under.link = Some(line.href.clone()).filter(|href| !href.is_empty());
+        under.link = Some(line.href.as_str()).filter(|href| !href.is_empty());
         under
     }
 
@@ -333,7 +333,7 @@ impl Under {
         }
         let x = left + theme::WIDE_GAP;
         let room = rect.right() - theme::PAD - x;
-        if let Some(url) = &self.link {
+        if let Some(url) = self.link {
             let half = theme::ROW / 2.0;
             let at = Rect::from_min_max(
                 Pos2::new(x, cy - half),

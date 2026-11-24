@@ -6,6 +6,7 @@ use eframe::egui::{
 use prw_core::clock;
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};
+use std::borrow::Cow;
 
 /// Under this many seconds a row's age reads "just now".
 const JUST_NOW: i64 = 10;
@@ -15,9 +16,9 @@ pub struct LogRow<'a> {
     pub icon: Icon,
     /// The icon's colour.
     pub tone: Tone,
-    pub what: &'a str,
+    pub what: Cow<'a, str>,
     /// The line under `what`: the time, how long ago, and the details.
-    pub when: &'a str,
+    pub when: String,
     /// The row's time as the log keeps it, shown in UTC on hover.
     pub at: &'a str,
     /// What the row says on hover before its time: where a click goes, or the log's own line. Empty for none.
@@ -46,23 +47,20 @@ impl LogRow<'_> {
     }
 
     /// Draws the row across the free width and gives its response: a click when it is a link.
-    pub fn show(&self, ui: &mut Ui) -> Response {
+    pub fn show(self, ui: &mut Ui) -> Response {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let width = ui.available_width();
         let room = width - 2.0 * theme::PAD - theme::ICON_BOX - theme::SMALL_GAP;
         let what = ui.painter().layout(
-            self.what.to_string(),
+            self.what.into_owned(),
             theme::semibold(theme::BODY),
             t.text,
             room,
         );
-        let when = ui.painter().layout(
-            self.when.to_string(),
-            theme::regular(theme::SMALL),
-            t.muted,
-            room,
-        );
+        let when = ui
+            .painter()
+            .layout(self.when, theme::regular(theme::SMALL), t.muted, room);
         let height = (what.size().y + when.size().y + 2.0 * theme::ROW_GAP).max(theme::ROW);
         let sense = if self.link {
             Sense::click()
@@ -71,7 +69,7 @@ impl LogRow<'_> {
         };
         let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), sense);
         let role = if self.link { Role::Link } else { Role::Label };
-        response.widget_info(|| WidgetInfo::labeled(role, true, self.what));
+        response.widget_info(|| WidgetInfo::labeled(role, true, what.text()));
         if self.link && response.hovered() {
             ui.painter().rect_filled(rect, theme::corner(), t.hover);
         }
@@ -86,7 +84,7 @@ impl LogRow<'_> {
         ui.painter().galley(Pos2::new(left, top), what, t.text);
         ui.painter()
             .galley(Pos2::new(left, when_top), when, t.muted);
-        let response = self.hover(response);
+        let response = Self::hover(response, self.title, self.at);
         if self.link {
             response.on_hover_cursor(CursorIcon::PointingHand)
         } else {
@@ -95,10 +93,10 @@ impl LogRow<'_> {
     }
 
     /// The row's hover text: its title, then its time in UTC.
-    fn hover(&self, response: Response) -> Response {
-        let utc = (!self.at.is_empty()).then(|| format!("{} (UTC)", self.at));
+    fn hover(response: Response, title: &str, at: &str) -> Response {
+        let utc = (!at.is_empty()).then(|| format!("{at} (UTC)"));
         let lines: Vec<&str> = [
-            Some(self.title).filter(|title| !title.is_empty()),
+            Some(title).filter(|title| !title.is_empty()),
             utc.as_deref(),
         ]
         .into_iter()

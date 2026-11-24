@@ -238,8 +238,8 @@ fn a_row_opens_its_link_or_settings_and_an_update_nothing() {
     assert_eq!(
         go,
         [
-            Some(RowGo::Open("https://github.com/acme/api/pull/215".into())),
-            Some(RowGo::Open("https://github.com/acme/web/pull/80".into())),
+            Some(RowGo::Open("https://github.com/acme/api/pull/215")),
+            Some(RowGo::Open("https://github.com/acme/web/pull/80")),
             None,
             Some(RowGo::Settings),
             None

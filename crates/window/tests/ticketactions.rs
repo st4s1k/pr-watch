@@ -40,8 +40,8 @@ fn weights(key: &str) -> Vec<(String, Weight)> {
     let tickets = actions_world();
     RowActions::of(row_in(&tickets, key), "1.0")
         .into_iter()
-        .filter(|action| !matches!(action.does, Does::Show(_)))
-        .map(|action| (action.label, action.weight))
+        .filter(|action| !matches!(action.does(), Does::Show(_)))
+        .map(|action| (action.label.to_string(), action.weight))
         .collect()
 }
 
@@ -157,7 +157,7 @@ fn each_button_does_what_its_words_say() {
             .iter()
             .find(|action| action.label == label)
             .unwrap_or_else(|| panic!("{key} has {label}"));
-        found.does.clone()
+        found.does()
     };
     assert_eq!(does("API-201", "Start"), Does::AskStart);
     assert_eq!(

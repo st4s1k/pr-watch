@@ -75,7 +75,12 @@ fn found(findable: &Findable, query: &str, scope: Scope) -> Vec<(FoundKind, Vec<
     findable
         .find(query, scope)
         .into_iter()
-        .map(|(kind, group)| (kind, group.iter().map(|one| one.name()).collect()))
+        .map(|(kind, group)| {
+            (
+                kind,
+                group.iter().map(|one| one.name().to_string()).collect(),
+            )
+        })
         .collect()
 }
 

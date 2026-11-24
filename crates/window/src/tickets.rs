@@ -4,6 +4,7 @@
 use crate::myprs::{null_default, PlanCriterion};
 use crate::sessions::Watch;
 use serde::Deserialize;
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 /// Which read of the tickets the window asks `prw serve` for.
@@ -459,14 +460,14 @@ impl TicketRow {
 
     /// The owner line, as the page chooses it: a Jira move asked of you (or one Jira has no path for) is "You:" with
     /// the move's words, else whom the ticket waits for now.
-    pub fn owner(&self) -> Option<OwnerLine> {
+    pub fn owner(&self) -> Option<Cow<'_, OwnerLine>> {
         match &self.jira {
-            Some(line) if line.ask.is_some() || line.stuck => Some(OwnerLine {
+            Some(line) if line.ask.is_some() || line.stuck => Some(Cow::Owned(OwnerLine {
                 tone: "you".into(),
                 label: "You:".into(),
                 text: line.text.clone(),
-            }),
-            _ => self.now.clone(),
+            })),
+            _ => self.now.as_ref().map(Cow::Borrowed),
         }
     }
 

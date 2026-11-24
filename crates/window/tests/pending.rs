@@ -1,0 +1,186 @@
+use prw_window::minepress::MinePress;
+use prw_window::pending::{Control, Intent, Listed, Pending};
+use prw_window::prw::CardAction;
+use std::sync::mpsc::{self, Receiver, Sender};
+
+type Answer = Result<String, String>;
+
+fn auto_fix(key: &str, on: bool) -> CardAction {
+    CardAction::AutoFix {
+        key: key.into(),
+        repo: "api".into(),
+        number: 221,
+        on,
+    }
+}
+
+fn rebase(keys: &[&str]) -> CardAction {
+    CardAction::Mine {
+        key: keys[0].into(),
+        repo: "api".into(),
+        number: 221,
+        press: MinePress::Rebase {
+            keys: keys.iter().map(|key| key.to_string()).collect(),
+        },
+    }
+}
+
+fn press(pending: &mut Pending, action: CardAction) -> Option<Sender<Answer>> {
+    let (send, receive): (Sender<Answer>, Receiver<Answer>) = mpsc::channel();
+    pending.press(action, |_| receive).then_some(send)
+}
+
+#[test]
+fn a_press_holds_its_key_until_its_list_is_read() {
+    let mut pending = Pending::default();
+    let send = press(&mut pending, auto_fix("api#221", true)).expect("sent");
+    let key = (Control::AutoFix, "api#221");
+    assert_eq!(pending.intent(&key.0, key.1), Some(Intent::On(true)));
+    assert!(pending.waits(&key.0, key.1));
+    send.send(Ok(String::new())).unwrap();
+    assert_eq!(pending.poll().len(), 1);
+    assert!(!pending.waits(&key.0, key.1), "answered: not dim");
+    assert_eq!(
+        pending.intent(&key.0, key.1),
+        Some(Intent::On(true)),
+        "the old state does not flash back before the list is read"
+    );
+    pending.listed(Listed::Tickets);
+    assert!(pending.intent(&key.0, key.1).is_some(), "another list");
+    pending.listed(Listed::MyPrs);
+    assert_eq!(pending.intent(&key.0, key.1), None);
+}
+
+#[test]
+fn an_answer_clears_the_mark() {
+    let mut pending = Pending::default();
+    let send = press(&mut pending, rebase(&["api#221"])).expect("sent");
+    assert!(pending.take_fresh(), "the next frame draws it at once");
+    assert!(!pending.take_fresh());
+    assert!(pending.is_waiting());
+    send.send(Ok("Rebased".into())).unwrap();
+    let ended = pending.poll();
+    assert_eq!(ended[0].result, Ok("Rebased".into()));
+    assert!(!pending.is_waiting());
+    assert!(!pending.waits(&Control::Rebase, "api#221"));
+}
+
+#[test]
+fn a_failure_clears_it_and_keeps_the_reason() {
+    let mut pending = Pending::default();
+    let send = press(&mut pending, rebase(&["api#221"])).expect("sent");
+    send.send(Err("push refused".into())).unwrap();
+    pending.poll();
+    assert_eq!(pending.intent(&Control::Rebase, "api#221"), None);
+    assert!(!pending.waits(&Control::Rebase, "api#221"));
+    assert_eq!(
+        pending.reason(&Control::Rebase, "api#221"),
+        Some("push refused")
+    );
+    press(&mut pending, rebase(&["api#221"])).expect("pressed again");
+    assert_eq!(pending.reason(&Control::Rebase, "api#221"), None);
+}
+
+#[test]
+fn a_dropped_sender_is_a_failure() {
+    let mut pending = Pending::default();
+    drop(press(&mut pending, auto_fix("api#221", true)));
+    let ended = pending.poll();
+    assert!(ended[0].result.is_err());
+    assert!(pending.reason(&Control::AutoFix, "api#221").is_some());
+}
+
+#[test]
+fn a_second_press_of_a_key_is_refused() {
+    let mut pending = Pending::default();
+    let _first = press(&mut pending, auto_fix("api#221", true)).expect("sent");
+    assert!(press(&mut pending, auto_fix("api#221", false)).is_none());
+    assert_eq!(
+        pending.intent(&Control::AutoFix, "api#221"),
+        Some(Intent::On(true)),
+        "the first press stands"
+    );
+}
+
+#[test]
+fn two_keys_do_not_touch() {
+    let mut pending = Pending::default();
+    let one = press(&mut pending, auto_fix("api#221", true)).expect("sent");
+    let _two = press(&mut pending, auto_fix("api#214", true)).expect("another target");
+    let _repo = press(
+        &mut pending,
+        CardAction::RepoAutoReview {
+            repo: "api".into(),
+            on: true,
+        },
+    )
+    .expect("another control");
+    one.send(Err("no".into())).unwrap();
+    pending.poll();
+    assert!(pending.waits(&Control::AutoFix, "api#214"));
+    assert!(pending.waits(&Control::RepoAutoReview, "api"));
+    assert_eq!(pending.reason(&Control::AutoFix, "api#214"), None);
+}
+
+#[test]
+fn rebase_all_holds_each_pr() {
+    let mut pending = Pending::default();
+    let _send = press(&mut pending, rebase(&["api#221", "api#214"])).expect("sent");
+    for key in ["api#221", "api#214"] {
+        assert_eq!(
+            pending.intent(&Control::Rebase, key),
+            Some(Intent::Words("Rebasing\u{2026}"))
+        );
+    }
+    assert!(press(&mut pending, rebase(&["api#214"])).is_none());
+    assert!(press(&mut pending, rebase(&["api#300"])).is_some());
+}
+
+#[test]
+fn a_failure_marks_fresh() {
+    let mut pending = Pending::default();
+    let _send = press(&mut pending, rebase(&["api#221"])).expect("sent");
+    assert!(pending.take_fresh());
+    assert!(!pending.take_fresh());
+    pending.fail(
+        &[(Control::Rebase, "api#221".into())],
+        "cannot reach GitHub",
+    );
+    assert!(pending.take_fresh());
+}
+
+#[test]
+fn a_reason_stays_for_the_list_after_the_press_and_goes_with_the_next() {
+    let mut pending = Pending::default();
+    let send = press(&mut pending, auto_fix("api#221", true)).expect("sent");
+    send.send(Err("no".into())).unwrap();
+    pending.poll();
+    pending.listed(Listed::MyPrs);
+    assert_eq!(pending.reason(&Control::AutoFix, "api#221"), Some("no"));
+    pending.listed(Listed::MyPrs);
+    assert_eq!(pending.reason(&Control::AutoFix, "api#221"), None);
+}
+
+#[test]
+fn a_new_ask_clears_the_old_reason() {
+    let mut pending = Pending::default();
+    pending.fail(&[(Control::Rebase, "api#221".into())], "push refused");
+    pending.clear_reasons(&Control::Rebase, &["api#221".to_string()]);
+    assert_eq!(pending.reason(&Control::Rebase, "api#221"), None);
+}
+
+#[test]
+fn rebase_all_with_one_refused_marks_only_that_pr() {
+    let mut pending = Pending::default();
+    let send = press(&mut pending, rebase(&["api#221", "api#214"])).expect("sent");
+    send.send(Ok("Rebased api #221; api #214: push refused".into()))
+        .unwrap();
+    pending.poll();
+    assert_eq!(pending.reason(&Control::Rebase, "api#221"), None);
+    assert_eq!(
+        pending.reason(&Control::Rebase, "api#214"),
+        Some("api #214: push refused")
+    );
+    assert_eq!(pending.intent(&Control::Rebase, "api#214"), None);
+    assert!(pending.intent(&Control::Rebase, "api#221").is_some());
+}

@@ -418,15 +418,8 @@ fn world_after_auto(full: bool) -> Tickets {
 }
 
 fn full_of(harness: &Harness<'static, App>) -> bool {
-    harness
-        .state()
-        .state
-        .tickets
-        .answer
-        .as_ref()
-        .and_then(|answer| answer.groups[0].rows[0].card.as_ref())
-        .map(|card| card.prs.full)
-        .expect("the answer has the card")
+    let switch = harness.get_by_label("Fully automatic");
+    switch.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
 }
 
 #[test]
@@ -466,6 +459,26 @@ fn the_fully_automatic_switch_keeps_what_prw_kept() {
     harness.run_steps(6);
     assert_eq!(handles.actions.lock().unwrap().len(), 1);
     assert!(full_of(&harness), "the kept list says on");
+}
+
+#[test]
+fn the_fully_automatic_switch_keeps_its_new_state_when_follow_up_read_fails() {
+    let answers = vec![
+        Ok(world_after_auto(false)),
+        Ok(world_after_auto(false)),
+        Err("offline".into()),
+    ];
+    let (mut harness, _, _) = window_answering("action-auto-read-fail.json", answers);
+    harness.get_by_label("Void the market state").click();
+    harness.run_steps(3);
+    assert!(!full_of(&harness));
+    harness.get_by_label("Fully automatic").click();
+    harness.run_steps(6);
+    assert!(full_of(&harness));
+    assert!(!harness
+        .get_by_label("Fully automatic")
+        .accesskit_node()
+        .is_busy());
 }
 
 /// The ids of the screens the window asked `prw` for.

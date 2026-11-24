@@ -209,7 +209,8 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   summary, each criterion (its **Ask ›** under its verdict), what the last push fixed, what starts the next review, **✓ Reviewed in 6 min · 6 steps**
   with the review's facts after it (*"at 4f1c2a0 · Opus · questions until 14:41"*), and last **Settled · N**. While a
   review runs, its steps show here instead of the count.
-- The buttons: first **Auto-fix** and **Auto-push**, each its words then its switch, then **Review now** (or **Go
+- The buttons: first **Auto-fix** and **Auto-push**, each its words then its switch (a switch you press shows its new
+  state at once, dim, until `prw` answers; a failure puts it back and says why under it), then **Review now** (or **Go
   first**, **Stop**) and **Copy all as prompt** as blue links, and **⋯** at the right end, which holds its review
   session's **Open terminal** or **Reopen terminal**, **Export** and **End session**. A folded card shows no
   buttons: a click on its row opens it.
@@ -770,7 +771,8 @@ ever rebases your own PRs. Turning it on asks first. Turning it off does not.
   main only gets the new base. A PR on someone else's open PR is left alone. A PR stacked on a PR that merged gets main as its
   base, even if the merged PR's branch lives on.
   A PR on main whose history holds a squash-merged PR of yours (GitHub calls it conflicting) keeps its base:
-  Auto-rebase, or **Rebase now** when you press it, moves only its own commits onto main.
+  Auto-rebase, or **Rebase now** when you press it, moves only its own commits onto main. After your yes the card says
+  *Rebasing…*, dim, in the button's place until the answer; a failure puts the button back and says why there.
   A session PR Watch started never sets that base, rebases or pushes then: it hears the result in one line.
 - The PR's ticket's Claude session hears each push or skip in one line, so it never rebases the same branch at
   once. A push: *"pr-watch, api #199 (feature/retry): rebased onto main a718468, new head 9f8e7d6, patches

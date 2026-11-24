@@ -94,6 +94,17 @@ impl RebaseFacts {
         serde_json::from_str(body)
     }
 
+    /// What was said of `key`'s refusal: its own line, else the first, else that there is nothing to rebase.
+    pub fn refusal_of(&self, key: &str) -> String {
+        let own = format!("{}: ", key.replacen('#', " #", 1));
+        self.refused
+            .iter()
+            .find(|line| line.starts_with(&own))
+            .or(self.refused.first())
+            .cloned()
+            .unwrap_or_else(|| "Nothing to rebase".into())
+    }
+
     /// The question: its title, its lines and the red button's words. None when there is nothing to rebase.
     pub fn question(&self) -> Option<(String, String, &'static str)> {
         let first = self.prs.first()?;
@@ -118,37 +129,47 @@ type Reading = Receiver<Result<RebaseFacts, String>>;
 /// The ask in flight: what was pressed, until `prw` has said what the rebase would do.
 #[derive(Default)]
 pub struct RebaseState {
-    reading: Option<Reading>,
+    reading: Option<(Vec<String>, Reading)>,
 }
 
 impl RebaseState {
-    /// Asks what Rebase now of `keys` would do.
     pub fn ask(&mut self, prw: &dyn Prw, keys: Vec<String>) {
-        self.reading = Some(prw.rebase_ask(keys));
+        if self.reading.is_none() {
+            let receiver = prw.rebase_ask(keys.clone());
+            self.reading = Some((keys, receiver));
+        }
     }
 
     pub fn is_reading(&self) -> bool {
         self.reading.is_some()
     }
 
-    /// Takes the answer when it has come: the question goes into `asking`, and what `prw` could not say is returned.
-    pub fn poll(&mut self, asking: &mut Option<Ask>) -> Option<String> {
-        let receiver = self.reading.as_ref()?;
+    pub fn is_reading_for(&self, key: &str) -> bool {
+        self.reading
+            .as_ref()
+            .is_some_and(|(keys, _)| keys.iter().any(|one| one == key))
+    }
+
+    /// The answer when it has come and the ask is refused: each asked key with its own reason.
+    pub fn poll(&mut self, asking: &mut Option<Ask>) -> Option<Vec<(String, String)>> {
+        let (_, receiver) = self.reading.as_ref()?;
         let result = match receiver.try_recv() {
             Ok(result) => result,
             Err(TryRecvError::Empty) => return None,
             Err(TryRecvError::Disconnected) => Err("Not rebased: no answer".into()),
         };
-        self.reading = None;
+        let (asked, _) = self.reading.take()?;
         match result {
-            Err(why) => Some(why),
+            Err(why) => Some(asked.into_iter().map(|key| (key, why.clone())).collect()),
             Ok(facts) => match facts.question() {
                 None => Some(
-                    facts
-                        .refused
-                        .first()
-                        .cloned()
-                        .unwrap_or_else(|| "Nothing to rebase".into()),
+                    asked
+                        .into_iter()
+                        .map(|key| {
+                            let why = facts.refusal_of(&key);
+                            (key, why)
+                        })
+                        .collect(),
                 ),
                 Some((title, sub, words)) => {
                     let keys: Vec<String> = facts.prs.iter().map(|pr| pr.key.clone()).collect();

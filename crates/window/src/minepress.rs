@@ -1,6 +1,7 @@
 // The presses of a My PRs card that `prw` takes as the page sent them: a finding's mark and Send to my session, the session's
 // moves, Rebase now, a check's Re-run, a teammate's comment's mark and Post, and the waits. Each is posted to its address
 // with the PR it is for; the window works out none of them, it only says which one was pressed.
+use crate::pending::{Control, Intent};
 use serde_json::{json, Value};
 
 /// One press of a card, besides the switches and the buttons `prw` names itself (`CardAction::Press`).
@@ -86,15 +87,28 @@ impl MinePress {
         }
     }
 
-    /// Whether the press is the one `other` is again, so that a second press while the first is in flight is sent once. A mark
-    /// or a move of another finding or comment is another control.
-    pub fn same_control(&self, other: &MinePress) -> bool {
-        use MinePress::*;
-        match (self, other) {
-            (Mark { id: x, .. }, Mark { id: y, .. })
-            | (TeamMark { id: x, .. }, TeamMark { id: y, .. }) => x == y,
-            (Tell { how: x, .. }, Tell { how: y, .. }) => x == y,
-            (one, other) => one == other,
+    pub fn control(&self) -> Control {
+        match self {
+            MinePress::Rebase { .. } => Control::Rebase,
+            MinePress::Mark { id, .. } => Control::Word(format!("mark:{id}")),
+            MinePress::TeamMark { id, .. } => Control::Word(format!("team-mark:{id}")),
+            MinePress::Tell { how, .. } => Control::Word(format!("tell:{how}")),
+            other => Control::Word(format!("{other:?}")),
+        }
+    }
+
+    pub fn intent(&self) -> Option<Intent> {
+        match self {
+            MinePress::Rebase { .. } => Some(Intent::Words("Rebasing\u{2026}")),
+            MinePress::Mark { .. }
+            | MinePress::Send { .. }
+            | MinePress::Tell { .. }
+            | MinePress::Rerun { .. }
+            | MinePress::TeamMark { .. }
+            | MinePress::TeamPost { .. }
+            | MinePress::WaitSet { .. }
+            | MinePress::WaitClear { .. }
+            | MinePress::AfterClear => None,
         }
     }
 }

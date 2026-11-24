@@ -247,6 +247,7 @@ impl Look<'_> {
                     pressed: &mut self.card_action,
                     watch: &mut self.state.watch,
                     show: &mut self.state.show,
+                    pending: &self.state.pending,
                 })
                 .ui(ui)
                 {

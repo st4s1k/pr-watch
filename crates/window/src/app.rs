@@ -23,11 +23,12 @@ use crate::mainview::MainView;
 use crate::menuicon::Ink;
 use crate::mergedask::MergedAsk;
 use crate::mergedview::MergedGo;
-use crate::myprs::{Card, MyPrs, Watched};
+use crate::myprs::MyPrs;
 use crate::pane::Pane;
 use crate::panelgrip::PanelGrip;
 use crate::panelstate::{Outside, PanelGo};
 use crate::panelwindow::PanelWindow;
+use crate::pending::{Control, Ended, Listed};
 use crate::presence::Presence;
 #[cfg(feature = "dev")]
 use crate::profile::Profiler;
@@ -52,7 +53,6 @@ use crate::stages::{StagesView, REVIEW, TICKET};
 use crate::stagesdialog::StagesDialog;
 use crate::startask::StartAsk;
 use crate::state::State;
-use crate::tickets::TicketsRead;
 use crate::tool::Tool;
 use crate::tools::ToolAsk;
 use crate::tray::Tray;
@@ -84,7 +84,6 @@ pub struct App {
     prw: Box<dyn Prw>,
     checking: Option<Receiver<String>>,
     reading: Option<Receiver<Result<MyPrs, String>>>,
-    acting: Vec<(CardAction, Receiver<Result<String, String>>)>,
     reread: bool,
     tray: Option<Tray>,
     panel_window: PanelWindow,
@@ -114,7 +113,6 @@ impl App {
             prw,
             checking: None,
             reading: None,
-            acting: Vec::new(),
             reread: false,
             tray: None,
             panel_window: PanelWindow::default(),
@@ -351,7 +349,7 @@ impl App {
     fn poll_read(&mut self, ctx: &Context) {
         let now = ctx.input(|i| i.time);
         if let Some(answer) = &self.reading {
-            match answer.try_recv() {
+            let landed = match answer.try_recv() {
                 Ok(Ok(data)) => {
                     let signed_in = data.jira_signed_in;
                     self.state.my_prs = Some(data);
@@ -360,21 +358,26 @@ impl App {
                     self.reading = None;
                     self.set_jira_signed_in(signed_in);
                     self.state.settings.keys.read_unloaded(&*self.prw);
+                    true
                 }
                 Ok(Err(why)) => {
                     self.state.read_failed = Some(why);
                     self.state.read_at = Some(now);
                     self.reading = None;
+                    false
                 }
                 Err(TryRecvError::Empty) => return,
                 Err(TryRecvError::Disconnected) => {
                     self.state.read_failed = Some("Reading My PRs ended without an answer".into());
                     self.state.read_at = Some(now);
                     self.reading = None;
+                    false
                 }
-            }
+            };
             if std::mem::take(&mut self.reread) {
                 self.ask_my_prs();
+            } else if landed {
+                self.state.pending.listed(Listed::MyPrs);
             }
             return;
         }
@@ -392,7 +395,10 @@ impl App {
     }
 
     fn poll_tickets(&mut self, now: f64) {
-        self.state.tickets.poll(&*self.prw, now);
+        let landed = self.state.tickets.poll(&*self.prw, now);
+        if landed && !self.state.tickets.is_reading() {
+            self.state.pending.listed(Listed::Tickets);
+        }
         if self.state.jira_signed_in {
             self.state.tickets.read_when_due(&*self.prw, now);
         }
@@ -915,10 +921,13 @@ impl App {
         }
     }
 
-    fn schedule_repaint(&self, ctx: &Context) {
+    fn schedule_repaint(&mut self, ctx: &Context) {
+        if self.state.pending.take_fresh() {
+            ctx.request_repaint();
+        }
         if self.checking.is_some()
             || self.reading.is_some()
-            || !self.acting.is_empty()
+            || self.state.pending.is_waiting()
             || self.state.settings.has_pending()
             || self.state.welcome.is_reading()
             || self.state.tickets.is_reading()
@@ -979,91 +988,35 @@ impl App {
     }
 
     fn send_card_action(&mut self, action: CardAction) {
-        let in_flight = || {
-            self.acting
-                .iter()
-                .any(|(pending, _)| Self::same_control(pending, &action))
-        };
-        if Self::sent_once(&action) && in_flight() {
-            return;
-        }
-        match &action {
-            CardAction::AutoFix { key, on, .. } => {
-                if let Some(card) = self.card_mut(key) {
-                    card.auto_fix = *on;
-                }
-            }
-            CardAction::AutoPush { key, on, .. } => {
-                if let Some(card) = self.card_mut(key) {
-                    card.auto_push = *on;
-                }
-            }
-            CardAction::RepoAutoReview { repo, on } => {
-                if let Some(watched) = self.watched_mut(repo) {
-                    watched.auto_review = *on;
-                }
-            }
-            CardAction::Ticket {
-                key,
-                press: TicketPress::Auto { on },
-                ..
-            } => {
-                if let Some(card) = self.state.tickets.card_mut(key) {
-                    card.prs.full = *on;
-                }
-            }
-            CardAction::Press { .. }
-            | CardAction::Approve { .. }
-            | CardAction::Busy { .. }
-            | CardAction::HeldMine { .. }
-            | CardAction::Start { .. }
-            | CardAction::Session { .. }
-            | CardAction::Mine { .. }
-            | CardAction::Ticket { .. } => {}
-        }
-        let receiver = self.prw.card_action(action.clone());
-        self.acting.push((action, receiver));
-    }
-
-    fn watched_mut(&mut self, repo: &str) -> Option<&mut Watched> {
+        let prw = &self.prw;
         self.state
-            .my_prs
-            .as_mut()
-            .and_then(|data| data.watched.iter_mut().find(|watched| watched.repo == repo))
-    }
-
-    fn card_mut(&mut self, key: &str) -> Option<&mut Card> {
-        self.state
-            .my_prs
-            .as_mut()
-            .and_then(|data| data.band.cards.iter_mut().find(|card| card.key == key))
+            .pending
+            .press(action, |action| prw.card_action(action));
     }
 
     fn poll_actions(&mut self) {
-        let mut remaining = Vec::with_capacity(self.acting.len());
-        let mut failed = Vec::new();
         let mut refresh = false;
         let mut ticket_pressed = false;
         let mut reviews_pressed = false;
         let mut queue_pressed = false;
-        for (action, rx) in std::mem::take(&mut self.acting) {
-            let ticket_press = matches!(action, CardAction::Ticket { .. });
-            let reviews_press = matches!(
+        for Ended { action, result } in self.state.pending.poll() {
+            refresh = true;
+            ticket_pressed |= matches!(action, CardAction::Ticket { .. });
+            reviews_pressed |= matches!(
                 action,
                 CardAction::Approve { .. }
                     | CardAction::Press { .. }
                     | CardAction::Busy { .. }
                     | CardAction::HeldMine { .. }
             );
-            let queue_press = matches!(action, CardAction::Press { .. } | CardAction::Busy { .. });
-            let finished = match rx.try_recv() {
-                Ok(Ok(words)) => {
+            queue_pressed |= matches!(action, CardAction::Press { .. } | CardAction::Busy { .. });
+            match result {
+                Ok(words) => {
                     if !words.is_empty() {
                         self.said = words;
                     }
-                    true
                 }
-                Ok(Err(why)) => {
+                Err(why) => {
                     if let CardAction::Ticket {
                         key,
                         press: TicketPress::Answer { text },
@@ -1073,152 +1026,20 @@ impl App {
                         self.state.tickets.asks.unsent(key, text, why.clone());
                     }
                     self.said = why;
-                    failed.push(action);
-                    true
                 }
-                Err(TryRecvError::Empty) => {
-                    remaining.push((action, rx));
-                    false
-                }
-                Err(TryRecvError::Disconnected) => {
-                    self.said = "Card action ended without an answer".into();
-                    failed.push(action);
-                    true
-                }
-            };
-            refresh |= finished;
-            ticket_pressed |= finished && ticket_press;
-            reviews_pressed |= finished && reviews_press;
-            queue_pressed |= finished && queue_press;
-        }
-        self.acting = remaining;
-        for action in &failed {
-            self.revert_action(action);
+            }
         }
         if refresh {
             self.read_my_prs_fresh();
         }
         if ticket_pressed {
-            self.state.tickets.read(&*self.prw, TicketsRead::Kept);
+            self.state.tickets.read_after_press(&*self.prw);
         }
         if queue_pressed {
             self.state.queue.read_after_press(&*self.prw);
         }
         if reviews_pressed && self.on_screen(Pane::Reviews) {
             self.state.reviews.refresh(&*self.prw);
-        }
-    }
-
-    fn sent_once(action: &CardAction) -> bool {
-        match action {
-            CardAction::Press { .. }
-            | CardAction::Approve { .. }
-            | CardAction::Busy { .. }
-            | CardAction::HeldMine { .. }
-            | CardAction::Start { .. }
-            | CardAction::Mine { .. }
-            | CardAction::Session { .. } => true,
-            CardAction::Ticket { press, .. } => !matches!(press, TicketPress::Auto { .. }),
-            CardAction::AutoFix { .. }
-            | CardAction::AutoPush { .. }
-            | CardAction::RepoAutoReview { .. } => false,
-        }
-    }
-
-    fn same_control(a: &CardAction, b: &CardAction) -> bool {
-        match (a, b) {
-            (CardAction::AutoFix { key: x, .. }, CardAction::AutoFix { key: y, .. })
-            | (CardAction::AutoPush { key: x, .. }, CardAction::AutoPush { key: y, .. }) => x == y,
-            (
-                CardAction::RepoAutoReview { repo: x, .. },
-                CardAction::RepoAutoReview { repo: y, .. },
-            ) => x == y,
-            (
-                CardAction::Press {
-                    key: x, word: wx, ..
-                },
-                CardAction::Press {
-                    key: y, word: wy, ..
-                },
-            ) => x == y && wx == wy,
-            (CardAction::Start { key: x, .. }, CardAction::Start { key: y, .. })
-            | (CardAction::Approve { key: x, .. }, CardAction::Approve { key: y, .. })
-            | (CardAction::Busy { key: x, .. }, CardAction::Busy { key: y, .. })
-            | (CardAction::HeldMine { key: x }, CardAction::HeldMine { key: y }) => x == y,
-            (
-                CardAction::Session {
-                    id: x, word: wx, ..
-                },
-                CardAction::Session {
-                    id: y, word: wy, ..
-                },
-            ) => x == y && wx == wy,
-            (
-                CardAction::Mine {
-                    key: x, press: px, ..
-                },
-                CardAction::Mine {
-                    key: y, press: py, ..
-                },
-            ) => x == y && px.same_control(py),
-            (
-                CardAction::Ticket {
-                    key: x, press: px, ..
-                },
-                CardAction::Ticket {
-                    key: y, press: py, ..
-                },
-            ) => x == y && px.same_control(py),
-            _ => false,
-        }
-    }
-
-    fn revert_action(&mut self, action: &CardAction) {
-        if self
-            .acting
-            .iter()
-            .any(|(pending, _)| Self::same_control(pending, action))
-        {
-            return;
-        }
-        match action {
-            CardAction::AutoFix { key, on, .. } => {
-                if let Some(card) = self.card_mut(key).filter(|card| card.auto_fix == *on) {
-                    card.auto_fix = !*on;
-                }
-            }
-            CardAction::AutoPush { key, on, .. } => {
-                if let Some(card) = self.card_mut(key).filter(|card| card.auto_push == *on) {
-                    card.auto_push = !*on;
-                }
-            }
-            CardAction::RepoAutoReview { repo, on } => {
-                if let Some(watched) = self.watched_mut(repo).filter(|w| w.auto_review == *on) {
-                    watched.auto_review = !*on;
-                }
-            }
-            CardAction::Ticket {
-                key,
-                press: TicketPress::Auto { on },
-                ..
-            } => {
-                if let Some(card) = self
-                    .state
-                    .tickets
-                    .card_mut(key)
-                    .filter(|card| card.prs.full == *on)
-                {
-                    card.prs.full = !*on;
-                }
-            }
-            CardAction::Press { .. }
-            | CardAction::Approve { .. }
-            | CardAction::Busy { .. }
-            | CardAction::HeldMine { .. }
-            | CardAction::Start { .. }
-            | CardAction::Session { .. }
-            | CardAction::Mine { .. }
-            | CardAction::Ticket { .. } => {}
         }
     }
 
@@ -1459,10 +1280,18 @@ impl App {
             self.state.did = Some(DidView::open(&*self.prw, repo, number, panel));
         }
         if let Some(keys) = self.state.rebase_wanted.take() {
+            self.state.pending.clear_reasons(&Control::Rebase, &keys);
             self.state.rebase.ask(&*self.prw, keys);
         }
-        if let Some(said) = self.state.rebase.poll(&mut self.state.asking) {
-            self.said = said;
+        if let Some(refused) = self.state.rebase.poll(&mut self.state.asking) {
+            let mut said = Vec::new();
+            for (key, why) in refused {
+                self.state.pending.fail(&[(Control::Rebase, key)], &why);
+                if !said.contains(&why) {
+                    said.push(why);
+                }
+            }
+            self.said = said.join("; ");
         }
         if self.state.rebase.is_reading() {
             ui.ctx()

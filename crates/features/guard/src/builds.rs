@@ -89,7 +89,7 @@ impl BuildCall<'_> {
             Ok(())
         } else {
             Err(Error::Refused(
-                "rm runs only as rm -r, -f or -rf on paths inside a target/ folder of your folders"
+                "rm runs only as rm -r, -f or -rf on paths inside a target/ folder of your folders. Elsewhere use git rm. A new file is git added first."
                     .into(),
             ))
         }

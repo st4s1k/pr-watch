@@ -937,6 +937,21 @@ fn a_refused_mv_is_told_to_use_git_mv_by_the_kind_that_may() {
 }
 
 #[test]
+fn a_refused_rm_or_mv_says_a_new_file_is_git_added_first() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+    for command in ["mv a.txt b.txt", "rm a.txt"] {
+        let told = bash(&s, &build, &folder, command);
+        assert!(refused(&told));
+        assert!(
+            told.err.contains("A new file is git added first."),
+            "{}",
+            told.err
+        );
+    }
+}
+
+#[test]
 fn a_session_may_list_processes_with_pgrep_f_l_a_only() {
     let (s, folder) = world();
     for kind in ["build", "review"] {

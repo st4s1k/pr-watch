@@ -27,7 +27,9 @@ impl BashCall<'_> {
             format!("git reads and git {}", spec.git_writes.join(", "))
         };
         let instead = match program {
-            "mv" | "rm" if spec.git_writes.contains(&program) => format!(" Use git {program}."),
+            "mv" | "rm" if spec.git_writes.contains(&program) => {
+                format!(" Use git {program}. A new file is git added first.")
+            }
             _ => String::new(),
         };
         format!(

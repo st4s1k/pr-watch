@@ -60,7 +60,7 @@ pub trait LandWorld {
     /// tools-flight <args>: the devboard's Tools In flight
     fn flight(&mut self, args: &[&str]);
     /// One Claude session in the worktree; `retry`: on Opus, high
-    fn session(&mut self, task: &str, label: &str, retry: bool) -> End;
+    fn session(&mut self, task: &str, label: &str, item: &str, retry: bool) -> End;
     /// "" when none
     fn read(&mut self, path: &str) -> String;
     /// The sha checked out there
@@ -97,6 +97,11 @@ pub trait LandWorld {
     fn item_path(&mut self, item: &str) -> String;
     /// Where a build writes its item's whole new text (a part built)
     fn part_path(&mut self, item: &str) -> String;
+    /// The item is in parked/ (its park ended the session)
+    fn item_parked(&mut self, item: &str) -> bool {
+        let _ = item;
+        false
+    }
     /// That file removed
     fn drop_part(&mut self, item: &str);
     /// The item's text in the queue folder, "" when it is not there
@@ -437,17 +442,28 @@ impl ToolsLand {
             let what = CheckFailed::what(&why);
             w.flight(&["check", "--note", &format!("{}: {why}", if retry { "one more fix session, on Opus" } else { "a fix session" }), "--failed", &what]);
             let task = Self::fix_prompt(&t, &wt, item, branch, &why, &log);
-            let mut end = w.session(&task, "fix", retry);
+            let mut end = w.session(&task, "fix", item, retry);
             last = retry || end.model.to_lowercase().contains("opus");
-            if !last && !end.cut_off() && !end.result.starts_with("READY") {
+            if !last && !end.stopped && !end.cut_off() && !end.result.starts_with("READY") {
                 w.say("  the fix session did not finish: one more, on Opus, high");
                 w.flight(&["check", "--note", &format!("one more fix session, on Opus: {why}"), "--failed", &what]);
                 w.clean_tree();
-                end = w.session(&task, "fix", true);
+                end = w.session(&task, "fix", item, true);
                 last = true;
             }
             if end.result.starts_with("READY") {
                 continue;
+            }
+            if end.stopped && w.item_parked(item) {
+                w.keep_left();
+                w.drop_tree("");
+                if w.ahead(branch) == 0 {
+                    w.delete_branch(branch);
+                }
+                w.drop_part(item);
+                w.flight(&["clear"]);
+                w.say(&format!("  \"{item}\" fix session stopped: not landed"));
+                return;
             }
             if !end.result.is_empty() {
                 return Self::park_item(w, item, branch, &format!("the fix session says: {}", Self::said(&end.result)));

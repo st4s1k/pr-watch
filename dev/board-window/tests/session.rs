@@ -1132,3 +1132,29 @@ fn the_claude_weeks_limit_on_the_subscription_goes_on_at_once_on_the_api_credit(
     assert_eq!((end.result.as_str(), bins(&w)), ("READY abc1234 build", vec!["claude", "api"]));
     assert!(w.said.iter().any(|l| l.contains("the Claude week's limit is reached: it goes on at once")), "{:?}", w.said);
 }
+
+#[test]
+fn a_parked_item_ends_without_resume_or_fallback() {
+    let mut w = Fake {
+        looks: [false, true, true].into(),
+        item_parked: |item, _, slept| item == "My item." && slept > 0,
+        ..world(&[failed("", "s9"), answered(READY)])
+    };
+    let end = Session::run(&mut w, "Do it.", "build", Opts { item: "My item.".into(), ..Opts::default() });
+    assert!(end.stopped && end.result.is_empty());
+    assert_eq!(w.calls.len(), 1);
+    assert_eq!(file(&w, &format!("{ANSWER}.item")), "app\nMy item.\n");
+    assert!(w.said.last().unwrap().contains("its item was parked"), "{:?}", w.said);
+
+    let mut agy = Fake {
+        source: both,
+        item_parked: |item, calls, _| item == "My item." && calls >= 1,
+        ..world(&[failed("", "conv-1\n"), answered(READY)])
+    };
+    let end = Session::run(&mut agy, "Do it.", "build", Opts { item: "My item.".into(), ..Opts::default() });
+    assert!(end.stopped && end.result.is_empty());
+    assert_eq!(bins(&agy), ["agy"]);
+    assert_eq!(agy.misses, 0);
+    assert!(!agy.said.iter().any(|l| l.contains("as a Claude Code session")), "{:?}", agy.said);
+    assert_eq!(file(&agy, &format!("{ANSWER}.item")), "app\nMy item.\n");
+}

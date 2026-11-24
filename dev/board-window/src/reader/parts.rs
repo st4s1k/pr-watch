@@ -66,6 +66,16 @@ impl Parts {
     pub fn not_last(text: &str) -> bool {
         parts_left(text) > 1
     }
+
+    /// More parts to build after a build: by the part file it wrote when it wrote one, else by the item's queue text
+    pub fn left_by(part: &str, text: &str) -> bool {
+        if part.is_empty() { Self::not_last(text) } else { Self::more(part) }
+    }
+
+    /// An item with a part built and more to build: the one a lane keeps building
+    pub fn half_built(text: &str) -> bool {
+        parts_of(text).is_some_and(|p| p.built > 0 && p.left() > 0)
+    }
 }
 
 /// The parts still to build by an item's text: the one count the ship, the landing, the VIP mark and the card all use

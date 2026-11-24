@@ -53,6 +53,15 @@ pub trait BuildWorld: PassWorld {
     /// A built commit that waits for its push (its record in state/shipping-<folder>.json, not pushed): its sha and first
     /// title; none when there is none, or its commit or item is gone
     fn resumable(&mut self) -> Option<(String, String)>;
+    fn item_text(&mut self, title: &str) -> String {
+        let _ = title;
+        String::new()
+    }
+    /// The item of the commit shipped first, by its shipping record ("" when none)
+    fn first_item(&mut self, sha: &str) -> String {
+        let _ = sha;
+        String::new()
+    }
     /// A ship runs and a held commit waits behind it in the record (a VIP ship began over it)
     fn held_behind(&mut self) -> bool;
     /// A commit kept on top of that held one (built on `from`, the held one before its fix: replayed onto it when it is not on it):
@@ -110,7 +119,7 @@ pub trait BuildWorld: PassWorld {
     /// The Review row for that size, "<model> <effort> <workflows>"
     fn review_on(&mut self, size: &str) -> String;
     /// One Claude session in the clone, for an item of that size
-    fn session(&mut self, task: &str, label: &str, size: &str, ask: &Ask) -> End;
+    fn session(&mut self, task: &str, label: &str, size: &str, item: &str, ask: &Ask) -> End;
     /// Returns once a Claude session may start: true; false when its stop came first
     fn ready(&mut self) -> bool;
     /// The lane's builders when this builder's number is over them: it ends after its item

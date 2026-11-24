@@ -518,7 +518,7 @@ fn a_fix_session_starts_prw_dev_and_its_end_is_read() {
     w.fix_session("Fix it.", false, SHA, "A gone item.", Some("Its words at the start."));
     assert_eq!(fs::read_to_string(tmp.join("calls.txt.seen")).unwrap(), format!("no over file\n{env}over at the start\n{env}"));
     let words = fs::read_to_string(&calls).unwrap();
-    assert_eq!(words.split('\n').collect::<Vec<_>>()[5..], ["Fix it.", "--over", words.split('\n').nth(7).unwrap(), ""]);
+    assert_eq!(words.split('\n').collect::<Vec<_>>()[5..], ["Fix it.", "--over", words.split('\n').nth(7).unwrap(), "--item", "A gone item.", ""]);
 
     let cut = SessionEnd::of(&json!({"result": "", "model": "claude-opus-5-5", "limited": true, "stopped": true, "limitWait": {"seconds": 61.2, "again": "again at 14:05"}}));
     assert_eq!(cut, SessionEnd { limited: true, stopped: true, limit_seconds: 62, limit_again: "again at 14:05".into(), ..ended("", "claude-opus-5-5") });
@@ -624,4 +624,16 @@ fn an_edit_of_a_later_item_on_a_resumed_record_holds_it_and_a_checked_record_ski
     assert!(w.flights.is_empty(), "{:?}", w.flights);
     assert!(w.steps_of("push").is_empty());
     assert!(w.steps_of("syntax").is_empty() && w.steps_of("cargo").is_empty(), "{:?}", w.steps); // checked before: not again
+}
+
+#[test]
+fn a_stopped_fix_session_on_empty_model_does_not_retry_on_opus() {
+    let mut w = cargo_fails(&[&["fmt"]]);
+    w.ends = vec![SessionEnd { stopped: true, ..ended("", "") }];
+    w.texts = vec![Some("The item's words.".into()), None];
+    assert_eq!(Shipping::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
+    assert_eq!(w.prompts.len(), 1, "{:?}", w.steps);
+    assert!(w.steps_of("retry session").is_empty(), "{:?}", w.steps);
+    assert!(!said(&w, "  the fix session did not finish: one more, on Opus, high"), "{:?}", w.said);
+    assert_eq!(w.said.last().unwrap(), "  abc1234 not shipped: its item was parked or dropped while it waited for a fix session");
 }

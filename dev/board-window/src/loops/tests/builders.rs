@@ -19,3 +19,17 @@ fn the_other_builder_holds_an_item_by_any_of_its_pieces() {
     assert!(Builder::taken_by(record, "2", "Its part.") && Builder::taken_by(record, "1", "Second one. · Other"));
     assert!(!Builder::taken_by(record, "2", "Third one.") && !Builder::taken_by(json!({"1": "no list"}).as_object().unwrap(), "2", "no list"));
 }
+
+#[test]
+fn taken_by_other_ignores_own_shipping() {
+    let file = std::env::temp_dir().join(format!("prw-builders-other-{}.json", std::process::id()));
+    std::fs::write(&file, r#"{"1":["Mine."],"2":["Other."]}"#).unwrap();
+    let builder = Builder::new(Some((file.clone(), "1".into())), 2);
+    assert!(!builder.taken_by_other("Mine."));
+    assert!(builder.taken("Mine.", "Mine."));
+    assert!(builder.taken_by_other("Other."));
+    assert!(builder.taken("Mine.", "Other."));
+    assert!(!builder.taken_by_other("Free."));
+    assert!(!builder.taken("Mine.", "Free."));
+    let _ = std::fs::remove_file(&file);
+}

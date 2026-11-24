@@ -12,6 +12,7 @@ pub struct Asked {
     pub before: Vec<String>,
     pub ends: String,
     pub over: String,
+    pub item: String,
     pub no_wait: bool,
     pub flags: Flags,
 }
@@ -40,6 +41,7 @@ impl Asked {
                         "--before" => a.before = Self::names(&value),
                         "--ends" => a.ends = value,
                         "--over" => a.over = value,
+                        "--item" => a.item = value,
                         "--started" => a.flags.started = value,
                         "--tag" => a.flags.tag = Some(value),
                         "--pauses" => a.flags.pauses = Some(value),

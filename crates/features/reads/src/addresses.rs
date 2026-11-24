@@ -1,11 +1,8 @@
-//! `prw read list` and `prw read <address>`: every GET address `prw serve` gives, as the page reads it. The addresses
-//! are the ones of a read; a POST address is refused. `fetch` asks the running prw serve.
 use prw_core::wire::{usage, Failure};
 
 use crate::cut::Cut;
 
-/// (address, what it holds): the page's reads, each as JSON.
-pub const ADDRESSES: [(&str, &str); 22] = [
+pub const ADDRESSES: &[(&str, &str)] = &[
     (
         "/api/summary",
         "the cards of My PRs and how many wait for you",
@@ -49,16 +46,109 @@ pub const ADDRESSES: [(&str, &str); 22] = [
     ("/api/phone", "the phone address and its state"),
     ("/api/config/undo", "what Undo last save would put back"),
     (
-        "/api/later",
-        "a part of the page loaded later, named in ?name=",
+        "/api/my-prs",
+        "My PRs: each card's state word, steps, review row and switches",
+    ),
+    (
+        "/api/map",
+        "a PR's stages map, named in ?repo=&number= or ?ticket=",
+    ),
+    (
+        "/api/map/review",
+        "a teammate's PR's stages map, named in ?repo=&number=",
+    ),
+    (
+        "/api/stages",
+        "the stages map worded for the window, named as /api/map is",
+    ),
+    (
+        "/api/chat",
+        "one chat's thread, named in ?id= and since ?since=",
+    ),
+    (
+        "/api/ticketchat",
+        "the chats of the tickets named in ?keys=A-1,B-2",
+    ),
+    (
+        "/api/newticket/draft",
+        "a chat's ticket draft, named in ?chat=",
+    ),
+    (
+        "/api/tickets/draft",
+        "a ticket's drafted file, named in ?key=&name=",
+    ),
+    (
+        "/api/whatsnew",
+        "the release notes since a version, named in ?since=, ?at= or ?before=",
+    ),
+    (
+        "/api/reviews",
+        "the reviews of others' PRs, and how much of the queue is covered",
+    ),
+    (
+        "/api/queue",
+        "the Review queue: the reviews that run and the PRs that wait",
+    ),
+    (
+        "/api/panel",
+        "the menu-bar panel: its count, tiles and switches",
+    ),
+    (
+        "/api/merged",
+        "merged PRs of others and yours, narrowed by ?repo=owner/name",
+    ),
+    (
+        "/api/recent",
+        "what happened, five a page, named in ?page= and ?repo=",
+    ),
+    (
+        "/api/did",
+        "a PR's check runs in ?repo=&pr=, one run by its ?at=<time>",
+    ),
+    (
+        "/api/sessions/screen",
+        "a session's screen as it is now, named in ?id=",
+    ),
+    (
+        "/api/settings",
+        "every Settings section, as the window draws it",
+    ),
+    (
+        "/api/settings/fields",
+        "Settings fields, narrowed by a search in ?find=",
+    ),
+    (
+        "/api/settings/repos",
+        "the repos you watch, as Settings lists them",
+    ),
+    (
+        "/api/settings/claude",
+        "Claude's switches, permission rules and your instructions",
+    ),
+    (
+        "/api/settings/claude/how",
+        "how a skill works, named in ?name=",
+    ),
+    (
+        "/api/settings/undo",
+        "what Undo last save would change back",
+    ),
+    ("/api/keys", "the window's changed key bindings"),
+    ("/api/ui", "the kept look: themes and sizes"),
+    (
+        "/api/repos/seen",
+        "the repos gh sees, and which are watched",
+    ),
+    ("/api/welcome", "what PR Watch still lacks, one row each"),
+    (
+        "/api/update/line",
+        "the Update line and why a release waits",
     ),
 ];
 
-/// An address as a chat typed it.
 pub struct Address<'a>(pub &'a str);
 
 impl Address<'_> {
-    /// The list, one address a line with what it holds.
     pub fn list() -> String {
         ADDRESSES
             .iter()
@@ -66,7 +156,6 @@ impl Address<'_> {
             .collect()
     }
 
-    /// The address, checked: one of the list, with a query of plain characters only.
     pub fn checked(&self) -> Result<&str, Failure> {
         let address = self.0;
         let (path, query) = address.split_once('?').unwrap_or((address, ""));
@@ -77,16 +166,15 @@ impl Address<'_> {
         }
         if !query
             .chars()
-            .all(|c| c.is_ascii_alphanumeric() || "=&,-_.#".contains(c))
+            .all(|c| c.is_ascii_alphanumeric() || "=&,-_.#:/%".contains(c))
         {
             return Err(usage(
-                "the query of an address takes letters, digits and = & , - _ . only",
+                "the query of an address takes letters, digits and = & , - _ . # : / % only",
             ));
         }
         Ok(address)
     }
 
-    /// What the address gives, secrets cut.
     pub fn read(
         &self,
         fetch: impl FnOnce(&str) -> Result<String, Failure>,

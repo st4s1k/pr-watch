@@ -4,6 +4,7 @@ use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
+use prw_sessions::history::History;
 
 use crate::ask::Ask;
 use crate::card::Card;
@@ -48,7 +49,7 @@ impl<'a> CardWords<'a> {
             TalkWord::List => Ok(members.list()),
             TalkWord::Read { who, last } => {
                 let member = members.find(who).ok_or_else(|| not_there(who))?;
-                Ok(member.read(last))
+                Ok(History::of(&member.record).read(last))
             }
             TalkWord::Tell { who, text } => {
                 let member = members.find(who).ok_or_else(|| not_there(who))?;

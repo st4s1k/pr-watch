@@ -290,7 +290,7 @@ mod read_usage {
         for read in ["refs", "code <repo>", "pr <repo>", "prs", "log <repo>"] {
             assert!(line.contains(read), "{read} is missing: {line}");
         }
-        for other in ["list", "<address>", "ticket", "board"] {
+        for other in ["list", "<address>", "ticket", "board", "session <id>"] {
             assert!(!line.contains(other), "{other} is not a review's: {line}");
         }
     }
@@ -299,7 +299,14 @@ mod read_usage {
     fn a_chat_s_read_usage_still_names_the_list() {
         let s = Sandbox::new(PRW);
         let line = usage(&s, "c0ffee00", "chat");
-        for read in ["list", "<address>", "ticket <KEY>", "board", "pr <repo>"] {
+        for read in [
+            "list",
+            "<address>",
+            "ticket <KEY>",
+            "board",
+            "pr <repo>",
+            "session <id>",
+        ] {
             assert!(line.contains(read), "{read} is missing: {line}");
         }
     }
@@ -496,5 +503,46 @@ mod guard_plain_reads {
             let named = bash(&s, &lim, &folder, "git branch x");
             assert!(named.err.contains("branch -a"), "{}", named.err);
         }
+    }
+}
+
+mod read_session {
+    use crate::common::PRW;
+    use testkit::Sandbox;
+
+    fn keep(s: &Sandbox, id: &str, claude: &str, state: &str) {
+        let run = s.prw(&["state", "list", "pr", "--json"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+         VALUES (?1, 'build', '', '', '', '', ?2, 1, ?3)",
+            [id, claude, state],
+        )
+        .unwrap();
+        let folder = s.home().join(".claude/projects/x");
+        std::fs::create_dir_all(&folder).unwrap();
+        let lines = [
+            format!(r#"{{"type":"user","message":{{"content":"first of {id}"}}}}"#),
+            format!(
+                r#"{{"type":"assistant","message":{{"content":[{{"type":"text","text":"last of {id}"}}]}}}}"#
+            ),
+        ];
+        std::fs::write(folder.join(format!("{claude}.jsonl")), lines.join("\n")).unwrap();
+    }
+
+    #[test]
+    fn a_live_and_an_ended_session_give_their_last_lines() {
+        let s = Sandbox::new(PRW);
+        keep(&s, "live-one", "claude-live", "live");
+        keep(&s, "ended-one", "claude-ended", "ended");
+        for id in ["live-one", "ended-one"] {
+            let run = s.prw(&["read", "session", id, "--last", "1"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+            assert_eq!(run.out, format!("answer: last of {id}\n"));
+        }
+        let run = s.prw(&["read", "session", "no-such-one"]);
+        assert_eq!(run.code, 2, "{}", run.out);
+        assert!(run.err.contains("prw sessions --all"), "{}", run.err);
     }
 }

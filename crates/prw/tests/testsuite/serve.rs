@@ -3094,7 +3094,6 @@ mod json_answers {
     use std::path::Path;
     use testkit::Sandbox;
 
-    /// The POST addresses under /api/ that the walk sends `{}` to; `registered_posts` keeps this list and `SKIPPED` whole.
     const POSTS: &[&str] = &[
         "/api/action",
         "/api/app/leaving",
@@ -3179,11 +3178,15 @@ mod json_answers {
         ("/api/tickets/jiramove", "writes to Jira"),
     ];
 
-    /// The POST addresses the server's own source registers under /api/: a `"/api/..."` literal whose route text, up to the
-    /// next route or the end of the function, holds `post(` (or `Self::change(`, which wraps it), or an entry of a press table (`("/api/...", |...| ...)`).
-    fn registered_posts() -> Vec<String> {
+    fn has_get(route: &str) -> bool {
+        route.match_indices("get(").any(|(at, _)| {
+            !route[..at].ends_with(|c: char| c == '.' || c.is_alphanumeric() || c == '_')
+        })
+    }
+
+    fn registered() -> (Vec<String>, Vec<String>) {
         let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../features/serve/src");
-        let mut found = Vec::new();
+        let (mut gets, mut posts) = (Vec::new(), Vec::new());
         for entry in std::fs::read_dir(src).unwrap() {
             let path = entry.unwrap().path();
             // the guard's list and the quit client name addresses without registering them
@@ -3209,14 +3212,19 @@ mod json_answers {
                     || route.contains("Self::change(")
                     || route.starts_with(", |")
                 {
-                    found.push(address.to_string());
+                    posts.push(address.to_string());
+                }
+                if has_get(route) {
+                    gets.push(address.to_string());
                 }
                 rest = &after[address.len()..];
             }
         }
-        found.sort();
-        found.dedup();
-        found
+        for found in [&mut gets, &mut posts] {
+            found.sort();
+            found.dedup();
+        }
+        (gets, posts)
     }
 
     #[test]
@@ -3231,8 +3239,43 @@ mod json_answers {
         );
         assert_eq!(
             listed,
-            registered_posts(),
+            registered().1,
             "POSTS and SKIPPED must name exactly the POST routes the server registers"
+        );
+    }
+
+    const NOT_READ: &[(&str, &str)] = &[
+        (
+            "/api/stream",
+            "runs until the server stops; `prw events --follow` is its word",
+        ),
+        (
+            "/api/map/diagram",
+            "a picture of the map; `/api/map` holds its facts",
+        ),
+        (
+            "/api/map/review/diagram",
+            "a picture of the map; `/api/map` holds its facts",
+        ),
+    ];
+
+    #[test]
+    fn every_get_the_server_registers_is_a_read_address_or_says_why_not() {
+        let mut listed: Vec<String> = prw_reads::addresses::ADDRESSES
+            .iter()
+            .map(|(path, _)| path.to_string())
+            .collect();
+        listed.extend(NOT_READ.iter().map(|(path, _)| path.to_string()));
+        listed.sort();
+        assert_eq!(
+            listed.windows(2).find(|pair| pair[0] == pair[1]),
+            None,
+            "an address is both read and left out"
+        );
+        assert_eq!(
+            listed,
+            registered().0,
+            "ADDRESSES and NOT_READ must name exactly the GET routes the server registers"
         );
     }
 

@@ -4255,7 +4255,6 @@ dependencies = [
  "base64 0.23.1",
  "prw-core",
  "prw-sessions",
- "prw-usage",
  "rusqlite",
  "serde_json",
  "thiserror 2.0.21",

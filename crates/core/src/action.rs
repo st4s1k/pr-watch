@@ -221,6 +221,7 @@ impl<'a> Action<'a> {
             Word::TicketDraft => Some(Action::TicketDraft(chat::draft(rest))),
             Word::Read => Some(match rest {
                 ["refs", rest @ ..] => Action::ReadRefs(read::refs(rest)),
+                ["session", rest @ ..] => Action::Read(read::session(rest, args)),
                 _ => Action::Read(read::parse(rest)),
             }),
             other => Self::session_words(other, rest, args),

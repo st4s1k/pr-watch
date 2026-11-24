@@ -1,6 +1,3 @@
-//! The sessions of a chat's card, as the chat names them: by role, one line each, and their history from Claude Code's
-//! log.
-use std::fs;
 use std::ops::Deref;
 
 use prw_core::chat::Chat;
@@ -8,14 +5,10 @@ use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_sessions::record::Record;
-use serde_json::Value;
 
 use crate::card::Card;
 
 const KINDS: [Kind; 4] = [Kind::Plan, Kind::Build, Kind::Fix, Kind::Review];
-const SHOWN: usize = 800;
-const DEFAULT_LAST: usize = 40;
-const MOST: usize = 200;
 
 /// One session of a card with the role the chat knows it by.
 pub struct Member {
@@ -56,47 +49,6 @@ impl Member {
             "starting" => "starting",
             other => other,
         }
-    }
-
-    /// The text blocks of one entry of Claude Code's log: a prompt or an answer, no tool output.
-    fn texts(entry: &Value) -> Option<(&'static str, String)> {
-        let who = match entry["type"].as_str()? {
-            "user" => "prompt",
-            "assistant" => "answer",
-            _ => return None,
-        };
-        let content = &entry["message"]["content"];
-        let text = match content {
-            Value::String(text) => text.clone(),
-            Value::Array(blocks) => blocks
-                .iter()
-                .filter(|block| block["type"] == "text")
-                .filter_map(|block| block["text"].as_str())
-                .collect::<Vec<_>>()
-                .join("\n"),
-            _ => return None,
-        };
-        let text = text.trim();
-        (!text.is_empty()).then(|| (who, text.chars().take(SHOWN).collect()))
-    }
-
-    /// The last prompts and answers of the session, from Claude Code's log, live or ended.
-    pub fn read(&self, last: Option<usize>) -> String {
-        let wanted = last.unwrap_or(DEFAULT_LAST).clamp(1, MOST);
-        let Some(path) = prw_usage::units::log_of(&self.record.claude) else {
-            return format!("No history is kept for {}.\n", self.record.id);
-        };
-        let text = fs::read_to_string(path).unwrap_or_default();
-        let all: Vec<(&str, String)> = text
-            .lines()
-            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-            .filter_map(|entry| Self::texts(&entry))
-            .collect();
-        let from = all.len().saturating_sub(wanted);
-        all[from..]
-            .iter()
-            .map(|(who, text)| format!("{who}: {text}\n"))
-            .collect()
     }
 }
 

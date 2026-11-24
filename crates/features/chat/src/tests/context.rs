@@ -160,3 +160,41 @@ fn the_newest_message_goes_in_whole_and_older_ones_are_cut() {
     assert_eq!(lines[0].len(), "You: ".len() + 800);
     assert_eq!(lines[1].len(), "You: ".len() + 2000);
 }
+
+#[test]
+fn a_clean_chats_first_message_gives_the_apps_basics_and_no_card() {
+    let first = first_of(serde_json::json!({}), &[]);
+    for text in [
+        "PR Watch is the Mac app",
+        "prw read /api/summary",
+        "prw read list",
+        "started on the app alone, with no card",
+    ] {
+        assert!(first.contains(text), "{text}: {first}");
+    }
+    for card in [
+        "started on the PR",
+        "started on the ticket",
+        "What it is about",
+    ] {
+        assert!(!first.contains(card), "{card}: {first}");
+    }
+}
+
+#[test]
+fn the_first_prompt_names_the_open_words_as_advice() {
+    let first = first_of(serde_json::json!({}), &[]);
+    for word in [
+        "prw read session <id>",
+        "prw sessions --all",
+        "prw state list",
+        "prw state moves",
+        "prw tables",
+        "prw db",
+        "prw cards --json",
+        "prw events --follow",
+        "prw report",
+    ] {
+        assert!(first.contains(word), "{word}: {first}");
+    }
+}

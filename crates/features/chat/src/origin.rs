@@ -1,0 +1,85 @@
+use std::path::PathBuf;
+
+use prw_core::chat::Chat;
+use prw_core::config::Settings;
+use prw_core::keep::Keep;
+use prw_core::prkey::PrKey;
+use prw_core::statedir::StateDir;
+use prw_core::store::Connection;
+use serde_json::Value;
+
+const TICKET_WORK: &str = "ticket-work";
+const FIRST: &str = "chat-first";
+
+pub(crate) struct Origin {
+    pub(crate) ticket: String,
+    pub(crate) repo: String,
+    pub(crate) pr: String,
+    pub(crate) folder: PathBuf,
+    pub(crate) first: String,
+}
+
+impl Origin {
+    pub(crate) fn of(state_dir: &StateDir, conn: &Connection, chat: &Chat) -> Origin {
+        let key = chat.args["key"].as_str().unwrap_or("");
+        let own = state_dir.chat_folder(&chat.id);
+        let first = Keep::on(conn)
+            .note_get(FIRST, &chat.id)
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        if let Some(pr) = chat.args["pr"]
+            .as_str()
+            .and_then(|pr| pr.parse::<PrKey>().ok())
+        {
+            let folder = Settings::of(state_dir)
+                .repo(pr.repo())
+                .and_then(|repo| repo.your_folder())
+                .unwrap_or(own);
+            return Origin {
+                ticket: key.into(),
+                repo: pr.repo().into(),
+                pr: pr.number().to_string(),
+                folder,
+                first,
+            };
+        }
+        if key.is_empty() {
+            return Origin {
+                ticket: chat.id.clone(),
+                repo: String::new(),
+                pr: String::new(),
+                folder: own,
+                first,
+            };
+        }
+        Origin {
+            ticket: key.into(),
+            repo: Self::repo_of_ticket(conn, chat, key),
+            pr: String::new(),
+            folder: state_dir.ticket_work(key),
+            first,
+        }
+    }
+
+    pub(crate) fn keep_first(conn: &Connection, chat_id: &str, first: &str) {
+        let _ = Keep::on(conn).note_put(FIRST, chat_id, first);
+    }
+
+    fn repo_of_ticket(conn: &Connection, chat: &Chat, key: &str) -> String {
+        if let Some(repo) = chat.args["repo"].as_str() {
+            return repo.into();
+        }
+        let kept: Value = Keep::on(conn)
+            .note_get(TICKET_WORK, key)
+            .ok()
+            .flatten()
+            .and_then(|note| serde_json::from_str(&note).ok())
+            .unwrap_or_default();
+        kept["repo"].as_str().unwrap_or("").into()
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/origin.rs"]
+mod tests;

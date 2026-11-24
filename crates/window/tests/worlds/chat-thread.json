@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "chat": {"id": "ab12cd34", "spec": "New ticket", "state": "started", "hold": "", "view": "ticket-draft",
+  "chat": {"id": "ab12cd34", "spec": "New ticket", "state": "started", "hold": "", "view": "",
     "buttons": {"draft": ["Create in Jira…"]}, "settles": ["draft"], "borrowed": false},
   "messages": [
     {"n": 1, "at": "2026-11-23T14:30:00Z", "who": "you", "kind": "say", "run": false, "settled": false, "buttons": [], "fields": {},

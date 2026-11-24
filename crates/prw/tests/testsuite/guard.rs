@@ -103,7 +103,6 @@ fn the_guard_keeps_a_session_inside_its_kind() {
     let (s, folder) = world();
     let fix = limits("fix", &folder, &[]);
     let review = limits("review", &folder, &[]);
-    let chat = limits("chat", &folder, &[]);
 
     // git: PR Watch pushes, a session reads
     let push = bash(&s, &fix, &folder, "git push origin HEAD");
@@ -126,10 +125,10 @@ fn the_guard_keeps_a_session_inside_its_kind() {
         &folder,
         "prw fixes-staged --state-dir /x"
     )));
-    assert_eq!(bash(&s, &chat, &folder, "prw read pr orders 12").code, 0);
+    assert_eq!(bash(&s, &review, &folder, "prw read pr orders 12").code, 0);
     assert!(refused(&bash(
         &s,
-        &chat,
+        &review,
         &folder,
         "prw read nothing orders 12"
     )));
@@ -151,7 +150,7 @@ fn the_guard_keeps_a_session_inside_its_kind() {
     assert!(refused(&bash(&s, &fix, &folder, "gh pr merge 12")));
     // no kind edits a PR: PR Watch does, on `prw pr-edit`
     for kind in [
-        "review", "fix", "conflict", "check", "plan", "build", "chat", "watch",
+        "review", "fix", "conflict", "check", "plan", "build", "watch",
     ] {
         let edit = bash(
             &s,
@@ -212,24 +211,35 @@ fn the_guard_keeps_a_session_inside_its_kind() {
 }
 
 #[test]
-fn a_chat_moves_and_edits_the_status_comment_only_of_its_own_ticket() {
+fn chat_is_no_guarded_kind() {
     let (s, folder) = world();
     let chat = limits("chat", &folder, &["PRJ-1"]);
-    for call in [
-        "prw jira transition PRJ-1 31",
-        "prw jira line PRJ-1 \"Waiting on\" x f.md",
-        "prw jira row PRJ-1 orders#1 f.md",
-        "prw jira qa PRJ-1 f.md",
-    ] {
-        assert_eq!(bash(&s, &chat, &folder, call).code, 0, "{call}");
-    }
-    for call in [
-        "prw jira transition PRJ-9 31",
-        "prw jira comment PRJ-1 note.md",
-        "prw jira create body.md",
-    ] {
-        assert!(refused(&bash(&s, &chat, &folder, call)), "{call}");
-    }
+    let call =
+        json!({"tool_name": "Bash", "tool_input": {"command": "gh pr merge 12"}, "cwd": folder});
+    let run = hook(&s, &chat, call);
+    assert_eq!(
+        run.code, 0,
+        "a chat that started before the update still has this hook: its call passes, whatever it is: {}",
+        run.err
+    );
+    assert!(run.err.is_empty() && run.out.is_empty(), "{}", run.err);
+    let odd = hook(
+        &s,
+        &limits("odd", &folder, &[]),
+        json!({"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": folder}),
+    );
+    assert!(
+        refused(&odd) && !odd.err.contains("chat"),
+        "no other kind passes, and the guard's kinds do not name chat: {}",
+        odd.err
+    );
+    let words = s.prw_with(&[], "", &["guard", "words", "chat"]);
+    assert_ne!(words.code, 0, "{}", words.out);
+    assert!(
+        words.err.contains("chat is no kind of session"),
+        "{}",
+        words.err
+    );
 }
 
 #[test]

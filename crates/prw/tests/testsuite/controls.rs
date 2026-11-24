@@ -247,7 +247,7 @@ mod controls_own {
 
     use std::fs;
 
-    use common::chatworld::{chat, get, jira_with_create, open, serve_at, story};
+    use common::chatworld::{chat, get, jira_with_create, open_started, serve_at, story};
     use common::ghworld::{mine, open_prs};
     use common::gitworld::{remote, BRANCH};
     use common::server::Server;
@@ -342,7 +342,7 @@ mod controls_own {
     fn stop_ends_a_chats_session_and_end_chat_session_ends_the_chat_with_its_thread_kept() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "chat", T0);
-        let id = open(&server, "New ticket", json!({"about": "a retry flag"}));
+        let id = open_started(&server, "Chat", json!({"about": "a retry flag"}));
         let session = session_id(Kind::Chat, &id, "", "");
         assert!(wait(|| w.session(session).is_some()), "its own session");
 
@@ -385,7 +385,7 @@ mod controls_own {
         let _remote = remote(&w.s);
         check(&w, T0);
         let server = serve_at(&w, "nt", T0);
-        let id = open(&server, "New ticket", json!({"about": "retry"}));
+        let id = open_started(&server, "Chat", json!({"about": "retry"}));
         let session = session_id(Kind::Chat, &id, "", "");
         let linked = say(
             &w,

@@ -173,7 +173,7 @@ mod chat {
             card["owner"].as_str().unwrap_or("").starts_with("You"),
             "the row waits for you again: {card}"
         );
-        let id = common::chatworld::open(&server, "Ticket", json!({"key": "PRJ-2121"}));
+        let id = common::chatworld::open(&server, "Chat", json!({"key": "PRJ-2121"}));
         let said = common::chatworld::of_kind(&server, &id, "say");
         assert_eq!(said.len(), 1, "{said:?}");
         assert_eq!(said[0]["text"], reply);
@@ -11851,11 +11851,11 @@ mod tickets_reopen {
         let (w, _remote) = merged(&jira);
         check(&w, T0);
         let server = serve_at(&w, "chat", MORE);
-        let id = open_started(&server, "Ticket", json!({"key": KEY}));
-        let other = open_started(&server, "Ticket", json!({"key": "PRJ-9"}));
+        open_started(&server, "Chat", json!({"key": KEY}));
+        open_started(&server, "Chat", json!({"key": "PRJ-9"}));
         let (mine, theirs) = (
-            session_id(Kind::Chat, &id, "", ""),
-            session_id(Kind::Chat, &other, "", ""),
+            session_id(Kind::Chat, KEY, "", ""),
+            session_id(Kind::Chat, "PRJ-9", "", ""),
         );
         assert!(wait(
             || w.session(mine).is_some() && w.session(theirs).is_some()
@@ -11864,7 +11864,7 @@ mod tickets_reopen {
 
         let refused = say(&w, (theirs, "chat"), &["ticket-reopen", KEY]);
         assert_ne!(refused.code, 0, "{}", refused.out);
-        assert!(refused.err.contains("Ticket chat"), "{}", refused.err);
+        assert!(refused.err.contains("run only in"), "{}", refused.err);
         assert!(jira.writes().is_empty());
 
         let said = say(&w, (mine, "chat"), &["ticket-reopen", KEY]);
@@ -11881,16 +11881,16 @@ mod tickets_reopen {
     }
 
     #[test]
-    fn a_ticket_chat_moves_its_own_ticket_on_ask_and_writes_nothing_unasked() {
+    fn a_chat_on_a_ticket_moves_its_ticket_on_ask_and_writes_nothing_unasked() {
         let jira = jira_going(CLOSED, CLOSED);
         let (w, _remote) = merged(&jira);
         check(&w, T0);
         let server = serve_at(&w, "chat", MORE);
-        let id = open_started(&server, "Ticket", json!({"key": KEY}));
-        let other = open_started(&server, "Ticket", json!({"key": "PRJ-9"}));
+        let id = open_started(&server, "Chat", json!({"key": KEY}));
+        open_started(&server, "Chat", json!({"key": "PRJ-9"}));
         let (mine, theirs) = (
-            session_id(Kind::Chat, &id, "", ""),
-            session_id(Kind::Chat, &other, "", ""),
+            session_id(Kind::Chat, KEY, "", ""),
+            session_id(Kind::Chat, "PRJ-9", "", ""),
         );
         assert!(wait(
             || w.session(mine).is_some() && w.session(theirs).is_some()
@@ -11899,20 +11899,25 @@ mod tickets_reopen {
         assert_eq!(said.code, 0, "{}", said.err);
         server.stop();
 
-        let keys = |session: &str| {
-            std::fs::read_to_string(w.s.state().join("sessions").join(format!("{session}.keys")))
-        };
-        assert_eq!(keys(mine).as_deref().ok(), Some("PRJ-2\n"));
-        assert_eq!(keys(theirs).as_deref().ok(), Some("PRJ-9\n"));
-        let reads_keys = w.launches("chat", 2).iter().any(|launch| {
+        let guarded = w.launches("chat", 2).iter().any(|launch| {
             let args = launch["args"].as_array().unwrap();
             let at = args.iter().position(|arg| arg == "--settings").unwrap();
-            args[at + 1]
-                .as_str()
-                .unwrap()
-                .contains(&format!("{mine}.keys"))
+            args[at + 1].as_str().unwrap().contains("PreToolUse")
         });
-        assert!(reads_keys, "the guard reads the chat's keys file");
+        assert!(!guarded, "a chat's launch has no guard hook");
+        let modes: Vec<String> = w
+            .launches("chat", 2)
+            .iter()
+            .map(|launch| {
+                let args = launch["args"].as_array().unwrap();
+                let at = args
+                    .iter()
+                    .position(|arg| arg == "--permission-mode")
+                    .unwrap();
+                args[at + 1].as_str().unwrap().to_string()
+            })
+            .collect();
+        assert_eq!(modes, ["bypassPermissions", "bypassPermissions"]);
 
         assert!(
             jira.writes().is_empty(),
@@ -11943,8 +11948,8 @@ mod tickets_reopen {
         check(&w, T0);
         assert_eq!(kept(&w, KEY)["state"], "done");
         let server = serve_at(&w, "chat", MORE);
-        let id = open_started(&server, "Ticket", json!({"key": KEY}));
-        let mine = session_id(Kind::Chat, &id, "", "");
+        open_started(&server, "Chat", json!({"key": KEY}));
+        let mine = session_id(Kind::Chat, KEY, "", "");
         assert!(wait(|| w.session(mine).is_some()));
         server.stop();
 
@@ -12383,7 +12388,7 @@ mod tickets_new_comment {
         check(&w, T1);
         assert!(amber(&w, KEY));
         let server = serve_at(&w, "chat", T1);
-        let id = open(&server, "Ticket", json!({"key": KEY}));
+        let id = open(&server, "Chat", json!({"key": KEY}));
         let told: Vec<Value> = thread(&server, &id)
             .into_iter()
             .filter(|one| one["fields"]["from"] == "Jira")
@@ -12400,7 +12405,7 @@ mod tickets_new_comment {
             "{text}"
         );
         assert_eq!(told[0]["fields"]["comment"], "11");
-        assert_eq!(open(&server, "Ticket", json!({"key": KEY})), id);
+        assert_eq!(open(&server, "Chat", json!({"key": KEY})), id);
         let again = thread(&server, &id)
             .iter()
             .filter(|one| one["fields"]["from"] == "Jira")
@@ -12408,6 +12413,28 @@ mod tickets_new_comment {
         assert_eq!(again, 1, "seen once");
         server.stop();
         assert!(!amber(&w, KEY), "opening the chat clears it");
+    }
+
+    #[test]
+    fn a_chat_on_a_pr_of_the_ticket_leaves_the_comment_for_the_ticket_chat() {
+        let jira = one_ticket(&["u1", "u2"], vec![vec![ana("11", AT_0905)]]);
+        let w = world(&jira);
+        check(&w, T0);
+        check(&w, T1);
+        assert!(amber(&w, KEY));
+        let server = serve_at(&w, "chat", T1);
+        let from_jira = |id: &str| {
+            thread(&server, id)
+                .iter()
+                .filter(|one| one["fields"]["from"] == "Jira")
+                .count()
+        };
+        let on_pr = open(&server, "Chat", json!({"pr": "orders#186", "key": KEY}));
+        assert_eq!(from_jira(&on_pr), 0, "a chat on a PR is not the ticket's");
+        let on_ticket = open(&server, "Chat", json!({"key": KEY}));
+        assert_eq!(from_jira(&on_ticket), 1, "the ticket's own chat names it");
+        server.stop();
+        assert!(!amber(&w, KEY), "opening the ticket's chat clears it");
     }
 
     #[test]

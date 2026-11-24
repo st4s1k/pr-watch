@@ -58,3 +58,24 @@ fn bare_help_names_the_words_of_the_session_s_own_kind() {
         "{said}"
     );
 }
+
+#[test]
+fn a_chat_s_help_says_what_its_words_do_and_names_no_word_list() {
+    for word in ["ticket-draft", "ticket-reopen", "ticket-start", "sessions"] {
+        let said = Help { words: &[word] }.answer_for(Some("chat")).unwrap();
+        assert!(
+            !said.contains("prw guard words"),
+            "a chat has no list of words: {said}"
+        );
+        assert!(
+            !said.contains("a word of prw."),
+            "{word} says what it does: {said}"
+        );
+    }
+    let said = Help {
+        words: &["version"],
+    }
+    .answer_for(Some("mine"))
+    .unwrap();
+    assert!(!said.contains("prw guard words"), "{said}");
+}

@@ -6,6 +6,7 @@ use prw_core::store::Connection;
 use serde_json::{json, Value};
 
 use crate::attach::Offered;
+use crate::origin::Origin;
 use crate::session::ChatSession;
 use crate::spec::Spec;
 
@@ -37,25 +38,24 @@ impl<'a> Api<'a> {
         Chat::get(self.conn, request["id"].as_str().unwrap_or("")).ok_or_else(Self::not_there)
     }
 
-    /// `POST /api/chat/open {"spec", "args"}`: the chat of that use, opened (the one open already when there is one).
-    /// The New ticket chat starts its session with it, `extra` being its first message's own words; the Ticket chat is
-    /// a record only, and your message starts its session.
     pub fn open(&mut self, request: &Value, extra: &str) -> (u16, Value) {
-        let name = request["spec"].as_str().unwrap_or("");
         let args = &request["args"];
-        if Spec::of(name).is_none() || !args.is_object() {
-            return Self::answer(400, &format!("No chat is called {name:?}."));
+        if !args.is_object() {
+            return Self::answer(
+                400,
+                "A chat opens with its args: an object, empty for a clean chat.",
+            );
         }
-        let known = Chat::find_open(self.conn, name, args).is_some();
-        let chat = match Chat::open_record(self.conn, name, args, self.now) {
+        let known = Chat::find_open(self.conn, args).is_some();
+        let chat = match Chat::open_record(self.conn, args, self.now) {
             Ok(chat) => chat,
             Err(why) => return Self::answer(500, &why.to_string()),
         };
-        let starts = Spec::of(name).is_some_and(|spec| spec.ends_with_session);
-        if starts
-            && (!known || chat.state == "stopped" && ChatSession::live(self.conn, &chat).is_none())
-        {
-            let _ = ChatSession::of(self.state_dir, &chat).start(self.conn, extra, self.now);
+        if !extra.is_empty() {
+            Origin::keep_first(self.conn, &chat.id, extra);
+            if !known || chat.state == "stopped" && ChatSession::live(self.conn, &chat).is_none() {
+                let _ = ChatSession::of(self.state_dir, &chat).start(self.conn, self.now);
+            }
         }
         let chat = Chat::get(self.conn, &chat.id).unwrap_or(chat);
         (200, json!({"ok": true, "chat": Spec::public(&chat)}))

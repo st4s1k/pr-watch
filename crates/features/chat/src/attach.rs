@@ -1,7 +1,3 @@
-//! The files and pasted texts sent with a message: each is kept in the chat's folder as `attach/<n>[-<k>].<ext>` (n: the
-//! message's number), named in the message, and the session is told where to read it. A text, and a file that reads as
-//! UTF-8, goes through the chat's secret cut first; a picture or other binary stays as it is. A file that is empty, over
-//! 8 MB or not base64 is skipped.
 use prw_core::statedir::StateDir;
 use std::path::Path;
 
@@ -31,24 +27,16 @@ impl<'a> Offered<'a> {
         self.texts.is_empty() && self.files.is_empty()
     }
 
-    /// Message `n`'s texts and files, kept: `([{"name", "path"}] in order, what `clean` cut)`.
-    pub fn keep(
-        &self,
-        state_dir: &StateDir,
-        chat: &str,
-        n: i64,
-        clean: impl Fn(&str) -> (String, Vec<String>),
-    ) -> (Vec<Value>, Vec<String>) {
+    pub fn keep(&self, state_dir: &StateDir, chat: &str, n: i64) -> Vec<Value> {
         let attach = state_dir.chat_folder(chat).join("attach");
-        let (mut kept, mut cut) = (Vec::new(), Vec::new());
+        let mut kept = Vec::new();
         let mut add = |name: String, data: &[u8], as_name: &str| {
             if let Some(path) = Self::write(&attach, n, as_name, data) {
                 kept.push(json!({"name": name, "path": path}));
             }
         };
         for one in self.texts {
-            let (text, notes) = clean(one["text"].as_str().unwrap_or(""));
-            cut.extend(notes);
+            let text = one["text"].as_str().unwrap_or("");
             if !text.is_empty() {
                 add(
                     Self::name_of(one, "pasted text"),
@@ -58,36 +46,16 @@ impl<'a> Offered<'a> {
             }
         }
         for one in self.files {
-            let Ok(mut data) = STANDARD.decode(one["b64"].as_str().unwrap_or("")) else {
+            let Ok(data) = STANDARD.decode(one["b64"].as_str().unwrap_or("")) else {
                 continue;
             };
             if data.is_empty() || data.len() > MAX_FILE {
                 continue;
             }
-            if let Ok(text) = std::str::from_utf8(&data) {
-                let (text, notes) = clean(text);
-                cut.extend(notes);
-                data = text.into_bytes();
-            }
             let name = Self::name_of(one, "file");
             add(name.clone(), &data, &name);
         }
-        (kept, cut)
-    }
-
-    /// The line that says what was cut, "" for nothing: each phrase once.
-    pub fn said_cut(cut: &[String]) -> String {
-        let mut once: Vec<&str> = Vec::new();
-        for phrase in cut {
-            if !once.contains(&phrase.as_str()) {
-                once.push(phrase);
-            }
-        }
-        if once.is_empty() {
-            String::new()
-        } else {
-            format!("Cut from what the session reads: {}", once.join(" and "))
-        }
+        kept
     }
 
     /// What the session is sent: your words, then each attachment by its name and where it is.

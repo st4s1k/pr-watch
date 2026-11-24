@@ -1,6 +1,3 @@
-//! A chat's record and its thread, in pr-watch.db: `chats` and `chat_messages`. A message is numbered in its chat;
-//! a working line replaces the one before it, so only the newest stays. What a chat's use gives (its cards, its
-//! session's words) is prw-chat's.
 use rusqlite::{params, OptionalExtension, Row};
 use serde_json::{json, Value};
 
@@ -8,9 +5,7 @@ use crate::store::{Connection, Store};
 use crate::{clock, ChatError};
 
 pub const ENDED: &str = "ended";
-/// The two uses of the chat part, as a chat's `spec` names them.
-pub const NEW_TICKET: &str = "New ticket";
-pub const TICKET: &str = "Ticket";
+pub const CHAT: &str = "Chat";
 
 #[derive(Clone, Debug)]
 pub struct Chat {
@@ -80,28 +75,47 @@ impl Chat {
             .unwrap_or_default()
     }
 
-    /// The chat of this use and these args that has not ended: a use has one at a time.
-    pub fn find_open(conn: &Connection, spec: &str, args: &Value) -> Option<Chat> {
-        Self::all(conn)
-            .into_iter()
-            .find(|chat| chat.spec == spec && chat.args == *args && chat.state != ENDED)
+    pub fn ticket(&self) -> Option<&str> {
+        self.args["key"]
+            .as_str()
+            .filter(|_| !self.args["pr"].is_string())
     }
 
-    /// A new chat of the spec with its record and no session yet, or the one open already.
-    pub fn open_record(
-        conn: &mut Connection,
-        spec: &str,
-        args: &Value,
-        now: i64,
-    ) -> Result<Chat, ChatError> {
-        if let Some(chat) = Self::find_open(conn, spec, args) {
+    pub fn find_open(conn: &Connection, args: &Value) -> Option<Chat> {
+        let begun = args.as_object().is_some_and(|args| !args.is_empty());
+        if !begun {
+            return None;
+        }
+        Self::all(conn)
+            .into_iter()
+            .find(|chat| chat.args == *args && chat.state != ENDED)
+    }
+
+    pub fn for_session(conn: &Connection, session: &str) -> Option<Chat> {
+        if session.is_empty() {
+            return None;
+        }
+        conn.query_row(
+            &format!(
+                "SELECT {COLUMNS} FROM chats WHERE session = ?1 AND state != 'ended' ORDER BY at DESC, id LIMIT 1"
+            ),
+            [session],
+            read,
+        )
+        .optional()
+        .ok()
+        .flatten()
+    }
+
+    pub fn open_record(conn: &mut Connection, args: &Value, now: i64) -> Result<Chat, ChatError> {
+        if let Some(chat) = Self::find_open(conn, args) {
             return Ok(chat);
         }
         let id = new_id()?;
         let tx = Store::write(conn)?;
         tx.execute(
             "INSERT INTO chats (id, spec, args, state, at, last) VALUES (?1, ?2, ?3, 'stopped', ?4, ?4)",
-            params![id, spec, args.to_string(), now],
+            params![id, CHAT, args.to_string(), now],
         )
         ?;
         tx.commit()?;
@@ -271,3 +285,7 @@ fn json_of(row: &Row) -> rusqlite::Result<Value> {
         "fields": serde_json::from_str::<Value>(&fields).unwrap_or_else(|_| json!({})),
     }))
 }
+
+#[cfg(test)]
+#[path = "tests/chat.rs"]
+mod tests;

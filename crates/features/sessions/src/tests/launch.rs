@@ -114,3 +114,76 @@ fn a_launch_whose_plugin_folder_lacks_its_first_skill_fails_and_starts_no_sessio
     assert!(launcher.first_skill_loads(Kind::Review, &session).is_ok());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+fn job_of(kind: Kind, ticket: &'static str, pr: &'static str) -> Job<'static> {
+    Job {
+        kind,
+        repo: "orders",
+        pr,
+        ticket,
+        folder: None,
+        input: "the context",
+        short: false,
+    }
+}
+
+fn settings_of(kind: Kind, ticket: &'static str, pr: &'static str) -> Value {
+    let state = StateDir::new("/no/such/state");
+    let job = job_of(kind, ticket, pr);
+    let options = Options::of(&job, &state, "orders-chat");
+    Launcher::of(&state).settings_json(Path::new("/bin/prw"), &options, &job, "orders-chat")
+}
+
+#[test]
+fn chat_launch_has_no_guard_only_prw_allow_and_bypass_mode() {
+    let chat = settings_of(Kind::Chat, "API-5110", "");
+    assert!(
+        chat["hooks"]["PreToolUse"].is_null(),
+        "a chat has no guard hook"
+    );
+    assert_eq!(chat["permissions"]["allow"], json!(["Bash(prw:*)"]));
+    assert!(chat["attribution"].is_null() && chat["promptSuggestionEnabled"].is_null());
+    assert_eq!(Launcher::permission_mode(Kind::Chat), "bypassPermissions");
+    assert_eq!(
+        chat["skipDangerousModePermissionPrompt"],
+        json!(true),
+        "no accept dialog waits in the hidden terminal"
+    );
+
+    let plan = settings_of(Kind::Plan, "API-5110", "");
+    assert!(plan["skipDangerousModePermissionPrompt"].is_null());
+    let guard = plan["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        .as_str()
+        .unwrap();
+    assert!(
+        guard.contains("guard") && guard.contains("\"kind\":\"plan\""),
+        "{guard}"
+    );
+    assert_eq!(Launcher::permission_mode(Kind::Plan), "dontAsk");
+    assert!(plan["permissions"]["allow"].as_array().unwrap().len() > 1);
+}
+
+#[test]
+fn chat_launch_keeps_the_event_hooks_and_the_mark() {
+    let chat = settings_of(Kind::Chat, "", "");
+    for (hook, word) in [
+        ("UserPromptSubmit", "prompt"),
+        ("Stop", "stop"),
+        ("SessionEnd", "end"),
+        ("PostToolUse", "tool"),
+    ] {
+        let command = chat["hooks"][hook].to_string();
+        assert!(
+            command.contains(&format!("event orders-chat {word}")),
+            "{hook}: {command}"
+        );
+    }
+    assert!(chat["hooks"]["Notification"]
+        .to_string()
+        .contains("event orders-chat approval"));
+    let state = StateDir::new("/no/such/state");
+    let job = job_of(Kind::Chat, "", "");
+    let env =
+        Launcher::of(&state).environment(Path::new("/bin/prw"), &job, Kind::Chat, "orders-chat");
+    assert!(env.contains(&("PR_WATCH_BACKGROUND".to_string(), "orders-chat".to_string())));
+}

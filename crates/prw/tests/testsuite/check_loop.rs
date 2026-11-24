@@ -1353,11 +1353,11 @@ mod sessions {
 
     #[test]
     fn a_message_keeps_the_files_sent_with_it_where_the_session_can_read_them() {
-        use common::chatworld::{open, serve_at};
+        use common::chatworld::{open_started, serve_at};
         use common::ticketworld::{post, setup, ticket, T0};
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "att", T0);
-        let id = open(&server, "New ticket", json!({"about": "a retry flag"}));
+        let id = open_started(&server, "Chat", json!({"about": "a retry flag"}));
         // base64 of "hello log", of "start\nTOKEN=Zx81QpLm92Ab\nend" and of a PNG header with a secret-looking word
         let files = json!([{"name": "run.log", "b64": "aGVsbG8gbG9n"},
         {"name": "server.log", "b64": "c3RhcnQKVE9LRU49Wng4MVFwTG05MkFiCmVuZA=="},
@@ -1408,19 +1408,10 @@ mod sessions {
         );
         assert_eq!(read(0), b"long text");
         assert_eq!(read(1), b"hello log");
-        // a secret is cut from a text file, and a picture stays as it came
-        let cut = String::from_utf8(read(2)).unwrap();
-        assert!(
-            cut.starts_with("start\n") && cut.ends_with("\nend") && !cut.contains("Zx81QpLm92Ab"),
-            "{cut}"
-        );
+        assert_eq!(read(2), b"start\nTOKEN=Zx81QpLm92Ab\nend");
         assert_eq!(read(3), b"\x89PNG\r\n\x1a\nTOKEN=Zx81QpLm92Ab");
         let said = sent["messages"].to_string();
-        assert_eq!(
-            said.matches("Cut from what the session reads").count(),
-            1,
-            "{said}"
-        );
+        assert!(!said.contains("Cut from what the session reads"), "{said}");
         // the session is told each file by its name and where it is
         let told = |text: &str| {
             w.log("att").exists()
@@ -1517,8 +1508,8 @@ mod sessions {
 
     /// A New ticket chat with a complete draft: its id and the draft's version.
     fn drafted(w: &common::World, server: &Server) -> (String, Value) {
-        use common::chatworld::{get as read, open};
-        let id = open(server, "New ticket", json!({"about": "retry"}));
+        use common::chatworld::{get as read, open_started};
+        let id = open_started(server, "Chat", json!({"about": "retry"}));
         let session = session_id(Kind::Chat, &id, "", "");
         let fields = [
             "ticket-draft",

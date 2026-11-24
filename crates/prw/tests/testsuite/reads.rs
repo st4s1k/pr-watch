@@ -242,15 +242,13 @@ mod read_repo_name {
                 "gh search repos x",
             )
         };
-        for kind in ["review", "chat"] {
-            let run = said(kind);
-            assert!(refused(&run), "{kind}: {}", run.err);
-            assert!(
-                run.err.contains("`prw read log <repo>`"),
-                "{kind}: {}",
-                run.err
-            );
-        }
+        let review = said("review");
+        assert!(refused(&review), "{}", review.err);
+        assert!(
+            review.err.contains("`prw read log <repo>`"),
+            "{}",
+            review.err
+        );
         let fix = said("fix");
         assert!(refused(&fix), "{}", fix.err);
         assert!(!fix.err.contains("prw read log"), "{}", fix.err);

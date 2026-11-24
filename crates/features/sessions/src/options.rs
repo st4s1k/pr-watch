@@ -1,6 +1,7 @@
 //! What a kind of session gives its launch, as one typed value: its prompt, its model, its word table and its folder.
 //! Everything else is the same for every kind (`launch`). A difference between kinds is a row of a table here, with
 //! its reason.
+use prw_core::chat::Chat;
 use prw_core::config::Settings;
 use std::path::PathBuf;
 
@@ -33,14 +34,24 @@ impl Job<'_> {
             .map_or(String::new(), |pr| PrKey::new(self.repo, pr).to_string())
     }
 
-    /// `<ticket>-<repo>-<pr>-<job>`, from the widest scope to the narrowest: no PR yet, no PR part; no ticket, no
-    /// ticket part. The ticket keeps its case. A part of a ticket in another repo (`<KEY>@<repo>`) names its repo once. A space, `.`, `:` or `#` becomes `-`:
-    /// tmux refuses them in a name, and a watch on a PR is named by its key.
+    fn stage(&self) -> &'static str {
+        if self.kind != Kind::Chat {
+            return self.kind.word();
+        }
+        if !self.pr.is_empty() {
+            "pr-chat"
+        } else if !self.ticket.is_empty() && !Chat::is_id(self.ticket) {
+            "ticket-chat"
+        } else {
+            "chat"
+        }
+    }
+
     pub fn name(&self) -> String {
         let repo = self.repo.to_lowercase();
         let ticket = self.ticket.replace('@', "-");
         let repo = if self.ticket.contains('@') { "" } else { &repo };
-        let parts = [&ticket, repo, self.pr, self.kind.word()];
+        let parts = [&ticket, repo, self.pr, self.stage()];
         parts
             .iter()
             .filter(|part| !part.is_empty())
@@ -80,9 +91,6 @@ impl Options {
         }
     }
 
-    /// Per kind: the row of Settings › Model per kind (`auto_review.models.<row>`, the keys the page saves) and what the
-    /// first line of its prompt asks. A review reads; fix, conflict and check change the PR's worktree and stage; plan
-    /// and build work on a ticket; a chat answers the maintainer.
     fn row_and_task(kind: Kind) -> (&'static str, &'static str) {
         match kind {
             Kind::Review => ("full", "review"),
@@ -91,7 +99,7 @@ impl Options {
             Kind::Check => ("checks", "fix the failing check of"),
             Kind::Plan => ("planning", "read and plan"),
             Kind::Build => ("building", "build"),
-            Kind::Chat => ("chat", "answer the maintainer about"),
+            Kind::Chat => ("chat", ""),
             Kind::Watch => ("watch", "look at"),
             Kind::Mine => unreachable!("your own session is not a job PR Watch starts"),
         }
@@ -105,13 +113,7 @@ impl Options {
         (on_ticket && !job.ticket.is_empty() && file.is_file()).then_some(file)
     }
 
-    pub fn of(job: &Job, state_dir: &StateDir, id: &str) -> Options {
-        let (row, task) = Self::row_and_task(job.kind);
-        let (mut name, effort) = Settings::of(state_dir).model_of(row);
-        // the judge of a stuck session is a cheap look (DECISIONS 2026-11-08): Sonnet, with no Settings row to change it
-        if job.kind == Kind::Watch && name.is_empty() {
-            name = "sonnet".into();
-        }
+    fn first_prompt(job: &Job, task: &str) -> String {
         let subject = [job.pr_key(), job.ticket.to_string(), job.repo.to_string()]
             .into_iter()
             .find(|subject| !subject.is_empty())
@@ -135,6 +137,20 @@ impl Options {
             prompt.push_str(REFUSED);
             prompt.push('\n');
         }
+        prompt
+    }
+
+    pub fn of(job: &Job, state_dir: &StateDir, id: &str) -> Options {
+        let (row, task) = Self::row_and_task(job.kind);
+        let (mut name, effort) = Settings::of(state_dir).model_of(row);
+        if job.kind == Kind::Watch && name.is_empty() {
+            name = "sonnet".into();
+        }
+        let prompt = if job.kind == Kind::Chat {
+            job.input.to_string()
+        } else {
+            Self::first_prompt(job, task)
+        };
         Options {
             prompt,
             system: Self::skills_file(job, state_dir),

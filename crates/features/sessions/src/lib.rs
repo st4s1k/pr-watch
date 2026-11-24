@@ -7,6 +7,7 @@ mod doing;
 pub mod end;
 mod error;
 pub mod event;
+pub mod history;
 pub mod images;
 pub mod judge;
 pub mod keepgoing;

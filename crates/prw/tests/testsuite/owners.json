@@ -33,7 +33,6 @@
     "prw-cards -> prw-settings",
     "prw-chat -> prw-core",
     "prw-chat -> prw-sessions",
-    "prw-chat -> prw-usage",
     "prw-errors -> prw-core",
     "prw-firstrun -> prw-core",
     "prw-firstrun -> prw-install",

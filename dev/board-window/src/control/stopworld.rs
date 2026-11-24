@@ -1,6 +1,7 @@
 // Stop's world, for real (the twin of runner/ts/stopworld.mjs): the processes alive, the runners' Claude sessions (ps), git in the
 // build folders and the lock on origin (originlock.rs). Git runs through the queue's own runner (a 60 s limit, PR_WATCH_REPO).
 // `Branch::keep_work` (queue/branch.rs) is the build loop's too, before each build (loops/buildworld.rs), and the fix folder's (ship/world.rs).
+use crate::cmds::devhome::DevHome;
 use super::originlock::Origin;
 use crate::cmds::files;
 use crate::queue::Queue;
@@ -52,7 +53,7 @@ impl Ends for RealEnds<'_> {
         files::alive(pid)
     }
     fn sessions(&self) -> Vec<i32> {
-        let mut files: Vec<PathBuf> = std::fs::read_dir(self.tools.join("sessions")).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
+        let mut files: Vec<PathBuf> = std::fs::read_dir(DevHome::of(&self.tools).join("sessions")).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
         files.retain(|f| f.extension().is_some_and(|e| e == "pid"));
         files.sort();
         let mut left = vec![];

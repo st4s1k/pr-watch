@@ -18,6 +18,7 @@
 //                           for it; of handlers asking at once one takes it; the mod then sends "resume". A word
 //                           after the id (a mod loaded before 2026-11-10 passes the chat's name) is ignored
 //     state/settle-resume.log  one line per grant and per ask
+use crate::cmds::devhome::DevHome;
 use crate::devchat::DevChat;
 use crate::error::IoAt;
 use crate::topics;
@@ -109,7 +110,7 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
     }
     let owner = if s.from.is_empty() { &s.topic } else { &s.from }; // a carried picture belongs to the topic whose message it is
     if !s.from.is_empty() {
-        let file = repo.join(format!("dev/topics/{}.md", s.from));
+        let file = DevHome::of(repo.join("dev")).join(format!("topics/{}.md", s.from));
         match fs::read_to_string(&file) {
             Err(_) => said.push(format!("from {}: no dev/topics/{}.md", s.from, s.from)),
             Ok(t) if !t.contains("State: waiting") => said.push(format!("from {}: not \"State: waiting\"", s.from)),
@@ -188,7 +189,7 @@ fn save(tools: &Path) -> Result<(), Error> {
         fs::create_dir_all(path.parent().unwrap_or(tools))?;
         fs::write(path, text).at(path.display().to_string())
     };
-    write(&tools.join("state/settle-handover.md"), &handover(&s))?;
+    write(&DevHome::of(&tools).join("state/settle-handover.md"), &handover(&s))?;
     if !s.lessons.is_empty() {
         let table = tools.join("memory/checks.md");
         let mut text = fs::read_to_string(&table).unwrap_or_else(|_| TABLE.to_string());
@@ -197,18 +198,18 @@ fn save(tools: &Path) -> Result<(), Error> {
         }
         write(&table, &text)?;
     }
-    let topic = tools.join("topics").join(format!("{}.md", s.topic));
+    let topic = DevHome::of(&tools).join("topics").join(format!("{}.md", s.topic));
     if s.done && topic.exists() {
-        let done = tools.join("topics/done");
+        let done = DevHome::of(&tools).join("topics/done");
         fs::create_dir_all(&done)?;
         fs::rename(&topic, done.join(format!("{}.md", s.topic)))?;
     }
-    write(&tools.join(FLAG), "")
+    write(&DevHome::of(&tools).join(FLAG), "")
 }
 
 /// Run at each reply's end: the flag, set by `save`, is taken once and clear is printed; else a settled topic, once
 fn stop(tools: &Path, hook: &Value) -> Option<&'static str> {
-    let flag = tools.join(FLAG);
+    let flag = DevHome::of(&tools).join(FLAG);
     let age = fs::metadata(&flag).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
     if fs::remove_file(&flag).is_ok() && age.is_some_and(|a| a.as_secs() <= STALE_SECS) {
         return Some("clear");
@@ -222,7 +223,7 @@ fn ask(tools: &Path, hook: &Value) -> Option<&'static str> {
     let mut settled: Vec<String> =
         topics::open(tools).into_iter().filter(|t| topics::state_word(&t.state) == "settled").map(|t| t.stem).collect();
     settled.sort(); // `open` puts a VIP topic first
-    let file = tools.join(ASKED);
+    let file = DevHome::of(&tools).join(ASKED);
     let before = fs::read_to_string(&file).unwrap_or_default();
     let mut asked: Vec<&str> = before.lines().filter(|l| settled.iter().any(|s| s == l)).collect();
     let next = if DevChat::is(hook) { settled.iter().find(|s| !asked.contains(&s.as_str())) } else { None };
@@ -239,7 +240,7 @@ fn ask(tools: &Path, hook: &Value) -> Option<&'static str> {
 /// The grant's file of a session id; the id's letters, digits and dashes only, as it names a file
 fn grant_file(tools: &Path, session: &str) -> std::path::PathBuf {
     let name: String = session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
-    tools.join(GRANTS).join(if name.is_empty() { "unknown".to_string() } else { name })
+    DevHome::of(&tools).join(GRANTS).join(if name.is_empty() { "unknown".to_string() } else { name })
 }
 
 /// One line of the resume log: the time, the session id, what happened; a log that cannot be written stops nothing
@@ -247,7 +248,7 @@ fn log(tools: &Path, session: &str, what: &str) {
     use std::io::Write;
     let line = format!("{} {session} {what}
 ", jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S"));
-    if let Ok(mut file) = fs::OpenOptions::new().append(true).create(true).open(tools.join(LOG)) {
+    if let Ok(mut file) = fs::OpenOptions::new().append(true).create(true).open(DevHome::of(&tools).join(LOG)) {
         let _ = file.write_all(line.as_bytes());
     }
 }
@@ -255,7 +256,7 @@ fn log(tools: &Path, session: &str, what: &str) {
 /// Left by the start hook (`topics start`) after a clear in the dev chat: that session id may have one resume
 pub fn grant(tools: &Path, session: &str) {
     let file = grant_file(tools, session);
-    let made = fs::create_dir_all(tools.join(GRANTS)).and_then(|()| fs::write(&file, ""));
+    let made = fs::create_dir_all(DevHome::of(&tools).join(GRANTS)).and_then(|()| fs::write(&file, ""));
     log(tools, session, if made.is_ok() { "grant left by the start hook" } else { "grant not written" });
 }
 

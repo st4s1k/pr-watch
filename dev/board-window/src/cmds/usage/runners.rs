@@ -1,5 +1,6 @@
 // Which session logs are the runners' (the builds' own sessions) and which are PR Watch's: the ids in `sessions/*.txt.sid`
 // and the log's place under the projects folder.
+use crate::cmds::devhome::DevHome;
 use super::logs::Row;
 use super::{World, HOUR};
 use jiff::Timestamp;
@@ -31,7 +32,7 @@ impl Runners {
     pub(super) fn of(w: &World, begin: i64) -> Runners {
         let from = Timestamp::from_millisecond(begin - BEFORE).map(|t| t.to_zoned(w.tz.clone()).strftime("%Y%m%d-%H%M%S").to_string()).unwrap_or_default();
         let mut ids = HashSet::new();
-        for entry in std::fs::read_dir(w.tools.join("sessions")).into_iter().flatten().flatten() {
+        for entry in std::fs::read_dir(DevHome::of(&w.tools).join("sessions")).into_iter().flatten().flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
             if !name.ends_with(".txt.sid") || name.starts_with('.') || name < from {
                 continue;

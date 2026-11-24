@@ -1,6 +1,7 @@
 // Every lane's Later rows, from the item files in dev/queue/later/<folder>/ (the maintainer, 2026-10-27: a valuable cut
 // item is kept there): its title, when it was queued, why it is kept (its `valuable` line), the id Queue it takes and
 // its text; newest first. A file that fails its checks is a line in `bad`.
+use crate::cmds::devhome::DevHome;
 use super::items::{folder, lanes, Listed};
 use super::Kept;
 use crate::room::plain;
@@ -21,7 +22,7 @@ pub struct LaterRow {
 
 /// Each lane's later rows, keyed as the read keys its lanes
 pub fn read(kept: &mut Kept, tools: &Path) -> Vec<(&'static str, Listed<LaterRow>)> {
-    let queue = tools.join("queue");
+    let queue = DevHome::of(&tools).join("queue");
     lanes()
         .map(|(dir, key)| {
             let made = folder(kept, &queue, &format!("later/{dir}"));

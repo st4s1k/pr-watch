@@ -2,6 +2,7 @@
 // (the maintainer, 2026-10-28: "the dev board checks its own numbers"). Green, or one line per problem: what, since when, who must
 // answer. Six rules, each a method of `Facts`; `Facts::read` reads them for real and read only. The board's own read is made in this
 // process (`Progress::data`), so it can fail no more.
+use crate::cmds::devhome::DevHome;
 use super::builder::{LaneBuilder, BUILD_LANES};
 use super::holds::{Holds, ALL, OFF_WHY, WATCHDOG_KEY};
 use super::runners::{LoopSessions, HEALTH, WATCHDOG};
@@ -291,7 +292,7 @@ impl Facts {
 
     /// The items waiting in dev/queue/<id>/
     fn waiting(w: &World, id: &str) -> usize {
-        let files = std::fs::read_dir(w.tools.join("queue").join(id));
+        let files = std::fs::read_dir(DevHome::of(&w.tools).join("queue").join(id));
         files.map_or(0, |d| d.flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".json")).count())
     }
 

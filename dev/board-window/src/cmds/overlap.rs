@@ -1,6 +1,7 @@
 // `prw-dev run overlap <item id | title start>`: each other queued or later item, in any lane, that names a file the item names,
 // with the shared files. A name is a word of the item's json or its content files that is a file git tracks in the repo
 // (the dev chat folds the overlapping items by hand at queue time; the runner builds each as it is).
+use crate::cmds::devhome::DevHome;
 use crate::error::Error;
 use crate::reader::donegit::git;
 use crate::reader::{items, Kept};
@@ -40,7 +41,7 @@ pub(super) fn files(text: &str, lane: &str, tracked: &HashSet<String>) -> BTreeS
 
 /// Every queued item of every lane, then every later one (never parked or done), and the lines of the files that could not be read
 fn queued(tools: &Path) -> (Vec<Queued>, Vec<String>) {
-    let (queue, mut kept) = (tools.join("queue"), Kept::default());
+    let (queue, mut kept) = (DevHome::of(&tools).join("queue"), Kept::default());
     let (mut out, mut bad) = (vec![], vec![]);
     let queued_first = [false, true].into_iter().flat_map(|later| items::lanes().into_iter().map(move |(lane, _)| (lane, later)));
     for (lane, later) in queued_first {

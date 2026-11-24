@@ -8,6 +8,7 @@
 // last one began), state/.docswept-all (the last that read every page). The twin of what runner/ts/docsweep.ts's `docsDay` and
 // docsweepworld.mjs were. `docs_day` takes the world as a `SweepWorld`; the real
 // one is below.
+use crate::cmds::devhome::DevHome;
 use super::item::DEV_PAGES;
 use crate::program::{Program, PROGRAM};
 use crate::cmds::files::age_of;
@@ -55,6 +56,8 @@ pub trait SweepWorld {
 /// The sweep's task: every page, or the ones the releases after `r.from` touched. The pages it reads, from the repo root; under dev/
 /// only the named ones (the maintainer, 2026-10-27)
 pub fn sweep_prompt(t: &str, repo: &str, all: bool, r: &Releases) -> String {
+    let home = DevHome::of(t);
+    let home = home.display();
     let pages = format!(
         "README.md; docs/ (each README.md); {}; the tour's stops (dashboard/ui/tourchapters/tourchapters.js, its \
 TOUR); each skill's step gists and its \"How it works\" text, where a skill has them (skills-prw/*/); the ticket \
@@ -83,7 +86,7 @@ For each drift: {t}/{PROGRAM} run docsweep drift <page> \"<what it still says, a
 few words>\" <the release that changed it, vX.Y.Z>; <page> is the path of the file that holds the words, from \
 the repo root. A picture that shows an old look while its page's words still match: \
 {t}/{PROGRAM} run docsweep picture <page> <the picture's path from the repo root> <vX.Y.Z>; the pictures of a \
-page with a drift are listed by themselves. Skip what a queued item ({t}/queue/app/*.json) already fixes. Change nothing \
+page with a drift are listed by themselves. Skip what a queued item ({home}/queue/app/*.json) already fixes. Change nothing \
 yourself: never edit a file, commit, push or queue; the runner queues one item per page from what you found, \
 after you end. Never end your reply while something of yours runs. End with exactly one last line: READY docs, \
 or FAILED docs · <why>."
@@ -127,7 +130,7 @@ impl Real {
     }
 
     fn state(&self, name: &str) -> std::path::PathBuf {
-        self.q().tools.join("state").join(name)
+        DevHome::of(&self.q().tools).join("state").join(name)
     }
 
     /// One of the record's verbs (mod.rs): what it printed

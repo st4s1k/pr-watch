@@ -2,6 +2,7 @@
 // triage, Refactor finder), then the release cut, the tests job and the Windows and Linux check (the maintainer, 2026-11-07: "a job needs
 // to have info about when it runs"). Each row's state, whether it runs now (its tmux session or a runner session with its
 // label), its last run, its next run (its rule as text, no clock time: jobclock.rs), its hover, and why its clock could not be read.
+use crate::cmds::devhome::DevHome;
 use super::doctors::{LANES, MOST};
 use super::holds::{iso, At, Holds};
 use super::jobclock::JobClock;
@@ -68,7 +69,7 @@ fn stamp(name: &str) -> Option<Timestamp> {
 /// When the newest `sessions/*-<label>.txt` began ("13:05", "yesterday 14:41"), or "not yet" when none exists
 fn last_session(tools: &Path, label: &str, now: &Zoned) -> String {
     let suffix = format!("-{label}.txt");
-    let newest = fs::read_dir(tools.join("sessions"))
+    let newest = fs::read_dir(DevHome::of(&tools).join("sessions"))
         .ok()
         .into_iter()
         .flatten()
@@ -120,7 +121,7 @@ fn held_job(job: Job, at: &At) -> Job {
 
 /// The seconds a state file says (when a job last started), none for no file, no number or 0
 fn started(kept: &mut Kept, tools: &Path, file: &str) -> Option<Timestamp> {
-    let seconds = kept.read(&tools.join("state").join(file))?.trim().parse::<i64>().ok()?;
+    let seconds = kept.read(&DevHome::of(&tools).join("state").join(file))?.trim().parse::<i64>().ok()?;
     JobClock::stamp(seconds)
 }
 
@@ -131,7 +132,7 @@ fn timer(kept: &mut Kept, tools: &Path, now: &Zoned, panes: &[(String, String)],
         "release" => (started(kept, tools, ".watchdog-cut"), panes.iter().any(|(s, _)| s == CUT)),
         "systems" => (started(kept, tools, ".watchdog-systems"), panes.iter().any(|(s, _)| s == SYSTEMS)),
         _ => {
-            let job = kept.json(&tools.join("state/tests-job.json"));
+            let job = kept.json(&DevHome::of(&tools).join("state/tests-job.json"));
             let last = job.as_ref().and_then(|j| j["since"].as_str()).and_then(|t| iso(t));
             (last, job.is_some_and(|j| j["state"] == "running")) // its tmux session never ends: the suite running is the state
         }

@@ -1,6 +1,7 @@
 // The words a runner session is told, word for word as node said them (they were in runner/ts/session.ts, screen.ts and
 // keepworking.ts): the workflows note, what a cut-off session reads when it goes on, the screen rule and its guard, and a
 // prompt's folders filled in.
+use crate::cmds::devhome::DevHome;
 use crate::program::PROGRAM;
 use std::path::Path;
 
@@ -58,11 +59,11 @@ impl Texts {
     }
 
     /// A prompt as its session reads it:
-    /// {TOOLS} the tools root, {STATE_DIR} PR Watch's state folder, and each ../pr-watch-work/ the work folders beside the clone, or
+    /// {TOOLS} the tools root, {DEV_HOME} the folder of its local files (state/, sessions/, queue/), {STATE_DIR} PR Watch's state folder, and each ../pr-watch-work/ the work folders beside the clone, or
     /// their full path when they are somewhere else (PR_WATCH_WORK, setup's link)
     pub fn fill(text: &str, tools: &Path, state_dir: &Path, work: &Path, repo: &Path) -> String {
         const BESIDE: &str = "../pr-watch-work/";
-        let filled = text.replace("{TOOLS}", &tools.display().to_string()).replace("{STATE_DIR}", &state_dir.display().to_string());
+        let filled = text.replace("{TOOLS}", &tools.display().to_string()).replace("{DEV_HOME}", &DevHome::of(tools).display().to_string()).replace("{STATE_DIR}", &state_dir.display().to_string());
         if repo.parent().is_some_and(|around| around.join("pr-watch-work") == work) {
             return filled;
         }

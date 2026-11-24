@@ -25,6 +25,7 @@
 // state/groom.json: {"at": ISO, "dropped": [{list, title, why, to}], "changed": [{list, title, why, to}]}; to of a drop: "later", "deleted"
 // or "left"; of a change: "queued", "later", "parked", "done", a lane word, "reworded" or "topic". state/queue-turns.json:
 // {"app": 0, "bugs": 0, ...}: each list's next slot of the six (S S S M M L).
+use crate::cmds::devhome::DevHome;
 use super::files::{object, update_record, with_lock};
 use super::groomcut;
 use super::groomrun::{groom_on, real, sweep_then};
@@ -69,7 +70,7 @@ fn turn(q: &Queue, folder: &str, word: &str, title: &str) -> Told {
     let items = Pairs::at(folder.parent().unwrap_or(folder)).in_dir(name);
     let key = lanes().find(|(f, _)| *f == name).map_or(word, |(_, state)| state);
     let id = lanes().find(|(_, state)| *state == key).map_or(key, |(id, _)| id);
-    let state = q.tools.join("state");
+    let state = DevHome::of(&q.tools).join("state");
     let file = state.join("queue-turns.json");
     let mut err = String::new();
     if fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).is_none() {
@@ -92,7 +93,7 @@ fn turn(q: &Queue, folder: &str, word: &str, title: &str) -> Told {
 }
 
 fn record_of(q: &Queue) -> std::path::PathBuf {
-    q.tools.join("state/groom.json")
+    DevHome::of(&q.tools).join("state/groom.json")
 }
 
 /// The record afresh for the scope's lists: the other scope's notes stay (its session may be running)
@@ -151,7 +152,7 @@ pub(super) fn changing<T>(q: &Queue, verb: &str, list: &str, start: &str, change
     }
     let Some(hit) = seek(q, list, start) else { return Err(Told::failed(1, format!("groom {verb}: no item of {list} starts with {}", Checks::py_repr(start)))) };
     std::env::set_var("QUEUE_BY", "the groom"); // the move's queue.log line says who
-    match with_lock(&q.tools.join("state/queue-folder.lock.d"), || change(&hit)).and_then(|went| went) {
+    match with_lock(&DevHome::of(&q.tools).join("state/queue-folder.lock.d"), || change(&hit)).and_then(|went| went) {
         Ok(went) => Ok((hit, went)),
         Err(why) => {
             q.not_queued(&format!("queue move: {why}"));

@@ -4,6 +4,7 @@
 // <tools> [flags]` is /progress, no window (progress/); `prw-dev run <command>` is one of the devboard's own commands, no window (cmds/); `prw-dev app` and `prw-dev open` install or open the app (bundle.rs); `prw-dev settle ...` is /settle's save and the clear flag its mod reads (settle.rs). The lock in state/prw-dev.lock (once.rs), not the pid file, keeps it to one window: a second
 // start opens nothing and brings this one to the front. The optional second argument is the place "x,y,w,h" (or the word "restart") an old window
 // hands over when it restarts (restart.rs); the pid file is removed at the end only while it holds this window's pid.
+use prw_dev::cmds::devhome::DevHome;
 use eframe::egui::ViewportCommand;
 use prw_dev::{dockpath::DockPath, live, once, restart, slow, Board, Shell};
 use std::path::PathBuf;
@@ -61,8 +62,8 @@ fn main() -> eframe::Result {
         }
     };
     start_tray(&tools); // the menu bar icon, when none runs
-    let pid_file = tools.join("state").join("prw-dev.pid");
-    let _ = std::fs::create_dir_all(tools.join("state"));
+    let pid_file = DevHome::of(&tools).join("state").join("prw-dev.pid");
+    let _ = std::fs::create_dir_all(DevHome::of(&tools).join("state"));
     let _ = std::fs::write(&pid_file, std::process::id().to_string());
     let options = eframe::NativeOptions {
         viewport: prw_dev::window::Window::viewport(), // title, size and icon (window.rs)
@@ -84,7 +85,7 @@ fn main() -> eframe::Result {
             if once::fresh_ask(&tools) {
                 prw_dev::confirm::want_stop_now(&cc.egui_ctx); // asked before the window was open
             }
-            prw_dev::reader::sources::first_start(&tools.join("state")); // no Sources table yet: today's orders, and the old Antigravity picks go to Order
+            prw_dev::reader::sources::first_start(&DevHome::of(&tools).join("state")); // no Sources table yet: today's orders, and the old Antigravity picks go to Order
             // the window opens at once, saying it reads; the first reading fills it in
             let mut board = Board::running(serde_json::Value::Null, shell);
             board.tools = Some(tools.clone());

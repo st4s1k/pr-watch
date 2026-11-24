@@ -10,6 +10,7 @@
 mod ticketboard;
 mod window;
 
+use crate::cmds::devhome::DevHome;
 use ticketboard::TicketboardTests;
 use window::WindowTests;
 
@@ -132,7 +133,7 @@ impl Check {
 
     /// tsc brought to TypeScript's latest release, at most once a day; offline or a failed install keeps the tsc there is
     fn update_tsc(tools: &Path) {
-        let mark = tools.join("state/.tsc-updated");
+        let mark = DevHome::of(&tools).join("state/.tsc-updated");
         if age_of(&mark).is_some_and(|age| age < DAY) {
             return; // it looked within a day
         }

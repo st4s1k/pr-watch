@@ -4,6 +4,7 @@
 // from the full run. Then the whole log: the full run's, then the rerun's, its last 4000 lines (the cut ones counted). The log is
 // sessions/suite-<sha7>.log of the release's commit (`git rev-list -n1 <tag>`) and its .rerun. It was suitelog.ts and the
 // failures and checks of failedtests.ts in devboard/hooks/reader/. A log that is gone says so, with its path.
+use crate::cmds::devhome::DevHome;
 use crate::Error;
 use super::donegit::git;
 use super::sessions::work_of;
@@ -128,7 +129,7 @@ pub fn read(tools: &Path, tag: &str) -> Result<SuiteLog, Error> {
     if sha.is_empty() {
         return Err(Error::Unread(format!("No suite log for {tag}.")));
     }
-    let path = tools.join("sessions").join(format!("suite-{}.log", &sha[..sha.len().min(7)]));
+    let path = DevHome::of(&tools).join("sessions").join(format!("suite-{}.log", &sha[..sha.len().min(7)]));
     let shown = format!("sessions/{}", path.file_name().and_then(|n| n.to_str()).unwrap_or(""));
     let text = |p: &Path| std::fs::read(p).map(|b| String::from_utf8_lossy(&b).into_owned());
     let full = match text(&path) {

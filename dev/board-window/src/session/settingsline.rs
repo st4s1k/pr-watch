@@ -19,6 +19,7 @@
 //              off drops its steps, a resting credit or pool is passed over, the subscription is last (the maintainer, 2026-10-25: "global is a master gate")
 //
 // A value that is missing or cannot be read is its default: plan opus by-size (fable at high for an L or XL plan), build sonnet by-size, workflows off, source Order.
+use crate::cmds::devhome::DevHome;
 use super::chain::{Chain, ChainSources};
 use super::masters::Masters;
 use super::Settings as SessionSettings;
@@ -156,7 +157,7 @@ impl SettingsLine {
 
     /// What the tool prints for `args` in that tools folder: the real orders, the real switches, waits and credit
     pub fn at(tools: &Path, args: &[String]) -> String {
-        let state = tools.join("state");
+        let state = DevHome::of(&tools).join("state");
         let json: Option<Value> = std::fs::read_to_string(state.join("sessions.json")).ok().and_then(|text| serde_json::from_str(&text).ok());
         let now = jiff::Timestamp::now();
         let masters = Masters::of(&state);

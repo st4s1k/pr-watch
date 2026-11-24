@@ -6,6 +6,7 @@ mod app;
 mod icon;
 pub mod menu;
 
+use crate::cmds::devhome::DevHome;
 use crate::program::Program;
 use std::fs::{File, TryLockError};
 
@@ -14,7 +15,7 @@ pub fn main(args: &[String]) -> i32 {
         eprintln!("prw-dev tray: run it from the clone's target/release.");
         return 1;
     };
-    let state = tools.join("state");
+    let state = DevHome::of(&tools).join("state");
     let _ = std::fs::create_dir_all(&state);
     let Ok(lock) = File::create(state.join("prw-dev-tray.lock")) else {
         eprintln!("prw-dev tray: the lock file could not be made.");

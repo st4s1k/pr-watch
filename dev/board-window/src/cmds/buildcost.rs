@@ -5,6 +5,7 @@
 // its subagents' and workflow agents' (<sid>/**/*.jsonl), in the usage units; its time from its first reply to its last.
 //
 //     prw-dev run buildcost 20261007-0148    the build sessions whose answer file starts at or after that stamp
+use crate::cmds::devhome::DevHome;
 use super::usage::logs::Logs;
 use crate::clock::Clock;
 use jiff::tz::TimeZone;
@@ -41,7 +42,7 @@ impl BuildCost {
     /// One line per build session named from `since` on, in its answer file's order: its stamp, model, how, minutes, main
     /// and subagents' M units, its agents' log count and its result
     pub fn lines(tools: &Path, project: &Path, since: &str) -> Vec<String> {
-        let sessions = tools.join("sessions");
+        let sessions = DevHome::of(&tools).join("sessions");
         let mut names: Vec<String> = fs::read_dir(&sessions).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().to_string())
             .filter(|n| n.ends_with("-build.txt.sid") && !n.starts_with('.')).collect();
         names.sort();

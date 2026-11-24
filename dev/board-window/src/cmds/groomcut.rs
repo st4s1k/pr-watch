@@ -1,6 +1,7 @@
 // The delete topic a groom cut opens (DECISIONS "Groom the queue", Then of 2026-11-14 00:59; dev/topics/groom-delete-topic.md):
 // `groom cut <list> <title start> <file>` parks the item and writes `topics/delete-<id>.md` from the four lines in `<file>`, and
 // `groom settle <id> delete|keep|later ["<why>"]` carries out the maintainer's pick and marks the topic settled.
+use crate::cmds::devhome::DevHome;
 use super::files::with_lock;
 use super::groom::{changing, chop, note};
 use super::told::Told;
@@ -74,7 +75,7 @@ pub fn cut(q: &Queue, list: &str, start: &str, file: &str) -> Told {
         if q.is_building(hit.lane, &hit.title) {
             return Err(Error::Refused(format!("'{}' is building now", hit.title)));
         }
-        let path = q.tools.join(format!("topics/delete-{}.md", hit.name));
+        let path = DevHome::of(&q.tools).join(format!("topics/delete-{}.md", hit.name));
         if fs::read_to_string(&path).is_ok_and(|t| !t.lines().any(|l| l.starts_with("State: settled"))) {
             return Err(Error::Refused(format!("topics/delete-{}.md exists already", hit.name)));
         }
@@ -122,7 +123,7 @@ pub fn settle(q: &Queue, id: &str, pick: &str, why: &str) -> Told {
     if pick == "later" && why.trim().is_empty() {
         return Told::failed(1, "groom settle: later needs a why".into());
     }
-    let path = q.tools.join(format!("topics/delete-{id}.md"));
+    let path = DevHome::of(&q.tools).join(format!("topics/delete-{id}.md"));
     let Ok(text) = fs::read_to_string(&path) else {
         return Told::failed(1, format!("groom settle: no topic topics/delete-{id}.md"));
     };
@@ -144,7 +145,7 @@ pub fn settle(q: &Queue, id: &str, pick: &str, why: &str) -> Told {
         return Told::failed(1, "groom settle: the queue folder dev/queue is not there (see queue.log)".into());
     }
     std::env::remove_var("QUEUE_BY"); // the maintainer's pick, run by hand
-    let res = with_lock(&q.tools.join("state/queue-folder.lock.d"), || -> Result<(), Error> {
+    let res = with_lock(&DevHome::of(&q.tools).join("state/queue-folder.lock.d"), || -> Result<(), Error> {
         if !q.pairs.root.join(Pairs::rel_of("parked", lane, id)).exists() {
             return Err(Error::Refused(format!("{id} is not parked")));
         }

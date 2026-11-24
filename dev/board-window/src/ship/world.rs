@@ -8,6 +8,7 @@
 // testsjob/world.rs), the item in the runner's own queue folder, the Bugs queue's size on origin/queue. The fix session is a
 // process of the built program (`prw-dev run session`, session/). A flaky test's item is the tests job's (testsjob/bugs.rs),
 // queued in this process.
+use crate::cmds::devhome::DevHome;
 use super::cargo::{Cargo, Run};
 use super::clash::Clash;
 use super::docs::Docs;
@@ -96,7 +97,7 @@ impl Real {
 
     /// The process that runs a mockup session in the clone to draw a missing picture again
     pub(crate) fn mockup_part(&self, id: &str, brief: &str) -> Command {
-        let end = crate::queue::pictures::Waits::end_file(&self.q.tools.join("state"), id);
+        let end = crate::queue::pictures::Waits::end_file(&DevHome::of(&self.q.tools).join("state"), id);
         let repo = self.q.branch.repo.display().to_string();
         let end_path = end.display().to_string();
         self.own_part(&["session", "mockup", &repo, &end_path, brief])
@@ -104,7 +105,7 @@ impl Real {
 
     /// Starts a mockup session in the clone to draw a missing picture again, without waiting for it to finish
     pub fn draw_again(&self, id: &str, brief: &str) -> bool {
-        let _ = fs::remove_file(crate::queue::pictures::Waits::end_file(&self.q.tools.join("state"), id)); // an old end is no answer to this one
+        let _ = fs::remove_file(crate::queue::pictures::Waits::end_file(&DevHome::of(&self.q.tools).join("state"), id)); // an old end is no answer to this one
         let mut part = self.mockup_part(id, brief);
         part.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().is_ok()
     }
@@ -124,11 +125,11 @@ impl Real {
 
     /// A message to the dev chat (session/tell.rs), the run in the tools' state folder: why it was not sent, none when it was
     pub fn tell_dev(&self, text: &str) -> Option<String> {
-        Tell::send(DEV_CHAT, text, &self.q.tools.join("state"), &files::claude_dir().join("sessions"), &self.q.branch.repo)
+        Tell::send(DEV_CHAT, text, &DevHome::of(&self.q.tools).join("state"), &files::claude_dir().join("sessions"), &self.q.branch.repo)
     }
 
     pub(crate) fn state(&self, name: &str) -> PathBuf {
-        self.q.tools.join("state").join(name)
+        DevHome::of(&self.q.tools).join("state").join(name)
     }
 
     /// git in the clone
@@ -183,12 +184,12 @@ impl Real {
     }
 
     fn release_log(&self, version: &str) -> PathBuf {
-        self.q.tools.join("sessions").join(format!("release-{version}.log"))
+        DevHome::of(&self.q.tools).join("sessions").join(format!("release-{version}.log"))
     }
 
     /// That queue's lane file, where the list of items a release waits for is kept
     fn freeze_file(&self, folder: &str) -> PathBuf {
-        let state = self.q.tools.join("state");
+        let state = DevHome::of(&self.q.tools).join("state");
         state.join(LaneMark::file_name(&state, folder))
     }
 
@@ -361,7 +362,7 @@ impl World for Real {
             self.q.branch.run(&rel, &["branch", "-q", "--set-upstream-to=origin/main"], "");
         }
         let log = self.release_log(version);
-        let _ = fs::create_dir_all(self.q.tools.join("sessions"));
+        let _ = fs::create_dir_all(DevHome::of(&self.q.tools).join("sessions"));
         let Ok(file) = fs::File::create(&log) else { return false };
         let Ok(errors) = file.try_clone() else { return false };
         let mut script = Command::new(rel.join("bin/release.sh"));
@@ -395,7 +396,7 @@ impl World for Real {
 
     /// In the work folder `ship`, never the test folder
     fn free_cargo(&mut self, sha: &str) -> (Vec<String>, String) {
-        let log = self.q.tools.join("sessions").join(format!("cargo-{}.log", short(sha)));
+        let log = DevHome::of(&self.q.tools).join("sessions").join(format!("cargo-{}.log", short(sha)));
         let bad = Cargo { root: &Cargo::rust_root(&self.work.join("ship")), log: &log, program: &Program::cargo() }.free();
         (bad, log.display().to_string())
     }
@@ -475,8 +476,8 @@ impl World for Real {
     }
 
     fn write_topic(&mut self, name: &str, text: &str) -> bool {
-        let file = self.q.tools.join("topics").join(format!("{name}.md"));
-        let _ = fs::create_dir_all(self.q.tools.join("topics"));
+        let file = DevHome::of(&self.q.tools).join("topics").join(format!("{name}.md"));
+        let _ = fs::create_dir_all(DevHome::of(&self.q.tools).join("topics"));
         let made = fs::OpenOptions::new().write(true).create_new(true).open(file);
         made.and_then(|mut file| file.write_all(text.as_bytes())).is_ok()
     }
@@ -506,7 +507,7 @@ impl World for Real {
     }
 
     fn docs_stopped(&mut self) -> Option<String> {
-        let paused = Holds::read(&self.q.tools.join("state")).paused;
+        let paused = Holds::read(&DevHome::of(&self.q.tools).join("state")).paused;
         if paused.contains_key(ALL) {
             return Some("the sessions are held".into());
         }
@@ -600,7 +601,7 @@ impl ShipWorld for Real {
     }
 
     fn log_of(&mut self, kind: &str, sha: &str) -> String {
-        self.q.tools.join("sessions").join(format!("{kind}-{}.log", short(sha))).display().to_string()
+        DevHome::of(&self.q.tools).join("sessions").join(format!("{kind}-{}.log", short(sha))).display().to_string()
     }
 
     /// A replay's clash is settled here too (clash.rs)

@@ -5,6 +5,7 @@
 // version it has there ("Ticket board 0.37.4"). A version is read once per commit and kept in state/.progress-boards.json (a
 // commit never changes). A Devboard row is one start of the window on new code (the restart record, whatsnew.rs), no git. A
 // git call that fails, or a version it cannot read, is a line in `bad` and that row is left out.
+use crate::cmds::devhome::DevHome;
 use super::donegit::{git, kept_git, MAIN};
 use crate::Error;
 use super::holds::iso;
@@ -85,7 +86,7 @@ impl Boards<'_> {
                 return vec![];
             }
         };
-        let file = tools.join("state/.progress-boards.json");
+        let file = DevHome::of(&tools).join("state/.progress-boards.json");
         let mut versions: Map<String, Value> = kept.json(&file).and_then(|v| v.as_object().cloned()).unwrap_or_default();
         let mut changed = false;
         let mut out = vec![];

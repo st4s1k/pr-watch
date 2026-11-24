@@ -2,6 +2,7 @@
 // when the Quota popup opens, before a session picks Antigravity, and after a refusal. Never on a timer. One read function
 // for the three: a read under a minute old is used again. It runs `agy -p "/usage"`, keeps the answer whole in
 // state/.progress-quota.json as {at, ok, out, err}, and ends the refusal wait of a pool the answer shows free (stalewait.rs).
+use crate::cmds::devhome::DevHome;
 use crate::reader::{agy, quota::{self, Quota}};
 use crate::stalewait::StaleWait;
 use crate::Error;
@@ -34,7 +35,7 @@ impl QuotaRead {
 
     /// Reads the quota with `call` (run in `dir`) unless the kept read is fresh at `now`; true when it ran
     pub fn read(tools: &Path, call: &[String], dir: &Path, now: i64) -> bool {
-        let state = tools.join("state");
+        let state = DevHome::of(&tools).join("state");
         if Self::fresh(&std::fs::read_to_string(state.join(".progress-quota.json")).unwrap_or_default(), now) {
             return false;
         }

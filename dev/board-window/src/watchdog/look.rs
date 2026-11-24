@@ -2,6 +2,7 @@
 // new line from the lane, no new step from the session, the Mac's sleep not counted), how a runner ended, and a release that
 // failed. Pure: what is seen comes in as a Look (the world's part of it is in seen.rs). It was devboard/hooks/reader/lanehang.ts
 // and runner/ts/trouble.ts; tests/watchstuck.rs.
+use crate::cmds::devhome::DevHome;
 use super::lane::Lane;
 use super::seen::Seen;
 use super::stuck::Stuck;
@@ -113,12 +114,12 @@ impl<'a> Look<'a> {
                 files.push(report[1].to_string());
             }
             if let Some(job) = TESTS_JOB.find(&p.command).map(|m| before(&p.command, m.start())).filter(|dev| !dev.is_empty()) {
-                files.push(format!("{job}/sessions/suite-*.log")); // any sha: one suite runs at a time
+                files.push(format!("{}/sessions/suite-*.log", DevHome::of(&job).display())); // any sha: one suite runs at a time
             }
             if let Some(ship) = SHIP.captures(&p.command) {
                 let (dev, sha) = (before(&p.command, ship.get(0).map_or(0, |m| m.start())), &ship[1][..7]);
-                files.extend(["", "-main"].map(|x| format!("{dev}/sessions/tests-{sha}{x}.log")));
-                files.push(format!("{dev}/sessions/cargo-{sha}.log")); // the cargo check's (nextest writes nothing while it lists)
+                files.extend(["", "-main"].map(|x| format!("{}/sessions/tests-{sha}{x}.log", DevHome::of(&dev).display())));
+                files.push(format!("{}/sessions/cargo-{sha}.log", DevHome::of(&dev).display())); // the cargo check's (nextest writes nothing while it lists)
             }
         }
         files

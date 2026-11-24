@@ -7,6 +7,7 @@
 // pass unchanged. The watchdog starts it once a day in a session of its own. Once a week after the measures one model session
 // reads the three worst crates for what counts miss and writes at most 3 items (a bug goes to bugs). The real readers are not
 // tested (no test runs cargo): tests/refactorfind.rs tests the pass and each parse on a made-up world.
+use crate::cmds::devhome::DevHome;
 use super::{limited, queueadd};
 use crate::queue::checks::Checks;
 use crate::queue::text::slug_of;
@@ -408,7 +409,7 @@ impl Real {
 
     /// The slowest tests of the newest cargo log in sessions/ that has a test line
     fn slow(&self) -> Vec<Measure> {
-        let Ok(dir) = fs::read_dir(self.w.q.tools.join("sessions")) else { return vec![] };
+        let Ok(dir) = fs::read_dir(DevHome::of(&self.w.q.tools).join("sessions")) else { return vec![] };
         let mut logs: Vec<(std::time::SystemTime, PathBuf)> = dir
             .flatten()
             .filter(|e| e.file_name().to_string_lossy().starts_with("cargo-") && e.file_name().to_string_lossy().ends_with(".log"))
@@ -451,7 +452,7 @@ impl FinderWorld for Real {
     }
 
     fn paused(&mut self) -> bool {
-        crate::control::holds::Holds::read(&self.w.q.tools.join("state")).paused.contains_key(pause_id("finder"))
+        crate::control::holds::Holds::read(&DevHome::of(&self.w.q.tools).join("state")).paused.contains_key(pause_id("finder"))
     }
 
     fn seconds(&mut self) -> i64 {
@@ -459,11 +460,11 @@ impl FinderWorld for Real {
     }
 
     fn last_read(&mut self) -> i64 {
-        fs::read_to_string(self.w.q.tools.join("state").join(READ_STAMP)).ok().and_then(|t| t.trim().parse().ok()).unwrap_or(0)
+        fs::read_to_string(DevHome::of(&self.w.q.tools).join("state").join(READ_STAMP)).ok().and_then(|t| t.trim().parse().ok()).unwrap_or(0)
     }
 
     fn read_done(&mut self, at: i64) {
-        drop(fs::write(self.w.q.tools.join("state").join(READ_STAMP), format!("{at}\n")));
+        drop(fs::write(DevHome::of(&self.w.q.tools).join("state").join(READ_STAMP), format!("{at}\n")));
     }
 
     fn places(&mut self) -> (String, String) {

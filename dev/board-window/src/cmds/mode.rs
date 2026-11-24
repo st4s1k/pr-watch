@@ -1,6 +1,7 @@
 // `prw-dev run mode [normal|away]`: the dev chat's one mode, in ~/.pr-watch/dev-mode.json (the mode band's buttons and the
 // /mode skill run it). Away: nothing is pushed to the phone (away.rs); a blocker becomes a topic. No word prints the mode and, when away, the notes file. A mode file from before the one away
 // mode (night, remote, backpack) reads as away until the next press (away.rs).
+use crate::cmds::devhome::DevHome;
 use super::files::update_record;
 use crate::away::{Away, MODES};
 use crate::error::Error;
@@ -43,7 +44,7 @@ impl<'a> Mode<'a> {
         if away.mode().is_none() {
             return "mode: normal".into();
         }
-        let notes = self.tools.join("topics/away.md");
+        let notes = DevHome::of(&self.tools).join("topics/away.md");
         let lines = std::fs::read_to_string(&notes).map_or(0, |text| text.lines().count());
         format!("mode: away\naway notes: {} ({lines} lines); read the newest section back when the mode goes back to normal", notes.display())
     }

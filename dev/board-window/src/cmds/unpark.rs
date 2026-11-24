@@ -2,6 +2,7 @@
 // its queue, as the board's Unpark does it. A pair (<id>.json) of dev/queue/parked/ moves back to its lane through queuedir (unpark),
 // whatever the lane. Another item file: its text goes back through queue-add (its place by the queue rule). Exit 1 with why when it
 // cannot.
+use crate::cmds::devhome::DevHome;
 use super::{queueadd, queuedir};
 use crate::queue::text::slug;
 use crate::reader::items::lanes;
@@ -30,7 +31,7 @@ impl Unpark {
         if lane == "tools" {
             return back(title);
         }
-        let root = format!("{}/", tools.join("queue").display());
+        let root = format!("{}/", DevHome::of(&tools).join("queue").display());
         if let Some(stem) = file.filter(|f| f.starts_with(&root)).and_then(|f| f.strip_suffix(".json")) {
             return back(stem.rsplit('/').next().unwrap_or(stem)); // a pair in the queue folder: it moves, any lane
         }

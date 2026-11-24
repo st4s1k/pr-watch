@@ -265,7 +265,7 @@ fn a_fold_answer_prints_the_fold_command() {
     propose(&mut w, "tools", "new", NEW);
     assert_eq!(w.asked.len(), 1);
     assert!(w.asked[0].contains("other (Other thing.); mid (Middle thing.)"), "{}", w.asked[0]);
-    assert!(w.asked[0].contains("{TOOLS}/queue/tools/<id>.json and {TOOLS}/queue/items/<id>.md"), "the session's start fills the folder");
+    assert!(w.asked[0].contains("{DEV_HOME}/queue/tools/<id>.json and {DEV_HOME}/queue/items/<id>.md"), "the session's start fills the folder");
     assert_eq!(w.printed, ["Fold proposed: Folded things. with New thing.; Other thing.. Ask the maintainer yes or no. On a yes, run: prw-dev run queuedir fold tools M \"Folded things.\" new other"]);
 
     let mut ticked = asking(&SAME, "`FOLD XL new other mid · All three.`\n", &[]);

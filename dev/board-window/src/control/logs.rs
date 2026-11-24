@@ -3,6 +3,7 @@
 // after it is compressed (a writer that still had the file open adds its line first); archives past the keep days go, as do
 // sessions' files the keep days after their last write and the mockups' Chrome profiles. Once a day, under one lock. The health loop
 // (healthloop.rs) calls it each pass.
+use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
 use crate::error::IoAt;
 use crate::Error;
@@ -30,7 +31,7 @@ pub struct LogDay<'a> {
 impl LogDay<'_> {
     /// The days the archive keeps: state/sessions.json's keepLogsDays when it is a whole number from 7 to 365, else 7
     fn keep_days(&self) -> i64 {
-        let got = files::object(&self.tools.join("state/sessions.json")).get("keepLogsDays").and_then(|v| v.as_i64());
+        let got = files::object(&DevHome::of(&self.tools).join("state/sessions.json")).get("keepLogsDays").and_then(|v| v.as_i64());
         got.filter(|n| (KEEP_DAYS..=MAX_DAYS).contains(n)).unwrap_or(KEEP_DAYS)
     }
 
@@ -103,7 +104,7 @@ impl LogDay<'_> {
     /// The step, once a day: yesterday's moves and zips, then the clean-ups (each on its own: one that fails does not stop the others)
     pub fn rotate(&self) -> Result<(), Error> {
         let LogDay { tools, now } = *self;
-        let (state, archive) = (tools.join("state"), tools.join("state/archive"));
+        let (state, archive) = (DevHome::of(&tools).join("state"), DevHome::of(&tools).join("state/archive"));
         let (marker, today) = (state.join(".logs-day"), now.strftime("%Y-%m-%d").to_string());
         let marked = || fs::read_to_string(&marker).unwrap_or_default().trim() == today;
         if marked() {
@@ -142,7 +143,7 @@ impl LogDay<'_> {
                 Ok(old.len())
             });
             clean(&|| {
-                let sessions = tools.join("sessions");
+                let sessions = DevHome::of(&tools).join("sessions");
                 let old: Vec<PathBuf> = Self::walk(&sessions).into_iter().filter(|(path, at)| {
                     let limit = if path.to_string_lossy().ends_with(".txt.sid") { SID_DAYS } else { keep };
                     Self::too_old(&self.day_of(*at), &today, limit)

@@ -4,6 +4,7 @@
 // <model|effort> <value>`: the model or effort of the review after an M, L or XL build (never Sonnet or Haiku). It was
 // runner/ts/tools/set-setting.mjs and settingwrite.mjs. The lane changed is written whole under its id; every other
 // key stays as it is.
+use crate::cmds::devhome::DevHome;
 use crate::error::Error;
 use super::files::{object, pretty, put_beside, say, who, with_lock};
 use crate::reader::settings::{by_size, job, lane, model_ok, review_model, BySize, LaneSet, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, BY_SIZE_REVIEW, JOBS, JOB_EFFORTS, LANES, SIZE_EFFORTS};
@@ -104,8 +105,8 @@ impl SetSetting {
 
     /// sessions.json changed by `change` (which gives the words for queue.log), under the lock, written whole
     fn edit(tools: &Path, change: impl FnOnce(&mut Map<String, Value>) -> Option<(String, String, String)>) -> Result<Option<(String, String, String)>, Error> {
-        let file = tools.join("state/sessions.json");
-        let lock = tools.join("state/sessions.json.lock");
+        let file = DevHome::of(&tools).join("state/sessions.json");
+        let lock = DevHome::of(&tools).join("state/sessions.json.lock");
         Ok(with_lock(&lock, || {
             let mut all = object(&file);
             let said = change(&mut all);
@@ -237,7 +238,7 @@ impl SetSetting {
             return Err(Self::wrong());
         }
         if (part, value) == ("source", "antigravity") {
-            crate::reader::agy::mark_stale(&tools.join("state")); // its pickers list agy's models: the list is read again now
+            crate::reader::agy::mark_stale(&DevHome::of(&tools).join("state")); // its pickers list agy's models: the list is read again now
         }
         Self::edit(tools, |all| {
             let mut without = all.clone();

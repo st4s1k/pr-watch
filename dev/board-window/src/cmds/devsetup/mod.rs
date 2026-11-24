@@ -14,6 +14,7 @@ mod macos;
 pub mod mirror;
 mod ticketboard;
 
+use crate::cmds::devhome::DevHome;
 use agent::LaunchAgent;
 use board::BoardTools;
 use ci::CiRunners;
@@ -135,7 +136,7 @@ impl Setup {
             return 2;
         }
         let work = std::env::var_os("PR_WATCH_WORK").filter(|w| !w.is_empty()).map(PathBuf::from).unwrap_or_else(|| repo.parent().unwrap_or(&repo).join("pr-watch-work"));
-        let ran_before = t.join("state/queue.log").exists(); // before the work folders: ensuring dev/queue may write to it
+        let ran_before = DevHome::of(&t).join("state/queue.log").exists(); // before the work folders: ensuring dev/queue may write to it
         let mut s = Setup { t, repo, work, ran_before, missing: Vec::new() };
         let picked: Vec<&str> = if parts.is_empty() { PARTS.iter().map(|(name, _)| *name).collect() } else { parts.iter().map(String::as_str).collect() };
         for part in picked {

@@ -9,6 +9,7 @@
 // asks nothing and queues nothing, and a run that died is run again by the next release's. The watchdog starts it after each new tag in a
 // session of its own: the copy's run takes up to an hour when a machine is off, and no runner waits for it. The twin of
 // runner/ts/systems.ts, systemsday.ts and systemsdayworld.mjs; tests/systemsday.rs.
+use crate::cmds::devhome::DevHome;
 use super::{queueadd, systemsrun};
 use crate::queue::ran::Ran;
 use crate::ship::world::Real as Ship;
@@ -158,7 +159,7 @@ impl DayWorld for Real {
     }
 
     fn systems_log(&mut self, sha: &str) -> String {
-        self.w.q.tools.join("sessions").join(format!("systems-{}.log", short(sha))).display().to_string()
+        DevHome::of(&self.w.q.tools).join("sessions").join(format!("systems-{}.log", short(sha))).display().to_string()
     }
 
     fn add(&mut self, name: &str, text: &str, lane: &str) -> (bool, String) {

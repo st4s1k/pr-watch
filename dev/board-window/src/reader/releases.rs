@@ -5,6 +5,7 @@
 // plugins/: the move of the tools and the ticket board into pr-watch merged their whole history in, and v1.170.6's
 // notification named all 562 of their old commits (the maintainer, 2026-10-13: "wtf is that last notification"). A git
 // call that fails is a line in `bad`, red under the rows and counted in the header.
+use crate::cmds::devhome::DevHome;
 use crate::Error;
 use super::boards::Boards;
 use super::donegit::git;
@@ -117,7 +118,7 @@ fn app(kept: &mut Kept, tools: &Path, log: &[String], now: &Zoned, bad: &mut Vec
         .collect();
     let today = lines.iter().filter(|(at, _)| came_today(*at, now)).count();
     lines.drain(..lines.len().saturating_sub(SHOWN.max(today)));
-    let file = tools.join("state/.progress-releases-2.json");
+    let file = DevHome::of(&tools).join("state/.progress-releases-2.json");
     let held = kept.json(&file).and_then(|v| v.as_object().cloned()).unwrap_or_default();
     let mut subjects = Subjects { repo: tools.parent().unwrap_or(tools), file, kept: held, tags: None, changed: false };
     let mut out = vec![];
@@ -143,7 +144,7 @@ pub fn since(tools: &Path, log: &[String], from: jiff::Timestamp, inclusive: boo
         .filter_map(|l| Some((stamp_at(l)?.as_second(), l.split_once(" released ")?.1.split_whitespace().next()?.to_string())))
         .filter(|(at, tag)| tag.starts_with('v') && if inclusive { *at >= from.as_second() } else { *at > from.as_second() })
         .collect();
-    let file = tools.join("state/.progress-releases-2.json");
+    let file = DevHome::of(&tools).join("state/.progress-releases-2.json");
     let held = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|v| v.as_object().cloned()).unwrap_or_default();
     let mut subjects = Subjects { repo: tools.parent().unwrap_or(tools), file, kept: held, tags: None, changed: false };
     let (titled, mut bad, mut out) = (lines.len().saturating_sub(3), vec![], vec![]);

@@ -111,7 +111,9 @@ impl TargetSweep {
             }
             let before = Disk::size(&target);
             let moved = root.join(STAMP);
-            fs::rename(&stamp, &moved).at(stamp.display().to_string())?;
+            fs::rename(&stamp, &moved)
+                .or_else(|_| fs::copy(&stamp, &moved).and_then(|_| fs::remove_file(&stamp)))
+                .at(stamp.display().to_string())?;
             let swept = Self::sweep(&program, "--file", &root, &target);
             let _ = fs::remove_file(&moved);
             swept?;

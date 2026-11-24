@@ -4,6 +4,7 @@ use crate::cmds::devmove::DevMove;
 use crate::control::RealTmux;
 use crate::githooks::GitHooks;
 use super::agent::LaunchAgent;
+use super::exclude::Exclude;
 use super::Setup;
 use std::fs;
 use std::os::unix::fs::symlink;
@@ -142,6 +143,7 @@ impl Folders {
 
     pub fn state(s: &mut Setup) {
         let moved = Self::move_home(s);
+        Exclude::waiting(&s.repo, DevMove::of(&s.t).is_some_and(|m| m.pending()));
         println!("Runner state, in {}/state", DevHome::of(&s.t).display());
         let _ = fs::create_dir_all(DevHome::of(&s.t).join("state"));
         Self::old_inbox(s);

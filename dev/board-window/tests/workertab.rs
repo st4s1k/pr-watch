@@ -23,6 +23,7 @@ impl Tools {
     fn run(&self, args: &[&str], input: &str) -> (Option<i32>, String) {
         let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
             .arg("worker")
+            .env("PR_WATCH_TOOLS", &self.0)
             .arg(args[0])
             .arg(&self.0)
             .args(&args[1..])

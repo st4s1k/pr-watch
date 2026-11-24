@@ -1,20 +1,5 @@
-# What the runners, the watchdog and the readers write as they run (board-window/src/)
-state/
-# The usage command's data: its cache, calibration and last readings (board-window/src/cmds/usage/)
-usage/*.json
-sessions/
+# The folders that moved to ~/.pr-watch-dev are not named here; the root .gitignore covers state/ and *.log
 parked/
-
-# The queue's item files: the worktree of the branch `queue`, never in main (board-window/src/)
-/queue/
-
-# This Mac's real names, for the mockups' neutral words (board-window/src/pictures/neutral.rs)
-pictures/neutral-words.local.txt
-
-# Generated output (screenshots, mockups); the egui mockup app is source, with its own .gitignore
-mockups/*
-!mockups/egui-app/
-shots/
 
 # Backups and local editor files
 *.bak*
@@ -27,5 +12,3 @@ old/findings-to-channel.log
 !/board-window/tests/progress/**
 # The ticket board's test fixtures are made-up worlds too: their sessions folders belong to them
 !/ticketboard/**/tests/fixture/**
-# The topic notes and their pictures are this Mac's working notes: decisions go to DECISIONS.md, items to the queue
-topics/

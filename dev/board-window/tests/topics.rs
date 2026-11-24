@@ -30,6 +30,7 @@ impl World {
     fn start(&self, stdin: &str) -> String {
         let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
             .args(["topics", "start"])
+            .env("PR_WATCH_TOOLS", self.tools())
             .arg(self.tools())
             .env("HOME", &self.0)
             .stdin(Stdio::piped())
@@ -75,6 +76,7 @@ fn clear_gives_handover_then_list() {
 fn raw(w: &World, stdin: &str) -> String {
     let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
         .args(["topics", "start"])
+        .env("PR_WATCH_TOOLS", w.tools())
         .arg(w.tools())
         .env("HOME", &w.0)
         .stdin(Stdio::piped())
@@ -147,6 +149,7 @@ fn startup_in_an_away_mode_adds_no_mode_line() {
 fn prompted(w: &World, prompt: &str) -> String {
     let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
         .args(["topics", "prompt"])
+        .env("PR_WATCH_TOOLS", w.tools())
         .arg(w.tools())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -184,7 +187,7 @@ fn the_list_does_not_say_the_chat_takes_a_name() {
 
 /// `prw-dev topics list <tools>` on a world: what it printed
 fn listed(w: &World) -> String {
-    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(["topics", "list"]).arg(w.tools()).output().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(["topics", "list"]).env("PR_WATCH_TOOLS", w.tools()).arg(w.tools()).output().unwrap();
     assert_eq!(out.status.code(), Some(0));
     String::from_utf8_lossy(&out.stdout).to_string()
 }
@@ -249,7 +252,7 @@ fn a_waiting_topic_with_a_reason_still_comes_first() {
 fn the_list_command_with_open_leaves_out_the_closed_line() {
     let w = World::new("listopen");
     fs::write(w.tools().join("topics/e.md"), "# e\n\nFifth.\n\nState: closed 2026-11-04. Opened: 2026-11-01\n").unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(["topics", "list"]).arg(w.tools()).arg("open").output().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(["topics", "list"]).env("PR_WATCH_TOOLS", w.tools()).arg(w.tools()).arg("open").output().unwrap();
     assert_eq!(String::from_utf8_lossy(&out.stdout), "Open (2)\n\nb \u{b7} waiting\nSecond thing.\n\na \u{b7} open\nFirst thing.\n");
 }
 

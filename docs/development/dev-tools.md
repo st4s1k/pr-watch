@@ -116,7 +116,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 - Not in git: the local files live in `~/.pr-watch-dev` (the maintainer, 2026-11-17 01:47): `state/` (what the runners write as they run:
   `queue.log` says each step), `sessions/` (each session's answer and logs), `topics/`, `queue/`, `usage/*.json`, `shots/`, `mockups/` (but
   `egui-app`) and `neutral-words.local.txt`. They move there once, while the runners are stopped: the Start after a Stop, or
-  `prw-dev run setup state`; a folder in both places (a session wrote into the new one early) is merged file by file, a file or `state/` or `queue/` in both stops the move and is named, and a step that fails puts the done ones back. Then the git hooks link again and the tray starts again (a helper ends every tray, then launchd or a plain start makes a new one); an open window follows by itself within 30 s. A tray, health, errors, tests or watchdog session that runs keeps the files in `dev/`. Every path of them comes from `DevHome::of(tools)`
+  `prw-dev run setup state`; a folder in both places (a session wrote into the new one early) is merged file by file, the same file in both is kept once, a different file or `state/` or `queue/` in both stops the move and is named, until then the clone's `.git/info/exclude` names the unmoved folders, and a step that fails puts the done ones back. Then the git hooks link again and the tray starts again (a helper ends every tray, then launchd or a plain start makes a new one); an open window follows by itself within 30 s. A tray, health, errors, tests or watchdog session that runs keeps the files in `dev/`. Every path of them comes from `DevHome::of(tools)`
   (`board-window/src/cmds/devhome.rs`): in the clone this Mac's folder (`PR_WATCH_DEV_HOME` names another) once its `state/` is there, until then
   the clone's own; in a worktree its own `board-window/target/dev-home`, so a build never writes this Mac's; in a test world with no
   `board-window/Cargo.toml` the tools folder itself. The words files (`strings.txt`, `neutral-words.local.txt`) and a mockup path
@@ -502,7 +502,7 @@ target-sweep` (`board-window/src/cmds/targetsweep/`) deletes them:
   builds also set `CARGO_INCREMENTAL=0`, as CI builds do.
 - `drop` runs when an agent stops. Its worktree loses its `target/` folders (a SubagentStop hook, `prw-dev run setup
   hooks`). A hand build that keeps its worktree runs it itself. The tools runner removes its worktree whole.
-- `net` is the watchdog's, at most once an hour. It deletes the `target/` folders of a work folder or agent worktree that
+- `net` is the watchdog's, at most once an hour. It deletes each `target/` folder of a work folder or agent worktree that
   nothing changed for 24 hours. Under 30 GB free disk it skips the wait. Each delete is one queue.log line with the GB.
 A folder that a process works in or names is kept. So is one where the check fails.
 

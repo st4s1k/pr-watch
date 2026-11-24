@@ -253,6 +253,12 @@ pub fn tools_folder() -> Option<PathBuf> {
     std::env::var_os("PR_WATCH_TOOLS").map(PathBuf::from).or_else(|| std::env::current_exe().ok().and_then(|e| crate::program::Program::tools_of(&e)))
 }
 
+pub fn own_folder(word: &str) -> Option<PathBuf> {
+    let tools = tools_folder()?;
+    let (a, b) = (std::fs::canonicalize(word).ok()?, std::fs::canonicalize(&tools).ok()?);
+    (a == b).then_some(tools)
+}
+
 /// `prw-dev run <command> <args>`: every command runs here; a name that is none is refused, with no shell started. The exit
 /// status: 0 done, 2 a wrong call, 1 failed
 pub fn main(args: &[String]) -> i32 {

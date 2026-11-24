@@ -216,3 +216,18 @@ fn the_net_sweeps_a_twin_with_its_work_folder_and_one_without_only_when_idle() {
     assert!(!alone.join("target").exists() && !alone.join("dev/board-window/target").exists(), "idle 25 h: deleted");
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_net_deletes_a_stale_target_beside_a_fresh_one() {
+    let dir = temp("net-stale");
+    let tools = dir.join("clone/dev");
+    let work = dir.join("pr-watch-work");
+    let roots = [work.clone(), dir.join("clone/.claude/worktrees")];
+    let both = folder(&work.join("both"));
+    let fresh = fs::File::options().append(true).open(both.join("target/debug/deps/libx.rlib")).unwrap();
+    fresh.set_modified(SystemTime::now() + Duration::from_secs(25 * HOUR)).unwrap();
+    TargetSweep::net_at(&idle(25), &tools, &roots);
+    assert!(!both.join("dev/board-window/target").exists(), "the old target goes");
+    assert!(both.join("target").exists(), "the fresh one stays");
+    let _ = fs::remove_dir_all(&dir);
+}

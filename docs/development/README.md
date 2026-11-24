@@ -39,7 +39,7 @@ The rules are in [`DECISIONS.md`](../../DECISIONS.md); [Architecture](architectu
   tables and the UI kit pane that shows every part in each state. It reads state through `prw serve`'s `/api/...`
   addresses and draws no page; there is no web page and no web UI kit any more.
 - **The window's profile** ([window-profile.md](window-profile.md)) says how long each screen takes to draw a frame and where
-  the time goes. A dev build (`--features dev`) opens puffin's frames with F12.
+  the time goes. A dev build (`--features dev`) opens puffin's frames with F12. A test holds each screen to its limit.
 
 ## Building the app
 

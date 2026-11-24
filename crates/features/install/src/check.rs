@@ -1,20 +1,17 @@
-//! `prw install --check`: every dependency, one line each, with the fix beside what is missing; nothing is changed.
-//! The first run's screen 1 shows the same list.
-
 use prw_core::config::Settings;
 use prw_core::github::Github;
-use prw_core::programs::{self, Fix};
+use prw_core::programs::{Fix, HostPrograms, Programs};
 use prw_core::statedir::StateDir;
 
 use crate::release::Release;
 use crate::skills::Skills;
 
-#[derive(PartialEq)]
+static HOST_PROGRAMS: HostPrograms = HostPrograms;
+
+#[derive(Debug, PartialEq)]
 pub enum State {
     Ok,
-    /// Needed: PR Watch cannot work without it.
     Missing,
-    /// Wanted, not needed.
     Optional,
 }
 
@@ -26,10 +23,16 @@ pub struct Item {
 }
 
 impl Item {
-    fn tool(key: &'static str, name: &str, why: &str, needed: bool) -> Item {
-        match programs::find(key) {
+    fn tool(
+        programs: &dyn Programs,
+        key: &'static str,
+        name: &str,
+        why: &str,
+        needed: bool,
+    ) -> Item {
+        match programs.find(key) {
             Some(program) => {
-                let version = programs::version(&program);
+                let version = programs.version(&program);
                 Item {
                     key,
                     state: State::Ok,
@@ -45,7 +48,7 @@ impl Item {
                     State::Optional
                 },
                 text: format!("{name}{why}"),
-                fix: Some(programs::fix(key)),
+                fix: Some(programs.fix(key)),
             },
         }
     }
@@ -70,31 +73,38 @@ impl Item {
     }
 }
 
-/// The dependencies of one state folder.
 pub struct Check<'a> {
     pub state_dir: &'a StateDir,
+    programs: &'a dyn Programs,
 }
 
 impl<'a> Check<'a> {
     pub fn new(state_dir: &'a StateDir) -> Check<'a> {
-        Check { state_dir }
+        Check {
+            state_dir,
+            programs: &HOST_PROGRAMS,
+        }
     }
 
-    /// Every dependency as an item, in the order the lines show.
+    pub fn with_programs(state_dir: &'a StateDir, programs: &'a dyn Programs) -> Check<'a> {
+        Check {
+            state_dir,
+            programs,
+        }
+    }
+
     pub fn items(&self) -> Vec<Item> {
         self.items_for(&Settings::of(self.state_dir).github_host())
     }
 
-    /// Only what PR Watch cannot run without, git, gh and gh's sign-in: three checks, none of the others' programs is
-    /// started. For a screen that asks again and again.
     pub fn needed(&self) -> Vec<Item> {
         self.needed_for(&Settings::of(self.state_dir).github_host())
     }
 
     fn needed_for(&self, host: &str) -> Vec<Item> {
         let mut found = vec![
-            Item::tool("git", "git", "", true),
-            Item::tool("gh", "GitHub CLI", " (gh)", true),
+            Item::tool(self.programs, "git", "git", "", true),
+            Item::tool(self.programs, "gh", "GitHub CLI", " (gh)", true),
         ];
         if found[1].state == State::Ok {
             found.push(Item::signed_in(host));
@@ -102,7 +112,6 @@ impl<'a> Check<'a> {
         found
     }
 
-    /// The same, with the GitHub sign-in asked on `host` (the first run asks on the host it is given).
     pub fn items_for(&self, host: &str) -> Vec<Item> {
         let mut found = self.needed_for(host);
         found.push(if self.state_dir.config().is_file() {
@@ -121,12 +130,14 @@ impl<'a> Check<'a> {
             }
         });
         found.push(Item::tool(
+            self.programs,
             "claude",
             "Claude Code",
             " (automatic reviews)",
             false,
         ));
         found.push(Item::tool(
+            self.programs,
             "docker",
             "Docker",
             " (some reviews run extra checks in it)",
@@ -164,7 +175,6 @@ impl<'a> Check<'a> {
         }
     }
 
-    /// The lines, and whether anything needed is missing.
     pub fn report(&self) -> (String, bool) {
         let mut out = String::new();
         let mut missing = false;
@@ -189,3 +199,7 @@ impl<'a> Check<'a> {
         (out, missing)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/check.rs"]
+mod tests;

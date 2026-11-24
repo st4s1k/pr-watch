@@ -30,5 +30,5 @@ command = "cargo run --quiet -p testkit --bin sweep-leftovers"
 command = "cargo run --quiet -p testkit --bin warm-fakes"
 
 [[profile.default.scripts]]
-filter = 'all()'
+filter = '(package(prw) & kind(test)) | (package(prw-core) & kind(test))'
 setup = ['fakes', 'sweep', 'warm']

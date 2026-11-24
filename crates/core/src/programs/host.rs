@@ -1,20 +1,16 @@
-//! The programs adapter: finding git, gh, claude and docker per system (PATH first, which also knows `.exe` and `.cmd`
-//! on Windows; then the places their installers use), and installing one that is missing with the system's own
-//! installer: brew on macOS, winget on Windows, the distro's package manager on Linux. A tool with no installer here
-//! has only its download page. The stand-in in tests is a fake installer first on PATH.
-#![allow(clippy::disallowed_methods)] // core owns the outside world
+#![allow(clippy::disallowed_methods)]
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
 use crate::computer::Computer;
 use crate::process::{self, Failed};
+use crate::programs::Programs;
 use crate::ProgramsError;
 
 const LOOK: Duration = Duration::from_secs(15);
 const INSTALL: Duration = Duration::from_secs(900);
 
-/// Where a tool lives when it is not on PATH (`PRW_PLACES` replaces this list, for tests).
 const PLACES: [&str; 6] = [
     "/opt/homebrew/bin",
     "/usr/local/bin",
@@ -24,14 +20,12 @@ const PLACES: [&str; 6] = [
     "C:\\Program Files\\Docker\\Docker\\resources\\bin",
 ];
 
-/// What fixes a missing tool: the installer's command (when this system has one), else only the page to download from.
 pub struct Fix {
     pub command: Option<Vec<String>>,
     pub link: &'static str,
 }
 
 impl Fix {
-    /// The fix as one line a person reads: the command, else the link.
     pub fn text(&self) -> String {
         self.command
             .as_ref()
@@ -39,7 +33,26 @@ impl Fix {
     }
 }
 
-/// `name` on PATH, in the places installers use, or (claude) in `~/.local/bin`.
+pub struct HostPrograms;
+
+impl Programs for HostPrograms {
+    fn find(&self, name: &str) -> Option<PathBuf> {
+        find(name)
+    }
+
+    fn version(&self, program: &Path) -> String {
+        version(program)
+    }
+
+    fn fix(&self, tool: &str) -> Fix {
+        fix(tool)
+    }
+
+    fn install(&self, tool: &str) -> Result<String, ProgramsError> {
+        install(tool)
+    }
+}
+
 pub fn find(name: &str) -> Option<PathBuf> {
     which::which(name).ok().or_else(|| {
         places()
@@ -57,7 +70,6 @@ fn places() -> Vec<PathBuf> {
     PLACES.iter().map(PathBuf::from).chain(user).collect()
 }
 
-/// The first line of `<program> --version`; empty when it does not answer.
 pub fn version(program: &Path) -> String {
     let mut command = Command::new(program);
     command.arg("--version");
@@ -67,7 +79,6 @@ pub fn version(program: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// The download page of a tool.
 fn link(tool: &str) -> &'static str {
     match tool {
         "git" => "https://git-scm.com/downloads",
@@ -77,8 +88,6 @@ fn link(tool: &str) -> &'static str {
     }
 }
 
-/// The installer's package name for `tool` on this system, with the options it needs; None when the system's
-/// installer does not carry it.
 fn package(installer: &str, tool: &str) -> Option<Vec<&'static str>> {
     let found = match (installer, tool) {
         ("brew", "claude") => vec!["--cask", "claude-code"],
@@ -94,7 +103,6 @@ fn package(installer: &str, tool: &str) -> Option<Vec<&'static str>> {
     Some(found)
 }
 
-/// The system's installer: brew, winget, or the first package manager of the distro that is there.
 fn installer() -> Option<(&'static str, PathBuf)> {
     let wanted: &[&str] = if cfg!(target_os = "macos") {
         &["brew"]
@@ -108,7 +116,6 @@ fn installer() -> Option<(&'static str, PathBuf)> {
         .find_map(|name| find(name).map(|program| (*name, program)))
 }
 
-/// The verb and the options each installer needs to install without asking.
 fn install_words(installer: &str) -> &'static [&'static str] {
     match installer {
         "brew" => &["install"],
@@ -140,7 +147,6 @@ pub fn fix(tool: &str) -> Fix {
     }
 }
 
-/// Run the system's installer for `tool`; the reason when there is none or it fails.
 pub fn install(tool: &str) -> Result<String, ProgramsError> {
     let fix = fix(tool);
     let Some(words) = &fix.command else {

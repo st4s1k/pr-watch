@@ -1,5 +1,3 @@
-// A queue row's Park, VIP and Pause here live in its right-click menu (the maintainer, 2026-10-30: "what if we keep
-// only right click menu?"); the paused item's row is amber with a pause mark, and a runner's End is its row's menu.
 mod common;
 use common::{next, saved};
 use prw_dev::reader::errors::Status;
@@ -12,7 +10,6 @@ use egui_kittest::kittest::{By, Queryable};
 use serde_json::{json, Value};
 
 const TIP: &str = "Right-click: Park, VIP, Pause here";
-/// A window narrow enough to cut the queue's first title
 const CUT_AT: f32 = 700.0;
 const STOPS: &str = "Builds stop before this item";
 
@@ -72,7 +69,6 @@ fn the_paused_item_has_the_mark_and_no_pause_line_is_drawn() {
     let rec = Recorder::new();
     let mut h = running(r.clone(), &rec, WIDE);
     let queue = common::card(&h, "FEATURES QUEUE").frame;
-    // the features runner is paused too: its own mark stands on the first waiting row, yours on the third
     let marks: Vec<_> = h
         .query_all_by_label(STOPS)
         .chain(h.query_all(By::new().label_contains("Waits for room").role(eframe::egui::accesskit::Role::Image)))
@@ -112,7 +108,6 @@ fn pause_here_on_the_runners_own_mark_places_a_pause_and_un_vip_runs_unvip() {
     let (full0, first0) = (title(&next(&r, "queue", 0)["title"]), first(&next(&r, "queue", 0)));
     let rec = Recorder::new();
     let mut h = running(r.clone(), &rec, WIDE);
-    // the features runner is paused: its mark stands on this row, and Pause here still places yours
     right_click(&mut h, &first0);
     h.get_by_label("Pause here").click();
     settle(&mut h);
@@ -126,31 +121,26 @@ fn pause_here_on_the_runners_own_mark_places_a_pause_and_un_vip_runs_unvip() {
     assert_eq!(rec.calls(), [format!("pause-at queue {full0}"), format!("unvip queue {full1}")]);
 }
 
-/// How many hover texts are shown now: the tooltips the last frame kept open
 fn tips_shown(h: &common::H) -> usize {
     h.ctx
         .memory(|m| m.areas().visible_layer_ids().into_iter().filter(|l| l.order == egui::Order::Tooltip).count())
 }
 
-/// How many times `words` is painted now: a hover text is painted as a label of its own
 fn painted(h: &common::H, words: &str) -> usize {
     common::texts_and_dots(h).0.iter().filter(|t| t.words == words).count()
 }
 
-/// Hovers the middle of the node called `name` of `role`, the `nth` of them
 fn hover_node(h: &mut common::H, name: &str, role: Role, nth: usize) {
     let at = h.query_all(By::new().label(name).role(role)).nth(nth).unwrap_or_else(|| panic!("no {name}")).rect().center();
     h.hover_at(at);
     h.run_steps(8);
 }
 
-/// One hover text at a time on a row (the maintainer, 2026-10-31: "there are two conflicting tooltips in queues, vip,
-/// park, pause and the full text"): over a cut title only the full title, not the row's tip too
 #[test]
 fn a_cut_title_shows_only_the_full_title() {
     let r = read();
     let mut h = board(CUT_AT);
-    let full = title(&next(&r, "queue", 0)["title"]).replace('`', ""); // a code piece is painted without its marks
+    let full = title(&next(&r, "queue", 0)["title"]).replace('`', "");
     assert_eq!(painted(&h, &full), 1, "the title itself is painted once");
     hover(&mut h, &first(&next(&r, "queue", 0)));
     h.run_steps(8);
@@ -159,7 +149,6 @@ fn a_cut_title_shows_only_the_full_title() {
     assert_eq!(painted(&h, TIP), 0, "the row's tip is shown too");
 }
 
-/// ... over the pause mark only its own text
 #[test]
 fn the_pause_mark_shows_only_its_own_text() {
     let mut h = board(WIDE);
@@ -177,7 +166,6 @@ fn the_pause_mark_shows_only_its_own_text() {
     assert_eq!(painted(&h, TIP), 0, "the row's tip is shown too");
 }
 
-/// ... also in an open row that draws the item's parts list: its list rows do not take the row's marks' texts away
 #[test]
 fn the_pause_mark_of_an_open_row_with_parts_shows_only_its_own_text() {
     use prw_dev::reader::parts::{PartLine, PartMark};
@@ -208,7 +196,6 @@ fn the_pause_mark_of_an_open_row_with_parts_shows_only_its_own_text() {
     }
 }
 
-/// ... where nothing under the pointer has a text of its own, the row's tip alone
 #[test]
 fn the_size_cell_shows_the_row_tip() {
     let r = read();
@@ -226,7 +213,6 @@ fn the_size_cell_shows_the_row_tip() {
     assert_eq!(painted(&h, TIP), 1, "the row's tip is the one");
 }
 
-/// ... over a row's own control (Unpark, Queue it, Clear) only its own text, never the row's tip
 #[test]
 fn a_row_control_shows_no_title_or_row_tip() {
     let mut r = read();
@@ -255,7 +241,6 @@ fn a_row_control_shows_no_title_or_row_tip() {
     }
 }
 
-/// ... with the menu open, an entry shows only its own text
 #[test]
 fn an_open_menu_shows_only_its_entrys_text() {
     let r = read();
@@ -268,7 +253,6 @@ fn an_open_menu_shows_only_its_entrys_text() {
     assert_eq!(painted(&h, TIP), 0, "the row's tip is shown too");
 }
 
-/// Row 2 of the features queue is lifted by an item of the tools lane; row 1 is marked itself
 fn lifted_read() -> (Value, String, String) {
     let mut r = read();
     common::queue(&mut r, "queue", |q| {
@@ -291,7 +275,6 @@ fn a_lifted_row_offers_un_vip_of_the_marked_item_and_runs_it_in_its_lane() {
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["unvip tools Marked B".to_string()], "not the lifted row {lifted}");
-    // the marked row keeps its un-VIP and its own command
     let mut h2 = running(r.clone(), &rec, WIDE);
     right_click(&mut h2, &first(&next(&r, "queue", 0)));
     h2.get_by_label("un-VIP").click();
@@ -310,4 +293,80 @@ fn the_vip_mark_of_a_lifted_row_says_why_and_a_marked_rows_does_not() {
     hover_node(&mut h, "VIP because Marked B needs it", Role::Image, 0);
     assert_eq!(painted(&h, "VIP because Marked B needs it"), 1, "the hover text is shown");
     assert_eq!(painted(&h, TIP), 0, "the row's tip is shown too");
+}
+
+fn three_vips() -> (Value, [String; 3]) {
+    let mut r = read();
+    common::queue(&mut r, "queue", |q| q.rows.iter_mut().filter(|x| !x.building).take(3).for_each(|x| x.vip = true));
+    let titles = [0, 1, 2].map(|n| title(&next(&r, "queue", n)["title"]));
+    (r, titles)
+}
+
+fn places(h: &common::H, name: &str) -> Vec<egui::Rect> {
+    h.query_all(By::new().label(name).role(Role::Button)).map(|n| n.rect()).collect()
+}
+
+fn in_menu<'a>(h: &'a common::H, name: &'a str, before: &[egui::Rect]) -> Option<egui_kittest::Node<'a>> {
+    h.query_all(By::new().label(name).role(Role::Button)).find(|n| !before.contains(&n.rect()))
+}
+
+fn menu_of(r: &Value, rec: &Recorder, n: usize) -> (common::H, [bool; 2]) {
+    let mut h = running(r.clone(), rec, WIDE);
+    let before = [places(&h, "Move up"), places(&h, "Move down")];
+    right_click(&mut h, &first(&next(r, "queue", n)));
+    let offered = [in_menu(&h, "Move up", &before[0]).is_some(), in_menu(&h, "Move down", &before[1]).is_some()];
+    (h, offered)
+}
+
+#[test]
+fn a_vip_row_offers_move_up_and_down_but_not_past_the_ends() {
+    let (r, _) = three_vips();
+    let rec = Recorder::new();
+    for (n, offered) in [(0, [false, true]), (1, [true, true]), (2, [true, false])] {
+        let (mut h, got) = menu_of(&r, &rec, n);
+        assert_eq!(got, offered, "VIP row {n}");
+        let card = common::card(&h, "FEATURES QUEUE").frame;
+        common::picture(&mut h, &format!("vip-move-menu-row-{}", n + 1), Some(card));
+    }
+}
+
+#[test]
+fn a_plain_row_and_a_lifted_row_have_no_move_entries() {
+    let (mut r, _) = three_vips();
+    common::queue(&mut r, "queue", |q| {
+        let at = q.rows.iter().position(|x| !x.building).unwrap() + 1;
+        q.rows[at].lifted_by = Some(Lifter { lane: "tools".into(), title: "Marked B".into() });
+    });
+    let rec = Recorder::new();
+    for n in [1, 3] {
+        assert_eq!(menu_of(&r, &rec, n).1, [false, false], "row {n}");
+    }
+}
+
+#[test]
+fn move_down_runs_vip_move_and_the_rows_swap_at_once() {
+    let (r, [one, two, three]) = three_vips();
+    let rec = Recorder::new();
+    let mut h = running(r.clone(), &rec, WIDE);
+    let before = places(&h, "Move down");
+    right_click(&mut h, &first(&next(&r, "queue", 0)));
+    in_menu(&h, "Move down", &before).expect("Move down in the menu").click();
+    settle(&mut h);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), [format!("vip-move queue {one} down")]);
+    let at = |t: &str| h.get_by_label_contains(&t.chars().take(30).collect::<String>()).rect().center().y;
+    assert!(at(&two) < at(&one) && at(&one) < at(&three), "the first row did not move below the second");
+}
+
+#[test]
+fn move_up_runs_vip_move_up() {
+    let (r, [_, _, three]) = three_vips();
+    let rec = Recorder::new();
+    let mut h = running(r.clone(), &rec, WIDE);
+    let before = places(&h, "Move up");
+    right_click(&mut h, &first(&next(&r, "queue", 2)));
+    in_menu(&h, "Move up", &before).expect("Move up in the menu").click();
+    settle(&mut h);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), [format!("vip-move queue {three} up")]);
 }

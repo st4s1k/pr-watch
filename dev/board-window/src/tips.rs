@@ -1,8 +1,3 @@
-// The hover text of every button whose words do not say what it does (the maintainer, 2026-10-30: "I want tooltips on
-// vague buttons"), in one table so a new button cannot miss its text: a button not in it fails the tests. A button whose
-// words say it all is in the table with no text. A row of the table is the button's words, its owner ("" for any owner; an
-// exact owner is looked for first) and its text.
-/// The hover text of the buttons, as one type
 pub struct Tips;
 
 impl Tips {
@@ -27,7 +22,6 @@ impl Tips {
         ("Running", "groom", "A sweep runs now (tmux pr-watch-groom-sweep). Another cannot start until it ends."),
         ("Run now", "docsweep", "Starts the docs sweep now, in its own tmux session. It uses Claude."),
         ("Running", "docsweep", "A docs sweep runs now (tmux pr-watch-docs-sweep). Another cannot start until it ends."),
-        // the words say all
         ("Pause", "", ""),
         ("Resume", "", ""),
         ("Start", "", ""),
@@ -46,12 +40,12 @@ impl Tips {
         ("Pause all", "", ""),
         ("Resume all", "", ""),
         ("un-VIP", "", ""),
+        ("Move up", "", ""),
+        ("Move down", "", ""),
         ("Clear", "", ""),
         ("Building…", "", ""),
     ];
 
-    /// The hover text of the button `words` of `owner`; none (empty) when its words say all. A button not in the table is a
-    /// mistake of the code: the tests fail on it
     pub fn tip(words: &str, owner: &str) -> &'static str {
         match Self::find(words, owner) {
             Some(tip) => tip,
@@ -62,13 +56,12 @@ impl Tips {
         }
     }
 
-    /// A switch's hover text: its table text when it has one (API credit), else its own name
     pub fn switch_tip<'a>(name: &'a str) -> &'a str {
         Self::find(name, "").filter(|tip| !tip.is_empty()).unwrap_or(name)
     }
 
     fn find(words: &str, owner: &str) -> Option<&'static str> {
-        let words = if words.starts_with("un-VIP ") { "un-VIP" } else { words }; // a lifted row's names the marked item
+        let words = if words.starts_with("un-VIP ") { "un-VIP" } else { words };
         let row = |o: &str| Self::BUTTONS.iter().find(|b| b.0 == words && b.1 == o);
         row(owner).or_else(|| row("")).map(|b| b.2)
     }

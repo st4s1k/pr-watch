@@ -1,7 +1,3 @@
-// VIP by hand (src/queue/vip.rs): `vip <lane> <item>` adds the item to the lane's marks (state/vip-<lane>.json, a list in mark
-// order) and writes one queue.log line; `unvip` takes it off. A second mark of one item changes nothing; no such item, two that
-// match or a wrong lane is said, with nothing written. Made-up clones in temp folders, nothing of this Mac's. They were the first
-// five tests of runner/ts/tests/vip.test.mjs; the loop's side stays there.
 #[path = "common/queueworld.rs"]
 mod queueworld;
 use prw_dev::cmds::told::Told;
@@ -13,7 +9,6 @@ use std::fs;
 
 const AT: &str = "2026-10-27T14:05:09";
 
-/// A queue with the three items of `lane`: two titles start with "Second"
 fn items(name: &str, lane: &str) -> World {
     let w = world(name);
     for (id, title) in [("first-item", "First item."), ("second-item", "Second item."), ("second-other", "Second other.")] {
@@ -34,7 +29,6 @@ fn unvip(q: &Queue, args: &[&str]) -> Told {
     Vip(q).off(&words(args))
 }
 
-/// The marks in state/<file>; none when the file is not there
 fn marks(q: &Queue, file: &str) -> Vec<Value> {
     fs::read_to_string(q.tools.join("state").join(file)).map(|t| serde_json::from_str(&t).unwrap()).unwrap_or_default()
 }
@@ -43,7 +37,6 @@ fn titles(q: &Queue) -> Vec<String> {
     marks(q, "vip-queue.json").iter().map(|m| m["title"].as_str().unwrap().to_string()).collect()
 }
 
-/// queue.log's lines without their time
 fn said(q: &Queue) -> Vec<String> {
     log(q).lines().map(|l| l[17..].to_string()).collect()
 }
@@ -73,7 +66,7 @@ fn the_line_says_first_or_after_the_older_queued_mark() {
     );
     let gone = items("vip-line-gone", "app");
     fs::write(gone.q.tools.join("state/vip-queue.json"), json!([{"item": "gone", "title": "Gone.", "who": "you", "at": "x"}]).to_string()).unwrap();
-    let told = vip(&gone.q, &["queue", "first-item"]); // the older mark's item left the queue: it is not counted
+    let told = vip(&gone.q, &["queue", "first-item"]);
     assert!(told.out.contains(" builds \"First item.\" first,"), "{}", told.out);
 }
 
@@ -90,7 +83,7 @@ fn a_lane_line_has_its_tag_and_tests_is_testfix() {
     for file in ["vip-bugs.json", "vip-testfix.json", "vip-tools.json"] {
         assert_eq!(marks(&w.q, file).len(), 1, "{file}");
     }
-    fs::write(w.q.tools.join("state/.lane-ids"), "1\n").unwrap(); // the state files take the ids
+    fs::write(w.q.tools.join("state/.lane-ids"), "1\n").unwrap();
     assert_eq!(unvip(&w.q, &["tests", "first"]).code, 2, "the mark under the old name is not read");
     assert_eq!(vip(&w.q, &["tests", "first"]).code, 0);
     assert_eq!(marks(&w.q, "vip-tests.json").len(), 1);
@@ -112,7 +105,7 @@ fn no_item_two_hits_or_a_wrong_lane_write_nothing() {
     assert_eq!(unvip(&w.q, &[]).err, "usage: prw-dev run unvip <queue|bugs|testfix|tools|refactor> <item name or title start>\n");
     assert!(!w.q.tools.join("state/vip-queue.json").exists());
     assert_eq!(log(&w.q), "");
-    fs::create_dir(w.q.tools.join("state/vip-queue.json")).unwrap(); // the marks cannot be written: nothing is said to be marked
+    fs::create_dir(w.q.tools.join("state/vip-queue.json")).unwrap();
     let failed = vip(&w.q, &["queue", "first-item"]);
     assert_eq!((failed.code, failed.out.as_str(), log(&w.q).as_str()), (1, "", ""), "{}", failed.err);
 }
@@ -121,7 +114,7 @@ fn no_item_two_hits_or_a_wrong_lane_write_nothing() {
 fn unvip_takes_one_mark_and_the_file_goes_with_the_last() {
     let w = items("vip-unvip", "app");
     vip(&w.q, &["queue", "first-item"]);
-    vip(&w.q, &["features", "second-item"]); // the board's word for the lane
+    vip(&w.q, &["features", "second-item"]);
     fs::write(w.q.tools.join("state/queue.log"), "").unwrap();
     let off = unvip(&w.q, &["queue", "Second item"]);
     assert_eq!((off.code, off.out.as_str()), (0, "\"Second item.\" is no longer VIP\n"));
@@ -150,4 +143,63 @@ fn a_fold_keeps_its_parts_mark_in_place() {
     let id = w.q.fold("app", "S", "Folded.", &["second-item", "second-other"]).expect("fold");
     assert_eq!(titles(&w.q), ["First item.", "Folded."]);
     assert_eq!(marks(&w.q, "vip-queue.json")[1]["item"], id.as_str());
+}
+
+fn marked(w: &World) {
+    for id in ["first-item", "second-item", "second-other"] {
+        assert_eq!(vip(&w.q, &["queue", id]).code, 0);
+    }
+    fs::write(w.q.tools.join("state/queue.log"), "").unwrap();
+}
+
+fn shift(q: &Queue, args: &[&str]) -> Told {
+    Vip(q).shift(&words(args))
+}
+
+#[test]
+fn vip_move_swaps_the_item_with_its_neighbour_and_logs_one_line() {
+    let w = items("vip-move", "app");
+    marked(&w);
+    let up = shift(&w.q, &["queue", "second-other", "up"]);
+    assert_eq!((up.code, up.out.as_str()), (0, "\"Second other.\" is now VIP 2 of 3\n"));
+    assert_eq!(titles(&w.q), ["First item.", "Second other.", "Second item."]);
+    let down = shift(&w.q, &["queue", "First item", "down"]);
+    assert_eq!((down.code, down.out.as_str()), (0, "\"First item.\" is now VIP 2 of 3\n"));
+    assert_eq!(titles(&w.q), ["Second other.", "First item.", "Second item."]);
+    assert_eq!(said(&w.q), ["VIP moved up: Second other. (by you)", "VIP moved down: First item. (by you)"]);
+}
+
+#[test]
+fn vip_move_refuses_a_first_up_a_last_down_and_an_item_not_vip() {
+    let w = items("vip-move-refused", "app");
+    vip(&w.q, &["queue", "first-item"]);
+    vip(&w.q, &["queue", "second-item"]);
+    fs::write(w.q.tools.join("state/queue.log"), "").unwrap();
+    let first = shift(&w.q, &["queue", "first-item", "up"]);
+    assert_eq!((first.code, first.out.as_str()), (2, "\"First item.\" is already first\n"));
+    let last = shift(&w.q, &["queue", "second-item", "down"]);
+    assert_eq!((last.code, last.out.as_str()), (2, "\"Second item.\" is already last\n"));
+    let not = shift(&w.q, &["queue", "second-other", "up"]);
+    assert_eq!((not.code, not.out.as_str()), (2, "\"Second other.\" is not VIP\n"));
+    let way = shift(&w.q, &["queue", "first-item", "sideways"]);
+    assert_eq!((way.code, way.err.as_str()), (2, "usage: prw-dev run vip-move <queue|bugs|testfix|tools|refactor> <item name or title start> up|down\n"));
+    assert_eq!(titles(&w.q), ["First item.", "Second item."]);
+    assert_eq!(log(&w.q), "");
+}
+
+#[test]
+fn vip_move_steps_over_a_mark_whose_item_left_the_queue() {
+    let w = items("vip-move-gone", "app");
+    fs::write(
+        w.q.tools.join("state/vip-queue.json"),
+        json!([
+            {"item": "first-item", "title": "First item.", "who": "you", "at": AT},
+            {"item": "gone", "title": "Gone.", "who": "you", "at": AT},
+            {"item": "second-item", "title": "Second item.", "who": "you", "at": AT}
+        ])
+        .to_string(),
+    )
+    .unwrap();
+    assert_eq!(shift(&w.q, &["queue", "second-item", "up"]).code, 0);
+    assert_eq!(titles(&w.q), ["Second item.", "Gone.", "First item."]);
 }

@@ -1,8 +1,3 @@
-// A lane's Queue part under its In flight: the rows reader/queue.rs made, in the order the runner picks them (the item
-// that builds is under In flight, not here), each with its place 1 to N, title (and "after <item>" in grey while it
-// waits for one), size and kind (every kind shows), and when opened what it waits for, what its build
-// is expected to cost and take, how long it has built, and its text. An item file the read could not use is a red line
-// under the rows and a "not read" fact in the head. As the terminal board's Lane.tsx.
 use crate::cards::{part, Head};
 use crate::icons::Icon;
 use crate::lane::Lanes;
@@ -25,19 +20,16 @@ const QUEUE: [Col; 5] = [
     col("Kind", Cell::Quiet),
 ];
 
-/// A lane's Queue part
 pub struct QueueCard;
 
 impl QueueCard {
-    /// What an open queue row says under its whole title: what it waits for, what its build is expected to take and cost, how
-    /// long it has built, then where its text is
     fn queued(x: &QueueRow) -> Vec<String> {
         let mut more = vec![];
         if let Some(first) = x.waits.chars().next() {
-            more.push(first.to_uppercase().chain(x.waits.chars().skip(1)).collect()); // "waits for <title>.", from the reader
+            more.push(first.to_uppercase().chain(x.waits.chars().skip(1)).collect());
         }
         for path in &x.picture {
-            more.push(format!("Missing: {path}.")); // the words of the wait are the first line, from the reader
+            more.push(format!("Missing: {path}."));
         }
         more.push(x.takes());
         if let (true, Some(ran)) = (x.building, x.ran) {
@@ -47,17 +39,14 @@ impl QueueCard {
         more
     }
 
-    /// A kind's word, whatever the kind (the maintainer, 2026-11-04: Kind must show for every kind)
     fn kind(k: Option<Kind>) -> String {
         k.map_or(String::new(), |k| k.word().into())
     }
 
-    /// The row that waits at the gate: the first non-VIP row that waits for no picture
     pub(crate) fn gate_row(next: &[&QueueRow]) -> Option<usize> {
         next.iter().position(|x| !x.vip && x.picture.is_empty())
     }
 
-    /// The row actions of a lane's Queue table: Yes when a row has a drawn picture, none otherwise so no room is kept
     pub(crate) fn actions(rows: &[QueueRow]) -> &'static [(Icon, &'static str)] {
         if rows.iter().any(|x| x.drawn) { &[(Icon::Check, "Yes")] } else { &[] }
     }
@@ -68,24 +57,24 @@ impl QueueCard {
         let mut facts = vec![fact(next.len(), "waiting", Tone::Plain)];
         let vips = next.iter().filter(|x| x.vip).count();
         if vips > 0 {
-            facts.push(Fact { lit: true, ..fact(vips, "VIP", Tone::Vip) }); // the word in violet too, like done and parked (the maintainer, 2026-11-08)
+            facts.push(Fact { lit: true, ..fact(vips, "VIP", Tone::Vip) });
         }
         if !l.queue.bad.is_empty() {
             facts.push(fact(l.queue.bad.len(), "not read", Tone::Bad));
         }
         let (wait, yours) = (gate_wait(l), LaneCmd::pause_at(l, &b.read, &next));
-        // the next release leaves out the first row that was not queued at the last one (the `freeze` list of the Bugs and Refactor queues)
         let ids: Vec<&str> = next.iter().map(|x| x.id.as_str()).collect();
         let left_out = holds(&b.read).left_out(l.key, &ids);
-        let first = Self::gate_row(&next); // the row that waits at the gate: VIP and picture-waiting rows do not
+        let marked: Vec<&str> = next.iter().filter(|x| x.vip && x.lifted_by.is_none()).map(|x| x.id.as_str()).collect();
+        let first = Self::gate_row(&next);
         let home = std::env::var("HOME").unwrap_or_default();
         let rows = next
             .iter()
             .enumerate()
             .map(|(i, x)| {
-                let builds = Some(i) == first && yours != Some(i) && wait.is_some(); // the row that carries the Builds mark
+                let builds = Some(i) == first && yours != Some(i) && wait.is_some();
                 let gate = if builds { wait.clone().unwrap_or_default() } else { String::new() };
-                let count = x.parts.as_ref().map_or(String::new(), |p| p.words(false).0); // "Part 3 of 6 next", "4 parts"
+                let count = x.parts.as_ref().map_or(String::new(), |p| p.words(false).0);
                 let note = [count, x.picture_words().to_string(), x.after_note(&next), gate].into_iter().filter(|n| !n.is_empty()).collect::<Vec<_>>().join(" · ");
                 let link = if x.drawn {
                     x.picture.first().and_then(|p| {
@@ -134,10 +123,10 @@ impl QueueCard {
                     key: &key,
                     columns: &QUEUE,
                     actions: Self::actions(&l.queue.rows),
-                    menu: &[(Icon::Park, "Park"), (Icon::Vip, "VIP"), (Icon::Pause, "Pause here")],
+                    menu: &[(Icon::Park, "Park"), (Icon::Vip, "VIP"), (Icon::SortUp, "Move up"), (Icon::SortDown, "Move down"), (Icon::Pause, "Pause here")],
                     act: &|what, row| {
                         let drawn = l.queue.rows.iter().any(|x| x.id == row.name && x.drawn);
-                        LaneCmd::queue_command(l.key, what, row, drawn)
+                        LaneCmd::queue_command(l.key, what, row, drawn, &marked)
                     },
                     first: 4,
                 };

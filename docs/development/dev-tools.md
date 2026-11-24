@@ -417,7 +417,7 @@ and Refactor queues draw a teal tag before the first row not in the next release
 The maintainer, 2026-10-27: "let it be a beautiful color [VIP] and [VIP] items ignore pause lines", "you can mark more
 than one this way". It replaces Build now, which held one item per lane. A VIP item builds first and skips the automatic
 waits only (the usage gate and Bugs). Your Pause, Pause here, Stop and a red health check still hold it. The commands
-`vip` and `unvip` are in `board-window/src/queue/vip.rs`, the loops' side in `board-window/src/loops/lanequeue.rs`.
+`vip`, `unvip` and `vip-move` (the VIP order, one place up or down) are in `board-window/src/queue/vip.rs`, the loops' side in `board-window/src/loops/lanequeue.rs`.
 The shipping is in `board-window/src/ship/`: the ship of a built commit with its checks (`ship`), a park and a release
 by hand and the doctor's push (`park`, `release` and `push`). A check that fails
 starts `prw-dev run session` for the fix session, a process of its own. A replay that clashes with main is settled in `rebase.rs`, with `clash.rs` as its real world.

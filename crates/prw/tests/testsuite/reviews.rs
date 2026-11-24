@@ -1860,6 +1860,36 @@ mod reviews_lock_note {
     }
 
     #[test]
+    fn at_the_verdict_step_the_heartbeat_prints_the_installed_checklist() {
+        let s = sandbox();
+        let references = s.home().join(".claude/skills/prw-pr-review/references");
+        std::fs::create_dir_all(&references).unwrap();
+        std::fs::write(
+            references.join("checklist.md"),
+            "- [ ] Never approve while an ask is open\n",
+        )
+        .unwrap();
+        ok(&prw(&s, &["start-pass", "orders", "301"]));
+
+        let code = ok(&prw(&s, &["heartbeat", "orders", "301", "--step", "3"]));
+        assert!(!code.contains("Never approve"), "{code}");
+        let verdict = ok(&prw(&s, &["heartbeat", "orders", "301", "--step", "6"]));
+        assert!(
+            verdict.ends_with("lock at step 6 of 6\n- [ ] Never approve while an ask is open"),
+            "{verdict}"
+        );
+    }
+
+    #[test]
+    fn with_no_installed_checklist_the_verdict_heartbeat_says_only_its_step() {
+        let s = sandbox();
+        ok(&prw(&s, &["start-pass", "orders", "301"]));
+        let verdict = ok(&prw(&s, &["heartbeat", "orders", "301", "--step", "6"]));
+        assert!(verdict.ends_with("lock at step 6 of 6"), "{verdict}");
+        assert_eq!(verdict.lines().count(), 1, "{verdict}");
+    }
+
+    #[test]
     fn the_finished_note_comes_back_whole_as_rows() {
         let s = sandbox();
         ok(&prw(&s, &["start-pass", "orders", "301"]));

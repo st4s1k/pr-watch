@@ -429,10 +429,6 @@ impl ReposState {
         self.feed.reread(|| prw.tool_read(ADDRESS.into()));
     }
 
-    pub fn is_busy(&self) -> bool {
-        self.feed.is_busy() || self.presses.is_busy()
-    }
-
     /// Sends a press under `key` (its control's), which says its words under that control.
     pub fn send(&mut self, key: &str, body: Value, prw: &dyn Prw) {
         self.presses

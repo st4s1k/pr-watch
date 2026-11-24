@@ -49,10 +49,6 @@ impl DraftState {
         self.pressing.is_some()
     }
 
-    pub fn is_reading(&self) -> bool {
-        self.reading.is_some() || self.pressing.is_some()
-    }
-
     /// The ticket was created: it has no draft to read any more.
     pub fn is_created(&self) -> bool {
         self.said.as_ref().is_some_and(|said| said.ok)
@@ -175,6 +171,16 @@ impl DraftState {
             self.again = false;
             self.read(prw, chat);
         }
+    }
+
+    pub fn next_wait(&self, now: f64, chat_open: bool, shown: bool) -> Option<f64> {
+        if !chat_open || self.reading.is_some() {
+            return None;
+        }
+        if self.again {
+            return Some(0.0);
+        }
+        (shown && !self.is_created()).then(|| (self.next - now).max(0.0))
     }
 
     fn took(&mut self, told: &Told) {

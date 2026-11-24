@@ -15,10 +15,6 @@ use egui_extras::{Size, StripBuilder};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::widgets::{self, Mark};
-use std::time::Duration;
-
-/// How soon a map still being read is looked at again, so the answer shows without a press.
-const READING_AGAIN: Duration = Duration::from_millis(100);
 
 /// What the dialog's head and body ask for in a frame.
 #[derive(Debug, PartialEq, Eq)]
@@ -44,9 +40,6 @@ impl StagesDialog {
             return;
         };
         view.poll();
-        if view.is_reading() {
-            ctx.request_repaint_after(READING_AGAIN);
-        }
         let size = ctx.content_rect().size() * theme::STAGES_SHARE;
         let modal = Modal::new(Id::unique("prw-stages")).show(ctx, |ui| Self::body(ui, view, size));
         let dismissed = modal.should_close();

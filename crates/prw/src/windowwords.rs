@@ -2,7 +2,7 @@
 //! the same way; it keeps no state of its own but the layout of its panes (`StateDir::window_layout`).
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::Receiver;
 
 use prw_core::action::{ButtonWord, LoopButton, Word};
 use prw_core::here::Here;
@@ -40,6 +40,7 @@ use prw_window::stages::{StagesAnswer, REVIEW, TICKET};
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::updateline::UpdateLine;
 use prw_window::usage::UsageAnswer;
+use prw_window::wake::Wake;
 use prw_window::welcome::Welcome;
 use prw_window::whatsnew::WhatsNew;
 use prw_window::window::Window;
@@ -79,7 +80,12 @@ impl WindowWords<'_> {
         };
         Window::open(
             state_dir.window_layout(),
-            Box::new(Served(state_dir.clone())),
+            |wake| {
+                Box::new(Served {
+                    state_dir: state_dir.clone(),
+                    wake,
+                })
+            },
             start,
         )
         .map_err(|failed| usage(format!("the window did not open: {failed}")))?;
@@ -140,7 +146,10 @@ impl WindowWords<'_> {
 }
 
 /// The window's door to `prw`: a button it presses is the page's, answered by the running `prw serve`.
-struct Served(StateDir);
+struct Served {
+    state_dir: StateDir,
+    wake: Wake,
+}
 
 impl Served {
     /// The address and the body of the page's own press that a card action is.
@@ -300,12 +309,8 @@ impl Served {
         &self,
         ask: impl FnOnce(&StateDir) -> T + Send + 'static,
     ) -> Receiver<T> {
-        let (send, receive) = mpsc::channel();
-        let state_dir = self.0.clone();
-        std::thread::spawn(move || {
-            let _ = send.send(ask(&state_dir));
-        });
-        receive
+        let state_dir = self.state_dir.clone();
+        self.wake.on_thread(move || ask(&state_dir))
     }
 
     /// What `prw serve` says in an answer's `message`, else that it answered HTTP `status`.

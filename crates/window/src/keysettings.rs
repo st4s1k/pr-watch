@@ -99,11 +99,6 @@ impl KeysState {
         }
     }
 
-    /// Whether a read or a keep is in flight
-    pub fn is_busy(&self) -> bool {
-        self.reading.is_some() || self.keeping.is_some()
-    }
-
     /// Whether a key is being recorded: the table's keys do nothing meanwhile
     pub fn is_recording(&self) -> bool {
         self.recording.is_some()

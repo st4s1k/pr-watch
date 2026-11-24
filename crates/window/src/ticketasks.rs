@@ -306,11 +306,4 @@ impl TicketAsks {
         }
         went
     }
-
-    /// Whether anything is on its way, so the window keeps drawing.
-    pub fn is_busy(&self) -> bool {
-        self.presses.is_busy()
-            || self.drafts.values().any(Feed::is_busy)
-            || !self.to_read.is_empty()
-    }
 }

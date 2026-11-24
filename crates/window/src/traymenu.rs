@@ -38,7 +38,7 @@ pub struct TrayMenu<'a> {
     pub lost: Option<&'a str>,
     /// A check runs.
     pub checking: bool,
-    pub login_on: bool,
+    pub login_on: Option<bool>,
 }
 
 impl TrayMenu<'_> {
@@ -80,8 +80,8 @@ impl TrayMenu<'_> {
         entries.push(Entry::Item {
             choice: Choice::ToggleLogin,
             title: "Open at Login".into(),
-            enabled: true,
-            checked: Some(self.login_on),
+            enabled: self.login_on.is_some(),
+            checked: self.login_on,
         });
         entries.push(item(Choice::Uninstall, "Uninstall PR Watch…", true));
         entries.push(Entry::Separator);

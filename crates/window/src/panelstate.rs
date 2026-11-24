@@ -208,11 +208,6 @@ impl PanelState {
         }
     }
 
-    /// Whether a read or a press is in flight.
-    pub fn is_busy(&self) -> bool {
-        self.reading.is_some() || !self.pressing.is_empty()
-    }
-
     /// Seconds until the next read is due, none while one runs.
     pub fn next_wait(&self, now: f64) -> Option<f64> {
         self.reading.is_none().then(|| (self.next - now).max(0.0))

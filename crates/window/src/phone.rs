@@ -76,10 +76,6 @@ impl PhoneState {
         self.presses.is_flying(SWITCH)
     }
 
-    pub fn is_busy(&self) -> bool {
-        self.feed.is_busy() || self.presses.is_busy()
-    }
-
     pub fn poll(&mut self, prw: &dyn Prw, now: f64, showing: bool) {
         if self.feed.poll(|| prw.tool_read("/api/phone".into())) {
             self.read_at = Some(now);
@@ -103,8 +99,9 @@ impl PhoneState {
     }
 
     /// Seconds until the next read, while the phone shows on.
-    pub fn next_read(&self, now: f64) -> Option<f64> {
+    pub fn next_read(&self, now: f64, showing: bool) -> Option<f64> {
         let on = self.feed.answer.as_ref().is_some_and(|phone| phone.on);
-        on.then(|| (PHONE_EVERY - self.read_at.map_or(PHONE_EVERY, |at| now - at)).max(0.0))
+        (showing && on && self.refused().is_none() && !self.feed.is_busy())
+            .then(|| (PHONE_EVERY - self.read_at.map_or(PHONE_EVERY, |at| now - at)).max(0.0))
     }
 }

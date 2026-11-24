@@ -14,6 +14,7 @@ use prw_window::pane::Pane;
 use prw_window::prw::Told;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 fn drafted(name: &str, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
@@ -307,5 +308,29 @@ fn undo_in_the_draft_takes_back_the_change_the_session_made() {
     assert_eq!(
         posted(&seen, "/api/chat/undo"),
         vec![json!({"id": "ab12cd34", "n": 3})]
+    );
+}
+
+#[test]
+fn a_frame_with_only_the_draft_on_screen_asks_for_no_frame_at_once() {
+    let (prw, _) = Watching::new();
+    let mut harness = drafted("draft-alone-wait.json", prw);
+    harness.state_mut().focus_pane(Pane::Draft);
+    harness.state_mut().close_pane(Pane::Chat);
+    harness.run_steps(4);
+    assert!(harness.state().on_screen(Pane::Draft));
+    assert!(!harness.state().on_screen(Pane::Chat));
+    let later = harness.ctx.input(|i| i.time) + 60.0;
+    harness.input_mut().time = Some(later);
+    harness.run_steps(6);
+    let delay = harness
+        .output()
+        .viewport_output
+        .get(&egui::ViewportId::ROOT)
+        .expect("root viewport output")
+        .repaint_delay;
+    assert!(
+        delay > Duration::ZERO,
+        "the chat is not read while only the draft shows, so it has no wait due: {delay:?}"
     );
 }

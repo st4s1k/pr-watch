@@ -201,12 +201,6 @@ impl ClaudeState {
         self.feed.ensure(|| prw.tool_read(ADDRESS.into()));
     }
 
-    pub fn is_busy(&self) -> bool {
-        self.feed.is_busy()
-            || self.presses.is_busy()
-            || self.how.as_ref().is_some_and(|(_, feed)| feed.is_busy())
-    }
-
     /// A switch pressed: on does what its `prw install` flag does, off undoes it.
     pub fn switch(&mut self, which: &str, on: bool, prw: &dyn Prw) {
         let body = json!({"which": which, "on": on});

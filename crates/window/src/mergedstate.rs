@@ -53,10 +53,6 @@ pub struct MergedState {
 }
 
 impl MergedState {
-    pub fn is_reading(&self) -> bool {
-        self.reading.is_some() || !self.pressing.is_empty()
-    }
-
     /// Whether the line of `key` is taken off the list.
     pub fn is_removed(&self, key: &str) -> bool {
         self.removed.contains(key)

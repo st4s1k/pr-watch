@@ -94,10 +94,6 @@ impl UninstallState {
         }
     }
 
-    pub fn is_busy(&self) -> bool {
-        self.presses.is_busy()
-    }
-
     /// Whether the uninstall ran since the last call: the app is told once.
     pub fn take_ran(&mut self) -> bool {
         std::mem::take(&mut self.ran)

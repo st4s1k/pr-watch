@@ -33,7 +33,7 @@ impl PaneScenes {
                 .pressing(Target::label("Errors: 2 open"))
                 .shows("Acknowledge all"),
             Scene::of("Logs › Show older", Pane::Logs, Worlds::prs).sends("GET /api/logs"),
-            Scene::of("Logs › Errors · 2 open", Pane::Logs, Worlds::prs).sends("GET /api/logs"),
+            Scene::of("Logs › Errors · 2 open", Pane::Logs, Worlds::prs).sends("GET /api/errors"),
             Scene::of("Logs › Show the file", Pane::Logs, Worlds::prs)
                 .sends("POST /api/action reveal-log"),
             Scene::of("Activity › Older", Pane::Activity, Worlds::prs)

@@ -249,4 +249,56 @@ mod walk {
         .expect_err("Check now sends run, not review-now");
         assert!(why.contains("did not reach prw"), "{why}");
     }
+
+    const NEWER: &str = "- Newer (button) · `GET /api/activity` · window: Activity › Newer";
+
+    fn newer() -> Scene {
+        Scene::of("Activity › Newer", Pane::Activity, Worlds::prs).sends("GET /api/activity")
+    }
+
+    #[test]
+    fn a_listed_control_drawn_disabled_fails_and_is_named() {
+        let why = walked(NEWER, newer()).expect_err("page 1 has no newer page");
+        assert!(
+            why.contains("Newer") && why.contains("drawn disabled"),
+            "{why}"
+        );
+    }
+
+    #[test]
+    fn a_disabled_control_whose_line_says_why_passes() {
+        walked(
+            &format!("{NEWER} · locked: page 1 has no newer page"),
+            newer(),
+        )
+        .expect("the line says why");
+    }
+
+    #[test]
+    fn a_line_that_says_locked_fails_when_the_control_can_be_pressed() {
+        let why = walked(
+            "- Check now (button) · `POST /api/action run` · window: Top bar › Check now · locked: x",
+            Scene::of("Top bar › Check now", Pane::List, Worlds::prs).sends("POST /api/action run"),
+        )
+        .expect_err("Check now can be pressed");
+        assert!(why.contains("draws it enabled"), "{why}");
+    }
+
+    #[test]
+    fn a_press_whose_label_already_shows_fails() {
+        let why = Stage::run(
+            &Scene::of("Settings › Checking", Pane::Settings, Worlds::prs).shows("Credentials"),
+        )
+        .expect_err("Credentials shows before the press");
+        assert!(why.contains("already shows before the press"), "{why}");
+    }
+
+    #[test]
+    fn a_timed_read_is_not_the_press_s_read() {
+        let why = Stage::run(
+            &Scene::of("Logs › Show the file", Pane::Logs, Worlds::prs).sends("GET /api/logs"),
+        )
+        .expect_err("the press sends only a POST");
+        assert!(why.contains("did not reach prw"), "{why}");
+    }
 }

@@ -3,7 +3,7 @@
 use crate::common::fixed::Calls;
 use crate::list::{Control, Listed};
 use crate::scene::{Expect, Scene, Step, Target};
-use crate::shown::Shown;
+use crate::shown::{Missed, Shown};
 
 pub struct Stage {
     shown: Shown,
@@ -20,41 +20,73 @@ impl Stage {
         }
     }
 
-    /// The node `target` names, pressed.
     fn press(&mut self, target: Target) -> Result<(), String> {
-        self.shown.click(target).map_err(|found| {
-            format!(
-                "no control labelled \"{}\" ({found} with that label); the pane has: {}",
-                target.label,
-                self.shown.labels()
-            )
-        })?;
+        self.shown.bring(target);
+        self.press_brought(target)
+    }
+
+    fn press_brought(&mut self, target: Target) -> Result<(), String> {
+        let pressed = self.shown.click(target);
+        self.missed("control", target, pressed)?;
         self.shown.run_steps(8);
         Ok(())
     }
 
-    /// Words typed into the field `target` names.
-    fn type_into(&mut self, target: Target, words: &str) -> Result<(), String> {
-        if !self.shown.type_text(target, words) {
-            return Err(format!(
-                "no field labelled \"{}\"; the pane has: {}",
+    fn missed(&self, kind: &str, target: Target, result: Result<(), Missed>) -> Result<(), String> {
+        result.map_err(|missed| match missed {
+            Missed::Absent(found) => format!(
+                "no {kind} labelled \"{}\" ({found} with that label); the pane has: {}",
                 target.label,
                 self.shown.labels()
-            ));
-        }
+            ),
+            Missed::Locked => format!(
+                "the {kind} labelled \"{}\" is drawn disabled, and its line does not say why",
+                target.label
+            ),
+        })
+    }
+
+    /// Words typed into the field `target` names.
+    fn type_into(&mut self, target: Target, words: &str) -> Result<(), String> {
+        let typed = self.shown.type_text(target, words);
+        self.missed("field", target, typed)?;
         self.shown.run_steps(4);
         Ok(())
     }
 
-    /// The scene's own control pressed: the pointer rests on its line first when it shows on hover.
-    fn control(&mut self, scene: &Scene) -> Result<(), String> {
+    fn hover(&mut self, scene: &Scene) {
         if let Some(line) = scene.hover {
             self.shown.hover(line.label);
             self.shown.run_steps(3);
         }
-        match scene.types {
-            Some(words) => self.type_into(scene.press, words),
-            None => self.press(scene.press),
+    }
+
+    fn control(&mut self, scene: &Scene) -> Result<(), String> {
+        self.hover(scene);
+        if let Some(words) = scene.types {
+            return self.type_into(scene.press, words);
+        }
+        match scene.expect {
+            Expect::Sends(request) if request.starts_with("GET ") => {
+                self.shown.bring(scene.press);
+                self.shown.hold_time();
+                self.calls.lock().unwrap().clear();
+                self.press_brought(scene.press)
+            }
+            _ => self.press(scene.press),
+        }
+    }
+
+    fn locked(&mut self, scene: &Scene) -> Result<(), String> {
+        self.hover(scene);
+        match self.shown.locked(scene.press) {
+            Some(true) => Ok(()),
+            Some(false) => Err("the line says it is locked and the window draws it enabled".into()),
+            None => Err(format!(
+                "no control labelled \"{}\"; the pane has: {}",
+                scene.press.label,
+                self.shown.labels()
+            )),
         }
     }
 
@@ -73,24 +105,28 @@ impl Stage {
     /// Walks the scene for the control `control` of the line `listed`: the line and the scene must say the same, then the scene
     /// is run.
     pub fn walk(scene: &Scene, listed: &Listed, control: &Control) -> Result<(), String> {
-        if control.asks != scene.ask.is_some() {
+        if !control.locked && control.asks != scene.ask.is_some() {
             return Err(if control.asks {
                 "the line says `asks first` and the window sends at once".into()
             } else {
                 "the window asks first and the line does not say `asks first`".into()
             });
         }
-        if let Expect::Sends(request) = scene.expect {
+        if let (Expect::Sends(request), false) = (scene.expect, control.locked) {
             if !listed.names(request) {
                 return Err(format!("the line does not name `{request}`"));
             }
         }
-        Self::run(scene)
+        Self::play(scene, control.locked)
     }
 
     /// The scene on its own: its surface opened, its control pressed, and what the press did checked against what the scene
     /// says.
     pub fn run(scene: &Scene) -> Result<(), String> {
+        Self::play(scene, false)
+    }
+
+    fn play(scene: &Scene, locked: bool) -> Result<(), String> {
         let mut stage = Stage::open(scene);
         for step in &scene.steps {
             match *step {
@@ -99,6 +135,14 @@ impl Stage {
             }
         }
         stage.calls.lock().unwrap().clear();
+        if locked {
+            return stage.locked(scene);
+        }
+        if let Expect::Shows(label) = scene.expect {
+            if stage.shown.has(label) {
+                return Err(format!("\"{label}\" already shows before the press"));
+            }
+        }
         if let Expect::Hides(label) = scene.expect {
             if !stage.shown.has(label) {
                 return Err(format!("\"{label}\" does not show before the press"));

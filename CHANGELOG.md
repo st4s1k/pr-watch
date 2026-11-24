@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Ended chats keep their message box
+
+- **Fixed** An ended chat now keeps its message box below the ended line. Your next message sends again and resumes the same Claude conversation.
+
 ### One chat with no guard and no rule of its own
 
 - **Changed** A chat's session is now your own Claude session, with no guard and no permission prompts. It runs any command and reads anything. A chat on a ticket is named `<ticket>-<repo>-ticket-chat`, one on a PR `<ticket>-<repo>-<number>-pr-chat`, and any other `<id>-chat`.

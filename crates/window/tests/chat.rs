@@ -98,6 +98,53 @@ fn a_send_posts_the_words_once_and_empties_the_box() {
 }
 
 #[test]
+fn enter_sends_the_words_once_and_leaves_no_new_line() {
+    let (prw, seen) = Watching::new();
+    let mut harness = chat_window("chat-enter.json", prw);
+    say(&mut harness, "Is it a Task?");
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(8);
+    assert_eq!(
+        posted(&seen, "/api/chat/send"),
+        vec![json!({"id": "ab12cd34", "text": "Is it a Task?", "texts": [], "files": []})]
+    );
+    assert!(harness.state().state.chat.input.text.is_empty());
+}
+
+#[test]
+fn shift_enter_adds_a_line_and_sends_nothing() {
+    let (prw, seen) = Watching::new();
+    let mut harness = chat_window("chat-shift-enter.json", prw);
+    say(&mut harness, "Is it a Task?");
+    harness.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::Enter);
+    harness.run_steps(8);
+    assert!(posted(&seen, "/api/chat/send").is_empty());
+    assert_eq!(harness.state().state.chat.input.text, "Is it a Task?\n");
+}
+
+#[test]
+fn cmd_enter_does_not_send() {
+    let (prw, seen) = Watching::new();
+    let mut harness = chat_window("chat-cmd-enter.json", prw);
+    say(&mut harness, "Is it a Task?");
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Enter);
+    harness.run_steps(8);
+    assert!(posted(&seen, "/api/chat/send").is_empty());
+}
+
+#[test]
+fn enter_in_an_empty_box_sends_nothing() {
+    let (prw, seen) = Watching::new();
+    let mut harness = chat_window("chat-enter-empty.json", prw);
+    harness.get_by_label("Message").click();
+    harness.run_steps(2);
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(8);
+    assert!(posted(&seen, "/api/chat/send").is_empty());
+    assert!(harness.state().state.chat.input.text.is_empty());
+}
+
+#[test]
 fn a_send_prw_refuses_keeps_the_words_and_says_why() {
     let (prw, seen) = Watching::new();
     let prw = prw.tool_post_answers(

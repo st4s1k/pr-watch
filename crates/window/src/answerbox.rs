@@ -1,7 +1,5 @@
-// The box you write or paste an answer in, then send it: a field that grows with what you write, Send under it with the hint
-// beside it. ⌘Return sends too. The reason a send was refused shows under it, in red. Questions for others, a ticket's own
-// question and Add a decision draw it. It sends nothing: it says when the press was made.
-use eframe::egui::{accesskit::Role, Key, RichText, TextEdit, Ui, WidgetInfo};
+use crate::sendkey::SendKey;
+use eframe::egui::{accesskit::Role, RichText, TextEdit, Ui, WidgetInfo};
 use prw_ui::theme;
 use prw_ui::widgets;
 
@@ -13,7 +11,7 @@ const ROWS: usize = 3;
 
 /// The hint beside Send.
 pub const HINT: &str =
-    "Write it, or paste the thread as it is. Return adds a line; \u{2318}Return sends.";
+    "Write it, or paste the thread as it is. Return sends; Shift+Return adds a line.";
 
 /// One answer box: the name of its field (its accessible name), the words of its Send, and what to say beside it.
 pub struct AnswerBox<'a> {
@@ -27,11 +25,14 @@ pub struct AnswerBox<'a> {
 }
 
 impl AnswerBox<'_> {
-    /// Draws the box over `text`. True when Send, or ⌘Return in the field, was pressed with words in it.
     pub fn show(&self, ui: &mut Ui, text: &mut String) -> bool {
         let t = theme::tokens(ui.ctx());
+        let id = ui.next_auto_id();
+        ui.skip_ahead_auto_ids(1);
+        let mut pressed = ui.memory(|memory| memory.has_focus(id)) && SendKey::take(ui, id);
         let field = ui.add(
             TextEdit::multiline(text)
+                .id(id)
                 .desired_rows(ROWS)
                 .desired_width(f32::INFINITY)
                 .char_limit(LONGEST)
@@ -42,8 +43,6 @@ impl AnswerBox<'_> {
             info.current_text_value = Some(text.clone());
             info
         });
-        let mut pressed =
-            field.has_focus() && ui.input(|i| i.modifiers.command && i.key_pressed(Key::Enter));
         ui.horizontal_wrapped(|ui| {
             ui.add_enabled_ui(!self.busy, |ui| {
                 pressed |= widgets::main_button(ui, self.send).clicked();

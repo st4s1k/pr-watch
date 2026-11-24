@@ -9,7 +9,9 @@ use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_ui::theme;
 use prw_window::app::App;
+use prw_window::appmenu::AppMenu;
 use prw_window::folds::Folds;
+use prw_window::menuaction::MenuAction;
 use prw_window::myprs::Piece;
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, TicketPress};
@@ -257,19 +259,31 @@ fn a_signed_out_answer_closes_the_pane_and_the_view_menu_leaves_it_out() {
         !shows_tickets(&harness),
         "the kept layout held the pane, and Jira is signed out"
     );
-    harness.get_by_label("View").click();
-    harness.run_steps(3);
+    let menu = AppMenu::build(
+        &harness.state().frame,
+        harness.state().state.jira_signed_in,
+        true,
+    );
     assert!(
-        harness.query_by_label("Show My tickets").is_none(),
+        !menu
+            .view_panes
+            .iter()
+            .any(|item| item.action == MenuAction::Show(Pane::Tickets)),
         "signed out: the View menu does not list it"
     );
 
     let (third, _) = Jira::new(true, vec![]);
     let mut signed_in = window_at(fresh("signed-in.json"), third);
     signed_in.run_steps(4);
-    signed_in.get_by_label("View").click();
-    signed_in.run_steps(3);
-    signed_in.get_by_label("Show My tickets");
+    let menu = AppMenu::build(
+        &signed_in.state().frame,
+        signed_in.state().state.jira_signed_in,
+        true,
+    );
+    assert!(menu
+        .view_panes
+        .iter()
+        .any(|item| item.action == MenuAction::Show(Pane::Tickets)));
 }
 
 /// Reads whatever `state` has due at `now`, then takes the answer a moment later.

@@ -1,4 +1,4 @@
-use eframe::egui::{Key, Modifiers, Role};
+use eframe::egui::{Context, Key, Modifiers, Role, ViewportCommand, ViewportEvent, ViewportId};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
@@ -7,21 +7,28 @@ use prw_ui::theme;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
+use prw_window::appmenu::AppMenu;
 use prw_window::folds::Folds;
 use prw_window::framelayout::FrameLayout;
 use prw_window::keys::Act;
 use prw_window::mainview::MainView;
+use prw_window::menuaction::MenuAction;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::panel::PanelAnswer;
 use prw_window::panelsizes::PanelSizes;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::queue::QueueAnswer;
+use prw_window::search::Scope;
 use prw_window::tool::Tool;
+use prw_window::tray::{Bar, Item, Listen, Tray};
+use prw_window::traymenu::{Choice, Entry};
 use prw_window::whatsnew::WhatsNew;
 use prw_window::window::Window;
 use serde_json::Value;
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 
@@ -525,15 +532,13 @@ fn the_view_menu_brings_a_closed_pane_back_and_resets_the_layout() {
     harness.run();
     assert!(!harness.state().on_screen(Pane::Logs));
 
-    harness.get_by_label("View").click();
-    harness.run();
-    harness.get_by_label("Show Logs").click();
+    harness
+        .state_mut()
+        .menu_action(MenuAction::Show(Pane::Logs));
     harness.run();
     assert!(harness.state().on_screen(Pane::Logs));
 
-    harness.get_by_label("View").click();
-    harness.run();
-    harness.get_by_label("Reset layout").click();
+    harness.state_mut().menu_action(MenuAction::ResetLayout);
     harness.run();
     assert_eq!(
         value(&harness.state().frame),
@@ -641,17 +646,19 @@ fn settings_opened_over_the_welcome_leaves_it_to_come_back_to() {
     let mut frame = FrameLayout::default();
     frame.focus_pane(Pane::Welcome);
     frame.focus_pane(Pane::Settings);
-    assert_eq!(frame.middle_pane(), Pane::Settings);
-    assert!(frame.holds(Pane::Welcome));
-    assert!(!frame.on_screen(Pane::Welcome));
+    assert_eq!(frame.middle_pane(), Pane::List);
+    assert!(frame.on_screen(Pane::Welcome));
+    assert!(frame.on_screen(Pane::Settings));
 
     frame.close_pane(Pane::Settings);
-    assert_eq!(frame.middle_pane(), Pane::Welcome);
+    assert!(frame.on_screen(Pane::Welcome));
+    assert!(!frame.on_screen(Pane::Settings));
 
     frame.focus_pane(Pane::Settings);
     frame.set_view(MainView::MyPrs);
     assert_eq!(frame.middle_pane(), Pane::List);
-    assert!(!frame.holds(Pane::Welcome));
+    assert!(frame.on_screen(Pane::Welcome));
+    assert!(frame.on_screen(Pane::Settings));
 }
 
 #[test]
@@ -709,9 +716,7 @@ fn a_dragged_panel_keeps_its_new_width_and_reset_layout_gives_the_default_back()
     );
     assert!((harness.state().frame.sizes.right - dragged).abs() < 2.0);
 
-    harness.get_by_label("View").click();
-    harness.run();
-    harness.get_by_label("Reset layout").click();
+    harness.state_mut().menu_action(MenuAction::ResetLayout);
     settle(&mut harness);
     let after = harness.state().pane_rect(Pane::Detail).unwrap().width();
     assert!(
@@ -854,4 +859,309 @@ fn no_release_build_has_puffin() {
             );
         }
     }
+}
+
+#[test]
+fn settings_gear_opens_standalone_window_and_keeps_main_view_live() {
+    let (app, _) = app_at(&fresh("settings-standalone.json"));
+    let mut harness = harness(app);
+    harness.run();
+
+    harness.get_by_label("Settings").click();
+    settle(&mut harness);
+    harness.get_by_role_and_label(Role::Window, "Settings");
+    assert!(harness.state().on_screen(Pane::Settings));
+    assert!(harness.state().on_screen(Pane::List));
+
+    harness.state_mut().focus_pane(Pane::Settings);
+    harness.step();
+    assert!(harness.output().viewport_output[&ViewportId::ROOT]
+        .commands
+        .contains(&ViewportCommand::Focus));
+
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::W);
+    settle(&mut harness);
+    assert!(!harness.state().on_screen(Pane::Settings));
+    assert!(harness.state().on_screen(Pane::List));
+}
+
+#[test]
+fn top_bar_drops_view_and_help_and_native_menu_carries_their_entries() {
+    let (app, _) = app_at(&fresh("no-view-help.json"));
+    let mut harness = harness(app);
+    harness.run();
+    assert!(harness.query_by_label("View").is_none());
+    assert!(harness.query_by_label("Help").is_none());
+
+    let mut frame = FrameLayout::default();
+    let signed_out = AppMenu::build(&frame, false, true);
+    assert!(!signed_out.view_panes.iter().any(|item| matches!(
+        item.action,
+        MenuAction::Show(Pane::Tickets | Pane::Welcome | Pane::Draft)
+    )));
+    let logs = signed_out
+        .view_panes
+        .iter()
+        .find(|item| item.action == MenuAction::Show(Pane::Logs))
+        .unwrap();
+    assert!(logs.enabled);
+    frame.focus_pane(Pane::Logs);
+    frame.focus_pane(Pane::Settings);
+    frame.focus_pane(Pane::Usage);
+    let opened = AppMenu::build(&frame, false, true);
+    let logs_open = opened
+        .view_panes
+        .iter()
+        .find(|item| item.action == MenuAction::Show(Pane::Logs))
+        .unwrap();
+    assert!(!logs_open.enabled);
+    let settings = opened
+        .view_panes
+        .iter()
+        .find(|item| item.action == MenuAction::Show(Pane::Settings))
+        .unwrap();
+    let usage = opened
+        .view_panes
+        .iter()
+        .find(|item| item.action == MenuAction::Show(Pane::Usage))
+        .unwrap();
+    assert!(settings.enabled);
+    assert!(usage.enabled);
+
+    let signed_in = AppMenu::build(&frame, true, true);
+    let tickets = signed_in
+        .view_panes
+        .iter()
+        .find(|item| item.action == MenuAction::Show(Pane::Tickets))
+        .unwrap();
+    assert!(tickets.enabled);
+    frame.focus_pane(Pane::Tickets);
+    let tickets_open = AppMenu::build(&frame, true, true)
+        .view_panes
+        .into_iter()
+        .find(|item| item.action == MenuAction::Show(Pane::Tickets))
+        .unwrap();
+    assert!(!tickets_open.enabled);
+
+    let mut actions = vec![
+        MenuAction::Settings,
+        MenuAction::ResetLayout,
+        MenuAction::Welcome,
+    ];
+    for pane in Pane::ALL {
+        actions.push(MenuAction::Show(*pane));
+    }
+    for action in actions {
+        assert_eq!(MenuAction::from_id(action.id()), Some(action));
+        assert_eq!(Choice::named(action.id()), None);
+    }
+    for choice in [
+        Choice::OpenWindow,
+        Choice::CheckNow,
+        Choice::PowerOn,
+        Choice::Settings,
+        Choice::Update,
+        Choice::ToggleLogin,
+        Choice::Uninstall,
+        Choice::Quit,
+    ] {
+        assert_eq!(MenuAction::from_id(choice.name()), None);
+    }
+
+    struct FakeItem {
+        calls: Rc<RefCell<usize>>,
+    }
+    impl Item for FakeItem {
+        fn set_icon(&self, _rgba: Vec<u8>, _side: u32, _template: bool) {}
+        fn set_title(&self, _title: &str) {}
+        fn set_tooltip(&self, _tip: &str) {}
+        fn set_menu(&self, _entries: &[Entry]) {}
+        fn set_app_menu(&self, _menu: &AppMenu) {
+            *self.calls.borrow_mut() += 1;
+        }
+    }
+    struct FakeBar {
+        calls: Rc<RefCell<usize>>,
+        sender: Rc<RefCell<Option<mpsc::Sender<MenuAction>>>>,
+    }
+    impl Bar for FakeBar {
+        fn item(&self, _autosave_name: &str, listen: Listen) -> Option<Box<dyn Item>> {
+            *self.sender.borrow_mut() = Some(listen.menu_actions);
+            Some(Box::new(FakeItem {
+                calls: self.calls.clone(),
+            }))
+        }
+    }
+
+    let calls = Rc::new(RefCell::new(0));
+    let sender = Rc::new(RefCell::new(None));
+    let mut tray = Tray::new(Box::new(FakeBar {
+        calls: calls.clone(),
+        sender: sender.clone(),
+    }));
+    tray.show(
+        &Context::default(),
+        prw_window::tray::TrayShown {
+            look: prw_window::menuicon::IconLook::default(),
+            ink: prw_window::menuicon::Ink::Dark,
+            count: 0,
+            tip: String::new(),
+        },
+    );
+    let menu_a = AppMenu::build(&FrameLayout::default(), false, true);
+    tray.set_app_menu(menu_a.clone());
+    tray.set_app_menu(menu_a);
+    assert_eq!(*calls.borrow(), 1);
+    tray.set_app_menu(AppMenu::build(&frame, true, true));
+    assert_eq!(*calls.borrow(), 2);
+
+    let tx = sender.borrow().clone().unwrap();
+    tx.send(MenuAction::Settings).unwrap();
+    tx.send(MenuAction::ResetLayout).unwrap();
+    tx.send(MenuAction::Welcome).unwrap();
+    assert_eq!(
+        tray.menu_actions(),
+        vec![
+            MenuAction::Settings,
+            MenuAction::ResetLayout,
+            MenuAction::Welcome,
+        ]
+    );
+}
+
+fn viewport_info<'a>(harness: &'a mut Harness<'static, App>) -> &'a mut eframe::egui::ViewportInfo {
+    harness
+        .input_mut()
+        .viewports
+        .entry(ViewportId::ROOT)
+        .or_default()
+}
+
+#[test]
+fn closing_the_main_window_takes_the_standalone_windows_with_it() {
+    let (mut app, _) = app_at(&fresh("close-main.json"));
+    app.focus_pane(Pane::Settings);
+    app.focus_pane(Pane::Usage);
+    let mut harness = harness(app);
+    settle(&mut harness);
+    assert!(harness.state().on_screen(Pane::Settings));
+    assert!(harness.state().on_screen(Pane::Usage));
+
+    viewport_info(&mut harness)
+        .events
+        .push(ViewportEvent::Close);
+    settle(&mut harness);
+    assert!(harness.state().is_hidden());
+    assert!(!harness.state().on_screen(Pane::Settings));
+    assert!(!harness.state().on_screen(Pane::Usage));
+}
+
+#[test]
+fn a_second_open_of_a_minimized_window_restores_it_before_the_focus() {
+    let (app, _) = app_at(&fresh("restore-window.json"));
+    let mut harness = harness(app);
+    harness.run();
+    harness.state_mut().focus_pane(Pane::Settings);
+    harness.step();
+    let told = harness.output().viewport_output[&ViewportId::ROOT]
+        .commands
+        .clone();
+    let at = |wanted: ViewportCommand| told.iter().position(|command| *command == wanted);
+    let restore = at(ViewportCommand::Minimized(false)).expect("the window is restored");
+    let focus = at(ViewportCommand::Focus).expect("the window is focused");
+    assert!(restore < focus, "{told:?}");
+}
+
+#[test]
+fn the_find_key_of_the_main_window_finds_in_its_panes_after_a_standalone_window_had_the_keyboard() {
+    let (app, _) = app_at(&fresh("focus-back.json"));
+    let mut harness = harness(app);
+    harness.run();
+    harness.state_mut().focus_pane(Pane::Settings);
+    harness.step();
+    harness.state_mut().act(Act::Find);
+    assert_eq!(
+        harness.state().state.search.as_ref().map(|s| s.scope),
+        Some(Scope::Settings),
+        "Settings has the keyboard: Find looks through settings"
+    );
+    harness.state_mut().state.search = None;
+
+    viewport_info(&mut harness).focused = Some(false);
+    harness.step();
+    viewport_info(&mut harness).focused = Some(true);
+    harness.step();
+    harness.state_mut().act(Act::Find);
+    assert_eq!(
+        harness.state().state.search.as_ref().map(|s| s.scope),
+        Some(Scope::All),
+        "the main window has the keyboard again"
+    );
+}
+
+#[test]
+fn reset_layout_closes_the_standalone_windows_and_gives_the_keyboard_to_the_main_window() {
+    let (app, _) = app_at(&fresh("reset-windows.json"));
+    let mut harness = harness(app);
+    harness.run();
+    harness.state_mut().focus_pane(Pane::Settings);
+    harness.state_mut().focus_pane(Pane::Usage);
+    harness.step();
+    assert!(harness.state().on_screen(Pane::Usage));
+
+    harness.state_mut().reset_layout();
+    harness.step();
+    assert!(!harness.state().on_screen(Pane::Settings));
+    assert!(!harness.state().on_screen(Pane::Usage));
+    harness.state_mut().act(Act::Find);
+    assert_eq!(
+        harness.state().state.search.as_ref().map(|s| s.scope),
+        Some(Scope::All)
+    );
+}
+
+#[test]
+fn a_pane_of_the_main_window_asked_from_a_standalone_window_brings_the_main_window_forward() {
+    let (app, _) = app_at(&fresh("raise-main.json"));
+    let mut harness = harness(app);
+    harness.run();
+    let told = |harness: &Harness<'static, App>| {
+        harness.output().viewport_output[&ViewportId::ROOT]
+            .commands
+            .clone()
+    };
+
+    harness.state_mut().focus_pane(Pane::Logs);
+    harness.step();
+    assert!(!told(&harness).contains(&ViewportCommand::Focus));
+
+    harness.state_mut().focus_pane(Pane::Settings);
+    harness.step();
+    harness.state_mut().focus_pane(Pane::Sessions);
+    harness.step();
+    let commands = told(&harness);
+    assert!(commands.contains(&ViewportCommand::Minimized(false)));
+    assert!(commands.contains(&ViewportCommand::Focus));
+    harness.step();
+    assert!(!told(&harness).contains(&ViewportCommand::Focus), "once");
+}
+
+#[test]
+fn the_view_menu_lists_the_current_view_and_the_open_panels_as_ways_back_while_the_main_window_is_out_of_sight(
+) {
+    let mut frame = FrameLayout::default();
+    frame.focus_pane(Pane::Logs);
+    let enabled = |menu: &AppMenu, pane: Pane| {
+        menu.view_panes
+            .iter()
+            .find(|item| item.action == MenuAction::Show(pane))
+            .unwrap()
+            .enabled
+    };
+    let shown = AppMenu::build(&frame, false, true);
+    assert!(!enabled(&shown, Pane::List));
+    assert!(!enabled(&shown, Pane::Logs));
+    let away = AppMenu::build(&frame, false, false);
+    assert!(enabled(&away, Pane::List));
+    assert!(enabled(&away, Pane::Logs));
 }

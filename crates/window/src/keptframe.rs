@@ -57,7 +57,7 @@ impl KeptFrame {
             right_top: self.right_top.into_slot(),
             left_bottom: self.left_bottom.into_slot(),
             right_bottom: self.right_bottom.into_slot(),
-            overlays: Vec::new(),
+            windows: Vec::new(),
             draft_open: false,
             sizes: self.sizes,
         }

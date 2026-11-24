@@ -892,6 +892,8 @@ fn settings_jira_test_and_save_call_prw_and_update_state() {
     );
 
     // Clearing Jira site signs Jira back out, hides My tickets and closes its tab.
+    h.state_mut().close_pane(Pane::Settings);
+    h.run_steps(3);
     h.get_by_label("My tickets").click();
     h.run_steps(3);
     assert!(h.state().on_screen(Pane::Tickets));

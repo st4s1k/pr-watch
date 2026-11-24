@@ -102,13 +102,14 @@ impl Presence {
         knocks.contains(&Knock::Quit)
     }
 
-    /// Brings the window forward, from out of sight too.
+    /// Brings the window forward, from out of sight or the Dock too.
     pub fn show(&mut self, ctx: &Context) {
         self.settling = 0;
         if self.hidden {
             Self::tell(ctx, ViewportCommand::Visible(true));
             self.hidden = false;
         }
+        Self::tell(ctx, ViewportCommand::Minimized(false));
         Self::tell(ctx, ViewportCommand::Focus);
     }
 

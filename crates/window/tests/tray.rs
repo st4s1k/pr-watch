@@ -2,6 +2,7 @@
 // The menu-bar icon and its panel (part 33): the status item made with its fixed autosave name, its right-click menu, and the panel's count and rows.
 mod status_item {
     use eframe::egui::Context;
+    use prw_window::appmenu::AppMenu;
     use prw_window::menuicon::{Badge, IconLook, Ink};
     use prw_window::tray::{Bar, Item, Listen, Tray, TrayShown};
     use prw_window::traymenu::Entry;
@@ -29,6 +30,7 @@ mod status_item {
         fn set_menu(&self, entries: &[Entry]) {
             self.0.borrow_mut().push(format!("menu {}", entries.len()));
         }
+        fn set_app_menu(&self, _menu: &AppMenu) {}
     }
 
     struct FakeBar(Calls);

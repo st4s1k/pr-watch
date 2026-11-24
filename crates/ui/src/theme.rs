@@ -397,6 +397,11 @@ pub const SEARCH_TOP: f32 = 72.0; // its distance from the top of the window
 pub const PANEL_WIDTH: f32 = 300.0; // the menu-bar panel, as the page's 300 px
 pub const PANEL_GAP: f32 = 6.0; // between the menu-bar icon and the panel under it
 pub const PANEL_EDGE: f32 = 8.0; // the panel keeps this far from the screen's edge
+pub const SETTINGS_WINDOW: egui::Vec2 = egui::vec2(960.0, 680.0);
+pub const WELCOME_WINDOW: egui::Vec2 = egui::vec2(640.0, 520.0);
+pub const USAGE_WINDOW: egui::Vec2 = egui::vec2(860.0, 740.0);
+pub const UI_KIT_WINDOW: egui::Vec2 = egui::vec2(1040.0, 760.0);
+pub const STANDALONE_MIN: egui::Vec2 = egui::vec2(480.0, 360.0);
 
 // Left index sizes (points), shared by the UI kit and Settings panes
 pub const INDEX_WIDTH: f32 = 180.0;

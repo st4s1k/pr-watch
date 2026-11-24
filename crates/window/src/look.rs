@@ -18,6 +18,7 @@ use crate::sidebar::Sidebar;
 use crate::state::State;
 use crate::ticketlist::MyTickets;
 use crate::tickets::TicketsRead;
+use crate::tool::Tool;
 #[cfg(feature = "dev")]
 use crate::uikit::UiKit;
 use crate::usagepane::{UsageGo, UsagePane};
@@ -47,46 +48,54 @@ pub struct Look<'a> {
 }
 
 impl Look<'_> {
-    pub fn tool_slot(&mut self, ui: &mut Ui, pane: Pane) {
-        let title = match pane {
-            Pane::Chat => self.state.chat.title(),
-            _ => pane.title().to_string(),
+    pub fn tool_slot(&mut self, ui: &mut Ui, tool: Tool) {
+        let pane = tool.pane();
+        let title = match tool {
+            Tool::Chat => self.state.chat.title(),
+            Tool::Repos
+            | Tool::Detail
+            | Tool::ReviewQueue
+            | Tool::Sessions
+            | Tool::Logs
+            | Tool::Activity
+            | Tool::Errors
+            | Tool::Recent => pane.title().to_string(),
         };
-        Self::panel_title(ui, &title, |ui| self.title_controls(ui, pane));
+        Self::panel_title(ui, &title, |ui| self.title_controls(ui, tool));
         self.draw(ui, pane);
     }
 
-    fn title_controls(&mut self, ui: &mut Ui, pane: Pane) {
-        match pane {
-            Pane::Queue => {
+    fn title_controls(&mut self, ui: &mut Ui, tool: Tool) {
+        match tool {
+            Tool::ReviewQueue => {
                 let go = (QueuePane {
                     state: &self.state.queue,
                 })
                 .controls(ui);
                 self.queue_go = go.or(self.queue_go.take());
             }
-            Pane::Sessions => {
+            Tool::Sessions => {
                 let go = (SessionsPane {
                     state: &mut self.state.sessions,
                 })
                 .controls(ui);
                 self.sessions_go = go.or(self.sessions_go.take());
             }
-            Pane::Activity => {
+            Tool::Activity => {
                 let go = (ActivityPane {
                     state: &mut self.state.activity,
                 })
                 .controls(ui);
                 self.activity_go = go.or(self.activity_go.take());
             }
-            Pane::Chat => {
+            Tool::Chat => {
                 let go = (ChatPane {
                     state: &mut self.state.chat,
                 })
                 .controls(ui);
                 self.chat_go = go.or(self.chat_go.take());
             }
-            _ => {}
+            Tool::Repos | Tool::Detail | Tool::Logs | Tool::Errors | Tool::Recent => {}
         }
     }
 

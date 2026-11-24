@@ -171,8 +171,12 @@ impl AddRepo {
         }
     }
 
+    pub fn is_adding(&self) -> bool {
+        self.adding.is_some()
+    }
+
     /// Posts the add of `repo`: one at a time, so a second pick while one is on its way sends nothing.
-    fn add(&mut self, repo: String, prw: &dyn Prw) {
+    pub fn add(&mut self, repo: String, prw: &dyn Prw) {
         if self.adding.is_some() {
             return;
         }

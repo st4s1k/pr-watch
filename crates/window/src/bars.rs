@@ -39,8 +39,6 @@ impl Bars<'_> {
             .show_separator_line(false)
             .show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
-                    self.view_menu(ui);
-                    self.help_menu(ui);
                     self.status_chip(ui);
                     self.interval(ui);
                     self.check_now(ui);
@@ -50,40 +48,6 @@ impl Bars<'_> {
                     });
                 });
             });
-    }
-
-    fn help_menu(&mut self, ui: &mut Ui) {
-        ui.menu_button("Help", |ui| {
-            if ui.button("Welcome").clicked() {
-                self.app.show_welcome();
-                ui.close();
-            }
-        });
-    }
-
-    fn view_menu(&mut self, ui: &mut Ui) {
-        ui.menu_button("View", |ui| {
-            if ui.button("Reset layout").clicked() {
-                self.app.reset_layout();
-                ui.close();
-            }
-            ui.separator();
-            let jira = self.app.state.jira_signed_in;
-            for pane in Pane::ALL
-                .iter()
-                .copied()
-                .filter(|pane| pane.in_view_menu(jira))
-            {
-                let shown = self.app.on_screen(pane);
-                if ui
-                    .add_enabled(!shown, egui::Button::new(format!("Show {}", pane.title())))
-                    .clicked()
-                {
-                    self.app.focus_pane(pane);
-                    ui.close();
-                }
-            }
-        });
     }
 
     fn status_chip(&mut self, ui: &mut Ui) {

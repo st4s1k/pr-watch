@@ -7,6 +7,8 @@ use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
+use prw_window::appmenu::AppMenu;
+use prw_window::menuaction::MenuAction;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
@@ -331,12 +333,10 @@ fn help_welcome_opens_it_again_and_it_stays_with_nothing_missing() {
     let (mut h, reads) = harness("help.json", vec![Ok(nothing())]);
     assert!(!shows_welcome(&h));
 
-    h.get_by_label("Help").click();
-    h.run();
-    h.get_by_label("Welcome").click();
+    h.state_mut().menu_action(MenuAction::Welcome);
     h.run_steps(4);
 
-    assert!(shows_welcome(&h), "Help › Welcome opens the tab");
+    assert!(shows_welcome(&h), "Help › Welcome opens the window");
     assert_eq!(reads.load(Ordering::SeqCst), 2, "and reads it again");
     h.get_by_label("Nothing is missing.");
 
@@ -344,7 +344,7 @@ fn help_welcome_opens_it_again_and_it_stays_with_nothing_missing() {
     h.run_steps(4);
     assert!(
         shows_welcome(&h),
-        "a tab opened by hand stays when nothing is missing"
+        "a window opened by hand stays when nothing is missing"
     );
 }
 
@@ -358,25 +358,28 @@ fn help_welcome_after_a_tab_closed_by_hand_stays_with_nothing_missing() {
     h.state_mut().close_pane(Pane::Welcome);
     h.run_steps(2);
 
-    h.get_by_label("Help").click();
-    h.run();
-    h.get_by_label("Welcome").click();
+    h.state_mut().menu_action(MenuAction::Welcome);
     h.run_steps(4);
 
     assert!(
         shows_welcome(&h),
-        "the rows went while the tab was closed: Help › Welcome still shows it"
+        "the rows went while the window was closed: Help › Welcome still shows it"
     );
     h.get_by_label("Nothing is missing.");
 }
 
 #[test]
 fn help_welcome_is_not_in_the_view_menu() {
-    let (mut h, _) = harness("view.json", vec![Ok(nothing())]);
-    h.get_by_label("View").click();
-    h.run();
-    assert!(h.query_by_label("Show Welcome").is_none());
-    h.get_by_label("Show Logs");
+    let (h, _) = harness("view.json", vec![Ok(nothing())]);
+    let menu = AppMenu::build(&h.state().frame, false, true);
+    assert!(!menu
+        .view_panes
+        .iter()
+        .any(|item| item.action == MenuAction::Show(Pane::Welcome)));
+    assert!(menu
+        .view_panes
+        .iter()
+        .any(|item| item.action == MenuAction::Show(Pane::Logs) && item.enabled));
 }
 
 #[test]
@@ -444,13 +447,14 @@ fn the_welcome_waits_under_the_settings_its_button_opened() {
         .click();
     h.run_steps(4);
     assert!(h.state().on_screen(Pane::Settings));
-    assert!(!shows_welcome(&h));
+    assert!(shows_welcome(&h));
 
     h.state_mut().close_pane(Pane::Settings);
     h.run_steps(4);
+    assert!(!h.state().on_screen(Pane::Settings));
     assert!(
         shows_welcome(&h),
-        "the rows are still missing: back to them"
+        "the rows are still missing: Welcome stays open"
     );
 }
 
@@ -556,4 +560,52 @@ fn the_first_answer_decides_the_tab_and_later_ones_close_it_only_from_some_to_no
         [Shown::Close, Shown::Keep, Shown::Keep, Shown::Close],
         "none at first, then rows appear and go"
     );
+}
+
+#[test]
+fn closing_the_window_that_drew_add_repo_drops_it() {
+    let (mut h, _) = harness("repo-closed.json", vec![Ok(welcome(ALL_MISSING))]);
+    h.get_by_role_and_label(Role::Link, "Add repo").click();
+    h.run_steps(4);
+    assert!(h.state().state.add_repo.is_some());
+
+    h.state_mut().close_pane(Pane::Welcome);
+    h.run_steps(2);
+    assert!(
+        h.state().state.add_repo.is_none(),
+        "it went with its window"
+    );
+}
+
+#[test]
+fn an_add_on_its_way_outlives_the_window_that_drew_it() {
+    let (mut h, _) = harness("repo-adding.json", vec![Ok(welcome(ALL_MISSING))]);
+    h.get_by_role_and_label(Role::Link, "Add repo").click();
+    h.run_steps(4);
+    let (prw, _) = Lacking::new(vec![]);
+    h.state_mut()
+        .state
+        .add_repo
+        .as_mut()
+        .expect("the dialog is open")
+        .add("acme/orders".into(), &prw);
+
+    h.state_mut().close_pane(Pane::Welcome);
+    assert!(
+        h.state().state.add_repo.is_some(),
+        "its answer still has a place to land"
+    );
+}
+
+#[test]
+fn reset_layout_closes_the_window_that_drew_add_repo_and_drops_it() {
+    let (mut h, _) = harness("repo-reset.json", vec![Ok(welcome(ALL_MISSING))]);
+    h.get_by_role_and_label(Role::Link, "Add repo").click();
+    h.run_steps(4);
+    assert!(h.state().state.add_repo.is_some());
+
+    h.state_mut().reset_layout();
+    h.run_steps(2);
+    assert!(!h.state().on_screen(Pane::Welcome));
+    assert!(h.state().state.add_repo.is_none());
 }

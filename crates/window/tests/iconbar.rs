@@ -44,7 +44,9 @@ fn my_prs_brings_its_view_back_when_an_overlay_is_shown() {
     harness.state_mut().focus_pane(Pane::Settings);
     harness.run_steps(4);
     assert!(shown(&harness, Pane::Settings));
-    assert!(!shown(&harness, Pane::List));
+    assert!(shown(&harness, Pane::List));
+    harness.state_mut().close_pane(Pane::Settings);
+    harness.run_steps(4);
     press(&mut harness, "My PRs");
     assert!(shown(&harness, Pane::List));
 }

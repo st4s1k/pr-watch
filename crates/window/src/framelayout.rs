@@ -3,6 +3,7 @@ use crate::pane::Pane;
 use crate::panelsizes::PanelSizes;
 use crate::slot::Slot;
 use crate::slotstate::SlotState;
+use crate::standalone::Standalone;
 use crate::tool::Tool;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -17,7 +18,7 @@ pub struct FrameLayout {
     pub left_bottom: SlotState,
     pub right_bottom: SlotState,
     #[serde(skip)]
-    pub overlays: Vec<Pane>,
+    pub windows: Vec<Standalone>,
     #[serde(skip)]
     pub draft_open: bool,
 }
@@ -31,7 +32,7 @@ impl Default for FrameLayout {
             right_top: SlotState::default(),
             left_bottom: SlotState::default(),
             right_bottom: SlotState::default(),
-            overlays: Vec::new(),
+            windows: Vec::new(),
             draft_open: false,
         };
         frame.normalize();
@@ -67,9 +68,7 @@ impl FrameLayout {
     }
 
     pub fn middle_pane(&self) -> Pane {
-        if let Some(overlay) = self.overlays.last() {
-            *overlay
-        } else if self.draft_open {
+        if self.draft_open {
             Pane::Draft
         } else {
             self.view.pane()
@@ -81,7 +80,6 @@ impl FrameLayout {
             self.view = view;
             self.follow_view_panel(view);
         }
-        self.overlays.clear();
         self.draft_open = false;
     }
 
@@ -122,17 +120,18 @@ impl FrameLayout {
             self.set_view(view);
         } else if let Some(tool) = pane.tool() {
             self.open_tool(tool);
+        } else if let Some(window) = pane.standalone() {
+            self.windows.retain(|open| *open != window);
+            self.windows.push(window);
         } else if pane == Pane::Draft {
             self.draft_open = true;
-            self.overlays.clear();
-        } else {
-            self.overlays.retain(|held| *held != pane);
-            self.overlays.push(pane);
         }
     }
 
     pub fn close_pane(&mut self, pane: Pane) {
-        self.overlays.retain(|held| *held != pane);
+        if let Some(window) = pane.standalone() {
+            self.windows.retain(|open| *open != window);
+        }
         if pane == Pane::Draft {
             self.draft_open = false;
         }
@@ -154,13 +153,11 @@ impl FrameLayout {
             Slot::ALL
                 .into_iter()
                 .any(|slot| self.slot(slot).open == Some(tool))
+        } else if let Some(window) = pane.standalone() {
+            self.windows.contains(&window)
         } else {
             self.middle_pane() == pane
         }
-    }
-
-    pub fn holds(&self, pane: Pane) -> bool {
-        self.overlays.contains(&pane) || self.on_screen(pane)
     }
 
     pub fn normalize(&mut self) {

@@ -3,6 +3,7 @@ use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
+use prw_window::menuaction::MenuAction;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
@@ -178,9 +179,9 @@ fn harness_in(name: &str) -> (Harness<'static, App>, PathBuf) {
 
 fn open_ui_kit(harness: &mut Harness<'static, App>) {
     harness.run();
-    harness.get_by_label("View").click();
-    harness.run();
-    harness.get_by_label("Show UI kit").click();
+    harness
+        .state_mut()
+        .menu_action(MenuAction::Show(Pane::UiKit));
     harness.run();
 }
 

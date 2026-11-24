@@ -19,7 +19,7 @@ use super::{End, Opts, Session, Settings};
 use std::path::Path;
 
 /// The words after `session`, for the help and a wrong call
-pub const ARGS: &str = "<label> <folder> <end file> <prompt> [--size S|M|L|XL] [--retry] [--model M --effort E] [--plans <files>] [--before <files>] [--ends <lane id>] [--over <file>] [--no-wait] [--started <file>] [--tag <tag>] [--pauses <name>]";
+pub const ARGS: &str = "<label> <folder> <end file> <prompt> [--size S|M|L|XL] [--retry] [--model M --effort E] [--plans <files>] [--before <files>] [--ends <lane id>] [--over <file>] [--item <title>] [--no-wait] [--started <file>] [--tag <tag>] [--pauses <name>]";
 
 /// `prw-dev run session` and the way a command starts one session in its own process
 pub struct SessionCmd;
@@ -39,7 +39,7 @@ impl SessionCmd {
             (!a.over.is_empty() && Path::new(&a.over).exists()) || (a.no_wait && late)
         };
         let settings = (a.model.is_some() || a.effort.is_some()).then(|| Settings { model: a.model.unwrap_or_default(), effort: a.effort.unwrap_or_default(), flows: String::new() });
-        let opts = Opts { size: a.size, retry: a.retry, settings, plans: a.plans, before: a.before, ends: a.ends, over: Some(&mut over) };
+        let opts = Opts { size: a.size, retry: a.retry, settings, plans: a.plans, before: a.before, ends: a.ends, item: a.item, over: Some(&mut over) };
         let ended = Session::run(&mut w, prompt, label, opts);
         match std::fs::write(end, serde_json::to_string(&ended).unwrap_or_default()) {
             Ok(()) => 0,

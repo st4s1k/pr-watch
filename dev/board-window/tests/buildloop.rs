@@ -11,6 +11,7 @@ use prw_dev::loops::build::{BuildLoop, BuildWorld};
 use prw_dev::loops::passworld::{LoopEnd, PassWorld, GATE_WAIT, IDLE_WAIT};
 use prw_dev::loops::plan::Ask;
 use prw_dev::loops::pick::Pick;
+use prw_dev::reader::parts::Parts;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 
@@ -43,6 +44,7 @@ struct Kit {
     behind: bool, // a held commit waits behind the ship in flight
     record: Option<(String, String)>, // the shipping record of a held commit: its sha and first title
     no_follow: bool,                  // follow finds no way to put the commit on the held one
+    first_title: String,              // the item of the commit shipped first, by its record
     shipped: String,                  // the lane's shipped mark
     mark_after: Option<fn(&str) -> String>, // what the shipped mark reads after a ship of that sha (none: the sha)
     replays: Vec<String>,             // each replay's new sha; none left: <sha>'
@@ -65,6 +67,9 @@ struct Kit {
     on_session: Option<fn(&mut Kit)>,
     on_park: Option<fn(&mut Kit)>,
     on_ready: Option<fn(&mut Kit) -> bool>, // the wait before a session; none: it may start
+    on_shipped: Option<fn(&mut Kit)>,
+    shipped_count: usize,
+    part_files: Vec<(String, String)>,
 }
 
 fn ended(result: &str, model: &str) -> End {
@@ -215,7 +220,8 @@ impl BuildWorld for Kit {
     fn work_at(&mut self, sha: &str) -> Vec<Pick> {
         self.step(format!("base {sha}")); // the list is read at that base
         if let Some(work) = &self.raw_work {
-            return work.clone();
+            let shipping = self.flying.is_some().then(|| self.titles.last().cloned()).flatten().filter(|_| self.hide_shipping);
+            return work.iter().filter(|p| Some(&p.title) != shipping.as_ref()).cloned().collect();
         }
         let (title, body) = next(&mut self.items).unwrap_or_else(|| {
             self.stopping = true;
@@ -238,7 +244,7 @@ impl BuildWorld for Kit {
         self.pasts.push(past);
         self.titles.push(title.into());
         let answer = next(&mut self.ships).unwrap_or_else(|| "shipped".into());
-        if answer == "shipped" && self.vips.iter().any(|vip| vip.title == title) {
+        if answer == "shipped" && self.vips.iter().any(|vip| vip.title == title && !Parts::not_last(&vip.text)) {
             self.step("vip done".into()); // the queue's done drops the shipped item's mark; a held ship keeps it
             self.vips.retain(|vip| vip.title != title);
         }
@@ -258,6 +264,17 @@ impl BuildWorld for Kit {
         }
         record
     }
+    fn item_text(&mut self, title: &str) -> String {
+        self.raw_work
+            .as_ref()
+            .and_then(|work| work.iter().find(|p| p.title == title).map(|p| p.text.clone()))
+            .or_else(|| self.items.iter().find(|(t, _)| t == title).map(|(t, b)| pick(t, b).text))
+            .or_else(|| self.vips.iter().find(|p| p.title == title).map(|p| p.text.clone()))
+            .unwrap_or_default()
+    }
+    fn first_item(&mut self, _sha: &str) -> String {
+        self.first_title.clone()
+    }
     fn held_behind(&mut self) -> bool {
         self.behind && self.flying.is_some()
     }
@@ -270,7 +287,12 @@ impl BuildWorld for Kit {
         sha.to_string()
     }
     fn shipped(&mut self) -> String {
-        self.flying.take().expect("a ship was started")
+        let answer = self.flying.take().expect("a ship was started");
+        self.shipped_count += 1;
+        if let Some(then) = self.on_shipped {
+            then(self);
+        }
+        answer
     }
     fn last_shipped(&mut self) -> String {
         self.shipped.clone()
@@ -292,8 +314,12 @@ impl BuildWorld for Kit {
         self.titles.push(title.into());
         true
     }
-    fn part_path(&mut self, _item: &str) -> String {
-        String::new()
+    fn part_path(&mut self, item: &str) -> String {
+        if self.part_files.iter().any(|(title, _)| title == item) {
+            format!("/t/state/items/{item}.item")
+        } else {
+            String::new()
+        }
     }
     fn drop_part(&mut self, _item: &str) {
         self.drops += 1;
@@ -312,7 +338,7 @@ impl BuildWorld for Kit {
     }
     fn vip_item(&mut self) -> Option<Pick> {
         let shipping = self.flying.is_some().then(|| self.titles.last().cloned()).flatten().filter(|_| self.hide_shipping);
-        self.vips.iter().find(|vip| Some(&vip.title) != shipping.as_ref()).cloned() // the item being shipped is taken
+        self.vips.iter().find(|vip| Some(&vip.title) != shipping.as_ref() || Parts::not_last(&vip.text)).cloned()
     }
     fn picture_ready(&mut self, pick: &Pick) -> bool {
         self.pictured.push(pick.title.clone());
@@ -342,7 +368,10 @@ impl BuildWorld for Kit {
     fn mark_bugs(&mut self, n: usize) {
         self.marks.push(n);
     }
-    fn read(&mut self, _path: &str) -> String {
+    fn read(&mut self, path: &str) -> String {
+        if let Some(title) = path.strip_prefix("/t/state/items/").and_then(|s| s.strip_suffix(".item")) {
+            return self.part_files.iter().find(|(t, _)| t == title).map_or(String::new(), |(_, text)| text.clone());
+        }
         "THE PLAN".into()
     }
     fn plan_file(&mut self, slug: &str) -> String {
@@ -354,7 +383,7 @@ impl BuildWorld for Kit {
     fn review_on(&mut self, size: &str) -> String {
         (if size == "M" { "opus high off" } else { "fable high off" }).into()
     }
-    fn session(&mut self, task: &str, label: &str, size: &str, ask: &Ask) -> End {
+    fn session(&mut self, task: &str, label: &str, size: &str, _item: &str, ask: &Ask) -> End {
         self.step(format!("session {label}"));
         self.tasks.push(task.into());
         self.asks.push((size.into(), ask.clone()));
@@ -994,4 +1023,207 @@ fn a_tests_build_already_green_at_base_drops_the_item_and_parks_nothing() {
     let mut w = kit("tests", &["First.", "Second.", ""], vec![ended(end, "sonnet"), ready("sha2", "Second.")]);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert!(w.has(&format!("drop First.: already green at base: {end}")) && w.count("park") == 0 && w.has("ship sha2"));
+}
+
+#[test]
+fn an_item_with_parts_left_keeps_its_lane_until_its_last_part_ships() {
+    let mut w = kit("", &[], vec![ready("p1", "Parts."), ready("p2", "Parts."), ready("p3", "Parts."), ready("n1", "Next.")]);
+    w.raw_work = Some(vec![pick("Parts.", "Built in 3 parts: (1) one; (2) two; (3) three."), pick("Next.", "plain")]);
+    w.hide_shipping = true;
+    w.stop_after = 4;
+    w.on_shipped = Some(|k| {
+        k.raw_work = Some(match k.shipped_count {
+            1 => vec![pick("Next.", "plain"), pick("Parts.", "Built in 3 parts: (1) one; (2) two; (3) three.\nPart 1 built 2026-11-24: one.")],
+            2 => vec![pick("Next.", "plain"), pick("Parts.", "Built in 3 parts: (1) one; (2) two; (3) three.\nPart 2 built 2026-11-24: two.")],
+            _ => vec![pick("Next.", "plain")],
+        });
+    });
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.built(), ["Parts.", "Parts.", "Parts.", "Next."]);
+    assert_eq!(w.said_like(&["start: "]), ["start: Parts.", "start: Parts.", "start: Parts.", "start: Next. (while the item before is tested)"]);
+}
+
+#[test]
+fn an_item_with_no_parts_left_lets_the_next_item_start_during_its_check() {
+    let mut w = kit("", &[], vec![ready("p2", "Last."), ready("n1", "Next.")]);
+    w.raw_work = Some(vec![pick("Last.", "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one."), pick("Next.", "plain")]);
+    w.hide_shipping = true;
+    w.stop_after = 2;
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.built(), ["Last.", "Next."]);
+    assert!(w.says("start: Next. (while the item before is tested)"), "{:?}", w.said);
+    assert!(w.tasks[1].contains("build on commit p2"), "{}", w.tasks[1]);
+
+    let mut plain = kit("", &[], vec![ready("s1", "Plain."), ready("n1", "Next.")]);
+    plain.raw_work = Some(vec![pick("Plain.", "plain"), pick("Next.", "plain")]);
+    plain.hide_shipping = true;
+    plain.stop_after = 2;
+    assert_eq!(run(&mut plain), LoopEnd::Stopped);
+    assert_eq!(plain.built(), ["Plain.", "Next."]);
+    assert!(plain.says("start: Next. (while the item before is tested)"), "{:?}", plain.said);
+    assert!(plain.tasks[1].contains("build on commit s1"), "{}", plain.tasks[1]);
+}
+
+#[test]
+fn a_vip_item_with_parts_left_holds_a_free_builder_over_a_plain_item() {
+    let mut w = kit("", &[], vec![ready("v1", "VIP."), ready("v2", "VIP."), ready("p1", "Plain.")]);
+    w.vips = vec![pick("VIP.", "Built in 2 parts: (1) one; (2) two.")];
+    w.raw_work = Some(vec![pick("VIP.", "Built in 2 parts: (1) one; (2) two."), pick("Plain.", "plain")]);
+    w.hide_shipping = true;
+    w.stop_after = 3;
+    w.on_shipped = Some(|k| {
+        if k.shipped_count == 1 {
+            let next = pick("VIP.", "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.");
+            k.vips = vec![next.clone()];
+            k.raw_work = Some(vec![pick("Plain.", "plain"), next]);
+        } else {
+            k.vips.clear();
+            k.raw_work = Some(vec![pick("Plain.", "plain")]);
+        }
+    });
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.built(), ["VIP.", "VIP.", "Plain."]);
+    assert_eq!(w.said_like(&["start: "]), ["start: VIP.", "start: VIP.", "start: Plain. (while the item before is tested)"]);
+
+    let mut last = kit("", &[], vec![ready("v2", "VIP last."), ready("p1", "Plain.")]);
+    last.vips = vec![pick("VIP last.", "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.")];
+    last.raw_work = Some(vec![pick("VIP last.", "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one."), pick("Plain.", "plain")]);
+    last.hide_shipping = true;
+    last.stop_after = 2;
+    assert_eq!(run(&mut last), LoopEnd::Stopped);
+    assert_eq!(last.built(), ["VIP last.", "Plain."]);
+    assert!(last.says("start: Plain. (while the item before is tested)"), "{:?}", last.said);
+}
+
+#[test]
+fn a_tests_batch_with_an_unbuilt_item_still_replays_onto_a_fixed_prior_ship() {
+    let mut w = kit("testfix", &[], vec![ended("READY /t/plan.md", "opus"), ready("b1", "Item 1.")]);
+    w.raw_work = Some(vec![tested(1, ""), tested(2, "")]);
+    w.commit_subjects = vec!["Item 1.".into()];
+    w.mark_after = Some(|sha| if sha == "first0" { "first0-fixed".into() } else { sha.into() });
+    w.stop_after = 2;
+    assert_eq!(BuildLoop::run(&mut w, "first0"), LoopEnd::Stopped);
+    assert!(w.has("retry Item 2.: its batch build made no commit for it"), "{:?}", w.steps);
+    assert!(w.has("replay b1 onto first0-fixed from first0"), "{:?}", w.steps);
+    assert!(w.has("ship b1'"), "{:?}", w.steps);
+}
+
+#[test]
+fn a_first_commit_for_a_vip_item_with_parts_left_waits_for_its_ship() {
+    let mut w = kit("", &[], vec![ready("v2", "VIP.")]);
+    w.vips = vec![pick("VIP.", "Built in 2 parts: (1) one; (2) two.")];
+    w.raw_work = Some(vec![pick("VIP.", "Built in 2 parts: (1) one; (2) two."), pick("Plain.", "plain")]);
+    w.hide_shipping = true;
+    w.stop_after = 1;
+    w.on_shipped = Some(|k| {
+        if k.shipped_count == 1 {
+            let next = pick("VIP.", "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.");
+            k.vips = vec![next.clone()];
+            k.raw_work = Some(vec![pick("Plain.", "plain"), next]);
+        }
+    });
+    assert_eq!(BuildLoop::run(&mut w, "v1"), LoopEnd::Stopped);
+    assert_eq!(w.built(), ["VIP."]);
+    assert_eq!(w.said_like(&["start: "]), ["start: VIP."]);
+    assert!(w.tasks[0].contains("Part 1 built 2026-11-24") && w.tasks[0].contains("build on commit main0"), "{}", w.tasks[0]);
+}
+
+#[test]
+fn a_resumed_held_item_with_parts_left_waits_for_its_ship_and_keeps_its_lane() {
+    let mut w = kit("", &[], vec![ready("p2", "Parts."), ready("n1", "Next.")]);
+    w.record = Some(("p1".into(), "Parts.".into()));
+    w.raw_work = Some(vec![pick("Parts.", "Built in 2 parts: (1) one; (2) two."), pick("Next.", "plain")]);
+    w.hide_shipping = true;
+    w.stop_after = 2;
+    w.on_shipped = Some(|k| {
+        k.raw_work = Some(if k.shipped_count == 1 {
+            vec![pick("Next.", "plain"), pick("Parts.", "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.")]
+        } else {
+            vec![pick("Next.", "plain")]
+        });
+    });
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.built(), ["Parts.", "Next."]);
+    assert_eq!(w.said_like(&["start: "]), ["start: Parts.", "start: Next. (while the item before is tested)"]);
+    assert_eq!(w.starting("ship"), ["ship p1", "ship p2", "ship n1"]);
+}
+
+#[test]
+fn has_parts_left_reads_the_part_file_before_the_queue_text() {
+    let mut split = kit("", &[], vec![ready("p2", "Split."), ready("p3", "Split."), ready("n1", "Next.")]);
+    split.raw_work = Some(vec![pick("Split.", "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one."), pick("Next.", "plain")]);
+    split.part_files = vec![("Split.".into(), "**Split.** *(S · bug)* Built in 3 parts: (1) one; (2) two; (3) three.\nPart 1 built 2026-11-24: one.\nPart 2 built 2026-11-24: two.".into())];
+    split.hide_shipping = true;
+    split.stop_after = 3;
+    split.on_shipped = Some(|k| {
+        k.part_files.clear();
+        k.raw_work = Some(if k.shipped_count == 1 {
+            vec![pick("Next.", "plain"), pick("Split.", "Built in 3 parts: (1) one; (2) two; (3) three.\nPart 1 built 2026-11-24: one.\nPart 2 built 2026-11-24: two.")]
+        } else {
+            vec![pick("Next.", "plain")]
+        });
+    });
+    assert_eq!(run(&mut split), LoopEnd::Stopped);
+    assert_eq!(split.built(), ["Split.", "Split.", "Next."]);
+    assert_eq!(split.said_like(&["start: "]), ["start: Split.", "start: Split.", "start: Next. (while the item before is tested)"]);
+
+    let mut done = kit("", &[], vec![ready("p1", "Done."), ready("n1", "Next.")]);
+    done.raw_work = Some(vec![pick("Done.", "Built in 2 parts: (1) one; (2) two."), pick("Next.", "plain")]);
+    done.part_files = vec![("Done.".into(), "**Done.** *(S · bug)* Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.\nPart 2 built 2026-11-24: two.".into())];
+    done.hide_shipping = true;
+    done.stop_after = 2;
+    assert_eq!(run(&mut done), LoopEnd::Stopped);
+    assert_eq!(done.built(), ["Done.", "Next."]);
+    assert!(done.says("start: Next. (while the item before is tested)"), "{:?}", done.said);
+}
+
+#[test]
+fn a_held_part_in_the_bugs_lane_does_not_hold_the_next_build() {
+    let mut w = kit("bugs", &[], vec![ready("p1", "Parts."), ready("p2", "Parts.")]);
+    w.raw_work = Some(vec![pick("Parts.", "Built in 3 parts: (1) one; (2) two; (3) three.")]);
+    w.hide_shipping = true;
+    w.ships = vec!["held".into()];
+    w.no_follow = true;
+    w.stop_after = 2;
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert!(!w.said.iter().any(|s| s.contains("kept, not shipped") || s.contains("dropped")), "{:?}", w.said);
+    assert!(w.has("ship p2"), "{:?}", w.steps);
+}
+
+#[test]
+fn a_restart_keeps_the_half_built_item_before_the_turn() {
+    let mut w = kit("", &[], vec![ready("p2", "Parts.")]);
+    w.raw_work = Some(vec![pick("Other.", "plain"), pick("Parts.", "Built in 3 parts: (1) one; (2) two; (3) three.\nPart 1 built 2026-11-24: one.")]);
+    w.stop_after = 1;
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.built(), ["Parts."]);
+}
+
+#[test]
+fn a_first_commit_of_a_plain_item_with_parts_left_waits_for_its_ship() {
+    let mut w = kit("", &[], vec![ready("n1", "Next.")]);
+    w.first_title = "Parts.".into();
+    w.raw_work = Some(vec![pick("Parts.", "Built in 2 parts: (1) one; (2) two."), pick("Next.", "plain")]);
+    w.hide_shipping = true;
+    w.stop_after = 1;
+    assert_eq!(BuildLoop::run(&mut w, "f1"), LoopEnd::Stopped);
+    assert!(!w.says("start: Next. (while the item before is tested)"), "{:?}", w.said);
+}
+
+#[test]
+fn a_vip_with_no_parts_built_between_keeps_the_half_built_item() {
+    let mut w = kit("", &[], vec![ready("p1", "Parts."), ready("v1", "VIP."), ready("p2", "Parts.")]);
+    w.raw_work = Some(vec![pick("Parts.", "Built in 3 parts: (1) one; (2) two; (3) three."), pick("Other.", "plain")]);
+    w.hide_shipping = true;
+    w.stop_after = 3;
+    w.on_shipped = Some(|k| {
+        if k.shipped_count == 1 {
+            k.vips = vec![pick("VIP.", "plain")];
+            k.raw_work = Some(vec![pick("Other.", "plain"), pick("Parts.", "Built in 3 parts: (1) one; (2) two; (3) three.\nPart 1 built 2026-11-24: one."), pick("VIP.", "plain")]);
+        } else {
+            k.vips.clear();
+        }
+    });
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.built(), ["Parts.", "VIP.", "Parts."]);
 }

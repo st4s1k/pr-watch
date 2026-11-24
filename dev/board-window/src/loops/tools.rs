@@ -37,7 +37,7 @@ pub trait ToolsWorld: PassWorld {
     /// tools-flight <args>: the devboard's Tools In flight
     fn flight(&mut self, args: &[&str]);
     /// One Claude session in the worktree, for an item of that size
-    fn session(&mut self, task: &str, label: &str, size: &str, ask: &Ask) -> End;
+    fn session(&mut self, task: &str, label: &str, size: &str, item: &str, ask: &Ask) -> End;
     /// "" when none
     fn read(&mut self, path: &str) -> String;
     /// The sha checked out there
@@ -177,7 +177,7 @@ impl Build for OneItem<'_> {
     }
 
     fn session(&mut self, task: &str, label: &str, ask: &Ask) -> End {
-        self.w.session(task, label, &self.pick.size, ask)
+        self.w.session(task, label, &self.pick.size, &self.pick.title, ask)
     }
 
     fn size(&self) -> String {

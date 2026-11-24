@@ -28,6 +28,8 @@ struct Kit {
     said: Vec<String>,
     flights: Vec<String>,
     tasks: Vec<String>,
+    items: Vec<String>,
+    parked: bool,                       // the item sits in parked/
     retries: Vec<bool>,
     slept: Vec<u64>,
     part: String,                       // the new text a build left in its part file ("" none)
@@ -67,6 +69,8 @@ fn kit() -> Kit {
         said: vec![],
         flights: vec![],
         tasks: vec![],
+        items: vec![],
+        parked: false,
         retries: vec![],
         slept: vec![],
         part: String::new(),
@@ -154,9 +158,10 @@ impl LandWorld for Kit {
     fn flight(&mut self, args: &[&str]) {
         self.flights.push(args.join(" "));
     }
-    fn session(&mut self, task: &str, label: &str, retry: bool) -> End {
+    fn session(&mut self, task: &str, label: &str, item: &str, retry: bool) -> End {
         self.step(format!("session {label}"));
         self.tasks.push(task.into());
+        self.items.push(item.into());
         self.retries.push(retry);
         next(&mut self.sessions).unwrap_or_else(|| ended("", "opus")) // opus: no retry unless a test says another model
     }
@@ -238,6 +243,9 @@ impl LandWorld for Kit {
     fn queue_part(&mut self, item: &str, file: &str, sha: &str) -> bool {
         self.step(format!("queue part {item} {file} {sha}"));
         self.queue_saves
+    }
+    fn item_parked(&mut self, _item: &str) -> bool {
+        self.parked
     }
     fn queue_parked(&mut self, item: &str, why: &str) -> bool {
         self.step(format!("queue parked {item} · {why}"));
@@ -874,4 +882,31 @@ fn rerun_fails_twice_fails() {
     assert_eq!(left.runs.len(), 1);
     assert!(CheckParts::failed("FAILED: tests-left-behind").is_empty());
     assert_eq!(CheckParts::failed("FAILED: tests\nok\nFAILED: types window\n"), ["types", "window"]);
+}
+
+#[test]
+fn a_stopped_fix_session_does_not_retry_or_park_again() {
+    let mut w = kit();
+    w.parked = true;
+    w.item_file = "/t/queue/tools/first-item.json".into();
+    w.checks = vec![false];
+    w.sessions = vec![End::stopped("/t/sessions/a.txt".into())];
+    ToolsLand::land(&mut w, ITEM, BRANCH);
+    assert_eq!(w.items, [ITEM]);
+    assert_eq!(w.retries, [false]);
+    assert!(!w.steps.iter().any(|s| s.starts_with("queue parked")), "{:?}", w.steps);
+    assert!(!w.has("push") && w.has("drop tree"), "{:?}", w.steps);
+    assert_eq!(w.flights.last().unwrap(), "clear");
+    assert!(!w.says("  the fix session did not finish: one more, on Opus, high"), "{:?}", w.said);
+}
+
+#[test]
+fn a_stopped_fix_session_of_an_item_still_queued_parks_it_with_its_branch() {
+    let mut w = kit();
+    w.item_file = "/t/queue/tools/first-item.json".into();
+    w.checks = vec![false];
+    w.sessions = vec![End::stopped("/t/sessions/a.txt".into())];
+    ToolsLand::land(&mut w, ITEM, BRANCH);
+    assert!(w.steps.iter().any(|s| s.starts_with("queue parked") && s.ends_with(&format!("its branch: {BRANCH}"))), "{:?}", w.steps);
+    assert!(!w.has(&format!("delete {BRANCH}")) && !w.has("push"), "{:?}", w.steps);
 }

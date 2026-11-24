@@ -21,6 +21,7 @@ use crate::queue::pairs::Pairs;
 use crate::queue::text::slug_of;
 use crate::reader::doctors::LANES;
 use crate::reader::items::same_title;
+use crate::reader::parts::Parts;
 use crate::reader::Kept;
 use crate::session::End;
 use crate::ship::cargo::Cargo;
@@ -102,6 +103,14 @@ impl Real {
         if let Err(why) = went {
             self.ship.say(&format!("  {why}"));
         }
+    }
+
+    fn part_file(&self, item: &str) -> PathBuf {
+        self.ship.state("items").join(format!("{}-{}.item", self.folder(), slug_of(item)))
+    }
+
+    fn has_parts_left(&self, pick: &Pick) -> bool {
+        Parts::left_by(&fs::read_to_string(self.part_file(&pick.title)).unwrap_or_default(), &pick.text)
     }
 }
 
@@ -199,6 +208,16 @@ impl BuildWorld for Real {
         Some((record.sha, record.titles.into_iter().next()?))
     }
 
+    fn item_text(&mut self, title: &str) -> String {
+        self.ship.item_text(title).unwrap_or_default()
+    }
+
+    fn first_item(&mut self, sha: &str) -> String {
+        let folder = self.folder();
+        let record = self.ship.flight(&folder).filter(|record| record.sha == sha);
+        record.and_then(|record| record.titles.into_iter().next()).unwrap_or_default()
+    }
+
     fn held_behind(&mut self) -> bool {
         let folder = self.folder();
         Flight::held_behind(&mut self.ship, &folder)
@@ -237,10 +256,8 @@ impl BuildWorld for Real {
     }
 
     fn part_path(&mut self, item: &str) -> String {
-        let items = self.ship.state("items");
-        let _ = fs::create_dir_all(&items);
-        let part = items.join(format!("{}-{}.item", self.folder(), slug_of(item)));
-        part.display().to_string()
+        let _ = fs::create_dir_all(self.ship.state("items"));
+        self.part_file(item).display().to_string()
     }
 
     fn drop_part(&mut self, item: &str) {
@@ -275,7 +292,10 @@ impl BuildWorld for Real {
 
     fn vip_item(&mut self) -> Option<Pick> {
         let shipping = self.builder.ship_title();
-        LaneQueue(&self.ship).vip_item(&|title| self.builder.taken(&shipping, title))
+        LaneQueue(&self.ship).vip_item(&|pick| {
+            self.builder.taken_by_other(&pick.title)
+                || (!shipping.is_empty() && same_title(&shipping, &pick.title) && !self.has_parts_left(pick))
+        })
     }
 
     fn vip_done(&mut self, name: &str) {
@@ -340,8 +360,8 @@ impl BuildWorld for Real {
         LaneStart(&self.ship).plan_file(slug)
     }
 
-    fn session(&mut self, task: &str, label: &str, size: &str, ask: &Ask) -> End {
-        LaneStart(&self.ship).session(&self.ship.q.branch.repo, task, label, size, ask)
+    fn session(&mut self, task: &str, label: &str, size: &str, item: &str, ask: &Ask) -> End {
+        LaneStart(&self.ship).session(&self.ship.q.branch.repo, task, label, size, item, ask)
     }
 
     fn ready(&mut self) -> bool {

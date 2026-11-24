@@ -123,11 +123,11 @@ impl LaneQueue<'_> {
     /// The first VIP item this lane can build now: a mark of its own or an item a mark of any lane needs (reader/vipneeds.rs), with
     /// no need of its own left and not one `skip` names by its title (being shipped, or the other builder's). The marks whose item
     /// left the queue are dropped first
-    pub fn vip_item(&self, skip: &dyn Fn(&str) -> bool) -> Option<Pick> {
+    pub fn vip_item(&self, skip: &dyn Fn(&Pick) -> bool) -> Option<Pick> {
         self.vip_picks(skip).into_iter().next()
     }
 
-    fn vip_picks(&self, skip: &dyn Fn(&str) -> bool) -> Vec<Pick> {
+    fn vip_picks(&self, skip: &dyn Fn(&Pick) -> bool) -> Vec<Pick> {
         let (q, lane) = (&self.0.q, self.0.lane.folder.as_str());
         let queued: Vec<String> = q.items_in("queued", lane).into_iter().map(|item| item.name).collect();
         Vip(q).live(lane, &queued);
@@ -139,7 +139,7 @@ impl LaneQueue<'_> {
         let free = self.buildable(&mut kept);
         lifted
             .iter()
-            .filter_map(|id| free.iter().find(|item| item.id == *id && !skip(&item.title)).map(|item| self.pick_of(item)))
+            .filter_map(|id| free.iter().find(|item| item.id == *id).map(|item| self.pick_of(item)).filter(|pick| !skip(pick)))
             .collect()
     }
 

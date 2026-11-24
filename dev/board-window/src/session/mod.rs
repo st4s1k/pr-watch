@@ -68,6 +68,10 @@ pub trait World {
     fn paused(&mut self) -> bool;
     /// Its stop came: a lane id, or STOPPED for the board's Stop ("": never)
     fn came(&mut self, stop: &str) -> bool;
+    fn item_parked(&mut self, item: &str) -> bool {
+        let _ = item;
+        false
+    }
     /// This lane waits by a rule, with its words ("" ends it)
     fn waiting(&mut self, why: &str);
     /// The health check: none when green, else its "red: <why>"
@@ -200,6 +204,7 @@ impl Session {
             None => &mut never,
         };
         let (lane, pauses, held) = (w.lane(), w.pauses(), w.held());
+        let folder = crate::read::folder(crate::ship::lane::Lane::state_of(&lane));
         let mut prompt = base.clone();
         let mut sid = String::new(); // the session (Claude) or conversation (agy) to go on in
         let mut sid_agy = false; // whether that is agy's
@@ -237,11 +242,16 @@ impl Session {
         let mut agy_model;
         let mut pool;
         loop {
-            if !Waits::ready(w, &opts.ends, &held, true, &mut *over) {
-                // a stop while paused: what the item left stays
-                let why = if over() { "not started, its item ended while it waited" } else { "not started again, the runner's STOP came while it waited" };
+            if !Waits::ready(w, &opts.ends, &held, &opts.item, true, &mut *over) {
+                let why = if !opts.item.is_empty() && w.item_parked(&opts.item) {
+                    "not started again, its item was parked"
+                } else if over() {
+                    "not started, its item ended while it waited"
+                } else {
+                    "not started again, the runner's STOP came while it waited"
+                };
                 w.say(&format!("  {label} session: {why}"));
-                return End { result: String::new(), answer, limited: false, fable_limit: false, offline: false, login: false, credit: false, limit_wait: LimitWait::none(), model: String::new(), stopped: true };
+                return End::stopped(answer);
             }
             if job_waits && w.week_full() {
                 // a job the queue can do without spends nothing while the Claude week is used up: it waits here, and goes on after the reset
@@ -289,6 +299,9 @@ impl Session {
             w.write(&format!("{answer}.how"), &format!("{how}\n{}\n{pauses}\n{costs}", if lane.is_empty() { "runner" } else { lane.as_str() })); // the dev board's Watch names it; a runner's own Pause finds its sessions by the third line
             w.started(&answer);
             w.write(&format!("{answer}.source"), &SourceFile::of(on_agy, &step_s, &agy_model, out_till, review.as_ref(), &listed)); // where it runs, for the board's row
+            if !opts.item.is_empty() {
+                w.write(&format!("{answer}.item"), &format!("{folder}\n{}\n", opts.item));
+            }
             if let Step::Agy(model) = &step {
                 let told = if sid.is_empty() { format!("{prompt}\n\n{}", w.agy_note()) } else { prompt.clone() };
                 w.claude(&answer, label, &Agy::args(&told, &sid, model, &step_s, &listed), "agy");
@@ -308,6 +321,10 @@ impl Session {
                     w.agy_ok(p);
                 }
                 break;
+            }
+            if !opts.item.is_empty() && w.item_parked(&opts.item) {
+                w.say(&format!("  {label} session: stopped, its item was parked"));
+                return End::stopped(answer);
             }
             if step == Step::Api && Ends::credit_gone(&text, &err) {
                 tried[at] = true; // the next step on the walk: the same session goes on at once (a new one when none started), no cut

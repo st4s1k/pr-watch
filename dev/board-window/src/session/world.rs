@@ -221,6 +221,10 @@ impl World for Real {
         }
     }
 
+    fn item_parked(&mut self, item: &str) -> bool {
+        !item.is_empty() && self.ship.q.find(&self.ship.lane.folder, item, "parked", true).is_some()
+    }
+
     fn waiting(&mut self, why: &str) {
         if !self.pauses.is_empty() {
             Holds::set_wait(&self.state(), &id_of(&self.pauses), why); // a loop has no lane

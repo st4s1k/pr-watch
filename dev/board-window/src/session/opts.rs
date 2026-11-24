@@ -14,6 +14,7 @@ pub struct Opts<'a> {
     pub plans: Vec<String>,
     pub before: Vec<String>,
     pub ends: String,
+    pub item: String,
     pub over: Option<&'a mut dyn FnMut() -> bool>,
 }
 

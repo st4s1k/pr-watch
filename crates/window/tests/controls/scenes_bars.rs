@@ -59,8 +59,8 @@ impl BarScenes {
             Scene::of("Top bar › Check steps", Pane::List, || {
                 Self::over(|answer| answer.state.at = None)
             })
-                .pressing(Target::label("2 min ago"))
-                .shows("Check steps"),
+            .pressing(Target::label("2 min ago"))
+            .shows("Check steps"),
             Scene::of("Top bar › Notifications", Pane::List, || {
                 Self::over(|_| {})
             })

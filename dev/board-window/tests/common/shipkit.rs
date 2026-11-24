@@ -258,7 +258,7 @@ impl World for Kit {
     fn queued_as(&mut self, folder: &str, title: &str) -> bool {
         self.queued.iter().any(|(f, t)| f == folder && t == title)
     }
-    fn not_last_part(&mut self, _folder: &str, title: &str) -> bool {
+    fn not_last_part(&mut self, _folder: &str, title: &str, _ahead: u32) -> bool {
         self.not_last.iter().any(|t| t == title)
     }
     fn queue_done(&mut self, folder: &str, title: &str, sha: &str) -> String {

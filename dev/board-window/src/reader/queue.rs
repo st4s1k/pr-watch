@@ -13,7 +13,7 @@ use super::holds::{PAUSE_ROWS, RUNNERS};
 use super::items::{self, dots_off, same_title, Item, Kind, Listed, Size};
 use super::order::Order;
 use super::parked::waits_on_you;
-use super::parts;
+use super::parts::{self, Parts};
 use super::partsrow::{self, PartsRow, Where};
 use super::vipneeds::{self, Lift, Lifter};
 use super::runner::Runner;
@@ -64,6 +64,7 @@ pub struct QueueRow {
     /// The mockup session did not start when the missing picture was found
     pub no_agent: bool,
     pub md: String,
+    pub part: String,
     /// Its Parts row (and list) when the item is built in parts (partsrow::queued)
     pub parts: Option<PartsRow>,
     /// What its build is expected to cost, M units; none with no build to go by
@@ -366,12 +367,39 @@ pub fn read(kept: &mut Kept, tools: &Path, runners: &[(&'static str, Result<Runn
             for r in listed.rows.iter_mut().filter(|r| in_check.is_some_and(|s| same_title(&r.title, &s.title))) {
                 r.parts = None;
             }
+            let head = in_check
+                .and_then(|s| parts::part_said(&s.title))
+                .map(|(head, ..)| head);
+            for r in listed.rows.iter_mut().filter(|r| {
+                r.building
+                    && in_check.is_some_and(|s| {
+                        s.secs.is_some()
+                            && (same_title(&r.title, &s.title)
+                                || head.as_deref() == Some(parts::head_of(&r.title).as_str()))
+                    })
+            }) {
+                r.part = next_part(&r.title, &r.md);
+            }
             price(&mut listed.rows, prices.built, usual, prices.unit, building);
             listed
         };
         out.push((*name, listed));
     }
     out
+}
+
+fn next_part(title: &str, md: &str) -> String {
+    let n = Parts::hand(md) + 1;
+    let words = parts::lines_of(md)
+        .into_iter()
+        .find(|l| l.n == n)
+        .map_or(String::new(), |l| l.words);
+    parts::part_title(
+        &parts::head_of(title),
+        n,
+        parts::parts_of(md).and_then(|p| p.total),
+        &words,
+    )
 }
 
 #[cfg(test)]

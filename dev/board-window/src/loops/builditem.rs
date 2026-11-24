@@ -6,6 +6,7 @@ use super::pick::Pick;
 use super::plan::{Ask, Build, PlanBuild};
 use super::prompts::On;
 use crate::queue::text::slug_of;
+use crate::reader::parts::Parts;
 use crate::session::{End, Session};
 
 /// One item of the build loop, as plan.rs builds it: its sessions in the clone, on the base `base`; `batch`: the tests runner's
@@ -54,7 +55,7 @@ impl Build for OneItem<'_> {
 
     fn build_task(&mut self, plan: &str) -> String {
         let (dev, lane, item) = (self.w.dev(), self.w.lane(), self.pick.title.as_str());
-        let part = if lane == "testfix" { String::new() } else { self.w.part_path(item) }; // a test fix is never built in parts
+        let part = if lane == "testfix" { String::new() } else { self.w.part_path(item, Parts::hand(&self.pick.text)) };
         let (prompt, tests) = (self.w.prompt(), self.w.test_rules(self.base));
         let task = On { base: self.base, dev: &dev, lane: &lane }.build_prompt(&prompt, &tests, &self.spec(), &part);
         let notes = On::fold_note(self.w.parts(item)) + &BatchItem::note(self.batch, &self.w.main_head());
@@ -65,7 +66,8 @@ impl Build for OneItem<'_> {
     fn fresh(&mut self, first: bool) -> bool {
         if self.w.lane() != "testfix" {
             let item = self.pick.title.clone();
-            self.w.drop_part(&item); // once per build round: a review's fix session keeps what the build wrote
+            let n = Parts::hand(&self.pick.text);
+            self.w.drop_part(&item, n);
         }
         if !first {
             self.w.keep();

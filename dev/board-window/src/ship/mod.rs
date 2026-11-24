@@ -93,8 +93,7 @@ pub trait World {
     fn set_flight(&mut self, folder: &str, record: Option<&Flight>);
     /// Whether that queue folder has just one queued item with this whole title
     fn queued_as(&mut self, folder: &str, title: &str) -> bool;
-    /// The item with that title has parts left after this build
-    fn not_last_part(&mut self, folder: &str, title: &str) -> bool;
+    fn not_last_part(&mut self, folder: &str, title: &str, ahead: u32) -> bool;
     /// The item with this title out of that queue folder, done with that sha (a part built: its new words in). "" when marked or
     /// nothing more to try (said); else why it failed and may work later
     fn queue_done(&mut self, folder: &str, title: &str, sha: &str) -> String;

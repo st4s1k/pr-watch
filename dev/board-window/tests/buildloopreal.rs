@@ -13,6 +13,7 @@ use prw_dev::loops::buildworld::Real;
 use prw_dev::loops::cmd::LoopCmd;
 use prw_dev::loops::passworld::LoopEnd;
 use prw_dev::loops::shipbeside::How;
+use prw_dev::queue::partfiles::PartFiles;
 use prw_dev::ship::world::Real as Ship;
 use prw_dev::ship::lane::Lane;
 use queueworld::{git, json_of, log, put, queue_of, ready, World};
@@ -105,12 +106,12 @@ fn an_item_whose_need_is_not_done_is_left_out() {
 #[test]
 fn a_parts_old_file_is_taken_away_and_leftovers_go_on_a_branch() {
     let (w, mut real) = made("part-path", "bugs");
-    let part = real.part_path("A part item.");
-    assert!(part.ends_with("/state/items/bugs-a-part-item.item"), "{part}");
+    let part = real.part_path("A part item.", 1);
+    assert!(part.ends_with("/state/items/bugs-a-part-item.part-1.item"), "{part}");
     fs::write(&part, "left by an earlier build\n").unwrap();
-    assert_eq!(real.part_path("A part item."), part);
+    assert_eq!(real.part_path("A part item.", 1), part);
     assert!(Path::new(&part).exists(), "a review's fix session keeps what the build wrote");
-    real.drop_part("A part item.");
+    real.drop_part("A part item.", 1);
     assert!(!Path::new(&part).exists(), "an earlier build's file must not mark this one's ship");
 
     real.dev_tree();
@@ -338,7 +339,7 @@ fn real_vip_item_keeps_own_shipping_with_parts_left_and_skips_taken_by_other() {
     assert_eq!(one.vip_item().unwrap().title, "VIP parts.");
     assert_eq!(two.vip_item().unwrap().title, "VIP plain.");
 
-    let part_file = w.q.tools.join("state/items/bugs-vip-parts.item");
+    let part_file = w.q.tools.join("state/items/bugs-vip-parts.part-1.item");
     fs::create_dir_all(part_file.parent().unwrap()).unwrap();
     fs::write(&part_file, "**VIP parts.** *(S · bug)* Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.\n").unwrap();
     assert_eq!(one.vip_item().unwrap().title, "VIP parts.");
@@ -355,4 +356,73 @@ fn real_vip_item_keeps_own_shipping_with_parts_left_and_skips_taken_by_other() {
 
     fs::write(w.tmp.join("go"), "").unwrap();
     assert_eq!(one.shipped(), "shipped");
+}
+
+#[test]
+fn real_work_at_shows_an_item_with_parts_left_while_it_ships() {
+    let w = ready("work-parts-real");
+    fs::write(
+        w.q.tools.join("state/sessions.json"),
+        r#"{"bugs": {"builders": 2}}"#,
+    )
+    .unwrap();
+    let mut one = real_of(&w, "bugs", "");
+    let mut two = real_of(&w, "bugs", "2");
+    put(
+        &w.q,
+        "queued",
+        "bugs",
+        "parts-item",
+        "Parts item.",
+        json!({}),
+        true,
+    );
+    fs::write(
+        w.q.pairs.root.join("items/parts-item.md"),
+        "Built in 3 parts: (1) one; (2) two; (3) three.\n",
+    )
+    .unwrap();
+    let sha = commit(&w, "Parts item, part 1: one");
+    let shown = |real: &mut Real| real.work_at(&sha).iter().any(|p| p.title == "Parts item.");
+    assert!(two.claim("Parts item."));
+    assert!(!shown(&mut one), "builder 2 holds it");
+    two.leave();
+    one.ship(&sha, "Parts item.", false);
+    assert!(
+        shown(&mut one),
+        "the queue text has parts left: its next part builds in the checks"
+    );
+
+    let part = w.q.tools.join("state/items/bugs-parts-item.part-1.item");
+    fs::create_dir_all(part.parent().unwrap()).unwrap();
+    fs::write(&part, "**Parts item.** *(S · bug)* Built in 3 parts: (1) one; (2) two; (3) three.\nPart 1 built 2026-11-24: one.\n").unwrap();
+    assert!(shown(&mut one));
+    fs::write(&part, "**Parts item.** *(S · bug)* Built in 3 parts: (1) one; (2) two; (3) three.\nPart 1 built 2026-11-24: one.\nPart 2 built 2026-11-24: two.\nPart 3 built 2026-11-24: three.\n").unwrap();
+    assert!(
+        !shown(&mut one),
+        "the hand part's file says every part is built"
+    );
+    fs::remove_file(&part).unwrap();
+
+    fs::write(w.tmp.join("go"), "").unwrap();
+    assert_eq!(one.shipped(), "shipped");
+}
+
+#[test]
+fn a_fresh_build_clears_a_stale_plain_file_but_keeps_the_one_in_its_checks() {
+    let World { tmp: _tmp, origin: _origin, clone: _clone, q } = ready("stale-plain");
+    let items = q.tools.join("state/items");
+    fs::create_dir_all(&items).unwrap();
+    let plain = items.join("app-big-item.item");
+    let files = PartFiles::new(&q.tools, "app", "Big item");
+
+    fs::write(&plain, "Built in 3 parts.\nPart 1 built.\nPart 2 built.\n").unwrap();
+    assert!(files.of(1).is_none(), "built 2 is not part 1");
+    files.drop(1);
+    assert!(!plain.exists(), "a build of part 1 clears a text that says more is built");
+
+    fs::write(&plain, "Built in 3 parts.\nPart 1 built.\n").unwrap();
+    files.drop(2);
+    assert!(plain.exists(), "part 1 in its checks: a build of part 2 keeps it");
+    assert!(files.of(1).is_some());
 }

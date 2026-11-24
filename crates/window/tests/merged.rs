@@ -146,7 +146,7 @@ fn the_lists_are_read_once_they_show_and_with_each_round_but_not_while_none_show
     let mut harness = mine_window("merged-reads.json", prw);
     let reads = |seen: &Arc<Mutex<Seen>>| seen.lock().unwrap().merged_reads.len();
     assert!(reads(&seen) >= 1, "read as My PRs shows");
-    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().focus_pane(Pane::Usage);
     harness.state_mut().close_pane(Pane::Detail);
     harness.run_steps(4);
     let before = reads(&seen);

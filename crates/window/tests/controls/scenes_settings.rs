@@ -115,11 +115,10 @@ impl SettingsScenes {
                 .pressing(Target::label("Darcula"))
                 .sends("POST /api/ui"),
             Scene::of("Sidebar › Add repo", Pane::Sidebar, Worlds::prs)
-                .after(&[Target::label("Repos"), Target::label("Add repo")])
+                .after(&[Target::label("Add repo")])
                 .pressing(Target::label("acme/web"))
                 .sends("POST /api/repos/add"),
             Scene::of("Sidebar › Auto review, api", Pane::Sidebar, Worlds::prs)
-                .after(&[Target::label("Repos")])
                 .sends("POST /api/action repo-auto-review-off"),
         ]
     }

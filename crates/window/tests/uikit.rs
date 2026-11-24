@@ -188,14 +188,14 @@ fn open_ui_kit(harness: &mut Harness<'static, App>) {
 fn view_menu_opens_ui_kit_and_shows_all_four_blocks() {
     let (mut harness, _) = harness_in("open");
     assert!(
-        harness.state().tree.tiles.find_pane(&Pane::UiKit).is_none(),
+        !harness.state().on_screen(Pane::UiKit),
         "UI kit is closed by default"
     );
 
     open_ui_kit(&mut harness);
 
     assert!(
-        harness.state().tree.tiles.find_pane(&Pane::UiKit).is_some(),
+        harness.state().on_screen(Pane::UiKit),
         "Show UI kit opens the pane"
     );
     assert!(harness.query_by_label("What it is").is_some());
@@ -283,17 +283,9 @@ fn view_menu_opens_ui_kit_with_usable_geometry_and_unclipped_fields() {
     let (mut harness, _) = harness_in("geometry");
     open_ui_kit(&mut harness);
 
-    let tile_id = harness
-        .state()
-        .tree
-        .tiles
-        .find_pane(&Pane::UiKit)
-        .expect("UI kit pane is open");
     let pane_rect = harness
         .state()
-        .tree
-        .tiles
-        .rect(tile_id)
+        .pane_rect(Pane::UiKit)
         .expect("UI kit pane has a laid-out rect");
     assert!(
         pane_rect.width() >= 600.0,

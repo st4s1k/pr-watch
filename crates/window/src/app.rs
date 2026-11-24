@@ -1,6 +1,5 @@
-// The window: the egui_tiles tree that holds every pane, its kept layout, the keys and Check now. The top bar, the icon
-// bar and the status bar are outside the tree (bars.rs); the sidebar, list, detail and bottom tabs are inside it, so each
-// can be dragged, split, tabbed or closed.
+// The window: the IntelliJ frame (a main view in the middle, four tool slots around it), its kept layout, the keys and Check
+// now. The top bar, the two icon bars and the status bar are drawn by bars.rs.
 use crate::activity::ActivityGo;
 use crate::addrepo::AddRepo;
 use crate::ask::Ask;
@@ -15,17 +14,20 @@ use crate::errors::{ErrorsAsk, Reveal};
 use crate::expand::ExpandView;
 use crate::expanddialog::ExpandDialog;
 use crate::folds::Folds;
+use crate::framelayout::FrameLayout;
 use crate::heard::Heard;
 use crate::keys::{Act, DoubleShift, Keys};
 use crate::layout::Layout;
 use crate::list::ListAction;
 use crate::logspane::LogsGo;
 use crate::look::Look;
+use crate::mainview::MainView;
 use crate::menuicon::Ink;
 use crate::mergedask::MergedAsk;
 use crate::mergedview::MergedGo;
 use crate::myprs::{Card, MyPrs, Watched};
 use crate::pane::Pane;
+use crate::panelgrip::PanelGrip;
 use crate::panelstate::{Outside, PanelGo};
 use crate::panelwindow::PanelWindow;
 use crate::presence::Presence;
@@ -47,11 +49,13 @@ use crate::sessionspane::SessionsGo;
 use crate::settings::{Section, SettingsAsk};
 use crate::shell::{Shell, Told};
 use crate::shutdownask::ShutdownAsk;
+use crate::slot::Slot;
 use crate::stages::{StagesView, REVIEW, TICKET};
 use crate::stagesdialog::StagesDialog;
 use crate::startask::StartAsk;
 use crate::state::State;
 use crate::tickets::TicketsRead;
+use crate::tool::Tool;
 use crate::tools::ToolAsk;
 use crate::tray::Tray;
 use crate::traymenu::{Choice, TrayMenu};
@@ -60,9 +64,9 @@ use crate::usagepane::UsageGo;
 use crate::waitform::WaitForm;
 use crate::welcome::{Go, Shown};
 use crate::whatsnew::{WhatsNewDialog, WhatsNewState};
-use eframe::egui::{self, Context, Frame, Ui};
-use egui_tiles::{Container, Tile, TileId, Tree};
+use eframe::egui::{self, Context, Frame, Panel, Rect, Ui};
 use prw_ui::theme;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
@@ -74,11 +78,11 @@ const REFRESH_EVERY: f64 = 10.0;
 const POLL_EVERY: Duration = Duration::from_millis(100);
 
 pub struct App {
-    pub tree: Tree<Pane>,
+    pub frame: FrameLayout,
     pub state: State,
-    /// What the status bar's left says of Check now: "Checking…", then the answer's words
     pub said: String,
     focused: Option<Pane>,
+    pane_rects: HashMap<Pane, Rect>,
     double_shift: DoubleShift,
     layout: Layout,
     prw: Box<dyn Prw>,
@@ -106,15 +110,16 @@ impl App {
     pub fn new(layout: PathBuf, prw: Box<dyn Prw>) -> Self {
         #[cfg(feature = "dev")]
         let profile = layout.with_extension("puffin");
-        let (layout, tree, folds) = Layout::open(layout);
+        let (layout, frame, folds) = Layout::open(layout);
         let mut app = App {
-            tree,
+            frame,
             state: State {
                 folds,
                 ..State::new()
             },
             said: String::new(),
             focused: None,
+            pane_rects: HashMap::new(),
             double_shift: DoubleShift::default(),
             layout,
             prw,
@@ -187,7 +192,7 @@ impl App {
         self.presence.knocks()
     }
 
-    /// The whole window: the three bars, then the tiles in what is left. A hidden window draws nothing and does only what the
+    /// The whole window: the bars, then the frame in what is left. A hidden window draws nothing and does only what the
     /// menu-bar icon and its panel need.
     pub fn show(&mut self, ui: &mut Ui) {
         #[cfg(feature = "dev")]
@@ -214,7 +219,6 @@ impl App {
             return;
         }
         self.state.settings.appearance.apply(ui.ctx());
-        let t = theme::tokens(ui.ctx());
         let now = ui.ctx().input(|i| i.time);
         self.poll_check();
         self.poll_actions();
@@ -260,10 +264,9 @@ impl App {
         bars.top(ui);
         bars.notices(ui);
         bars.status(ui);
-        bars.icons(ui);
-        egui::CentralPanel::default()
-            .frame(Frame::new().fill(t.bg))
-            .show(ui, |ui| self.tiles_ui(ui));
+        bars.left_icons(ui);
+        bars.right_icons(ui);
+        self.frame_ui(ui);
         self.schedule_repaint(ui.ctx());
         self.keep_layout();
         #[cfg(feature = "dev")]
@@ -356,12 +359,10 @@ impl App {
     /// has come yet, and `/api/errors` (and Health while the Errors tab shows) as the badges count them.
     fn ask_my_prs(&mut self) {
         self.reading = Some(self.prw.my_prs());
-        if self.tree.tiles.find_pane(&Pane::Welcome).is_some()
-            || self.state.welcome.awaits_first_answer()
-        {
+        if self.frame.holds(Pane::Welcome) || self.state.welcome.awaits_first_answer() {
             self.state.welcome.read(&*self.prw);
         }
-        let shown = self.tree.tiles.find_pane(&Pane::Errors).is_some();
+        let shown = self.on_screen(Pane::Errors);
         self.state.errors.read_round(&*self.prw, shown);
         self.state.sessions.read_round(&*self.prw);
         self.state.queue.read_round(&*self.prw);
@@ -425,10 +426,9 @@ impl App {
         self.state.set_jira_signed_in(signed_in)
     }
 
-    /// Takes the answer of `/api/tickets` when it has come, and reads what is due while the My tickets pane is open.
     fn poll_tickets(&mut self, now: f64) {
         self.state.tickets.poll(&*self.prw, now);
-        if self.tree.tiles.find_pane(&Pane::Tickets).is_some() {
+        if self.state.jira_signed_in {
             self.state.tickets.read_when_due(&*self.prw, now);
         }
         let keys: Vec<String> = self
@@ -442,20 +442,20 @@ impl App {
         self.state.tickets.chats.poll(&*self.prw, now, shown, &keys);
     }
 
-    /// Takes the answers of the Errors reads and presses, says a press's words in the status bar, and reads the errors and
-    /// Health once as the tab opens.
     fn poll_errors(&mut self, now: f64) {
-        let shown = self.tree.tiles.find_pane(&Pane::Errors).is_some();
+        let shown = self.on_screen(Pane::Errors);
         self.state.errors.opened(&*self.prw, shown);
         if let Some(words) = self.state.errors.poll(&*self.prw, now) {
             self.said = words;
         }
     }
 
-    /// Whether `pane` is on screen: in the tree, its tab the one shown, and no group above it hidden.
     pub fn on_screen(&self, pane: Pane) -> bool {
-        let id = self.tree.tiles.find_pane(&pane);
-        id.is_some_and(|id| self.tree.active_tiles().contains(&id))
+        self.frame.on_screen(pane)
+    }
+
+    pub fn pane_rect(&self, pane: Pane) -> Option<Rect> {
+        self.pane_rects.get(&pane).copied()
     }
 
     /// Whether the Activity tab is on screen.
@@ -917,7 +917,7 @@ impl App {
         let (prw, draft) = (&*self.prw, &mut self.state.chat.draft);
         match go {
             DraftGo::Open => {
-                if self.tree.tiles.find_pane(&Pane::Draft).is_none() {
+                if !self.frame.on_screen(Pane::Draft) {
                     draft.note_opened();
                 }
                 self.focus_pane(Pane::Draft);
@@ -1332,150 +1332,79 @@ impl App {
         }
     }
 
-    /// The panes that are in the tree, in the order of `Pane::ALL`
-    fn shown(&self) -> Vec<Pane> {
-        Pane::ALL
+    fn ordered_panes(&self) -> Vec<Pane> {
+        let mut panes: Vec<Pane> = MainView::shown(self.state.jira_signed_in)
             .iter()
-            .copied()
-            .filter(|pane| self.tree.tiles.find_pane(pane).is_some())
-            .collect()
+            .map(|view| view.pane())
+            .collect();
+        for slot in Slot::ALL {
+            for tool in &self.frame.slot(slot).tools {
+                panes.push(tool.pane());
+            }
+        }
+        panes
     }
 
     fn nth_tab(&mut self, n: u8) {
         let at = usize::from(n).checked_sub(1);
-        if let Some(pane) = at.and_then(|at| self.shown().get(at).copied()) {
+        if let Some(pane) = at.and_then(|at| self.ordered_panes().get(at).copied()) {
             self.focus_pane(pane);
         }
     }
 
-    /// The panes of a tab group with two tabs or more, in tab order: the group of the pane last clicked or switched to,
-    /// else the first such group. A pane alone in its group has no next tab, so it is never stepped through.
-    fn tabs_to_step(&self) -> Vec<(TileId, Pane)> {
-        let tiles = &self.tree.tiles;
-        let group_of = |pane: &Pane| {
-            let parent = tiles.parent_of(tiles.find_pane(pane)?)?;
-            let Some(Tile::Container(Container::Tabs(tabs))) = tiles.get(parent) else {
-                return None;
-            };
-            let panes: Vec<(TileId, Pane)> = tabs
-                .children
-                .iter()
-                .filter_map(|id| match tiles.get(*id) {
-                    Some(Tile::Pane(pane)) => Some((*id, *pane)),
-                    _ => None,
-                })
-                .collect();
-            (panes.len() > 1).then_some(panes)
-        };
-        self.focused
-            .as_ref()
-            .and_then(group_of)
-            .or_else(|| self.shown().iter().find_map(group_of))
-            .unwrap_or_default()
-    }
-
-    /// Ctrl+Tab: the tab after the shown one in the group, wrapping round
     fn next_tab(&mut self) {
-        let group = self.tabs_to_step();
-        let at = group
-            .iter()
-            .position(|(id, _)| self.tree.active_tiles().contains(id));
-        let next = group.get(at.map_or(0, |at| (at + 1) % group.len()));
-        if let Some((_, pane)) = next.copied() {
-            self.focus_pane(pane);
-        }
-    }
-
-    pub fn reset_layout(&mut self) {
-        self.tree = Layout::default_tree();
-    }
-
-    /// Writes the layout when it changed; every frame ends with it, and so does the window
-    pub fn keep_layout(&mut self) {
-        self.layout.keep(&self.tree, &self.state.folds);
-    }
-
-    /// Brings a closed pane back. `Pane::UiKit` opens as a tab in the main pane's tab group when one is present so its
-    /// index and page have room; otherwise a linear root gives it half the window instead of a narrow strip.
-    pub fn show_pane(&mut self, pane: Pane) {
-        if self.tree.tiles.find_pane(&pane).is_some() {
-            return;
-        }
-        let Some(root) = self.tree.root() else {
-            self.tree = Tree::new_tabs(Layout::tree_id(), vec![pane]);
-            return;
-        };
-        if pane.opens_in_the_main_tabs() {
-            let host = [Pane::List, Pane::Detail].into_iter().find_map(|anchor| {
-                let anchor_id = self.tree.tiles.find_pane(&anchor)?;
-                let parent = self.tree.tiles.parent_of(anchor_id)?;
-                matches!(
-                    self.tree.tiles.get(parent),
-                    Some(Tile::Container(Container::Tabs(_)))
-                )
-                .then_some(parent)
-            });
-            if let Some(tabs_id) = host {
-                let id = self.tree.tiles.insert_pane(pane);
-                if let Some(Tile::Container(Container::Tabs(tabs))) =
-                    self.tree.tiles.get_mut(tabs_id)
-                {
-                    tabs.add_child(id);
+        if let Some(tool) = self.focused.and_then(Pane::tool) {
+            if let Some(slot) = self.frame.slot_of(tool) {
+                let tools = &self.frame.slot(slot).tools;
+                if tools.len() > 1 {
+                    let at = tools.iter().position(|t| *t == tool).unwrap_or(0);
+                    let next = tools[(at + 1) % tools.len()];
+                    self.focus_pane(next.pane());
                     return;
                 }
             }
         }
-        let id = self.tree.tiles.insert_pane(pane);
-        let root_is_linear = matches!(
-            self.tree.tiles.get(root),
-            Some(Tile::Container(Container::Linear(_)))
-        );
-        let child = if root_is_linear {
-            self.tree.tiles.insert_tab_tile(vec![id])
-        } else {
-            id
-        };
-        if let Some(Tile::Container(container)) = self.tree.tiles.get_mut(root) {
-            match container {
-                Container::Linear(linear) => {
-                    let share = if pane.opens_in_the_main_tabs() {
-                        linear
-                            .children
-                            .iter()
-                            .map(|c| linear.shares[*c])
-                            .sum::<f32>()
-                            .max(1.0)
-                    } else {
-                        pane.strip_share()
-                    };
-                    linear.add_child(child);
-                    linear.shares.set_share(child, share);
-                }
-                _ => container.add_child(child),
-            }
+        let views = MainView::shown(self.state.jira_signed_in);
+        let at = views
+            .iter()
+            .position(|v| *v == self.frame.view)
+            .unwrap_or(0);
+        let next = views[(at + 1) % views.len()];
+        self.set_view(next);
+    }
+
+    pub fn set_view(&mut self, view: MainView) {
+        self.frame.set_view(view);
+        self.focused = Some(view.pane());
+    }
+
+    pub fn toggle_tool(&mut self, tool: Tool) {
+        self.frame.toggle_tool(tool);
+        if self.on_screen(tool.pane()) {
+            self.focused = Some(tool.pane());
+        } else if self.focused == Some(tool.pane()) {
+            self.focused = None;
         }
     }
 
-    /// Makes a pane the shown tab of its tab group, and its group visible
+    pub fn reset_layout(&mut self) {
+        self.frame = FrameLayout::default();
+    }
+
+    pub fn keep_layout(&mut self) {
+        self.layout.keep(&self.frame, &self.state.folds);
+    }
+
     pub fn focus_pane(&mut self, pane: Pane) {
-        self.show_pane(pane);
+        self.frame.focus_pane(pane);
         self.focused = Some(pane);
-        self.tree
-            .make_active(|_, tile| matches!(tile, Tile::Pane(p) if *p == pane));
-        if let Some(id) = self.tree.tiles.find_pane(&pane) {
-            if let Some(parent) = self.tree.tiles.parent_of(id) {
-                self.tree.tiles.set_visible(parent, true);
-            }
-        }
     }
 
-    /// Help › Welcome: shows the tab and reads what is missing now.
     pub fn show_welcome(&mut self) {
         self.focus_pane(Pane::Welcome);
         self.state.welcome.read_by_hand(&*self.prw);
     }
 
-    /// Goes where a Welcome row's button leads: a Settings section, or the Add repo dialog.
     fn go(&mut self, go: Option<Go>) {
         match go {
             Some(Go::Settings(section)) => self.open_setting(section),
@@ -1486,37 +1415,32 @@ impl App {
         }
     }
 
-    /// Takes a pane out of the tree; nothing happens when it is not there.
     pub fn close_pane(&mut self, pane: Pane) {
-        if let Some(id) = self.tree.tiles.find_pane(&pane) {
-            self.tree.remove_recursively(id);
-        }
+        self.frame.close_pane(pane);
         if self.focused == Some(pane) {
             self.focused = None;
         }
     }
 
-    /// Hides or shows the bottom tabs (the tab group that holds Recent)
-    pub fn toggle_bottom(&mut self) {
-        let group = self
-            .tree
-            .tiles
-            .find_pane(&Pane::Recent)
-            .and_then(|id| self.tree.tiles.parent_of(id));
-        match group {
-            Some(group) => self.tree.tiles.toggle_visibility(group),
-            None => self.show_pane(Pane::Recent),
-        }
+    fn draw_tool_slot(ui: &mut Ui, look: &mut Look<'_>, tool: Tool) {
+        Look::panel_title(ui, tool.pane().title());
+        look.draw(ui, tool.pane());
     }
 
-    /// The panes, drawn
-    pub fn tiles_ui(&mut self, ui: &mut Ui) {
+    pub fn frame_ui(&mut self, ui: &mut Ui) {
         crate::profile_fn!();
         self.state.settings.begin_frame();
+        self.pane_rects.clear();
+        let left_open = self.frame.left_top.open;
+        let right_open = self.frame.right_top.open;
+        let bottom_left = self.frame.left_bottom.open;
+        let bottom_right = self.frame.right_bottom.open;
+        let middle = self.frame.middle_pane();
+        let t = theme::tokens(ui.ctx());
         let mut look = Look {
             state: &mut self.state,
             focused: &mut self.focused,
-            t: theme::tokens(ui.ctx()),
+            pane_rects: &mut self.pane_rects,
             action: None,
             card_action: None,
             settings_asks: Vec::new(),
@@ -1532,7 +1456,76 @@ impl App {
             recent_go: None,
             chat_go: None,
         };
-        self.tree.ui(&mut look, ui);
+        let sizes = self.frame.sizes;
+        let mut seen = sizes;
+        if bottom_left.is_some() || bottom_right.is_some() {
+            let max_bottom = (ui.available_height() * 0.5).max(theme::BOTTOM_MIN);
+            let wanted = sizes.bottom.clamp(theme::BOTTOM_MIN, max_bottom);
+            let grip = PanelGrip::tall(ui, "slot_bottom", wanted);
+            grip.hold(ui);
+            let bottom = Panel::bottom("slot_bottom")
+                .resizable(true)
+                .default_size(wanted)
+                .size_range(theme::BOTTOM_MIN..=max_bottom)
+                .frame(Frame::new().fill(t.bg))
+                .show(ui, |ui| match (bottom_left, bottom_right) {
+                    (Some(left), Some(right)) => {
+                        let max_half = (ui.available_width() * 0.75).max(theme::SIDE_MIN);
+                        let wanted = sizes.bottom_left.clamp(theme::SIDE_MIN, max_half);
+                        let half_grip = PanelGrip::wide(ui, "slot_left_bottom", wanted);
+                        half_grip.hold(ui);
+                        let half = Panel::left("slot_left_bottom")
+                            .resizable(true)
+                            .default_size(wanted)
+                            .size_range(theme::SIDE_MIN..=max_half)
+                            .frame(Frame::new().fill(t.bg))
+                            .show(ui, |ui| Self::draw_tool_slot(ui, &mut look, left));
+                        egui::CentralPanel::default()
+                            .frame(Frame::new().fill(t.bg))
+                            .show(ui, |ui| Self::draw_tool_slot(ui, &mut look, right));
+                        Some(half_grip.kept(sizes.bottom_left, half.response.rect.width()))
+                    }
+                    (Some(tool), None) | (None, Some(tool)) => {
+                        Self::draw_tool_slot(ui, &mut look, tool);
+                        None
+                    }
+                    (None, None) => None,
+                });
+            seen.bottom = grip.kept(sizes.bottom, bottom.response.rect.height());
+            if let Some(half) = bottom.inner {
+                seen.bottom_left = half;
+            }
+        }
+        let max_side = (ui.available_width() * 0.45).max(theme::SIDE_MIN);
+        if let Some(tool) = left_open {
+            let fill = if tool == Tool::Repos { t.side } else { t.bg };
+            let wanted = sizes.left.clamp(theme::SIDE_MIN, max_side);
+            let grip = PanelGrip::wide(ui, "slot_left_top", wanted);
+            grip.hold(ui);
+            let left = Panel::left("slot_left_top")
+                .resizable(true)
+                .default_size(wanted)
+                .size_range(theme::SIDE_MIN..=max_side)
+                .frame(Frame::new().fill(fill))
+                .show(ui, |ui| Self::draw_tool_slot(ui, &mut look, tool));
+            seen.left = grip.kept(sizes.left, left.response.rect.width());
+        }
+        if let Some(tool) = right_open {
+            let fill = if tool == Tool::Repos { t.side } else { t.bg };
+            let wanted = sizes.right.clamp(theme::SIDE_MIN, max_side);
+            let grip = PanelGrip::wide(ui, "slot_right_top", wanted);
+            grip.hold(ui);
+            let right = Panel::right("slot_right_top")
+                .resizable(true)
+                .default_size(wanted)
+                .size_range(theme::SIDE_MIN..=max_side)
+                .frame(Frame::new().fill(fill))
+                .show(ui, |ui| Self::draw_tool_slot(ui, &mut look, tool));
+            seen.right = grip.kept(sizes.right, right.response.rect.width());
+        }
+        egui::CentralPanel::default()
+            .frame(Frame::new().fill(t.bg))
+            .show(ui, |ui| look.draw(ui, middle));
         let (action, card_action, mut settings_asks, go, tickets_read) = (
             look.action,
             look.card_action,
@@ -1545,6 +1538,7 @@ impl App {
             (look.activity_go, look.logs_go, look.sessions_go);
         let (reviews_go, queue_go, usage_go) = (look.reviews_go, look.queue_go, look.usage_go);
         let (recent_go, chat_go) = (look.recent_go, look.chat_go);
+        self.frame.sizes = seen;
         self.go(go);
         self.errors_ask(errors_ask);
         self.activity_go(activity_go, ui.ctx());

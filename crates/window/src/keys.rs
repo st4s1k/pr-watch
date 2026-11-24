@@ -11,9 +11,9 @@ use std::collections::BTreeMap;
 pub enum Act {
     /// Check everything now, as the page's Check now does
     CheckNow,
-    /// Show the next tab of the tab group in use, wrapping round
+    /// Show the next view, or the next tool of the slot in use, wrapping round
     NextTab,
-    /// Show the nth pane's tab, from 1
+    /// Show the nth view or tool, from 1
     Tab(u8),
     /// Open the search popup on everything: actions, settings, PRs and tickets
     Search,
@@ -40,8 +40,8 @@ impl Act {
     pub fn label(self) -> String {
         match self {
             Act::CheckNow => "Check now".into(),
-            Act::NextTab => "Next tab".into(),
-            Act::Tab(n) => format!("Show tab {n}"),
+            Act::NextTab => "Next view or tool".into(),
+            Act::Tab(n) => format!("Show view or tool {n}"),
             Act::Search => "Search".into(),
             Act::SearchWork => "Search PRs and tickets".into(),
             Act::Find => "Find in this pane".into(),

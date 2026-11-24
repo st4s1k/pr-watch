@@ -256,10 +256,7 @@ fn open_reading(
 }
 
 fn shown(app: &App, pane: Pane) -> bool {
-    app.tree
-        .active_tiles()
-        .into_iter()
-        .any(|id| app.tree.tiles.find_pane(&pane) == Some(id))
+    app.on_screen(pane)
 }
 
 fn kept_ok() -> Result<String, String> {
@@ -398,7 +395,7 @@ fn off_the_mac_ctrl_and_cmd_are_one_key() {
     assert_eq!(
         table.holder(&ctrl_tab),
         Some(Act::NextTab),
-        "Ctrl+Tab is the key of Next tab"
+        "Ctrl+Tab is the key of Next view or tool"
     );
     let own = table.with(Act::NextTab, Some(ctrl_tab));
     assert!(own.is_default(Act::NextTab), "its own key is its default");
@@ -407,7 +404,7 @@ fn off_the_mac_ctrl_and_cmd_are_one_key() {
     assert_eq!(
         moved.key_of(Act::NextTab),
         None,
-        "the key leaves Next tab, so it is on one action only"
+        "the key leaves Next view or tool, so it is on one action only"
     );
 
     let from_a_mac = KeyTable::from_kept_on(windows, &kept(&[("check-now", "Ctrl+Tab")]));
@@ -419,7 +416,7 @@ fn off_the_mac_ctrl_and_cmd_are_one_key() {
     assert_eq!(
         from_a_mac.key_of(Act::NextTab),
         None,
-        "and it left Next tab"
+        "and it left Next view or tool"
     );
 
     let mac = KeyTable::defaults_on(OperatingSystem::Mac);
@@ -548,7 +545,7 @@ fn a_key_with_cmd_and_ctrl_runs_before_the_one_with_cmd_or_ctrl() {
     assert_eq!(
         acts_pressed(&table, cmd_ctrl_r, Key::R),
         [Act::Tab(2)],
-        "Cmd+Ctrl+R runs Show tab 2, not Check now (Cmd+R) or Show tab 1 (Ctrl+R), which come first in the table"
+        "Cmd+Ctrl+R runs Show view or tool 2, not Check now (Cmd+R) or Show view or tool 1 (Ctrl+R), which come first in the table"
     );
     assert_eq!(
         acts_pressed(&table, cmd_r, Key::R),
@@ -558,7 +555,7 @@ fn a_key_with_cmd_and_ctrl_runs_before_the_one_with_cmd_or_ctrl() {
     assert_eq!(
         acts_pressed(&table, Modifiers::CTRL, Key::R),
         [Act::Tab(1)],
-        "Ctrl+R runs Show tab 1 alone"
+        "Ctrl+R runs Show view or tool 1 alone"
     );
 }
 
@@ -600,7 +597,7 @@ fn a_recorded_key_is_kept_once_and_runs_its_action() {
 #[test]
 fn a_key_held_by_another_action_is_found_before_it_is_saved() {
     let mut world = open("held.json", &[], kept_ok());
-    world.record("Next tab", Modifiers::COMMAND, Key::R);
+    world.record("Next view or tool", Modifiers::COMMAND, Key::R);
     assert!(world.keeps().is_empty(), "nothing is kept before Move");
     assert!(
         world
@@ -617,12 +614,12 @@ fn a_key_held_by_another_action_is_found_before_it_is_saved() {
         .query_by_label_contains("is the key of")
         .is_none());
 
-    world.record("Next tab", Modifiers::COMMAND, Key::R);
+    world.record("Next view or tool", Modifiers::COMMAND, Key::R);
     world.click("Move it here");
     assert_eq!(
         world.keeps(),
         [kept(&[("check-now", ""), ("next-tab", "Cmd+R")])],
-        "after Move, one keep: the key goes to Next tab and Check now has none"
+        "after Move, one keep: the key goes to Next view or tool and Check now has none"
     );
     let table = &world.harness.state().state.settings.keys.table;
     assert_eq!(table.key_of(Act::CheckNow), None);
@@ -652,7 +649,7 @@ fn reset_a_row_and_reset_all() {
     assert!(
         world
             .harness
-            .query_by_label_contains("Reset Next tab")
+            .query_by_label_contains("Reset Next view or tool")
             .is_none(),
         "a row that is back on its default has no Reset"
     );
@@ -673,10 +670,13 @@ fn reset_asks_first_when_another_action_holds_the_default() {
         kept_ok(),
     );
     world.click("Reset Check now");
-    assert!(world.keeps().is_empty(), "Next tab holds Cmd+R: it asks");
+    assert!(
+        world.keeps().is_empty(),
+        "Next view or tool holds Cmd+R: it asks"
+    );
     assert!(world
         .harness
-        .query_by_label_contains("is the key of Next tab.")
+        .query_by_label_contains("is the key of Next view or tool.")
         .is_some());
     world.click("Move it here");
     assert_eq!(world.keeps(), [kept(&[("next-tab", "")])]);
@@ -685,15 +685,18 @@ fn reset_asks_first_when_another_action_holds_the_default() {
 #[test]
 fn no_action_runs_while_recording() {
     let mut world = open("recording.json", &[], kept_ok());
-    world.record("Next tab", Modifiers::COMMAND, Key::R);
+    world.record("Next view or tool", Modifiers::COMMAND, Key::R);
     assert_eq!(world.checks(), 0, "Cmd+R was recorded, it did not check");
 
-    world.record("Check now", Modifiers::COMMAND, Key::Num5);
+    world.record("Check now", Modifiers::COMMAND, Key::Num8);
     assert!(
         !shown(world.harness.state(), Pane::Logs),
-        "Cmd+5 was recorded, it did not show the fifth tab"
+        "Cmd+8 was recorded, it did not show Logs"
     );
-    assert!(world.keeps().is_empty(), "Show tab 5 holds Cmd+5: it asks");
+    assert!(
+        world.keeps().is_empty(),
+        "Show view or tool 5 holds Cmd+5: it asks"
+    );
 }
 
 #[test]

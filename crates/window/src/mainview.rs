@@ -1,0 +1,47 @@
+use crate::pane::Pane;
+use crate::tool::Tool;
+use prw_ui::icons::Icon;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum MainView {
+    Reviews,
+    MyPrs,
+    MyTickets,
+}
+
+impl MainView {
+    pub const ALL: [MainView; 3] = [MainView::Reviews, MainView::MyPrs, MainView::MyTickets];
+    pub const WITHOUT_JIRA: [MainView; 2] = [MainView::Reviews, MainView::MyPrs];
+
+    pub fn shown(jira_signed_in: bool) -> &'static [MainView] {
+        if jira_signed_in {
+            &Self::ALL
+        } else {
+            &Self::WITHOUT_JIRA
+        }
+    }
+
+    pub fn pane(self) -> Pane {
+        match self {
+            MainView::Reviews => Pane::Reviews,
+            MainView::MyPrs => Pane::List,
+            MainView::MyTickets => Pane::Tickets,
+        }
+    }
+
+    pub fn panel(self) -> Tool {
+        match self {
+            MainView::Reviews => Tool::ReviewQueue,
+            MainView::MyPrs | MainView::MyTickets => Tool::Detail,
+        }
+    }
+
+    pub fn icon(self) -> Icon {
+        match self {
+            MainView::Reviews => Icon::Review,
+            MainView::MyPrs => Icon::PullRequest,
+            MainView::MyTickets => Icon::Tickets,
+        }
+    }
+}

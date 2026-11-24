@@ -897,13 +897,7 @@ fn the_other_rows_of_the_menu_do_what_the_panel_does() {
     let mut run = running("menu-rows", WORLD, FakeLogin::new().0);
     run.choose(Choice::Settings);
     assert!(run.commands.contains(&ViewportCommand::Focus));
-    assert!(run
-        .harness
-        .state()
-        .tree
-        .tiles
-        .find_pane(&Pane::Settings)
-        .is_some());
+    assert!(run.harness.state().on_screen(Pane::Settings));
 }
 
 #[test]

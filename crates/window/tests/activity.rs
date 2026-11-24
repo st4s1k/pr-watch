@@ -4,12 +4,10 @@
 // keeps the rows. Drawn headless by egui_kittest; nothing opens a window.
 mod common;
 
+use common::scrolled_click;
 use common::watching::{activity_world, window, Seen, Watching};
 use eframe::egui;
-use egui_kittest::{
-    kittest::{NodeT, Queryable},
-    Harness,
-};
+use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::activity::{
     ActivityAnswer, ActivityAsk, ActivityKind, ActivityRow, ActivityState, RowGo,
 };
@@ -18,7 +16,7 @@ use prw_window::pane::Pane;
 use std::sync::{Arc, Mutex};
 
 fn shown(harness: &Harness<'static, App>, pane: Pane) -> bool {
-    harness.state().tree.tiles.find_pane(&pane).is_some()
+    harness.state().on_screen(pane)
 }
 
 /// The window with the Activity tab shown and read.
@@ -180,7 +178,7 @@ fn older_asks_the_next_page() {
         harness.query_by_label("Page 1 of 3").is_some(),
         "more than one page: the pager"
     );
-    harness.get_by_label("Older").click();
+    scrolled_click(&mut harness, "Older");
     harness.run_steps(6);
     let reads = asked(&seen);
     assert_eq!(reads.len(), 2);
@@ -250,23 +248,19 @@ fn a_row_opens_its_link_or_settings_and_an_update_nothing() {
 
     let (prw, _) = Watching::new();
     let mut harness = activity_window("activity-rows.json", prw);
-    harness.get_by_label("Updated to v1.261.17").click();
+    scrolled_click(&mut harness, "Updated to v1.261.17");
     harness.step();
     assert!(!shown(&harness, Pane::Settings), "an update opens nothing");
     assert!(opened_urls(&harness).is_empty());
 
-    harness
-        .get_by_label("api #215: review pass, changes requested")
-        .click();
+    scrolled_click(&mut harness, "api #215: review pass, changes requested");
     harness.step();
     assert_eq!(
         opened_urls(&harness),
         ["https://github.com/acme/api/pull/215"]
     );
 
-    harness
-        .get_by_label("Settings changed: auto review on")
-        .click();
+    scrolled_click(&mut harness, "Settings changed: auto review on");
     harness.run_steps(4);
     assert!(
         shown(&harness, Pane::Settings),
@@ -350,11 +344,7 @@ fn status_bar_activity_opens_the_tab() {
         "the default layout has no Activity tab"
     );
     assert!(asked(&seen).is_empty(), "nothing on screen: no read");
-    harness
-        .query_all_by_label("Activity")
-        .find(|node| node.accesskit_node().toggled().is_none())
-        .expect("the status bar's Activity item")
-        .click();
+    harness.get_by_label("Activity").click();
     harness.run_steps(6);
     assert!(
         shown(&harness, Pane::Activity),

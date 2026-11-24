@@ -15,7 +15,6 @@ base64.workspace = true
 eframe.workspace = true
 egui_extras.workspace = true
 egui_plot.workspace = true
-egui_tiles.workspace = true
 fontique.workspace = true
 image.workspace = true
 prw-core.workspace = true

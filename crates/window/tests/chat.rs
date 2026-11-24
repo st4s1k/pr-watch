@@ -428,12 +428,7 @@ fn a_card_that_asks_for_a_ticket_opens_the_ask_or_dismisses_it_and_opening_shows
         vec![json!({"id": "ask1", "how": "open"})]
     );
     assert!(
-        harness
-            .state()
-            .tree
-            .tiles
-            .find_pane(&Pane::Tickets)
-            .is_some(),
+        harness.state().on_screen(Pane::Tickets),
         "the ticket the ask opened is in My tickets"
     );
 
@@ -448,12 +443,7 @@ fn a_card_that_asks_for_a_ticket_opens_the_ask_or_dismisses_it_and_opening_shows
         posted(&seen, "/api/newticket/needed/dismiss"),
         vec![json!({"id": "ask1"})]
     );
-    assert!(harness
-        .state()
-        .tree
-        .tiles
-        .find_pane(&Pane::Tickets)
-        .is_none());
+    assert!(!harness.state().on_screen(Pane::Tickets));
 }
 
 #[test]
@@ -475,12 +465,7 @@ fn a_session_that_did_not_answer_says_so_and_offers_its_terminal() {
         vec!["chat-ab12cd34".to_string()],
         "the Sessions pane asks for the screen of the chat's session"
     );
-    assert!(harness
-        .state()
-        .tree
-        .tiles
-        .find_pane(&Pane::Sessions)
-        .is_some());
+    assert!(harness.state().on_screen(Pane::Sessions));
 }
 
 #[test]
@@ -519,7 +504,7 @@ fn the_ticket_a_session_asked_for_opens_its_chat_in_the_chat_pane() {
         "the chat prw opened is shown: {:?}",
         calls.lock().unwrap()
     );
-    assert!(harness.state().tree.tiles.find_pane(&Pane::Chat).is_some());
+    assert!(harness.state().on_screen(Pane::Chat));
     assert!(shown(&harness, "New ticket"));
 }
 

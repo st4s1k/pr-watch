@@ -12,7 +12,11 @@ responsibility attached to it". A big chat clears here with its topic still open
 Write every text you save by the `writing-std` skill, then run `prw writing check` on the new text and fix what it flags.
 
 1. The open topic's file `~/.pr-watch-dev/topics/<name>.md` (make the folder and the file if they are not there): a header (name,
-   one line, state, opened), then what is in flight and what waits.
+   one line, state, opened), then one `## State` block. Rewrite the whole file at each save, never add a dated
+   section under the old ones (DECISIONS "A handoff is a state file, a task or a message"). The block holds what is
+   in flight, what waits and for whom, and the next step. Keep a dropped path and a dated word of the maintainer
+   that still limits the next step until the topic closes. Point at a fact by its path or commit. Mark a fact you
+   did not check as "inferred". Leave out what is done and needs nothing more; git has it.
 2. Pictures: a session's pasted images stay in its own folder, which the session after the clear cannot find. Copy each
    image the topic or the carried message still needs from `images/<N>.png` beside the session's scratchpad folder to
    `~/.pr-watch-dev/topics/images/<topic>-<N>.png` (git ignores it; a message carried again under another topic needs a copy under

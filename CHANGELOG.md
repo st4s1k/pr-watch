@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A plan session may search code, and a session may list branches
+
+- **Fixed** A plan session can now run `gh search code`, so it can find which repo holds a name. With `--web` it stays refused.
+- **Fixed** A session can now list branches in its folder with `git branch` and its listing options, such as `-a` and `--contains <ref>`. Making, renaming or deleting a branch stays refused.
+
 ### prw serve stops keeping fold state
 
 - **Changed** Nothing changes for you because the window already keeps what is open. `prw serve` no longer sends kept fold fields on `/api/my-prs` or `/api/reviews`, and it ignores old fold rows in `memory`.

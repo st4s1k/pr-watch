@@ -1,4 +1,4 @@
-- [Talking to the maintainer](talking-to-the-maintainer.md) — short and plain; debate then quiz; in remote decide alone and write why; tag every question [topic-N]; answer every question; check claims, open pictures, files as links never plain paths, no assumed balances
+- [Talking to the maintainer](talking-to-the-maintainer.md) — ASD-STE100 test run from 2026-11-24, table or diagram before prose; short and plain; debate then quiz; in remote decide alone and write why; tag every question [topic-N]; answer every question; check claims, open pictures, files as links never plain paths, no assumed balances
 - [Dev chat role](dev-chat-role.md) — this chat analyzes, agents work (Sonnet); sessions keep their jobs; the chain review/fix > story > dev; agent kebab names; ticket tools built apart
 - [Initiative](initiative.md) — suggest unasked; order is the goal; automate repeats; fix own breakage; decide what my findings settle; save a correction at once
 - [Queuing](queuing.md) — mockup or three lines and a yes before queuing; check overlap and fold; DECISIONS the same day; queue-add forms; small jobs now
@@ -27,3 +27,4 @@
 - [Claude docs as markdown](claude-docs-markdown.md) — add .md to any platform.claude.com/docs page; the two model pages the maintainer named
 - [No long parking](no-long-parking.md) — parked items go stale; settle each soon: unpark, fold into its owner item, or remove
 - [Source order](source-order.md) — Antigravity > subscription > API credit last (monthly gift); pools to 0 %; back to Antigravity on reset; gate share
+- [Training: company data only](training-job-data-only.md) — company data never trains a model; pr-watch data may go to a free tier that trains

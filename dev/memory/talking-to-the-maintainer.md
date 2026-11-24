@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: f4f49258-bade-40db-a645-b0a2c5d9ee6a
-  modified: 2026-11-17T14:08:34.126Z
+  modified: 2026-11-24T20:07:57.355Z
 ---
 
 ## Debate, then a quiz
@@ -30,6 +30,13 @@ Dialogue, not yes. Debate first, then a quiz.
 - When the mode goes back to normal, my first reply sums up that day's away notes (~/.pr-watch-dev/topics/away.md) in a few short lines, not the notes themselves: what I decided, what I queued, what waits for them. Then the notes' state says closed, read back (the maintainer, 2026-11-15 01:17: "always recap away notes when switching to normal", then "recap/summarize, you get me").
 
 **Why:** 2026-11-12 15:04 the maintainer went remote and asked for decisions with their reasons. After the /clear of 15:16 I listed three open yeses as theirs again. They asked a second time at 15:31, and then asked me to save the order before another clear.
+
+## Form: STE and the fastest form
+
+- Test run from 2026-11-24 22:05: every reply to the maintainer is in ASD-STE100. Short sentences: 20 words for an instruction, 25 for other text. One action per step, the verb first. One word for one thing, no synonyms. Active voice, simple present or past. Common words, no idioms.
+- Pick the fastest form first. Use a table for facts side by side. Use a diagram (plain text in the terminal) for a flow. Write prose only when no table or diagram fits.
+
+**Why:** the maintainer, 2026-11-24 22:05, after a post on Karpathy's suggestion: "let's do a test run, form now on answer in ASD-STE100". They put it here, not in writing-std ("no maybe consider updating talking to the maintainer doc").
 
 ## Answer every question
 

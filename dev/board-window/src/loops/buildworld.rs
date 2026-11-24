@@ -326,6 +326,7 @@ impl BuildWorld for Real {
         }
         let log = DevHome::of(&self.ship.q.tools).join("sessions").join(format!("recheck-{}.log", crate::ship::short(sha)));
         let _ = fs::create_dir_all(DevHome::of(&self.ship.q.tools).join("sessions"));
+        let _slot = self.ship.take_slot(&Cargo::slots_in(&Cargo::home())[0], "recheck of the item's tests", "runs the recheck", Some(&log));
         let passed = Cargo::alone(&dev, &log, tests);
         BatchItem::failing_of(tests, &fs::read_to_string(&log).unwrap_or_default(), passed)
     }

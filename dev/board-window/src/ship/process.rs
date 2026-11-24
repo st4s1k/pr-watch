@@ -12,10 +12,17 @@ const TAKEN: [&str; 19] = [
 pub struct Process;
 
 impl Process {
+    pub const SLOT_HELD: &'static str = "PRW_CARGO_SLOT_HELD";
+
+    pub fn holds_slot() -> bool {
+        std::env::var_os(Self::SLOT_HELD).is_some()
+    }
+
     pub(crate) fn own_env(command: &mut Command) {
         for name in TAKEN {
             command.env_remove(name);
         }
+        command.env(Self::SLOT_HELD, "1");
         command.env("CARGO_INCREMENTAL", "0");
         crate::buildsdisk::BuildsDisk::here().aim(command);
     }

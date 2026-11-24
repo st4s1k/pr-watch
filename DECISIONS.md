@@ -547,6 +547,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The devboard's ship runs fmt and clippy like the app's](decisions/the-devboards-ship-runs-fmt-and-clippy-like-the.md)** — 2026-11-23
 - **[The window never goes through a `prw` command; `prw` commands are for agents.](decisions/the-window-never-goes-through-a-prw-command.md)** — 2026-11-23
 - **[The runners' cargo builds on a disk of its own, whose fsevents log is off](decisions/the-runners-cargo-builds-on-a-disk-of-its-own.md)** — 2026-11-24
+- **[At most two cargo builds at once on this Mac](decisions/at-most-two-cargo-builds-at-once-on-this-mac.md)** — 2026-11-24
 - **[The window never waits: a wait on GitHub, Jira, git or a session shows a marker in its own place (2026-11-24).](decisions/the-window-never-waits-whatever-waits-on-github-ji.md)** — 2026-11-24
 - **[The dev tools' local files live in ~/.pr-watch-dev](decisions/the-dev-tools-local-files-live-in-pr-watch-dev.md)** — 2026-11-24
 

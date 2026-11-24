@@ -246,7 +246,7 @@ fn seen(log: &[String], table: Vec<Proc>, tmux: &str) -> Seen {
         now: at(NOW),
         pid: String::new(),
         lock: String::new(),
-        cargo: String::new(),
+        cargo: vec![],
         asleep: vec![],
         yields: false,
         held_at: None,

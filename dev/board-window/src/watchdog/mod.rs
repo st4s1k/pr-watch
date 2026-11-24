@@ -94,8 +94,8 @@ pub trait WatchWorld {
     fn held(&mut self) -> bool;
     /// A ticket session waits for the Mac: the runners hold
     fn yields(&mut self) -> bool;
-    /// The pid that holds the cargo tests lock, "" when none
-    fn cargo_lock(&mut self) -> String;
+    /// The pids that hold a cargo slot, none when both are free
+    fn cargo_lock(&mut self) -> Vec<String>;
     /// A runner session's steps, as live writes them (<answer>.live)
     fn steps(&mut self, answer: &str) -> String;
     /// When a file was last written to, ms since 1970; a star in its name: the newest that fits

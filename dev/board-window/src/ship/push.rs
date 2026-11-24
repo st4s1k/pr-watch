@@ -67,7 +67,6 @@ impl Push {
         if !Self::rust_moved(w, old, new) {
             return Ok(());
         }
-        w.say(&format!("  {} runs cargo (fmt, clippy)", short(new)));
         let (bad, log) = w.free_cargo(new);
         if bad.first().is_some_and(|step| step == CARGO_MISSING) {
             w.say(&format!("  cargo is not installed for {}: stopping", short(new)));

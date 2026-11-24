@@ -226,8 +226,8 @@ impl WatchWorld for Real {
         self.ship.mac_waits().is_ok_and(|waits| !waits.is_empty())
     }
 
-    fn cargo_lock(&mut self) -> String {
-        fs::read_to_string(Cargo::home().join("prw-test.lock/pid")).unwrap_or_default().trim().to_string()
+    fn cargo_lock(&mut self) -> Vec<String> {
+        Cargo::holders(&Cargo::home(), &mut |path| fs::read_to_string(path).ok())
     }
 
     fn steps(&mut self, answer: &str) -> String {

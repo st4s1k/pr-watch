@@ -97,7 +97,7 @@ pub struct Made {
     pub panes: Vec<(String, String)>,
     pub held: bool,
     pub yields: bool,
-    pub cargo: String,
+    pub cargo: Vec<String>,
     pub steps: BTreeMap<String, String>, // each session's <answer>.live text, by its answer file
     pub mtimes: BTreeMap<String, i64>,
     pub asleep: Option<i64>,
@@ -152,7 +152,7 @@ pub fn world() -> Made {
         panes: vec![],
         held: false,
         yields: false,
-        cargo: String::new(),
+        cargo: vec![],
         steps: BTreeMap::new(),
         mtimes: BTreeMap::new(),
         asleep: Some(0),
@@ -329,7 +329,7 @@ impl WatchWorld for Made {
     fn yields(&mut self) -> bool {
         self.yields
     }
-    fn cargo_lock(&mut self) -> String {
+    fn cargo_lock(&mut self) -> Vec<String> {
         self.cargo.clone()
     }
     fn steps(&mut self, answer: &str) -> String {

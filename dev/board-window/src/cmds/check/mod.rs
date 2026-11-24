@@ -9,7 +9,10 @@ use super::devsetup::Setup;
 use super::files::{age_of, names};
 use super::limited;
 use super::strings::Strings;
+use crate::ship::cargo::Cargo;
+use crate::ship::hold::{Slot, Step};
 use crate::ship::leftovers::Leftovers;
+use crate::ship::process::Process;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -99,6 +102,14 @@ impl Check {
         (ended.status == 0, ended.log)
     }
 
+    fn slot() -> Option<Slot> {
+        if Process::holds_slot() {
+            return None;
+        }
+        println!("      window waits for the cargo lock");
+        Some(Slot::here(&Cargo::slots_in(&Cargo::home())[0], &Step { who: "a check", what: "window tests", next: "runs the window tests" }))
+    }
+
     fn changed(tools: &Path, wanted: impl Fn(&str) -> bool) -> bool {
         let listed = Setup::git(tools, &["diff", "--name-only", "origin/main...HEAD"]).unwrap_or_default();
         listed.lines().any(wanted)
@@ -167,6 +178,7 @@ impl Check {
             }
             "readers" => Self::readers(tools),
             "window" => {
+                let _slot = Self::slot();
                 let (passed, said) = WindowTests::run(tools, tmp);
                 if !passed {
                     return (false, said);

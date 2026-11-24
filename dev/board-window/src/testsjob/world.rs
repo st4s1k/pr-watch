@@ -58,15 +58,6 @@ pub struct Real {
     asked: Hold,
 }
 
-/// The cargo lock, let go when dropped: every way out of a run lets go
-struct Free(PathBuf);
-
-impl Drop for Free {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
 impl Real {
     pub fn on(ship: Ship) -> Real {
         Real { ship, cargo: Cargo::home(), asked: Hold::default() }
@@ -77,15 +68,12 @@ impl Real {
         Real::on(Ship::at(tools, ""))
     }
 
-    /// The full suite on a release's `sha` for the release cut: the cargo lock held around the checkout and the suite
+    /// The full suite on a release's `sha` for the release cut: a cargo slot held around the checkout and the suite
     /// (`run` takes none: this is its one caller)
     pub fn release_suite(&mut self, sha: &str) -> Suite {
-        let lock = self.cargo.join("prw-test.lock");
         let what = format!("release suite of {}", short(sha));
-        self.ship.take_lock(&lock, &what, &format!("runs the {what}"), None);
-        let _free = Free(lock);
-        let ended = TestsJob::release_suite(self, sha);
-        ended
+        let _slot = self.ship.take_slot(&Cargo::slots_in(&self.cargo)[0], &what, &format!("runs the {what}"), None);
+        TestsJob::release_suite(self, sha)
     }
 
     /// The test checkout

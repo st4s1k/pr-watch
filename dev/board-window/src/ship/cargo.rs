@@ -40,7 +40,7 @@ static FAIL_HEAD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^ *(?:FAIL|TIM
 
 /// The test steps, run: what they found failing
 pub type Run<'a> = dyn FnMut() -> Vec<String> + 'a;
-/// What runs the test steps: it takes the cargo lock around them
+/// What runs the steps: it holds a cargo slot around them
 pub type Around<'a> = dyn FnMut(&mut Run) -> Vec<String> + 'a;
 type Steps<'a> = &'a [(&'a str, &'a [&'a str])];
 
@@ -149,9 +149,21 @@ impl Cargo<'_> {
         if toml.lines().any(|line| line.starts_with("[workspace]")) { folder.to_path_buf() } else { folder.join("rust") }
     }
 
-    /// Cargo's own folder, ~/.cargo: its programs in bin/, and the one cargo lock of this Mac's test runs
+    /// Cargo's own folder, ~/.cargo: its programs in bin/, and the two cargo slots of this Mac's builds
     pub fn home() -> PathBuf {
         PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo")
+    }
+
+    pub fn slots_beside(first: &Path) -> [PathBuf; 2] {
+        [first.to_path_buf(), PathBuf::from(format!("{}.2", first.display()))]
+    }
+
+    pub fn slots_in(home: &Path) -> [PathBuf; 2] {
+        Self::slots_beside(&home.join("prw-test.lock"))
+    }
+
+    pub fn holders(home: &Path, read: &mut dyn FnMut(&Path) -> Option<String>) -> Vec<String> {
+        Self::slots_in(home).iter().filter_map(|slot| read(&slot.join("pid"))).map(|pid| pid.trim().to_string()).filter(|pid| !pid.is_empty()).collect()
     }
 
     /// Those tests alone (cargo nextest, every one run though one fails) in the Rust workspace of `folder`, what it says into
@@ -188,19 +200,19 @@ impl Cargo<'_> {
     }
 
     /// The failing steps of cargo in the workspace, one at most (the first), then the tests it named; [CARGO_MISSING] when
-    /// cargo is not installed. fmt and clippy run first; `around` runs the test steps (it takes the cargo lock). `on_flakes` gets
+    /// cargo is not installed. `around` runs fmt, clippy and the test steps (it holds a cargo slot). `on_flakes` gets
     /// the tests that failed in the full run and passed alone
     pub fn all(&self, around: &mut Around, on_flakes: &mut dyn FnMut(&[String])) -> Vec<String> {
         self.run_steps(&FREE, &LOCKED, around, on_flakes)
     }
 
-    /// Just fmt and clippy (no lock, no tests) in the workspace: the failing step, none when both pass; [CARGO_MISSING] when
+    /// Just fmt and clippy (no tests) in the workspace: the failing step, none when both pass; [CARGO_MISSING] when
     /// cargo is not installed. The check of a commit replayed over main (push.rs)
     pub fn free(&self) -> Vec<String> {
         self.run_steps(&FREE, &[], &mut |run: &mut Run| run(), &mut |_| {})
     }
 
-    /// The guard's tests alone, under the lock, in the workspace: what [Cargo::all] gives, for a commit of devboard source
+    /// The guard's tests alone in the workspace: what [Cargo::all] gives, for a commit of devboard source
     pub fn guard(&self, around: &mut Around, on_flakes: &mut dyn FnMut(&[String])) -> Vec<String> {
         self.run_steps(&[], &GUARD, around, on_flakes)
     }
@@ -214,11 +226,10 @@ impl Cargo<'_> {
             Self::add(self.log, &format!("{}: not found\n", self.program.display()));
             return vec![CARGO_MISSING.to_string()];
         }
-        let bad = self.first_failing(free, on_flakes);
-        if !bad.is_empty() {
-            return bad;
-        }
-        around(&mut || self.first_failing(locked, on_flakes))
+        around(&mut || {
+            let bad = self.first_failing(free, on_flakes);
+            if bad.is_empty() { self.first_failing(locked, on_flakes) } else { bad }
+        })
     }
 
     /// `cargo <args>` in the workspace, what it says into `into` (added, or written afresh): 0 when it passed, and why it did not start

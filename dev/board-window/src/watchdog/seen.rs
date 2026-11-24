@@ -12,7 +12,7 @@ const HELD_FILE: &str = ".watchdog-held"; // seconds since 1970 of the last look
 const PIDS_FILE: &str = ".watchdog-pids";
 
 /// What is seen of every lane at one look: queue.log and each lane's lines, the processes and the tmux panes, whether the
-/// sessions are held, the ship lock's pid and what holds it, the cargo tests lock's pid, the Mac's sleep, whether the runners
+/// sessions are held, the ship lock's pid and what holds it, the cargo slots' pids, the Mac's sleep, whether the runners
 /// yield to a ticket session that waits for the Mac, when the sessions were last seen held, when each process was first seen
 pub struct Seen {
     pub log: Vec<String>,
@@ -23,7 +23,7 @@ pub struct Seen {
     pub now: Timestamp,
     pub pid: String,
     pub lock: String,
-    pub cargo: String,
+    pub cargo: Vec<String>,
     pub asleep: Vec<Note>,
     pub yields: bool,
     pub held_at: Option<Timestamp>,

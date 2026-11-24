@@ -162,7 +162,7 @@ impl LinuxWorld for Real {
 }
 
 /// `linux-test <worktree>`: exit 0 green, 1 not, 2 on a wrong call. One full cargo test run at a time on this Mac: it holds
-/// the cargo lock (~/.cargo/prw-test.lock) while it runs
+/// a cargo slot (~/.cargo/prw-test.lock or .2) while it runs
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     let [folder] = args else {
         eprintln!("usage: prw-dev run linux-test <worktree>");
@@ -171,16 +171,14 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     let lane = std::env::var("LANE").unwrap_or_default();
     let folder = std::path::absolute(folder).unwrap_or_else(|_| PathBuf::from(folder));
     let docker = std::env::var_os("PRW_DOCKER").map_or_else(|| PathBuf::from("/usr/local/bin/docker"), PathBuf::from);
-    let lock = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo/prw-test.lock");
     let what = format!("Linux tests of {}", folder.file_name().unwrap_or(folder.as_os_str()).to_string_lossy());
-    crate::ship::world::Real::at(tools, "").take_lock(&lock, &what, &format!("runs {what}"), None);
+    let slot = crate::ship::world::Real::at(tools, "").take_slot(&Cargo::slots_in(&Cargo::home())[0], &what, &format!("runs {what}"), None);
     for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
         // SAFETY: the handler only stores the signal's number in an atomic
         unsafe { libc::signal(signal, signalled as extern "C" fn(libc::c_int) as libc::sighandler_t) };
     }
-    let mut world = Real { docker, rust: Cargo::rust_root(&folder), name: container_name(&lane), lock: lock.clone() };
+    let mut world = Real { docker, rust: Cargo::rust_root(&folder), name: container_name(&lane), lock: slot.0.clone() };
     let last = linux_test(&mut world, &lane);
-    let _ = fs::remove_dir_all(&lock);
     match SIGNAL.load(Ordering::SeqCst) {
         0 if last == "Linux: green" => 0,
         0 => 1,

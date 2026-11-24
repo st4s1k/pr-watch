@@ -5,6 +5,7 @@
 // (node's compile cache aside); a clone with no .claude-plugin/types gets the repo's copy. A made-up tools folder with fake
 // npm, tsc, claude and cargo, which log each call: nothing real is installed, built or run. They were
 // runner/ts/tests/check.test.mjs and windowrerun.test.mjs.
+use prw_dev::ship::process::Process;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -47,6 +48,7 @@ exit 0
 // crate's nextest call; the doctests pass
 const CARGO: &str = r#"#!/bin/bash
 echo "cargo $*" >> "$CALLS"
+[ -d "$HOME/.cargo/prw-test.lock" ] && echo held >> "$CALLS.slot"
 if [ -n "${FAIL_RULES:-}" ]; then
   case "$*" in
     *"-p prw-ui --test rules"*) echo "rules failed"; exit 1 ;;
@@ -146,6 +148,7 @@ impl Made {
         check.env("PRW_STRINGS_FILE", self.root.join("../strings.txt"));
         check.env("CALLS", &self.calls).env("LATEST", "7.0.2").env("TMPDIR", &self.tmp).env("CARGO", self.bin.join("cargo"));
         check.env("PRW_FLAKY_LOG", &self.flaky).env("GIT_CEILING_DIRECTORIES", env!("CARGO_TARGET_TMPDIR"));
+        check.env("HOME", self.root.join("../home")).env_remove(Process::SLOT_HELD);
         let out = check.envs(env.iter().copied()).output().unwrap();
         Ran {
             code: out.status.code(),
@@ -372,4 +375,25 @@ fn a_commit_that_changes_the_ticket_board_runs_its_tests_and_a_failure_fails_the
     let bad = m.run(&["--no-update", "window"], &[("FAIL_TICKETBOARD", "1")]);
     assert_eq!(bad.code, Some(1), "{}", bad.out);
     assert!(bad.out.contains("FAIL  window\n") && bad.out.contains("ticketboard failed"), "{}", bad.out);
+}
+
+#[test]
+fn the_window_part_holds_a_cargo_slot_while_cargo_runs_and_lets_it_go() {
+    let m = made("slot");
+    let r = m.run(&["--no-update", "window"], &[]);
+    assert_eq!(r.code, Some(0), "{}", r.out);
+    assert!(r.out.contains("window waits for the cargo lock"), "{}", r.out);
+    let held = read(&m.root.join("calls.log.slot")).lines().count();
+    let cargos = r.calls.iter().filter(|call| call.starts_with("cargo ")).count();
+    assert_eq!(held, cargos, "every cargo call ran under the slot: {:?}", r.calls);
+    assert!(!m.root.join("../home/.cargo/prw-test.lock").exists(), "the slot is let go");
+}
+
+#[test]
+fn a_window_part_whose_caller_holds_a_slot_takes_none() {
+    let m = made("slot-held");
+    let r = m.run(&["--no-update", "window"], &[(Process::SLOT_HELD, "1")]);
+    assert_eq!(r.code, Some(0), "{}", r.out);
+    assert!(!r.out.contains("waits for the cargo lock"), "{}", r.out);
+    assert_eq!(read(&m.root.join("calls.log.slot")), "");
 }

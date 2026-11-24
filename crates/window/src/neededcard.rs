@@ -18,16 +18,17 @@ pub struct NeededCard<'a> {
 }
 
 impl NeededCard<'_> {
-    /// The asks by the row they stand under: its story's, else its own ticket's, else none (the top, under the title).
-    pub fn placed(asks: &[NeededAsk], tickets: &Tickets) -> BTreeMap<String, Vec<NeededAsk>> {
-        let mut found: BTreeMap<String, Vec<NeededAsk>> = BTreeMap::new();
+    pub fn placed<'a>(
+        asks: &'a [NeededAsk],
+        tickets: &Tickets,
+    ) -> BTreeMap<&'a str, Vec<&'a NeededAsk>> {
+        let mut found: BTreeMap<&str, Vec<&NeededAsk>> = BTreeMap::new();
         for ask in asks {
             let under = [&ask.story, &ask.key]
                 .into_iter()
                 .find(|key| tickets.row(key).is_some())
-                .cloned()
-                .unwrap_or_default();
-            found.entry(under).or_default().push(ask.clone());
+                .map_or("", String::as_str);
+            found.entry(under).or_default().push(ask);
         }
         found
     }

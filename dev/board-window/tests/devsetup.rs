@@ -83,7 +83,7 @@ fn hooks_replace_ours_in_place_keep_yours_and_change_nothing_again() {
     assert_eq!(prompt.len(), 3, "{prompt:?}"); // no topics prompt hook (a prompt never renames the chat) and no topic check (hooks only stop damage)
     assert_eq!(hook("SessionStart", 0), json!({"matcher": "startup|clear", "hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/prw-dev topics start {t}"), "timeout": 10}]}));
     let stop = |name: &str| json!({"hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/{name}"), "timeout": 10}]});
-    assert_eq!(settings["hooks"]["Stop"], json!([stop("dev-live-state")])); // the old settle, open-question and settle-due Stop hooks are gone
+    assert_eq!(settings["hooks"]["Stop"], json!([stop("dev-live-state"), stop("prw-dev run reply-check")])); // the reply check, beside the live-state hook; the old settle, open-question and settle-due Stop hooks are gone
     assert_eq!(settings["hooks"]["SubagentStop"], json!([{"hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/prw-dev run target-sweep drop --hook"), "timeout": 60}]}])); // an agent worktree's target/ goes
     assert_eq!(settings["enabledPlugins"], json!({"settle-mod@pr-watch-tools": true}));
     assert_eq!(settings["extraKnownMarketplaces"]["pr-watch-tools"], json!({"source": {"source": "directory", "path": t}}));

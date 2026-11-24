@@ -413,6 +413,89 @@ mod chats {
         server.stop();
     }
 
+    fn reading_world() -> World {
+        let jira = jira_with_create(&[story("PRJ-2121", "Add the void flag to orders")]);
+        let w = world_of(&jira, &[("acme/orders", "orders")]);
+        w.s.config(
+            &json!({"jira_site": jira.url, "me": "me", "jira_token": "shh-secret-value",
+            "repos": [{"repo": "acme/orders", "name": "orders"}]})
+            .to_string(),
+        );
+        w.s.world(
+            &json!({"answers": [answer(&["api"], &["user/repos"], "acme/orders\ttrue\n".into())]})
+                .to_string(),
+        );
+        w
+    }
+
+    #[test]
+    fn every_read_address_answers_and_holds_no_secret() {
+        let w = reading_world();
+        let server = serve_at(&w, "reads", T0);
+        for (address, _) in prw_reads::addresses::ADDRESSES {
+            let run = w.s.prw(&["read", address]);
+            for text in [&run.out, &run.err] {
+                assert!(!text.contains("shh-secret-value"), "{address}: {text}");
+                assert!(!text.contains(&server.token), "{address}: {text}");
+            }
+            if run.code == 0 {
+                assert!(
+                    serde_json::from_str::<Value>(&run.out).is_ok(),
+                    "{address} gave no JSON: {}",
+                    run.out
+                );
+            } else {
+                assert!(
+                    run.err.contains(&format!("{address} answered 4")),
+                    "{address} did not answer with a refusal of its own: {}",
+                    run.err
+                );
+            }
+        }
+        server.stop();
+    }
+
+    #[test]
+    fn a_listed_query_takes_the_values_the_pages_send_and_refuses_what_could_break_the_request() {
+        for address in [
+            "/api/did?repo=orders&pr=201&at=2026-11-24T10:00:00Z",
+            "/api/merged?repo=acme%2Forders",
+            "/api/merged?repo=acme/orders",
+            "/api/tickets/groups?keys=PRJ-2121,PRJ-2122",
+        ] {
+            assert!(
+                prw_reads::addresses::Address(address).checked().is_ok(),
+                "{address} is a read a chat must be able to make"
+            );
+        }
+        for address in [
+            "/api/did?repo=orders pr=201",
+            "/api/did?repo=orders\r\nHost: x",
+            "/api/did?repo=orders?pr=201",
+            "/api/did?repo=\"orders\"",
+        ] {
+            assert!(
+                prw_reads::addresses::Address(address).checked().is_err(),
+                "{address:?} reaches the server's request line"
+            );
+        }
+    }
+
+    #[test]
+    fn a_listed_address_with_nothing_kept_says_what_the_server_said() {
+        let w = reading_world();
+        let server = serve_at(&w, "reads", T0);
+        let run = w.s.prw(&["read", "/api/map?repo=orders&number=999"]);
+        assert_ne!(run.code, 0, "{}", run.out);
+        assert!(
+            run.err.contains("Nothing is kept for this PR."),
+            "{}",
+            run.err
+        );
+        assert!(!run.err.contains("is not an address"), "{}", run.err);
+        server.stop();
+    }
+
     #[test]
     fn tell_reaches_the_story_session_once_waits_for_a_working_one_and_sends_nothing_to_one_held_by_a_prompt(
     ) {

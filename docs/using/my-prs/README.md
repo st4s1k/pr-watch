@@ -78,6 +78,8 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 - Ask the session anything about the ticket. It answers in the chat. It is your own Claude session, the same as the one you
   start on a ticket: it runs any command and reads anything, and nothing in the chat is guarded or filtered. You are
   responsible for what you ask it to do.
+- The session reads every page of the app (`prw read list` names them) and the history of any session, live or ended
+  (`prw read session <id>`), not only the card's.
 - The chat has a session of its own. Your first message starts it, opening starts nothing, and after 30 idle minutes your
   next message starts it again in the same session. A new chat on the card starts clean, with no memory of an earlier
   chat's. **End chat session** shows only while the session runs; **Stop** on the ticket's card stays. The session is

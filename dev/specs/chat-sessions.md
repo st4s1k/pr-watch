@@ -30,7 +30,8 @@ new id, and the role follows it.
 ## 3. Messaging
 
 1. Read first. The chat answers "how is it going?" from `sessions list` (state, its line, since when) and
-   `sessions read`. It sends a message only to ask a session to do or decide something the log cannot answer.
+   `sessions read`. `prw read session <id> [--last n]` reads any session, live or ended, not only the card's.
+   It sends a message only to ask a session to do or decide something the log cannot answer.
 2. Only through `sessions <id> tell`. PR Watch sends it with its messenger, in the receiving session's own mode, with
    a mark (the chat id and the ask number). Never SendMessage: Claude Code holds a message between sessions in
    different modes, and a chat runs in don't-ask while a ticket's session runs in auto.

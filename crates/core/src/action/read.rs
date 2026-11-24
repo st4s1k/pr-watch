@@ -3,7 +3,7 @@
 //! (`Parsed`). A `read` in a wrong shape parses into none: its line names only the reads of the calling session's
 //! kind, so its owner writes it.
 use super::Parsed;
-use crate::wire::usage;
+use crate::wire::{usage, Args};
 
 /// One read of a chat. A repo and a PR stay as they were said: the settings name the repo.
 #[derive(Debug, PartialEq, Eq)]
@@ -60,6 +60,10 @@ pub enum Read<'a> {
         id: &'a str,
         file: &'a str,
     },
+    Session {
+        id: &'a str,
+        last: Option<usize>,
+    },
 }
 
 /// The words after `read`: none for a shape no read takes.
@@ -86,6 +90,14 @@ pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Option<Read<'a>> {
         ["code", repo, pattern] => Read::Code { repo, pattern },
         _ => return None,
     })
+}
+
+pub(super) fn session<'a>(rest: &'a [&'a str], args: &Args) -> Option<Read<'a>> {
+    let [id] = rest else {
+        return None;
+    };
+    let last = args.flag("--last").map(str::parse).transpose().ok()?;
+    Some(Read::Session { id, last })
 }
 
 /// One read of the reference repos.

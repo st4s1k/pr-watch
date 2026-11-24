@@ -11,6 +11,8 @@ use prw_core::wire::{refused, usage, Args, Reply};
 use prw_reads::addresses::Address;
 use prw_reads::github::GitHubRead;
 use prw_reads::jira::JiraRead;
+use prw_sessions::history::History;
+use prw_sessions::record::Record;
 
 use crate::app::App;
 
@@ -19,7 +21,7 @@ use crate::app::App;
 /// Each form is written with its `refs` word in the line (`refs sync | refs status | refs ls ...`): `ls` alone is no read.
 const REFS_FORMS: &str = REFS_USAGE.split_at("usage: prw read ".len()).1;
 
-const READS: [(&str, &str); 10] = [
+const READS: [(&str, &str); 11] = [
     ("list", "list"),
     ("/api/", "<address>"),
     (
@@ -32,6 +34,7 @@ const READS: [(&str, &str); 10] = [
     ("log", "log <repo> [<path>]"),
     ("code", "code <repo> <pattern> | code <repo> show <path>"),
     ("job", "job <repo> <job-id> <file>"),
+    ("session", "session <id> [--last <n>]"),
     ("refs", REFS_FORMS),
 ];
 
@@ -112,14 +115,19 @@ impl ChatWords<'_> {
             let (status, body) = prw_serve::Serve::of(self.app.state_dir()).get(path)?;
             if status == 200 {
                 Ok(body)
-            } else if status == 404 || status == 405 {
-                Err(usage(format!(
-                    "{path} is not an address a chat reads; `prw read list` names them"
-                )))
             } else {
                 Err(refused(format!("{path} answered {status}: {body}")))
             }
         })
+    }
+
+    fn history(&self, id: &str, last: Option<usize>) -> Reply {
+        match Record::get(&self.app.open()?, id).map_err(usage)? {
+            Some(record) => Ok(History::of(&record).read(last)),
+            None => Err(usage(format!(
+                "no session called {id} is known; `prw sessions --all` lists them"
+            ))),
+        }
     }
 
     /// `prw read <one of READS>`; `read refs` is the settings'. A shape no read takes gets the usage of the calling
@@ -131,11 +139,7 @@ impl ChatWords<'_> {
                 .app
                 .open()
                 .ok()
-                .and_then(|conn| {
-                    prw_sessions::record::Record::get(&conn, &Self::session())
-                        .ok()
-                        .flatten()
-                })
+                .and_then(|conn| Record::get(&conn, &Self::session()).ok().flatten())
                 .map(|record| record.kind);
             return Err(usage(Self::read_usage(kind)));
         };
@@ -190,6 +194,7 @@ impl ChatWords<'_> {
                 name: repo,
             }
             .job(id, file),
+            Read::Session { id, last } => self.history(id, last),
         }
     }
 }

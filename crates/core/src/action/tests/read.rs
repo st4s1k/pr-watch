@@ -186,3 +186,29 @@ fn a_read_of_the_reference_repos_in_a_wrong_shape_parses_into_the_usage_line() {
         assert_eq!(refs(rest), Err(usage(REFS_USAGE)), "{rest:?}");
     }
 }
+
+fn flags(raw: &[&str]) -> Args {
+    let raw: Vec<String> = raw.iter().map(|one| one.to_string()).collect();
+    Args::parse(&raw).expect("the flags")
+}
+
+#[test]
+fn read_session_takes_an_id_and_an_optional_last() {
+    assert_eq!(
+        session(&["s-1"], &flags(&[])),
+        Some(Read::Session {
+            id: "s-1",
+            last: None
+        })
+    );
+    assert_eq!(
+        session(&["s-1"], &flags(&["--last", "5"])),
+        Some(Read::Session {
+            id: "s-1",
+            last: Some(5)
+        })
+    );
+    assert_eq!(session(&["s-1"], &flags(&["--last", "x"])), None);
+    assert_eq!(session(&[], &flags(&[])), None);
+    assert_eq!(session(&["s-1", "s-2"], &flags(&[])), None);
+}

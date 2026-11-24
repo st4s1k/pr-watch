@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat reads any session and every page of the app
+
+- **Added** `prw read session <id> [--last <n>]` gives the history of any session, live or ended. A chat uses it to see
+  what a session did.
+- **Added** `prw read list` names 27 more pages, such as My PRs, the stages map, the Review queue and the other chats'
+  threads.
+- **Changed** A chat's first message says what PR Watch is and where the bird's eye view is.
+- **Fixed** `prw read` of a page with nothing kept gives the server's words. Before, it said the page was no address.
+
 ### The window draws an answer when it comes
 
 - **Changed** The window draws an answer from GitHub, Jira or a session in the frame it comes. Before, it drew a frame

@@ -64,6 +64,7 @@ the repo's history is searched for a decision already taken | A story keeps its 
 settle each question, never half-way | - | references/find.md | **Settle each question, never half-way.**
 Standards check: code-style-rules first, smells marked possible | Outside skills: we take nine changes | references/find.md | ### Standards check
 blast radius on a risky diff | Outside skills: we take nine changes | references/find.md | ### Blast radius
+the merge question sets the verdict, in good conscience | A review approves only when it would | references/find.md | ### The merge question
 write plain, factual, straightforward comments | - | references/post.md | Plain, factual, straightforward.
 the conclusion goes in the comment, the mechanism in WORK.md | - | references/post.md | **The conclusion goes in the comment; the mechanism goes in `WORK.md`.**
 every comment must ask for a change | - | references/post.md | **Every comment must ask for a change.**

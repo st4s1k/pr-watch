@@ -44,6 +44,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[pr-watch's tmux sessions run on its own tmux server (`tmux -L pr-watch`), started from your home folder.](decisions/pr-watchs-tmux-sessions-run-on-its-own-tmux-server.md)** — 2026-10-01
 - **[A new session's first text never goes on tmux's command line.](decisions/a-new-sessions-first-text-never-goes-on-tmuxs.md)** — 2026-10-09
 - **[The review advises; it does not rule.](decisions/the-review-advises-it-does-not-rule.md)** — 2026-09-25
+- **[A review approves only when it would let the head merge in good conscience](decisions/a-review-approves-only-when-it-would-let-the-head.md)** — 2026-11-25
 - **[The Stale-main check lives in each repo as a GitHub workflow, not in pr-watch.](decisions/the-stale-main-check-lives-in-each-repo-as-a.md)** — 2026-10-01
 - **[A check's pill opens what GitHub's Details opens for that check, nothing else](decisions/a-checks-pill-opens-what-githubs-details-opens-for.md)** — 2026-10-01
 - **[The Stale main pill opens the PR's page, where Update branch is, never the status's own link.](decisions/the-stale-main-pill-opens-the-prs-page-where.md)** — 2026-10-07

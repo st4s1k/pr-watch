@@ -1,27 +1,3 @@
-// The dev tools' commands, in Rust: what a press of the devboard runs in the window's own process (run.rs's Shell tries `run`
-// first), and what `prw-dev run <command>` runs from a shell, a hook or a tmux session. Each command
-// is the twin of the node tool it replaced and writes the same files under the same locks. The tools' own new Rust commands
-// live here too (overlap).
-// `side-by-side` (the pictures, pictures/) is here too, with `progress`, `health-check`, `tools-flight` and `live`.
-// `queuedir` (queuedir.rs) runs here whole: the moves, the verbs that make an item from text, and sync. `queue-add` (queueadd.rs),
-// `unpark` (unpark.rs) run here whole too, with the fold question (`queue-propose`, queuepropose.rs).
-// `groom` (groom.rs, its session groomrun.rs) and `docsweep` (docsweep/) run here whole (part 6, the seventh slice). The runners' switches (control/: pause, resume, pause-at, status, start-<runner>, stop-<runner>, start-tests,
-// stop-tests, stop-errors, unwatch), the starts (start, boot, restart, restart-wait) and the Stop (stop, stop-all, stop-wait) run here whole, as do the health loop (health-loop), the lock on origin (origin-lock take) and `health` (control/health.rs).
-// `vip` and `unvip` (queue/vip.rs) and `part-built` (partbuilt.rs) run here whole too (part 6, the first slice), as do `park` and `release`
-// (ship/, the second slice) and `push`, the doctor's push (ship/push.rs, the third). `ship-docs` (shipdocs/, the fourth) runs here whole too, with its checks.
-// `ship` (ship/shipping.rs, the fifth) too. One runner session (`session`) and the settings tool (`settings`) run here (session/, the sixth): node's loops start `session` and read its end.
-// `tools-land` (toolsland/, the eighth) runs here whole: the tools runner's check, landing, park and the clone's take of main.
-// `tools-loop` (loops/, the ninth) is the tools runner's loop itself, which calls that landing in its own process.
-// `gate-ask` (loops/gate.rs, the tenth) is a runner's ask at the usage gate: every loop calls it in its own process.
-// `loop` (loops/, the eleventh) is the loop of LANE's runner: the feature, bug, tests and Refactor runners' build loop, or the tools runner's.
-// `sonar-check` (sonarcheck.rs) and `linux-test` (linuxtest.rs), the two checks a build session runs, run here whole (part 7, the first slice).
-// `systems-day` (systemsday.rs, its run on the copy: systemsrun.rs) and `refactor-find` (refactorfind.rs), the two jobs the watchdog starts, run here whole (the second slice).
-// `tests` (testsjob/, the third slice) is the tests job: each release tested beside the builds, then the bundled files' and SonarQube's looks.
-// `errors` (errors/, the fourth slice) is the errors loop, and `errorwatch` one call of the error watch: the triage session's, and the devboard's Clear in the window's own process.
-// `watch` (watchdog/, the fifth slice) is the watchdog: every lane's trouble gets a doctor session, and the finder starts by its clock and the systems check after each release.
-// `check` (check/, part 8, the third slice) is the dev side's check: the settle mod's tests, the types, the plugin, the Python left, the window and the strings.
-// `strings` (strings.rs) is the personal and company strings check: the words are in ~/.pr-watch-dev/strings.txt, never in the repo.
-// Any other name is refused: no shell and no node behind this door.
 pub mod buildcost;
 pub mod check;
 pub mod devhome;
@@ -100,7 +76,6 @@ use targetsweep::TargetSweep;
 use testsweep::TestSweep;
 use unpark::Unpark;
 
-/// Each moved command: its name, its arguments and what it does (the words of `prw-dev run help`)
 const HELP: &[(&str, &str, &str)] = &[
     ("gate-set", "<json>", "the usage gate's file written whole: its fields now, the json's fields over them, e.g. '{\"mode\":\"auto\"}'."),
     ("mode", "[normal|away]", "the dev chat's mode in ~/.pr-watch/dev-mode.json: away takes no quiz and no push to the phone, a blocker becomes a topic raised at normal. No word prints the mode and, when away, the notes file ~/.pr-watch-dev/topics/away.md."),
@@ -181,6 +156,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("split-changelog", splitchangelog::ARGS, splitchangelog::HELP),
     ("vip", "<queue|bugs|testfix|tools|refactor> <item name or title start>", "mark an item VIP: it builds first in its lane, in the order marked, past the Bugs wait only.\nThe usage gate, Pause, Pause here and Stop still hold it."),
     ("unvip", "<queue|bugs|testfix|tools|refactor> <item name or title start>", "take the VIP mark off an item."),
+    ("vip-move", "<queue|bugs|testfix|tools|refactor> <item name or title start> up|down", "move a VIP item one place in its lane's VIP order.\nRefused when it is not VIP, or already first (up) or last (down)."),
     ("part-built", "<N> <words>", "a fold's build says it finished part N: one line in the lane's log, \"part N of M built: <words>\" (M: the fold's part files).\nExit 1 when the lane builds no fold or N is out of range."),
     ("park", "<sha|-> <why> [title] [app|bugs|tests|tools]", "an item out of the queue: its file moves to ~/.pr-watch-dev/queue/parked/<lane>/ with the why, its build is kept at refs/parked/<slug>,\nand the queue goes on. The lane is the queue folder of the board's row."),
     ("release", "[again]", "main's head cut as the next release: it waits for the bugs queued at the last release, then runs the full suite (red: nothing is cut).\nagain: a doctor's cut again, which does not wait for the bugs but runs the suite."),
@@ -198,8 +174,6 @@ const HELP: &[(&str, &str, &str)] = &[
     ("queuedir", "<ensure|sync|done|fold|drop|remove|replace|replace-part|drop-part|park|retry|unpark|later|move|queue-it> ...", "the queue folder by hand and for the runner, one commit on branch queue pushed at once: ensure (the worktree there), sync (files written by hand committed, the branch pulled and pushed), done <lane> <name> <sha>, fold <lane> <size> <title> <id> <id>..., drop <lane> <name> <why>, remove <lane> <name> <word>, replace <lane> <name> <file> [sha], replace-part <lane> <name> <part> <file>, drop-part <lane> <name> <part> <why>, park|retry|later <lane> <name> <why>, unpark|queue-it <lane> <name>, move <lane> <name> <to lane>. Exit 0 when the change is on origin, 1 when refused or not pushed; a wrong call says each form."),
 ];
 
-/// Runs a moved command with the words after `prw-dev run`; none when the command is not one of the moved ones.
-/// `board`: the press came from the devboard (queue.log then says "by you, on the board")
 pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, Error>> {
     let (name, rest) = args.split_first()?;
     let done = match name.as_str() {
@@ -222,11 +196,11 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "split-decisions" => splitdecisions::Split::run(tools, rest),
         "split-changelog" => splitchangelog::Split::run(tools, rest),
         "test-sweep" => TestSweep::run(tools, rest),
-        "vip" | "unvip" => crate::queue::vip::Vip::main(tools, args).press(),
+        "vip" | "unvip" | "vip-move" => crate::queue::vip::Vip::main(tools, args).press(),
         n if control::NAMES.contains(&n) => control::World::press(tools, args, board),
         "git-hooks" => crate::githooks::GitHooks::install(tools),
         "park" => crate::ship::park::Park::press(tools, rest),
-        "errorwatch" => crate::errors::watch::ErrorWatch::press(tools, rest), // the devboard's Clear: no node
+        "errorwatch" => crate::errors::watch::ErrorWatch::press(tools, rest),
         _ => return None,
     };
     Some(done)
@@ -234,7 +208,6 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
 
 const SOURCE_USAGE: &str = "usage: prw-dev run source <runner|bugs|testfix|tools|refactor> <order|subscription|api|antigravity>";
 
-/// `source <runner> <source>`: what a runner's sessions run on (set-setting's `source` part, its two words checked first)
 fn source(tools: &Path, rest: &[String], board: bool) -> Result<String, Error> {
     let (Some(runner), Some(value)) = (rest.first(), rest.get(1)) else { return Err(Error::Usage(SOURCE_USAGE.to_string())) };
     if !setsetting::RUNNERS.contains(&runner.as_str()) || !setsetting::SOURCES.contains(&value.as_str()) {
@@ -243,12 +216,10 @@ fn source(tools: &Path, rest: &[String], board: bool) -> Result<String, Error> {
     SetSetting::run(tools, &[runner.clone(), "source".to_string(), value.clone()], board)
 }
 
-/// One command's block of the help: the call, then what it does
 fn block((name, args, help): &(&str, &str, &str)) -> String {
     format!("prw-dev run {name} {args}\n      {help}")
 }
 
-/// The tools folder: PR_WATCH_TOOLS, else the one this program was built in
 pub fn tools_folder() -> Option<PathBuf> {
     std::env::var_os("PR_WATCH_TOOLS").map(PathBuf::from).or_else(|| std::env::current_exe().ok().and_then(|e| crate::program::Program::tools_of(&e)))
 }
@@ -259,8 +230,6 @@ pub fn own_folder(word: &str) -> Option<PathBuf> {
     (a == b).then_some(tools)
 }
 
-/// `prw-dev run <command> <args>`: every command runs here; a name that is none is refused, with no shell started. The exit
-/// status: 0 done, 2 a wrong call, 1 failed
 pub fn main(args: &[String]) -> i32 {
     let Some(name) = args.first() else {
         println!("{}", HELP.iter().map(block).collect::<Vec<_>>().join("\n"));
@@ -272,62 +241,62 @@ pub fn main(args: &[String]) -> i32 {
         return 0;
     }
     if name == "screenguard" {
-        return ScreenGuard::main(); // a hook on every Bash call: it needs no tools folder
+        return ScreenGuard::main();
     }
-    crate::nowindow::NoWindow::stay_out_of_the_dock(); // before anything else: no command shows an icon in the Dock
+    crate::nowindow::NoWindow::stay_out_of_the_dock();
     let Some(tools) = tools_folder() else {
         eprintln!("prw-dev run: no tools folder (set PR_WATCH_TOOLS)");
         return 1;
     };
     let board = std::env::var("PRW_BY").is_ok_and(|v| v == "board");
-    crate::pictures::chrome::Chrome::export(); // every headless page a command shoots uses the headless shell
+    crate::pictures::chrome::Chrome::export();
     match name.as_str() {
-        n if control::NAMES.contains(&n) => return control::World::main(&tools, args, board).print(), // the runners' switches: 2 a wrong call
-        "sonar-up" | "sonar-rescan" => return sonar::main(&tools, args), // they exit 3 when the server cannot be up, which `run` cannot
-        "sonar-check" => return sonarcheck::main(&tools, &args[1..]), // 0 whatever it found (a check that cannot run says skipped), 2 a wrong call
-        "linux-test" => return linuxtest::main(&tools, &args[1..]), // 0 green, 1 not
-        "systems-day" => return systemsday::main(&tools), // always 0: queue.log says what it found
-        "refactor-find" => return refactorfind::main(&tools), // always 0 too
-        "tests" => return crate::testsjob::TestsJob::main(&tools), // 0 at Stop: it runs until then
-        "watch" => return crate::watchdog::watch::Watch::main(&tools), // 0 at Stop too, or when its pane starts it again on new code
-        "errors" => return crate::errors::ErrorsLoop::main(&tools), // 0 at Stop too
-        "errorwatch" => return crate::errors::watch::ErrorWatch::main(&tools, &args[1..]), // 1 a call that failed or a wrong one
-        "setup" => return Setup::main(&tools, &args[1..]), // it exits 1 when this Mac still needs something, and 2 on a wrong call
-        "live-after" => return crate::githooks::GitHooks::live_after(&tools, &args[1..]), // setup's exit status, 1 a build that failed
+        n if control::NAMES.contains(&n) => return control::World::main(&tools, args, board).print(),
+        "sonar-up" | "sonar-rescan" => return sonar::main(&tools, args),
+        "sonar-check" => return sonarcheck::main(&tools, &args[1..]),
+        "linux-test" => return linuxtest::main(&tools, &args[1..]),
+        "systems-day" => return systemsday::main(&tools),
+        "refactor-find" => return refactorfind::main(&tools),
+        "tests" => return crate::testsjob::TestsJob::main(&tools),
+        "watch" => return crate::watchdog::watch::Watch::main(&tools),
+        "errors" => return crate::errors::ErrorsLoop::main(&tools),
+        "errorwatch" => return crate::errors::watch::ErrorWatch::main(&tools, &args[1..]),
+        "setup" => return Setup::main(&tools, &args[1..]),
+        "live-after" => return crate::githooks::GitHooks::live_after(&tools, &args[1..]),
         "release-mirror" => return Mirror::main(&tools),
-        "session-size-reminder" => return SizeReminder::main(&tools), // a hook: it never blocks, exit 0
-        "chat-room" => return usage::chatroom::ChatRoom::main(&tools), // a hook: it never blocks, exit 0
+        "session-size-reminder" => return SizeReminder::main(&tools),
+        "chat-room" => return usage::chatroom::ChatRoom::main(&tools),
         "buildcost" => return BuildCost::main(&tools, &args[1..]),
         "limit-alert" => return LimitAlert::main(&tools),
-        "progress" => return crate::progress::Progress::main(&[&[tools.display().to_string()], &args[1..]].concat()), // the tools folder first, then its words
-        "health-check" => return healthcheck::main(&tools, &args[1..]), // exit 1 is red
-        "health-loop" => return control::healthloop::main(&tools), // it never ends
-        "origin-lock" => return control::originlock::main(&tools, &args[1..]), // 2 a wrong call
+        "progress" => return crate::progress::Progress::main(&[&[tools.display().to_string()], &args[1..]].concat()),
+        "health-check" => return healthcheck::main(&tools, &args[1..]),
+        "health-loop" => return control::healthloop::main(&tools),
+        "origin-lock" => return control::originlock::main(&tools, &args[1..]),
         "tools-flight" => return toolsflight::main(&tools, &args[1..]),
-        "live" => return livestream::main(&tools, &args[1..]), // the stream on stdin; exit 1 on a call with no answer file
-        "changelog-merge" | "ratchet-merge" => return MergeDriver::main(name, &args[1..]), // exit 1 is a conflict for git
-        "egui-version" => return EguiVersion::main(&tools, &args[1..]), // always 0, so the skill always loads
-        "queuedir" => return queuedir::main(&tools, &args[1..]), // 1 refused or not pushed
-        "queue-add" => return queueadd::main(&tools, &args[1..]), // 1 refused, 2 a lane that is none
+        "live" => return livestream::main(&tools, &args[1..]),
+        "changelog-merge" | "ratchet-merge" => return MergeDriver::main(name, &args[1..]),
+        "egui-version" => return EguiVersion::main(&tools, &args[1..]),
+        "queuedir" => return queuedir::main(&tools, &args[1..]),
+        "queue-add" => return queueadd::main(&tools, &args[1..]),
         "unpark" => return Unpark::main(&tools, &args[1..]),
-        "vip" | "unvip" => return crate::queue::vip::Vip::main(&tools, args).print(), // 2 a wrong call, no such item, or no mark to take off
-        "part-built" => return PartBuilt::main(&tools, &args[1..]), // 1 no fold or a wrong N
-        "park" => return crate::ship::park::Park::main(&tools, &args[1..]), // 1 no item, 2 a wrong call
-        "release" => return crate::ship::release::ReleaseCut::main(&tools, &args[1..]), // 0 whatever the cut did: queue.log says
-        "push" => return crate::ship::push::Push::main(&tools, &args[1..]), // 1 not pushed, 2 a wrong call
-        "ship" => return crate::ship::shipping::Shipping::main(&tools, &args[1..]), // 2 parked or a wrong call, 1 held back, not pushed or stopping
-        "ship-docs" => return ShipDocs::main(&tools, &args[1..]), // 1 refused
-        "session" => return crate::session::cmd::SessionCmd::main(&tools, &args[1..]), // 2 a wrong call, 1 its end not written
+        "vip" | "unvip" | "vip-move" => return crate::queue::vip::Vip::main(&tools, args).print(),
+        "part-built" => return PartBuilt::main(&tools, &args[1..]),
+        "park" => return crate::ship::park::Park::main(&tools, &args[1..]),
+        "release" => return crate::ship::release::ReleaseCut::main(&tools, &args[1..]),
+        "push" => return crate::ship::push::Push::main(&tools, &args[1..]),
+        "ship" => return crate::ship::shipping::Shipping::main(&tools, &args[1..]),
+        "ship-docs" => return ShipDocs::main(&tools, &args[1..]),
+        "session" => return crate::session::cmd::SessionCmd::main(&tools, &args[1..]),
         "settings" => return crate::session::settingsline::SettingsLine::main(&tools, &args[1..]),
-        "loop" => return crate::loops::cmd::LoopCmd::loop_main(&tools), // 0 stopped, 1 stopping
+        "loop" => return crate::loops::cmd::LoopCmd::loop_main(&tools),
         "tools-loop" => return crate::loops::cmd::LoopCmd::main(&tools),
-        "gate-ask" => return crate::loops::gate::GateAsk::main(&tools), // 0 there is room, 1 it waits
-        "tools-land" => return crate::toolsland::ToolsLand::main(&tools, &args[1..]), // 0 landed or parked, 2 a wrong call
-        "queue-propose" => return queuepropose::main(&tools, &args[1..]), // always 0: the item is queued alone whatever comes back
-        "groom" => return groom::main(&tools, &args[1..]), // 1 refused or no such item, 2 a wrong call
-        "docsweep" => return docsweep::main(&tools, &args[1..]), // 1 a wrong call or a record not written
-        "check" => return Check::main(&tools, &args[1..]), // 0 every part passed, 1 one failed or left something behind, 2 a wrong call, 130 stopped
-        "strings" => return Strings::main(&tools, &args[1..]), // 1 a hit or no words file, 2 a wrong call
+        "gate-ask" => return crate::loops::gate::GateAsk::main(&tools),
+        "tools-land" => return crate::toolsland::ToolsLand::main(&tools, &args[1..]),
+        "queue-propose" => return queuepropose::main(&tools, &args[1..]),
+        "groom" => return groom::main(&tools, &args[1..]),
+        "docsweep" => return docsweep::main(&tools, &args[1..]),
+        "check" => return Check::main(&tools, &args[1..]),
+        "strings" => return Strings::main(&tools, &args[1..]),
         _ => {}
     }
     match run(&tools, args, board) {

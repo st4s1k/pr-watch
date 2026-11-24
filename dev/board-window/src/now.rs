@@ -1,5 +1,3 @@
-// What a press shows at once (the maintainer, 2026-10-29: "shouldn't the queue be loaded in-memory for fast operations?"):
-// the window changes its own copy of the read as the press is made; the next read replaces it with the real state.
 use crate::read::{errors, holds, queue, usage};
 use crate::reader::gaterule::Gate;
 use crate::reader::holds::{now_hm, By, Holds, Pause};
@@ -8,25 +6,21 @@ use crate::reader::queue::QueueRow;
 use crate::rowstate::LANES;
 use serde_json::{json, Value};
 
-/// What a press shows at once, as one type
 pub struct Press;
 
 impl Press {
-    /// Changes the holds in `read` (reader/holds.rs) and writes them back
     fn hold(read: &mut Value, change: impl FnOnce(&mut Holds)) {
         let mut held = holds(read);
         change(&mut held);
         read["holds"] = json!(held);
     }
 
-    /// Drops from the list at `path` (a JSON pointer, when the read has one) the rows that `gone` says
     fn drop_rows(read: &mut Value, path: &str, gone: impl Fn(&Value) -> bool) {
         if let Some(list) = read.pointer_mut(path).and_then(Value::as_array_mut) {
             list.retain(|x| !gone(x));
         }
     }
 
-    /// Changes a lane's typed Queue rows (reader/queue.rs) in `read`, as `hold` changes the holds
     fn rows(read: &mut Value, lane: &str, change: impl FnOnce(&mut Listed<QueueRow>)) {
         let before = queue(read, lane);
         let mut now = before.clone();
@@ -36,8 +30,6 @@ impl Press {
         }
     }
 
-    /// Changes the gate's rule in the typed usage of `read` (reader/usage.rs) and writes it back: what a gate-set press shows at
-    /// once, and what the box holds keeps (hold.rs)
     fn gate(read: &mut Value, change: impl FnOnce(&mut Gate)) {
         let mut u = usage(read);
         let before = u.gate.clone();
@@ -47,7 +39,6 @@ impl Press {
         }
     }
 
-    /// Changes `read` as the `prw-dev run` call `args` will; the read before when something changed
     pub fn apply(read: &mut Value, args: &[String]) -> Option<Value> {
         let before = read.clone();
         let word = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
@@ -55,7 +46,7 @@ impl Press {
         match word(0) {
             "lane-mark" if word(2) == "doneSeen" && LANES.contains(&lane) => {
                 if let Some(done) = read.pointer_mut(&format!("/done/{lane}")) {
-                    *done = json!({"Ok": []}); // read, and nothing new
+                    *done = json!({"Ok": []});
                 }
             }
             "pause" if args.len() == 1 => Self::hold(read, |h| {
@@ -66,11 +57,10 @@ impl Press {
                 h.lanes.insert(lane.to_string(), Ok(now_hm()));
             }),
             "resume" if LANES.contains(&lane) => Self::hold(read, |h| {
-                // the 2026-10-27 rule: the top Pause ends and the other runners are paused on their own
                 if let Some(since) = h.pause.as_ref().filter(|p| p.by == By::You).map(|p| p.since.clone()) {
                     h.pause = None;
                     for other in LANES.iter().filter(|l| **l != lane) {
-                        h.lanes.entry(other.to_string()).or_insert_with(|| since.clone()); // its own time wins
+                        h.lanes.entry(other.to_string()).or_insert_with(|| since.clone());
                     }
                 }
                 h.lanes.remove(lane);
@@ -87,7 +77,14 @@ impl Press {
                 let on = word(0) == "vip";
                 Self::rows(read, lane, |q| q.rows.iter_mut().filter(|x| x.title == word(2)).for_each(|x| x.vip = on));
             }
-            // `park - <by> <title> <folder>` and `queuedir park <lane> <title> <why>`: the title is the fourth word of both
+            "vip-move" if LANES.contains(&lane) => Self::rows(read, lane, |q| {
+                let marked: Vec<usize> = (0..q.rows.len()).filter(|&i| q.rows[i].vip && q.rows[i].lifted_by.is_none() && !q.rows[i].building).collect();
+                let at = marked.iter().position(|&i| q.rows[i].title == word(2));
+                let other = at.and_then(|at| if word(3) == "up" { at.checked_sub(1) } else { Some(at + 1) }).and_then(|n| marked.get(n));
+                if let (Some(at), Some(&other)) = (at, other) {
+                    q.rows.swap(marked[at], other);
+                }
+            }),
             "park" | "queuedir" if word(0) == "park" || word(1) == "park" => {
                 for l in LANES {
                     Self::rows(read, l, |q| q.rows.retain(|x| x.title != word(3)));
@@ -117,7 +114,6 @@ impl Press {
                     }
                 });
             }
-            // a job row's Run now: the sweep session runs from now, so the button greys before the next read says it
             "groom-check" | "docsweep" if word(1) == "start" => {
                 let key = if word(0) == "groom-check" { "groom" } else { "docsweep" };
                 let mut jobs = crate::read::jobs(read);

@@ -1,6 +1,3 @@
-// Every lane's Queue, read by the window from real item, log and answer files in a made-up tools folder: the order the
-// runner picks the items in, what a need waits for, the VIP marks, the spec link, what each build is expected to cost and
-// take from the builds that finished (read once and kept), and a broken item file as a red line counted in the header.
 mod common;
 use common::saved;
 use prw_dev::Error;
@@ -25,7 +22,6 @@ fn now() -> Timestamp {
     at("2026-10-30 12:00")
 }
 
-/// The time `hours` before `now()` as an item's "queued" says it
 fn hours_ago(hours: i64) -> String {
     (now() - SignedDuration::from_hours(hours)).to_zoned(TimeZone::system()).strftime("%Y-%m-%d %H:%M").to_string()
 }
@@ -34,7 +30,6 @@ fn no_prices() -> Prices<'static> {
     Prices { built: &[], usual: &[], unit: None, tools_ran: None, tools_spent: None }
 }
 
-/// A lane's Queue rows from the folder, with these runners' builds
 fn lane(t: &Tools, key: &str, runners: &[(&'static str, Result<Runner, Error>)], prices: &Prices) -> Listed<QueueRow> {
     let all = queue::read(&mut Kept::default(), t.path(), runners, &Ok(None), prices, now());
     all.into_iter().find(|(k, _)| *k == key).unwrap().1
@@ -44,7 +39,6 @@ fn ids(l: &Listed<QueueRow>) -> Vec<&str> {
     l.rows.iter().map(|r| r.id.as_str()).collect()
 }
 
-/// A runner that builds `item`, `ran` minutes so far
 fn builds(item: &str, ran: u64, spent: f64) -> Runner {
     let b = Building { item: item.into(), minutes: 3, seconds: 190, ran, stage: Session::Build, label: "build".into(), pid: "1".into(), cost: Ok(Cost::Units(spent)), note: String::new() };
     Runner { running: true, state: State::Building, paused: None, stopped: None, bugs_wait: 0, building: Some(b), ship: None }
@@ -112,7 +106,6 @@ fn sizes_take_turns_from_the_saved_turn() {
     assert_eq!(order(&t), "m1 m2 l1 s1 s2 s3 m3 s4 s5", "the state name when the id has none");
     t.file("state/queue-turns.json", r#"{"app": 1e30}"#);
     assert_eq!(order(&t).split(' ').count(), 9, "a saved turn past any count still lays every item");
-    // an XL takes an L's turn, after the L's; a kind order inside a size; a move-out last
     t.item("app", "x1", json!({"size": "XL", "queued": hours_ago(1)}));
     t.item("app", "k1", json!({"size": "S", "kind": "polish", "queued": hours_ago(1)}));
     t.item("app", "k2", json!({"size": "S", "kind": "bug", "queued": hours_ago(1)}));
@@ -142,7 +135,6 @@ fn a_need_waits_and_one_in_no_queue_says_so() {
     assert_eq!(by("d").waits, "waits for Title of l1.: not in the queue", "a need in Later is in no queue");
     assert_eq!((by("e").waits.as_str(), by("e").after.clone()), ("waits for Title of a.", vec!["a".to_string()]), "a done need is met");
     assert_eq!(by("a").waits, "", "no need, no wait");
-    // done wins: the same id queued again and done
     t.item("app", "dn", json!({"queued": hours_ago(1)}));
     let rows = lane(&t, "queue", &[], &no_prices());
     assert_eq!(rows.rows.iter().find(|r| r.id == "e").unwrap().after, ["a"]);
@@ -178,7 +170,6 @@ fn a_vip_sits_right_after_the_building_item() {
     assert_eq!(ids(&rows), ["b", "d", "a", "c"], "the building item, the VIP, then the rest in order");
     assert_eq!((rows.rows[0].building, rows.rows[1].vip, rows.rows[2].vip), (true, true, false));
     assert_eq!(rows.rows[1].n, 4, "its place number stays the one the runner's order gives it");
-    // the marks' file is named by the lane id once the state files moved to ids
     t.file("state/.lane-ids", "2026-10-30");
     assert!(!lane(&t, "queue", &runners, &no_prices()).rows.iter().any(|r| r.vip), "vip-queue.json is no longer read");
     t.file("state/vip-app.json", r#"[{"title": "Title of c"}]"#);
@@ -222,12 +213,10 @@ fn three_s_bug_builds_give_their_middle_cost() {
     assert_eq!(minutes_of(&all, "S", "bug"), Some(20.0));
     assert_eq!(minutes_of(&all, "L", "bug"), None, "never of all builds: an M is not an S");
     assert_eq!(expected(&[], "S", "bug"), None);
-    // a lane with no build at all says so, never "about 0 min"
     let t = Tools::new("nobuild");
     t.item("bugs", "a", json!({"kind": "bug"}));
     let rows = lane(&t, "bugs", &[], &no_prices());
     assert_eq!(rows.rows[0].takes(), "No build to go by yet.");
-    // and with builds: cost, the share of the window to a tenth and the minutes
     let prices = Prices { built: &all, usual: &[("bugs", Some(9.0))], unit: Some(20.0), tools_ran: None, tools_spent: None };
     let rows = lane(&t, "bugs", &[], &prices);
     let r = &rows.rows[0];
@@ -237,7 +226,6 @@ fn three_s_bug_builds_give_their_middle_cost() {
     assert_eq!(r.takes().replace('\u{a0}', " "), "Its build takes about 26 min and under 0.1 % of the 5-hour window.");
     assert_eq!(QueueRow { minutes: Some(4.0), ..QueueRow::default() }.takes().replace('\u{a0}', " "), "Its build takes about 4 min.");
     assert_eq!(QueueRow { window_pct: Some(0.9), ..QueueRow::default() }.takes().replace('\u{a0}', " "), "Its build takes about 0.9 % of the 5-hour window.");
-    // a build of no timing falls back to the runner's usual build
     let untimed = [built(1.0, "S", "bug", None)];
     let rows = lane(&t, "bugs", &[], &Prices { built: &untimed, usual: &[("bugs", Some(9.0))], unit: None, tools_ran: None, tools_spent: None });
     assert_eq!((rows.rows[0].minutes, rows.rows[0].window_pct), (Some(9.0), None));
@@ -255,7 +243,6 @@ fn the_building_item_has_spent_and_ran() {
     assert_eq!((first.id.as_str(), first.building, first.spent, first.ran), ("b", true, Some(0.75), Some(12)));
     assert_eq!((second.building, second.spent, second.ran), (false, None, None));
     assert_eq!((first.cost, first.window_pct, first.minutes), (Some(2.0), Some(0.2), Some(20.0)));
-    // its file moved to done/ already: size and kind from there; a file nowhere is a red line, still a row
     fs::create_dir_all(t.path().join("queue/done/bugs")).unwrap();
     fs::rename(t.path().join("queue/bugs/b.json"), t.path().join("queue/done/bugs/b.json")).unwrap();
     let rows = lane(&t, "bugs", &runners, &no_prices());
@@ -273,8 +260,6 @@ fn the_tools_rows_are_read_from_dev_queue_tools_and_priced_like_the_others() {
     t.item("tools", "marked", json!({"title": "Marked.", "size": "L", "kind": "feature"}));
     t.file("state/tools-flight.json", r#"{"item": "In flight.", "stage": "check", "since": "2026-10-30T11:50:00"}"#);
     let record = tools::record(&mut Kept::default(), &t.path().join("state"));
-    // priced here as the other lanes are: the builds' middle, the share of the 5-hour window, and how long the tools build
-    // session has run, which only the row being built has
     let all = [built(2.0, "S", "behaviour", Some(20.0))];
     let prices = Prices { built: &all, usual: &[], unit: Some(10.0), tools_ran: Some(7), tools_spent: Some(0.5) };
     let read = |record: &_| queue::read(&mut Kept::default(), t.path(), &[], record, &prices, now()).into_iter().find(|(k, _)| *k == "tools").unwrap().1;
@@ -282,12 +267,10 @@ fn the_tools_rows_are_read_from_dev_queue_tools_and_priced_like_the_others() {
     let first = &priced.rows[0];
     assert_eq!((first.title.as_str(), first.building, first.cost, first.window_pct, first.minutes), ("In flight", true, Some(2.0), Some(0.2), Some(20.0)));
     assert_eq!((first.ran, priced.rows[1].title.as_str(), priced.rows[1].ran), (Some(7), "Marked", None));
-    // what it spent so far is its build session's; in its check, with no session, all of its cost
     assert_eq!((first.spent, priced.rows[1].spent), (Some(0.5), None));
     let checked = Prices { built: &all, usual: &[], unit: Some(10.0), tools_ran: None, tools_spent: None };
     let rows = queue::read(&mut Kept::default(), t.path(), &[], &record, &checked, now()).into_iter().find(|(k, _)| *k == "tools").unwrap().1.rows;
     assert_eq!((rows[0].spent, rows[1].spent), (Some(2.0), None), "in its check: all of its cost");
-    // once it waits to merge it is no queue item any more; a record that cannot be read leaves the folder as it is
     t.file("state/tools-flight.json", r#"{"item": "In flight.", "stage": "merge", "since": "2026-10-30T11:50:00"}"#);
     assert_eq!(read(&tools::record(&mut Kept::default(), &t.path().join("state"))).rows.len(), 1);
     t.file("state/tools-flight.json", "{ not json");
@@ -309,7 +292,6 @@ fn an_xxl_file_is_a_red_row_counted_in_the_header() {
     assert!(rows.bad[0].starts_with("app/x.json") && rows.bad[0].contains("XXL"), "{:?}", rows.bad);
     let unread = made["unread"].as_array().unwrap();
     assert!(unread.iter().any(|l| l.as_str().unwrap().starts_with("Features's Queue: app/x.json")), "{unread:?}");
-    // drawn: the broken file in red under the rows, counted in the Queue's head and in the header
     let mut r = saved();
     r["queues"]["queue"] = made["queues"]["queue"].clone();
     r["unread"] = json!(unread.iter().filter(|l| l.as_str().unwrap().contains("Queue")).collect::<Vec<_>>());
@@ -359,7 +341,6 @@ fn a_vip_lists_the_items_it_needs_first_as_vip_in_any_lane() {
     let rows = lane(&t, "queue", &[], &no_prices());
     assert_eq!(ids(&rows)[..3], ["c", "b", "a"], "the need of a need first, then the VIP");
     assert!(rows.rows[..3].iter().all(|r| r.vip) && !rows.rows[3].vip, "each one counts as VIP, the rest do not");
-    // a need in another lane is lifted in that lane; unmarking drops them back
     t.file("state/vip-queue.json", r#"[{"title": "Title of e."}]"#);
     assert!(lane(&t, "tools", &[], &no_prices()).rows.iter().find(|r| r.id == "d").unwrap().vip);
     t.file("state/vip-queue.json", "[]");
@@ -382,7 +363,6 @@ fn a_lifted_row_names_the_marked_item_that_lifts_it_and_a_marked_row_names_none(
     assert_eq!((by(&app, "a"), by(&app, "e")), (None, None), "a marked row names no lifter");
     let tools = lane(&t, "tools", &[], &no_prices());
     assert_eq!(by(&tools, "d"), Some(Lifter { lane: "queue".into(), title: "Title of e".into() }), "the lifter's own lane, not the row's");
-    // b marked as well: it has its own mark, so no lifter; a's mark reaches c first, so a is named
     t.file("state/vip-queue.json", r#"[{"title": "Title of a."}, {"title": "Title of b."}]"#);
     let app = lane(&t, "queue", &[], &no_prices());
     assert_eq!((by(&app, "b"), by(&app, "a")), (None, None));
@@ -475,7 +455,6 @@ fn a_queued_item_in_parts_carries_its_count_and_list() {
     assert_eq!(rows.iter().find(|r| r.id == "plain").unwrap().parts, None);
 }
 
-/// An item whose part is in its check shows that part in In flight; its Queue row has no second answer
 #[test]
 fn an_item_in_its_check_has_no_parts_in_its_queue_row() {
     let t = Tools::new("queued-parts-check");
@@ -487,7 +466,6 @@ fn an_item_in_its_check_has_no_parts_in_its_queue_row() {
     let rows = lane(&t, "queue", &[("queue", Ok(r.clone()))], &no_prices()).rows;
     let oak = rows.iter().find(|x| x.id == "oak").expect("its row stays");
     assert_eq!(oak.parts, None, "in its check, In flight says its part");
-    // pushed: its text says the part built, so the row's count is right again
     r.ship.as_mut().unwrap().push = prw_dev::reader::shipping::StageState::Done;
     let rows = lane(&t, "queue", &[("queue", Ok(r))], &no_prices()).rows;
     assert!(rows.iter().find(|x| x.id == "oak").unwrap().parts.is_some());
@@ -526,7 +504,7 @@ fn a_real_park_ends_its_running_session_and_leaves_another_item_s() {
         child
     };
     let (mut oak, mut elm) = (session("oak", "The oak table"), session("elm", "The elm chair"));
-    std::thread::sleep(std::time::Duration::from_millis(300)); // the shell is running its script
+    std::thread::sleep(std::time::Duration::from_millis(300));
     prw_dev::queue::Queue::at(t.path()).park("app", "oak", "the maintainer parked it").unwrap();
     let ended = (0..50).any(|_| {
         std::thread::sleep(std::time::Duration::from_millis(100));
@@ -566,4 +544,16 @@ fn a_park_removes_the_items_part_files() {
         left("app-the-elm-chair.part-1.item") && left("app-the-oak-table.item"),
         "another item's file or the plain one went"
     );
+}
+
+#[test]
+fn the_card_lists_the_vip_rows_in_the_order_of_the_marks() {
+    let t = Tools::new("vip-order");
+    for id in ["a", "b", "c", "d"] {
+        t.item("app", id, json!({"queued": hours_ago(1)}));
+    }
+    t.file("state/vip-queue.json", r#"[{"title": "Title of d."}, {"title": "Title of b."}, {"title": "Title of c."}]"#);
+    assert_eq!(ids(&lane(&t, "queue", &[], &no_prices())), ["d", "b", "c", "a"]);
+    t.file("state/vip-queue.json", r#"[{"title": "Title of b."}, {"title": "Title of d."}, {"title": "Title of c."}]"#);
+    assert_eq!(ids(&lane(&t, "queue", &[], &no_prices())), ["b", "d", "c", "a"]);
 }

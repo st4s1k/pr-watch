@@ -17,3 +17,4 @@ plane's tooltip. Why: the maintainer, "too much wasted space here in chat that c
 not put the + and send at the bottom row, and above the text input, like in slack?", "make the bottom part of the
 chat designated purely for message input, without unused space, padding can be inside the darker area",
 "agreed on 8a" (~/.pr-watch-dev/mockups/chat-composer/chat-composer.png row 8).
+Then (2026-11-24) a message box sends on Enter, and Shift+Enter adds a line. Cmd+Enter (Ctrl+Enter) no longer sends, and an empty box sends nothing. While an input method composes text, Enter confirms the composition and does not send. The tooltip of Send says "Return". Was: "⌘Return sends" in the plane's tooltip. Why: the maintainer, 2026-11-24, "I want messages in chat to be sent on enter, not cmd + enter, even here I press enter, and hold shift if I need multiline text", then "build enter rule now yes".

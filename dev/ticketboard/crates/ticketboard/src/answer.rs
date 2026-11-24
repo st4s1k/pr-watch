@@ -225,18 +225,30 @@ fn not_found(facts: &dyn Facts, not: &NotFound) -> Value {
         "stories": list(&stories, story_row), "no_story": no_story, "me": me(&who)})
 }
 
+pub fn signature(said: &Value) -> String {
+    let mut shown = said.clone();
+    if let Some(fields) = shown.as_object_mut() {
+        for left_out in ["now", "sessions", "sig"] {
+            fields.remove(left_out);
+        }
+    }
+    Words::hash(&shown.to_string())
+}
+
 /// The board of the story of the session's folder `cwd`. The ask is `{"key": "", "seen": {..}|null, "now": "12:52",
 /// "planned": {"ABC-100": ["Read"]}}`: a picked key (or ""), what Jira's tickets were last marked read at (null: Jira
 /// is read apart), the clock when the caller has one, and the planning steps a session was seen doing.
 pub fn board(facts: &dyn Facts, cwd: &Path, tickets: &Path, ask: &Value) -> Value {
-    match Story::locate(facts, cwd, &text(ask, "key"), tickets) {
+    let mut said = match Story::locate(facts, cwd, &text(ask, "key"), tickets) {
         Ok(at) => found(facts, &at, ask),
         Err(not) => not_found(facts, &not),
-    }
+    };
+    said["sig"] = json!(signature(&said));
+    said
 }
 
 /// `ticketboard board <folder> <ask>`: the board, one JSON line. The ask also says `"fresh": true` (ask GitHub again,
-/// past its cache) and `"keep_s": 90` (how long a GitHub answer is kept; 30 when left out).
+/// past its cache) and `"wait_ms": 120000` (the hooks' wait for GitHub: an answer is kept just under it; 30 s when left out).
 pub(crate) fn word(config: &Config, folder: &str, ask: &str) -> Result<String, Error> {
     let ask = asked(ask)?;
     let real = Real::open(config)?.asked(&ask);

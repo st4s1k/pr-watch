@@ -1,6 +1,6 @@
 // The story card (key and title with the countdown, its facts, the bar with its share, the legend) and the planning
 // card (steps 1–6, while they are not all done). Folded, each is its heading with its share. Pure.
-import { pausedLine } from '../backoff.ts'
+import { pausedLine } from '../text.ts'
 import type { BarPart, BoardData, StepState, Tone } from '../model.ts'
 import { blank, card, fit, heading, mark, pad, spin, spread, T, tone, widthOf, wrap, type CardNode, type Row, type Seg, type TextSeg } from './text.ts'
 

@@ -106,13 +106,14 @@ fn a_wrong_call_says_the_usage_and_exits_2() {
         &["jira", ".", "not json"],
         &["board", "."],
         &["moves", "."],
+        &["pace", "."],
     ] {
         let run = board(&home, args);
         assert_eq!(run.status.code(), Some(2), "{args:?}");
         let err = String::from_utf8_lossy(&run.stderr);
         assert!(
             err.contains(
-                "ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask> | moves <folder> <ask>"
+                "ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask> | moves <folder> <ask> | pace <folder> <ask>"
             ),
             "{args:?}: {err}"
         );
@@ -152,4 +153,10 @@ fn the_asks_the_hooks_make_are_taken_by_each_word() {
     let moves = self::said(&moves);
     assert_eq!(moves["said"], serde_json::json!([]));
     assert_eq!(moves["known"]["story"], "ABC-100");
+    let pace = board(&home, &["pace", &repo, &hooks_ask("pace")]);
+    assert_eq!(pace.status.code(), Some(0), "the ask was read");
+    assert_eq!(
+        String::from_utf8_lossy(&pace.stdout),
+        "{\"github\":30000,\"jira\":30000,\"urls\":120000}\n"
+    );
 }

@@ -67,7 +67,7 @@ test('the Jira comments of another story\'s card are not told: it can still be t
 
 test('no comments to tell when nothing was read, or the program gives none (PR Watch\'s own session)', () => {
   expect(comments(WITH(null), CARD_OF(BOARD.story.key))).toBeNull()
-  expect(comments({ ok: false, why: 'no story' }, CARD_OF(BOARD.story.key))).toBeNull()
+  expect(comments({ ok: false, sig: '', why: 'no story' }, CARD_OF(BOARD.story.key))).toBeNull()
   expect(comments(null, CARD_OF(BOARD.story.key))).toBeNull()
 })
 

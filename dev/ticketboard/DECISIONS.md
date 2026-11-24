@@ -716,3 +716,23 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   program's runs but `moves`, which asks nothing of the outside. Live after `prw-dev run setup ticketboard`: an older
   program has no `moves`, so nothing is told until then. Part 10 takes `backoff.ts`. Part 11 takes the name rules and the
   counts.
+
+- **0.48.4 The program decides the pace** (part 10 of the item, the maintainer, 2026-11-22: "I wish ticketboard
+  wouldn't rely on prw being installed, I want this to be a separate tool, isolated, independent"). The program now
+  decides the waits between reads, how long gh's answers are kept, and what counts as a change. It is in
+  `crates/ticketboard/src/pace.rs`, with the rules `hooks/backoff.ts` had (the maintainer, 2026-11-09: "ticketboard
+  refresh should never stop, just backoff, and as soon as changes happen, reset refresh timer to the lowest interval
+  again"). `backoff.ts` is gone. The new word is `ticketboard pace <folder> <ask>`, and it does not read the folder. The
+  ask is `{"pace": {"github","jira","urls"} | null, "read": "github" | "jira" | "urls" | null, "changed": bool}`, in ms.
+  The answer is one JSON line, `{"github","jira","urls"}`. With no pace, no reader or a change, all three go to their
+  lowest (30 s, 30 s, 2 min). Otherwise only that reader's wait doubles, up to 15 min. The program keeps no state. The
+  hooks send the waits they hold and keep the answer. One call is out at a time, so each asks with the latest waits. A
+  call that fails keeps the waits as they were. A press does not wait for its call, but the read it causes does (`settled()` in `register.tsx` `read`), so it asks with the waits the press reset. With no waits from the program yet
+  (0), no timer reads and the pane draws no countdown. The timers ask for the waits again every 30 s, so the reads start by themselves once the program has `pace` (no press needed). Opening the pane and Refresh still read. The `board` and `jira` asks take `wait_ms`, the
+  hooks' GitHub wait, in place of `keep_s`. The program keeps gh's answers just under it, 30 s at least. The board's
+  answer has a `sig`, the SHA-256 of all it shows but the time and the sessions. The hooks compare two reads by it, and
+  hold no rule of what a change is. `hhmm` and `pausedLine` moved to `text.ts`, and `parsePause` to `pause.ts`. The pure
+  tests have Rust twins in `src/tests/pace.rs` and `src/tests/answer.rs`. The test engine answers `pace` as `pace.rs`,
+  line for line. Three hook tests cover a failed `pace` call, no pace at all and a read after a press that waits for a slow `pace`. `pause.test.ts` counts the program's
+  runs but `moves` and `pace`, which ask nothing of the outside. Live after `prw-dev run setup ticketboard`. An older
+  program has no `pace`, so the timers read nothing until then. After the setup an open pane reads again within 30 s. Part 11 takes the name rules and the counts.

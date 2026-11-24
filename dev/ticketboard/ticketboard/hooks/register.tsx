@@ -4,7 +4,6 @@
 // follows $ within one file); features have theirs.
 import type { Elements, EngineInterface, Register } from 'claude-code'
 import { registerChecks } from './checks.ts'
-import { cacheSeconds, signature } from './backoff.ts'
 import { registerFold } from './fold.ts'
 import { registerJira } from './jira.ts'
 import { registerNotices } from './notices.ts'
@@ -17,7 +16,7 @@ import { registerStart, unstarted } from './start.ts'
 import { Pane } from './components/Pane.tsx'
 import { board as layout, height } from './lines.ts'
 import { encode, paletteFor, spinCells } from './paint.ts'
-import { activate, board, jira, look, observe, PANE, pace, press as pressed, sessionOf, sessionsView, shown, viewNow, viewPress, why, wire } from './state.ts'
+import { activate, askPace, board, idle, jira, look, observe, PANE, pace, press as pressed, sessionOf, sessionsView, settled, shown, viewNow, viewPress, why, wire } from './state.ts'
 import { registerTalk } from './talk.ts'
 import { message } from './text.ts'
 import { CLOSED_EVERY_MS, FRAME_MS, LOCAL_EVERY_TICKS, TICK_MS } from './timing.ts'
@@ -30,8 +29,9 @@ async function read($: EngineInterface, fresh: boolean) {
   board.checking = fresh
   const theme = await $.config.list().then((rows) => rows.find((r) => r.key === 'theme'), () => null)   // else as it was
   if (theme) look.theme = String(theme.value)
+  await settled()                                          // a press just now: the waits it reset, not the long ones from before
   try {
-    const data = await wire.call!('board', board.cwd, { key: board.pinned, seen: null, planned: board.planned, fresh, keep_s: cacheSeconds(pace.github) })
+    const data = await wire.call!('board', board.cwd, { key: board.pinned, seen: null, planned: board.planned, fresh, wait_ms: pace.github })
     if (asked !== board.pinned) return                      // started before a new pin: its story is not the one asked for
     board.data = data
     board.problem = ''
@@ -57,26 +57,26 @@ function refresh($: EngineInterface, fresh = false) {
 
 // The board is open in this session from now (state.ts activate): its status line shows. True the first time
 async function open($: EngineInterface) {
-  const first = activate(await $.clock.now())
+  const first = await activate(await $.clock.now())
   if (first) $.ui.status(shown())
   return first
 }
 
-// The next GitHub check is one wait from now: 30 s, or longer while nothing changes (backoff.ts)
+// The next GitHub check is one wait from now: 30 s, or longer while nothing changes (the program's pace.rs)
 async function schedule($: EngineInterface) {
   board.nextCheck = (await $.clock.now()) + pace.github
-  board.left = Math.round(pace.github / 1000)
+  board.left = pace.github ? Math.round(pace.github / 1000) : null   // no wait from the program yet: no countdown
 }
 
 // A read a timer asks for. A scheduled one (it asks GitHub) that finds nothing new doubles the wait, one that finds a
 // change brings it back to 30 s; the local read between them only counts when it finds a change. The next one is a wait
 // after this one ends
 async function watch($: EngineInterface, fresh: boolean, scheduled: boolean) {
-  const before = signature(board.data)
+  const before = board.data?.sig ?? ''                        // the program's hash of what the board shows: the same twice, nothing changed
   await refresh($, fresh)
-  const changed = signature(board.data) !== before
+  const changed = (board.data?.sig ?? '') !== before
   const now = await $.clock.now()
-  if (changed || scheduled) observe('github', changed, now)
+  if (changed || scheduled) await observe('github', changed, now)
   if (scheduled && !pace.paused) {
     board.nextCheck = now + pace.github
     pace.closedDue = now + pace.github - 5000      // the closed pane's timer comes once a minute: a little early still counts
@@ -88,6 +88,11 @@ async function watch($: EngineInterface, fresh: boolean, scheduled: boolean) {
 async function tick($: EngineInterface) {
   if (!board.isOpen || pace.paused) return
   const now = await $.clock.now()
+  if (!pace.github) {
+    board.left = null                                // no wait from the program yet: no countdown, and it is asked again
+    void askPace(now)
+    return
+  }
   board.nowMs = now
   board.ticks += 1
   if (now >= board.nextCheck && !board.inflight) {
@@ -235,7 +240,10 @@ export const register: Register = (on) => {
     $.clock.every(TICK_MS, () => tick($))
     $.clock.every(FRAME_MS, () => spinFrame($))
     $.clock.every(CLOSED_EVERY_MS, async () => {
-      if (board.isOpen || !board.active || !board.known || pace.paused || (await $.clock.now()) < pace.closedDue) return
+      if (board.isOpen || !board.active || !board.known) return
+      const now = await $.clock.now()
+      if (!pace.github) return void askPace(now)   // no waits yet: asked again, the read comes with them
+      if (idle() || now < pace.closedDue) return
       await watch($, false, true)
     })
     $.clock.after(1000, () => refresh($))       // with no story too: the stories, and the session's name (rename.ts)
@@ -268,7 +276,7 @@ export const register: Register = (on) => {
       }
       const before = board.pinned
       if (key) board.pinned = key
-      pressed(await $.clock.now())               // opening is a press: 30 s again. Paused: one fresh read, then paused still
+      await pressed(await $.clock.now())         // opening is a press: 30 s again. Paused: one fresh read, then paused still
       await read($, pace.paused)                 // its own read: a timer's, awaited here, would count against the hook's 10 s
       if (key || cold || pace.paused) wire.refreshJira(pace.paused)
       const none = !board.data || !board.data.ok                // no board for the key, or with none given for the branch
@@ -302,7 +310,7 @@ export const register: Register = (on) => {
       if (!KEY.test(key)) return { result: 'Give a ticket key, such as ABC-123.' }
       const before = board.pinned
       board.pinned = key
-      pressed(await $.clock.now())
+      await pressed(await $.clock.now())
       await read($, pace.paused)                 // its own read (2026-10-06: awaiting a cold timer read ran past 10 s)
       wire.refreshJira(pace.paused)
       if (!board.data || !board.data.ok) {

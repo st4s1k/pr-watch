@@ -24,7 +24,7 @@ async function warm($: Engine, on: On, opts: Parameters<typeof stubs>[1] = {}) {
   return { clock, world, calls }
 }
 // The clock moved until `n` more probes were made and finished: each quiet one doubles the wait (30 s, 1 min, 2 min ...),
-// a change brings it back to 30 s (backoff.ts)
+// a change brings it back to 30 s (the program's pace.rs)
 async function ticks(clock: Awaited<ReturnType<typeof warm>>['clock'], calls: Calls, n: number) {
   const target = probes(calls) + n
   for (let t = 0; t < 20 * 60 * 1000 && probes(calls) < target; t += 1000) await clock.advance(1000)

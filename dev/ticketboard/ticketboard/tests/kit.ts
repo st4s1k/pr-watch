@@ -159,7 +159,7 @@ export async function sees(ui: Pick<Ui, 'find'>, clock: { advance: (ms: number) 
 export const called = (calls: Calls, word: string) => calls.runs.filter((r) => r[0] === BIN && r[1] === word)
 export const asks = (calls: Calls, word: string) => called(calls, word).map((r) => (r[3] ? JSON.parse(r[3]) : null))
 // GitHub asked: the board's reads past the program's cache (`fresh`: the scheduled one, a press on Refresh). The reads
-// between them take what the cache keeps (`keep_s`), and what the program asks GitHub then is its own
+// between them take what the cache keeps (just under the `wait_ms` told), and what the program asks GitHub then is its own
 export const ghAsked = (calls: Calls) => asks(calls, 'board').filter((ask) => ask.fresh === true).length
 
 // Reads of the laid-out board: a card by key, a row's text (button labels in place)

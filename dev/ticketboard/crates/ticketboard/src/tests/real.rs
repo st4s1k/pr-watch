@@ -168,8 +168,16 @@ fn asked_sets_fresh_and_the_gh_keep() {
     assert_eq!((plain.fresh, plain.keep_s), (false, 30));
     let none = open().asked(&json!({"key": "ABC-100"}));
     assert_eq!((none.fresh, none.keep_s), (false, 30));
-    let both = open().asked(&json!({"fresh": true, "keep_s": 90}));
-    assert_eq!((both.fresh, both.keep_s), (true, 90));
+    let both = open().asked(&json!({"fresh": true, "wait_ms": 120_000}));
+    assert_eq!((both.fresh, both.keep_s), (true, 118));
+    let short = open().asked(&json!({"wait_ms": 30_000}));
+    assert_eq!(short.keep_s, 30);
+    for no_wait in [json!(0), json!(-5), json!("90"), json!(null)] {
+        let real = open().asked(&json!({"wait_ms": no_wait}));
+        assert_eq!(real.keep_s, 30, "{no_wait}");
+    }
+    let old = open().asked(&json!({"keep_s": 90}));
+    assert_eq!(old.keep_s, 30);
 }
 
 #[test]

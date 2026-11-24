@@ -2,7 +2,7 @@
 // 15 s; and its "mark read" button, whose record is kept in $.store for every session. register.tsx asks for a read
 // through wire.refreshJira after a pick, and a fresh one on Refresh.
 //
-// The pace (backoff.ts): the probe comes 30 s after a change or a press, then after twice as long for each probe that finds
+// The pace (the program's pace.rs): the probe comes 30 s after a change or a press, then after twice as long for each probe that finds
 // nothing new, up to 15 min for good; only the Pause button stops it, by hand (pause.ts). The counts below are for the 30 s pace.
 //
 // The timer is a probe, not a read (the maintainer, 2026-11-05: "I don't want that 2 min sync is not fast enough, if you
@@ -19,8 +19,7 @@
 // (2026-11-05). A card that failed asks again every 2 minutes, as its words say.
 import type { EngineInterface, On } from 'claude-code'
 import type { Jira } from './model.ts'
-import { BASE_MS } from './backoff.ts'
-import { board, jira, observe, PANE, pace, shown, wire } from './state.ts'
+import { board, idle, jira, observe, PANE, pace, shown, wire } from './state.ts'
 import { message } from './text.ts'
 import { PACE_EVERY_MS } from './timing.ts'
 
@@ -101,14 +100,14 @@ async function probe($: EngineInterface, now: number): Promise<boolean | null> {
 // Every 5 seconds: the probe when its time has come, then the next one a wait after this one (30 s, or longer while nothing
 // changes). Paused: nothing
 async function probeWhenDue($: EngineInterface) {
-  if (!board.active || pace.paused || pace.busy) return
+  if (!board.active || idle() || pace.busy) return
   const now = await $.clock.now()
   if (now < pace.jiraDue) return
   pace.jiraDue = now + pace.jira
   const changed = await probe($, now)
   if (changed === null) return
   const end = await $.clock.now()
-  observe('jira', changed, end)
+  await observe('jira', changed, end)
   if (!pace.paused) pace.jiraDue = end + pace.jira
 }
 
@@ -131,7 +130,6 @@ export function registerJira(on: On) {
       // none kept yet
     }
     wire.refreshJira = (now = false) => { void refreshJira($, now) }
-    pace.jiraDue = (await $.clock.now()) + BASE_MS
     $.clock.every(PACE_EVERY_MS, () => { void probeWhenDue($).catch(() => {}) })
     return result
   })

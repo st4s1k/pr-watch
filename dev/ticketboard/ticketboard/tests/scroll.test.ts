@@ -58,7 +58,7 @@ test('the wheel over the selected card moves it a session a step, slowly; at its
 
 test('a click in the card selects it, its edge blue; its keys, ▲ ▼ and the wheel move it; a click anywhere else lets it go', async ($, on) => {
   const { clock } = stubs(on, { scenario: 'ten more sessions' })
-  on('ui.focus', () => ({}) as never)                                                 // the engine's own: the ring moves
+  on('ui.focus', { plugin: '*' }, () => ({ value: {} }) as never)   // the engine's own: the ring moves
   const ui = await opened($)
   const title = async () => (await ui.find({ key: 'sess-h' }))?.text || ''
   const edge = async () => (await ui.find({ key: 'sessions' }))?.props.borderColor

@@ -83,3 +83,13 @@ fn markdown_goes_plain() {
     assert_eq!(Words::trim_chars(" *: — x -", " *:—-"), "x");
     assert_eq!(Words::short("ABC-102"), "102");
 }
+
+#[test]
+fn a_hash_is_the_sha_256_of_the_text_in_lowercase_hex() {
+    assert_eq!(
+        Words::hash("abc"),
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+    assert_eq!(Words::hash("abc"), Words::hash("abc"));
+    assert_ne!(Words::hash("abc"), Words::hash("abd"));
+}

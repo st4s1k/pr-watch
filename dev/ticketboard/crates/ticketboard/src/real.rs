@@ -11,7 +11,6 @@ use std::sync::OnceLock;
 use std::time::{Duration, UNIX_EPOCH};
 
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 
 use crate::ci::PR_QUERY;
 use crate::clock;
@@ -23,6 +22,7 @@ use crate::git::Git;
 use crate::jiraapi::{Fail, Jira};
 use crate::linked::host_repo;
 use crate::locate::Story;
+use crate::pace;
 use crate::process;
 use crate::words::Words;
 
@@ -71,8 +71,7 @@ fn cached_in(
     max_s: i64,
     ask: impl FnOnce() -> Option<Value>,
 ) -> Option<Value> {
-    let sum = Sha256::digest(name.as_bytes());
-    let hex: String = sum.iter().map(|byte| format!("{byte:02x}")).collect();
+    let hex = Words::hash(name);
     let file = dir.join(format!("{hex}.json"));
     if !fresh {
         let young = fs::metadata(&file)
@@ -119,16 +118,19 @@ impl Real {
         }
     }
 
-    /// The same, as the caller asked: `"fresh": true` asks again whatever the cache holds, and a number `"keep_s"` is
-    /// how long a GitHub answer is kept (the plugin's wait grows, so its cache does too).
+    /// The same, as the caller asked: `"fresh": true` asks again whatever the cache holds, and a number `"wait_ms"` is the
+    /// hooks' wait for GitHub: an answer is kept just under it (`pace::keep_s`; the wait grows, so the cache does too).
     pub fn asked(self, ask: &Value) -> Real {
         let real = if ask["fresh"] == true {
             self.fresh()
         } else {
             self
         };
-        match ask["keep_s"].as_i64() {
-            Some(keep_s) => Real { keep_s, ..real },
+        match ask["wait_ms"].as_i64().filter(|wait| *wait > 0) {
+            Some(wait_ms) => Real {
+                keep_s: pace::keep_s(wait_ms),
+                ..real
+            },
             None => real,
         }
     }

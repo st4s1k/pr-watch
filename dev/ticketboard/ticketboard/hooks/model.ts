@@ -68,6 +68,7 @@ export type UrlCheck = { what: string; want: string; urls: string[] }
 
 export type BoardData = {
   ok: true; now: string; service: string; repo: string; branch: string; pinned: boolean
+  sig: string                                  // what the board shows but the time and the sessions, as the program hashes it: the same twice, nothing changed (pace.rs)
   away?: true                                  // the session's folder is no service repo: the story is read from its repo beside it
   story: { key: string; code: string; title: string; kind: string; folder: string; work: string }
   planning: { done: boolean; steps: Step[] }
@@ -92,7 +93,7 @@ export type BoardData = {
 }
 
 // No story to draw: why, and the repo's stories to pick one from
-export type NoBoard = { ok: false; why: string; service?: string; repo?: string; stories?: StoryRow[]; no_story?: string[]; me?: BoardData['me'] }
+export type NoBoard = { ok: false; sig: string; why: string; service?: string; repo?: string; stories?: StoryRow[]; no_story?: string[]; me?: BoardData['me'] }
 
 export type Data = BoardData | NoBoard
 

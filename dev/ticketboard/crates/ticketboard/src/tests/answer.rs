@@ -141,9 +141,11 @@ fn answers_in_every_world() -> Value {
         let cwd = scenario["cwd"].as_str().unwrap_or(CWD);
         for (name, ask) in asks(scenario) {
             let card = json!({"key": text(&ask, "key"), "seen": {}});
+            let mut hooks = ask.clone();
+            hooks["seen"] = Value::Null;
             let mut said = json!({
                 "probe": Probe::of(&fake, Path::new(cwd), Path::new(TICKETS)).to_json(),
-                "board": answer(&fake, cwd, &ask),
+                "board": answer(&fake, cwd, &hooks),
                 "jira": jira::card(&fake, cwd, Path::new(TICKETS), &card),
             });
             let key = text(&ask, "key");
@@ -163,6 +165,47 @@ fn every_made_up_world_gives_its_recorded_answers() {
         "Written by the program's test (UPDATE_FIXTURE=1 cargo test answer): its answers in the made-up worlds of scenarios.json.",
         &answers_in_every_world(),
     );
+}
+
+fn sig(board: &Value) -> String {
+    board["sig"].as_str().expect("a sig").to_string()
+}
+
+#[test]
+fn the_sig_is_the_same_when_only_the_clock_and_the_sessions_differ() {
+    let fake = Fake::new();
+    let at = |now: &str| answer(&fake, CWD, &json!({"key": "", "seen": null, "now": now}));
+    let first = at("12:52");
+    let mut other = at("23:59");
+    other["sessions"] = json!([]);
+    assert_eq!(sig(&first), sig(&other));
+    assert_eq!(sig(&first).len(), 64);
+    assert!(sig(&first).chars().all(|c| c.is_ascii_hexdigit()));
+    let not = |key: &str| answer(&fake, CWD, &json!({"key": key, "seen": null}));
+    assert_eq!(sig(&not("ABC-999")), sig(&not("ABC-999")));
+    assert_ne!(sig(&not("ABC-999")), sig(&first));
+}
+
+#[test]
+fn the_sig_changes_with_the_status_and_the_bar() {
+    let fake = Fake::new();
+    let first = answer(
+        &fake,
+        CWD,
+        &json!({"key": "", "seen": null, "now": "12:52"}),
+    );
+    let on = |edit: &dyn Fn(&mut Value)| {
+        let mut changed = first.clone();
+        edit(&mut changed);
+        signature(&changed)
+    };
+    assert_ne!(sig(&first), on(&|b| b["status"] = json!("something else")));
+    assert_ne!(
+        sig(&first),
+        on(&|b| b["bar"]["now"] = json!(b["bar"]["now"].as_i64().unwrap_or(0) + 1))
+    );
+    assert_eq!(sig(&first), on(&|b| b["now"] = json!("23:59")));
+    assert_eq!(sig(&first), on(&|b| b["sessions"] = json!([])));
 }
 
 #[test]
@@ -215,7 +258,7 @@ fn a_key_with_no_story_gives_the_repos_stories_to_pick_from() {
     }
     assert_eq!(got["no_story"], json!(["feature/ABC-99", "feature/ABC-98"]));
     assert_eq!(got["me"], json!({"name": "ABC-100", "sessionId": "s-own"}));
-    assert_eq!(got.as_object().map(|o| o.len()), Some(7));
+    assert_eq!(got.as_object().map(|o| o.len()), Some(8));
     // checked out on main: none of the stories is this branch's either
     let on_main = Fake::new().with(
         json!({"head": "main", "local": ["main", "feature/ABC-111", "feature/ABC-98"]}),
@@ -248,7 +291,7 @@ fn outside_git_says_only_why() {
     let mut fake = Fake::new();
     fake.outside_git = true;
     let got = answer(&fake, "/tmp", &ask());
-    assert_eq!(got.as_object().map(|o| o.len()), Some(2));
+    assert_eq!(got.as_object().map(|o| o.len()), Some(3));
     assert_eq!(got["ok"], false);
     assert!(got["why"]
         .as_str()
@@ -262,7 +305,7 @@ fn away_gives_only_who_this_session_is() {
     assert_eq!(got["ok"], false);
     assert!(got["why"].is_string());
     assert_eq!(got["me"], json!({"name": "ABC-100", "sessionId": "s-own"}));
-    assert_eq!(got.as_object().map(|o| o.len()), Some(3));
+    assert_eq!(got.as_object().map(|o| o.len()), Some(4));
 }
 
 #[test]
@@ -278,9 +321,12 @@ fn a_key_read_outside_a_service_repo_gives_the_board_its_own_repo_gives_marked_a
         (&json!(true), &json!("architecture"))
     ); // for the session's name
     away["repo"] = home["repo"].clone();
-    away.as_object_mut().expect("a board").remove("away");
     let mut home = home;
-    home.as_object_mut().expect("a board").remove("away");
+    for board in [&mut away, &mut home] {
+        let fields = board.as_object_mut().expect("a board");
+        fields.remove("away");
+        fields.remove("sig");
+    }
     assert_eq!(away, home);
     assert_eq!(answer(&fake, AWAY, &ask("ABC-102"))["ok"], true); // a subtask's key: its story
 }

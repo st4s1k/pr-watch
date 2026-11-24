@@ -9,7 +9,7 @@ import { CWD, has, hasNot, opened, picked, settle, start, STAMPS, stubs } from '
 const keys = (ask: unknown) => Object.keys(ask as object).sort()
 const askedOf = (runs: string[][], word: string) => runs.filter((r) => r[0] === BIN && r[1] === word).map((r) => (r[3] ? JSON.parse(r[3]) : null))
 
-test('every ask the hooks make has the keys of its example, for each of the five words', async ($, on) => {
+test('every ask the hooks make has the keys of its example, for each of the six words', async ($, on) => {
   const { calls, clock } = stubs(on, { store: picked() })
   await start($)                                                            // a picked story: the board and the Jira card are read at once
   await clock.advance(3000)
@@ -72,4 +72,11 @@ test('the engine says why a world has no Jira news to give, as a line; a world w
   expect(await moves(DEFAULT_SCENARIO, { ...card, ok: false })).toEqual({ known: DEFAULT_SCENARIO, said: [] })   // not read: known stays
   world.scenario = 'no Jira login'
   expect(await moves('a world apart')).toEqual({ known: world.scenario, said: [] })
+})
+
+// As src/tests/binary.rs: the example ask is the lowest waits, and the engine's twin of pace.rs gives the same line
+test('the engine answers the example pace ask as the program does: the lowest waits', async (_$, on) => {
+  const { program } = stubs(on, { store: picked() })
+  const r = await program([BIN, 'pace', CWD, JSON.stringify(ASKS.pace!.ask)])
+  expect([r.code, r.stdout]).toEqual([0, '{"github":30000,"jira":30000,"urls":120000}\n'])
 })

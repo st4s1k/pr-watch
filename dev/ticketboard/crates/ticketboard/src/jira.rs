@@ -429,7 +429,7 @@ pub(crate) fn card(facts: &dyn Facts, folder: &str, tickets: &Path, ask: &Value)
 }
 
 /// `ticketboard jira <folder> <ask>`, ask `{"key": "", "seen": {..}, "fresh": false}`: the card, one JSON line. A
-/// `"keep_s"` in the ask is how long a GitHub answer is kept (30 when left out).
+/// `"wait_ms"` in the ask is the hooks' wait for GitHub: an answer is kept just under it (30 s when left out).
 pub(crate) fn word(config: &Config, folder: &str, ask: &str) -> Result<String, Error> {
     let ask = asked(ask)?;
     let real = Real::open(config)?.asked(&ask);

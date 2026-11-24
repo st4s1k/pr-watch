@@ -22,7 +22,7 @@ export type World = {
   syncFails?: boolean                                     // that save fails
   fails?: Record<string, string>                          // a word the program fails: exit 1, this line first on stderr
   gone?: boolean                                          // there is no program on the machine: running it cannot start
-  hold?: { board?: Promise<void>; jira?: Promise<void> }  // the program's answer waits until the test lets go (jira: the card and the probe)
+  hold?: { board?: Promise<void>; jira?: Promise<void>; pace?: Promise<void> }  // the program's answer waits until the test lets go (jira: the card and the probe)
 }
 
 const ran = (stdout: string, code = 0): Ran => ({ code, stdout, stderr: code ? 'no' : '' })
@@ -42,6 +42,20 @@ export function ownStamps(card: Jira, stamps: Stamps): Stamps {
 export const syncDue = (kept: Stamps, tried: Stamps | null, own: Stamps) => stampsDiffer(kept, own) && stampsDiffer(tried ?? {}, own)
 
 type Ask = { key?: string; planned?: Record<string, string[]>; seen?: Stamps | null }
+
+// The waits between reads, as pace.rs `next`, line for line: a change, no pace yet or no reader sets all three to their lowest;
+// else only that reader's wait doubles, never past 15 min. A missing number counts as its base
+const BASE_MS = 30 * 1000
+const URL_BASE_MS = 2 * 60 * 1000
+const MAX_MS = 15 * 60 * 1000
+type Waits = { github: number; jira: number; urls: number }
+export function nextWaits(ask: { pace: Partial<Waits> | null; read: string | null; changed: boolean }): Waits {
+  const lowest = { github: BASE_MS, jira: BASE_MS, urls: URL_BASE_MS }
+  if (!ask.pace || !ask.read || ask.changed || !(ask.read in lowest)) return lowest
+  const read = ask.read as keyof Waits
+  const now = { github: ask.pace.github ?? BASE_MS, jira: ask.pace.jira ?? BASE_MS, urls: ask.pace.urls ?? URL_BASE_MS }
+  return { ...now, [read]: Math.min(MAX_MS, Math.max(lowest[read], now[read]) * 2) }
+}
 
 export function answerFrom(on: On, world: World, runs: string[][]) {
   // What the program recorded in this world for the pick, and the steps a session was seen doing, else for no pick
@@ -99,15 +113,18 @@ export function answerFrom(on: On, world: World, runs: string[][]) {
       if (word === 'probe') return ran(JSON.stringify(recorded({}).probe) + '\n')
       if (word === 'board') {
         if (world.hold?.board) await world.hold.board
-        const { board } = recorded(ask)
-        return ran(JSON.stringify('jira' in board ? { ...board, jira: null } : board) + '\n')   // the hooks read the card apart (seen: null)
+        return ran(JSON.stringify(recorded(ask).board) + '\n')   // recorded as the hooks ask: the card read apart (seen: null)
       }
       if (word === 'jira' || word === 'jira-probe') {
         if (world.hold?.jira) await world.hold.jira
         return ran(JSON.stringify(word === 'jira' ? card(ask) : probe(ask)) + '\n')
       }
       if (word === 'moves') return ran(JSON.stringify(moves(ask)) + '\n')
-      return { code: 2, stdout: '', stderr: 'ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask> | moves <folder> <ask>' }
+      if (word === 'pace') {
+        if (world.hold?.pace) await world.hold.pace
+        return ran(JSON.stringify(nextWaits(ask)) + '\n')
+      }
+      return { code: 2, stdout: '', stderr: 'ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask> | moves <folder> <ask> | pace <folder> <ask>' }
     } catch (err) {
       return { code: 1, stdout: '', stderr: message(err) }
     }

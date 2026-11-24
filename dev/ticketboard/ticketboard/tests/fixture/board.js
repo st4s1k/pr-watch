@@ -306,6 +306,7 @@ export default {
    "story": false
   }
  ],
+ "sig": "b40154be0cd18104c3a9683f655b962ccda75809a242b026a88d85da50844dd0",
  "slack": [],
  "stack": [
   {

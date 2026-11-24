@@ -9,6 +9,7 @@ use crate::toolfeed::{Feed, Presses};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// One watched repo: its Auto review switch and its details.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -48,6 +49,12 @@ pub struct Choice {
     pub l: String,
     #[serde(deserialize_with = "null_default")]
     pub on: bool,
+}
+
+impl AsRef<str> for Choice {
+    fn as_ref(&self) -> &str {
+        &self.l
+    }
 }
 
 /// One of a rule's three switches (approval, conflicts, checks) with its choices.
@@ -442,7 +449,7 @@ impl ReposState {
 
     fn pressed(&mut self, key: &str, told: &Told) {
         if let Ok(view) = told.read::<ReposAnswer>("view") {
-            self.feed.answer = Some(view);
+            self.feed.answer = Some(Arc::new(view));
         }
         if let Ok(editor) = told.read::<PresetEditor>("editor") {
             self.preset = Some(editor);

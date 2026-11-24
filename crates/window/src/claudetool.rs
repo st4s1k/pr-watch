@@ -8,6 +8,7 @@ use crate::prw::{Prw, Told};
 use crate::toolfeed::{Feed, Presses};
 use serde::Deserialize;
 use serde_json::json;
+use std::sync::Arc;
 
 /// One switch of Claude Code: `which` names it for `prw`, `status` is the line under it, `how` the skills it has a
 /// "How it works" for.
@@ -95,6 +96,22 @@ pub struct Mine {
     /// [value, words].
     #[serde(deserialize_with = "null_default")]
     pub choices: Vec<[String; 2]>,
+}
+
+impl Mine {
+    pub fn words_of<'a>(&'a self, value: &'a str) -> &'a str {
+        self.choices
+            .iter()
+            .find(|[kept, _]| kept == value)
+            .map_or(value, |[_, words]| words.as_str())
+    }
+
+    pub fn all_words(&self) -> Vec<&str> {
+        self.choices
+            .iter()
+            .map(|[_, words]| words.as_str())
+            .collect()
+    }
 }
 
 /// Your instructions as `GET /api/tickets/instructions` lists them.
@@ -271,9 +288,8 @@ impl ClaudeState {
             if told.ok {
                 self.done = Some(told.message()).filter(|words| !words.is_empty());
             }
-            // the switches as they stand now, whether it was done or not
             match told.read::<ClaudeAnswer>("view") {
-                Ok(view) => self.feed.answer = Some(view),
+                Ok(view) => self.feed.answer = Some(Arc::new(view)),
                 Err(_) => self.feed.reread(|| prw.tool_read(ADDRESS.into())),
             }
         } else if key == "instruction" || key == "mine" {
@@ -286,7 +302,7 @@ impl ClaudeState {
             if let (Ok(listed), Some(answer)) =
                 (told.read::<Instructions>(""), self.feed.answer.as_mut())
             {
-                answer.instructions = listed;
+                Arc::make_mut(answer).instructions = listed;
             }
         }
     }

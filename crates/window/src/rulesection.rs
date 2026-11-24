@@ -3,7 +3,8 @@
 // under them the built-in lines; Add rule, which keeps a new one once it says where and what it changes; and the effective
 // settings, a table of what every repo and author gets with the rule that decided each cell on hover. A change is a press kept
 // at once; a refusal says its rule under the row.
-use crate::repostool::{Blank, Cell, Choice, Grid, ReposAnswer, ReposState, RuleDraft, RuleRow};
+use crate::repostool::{Blank, Cell, Choice, Grid, ReposState, RuleDraft, RuleRow};
+use crate::rulelists::RuleLists;
 use crate::toolparts;
 use crate::tools::ToolAsk;
 use eframe::egui::{self, RichText, Ui};
@@ -27,12 +28,12 @@ enum Word {
     Switch(String, String),
 }
 
-fn words_of(choices: &[Choice], value: &str) -> String {
+fn words_of<'a>(choices: &'a [Choice], value: &'a str) -> &'a str {
     choices
         .iter()
         .find(|c| c.v == value)
         .or_else(|| choices.iter().find(|c| c.on))
-        .map_or(value.to_string(), |c| c.l.clone())
+        .map_or(value, |c| c.l.as_str())
 }
 
 fn value_of(choices: &[Choice], words: &str) -> Option<String> {
@@ -47,12 +48,12 @@ impl RulesSection<'_> {
         }
     }
 
-    /// The rules by kind, the built-in lines, and Add rule with the new rule under it.
     pub fn rules(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
         let Some(view) = self.state.feed.answer.clone() else {
             self.unread(ui);
             return;
         };
+        let lists = RuleLists::of(&view);
         let t = theme::tokens(ui.ctx());
         for group in &view.rules.groups {
             ui.add_space(theme::ROW_GAP);
@@ -74,7 +75,7 @@ impl RulesSection<'_> {
                 }
             }
             for row in &group.rows {
-                self.row(ui, &view, row, asks);
+                self.row(ui, &lists, row, asks);
             }
         }
         ui.add_space(theme::ROW_GAP);
@@ -90,7 +91,7 @@ impl RulesSection<'_> {
             self.state.new_rule = Some(RuleDraft::default());
         }
         if let Some(draft) = self.state.new_rule.clone() {
-            self.draft(ui, &view, draft, asks);
+            self.draft(ui, &view.rules.blank, &lists, draft, asks);
         }
     }
 
@@ -102,20 +103,20 @@ impl RulesSection<'_> {
         });
     }
 
-    /// One rule of the list.
-    fn row(&mut self, ui: &mut Ui, view: &ReposAnswer, row: &RuleRow, asks: &mut Vec<ToolAsk>) {
+    fn row(&mut self, ui: &mut Ui, lists: &RuleLists, row: &RuleRow, asks: &mut Vec<ToolAsk>) {
         crate::profile_fn!();
         let key = format!("rule {}", row.n);
         let mut word = None;
         let mut moved = None;
         let mut dropped = false;
         ui.horizontal_wrapped(|ui| {
-            let repos = self.repo_list(ui, view, &row.repo, &format!("Repo of rule {}", row.n));
+            let repos = self.repo_list(ui, lists, &row.repo, &format!("Repo of rule {}", row.n));
             if let Some(picked) = repos {
                 word = Some(Word::Repo(picked));
             }
             toolparts::muted(ui, "PRs by");
-            if let Some(who) = self.who(ui, view, &row.who, &format!("rule {} who", row.n), row.n) {
+            if let Some(who) = self.who(ui, lists, &row.who, &format!("rule {} who", row.n), row.n)
+            {
                 word = Some(Word::Who(who));
             }
             toolparts::muted(ui, row.verb());
@@ -207,14 +208,9 @@ impl RulesSection<'_> {
         body
     }
 
-    /// The repo of a rule: any repo, or one of the watched ones (the one it names when it is none of them).
-    fn repo_list(&self, ui: &mut Ui, view: &ReposAnswer, repo: &str, name: &str) -> Option<String> {
+    fn repo_list(&self, ui: &mut Ui, lists: &RuleLists, repo: &str, name: &str) -> Option<String> {
         toolparts::muted(ui, "In");
-        let mut options = vec!["any repo".to_string()];
-        options.extend(view.rules.repos.iter().cloned());
-        if !repo.is_empty() && !view.rules.repos.iter().any(|r| r == repo) {
-            options.push(repo.to_string());
-        }
+        let options = lists.repo_options(repo);
         let shown = if repo.is_empty() { "any repo" } else { repo };
         toolparts::pick(ui, name, shown, &options).map(|picked| {
             if picked == "any repo" {
@@ -225,11 +221,10 @@ impl RulesSection<'_> {
         })
     }
 
-    /// The author of a rule: typed (a login or a group; empty for anyone) or picked from the groups and logins.
     fn who(
         &mut self,
         ui: &mut Ui,
-        view: &ReposAnswer,
+        lists: &RuleLists,
         who: &str,
         key: &str,
         n: usize,
@@ -243,14 +238,12 @@ impl RulesSection<'_> {
             &format!("Author of rule {n}: a login or a group; empty for anyone"),
             theme::KIT_FIELD_WIDTH * 0.8,
         );
-        if !view.rules.authors.is_empty() {
-            let mut options = vec!["anyone".to_string()];
-            options.extend(view.rules.authors.iter().cloned());
+        if lists.has_authors() {
             if let Some(picked) = toolparts::pick(
                 ui,
                 &format!("Pick the author of rule {n}"),
                 "pick",
-                &options,
+                &lists.authors,
             ) {
                 self.state.drafts.remove(key);
                 changed = Some(if picked == "anyone" {
@@ -263,25 +256,22 @@ impl RulesSection<'_> {
         changed
     }
 
-    /// A list of choices (a level, a switch): the words shown for the one in force; the value picked, when one is.
     fn levels(ui: &mut Ui, choices: &[Choice], name: &str) -> Option<String> {
-        let options: Vec<String> = choices.iter().map(|c| c.l.clone()).collect();
         let shown = words_of(choices, "");
-        toolparts::pick(ui, name, &shown, &options).and_then(|words| value_of(choices, &words))
+        toolparts::pick(ui, name, shown, choices).and_then(|words| value_of(choices, &words))
     }
 
-    /// The new rule: the same sentence on a draft, kept as a rule once it says where and what it changes.
     fn draft(
         &mut self,
         ui: &mut Ui,
-        view: &ReposAnswer,
+        blank: &Blank,
+        lists: &RuleLists,
         mut draft: RuleDraft,
         asks: &mut Vec<ToolAsk>,
     ) {
-        let blank: &Blank = &view.rules.blank;
         let mut pressed = false;
         ui.horizontal_wrapped(|ui| {
-            if let Some(repo) = self.repo_list(ui, view, &draft.repo, "Repo of the new rule") {
+            if let Some(repo) = self.repo_list(ui, lists, &draft.repo, "Repo of the new rule") {
                 draft.repo = repo;
                 pressed = true;
             }
@@ -310,20 +300,19 @@ impl RulesSection<'_> {
                     .levels
                     .iter()
                     .find(|c| c.v == value)
-                    .map_or("default".to_string(), |c| c.l.clone())
+                    .map_or("default", |c| c.l.as_str())
             };
-            let options: Vec<String> = blank.levels.iter().map(|c| c.l.clone()).collect();
             if let Some(words) = toolparts::pick(
                 ui,
                 "How the new rule's PRs are reviewed",
-                &level_words(&draft.level),
-                &options,
+                level_words(&draft.level),
+                &blank.levels,
             ) {
                 draft.level = value_of(&blank.levels, &words).unwrap_or_default();
                 pressed = true;
             }
             for switch in &blank.switches {
-                let current = draft.switch(&switch.key).to_string();
+                let current = draft.switch(&switch.key);
                 if draft.level == "none"
                     || (switch.key == "auto_approve" && draft.level == "comments")
                 {
@@ -334,10 +323,9 @@ impl RulesSection<'_> {
                     .choices
                     .iter()
                     .find(|c| c.v == current)
-                    .map_or("default".to_string(), |c| c.l.clone());
-                let options: Vec<String> = switch.choices.iter().map(|c| c.l.clone()).collect();
+                    .map_or("default", |c| c.l.as_str());
                 let name = format!("{} of the new rule", switch.label);
-                if let Some(words) = toolparts::pick(ui, &name, &shown, &options) {
+                if let Some(words) = toolparts::pick(ui, &name, shown, &switch.choices) {
                     let value = value_of(&switch.choices, &words).unwrap_or_default();
                     draft.set_switch(&switch.key, value);
                     pressed = true;

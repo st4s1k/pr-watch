@@ -6,8 +6,7 @@ use prw_ui::controls::{self, Barred};
 use prw_ui::theme;
 use prw_ui::widgets;
 
-/// A list named `name` showing `shown`, with `options` (their words); the words picked, when one is.
-pub fn pick(ui: &mut Ui, name: &str, shown: &str, options: &[String]) -> Option<String> {
+pub fn pick<S: AsRef<str>>(ui: &mut Ui, name: &str, shown: &str, options: &[S]) -> Option<String> {
     let chevron = |ui: &Ui, rect: Rect, open: bool| {
         widgets::caret(ui, rect.center(), open);
     };

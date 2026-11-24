@@ -9,6 +9,7 @@ use crate::recent::{RecentItem, RecentKind, RecentState};
 use eframe::egui::{OpenUrl, ScrollArea, Ui};
 use prw_core::clock;
 use prw_ui::theme;
+use std::borrow::Cow;
 
 /// What the Recent pane asks of the window in a frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -70,8 +71,8 @@ impl RecentPane<'_> {
         let shown = LogRow {
             icon: kind.icon(),
             tone: kind.tone(),
-            what: &item.what,
-            when: &when,
+            what: Cow::Borrowed(&item.what),
+            when,
             at: &item.at,
             title: item.full.as_deref().unwrap_or(""),
             link: url.is_some() || update,

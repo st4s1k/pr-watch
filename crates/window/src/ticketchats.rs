@@ -4,7 +4,7 @@
 use crate::myprs::null_default;
 use crate::prw::{Prw, Told};
 use crate::query::Query;
-use crate::rowactions::{Does, RowAction, Show};
+use crate::rowactions::RowAction;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -63,10 +63,8 @@ impl TicketChats {
         if !self.of(key).is_some_and(|chat| chat.unread) {
             return;
         }
-        for action in actions {
-            if action.does == Does::Show(Show::Chat(key.to_string())) {
-                action.label = NEW_MESSAGES.into();
-            }
+        for action in actions.iter_mut().filter(|action| action.is_chat()) {
+            action.label = NEW_MESSAGES;
         }
     }
 

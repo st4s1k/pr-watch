@@ -70,7 +70,7 @@ impl Found {
     }
 
     /// The words the row shows, and its accessible label.
-    pub fn name(&self) -> String {
+    fn name(&self) -> String {
         match self {
             Found::Action(act) => act.label(),
             Found::Setting(section) => section.label().into(),
@@ -78,14 +78,33 @@ impl Found {
             Found::Ticket(line) => format!("{} {}", line.key, line.title),
         }
     }
+}
 
-    /// The words a typed word is looked for in, in lower case: the name, and a PR's repo.
-    fn text(&self) -> String {
-        let name = self.name();
-        match self {
+#[derive(Debug)]
+pub struct Find {
+    found: Found,
+    name: String,
+    text: String,
+}
+
+impl Find {
+    fn of(found: Found) -> Self {
+        let name = found.name();
+        let text = match &found {
             Found::Pr { repo, .. } => format!("{name} {repo}").to_lowercase(),
             Found::Action(_) | Found::Setting(_) | Found::Ticket(_) => name.to_lowercase(),
-        }
+        };
+        Find { found, name, text }
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+impl PartialEq<Found> for Find {
+    fn eq(&self, other: &Found) -> bool {
+        self.found == *other
     }
 }
 
@@ -136,7 +155,7 @@ impl Scope {
 
 /// Everything that can be found right now, each with its words in lower case.
 pub struct Findable {
-    rows: Vec<(Found, String)>,
+    rows: Vec<Find>,
 }
 
 impl Findable {
@@ -164,30 +183,27 @@ impl Findable {
             .chain(settings)
             .chain(prs)
             .chain(tickets.cloned().map(Found::Ticket))
-            .map(|found| {
-                let text = found.text();
-                (found, text)
-            })
+            .map(Find::of)
             .collect();
         Findable { rows }
     }
 
     /// The finds in `scope` whose words hold every word of `query`, case ignored, in groups: actions, settings, PRs, then
     /// tickets, each in its own order. A group with no find is left out; an empty query finds everything in scope.
-    pub fn find(&self, query: &str, scope: Scope) -> Vec<(FoundKind, Vec<&Found>)> {
+    pub fn find(&self, query: &str, scope: Scope) -> Vec<(FoundKind, Vec<&Find>)> {
         let query = query.to_lowercase();
         let words: Vec<&str> = query.split_whitespace().collect();
         FoundKind::ALL
             .into_iter()
             .filter(|kind| scope.holds(*kind))
             .filter_map(|kind| {
-                let found: Vec<&Found> = self
+                let found: Vec<&Find> = self
                     .rows
                     .iter()
-                    .filter(|(found, text)| {
-                        found.kind() == kind && words.iter().all(|word| text.contains(word))
+                    .filter(|find| {
+                        find.found.kind() == kind
+                            && words.iter().all(|word| find.text.contains(word))
                     })
-                    .map(|(found, _)| found)
                     .collect();
                 (!found.is_empty()).then_some((kind, found))
             })
@@ -385,7 +401,7 @@ impl Search {
             self.picked = 0;
         }
         let groups = findable.find(&self.query, self.scope);
-        let finds: Vec<&Found> = groups
+        let finds: Vec<&Find> = groups
             .iter()
             .flat_map(|(_, found)| found.iter().copied())
             .collect();
@@ -412,7 +428,7 @@ impl Search {
                             row.scroll_to_me(None);
                         }
                         if row.clicked() {
-                            pick = Some((*one).clone());
+                            pick = Some(one.found.clone());
                         }
                         at += 1;
                     }
@@ -421,7 +437,7 @@ impl Search {
             });
         self.say_tickets(ui);
         if steps.enter && pick.is_none() {
-            pick = finds.get(self.picked).map(|found| (*found).clone());
+            pick = finds.get(self.picked).map(|find| find.found.clone());
         }
         pick
     }
@@ -452,24 +468,24 @@ impl Search {
     }
 
     /// One find: its name at the left, its note (an action's key, a PR's repo) at the right. The picked one is marked.
-    fn row(ui: &mut Ui, found: &Found, table: &KeyTable, picked: bool) -> Response {
+    fn row(ui: &mut Ui, find: &Find, table: &KeyTable, picked: bool) -> Response {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let (rect, response) =
             ui.allocate_exact_size(Vec2::new(ui.available_width(), theme::ROW), Sense::click());
-        let name = found.name();
-        response.widget_info(|| WidgetInfo::labeled(egui::Role::Button, true, name.as_str()));
+        let name = find.name();
+        response.widget_info(|| WidgetInfo::labeled(egui::Role::Button, true, name));
         if picked {
             ui.painter().rect_filled(rect, theme::corner(), t.selected);
         } else if response.hovered() {
             ui.painter().rect_filled(rect, theme::corner(), t.hover);
         }
-        let note = Self::note(ui, found, table);
+        let note = Self::note(ui, &find.found, table);
         let note = ui
             .painter()
             .layout_no_wrap(note, theme::regular(theme::SMALL), t.muted);
         let room = rect.width() - note.size().x - theme::PAD - theme::PAD - theme::ROW_GAP;
-        let words = widgets::truncated(ui, &name, theme::regular(theme::BODY), t.text, room);
+        let words = widgets::truncated(ui, name, theme::regular(theme::BODY), t.text, room);
         let left = Pos2::new(rect.left() + theme::PAD, rect.center().y);
         let left = Align2::LEFT_CENTER.anchor_size(left, words.size()).min;
         ui.painter().galley(left, words, t.text);

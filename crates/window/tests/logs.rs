@@ -5,6 +5,7 @@
 mod common;
 
 use common::watching::{errors_world, events_world, fix_clock, window, Seen, Watching};
+use eframe::egui::{accesskit::Role, Key, Modifiers};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_core::clock;
 use prw_window::app::App;
@@ -675,4 +676,51 @@ fn an_empty_follow_or_older_answer_keeps_the_version() {
     assert!(state.events.version() > before);
     assert!(state.events.lines.is_empty());
     assert_eq!(state.events.names, ["All"]);
+}
+
+#[test]
+fn a_line_says_its_time_its_age_and_what_else() {
+    fix_clock();
+    let now = clock::now();
+    let line = event(1, "2026-11-23T14:41:00Z", "acme/api", "merged");
+    assert_eq!(
+        line.when(now, ["acme/api"]),
+        "14:41 \u{b7} 5 min ago \u{b7} acme/api"
+    );
+    assert_eq!(
+        line.when(now, ["", "acme/api", ""]),
+        "14:41 \u{b7} 5 min ago \u{b7} acme/api",
+        "an empty part is left out"
+    );
+    assert_eq!(line.when(now, []), "14:41 \u{b7} 5 min ago");
+    let unread = event(2, "last Tuesday", "acme/api", "merged");
+    assert_eq!(
+        unread.when(now, ["acme/api"]),
+        "last Tuesday \u{b7} acme/api",
+        "a time that does not read gives the log's own words"
+    );
+}
+
+#[test]
+fn the_same_words_pasted_over_the_filter_leave_the_list_where_it_is() {
+    let (prw, _) = Watching::new();
+    let mut harness = logs_window("logs-same-words.json", prw);
+    harness.state_mut().state.logs.filter.words = "e".into();
+    harness.state_mut().state.logs.scroll.to = Some(60.0);
+    harness.run_steps(3);
+    let before = harness.state().state.logs.scroll;
+    assert!(before.is_down(), "scrolled down: {before:?}");
+    harness.get_by_role(Role::TextInput).focus();
+    harness.run_steps(2);
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    harness.run_steps(2);
+    harness.get_by_role(Role::TextInput).type_text("e");
+    harness.run_steps(6);
+    let logs = &harness.state().state.logs;
+    assert_eq!(logs.filter.words, "e");
+    assert!(
+        logs.scroll.is_down(),
+        "the same words are no change: {:?}",
+        logs.scroll
+    );
 }

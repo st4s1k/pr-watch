@@ -1,4 +1,6 @@
 #![allow(clippy::disallowed_methods)]
+#[path = "profile/allocs.rs"]
+mod allocs;
 #[path = "profile/clock.rs"]
 mod clock;
 mod common;
@@ -7,7 +9,11 @@ mod long;
 #[path = "profile/screen.rs"]
 mod screen;
 
+use allocs::Counting;
 use screen::Screen;
+
+#[global_allocator]
+static COUNTING: Counting = Counting;
 
 #[test]
 #[cfg_attr(
@@ -20,8 +26,9 @@ fn every_screen_draws_a_frame_within_its_limit() {
     let mut over = Vec::new();
     for screen in &screens {
         let ms = screen.drew();
+        let allocations = Counting::a_frame(&mut screen.warmed());
         println!(
-            "{} | {ms:.2} ms | limit {:.2} ms",
+            "{} | {ms:.2} ms | limit {:.2} ms | {allocations} allocations",
             screen.name, screen.limit_ms
         );
         over.extend(screen.over(ms));

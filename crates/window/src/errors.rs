@@ -134,13 +134,13 @@ impl ErrorRow {
     }
 
     /// Its link as the page shows it: without `https://` and a closing `/`.
-    pub fn link_words(&self) -> Option<String> {
+    pub fn link_words(&self) -> Option<&str> {
         let link = self.link.as_deref().filter(|link| !link.is_empty())?;
         let bare = link
             .strip_prefix("https://")
             .or_else(|| link.strip_prefix("http://"))
             .unwrap_or(link);
-        Some(bare.strip_suffix('/').unwrap_or(bare).to_string())
+        Some(bare.strip_suffix('/').unwrap_or(bare))
     }
 }
 
@@ -187,6 +187,10 @@ impl Filter {
         rows.iter()
             .filter(|row| self.matches(row))
             .partition(|row| !row.resolved)
+    }
+
+    pub fn has_open(&self, rows: &[ErrorRow]) -> bool {
+        rows.iter().any(|row| !row.resolved && self.matches(row))
     }
 
     /// What Acknowledge sends: every open error when nothing is filtered, else only the open ones shown. Never the rows a

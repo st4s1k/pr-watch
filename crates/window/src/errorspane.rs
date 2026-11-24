@@ -259,8 +259,7 @@ impl ErrorsPane<'_> {
             widgets::caret(ui, rect.center(), open);
         };
         let barred = Barred::default();
-        let (open, _) = filter.shown(&answer.errors);
-        let can_acknowledge = !open.is_empty();
+        let can_acknowledge = filter.has_open(&answer.errors);
         ui.horizontal(|ui| {
             ui.label(RichText::new("Severity").color(t.muted));
             let severities: Vec<&str> = std::iter::once(ALL)
@@ -345,13 +344,18 @@ impl ErrorsPane<'_> {
                 });
             }
             Self::buttons(ui, row, free, ask);
-            let mut open = details.contains(&row.id);
+            let was = details.contains(&row.id);
+            let mut open = was;
             widgets::fold_header(ui, "Details", "", FoldNote::default(), None, &mut open);
             if open {
                 logrow::detail_box(ui, &row.text);
-                details.insert(row.id.clone());
-            } else {
-                details.remove(&row.id);
+            }
+            if open != was {
+                if open {
+                    details.insert(row.id.clone());
+                } else {
+                    details.remove(&row.id);
+                }
             }
             ui.add_space(theme::ROW_GAP);
         });
@@ -361,7 +365,7 @@ impl ErrorsPane<'_> {
         ui.horizontal(|ui| {
             if let Some(words) = row.link_words() {
                 let url = row.link.as_deref().unwrap_or_default();
-                if widgets::link(ui, &words, true).clicked() {
+                if widgets::link(ui, words, true).clicked() {
                     ui.ctx().open_url(egui::OpenUrl::new_tab(url));
                 }
             }
@@ -390,8 +394,10 @@ impl ErrorsPane<'_> {
     }
 
     fn named(response: Response, what: &str, row: &ErrorRow) -> Response {
-        let name = format!("{what}: {}", row.message);
-        response.widget_info(|| WidgetInfo::labeled(Role::Link, response.enabled(), name.as_str()));
+        response.widget_info(|| {
+            let name = format!("{what}: {}", row.message);
+            WidgetInfo::labeled(Role::Link, response.enabled(), name)
+        });
         response
     }
 

@@ -79,6 +79,22 @@ impl Vip<'_> {
         if left.len() == list.len() { Ok(()) } else { self.save(id, &left) }
     }
 
+    /// A fold took the parts `ids` (the fold is `id`, titled `title`): the first marked part's mark moves to the fold, in its place in
+    /// the mark order; the marks of the other parts go. An error when the file could not be written
+    pub(crate) fn folded(&self, lane: &str, ids: &[&str], id: &str, title: &str) -> Result<(), Error> {
+        let list = self.marks(lane);
+        let Some(first) = list.iter().position(|m| ids.iter().any(|i| m["item"] == *i)) else { return Ok(()) };
+        let mut moved = list[first].clone();
+        moved["item"] = json!(id);
+        moved["title"] = json!(title);
+        let left: Vec<Value> = list.iter().enumerate().filter_map(|(n, m)| match n {
+            n if n == first => Some(moved.clone()),
+            _ if ids.iter().any(|i| m["item"] == *i) => None,
+            _ => Some(m.clone()),
+        }).collect();
+        self.save(lane, &left)
+    }
+
     /// A title or a title start as it is compared: one space between words, no closing full stop, small letters
     fn plain(text: &str) -> String {
         no_dots(&text.split_whitespace().collect::<Vec<_>>().join(" ")).to_lowercase()

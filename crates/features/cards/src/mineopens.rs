@@ -1,9 +1,3 @@
-//! What each row of an opened My PRs card opens to, worked out as data: the finding in full with its debate, owner,
-//! replies, place, mark and fix; the comment in full with its replies and the reply to post; the call row's open
-//! comments; and, from their own modules, a failing check (`minecheck`), a handed change (`minehanded`), the conflict
-//! and behind lines (`minebehind`), a wait (`minewait`) and Merge's line. The template (`mine_body.html`) writes them
-//! out, as the page's `findingsUi.finding` and `teamUi.one` did: nothing here is HTML. A fold of a body is kept like a
-//! row, as `fix <head> <id>`, so one review's close is not the next review's.
 use serde_json::{json, Value};
 
 use crate::minebehind::BehindBody;
@@ -41,26 +35,18 @@ const SAID: [(&str, &str); 3] = [
     ("not changed", "unchanged"),
 ];
 
-/// The rows' bodies of one entry of `myPrs` at `now`; `kept` gives what you left kept by its key ("orders#12 fix f1").
 struct Opens<'a> {
     pr: Entry<'a>,
     key: String,
     now: i64,
-    kept: &'a dyn Fn(&str) -> Option<Value>,
 }
 
 /// The fold with each row carrying what it opens to as `opens`.
-pub fn opened(
-    mut fold: Value,
-    pr: &Value,
-    answer: &Value,
-    now: i64,
-    kept: &dyn Fn(&str) -> Option<Value>,
-) -> Value {
+pub fn opened(mut fold: Value, pr: &Value, answer: &Value, now: i64) -> Value {
     if fold.is_null() {
         return fold;
     }
-    let opens = Opens::of(pr, now, kept);
+    let opens = Opens::of(pr, now);
     let fill = |rows: Option<&mut Value>| {
         for row in rows.and_then(Value::as_array_mut).into_iter().flatten() {
             let id = text(&row["id"]).to_string();
@@ -69,10 +55,10 @@ pub fn opened(
                 "comment" => opens.comment(&id),
                 "ended" => opens.ended(),
                 SESSION_CALL => opens.session_call(),
-                "check" => CheckBody::of(opens.pr.0, &opens.key, now, kept).json(&id),
-                "change" => HandedBody::json(opens.pr.0, &opens.key, &id, now, kept),
+                "check" => CheckBody::of(opens.pr.0, &opens.key, now).json(&id),
+                "change" => HandedBody::json(opens.pr.0, &id, now),
                 kind @ ("conflict" | "behind") => {
-                    BehindBody::of(opens.pr.0, answer, now, kept).json(kind)
+                    BehindBody::of(opens.pr.0, answer, now).json(kind)
                 }
                 "wait" | "go" | "afterClosed" => WaitBody::json(opens.pr.0, &opens.key, now),
                 "merge" => json!({"kind": "merge", "line": opens.merge()}),
@@ -87,18 +73,12 @@ pub fn opened(
 }
 
 /// What a settled row of the Review row's Settled fold opens to: a finding's account, a comment in full or a change.
-pub(crate) fn settled_body(
-    pr: &Value,
-    now: i64,
-    kept: &dyn Fn(&str) -> Option<Value>,
-    kind: &str,
-    id: &str,
-) -> Value {
-    let opens = Opens::of(pr, now, kept);
+pub(crate) fn settled_body(pr: &Value, now: i64, kind: &str, id: &str) -> Value {
+    let opens = Opens::of(pr, now);
     match kind {
         "finding" => opens.settled_finding(id),
         "comment" => opens.comment(id),
-        "change" => HandedBody::json(pr, &opens.key, id, now, kept),
+        "change" => HandedBody::json(pr, id, now),
         _ => Value::Null,
     }
 }
@@ -116,12 +96,11 @@ fn choices(list: &[(&str, String)]) -> String {
 }
 
 impl<'a> Opens<'a> {
-    fn of(pr: &'a Value, now: i64, kept: &'a dyn Fn(&str) -> Option<Value>) -> Opens<'a> {
+    fn of(pr: &'a Value, now: i64) -> Opens<'a> {
         Opens {
             pr: Entry(pr),
             key: format!("{}#{}", text(&pr["repo"]), js_string(&pr["number"])),
             now,
-            kept,
         }
     }
 
@@ -164,13 +143,11 @@ impl<'a> Opens<'a> {
             "owner": OwnerLine::of(self.pr.0, self.now).json(id),
             "thread": Replies::of_finding(self.pr.0, &self.key, id, self.now).thread(0),
             "place": self.finding_place(f), "send": !call && !truthy(&f["mark"]) && !told,
-            "mark": self.finding_mark(call, name, ""), "fix": self.fix(f, id, call),
+            "mark": self.finding_mark(call, name, ""), "fix": self.fix(f, id),
             "asked": self.asked(id),
         })
     }
 
-    /// A settled finding opened: what it found, how it was settled (green when dealt with), where, its replies behind
-    /// a fold kept as `replies <id>`, then its mark box and Copy as prompt.
     fn settled_finding(&self, id: &str) -> Value {
         let found = list(&self.pr["review"]["findings"]).iter();
         let Some(f) = found.into_iter().find(|f| js_string(&f["id"]) == id) else {
@@ -188,11 +165,9 @@ impl<'a> Opens<'a> {
         };
         let count = list(&self.pr["thread"]["threads"][id]).len();
         let part = format!("replies {id}");
-        let held = (self.kept)(&format!("{} {part}", self.key));
         let replies = (count > 0).then(|| {
             let word = if count == 1 { "reply" } else { "replies" };
             json!({"summary": format!("{count} {word}"), "key": format!("{} {id}", self.key), "part": part,
-                "open": held.is_some_and(|said| truthy(&said)),
                 "thread": Replies::of_finding(self.pr.0, &self.key, id, self.now).thread(0)})
         });
         json!({
@@ -254,15 +229,13 @@ impl<'a> Opens<'a> {
         json!({"choices": choices(&list), "label": shown.1, "value": shown.0})
     }
 
-    /// The fix and its fallback behind their fold, kept by `fix <head> <id>`; a call starts open.
-    fn fix(&self, f: &Value, id: &str, call: bool) -> Value {
+    fn fix(&self, f: &Value, id: &str) -> Value {
         let (fix, fallback) = (truthy(&f["fix"]), truthy(&f["fallback"]));
         if !fix && !fallback {
             return Value::Null;
         }
         let head = text(&self.pr["review"]["head"]);
         let part = format!("fix {head} {id}");
-        let held = (self.kept)(&format!("{} {part}", self.key));
         let words = if truthy(&f["where"]) {
             "The suggested words"
         } else {
@@ -271,7 +244,6 @@ impl<'a> Opens<'a> {
         json!({
             "words": words, "text": text(&f["fix"]), "fallback": text(&f["fallback"]), "stays": text(&f["stays"]),
             "key": format!("{} {head} {id}", self.key), "part": part,
-            "open": held.map_or(call, |said| truthy(&said)),
         })
     }
 

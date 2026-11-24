@@ -1,33 +1,21 @@
-//! What a failing check's row of an opened My PRs card opens to, worked out as data: its line ("test failed ·
-//! required · 19:42", the name opening its Details on GitHub), the Re-run button or your re-run running, PR Watch's own
-//! re-run and its check session's call, the owner, your session's replies and the pass's reading of it. The template
-//! (`mine_body.html`) writes it out, as the page's `ciUi.one` and `ownerUi.check` did; nothing here is HTML.
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, said, text, truthy, Entry};
 use crate::mineownerline::OwnerLine;
 use crate::minereplies::Replies;
 
-/// What a failing check's row opens to; `kept` gives what you left kept by its key ("orders#12 found abc1234 test").
 pub(crate) struct CheckBody<'a> {
     pr: Entry<'a>,
     key: String,
     now: i64,
-    kept: &'a dyn Fn(&str) -> Option<Value>,
 }
 
 impl<'a> CheckBody<'a> {
-    pub(crate) fn of(
-        pr: &'a Value,
-        key: &str,
-        now: i64,
-        kept: &'a dyn Fn(&str) -> Option<Value>,
-    ) -> CheckBody<'a> {
+    pub(crate) fn of(pr: &'a Value, key: &str, now: i64) -> CheckBody<'a> {
         CheckBody {
             pr: Entry(pr),
             key: key.to_string(),
             now,
-            kept,
         }
     }
 
@@ -110,7 +98,6 @@ impl<'a> CheckBody<'a> {
         json!({"name": text(&session["name"]), "at": said(&session["at"], self.now)})
     }
 
-    /// The pass's reading of this check, under its line; its fold is kept as `found <PR head> <name>`.
     fn found(&self, check: &Value, name: &str) -> Value {
         let found = &check["found"];
         if !truthy(found) {
@@ -118,10 +105,9 @@ impl<'a> CheckBody<'a> {
         }
         let head = text(&self.pr["head"]);
         let part = format!("found {head} {name}");
-        let held = (self.kept)(&format!("{} {part}", self.key));
         json!({
             "verdict": text(&found["verdict"]), "details": text(&found["details"]), "at": said(&found["at"], self.now),
-            "part": part, "open": held.is_some_and(|said| truthy(&said)),
+            "part": part,
         })
     }
 }

@@ -1,10 +1,6 @@
-//! The My PRs band's groups by ticket, for the native window: a story, a ticket with several PRs and "No ticket" fold at
-//! a title line, a ticket with one PR is a plain card. The web page works the same out in
-//! `dashboard/ui/ticketgroups/ticketgroups.js`; the window only draws what is here. A group lists its cards by key, so
-//! a card is written once, in the band.
 use serde_json::{json, Value};
 
-use crate::mineentry::{list, text, truthy};
+use crate::mineentry::{text, truthy};
 
 /// The key "No ticket" is kept and named by.
 const NONE: &str = "none";
@@ -125,7 +121,7 @@ impl<'a> Group<'a> {
         }
     }
 
-    fn json(&self, tickets: &Value, kept: &dyn Fn(&str) -> Option<bool>) -> Value {
+    fn json(&self, tickets: &Value) -> Value {
         let ticket = &tickets[&self.key];
         let title = match self.key.as_str() {
             NONE => "No ticket".to_string(),
@@ -148,7 +144,7 @@ impl<'a> Group<'a> {
         json!({
             "key": self.key, "title": title, "url": text(&ticket["url"]),
             "count": self.count(ticket), "owner": line.owner, "say": line.say, "needs": line.needs,
-            "fold": self.folds(), "open": kept(&self.key).unwrap_or(true),
+            "fold": self.folds(),
             "cards": card_keys(&self.own()), "subs": subs,
         })
     }
@@ -170,11 +166,7 @@ fn card_keys(cards: &[&Value]) -> Vec<Value> {
 pub struct MineGroups;
 
 impl MineGroups {
-    /// The groups of the band's `cards` (`Row::json`, in the band's order), by the `tickets` of
-    /// `GET /api/tickets/groups`: `[{key, title, url, count, owner, say, needs, fold, open, cards, subs: [{key,
-    /// title, url, cards}]}]`, in the order of each group's first card and "No ticket" last. `kept` gives a group's kept fold by
-    /// its key, none when it was never pressed (open). While Jira is signed out there are none: every card is plain.
-    pub fn of(cards: &[Value], tickets: &Value, kept: &dyn Fn(&str) -> Option<bool>) -> Value {
+    pub fn of(cards: &[Value], tickets: &Value) -> Value {
         if tickets["login"] != true {
             return json!([]);
         }
@@ -204,7 +196,7 @@ impl MineGroups {
         }
         json!(groups
             .iter()
-            .map(|group| group.json(known, kept))
+            .map(|group| group.json(known))
             .collect::<Vec<_>>())
     }
 
@@ -222,13 +214,6 @@ impl MineGroups {
             card["ticketStop"] =
                 json!({"key": key, "version": text(&known[key.as_str()]["version"])});
         }
-    }
-
-    /// Whether `groups` has a group of this key that folds: only those keep a fold.
-    pub fn has(groups: &Value, key: &str) -> bool {
-        list(groups)
-            .iter()
-            .any(|group| group["key"] == key && group["fold"] == true)
     }
 }
 

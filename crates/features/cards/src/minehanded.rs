@@ -1,9 +1,3 @@
-//! What a handed change's row of an opened My PRs card opens to, worked out as data. Solve's text is "<what to do> It
-//! conflicts in <paths>. <notes> Run exactly: <command>": on the card the paths are names in a fold (the path on hover),
-//! the command is on its own line with its shas short (the full one on hover), and the hand's full text stays for the
-//! session. Any other change is shown as it is. The template (`mine_body.html`) writes it out, as the page's
-//! `handedWhatUi` and `mineGroups`' `handed` did. A done change has no row in the Not ready fold: its line, with what was
-//! done, is the Settled fold's.
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, said, text, truthy};
@@ -18,14 +12,7 @@ const SHA: usize = 40;
 pub(crate) struct HandedBody;
 
 impl HandedBody {
-    /// What a handed change's row opens to; `kept` gives what you left kept by its key ("orders#12 hand h1").
-    pub(crate) fn json(
-        pr: &Value,
-        key: &str,
-        id: &str,
-        now: i64,
-        kept: &dyn Fn(&str) -> Option<Value>,
-    ) -> Value {
+    pub(crate) fn json(pr: &Value, id: &str, now: i64) -> Value {
         let Some(change) = list(&pr["handed"])
             .iter()
             .find(|change| js_string(&change["id"]) == id)
@@ -35,7 +22,6 @@ impl HandedBody {
         let what = text(&change["what"]);
         let (said_words, files, run) = Self::parts(what);
         let part = format!("hand {id}");
-        let open = kept(&format!("{key} {part}")).is_some_and(|said| truthy(&said));
         let paths: Vec<Value> = files
             .iter()
             .map(|path| json!({"name": path.rsplit('/').next().unwrap_or(path), "path": path}))
@@ -51,7 +37,7 @@ impl HandedBody {
             json!({"did": text(&change["done"]["did"]), "pushed": truthy(&change["done"]["pushed"])})
         });
         json!({
-            "kind": "change", "said": said_words, "files": paths, "command": command, "part": part, "open": open,
+            "kind": "change", "said": said_words, "files": paths, "command": command, "part": part,
             "by": text(&change["by"]), "at": said(&change["at"], now), "why": why, "done": done,
         })
     }

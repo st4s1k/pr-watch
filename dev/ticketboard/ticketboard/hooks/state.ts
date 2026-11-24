@@ -1,8 +1,8 @@
 // What the module keeps between hooks, in one place. A reload (each save under --plugin-dir, /reload-plugins) starts
 // it over; session.start sets it again. What must outlive a reload is in $.store: the conversations, Jira's "seen".
-import { BASE_MS, fresh, observed, pausedLine, sooner } from './backoff.ts'
 import { statusLine, type View } from './lines.ts'
 import type { Convos, Data, Jira, Tone } from './model.ts'
+import { pausedLine } from './text.ts'
 
 export const PANE = 'ticketboard'
 
@@ -46,12 +46,15 @@ export const jira = {
   stamps: null as Record<string, string> | null,   // the keys and `updated` the change probe last saw when it asked for the read now on the card; none: compare with the card
 }
 
-// The pace of the reads (backoff.ts) and the hand pause (pause.ts). The numbers are the pure file's; `paused` and `since` mirror
-// what $.store keeps for this session's board
+// The pace of the reads and the hand pause (pause.ts). The waits are the program's (`ticketboard pace`, pace.rs): they are kept
+// here as it answered, 0 until it has; `paused` and `since` mirror what $.store keeps for this session's board
 export const pace = {
-  ...fresh(),
+  github: 0,                           // the waits in ms: GitHub, Jira and the WORK.md URLs
+  jira: 0,
+  urls: 0,
   paused: false,
   since: 0,                            // the time the Pause button was pressed: what the pause line says
+  askAt: 0,                            // clock time the waits may be asked for again, while there are none
   busy: false,                         // a press on Pause or Resume is being kept in $.store: the timer waits
   loadedFor: '',                       // the session id whose kept pause was read
   jiraDue: 0,                          // clock time of the next Jira probe
@@ -59,24 +62,68 @@ export const pace = {
   urlsDue: 0,                          // clock time of the next read of the URLs WORK.md's checks wait on
 }
 
+// Which reader a scheduled read was
+type Reader = 'github' | 'jira' | 'urls'
+
+// The waits after a read of `read` (none: a press, opening, Pause, Resume, the start), from the program, which counts them
+// (pace.rs). One call at a time, on one chain, so each asks with the latest waits; its answer is kept, and a call that fails
+// keeps the waits as they were. No waits yet: it sends none, and the program answers the lowest
+let settling: Promise<void> = Promise.resolve()
+export function settle(read: Reader | null, changed: boolean): Promise<void> {
+  settling = settling.then(async () => {
+    try {
+      const { github, jira, urls } = pace
+      const waits = await wire.call!('pace', board.cwd, { pace: github ? { github, jira, urls } : null, read, changed })
+      Object.assign(pace, { github: waits.github, jira: waits.jira, urls: waits.urls })
+    } catch {
+      // the waits stay as they were
+    }
+  })
+  return settling
+}
+
+// Until the calls made so far have given the waits: a read told them after a press asks with the waits the press reset
+export const settled = () => settling
+
+// No timed read: paused by hand, or the program has given no waits yet (an older one has no `pace`)
+export const idle = () => pace.paused || !pace.github
+
+// The next reads come one lowest wait from now (the start, Resume, the waits first given)
+export function startWaits(now: number) {
+  board.nextCheck = pace.closedDue = now + pace.github
+  pace.jiraDue = now + pace.jira
+}
+
+// No waits yet (an older program, or its first calls failed): ask again, at most every 30 s. Once they come, the reads start
+// from the lowest wait, with no press needed (the maintainer, 2026-11-09: "refresh should never stop")
+const ASK_AGAIN_MS = 30000
+export async function askPace(now: number) {
+  if (pace.paused || pace.github || pace.busy || now < pace.askAt) return
+  pace.askAt = now + ASK_AGAIN_MS
+  await settle(null, false)
+  if (pace.github) startWaits(now)
+}
+
 // A scheduled read of `who` ended at `now`. Paused: it was a person's read, it changes nothing. A change sets all three waits
 // back to their lowest and pulls the next reads in; else that wait doubles
-export function observe(who: 'github' | 'jira' | 'urls', changed: boolean, now: number) {
+export async function observe(who: Reader, changed: boolean, now: number) {
   if (pace.paused) return
-  Object.assign(pace, observed(pace, who, changed))
+  await settle(who, changed)
   if (changed) pull(now)
 }
 // A press: the waits go back to their lowest and the next reads come at most that soon
-export function press(now: number) {
+export async function press(now: number) {
   if (pace.paused) return
-  Object.assign(pace, fresh())
+  await settle(null, false)
   pull(now)
 }
+// Each next read comes at most one wait from now: a due time is pulled in when the wait got shorter, never pushed out
 function pull(now: number) {
-  board.nextCheck = sooner(board.nextCheck, now, pace.github)
-  pace.closedDue = sooner(pace.closedDue, now, pace.github)
-  pace.jiraDue = sooner(pace.jiraDue, now, pace.jira)
-  pace.urlsDue = sooner(pace.urlsDue, now, pace.urls)
+  if (!pace.github) return                                       // no waits: nothing is due
+  board.nextCheck = Math.min(board.nextCheck, now + pace.github)
+  pace.closedDue = Math.min(pace.closedDue, now + pace.github)
+  pace.jiraDue = Math.min(pace.jiraDue, now + pace.jira)
+  pace.urlsDue = Math.min(pace.urlsDue, now + pace.urls)
 }
 
 // The URLs WORK.md's checks wait on (checks.ts): each one's last status code; in $.store under checks:<session id>
@@ -124,11 +171,11 @@ export const sessionsView = {
 
 // This session's board was opened: its status line shows and its timers read, from the lowest waits. True when
 // it was not open before: the caller reads Jira then.
-export function activate(now: number): boolean {
+export async function activate(now: number): Promise<boolean> {
   if (board.active) return false
   board.active = true
-  Object.assign(pace, fresh())
-  pace.jiraDue = pace.closedDue = now + BASE_MS
+  await settle(null, false)
+  pace.jiraDue = pace.closedDue = now + pace.jira
   return true
 }
 

@@ -1,10 +1,12 @@
 // The small pure pieces every card is built from: text fitting (rows/text.ts), PR segments (rows/prs.ts), the painted
-// cells (paint.ts). No stubs.
+// cells (paint.ts), the clock's words (text.ts) and the stored pause (pause.ts). No stubs.
 import { expect, test } from 'claude-code/testing'
 import type { Pr } from '../hooks/model.ts'
 import { barCells, barParts, encode, paletteFor, PALETTES, spinCells } from '../hooks/paint.ts'
+import { parsePause } from '../hooks/pause.ts'
 import { chips, rowId, stateParts } from '../hooks/rows/prs.ts'
 import { ago, fit, pad, segWidth, spread, T, widthOf, wrap } from '../hooks/rows/text.ts'
+import { hhmm, pausedLine } from '../hooks/text.ts'
 
 test('text: fit cuts with …, pad fills, wrap breaks at words, ago says how long in a few characters', () => {
   expect(fit('abcdef', 4)).toBe('abc…')
@@ -58,3 +60,16 @@ test('paint: the bar shares its columns by steps, a gradient each, the track aft
   expect([...words]).toEqual(['━'.codePointAt(0), 0x01000000, 0x01000000])
 })
 
+
+test('the paused line names the time of the hand pause as HH:MM', () => {
+  const at = new Date(2026, 10, 8, 7, 5).getTime()
+  expect(hhmm(at)).toBe('07:05')
+  expect(pausedLine(at)).toBe('Paused by you at 07:05')
+})
+
+test('the stored pause counts only with by: hand; an old auto-pause record without it is dropped', () => {
+  expect(parsePause({ on: true, since: 5, by: 'hand' })).toEqual({ on: true, since: 5 })
+  expect(parsePause({ on: true, since: 5 }).on).toBe(false)                  // 0.42.0 to 0.44.0's auto-pause
+  for (const junk of [undefined, null, 'yes', 7, { on: 'true', by: 'hand' }, {}, { by: 'hand' }]) expect(parsePause(junk).on).toBe(false)
+  expect(parsePause({ on: true, by: 'hand' }).since).toBe(0)
+})

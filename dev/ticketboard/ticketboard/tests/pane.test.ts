@@ -24,7 +24,7 @@ test('a read asks the program for the board with the pick and the GitHub cache',
   await start($)
   await command($, 'ABC-100')
   const [ask] = asks(calls, 'board')
-  expect([ask.key, ask.seen, ask.fresh, ask.keep_s]).toEqual(['ABC-100', null, false, 30])
+  expect([ask.key, ask.seen, ask.fresh, ask.wait_ms]).toEqual(['ABC-100', null, false, 30000])
   expect(calls.runs.filter((r) => r[0] === BIN && r[1] === 'board').every((r) => r[2] === CWD)).toBe(true)
   const ui = await mount($)
   await ui.press({ key: 'refresh' })

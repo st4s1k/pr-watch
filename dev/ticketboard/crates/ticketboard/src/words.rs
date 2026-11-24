@@ -1,5 +1,7 @@
-//! The reader's small pieces: ticket keys, Markdown to plain words, paths, branch names. Pure.
+//! The reader's small pieces: ticket keys, Markdown to plain words, paths, branch names, hashes. Pure.
 use std::path::Path;
+
+use sha2::{Digest, Sha256};
 
 pub const STEPS: [&str; 6] = ["Branch", "Code", "Tests", "Verify", "Hand over", "Merged"];
 pub const CLOSED: [&str; 6] = [
@@ -240,6 +242,11 @@ impl Words {
             .filter(|last| !last.is_empty())
             .unwrap_or(key)
             .to_string()
+    }
+
+    pub fn hash(text: &str) -> String {
+        let sum = Sha256::digest(text.as_bytes());
+        sum.iter().map(|byte| format!("{byte:02x}")).collect()
     }
 
     /// A path's last name, "" for none.

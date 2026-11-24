@@ -1,7 +1,7 @@
 //! The Jira card's change probe, and when the story's exports need a new save. One search asks Jira the `updated` of the
 //! card's tickets and of the story's subtasks, never from the cache; a save is due when the story's own
 //! tickets changed, not a linked one (the maintainer, 2026-11-05: "I don't want that 2 min sync is not fast enough, if
-//! you can optimize, please do"). The timer, the backoff and the 4-minute full read stay in the plugin's hooks.
+//! you can optimize, please do"). The timer and the 4-minute full read stay in the plugin's hooks; its waits come from `pace`.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 

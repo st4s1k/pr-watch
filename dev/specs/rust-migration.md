@@ -33,6 +33,8 @@ Rust lane had shipped nothing: its one item parked on "no answer from windows, l
    where the item has Jira) and imports no PR Watch code. An item that does an irreversible act also writes that act's
    own test the same way ("Tests"). Unit tests only for the state machine tables and the time math. Nothing else. A
    test that cannot fail first says why in the commit.
+
+   **Then (2026-11-22, DECISIONS "Each type is tested alone: its parts come in through traits, and its test mocks them").** Each type does one job, takes its composed parts through its constructor as traits, and is tested alone with those parts mocked (`mockall` behind `prw-core`'s `mocks` feature). A store or file type's own test uses an in-memory SQLite database or a temp folder; plain data and pure functions stay real. An adapter's own test calls the adapter in `core` against the fakes, with no `prw` process.
 5. **It ships on this Mac.** An item ships when `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
    `cargo test` pass on this Mac. Windows and Linux run after each release on main's head, never before a ship; a red system is
    a line in queue.log and a dev board notification, a silent one a line (the runner's `board-window/src/ship/cargo.rs` and
@@ -129,6 +131,8 @@ crates/
   (a short fields list per address, written from `dashboard/index.html` and `dashboard/ui/*`). No separate browser run.
 - Time-based rules use the clock (`PRW_NOW`), never long sleeps. Coverage by `cargo llvm-cov` on this Mac (dev only) is
   measured, with no target.
+
+**Then (2026-11-22, DECISIONS "Each type is tested alone: its parts come in through traits, and its test mocks them").** Each type is tested alone in its crate's test program with its composed parts mocked through `prw-core` and feature traits (`mockall` behind `prw-core`'s `mocks` feature, listed only in `[dev-dependencies]`). Reads are stubbed with no count or order; commands are asserted with their words, once. A store or file type's own test uses an in-memory SQLite database or a temp folder. An irreversible act's adapter test calls the adapter in `core` against the fakes, with no `prw` process; `crates/prw/tests/` keeps only the file scans, the session surface and wiring tests.
 
 ## PR Watch's public interface
 

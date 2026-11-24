@@ -1,10 +1,3 @@
-//! The Not ready fold of an opened My PRs card as `prw` works it out: one row per thing that is not green with who acts
-//! at the right (a session's name is its menu), one muted line naming the green points, the heads-up lines and a fold
-//! of the optional checks that failed (the maintainer, 2026-10-22: "Not ready" followed by one thing it waits for
-//! wrongly suggests it'll be ready after that one thing). The ready check says the points and who acts (`pr.ready`);
-//! the card's own items (`mineitems`, grouped by `mineowners`) replace a point where they have the thing itself: a
-//! finding, a comment, a failing check, the conflict, a handed change, a call. The page only reads it
-//! (`mine_fold.html`, the tour's sample).
 use std::collections::HashSet;
 
 use serde_json::{json, Value};
@@ -59,9 +52,6 @@ const SEVERITY: [(&str, &str); 3] = [
     ("major", "Major: a fault to fix before merge"),
     ("minor", "Minor: a small point, worth fixing"),
 ];
-/// A part of the fold the page keeps: it is open as you left it.
-const READY: &str = "ready";
-const SOFT: &str = "soft";
 
 /// The items a point may be replaced by: of a kind (any), those that keep.
 type Own<'a> = &'a dyn Fn(Option<&str>, &dyn Fn(&Item) -> bool) -> Vec<Line>;
@@ -352,13 +342,11 @@ impl<'a> MineFold<'a> {
             "id": item.id, "point": line.point, "kind": item.kind, "ref": item.reference, "mark": item.mark, "severity": item.severity,
             "glyph": if line.spin { "spin" } else { "" }, "title": item.title, "who": item.who, "words": item.words,
             "link": line.link, "fresh": item.fresh, "existing": item.existing, "call": item.call, "clock": clock,
-            "tip": tip, "body": BODIES.iter().any(|body| *body == item.kind), "open": item.call, "word": "",
+            "tip": tip, "body": BODIES.iter().any(|body| *body == item.kind), "word": "",
             "part": self.part(item), "owner": self.owner(line, groups, tool),
         })
     }
 
-    /// What the page keeps a row by. A call is a row of one id, so it names the comments it holds: the next call is
-    /// another part and starts as it starts, not as the last one was left.
     fn part(&self, item: &Item) -> String {
         let mut part = format!("row {}", item.id);
         if item.call {
@@ -454,30 +442,4 @@ impl Line {
             act: String::new(),
         }
     }
-}
-
-/// The fold with what you left kept on it: the whole fold and the optional checks' fold by their part, each row by its
-/// id. A part never kept is as it starts: the fold open, the optional checks folded, a row open when it waits for your
-/// call. `kept` gives a kept value by its key, "orders#12 ready".
-pub fn kept(fold: &Value, key: &str, kept: &dyn Fn(&str) -> Option<Value>) -> Value {
-    let mut fold = fold.clone();
-    if fold.is_null() {
-        return fold;
-    }
-    let held = |part: &str, start: bool| {
-        kept(&format!("{key} {part}")).map_or(start, |said| truthy(&said))
-    };
-    fold["open"] = json!(held(READY, true));
-    let rows = |rows: &mut Value| {
-        for row in rows.as_array_mut().into_iter().flatten() {
-            let (start, part) = (truthy(&row["call"]), text(&row["part"]).to_string());
-            row["open"] = json!(held(&part, start));
-        }
-    };
-    rows(&mut fold["rows"]);
-    if truthy(&fold["soft"]) {
-        fold["soft"]["open"] = json!(held(SOFT, false));
-        rows(&mut fold["soft"]["rows"]);
-    }
-    fold
 }

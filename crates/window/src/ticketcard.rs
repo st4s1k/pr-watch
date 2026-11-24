@@ -7,6 +7,7 @@ use crate::cardquestion::CardQuestions;
 use crate::detail::criterion;
 use crate::folds::Folds;
 use crate::openterminal::OpenTerminal;
+use crate::pending::{Control, Intent, Pending};
 use crate::prw::{CardAction, TicketPress};
 use crate::rowactions::RowAction;
 use crate::sessions::Watch;
@@ -81,6 +82,7 @@ pub struct TicketCardView<'a> {
     pub version: &'a str,
     pub indent: bool,
     pub actions: &'a [RowAction],
+    pub pending: &'a Pending,
 }
 
 impl TicketCardView<'_> {
@@ -161,21 +163,28 @@ impl TicketCardView<'_> {
     }
 
     /// The Fully automatic switch, while the ticket has a card: its PRs get Auto-fix and Auto-push at their first push.
-    /// Some(on) when it was pressed.
     fn flow(&self, ui: &mut Ui) -> Option<bool> {
         let card = self.row.card.as_ref()?;
         let t = theme::tokens(ui.ctx());
-        let mut on = card.prs.full;
+        let key = &self.row.key;
+        let mut on = match self.pending.intent(&Control::TicketAuto, key) {
+            Some(Intent::On(on)) => on,
+            _ => card.prs.full,
+        };
+        let waits = self.pending.waits(&Control::TicketAuto, key);
         let mut pressed = None;
         ui.horizontal(|ui| {
             let label = ui.label(RichText::new(AUTO).color(t.muted));
-            if widgets::switch(ui, &mut on, AUTO)
-                .labelled_by(label.id)
-                .changed()
-            {
+            let switch = widgets::pending(ui, waits, |ui| {
+                widgets::switch(ui, &mut on, AUTO).labelled_by(label.id)
+            });
+            if switch.changed() {
                 pressed = Some(on);
             }
         });
+        if let Some(why) = self.pending.reason(&Control::TicketAuto, key) {
+            widgets::refused(ui, why);
+        }
         pressed
     }
 

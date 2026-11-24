@@ -5,6 +5,7 @@ use crate::ask::Ask;
 use crate::folds::Folds;
 use crate::neededcard::NeededCard;
 use crate::othersband::OthersBand;
+use crate::pending::Pending;
 use crate::prw::{CardAction, Prw, TicketPress};
 use crate::rowactions::{Does, RowAction, RowActions, Show};
 use crate::sessions::Watch;
@@ -13,7 +14,7 @@ use crate::ticketasks::{NeededAsk, TicketAsks};
 use crate::ticketcard::{Pressed, TicketCardView};
 use crate::ticketchats::TicketChats;
 use crate::ticketrow::{RowLook, RowView};
-use crate::tickets::{TicketCard, TicketGroup, TicketRow, Tickets, TicketsRead};
+use crate::tickets::{TicketGroup, TicketRow, Tickets, TicketsRead};
 use eframe::egui::{
     self, containers::Sides, text::LayoutJob, Frame, Margin, Pos2, RichText, Role, ScrollArea,
     Sense, Stroke, TextFormat, Ui, WidgetInfo,
@@ -66,6 +67,9 @@ impl TicketsState {
     pub fn read(&mut self, prw: &dyn Prw, read: TicketsRead) {
         match &self.reading {
             Some((going, _)) if *going == read => {}
+            Some(_) if read == TicketsRead::Kept => {
+                self.again.get_or_insert(read);
+            }
             Some(_) => self.again = Some(read),
             None => {
                 self.jira_asked |= read != TicketsRead::Kept;
@@ -102,9 +106,13 @@ impl TicketsState {
         self.reading.is_some()
     }
 
-    /// The plan card of the ticket of this key (a story's subtask too), to change before `prw` has answered a press.
-    pub fn card_mut(&mut self, key: &str) -> Option<&mut TicketCard> {
-        self.answer.as_mut()?.row_mut(key)?.card.as_mut()
+    pub fn read_after_press(&mut self, prw: &dyn Prw) {
+        match &self.reading {
+            Some((TicketsRead::Kept, _)) => {
+                self.again.get_or_insert(TicketsRead::Kept);
+            }
+            _ => self.read(prw, TicketsRead::Kept),
+        }
     }
 
     fn keep(&mut self, answer: Option<Tickets>) {
@@ -120,34 +128,39 @@ impl TicketsState {
     }
 
     /// Takes the answer when it has come, and sends the read that waited for it. A failed read keeps the last rows.
-    pub fn poll(&mut self, prw: &dyn Prw, now: f64) {
+    pub fn poll(&mut self, prw: &dyn Prw, now: f64) -> bool {
         if self.asks.poll(prw) {
             // a press went through: the list shows what `prw` kept now
             self.read(prw, TicketsRead::Kept);
         }
         let Some((_, receiver)) = &self.reading else {
-            return;
+            return false;
         };
         let result = match receiver.try_recv() {
             Ok(result) => result,
-            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Empty) => return false,
             Err(TryRecvError::Disconnected) => {
                 Err("Reading My tickets ended without an answer".into())
             }
         };
         self.reading = None;
         self.read_at = Some(now);
-        match result {
+        let landed = match result {
             Ok(answer) => {
                 self.asks.listed();
                 self.keep(Some(answer));
                 self.failed = None;
+                true
             }
-            Err(why) => self.failed = Some(why),
-        }
+            Err(why) => {
+                self.failed = Some(why);
+                false
+            }
+        };
         if let Some(read) = self.again.take() {
             self.read(prw, read);
         }
+        landed
     }
 
     /// Jira is signed in now. An answer from when it was not is out of date, so it goes and the list is read again,
@@ -212,6 +225,7 @@ pub struct MyTickets<'a> {
     pub pressed: &'a mut Option<CardAction>,
     pub watch: &'a mut Option<Watch>,
     pub show: &'a mut Option<Show>,
+    pub pending: &'a Pending,
 }
 
 impl MyTickets<'_> {
@@ -229,6 +243,7 @@ impl MyTickets<'_> {
             ..
         } = &mut *self.state;
         let chats = &*chats;
+        let pending = self.pending;
         let (folds, asking, starting, pressed, watch, show) = (
             &mut *self.folds,
             &mut *self.asking,
@@ -263,6 +278,7 @@ impl MyTickets<'_> {
                     stale: answer.stale,
                     scroll,
                     chats,
+                    pending,
                 };
                 OthersBand {
                     questions: &answer.questions,
@@ -385,6 +401,7 @@ struct Opening<'a> {
     scroll: bool,
     /// What each ticket's Chat button says.
     chats: &'a TicketChats,
+    pending: &'a Pending,
 }
 
 impl Opening<'_> {
@@ -429,6 +446,7 @@ impl Opening<'_> {
                 version,
                 indent,
                 actions: &actions,
+                pending: self.pending,
             };
             match card.show(ui, self.asking, self.folds, self.asks) {
                 Some(Pressed::Action(n)) => self.run(ui, row, version, &actions[n]),

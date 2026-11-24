@@ -106,6 +106,9 @@ pub fn health_of(fresh: bool) -> Health {
 /// The calls a `Fixed` was sent, each as the page's own request: its method, its address and the word that tells it apart (the
 /// action word, the setting's key), as the controls list writes them.
 pub type Calls = Arc<Mutex<Vec<String>>>;
+pub type Held = Arc<Mutex<Vec<mpsc::Sender<Result<String, String>>>>>;
+pub type HeldRebase = Arc<Mutex<Vec<mpsc::Sender<Result<RebaseFacts, String>>>>>;
+pub type HeldMyPrs = Arc<Mutex<Vec<mpsc::Sender<Result<MyPrs, String>>>>>;
 
 /// A `prw` that answers `/api/my-prs` with a fixed world, `/api/tickets` with a world file and `/api/reviews` with another, and
 /// never finishes Check now. It keeps the calls it was sent (`calls`). The update line and the menu-bar panel are read only
@@ -128,6 +131,9 @@ pub struct Fixed {
     /// The world a tool's address answers with instead of its usual one, by address (`/api/chat`).
     pub reads: BTreeMap<&'static str, &'static str>,
     pub calls: Calls,
+    pub held: Option<Held>,
+    pub rebase_held: Option<HeldRebase>,
+    pub prs_held: Option<HeldMyPrs>,
 }
 
 impl Fixed {
@@ -145,7 +151,28 @@ impl Fixed {
             health: None,
             reads: BTreeMap::new(),
             calls: Calls::default(),
+            held: None,
+            rebase_held: None,
+            prs_held: None,
         }
+    }
+
+    pub fn holding(mut self) -> (Self, Held) {
+        let held = Held::default();
+        self.held = Some(held.clone());
+        (self, held)
+    }
+
+    pub fn holding_rebase(mut self) -> (Self, HeldRebase) {
+        let held = HeldRebase::default();
+        self.rebase_held = Some(held.clone());
+        (self, held)
+    }
+
+    pub fn holding_my_prs(mut self) -> (Self, HeldMyPrs) {
+        let held = HeldMyPrs::default();
+        self.prs_held = Some(held.clone());
+        (self, held)
     }
 
     /// A tool's address answered with `world`.
@@ -503,6 +530,11 @@ impl Prw for Fixed {
     /// nothing, so it is logged as a read.
     fn rebase_ask(&self, keys: Vec<String>) -> Receiver<Result<RebaseFacts, String>> {
         self.log("GET /api/action rebase-now ask");
+        let (send, receive) = mpsc::channel();
+        if let Some(held) = &self.rebase_held {
+            held.lock().unwrap().push(send);
+            return receive;
+        }
         let prs: Vec<serde_json::Value> = keys
             .iter()
             .map(|key| {
@@ -511,7 +543,6 @@ impl Prw for Fixed {
             })
             .collect();
         let facts = serde_json::json!({"ok": true, "prs": prs, "refused": []}).to_string();
-        let (send, receive) = mpsc::channel();
         let _ = send.send(RebaseFacts::parse(&facts).map_err(|err| err.to_string()));
         receive
     }
@@ -563,14 +594,24 @@ impl Prw for Fixed {
     fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
         self.log("GET /api/my-prs");
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(self.prs.clone()));
+        match &self.prs_held {
+            Some(held) => held.lock().unwrap().push(send),
+            None => {
+                let _ = send.send(Ok(self.prs.clone()));
+            }
+        }
         receive
     }
 
     fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>> {
         self.log(Self::card_request(&action));
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(String::new()));
+        match &self.held {
+            Some(held) => held.lock().unwrap().push(send),
+            None => {
+                let _ = send.send(Ok(String::new()));
+            }
+        }
         receive
     }
 

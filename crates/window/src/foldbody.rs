@@ -6,6 +6,7 @@ use crate::cardouts::Outs;
 use crate::folds::Folds;
 use crate::minepress::MinePress;
 use crate::myprs::{Card, FoldRow};
+use crate::pending::{Control, Intent};
 use crate::prw::CardAction;
 use crate::replies::Replies;
 use crate::toolparts;
@@ -115,6 +116,42 @@ impl FoldBody {
             response
         } else {
             response.on_hover_text(tip)
+        }
+    }
+
+    fn now_button(ui: &mut Ui, card: &Card, opens: &Value, outs: &mut Outs) {
+        let t = theme::tokens(ui.ctx());
+        let intent = outs.pending.intent(&Control::Rebase, &card.key);
+        if let Some(Intent::Words(words)) = intent {
+            let waits = outs.pending.waits(&Control::Rebase, &card.key);
+            widgets::pending(ui, waits, |ui| ui.label(RichText::new(words).color(t.blue)));
+            return;
+        }
+        match Step::of(&opens["now"]["state"]) {
+            Step::Running => {
+                ui.label(RichText::new("Rebasing\u{2026}").color(t.blue));
+            }
+            Step::Button => {
+                let tip = opens["now"]["title"].as_str().unwrap_or("");
+                let reading = outs.rebase_reading.is_reading();
+                let own = outs.rebase_reading.is_reading_for(&card.key);
+                let off = reading || opens["now"]["disabled"].as_bool().unwrap_or(false);
+                let words = if own {
+                    "Reading GitHub\u{2026}"
+                } else {
+                    "Rebase now"
+                };
+                let go = ui
+                    .add_enabled_ui(!off, |ui| Self::button(ui, words, "Rebase now", tip))
+                    .inner;
+                if go.clicked() {
+                    *outs.rebase = Some(vec![card.key.clone()]);
+                }
+                if let Some(why) = outs.pending.reason(&Control::Rebase, &card.key) {
+                    widgets::refused(ui, why);
+                }
+            }
+            Step::On | Step::Nothing => {}
         }
     }
 
@@ -335,7 +372,11 @@ impl FoldBody {
         let tail = opens["tail"].as_str().unwrap_or("");
         let line_colour = if quiet { t.muted } else { t.red };
         let stale_url = opens["stale"]["url"].as_str().unwrap_or("");
-        if !what.is_empty() || !tail.is_empty() {
+        let rebasing = matches!(
+            outs.pending.intent(&Control::Rebase, &card.key),
+            Some(Intent::Words(_))
+        );
+        if !rebasing && (!what.is_empty() || !tail.is_empty()) {
             if stale_url.is_empty() {
                 ui.label(RichText::new(format!("{what}{tail}")).color(line_colour));
             } else {
@@ -368,25 +409,10 @@ impl FoldBody {
                 }
                 Step::Running | Step::Nothing => {}
             }
-            match Step::of(&opens["now"]["state"]) {
-                Step::Running => {
-                    ui.label(RichText::new("Rebasing\u{2026}").color(t.blue));
-                }
-                Step::Button => {
-                    let tip = opens["now"]["title"].as_str().unwrap_or("");
-                    let off = opens["now"]["disabled"].as_bool().unwrap_or(false);
-                    let go = ui
-                        .add_enabled_ui(!off, |ui| Self::button(ui, "Rebase now", "Rebase now", tip))
-                        .inner;
-                    if go.clicked() {
-                        *outs.rebase = Some(vec![card.key.clone()]);
-                    }
-                }
-                Step::On | Step::Nothing => {}
-            }
+            Self::now_button(ui, card, opens, outs);
         });
         let note = &opens["note"];
-        if note.is_object() {
+        if !rebasing && note.is_object() {
             let text = note["text"].as_str().unwrap_or("");
             if note["kind"].as_str() == Some("skipped") {
                 let at = note["at"].as_str().unwrap_or("");

@@ -13,6 +13,7 @@ use crate::merged::{MergedAnswer, MergedPress};
 use crate::minepress::MinePress;
 use crate::myprs::MyPrs;
 use crate::panel::{PanelAnswer, PanelPress};
+use crate::pending::{Control, Intent};
 use crate::queue::QueueAnswer;
 use crate::rebaseask::RebaseFacts;
 use crate::recent::{RecentAnswer, RecentAsk};
@@ -133,13 +134,56 @@ pub enum TicketPress {
     },
 }
 
-impl TicketPress {
-    /// Whether `other` is this control pressed again: the same press, or a switch flipped the other way. A Move and a
-    /// Not now are two controls.
-    pub fn same_control(&self, other: &TicketPress) -> bool {
-        match (self, other) {
-            (TicketPress::Auto { .. }, TicketPress::Auto { .. }) => true,
-            (one, other) => one == other,
+impl CardAction {
+    pub fn keys(&self) -> Vec<(Control, String)> {
+        let word = |word: &str, target: &String| (Control::Word(word.to_string()), target.clone());
+        let one = match self {
+            CardAction::AutoFix { key, .. } => (Control::AutoFix, key.clone()),
+            CardAction::AutoPush { key, .. } => (Control::AutoPush, key.clone()),
+            CardAction::RepoAutoReview { repo, .. } => (Control::RepoAutoReview, repo.clone()),
+            CardAction::Press { key, word: w, .. } => word(w, key),
+            CardAction::Session { id, word: w, .. } => word(w, id),
+            CardAction::Busy { key, .. } => word("busy", key),
+            CardAction::HeldMine { key } => word("held-mine", key),
+            CardAction::Start { key, .. } => word("start", key),
+            CardAction::Approve { key, .. } => word("approve", key),
+            CardAction::Mine {
+                press: MinePress::Rebase { keys },
+                ..
+            } => {
+                return keys
+                    .iter()
+                    .map(|key| (Control::Rebase, key.clone()))
+                    .collect()
+            }
+            CardAction::Mine { key, press, .. } => (press.control(), key.clone()),
+            CardAction::Ticket {
+                key,
+                press: TicketPress::Auto { .. },
+                ..
+            } => (Control::TicketAuto, key.clone()),
+            CardAction::Ticket { key, press, .. } => word(&format!("ticket:{press:?}"), key),
+        };
+        vec![one]
+    }
+
+    pub fn intent(&self) -> Option<Intent> {
+        match self {
+            CardAction::AutoFix { on, .. }
+            | CardAction::AutoPush { on, .. }
+            | CardAction::RepoAutoReview { on, .. }
+            | CardAction::Ticket {
+                press: TicketPress::Auto { on },
+                ..
+            } => Some(Intent::On(*on)),
+            CardAction::Mine { press, .. } => press.intent(),
+            CardAction::Press { .. }
+            | CardAction::Start { .. }
+            | CardAction::Approve { .. }
+            | CardAction::Session { .. }
+            | CardAction::Busy { .. }
+            | CardAction::HeldMine { .. }
+            | CardAction::Ticket { .. } => None,
         }
     }
 }

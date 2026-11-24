@@ -401,3 +401,24 @@ pub fn truncated(
 pub fn selectable(text: impl Into<egui::WidgetText>) -> egui::Label {
     egui::Label::new(text).selectable(true).truncate()
 }
+
+pub fn pending(ui: &mut Ui, waits: bool, draw: impl FnOnce(&mut Ui) -> Response) -> Response {
+    let response = ui
+        .scope(|ui| {
+            if waits {
+                ui.set_opacity(theme::BUSY_OPACITY);
+            }
+            draw(ui)
+        })
+        .inner;
+    if waits {
+        ui.ctx()
+            .accesskit_node_builder(response.id, |node| node.set_busy());
+    }
+    response
+}
+
+pub fn refused(ui: &mut Ui, reason: &str) {
+    let t = theme::tokens(ui.ctx());
+    ui.label(egui::RichText::new(reason).color(t.red));
+}

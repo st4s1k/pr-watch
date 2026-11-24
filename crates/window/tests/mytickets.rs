@@ -336,6 +336,21 @@ fn a_refresh_during_a_read_waits_for_it_and_then_reads_jira_now() {
     );
 }
 
+#[test]
+fn a_press_read_during_a_kept_read_keeps_the_refresh_waiting() {
+    let (prw, reads) = Jira::new(true, vec![]);
+    let mut state = TicketsState::new();
+    state.read_when_due(&prw, 0.0);
+    state.read(&prw, TicketsRead::Now);
+    state.read_after_press(&prw);
+    state.poll(&prw, 0.1);
+    assert_eq!(
+        reads_of(&reads),
+        [TicketsRead::Kept, TicketsRead::Now],
+        "the Refresh pressed first is not lost to the press's read"
+    );
+}
+
 fn signed_out() -> Tickets {
     let body = r#"{"login": false, "note": "Connect Jira to see your tickets.", "groups": []}"#;
     Tickets::parse(body).unwrap()

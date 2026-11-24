@@ -1,5 +1,6 @@
 // The sidebar: the repos with their switches and counts. The icon bar's other buttons open tabs, not lists here.
 use crate::addrepo::AddRepo;
+use crate::pending::{Control, Intent};
 use crate::prw::CardAction;
 use crate::state::State;
 use eframe::egui::{self, Margin, Pos2, Rect, RichText, Sense, Ui, UiBuilder, Vec2, WidgetInfo};
@@ -75,10 +76,24 @@ impl Sidebar<'_> {
                 egui::vec2(28.0, 16.0),
             );
             // `prw` keeps the repo's switch: a flip is sent as a press, and the switch shows what the read says
-            let mut on = repo.auto_review;
+            let mut on = match self
+                .state
+                .pending
+                .intent(&Control::RepoAutoReview, &repo.repo)
+            {
+                Some(Intent::On(on)) => on,
+                _ => repo.auto_review,
+            };
+            let waits = self
+                .state
+                .pending
+                .waits(&Control::RepoAutoReview, &repo.repo);
             let flipped = ui
                 .scope_builder(UiBuilder::new().max_rect(switch_rect), |ui| {
-                    widgets::switch(ui, &mut on, &format!("Auto review, {}", repo.name)).changed()
+                    widgets::pending(ui, waits, |ui| {
+                        widgets::switch(ui, &mut on, &format!("Auto review, {}", repo.name))
+                    })
+                    .changed()
                 })
                 .inner;
             if flipped {
@@ -91,6 +106,18 @@ impl Sidebar<'_> {
             }
             if !repo.error.is_empty() {
                 response.on_hover_text(&repo.error);
+            }
+            if let Some(why) = self
+                .state
+                .pending
+                .reason(&Control::RepoAutoReview, &repo.repo)
+            {
+                let room = ui.available_width() - theme::SIDEBAR_INDENT - theme::PAD;
+                let galley = widgets::truncated(ui, why, theme::regular(theme::BODY), t.red, room);
+                ui.horizontal(|ui| {
+                    ui.add_space(theme::SIDEBAR_INDENT);
+                    ui.label(galley).on_hover_text(why);
+                });
             }
         }
     }
@@ -112,9 +139,12 @@ impl Sidebar<'_> {
         } else {
             theme::regular(theme::BODY)
         };
-        let room = rect.width() - 30.0 - theme::PAD;
+        let room = rect.width() - theme::SIDEBAR_INDENT - theme::PAD;
         let galley = widgets::truncated(ui, name, font, t.text, room);
-        let at = Pos2::new(rect.left() + 30.0, rect.center().y - galley.size().y / 2.0);
+        let at = Pos2::new(
+            rect.left() + theme::SIDEBAR_INDENT,
+            rect.center().y - galley.size().y / 2.0,
+        );
         ui.painter().galley(at, galley, t.text);
         (rect, response)
     }

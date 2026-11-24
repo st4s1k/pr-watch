@@ -13,6 +13,7 @@ use crate::logs::LogsState;
 use crate::mergedstate::MergedState;
 use crate::myprs::MyPrs;
 use crate::panelstate::PanelState;
+use crate::pending::Pending;
 use crate::prw::CardAction;
 use crate::queue::QueueState;
 use crate::rebaseask::RebaseState;
@@ -49,6 +50,7 @@ pub struct State {
     pub did: Option<DidView>, // What the review did, open in its dialog
     pub expand: Option<ExpandView>, // the ticket open whole in its dialog
     pub did_wanted: Option<(String, u32, DidPanel)>, // What it did pressed on a My PRs card this frame: its PR and the pass's panel
+    pub pending: Pending,
     pub rebase_wanted: Option<Vec<String>>, // Rebase now or Rebase all behind pressed this frame: the PRs to ask about
     pub repo_switch: Option<CardAction>, // a repo's Auto review switch flipped in the sidebar this frame: the press to send
     pub rebase: RebaseState,             // the ask of what the rebase would do, in flight
@@ -95,6 +97,7 @@ impl State {
             did: None,
             expand: None,
             did_wanted: None,
+            pending: Pending::default(),
             rebase_wanted: None,
             repo_switch: None,
             rebase: RebaseState::default(),

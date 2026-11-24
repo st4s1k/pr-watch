@@ -93,6 +93,7 @@ pub mod panelsizes;
 pub mod panelstate;
 pub mod panelview;
 pub mod panelwindow;
+pub mod pending;
 pub mod phone;
 pub mod phonesection;
 pub mod presence;

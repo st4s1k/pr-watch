@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A press shows at once
+
+- **Fixed** A press now shows its new state in the next frame, dim, until `prw` answers. This covers Rebase now, Rebase
+  all behind, Auto-fix, Auto-push, a repo's Automatic review and a ticket's Fully automatic.
+- **Fixed** Before, the old state stood until the answer came. A failure now puts the old state back and says why in
+  the same place.
+
 ### Messages send on Return
 
 - **Changed** In every message box of the window, Return sends and Shift+Return adds a line. Cmd+Return (Ctrl+Return) no longer sends.

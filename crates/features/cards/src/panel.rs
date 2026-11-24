@@ -162,7 +162,7 @@ impl<'a> Panel<'a> {
 
     /// The four tiles, each with its count, its caption and its first rows.
     fn tiles(&self) -> Vec<Value> {
-        let bands = ReviewBand::window(self.answer, &|_| None, self.now);
+        let bands = ReviewBand::window(self.answer, self.now);
         let rows = |name: &str| -> Vec<Value> {
             list(&bands["bands"])
                 .iter()
@@ -201,7 +201,7 @@ impl<'a> Panel<'a> {
                 })
                 .collect()
         };
-        let band = MineBand::band(self.answer, &|_| None, self.now);
+        let band = MineBand::band(self.answer, self.now);
         let mine: Vec<Value> = list(&band["cards"])
             .iter()
             .map(|card| {

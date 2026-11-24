@@ -1,8 +1,3 @@
-//! A PR of yours as one row of the My PRs band: the title, the state's mark and word, the words under it, its age,
-//! and whether its card is open. Read from the entry of `myPrs` and the state `minestate` put on it; the template
-//! (crates/features/pages/templates/my_prs.html) only writes it out. An opened card carries its steps (`minesteps`)
-//! and its Not ready fold (`minefold`, its rows opened by `mineopens`) as you left it, then its Review row
-//! (`minereview`).
 use std::cmp::Ordering;
 
 use prw_core::clock;
@@ -10,7 +5,6 @@ use serde_json::{json, Value};
 
 use crate::mineentry::{list, text, truthy, Entry};
 use crate::minefacts::Facts;
-use crate::minefold;
 use crate::minego::MineGo;
 use crate::mineopens;
 use crate::minequeue::Queue;
@@ -99,16 +93,6 @@ impl<'a> Row<'a> {
             .then(newest)
     }
 
-    /// Whether the card is open: as you left it (`kept`: `true`, `false`, or an old row's `{open, kind}`, read by its open); else what needs you or waits for your
-    /// call is open, the rest folded.
-    pub(crate) fn open(&self, kept: Option<&Value>) -> bool {
-        match kept {
-            Some(kept) => truthy(kept.get("open").unwrap_or(kept)),
-            None => self.needs() || self.calls() > 0,
-        }
-    }
-
-    /// The state's own mark, else one by what moves: a review that runs or is paused, then the state's colour.
     fn mark(&self) -> &'a str {
         let state = self.state();
         let colour = text(&state["colour"]);
@@ -126,13 +110,8 @@ impl<'a> Row<'a> {
         OWN_LINE.contains(&text(&first["kind"]))
     }
 
-    /// The words under the state's, the first that fits: a wait mark's line; how ready a folded card is; where it
-    /// waits in line; when its review ran. None for a line that shows only folded, and for nothing to say.
-    fn fact(&self, answer: &Value, now: i64, open: bool) -> Option<Fact> {
+    fn fact(&self, answer: &Value, now: i64) -> Option<Fact> {
         let (state, ready) = (self.state(), &self.pr["ready"]);
-        if open && truthy(&state["shut"]) {
-            return None;
-        }
         let line = &state["line"];
         if truthy(line) {
             return Some(Fact {
@@ -145,7 +124,7 @@ impl<'a> Row<'a> {
         if truthy(ready) && !self.own_line() {
             let said = &ready["line"];
             let how = Some(text(&said["state"])).filter(|how| !how.is_empty());
-            return (!open).then(|| Fact {
+            return Some(Fact {
                 ready: json!(how.unwrap_or("ready")),
                 left: said["left"].clone(),
                 checks: truthy(&said["checks"]),
@@ -164,43 +143,24 @@ impl<'a> Row<'a> {
         })
     }
 
-    /// The row as the template writes it; `open` controls whether `steps`, `fold` and `review` are filled,
-    /// `fact_open` controls whether shut/ready row facts are hidden as on an expanded web card, and `kept` gives
-    /// what you left kept by its key.
-    pub(crate) fn json(
-        &self,
-        answer: &Value,
-        now: i64,
-        open: bool,
-        fact_open: bool,
-        kept: &dyn Fn(&str) -> Option<Value>,
-    ) -> Value {
+    pub(crate) fn json(&self, answer: &Value, now: i64) -> Value {
         let (pr, state) = (&self.pr, self.state());
         let (repo, number) = (text(&pr["repo"]), &pr["number"]);
         let moved = Some(self.active()).filter(|at| *at != 0);
         let age = moved.map(|at| (now - at).max(0));
         let limit = answer["limits"]["ageOld"].as_i64();
         let head: String = text(&pr["head"]).chars().take(7).collect();
-        let fact = self.fact(answer, now, fact_open);
-        let steps = if open { list(&pr["mineSteps"]) } else { &[] };
-        let fold = match open {
-            true => {
-                let fold = minefold::kept(&pr["mineFold"], &self.key(), kept);
-                mineopens::opened(fold, pr.0, answer, now, kept)
-            }
-            false => Value::Null,
-        };
-        let review = match open {
-            true => MineReview::json(pr.0, answer, now, kept),
-            false => Value::Null,
-        };
+        let fact = self.fact(answer, now);
+        let steps = list(&pr["mineSteps"]);
+        let fold = mineopens::opened(pr["mineFold"].clone(), pr.0, answer, now);
+        let review = MineReview::json(pr.0, answer, now);
         json!({
             "key": self.key(), "id": format!("mine-{repo}-{number}"), "repo": repo, "number": number,
             "title": pr["title"], "url": pr["url"], "lines": pr["lines"], "draft": truthy(&pr["draft"]),
             "head7": head, "stale": truthy(&pr["stale"]), "colour": state["colour"], "word": state["word"],
             "icon": state["icon"], "tip": state["title"], "mark": self.mark(), "calls": self.calls(),
             "activeAt": pr["activeAt"], "age": age.map(clock::span),
-            "old": age.is_some_and(|age| age > limit.unwrap_or(clock::AGE_OLD)), "open": open,
+            "old": age.is_some_and(|age| age > limit.unwrap_or(clock::AGE_OLD)),
             "fact": fact.map(Fact::json), "steps": steps, "fold": fold, "review": review,
             "autoFix": truthy(&pr["autoFix"]["on"]), "autoPush": truthy(&pr["fixPush"]["on"]),
             "ticket": pr["ticket"], "plan": [], "needs": self.needs(),

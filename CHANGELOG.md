@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### prw serve stops keeping fold state
+
+- **Changed** Nothing changes for you because the window already keeps what is open. `prw serve` no longer sends kept fold fields on `/api/my-prs` or `/api/reviews`, and it ignores old fold rows in `memory`.
+- **Changed** `POST /api/my-prs/fold`, `POST /api/my-prs/group`, and `POST /api/reviews/band` are gone and now answer 404.
+
 ### A fix the review read while staged is not reviewed again after the push
 
 - **Changed** With Private review on, a fix to a finding of the review on your own PR gets no second review after the push. When the pushed files are the ones the review read, the new head counts as reviewed and the findings it fixed are Done.

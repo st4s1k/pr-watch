@@ -1,8 +1,3 @@
-//! What the conflict row and the behind row of an opened My PRs card open to, worked out as data: the red line
-//! ("Conflicts with main in a.rs, b.rs.", grey "Base moved", "Behind main (302518f): 3 commits of main are not in this
-//! branch."), Solve or who is on it, Rebase now, why Auto-rebase or Rebase now skipped it or when Auto-rebase comes,
-//! the conflict pass's suggested resolution, and the commits note. The template (`mine_body.html`) writes it out, as
-//! the page's `rebaseUi.line` and `oneCommit` did; nothing here is HTML.
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, said, text, truthy, Entry};
@@ -16,21 +11,14 @@ pub(crate) struct BehindBody<'a> {
     /// The status's own answer: the running rebases, the watcher and the working hours.
     answer: &'a Value,
     now: i64,
-    kept: &'a dyn Fn(&str) -> Option<Value>,
 }
 
 impl<'a> BehindBody<'a> {
-    pub(crate) fn of(
-        pr: &'a Value,
-        answer: &'a Value,
-        now: i64,
-        kept: &'a dyn Fn(&str) -> Option<Value>,
-    ) -> BehindBody<'a> {
+    pub(crate) fn of(pr: &'a Value, answer: &'a Value, now: i64) -> BehindBody<'a> {
         BehindBody {
             pr: Entry(pr),
             answer,
             now,
-            kept,
         }
     }
 
@@ -65,15 +53,11 @@ impl<'a> BehindBody<'a> {
 
     /// The keys of the cards behind main that no rebase runs on: Rebase all behind takes them one after another.
     pub(crate) fn all_behind(cards: &[&Value], answer: &Value) -> Vec<String> {
-        let kept = &|_: &str| -> Option<Value> { None };
-        let behind: Vec<BehindBody> = cards
+        cards
             .iter()
-            .map(|card| BehindBody::of(card, answer, 0, kept))
-            .collect();
-        behind
-            .iter()
+            .map(|card| BehindBody::of(card, answer, 0))
             .filter(|body| body.behind_main() && !body.running())
-            .map(BehindBody::key)
+            .map(|body| body.key())
             .collect()
     }
 
@@ -177,17 +161,14 @@ impl<'a> BehindBody<'a> {
         json!({"state": "button", "disabled": busy, "title": title})
     }
 
-    /// On this head: why it was not rebased (red), or that Auto-rebase comes.
     fn note(&self) -> Value {
         let rebase = &self.pr["rebase"];
         if rebase["state"] == "skipped" {
             let words = text(&rebase["text"]);
             let part = format!("rebase {}", text(&self.pr["head"]));
-            let held = (self.kept)(&format!("{} {part}", self.key()));
             return json!({
                 "kind": "skipped", "text": words.strip_prefix("not rebased: ").unwrap_or(words),
                 "at": said(&rebase["at"], self.now), "detail": text(&rebase["detail"]), "part": part,
-                "open": held.is_some_and(|said| truthy(&said)),
             });
         }
         if !self.auto_on() {

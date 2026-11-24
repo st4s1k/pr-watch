@@ -1832,9 +1832,10 @@ mod cards_mine_fold {
         assert_eq!(ids(&drawn), ["ended"]);
         let row = &drawn["rows"][0];
         assert_eq!(
-            (&row["kind"], &row["call"], &row["open"]),
-            (&json!("ended"), &json!(true), &json!(true))
+            (&row["kind"], &row["call"]),
+            (&json!("ended"), &json!(true))
         );
+        assert!(row.get("open").is_none());
         assert_eq!(row["link"]["text"], "lena's comment");
         assert_eq!(row["ref"], "your call");
         assert_eq!(row["owner"]["kind"], "call");
@@ -1981,16 +1982,14 @@ mod cards_mine_opens {
 
     const NOW: &str = "2026-11-02T10:00:00Z";
 
-    /// The fold of one entry at `NOW` in a zone with no offset, each row with what it opens to; `kept` is what is kept.
-    fn open_fold(pr: &Value, kept: &dyn Fn(&str) -> Option<Value>) -> Value {
-        open_answered(pr, &json!({}), kept)
+    fn open_fold(pr: &Value) -> Value {
+        open_answered(pr, &json!({}))
     }
 
-    /// The same, with the status's own answer (the running rebases, the watcher, the working hours).
-    fn open_answered(pr: &Value, answer: &Value, kept: &dyn Fn(&str) -> Option<Value>) -> Value {
+    fn open_answered(pr: &Value, answer: &Value) -> Value {
         std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
         let now = clock::parse(NOW).unwrap();
-        opened(MineFold::json(pr, now), pr, answer, now, kept)
+        opened(MineFold::json(pr, now), pr, answer, now)
     }
 
     /// #12 of orders with `findings`, the ready check's `items` and `more` over it.
@@ -2028,13 +2027,8 @@ mod cards_mine_opens {
         json!({"who": who, "at": format!("2026-11-02T09:{minute:02}:00Z"), "parts": [{"kind": "text", "text": text}]})
     }
 
-    fn nothing(_: &str) -> Option<Value> {
-        None
-    }
-
-    /// What the row `id` of the entry's fold opens to, nothing kept.
     fn opens_of(pr: &Value, id: &str) -> Value {
-        row(&open_fold(pr, &nothing), id)["opens"].clone()
+        row(&open_fold(pr), id)["opens"].clone()
     }
 
     fn findings_point() -> Value {
@@ -2053,7 +2047,7 @@ mod cards_mine_opens {
                 "owners": {"f1": {"kind": "on it", "who": "API-12-orders", "since": "2026-11-02T09:57:00Z"}}},
         });
         let pr = card(json!([finding("f1", json!({}))]), findings_point(), more);
-        let fold = open_fold(&pr, &nothing);
+        let fold = open_fold(&pr);
         let opens = &row(&fold, "f1")["opens"];
         assert_eq!(opens["kind"], "finding");
         assert_eq!(opens["dom"], "finding-orders-12-f1");
@@ -2109,7 +2103,7 @@ mod cards_mine_opens {
         ];
         let more = json!({"thread": {"threads": {"f1": lines}, "waiting": {}}});
         let pr = card(json!([finding("f1", json!({}))]), findings_point(), more);
-        let fold = open_fold(&pr, &nothing);
+        let fold = open_fold(&pr);
         let thread = &row(&fold, "f1")["opens"]["thread"];
         let pieces = |n: usize| thread["newest"][n]["parts"][0]["pieces"].clone();
         assert_eq!(
@@ -2136,10 +2130,7 @@ mod cards_mine_opens {
         let more = json!({"settle": {"findings": {"f1": call}}, "thread": {"tell": {"state": "telling",
             "name": "API-12-orders", "session": "s1"}}});
         let items = json!([point(7, "calls", "1 call · you", "you")]);
-        let fold = open_fold(
-            &card(json!([finding("f1", json!({}))]), items, more),
-            &nothing,
-        );
+        let fold = open_fold(&card(json!([finding("f1", json!({}))]), items, more));
         let opens = &row(&fold, "f1")["opens"];
         assert_eq!(opens["settle"]["call"], true);
         assert_eq!(opens["settle"]["review"], "keep it");
@@ -2181,7 +2172,7 @@ mod cards_mine_opens {
         ]);
         let more = json!({"settle": {"findings": {"f3": {"kind": "call", "text": "your call"}}},
             "thread": {"told": {"f2": "2026-11-02T09:55:00Z"}}});
-        let fold = open_fold(&card(found, items, more), &nothing);
+        let fold = open_fold(&card(found, items, more));
         let send = |id: &str| row(&fold, id)["opens"]["send"].clone();
         assert_eq!(send("f1"), true);
         assert_eq!(send("f2"), false, "told by itself, no answer yet");
@@ -2189,7 +2180,7 @@ mod cards_mine_opens {
     }
 
     #[test]
-    fn a_calls_fix_starts_open_and_a_kept_press_wins() {
+    fn fix_carries_its_part_and_fields_with_no_open_field() {
         let found = json!([
             finding("f1", json!({"fix": "stop at 3"})),
             finding(
@@ -2204,38 +2195,20 @@ mod cards_mine_opens {
         ]);
         let more = json!({"settle": {"findings": {"f3": {"kind": "call", "text": "your call"}}}});
         let pr = card(found, items, more);
-        let fold = open_fold(&pr, &nothing);
+        let fold = open_fold(&pr);
         let fix = |fold: &Value, id: &str| row(fold, id)["opens"]["fix"].clone();
-        assert_eq!(fix(&fold, "f3")["open"], true, "a call starts open");
-        assert_eq!(fix(&fold, "f1")["open"], false);
+        assert!(fix(&fold, "f3").get("open").is_none());
+        assert!(fix(&fold, "f1").get("open").is_none());
         assert_eq!(fix(&fold, "f3")["part"], "fix abc1234 f3");
         assert_eq!(fix(&fold, "f3")["key"], "orders#12 abc1234 f3");
         assert_eq!(fix(&fold, "f3")["stays"], "the limit");
         assert_eq!(fix(&fold, "f1")["words"], "The fix");
 
-        let kept = |key: &str| (key == "orders#12 fix abc1234 f3").then_some(Value::Bool(false));
-        assert_eq!(
-            fix(&open_fold(&pr, &kept), "f3")["open"],
-            false,
-            "what you kept wins"
-        );
-        let kept = |key: &str| (key == "orders#12 fix abc1234 f1").then_some(Value::Bool(true));
-        assert_eq!(fix(&open_fold(&pr, &kept), "f1")["open"], true);
-        let older = |key: &str| (key == "orders#12 fix 9999999 f3").then_some(Value::Bool(false));
-        assert_eq!(
-            fix(&open_fold(&pr, &older), "f3")["open"],
-            true,
-            "a fix closed on another review's head does not carry over"
-        );
-
-        let plain = open_fold(
-            &card(
-                json!([finding("f2", json!({}))]),
-                findings_point(),
-                json!({}),
-            ),
-            &nothing,
-        );
+        let plain = open_fold(&card(
+            json!([finding("f2", json!({}))]),
+            findings_point(),
+            json!({}),
+        ));
         assert_eq!(
             row(&plain, "f2")["opens"]["fix"],
             json!(null),
@@ -2255,7 +2228,7 @@ mod cards_mine_opens {
     fn comment_fold(thread: Value) -> Value {
         let items = json!([point(2, "comments", "1 comment · you", "you")]);
         let more = json!({"fromReviewers": {"threads": [thread]}});
-        open_fold(&card(json!([]), items, more), &nothing)
+        open_fold(&card(json!([]), items, more))
     }
 
     #[test]
@@ -2338,7 +2311,7 @@ mod cards_mine_opens {
         ]);
         let more = json!({"state": "your_call", "fromReviewers": {"threads": [call, plain, answered]},
             "thread": {"tell": {"state": "none"}}});
-        let fold = open_fold(&card(json!([]), items, more), &nothing);
+        let fold = open_fold(&card(json!([]), items, more));
         let opens = &row(&fold, "ended")["opens"];
         assert_eq!(opens["kind"], "ended");
         let ids: Vec<&Value> = opens["parts"]
@@ -2364,10 +2337,11 @@ mod cards_mine_opens {
         };
         let line = |state: &str| {
             let more = json!({"thread": {"tell": tell(state), "owners": {"f1": owner}}});
-            let fold = open_fold(
-                &card(json!([finding("f1", json!({}))]), findings_point(), more),
-                &nothing,
-            );
+            let fold = open_fold(&card(
+                json!([finding("f1", json!({}))]),
+                findings_point(),
+                more,
+            ));
             row(&fold, "f1")["opens"]["owner"].clone()
         };
         let started = line("started");
@@ -2414,7 +2388,7 @@ mod cards_mine_opens {
             "thread": {"threads": {"check:test": [said("API-12", 55, "noted, no change")]}, "waiting": {},
                 "owners": {"check:test": {"kind": "on it", "who": "API-12-orders", "since": "2026-11-02T09:57:00Z"}}}});
         let shown = failing_card(red_test(json!({"found": reading})), more);
-        let fold = open_fold(&shown, &nothing);
+        let fold = open_fold(&shown);
         let opens = &row(&fold, "check:test")["opens"];
         assert_eq!(opens["kind"], "check");
         assert_eq!(opens["name"], "test");
@@ -2438,14 +2412,10 @@ mod cards_mine_opens {
             found["part"], "found abc1234 test",
             "kept by the PR's head, a check runs on it, not by the review's older one"
         );
-        assert_eq!(found["open"], false, "closed until you open it");
-
-        let kept = |key: &str| (key == "orders#12 found abc1234 test").then_some(json!(true));
-        let fold = open_fold(&shown, &kept);
-        assert_eq!(row(&fold, "check:test")["opens"]["found"]["open"], true);
+        assert!(found.get("open").is_none());
 
         let optional = failing_card(red_test(json!({"required": false, "run": null})), json!({}));
-        let soft = &open_fold(&optional, &nothing)["soft"]["rows"][0]["opens"];
+        let soft = &open_fold(&optional)["soft"]["rows"][0]["opens"];
         assert_eq!(soft["required"], false);
         assert_eq!(soft["rerun"]["state"], "", "no run to run again, no button");
         assert!(soft["found"].is_null());
@@ -2457,7 +2427,7 @@ mod cards_mine_opens {
         let run = |rerun: Value, check: Value| -> Value {
             let mut check = red_test(check);
             check["rerun"] = rerun;
-            let fold = open_fold(&failing_card(check, json!({})), &nothing);
+            let fold = open_fold(&failing_card(check, json!({})));
             row(&fold, "check:test")["opens"].clone()
         };
         let yours = run(json!({"at": at, "ok": true, "by": "you"}), json!({}));
@@ -2512,17 +2482,17 @@ mod cards_mine_opens {
     #[test]
     fn the_check_session_that_looked_and_told_you_is_named() {
         let session = json!({"name": session_id(Kind::Check, "ORD-5", "orders", "167"), "at": "2026-11-02T09:10:00Z"});
-        let fold = open_fold(
-            &failing_card(red_test(json!({"session": session})), json!({})),
-            &nothing,
-        );
+        let fold = open_fold(&failing_card(
+            red_test(json!({"session": session})),
+            json!({}),
+        ));
         let told = &row(&fold, "check:test")["opens"]["told"];
         assert_eq!(
             told["name"],
             session_id(Kind::Check, "ORD-5", "orders", "167")
         );
         assert_eq!(told["at"], "09:10");
-        let fold = open_fold(&failing_card(red_test(json!({})), json!({})), &nothing);
+        let fold = open_fold(&failing_card(red_test(json!({})), json!({})));
         assert!(row(&fold, "check:test")["opens"]["told"].is_null());
     }
 
@@ -2537,9 +2507,7 @@ mod cards_mine_opens {
     #[test]
     fn a_handed_change_opens_to_its_words_files_and_command() {
         let change = json!({"id": "h1", "what": SOLVE, "by": "API-10-orders", "at": "2026-11-02T09:20:00Z", "why": "https://chat.example/p1"});
-        let fold = open_fold(&handed_card(change), &|key| {
-            (key == "orders#12 hand h1").then_some(json!(true))
-        });
+        let fold = open_fold(&handed_card(change));
         let opens = &row(&fold, "h1")["opens"];
         assert_eq!(opens["kind"], "change");
         assert_eq!(
@@ -2551,7 +2519,7 @@ mod cards_mine_opens {
             json!([{"name": "one.rs", "path": "src/a/one.rs"}, {"name": "two.rs", "path": "src/b/two.rs"}])
         );
         assert_eq!(opens["part"], "hand h1");
-        assert_eq!(opens["open"], true, "the files fold is as you left it");
+        assert!(opens.get("open").is_none());
         assert_eq!(opens["command"]["text"], "git rebase 0123456");
         assert_eq!(
             opens["command"]["title"], "git rebase 0123456789abcdef0123456789abcdef01234567",
@@ -2569,7 +2537,7 @@ mod cards_mine_opens {
     fn any_other_change_is_said_as_it_is() {
         let change = json!({"id": "h2", "what": "Name the key after the order", "by": "API-10-orders",
             "at": "2026-11-02T09:20:00Z", "why": "the lock waits"});
-        let fold = open_fold(&handed_card(change), &nothing);
+        let fold = open_fold(&handed_card(change));
         let opens = &row(&fold, "h2")["opens"];
         assert_eq!(opens["said"], "Name the key after the order");
         assert_eq!(opens["files"], json!([]));
@@ -2578,9 +2546,9 @@ mod cards_mine_opens {
             opens["why"],
             json!({"text": "the lock waits", "link": false})
         );
-        assert_eq!(opens["open"], false);
+        assert!(opens.get("open").is_none());
         let bare = json!({"id": "h3", "what": "Drop it", "by": "API-10-orders", "at": "2026-11-02T09:20:00Z"});
-        let fold = open_fold(&handed_card(bare), &nothing);
+        let fold = open_fold(&handed_card(bare));
         assert!(row(&fold, "h3")["opens"]["why"].is_null());
     }
 
@@ -2595,7 +2563,7 @@ mod cards_mine_opens {
     }
 
     fn behind_of(shown: &Value, answer: &Value, id: &str) -> Value {
-        row(&open_answered(shown, answer, &nothing), id)["opens"].clone()
+        row(&open_answered(shown, answer), id)["opens"].clone()
     }
 
     #[test]
@@ -2747,7 +2715,7 @@ mod cards_mine_opens {
     }
 
     #[test]
-    fn a_skipped_rebase_says_why_with_its_details_kept_and_auto_rebase_says_when_it_comes() {
+    fn a_skipped_rebase_says_why_with_its_details_and_auto_rebase_says_when_it_comes() {
         let behind = json!({"main": "302518f", "behind": 3});
         let id = "behind-behind · you";
         let skipped = json!({"state": "skipped", "text": "not rebased: the check failed", "at": "2026-11-02T09:30:00Z", "detail": "last lines"});
@@ -2756,15 +2724,14 @@ mod cards_mine_opens {
             behind.clone(),
             json!({"rebase": skipped, "head": "abcdef0123"}),
         );
-        let kept = |key: &str| (key == "orders#12 rebase abcdef0123").then_some(json!(true));
-        let fold = open_answered(&shown, &json!({}), &kept);
+        let fold = open_answered(&shown, &json!({}));
         let note = &row(&fold, id)["opens"]["note"];
         assert_eq!(note["kind"], "skipped");
         assert_eq!(note["text"], "the check failed");
         assert_eq!(note["at"], "09:30");
         assert_eq!(note["detail"], "last lines");
         assert_eq!(note["part"], "rebase abcdef0123");
-        assert_eq!(note["open"], true);
+        assert!(note.get("open").is_none());
 
         let plain = behind_card("behind", behind, json!({}));
         let auto = |answer: Value| behind_of(&plain, &answer, id)["note"].clone();
@@ -3913,18 +3880,13 @@ mod cards_mine_review {
 
     const NOW: &str = "2026-11-02T10:00:00Z";
 
-    fn nothing(_: &str) -> Option<Value> {
-        None
-    }
-
-    /// The row at `NOW`, in a zone with no offset, with `kept` and the status `answer`.
-    fn row_with(pr: &Value, answer: &Value, kept: &dyn Fn(&str) -> Option<Value>) -> Value {
+    fn row_with(pr: &Value, answer: &Value) -> Value {
         std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-        MineReview::json(pr, answer, clock::parse(NOW).unwrap(), kept)
+        MineReview::json(pr, answer, clock::parse(NOW).unwrap())
     }
 
     fn row(pr: &Value) -> Value {
-        row_with(pr, &json!({}), &nothing)
+        row_with(pr, &json!({}))
     }
 
     /// #12 of orders, reviewed at its head, with `more` over it.
@@ -4123,7 +4085,7 @@ mod cards_mine_review {
         let list = &drawn["fixed"];
         assert_eq!(list["summary"], "Fixed since 1111111: 3");
         assert_eq!(list["part"], "fixed abc1234");
-        assert_eq!(list["open"], false);
+        assert!(list.get("open").is_none());
         let files = list["files"].as_array().unwrap();
         assert_eq!(files.len(), 2, "src/limits.rs and the description");
         assert_eq!(
@@ -4141,17 +4103,11 @@ mod cards_mine_review {
             json!({"kind": "pr", "text": "The PR description", "url": "https://github.example/12"})
         );
 
-        let kept = |key: &str| (key == "orders#12 fixed abc1234").then_some(json!(true));
-        assert_eq!(row_with(&pr, &json!({}), &kept)["fixed"]["open"], true);
         let next = card(
             json!({"previousHead": "1111111aaaa", "head": "abc9999", "fixed": [finding("f1", json!({}))]}),
             json!({}),
         );
-        assert_eq!(
-            row_with(&next, &json!({}), &kept)["fixed"]["open"],
-            false,
-            "the next head starts folded"
-        );
+        assert_eq!(row(&next)["fixed"]["part"], "fixed abc9999");
         let first = card(json!({"fixed": [finding("f1", json!({}))]}), json!({}));
         assert_eq!(
             row(&first)["fixed"],
@@ -4161,7 +4117,7 @@ mod cards_mine_review {
     }
 
     fn mac(pr: &Value, answer: &Value) -> Vec<String> {
-        said(&row_with(pr, answer, &nothing)["facts"]["mac"])
+        said(&row_with(pr, answer)["facts"]["mac"])
     }
 
     #[test]
@@ -4387,7 +4343,7 @@ mod cards_mine_review {
     }
 
     fn hint(pr: &Value, answer: &Value) -> Option<Vec<String>> {
-        let line = row_with(pr, answer, &nothing)["facts"]["mac"].clone();
+        let line = row_with(pr, answer)["facts"]["mac"].clone();
         let facts = said(&line);
         let all = line["facts"].as_array().unwrap();
         let at = all.iter().position(|fact| fact["class"] == "pushhint");
@@ -4481,13 +4437,9 @@ mod cards_mine_review {
     }
 
     #[test]
-    fn the_review_fold_starts_closed_and_a_kept_press_wins() {
+    fn the_review_row_carries_no_open_field() {
         let pr = card(json!({"summary": "It retries."}), json!({}));
-        assert_eq!(row(&pr)["open"], false);
-        let kept = |key: &str| (key == "orders#12 review").then_some(json!(true));
-        assert_eq!(row_with(&pr, &json!({}), &kept)["open"], true);
-        let shut = |key: &str| (key == "orders#12 review").then_some(json!(false));
-        assert_eq!(row_with(&pr, &json!({}), &shut)["open"], false);
+        assert!(row(&pr).get("open").is_none());
     }
 
     /// The card with every kind settled: findings f1 (fixed) and f2 (not relevant), a resolved and an answered thread,
@@ -4519,7 +4471,7 @@ mod cards_mine_review {
         let settled = &drawn["settled"];
         assert_eq!(settled["summary"], "Settled");
         assert_eq!(settled["count"], 6);
-        assert_eq!(settled["open"], false);
+        assert!(settled.get("open").is_none());
         let sections = settled["sections"].as_array().unwrap();
         let heads: Vec<&str> = sections
             .iter()
@@ -4550,28 +4502,16 @@ mod cards_mine_review {
         assert_eq!(words(&sections[2]), ["h1=pushed", "h2=closed by you"]);
         let first = &sections[0]["rows"][1];
         assert_eq!(
-            (
-                first["part"].as_str(),
-                first["open"].clone(),
-                first["mark"].as_str()
-            ),
-            (Some("settled f1"), json!(false), Some("ok"))
+            (first["part"].as_str(), first["mark"].as_str()),
+            (Some("settled f1"), Some("ok"))
         );
+        assert!(first.get("open").is_none());
 
         let one = card(
             json!({"findings": [finding("f1", json!({"mark": "done"}))]}),
             json!({}),
         );
         assert_eq!(row(&one)["settled"]["sections"][0]["heading"], "Finding");
-
-        let kept = |key: &str| match key {
-            "orders#12 settled" | "orders#12 settled f1" => Some(json!(true)),
-            _ => None,
-        };
-        let held = row_with(&settled_card(), &json!({}), &kept);
-        assert_eq!(held["settled"]["open"], true);
-        assert_eq!(held["settled"]["sections"][0]["rows"][1]["open"], true);
-        assert_eq!(held["settled"]["sections"][0]["rows"][0]["open"], false);
 
         let open_only = card(json!({"findings": [finding("f3", json!({}))]}), json!({}));
         assert_eq!(
@@ -4602,7 +4542,7 @@ mod cards_mine_review {
         assert_eq!(opens["place"]["text"], "src/limits.rs:25");
         assert_eq!(opens["replies"]["summary"], "2 replies");
         assert_eq!(opens["replies"]["part"], "replies f1");
-        assert_eq!(opens["replies"]["open"], false);
+        assert!(opens["replies"].get("open").is_none());
         assert_eq!(
             opens["replies"]["thread"]["newest"]
                 .as_array()
@@ -4638,13 +4578,6 @@ mod cards_mine_review {
             drawn["settled"]["sections"][0]["rows"][1]["opens"]["how"],
             "it was already handled"
         );
-
-        let kept = |key: &str| (key == "orders#12 replies f1").then_some(json!(true));
-        let held = row_with(&settled_card(), &json!({}), &kept);
-        assert_eq!(
-            held["settled"]["sections"][0]["rows"][1]["opens"]["replies"]["open"],
-            true
-        );
     }
 
     fn opens_of_second() -> Value {
@@ -4671,9 +4604,7 @@ mod my_prs_band {
     use common::ghworld::{node, open_prs};
     use common::jiraworld::issue;
     use common::server::Server;
-    use common::ticketworld::{
-        check as ticket_check, github, jira_of, sub, world as jira_world, T0,
-    };
+    use common::ticketworld::{check as ticket_check, jira_of, sub, world as jira_world, T0};
     use common::PRW;
     use prw_cards::{mineband::MineBand, minestate};
     use prw_core::clock;
@@ -4726,7 +4657,7 @@ mod my_prs_band {
     }
 
     fn band(answer: &Value) -> Value {
-        MineBand::band(answer, &|_| None, now())
+        MineBand::band(answer, now())
     }
 
     fn keys(band: &Value) -> Vec<&str> {
@@ -4738,7 +4669,7 @@ mod my_prs_band {
     }
 
     #[test]
-    fn an_opened_card_carries_its_steps_and_a_folded_one_none() {
+    fn every_card_carries_its_steps_with_no_open_field() {
         let open = pr(1, "2026-11-02T09:00:00Z", reviewed(json!([{"id": "f1"}])));
         let clean = pr(2, "2026-11-02T08:00:00Z", reviewed(json!([])));
         let drawn = band(&status(json!([open, clean]), json!({})));
@@ -4747,13 +4678,16 @@ mod my_prs_band {
             let steps = card["steps"].as_array().unwrap();
             steps.iter().map(|step| step["name"].to_string()).collect()
         };
-        assert_eq!(cards[0]["open"], true);
+        assert!(cards[0].get("open").is_none());
         assert_eq!(
             names(&cards[0]),
             ["\"Review\"", "\"Fix\"", "\"Push\"", "\"Merge\""]
         );
-        assert_eq!(cards[1]["open"], false);
-        assert_eq!(cards[1]["steps"], json!([]), "a folded card draws none");
+        assert!(cards[1].get("open").is_none());
+        assert_eq!(
+            names(&cards[1]),
+            ["\"Review\"", "\"Fix\"", "\"Push\"", "\"Merge\""]
+        );
     }
 
     #[test]
@@ -4786,77 +4720,6 @@ mod my_prs_band {
         );
         let none = band(&status(json!([]), json!({"autoRebase": {"on": true}})));
         assert_eq!((&none["count"], &none["counts"]), (&json!(0), &json!([])));
-    }
-
-    #[test]
-    fn a_card_opens_by_the_rule_until_a_press_and_stays_when_its_word_changes() {
-        let open = reviewed(json!([{"id": "f1"}]));
-        let mut called = reviewed(json!([]));
-        called["calls"] = json!([{"key": "call:f2"}]);
-        let answer = status(
-            json!([
-                pr(1, "2026-11-02T09:00:00Z", reviewed(json!([]))),
-                pr(2, "2026-11-02T08:00:00Z", open),
-                pr(3, "2026-11-02T07:00:00Z", called),
-            ]),
-            json!({}),
-        );
-        let opens = |answer: &Value, kept: &dyn Fn(&str) -> Option<Value>| -> Vec<(String, bool)> {
-            let drawn = MineBand::band(answer, kept, now());
-            let cards = drawn["cards"].as_array().unwrap();
-            let open = |card: &Value| {
-                (
-                    card["key"].as_str().unwrap().to_string(),
-                    card["open"] == true,
-                )
-            };
-            cards.iter().map(open).collect()
-        };
-        let said = |key: &str, open: bool| (key.to_string(), open);
-        assert_eq!(
-            opens(&answer, &|_| None),
-            [
-                said("orders#3", true),
-                said("orders#2", true),
-                said("orders#1", false)
-            ],
-            "a call and what needs you are open, the rest folded"
-        );
-
-        assert!(MineBand::has(&answer, "orders#2"));
-        assert!(!MineBand::has(&answer, "orders#9"));
-        let (folded, opened) = (json!(false), json!(true));
-        let kept = |key: &str| match key {
-            "orders#2" => Some(folded.clone()),
-            "orders#1" => Some(opened.clone()),
-            _ => None,
-        };
-        assert_eq!(
-            opens(&answer, &kept),
-            [
-                said("orders#3", true),
-                said("orders#2", false),
-                said("orders#1", true)
-            ],
-            "your press is kept"
-        );
-
-        // the word changed: #2 is green now, and the press still holds
-        let green = status(
-            json!([pr(2, "2026-11-02T08:00:00Z", reviewed(json!([])))]),
-            json!({}),
-        );
-        assert_eq!(
-            opens(&green, &kept),
-            [said("orders#2", false)],
-            "the word changed, the press holds"
-        );
-
-        // an old row that holds a word reads as its open
-        let old = |key: &str| {
-            (key == "orders#2").then(|| json!({"open": false, "kind": "queued Queued"}))
-        };
-        assert_eq!(opens(&answer, &old)[1], said("orders#2", false));
     }
 
     #[test]
@@ -4908,15 +4771,59 @@ mod my_prs_band {
 
         let one = card(1);
         assert_eq!(
-            one,
-            json!({"key": "orders#1", "id": "mine-orders-1", "repo": "orders", "number": 1, "title": "PR 1",
-            "url": "https://github.example/acme/orders/pull/1", "lines": 40, "draft": false, "head7": "abc1234",
-            "stale": false, "colour": "green", "word": "Nothing found", "icon": null, "tip": "", "mark": "idle",
-            "calls": 0, "activeAt": "2026-11-02T06:59:00Z", "age": "3 h", "old": true, "open": false,
-            "fact": fact(json!({"ready": "not", "left": 2, "checks": true})), "steps": [], "fold": null, "review": null,
-            "autoFix": false, "autoPush": false, "ticket": null, "plan": [], "needs": false}),
-            "a folded card says how ready it is"
+            (
+                &one["key"],
+                &one["id"],
+                &one["repo"],
+                &one["number"],
+                &one["title"],
+                &one["url"],
+                &one["lines"],
+                &one["draft"],
+                &one["head7"],
+                &one["stale"],
+            ),
+            (
+                &json!("orders#1"),
+                &json!("mine-orders-1"),
+                &json!("orders"),
+                &json!(1),
+                &json!("PR 1"),
+                &json!("https://github.example/acme/orders/pull/1"),
+                &json!(40),
+                &json!(false),
+                &json!("abc1234"),
+                &json!(false),
+            ),
         );
+        assert_eq!(
+            (
+                &one["colour"],
+                &one["word"],
+                &one["mark"],
+                &one["calls"],
+                &one["age"],
+                &one["old"],
+                &one["fact"],
+                &one["autoFix"],
+                &one["autoPush"],
+                &one["needs"],
+            ),
+            (
+                &json!("green"),
+                &json!("Nothing found"),
+                &json!("idle"),
+                &json!(0),
+                &json!("3 h"),
+                &json!(true),
+                &fact(json!({"ready": "not", "left": 2, "checks": true})),
+                &json!(false),
+                &json!(false),
+                &json!(false),
+            ),
+            "a card carries how ready it is in its fact"
+        );
+        assert!(one.get("open").is_none());
         let two = card(2);
         assert_eq!(
             (&two["mark"], &two["age"], &two["old"]),
@@ -4953,10 +4860,10 @@ mod my_prs_band {
         );
         let five = card(5);
         assert_eq!(
-            (&five["word"], &five["open"], &five["fact"]),
-            (&json!("Your go"), &json!(true), &Value::Null),
-            "your own mark's line shows only while the card is folded"
+            (&five["word"], &five["fact"]["text"]),
+            (&json!("Your go"), &json!("ask QA")),
         );
+        assert!(five.get("open").is_none());
         let six = card(6);
         assert_eq!(
             (
@@ -4976,11 +4883,6 @@ mod my_prs_band {
             "no time known, and nothing to say after its number"
         );
 
-        // open, a ready line is the fold's under the row, not the row's
-        let opened = MineBand::band(&answer, &|_| Some(json!(true)), now());
-        let first = &opened["cards"].as_array().unwrap();
-        let one = first.iter().find(|card| card["number"] == 1).unwrap();
-        assert_eq!((&one["open"], &one["fact"]), (&json!(true), &Value::Null));
         let limit = status(
             json!([pr(1, "2026-11-02T06:59:00Z", json!({}))]),
             json!({"limits": {"ageOld": 86400}}),
@@ -5053,7 +4955,7 @@ mod my_prs_band {
         assert!(parsed.cover.is_none());
         let raw: Value = serde_json::from_str(&reply.body).unwrap();
         let card = &raw["band"]["cards"][0];
-        assert_eq!(card["open"], true, "each card carries its opened body");
+        assert!(card.get("open").is_none());
         assert!(card["steps"].as_array().is_some_and(|s| !s.is_empty()));
         assert!(card["fold"].is_object());
         assert_eq!(card["autoFix"], false);
@@ -5190,11 +5092,8 @@ mod my_prs_band {
         shut["wait"] = json!({
             "mark": {"yours": true, "who": "me", "what": "run the migration", "pr": "orders#3"}
         });
-        let window_band = MineBand::window(
-            &status(json!([needs_fix, ready, shut]), json!({})),
-            &|_| None,
-            now(),
-        );
+        let window_band =
+            MineBand::window(&status(json!([needs_fix, ready, shut]), json!({})), now());
         let cards = window_band["cards"].as_array().unwrap();
         let card1 = cards.iter().find(|c| c["number"] == 1).unwrap();
         let card2 = cards.iter().find(|c| c["number"] == 2).unwrap();
@@ -5234,87 +5133,6 @@ mod my_prs_band {
             card.fold.is_some() && !card.steps.is_empty(),
             "opened detail body must still be populated alongside row fact"
         );
-    }
-
-    /// A reviewed PR of the sandbox, which the window and the web card both draw as `orders#167`.
-    fn reviewed_sandbox() -> Sandbox {
-        let s = Sandbox::new(PRW);
-        s.config(
-            r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
-            "auto_review": {"on": false}}"#,
-        );
-        let pic = common::gitworld::picture("h167", json!({"private_head": "h167"}));
-        common::gitworld::send(&s, vec![pic]);
-        s
-    }
-
-    /// What the page's small memory holds for a card's fold part (`fold.mine.<card> <part>`), none when never pressed.
-    fn kept_fold(s: &Sandbox, card: &str, part: &str) -> Option<String> {
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.query_row(
-            "SELECT value FROM memory WHERE key = ?1",
-            [format!("fold.mine.{card} {part}")],
-            |row| row.get(0),
-        )
-        .ok()
-    }
-
-    #[test]
-    fn a_fold_pressed_in_the_window_is_kept_where_the_web_card_keeps_it() {
-        let s = reviewed_sandbox();
-        let server = Server::start(&s, &[("PRW_NOW", T0)]);
-        let press = |part: &str, open: bool| {
-            let body = json!({"key": "orders#167", "part": part, "open": open});
-            server.api("POST", "/api/my-prs/fold", &body)
-        };
-        let shut = press("ready", false);
-        assert_eq!(shut.code, 200, "{}", shut.body);
-        assert_eq!(shut.json()["ok"], true, "{}", shut.body);
-        assert_eq!(
-            kept_fold(&s, "orders#167", "ready").as_deref(),
-            Some("false")
-        );
-        let read = server.api("GET", "/api/my-prs", &Value::Null).json();
-        assert_eq!(read["band"]["cards"][0]["fold"]["open"], false, "{read}");
-        press("ready", true);
-        assert_eq!(
-            kept_fold(&s, "orders#167", "ready").as_deref(),
-            Some("true")
-        );
-        // a press with no card or no part keeps nothing
-        for body in [
-            json!({"key": "", "part": "ready", "open": true}),
-            json!({"key": "orders#167", "part": "", "open": true}),
-            json!({"key": "orders#167", "part": "ready"}),
-        ] {
-            let refused = server.api("POST", "/api/my-prs/fold", &body);
-            assert!(refused.code >= 400, "{body}: {}", refused.body);
-        }
-        server.stop();
-        assert_eq!(kept_fold(&s, "orders#167", ""), None);
-    }
-
-    #[test]
-    fn a_fold_pressed_for_a_card_the_status_lacks_keeps_nothing() {
-        let s = reviewed_sandbox();
-        let server = Server::start(&s, &[("PRW_NOW", T0)]);
-        let body = json!({"key": "orders#999", "part": "ready", "open": false});
-        let refused = server.api("POST", "/api/my-prs/fold", &body);
-        assert_eq!(refused.code, 404, "no such card: {}", refused.body);
-        assert_eq!(refused.json()["ok"], false, "{}", refused.body);
-        server.stop();
-        assert_eq!(kept_fold(&s, "orders#999", "ready"), None);
-    }
-
-    /// What the page's small memory holds for a PR reviews band's fold (`fold.band.<name>`), none when never pressed.
-    fn kept_band(s: &Sandbox, band: &str) -> Option<String> {
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.query_row(
-            "SELECT value FROM memory WHERE key = ?1",
-            [format!("fold.band.{band}")],
-            |row| row.get(0),
-        )
-        .ok()
     }
 
     /// The names of the bands `GET /api/reviews` gave, and the one that holds PR `number`.
@@ -5383,53 +5201,6 @@ mod my_prs_band {
     }
 
     #[test]
-    fn a_band_press_keeps_the_fold() {
-        let s = watching(&[(301, node(301, "lena", "Void a market", json!({})))]);
-        let server = Server::start(&s, &[("PRW_NOW", T0)]);
-        let first = server.api("GET", "/api/reviews", &Value::Null).json();
-        let (_, held) = bands_of(&first, 301);
-        let band = held.expect("a band holds PR 301");
-        let (name, folded) = (
-            band["name"].as_str().unwrap(),
-            band["folded"].as_bool().unwrap(),
-        );
-
-        let press = |name: &str, open: bool| {
-            server.api(
-                "POST",
-                "/api/reviews/band",
-                &json!({"band": name, "open": open}),
-            )
-        };
-        let flipped = press(name, folded);
-        assert_eq!(flipped.code, 200, "{}", flipped.body);
-        assert_eq!(flipped.json()["ok"], true, "{}", flipped.body);
-        assert_eq!(kept_band(&s, name), Some(folded.to_string()));
-        let read = server.api("GET", "/api/reviews", &Value::Null).json();
-        let (_, held) = bands_of(&read, 301);
-        assert_eq!(
-            held.unwrap()["folded"],
-            !folded,
-            "the read shows the kept fold"
-        );
-
-        // a band the table lacks, or a press that does not say what it wants, keeps nothing
-        let unknown = press("mine", true);
-        assert_eq!(unknown.code, 400, "{}", unknown.body);
-        assert_eq!(unknown.json()["message"], "No such band.");
-        for body in [
-            json!({"band": "", "open": true}),
-            json!({"band": name}),
-            json!({"open": true}),
-        ] {
-            let refused = server.api("POST", "/api/reviews/band", &body);
-            assert_eq!(refused.code, 400, "{body}: {}", refused.body);
-        }
-        server.stop();
-        assert_eq!(kept_band(&s, "mine"), None);
-    }
-
-    #[test]
     fn queue_answers_the_two_queues() {
         let s = watching(&[(301, node(301, "lena", "Void a market", json!({})))]);
         let queued = s.prw_with(&[("PRW_NOW", T0)], "", &["review-now", "orders", "301"]);
@@ -5485,131 +5256,6 @@ mod my_prs_band {
         assert_eq!(ids, ["me", "reviewing", "queued", "mine"], "{panel}");
         assert_eq!(panel["tiles"][0]["rows"][0]["number"], 301, "{panel}");
         assert_eq!(panel["switches"].as_array().unwrap().len(), 4, "{panel}");
-    }
-
-    /// What the page's small memory holds for a group's fold (`fold.group.<key>`), none when never pressed.
-    fn kept_group(s: &Sandbox, group: &str) -> Option<String> {
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.query_row(
-            "SELECT value FROM memory WHERE key = ?1",
-            [format!("fold.group.{group}")],
-            |row| row.get(0),
-        )
-        .ok()
-    }
-
-    /// Jira signed in with the story PRJ-1 (subtasks PRJ-2 and PRJ-3) and the task PRJ-4, and an open PR of yours for
-    /// each of PRJ-2, PRJ-3 and PRJ-4.
-    fn grouped() -> (common::World, testkit::FakeJira, Server) {
-        let family = [
-            issue(
-                "PRJ-1",
-                "The story",
-                "Story",
-                ("In Progress", "indeterminate"),
-                Some("active"),
-            ),
-            sub("PRJ-2", ("In Progress", "indeterminate"), "PRJ-1"),
-            sub("PRJ-3", ("In Progress", "indeterminate"), "PRJ-1"),
-            issue("PRJ-4", "Alone", "Task", ("To Do", "new"), Some("active")),
-        ];
-        let jira = jira_of(&family);
-        let w = jira_world(&jira);
-        github(
-            &w,
-            &[
-                (167, "PRJ-2", "open"),
-                (168, "PRJ-3", "open"),
-                (169, "PRJ-4", "open"),
-            ],
-        );
-        ticket_check(&w, T0);
-        let server = serve_at(&w, "groups", T0);
-        (w, jira, server)
-    }
-
-    /// The band's group of this key in a `GET /api/my-prs` answer.
-    fn group_of(read: &Value, key: &str) -> Value {
-        read["band"]["groups"]
-            .as_array()
-            .and_then(|groups| groups.iter().find(|group| group["key"] == key))
-            .cloned()
-            .unwrap_or_else(|| panic!("no group {key} in {read}"))
-    }
-
-    #[test]
-    fn a_group_fold_pressed_in_the_window_is_read_back_by_my_prs() {
-        let (w, _jira, server) = grouped();
-        let read = || server.api("GET", "/api/my-prs", &Value::Null).json();
-        let first = read();
-        let story = group_of(&first, "PRJ-1");
-        assert_eq!(story["fold"], true, "{first}");
-        assert_eq!(story["open"], true, "a fold never pressed is open");
-        assert_eq!(story["count"], "2 PRs");
-        assert_eq!(
-            story["subs"][0]["key"], "PRJ-2",
-            "its subtasks' PRs under their own lines"
-        );
-        assert_eq!(
-            group_of(&first, "PRJ-4")["fold"],
-            false,
-            "one PR is a plain card"
-        );
-
-        let shut = server.api(
-            "POST",
-            "/api/my-prs/group",
-            &json!({"group": "PRJ-1", "open": false}),
-        );
-        assert_eq!(shut.code, 200, "{}", shut.body);
-        assert_eq!(shut.json()["ok"], true, "{}", shut.body);
-        assert_eq!(kept_group(&w.s, "PRJ-1").as_deref(), Some("false"));
-        assert_eq!(group_of(&read(), "PRJ-1")["open"], false, "kept closed");
-        assert_eq!(
-            group_of(&read(), "PRJ-4")["open"],
-            true,
-            "the others stay as they were"
-        );
-        server.stop();
-    }
-
-    #[test]
-    fn a_group_fold_for_a_group_the_band_lacks_keeps_nothing() {
-        let (w, _jira, server) = grouped();
-        let press = |body: Value| server.api("POST", "/api/my-prs/group", &body);
-        let missing = press(json!({"group": "PRJ-9", "open": false}));
-        assert_eq!(missing.code, 404, "no such group: {}", missing.body);
-        assert_eq!(missing.json()["ok"], false, "{}", missing.body);
-        let plain = press(json!({"group": "PRJ-4", "open": false}));
-        assert_eq!(plain.code, 404, "a plain card has no fold: {}", plain.body);
-        for body in [json!({"open": false}), json!({"group": "PRJ-1"})] {
-            let refused = press(body.clone());
-            assert_eq!(refused.code, 400, "{body}: {}", refused.body);
-        }
-        server.stop();
-        for group in ["PRJ-9", "PRJ-4", "PRJ-1"] {
-            assert_eq!(kept_group(&w.s, group), None, "{group}");
-        }
-    }
-
-    #[test]
-    fn the_plan_fold_starts_open_and_is_kept_by_a_press() {
-        let s = watching(&[(401, node(401, "me", "ORD-5 Mine", json!({})))]);
-        let plan_dir = prw_core::statedir::StateDir::new(s.state()).ticket_work("ORD-5");
-        std::fs::create_dir_all(&plan_dir).unwrap();
-        std::fs::write(
-            plan_dir.join("plan.md"),
-            "Repo: orders\n\n- [planned] Adds it\n",
-        )
-        .unwrap();
-        let server = Server::start(&s, &[("PRW_NOW", T0)]);
-        let read = || server.api("GET", "/api/my-prs", &Value::Null).json();
-        assert_eq!(read()["band"]["cards"][0]["planOpen"], true, "starts open");
-        let body = json!({"key": "orders#401", "part": "plan", "open": false});
-        assert_eq!(server.api("POST", "/api/my-prs/fold", &body).code, 200);
-        let shut = read();
-        server.stop();
-        assert_eq!(shut["band"]["cards"][0]["planOpen"], false, "{shut}");
     }
 
     #[test]
@@ -5732,51 +5378,6 @@ mod my_prs_band {
     }
 
     #[test]
-    fn an_opened_card_carries_its_fold_and_a_folded_one_none() {
-        let line = json!({"state": "not", "left": 2, "checks": false, "items": [
-            {"point": 1, "kind": "findings", "say": "1 finding · you", "owner": "you", "n": 1},
-            {"point": 7, "kind": "calls", "say": "Waits for your call · you", "owner": "you"}]});
-        let found = json!([{"id": "f1", "severity": "major", "problem": "A fault.", "file": "a.rs", "line": 3},
-            {"id": "f2", "severity": "minor", "problem": "A choice.", "file": "b.rs", "line": 9}]);
-        let mut open = pr(1, "2026-11-02T09:00:00Z", reviewed(found));
-        open["settle"] = json!({"findings": {"f2": {"kind": "call"}}});
-        open["calls"] = json!([{"key": "call:f2"}]);
-        open["ready"] = json!({"missing": line["items"], "line": line});
-        let mut clean = pr(2, "2026-11-02T08:00:00Z", reviewed(json!([])));
-        clean["ready"] = json!({"missing": [], "line": {"state": "ready", "left": 0, "items": []}});
-        let drawn = band(&status(json!([open.clone(), clean]), json!({})));
-        let cards = drawn["cards"].as_array().unwrap();
-        let fold = &cards[0]["fold"];
-        let rows = fold["rows"].as_array().unwrap();
-        let by_id = |id: &str| rows.iter().find(|row| row["id"] == id).unwrap();
-        assert_eq!(cards[0]["open"], true);
-        assert_eq!(fold["open"], true, "the fold starts open");
-        assert_eq!(by_id("f1")["open"], false, "a row starts folded");
-        assert_eq!(by_id("f2")["open"], true, "a call starts open");
-        assert_eq!(cards[1]["open"], false);
-        assert_eq!(cards[1]["fold"], json!(null), "a folded card draws none");
-
-        let kept = |key: &str| match key {
-            "orders#1 ready" => Some(json!(false)),
-            "orders#1 row f1" => Some(json!(true)),
-            "orders#1 row f2" => Some(json!(false)),
-            _ => None,
-        };
-        let drawn = MineBand::band(&status(json!([open]), json!({})), &kept, now());
-        let fold = &drawn["cards"][0]["fold"];
-        let open: Vec<&Value> = fold["rows"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|row| &row["open"])
-            .collect();
-        assert_eq!(
-            (&fold["open"], open),
-            (&json!(false), vec![&json!(true), &json!(false)])
-        );
-    }
-
-    #[test]
     fn a_session_call_row_opens_on_its_reason() {
         let why = "The failure is outside the repo.";
         let point = json!({"point": 7, "kind": "sessioncall", "say": "The check session could not fix test",
@@ -5792,7 +5393,187 @@ mod my_prs_band {
             .find(|row| row["kind"] == "sessioncall")
             .expect("its row");
         assert_eq!(row["body"], true);
-        assert_eq!(row["open"], true);
+        assert_eq!(row["call"], true);
+        assert!(row.get("open").is_none());
         assert_eq!(row["opens"]["text"], why);
+    }
+
+    #[test]
+    fn serve_answers_hold_no_kept_fold_state_and_fold_posts_are_not_found() {
+        let family = [
+            issue(
+                "PRJ-1",
+                "The story",
+                "Story",
+                ("In Progress", "indeterminate"),
+                Some("active"),
+            ),
+            sub("PRJ-2", ("In Progress", "indeterminate"), "PRJ-1"),
+            sub("PRJ-3", ("In Progress", "indeterminate"), "PRJ-1"),
+            issue("PRJ-4", "Alone", "Task", ("To Do", "new"), Some("active")),
+        ];
+        let jira = jira_of(&family);
+        let w = jira_world(&jira);
+        let none = common::ghworld::answer(
+            &["api", "graphql"],
+            &["refPrefix"],
+            json!({"data": {"repository": {"refs": {"nodes": []}}}}).to_string(),
+        );
+        let optional_check = json!({
+            "totalCount": 1,
+            "nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [{
+                "__typename": "CheckRun",
+                "name": "lint",
+                "status": "COMPLETED",
+                "conclusion": "FAILURE",
+                "startedAt": "2026-11-02T08:30:00Z",
+                "isRequired": false,
+            }]}}}}]
+        });
+        common::ghworld::open_prs_with(
+            &w.s,
+            &[
+                (
+                    167,
+                    node(
+                        167,
+                        "me",
+                        "PRJ-2 Do the thing",
+                        json!({"commits": optional_check}),
+                    ),
+                ),
+                (168, node(168, "me", "PRJ-3 Do the thing", json!({}))),
+                (169, node(169, "me", "PRJ-4 Do the thing", json!({}))),
+                (301, node(301, "lena", "Void a market", json!({}))),
+            ],
+            vec![none],
+        );
+        ticket_check(&w, T0);
+
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        for (key, value) in [
+            ("fold.mine.orders#167", "false"),
+            ("fold.mine.orders#167 ready", "false"),
+            ("fold.mine.orders#167 soft", "true"),
+            ("fold.mine.orders#167 plan", "false"),
+            ("fold.mine.orders#167 review", "true"),
+            ("fold.group.PRJ-1", "false"),
+            ("fold.band.me", "false"),
+        ] {
+            db.execute(
+                "INSERT OR REPLACE INTO memory (key, value, at) VALUES (?1, ?2, 100)",
+                [key, value],
+            )
+            .unwrap();
+        }
+        db.execute(
+            "INSERT OR REPLACE INTO serve (name, value) VALUES (?1, ?2)",
+            [
+                "note:criteria:orders#167",
+                r#"{"ticket":"PRJ-2","noCriteria":true}"#,
+            ],
+        )
+        .unwrap();
+        drop(db);
+
+        let server = serve_at(&w, "no-kept-folds", T0);
+
+        let my_prs = server.api("GET", "/api/my-prs", &Value::Null);
+        assert_eq!(my_prs.code, 200, "{}", my_prs.body);
+        let my_prs_json = my_prs.json();
+        let cards = my_prs_json["band"]["cards"].as_array().unwrap();
+        assert!(!cards.is_empty());
+        let mut saw_fold = false;
+        let mut saw_soft = false;
+        let mut saw_review = false;
+        for card in cards {
+            assert!(card.get("open").is_none(), "{card}");
+            assert!(card.get("planOpen").is_none(), "{card}");
+            if card["fold"].is_object() {
+                saw_fold = true;
+                let fold = &card["fold"];
+                assert!(fold.get("open").is_none(), "{fold}");
+                for row in fold["rows"].as_array().unwrap() {
+                    assert!(row.get("open").is_none(), "{row}");
+                }
+                if fold["soft"].is_object() {
+                    saw_soft = true;
+                    let soft = &fold["soft"];
+                    assert!(soft.get("open").is_none(), "{soft}");
+                    let soft_rows = soft["rows"].as_array().unwrap();
+                    assert!(!soft_rows.is_empty(), "{soft}");
+                    for row in soft_rows {
+                        assert!(row.get("open").is_none(), "{row}");
+                    }
+                }
+            }
+            if card["review"].is_object() {
+                saw_review = true;
+                assert!(card["review"].get("open").is_none(), "{}", card["review"]);
+            }
+        }
+        assert!(
+            saw_fold,
+            "expected at least one card with a fold: {cards:?}"
+        );
+        assert!(
+            saw_soft,
+            "expected at least one card with optional checks: {cards:?}"
+        );
+        assert!(
+            saw_review,
+            "expected at least one card with a review: {cards:?}"
+        );
+        let groups = my_prs_json["band"]["groups"].as_array().unwrap();
+        assert!(!groups.is_empty());
+        for group in groups {
+            assert!(group.get("open").is_none(), "{group}");
+        }
+
+        let reviews = server.api("GET", "/api/reviews", &Value::Null);
+        assert_eq!(reviews.code, 200, "{}", reviews.body);
+        let reviews_json = reviews.json();
+        let me_band = reviews_json["band"]["bands"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|b| b["name"] == "me")
+            .unwrap();
+        assert_eq!(me_band["folded"], false);
+
+        let tickets = server.api("GET", "/api/tickets", &Value::Null);
+        assert_eq!(tickets.code, 200, "{}", tickets.body);
+        let tickets_json = tickets.json();
+        let status_groups: Vec<&Value> = tickets_json["groups"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|g| g["id"].as_str().is_some_and(|id| id.starts_with("status:")))
+            .collect();
+        assert!(!status_groups.is_empty());
+        for group in status_groups {
+            assert!(group["open"].is_boolean(), "{group}");
+        }
+
+        let post_fold = server.api(
+            "POST",
+            "/api/my-prs/fold",
+            &json!({"key": "orders#167", "part": "ready", "open": false}),
+        );
+        assert_eq!(post_fold.code, 404, "{}", post_fold.body);
+        let post_group = server.api(
+            "POST",
+            "/api/my-prs/group",
+            &json!({"group": "PRJ-1", "open": false}),
+        );
+        assert_eq!(post_group.code, 404, "{}", post_group.body);
+        let post_band = server.api(
+            "POST",
+            "/api/reviews/band",
+            &json!({"band": "me", "open": false}),
+        );
+        assert_eq!(post_band.code, 404, "{}", post_band.body);
+
+        server.stop();
     }
 }

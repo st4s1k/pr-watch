@@ -37,10 +37,6 @@ fn signed_in(tickets: &[(String, Value)]) -> Value {
     json!({"login": true, "tickets": map})
 }
 
-fn never(_: &str) -> Option<bool> {
-    None
-}
-
 fn keys(group: &Value) -> Vec<&str> {
     group["cards"]
         .as_array()
@@ -61,7 +57,7 @@ fn a_ticket_with_two_prs_is_one_fold_in_its_first_cards_place() {
         info("API-7", "API-7", "Void a market"),
         info("API-9", "API-9", "Tell its users"),
     ]);
-    let groups = MineGroups::of(&cards, &tickets, &never);
+    let groups = MineGroups::of(&cards, &tickets);
     let groups = groups.as_array().unwrap();
     let order: Vec<&str> = groups.iter().map(|g| g["key"].as_str().unwrap()).collect();
     assert_eq!(order, ["API-7", "API-9"], "the first card's place");
@@ -73,18 +69,15 @@ fn a_ticket_with_two_prs_is_one_fold_in_its_first_cards_place() {
     assert_eq!(void["count"], "2 PRs");
     assert_eq!(keys(void), ["api#11", "api#13"]);
     assert_eq!(void["subs"], json!([]));
-    assert!(MineGroups::has(&json!(groups), "API-7"));
 }
 
 #[test]
 fn a_ticket_with_one_pr_stays_a_plain_card() {
     let cards = [card(21, "API-9", false, "Clean")];
     let tickets = signed_in(&[info("API-9", "API-9", "Tell its users")]);
-    let groups = MineGroups::of(&cards, &tickets, &never);
+    let groups = MineGroups::of(&cards, &tickets);
     assert_eq!(groups[0]["fold"], false, "no title line");
     assert_eq!(keys(&groups[0]), ["api#21"]);
-    assert!(!MineGroups::has(&groups, "API-9"), "it does not fold");
-    assert!(!MineGroups::has(&groups, "API-1"), "no such group");
 }
 
 #[test]
@@ -100,7 +93,7 @@ fn a_story_puts_its_own_cards_first_then_each_subtask_with_its_cards() {
         info("API-9", "API-5", "Tell its users"),
         info("API-5", "API-5", "Void a market"),
     ]);
-    let groups = MineGroups::of(&cards, &tickets, &never);
+    let groups = MineGroups::of(&cards, &tickets);
     assert_eq!(groups.as_array().unwrap().len(), 1, "one story: {groups}");
     let story = &groups[0];
     assert_eq!(story["key"], "API-5");
@@ -126,7 +119,7 @@ fn prs_with_no_ticket_are_the_last_fold() {
         card(43, "API-7", false, "Clean"),
     ];
     let tickets = signed_in(&[info("API-7", "API-7", "Void a market")]);
-    let groups = MineGroups::of(&cards, &tickets, &never);
+    let groups = MineGroups::of(&cards, &tickets);
     let groups = groups.as_array().unwrap();
     let order: Vec<&str> = groups.iter().map(|g| g["key"].as_str().unwrap()).collect();
     assert_eq!(order, ["API-7", "none"], "No ticket comes last");
@@ -140,7 +133,6 @@ fn prs_with_no_ticket_are_the_last_fold() {
     assert_eq!(none["needs"], false, "no note to paint warm");
     assert_eq!(none["url"], "", "no link");
     assert_eq!(keys(none), ["api#41"]);
-    assert!(MineGroups::has(&json!(groups), "none"));
 }
 
 /// Groups come from cards, so a started ticket with no PR has none. It cannot fail first: no code ever made one.
@@ -152,7 +144,7 @@ fn a_started_ticket_with_no_pr_gives_no_card() {
         info("API-6", "API-6", "Close the payment check"),
     ]);
     tickets["tickets"]["API-6"]["running"] = json!(true);
-    let groups = MineGroups::of(&cards, &tickets, &never);
+    let groups = MineGroups::of(&cards, &tickets);
     let named: Vec<&str> = groups
         .as_array()
         .unwrap()
@@ -160,21 +152,19 @@ fn a_started_ticket_with_no_pr_gives_no_card() {
         .map(|g| g["key"].as_str().unwrap())
         .collect();
     assert_eq!(named, ["API-7"], "no group for API-6");
-    assert!(!MineGroups::has(&groups, "API-6"));
 }
 
 #[test]
-fn a_closed_fold_reads_back_closed_and_an_unpressed_one_open() {
+fn groups_carry_no_open_field() {
     let cards = [
         card(11, "API-7", false, "Clean"),
         card(12, "API-7", false, "Clean"),
         card(13, "", false, "Clean"),
     ];
     let tickets = signed_in(&[info("API-7", "API-7", "Void a market")]);
-    let kept = |group: &str| (group == "API-7").then_some(false);
-    let groups = MineGroups::of(&cards, &tickets, &kept);
-    assert_eq!(groups[0]["open"], false, "pressed shut");
-    assert_eq!(groups[1]["open"], true, "never pressed");
+    let groups = MineGroups::of(&cards, &tickets);
+    assert!(groups[0].get("open").is_none());
+    assert!(groups[1].get("open").is_none());
 }
 
 #[test]
@@ -185,7 +175,7 @@ fn with_jira_signed_out_every_card_is_plain() {
         card(13, "", false, "Clean"),
     ];
     let signed_out = json!({"login": false, "tickets": {}});
-    assert_eq!(MineGroups::of(&cards, &signed_out, &never), json!([]));
+    assert_eq!(MineGroups::of(&cards, &signed_out), json!([]));
 }
 
 #[test]
@@ -200,7 +190,7 @@ fn a_group_whose_card_needs_you_says_you() {
         info("API-7", "API-7", "Void a market"),
         info("API-9", "API-9", "Tell its users"),
     ]);
-    let groups = MineGroups::of(&cards, &tickets, &never);
+    let groups = MineGroups::of(&cards, &tickets);
     assert_eq!(groups[0]["owner"], "You:");
     assert_eq!(groups[0]["say"], "Clean", "the first card's word");
     assert_eq!(groups[0]["needs"], true, "the window paints \"You:\" warm");
@@ -217,7 +207,7 @@ fn a_running_tickets_group_says_its_cards_line_while_a_question_waits_for_you() 
     ];
     let asks = "answer its question before the build.";
     let tickets = signed_in(&[running("API-7", "You:", asks, "you", 0)]);
-    let groups = MineGroups::of(&cards, &tickets, &never);
+    let groups = MineGroups::of(&cards, &tickets);
     assert_eq!(groups[0]["owner"], "You:");
     assert_eq!(
         groups[0]["say"], asks,
@@ -237,7 +227,7 @@ fn a_running_ticket_with_nothing_for_you_says_its_card_line() {
     ];
     let said = "its PRs are open, on My PRs.";
     let tickets = signed_in(&[running("API-7", "Nothing for you now:", said, "run", 0)]);
-    let groups = MineGroups::of(&cards, &tickets, &never);
+    let groups = MineGroups::of(&cards, &tickets);
     assert_eq!(groups[0]["owner"], "Nothing for you now:");
     assert_eq!(groups[0]["say"], said);
     assert_eq!(groups[0]["needs"], false);
@@ -256,7 +246,7 @@ fn a_running_ticket_says_an_amber_prs_words_unless_its_card_asks_you() {
         card(11, "API-7", false, "Clean"),
         amber(card(12, "API-7", false, "Waits for Lena")),
     ];
-    let groups = MineGroups::of(&waits, &tickets, &never);
+    let groups = MineGroups::of(&waits, &tickets);
     assert_eq!(groups[0]["owner"], "Nothing for you now:");
     assert_eq!(
         groups[0]["say"], "Waits for Lena.",
@@ -268,13 +258,13 @@ fn a_running_ticket_says_an_amber_prs_words_unless_its_card_asks_you() {
         card(11, "API-7", false, "Clean"),
         amber(card(12, "API-7", true, "2 findings")),
     ];
-    let groups = MineGroups::of(&yours, &tickets, &never);
+    let groups = MineGroups::of(&yours, &tickets);
     assert_eq!(groups[0]["owner"], "You:");
     assert_eq!(groups[0]["say"], "2 findings");
     assert_eq!(groups[0]["needs"], true);
 
     let asks = signed_in(&[running("API-7", "You:", "answer its question.", "you", 0)]);
-    let groups = MineGroups::of(&waits, &asks, &never);
+    let groups = MineGroups::of(&waits, &asks);
     assert_eq!(
         groups[0]["say"], "answer its question.",
         "a question to you keeps its line"
@@ -299,7 +289,7 @@ fn a_group_counts_its_merged_prs() {
         ),
         info("API-9", "API-9", "Tell its users"),
     ]);
-    let groups = MineGroups::of(&cards, &tickets, &never);
+    let groups = MineGroups::of(&cards, &tickets);
     assert_eq!(groups[0]["count"], "2 open · 2 merged");
     assert_eq!(groups[1]["count"], "2 PRs", "none merged");
 }

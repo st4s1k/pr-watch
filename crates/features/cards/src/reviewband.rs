@@ -1,6 +1,3 @@
-//! The PR reviews bands for the native window: the open PRs of others by whose turn it is, each band newest first (the
-//! Queued one in the order the reviews start), each PR as a row. The page works the same out in `renderPrs` of
-//! `dashboard/index.html` and `bandfold.js`; the window only draws what is here. A band's fold is kept by its name.
 use prw_core::clock;
 use serde_json::{json, Value};
 
@@ -87,11 +84,7 @@ const BANDS: [Band; 7] = [
 pub struct ReviewBand;
 
 impl ReviewBand {
-    /// The bands from the status `answer`: `{bands, loading, none}`. A band is `{name, title, count, said, empty, folded,
-    /// closed, rows}`; one with no PR is left out, Your turn aside, which says its `empty` words. `kept` gives a band's kept fold
-    /// (`true` for open) by its name, none when you never pressed it. `loading` is the words before the first check has
-    /// read the cards, `none` the words while no repo is watched; both null otherwise.
-    pub fn window(answer: &Value, kept: &dyn Fn(&str) -> Option<bool>, now: i64) -> Value {
+    pub fn window(answer: &Value, now: i64) -> Value {
         let prs: Vec<&Value> = list(&answer["repos"])
             .iter()
             .flat_map(|repo| list(&repo["prs"]))
@@ -108,7 +101,7 @@ impl ReviewBand {
                     return None;
                 }
                 let own = Self::in_order(band, own);
-                Some(Self::json(band, &own, kept(band.name), answer, now))
+                Some(Self::json(band, &own, answer, now))
             })
             .collect();
         let watched = !list(&answer["repos"]).is_empty();
@@ -116,11 +109,6 @@ impl ReviewBand {
             "bands": bands, "loading": Self::loading(answer),
             "none": (!watched).then_some("No repos watched yet. Add one with + on the Repos line."),
         })
-    }
-
-    /// Whether the table has a band of this name: only those keep a fold.
-    pub fn has(name: &str) -> bool {
-        BANDS.iter().any(|band| band.name == name)
     }
 
     /// A band's PRs in its order: the review queue's for Queued, else the ones that moved last first, the repos mixed and
@@ -135,7 +123,7 @@ impl ReviewBand {
         sorted
     }
 
-    fn json(band: &Band, own: &[&Value], kept: Option<bool>, answer: &Value, now: i64) -> Value {
+    fn json(band: &Band, own: &[&Value], answer: &Value, now: i64) -> Value {
         let rows: Vec<Value> = own
             .iter()
             .map(|pr| ReviewRow::of(pr, band.name, answer, now))
@@ -143,7 +131,7 @@ impl ReviewBand {
         json!({
             "name": band.name, "title": band.title, "count": rows.len(),
             "said": if rows.is_empty() { CALM } else { band.said }, "empty": band.empty,
-            "folded": kept.map_or(band.folded, |open| !open), "closed": band.closed, "rows": rows,
+            "folded": band.folded, "closed": band.closed, "rows": rows,
         })
     }
 

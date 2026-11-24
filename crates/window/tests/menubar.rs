@@ -10,7 +10,7 @@ use panelled::Panelled;
 use prw_window::app::App;
 use prw_window::pane::Pane;
 use prw_window::panelstate::Outside;
-use prw_window::presence::Presence;
+use prw_window::presence::{Knock, Presence};
 use prw_window::window::Window;
 use std::path::PathBuf;
 
@@ -127,9 +127,9 @@ fn the_panels_open_pr_watch_shows_the_hidden_window_again() {
 #[test]
 fn a_click_on_the_dock_icon_shows_the_hidden_window_again() {
     let mut harness = open("dock.json");
-    let dock = harness.state().dock_clicks();
+    let dock = harness.state().knocks();
     close_asked(&mut harness);
-    dock.send(()).unwrap();
+    dock.send(Knock::Reopen).unwrap();
     harness.step();
     let commands = told(&harness);
     assert!(shows(&commands), "{commands:?}");
@@ -140,8 +140,8 @@ fn a_click_on_the_dock_icon_shows_the_hidden_window_again() {
 #[test]
 fn a_click_on_the_dock_icon_of_a_shown_window_changes_nothing() {
     let mut harness = open("dock-shown.json");
-    let dock = harness.state().dock_clicks();
-    dock.send(()).unwrap();
+    let dock = harness.state().knocks();
+    dock.send(Knock::Reopen).unwrap();
     harness.step();
     assert!(!shows(&told(&harness)));
 }
@@ -163,4 +163,30 @@ fn quit_ends_the_app_and_its_close_is_let_through() {
         "the close that Quit asked for is not cancelled: {commands:?}"
     );
     assert!(!harness.state().is_hidden());
+}
+
+#[test]
+fn cmd_q_runs_the_apps_quit_so_the_window_closes_and_its_close_is_let_through() {
+    let mut harness = open("cmd-q.json");
+    let knocks = harness.state().knocks();
+    knocks.send(Knock::Quit).unwrap();
+    harness.step();
+    assert!(
+        told(&harness).contains(&ViewportCommand::Close),
+        "Cmd-Q asks the window to close"
+    );
+}
+
+#[test]
+fn a_launch_while_the_window_is_hidden_shows_it_and_brings_it_to_the_front() {
+    let mut harness = open("launch.json");
+    close_asked(&mut harness);
+    assert!(harness.state().is_hidden());
+    harness.state().knocks().send(Knock::Reopen).unwrap();
+    harness.step();
+    let commands = told(&harness);
+    assert!(
+        shows(&commands) && commands.contains(&ViewportCommand::Focus),
+        "{commands:?}"
+    );
 }

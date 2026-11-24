@@ -17,6 +17,18 @@ A Refactor item also asks five questions:
 - Does it use its siblings' name and shape?
 - Does it read top-down?
 
+Last, the merge question. In good conscience, would you let this commit merge to main now? The dev tools run from main
+on this Mac, so a bad merge breaks the runners themselves. Write down the worst thing that happens if the commit is
+wrong, and where. Then weigh each thing you could not check by what it could break.
+
+- One cheap read or run settles it. Do it now.
+- The failure would be loud, or a revert undoes it. It is no find.
+- The failure would be silent and would last, such as lost work, a stuck runner, a disk that fills or a state file
+  written wrong. It is a find until a test shows it works.
+
+Such a find names its doubt and its source, as `<file:line> · not safe to merge yet · <what must happen first>`. A
+doubt you cannot name is no find.
+
 Write each find as one line to the file your task names:
 
 - <file:line> · what is wrong · why

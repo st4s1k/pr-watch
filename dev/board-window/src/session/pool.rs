@@ -105,13 +105,17 @@ impl Pool {
     }
 
     /// This pool rests until `until` (seconds since 1970), the later of that and a wait already there; true when no wait was
-    /// ahead before (the one that says it)
+    /// ahead before (the one that says it) and this end was not said before: a quota read that clears the wait as stale
+    /// while the pool still refuses brought the same news three times on 2026-11-24
     pub fn rest(self, state: &Path, until: i64, now: Timestamp) -> bool {
         let wait = self.wait_file(state);
         let before = Self::number_in(&wait).unwrap_or(0);
         let _ = fs::write(wait, format!("{}\n", before.max(until)));
         self.no_miss(state);
-        before * 1000 <= now.as_millisecond()
+        let said = self.file(state, "antigravity-said");
+        let new = Self::number_in(&said) != Some(until);
+        let _ = fs::write(said, format!("{until}\n"));
+        before * 1000 <= now.as_millisecond() && new
     }
 
     /// One more session in a row that ended with no result and no refusal: the count so far

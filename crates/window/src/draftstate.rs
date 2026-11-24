@@ -7,6 +7,7 @@ use crate::query::Query;
 use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::Arc;
 
 /// Seconds between reads of the draft while it shows.
 const READ_EVERY: f64 = 3.0;
@@ -26,7 +27,7 @@ enum Doing {
 /// What the draft keeps while the window runs. Nothing here is saved.
 #[derive(Default)]
 pub struct DraftState {
-    pub shown: Option<Draft>,
+    pub shown: Option<Arc<Draft>>,
     /// What `prw` said to the last press: created, refused, a possible duplicate, or changed meanwhile.
     pub said: Option<Said>,
     /// The folds of the diff you opened, by their key.
@@ -176,7 +177,6 @@ impl DraftState {
         }
     }
 
-    /// A read's answer: the draft, and an old refusal is stale once the draft moved on (its "it changed" says why).
     fn took(&mut self, told: &Told) {
         let Some(draft) = Some(told)
             .filter(|told| told.ok)
@@ -193,7 +193,7 @@ impl DraftState {
         {
             self.title = draft.summary.clone();
         }
-        self.shown = Some(draft);
+        self.shown = Some(Arc::new(draft));
     }
 
     fn answered(&mut self, doing: &Doing, told: &Told) {
@@ -201,8 +201,7 @@ impl DraftState {
             Doing::Write => self.said = Some(Said::of(told)),
             Doing::Unlink => {}
             Doing::Title(kept) => match (&mut self.shown, told.ok) {
-                // the draft is the title now, so the same words typed again send nothing
-                (Some(draft), true) => draft.summary = kept.clone(),
+                (Some(draft), true) => Arc::make_mut(draft).summary = kept.clone(),
                 (shown, _) => {
                     self.said = Some(Said::of(told));
                     self.title = shown

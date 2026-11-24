@@ -33,7 +33,7 @@ fn an_open_board_makes_no_quota_call() {
         newer: |_| false,
     };
     let (wake, woken) = std::sync::mpsc::channel();
-    let _slow = slow::start(w.path(), calls, wake, Default::default());
+    let _slow = slow::start_polling(w.path(), calls, wake, Default::default());
     while woken.recv_timeout(Duration::from_secs(2)).is_ok() {} // every call has run once
     assert!(kept(&w).is_none(), "the slow calls read no quota");
 }

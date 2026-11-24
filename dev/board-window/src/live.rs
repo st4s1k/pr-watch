@@ -6,7 +6,7 @@
 use eframe::egui::Context;
 use crate::error::Error;
 use crate::reader::{Kept, Moment};
-use notify::{RecursiveMode, Watcher};
+use notify::{Config, PollWatcher, RecursiveMode, Watcher};
 use serde_json::{json, Value};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
@@ -19,6 +19,7 @@ pub const MIN_GAP: Duration = Duration::from_millis(250);
 const QUIET: Duration = Duration::from_millis(60);
 /// Read even when nothing changed, for the clock's words
 const EVERY: Duration = Duration::from_secs(30);
+const POLL_EVERY: Duration = Duration::from_millis(50);
 /// The folders the read comes from, in the tools folder
 const WATCHED: [&str; 3] = ["state", "queue", "sessions"];
 
@@ -39,7 +40,7 @@ pub struct Live {
     pub rx: Receiver<Reading>,
     pub wake: Sender<()>,                 // asks for a read; the slow calls (slow.rs) ask with it
     pub slow: Option<crate::slow::Slow>, // the slow calls, once main starts them
-    _watcher: Option<notify::RecommendedWatcher>,
+    _watcher: Option<Box<dyn Watcher + Send>>,
 }
 
 /// A file whose change brings no read: the ones the read itself writes (its caches, the window's own kept files ".board-…" and
@@ -69,28 +70,43 @@ pub fn guarded(read: impl FnOnce() -> Value) -> Reading {
     })
 }
 
+fn watch_all<W: Watcher + Send + 'static>(mut watcher: W, tools: &Path) -> Box<dyn Watcher + Send> {
+    let mut paths = watcher.paths_mut();
+    for folder in WATCHED {
+        let dir = tools.join(folder);
+        if dir.exists() {
+            let _ = paths.add(&dir, RecursiveMode::Recursive);
+        }
+    }
+    let _ = paths.commit();
+    Box::new(watcher)
+}
+
 /// Starts reading: once now, then at each change and every 30 s. `ctx` is asked to draw again after each reading
 pub fn start(tools: &Path, ctx: Option<Context>) -> Live {
-    start_with(tools, ctx, read)
+    run(tools, ctx, false, read)
 }
 
 /// The same with the read given: a test's counts its runs or fails on demand
 pub fn start_with(tools: &Path, ctx: Option<Context>, read: impl Fn(&Path, &mut Kept) -> Reading + Send + 'static) -> Live {
+    run(tools, ctx, true, read)
+}
+
+fn run(tools: &Path, ctx: Option<Context>, poll: bool, read: impl Fn(&Path, &mut Kept) -> Reading + Send + 'static) -> Live {
     let (wake, woken) = channel::<()>();
-    let keep = wake.clone(); // the Live's own, so the reader goes on every 30 s even with no watcher
+    let keep = wake.clone();
     let (send, rx) = channel::<Reading>();
-    let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+    let on_event = move |event: notify::Result<notify::Event>| {
         if event.is_ok_and(|e| !e.paths.iter().all(|p| its_own(p))) {
             let _ = wake.send(());
         }
-    })
-    .ok()
-    .map(|mut w| {
-        for folder in WATCHED {
-            let _ = w.watch(&tools.join(folder), RecursiveMode::Recursive);
-        }
-        w
-    });
+    };
+    let watcher = if poll {
+        let cfg = Config::default().with_poll_interval(POLL_EVERY).with_compare_contents(true);
+        PollWatcher::new(on_event, cfg).ok().map(|w| watch_all(w, tools))
+    } else {
+        notify::recommended_watcher(on_event).ok().map(|w| watch_all(w, tools))
+    };
     let tools = tools.to_path_buf();
     std::thread::spawn(move || {
         let mut last: Option<Instant> = None;

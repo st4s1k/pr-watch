@@ -27,6 +27,7 @@ pub struct Control {
     pub pane: String,
     pub label: String,
     pub asks: bool,
+    pub locked: bool,
 }
 
 impl Control {
@@ -66,6 +67,7 @@ impl Listed {
         for part in line.trim_start_matches("- ").split(" · ").skip(1) {
             let segment = part.starts_with("window: ")
                 || part == "asks first"
+                || part.starts_with("locked: ")
                 || part.starts_with("sends ")
                 || part.starts_with("DECISIONS \"");
             if in_label && !segment {
@@ -88,11 +90,16 @@ impl Listed {
                         pane: pane.into(),
                         label: label.into(),
                         asks: false,
+                        locked: false,
                     }));
                 }
             } else if part == "asks first" {
                 if let Some(Part::Window(control)) = parts.last_mut() {
                     control.asks = true;
+                }
+            } else if let Some(why) = part.strip_prefix("locked: ") {
+                if let Some(Part::Window(control)) = parts.last_mut() {
+                    control.locked = !why.trim().is_empty();
                 }
             } else if let Some(title) = part
                 .strip_prefix("DECISIONS \"")

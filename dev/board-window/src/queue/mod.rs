@@ -24,8 +24,9 @@ use self::text::{from_text, no_dots, slug, slug_of, text_of, title_of_text};
 use self::vip::Vip;
 use crate::cmds::files;
 use crate::control::builder::LaneBuilder;
+use crate::control::stopworld::RealEnds;
 use crate::reader::building::open_start;
-use crate::reader::items::{dots_off, is_version, lanes, Done, Item, Why};
+use crate::reader::items::{dots_off, is_version, lanes, same_title, Done, Item, Why};
 use crate::reader::lanes::{split, stamp_at, start_item};
 use crate::reader::order::Order;
 use crate::reader::parts::{lines_of, need_of, total_of_item};
@@ -423,10 +424,39 @@ impl Queue {
         Ok(went)
     }
 
+    pub fn parked_session_pids(&self, lane: &str, title: &str, is_ours: impl Fn(&Path, i32) -> bool) -> Vec<i32> {
+        let Ok(entries) = fs::read_dir(self.tools.join("sessions")) else { return vec![] };
+        let mut files: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "pid")).collect();
+        files.sort();
+        files
+            .into_iter()
+            .filter_map(|file| {
+                let item = fs::read_to_string(file.with_extension("item")).ok()?;
+                let mut lines = item.lines();
+                let item_lane = lines.next().unwrap_or("").trim();
+                let item_title = lines.next().unwrap_or("").trim();
+                if item_lane != lane || item_title.is_empty() || !same_title(item_title, title) {
+                    return None;
+                }
+                let pid = fs::read_to_string(&file).ok()?.trim().parse::<i32>().ok().filter(|p| *p > 0)?;
+                is_ours(&file, pid).then_some(pid)
+            })
+            .collect()
+    }
+
+    fn end_parked_sessions(&self, lane: &str, title: &str) {
+        for pid in self.parked_session_pids(lane, title, RealEnds::still_ours) {
+            unsafe { libc::kill(pid, libc::SIGTERM) };
+        }
+    }
+
     /// The lane's item (queued, later or parked) kept in parked/<lane>/ with `why`
     pub fn park(&self, lane: &str, name: &str, why: &str) -> Result<String, Error> {
         let from = self.where_is(lane, name, &["queued", "later", "parked"]);
-        self.mv(lane, name, from, "parked", |i| Item { parked: Some(Why { at: Queue::now(), why: why.to_string() }), ..i }, why)
+        let went = self.mv(lane, name, from, "parked", |i| Item { parked: Some(Why { at: Queue::now(), why: why.to_string() }), ..i }, why)?;
+        let title = self.title_in(lane, name, "parked");
+        self.end_parked_sessions(lane, &title);
+        Ok(went)
     }
 
     /// The parked item back in `to` (queued, later or parked) after the maintainer's keep pick: its old parked why (or none)

@@ -40,7 +40,7 @@ impl RealEnds<'_> {
     }
 
     /// `file`'s pid still is the runner's session
-    fn still_ours(file: &Path, pid: i32) -> bool {
+    pub(crate) fn still_ours(file: &Path, pid: i32) -> bool {
         let Some((ran, command)) = run_of(&pid.to_string()) else { return false };
         let age = std::fs::metadata(file).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).map_or(0, |d| d.as_secs());
         Self::ours(&command, ran, age)

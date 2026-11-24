@@ -183,8 +183,8 @@ impl LandWorld for Real {
         toolsflight::main(&self.ship.q.tools, &args.iter().map(|word| word.to_string()).collect::<Vec<_>>());
     }
 
-    fn session(&mut self, task: &str, label: &str, retry: bool) -> End {
-        let opts = Opts { retry, ends: control::id_of("tools"), ..Opts::default() };
+    fn session(&mut self, task: &str, label: &str, item: &str, retry: bool) -> End {
+        let opts = Opts { retry, ends: control::id_of("tools"), item: item.to_string(), ..Opts::default() };
         (self.start)(&self.ship.q.tools, &self.in_tree(), task, label, opts)
     }
 
@@ -305,6 +305,10 @@ impl LandWorld for Real {
 
     fn queue_part(&mut self, item: &str, file: &str, sha: &str) -> bool {
         self.in_queue(item, &|name| ["replace", "tools", name, file, sha].map(String::from).to_vec())
+    }
+
+    fn item_parked(&mut self, item: &str) -> bool {
+        self.ship.q.find("tools", item, "parked", true).is_some()
     }
 
     fn queue_parked(&mut self, item: &str, why: &str) -> bool {

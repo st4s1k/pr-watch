@@ -37,7 +37,7 @@ impl Pass {
     /// Returns once a Claude session may start: true; false when the lane's stop came first
     pub fn ready(&mut self) -> bool {
         let lane = self.id();
-        Waits::ready(&mut self.waits, &lane, "", false, &mut || false)
+        Waits::ready(&mut self.waits, &lane, "", "", false, &mut || false)
     }
 
     /// The room time in the gate's note that came after `asked` bytes of queue.log (`log`), as the board reads it; "" when it left

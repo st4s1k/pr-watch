@@ -39,7 +39,7 @@ impl Build for OneItem<'_> {
 
     fn session(&mut self, task: &str, label: &str, ask: &Ask) -> End {
         let size = self.size();
-        self.w.session(task, label, &size, ask)
+        self.w.session(task, label, &size, &self.pick.title, ask)
     }
 
     /// A batch of 2 or more is planned as an M item

@@ -100,7 +100,7 @@ impl Shipping {
         if retry || end.model.to_lowercase().contains("opus") {
             return (end, true);
         }
-        if cut || end.result.starts_with("READY") {
+        if cut || end.stopped || end.result.starts_with("READY") {
             return (end, false);
         }
         w.say("  the fix session did not finish: one more, on Opus, high");

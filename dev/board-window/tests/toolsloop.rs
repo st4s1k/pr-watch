@@ -186,7 +186,7 @@ impl ToolsWorld for Kit {
     fn review_on(&mut self, size: &str) -> String {
         (if size == "M" { "opus high off" } else { "fable high off" }).into()
     }
-    fn session(&mut self, task: &str, label: &str, size: &str, ask: &Ask) -> End {
+    fn session(&mut self, task: &str, label: &str, size: &str, _item: &str, ask: &Ask) -> End {
         self.step(format!("session {label}"));
         self.tasks.push(task.into());
         self.asks.push((size.into(), ask.clone()));
@@ -704,4 +704,13 @@ fn a_picture_is_checked_only_after_the_gate_and_ready() {
     assert_eq!(ToolsLoop::run(&mut held), LoopEnd::Stopped);
     assert_eq!(held.pictured, [ITEM, "Asked."]);
     assert!(held.says("start: Asked.") && !held.says(&format!("start: {ITEM}")));
+}
+
+#[test]
+fn a_stopped_review_keeps_the_built_commit_and_lands_it() {
+    let mut w = kit();
+    w.sessions = vec![ended(&format!("READY {PLAN}"), "opus"), ready_end(), End::stopped("/t/sessions/r.txt".into())];
+    assert_eq!(ToolsLoop::build_item(&mut w, &sized(ITEM, "M")), Built::Built);
+    assert_eq!(w.sessions_ran(), ["session plan", "session build", "session review"]);
+    assert!(w.count("drop tree tools/first-item") == 0 && w.count(&format!("land {ITEM} {BRANCH}")) == 1, "{:?}", w.steps);
 }

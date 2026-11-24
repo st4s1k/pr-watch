@@ -83,6 +83,7 @@ pub struct Fake {
     pub week_full_looks: usize, // the Claude week reads 100 % until this many sleeps have passed
     pub refill: usize, // after this many sleeps a pool's refusal and low quota are over
     pub room_waits: Vec<Option<i64>>, // each wait for room, with the earliest refill it said
+    pub item_parked: fn(&str, usize, usize) -> bool,
 }
 
 pub fn world(runs: &[Run]) -> Fake {
@@ -124,6 +125,7 @@ pub fn world(runs: &[Run]) -> Fake {
         week_full_looks: 0,
         refill: usize::MAX,
         room_waits: vec![],
+        item_parked: |_, _, _| false,
     }
 }
 
@@ -161,6 +163,9 @@ impl World for Fake {
     }
     fn came(&mut self, stop: &str) -> bool {
         (self.came)(stop, self.slept.len())
+    }
+    fn item_parked(&mut self, item: &str) -> bool {
+        (self.item_parked)(item, self.calls.len(), self.slept.len())
     }
     fn waiting(&mut self, why: &str) {
         self.waits.push(why.to_string());

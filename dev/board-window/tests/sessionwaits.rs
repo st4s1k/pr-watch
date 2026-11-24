@@ -11,7 +11,7 @@ const RESUMED: &str = "resumed: nothing paused, the health check is green";
 
 /// `ready` with nothing that ends the wait but its stop
 fn starts(w: &mut Fake, stop: &str, wait_only: bool) -> bool {
-    Waits::ready(w, stop, "", wait_only, &mut || false)
+    Waits::ready(w, stop, "", "", wait_only, &mut || false)
 }
 
 #[test]
@@ -66,6 +66,6 @@ fn the_over_and_the_stop_end_a_wait() {
         looks > 1
     };
     let mut held = Fake { paused: true, ..world(&[]) };
-    assert!(!Waits::ready(&mut held, "", "", true, &mut over));
+    assert!(!Waits::ready(&mut held, "", "", "", true, &mut over));
     assert_eq!(held.slept, [30]);
 }

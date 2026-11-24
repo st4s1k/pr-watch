@@ -22,6 +22,10 @@ pub struct End {
 }
 
 impl End {
+    pub fn stopped(answer: String) -> End {
+        End { answer, limit_wait: LimitWait::none(), stopped: true, ..End::default() }
+    }
+
     /// Whether the usage limit, the network, the login or the API credit cut the session off
     pub fn cut_off(&self) -> bool {
         self.limited || self.offline || self.login || self.credit

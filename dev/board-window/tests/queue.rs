@@ -492,3 +492,48 @@ fn an_item_in_its_check_has_no_parts_in_its_queue_row() {
     let rows = lane(&t, "queue", &[("queue", Ok(r))], &no_prices()).rows;
     assert!(rows.iter().find(|x| x.id == "oak").unwrap().parts.is_some());
 }
+
+#[test]
+fn a_park_ends_the_running_session_for_that_item_only() {
+    let t = Tools::new("park-ends-session");
+    t.file("sessions/20261124-010000-build.txt.pid", "101\n");
+    t.file("sessions/20261124-010000-build.txt.item", "app\nParked item.\n");
+    t.file("sessions/20261124-010001-build.txt.pid", "102\n");
+    t.file("sessions/20261124-010001-build.txt.item", "app\nParked item\n");
+    t.file("sessions/20261124-010002-build.txt.pid", "103\n");
+    t.file("sessions/20261124-010002-build.txt.item", "bugs\nParked item.\n");
+    t.file("sessions/20261124-010003-build.txt.pid", "104\n");
+    t.file("sessions/20261124-010003-build.txt.item", "app\nOther item.\n");
+    t.file("sessions/20261124-010004-build.txt.pid", "105\n");
+    let pids = prw_dev::queue::Queue::at(t.path()).parked_session_pids("app", "Parked item", |_, pid| [101, 103, 104, 105].contains(&pid));
+    assert_eq!(pids, vec![101]);
+}
+
+#[test]
+fn a_real_park_ends_its_running_session_and_leaves_another_item_s() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::{Child, Command};
+    let t = Tools::new("park-kills-session");
+    t.item("app", "oak", json!({"title": "The oak table", "queued": hours_ago(1)}));
+    t.item("app", "elm", json!({"title": "The elm chair", "queued": hours_ago(1)}));
+    let script = t.path().join("claude");
+    fs::write(&script, "#!/bin/sh\nwhile true; do sleep 1; done\n").unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    let session = |name: &str, title: &str| -> Child {
+        let child = Command::new("/bin/sh").arg(&script).args(["-p", name]).spawn().unwrap();
+        t.file(&format!("sessions/{name}.txt.pid"), &format!("{}\n", child.id()));
+        t.file(&format!("sessions/{name}.txt.item"), &format!("app\n{title}\n"));
+        child
+    };
+    let (mut oak, mut elm) = (session("oak", "The oak table"), session("elm", "The elm chair"));
+    std::thread::sleep(std::time::Duration::from_millis(300)); // the shell is running its script
+    prw_dev::queue::Queue::at(t.path()).park("app", "oak", "the maintainer parked it").unwrap();
+    let ended = (0..50).any(|_| {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        oak.try_wait().unwrap().is_some()
+    });
+    let other_runs = elm.try_wait().unwrap().is_none();
+    let _ = (oak.kill(), elm.kill(), oak.wait(), elm.wait());
+    assert!(ended, "the parked item's session got no end");
+    assert!(other_runs, "another item's session was ended too");
+}

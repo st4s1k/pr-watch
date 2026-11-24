@@ -71,12 +71,16 @@ impl Waits {
     /// wait is said once (a wait by a rule is also given to the runner's holds), and "resumed" once it ends. A ticket session that
     /// waits for the Mac holds every start, looked at every 10 s. `wait_only`: the stop ends a wait only, never a start that has
     /// none (a session of an item that goes on when its runner's stop came). `over`: ends the wait too, at each look
-    pub fn ready(w: &mut dyn World, file: &str, held: &str, wait_only: bool, over: &mut dyn FnMut() -> bool) -> bool {
+    pub fn ready(w: &mut dyn World, file: &str, held: &str, item: &str, wait_only: bool, over: &mut dyn FnMut() -> bool) -> bool {
         let mut said = String::new();
         let mut h = Hold::default();
         loop {
             if over() {
                 w.waiting(""); // the item the wait is for has ended meanwhile (a ship's fix session)
+                return false;
+            }
+            if !item.is_empty() && w.item_parked(item) {
+                w.waiting("");
                 return false;
             }
             if w.came(file) && (!said.is_empty() || !h.said.is_empty() || !wait_only) {

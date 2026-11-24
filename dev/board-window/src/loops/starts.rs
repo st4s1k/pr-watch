@@ -46,9 +46,9 @@ impl LaneStart<'_> {
     }
 
     /// One Claude session in `dir`, for an item of that size; the lane's stop ends its wait to start
-    pub fn session(&self, dir: &Path, task: &str, label: &str, size: &str, ask: &Ask) -> End {
+    pub fn session(&self, dir: &Path, task: &str, label: &str, size: &str, item: &str, ask: &Ask) -> End {
         let ship = self.0;
-        let opts = Opts { size: size.to_string(), retry: ask.retry, plans: ask.plans.clone(), before: ask.before.clone(), ends: ship.lane.folder.clone(), ..Opts::default() };
+        let opts = Opts { size: size.to_string(), retry: ask.retry, plans: ask.plans.clone(), before: ask.before.clone(), ends: ship.lane.folder.clone(), item: item.to_string(), ..Opts::default() };
         SessionCmd::start(&ship.q.tools, dir, task, label, opts)
     }
 }

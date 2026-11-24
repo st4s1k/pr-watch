@@ -249,6 +249,7 @@ parks and the queue goes on. A release waits for the full suite.
   that program itself). It starts again by itself on a new build of `prw-dev`.
 - A built item that comes a third time unchanged stops the runner ("no progress on ... twice"; 2026-10-08: the
   one-look item stopped the runner after two parts, so each part built resets the count).
+- An item with parts left keeps its lane until its last part ships. A VIP item with parts left goes before a plain item. Parking an item ends its running session without resume or fallback.
 
 ## Adding to the queue (2026-10-01)
 

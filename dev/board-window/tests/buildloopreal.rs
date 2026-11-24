@@ -314,3 +314,45 @@ fn the_bug_runners_loop_waits_for_a_bug_and_ends_on_its_stop() {
     assert!(said.ends_with("[bugs] stopped (STOP file)\n") && said.contains("[bugs] STOP file: the wait ends\n"), "{said}");
     assert!(!fs::read_to_string(state.join("holds.json")).unwrap().contains("bugs"), "its stop is gone");
 }
+
+#[test]
+fn real_vip_item_keeps_own_shipping_with_parts_left_and_skips_taken_by_other() {
+    let w = ready("vip-parts-real");
+    fs::write(w.q.tools.join("state/sessions.json"), r#"{"bugs": {"builders": 2}}"#).unwrap();
+    let mut one = real_of(&w, "bugs", "");
+    let mut two = real_of(&w, "bugs", "2");
+    put(&w.q, "queued", "bugs", "vip-parts", "VIP parts.", json!({}), true);
+    put(&w.q, "queued", "bugs", "vip-plain", "VIP plain.", json!({}), true);
+    fs::write(w.q.pairs.root.join("items/vip-parts.md"), "Built in 2 parts: (1) one; (2) two.\n").unwrap();
+    fs::write(
+        w.q.tools.join("state/vip-bugs.json"),
+        json!([
+            {"item": "vip-parts", "title": "VIP parts.", "who": "you", "at": ""},
+            {"item": "vip-plain", "title": "VIP plain.", "who": "you", "at": ""}
+        ])
+        .to_string(),
+    )
+    .unwrap();
+    let sha = commit(&w, "VIP parts, part 1: one");
+    one.ship(&sha, "VIP parts.", true);
+    assert_eq!(one.vip_item().unwrap().title, "VIP parts.");
+    assert_eq!(two.vip_item().unwrap().title, "VIP plain.");
+
+    let part_file = w.q.tools.join("state/items/bugs-vip-parts.item");
+    fs::create_dir_all(part_file.parent().unwrap()).unwrap();
+    fs::write(&part_file, "**VIP parts.** *(S · bug)* Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.\n").unwrap();
+    assert_eq!(one.vip_item().unwrap().title, "VIP parts.");
+
+    fs::write(&part_file, "**VIP parts.** *(S · bug)* Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.\nPart 2 built 2026-11-24: two.\n").unwrap();
+    assert_eq!(one.vip_item().unwrap().title, "VIP plain.");
+
+    fs::write(&part_file, "").unwrap();
+    assert_eq!(one.vip_item().unwrap().title, "VIP parts.");
+
+    fs::remove_file(&part_file).unwrap();
+    fs::write(w.q.pairs.root.join("items/vip-parts.md"), "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.\n").unwrap();
+    assert_eq!(one.vip_item().unwrap().title, "VIP plain.");
+
+    fs::write(w.tmp.join("go"), "").unwrap();
+    assert_eq!(one.shipped(), "shipped");
+}

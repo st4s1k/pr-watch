@@ -344,3 +344,24 @@ fn the_real_check_is_the_trees_program_built_by_cargo() {
     let words: Vec<String> = check.get_args().map(|word| word.to_string_lossy().to_string()).collect();
     assert_eq!(words.join(" "), "run -q --release --manifest-path /t/dev/board-window/Cargo.toml --bin prw-dev -- run");
 }
+
+fn recording_stopped_session(tools: &Path, _dir: &Path, _task: &str, label: &str, opts: Opts) -> End {
+    let file = tools.join("state/fix-opts.txt");
+    let mut text = fs::read_to_string(&file).unwrap_or_default();
+    text.push_str(&format!("{label}|{}|{}|{}\n", opts.item, opts.ends, opts.retry));
+    fs::write(&file, text).unwrap();
+    End::stopped(String::new())
+}
+
+#[test]
+fn fix_session_passes_item_and_stopped_does_not_park_again() {
+    let mut m = made("fix-stopped", &[]);
+    m.real.start = recording_stopped_session;
+    m.built(&[("BROKEN", "x\n")]);
+    m.w.q.park("tools", "first-item", "the maintainer parked it").unwrap(); // the park that ended the session
+    ToolsLand::land(&mut m.real, ITEM, BRANCH);
+    assert_eq!(fs::read_to_string(m.state("fix-opts.txt")).unwrap(), format!("fix|{ITEM}|tools|false\n"));
+    assert_eq!(json_of(&m.w.q, "parked/tools/first-item.json")["parked"]["why"], "the maintainer parked it", "not parked a second time");
+    assert_eq!(m.flight(), Value::Null);
+    assert!(!m.tree.exists());
+}

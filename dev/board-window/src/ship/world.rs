@@ -711,6 +711,9 @@ impl ShipWorld for Real {
         let mut part = self.own_part(&["session", "fix"]);
         part.arg(&self.q.branch.repo).arg(&end).arg(self.filled(prompt));
         part.args(retry.then_some("--retry")).arg("--over").arg(&over);
+        if !title.is_empty() {
+            part.args(["--item", title]);
+        }
         if !self.answer.is_empty() {
             part.args(["--started", &self.answer]);
         }

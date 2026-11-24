@@ -1,3 +1,5 @@
+use crate::screen::{layout, median, Screen, FRAMES};
+use prw_window::profile::Profiler;
 use prw_window::profilecost::Cost;
 use std::collections::BTreeSet;
 use std::time::Duration;
@@ -9,6 +11,23 @@ pub struct Measured {
 }
 
 impl Measured {
+    pub fn of(screen: &Screen) -> Measured {
+        let profiler = Profiler::new(layout("measured"));
+        let mut shown = screen.warmed();
+        let mut times = Vec::new();
+        let mut frames = Vec::new();
+        for _ in 0..=FRAMES {
+            if shown.is_panel() {
+                profiler.new_frame();
+            }
+            times.push(shown.step());
+            frames.push(profiler.costs(1));
+        }
+        frames.remove(0);
+        times.pop();
+        Measured::new(screen.name, times, &frames)
+    }
+
     pub fn new(name: &'static str, times: Vec<Duration>, frames: &[Vec<Cost>]) -> Self {
         Measured {
             name,
@@ -18,9 +37,7 @@ impl Measured {
     }
 
     pub fn median(&self) -> Duration {
-        let mut times = self.times.clone();
-        times.sort();
-        times[times.len() / 2]
+        median(self.times.clone())
     }
 
     pub fn median_ms(&self) -> f64 {
@@ -70,10 +87,12 @@ impl Measured {
         let mut costs: Vec<Cost> = places
             .into_iter()
             .map(|place| {
-                let mut seen = frames
-                    .iter()
-                    .map(|frame| frame.iter().find(|cost| cost.place == place));
-                let name = seen.find_map(|cost| cost.map(|cost| cost.name.clone()));
+                let name = frames.iter().find_map(|frame| {
+                    frame
+                        .iter()
+                        .find(|cost| cost.place == place)
+                        .map(|cost| cost.name.clone())
+                });
                 let mut calls: Vec<usize> = Self::of_place(frames, place, |cost| cost.calls);
                 let mut times: Vec<i64> = Self::of_place(frames, place, |cost| cost.self_ns);
                 calls.sort_unstable();

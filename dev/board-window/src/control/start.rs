@@ -24,11 +24,13 @@ impl Starts<'_> {
     /// start [sha]: the stop of the board ends first, then every loop that does not run starts; with a sha the feature runner tests
     /// and ships that built commit first
     pub(crate) fn start(&self, first: &str) -> Told {
-        if self.w.there(STOPPED) {
-            self.start_again(); // the dev board's Start: the stop is over
-        }
+        let moved = self.w.there(STOPPED) && self.start_again();
         self.take_marks();
-        self.start_all(first)
+        let told = self.start_all(first);
+        if moved {
+            self.w.ends.tray_again();
+        }
+        told
     }
 
     /// boot (at login): start, unless you stopped it all (the board's Stop)
@@ -52,7 +54,7 @@ impl Starts<'_> {
     /// Start: the stop ends. An end that runs finishes first (up to a minute); then STOPPED and the stops of the runners go; every
     /// Pause stays (the header's and each runner's own: only Resume ends it, 2026-10-20: a bug runner paused at night would have
     /// gone on after a Stop and Start); start starts the rest, and each interrupted item is built again from scratch
-    fn start_again(&self) {
+    fn start_again(&self) -> bool {
         let w = self.w;
         for _ in 0..ENDING {
             let stopped = w.read(STOPPED);
@@ -62,11 +64,22 @@ impl Starts<'_> {
             (w.sleep)(1);
         }
         w.tmux.kill(STOP);
+        let moved = match w.ends.move_home() {
+            Ok(lines) => {
+                lines.iter().for_each(|line| w.say(line));
+                !lines.is_empty()
+            }
+            Err(why) => {
+                w.say(&format!("stop: the local files did not move to ~/.pr-watch-dev: {why}"));
+                false
+            }
+        };
         w.remove(STOPPED);
         for id in LANES.iter().take(RUNNERS).map(|l| l.0) {
             Holds::set_text(&w.dir(), Kind::Stopped, id, "");
         }
         w.say("stop: Start pressed: everything starts again");
+        moved
     }
 
     /// Every loop that does not run starts: the watchdog, the health, errors and tests loops, each builder; the feature runner last

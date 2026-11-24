@@ -544,7 +544,7 @@ fn the_real_world_queues_one_that_came_back_in_this_process() {
     fs::write(&path, item()).unwrap();
     ErrorWatch::run(&mut w, &words(&["--back", "a", path.to_str().unwrap(), "v1.156.0", "abcdef1234567", FIX]));
     assert_eq!((w.errs.clone(), w.out.len()), (vec![], 1));
-    assert!(w.out[0].starts_with("bugs place 1 of 1") && w.out[0].ends_with("wrote dev/queue/bugs/error-a.json"), "{}", w.out[0]);
+    assert!(w.out[0].starts_with("bugs place 1 of 1") && w.out[0].ends_with("wrote ~/.pr-watch-dev/queue/bugs/error-a.json"), "{}", w.out[0]);
     let words_kept = fs::read_to_string(made.q.pairs.root.join("items/error-a.md")).unwrap();
     assert!(words_kept.contains(&format!("Came back after {FIX} (v1.156.0), commit abcdef1: start from why that fix did not hold.")), "{words_kept}");
     assert_eq!(queueworld::json_of(&made.q, "bugs/error-a.json")["title"], AGAIN);

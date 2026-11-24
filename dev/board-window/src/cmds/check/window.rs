@@ -15,7 +15,7 @@ use std::process::Command;
 pub struct WindowTests;
 
 impl WindowTests {
-    /// The flaky log: PRW_FLAKY_LOG, else the main checkout's dev/state/flaky.log (from a worktree too), else the tools folder's
+    /// The flaky log: PRW_FLAKY_LOG, else the main checkout's ~/.pr-watch-dev/state/flaky.log (from a worktree too), else the tools folder's
     fn flaky_log(tools: &Path) -> PathBuf {
         if let Some(path) = std::env::var_os("PRW_FLAKY_LOG").filter(|path| !path.is_empty()) {
             return PathBuf::from(path);

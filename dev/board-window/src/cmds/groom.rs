@@ -148,7 +148,7 @@ pub(super) fn seek(q: &Queue, list: &str, start: &str) -> Option<Hit> {
 /// board's Errors, and nothing is noted
 pub(super) fn changing<T>(q: &Queue, verb: &str, list: &str, start: &str, change: impl FnOnce(&Hit) -> Result<T, Error>) -> Result<(Hit, T), Told> {
     if !q.branch.ensure() {
-        return Err(Told::failed(1, format!("groom {verb}: the queue folder dev/queue is not there (see queue.log)")));
+        return Err(Told::failed(1, format!("groom {verb}: the queue folder ~/.pr-watch-dev/queue is not there (see queue.log)")));
     }
     let Some(hit) = seek(q, list, start) else { return Err(Told::failed(1, format!("groom {verb}: no item of {list} starts with {}", Checks::py_repr(start)))) };
     std::env::set_var("QUEUE_BY", "the groom"); // the move's queue.log line says who

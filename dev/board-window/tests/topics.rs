@@ -117,7 +117,7 @@ fn clear_in_an_away_mode_names_the_mode_its_notes_file_and_no_quiz() {
         w.set_mode(mode);
         let text = w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#);
         let line = text.lines().find(|l| l.contains("Dev mode")).unwrap_or_else(|| panic!("{mode}: {text}"));
-        assert!(line.contains(&format!("Dev mode is {mode}")) && line.contains("dev/topics/away.md"), "{line}");
+        assert!(line.contains(&format!("Dev mode is {mode}")) && line.contains(&format!("{}/topics/away.md", w.tools().display())), "{line}");
         assert!(line.contains("blocker becomes a topic") && line.contains("no quiz") && line.contains("no push"), "{line}");
         assert!(!line.contains("overnight"), "{line}");
         assert!(text.find("sends \"resume\"").unwrap() < text.find("Dev mode").unwrap(), "{text}");
@@ -179,7 +179,7 @@ fn the_away_notes_file_is_not_listed_as_an_open_topic() {
 fn the_list_does_not_say_the_chat_takes_a_name() {
     let w = World::new("noname");
     let text = w.start(r#"{"source":"startup","session_id":"s1"}"#);
-    assert!(text.contains("Name one: read only dev/topics/<name>.md.") && !text.contains("takes its name"), "{text}");
+    assert!(text.contains(&format!("Name one: read only {}/topics/<name>.md.", w.tools().display())) && !text.contains("takes its name"), "{text}");
 }
 
 /// `prw-dev topics list <tools>` on a world: what it printed

@@ -75,17 +75,23 @@ const GRANT_WAIT_MS: u64 = 2000; // the maintainer (2026-11-10): "Yes, wait up t
 const GRANT_STEP_MS: u64 = 50;
 const TABLE: &str = "| Rule | Enforced by | The past mistake |\n|---|---|---|\n";
 
-/// A point is `path[:line|#anchor]`, no spaces, its file there under the repo
 fn is_path(point: &str, repo: &Path) -> bool {
     let file = point.split([':', '#']).next().unwrap_or("");
-    !file.is_empty() && !point.contains(char::is_whitespace) && repo.join(file).exists()
+    if file.is_empty() || point.contains(char::is_whitespace) {
+        return false;
+    }
+    let local = ["dev/topics/", "dev/queue/", "dev/sessions/", "dev/state/", "~/.pr-watch-dev/"].iter().find_map(|d| file.strip_prefix(d).map(|rest| (d.trim_start_matches("dev/").trim_start_matches("~/.pr-watch-dev/"), rest)));
+    match local {
+        Some((folder, rest)) => DevHome::of(repo.join("dev")).join(folder).join(rest).exists(),
+        None => repo.join(file).exists(),
+    }
 }
 
 /// Why the save is refused, one line each; none: it may save
 pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
     let mut said = Vec::new();
     if s.topic.is_empty() || s.topic.contains(['/', '\\']) || s.topic.starts_with('.') {
-        said.push(format!("{:?}: not a topic name; one word for dev/topics/<name>.md", s.topic));
+        said.push(format!("{:?}: not a topic name; one word for ~/.pr-watch-dev/topics/<name>.md", s.topic));
     }
     if s.points.is_empty() {
         said.push("no points: name the decisions/<name>.md file and the queued items".to_string());
@@ -112,7 +118,7 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
     if !s.from.is_empty() {
         let file = DevHome::of(repo.join("dev")).join(format!("topics/{}.md", s.from));
         match fs::read_to_string(&file) {
-            Err(_) => said.push(format!("from {}: no dev/topics/{}.md", s.from, s.from)),
+            Err(_) => said.push(format!("from {}: no ~/.pr-watch-dev/topics/{}.md", s.from, s.from)),
             Ok(t) if !t.contains("State: waiting") => said.push(format!("from {}: not \"State: waiting\"", s.from)),
             Ok(_) => {}
         }
@@ -123,7 +129,7 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
     for n in image_numbers(&s.carried) {
         let copy = format!("topics/images/{owner}-{n}.png");
         if !s.points.iter().any(|p| p.ends_with(&copy) && is_path(p, repo)) {
-            said.push(format!("[Image #{n}]: no saved copy; copy it to dev/{copy} and put that path in points"));
+            said.push(format!("[Image #{n}]: no saved copy; copy it to ~/.pr-watch-dev/{copy} and put that path in points"));
         }
     }
     said
@@ -150,7 +156,7 @@ pub fn handover(s: &Settle) -> String {
         format!("# Closed: {}\n\nRead when needed:\n", s.topic)
     } else {
         format!(
-            "# Handed over: {0} (still open)\n\nGo on with dev/topics/{0}.md first. Read when needed:\n",
+            "# Handed over: {0} (still open)\n\nGo on with ~/.pr-watch-dev/topics/{0}.md first. Read when needed:\n",
             s.topic
         )
     };
@@ -162,7 +168,7 @@ pub fn handover(s: &Settle) -> String {
             "\nThe maintainer's message, answer it first:\n".to_string()
         } else {
             format!(
-                "\nNo new message. The waiting topic {0} opens now (dev/topics/{0}.md). Its message, answer it first:\n",
+                "\nNo new message. The waiting topic {0} opens now (~/.pr-watch-dev/topics/{0}.md). Its message, answer it first:\n",
                 s.from
             )
         };

@@ -25,6 +25,7 @@
 pub mod buildcost;
 pub mod check;
 pub mod devhome;
+pub mod devmove;
 pub mod devsetup;
 pub mod docsweep;
 pub mod eguiversion;
@@ -102,7 +103,7 @@ use unpark::Unpark;
 /// Each moved command: its name, its arguments and what it does (the words of `prw-dev run help`)
 const HELP: &[(&str, &str, &str)] = &[
     ("gate-set", "<json>", "the usage gate's file written whole: its fields now, the json's fields over them, e.g. '{\"mode\":\"auto\"}'."),
-    ("mode", "[normal|away]", "the dev chat's mode in ~/.pr-watch/dev-mode.json: away takes no quiz and no push to the phone, a blocker becomes a topic raised at normal. No word prints the mode and, when away, the notes file dev/topics/away.md."),
+    ("mode", "[normal|away]", "the dev chat's mode in ~/.pr-watch/dev-mode.json: away takes no quiz and no push to the phone, a blocker becomes a topic raised at normal. No word prints the mode and, when away, the notes file ~/.pr-watch-dev/topics/away.md."),
     ("lane-mark", "<lane> <kind> <text>", "the devboard's Mark all seen: that lane's mark of that kind kept in state/lane-<lane>.json."),
     ("endsession", "<pid> <session id|runner> [<pid> <session id|runner> ...]", "the devboard's End and Clean up on its Sessions card: each pid ended only while it is still that session."),
     ("set-setting", "<runner|bugs|testfix|tools|refactor> <part> [value] | <groom|docsweep|doctor|triage> <model|effort|source> <value> | keep-logs-days <7 to 365> | by-size <plan|build> <S|M|L|XL> <effort> | auto-update <on|off>", "one runner or job setting changed in state/sessions.json (the devboard's presses run it); workflows takes true or false."),
@@ -181,7 +182,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("vip", "<queue|bugs|testfix|tools|refactor> <item name or title start>", "mark an item VIP: it builds first in its lane, in the order marked, past the Bugs wait only.\nThe usage gate, Pause, Pause here and Stop still hold it."),
     ("unvip", "<queue|bugs|testfix|tools|refactor> <item name or title start>", "take the VIP mark off an item."),
     ("part-built", "<N> <words>", "a fold's build says it finished part N: one line in the lane's log, \"part N of M built: <words>\" (M: the fold's part files).\nExit 1 when the lane builds no fold or N is out of range."),
-    ("park", "<sha|-> <why> [title] [app|bugs|tests|tools]", "an item out of the queue: its file moves to dev/queue/parked/<lane>/ with the why, its build is kept at refs/parked/<slug>,\nand the queue goes on. The lane is the queue folder of the board's row."),
+    ("park", "<sha|-> <why> [title] [app|bugs|tests|tools]", "an item out of the queue: its file moves to ~/.pr-watch-dev/queue/parked/<lane>/ with the why, its build is kept at refs/parked/<slug>,\nand the queue goes on. The lane is the queue folder of the board's row."),
     ("release", "[again]", "main's head cut as the next release: it waits for the bugs queued at the last release, then runs the full suite (red: nothing is cut).\nagain: a doctor's cut again, which does not wait for the bugs but runs the suite."),
     ("push", "<sha>", "the doctor's push: that commit pushed to main, its bump kept for the next release; the item in flight leaves its queue too."),
     ("ship", "<sha> [answer file] [title]", "the runner's second half by hand: the checks and the push of a built commit.\nExit 0 shipped, 2 parked, 1 held back or not pushed. The answer file gets the word."),

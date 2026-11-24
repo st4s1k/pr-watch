@@ -50,6 +50,8 @@ struct Lab {
     sessions: RefCell<Vec<i32>>, // the runners' sessions the end takes
     kept: RefCell<Vec<String>>, // the work folders kept: "<dir> <name> · <why>"
     freed: RefCell<Vec<Vec<String>>>, // the tmux sessions left each time the lock on origin was let go
+    move_says: RefCell<Result<Vec<String>, String>>,
+    tray_again: Cell<bool>,
 }
 
 /// Stop's world beside the tmux: the processes, the sessions, the folders, the lock on origin (all made up)
@@ -75,6 +77,12 @@ impl Ends for FakeEnds<'_> {
     fn now(&self) -> Zoned {
         at(18, 2)
     }
+    fn move_home(&self) -> Result<Vec<String>, String> {
+        self.0.move_says.borrow().clone()
+    }
+    fn tray_again(&self) {
+        self.0.tray_again.set(true);
+    }
 }
 
 fn at(h: i8, m: i8) -> Zoned {
@@ -89,7 +97,7 @@ impl Lab {
         fs::create_dir_all(t.join("sessions")).unwrap();
         let tmux = Fake { alive: RefCell::new(alive.iter().map(|s| s.to_string()).collect()), calls: RefCell::new(vec![]) };
         Lab { t, tmux, ended: RefCell::new(vec![]), slept: RefCell::new(vec![]), running: Cell::new(false), looked: RefCell::new(vec![]), on_sleep: RefCell::new(None),
-            living: RefCell::new(BTreeSet::new()), sessions: RefCell::new(vec![]), kept: RefCell::new(vec![]), freed: RefCell::new(vec![]) }
+            living: RefCell::new(BTreeSet::new()), sessions: RefCell::new(vec![]), kept: RefCell::new(vec![]), freed: RefCell::new(vec![]), move_says: RefCell::new(Ok(vec![])), tray_again: Cell::new(false) }
     }
     fn state(&self, name: &str) -> PathBuf {
         self.t.join("state").join(name)
@@ -894,4 +902,21 @@ fn the_end_ends_the_sweeps() {
     let Told { code, .. } = lab.run(&["stop-wait"]);
     assert_eq!(code, 0);
     assert!(lab.tmux.alive.borrow().is_empty(), "left: {:?}", lab.tmux.alive.borrow());
+}
+
+#[test]
+fn start_says_a_move_that_failed_and_still_starts() {
+    let lab = Lab::new("start-move-fails", &[]);
+    lab.put("STOPPED", "2026-10-07T18:02:00 now\nended 2026-10-07T18:03:00\n");
+    *lab.move_says.borrow_mut() = Err("/h/topics is there already".to_string());
+    let Told { code, .. } = lab.run(&["start"]);
+    assert_eq!(code, 0);
+    assert!(lab.log().contains("the local files did not move to ~/.pr-watch-dev: /h/topics is there already"), "{}", lab.log());
+    assert!(!lab.state("STOPPED").exists() && !lab.started().is_empty(), "Start goes on in dev/");
+    assert!(!lab.tray_again.get(), "nothing moved: the tray stays");
+    let moved = Lab::new("start-moved", &[]);
+    moved.put("STOPPED", "2026-10-07T18:02:00 now\nended 2026-10-07T18:03:00\n");
+    *moved.move_says.borrow_mut() = Ok(vec!["moved dev/topics to /h/topics".to_string()]);
+    moved.run(&["start"]);
+    assert!(moved.log().contains("moved dev/topics to /h/topics") && moved.tray_again.get());
 }

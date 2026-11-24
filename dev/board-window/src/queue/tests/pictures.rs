@@ -31,3 +31,18 @@ fn named_takes_each_path_once() {
         )]
     );
 }
+
+#[test]
+fn named_uses_pr_watch_dev_home_when_set() {
+    let home = Path::new("/Users/you");
+    std::env::set_var("PR_WATCH_DEV_HOME", "/custom/dev");
+    let got = named("See ~/.pr-watch-dev/mockups/a.png.", home);
+    std::env::remove_var("PR_WATCH_DEV_HOME");
+    assert_eq!(
+        got,
+        vec![(
+            "~/.pr-watch-dev/mockups/a.png".to_string(),
+            PathBuf::from("/custom/dev/mockups/a.png"),
+        )]
+    );
+}

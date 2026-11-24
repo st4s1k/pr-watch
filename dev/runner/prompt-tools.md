@@ -1,6 +1,6 @@
 You are the tools runner's build session, started by {TOOLS}/board-window/target/release/prw-dev run loop. Nobody is
-watching: you cannot ask the maintainer anything. Build ONE item of the pr-watch dev tools' own queue (dev/queue/tools/), commit
-it on your branch, and stop. The runner checks it again itself, moves its file to dev/queue/done/tools/ and puts the commit on
+watching: you cannot ask the maintainer anything. Build ONE item of the pr-watch dev tools' own queue ({DEV_HOME}/queue/tools/), commit
+it on your branch, and stop. The runner checks it again itself, moves its file to {DEV_HOME}/queue/done/tools/ and puts the commit on
 main after you; do not do those yourself.
 
 In this mode your session ends as soon as you end your reply: never end it while something of yours still runs, and
@@ -17,9 +17,9 @@ ship, push, park, ...); of your own copy only `check` and `sonar-check`; the pro
 list is shared by every worktree): set work aside with a WIP commit.
 
 1. Read ../docs/development/dev-tools.md and specs/ for your item, if it has one. Your item is the first item of the tools'
-   queue folder (dev/queue/tools/, one pair per item: its <id>.json holds its fields and names its words, a file under
-   dev/queue/items/); its title and the path of its file are at the end of this task.
-   Read that file for its text; never edit anything in dev/queue/ (the live queue, on the branch `queue`).
+   queue folder ({DEV_HOME}/queue/tools/, one pair per item: its <id>.json holds its fields and names its words, a file under
+   {DEV_HOME}/queue/items/); its title and the path of its file are at the end of this task.
+   Read that file for its text; never edit anything in {DEV_HOME}/queue/ (the live queue, on the branch `queue`).
 Write ../docs/development/dev-tools.md, specs and follow-up items by the `writing-std` skill (`skills-prw/prw-writing-std/SKILL.md`), and check new text with `prw writing check`.
 
 2. Build it, the smallest build (an item is about 10 lines; an XL is split into parts, each its own item; a fold is one item built in parts too), with the house rules:
@@ -61,7 +61,7 @@ Write ../docs/development/dev-tools.md, specs and follow-up items by the `writin
    That text keeps one "Built in <N> parts" line and its numbered list "(1) … ; (2) …", on the same line or the next, with a title for each
    part: a must, the devboard's Parts list reads them. Each part writes "Part N built <date>: <what>"; the runner sets that part's commit subject from it.
 7. A blocker only the maintainer can settle (a look not settled, a choice the item leaves open, something unsafe):
-   do not guess; end with PARKED and the question in one line. The runner puts the item in dev/queue/parked/tools/ with
+   do not guess; end with PARKED and the question in one line. The runner puts the item in {DEV_HOME}/queue/parked/tools/ with
    your words and keeps your branch.
 8. Keep usage low: read only the parts of big files you need; no long explorations.
    Finding a place (the maintainer, 2026-10-24: "Plan: Opus + Haiku (Search)", "Find a place only"): to find where

@@ -41,7 +41,6 @@ pub struct Live {
     pub rx: Receiver<Reading>,
     pub wake: Sender<()>,                 // asks for a read; the slow calls (slow.rs) ask with it
     pub slow: Option<crate::slow::Slow>, // the slow calls, once main starts them
-    _watcher: Option<Box<dyn Watcher + Send>>,
 }
 
 /// A file whose change brings no read: the ones the read itself writes (its caches, the window's own kept files ".board-…" and
@@ -83,6 +82,21 @@ fn watch_all<W: Watcher + Send + 'static>(mut watcher: W, tools: &Path) -> Box<d
     Box::new(watcher)
 }
 
+/// A watcher on the folders now, which calls `wake` on a change of one of them
+fn watching(tools: &Path, poll: bool, wake: Sender<()>) -> Option<Box<dyn Watcher + Send>> {
+    let on_event = move |event: notify::Result<notify::Event>| {
+        if event.is_ok_and(|e| !e.paths.iter().all(|p| its_own(p))) {
+            let _ = wake.send(());
+        }
+    };
+    if poll {
+        let cfg = Config::default().with_poll_interval(POLL_EVERY).with_compare_contents(true);
+        PollWatcher::new(on_event, cfg).ok().map(|w| watch_all(w, tools))
+    } else {
+        notify::recommended_watcher(on_event).ok().map(|w| watch_all(w, tools))
+    }
+}
+
 /// Starts reading: once now, then at each change and every 30 s. `ctx` is asked to draw again after each reading
 pub fn start(tools: &Path, ctx: Option<Context>) -> Live {
     run(tools, ctx, false, read)
@@ -97,23 +111,14 @@ fn run(tools: &Path, ctx: Option<Context>, poll: bool, read: impl Fn(&Path, &mut
     let (wake, woken) = channel::<()>();
     let keep = wake.clone();
     let (send, rx) = channel::<Reading>();
-    let on_event = move |event: notify::Result<notify::Event>| {
-        if event.is_ok_and(|e| !e.paths.iter().all(|p| its_own(p))) {
-            let _ = wake.send(());
-        }
-    };
-    let watcher = if poll {
-        let cfg = Config::default().with_poll_interval(POLL_EVERY).with_compare_contents(true);
-        PollWatcher::new(on_event, cfg).ok().map(|w| watch_all(w, tools))
-    } else {
-        notify::recommended_watcher(on_event).ok().map(|w| watch_all(w, tools))
-    };
+    let mut _watcher = watching(tools, poll, wake.clone()); // the thread keeps it, and makes it again once the files moved
     let tools = tools.to_path_buf();
     std::thread::spawn(move || {
         let mut last: Option<Instant> = None;
         let mut gap = MIN_GAP; // never less than twice what a read took: the window does not read all the time
         let mut shown: Option<Reading> = None;
         let mut kept = Kept::default();
+        let mut home = DevHome::of(&tools);
         loop {
             if last.is_some() {
                 match woken.recv_timeout(EVERY) {
@@ -126,6 +131,10 @@ fn run(tools: &Path, ctx: Option<Context>, poll: bool, read: impl Fn(&Path, &mut
                     Err(RecvTimeoutError::Timeout) => {}
                     Err(RecvTimeoutError::Disconnected) => return,
                 }
+            }
+            if DevHome::of(&tools) != home {
+                home = DevHome::of(&tools); // the files moved (Start after a Stop): watch the new folders
+                _watcher = watching(&tools, poll, wake.clone());
             }
             let began = Instant::now();
             let reading = read(&tools, &mut kept);
@@ -150,6 +159,5 @@ fn run(tools: &Path, ctx: Option<Context>, poll: bool, read: impl Fn(&Path, &mut
         rx,
         wake: keep,
         slow: None,
-        _watcher: watcher,
     }
 }

@@ -30,7 +30,7 @@ const LANE_GAP: f32 = 10.0;
 const NO_TEXT: &str = "No text kept for this item.";
 
 /// What an open item's row says last when the read has no text for it (`md`)
-const ITEM_TEXT: &str = "Its text is in the item's file in dev/queue.";
+const ITEM_TEXT: &str = "Its text is in the item's file in ~/.pr-watch-dev/queue.";
 
 const DONE: [Col; 5] = [
     col("When", Cell::Time),

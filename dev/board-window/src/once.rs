@@ -109,9 +109,24 @@ pub fn fresh_ask(tools: &Path) -> bool {
     fresh
 }
 
-/// Brings this window to the front whenever the front file is written; the ask file also puts the Stop now question up
+/// Brings this window to the front whenever the front file is written; the ask file also puts the Stop now question up. The
+/// watch follows state/ when the local files move (Start after a Stop)
 pub fn watch_front(tools: &Path, ctx: Context) {
-    let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+    let tools = tools.to_path_buf();
+    std::thread::spawn(move || {
+        let (mut home, mut _watch) = (DevHome::of(&tools), front_watcher(&tools, ctx.clone()));
+        loop {
+            std::thread::sleep(Duration::from_secs(5));
+            if DevHome::of(&tools) != home {
+                home = DevHome::of(&tools);
+                _watch = front_watcher(&tools, ctx.clone());
+            }
+        }
+    });
+}
+
+fn front_watcher(tools: &Path, ctx: Context) -> Option<notify::RecommendedWatcher> {
+    let mut w = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
         let named = |e: &notify::Event, word: &str| e.paths.iter().any(|p| p.file_name().is_some_and(|n| n == word));
         let ask = event.as_ref().is_ok_and(|e| named(e, ASK) && e.paths.iter().any(|p| p.exists()));
         if ask {
@@ -123,10 +138,8 @@ pub fn watch_front(tools: &Path, ctx: Context) {
             ctx.send_viewport_cmd(ViewportCommand::Focus);
             ctx.request_repaint();
         }
-    });
-    if let Ok(mut w) = watcher {
-        if w.watch(&DevHome::of(&tools).join("state"), RecursiveMode::NonRecursive).is_ok() {
-            Box::leak(Box::new(w)); // it watches as long as the window runs
-        }
-    }
+    })
+    .ok()?;
+    w.watch(&DevHome::of(tools).join("state"), RecursiveMode::NonRecursive).ok()?;
+    Some(w)
 }

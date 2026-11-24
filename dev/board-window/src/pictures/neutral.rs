@@ -299,7 +299,13 @@ impl Neutral {
     pub fn known(tools: &Path) -> Result<Vec<Pair>, Error> {
         let words = tools.join("pictures").join("neutral-words.txt");
         let mut pairs = Self::listed(&std::fs::read_to_string(&words).at(words.display().to_string())?);
-        let local = std::env::var_os("NEUTRAL_WORDS").filter(|w| !w.is_empty()).map_or_else(|| tools.join("pictures").join("neutral-words.local.txt"), PathBuf::from);
+        let local = std::env::var_os("NEUTRAL_WORDS").filter(|w| !w.is_empty()).map_or_else(
+            || {
+                let home = crate::cmds::devhome::DevHome::mac().join("neutral-words.local.txt");
+                if home.is_file() { home } else { tools.join("pictures").join("neutral-words.local.txt") }
+            },
+            PathBuf::from,
+        );
         if local.is_file() {
             pairs.extend(Self::listed(&std::fs::read_to_string(&local).at(local.display().to_string())?));
         }

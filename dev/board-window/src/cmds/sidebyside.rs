@@ -80,7 +80,7 @@ mockups/<folder>/<folder>.html. Or, once you have read every word in it and none
 key other than API- or ABC-, a person, the company, a repo): --as-drawn.";
 const REAL: &str = "side-by-side: {said}
 A word in the built half: shoot the part from the gallery's data, or --blur-built blurs it. A word in the mockup half:
-put it in pictures/neutral-words.local.txt (\"real = neutral\"), so it is swapped. Nothing was written.";
+put it in ~/.pr-watch-dev/neutral-words.local.txt (\"real = neutral\"), so it is swapped. Nothing was written.";
 
 type Clip = (u32, u32, u32, u32); // x, y, w, h in CSS px
 type Side = (String, u32, u32); // its html, its width, its height with the name line

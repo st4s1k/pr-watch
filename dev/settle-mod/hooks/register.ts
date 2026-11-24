@@ -1,9 +1,9 @@
 // After /settle the chat clears and sends "resume", inside Claude Code: no key is typed into a terminal, so a half
-// typed message stays in the box (the maintainer, 2026-11-05: "Now, in tools"; dev/topics/done/settle-types-into-draft.md).
+// typed message stays in the box (the maintainer, 2026-11-05: "Now, in tools"; ~/.pr-watch-dev/topics/done/settle-types-into-draft.md).
 // `prw-dev settle stop` decides (it takes /settle's flag once and prints clear; it also prints settle for a settled
 // topic, once per topic and in the dev chat only, and the mod then runs /settle (a command: the host refuses a prompt that starts with /): it adds no rule of its own) and `settle resume` decides (it prints
 // resume once per clear of the dev chat, by the grant its start hook leaves, however many handlers ask:
-// dev/topics/double-resume.md, resume-missing.md); this mod only does what they say.
+// ~/.pr-watch-dev/topics/double-resume.md, resume-missing.md); this mod only does what they say.
 // The one TypeScript file outside the board: DECISIONS "Rust for everything but UI" (2026-11-05 line) lets a mod be it.
 // A worker task (prw-dev worker, workertab.rs): a peer's message whose first line is `worker: effort=<level>` is taken
 // before Claude reads it; the tab runs /clear, then /effort, then gets the rest as a fresh chat's first message. A busy
@@ -24,7 +24,7 @@ export function register(on: On) {
     if (e.isInteractive) {
       try {
         // Last: register throws on a taken name, and a throw would skip the rest of the start
-        await $.command.register({ name: 'topics', description: 'List the topics in dev/topics; /topics open leaves out the closed ones', immediate: true })
+        await $.command.register({ name: 'topics', description: 'List the topics in ~/.pr-watch-dev/topics; /topics open leaves out the closed ones', immediate: true })
       } catch {
         // the name is taken: no /topics, the mod still works
       }

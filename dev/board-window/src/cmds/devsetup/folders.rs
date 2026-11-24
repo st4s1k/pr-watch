@@ -1,5 +1,9 @@
 // The parts `work`, `state` and `memory`: the folders this Mac's runners work in.
 use crate::cmds::devhome::DevHome;
+use crate::cmds::devmove::DevMove;
+use crate::control::RealTmux;
+use crate::githooks::GitHooks;
+use super::agent::LaunchAgent;
 use super::Setup;
 use std::fs;
 use std::os::unix::fs::symlink;
@@ -84,9 +88,9 @@ impl Folders {
             }
         }
         if crate::queue::Queue::at(&s.t).branch.ensure() {
-            s.say("dev/queue: the worktree of branch queue");
+            s.say("the queue folder: the worktree of branch queue");
         } else {
-            s.say("dev/queue: not made (git could not; see state/queue.log); the runner makes it when it first needs it");
+            s.say("the queue folder: not made (git could not; see state/queue.log); the runner makes it when it first needs it");
         }
     }
 
@@ -108,7 +112,36 @@ impl Folders {
         }
     }
 
+    fn move_home(s: &Setup) -> bool {
+        let Some(mv) = DevMove::of(&s.t) else { return false };
+        if !mv.pending() {
+            return false;
+        }
+        if !DevMove::may_run(&s.t, &RealTmux) {
+            s.say("the local files move at the next Start after a Stop, or at prw-dev run setup state then");
+            return false;
+        }
+        match mv.run() {
+            Ok(lines) => {
+                lines.iter().for_each(|line| s.say(line));
+                if !lines.is_empty() {
+                    if let Err(e) = GitHooks::install(&s.t) {
+                        s.say(format!("the git hooks did not link to the new folder: {e}")); // git runs no hook till then
+                    }
+                    LaunchAgent::rewrite(&s.t);
+                    return true;
+                }
+                false
+            }
+            Err(why) => {
+                s.say(format!("the local files did not move: {why}"));
+                false
+            }
+        }
+    }
+
     pub fn state(s: &mut Setup) {
+        let moved = Self::move_home(s);
         println!("Runner state, in {}/state", DevHome::of(&s.t).display());
         let _ = fs::create_dir_all(DevHome::of(&s.t).join("state"));
         Self::old_inbox(s);
@@ -126,6 +159,9 @@ impl Folders {
             let now = jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string(); // this Mac's runner never ran
             let _ = fs::write(&stopped, format!("{now} after\nended {now}\n"));
             s.say("STOPPED: this Mac's runner waits for Start on the dev board (prw-dev run start)");
+        }
+        if moved {
+            LaunchAgent::kick(&s.t);
         }
     }
 

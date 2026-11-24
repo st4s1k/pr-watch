@@ -138,7 +138,7 @@ test('an interactive start registers /topics, immediate, after the rest', async 
   const { seen } = world(on, [])
   await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
   expect(seen.registered).toEqual([
-    JSON.stringify({ name: 'topics', description: 'List the topics in dev/topics; /topics open leaves out the closed ones', immediate: true }),
+    JSON.stringify({ name: 'topics', description: 'List the topics in ~/.pr-watch-dev/topics; /topics open leaves out the closed ones', immediate: true }),
   ])
 })
 

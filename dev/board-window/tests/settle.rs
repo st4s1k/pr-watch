@@ -156,10 +156,10 @@ fn handover_holds_paths_only() {
 
 #[test]
 fn handover_of_an_open_topic_says_still_open() {
-    let text = handover(&settle(&["dev/topics/build-rows.md"], "", vec![]));
+    let text = handover(&settle(&["~/.pr-watch-dev/topics/build-rows.md"], "", vec![]));
     let lines: Vec<&str> = text.lines().filter(|l| !l.is_empty()).collect();
     assert_eq!(lines[0], "# Handed over: build-rows (still open)");
-    assert!(lines.iter().any(|l| l.contains("dev/topics/build-rows.md") && l.contains("first")), "{lines:?}");
+    assert!(lines.iter().any(|l| l.contains("~/.pr-watch-dev/topics/build-rows.md") && l.contains("first")), "{lines:?}");
     assert!(!text.contains("Closed"));
 }
 
@@ -193,7 +193,9 @@ fn bad_topic_names_and_a_done_topics_own_file_refused() {
     for name in ["", "a/b", "../x"] {
         let mut s = settle(&["DECISIONS.md:1"], "", vec![]);
         s.topic = name.into();
-        assert_eq!(refusals(&s, &repo.0).len(), 1, "{name:?}");
+        let said = refusals(&s, &repo.0);
+        assert_eq!(said.len(), 1, "{name:?}");
+        assert!(said[0].contains("~/.pr-watch-dev/topics/<name>.md"), "{said:?}");
     }
     assert_eq!(refusals(&settle(&[], "", vec![]), &repo.0).len(), 1); // no points
     let mut s = settle(&["dev/topics/build-rows.md"], "", vec![]);
@@ -228,7 +230,8 @@ fn a_carried_picture_needs_its_saved_copy() {
     let json = serde_json::to_string(&settle(&["DECISIONS.md:1"], carried, vec![])).unwrap();
     let out = repo.run("save", &json);
     assert_eq!(out.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&out.stdout).contains("#7"));
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(said.contains("#7") && said.contains("~/.pr-watch-dev/topics/images/build-rows-7.png"), "{said}");
     fs::create_dir_all(repo.tools().join("topics/images")).unwrap();
     fs::write(repo.tools().join("topics/images/build-rows-7.png"), "x").unwrap();
     let json = serde_json::to_string(&settle(&["DECISIONS.md:1"], carried, vec![])).unwrap();
@@ -271,7 +274,8 @@ fn a_carried_picture_of_a_waiting_topic_is_checked_under_its_name() {
 fn from_needs_a_waiting_topic_and_its_message() {
     let repo = Repo::new("fromwait");
     let s = carried_from("sessions-plan-row", "[Image #5]");
-    assert!(refusals(&s, &repo.0).iter().any(|l| l.contains("sessions-plan-row")), "no such topic file");
+    let said = refusals(&s, &repo.0);
+    assert!(said.iter().any(|l| l.contains("~/.pr-watch-dev/topics/sessions-plan-row.md")), "{said:?}");
     waiting(&repo, "sessions-plan-row", "open");
     assert!(refusals(&s, &repo.0).iter().any(|l| l.contains("State: waiting")), "not waiting");
     waiting(&repo, "sessions-plan-row", "waiting");
@@ -283,7 +287,7 @@ fn from_needs_a_waiting_topic_and_its_message() {
 fn the_handover_names_the_waiting_topic_it_opens() {
     let s = carried_from("sessions-plan-row", "[Image #5]");
     let hand = handover(&s);
-    assert!(hand.contains("No new message. The waiting topic sessions-plan-row opens now (dev/topics/sessions-plan-row.md). Its message, answer it first:\n[Image #5]"), "{hand}");
+    assert!(hand.contains("No new message. The waiting topic sessions-plan-row opens now (~/.pr-watch-dev/topics/sessions-plan-row.md). Its message, answer it first:\n[Image #5]"), "{hand}");
     assert!(!hand.contains("The maintainer's message"), "{hand}");
     let new = handover(&settle(&["DECISIONS.md:1"], "hello", vec![]));
     assert!(new.contains("The maintainer's message, answer it first:\nhello") && !new.contains("No new message"), "{new}");
@@ -495,4 +499,22 @@ fn a_chat_with_only_a_session_id_is_found_by_its_transcript() {
     let by_id = |id: &str| String::from_utf8_lossy(&repo.run("stop", &serde_json::json!({ "session_id": id }).to_string()).stdout).into_owned();
     assert_eq!(by_id("other"), "");
     assert_eq!(by_id("sid1"), "settle\n");
+}
+
+#[test]
+fn a_point_in_a_local_folder_is_found_in_the_dev_home() {
+    let repo = Repo::new("home-point");
+    let home = repo.0.join("home");
+    fs::create_dir_all(repo.0.join("dev/board-window")).unwrap();
+    fs::write(repo.0.join("dev/board-window/Cargo.toml"), "").unwrap();
+    fs::create_dir_all(repo.0.join(".git")).unwrap();
+    fs::create_dir_all(home.join("topics")).unwrap();
+    fs::write(home.join("topics/t.md"), "# t\n").unwrap();
+    std::env::set_var("PR_WATCH_DEV_HOME", &home);
+    fs::create_dir_all(home.join("state")).unwrap();
+    fs::remove_dir_all(repo.0.join("dev/state")).unwrap();
+    for point in ["dev/topics/t.md", "~/.pr-watch-dev/topics/t.md"] {
+        assert!(refusals(&settle(&[point], "", vec![]), &repo.0).is_empty(), "{point}");
+    }
+    assert_eq!(refusals(&settle(&["dev/topics/none.md"], "", vec![]), &repo.0).len(), 1);
 }

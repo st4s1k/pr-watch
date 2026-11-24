@@ -16,7 +16,7 @@ use std::path::Path;
 pub const VERBS: [&str; 16] = ["ensure", "sync", "done", "fold", "drop", "remove", "replace", "replace-part", "drop-part", "park", "retry", "unpark", "later", "move", "queue-it", "picture-yes"];
 
 /// The wrong-call text, as queuedir.mjs said it
-pub const USAGE: &str = "queuedir: the queue as a folder of item files (dev/queue/<lane>/<id>.json and dev/queue/items/<id>.md)
+pub const USAGE: &str = "queuedir: the queue as a folder of item files (~/.pr-watch-dev/queue/<lane>/<id>.json and ~/.pr-watch-dev/queue/items/<id>.md)
   prw-dev run queuedir ensure                        the worktree there
   prw-dev run queuedir sync                          files written by hand committed, branch pulled and pushed
   prw-dev run queuedir done <lane> <name> <sha>      the item to done/<lane>/ with its sha

@@ -1,8 +1,11 @@
 // The part `agent`: the LaunchAgent that runs `prw-dev tray` at login, the program itself with no shell above it.
 use crate::cmds::devhome::DevHome;
 use super::Setup;
-use crate::program::PROGRAM;
+use crate::program::{Program, PROGRAM};
+use crate::reader::procs::{ps, Proc};
 use std::fs;
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const LABEL: &str = "local.pr-watch-runner";
@@ -19,7 +22,10 @@ impl LaunchAgent {
     /// The agent's plist, byte for byte the text python's plistlib wrote: tabs, keys sorted, a newline at the end
     pub fn plist(label: &str, tools: &str, path: &str) -> String {
         let home = Self::escaped(&DevHome::of(tools).to_string_lossy());
-        let named = if home == Self::escaped(tools) { String::new() } else { format!("\t\t<key>PR_WATCH_DEV_HOME</key>\n\t\t<string>{home}</string>\n") };
+        let named = std::env::var_os("PR_WATCH_DEV_HOME")
+            .filter(|v| !v.is_empty())
+            .map(|v| format!("\t\t<key>PR_WATCH_DEV_HOME</key>\n\t\t<string>{}</string>\n", Self::escaped(&v.to_string_lossy())))
+            .unwrap_or_default();
         let (label, tools, path) = (Self::escaped(label), Self::escaped(tools), Self::escaped(path));
         format!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
@@ -36,11 +42,76 @@ impl LaunchAgent {
         )
     }
 
+    fn plist_file() -> PathBuf {
+        Setup::home().join(format!("Library/LaunchAgents/{LABEL}.plist"))
+    }
+
+    fn wanted(tools: &str) -> String {
+        Self::plist(LABEL, tools, &std::env::var("PATH").unwrap_or_default())
+    }
+
+    pub fn rewrite(tools: &Path) {
+        let file = Self::plist_file();
+        let want = Self::wanted(&tools.to_string_lossy());
+        if file.is_file() && !fs::read(&file).is_ok_and(|have| have == want.as_bytes()) {
+            let _ = fs::write(&file, want);
+        }
+    }
+
+    pub fn reload_with(file: &Path, domain: &str, mut run: impl FnMut(&[&str]) -> bool) {
+        let target = format!("{domain}/{LABEL}");
+        if !file.is_file() || !run(&["print", &target]) {
+            return;
+        }
+        run(&["bootout", &target]);
+        let path = file.to_string_lossy();
+        for _ in 0..20 {
+            if run(&["bootstrap", domain, &path]) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    }
+
+    /// The pids of the trays of `program` ("<program> tray ..."); the helper that starts them again (`--again`) is not one
+    pub fn trays(table: &[Proc], program: &str) -> Vec<i32> {
+        let start = format!("{program} tray");
+        table.iter().filter(|p| p.command.starts_with(&start) && !p.command.contains("--again")).filter_map(|p| p.pid.parse().ok()).collect()
+    }
+
+    /// Starts the tray again, from a helper process of its own: Start may run in the tray itself, which the helper ends
+    pub fn kick(tools: &Path) {
+        use std::process::Stdio;
+        let _ = Command::new(Program::of(tools)).args(["tray", "--again"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0).spawn();
+    }
+
+    /// The helper's work: every tray ends (one the window started holds the lock too), then the new one starts: by launchd, from the
+    /// new plist, when the agent is loaded, else a plain one
+    pub fn again(tools: &Path) {
+        let program = Program::of(tools).display().to_string();
+        let trays = || ps().map(|table| Self::trays(&table, &program)).unwrap_or_default();
+        for pid in trays() {
+            unsafe { libc::kill(pid, libc::SIGTERM) };
+        }
+        for _ in 0..50 {
+            if trays().is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        let domain = format!("gui/{}", unsafe { libc::getuid() });
+        if Setup::quiet(Command::new("launchctl").args(["print", &format!("{domain}/{LABEL}")])) {
+            Self::reload_with(&Self::plist_file(), &domain, |args| Setup::quiet(Command::new("launchctl").args(args)));
+        } else {
+            let _ = Command::new(Program::of(tools)).args(["tray", "--no-boot"]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).process_group(0).spawn();
+        }
+    }
+
     pub fn ensure(s: &mut Setup) {
         println!("LaunchAgent {LABEL}");
         let tools = s.t.to_string_lossy().into_owned();
-        let want = Self::plist(LABEL, &tools, &std::env::var("PATH").unwrap_or_default());
-        let file = Setup::home().join(format!("Library/LaunchAgents/{LABEL}.plist"));
+        let want = Self::wanted(&tools);
+        let file = Self::plist_file();
         let domain = format!("gui/{}", unsafe { libc::getuid() });
         let loaded = Setup::quiet(Command::new("launchctl").args(["print", &format!("{domain}/{LABEL}")]));
         let boot = format!("{tools}/{PROGRAM} tray");

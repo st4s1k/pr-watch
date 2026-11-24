@@ -20,7 +20,7 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
 
 1. `dev/runner/charter.md`: the five principles ("What we build toward").
 2. `BUILDING.md`: the rules for building.
-3. `dev/topics/`: one file per open topic, what is going on now.
+3. `~/.pr-watch-dev/topics/`: one file per open topic, what is going on now.
 4. `DECISIONS.md`: the settled choices, one file each in `decisions/`. List the titles with `grep -n '^- \*\*' DECISIONS.md`, open the files your
    item touches. Never reopen one; a new decision needs the maintainer's words.
 5. `dev/memory/MEMORY.md`, then the notes it lists that touch your item: how the maintainer wants the work done,
@@ -32,16 +32,16 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
 
 ## When you may take an item
 
-- Only while `./dev/board-window/target/release/prw-dev run status` says every runner is stopped and `dev/state/.ship.lock` does not exist. Check
+- Only while `./dev/board-window/target/release/prw-dev run status` says every runner is stopped and `~/.pr-watch-dev/state/.ship.lock` does not exist. Check
   before each item and before each push. If one starts, finish or drop your commit and stop.
 - Or an item the maintainer names to you.
-- One item at a time, the first by the queue's order unless named. Queues: files in `dev/queue/{app,bugs,tests,tools}/`
+- One item at a time, the first by the queue's order unless named. Queues: files in `~/.pr-watch-dev/queue/{app,bugs,tests,tools}/`
   on the `queue` branch.
-- Never an item a runner has in flight (the dev board's In flight cards, `dev/state/*flight*.json`).
+- Never an item a runner has in flight (the dev board's In flight cards, `~/.pr-watch-dev/state/*flight*.json`).
 
 ## Never
 
-- Touch the runners' folders (`../pr-watch-work*/`), their tmux sessions, or write to `dev/state/`.
+- Touch the runners' folders (`../pr-watch-work*/`), their tmux sessions, or write to `~/.pr-watch-dev/state/`.
 - Act for PR Watch on GitHub or Jira (reviews, comments, merges, ticket moves).
 - Delete anything without the maintainer's word; then delete outright, git is the backup.
 - Edit `DECISIONS.md` or `decisions/` except to record a decision the maintainer just made, the same day, with a Why
@@ -49,6 +49,6 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
 
 ## When you stop
 
-Write `dev/topics/<name>.md`, so the Claude Code dev session knows what changed: "# name", one line, "State: open. Opened: <date>", then "<agent>
+Write `~/.pr-watch-dev/topics/<name>.md`, so the Claude Code dev session knows what changed: "# name", one line, "State: open. Opened: <date>", then "<agent>
 <date time>:" then one short line per item built (its commit), each release (its version), each decision the
 maintainer made with you (its `DECISIONS.md` title), and what you left unfinished and why. Commit and push it as BUILDING.md's Commit and push says.

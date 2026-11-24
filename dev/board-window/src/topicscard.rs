@@ -1,4 +1,4 @@
-// The Topics section, right under Lanes: one 22 pt row per topic of dev/topics (its name, its state and its one line, cut
+// The Topics section, right under Lanes: one 22 pt row per topic of ~/.pr-watch-dev/topics (its name, its state and its one line, cut
 // to fit), waiting ones first as `prw-dev topics list` orders them; a click opens a row to its whole line and its file.
 // The closed ones (/settle ran) sit in a fold at the bottom, folded at first. The folder is read again at each regular read of the
 // board (Board::reading drops the copy), never on every frame.
@@ -89,7 +89,7 @@ impl TopicsCard {
             Frame::new().inner_margin(Margin::symmetric(6, 3)).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 ui.add(Label::new(RichText::new(&t.line).font(regular(BODY)).color(TEXT)).wrap());
-                ui.add(Label::new(RichText::new(format!("dev/topics/{}.md", t.stem)).font(regular(BODY)).color(TEXT3)));
+                ui.add(Label::new(RichText::new(format!("~/.pr-watch-dev/topics/{}.md", t.stem)).font(regular(BODY)).color(TEXT3)));
             });
         }
     }

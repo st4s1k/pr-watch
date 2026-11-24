@@ -17,8 +17,8 @@ pub const HELP: &str = "DECISIONS.md split once into decisions/<name>.md, one fi
 
 const TOP: &str = "# Decisions
 
-Settled choices and why. Do not reopen one without the maintainer. What is being built is in the queues (`dev/queue/`) and
-`dev/topics/`; what shipped is in `CHANGELOG.md`.
+Settled choices and why. Do not reopen one without the maintainer. What is being built is in the queues (`~/.pr-watch-dev/queue/`) and
+`~/.pr-watch-dev/topics/`; what shipped is in `CHANGELOG.md`.
 
 Each decision is a file in `decisions/`: `decisions/<name>.md`, with the rule's title, the date, its section and its state
 in a small header, then its body: the rule, its Why, every Then and every `Was: …`. This file lists them, one line each,

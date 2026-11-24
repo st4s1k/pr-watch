@@ -143,7 +143,11 @@ impl Push {
     fn bump_of(w: &mut dyn World, lane: &str, noted: Option<&str>, pushed: &str) -> &'static str {
         let Some(folder) = noted.filter(|_| lane.is_empty()) else { return Self::lane_kind(lane) };
         let titles = Flight::record_of(w, folder, pushed).map(|record| record.titles).unwrap_or_default();
-        if !titles.is_empty() && titles.iter().all(|title| w.not_last_part(folder, title)) { "patch" } else { Self::lane_kind(lane) }
+        let not_last = |w: &mut dyn World, at: usize| {
+            let (before, after) = (titles[..at].iter().filter(|t| **t == titles[at]).count(), titles[at + 1..].contains(&titles[at]));
+            after || w.not_last_part(folder, &titles[at], before as u32)
+        };
+        if !titles.is_empty() && (0..titles.len()).all(|at| not_last(&mut *w, at)) { "patch" } else { Self::lane_kind(lane) }
     }
 
     /// Under the ship lock: `sha` pushed, its lane's bump kept for the next release (a test fix or a tools item keeps none). `noted`: the

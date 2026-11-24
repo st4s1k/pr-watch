@@ -12,6 +12,7 @@ use super::passworld::{LockGate, LoopEnd, Tries, IDLE_WAIT};
 use super::pick::Pick;
 use super::plan::PlanBuild;
 use super::prompts::On;
+use crate::queue::text::title_of_text;
 use crate::reader::items::same_title;
 use crate::reader::parts::Parts;
 use crate::session::End;
@@ -32,6 +33,7 @@ pub(super) struct Run<'a> {
     pub shipping: bool, // a ship runs beside
     pub shipping_title: String,
     pub parts_left: bool,
+    newest: String,
     pub keep_item: String,
     seeded: bool,       // the item kept was read once from the queue text (a restart forgets it)
     pub held: bool,     // the item shipped last was held for Bugs (its branch is kept)
@@ -40,7 +42,7 @@ pub(super) struct Run<'a> {
 impl<'a> Run<'a> {
     /// A run on that world; `first`: a built commit that ships first ("": none)
     pub fn new(w: &'a mut dyn BuildWorld, first: &str) -> Run<'a> {
-        let mut run = Run { w, built: Tries::default(), net_wait: NET_WAIT, base: first.to_string(), start: String::new(), parks: 0, shipping: !first.is_empty(), shipping_title: String::new(), parts_left: false, keep_item: String::new(), seeded: false, held: false };
+        let mut run = Run { w, built: Tries::default(), net_wait: NET_WAIT, base: first.to_string(), start: String::new(), parks: 0, shipping: !first.is_empty(), shipping_title: String::new(), parts_left: false, newest: String::new(), keep_item: String::new(), seeded: false, held: false };
         run.first_item(first);
         run
     }
@@ -52,9 +54,10 @@ impl<'a> Run<'a> {
             return;
         }
         let text = self.w.item_text(&item);
-        let more = self.has_parts_left(&item, &text);
+        let (more, newest) = self.parts_of_ship(&item, &text);
         self.shipping_title = item.clone();
         self.parts_left = more;
+        self.newest = newest;
         self.keep(&item, more);
     }
 
@@ -74,10 +77,34 @@ impl<'a> Run<'a> {
         went
     }
 
+    fn part_text(&mut self, item: &str, text: &str) -> String {
+        let path = self.w.part_path(item, Parts::hand(text));
+        if path.is_empty() { String::new() } else { self.w.read(&path) }
+    }
+
     fn has_parts_left(&mut self, item: &str, text: &str) -> bool {
-        let path = self.w.part_path(item);
-        let part = if path.is_empty() { String::new() } else { self.w.read(&path) };
-        Parts::left_by(&part, text)
+        Parts::left_by(&self.part_text(item, text), text)
+    }
+
+    fn parts_of_ship(&mut self, item: &str, text: &str) -> (bool, String) {
+        let part = self.part_text(item, text);
+        let newest = if same_title(&title_of_text(&part), item) && Parts::hand(&part) > Parts::hand(text) { part.clone() } else { String::new() };
+        (Parts::left_by(&part, text), newest)
+    }
+
+    fn drop_next(&mut self, built: &str, item: &str, text: &str, why: &str) {
+        if !built.is_empty() {
+            self.w.say(&format!("  {} dropped: {why}", short(built)));
+        }
+        self.w.drop_part(item, Parts::hand(text));
+        self.built.again();
+    }
+
+    fn forget_next(&mut self, built: &str, item: &str, text: &str, why: &str) {
+        self.drop_next(built, item, text, why);
+        self.base.clear();
+        self.start.clear();
+        self.keep_item.clear();
     }
 
     /// One more park; false when two in a row: something larger is wrong
@@ -98,6 +125,7 @@ impl<'a> Run<'a> {
         let shipped = self.w.shipped();
         self.shipping = false;
         self.parts_left = false;
+        self.newest.clear();
         self.shipping_title.clear();
         match shipped.as_str() {
             "shipped" => {
@@ -162,10 +190,23 @@ impl<'a> Run<'a> {
     /// A built commit, shipped beside the next build; false: the runner stops
     pub fn ship_ready(&mut self, built: &str, item: &str, text: &str, vip: bool) -> bool {
         let before = self.base.clone(); // the commit this one was built on
+        let (same, parks) = (
+            self.shipping && same_title(&self.shipping_title, item),
+            self.parks,
+        );
         if !self.finish(true) {
             return false;
         }
+        if same && self.parks > parks {
+            self.forget_next(built, item, text, "the part before it was parked");
+            return true;
+        }
         if self.held {
+            if same && self.w.item_text(item).is_empty() {
+                self.held = false;
+                self.forget_next(built, item, text, "the part before it was parked by hand");
+                return true;
+            }
             self.held = false; // the item before it waits for Bugs: this one, built on it, waits too
             let kept = if vip { built.to_string() } else { self.w.follow(built, &before, item) }; // its record is for it now: shipped once, both items done
             if kept.is_empty() {
@@ -179,17 +220,29 @@ impl<'a> Run<'a> {
         let shipped = self.w.last_shipped();
         if !self.base.is_empty() && shipped != self.base {
             let moved = self.w.replay(&sha, &shipped, &self.base.clone()); // the item before got a fix, or was replayed over a release
+            if moved.is_empty() && same {
+                self.drop_next(
+                    built,
+                    item,
+                    text,
+                    "it does not replay onto the fixed part, built again",
+                );
+                self.base = shipped;
+                self.start.clear();
+                return true;
+            }
             if moved.is_empty() {
                 let cannot = format!("stopping: {} does not rebase onto the fixed item before", short(&sha));
                 return self.park_it(&sha, "it does not rebase onto main after the item before it was fixed or parked", item, &cannot);
             }
             sha = moved;
         }
-        let more = self.has_parts_left(item, text);
+        let (more, newest) = self.parts_of_ship(item, text);
         self.w.ship(&sha, item, vip);
         self.shipping = true;
         self.shipping_title = item.to_string();
         self.parts_left = more;
+        self.newest = newest;
         self.keep(item, more);
         self.base = sha;
         self.net_wait = NET_WAIT;
@@ -219,11 +272,11 @@ impl<'a> Run<'a> {
                 return Err(Next::End(LoopEnd::Stopped)); // a busy queue (VIP parts) never reaches the idle look
             }
         }
-        if self.shipping && self.parts_left && !self.wait_for_parts() {
+        if self.shipping && self.parts_left && self.newest.is_empty() && !self.wait_for_parts() {
             return Err(STOPPING);
         }
         let mut vip = self.w.vip_item(); // a VIP mark: past the Bugs wait (your Pause and the usage gate still hold it)
-        if self.shipping && vip.as_ref().is_some_and(|v| (self.shipping_title.is_empty() || same_title(&self.shipping_title, &v.title)) && self.has_parts_left(&v.title, &v.text)) {
+        if self.shipping && vip.as_ref().is_some_and(|v| self.shipping_title.is_empty() && self.has_parts_left(&v.title, &v.text)) {
             if !self.wait_for_parts() {
                 return Err(STOPPING);
             }
@@ -274,7 +327,13 @@ impl<'a> Run<'a> {
         let from = [std::mem::take(&mut self.start), self.base.clone()].into_iter().find(|sha| !sha.is_empty()).unwrap_or_else(|| self.w.main_head());
         let added = self.w.new_items();
         self.w.groom(&added); // an item added: the groom looks
-        let work = self.w.work_at(&from);
+        let mut work = self.w.work_at(&from);
+        if self.shipping && !self.newest.is_empty() {
+            let (title, newest) = (self.shipping_title.clone(), self.newest.clone());
+            for pick in vip.iter_mut().chain(work.iter_mut()).filter(|p| same_title(&p.title, &title)) {
+                pick.text = newest.clone();
+            }
+        }
         if !std::mem::replace(&mut self.seeded, true) && self.keep_item.is_empty() && vip.is_none() {
             self.keep_item = work.iter().find(|p| Parts::half_built(&p.text)).map_or(String::new(), |p| p.title.clone()); // a restart forgot it: the queue text says
         }
@@ -379,6 +438,9 @@ impl<'a> Run<'a> {
         let cycle = EndWords(&end.result).crate_cycle();
         let could_not = format!("stopping: could not park {item}");
         let lane = self.w.lane();
+        if let Some(next) = self.end_in_checks(end, pick) {
+            return next;
+        }
         if end.result.starts_with("READY") {
             if (batch.len() > 1 && !self.retry_unbuilt(batch, &from, sha)) || !self.ship_ready(sha, item, &pick.text, vip) {
                 return STOPPING;
@@ -412,8 +474,11 @@ impl<'a> Run<'a> {
             self.keep_item.clear();
         } else if EndWords(&end.result).already_built() && self.shipping {
             self.w.say(&format!("  \"{item}\" is already in the base: not a failure")); // it is being shipped: the next pass picks again
+            self.newest.clear();
             self.start = from;
-            self.keep_item.clear();
+            if !(self.parts_left && same_title(&self.shipping_title, item)) {
+                self.keep_item.clear();
+            }
         } else if EndWords(&end.result).already_built() && lane == "tests" {
             if !self.finish(false) {
                 return STOPPING;
@@ -447,6 +512,41 @@ impl<'a> Run<'a> {
             return STOPPING;
         }
         Next::Nap
+    }
+
+    fn end_in_checks(&mut self, end: &End, pick: &Pick) -> Option<Next> {
+        let item = pick.title.as_str();
+        let words = EndWords(&end.result);
+        if end.result.starts_with("READY")
+            || words.already_built()
+            || !self.shipping
+            || !same_title(&self.shipping_title, item)
+        {
+            return None;
+        }
+        let cut = end.stopped || end.limited || end.offline || end.login || end.credit;
+        let parks = self.parks;
+        if !cut && !self.finish(false) {
+            return Some(STOPPING);
+        }
+        let queued = !self.w.item_text(item).is_empty();
+        if self.held && !cut && self.parks == parks && queued {
+            self.held = false;
+            self.forget_next("", item, &pick.text, "");
+            return Some(Next::Nap);
+        }
+        if self.parks == parks && queued {
+            return None;
+        }
+        if cut && !self.finish(false) {
+            return Some(STOPPING);
+        }
+        self.held = false;
+        self.forget_next("", item, &pick.text, "");
+        self.w.say(&format!(
+            "  \"{item}\" was parked while its next part built: that part is dropped"
+        ));
+        Some(Next::Nap)
     }
 
     /// A tests build found no flake: the item and every other queued flaky item of its run go to Later with the build's proof

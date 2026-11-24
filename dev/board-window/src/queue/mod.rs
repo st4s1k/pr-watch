@@ -9,6 +9,7 @@ pub mod branch;
 pub mod checks;
 pub mod found;
 pub mod pairs;
+pub mod partfiles;
 pub mod pictures;
 pub mod ran;
 pub mod scrub;
@@ -20,6 +21,7 @@ use self::all::All;
 use self::branch::Branch;
 use self::found::Found;
 use self::pairs::Pairs;
+use self::partfiles::PartFiles;
 use self::text::{from_text, no_dots, slug, slug_of, text_of, title_of_text};
 use self::vip::Vip;
 use crate::cmds::files;
@@ -456,6 +458,7 @@ impl Queue {
         let went = self.mv(lane, name, from, "parked", |i| Item { parked: Some(Why { at: Queue::now(), why: why.to_string() }), ..i }, why)?;
         let title = self.title_in(lane, name, "parked");
         self.end_parked_sessions(lane, &title);
+        PartFiles::new(&self.tools, lane, &title).clear();
         Ok(went)
     }
 

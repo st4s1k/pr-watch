@@ -64,12 +64,20 @@ impl Parts {
     /// A build that shipped with no part text was not the last part: two or more parts are left by the item's text. With one left
     /// it was the last part (the prompt tells the last part to write no file), and the item is done
     pub fn not_last(text: &str) -> bool {
-        parts_left(text) > 1
+        Self::not_last_after(text, 0)
+    }
+
+    pub fn not_last_after(text: &str, ahead: u32) -> bool {
+        parts_left(text) > 1 + ahead
     }
 
     /// More parts to build after a build: by the part file it wrote when it wrote one, else by the item's queue text
     pub fn left_by(part: &str, text: &str) -> bool {
         if part.is_empty() { Self::not_last(text) } else { Self::more(part) }
+    }
+
+    pub fn hand(text: &str) -> u32 {
+        parts_of(text).map_or(1, |p| p.built + 1)
     }
 
     /// An item with a part built and more to build: the one a lane keeps building

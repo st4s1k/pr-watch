@@ -174,24 +174,28 @@ impl App {
         self.state.settings.appearance.keep(look, &*self.prw);
     }
 
-    /// Where a click on the Dock icon is sent: it shows the window again.
-    pub fn dock_clicks(&self) -> std::sync::mpsc::Sender<()> {
-        self.presence.dock_clicks()
+    /// Where the system's knocks are sent: a Dock click or a launch shows the window again, Cmd-Q quits.
+    pub fn knocks(&self) -> std::sync::mpsc::Sender<crate::presence::Knock> {
+        self.presence.knocks()
     }
 
     /// The whole window: the three bars, then the tiles in what is left. A hidden window draws nothing and does only what the
     /// menu-bar icon and its panel need.
     pub fn show(&mut self, ui: &mut Ui) {
-        self.presence.frame(ui.ctx());
+        let quit_knocked = self.presence.frame(ui.ctx());
         if let Some(refusal) = &self.refusal {
             ui.painter()
                 .rect_filled(ui.max_rect(), 0.0, ui.visuals().panel_fill);
-            if refusal.show(ui.ctx()) {
+            if refusal.show(ui.ctx()) || quit_knocked {
                 self.presence.quit(ui.ctx());
             }
             return;
         }
         self.poll_shell(ui.ctx());
+        if quit_knocked {
+            let now = ui.ctx().input(|i| i.time);
+            self.menu_chose(Choice::Quit, ui.ctx(), now);
+        }
         if self.presence.is_hidden() {
             let now = ui.ctx().input(|i| i.time);
             self.poll_panel(ui.ctx(), now);

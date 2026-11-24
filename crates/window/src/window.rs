@@ -47,8 +47,8 @@ impl Window {
                 let app_window = App::new(layout, prw);
                 #[cfg(target_os = "macos")]
                 let app_window = {
-                    // a click on the Dock icon shows the window again after its close hid it
-                    Dock::listen(app_window.dock_clicks(), cc.egui_ctx.clone());
+                    // a click on the Dock icon or a launch shows the window again after its close hid it; Cmd-Q runs Quit
+                    Dock::listen(app_window.knocks(), cc.egui_ctx.clone());
                     app_window.with_tray(Tray::new(Box::new(MacBar)))
                 };
                 Ok(Box::new(match app {

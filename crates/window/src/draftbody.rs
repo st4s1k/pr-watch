@@ -115,6 +115,7 @@ impl BodyDiff {
     /// The count line, then the rows. A fold is keyed by its count and its first line, so a fresh read of the same draft
     /// keeps it open.
     pub fn show(&self, ui: &mut Ui, open: &mut HashSet<String>) {
+        crate::profile_fn!();
         self.head_line(ui);
         for row in &self.rows {
             match row {

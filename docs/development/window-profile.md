@@ -1,0 +1,117 @@
+# The window's profile
+
+How long the window takes to draw a frame, and where that time goes. Back to [Development](README.md).
+
+egui draws every frame again, so a cost inside a row is paid on every frame. This page lists what each screen costs today.
+Each speed-up of the window takes its work from this page and says which row it fixed.
+
+## How it is measured
+
+1. Run `cargo nextest run -p prw-window --features dev --test profile --no-capture`.
+2. Read one line per screen. It holds the median frame time and the three costliest scopes.
+
+The test `profiles_all_seventeen_screens_over_long_lists` draws each of the 17 screens headless with `egui_kittest`. It
+draws one warm-up frame, then 30 frames. The frame time is the median of the 30. Each scope's cost is its median over the
+same 30 frames, so a busy Mac moves it less than a mean would.
+
+Each list that a screen draws as rows holds 60 rows. The test checks it. `Screen::drawn` names the screen's row builder, and
+the test fails when a frame calls it fewer than 60 times. The lists are:
+
+- My PRs 60 cards, PR reviews 4 bands of 15 rows, My tickets 60 rows, Stages 60 subtasks.
+- Sessions, Review queue, Activity, Logs, Welcome, Chat and the Search popup 60 rows each.
+- Errors 60 open errors, with the Resolved fold shut. Health 60 checks.
+- Settings 60 repos and 60 rules. The menu-bar panel 60 rows in its picked tile, "your turn".
+- Usage and New ticket draw their lists inside `UsagePane::ui` and `DraftPane::ui`, with no row builder marked, so the
+  test cannot count their rows.
+
+The frame, each pane's `ui` and each row builder carry a scope. A scope is a function with `crate::profile_fn!()` in it.
+A scope's self time is its time without the scopes inside it. The tables show self time per frame.
+
+The frame time is more than the sum of the scopes. The rest is egui's own layout and drawing, and the work `egui_kittest`
+does at each step. The times come from the test profile (no optimising) with puffin on, so they are larger than the shipped
+app's. Compare them with each other, not with a stopwatch.
+
+Measured on 2026-11-24 on this Mac, with a load average over 100 (other builds were running). Each number is the best of
+four runs of the test, so a quiet Mac may give less.
+
+The runner's check does not pass `--features dev`, so `cargo nextest run` of the whole workspace skips this test and the
+UI kit's. Run both by hand with `--features dev`.
+
+## Each screen
+
+Files are in `crates/window/src/`. A cost reads `scope · file:line · self ms per frame · calls per frame`.
+
+| Screen | Median frame | Costliest | Second | Third |
+|---|---|---|---|---|
+| My PRs | 6.00 ms | `List::row` · `list.rs:359` · 2.07 ms · 60 | `App::tiles_ui` · `app.rs:1510` · 0.58 ms · 1 | `Detail::ui` · `detail.rs:50` · 0.49 ms · 1 |
+| PR reviews | 7.19 ms | `ReviewRowView::show` · `reviewrow.rs:51` · 3.85 ms · 60 | `App::tiles_ui` · 0.41 ms · 1 | `Bars::top` · `bars.rs:32` · 0.24 ms · 1 |
+| My tickets | 6.73 ms | `RowView::show` · `ticketrow.rs:82` · 3.38 ms · 60 | `App::tiles_ui` · 0.38 ms · 1 | `MyTickets::ui` · `ticketlist.rs:207` · 0.27 ms · 1 |
+| Stages | 3.96 ms | `List::entry` · `stageslist.rs:207` · 0.73 ms · 60 | `App::tiles_ui` · 0.39 ms · 1 | `RowView::show` · 0.28 ms · 4 |
+| New ticket | 6.42 ms | `DraftPane::ui` · `draftpane.rs:28` · 2.15 ms · 1 | `App::tiles_ui` · 0.56 ms · 1 | `MessageView::show` · `chatmessage.rs:44` · 0.28 ms · 4 |
+| Sessions | 4.01 ms | `SessionRowView::show` · `sessionrow.rs:29` · 1.76 ms · 60 | `App::tiles_ui` · 0.28 ms · 1 | `Bars::top` · 0.21 ms · 1 |
+| Review queue | 6.09 ms | `QueueRowView::show` · `queuerow.rs:60` · 3.08 ms · 61 | `App::tiles_ui` · 0.37 ms · 1 | `QueuePane::ui` · `queuepane.rs:48` · 0.28 ms · 1 |
+| Usage | 6.63 ms | `UsagePane::ui` · `usagepane.rs:47` · 3.19 ms · 1 | `App::tiles_ui` · 0.44 ms · 1 | `Bars::top` · 0.26 ms · 1 |
+| Errors | 10.24 ms | `ErrorsPane::row` · `errorspane.rs:342` · 5.37 ms · 60 | `App::tiles_ui` · 0.44 ms · 1 | `ErrorsPane::ui` · `errorspane.rs:38` · 0.28 ms · 1 |
+| Health | 4.96 ms | `ErrorsPane::check` · `errorspane.rs:178` · 1.86 ms · 60 | `App::tiles_ui` · 0.40 ms · 1 | `ErrorsPane::ui` · 0.22 ms · 1 |
+| Activity | 3.23 ms | `LogRow::show` · `logrow.rs:50` · 0.93 ms · 65 | `App::tiles_ui` · 0.35 ms · 1 | `ActivityPane::ui` · `activitypane.rs:37` · 0.28 ms · 1 |
+| Logs | 3.89 ms | `LogRow::show` · 0.92 ms · 60 | `LogsPane::lines` · `logspane.rs:214` · 0.91 ms · 1 | `App::tiles_ui` · 0.29 ms · 1 |
+| Settings | 28.00 ms | `RulesSection::row` · `rulesection.rs:107` · 14.33 ms · 61 | `ReposSection::repo` · `reposection.rs:56` · 2.63 ms · 60 | `FieldsSection::setting` · `fieldssection.rs:85` · 1.75 ms · 5 |
+| Welcome | 3.37 ms | `WelcomePane::row` · `welcome.rs:190` · 1.00 ms · 60 | `App::tiles_ui` · 0.41 ms · 1 | `Bars::top` · 0.22 ms · 1 |
+| Search popup | 7.45 ms | `List::row` · 2.17 ms · 60 | `Search::row` · `search.rs:418` · 0.74 ms · 87 | `App::tiles_ui` · 0.60 ms · 1 |
+| Chat | 9.60 ms | `MessageView::show` · 3.58 ms · 60 | `ChatView::show` · `chattext.rs:319` · 0.76 ms · 30 | `App::tiles_ui` · 0.47 ms · 1 |
+| Menu-bar panel | 1.44 ms | `PanelView::pr_row` · `panelview.rs:302` · 0.73 ms · 60 | `PanelView::show` · `panelview.rs:24` · 0.36 ms · 1 | |
+
+The Search popup draws over the default layout, so its `List::row` is the My PRs list behind it. The panel draws alone, so
+its time is the panel's own.
+
+## The first ten costs
+
+All screens together, by total self time per frame (the sum of each screen's cost).
+
+| # | Scope | Where | Total |
+|---|---|---|---|
+| 1 | `RulesSection::row` | `rulesection.rs:107` | 14.33 ms |
+| 2 | `App::tiles_ui` | `app.rs:1510` | 7.06 ms |
+| 3 | `ErrorsPane::row` | `errorspane.rs:342` | 5.37 ms |
+| 4 | `MessageView::show` | `chatmessage.rs:44` | 5.02 ms |
+| 5 | `List::row` | `list.rs:359` | 4.90 ms |
+| 6 | `Bars::top` | `bars.rs:32` | 3.99 ms |
+| 7 | `ReviewRowView::show` | `reviewrow.rs:51` | 3.85 ms |
+| 8 | `RowView::show` | `ticketrow.rs:82` | 3.66 ms |
+| 9 | `UsagePane::ui` | `usagepane.rs:47` | 3.17 ms |
+| 10 | `QueueRowView::show` | `queuerow.rs:60` | 3.08 ms |
+
+## What it says
+
+- A row builder costs about 9 to 235 µs per row, on every frame. Seven of the ten costs are row builders (rows 1, 3, 4, 5, 7,
+  8 and 10). Part 3 builds each row once, when its data changes.
+- A rule row of Settings costs 0.23 ms, five times a repo row (`ReposSection::repo`, 0.04 ms). With 60 rules Settings takes
+  28 ms a frame. With the 4 rules of the first profile it took 8 ms.
+- `App::tiles_ui` and `Bars::top` cost between 0.2 and 0.6 ms of their own on every screen. That time sits in code with no
+  scope yet. The part that fixes it marks that code first.
+- `UsagePane::ui` and `DraftPane::ui` are single scopes with nothing marked inside. The part that fixes one marks its loops first.
+- Settings (28 ms), Errors (10 ms) and Chat (9.6 ms) are over 8 ms. Part 2 gives each a limit of its measured median plus
+  half again.
+- The test's `prw` answers at once, so the profile cannot show a wait on GitHub, Jira, git or the disk. Part 5 finds those in
+  the code, with the scopes in place.
+
+## In a dev build
+
+`cargo run -p prw --features dev -- window` starts the window with puffin. Press F12 to open the profiler window. It adds up
+the self time of each scope over the last 120 frames, and says so.
+
+- **Save** writes the frames to `window-layout.puffin`, beside `window-layout.json` in the state folder. Its first frame
+  names every scope, so a file of any length reads back whole. A write that fails says so.
+- **Load** reads that file back and shows its costs.
+- **Live** goes back to the running window.
+
+The profiler window has a scope of its own, `Profiler::show`. While it is open its time stands there and is not counted
+in `App::show`.
+
+No release build has puffin. The test `no_release_build_has_puffin` asks cargo for the crates a release builds
+(`cargo tree --workspace -e no-dev`). It fails when puffin is among them, however `dev` came on. A default feature, a feature
+of a dependency or another crate each count. It also fails when `bin/build-app.sh`, `bin/release.sh` or the release
+workflow passes `--features dev`, `-F dev` or `--all-features`.
+
+`puffin_egui` is not used. Its latest release (0.30.0) needs egui 0.33, and PR Watch uses egui 0.37. The window draws its own small
+profiler in `crates/window/src/profile.rs`.

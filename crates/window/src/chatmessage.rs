@@ -41,6 +41,7 @@ pub struct MessageView<'a> {
 
 impl MessageView<'_> {
     pub fn show(&self, ui: &mut Ui) -> Option<MessageGo> {
+        crate::profile_fn!();
         let gap = if self.run {
             theme::TIGHT_GAP
         } else {

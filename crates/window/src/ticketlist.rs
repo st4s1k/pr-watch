@@ -204,6 +204,7 @@ pub struct MyTickets<'a> {
 impl MyTickets<'_> {
     /// The pane. Its answer is the read the person asked for: Some(Now) when the refresh icon was pressed.
     pub fn ui(&mut self, ui: &mut Ui) -> Option<TicketsRead> {
+        crate::profile_fn!();
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;
         let refresh = self.header(ui);
         self.says(ui);
@@ -506,6 +507,7 @@ impl Opening<'_> {
     /// One row. A click picks it, and opens or closes what it holds (a story's subtasks, a started ticket's card). A press
     /// on one of its buttons is no click on the row.
     fn row(&mut self, ui: &mut Ui, row: &TicketRow, indent: bool, actions: &[RowAction]) {
+        crate::profile_fn!();
         let picked = self.picked.as_deref() == Some(row.key.as_str());
         let look = RowLook {
             indent,

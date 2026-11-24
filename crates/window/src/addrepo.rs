@@ -288,6 +288,7 @@ impl AddRepo {
 
     /// One row of the list: true when it was picked. A watched repo is greyed and cannot be picked.
     fn row(ui: &mut Ui, one: &SeenRepo) -> bool {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let sense = if one.watched {
             Sense::hover()

@@ -202,6 +202,7 @@ impl AppearanceSection<'_> {
         name: &str,
         draw: impl FnOnce(&mut Ui) -> Option<String>,
     ) -> Option<String> {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         ui.horizontal(|ui| {
             let width = vec2(theme::KEY_LABEL_WIDTH, theme::ROW);

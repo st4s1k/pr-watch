@@ -91,6 +91,9 @@ pub mod phone;
 pub mod phonesection;
 pub mod presence;
 pub mod presetsection;
+pub mod profile;
+#[cfg(feature = "dev")]
+pub mod profilecost;
 pub mod prw;
 pub mod query;
 pub mod queue;

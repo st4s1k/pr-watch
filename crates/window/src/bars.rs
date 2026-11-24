@@ -29,6 +29,7 @@ pub struct Bars<'a> {
 
 impl Bars<'_> {
     pub fn top(&mut self, ui: &mut Ui) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let frame = Frame::new()
             .fill(t.chrome)
@@ -325,6 +326,7 @@ impl Bars<'_> {
 
     /// The notices under the top bar, when there are any: a pause note and a banner.
     pub fn notices(&mut self, ui: &mut Ui) {
+        crate::profile_fn!();
         let go = {
             let Some(answer) = self.app.state.panel.answer.as_ref() else {
                 return;
@@ -348,6 +350,7 @@ impl Bars<'_> {
     /// The icon bar: the main features from the top, Repos apart at the bottom edge; each button shows its pane, or brings it
     /// to the front when it is open
     pub fn icons(&mut self, ui: &mut Ui) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let frame = Frame::new()
             .fill(t.side)
@@ -400,6 +403,7 @@ impl Bars<'_> {
     }
 
     pub fn status(&mut self, ui: &mut Ui) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let frame = Frame::new()
             .fill(t.chrome)

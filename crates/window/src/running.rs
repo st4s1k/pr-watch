@@ -123,6 +123,7 @@ impl Running {
 
     /// One step: its dot, its name, its words, and "working" or "paused" after the words of the step that runs.
     fn row(ui: &mut Ui, step: &RunStep) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let (colour, filled, tail) = match step.state {
             RunState::Done => (t.green, true, ""),

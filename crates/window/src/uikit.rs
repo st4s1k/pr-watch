@@ -59,6 +59,7 @@ pub struct UiKit<'a> {
 
 impl UiKit<'_> {
     pub fn ui(&mut self, ui: &mut Ui) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let avail = ui.available_width().max(0.0);
         let index_max = theme::INDEX_MAX.min(avail * theme::INDEX_MAX_SHARE);

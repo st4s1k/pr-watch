@@ -41,6 +41,7 @@ pub struct SessionsPane<'a> {
 impl SessionsPane<'_> {
     /// The pane; what a press asked for, when there was one this frame.
     pub fn ui(&mut self, ui: &mut Ui) -> Option<SessionsGo> {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         Frame::new()
@@ -141,6 +142,7 @@ impl SessionsPane<'_> {
 
     /// One row: a press on it, or a click on one that opens, which asks for its screen.
     fn row(ui: &mut Ui, row: &SessionRow, now: i64) -> Option<SessionsGo> {
+        crate::profile_fn!();
         let painted = SessionRowView { row, now }.show(ui);
         if let Some(press) = painted.pressed.and_then(|n| row.presses.get(n)) {
             let action = row.action(press);

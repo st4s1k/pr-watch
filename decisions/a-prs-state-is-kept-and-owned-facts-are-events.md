@@ -60,3 +60,7 @@ the PR at 24 hours. Why: GitHub is wrong for a minute after a push or a base cha
 10 seconds after its solve. Trading #219's first two checks read UNKNOWN as no conflict. A forced move out of your wait
 would be the app guessing your choice. The maintainer, 2026-11-20, "your pick" on [state-fragile-4], then "your picks"
 on [state-fragile-5] and [state-fragile-6] (topic state-fragile).
+Then (2026-11-24): one exception to the rule above. A Your call that is behind main, with Auto-rebase on, leaves to
+Behind main on two checks, whoever made the call (DECISIONS "A My PRs card that needs work on the branch gives a line
+and a prompt"). Staged fixes and conflicts keep their hold, and so does a Your call the rebase made itself. Why: the
+maintainer, 2026-11-24, "I don't see an issue with rebasing while something waits for me" on [rebase-1].

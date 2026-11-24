@@ -75,9 +75,15 @@ Press **Chat** and the chat opens beside the card, in the place of the side colu
 while it is open). The card stays where you were. One chat is open at a time; pressing another card's **Chat** switches to
 it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept for next time.
 
-- Ask the session anything about the ticket. It answers in the chat. Nothing you type reaches Jira or GitHub.
-- The chat has a session of its own. Your message starts it, opening starts nothing, and after 30 idle minutes your next
-  message starts it again. There is no **End chat session** and no **Stop** here; **Stop** stays on the ticket's card.
+- Ask the session anything about the ticket. It answers in the chat. It is your own Claude session, the same as the one you
+  start on a ticket: it runs any command and reads anything, and nothing in the chat is guarded or filtered. You are
+  responsible for what you ask it to do.
+- The chat has a session of its own. Your first message starts it, opening starts nothing, and after 30 idle minutes your
+  next message starts it again in the same session. A new chat on the card starts clean, with no memory of an earlier
+  chat's. **End chat session** shows only while the session runs; **Stop** on the ticket's card stays. The session is
+  named `<ticket>-<repo>-ticket-chat` (`<ticket>-<repo>-<number>-pr-chat` on a PR), and no card counts it as a session
+  on its ticket.
+- What you paste in a message reaches the session as you typed it: nothing is cut out of it.
 - When the session asks a question, type the answer in the chat. It goes to the session as **Send** on My tickets sends
   it, so an answer is sent once, wherever you typed it.
 - A session the chat messaged can ask you a question in the chat. Your next message goes to that session.

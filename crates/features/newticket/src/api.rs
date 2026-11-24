@@ -1,7 +1,7 @@
 //! The page's New ticket addresses as functions of the db; each answers (status, body). The routes in prw-serve call them.
 
 use prw_chat::api::Api;
-use prw_core::chat::{Chat, NEW_TICKET, TICKET};
+use prw_core::chat::Chat;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
@@ -33,11 +33,9 @@ impl<'a> NewTicketApi<'a> {
         (404, json!({"ok": false, "message": message}))
     }
 
-    /// The id of a chat of these uses that is there, else none.
     fn chat_id(&self, request: &Value) -> Option<String> {
         let id = request["chat"].as_str()?;
-        Chat::get(self.conn, id)
-            .filter(|chat| [NEW_TICKET, TICKET].contains(&chat.spec.as_str()))?;
+        Chat::get(self.conn, id)?;
         Some(id.to_string())
     }
 
@@ -282,7 +280,7 @@ impl<'a> NewTicketApi<'a> {
         };
         let id = ask["id"].as_str().unwrap_or("");
         let args = json!({"needed": id});
-        let Ok(record) = Chat::open_record(conn, NEW_TICKET, &args, now) else {
+        let Ok(record) = Chat::open_record(conn, &args, now) else {
             return (
                 500,
                 json!({"ok": false, "message": "the chat was not kept"}),
@@ -317,8 +315,7 @@ impl<'a> NewTicketApi<'a> {
             one["chat"] = json!(record.id);
             one["how"] = json!(how);
         });
-        let opened =
-            Api::new(state_dir, conn, now).open(&json!({"spec": NEW_TICKET, "args": args}), &extra);
+        let opened = Api::new(state_dir, conn, now).open(&json!({"args": args}), &extra);
         (
             opened.0,
             json!({"ok": opened.0 == 200, "chat": {"id": record.id}}),

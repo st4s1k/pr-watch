@@ -1,6 +1,6 @@
 [package]
 name = "prw-chat"
-description = "Chats: a thread and a session of its own for each use, the read word a chat's session has, and its talk with the sessions of its card"
+description = "Chats: a thread and a session of its own for each chat, the words that session says, and its talk with the sessions of its card"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,7 +8,6 @@ publish.workspace = true
 
 [dependencies]
 prw-core.workspace = true
-prw-errors.workspace = true
 prw-sessions.workspace = true
 prw-usage.workspace = true
 base64.workspace = true

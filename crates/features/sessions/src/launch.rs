@@ -47,22 +47,32 @@ impl<'a> Launcher<'a> {
     /// Starts the session of `job`, or says why none started. A session of this PR (or ticket) and kind that ended is
     /// taken up again with `claude --resume`, unless the kind's table says it does not (a review pass is a new session).
     pub fn start(&self, job: &Job) -> Result<Started, Error> {
-        self.start_as(job, prw_guard::spec(job.kind).resumes, None)
+        self.start_as(job, prw_guard::spec(job.kind).resumes, None, "")
     }
 
     /// `start`, and the PR's ended session of the kind is taken up again whatever the kind says: the review of your own
     /// PR is one conversation with its memory.
     pub fn start_resuming(&self, job: &Job) -> Result<Started, Error> {
-        self.start_as(job, true, None)
+        self.start_as(job, true, None, "")
     }
 
     /// `start`, and the new session goes on in the Claude conversation `claude` (`claude --resume`): a plan's build knows
     /// what the plan read.
     pub fn start_from(&self, job: &Job, claude: &str) -> Result<Started, Error> {
-        self.start_as(job, false, Some(claude))
+        self.start_as(job, false, Some(claude), "")
     }
 
-    fn start_as(&self, job: &Job, resumes: bool, from: Option<&str>) -> Result<Started, Error> {
+    pub fn start_chat(&self, job: &Job, own: &str) -> Result<Started, Error> {
+        self.start_as(job, false, None, own)
+    }
+
+    fn start_as(
+        &self,
+        job: &Job,
+        resumes: bool,
+        from: Option<&str>,
+        own: &str,
+    ) -> Result<Started, Error> {
         let state_dir = self.state_dir;
         let mut conn = store::open(&state_dir.db())?;
         End::of(state_dir).reap(&mut conn)?;
@@ -92,7 +102,12 @@ impl<'a> Launcher<'a> {
                 .map_or_else(String::new, |folder| folder.display().to_string()),
             ..Record::default()
         };
-        let (id, resume) = match Record::claim(&mut conn, &wanted, resumes)? {
+        let claimed = if own.is_empty() {
+            Record::claim(&mut conn, &wanted, resumes)?
+        } else {
+            Record::claim_chat(&mut conn, &wanted, own)?
+        };
+        let (id, resume) = match claimed {
             Claim::Has(id) => return Ok(Started::Has(id)),
             Claim::Placed(id) => (id, from.is_some()),
             Claim::Resumed(id) => (id, true),
@@ -224,7 +239,7 @@ impl<'a> Launcher<'a> {
             "--name".into(),
             id.clone(),
             "--permission-mode".into(),
-            "dontAsk".into(),
+            Self::permission_mode(job.kind).into(),
         ];
         for (flag, value) in [
             ("--model", &options.model.name),
@@ -281,6 +296,14 @@ impl<'a> Launcher<'a> {
         };
         Launch::new(state_dir).start(id, &label, &setup, &command)?;
         Ok(())
+    }
+
+    fn permission_mode(kind: Kind) -> &'static str {
+        if kind == Kind::Chat {
+            "bypassPermissions"
+        } else {
+            "dontAsk"
+        }
     }
 
     /// The conversation of a resumed session already has its first prompt: it hears only what the job brings.
@@ -413,10 +436,43 @@ impl<'a> Launcher<'a> {
         folders
     }
 
-    /// The `--settings` of a launch: the guard before every tool call, the hooks that tell prw what the session does
-    /// (`prw event`), what the kind's table allows, the attribution off
-    /// (no "Co-Authored-By" in a commit, no "Generated with" line in a PR) and no suggested prompt.
     fn settings_json(&self, prw: &Path, options: &Options, job: &Job, id: &str) -> Value {
+        let event = |word: &str| json!([{"type": "command", "command": format!("\"{}\" event {id} {word}", prw.display())}]);
+        let story = |word: &str| format!("\"{}\" event {id} {word}", prw.display());
+        let mut hooks = json!({
+            "UserPromptSubmit": [{"hooks": [{"type": "command", "command": story("prompt")}]}],
+            "Stop": [{"hooks": event("stop")}],
+            "Notification": [
+                {"matcher": "permission_prompt", "hooks": event("approval")},
+                {"matcher": "idle_prompt", "hooks": event("idle")},
+            ],
+            "SessionEnd": [{"hooks": event("end")}],
+            "PostToolUse": [{"matcher": "*", "hooks": event("tool")}],
+        });
+        let mut settings = if options.words == Kind::Chat {
+            json!({
+                "hooks": hooks,
+                "permissions": {"allow": ["Bash(prw:*)"]},
+                "skipDangerousModePermissionPrompt": true,
+            })
+        } else {
+            let guard = self.guard_command(prw, options, job, id);
+            hooks["PreToolUse"] =
+                json!([{"matcher": "*", "hooks": [{"type": "command", "command": guard}]}]);
+            json!({
+                "hooks": hooks,
+                "permissions": {"allow": Self::allowed(options.words)},
+                "attribution": {"commit": "", "pr": "", "sessionUrl": false},
+                "promptSuggestionEnabled": false,
+            })
+        };
+        if !job.ticket.is_empty() {
+            settings["statusLine"] = json!({"type": "command", "command": story("status")});
+        }
+        settings
+    }
+
+    fn guard_command(&self, prw: &Path, options: &Options, job: &Job, id: &str) -> String {
         let state_dir = self.state_dir;
         // a plan or build session also writes its ticket's folder and reads the skills (never writes them)
         let on_ticket = options.words.on_ticket() && !job.ticket.is_empty();
@@ -427,45 +483,24 @@ impl<'a> Launcher<'a> {
             "folders": folders,
             "read": self.read_folders(options.words, on_ticket),
             "jira_keys": [job.ticket],
-            "keys_file": if on_ticket || options.words == Kind::Chat { state_dir.session_keys(id) } else { PathBuf::new() },
+            "keys_file": if on_ticket { state_dir.session_keys(id) } else { PathBuf::new() },
             "tickets_dir": Settings::of(state_dir).setting("tickets_dir").as_str().unwrap_or(""),
             "prw": prw,
         });
-        let guard = format!(
+        format!(
             "\"{}\" guard '{}'",
             prw.display(),
             limits.to_string().replace('\'', "'\\''")
-        );
-        let mut allow = prw_guard::KindWords(options.words).permissions();
+        )
+    }
+
+    fn allowed(kind: Kind) -> Vec<String> {
+        let mut allow = prw_guard::KindWords(kind).permissions();
         allow.extend(["Read", "Write", "Edit", "Glob", "Grep"].map(String::from));
-        // The repo's own build and test commands are many; the guard (above) checks every one of them, so the kinds that
-        // build may run any Bash call that passes it.
-        if prw_guard::spec(options.words).builds {
+        if prw_guard::spec(kind).builds {
             allow.push("Bash".into());
         }
-        let event = |word: &str| json!([{"type": "command", "command": format!("\"{}\" event {id} {word}", prw.display())}]);
-        // a ticket's own session shows its PRs' state at the bottom of its window and under each prompt typed there
-        let story = |word: &str| format!("\"{}\" event {id} {word}", prw.display());
-        let mut settings = json!({
-            "hooks": {
-                "PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": guard}]}],
-                "UserPromptSubmit": [{"hooks": [{"type": "command", "command": story("prompt")}]}],
-                "Stop": [{"hooks": event("stop")}],
-                "Notification": [
-                    {"matcher": "permission_prompt", "hooks": event("approval")},
-                    {"matcher": "idle_prompt", "hooks": event("idle")},
-                ],
-                "SessionEnd": [{"hooks": event("end")}],
-                "PostToolUse": [{"matcher": "*", "hooks": event("tool")}],
-            },
-            "permissions": {"allow": allow},
-            "attribution": {"commit": "", "pr": "", "sessionUrl": false},
-            "promptSuggestionEnabled": false,
-        });
-        if !job.ticket.is_empty() {
-            settings["statusLine"] = json!({"type": "command", "command": story("status")});
-        }
-        settings
+        allow
     }
 }
 

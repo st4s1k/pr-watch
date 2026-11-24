@@ -94,8 +94,10 @@ impl<'a> Event<'a> {
             return Err(Error::SayFirst);
         }
         // a chat's turn that ends with your message unanswered is sent back the same way
-        if word == "stop" && unanswered::Unanswered::new(&conn, &session, &hook).owed() {
-            return Err(Error::SayInChat(session.key.clone()));
+        if word == "stop" {
+            if let Some(chat) = unanswered::Unanswered::new(&conn, &session, &hook).owed() {
+                return Err(Error::SayInChat(chat));
+            }
         }
         let at = clock::now();
         let base = || Change {

@@ -250,6 +250,21 @@ fn the_session_that_works_a_pr_beats_for_its_clock() {
 }
 
 #[test]
+fn a_chat_on_a_pr_never_beats_for_its_clock() {
+    let mut w = world("chat-beat");
+    working(&mut w, "orders-171-pr-chat", Kind::Chat);
+    let acts = look_at(&mut w, T0 + MINUTE);
+    assert!(
+        acts.contains(&Act::SessionBeat("orders-171-pr-chat".into(), T0)),
+        "the chat's own beat is kept: {acts:?}"
+    );
+    assert!(
+        !acts.iter().any(|act| matches!(act, Act::Beat(..))),
+        "a chat is no session on its card: {acts:?}"
+    );
+}
+
+#[test]
 fn a_sign_gets_one_look_and_the_watch_sends_two_messages_a_start() {
     let mut w = world("once");
     let session = working(&mut w, "fix-1", Kind::Fix);

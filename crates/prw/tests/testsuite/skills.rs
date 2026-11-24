@@ -184,9 +184,7 @@ fn the_skills_name_only_words_prw_has() {
     }
 
     // the writing check is every session's, for the rules every skill points at
-    for kind in [
-        "review", "fix", "conflict", "check", "plan", "build", "chat",
-    ] {
+    for kind in ["review", "fix", "conflict", "check", "plan", "build"] {
         assert!(
             allows(&table(&s, kind), "writing", "check"),
             "a {kind} session may not run `prw writing check`"

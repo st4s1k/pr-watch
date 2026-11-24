@@ -4,9 +4,8 @@
 //! they print the answer; what they do is in prw-tickets. The session is the one named in `PR_WATCH_BACKGROUND`, which
 //! PR Watch sets in every session it starts.
 use prw_core::action::{Parsed, Ticket};
-use prw_core::chat::{Chat, TICKET};
+use prw_core::chat::Chat;
 use prw_core::claim::Holder;
-use prw_core::session::Kind;
 use prw_core::wire::{usage, Args, Failure, Reply};
 use prw_core::{clock, store};
 use prw_sessions::listed::Listed;
@@ -198,18 +197,14 @@ impl TicketWords<'_> {
         line.map(|line| format!("{line}\n")).map_err(usage)
     }
 
-    /// `ticket-reopen` and `ticket-start` run only in the Ticket chat of their own ticket: the session is that chat's.
     fn own_chat(conn: &store::Connection, me: &str, key: &str) -> Result<(), Failure> {
-        let chat = Record::get(conn, me)
-            .ok()
-            .flatten()
-            .filter(|record| record.kind == Kind::Chat)
-            .and_then(|record| Chat::get(conn, &record.key))
-            .filter(|chat| chat.spec == TICKET && chat.args["key"] == key);
-        chat.map(drop).ok_or_else(|| Failure {
-            code: 3,
-            line: format!("ticket-reopen and ticket-start run only in {key}'s Ticket chat"),
-        })
+        Chat::for_session(conn, me)
+            .filter(|chat| chat.args["key"] == key)
+            .map(drop)
+            .ok_or_else(|| Failure {
+                code: 3,
+                line: format!("ticket-reopen and ticket-start run only in {key}'s chat"),
+            })
     }
 
     /// The ticket whose hold stops `said`: `step`, `ask` and `question` name one.

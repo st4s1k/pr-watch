@@ -1,8 +1,5 @@
-//! `prw sessions <chat> list | read <who> [--last <n>] | tell <who> "<text>"`: a chat's talk with the sessions of its
-//! card. Only the chat's own session runs them. Reading is free; telling goes through `ask`.
-
 use prw_core::action::{CardTalk, TalkWord};
-use prw_core::chat::{Chat, ENDED, TICKET};
+use prw_core::chat::{Chat, ENDED};
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -55,11 +52,6 @@ impl<'a> CardWords<'a> {
             }
             TalkWord::Tell { who, text } => {
                 let member = members.find(who).ok_or_else(|| not_there(who))?;
-                if chat.spec != TICKET {
-                    return Err(usage(
-                        "this chat reads the sessions of its card; it does not message them",
-                    ));
-                }
                 match member.record.kind {
                     Kind::Review => return Err(usage(format!("{} is a private review, which holds a lock on GitHub: it is never messaged", member.record.id))),
                     Kind::Fix => return Err(usage(format!("{} hears only about its own findings and comments, from PR Watch; ask the story's session, or hand the change through PR Watch", member.record.id))),

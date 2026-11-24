@@ -1,5 +1,5 @@
 //! What the page reads of a chat: `GET /api/chat` and the Ticket chat's line on its card (`GET /api/ticketchat`).
-use prw_core::chat::{Chat, ENDED, TICKET};
+use prw_core::chat::{Chat, ENDED};
 use prw_core::clock;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
@@ -127,13 +127,13 @@ impl<'a> View<'a> {
         )
     }
 
-    /// `GET /api/ticketchat?keys=A-1,B-2`: for each key with a Ticket chat that has not ended, its id, whether its session
-    /// runs, the line, whether it waits for you and whether it said something new since you looked.
     pub fn ticket_chats(&self, keys: &[&str]) -> Value {
         let mut found = serde_json::Map::new();
         for chat in Chat::all(self.conn) {
-            let key = chat.args["key"].as_str().unwrap_or("");
-            if chat.spec != TICKET || chat.state == ENDED || !keys.contains(&key) {
+            let Some(key) = chat.ticket().filter(|key| keys.contains(key)) else {
+                continue;
+            };
+            if chat.state == ENDED {
                 continue;
             }
             let messages = Chat::messages(self.conn, &chat.id, 0);

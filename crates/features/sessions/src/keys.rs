@@ -1,14 +1,7 @@
-//! The Jira keys a plan or build session, or a Ticket chat (its own ticket), may write on: its own ticket, its story and the subtasks of both that the last
-//! read found (the story holds the one status comment every subtask's session edits). They go in a file the session's
-//! guard reads at every call (`StateDir::session_keys`): written at each launch from the kept read, so a session started
-//! or taken up again writes on its story at once, and renewed at each check, so a subtask read after the session began
-//! is not refused. The file of a session that ended goes at the next check.
 use std::fs;
 use std::path::PathBuf;
 
-use prw_core::chat::{Chat, TICKET};
 use prw_core::claimed::{self, Claims};
-use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use serde_json::Value;
@@ -35,12 +28,7 @@ impl Keys<'_> {
         Some(file)
     }
 
-    /// The keys `session` may write on: a plan or build session's ticket family, a Ticket chat's own ticket alone.
     fn keys(&self, session: &Record, data: &Value) -> Option<Vec<String>> {
-        if session.kind == Kind::Chat {
-            let chat = Chat::get(self.conn, &session.key).filter(|chat| chat.spec == TICKET)?;
-            return chat.args["key"].as_str().map(|key| vec![key.to_string()]);
-        }
         (session.kind.on_ticket() && !session.key.is_empty())
             .then(|| Keys::keys_of(&session.key, data))
     }
@@ -52,8 +40,6 @@ impl Keys<'_> {
         self.write(session, &read);
     }
 
-    /// Write the keys of every live plan or build session, or Ticket chat, from the read `data`, and remove the files of the sessions
-    /// that are gone.
     pub fn renew(&self, data: &Value) {
         let wanted: Vec<PathBuf> = Record::live(self.conn)
             .unwrap_or_default()

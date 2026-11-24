@@ -73,7 +73,6 @@ struct Pressing {
 /// What an answer asks of the window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChatEvent {
-    /// End chat session was answered ok: the page drops the pane of the chat that drafts a ticket.
     Ended,
     /// A card sent you to My tickets: the ticket it opened is there.
     Tickets,
@@ -167,9 +166,14 @@ impl ChatState {
         self.thread.as_ref().map(|thread| &thread.chat)
     }
 
-    /// Whether the chat open is the one that drafts a ticket.
     pub fn drafts(&self) -> bool {
-        self.record().is_some_and(ChatRecord::drafts)
+        self.thread.as_ref().is_some_and(Thread::has_draft)
+    }
+
+    fn is_new_ticket(&self) -> bool {
+        self.using
+            .as_ref()
+            .is_some_and(|using| using.spec == NEW_TICKET)
     }
 
     /// What the pane is titled.
@@ -471,7 +475,8 @@ impl ChatState {
                 if path == "/api/chat/undo" {
                     self.draft.refresh();
                 }
-                (path == "/api/chat/close" && told.ok && self.drafts()).then_some(ChatEvent::Ended)
+                (path == "/api/chat/close" && told.ok && self.is_new_ticket())
+                    .then_some(ChatEvent::Ended)
             }
             Doing::Card(path) => {
                 self.note = refusal(told);

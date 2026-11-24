@@ -131,7 +131,6 @@ const CHAT_SAY: Allowed = word(
     &[""],
     "show a message in the chat: `<id> say|ask|changed|working \"<text>\"`",
 );
-/// A ticket read, never written: a write is a word of the kinds that may make one (JIRA, JIRA_CHAT).
 const JIRA_READS: Allowed = word(
     Word::Jira,
     &[
@@ -144,24 +143,6 @@ const JIRA_READS: Allowed = word(
         "description",
     ],
     "read a ticket",
-);
-/// A Ticket chat's words: the reads, and on its user's ask its ticket's move and its story's status comment.
-const JIRA_CHAT: Allowed = word(
-    Word::Jira,
-    &[
-        "transition",
-        "line",
-        "row",
-        "qa",
-        "fetch",
-        "root",
-        "text",
-        "render",
-        "attachments",
-        "changes",
-        "description",
-    ],
-    "read a ticket; on your user's ask only, move your ticket or change a line, a row or the For QA part of its story's status comment",
 );
 const JIRA: Allowed = word(
     Word::Jira,
@@ -504,65 +485,6 @@ const BUILD: Spec = Spec {
     retired: &[],
 };
 
-const CHAT: Spec = Spec {
-    words: &[
-        WAITING,
-        CHAT_SAY,
-        word(
-            Word::Sessions,
-            &[""],
-            "your card's sessions: `<id> list`, `<id> read <who> [--last <n>]`, `<id> tell <who> \"<text>\"`",
-        ),
-        word(
-            Word::TicketDraft,
-            &[""],
-            "keep the draft of a ticket: `<id> set|body|edit|needs|like|show`",
-        ),
-        word(
-            Word::TicketReopen,
-            &[""],
-            "reopen the ticket in Jira, on your user's ask only",
-        ),
-        word(
-            Word::TicketStart,
-            &[""],
-            "start the fix session of the ticket, on your user's ask only",
-        ),
-        CONFIG,
-        WRITING,
-        JIRA_CHAT,
-        word(
-            Word::Read,
-            &["list", "/api/", "refs", "code", "log", "board", "prs", "pr", "ticket"],
-            "read the app's pages (`list` names them), GitHub, Jira, the code and the reference repos",
-        ),
-        LIBFILE,
-    ],
-    skills: &[
-        "prw-write-ticket",
-        "ticket-briefing",
-        "ticket-workflow",
-        "prw-check-reference",
-        "prw-jira-ticket",
-        "prw-writing-std",
-    ],
-    git_writes: &[],
-    gh: &[
-        "pr view",
-        "pr diff",
-        "pr checks",
-        "pr list",
-        "issue view",
-        "run view",
-        "run list",
-        "api",
-    ],
-    builds: false,
-    web: &[],
-    resumes: true,
-    retired: &[],
-};
-
 /// The judge PR Watch wakes for one stuck session or key: it reads the watch log and calls one move. The app makes
 /// the move, so the judge gets no change of anything else.
 const WATCH: Spec = Spec {
@@ -590,7 +512,6 @@ const WATCH: Spec = Spec {
     retired: &[],
 };
 
-/// Your own session: no guard runs in it, so its table allows nothing.
 const YOURS: Spec = Spec {
     words: &[],
     skills: &[],
@@ -598,7 +519,7 @@ const YOURS: Spec = Spec {
     gh: &[],
     builds: false,
     web: &[],
-    resumes: true,
+    resumes: false,
     retired: &[],
 };
 
@@ -611,18 +532,18 @@ pub fn spec(kind: Kind) -> &'static Spec {
         Kind::Check => &CHECK,
         Kind::Plan => &PLAN,
         Kind::Build => &BUILD,
-        Kind::Chat => &CHAT,
+        Kind::Chat => &YOURS,
         Kind::Watch => &WATCH,
         Kind::Mine => &YOURS,
     }
 }
 
-/// The kinds the guard watches: all but your own.
 pub fn guarded() -> impl Iterator<Item = Kind> {
-    Kind::ALL.into_iter().filter(|kind| *kind != Kind::Mine)
+    Kind::ALL
+        .into_iter()
+        .filter(|kind| !matches!(kind, Kind::Mine | Kind::Chat))
 }
 
-/// The guarded kind named `word`; None: no such kind, or your own session.
 pub fn parse(word: &str) -> Option<Kind> {
     guarded().find(|kind| kind.word() == word)
 }

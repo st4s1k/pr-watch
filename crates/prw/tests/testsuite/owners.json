@@ -32,7 +32,6 @@
     "prw-cards -> prw-pr",
     "prw-cards -> prw-settings",
     "prw-chat -> prw-core",
-    "prw-chat -> prw-errors",
     "prw-chat -> prw-sessions",
     "prw-chat -> prw-usage",
     "prw-errors -> prw-core",
@@ -141,7 +140,6 @@
       "wildcard_own_enum": 1
     },
     "chat": {
-      "contains_as_str": 1,
       "match_as_str": 1
     },
     "core": {
@@ -168,7 +166,7 @@
       "contains_as_str": 1
     },
     "newticket": {
-      "contains_as_str": 3
+      "contains_as_str": 1
     },
     "pr": {
       "contains_as_str": 4

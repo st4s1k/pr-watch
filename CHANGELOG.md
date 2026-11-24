@@ -11,6 +11,54 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One chat with no guard and no rule of its own
+
+- **Changed** A chat's session is now your own Claude session, with no guard and no permission prompts. It runs any command and reads anything. A chat on a ticket is named `<ticket>-<repo>-ticket-chat`, one on a PR `<ticket>-<repo>-<number>-pr-chat`, and any other `<id>-chat`.
+- **Changed** Opening a chat starts no session. Your first message does. **End chat session** shows only while the session runs. After 30 idle minutes, or after Create, the chat stays and your next message starts it again in the same session. A new chat on a card starts clean.
+- **Changed** What you paste in a message reaches the session as you typed it. The chat no longer cuts a token or a secret out of it.
+- **Changed** A running chat is no session on its ticket or PR, so Start, a claim, Auto-fix and the owner's clock ignore it. `prw guard` has no `chat` kind any more.
+- **Changed** A chat's first message gives the words of `prw` as advice. They cover drafting a ticket, messaging a session of its card, `prw ticket-reopen`, `prw ticket-start` and `prw jira`. It says the chat lists the sessions of the card it started on.
+- **Fixed** A chat opened for a ticket that is needed hears the ask at every start of its session, not only the first. It says it started on that ticket, not on no card.
+- **Fixed** A chat from before the new names goes on in its own session under its old name. A new session is named by its job.
+- **Fixed** A chat on a PR of a ticket no longer takes the ticket's new Jira comment. The ticket's own chat gets it.
+- **Fixed** `prw <word> --help` in a chat says what `ticket-draft`, `ticket-reopen`, `ticket-start` and `sessions` do. It no longer sends the chat to `prw guard words chat`, which fails.
+
+### One chat with no guard and no rule of its own
+
+- **Changed** A chat's session is now your own Claude session, with no guard and no permission prompts. It runs any command and reads anything. A chat on a ticket is named `<ticket>-<repo>-ticket-chat`, one on a PR `<ticket>-<repo>-<number>-pr-chat`, and any other `<id>-chat`.
+- **Changed** Opening a chat starts no session. Your first message does. **End chat session** shows only while the session runs. After 30 idle minutes, or after Create, the chat stays and your next message starts it again in the same session. A new chat on a card starts clean.
+- **Changed** What you paste in a message reaches the session as you typed it. The chat no longer cuts a token or a secret out of it.
+- **Changed** A running chat is no session on its ticket or PR, so Start, a claim, Auto-fix and the owner's clock ignore it. `prw guard` has no `chat` kind any more.
+- **Changed** A chat's first message gives the words of `prw` as advice. They cover drafting a ticket, messaging a session of its card, `prw ticket-reopen`, `prw ticket-start` and `prw jira`. It says the chat lists the sessions of the card it started on.
+- **Fixed** A chat opened for a ticket that is needed hears the ask at every start of its session, not only the first. It says it started on that ticket, not on no card.
+- **Fixed** A chat from before the new names goes on in its own session under its old name. A new session is named by its job.
+- **Fixed** A chat on a PR of a ticket no longer takes the ticket's new Jira comment. The ticket's own chat gets it.
+- **Fixed** `prw <word> --help` in a chat says what `ticket-draft`, `ticket-reopen`, `ticket-start` and `sessions` do. It no longer sends the chat to `prw guard words chat`, which fails.
+
+### One chat with no guard and no rule of its own
+
+- **Changed** A chat's session is now your own Claude session, with no guard and no permission prompts. It runs any command and reads anything. A chat on a ticket is named `<ticket>-<repo>-ticket-chat`, one on a PR `<ticket>-<repo>-<number>-pr-chat`, and any other `<id>-chat`.
+- **Changed** Opening a chat starts no session. Your first message does. **End chat session** shows only while the session runs. After 30 idle minutes, or after Create, the chat stays and your next message starts it again in the same session. A new chat on a card starts clean.
+- **Changed** What you paste in a message reaches the session as you typed it. The chat no longer cuts a token or a secret out of it.
+- **Changed** A running chat is no session on its ticket or PR, so Start, a claim, Auto-fix and the owner's clock ignore it. `prw guard` has no `chat` kind any more.
+- **Changed** A chat's first message gives the words of `prw` as advice. They cover drafting a ticket, messaging a session of its card, `prw ticket-reopen`, `prw ticket-start` and `prw jira`. It says the chat lists the sessions of the card it started on.
+- **Fixed** A chat opened for a ticket that is needed hears the ask at every start of its session, not only the first. It says it started on that ticket, not on no card.
+- **Fixed** A chat from before the new names goes on in its own session under its old name. A new session is named by its job.
+- **Fixed** A chat on a PR of a ticket no longer takes the ticket's new Jira comment. The ticket's own chat gets it.
+- **Fixed** `prw <word> --help` in a chat says what `ticket-draft`, `ticket-reopen`, `ticket-start` and `sessions` do. It no longer sends the chat to `prw guard words chat`, which fails.
+
+### One chat with no guard and no rule of its own
+
+- **Changed** A chat's session is now your own Claude session, with no guard and no permission prompts. It runs any command and reads anything. A chat on a ticket is named `<ticket>-<repo>-ticket-chat`, one on a PR `<ticket>-<repo>-<number>-pr-chat`, and any other `<id>-chat`.
+- **Changed** Opening a chat starts no session. Your first message does. **End chat session** shows only while the session runs. After 30 idle minutes, or after Create, the chat stays and your next message starts it again in the same session. A new chat on a card starts clean.
+- **Changed** What you paste in a message reaches the session as you typed it. The chat no longer cuts a token or a secret out of it.
+- **Changed** A running chat is no session on its ticket or PR, so Start, a claim, Auto-fix and the owner's clock ignore it. `prw guard` has no `chat` kind any more.
+- **Changed** A chat's first message gives the words of `prw` as advice. They cover drafting a ticket, messaging a session of its card, `prw ticket-reopen`, `prw ticket-start` and `prw jira`. It says the chat lists the sessions of the card it started on.
+- **Fixed** A chat opened for a ticket that is needed hears the ask at every start of its session, not only the first. It says it started on that ticket, not on no card.
+- **Fixed** A chat from before the new names goes on in its own session under its old name. A new session is named by its job.
+- **Fixed** A chat on a PR of a ticket no longer takes the ticket's new Jira comment. The ticket's own chat gets it.
+- **Fixed** `prw <word> --help` in a chat says what `ticket-draft`, `ticket-reopen`, `ticket-start` and `sessions` do. It no longer sends the chat to `prw guard words chat`, which fails.
+
 ### Cmd-Q ends the app, and a launch while the window is hidden shows it
 
 - **Fixed** Cmd-Q and Quit in the app menu now run PR Watch's own Quit. The window process and `prw serve --app` end,

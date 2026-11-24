@@ -129,7 +129,7 @@ impl Close {
         Ok(Record::live(ctx.conn)
         .map_err(refused)?
         .into_iter()
-        .filter(|session| session.pr == key)
+        .filter(|session| session.pr == key && session.kind != Kind::Chat)
         .find_map(|session| {
             Self::blocked(state_dir, &session, ended).map(|state| {
                 serde_json::json!({

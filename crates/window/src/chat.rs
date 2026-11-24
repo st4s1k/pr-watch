@@ -26,9 +26,6 @@ pub struct ChatRecord {
     /// Why the box is off: `moving` while the ticket's session starts in a new repo.
     #[serde(deserialize_with = "null_default")]
     pub hold: String,
-    /// The view of its use beside the chat; `ticket-draft` for the New ticket chat.
-    #[serde(deserialize_with = "null_default")]
-    pub view: String,
     /// Its session is another card's: no End chat session and no Stop.
     #[serde(deserialize_with = "null_default")]
     pub borrowed: bool,
@@ -39,11 +36,6 @@ pub struct ChatRecord {
 impl ChatRecord {
     pub fn is_ended(&self) -> bool {
         self.state == "ended"
-    }
-
-    /// The chat that drafts a ticket: its draft shows in a slot above the box and a pane of its own.
-    pub fn drafts(&self) -> bool {
-        self.view == "ticket-draft"
     }
 
     /// The words the box shows while it is off, empty while it is on.
@@ -231,5 +223,9 @@ impl Thread {
     /// The number of the last message, 0 for none.
     pub fn last(&self) -> i64 {
         self.messages.last().map_or(0, |message| message.n)
+    }
+
+    pub fn has_draft(&self) -> bool {
+        self.messages.iter().any(|message| message.kind == "draft")
     }
 }

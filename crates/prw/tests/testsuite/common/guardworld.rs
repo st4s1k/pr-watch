@@ -7,9 +7,7 @@ use testkit::{Run, Sandbox};
 use super::PRW;
 
 /// The kinds of session.
-pub const KINDS: [&str; 7] = [
-    "review", "fix", "conflict", "check", "plan", "build", "chat",
-];
+pub const KINDS: [&str; 6] = ["review", "fix", "conflict", "check", "plan", "build"];
 
 /// A sandbox with a worktree for the session to work in.
 pub fn world() -> (Sandbox, String) {

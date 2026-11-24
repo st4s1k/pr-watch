@@ -2572,13 +2572,12 @@ mod waiting_word {
     }
 
     #[test]
-    fn the_fix_build_review_and_chat_sessions_may_run_it_and_the_others_may_not() {
+    fn the_fix_build_and_review_sessions_may_run_it_and_the_others_may_not() {
         let s = Sandbox::new(PRW);
         for (kind, allowed) in [
             ("fix", true),
             ("build", true),
             ("review", true),
-            ("chat", true),
             ("plan", false),
             ("check", false),
         ] {

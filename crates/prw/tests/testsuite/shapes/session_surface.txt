@@ -35,35 +35,6 @@ build prw wait-build
 build prw waiting
 build prw writing check
 build prw yield
-chat prw chat
-chat prw config
-chat prw jira attachments
-chat prw jira changes
-chat prw jira description
-chat prw jira fetch
-chat prw jira line
-chat prw jira qa
-chat prw jira render
-chat prw jira root
-chat prw jira row
-chat prw jira text
-chat prw jira transition
-chat prw libfile
-chat prw read /api/
-chat prw read board
-chat prw read code
-chat prw read list
-chat prw read log
-chat prw read pr
-chat prw read prs
-chat prw read refs
-chat prw read ticket
-chat prw sessions --last
-chat prw ticket-draft
-chat prw ticket-reopen
-chat prw ticket-start
-chat prw waiting
-chat prw writing check
 check prw check-call
 check prw check-staged
 check prw libfile

@@ -1,7 +1,4 @@
-//! What a chat's session is told when it starts: what the chat is for, its id, and how it works. The words it may run
-//! are the guard's table for the kind (its prompt ends with them); nothing here names a command twice.
-
-use prw_core::chat::{Chat, NEW_TICKET, TICKET};
+use prw_core::chat::Chat;
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 use serde_json::Value;
@@ -20,29 +17,16 @@ const LONGEST_LINE: usize = 800;
 const ONLY_THE_CHAT: &str = "You talk to your user only through the chat: they read what you send with `prw chat {id} say`. \
 Nothing else shows in the chat: what you only think or print in your window is not seen.\n";
 
-const NEW_TICKET_TEXT: &str = "Your user wants a Jira ticket drafted in chat {id}. You only draft: never create or edit a ticket yourself. \
-PR Watch creates or edits it only when your user presses Create it, in the draft row or its view. Write the ticket with the \
-prw-write-ticket skill and every sentence to the prw-writing-std skill.\n\
-Draft with `prw ticket-draft {id} <word>`: `set <field>=<value>...` (type, project, parent, summary, assignee, sprint, labels, \
-priority, like, looks-like, customfield_<n>, link=<kind> <KEY>, unlink=<KEY>; a value Jira knows by an id is `<id> (<words>)`; \
-labels are only those the ticket's own text supports), `body \"<markdown>\"` (one line, line breaks as \\n; a first line `# <title>` \
-is the summary), `edit <KEY>`, `needs` (the fields Jira requires that nothing fills: ask your user for each, never guess), `like <KEY>` \
-(the ticket whose fields Create copies) and `show` last. An assignee is the person's Jira name: PR Watch looks it up, and a refusal \
-lists names to ask your user in the chat. `show` prints the whole draft, each field with its id, what Create sends and what is \
-missing: read it before you say it is ready.\n\
-Read before you draft with `prw read`: `board open`, `board \"<words>\"` (search for a duplicate first; then `set looks-like=<KEY>`), \
-`prs all`, `pr <repo> <number>`, `code <repo> \"<pattern>\"`, `refs ...`. One plain command per call, no pipe, `&&` or `$(…)`.\n\
+const THE_CHAT: &str = "This is PR Watch's chat {id}. You are your user's own Claude session here, as in any other session: you run any command and read anything, and nothing in the chat is guarded or filtered. Your user decides with you what happens.\n\
+The chat started on {start}. That is where it began; it is not its limit, and your user may ask for anything the app knows.\n\
+Words of `prw` that help, as advice:\n\
+- `prw chat {id} say|ask|changed|working \"<text>\"`: `say` shows a message, `ask` a question your user answers in the chat, `changed` a line saying what you changed, `working` a line while you work. `prw chat {id}` alone prints its flags.\n\
+- `prw read list` names the pages the app reads and `prw read <address>` reads one. `prw read pr`, `prs`, `ticket`, `board`, `code`, `log` and `refs` read GitHub, Jira, the board and the repos.\n\
+- `prw sessions {id} list` names the sessions of the card the chat started on (a chat started on the app alone has none), `prw sessions {id} read <who> [--last <n>]` reads one's history and `prw sessions {id} tell <who> \"<text>\"` messages one that runs. A session you message answers in this chat with `ask` or `say`. A private review takes no message, and a fix session hears about its own findings only.\n\
+- `prw ticket-draft {id} <word>` keeps a Jira ticket draft, which your user sees as a row above the box: `set <field>=<value>...` (type, project, parent, summary, assignee, sprint, labels, priority, like, looks-like, customfield_<n>, link=<kind> <KEY>, unlink=<KEY>; a value Jira knows by an id is `<id> (<words>)`), `body \"<markdown>\"` (one line, line breaks as \\n; a first line `# <title>` is the summary), `edit <KEY>`, `needs` (the fields Jira requires that nothing fills: ask your user for each), `like <KEY>` (the ticket whose fields Create copies: for a ticket in an epic, the epic's newest Task with no assignee and no sprint) and `show` (the whole draft with its ids and what is missing: read it before you say it is ready). Before you draft, read the board, the open PRs and the code they touch, and search `prw read board \"<words>\"` for a ticket that may be the same; then `set looks-like=<KEY>`. An assignee is the person's Jira name: PR Watch looks it up, and a refusal lists names to ask your user. Write the ticket to the prw-write-ticket skill. PR Watch writes the ticket to Jira when your user presses Create it, or Update for a ticket that exists.\n\
+- `prw ticket-reopen <KEY>` reopens a ticket in Jira and `prw ticket-start <KEY>` starts its fix session. `prw jira transition <KEY> [<id>]` lists the moves Jira offers, or makes one. `prw jira line|row|qa ...` change a line, a PR's row or the For QA part of a story's status comment, and `prw jira fetch|text|description|changes|attachments <KEY>` read a ticket.\n\
+Write what your user reads to the prw-writing-std skill.\n\
 Jira site: {site}; team: {team}; repos: {repos}.\n{extra}";
-
-const TICKET_TEXT: &str = "You are the Ticket chat of {key}'s card on My PRs (chat {id}). You answer your user about this ticket and its PRs.\n\
-Read first: `prw sessions {id} list` and `prw sessions {id} read <who>` for the card's sessions, and `prw read ...` for the app's \
-pages, GitHub and Jira. Answer with `prw chat {id} say \"<text>\"`. Message a session with `prw sessions {id} tell <who> \"<text>\"` \
-only to ask it to do or decide something its log cannot answer; the told session replies in this chat with `ask` for a question to your user and `say` for the result, so word your ask for that. Your user's answer to its question goes to that session, not to you. Only on your user's ask: `prw ticket-reopen {key}` reopens it in Jira and `prw ticket-start {key}` starts its fix session. You never do either by yourself. \
-Only on your user's ask, and never by yourself: `prw jira transition {key}` lists its status and the moves Jira offers. `prw jira transition {key} <id>` makes one move. `prw jira line {key} \"<section>\" <match> <file>`, `prw jira row {key} <repo#pr> <file>` and `prw jira qa {key} <file>` change one line, one PR's row or the For QA part of its story's status comment. \
-A message from Jira is a new comment on {key}: say whether it needs an action and suggest one: a new ticket, or a fix PR on `<merged branch>-fix` (`prw ticket-start {key}`). On a closed ticket, reopen it first (`prw ticket-reopen {key}`), only on your user's yes. You never \
-stop or end a session, push, commit or merge, and you write nothing else to Jira. `prw ticket-draft {id} edit <KEY>` and `body` prepare a change of {key} or one \
-of its subtasks that your user applies with Update. A text your user will paste elsewhere goes alone in its own message, so Copy takes only it. \
-Such a text is a Jira comment, a message to a colleague or a query. Write every message to the prw-writing-std skill.\n{extra}";
 
 /// The chat's first message, made of its use's words and its thread.
 pub(crate) struct Context<'a> {
@@ -94,7 +78,21 @@ impl<'a> Context<'a> {
         }
     }
 
-    /// The first message of the chat's session: what it is for, then the thread so far (`messages`).
+    fn start_of(chat: &Chat) -> String {
+        let args = &chat.args;
+        match (
+            args["pr"].as_str(),
+            args["key"].as_str(),
+            args["needed"].is_string(),
+        ) {
+            (Some(pr), Some(key), _) => format!("the PR {pr} of the ticket {key}"),
+            (Some(pr), None, _) => format!("the PR {pr}"),
+            (None, Some(key), _) => format!("the ticket {key}"),
+            (None, None, true) => "a ticket that a session says is needed".to_string(),
+            (None, None, false) => "the app alone, with no card".to_string(),
+        }
+    }
+
     pub(crate) fn text(&self, extra: &str, messages: &[Value]) -> String {
         let chat = self.chat;
         let settings = Settings::of(self.state_dir);
@@ -115,14 +113,9 @@ impl<'a> Context<'a> {
         let about = chat.args["about"].as_str().map_or(String::new(), |about| {
             format!("What it is about: {about}\n")
         });
-        let template = match chat.spec.as_str() {
-            NEW_TICKET => NEW_TICKET_TEXT,
-            TICKET => TICKET_TEXT,
-            _ => "",
-        };
-        let first = format!("{ONLY_THE_CHAT}{template}")
+        let first = format!("{ONLY_THE_CHAT}{THE_CHAT}")
             .replace("{id}", &chat.id)
-            .replace("{key}", chat.args["key"].as_str().unwrap_or(""))
+            .replace("{start}", &Self::start_of(chat))
             .replace("{site}", &value("jira_site"))
             .replace("{team}", &value("jira_team"))
             .replace("{repos}", &repos)

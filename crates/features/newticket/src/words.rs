@@ -1,10 +1,5 @@
-//! `prw ticket-draft <chat> set <field>=<value>... | body "<markdown>" | edit <KEY> | needs | like <KEY> | show`: how a
-//! chat's session builds its draft, the only way it does. `set` and `body` keep ONE Changed line per call, with Undo;
-//! `show` posts the draft card; `needs` prints the fields Jira requires that nothing fills, each with its allowed
-//! values. The Ticket chat gets only `edit` of its own ticket and its subtasks, then `body` and `set summary=`.
-
 use prw_core::action::{DraftWord, Parsed, TicketDraft};
-use prw_core::chat::{Chat, ENDED, NEW_TICKET, TICKET};
+use prw_core::chat::{Chat, ENDED};
 use prw_core::jira::{adf, Jira};
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -269,55 +264,15 @@ impl<'a> DraftWords<'a> {
         Ok(format!("editing {key}\n"))
     }
 
-    /// The tickets the Ticket chat of `chat` may edit: its own and its subtasks.
-    fn own_tickets(&self, chat: &Chat) -> Vec<String> {
-        prw_tickets::Others {
-            key: chat.args["key"].as_str().unwrap_or(""),
-        }
-        .card(self.conn)
-        .0
-    }
-
-    /// `prw ticket-draft ...` as the session `me` runs it (empty: a terminal). A call that names no chat or no word is
-    /// said first. The chat and its session are checked next, then a Ticket chat is asked about the word, and only then
-    /// is a word in a wrong shape said.
     pub fn run(&mut self, said: Parsed<TicketDraft>, me: &str) -> Result<String, Failure> {
         let TicketDraft { chat: id, asks } = said?;
         let chat = Chat::get(self.conn, id)
-            .filter(|chat| {
-                chat.state != ENDED && [NEW_TICKET, TICKET].contains(&chat.spec.as_str())
-            })
-            .ok_or_else(|| {
-                usage(format!(
-                    "chat {id} is not an open New ticket or Ticket chat"
-                ))
-            })?;
+            .filter(|chat| chat.state != ENDED)
+            .ok_or_else(|| usage(format!("chat {id} is not open")))?;
         if !me.is_empty() && me != chat.session {
             return Err(usage(format!(
                 "only chat {id}'s own session runs `prw ticket-draft`"
             )));
-        }
-        let editing = Draft::new(self.conn, id)
-            .load()
-            .is_some_and(|found| found["mode"] == "edit");
-        if chat.spec == TICKET {
-            let wanted = match &asks {
-                Ok(DraftWord::Edit { key, .. }) => {
-                    self.own_tickets(&chat).iter().any(|own| own == key)
-                }
-                Ok(DraftWord::Body(_) | DraftWord::Show(_)) => editing,
-                Ok(DraftWord::Set(pairs)) => {
-                    editing && pairs.iter().all(|pair| pair.starts_with("summary="))
-                }
-                Ok(DraftWord::Like(_) | DraftWord::Needs) | Err(_) => false,
-            };
-            if !wanted {
-                return Err(usage(format!(
-                "the Ticket chat may only edit its own ticket and its subtasks: `edit <KEY>`, then `body` or `set summary=`, then `show`; {}'s family is {}",
-                chat.args["key"].as_str().unwrap_or(""),
-                self.own_tickets(&chat).join(", ")
-            )));
-            }
         }
         match asks? {
             DraftWord::Set(pairs) => {
@@ -360,22 +315,10 @@ impl<'a> DraftWords<'a> {
                 Ok(Draft::new(self.conn, id).changed_line(&found, &parts, self.now))
             }
             DraftWord::Body(text) => {
-                let prw_chat::clean::Cleaned { text, cut } =
-                    prw_chat::clean::Cleaned::of(&Self::body_of(text?)?);
+                let text = Self::body_of(text?)?;
                 let (found, parts) = Draft::new(self.conn, id)
                     .update(|one| Draft::set_body(one, &text))
                     .map_err(usage)?;
-                if !cut.is_empty() {
-                    let _ = Chat::add(
-                        self.conn,
-                        id,
-                        "app",
-                        "status",
-                        &format!("Cut from the draft: {}", cut.join(" and ")),
-                        &json!({}),
-                        self.now,
-                    );
-                }
                 Ok(Draft::new(self.conn, id).changed_line(&found, &parts, self.now))
             }
             DraftWord::Edit { key, shape } => {

@@ -74,6 +74,7 @@ impl StoryLine {
         let mut running: Vec<String> = prw_sessions::record::Record::live(conn)
             .unwrap_or_default()
             .into_iter()
+            .filter(|one| one.kind != prw_core::session::Kind::Chat)
             .map(|one| paths::ticket_of(&one.key).to_string())
             .filter(|key| !key.is_empty())
             .collect();

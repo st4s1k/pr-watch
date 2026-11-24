@@ -173,12 +173,24 @@ impl Record {
     /// Claims a place for `wanted` (its `id` is the name to try; a taken name gets a round: `-2`, `-3`). With `resumes`
     /// the PR's ended session of the kind is taken up again; without, the job gets a new session.
     pub fn claim(conn: &mut Connection, wanted: &Record, resumes: bool) -> Result<Claim, Error> {
+        Self::place(conn, wanted, resumes.then_some(Ended::OfCard))
+    }
+
+    pub fn claim_chat(conn: &mut Connection, wanted: &Record, own: &str) -> Result<Claim, Error> {
+        Self::place(conn, wanted, (!own.is_empty()).then_some(Ended::Own(own)))
+    }
+
+    fn place(
+        conn: &mut Connection,
+        wanted: &Record,
+        resume: Option<Ended>,
+    ) -> Result<Claim, Error> {
         let tx = store::Store::write(conn)?;
         let held = tx
             .query_row(
                 &format!(
                     "SELECT id FROM sessions WHERE state != 'ended' AND {HOLDS}
-                     AND (kind != 'review' OR ?3 = 'review')"
+                     AND (kind != 'review' OR ?3 = 'review') AND ((kind = 'chat') = (?3 = 'chat'))"
                 ),
                 params![wanted.pr, wanted.key, wanted.kind],
                 |row| row.get::<_, String>(0),
@@ -187,18 +199,25 @@ impl Record {
         if let Some(id) = held {
             return Ok(Claim::Has(id));
         }
-        let before = if !resumes {
-            None
-        } else {
-            tx.query_row(
-                &format!(
-                    "SELECT id FROM sessions WHERE state = 'ended' AND kind = ?3 AND {HOLDS}
-                     ORDER BY began DESC LIMIT 1"
-                ),
-                params![wanted.pr, wanted.key, wanted.kind],
-                |row| row.get::<_, String>(0),
-            )
-            .optional()?
+        let before = match resume {
+            None => None,
+            Some(Ended::OfCard) => tx
+                .query_row(
+                    &format!(
+                        "SELECT id FROM sessions WHERE state = 'ended' AND kind = ?3 AND {HOLDS}
+                         ORDER BY began DESC LIMIT 1"
+                    ),
+                    params![wanted.pr, wanted.key, wanted.kind],
+                    |row| row.get::<_, String>(0),
+                )
+                .optional()?,
+            Some(Ended::Own(id)) => tx
+                .query_row(
+                    "SELECT id FROM sessions WHERE state = 'ended' AND kind = 'chat' AND id = ?1",
+                    [id],
+                    |row| row.get::<_, String>(0),
+                )
+                .optional()?,
         };
         if let Some(id) = before {
             tx.execute(
@@ -258,10 +277,9 @@ impl Record {
         rows.collect::<Result<_, _>>().map_err(Error::Db)
     }
 
-    /// The live session that holds `pr`.
     pub fn of_pr(conn: &Connection, pr: &str) -> Result<Option<Record>, Error> {
         conn.query_row(
-            &format!("SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND pr = ?1"),
+            &format!("SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND pr = ?1 AND kind != 'chat'"),
             [pr],
             Self::read,
         )
@@ -292,11 +310,10 @@ impl Record {
             .find(|session| session.kind.on_ticket() && session.key == ticket))
     }
 
-    /// The live session that works on `pr`: the live session that holds it, a review session apart (it only reads).
     pub fn worker_of_pr(conn: &Connection, pr: &str) -> Result<Option<Record>, Error> {
         conn.query_row(
             &format!(
-                "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND pr = ?1 AND kind != 'review'"
+                "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND pr = ?1 AND kind NOT IN ('review', 'chat')"
             ),
             [pr],
             Self::read,
@@ -451,11 +468,10 @@ impl Record {
         tx.commit().map_err(Error::Db)
     }
 
-    /// The live session that holds `word`: a ticket's key, or a PR as `<repo>#<number>`.
     pub fn of_word(conn: &Connection, word: &str) -> Result<Option<Record>, Error> {
         conn.query_row(
             &format!(
-                "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND (pr = ?1 OR key = ?1)
+                "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND kind != 'chat' AND (pr = ?1 OR key = ?1)
                  ORDER BY since DESC LIMIT 1"
             ),
             [word],
@@ -503,6 +519,11 @@ impl Line {
             .any(|name| on.contains(name));
         !self.waits.is_empty() && !pr_watch
     }
+}
+
+enum Ended<'a> {
+    OfCard,
+    Own(&'a str),
 }
 
 /// What a claim got.

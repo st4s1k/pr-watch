@@ -224,7 +224,7 @@ impl<'a> Pulse<'a> {
             if own.is_none_or(|own| latest > own) {
                 acts.push(Act::SessionBeat(session.id.clone(), latest));
             }
-            if !session.pr.is_empty() && session.kind != Kind::Review {
+            if !session.pr.is_empty() && !matches!(session.kind, Kind::Review | Kind::Chat) {
                 let kept = keep::Keep::on(self.conn)
                     .note_get(OWNER_BEAT, &session.pr)
                     .ok()

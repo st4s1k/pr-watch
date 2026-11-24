@@ -8,6 +8,22 @@ use crate::settingswords::SettingsWords;
 /// The variable a launch sets to the kind of its session (`review`, `fix`, ...).
 pub const KIND_VAR: &str = "PRW_SESSION_KIND";
 
+const UNLISTED: [(Word, &str); 4] = [
+    (
+        Word::Sessions,
+        "talk to the sessions of your chat's card: `<id> list`, `<id> read <who> [--last <n>]`, `<id> tell <who> \"<text>\"`",
+    ),
+    (
+        Word::TicketDraft,
+        "keep the draft of a ticket: `<id> set|body|edit|needs|like|show`",
+    ),
+    (Word::TicketReopen, "reopen the ticket in Jira: `<KEY>`"),
+    (
+        Word::TicketStart,
+        "start the fix session of the ticket: `<KEY>`",
+    ),
+];
+
 /// The words of a call, asked about.
 pub struct Help<'a> {
     pub(crate) words: &'a [&'a str],
@@ -54,11 +70,25 @@ impl Help<'_> {
         let Some(first) = self.words.first().filter(|first| Self::known(first)) else {
             return Err(usage(self.unknown()));
         };
-        let kind = kind.filter(|kind| !kind.is_empty()).unwrap_or("<kind>");
-        let lists = format!("`prw guard words {kind}` lists the words of a session.");
-        Ok(match Word::parse(first).and_then(prw_guard::says) {
-            Some(says) => format!("prw {first}: {says}\n{lists}\n"),
-            None => format!("prw {first}: a word of prw. {lists}\n"),
+        let lists = match kind.filter(|kind| !kind.is_empty()) {
+            Some(kind) if prw_guard::parse_kind(kind).is_none() => String::new(),
+            kind => format!(
+                "`prw guard words {}` lists the words of a session.\n",
+                kind.unwrap_or("<kind>")
+            ),
+        };
+        Ok(match Word::parse(first).and_then(Self::says) {
+            Some(says) => format!("prw {first}: {says}\n{lists}"),
+            None => format!("prw {first}: a word of prw.\n{lists}"),
+        })
+    }
+
+    fn says(word: Word) -> Option<&'static str> {
+        prw_guard::says(word).or_else(|| {
+            UNLISTED
+                .iter()
+                .find(|(name, _)| *name == word)
+                .map(|(_, says)| *says)
         })
     }
 }

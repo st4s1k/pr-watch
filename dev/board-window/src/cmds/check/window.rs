@@ -2,6 +2,7 @@
 // Rust tests run under nextest everywhere). The runner takes the cargo lock for it; builders run their own tests by name. The
 // tests a failed run names run once more, alone (the maintainer, 2026-11-05): one that passes then is a flake, a line in
 // flaky.log, and the part goes on.
+use crate::cmds::devhome::DevHome;
 use super::Check;
 use crate::cmds::devsetup::Setup;
 use crate::ship::cargo::Cargo;
@@ -21,7 +22,7 @@ impl WindowTests {
         }
         let common = Setup::git(tools, &["rev-parse", "--path-format=absolute", "--git-common-dir"]);
         let checkout = common.as_deref().and_then(|dir| Path::new(dir).parent());
-        checkout.map_or_else(|| tools.join("state/flaky.log"), |top| top.join("dev/state/flaky.log"))
+        checkout.map_or_else(|| DevHome::of(&tools).join("state/flaky.log"), |top| DevHome::of(top.join("dev")).join("state/flaky.log"))
     }
 
     /// The flaky log's lines for the tests that passed alone, each "<binary>::<test>"

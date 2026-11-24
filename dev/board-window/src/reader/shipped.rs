@@ -2,6 +2,7 @@
 // times, the Check (the scripts parse, cargo, the changed files' tests; a rerun of failed tests alone; or the item's own full
 // suite, as the runner checked before 2026-10-06), the Push and the Release, and what the item is: its title with its part, its
 // size and kind, its commit and what its build cost.
+use crate::cmds::devhome::DevHome;
 use crate::Error;
 use super::buildcosts;
 use super::buildspan;
@@ -131,7 +132,7 @@ pub(super) fn shipped(kept: &mut Kept, c: &Ctx, u: &hang::Usual, ship: Option<&S
     let release_eta = release_eta(&own, &all[1], t, u, c.now);
     let ItemFile { id, size, kind, md: parts, vip } = item_file(kept, c, &item);
     let first = parts.first().map_or("", String::as_str);
-    let place = Where { repo: &repo, plans: &c.with.tools.join("state/plans"), lane: c.row.folder };
+    let place = Where { repo: &repo, plans: &DevHome::of(&c.with.tools).join("state/plans"), lane: c.row.folder };
     let next_builds = c.runner.building.as_ref().is_some_and(|b| same_title(&b.item, &item));
     let since = if own.push != StageState::Done && !next_builds { times.as_ref().map_or("", |t| t.0.as_str()) } else { "" };
     let mut row = if id.is_empty() { None } else { partsrow::read(kept, &place, &id, first, &item, c.lines, since, c.now) };

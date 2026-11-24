@@ -5,6 +5,7 @@
 // The file is the restart record, one JSON line per start on new code ({"sha","at","titles"}, oldest first, the last 50
 // kept): its last line is the commit shown last, and the Released card's Devboard rows are its lines (reader/boards.rs).
 // A line that is no JSON is the old bare sha. No file before is no note, as the app's first install has no What's new.
+use crate::cmds::devhome::DevHome;
 use crate::reader::parts::part_said;
 use crate::stamp::Stamp;
 use regex::Regex;
@@ -39,7 +40,7 @@ pub struct Start {
 
 /// The starts kept, oldest first; none when there is no file
 pub fn starts(tools: &Path) -> Vec<Start> {
-    let text = std::fs::read_to_string(tools.join(FILE)).unwrap_or_default();
+    let text = std::fs::read_to_string(DevHome::of(&tools).join(FILE)).unwrap_or_default();
     text.lines()
         .map(str::trim)
         .filter(|l| !l.is_empty())
@@ -110,8 +111,8 @@ pub fn read(tools: &Path, built: Option<&str>) -> Option<News> {
     all.push(Start { sha: built.to_string(), at: Some(jiff::Timestamp::now().as_second()), titles: titles.clone() });
     let from = all.len().saturating_sub(KEPT);
     let text: String = all[from..].iter().filter_map(|s| serde_json::to_string(s).ok()).map(|l| l + "\n").collect();
-    let _ = std::fs::create_dir_all(tools.join("state"));
-    let _ = std::fs::write(tools.join(FILE), text);
+    let _ = std::fs::create_dir_all(DevHome::of(&tools).join("state"));
+    let _ = std::fs::write(DevHome::of(&tools).join(FILE), text);
     before?;
     (!titles.is_empty()).then(|| News { key: format!("built:{built}"), titles })
 }

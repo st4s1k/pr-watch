@@ -18,6 +18,7 @@
 // Writes state/tools-flight.json (--to another file) whole: a temp file beside it, then a rename. Each stage keeps when it
 // began (at), so the board says how long each took. Build starts afresh at each part of an item built in parts and again
 // when its build session begins: the times and the pauses of the part before go, so Build never ends before it began.
+use crate::cmds::devhome::DevHome;
 use super::files;
 use crate::error::Error;
 use crate::reader::{items, Kept};
@@ -135,7 +136,7 @@ pub fn flight_line(r: &Map<String, Value>) -> String {
 
 /// The tools lane's queued items: title, size and kind
 fn queued(tools: &Path) -> Vec<Found> {
-    let listed = items::fields_in(&mut Kept::default(), &tools.join("queue"), "tools");
+    let listed = items::fields_in(&mut Kept::default(), &DevHome::of(&tools).join("queue"), "tools");
     listed.rows.into_iter().map(|(i, _, _)| (i.title, i.size.word().to_string(), i.kind.word().to_string())).collect()
 }
 
@@ -157,7 +158,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
         eprintln!("{USAGE}");
         return 1;
     }
-    let default = tools.join("state/tools-flight.json");
+    let default = DevHome::of(&tools).join("state/tools-flight.json");
     let path = arg(args, "--to", &default.display().to_string());
     let path = Path::new(&path);
     if stage == "clear" {

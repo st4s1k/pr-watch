@@ -5,6 +5,7 @@
 // An item still queued but gone from every item folder, by title and by record, was dropped. The git calls run on the
 // slow thread beside `git fetch` (slow.rs), kept until a ref moves (donegit.rs), and write state/.progress-landed.json;
 // the reader takes that file and the item files. It was devboard/hooks/reader/landed.ts (the follow rule is in errors.rs).
+use crate::cmds::devhome::DevHome;
 use crate::Error;
 use super::donegit::{kept_git, MAIN};
 use super::errors::{key, Status};
@@ -88,7 +89,7 @@ fn on_main(kept: &mut Kept, tools: &Path, titles: &BTreeMap<String, Open>) -> Re
 /// Runs the git calls of `landed` (on the slow thread beside `git fetch`) and keeps the answer in state/.progress-landed.json
 pub fn keep(kept: &mut Kept, tools: &Path) {
     let titles = super::errors::open_in_store(kept, tools);
-    if titles.is_empty() && !tools.join("state").join(FILE).exists() {
+    if titles.is_empty() && !DevHome::of(&tools).join("state").join(FILE).exists() {
         return;
     }
     let got = on_main(kept, tools, &titles).map_err(|why| why.to_string());
@@ -103,7 +104,7 @@ pub fn landed(kept: &mut Kept, tools: &Path, titles: &BTreeMap<String, Open>) ->
     if titles.is_empty() {
         return Ok(Landed { ended: BTreeMap::new(), bad: vec![] });
     }
-    let mut found = match kept.read(&tools.join("state").join(FILE)) {
+    let mut found = match kept.read(&DevHome::of(&tools).join("state").join(FILE)) {
         None => BTreeMap::new(),
         Some(text) => {
             let got: Result<BTreeMap<String, Status>, String> =
@@ -126,7 +127,7 @@ pub fn landed(kept: &mut Kept, tools: &Path, titles: &BTreeMap<String, Open>) ->
 /// The text of every item file there is: each lane's queued and parked items (title and text)
 fn item_texts(kept: &mut Kept, tools: &Path) -> Result<String, Error> {
     let mut texts = vec![];
-    let queue = tools.join("queue");
+    let queue = DevHome::of(&tools).join("queue");
     for (dir, _) in items::lanes() {
         for sub in [dir.to_string(), format!("parked/{dir}")] {
             let listed = items::folder(kept, &queue, &sub);

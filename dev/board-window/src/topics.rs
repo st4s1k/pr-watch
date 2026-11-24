@@ -3,6 +3,7 @@
 // mod (dev/settle-mod) sends "resume", so the maintainer types only /clear. The chat is never renamed by a topic
 // (the maintainer, 2026-11-06: "never rename this session, you're pr-watch-dev"). The maintainer (2026-11-01): "notes could be split in separate files by
 // topics/threads"; (2026-11-02) "Cut it to what /settle lacks". Any error: nothing printed, exit 0.
+use crate::cmds::devhome::DevHome;
 use serde_json::{json, Value};
 use std::fs;
 use std::io::Read;
@@ -45,7 +46,7 @@ fn parse(stem: &str, text: &str) -> Topic {
 
 /// The open topics: dev/topics/*.md, never done/ nor the notes files of the modes, sorted by name, a live VIP topic first
 pub fn open(tools: &Path) -> Vec<Topic> {
-    let mut files: Vec<PathBuf> = fs::read_dir(tools.join("topics"))
+    let mut files: Vec<PathBuf> = fs::read_dir(DevHome::of(&tools).join("topics"))
         .map(|d| d.flatten().map(|e| e.path()).collect())
         .unwrap_or_default();
     files.retain(|p| p.is_file() && p.extension().is_some_and(|e| e == "md"));
@@ -61,7 +62,7 @@ pub fn open(tools: &Path) -> Vec<Topic> {
 
 /// One topic by its file name: dev/topics/<name>.md, else dev/topics/done/<name>.md
 pub fn read(tools: &Path, name: &str) -> Option<Topic> {
-    let dirs = [tools.join("topics"), tools.join("topics/done")];
+    let dirs = [DevHome::of(&tools).join("topics"), DevHome::of(&tools).join("topics/done")];
     dirs.iter().find_map(|d| Some(parse(name, &fs::read_to_string(d.join(format!("{name}.md"))).ok()?)))
 }
 
@@ -171,7 +172,7 @@ fn start(tools: &Path) -> Option<()> {
     if source == "clear" {
         crate::settle::grant(tools, hook["session_id"].as_str().unwrap_or("")); // `settle resume` takes it: one resume
     }
-    let handover_file = tools.join("state/settle-handover.md");
+    let handover_file = DevHome::of(&tools).join("state/settle-handover.md");
     let handover = if dev_chat { fs::read_to_string(&handover_file).unwrap_or_default() } else { String::new() };
     let mode = crate::away::Away::here().mode();
     let text = context(source, mode.as_deref(), &handover, &open(tools));

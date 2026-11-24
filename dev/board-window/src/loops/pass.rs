@@ -2,6 +2,7 @@
 // half of runner/ts/waitsworld.mjs): a pass's world read and written for real. The lane's queue as a loop reads it is
 // lanequeue.rs. The lane is the ship world's (`ship.lane`): its id is its queue folder, its stop and its key in the holds; its
 // state name is the usage gate's, the turn's and the marks file's. The code stamp is this program's file.
+use crate::cmds::devhome::DevHome;
 use super::gate::GateAsk;
 use super::lanequeue::LaneQueue;
 use super::passworld::PassWorld;
@@ -58,7 +59,7 @@ impl Pass {
     }
 
     fn state(&self) -> std::path::PathBuf {
-        self.waits.ship.q.tools.join("state")
+        DevHome::of(&self.waits.ship.q.tools).join("state")
     }
 
     /// The lane's id: its queue folder, its stop and its key in the holds

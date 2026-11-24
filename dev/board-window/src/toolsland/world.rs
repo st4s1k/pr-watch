@@ -5,6 +5,7 @@
 // session in the worktree; the restart; why the clone waits (livewait.rs). Every git path it hands the pure parts is the tools' own, from
 // the tools root (git's --relative): files outside dev/ are pr-watch's, never the tools'. The tools loop's world
 // (loops/toolsworld.rs) holds one of these for every landing, and makes each item's worktree with `fresh_tree`.
+use crate::cmds::devhome::DevHome;
 use super::checkparts::CheckParts;
 use super::livewait::LiveWait;
 use super::notes::Notes;
@@ -416,7 +417,7 @@ impl LandWorld for Real {
     }
 
     fn restarting(&mut self) -> bool {
-        let state = fs::read_dir(self.ship.q.tools.join("state"));
+        let state = fs::read_dir(DevHome::of(&self.ship.q.tools).join("state"));
         state.is_ok_and(|names| names.flatten().any(|name| name.file_name().to_string_lossy().starts_with(".restart-")))
     }
 

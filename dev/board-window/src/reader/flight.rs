@@ -3,6 +3,7 @@
 // built; else the last release, or nothing. For the Features, Bugs, Tests and Refactor lanes (the Tools lane's is tools.rs). A stage
 // that is stuck says so (hang.rs). A state the window has no word for, or a git call that fails, is that lane's error, shown red
 // and counted in the header: never a guess. Rust only.
+use crate::cmds::devhome::DevHome;
 use crate::control::builder::LaneBuilder;
 use crate::Error;
 use super::building::{Building, Session};
@@ -217,11 +218,11 @@ pub(super) fn hm(at: Timestamp) -> String {
 pub fn read(kept: &mut Kept, with: &Inputs, now: Timestamp) -> Vec<(&'static str, Result<InFlight, Error>)> {
     let keys: Vec<&str> = with.runners.iter().map(|(k, _)| *k).collect();
     let trees = runner::trees(with.table, with.panes, &keys);
-    let lock = kept.read(&with.tools.join("state/.ship.lock/pid")).unwrap_or_default().trim().to_string();
+    let lock = kept.read(&DevHome::of(&with.tools).join("state/.ship.lock/pid")).unwrap_or_default().trim().to_string();
     let cargo_lock = std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".cargo/prw-test.lock/pid"));
     let cargo_lock = cargo_lock.and_then(|p| kept.read(&p)).unwrap_or_default().trim().to_string();
     let vip = vipneeds::lifted(kept, with.tools);
-    let asleep = hang::notes(&kept.read(&with.tools.join("state/.mac-sleep")).unwrap_or_default());
+    let asleep = hang::notes(&kept.read(&DevHome::of(&with.tools).join("state/.mac-sleep")).unwrap_or_default());
     let none = HashSet::new();
     let mut out = vec![];
     for row in &rows(with.runners) {
@@ -280,7 +281,7 @@ pub(super) struct ItemFile {
 
 /// The item's file in its lane's queue folder, else its done folder
 pub(super) fn item_file(kept: &mut Kept, c: &Ctx, title: &str) -> ItemFile {
-    let queue = c.with.tools.join("queue");
+    let queue = DevHome::of(&c.with.tools).join("queue");
     for sub in [c.row.folder.to_string(), format!("done/{}", c.row.folder)] {
         let found = items::fields_in(kept, &queue, &sub).rows.into_iter().find(|(i, _, _)| items::same_title(&i.title, title));
         if let Some((i, _, _)) = found {
@@ -328,7 +329,7 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
             stages::building(b.minutes, b.seconds, expected, &hm(c.now + SignedDuration::from_secs_f64(left * 60.0)))
         }
     };
-    let at = Where { repo: &c.with.tools.join(".."), plans: &c.with.tools.join("state/plans"), lane: c.row.folder };
+    let at = Where { repo: &c.with.tools.join(".."), plans: &DevHome::of(&c.with.tools).join("state/plans"), lane: c.row.folder };
     let row = if id.is_empty() { None } else { partsrow::read(kept, &at, &id, first, &item, c.lines, &hm(began), c.now) }; // no item file: no row
     let mut all = vec![build];
     all.extend(stages::to_come(u.push, u.release));

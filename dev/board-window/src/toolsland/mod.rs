@@ -21,6 +21,7 @@ pub mod taken;
 pub mod versionclash;
 pub mod world;
 
+use crate::cmds::devhome::DevHome;
 use checkfailed::CheckFailed;
 use crate::session::End;
 use crate::ship::push::Push;
@@ -407,7 +408,7 @@ impl ToolsLand {
     /// high, unless it ran on Opus), then the landing; else parked
     pub fn land(w: &mut dyn LandWorld, item: &str, branch: &str) {
         let (t, wt) = (w.t(), w.wt());
-        let log = format!("{t}/sessions/tools-check-{}.log", branch.strip_prefix("tools/").unwrap_or(branch));
+        let log = format!("{}/sessions/tools-check-{}.log", DevHome::of(&t).display(), branch.strip_prefix("tools/").unwrap_or(branch));
         let (mut fixes, mut last, mut passed) = (0, false, String::new()); // last: the fix session that ran was the last to try (an Opus one)
         loop {
             w.flight(&["check", "--note", "the runner's own check"]);

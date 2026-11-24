@@ -8,6 +8,7 @@ mod world;
 
 pub use world::{Real, World};
 
+use crate::cmds::devhome::DevHome;
 use busy::Busy;
 use disk::Disk;
 
@@ -172,7 +173,7 @@ impl TargetSweep {
     pub fn net_at(w: &dyn World, tools: &Path, places: &[PathBuf]) -> String {
         let now = w.now();
         let free = places.first().map_or(100.0, |p| w.free_gb(p));
-        let mark = tools.join("state/target-sweep.at");
+        let mark = DevHome::of(&tools).join("state/target-sweep.at");
         let fresh = fs::metadata(&mark).and_then(|m| m.modified()).is_ok_and(|at| now.duration_since(at).map_or(true, |d| d.as_secs() < HOUR));
         if fresh && free >= LOW_GB {
             return String::new();

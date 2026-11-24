@@ -3,6 +3,7 @@
 // lane out of the watchdog's doctors (red only while it is down: doctors.rs). Red first, then amber. The watchdog off is no row
 // here: Status's Watchdog row says it, so it is counted once. It was stuck() in devboard/hooks/reader/stuck.ts and failing() in
 // lanes.ts.
+use crate::cmds::devhome::DevHome;
 use crate::control::builder::LaneBuilder;
 use crate::Error;
 use super::donegit::git;
@@ -141,7 +142,7 @@ pub fn own_failed(tools: &Path, test_dir: &Path, table: &[Proc]) -> Vec<(String,
     }
     let Ok(sha) = git(test_dir, &["rev-parse", "--short", "HEAD"], "git rev-parse of the test checkout") else { return vec![] };
     let sha = sha.trim();
-    failed_in(&tools.join("sessions").join(format!("suite-{}.log", &sha[..sha.len().min(7)])))
+    failed_in(&DevHome::of(&tools).join("sessions").join(format!("suite-{}.log", &sha[..sha.len().min(7)])))
 }
 
 /// The tests that failed so far in a suite log as it is written: each test (module.Class.test) and the first line of its error;

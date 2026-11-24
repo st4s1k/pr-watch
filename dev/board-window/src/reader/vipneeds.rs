@@ -1,5 +1,6 @@
 // A VIP waits for what it needs, and what it needs counts as VIP too, all the way down, in any lane (the maintainer,
 // 2026-11-03). Worked out here when the queue is read, never written as marks. It was runner/ts/vipneeds.ts.
+use crate::cmds::devhome::DevHome;
 use super::holds::{PAUSE_ROWS, RUNNERS};
 use super::items::{self, dots_off};
 use super::parts::{need_of, parts_of};
@@ -28,7 +29,7 @@ pub fn lifted(kept: &mut Kept, tools: &Path) -> Vec<String> {
 
 /// The same, each with the marked item that lifts it
 pub fn lift(kept: &mut Kept, tools: &Path) -> Vec<Lift> {
-    let (queue, state) = (tools.join("queue"), tools.join("state"));
+    let (queue, state) = (DevHome::of(&tools).join("queue"), DevHome::of(&tools).join("state"));
     let moved = kept.read(&state.join(".lane-ids")).is_some();
     let mut needs: HashMap<String, (Vec<String>, String)> = HashMap::new();
     let mut marked: Vec<(String, Lifter)> = vec![];

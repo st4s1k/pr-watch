@@ -1,6 +1,7 @@
 // A fold's build says it finished part N (`part-built <N> <words>`): one line in queue.log in its lane's style, which the board's
 // In flight row shows as "part N of M". The fold is the item the lane started last: its "start:" line may be in a kept day, so
 // the archive is read too.
+use crate::cmds::devhome::DevHome;
 use super::files;
 use super::told::Told;
 use crate::error::Error;
@@ -46,7 +47,7 @@ impl PartBuilt {
         }
         let own = Lane::of(lane, builder, "", ""); // builder n's tag and log key, by the one rule
         let key = if lane.is_empty() { "queue" } else { lane };
-        let log = PastLog { path: &q.tools.join("state/queue.log") }.lines(&mut Kept::default(), today);
+        let log = PastLog { path: &DevHome::of(&q.tools).join("state/queue.log") }.lines(&mut Kept::default(), today);
         let lines = if own.builder >= 2 { tagged(&log, &own.tag) } else { split(&log).into_iter().find(|(k, _)| *k == key).map(|(_, lines)| lines).unwrap_or_default() };
         let folder = crate::read::folder(if lane.is_empty() { "queue" } else { lane });
         let parts = |title: &str| {

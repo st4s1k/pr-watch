@@ -1,5 +1,6 @@
 // The groom's code checks (the queue-groom topic, 2026-11-06): what code can find without a model. Each check gives a
 // flag with fixed words; nothing is dropped. The words are the board's: "Waiting on the side" shows them as they are.
+use crate::cmds::devhome::DevHome;
 use super::world::{Entry, Fate, Place, World};
 use crate::cmds::overlap::files;
 use crate::reader::items::dots_off;
@@ -131,7 +132,7 @@ fn twins(w: &World, out: &mut Vec<Flag>) {
 
 /// Every flag of the live items, sorted and each once
 pub fn all(w: &World, tools: &Path, now: i64) -> Vec<Flag> {
-    let queue = tools.join("queue");
+    let queue = DevHome::of(&tools).join("queue");
     let mut out = vec![];
     for e in &w.live {
         needs(w, e, &queue, &mut out);

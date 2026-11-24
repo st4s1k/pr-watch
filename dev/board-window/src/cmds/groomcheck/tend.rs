@@ -2,6 +2,7 @@
 // all done goes back to its lane while the lane holds under 5 items, bug first, then in the runner's order. A runner that is
 // down while its lane holds an item starts again, unless you stopped, paused or switched it off. The head of a lane that
 // cannot build (every queued item waits on needs) is marked VIP in its own lane, once.
+use crate::cmds::devhome::DevHome;
 use super::stuck;
 use super::world::{load, Entry, Place, World};
 use crate::program::Program;
@@ -108,7 +109,7 @@ fn vips(w: &World, now: i64, vip: &[String]) -> Vec<Move> {
 
 fn failed(tools: &Path, what: &str, why: &str) -> String {
     let line = format!("groom could not: {what}: {why}");
-    let _ = std::fs::create_dir_all(tools.join("state"));
+    let _ = std::fs::create_dir_all(DevHome::of(&tools).join("state"));
     say(tools, &line);
     line
 }
@@ -154,7 +155,7 @@ fn run_queue(tools: &Path, args: &[&str]) -> Result<(), Error> {
 }
 
 pub fn tend_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, Error> {
-    let state = tools.join("state");
+    let state = DevHome::of(&tools).join("state");
     let w = load(tools);
     let holds = holds::read(&mut Kept::default(), &state);
     let ts = Timestamp::from_second(now).unwrap_or_else(|_| Timestamp::now());

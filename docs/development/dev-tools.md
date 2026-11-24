@@ -114,7 +114,8 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 - `memory/`: Claude's memory notes for this project; Claude Code's own folder for them is a link here (`prw-dev run setup memory`).
 - `specs/`: the written-up specs of queued items, deleted when the item ships (`queuedir done` drops the ones no other item and no file names); `specs/design-system.md` is the app's look rules, read before any mockup or build of the page; audits and plans go in `dev/topics/`; `DECISIONS.md` and `BUILDING.md` are at the repo's top.
 - Not in git: `state/` (what the runners write as they run: `queue.log` says each step), `sessions/` (each session's
-  answer and logs).
+  answer and logs). Every path of them comes from `DevHome::of(tools)` (`board-window/src/cmds/devhome.rs`);
+  `PR_WATCH_DEV_HOME` names another folder for a second copy.
 - The queue is the folder `queue/<lane>/` (items `<id>.json` plus `queue/items/<id>.md`, written only by code:
   `queue-add`, `queuedir`), the worktree of the branch `queue`, ignored by main. `queuedir`, `queue-add` and `unpark` run whole in `prw-dev`
   (`board-window/src/queue/`: `mod.rs` the verbs of `Queue` (a new item and its place, replace, fold, the moves, the sync of files written by hand), `branch.rs` git on the branch,

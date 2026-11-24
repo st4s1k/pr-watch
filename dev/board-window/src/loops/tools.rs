@@ -7,6 +7,7 @@
 // the landing or the park (toolsland/). A VIP mark goes first (the usage gate and your Pause still hold it). An empty queue
 // waits, never ends. Its queue.log lines start "[tools] ". Pure: the runner's world comes in as a `ToolsWorld`, the real one
 // is toolsworld.rs.
+use crate::cmds::devhome::DevHome;
 use super::gatewait::GateWait;
 use super::nap::Nap;
 use super::passworld::{LockGate, LoopEnd, PassWorld, Tries, BETWEEN};
@@ -127,9 +128,11 @@ impl Tree<'_> {
         if name.is_empty() {
             return String::new();
         }
-        let pair = if name.ends_with(".json") { format!("; a pair: its words are in the file its content names, under {t}/queue/items/") } else { String::new() };
+        let home = DevHome::of(t);
+        let home = home.display();
+        let pair = if name.ends_with(".json") { format!("; a pair: its words are in the file its content names, under {home}/queue/items/") } else { String::new() };
         let change = if part.is_empty() { ".".to_string() } else { format!("; to change it (a part built, a new title) write its whole new text to {part}.") };
-        format!(" Your item's text: {t}/queue/tools/{name} (read only{pair}){change}")
+        format!(" Your item's text: {home}/queue/tools/{name} (read only{pair}){change}")
     }
 
     /// The plan session's task: runner/prompt-plan.md, then the runner's note (its folder, the plan's file, the build's words when

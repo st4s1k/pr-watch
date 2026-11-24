@@ -44,12 +44,12 @@ fn sharing(w: &mut dyn ProposeWorld, lane: &str, id: &str) -> Vec<Same> {
     named.into_iter().filter(|same| !w.building(&same.title)).collect()
 }
 
-/// The session's task; {TOOLS} is filled at its start
+/// The session's task; {DEV_HOME} is filled at its start
 fn question(lane: &str, id: &str, text: &str, same: &[Same]) -> String {
     let named = same.iter().map(|s| format!("{} ({})", s.id, s.title)).collect::<Vec<_>>().join("; ");
     format!(
         "The new item {id} was just queued in the {lane} queue:\n\n{text}\n\nThese queued items of the same lane name the same files: \
-{named}. Their files: {{TOOLS}}/queue/{lane}/<id>.json and {{TOOLS}}/queue/items/<id>.md. \
+{named}. Their files: {{DEV_HOME}}/queue/{lane}/<id>.json and {{DEV_HOME}}/queue/items/<id>.md. \
 Read them, with the new item (read only; change nothing). Should the new item be folded with one or more of them into one item? \
 {FOLD_BY_FEATURE} \
 End with exactly one last line: `FOLD <S|M|L|XL> <id> <id>... · <the fold's title>` (the ids: the new item and the ones it \

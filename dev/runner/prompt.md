@@ -8,11 +8,11 @@ and never start anything with run_in_background.
 0. Skill edits by other sessions come first. Other Claude sessions edit the installed skills (~/.claude/skills/<name>,
    today links into /Applications/PR Watch.app). Compare each installed skill folder with the repo's skills-prw/<name> at
    your base, and look in {STATE_DIR}/skill-edits/ for kept folders newer than
-   {TOOLS}/state/.skill-edits-seen. For every real edit not yet in the repo (not just an older or newer
+   {DEV_HOME}/state/.skill-edits-seen. For every real edit not yet in the repo (not just an older or newer
    release's text): bring it into the repo's skill, made neutral (no personal or company names; "the maintainer"),
    keeping its "Why"; commit the skill on its own ("Skills: edits from other sessions"; the update merges the
    installed copy with the release's by git), then `touch
-   {TOOLS}/state/.skill-edits-seen`, then go on with your item on top of that commit (READY names the
+   {DEV_HOME}/state/.skill-edits-seen`, then go on with your item on top of that commit (READY names the
    top commit). Never edit the installed copies yourself.
 1. Read BUILDING.md's Rules for building, and your item's own
    text at the end of this task; list DECISIONS.md's rules (`grep -n '^- \*\*' DECISIONS.md`) and open the files in decisions/ that your item touches

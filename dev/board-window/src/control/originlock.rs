@@ -5,6 +5,7 @@
 // 30 min is free. Held by another Mac: no build starts, said with its host and since when. No network: the lock held is kept and no
 // new build starts until it is renewed. What it found: state/origin-lock.json (the board's top line, `status`). Real git, no trait:
 // a test sets `host` and `now` and runs it on a bare origin in a temp folder.
+use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
 use crate::queue::Queue;
 use crate::reader::originlock::LockFile;
@@ -37,7 +38,7 @@ impl Origin {
     }
 
     fn state_file(&self) -> std::path::PathBuf {
-        self.q.tools.join("state/origin-lock.json")
+        DevHome::of(&self.q.tools).join("state/origin-lock.json")
     }
 
     /// This Mac's name: scutil's LocalHostName; when scutil gives nothing, hostname without .local

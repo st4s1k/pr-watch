@@ -1,3 +1,4 @@
+use crate::cmds::devhome::DevHome;
 use super::text::slug_of;
 use crate::reader::parts::Parts;
 use std::fs;
@@ -12,7 +13,7 @@ pub struct PartFiles {
 impl PartFiles {
     pub fn new(tools: &std::path::Path, folder: &str, title: &str) -> PartFiles {
         PartFiles {
-            items: tools.join("state/items"),
+            items: DevHome::of(&tools).join("state/items"),
             folder: folder.to_string(),
             title: title.to_string(),
         }

@@ -1,5 +1,6 @@
 // Pause and Resume, and "pause here" (twins of runner/ts/control.ts's pause, pauseTests, resume, endForRestart, pauseOthers and
 // pauseAt, and of runner/ts/heldflight.ts: what a pause costs the tools build in flight).
+use crate::cmds::devhome::DevHome;
 use super::holds::{Holds, Kind, ALL};
 use super::runners::{LoopSessions, MARK, TESTS};
 use super::{id_of, lane_named, lines, refused, tag_of, World};
@@ -54,7 +55,7 @@ impl Pauses<'_> {
     /// The pids the runners' sessions wrote (sessions/*.pid); with `lane`, only that runner's: the sessions its own Pause holds,
     /// named on the third line of the session's .how
     fn pids(&self, lane: &str) -> Vec<i32> {
-        let dir = self.w.tools.join("sessions");
+        let dir = DevHome::of(&self.w.tools).join("sessions");
         let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
         files.retain(|f| f.extension().is_some_and(|e| e == "pid"));
         files.sort();

@@ -1,6 +1,7 @@
 // When the model sweeps the queues and what it is told (the queue-groom topic, 2026-11-06): a short list on news, once in
 // 24 h, when DECISIONS gained a title or the code check flagged something new; every live item once a week; a refill when a
 // lane runs short. None of them has a time of day. This builds the list and the prompt; cmds/groomrun.rs starts the session. Pure: time and the facts come in.
+use crate::cmds::devhome::DevHome;
 use super::checks::Flag;
 use super::world::{Entry, Fate, Place, World};
 use crate::program::PROGRAM;
@@ -135,13 +136,15 @@ fn lane_counts(w: &World) -> String {
 /// The sweep's task for the session: the list, what to check, what it may do itself, how to answer
 pub fn prompt(tools: &Path, w: &World, now: i64, kind: Sweep, list: &[&Entry], new_titles: &[&String], flags: &[Flag]) -> String {
     let (t, r) = (tools.display(), w.repo.display());
+    let home = DevHome::of(tools);
+    let home = home.display();
     let g = format!("{t}/{PROGRAM} run groom");
     let mut p = format!(
         "A sweep of the pr-watch queues, {} ones, started by the watchdog; you are that session, nobody is watching. ",
         kind.word()
     );
     p.push_str("The items to read (a queued one: its lane, where it stands, its title and its file; a later or parked one: ");
-    let _ = writeln!(p, "its lane, place, title, size and kind, age, needs with their fates, why it waits and its file, under {t}/queue/):");
+    let _ = writeln!(p, "its lane, place, title, size and kind, age, needs with their fates, why it waits and its file, under {home}/queue/):");
     for e in list {
         if e.place == Place::Queued {
             let _ = writeln!(p, "- {} · {} · {} · {}", e.state, e.place.word(), e.item.title, e.item.content.first().map_or("", String::as_str));

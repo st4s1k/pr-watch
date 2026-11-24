@@ -6,6 +6,7 @@
 // a time (state/.gate-ask), and one the gate lets go leaves a claim (state/.gate-claims.json) that the others count until its
 // build shows: three runners woken at once never all start. A read that fails is said and the gate looks at the week alone;
 // when builds may use the whole week (gate.json's mode) there is no read. The tools loop asks in its own process (`ask_at`).
+use crate::cmds::devhome::DevHome;
 use super::cmd::LoopCmd;
 use crate::Error;
 use crate::reader::gaterule::{Gate, Mode};
@@ -141,19 +142,19 @@ impl GateAsk {
 
     /// A wait's words in queue.log as they are, with no time and no tag: the board and the loop read the room time there
     fn log_wait(tools: &Path, why: &str) {
-        if let Ok(mut log) = fs::OpenOptions::new().append(true).create(true).open(tools.join("state/queue.log")) {
+        if let Ok(mut log) = fs::OpenOptions::new().append(true).create(true).open(DevHome::of(&tools).join("state/queue.log")) {
             let _ = writeln!(log, "{why}");
         }
     }
 
     /// The ask of the runner of `lane` in the tools folder `tools`, for real; `say`: the runner's line in queue.log
     pub fn ask_at(tools: &Path, lane: &str, say: &mut dyn FnMut(&str)) -> bool {
-        Self::ask(&tools.join("state"), lane, &mut Real { tools, lane, say })
+        Self::ask(&DevHome::of(&tools).join("state"), lane, &mut Real { tools, lane, say })
     }
 
     /// Whether the usage gate has room now for the runner of `lane` in the tools folder `tools`, for real, and leaves no claim
     pub fn has_room_at(tools: &Path, lane: &str, say: &mut dyn FnMut(&str)) -> bool {
-        Self::has_room(&tools.join("state"), lane, &mut Real { tools, lane, say })
+        Self::has_room(&DevHome::of(&tools).join("state"), lane, &mut Real { tools, lane, say })
     }
 
     /// `prw-dev run gate-ask`: the ask of LANE's runner. Exit 0 there is room, 1 it waits (state/queue.log says why)

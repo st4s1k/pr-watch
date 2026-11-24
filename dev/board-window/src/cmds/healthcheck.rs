@@ -8,6 +8,7 @@
 //
 // state/health.json: {"green", "at", "failing": [what did not answer], "red_since": when it went red (null while green)}.
 // The health loop (prw-dev run health-loop, src/control/healthloop.rs) runs it every 30 s as a process of its own, which the watchdog finds.
+use crate::cmds::devhome::DevHome;
 use crate::slow;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -98,14 +99,14 @@ fn check(tools: &Path, file: &Path) -> Health {
     });
     let failing: Vec<&str> = CHECKS.iter().zip(answers).filter(|(_, ok)| !ok).map(|(name, _)| *name).collect();
     let h = next_health(&failing, &load(file), &jiff::Zoned::now());
-    let _ = std::fs::create_dir_all(tools.join("state"));
+    let _ = std::fs::create_dir_all(DevHome::of(&tools).join("state"));
     slow::keep(tools, "health.json", &serde_json::to_string(&h).unwrap_or_default()); // the health loop and a runner's own check may write at once
     h
 }
 
 /// The health now: the record of state/health.json while it is younger than `cached` seconds, else the three checks
 pub fn look(tools: &Path, cached: Option<f64>) -> Health {
-    let file = tools.join("state/health.json");
+    let file = DevHome::of(&tools).join("state/health.json");
     let kept = cached.and_then(|seconds| {
         let old = load(&file);
         let now = jiff::Timestamp::now().as_millisecond();

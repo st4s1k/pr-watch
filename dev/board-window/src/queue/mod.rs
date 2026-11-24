@@ -17,6 +17,7 @@ pub mod specs;
 pub mod text;
 pub mod vip;
 
+use crate::cmds::devhome::DevHome;
 use self::all::All;
 use self::branch::Branch;
 use self::found::Found;
@@ -77,7 +78,7 @@ impl Queue {
 
     /// The queue of `tools` in the clone `repo`, with `git_bin` run under `timeout`; its folder is `tools/queue`
     pub fn new(tools: &Path, repo: PathBuf, git_bin: PathBuf, timeout: Duration) -> Queue {
-        let root = tools.join(BRANCH);
+        let root = DevHome::of(&tools).join(BRANCH);
         Queue {
             tools: tools.to_path_buf(),
             branch: Branch { tools: tools.to_path_buf(), repo, root: root.clone(), bin: git_bin, timeout },
@@ -108,7 +109,7 @@ impl Queue {
     /// "not queued: <line>" in queue.log (the line the board's Errors shows), once in 12 hours whatever process says it
     pub fn not_queued(&self, line: &str) {
         let text = format!("  not queued: {line}");
-        let log = fs::read_to_string(self.tools.join("state/queue.log")).unwrap_or_default();
+        let log = fs::read_to_string(DevHome::of(&self.tools).join("state/queue.log")).unwrap_or_default();
         let now = jiff::Timestamp::now().as_second();
         let said = log.lines().rev().take(300).any(|l| {
             l.get(16..).is_some_and(|t| t.trim() == text.trim()) && stamp_at(l).is_some_and(|at| now - at.as_second() < REPEAT_SECS)
@@ -190,7 +191,7 @@ impl Queue {
         }
         let ids = lanes().find(|(folder, _)| *folder == lane).unwrap_or((lane, lane));
         let now = jiff::Timestamp::now();
-        let turn = Order::saved_turn(&mut Kept::default(), &self.tools.join("state"), ids.0, ids.1);
+        let turn = Order::saved_turn(&mut Kept::default(), &DevHome::of(&self.tools).join("state"), ids.0, ids.1);
         let ordered = Order { items: &items, turn, now }.picks();
         let titles = ordered.iter().filter(|i| **i < count).map(|i| items[*i].title.clone()).collect::<Vec<_>>();
         let spot = if last { count + 1 } else { ordered.iter().position(|i| *i == count).map_or(count + 1, |p| p + 1) };
@@ -388,7 +389,7 @@ impl Queue {
     /// True when the lane's last "start: " line names the item titled `title` and no later line ends that build (parked, pushed,
     /// a session result, a stop)
     pub fn is_building(&self, lane: &str, title: &str) -> bool {
-        let Ok(log) = fs::read_to_string(self.tools.join("state/queue.log")) else { return false };
+        let Ok(log) = fs::read_to_string(DevHome::of(&self.tools).join("state/queue.log")) else { return false };
         let log: Vec<String> = log.split('\n').map(str::to_string).collect();
         let state = match lane { "tests" => "testfix", "refactor" => "refactor", "bugs" => "bugs", "tools" => "tools", _ => "queue" };
         split(&log).iter().filter(|(key, _)| *key == state || LaneBuilder::of_key(key).is_some_and(|b| b.row.1 == state)).any(|(_, lines)| open_start(lines).is_some_and(|at| no_dots(&start_item(&lines[at])) == no_dots(title)))
@@ -422,13 +423,13 @@ impl Queue {
         })?;
         self.moved(lane, &title, from, to, why);
         if to == "done" || to == "parked" {
-            let _ = fs::remove_file(self.tools.join(format!("state/plans/{lane}-{}.md", slug_of(&title))));
+            let _ = fs::remove_file(DevHome::of(&self.tools).join(format!("state/plans/{lane}-{}.md", slug_of(&title))));
         }
         Ok(went)
     }
 
     pub fn parked_session_pids(&self, lane: &str, title: &str, is_ours: impl Fn(&Path, i32) -> bool) -> Vec<i32> {
-        let Ok(entries) = fs::read_dir(self.tools.join("sessions")) else { return vec![] };
+        let Ok(entries) = fs::read_dir(DevHome::of(&self.tools).join("sessions")) else { return vec![] };
         let mut files: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "pid")).collect();
         files.sort();
         files

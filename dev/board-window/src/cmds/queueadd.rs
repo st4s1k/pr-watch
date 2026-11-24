@@ -9,6 +9,7 @@
 // After the add is saved, the fold question (queuepropose.rs) asks one short session whether the new item folds with queued items that
 // name the same files. The add comes first: with no answer the item stays queued alone. A runner's own add (QUEUE_BY) and a runner's
 // session (QUEUE_NO_FOLD) ask nobody.
+use crate::cmds::devhome::DevHome;
 use super::files::with_lock;
 use super::queuepropose;
 use super::strings::Strings;
@@ -155,7 +156,7 @@ pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
     if dry {
         return told;
     }
-    let lock = q.tools.join("state/queue-folder.lock.d");
+    let lock = DevHome::of(&q.tools).join("state/queue-folder.lock.d");
     let got = with_lock(&lock, || {
         let id = q.add(&lane, name, &text)?;
         q.branch.save(&format!("added: {}", Checks::title(&text))); // a push that failed is in queue.log: the item is written all the same
@@ -191,8 +192,8 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
 /// `text` queued as the item `name` in `lane` for a runner's job: its file in sessions/, then the add on it (no fold question is
 /// asked); `force`: with --force (a fix with no choice in it). Whether it went in, and the add's first line with words
 pub fn add_job(q: &Queue, name: &str, text: &str, lane: &str, force: bool) -> (bool, String) {
-    let path = q.tools.join("sessions").join(format!("{name}.item"));
-    if let Err(e) = std::fs::create_dir_all(q.tools.join("sessions")).and_then(|()| std::fs::write(&path, text)) {
+    let path = DevHome::of(&q.tools).join("sessions").join(format!("{name}.item"));
+    if let Err(e) = std::fs::create_dir_all(DevHome::of(&q.tools).join("sessions")).and_then(|()| std::fs::write(&path, text)) {
         return (false, format!("{}: {e}", path.display()));
     }
     let mut words = vec![name.to_string(), path.display().to_string(), "--lane".to_string(), lane.to_string()];

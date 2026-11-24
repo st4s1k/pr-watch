@@ -20,6 +20,7 @@ pub mod sweep;
 mod tend;
 pub mod world;
 
+use crate::cmds::devhome::DevHome;
 use self::checks::Flag;
 use self::sweep::{due, key, Seen, Sweep};
 use crate::reader::jobclock;
@@ -47,7 +48,7 @@ fn up_now() -> HashSet<String> {
 }
 
 fn state_file(tools: &Path) -> std::path::PathBuf {
-    tools.join("state/groom-check.json")
+    DevHome::of(&tools).join("state/groom-check.json")
 }
 
 fn set_of(o: &Map<String, Value>, k: &str) -> HashSet<String> {
@@ -66,7 +67,7 @@ fn fingerprint(tools: &Path) -> String {
     let mut parts = vec![];
     for (folder, _) in crate::reader::items::lanes() {
         for sub in [folder.to_string(), format!("parked/{folder}"), format!("later/{folder}")] {
-            let Ok(names) = fs::read_dir(tools.join("queue").join(&sub)) else { continue };
+            let Ok(names) = fs::read_dir(DevHome::of(&tools).join("queue").join(&sub)) else { continue };
             for e in names.filter_map(Result::ok) {
                 let m = e.metadata().ok();
                 let at = m.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());

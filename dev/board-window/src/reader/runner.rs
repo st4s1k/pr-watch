@@ -3,6 +3,7 @@
 // the hold files and what it builds and ships. It was laneRunner() in devboard/hooks/reader/building.ts, the feature
 // runner's block in progress.ts and runner() in tools.ts. A runner whose
 // state cannot be read is an Err with its reason, shown in red and counted in the header, never "Not running".
+use crate::cmds::devhome::DevHome;
 use crate::control::builder::LaneBuilder;
 use crate::Error;
 use super::building::{self, Building};
@@ -217,12 +218,12 @@ pub struct Inputs<'a> {
 /// The runners, keyed as the read keys its lanes: the five (queue, bugs, testfix, tools, refactor), then builders 2..n. `lines`: each runner's own lines
 /// (lanes::split). A process table or log that cannot be read is every runner's error
 pub fn read(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)], with: &Inputs) -> Vec<(&'static str, Result<Runner, Error>)> {
-    read_when(kept, tools, lines, with, tools.join("state/queue.log").is_file())
+    read_when(kept, tools, lines, with, DevHome::of(&tools).join("state/queue.log").is_file())
 }
 
 /// The same with whether queue.log is there given (a check of a state may name another)
 pub fn read_when(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)], with: &Inputs, log_there: bool) -> Vec<(&'static str, Result<Runner, Error>)> {
-    let state = tools.join("state");
+    let state = DevHome::of(&tools).join("state");
     let sessions = kept.read(&state.join("sessions.json")).unwrap_or_default();
     let rows = rows(&LaneBuilder::present(&sessions, with.panes));
     let failed = |why: Error| rows.iter().map(|r| (r.key, Err(why.again()))).collect();

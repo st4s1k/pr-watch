@@ -12,6 +12,7 @@
 // An Antigravity stream (init, step_update and a last result event, told from Claude's by their shape) gives the same: a step
 // line per tool call, the answer, and its tokens (the sum of the steps' so far, the result's total at the end).
 // Every answer passes through here: a field the stream lacks counts as empty, nothing in it can stop the run.
+use crate::cmds::devhome::DevHome;
 use super::switches::Switches;
 use serde_json::{Map, Value};
 use std::fs::{self, OpenOptions};
@@ -349,7 +350,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     let label = args.get(1).map_or("session", String::as_str);
     let repo = std::env::var_os("PR_WATCH_REPO").filter(|r| !r.is_empty()).map(PathBuf::from).or_else(|| tools.parent().map(Path::to_path_buf)).unwrap_or_default();
     let parent = repo.parent().map(|p| p.display().to_string()).unwrap_or_default();
-    let state = tools.join("state");
+    let state = DevHome::of(&tools).join("state");
     let at = || jiff::Zoned::now().strftime("%H:%M").to_string();
     let mut print = |l: &str| {
         let _ = writeln!(std::io::stdout(), "{l}");

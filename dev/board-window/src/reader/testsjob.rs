@@ -4,6 +4,7 @@
 // first line of the error, queued as a bug item or already queued) and the SonarQube note. From state/tests-job.json, its lines in
 // queue.log (jobs.rs) and the process table. A tests-job.json that is no JSON, or says a state the window has no word for, is an
 // error shown red; a field missing is the job's own default, not red. It was block() in devboard/hooks/reader/testsjob.ts.
+use crate::cmds::devhome::DevHome;
 use crate::Error;
 use super::flight::hm;
 use super::holds::iso;
@@ -285,7 +286,7 @@ pub fn live(tools: &Path, test: &Path, table: &[Proc], log: &[String]) -> Result
         return Ok((0, Some(words.split_whitespace().count())));
     }
     let sha = super::donegit::git(test, &["rev-parse", "--short", "HEAD"], "git rev-parse of the test checkout")?;
-    let text = std::fs::read_to_string(tools.join("sessions").join(format!("suite-{}.log", sha.trim()))).unwrap_or_default();
+    let text = std::fs::read_to_string(DevHome::of(&tools).join("sessions").join(format!("suite-{}.log", sha.trim()))).unwrap_or_default();
     let root = format!("{}/", test.display());
     Ok((super::suitelog::failures(&text.lines().collect::<Vec<_>>(), &root).len(), None))
 }

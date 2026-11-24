@@ -4,6 +4,7 @@
 // sessions/ named <time>-build.txt: one is read once, when its result says READY (its log and its agents', its plan and failed
 // sessions' too), and kept in state/.board-build-costs.json with the newest 60; a few new ones are read in a pass. A file
 // of its own.
+use crate::cmds::devhome::DevHome;
 use super::items::{self, same_title, Kind, Size};
 use super::queue::QueueRow;
 use super::sessions::Cost;
@@ -136,7 +137,7 @@ fn tagged(kept: &mut Kept, tools: &Path, lane: &str, item: &str) -> (String, Str
         _ => "app",
     };
     for sub in [folder.to_string(), format!("done/{folder}")] {
-        let found = items::fields_in(kept, &tools.join("queue"), &sub);
+        let found = items::fields_in(kept, &DevHome::of(&tools).join("queue"), &sub);
         if let Some((i, _, _)) = found.rows.iter().find(|(i, _, _)| same_title(&i.title, item)) {
             return (i.size.word().to_string(), i.kind.word().to_string());
         }
@@ -167,7 +168,7 @@ fn read_build(kept: &mut Kept, tools: &Path, claude: &Path, answer: &Path, now: 
     }
     let how_text = kept.read(&PathBuf::from(format!("{}.how", answer.display()))).unwrap_or_default();
     let how: Vec<&str> = how_text.lines().collect();
-    let named = named_cost(kept, &tools.join("sessions"), claude, &how);
+    let named = named_cost(kept, &DevHome::of(&tools).join("sessions"), claude, &how);
     let Some(units) = units_of(&own).zip(named).map(|(own, named)| own + named) else {
         return Some(Entry::default()); // a log not read whole: no build to go by
     };
@@ -207,7 +208,7 @@ pub fn read(kept: &mut Kept, tools: &Path, claude: &Path) -> Vec<Built> {
 
 /// The same as of `now`
 pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> Vec<Built> {
-    let (state, answers) = (tools.join("state"), tools.join("sessions"));
+    let (state, answers) = (DevHome::of(&tools).join("state"), DevHome::of(&tools).join("sessions"));
     let mut store = stored(kept, &state);
     let mut names: Vec<String> = fs::read_dir(&answers).into_iter().flatten().flatten().filter_map(|e| e.file_name().into_string().ok()).collect();
     names.retain(|n| n.ends_with("-build.txt.sid") && !n.starts_with('.'));

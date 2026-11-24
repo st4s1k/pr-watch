@@ -2,6 +2,7 @@
 // it runs and on which model; yours and the other Claude sessions on this Mac, and what Clean up ends (claudes.rs); a
 // record that does not parse or a ps that cannot run is a red line, a cost or a source it cannot read is an error drawn
 // red and counted in the header, never a 0 or nothing. It was devboard/hooks/reader/sessions.ts.
+use crate::cmds::devhome::DevHome;
 use crate::control::builder::LaneBuilder;
 use crate::Error;
 use super::claudes::Claudes;
@@ -192,7 +193,7 @@ pub fn read_in(kept: &mut Kept, dirs: &Dirs, table: &Result<Vec<Proc>, Error>, p
         Ok(t) => t,
         Err(why) => return Sessions { bad: vec![format!("Sessions: {why}")], ps: Some(why.to_string()), ..Sessions::default() },
     };
-    kept.places.at(&dirs.tools.join("state").join(".progress-board-costs.json"));
+    kept.places.at(&DevHome::of(&dirs.tools).join("state").join(".progress-board-costs.json"));
     let runner = runner_sessions(kept, dirs, table, panes, models);
     let runner_pids: HashSet<&str> = table.iter().filter(|p| is_session(&p.command)).map(|p| p.pid.as_str()).collect(); // an ended one too: never yours
     let mut made = Claudes { dirs, table, now }.read(kept, &runner_pids);
@@ -209,7 +210,7 @@ fn is_session(command: &str) -> bool {
 /// The runners' sessions in the process table
 fn runner_sessions(kept: &mut Kept, dirs: &Dirs, table: &[Proc], panes: &[(String, String)], models: &[ModelRow]) -> Vec<RunnerSession> {
     let labels = procs::labels(table);
-    let answers = answers(&dirs.tools.join("sessions"));
+    let answers = answers(&DevHome::of(&dirs.tools).join("sessions"));
     // the runner keeps <answer>.pid while a session runs: a process no file names has just ended (or is another clone's)
     let found: Vec<(&Proc, &String, &PathBuf)> = table.iter().filter(|p| is_session(&p.command)).filter_map(|p| Some((p, labels.get(&p.ppid)?, answers.get(&p.pid)?))).collect();
     if found.is_empty() {

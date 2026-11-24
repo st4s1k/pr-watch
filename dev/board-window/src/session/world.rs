@@ -11,6 +11,7 @@
 // print-credentials --access-token`, which refreshes it; asked again for each session as it lasts about 8 hours) goes to claude as
 // ANTHROPIC_AUTH_TOKEN, with no ANTHROPIC_API_KEY beside it. Neither giving one: the session starts on the subscription and
 // one line says so. The key and the token are never logged, never written. When the credit is used up its switch stays on: sessions run on the subscription for an hour, then try it again; a paid session ends the rest. An Antigravity session gets no input and no key.
+use crate::cmds::devhome::DevHome;
 use super::ends::Ends;
 use super::flags::Flags;
 use super::chain::Chain;
@@ -129,7 +130,7 @@ impl Real {
     }
 
     fn state(&self) -> PathBuf {
-        self.tools().join("state")
+        DevHome::of(&self.tools()).join("state")
     }
 
     /// The settings tool's words for a job's own key, or this lane's, then `more`
@@ -325,7 +326,7 @@ impl World for Real {
 
     fn answer_file(&mut self, label: &str) -> String {
         Self::end_with_parent(); // before a start leaves its first file
-        let sessions = self.tools().join("sessions");
+        let sessions = DevHome::of(&self.tools()).join("sessions");
         let _ = fs::create_dir_all(&sessions);
         sessions.join(format!("{}-{label}.txt", jiff::Zoned::now().strftime("%Y%m%d-%H%M%S"))).display().to_string()
     }

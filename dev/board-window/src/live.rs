@@ -3,6 +3,7 @@
 // the folders the read comes from (state/, queue/, sessions/) says "changed"; a change is read once it has been
 // quiet for a moment, and never twice within MIN_GAP, nor within twice the time a read took (a changed file shows in 0.5 s).
 // Every 30 s it reads anyway, for the clock's words. A read that breaks is told as a failure; the board keeps the last good one.
+use crate::cmds::devhome::DevHome;
 use eframe::egui::Context;
 use crate::error::Error;
 use crate::reader::{Kept, Moment};
@@ -73,7 +74,7 @@ pub fn guarded(read: impl FnOnce() -> Value) -> Reading {
 fn watch_all<W: Watcher + Send + 'static>(mut watcher: W, tools: &Path) -> Box<dyn Watcher + Send> {
     let mut paths = watcher.paths_mut();
     for folder in WATCHED {
-        let dir = tools.join(folder);
+        let dir = DevHome::of(tools).join(folder);
         if dir.exists() {
             let _ = paths.add(&dir, RecursiveMode::Recursive);
         }

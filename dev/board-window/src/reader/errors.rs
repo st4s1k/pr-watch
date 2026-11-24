@@ -2,6 +2,7 @@
 // (state/errors.json, written by src/errors/store.rs), what it decided and where that stands now, and the counts. A file
 // it cannot read, a kind it does not know and a git or log read that fails are a reason in red, never a calm card.
 // The follow rule was follow() and status() in devboard/hooks/reader/errors.ts. landed.rs was landed.ts (main's own commits and the dropped).
+use crate::cmds::devhome::DevHome;
 use crate::Error;
 use super::holds::iso;
 use super::items::dots_off;
@@ -265,7 +266,7 @@ fn records_of(entries: &[Entry]) -> BTreeMap<String, Vec<String>> {
 
 /// Every title the triage queued in state/errors.json, for the slow thread's look at main (landed.rs)
 pub(crate) fn open_in_store(kept: &mut Kept, tools: &Path) -> BTreeMap<String, Open> {
-    let Some(text) = kept.read(&tools.join("state/errors.json")) else { return BTreeMap::new() };
+    let Some(text) = kept.read(&DevHome::of(&tools).join("state/errors.json")) else { return BTreeMap::new() };
     let Ok(Value::Array(list)) = serde_json::from_str::<Value>(&text) else { return BTreeMap::new() };
     let entries: Vec<Entry> = list.iter().filter_map(|e| e.as_object().cloned()).collect();
     let ids = records_of(&entries);
@@ -320,7 +321,7 @@ fn local(at: &str, now: &Zoned) -> String {
 /// The error records of state/errors.json, newest first, with where each stands and the counts. `log` is queue.log's lines
 /// (`log_there`: whether the file is there). No file is no errors yet; one that is no JSON or no list is an error
 pub fn read(kept: &mut Kept, tools: &Path, log: &[String], log_there: bool, now: &Zoned) -> Result<Errors, Error> {
-    let path = tools.join("state/errors.json");
+    let path = DevHome::of(&tools).join("state/errors.json");
     let Some(file) = kept.read(&path) else {
         return if path.exists() { Err(Error::Unread("state/errors.json cannot be read".into())) } else { Ok(Errors { none_yet: true, ..Errors::default() }) };
     };

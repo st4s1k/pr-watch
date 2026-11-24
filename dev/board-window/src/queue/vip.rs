@@ -3,6 +3,7 @@
 // state/vip-<lane>.json (a list in mark order: the item's file, title, who, when) and writes one queue.log line; `unvip` takes it
 // off. The loops build the marked items first and drop the mark of one that left the queue, with `live` and `done` here
 // (loops/lanequeue.rs). All write the file with no lock.
+use crate::cmds::devhome::DevHome;
 use super::found::Found;
 use super::text::no_dots;
 use super::Queue;
@@ -34,8 +35,8 @@ impl Vip<'_> {
     /// The file of the lane's VIP marks: state/vip-<id>.json once the state files take the ids (.lane-ids), else the state name
     fn file(&self, id: &str) -> Option<PathBuf> {
         let name = LANES[..RUNNERS].iter().find(|l| l.0 == id)?.1;
-        let moved = fs::read_to_string(self.0.tools.join("state/.lane-ids")).is_ok_and(|t| !t.is_empty());
-        Some(self.0.tools.join("state").join(format!("vip-{}.json", if moved { id } else { name })))
+        let moved = fs::read_to_string(DevHome::of(&self.0.tools).join("state/.lane-ids")).is_ok_and(|t| !t.is_empty());
+        Some(DevHome::of(&self.0.tools).join("state").join(format!("vip-{}.json", if moved { id } else { name })))
     }
 
     /// The lane's VIP marks in mark order (each has an item and a title); none when the file is not there or not a list

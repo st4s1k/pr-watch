@@ -8,8 +8,8 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 /// What the runner takes from its environment and a command it runs must not get (twin of `TAKEN` in runner/ts/world.mjs)
-const TAKEN: [&str; 18] = [
-    "LANE", "BUILDER", "HELD", "WHO", "FIRST", "T", "S", "LOG", "TAG", "DEV", "REPO", "TEST", "W", "FIX", "SHIPPED", "PR_WATCH_REPO", "PR_WATCH_WORK", "PR_WATCH_TOOLS",
+const TAKEN: [&str; 19] = [
+    "LANE", "BUILDER", "HELD", "WHO", "FIRST", "T", "S", "LOG", "TAG", "DEV", "REPO", "TEST", "W", "FIX", "SHIPPED", "PR_WATCH_REPO", "PR_WATCH_WORK", "PR_WATCH_TOOLS", "PR_WATCH_DEV_HOME",
 ];
 
 /// A process the shipping starts
@@ -69,3 +69,7 @@ impl Process {
         std::process::exit(1)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/process.rs"]
+mod tests;

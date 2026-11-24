@@ -7,6 +7,7 @@
 // Antigravity step is the row's own Claude, and every new step is added last: the subscription may have steps after it. A file
 // that is not right starts from today's orders. One line in queue.log says what changed (the maintainer, 2026-11-06: "I want
 // to be able to configure in settings what I want for plan and for build").
+use crate::cmds::devhome::DevHome;
 use super::files::{say, who, with_lock};
 use crate::reader::sources::{EqualRow, EqualSide, Orders, Step, SOURCE_KEYS};
 use crate::Error;
@@ -162,7 +163,7 @@ impl SetOrder {
 
     pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, Error> {
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
-        let state = tools.join("state");
+        let state = DevHome::of(&tools).join("state");
         if let ["exclude", rest @ ..] = words.as_slice() {
             let [source, action, model] = rest else { return Err(Error::Usage(USAGE.into())) };
             let said = with_lock(&state.join("sources.json.lock"), || -> Result<Option<String>, Error> {

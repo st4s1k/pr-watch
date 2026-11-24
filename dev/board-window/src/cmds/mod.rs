@@ -24,6 +24,7 @@
 // Any other name is refused: no shell and no node behind this door.
 pub mod buildcost;
 pub mod check;
+pub mod devhome;
 pub mod devsetup;
 pub mod docsweep;
 pub mod eguiversion;

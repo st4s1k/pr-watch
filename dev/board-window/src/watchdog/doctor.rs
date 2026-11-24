@@ -4,6 +4,7 @@
 // names what went wrong, the log's end and what it may do; it fixes the cause where it lies (PR Watch's scripts as an S · bug
 // item, the tools as a tools item). Each step is one queue.log line: "watchdog: <lane> <what went wrong>: <what the doctor
 // did>". Pure: the world comes in. Twin of runner/ts/doctor.ts, which is gone.
+use crate::cmds::devhome::DevHome;
 use super::cure::Cure;
 use super::daily::Daily;
 use super::lane::Lane;
@@ -44,6 +45,8 @@ impl Doctor {
 
     /// The doctor's task: what went wrong (`said`), the log's last 40 lines, what it may do and its one last line
     pub fn prompt(t: &str, log: &str, said: &str, tail: &[String]) -> String {
+    let home = DevHome::of(t);
+    let home = home.display();
         format!(
             "Trouble in pr-watch's development flow: {said}. The log ({log}), its last 40 lines:\n{}\n\nYou are a fresh pr-watch \
              session started by the runners' watchdog. Nobody is watching: the maintainer wants the flow to go on by itself \
@@ -58,10 +61,10 @@ impl Doctor {
              '{t}/{PROGRAM} run park <sha or -> <why> [title]' when it cannot be settled tonight. A test that fails in the \
              suite but passes 3 of 3 alone is a flake: it does not block, name it. Fix the cause where it lies, so it fixes \
              itself next time: a fault in PR Watch's scripts as an S · bug item for the bug runner (its text in \
-             {t}/sessions/doctor-<name>.item: its bold title, then *(S · bug)*, then what went wrong; then run \
-             {t}/{PROGRAM} run queue-add --force doctor-<name> {t}/sessions/doctor-<name>.item); a fault in the tools (the \
+             {home}/sessions/doctor-<name>.item: its bold title, then *(S · bug)*, then what went wrong; then run \
+             {t}/{PROGRAM} run queue-add --force doctor-<name> {home}/sessions/doctor-<name>.item); a fault in the tools (the \
              runners, the watchdog, the dev board) as a tools item the same way, with --lane tools ({t}/{PROGRAM} run queue-add \
-             --force --lane tools doctor-<name> {t}/sessions/doctor-<name>.item: its bold title first, then *(S · bug)*, then \
+             --force --lane tools doctor-<name> {home}/sessions/doctor-<name>.item: its bold title first, then *(S · bug)*, then \
              what went wrong; it lands in the tools' queue folder at its place by the rule; never edit BUILDING.md yourself). Never edit the \
              tools' scripts yourself, never push to main any other way, never force-push, never touch the installed app, \
              its LaunchAgent, \
@@ -92,7 +95,7 @@ impl Doctor {
         w.say(&format!("{trouble}: a doctor session is on it"));
         let (lines, tools) = (w.lines(), w.tools());
         let tail = &lines[lines.len().saturating_sub(40)..];
-        let end = w.session(&Doctor::prompt(&tools, &format!("{tools}/state/queue.log"), said, tail), "doctor");
+        let end = w.session(&Doctor::prompt(&tools, &DevHome::of(&tools).join("state/queue.log").display().to_string(), said, tail), "doctor");
         if w.stopped() {
             return Cure::Stopped; // stopped meanwhile: nothing starts again
         }

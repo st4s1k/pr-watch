@@ -7,6 +7,7 @@
 // state/.progress-landed.json, and the clone's main is checked for newer program code (restart.rs: Restart to update).
 // A fourth thread keeps Antigravity's models and efforts in state/agy-models.json (reader/agy.rs): it reads agy when the
 // kept list is stale, at most once a day while all is well.
+use crate::cmds::devhome::DevHome;
 use notify::{Config, PollWatcher, RecursiveMode, Watcher};
 use crate::reader::agy::{self, AgyCatalog};
 use crate::error::IoAt;
@@ -126,7 +127,7 @@ pub(crate) fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String
 
 /// Keeps `text` whole in state/`name` (another process may read it): a temp file, then moved into place
 pub(crate) fn keep(tools: &Path, name: &str, text: &str) {
-    let state = tools.join("state");
+    let state = DevHome::of(&tools).join("state");
     let temp = state.join(format!("{name}.{}.tmp", std::process::id()));
     if std::fs::write(&temp, text).is_ok() {
         let _ = std::fs::rename(&temp, state.join(name));
@@ -138,7 +139,7 @@ pub(crate) fn keep(tools: &Path, name: &str, text: &str) {
 fn quiet_build(tools: &Path, window_newer: bool, built: &mut Option<String>) {
     let crate_dir = tools.join("board-window");
     if let Some(said) = restart::rebuild(&crate_dir, window_newer, built, || crate::cmds::restart::Relaunch::build(tools)) {
-        let log = std::fs::OpenOptions::new().create(true).append(true).open(tools.join("state/prw-dev.log"));
+        let log = std::fs::OpenOptions::new().create(true).append(true).open(DevHome::of(&tools).join("state/prw-dev.log"));
         let _ = log.and_then(|mut f| std::io::Write::write_all(&mut f, format!("quiet build failed: {said}\n").as_bytes()));
     }
 }
@@ -172,14 +173,14 @@ fn start_watching(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<resta
         notify::recommended_watcher(on_event).ok().map(|w| Box::new(w) as Box<dyn Watcher + Send>)
     };
     let watcher = watcher.map(|mut w| {
-        let _ = w.watch(&tools.join("state"), RecursiveMode::NonRecursive);
+        let _ = w.watch(&DevHome::of(&tools).join("state"), RecursiveMode::NonRecursive);
         w
     });
     let (fetch_wake, fetch_in) = (wake.clone(), tools.clone());
     let (list_wake, list_in, list_dir, catalog) = (wake.clone(), tools.clone(), calls.quota_dir.clone(), calls.catalog);
     std::thread::spawn(move || loop {
         // Antigravity's list: read when none is kept, the kept one is a day old, or a job's Source was set to Antigravity
-        if agy::stale(&list_in.join("state"), jiff::Timestamp::now().as_second()) {
+        if agy::stale(&DevHome::of(&list_in).join("state"), jiff::Timestamp::now().as_second()) {
             agy::keep_read(&list_in, catalog(&list_dir), jiff::Timestamp::now().as_second());
             if list_wake.send(()).is_err() {
                 return;

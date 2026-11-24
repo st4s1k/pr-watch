@@ -1,5 +1,6 @@
 // What the groom's code check reads, once per run: every live item of every lane (queued, parked, later) with the text of
 // its files, the ids done, the repo's tracked files and the files git shows deleted, and DECISIONS.md's titles.
+use crate::cmds::devhome::DevHome;
 use crate::reader::donegit::git;
 use crate::reader::holds::{self, Holds};
 use crate::reader::items::{self, Item};
@@ -104,7 +105,7 @@ fn stray(queue: &Path, sub: &str, notes: &mut Vec<String>) {
 
 /// Every item of every lane, the done ids and the repo's files; `git` calls that fail leave their set empty and say why in `notes`
 pub fn load(tools: &Path) -> World {
-    let (queue, mut kept) = (tools.join("queue"), Kept::default());
+    let (queue, mut kept) = (DevHome::of(&tools).join("queue"), Kept::default());
     let (mut live, mut fates, mut notes) = (vec![], HashMap::new(), vec![]);
     let mut listed: HashSet<String> = HashSet::new(); // every items/…md some json lists, live or done
     for (folder, state) in items::lanes() {
@@ -146,7 +147,7 @@ pub fn load(tools: &Path) -> World {
         Err(_) => HashSet::new(), // a repo with no commit yet
     };
     let decisions = fs::read_to_string(repo.join("DECISIONS.md")).map(|t| titles_of(&t)).unwrap_or_default();
-    let state = tools.join("state");
+    let state = DevHome::of(&tools).join("state");
     let log = fs::read_to_string(state.join("queue.log")).map(|t| t.lines().map(str::to_string).collect()).unwrap_or_default();
     let holds = holds::read(&mut kept, &state);
     let waiting = kept.json(&state.join("holds.json")).and_then(|j| j.get("waiting").cloned());

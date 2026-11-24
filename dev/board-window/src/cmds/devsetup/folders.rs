@@ -1,4 +1,5 @@
 // The parts `work`, `state` and `memory`: the folders this Mac's runners work in.
+use crate::cmds::devhome::DevHome;
 use super::Setup;
 use std::fs;
 use std::os::unix::fs::symlink;
@@ -30,7 +31,7 @@ impl Folders {
                 s.say(format!("pr-watch-work: {} is there too: left as it is, merge them by hand", real.display()));
                 return false;
             }
-            if !s.t.join("state/STOPPED").exists() && s.t.join("state/queue.log").exists() {
+            if !DevHome::of(&s.t).join("state/STOPPED").exists() && DevHome::of(&s.t).join("state/queue.log").exists() {
                 s.say("pr-watch-work: moves at the next prw-dev run setup with the runners stopped");
                 return false;
             }
@@ -108,11 +109,11 @@ impl Folders {
     }
 
     pub fn state(s: &mut Setup) {
-        println!("Runner state, in {}/state", s.t.display());
-        let _ = fs::create_dir_all(s.t.join("state"));
+        println!("Runner state, in {}/state", DevHome::of(&s.t).display());
+        let _ = fs::create_dir_all(DevHome::of(&s.t).join("state"));
         Self::old_inbox(s);
         for name in ["gate.json", "sessions.json"] {
-            let file = s.t.join("state").join(name);
+            let file = DevHome::of(&s.t).join("state").join(name);
             if file.exists() {
                 s.say(format!("{name}: there"));
             } else {
@@ -120,7 +121,7 @@ impl Folders {
                 s.say(format!("{name}: the default"));
             }
         }
-        let stopped = s.t.join("state/STOPPED");
+        let stopped = DevHome::of(&s.t).join("state/STOPPED");
         if !s.ran_before && !stopped.exists() {
             let now = jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string(); // this Mac's runner never ran
             let _ = fs::write(&stopped, format!("{now} after\nended {now}\n"));

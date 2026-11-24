@@ -26,6 +26,7 @@
 pub mod item;
 pub mod sweep;
 
+use crate::cmds::devhome::DevHome;
 use super::files::{object, update_record};
 use super::queueadd;
 use super::told::Told;
@@ -48,7 +49,7 @@ pub const ARGS: &str = "begin [<upto>] | drift <page> <old> <new> <vX.Y.Z> | pic
 pub const HELP: &str = "the docs sweep's record (state/docsweep.json), its queue item and its tmux session (the maintainer, 2026-10-13: \"dont forget a docs sweep periodically to keep everything up to date, images docs etc\"). begin: the sweep starts; prints what it reads, up to <upto> (a release runs the sweep itself). drift, picture: the session found a page or a picture that shows an old look. queue: after the session, one docs item through queue-add; --unfinished: the session did not end READY. run: runs the sweep session in this process. start: starts it now in its own tmux session, none while it runs.";
 
 fn record_of(q: &Queue) -> PathBuf {
-    q.tools.join("state/docsweep.json")
+    DevHome::of(&q.tools).join("state/docsweep.json")
 }
 
 /// What git in PR Watch's clone printed, when it ended well
@@ -152,8 +153,8 @@ fn waiting_items(q: &Queue, lane: &str) -> Vec<Waits> {
 /// `text` queued in `lane` through queue-add (it takes the queue's lock itself, and asks no fold question); else why not
 fn put(q: &Queue, text: &str, lane: &str) -> Result<(), Error> {
     let name = if lane == "app" { "docs-sweep".to_string() } else { format!("docs-sweep-{lane}") };
-    let path = q.tools.join("sessions").join(format!("{name}.item"));
-    fs::create_dir_all(q.tools.join("sessions")).and_then(|()| fs::write(&path, text)).at(path.display().to_string())?;
+    let path = DevHome::of(&q.tools).join("sessions").join(format!("{name}.item"));
+    fs::create_dir_all(DevHome::of(&q.tools).join("sessions")).and_then(|()| fs::write(&path, text)).at(path.display().to_string())?;
     let told = queueadd::add_on(q, &[name, path.display().to_string(), "--force".to_string(), "--lane".to_string(), lane.to_string()]);
     if told.code == 0 {
         return Ok(());

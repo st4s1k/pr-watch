@@ -4,6 +4,7 @@
 // pid and started no later than the record plus a minute (a crashed session leaves its record, and its pid may go to
 // another program, a later claude too); cmds/endsession.rs holds to the same. It was the second half of
 // devboard/hooks/reader/sessions.ts, firstask.ts and hooks/cleanup.ts.
+use crate::cmds::devhome::DevHome;
 use super::procs::Proc;
 use super::sessions::{Dirs, Own, Sessions};
 use super::transcripts::project_folder;
@@ -33,7 +34,7 @@ impl Claudes<'_> {
     /// A chat that took a topic's name (dev/topics/<name>.md, or done/): never in Clean up
     fn has_topic(&self, name: &str) -> bool {
         let tools = &self.dirs.tools;
-        !name.is_empty() && !name.contains('/') && ["topics", "topics/done"].iter().any(|d| tools.join(d).join(format!("{name}.md")).exists())
+        !name.is_empty() && !name.contains('/') && ["topics", "topics/done"].iter().any(|d| DevHome::of(&tools).join(d).join(format!("{name}.md")).exists())
     }
 
     /// The command runs claude: `(^|/)claude( |$)` somewhere in it

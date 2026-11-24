@@ -2,6 +2,7 @@
 // part of it the window did not make): the releases since the look, what shipped past a flaky test or was parked since it, the
 // tests that failed since the last good suite, the items a runner could not queue, the item built and next to ship, the
 // feature runner's last line, the watchdog's lines since the look and the tools runner's item in flight.
+use crate::cmds::devhome::DevHome;
 use crate::reader::lanes::{self, stamp_at, NotApplied};
 use crate::reader::releases::{self, Release};
 use crate::reader::tools::{self, Record};
@@ -61,7 +62,7 @@ impl Extra {
             last: own.last().map_or(String::new(), |l| l.get(11..).unwrap_or("").to_string()),
             waiting,
             watchdog_since,
-            tools_record: tools::record(kept, &tools.join("state")),
+            tools_record: tools::record(kept, &DevHome::of(&tools).join("state")),
             bad,
         }
     }

@@ -3,6 +3,7 @@
 // last batch went), state/errors.json (store.rs), state/health.json, queue-add in this process for an item that came back,
 // queue.log, a Claude session in the clone, one line to the dev chat per decided record. One call at a time: under a lock
 // beside .errors-told.json, the one node's tool took. Twin of runner/ts/tools/errorwatch.mjs and errorsworld.mjs, which are gone.
+use crate::cmds::devhome::DevHome;
 use super::runner::RunnerErrors;
 use super::store::{Entry, Store};
 use super::watch::{ErrorWatch, Told, WatchWorld};
@@ -184,7 +185,7 @@ impl ErrorsWorld for Real {
 
     /// The top Pause or the triage's own: the loop is no runner, so no runner's own Pause holds it
     fn paused(&mut self) -> bool {
-        Self::held_by_you(&Holds::read(&self.ship.q.tools.join("state")).paused)
+        Self::held_by_you(&Holds::read(&DevHome::of(&self.ship.q.tools).join("state")).paused)
     }
 
     fn nap(&mut self, seconds: u64) {

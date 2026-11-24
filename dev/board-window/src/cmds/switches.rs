@@ -1,6 +1,7 @@
 // The two switches of the Sources card: `api-credit on|off` (the flag state/api-key.on and the dollar count in
 // state/api-credit.json) and `antigravity on|off` (the flag state/antigravity.on). `used_up`: a session found the credit gone
 // (session/world.rs); the switch stays on, the credit rests an hour (`credit_rests`) and a paid session ending after the rest clears it.
+use crate::cmds::devhome::DevHome;
 use super::files::{object, pretty, put_beside};
 use crate::error::Error;
 use serde_json::{json, Map, Value};
@@ -23,7 +24,7 @@ impl Switches {
     /// The API credit switch: on puts the flag and starts the count from now (the dollars spent stay, "used up" goes)
     pub fn api_credit(tools: &Path, args: &[String]) -> Result<String, Error> {
         let on = Self::on_off(args).ok_or_else(|| Error::Usage("usage: api-credit on|off".into()))?;
-        let state = tools.join("state");
+        let state = DevHome::of(&tools).join("state");
         let flag = state.join("api-key.on");
         if !on {
             let _ = fs::remove_file(&flag);
@@ -91,7 +92,7 @@ impl Switches {
     /// The Antigravity master switch: on puts the flag, off takes it away; the waits stay
     pub fn antigravity(tools: &Path, args: &[String]) -> Result<String, Error> {
         let on = Self::on_off(args).ok_or_else(|| Error::Usage("usage: antigravity on|off".into()))?;
-        let state = tools.join("state");
+        let state = DevHome::of(&tools).join("state");
         if !on {
             let _ = fs::remove_file(state.join("antigravity.on"));
             return Ok(String::new());

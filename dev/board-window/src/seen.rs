@@ -1,5 +1,6 @@
 // The notifications marked seen (Mark all seen, Dismiss), kept in state/.board-seen.json so a restart brings none of them back.
 // A note's key is its event, so a later event with the same words is not in it and shows again.
+use crate::cmds::devhome::DevHome;
 use std::path::{Path, PathBuf};
 
 /// A press that failed: its words and when (ms since 1970), so the same press failing again is a new event
@@ -22,7 +23,7 @@ pub struct Seen {
 impl Seen {
     /// The marks in `tools/state/.board-seen.json`; none when it is missing or no JSON
     pub fn read(tools: &Path) -> Seen {
-        let file = tools.join("state/.board-seen.json");
+        let file = DevHome::of(&tools).join("state/.board-seen.json");
         let keys = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         Seen { keys, file: Some(file) }
     }

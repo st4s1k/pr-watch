@@ -28,6 +28,7 @@ mod sessions;
 mod week;
 mod workday;
 
+use crate::cmds::devhome::DevHome;
 use self::falls::Falls;
 use self::figures::Figures;
 use self::gate::GateRun;
@@ -74,12 +75,12 @@ impl World {
 
     /// A file of usage/
     pub fn usage(&self, name: &str) -> PathBuf {
-        self.tools.join("usage").join(name)
+        DevHome::of(&self.tools).join("usage").join(name)
     }
 
     /// A file of state/
     pub fn state(&self, name: &str) -> PathBuf {
-        self.tools.join("state").join(name)
+        DevHome::of(&self.tools).join("state").join(name)
     }
 
     /// Claude Code's session logs

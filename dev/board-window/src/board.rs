@@ -2,6 +2,7 @@
 // it keeps for the next start (the item, 2026-10-30): the cards you folded or opened (a card never touched is as at first),
 // each list's rows pick, and the Week or Day pick with its day. Eframe saves on a normal close, so Restart to update keeps
 // them too.
+use crate::cmds::devhome::DevHome;
 use crate::cells::ROW_HIGH;
 use crate::fonts;
 use crate::lane::Lanes;
@@ -335,7 +336,7 @@ impl Board {
         // the menu bar icon's Stop now: once the first read is in, or "No runner session runs now." would be said wrongly
         if !self.read.is_null() && confirm::take_stop_now(ui.ctx()) {
             if let Some(tools) = &self.tools {
-                let _ = std::fs::remove_file(tools.join("state").join(crate::once::ASK));
+                let _ = std::fs::remove_file(DevHome::of(&tools).join("state").join(crate::once::ASK));
             }
             confirm::ask(ui.ctx(), runners::stop_now(self, run::cmd(&["stop-all", "now"])));
         }

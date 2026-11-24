@@ -3,6 +3,7 @@
 // sync. One commit on branch `queue`, pushed at once, one lock for the whole call (state/queue-folder.lock.d, the one every writer of the folder takes).
 // Exit 0 when the change is on origin; 1 with one line on stderr for a refusal or a wrong call; 1 with no line when the push failed
 // (queue.log says why).
+use crate::cmds::devhome::DevHome;
 use super::files::with_lock;
 use crate::queue::pictures::Waits;
 use crate::queue::specs::Specs;
@@ -106,7 +107,7 @@ fn go(q: &Queue, args: &[String]) -> Went {
     if how == "ensure" {
         return Went::Pushed;
     }
-    let lock = q.tools.join("state/queue-folder.lock.d");
+    let lock = DevHome::of(&q.tools).join("state/queue-folder.lock.d");
     let word = |i: usize| args.get(i).map(String::as_str).unwrap_or("");
     with_lock(&lock, || match how {
         "sync" if q.sync() => Went::Pushed,
@@ -176,7 +177,7 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
         "move" => saved(q, ok(q.move_lane(lane, &name, last, state, "")), &format!("moved: {title} ({lane} to {last})")),
         "queue-it" => saved(q, ok(q.queue_it(lane, &name)), &format!("queued again: {title}")),
         "picture-yes" => {
-            let state_dir = q.tools.join("state");
+            let state_dir = DevHome::of(&q.tools).join("state");
             let missing = Waits::read(&state_dir).remove(&name).map(|w| w.missing).unwrap_or_default();
             let now = Queue::now();
             let done = q.pairs.read(&crate::queue::pairs::Pairs::rel_of(state, lane, &name)).and_then(|item| {

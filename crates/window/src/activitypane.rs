@@ -1,38 +1,35 @@
-// The Activity tab: what PR Watch did under your name, newest first. A title with the refresh icon, the Kind and Repo
-// filters, "Models this week", the rows of one page, the pager and the foot, drawn over `ActivityState`. It draws what `prw`
-// gave and returns what was pressed; the window does it.
 use crate::activity::{
     ActivityAnswer, ActivityGo, ActivityKind, ActivityRow, ActivityState, RowGo,
 };
 use crate::logrow::LogRow;
 use crate::pager::Pager;
-use eframe::egui::{self, containers::Sides, Frame, Margin, RichText, ScrollArea, Ui};
+use crate::panehead::PaneHead;
+use eframe::egui::{self, Frame, Margin, RichText, ScrollArea, Ui};
 use prw_core::clock;
 use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
-use prw_ui::spin::Spin;
 use prw_ui::theme::{self, Tone};
 use prw_ui::widgets::{self, FoldNote};
 
-/// The words of a filter's first choice: no filter.
 const ALL: &str = "All";
 
-/// The empty list's words, as the page says them.
 const NOTHING_YET: &str = "Nothing yet. Each review pass, update and settings change shows here.";
 const NO_MATCH: &str = "Nothing matches these filters.";
 
-/// The note under "Models this week". What the page also said of findings is left out: `prw` keeps none per pass.
 const MODELS_NOTE: &str =
     "Last 7 days. Use in units, tokens weighed as your plan weighs them (Sonnet 0.6 of Opus). \
 The shares are of these sessions' use.";
 
-/// The Activity tab over the window's state.
 pub struct ActivityPane<'a> {
     pub state: &'a mut ActivityState,
 }
 
 impl ActivityPane<'_> {
-    /// The tab; what a press asked for, when there was one this frame.
+    pub fn controls(&self, ui: &mut Ui) -> Option<ActivityGo> {
+        PaneHead::controls(ui, "Refresh Activity", self.state.is_reading())
+            .then_some(ActivityGo::Read)
+    }
+
     pub fn ui(&mut self, ui: &mut Ui) -> Option<ActivityGo> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -45,7 +42,7 @@ impl ActivityPane<'_> {
                     .id_salt("activity_scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        self.head(ui, &mut go);
+                        self.head(ui);
                         ui.add_space(theme::KIT_SECTION_GAP);
                         self.body(ui, &mut go);
                     });
@@ -53,28 +50,8 @@ impl ActivityPane<'_> {
         go
     }
 
-    /// The title with the refresh icon, where the logs are, and why the last read failed.
-    fn head(&self, ui: &mut Ui, go: &mut Option<ActivityGo>) {
+    fn head(&self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
-        let reading = self.state.is_reading();
-        Sides::new().shrink_left().truncate().show(
-            ui,
-            |ui| {
-                ui.label(
-                    RichText::new("Activity")
-                        .font(theme::semibold(theme::TITLE))
-                        .color(t.text),
-                );
-            },
-            |ui| {
-                if widgets::icon_button(ui, Icon::Refresh, "Refresh Activity", false).clicked() {
-                    *go = Some(ActivityGo::Read);
-                }
-                if reading {
-                    Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
-                }
-            },
-        );
         if let Some(answer) = self.state.answer.as_ref().filter(|a| !a.path.is_empty()) {
             let words = format!(
                 "From actions.log, settings.log and the review marks in {}",
@@ -88,7 +65,6 @@ impl ActivityPane<'_> {
         }
     }
 
-    /// The filters, the week's models and the page: nothing until the first answer.
     fn body(&mut self, ui: &mut Ui, go: &mut Option<ActivityGo>) {
         let t = theme::tokens(ui.ctx());
         let state = &mut *self.state;
@@ -128,7 +104,6 @@ impl ActivityPane<'_> {
         ui.label(RichText::new(words).color(t.muted));
     }
 
-    /// Kind and Repo: each a dropdown of "All" and the choices, the kinds with how many rows each has in all.
     fn filters(
         ui: &mut Ui,
         answer: &ActivityAnswer,
@@ -168,7 +143,6 @@ impl ActivityPane<'_> {
         ui.add_space(theme::ROW_GAP);
     }
 
-    /// "Models this week": a line per kind of session and model, and the note. Nothing before a session kept its model.
     fn models(ui: &mut Ui, answer: &ActivityAnswer, open: &mut bool) {
         if answer.models.is_empty() {
             return;
@@ -196,7 +170,6 @@ impl ActivityPane<'_> {
         ui.add_space(theme::ROW_GAP);
     }
 
-    /// One row: its kind's icon, what it says, when and how long ago. A click on it goes where it goes.
     fn row(ui: &mut Ui, row: &ActivityRow, now: i64) -> Option<RowGo> {
         crate::profile_fn!();
         let kind = row.kind();

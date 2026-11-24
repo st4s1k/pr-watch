@@ -1,6 +1,3 @@
-// The head line a list pane has: its title, a count and a note on the left, the refresh icon at the right and a spinner
-// beside it while a read runs, over a hairline, and the line of words that may follow it (why a read failed, what is
-// empty). My PRs, PR reviews and the Review queue draw them here.
 use eframe::egui::{
     containers::Sides, text::LayoutJob, Color32, Frame, Margin, RichText, Stroke, Ui,
 };
@@ -9,8 +6,6 @@ use prw_ui::spin::Spin;
 use prw_ui::theme;
 use prw_ui::widgets;
 
-/// A pane's head line: the `title` as the pane words it, the refresh icon named `refresh` (its hover text and its label for
-/// a screen reader) and whether a read `reading` runs.
 pub struct PaneHead<'a> {
     pub title: LayoutJob,
     pub refresh: &'a str,
@@ -18,7 +13,6 @@ pub struct PaneHead<'a> {
 }
 
 impl PaneHead<'_> {
-    /// A line of `words` in `colour` under the head, padded as the cover is.
     pub fn line(ui: &mut Ui, words: &str, colour: Color32) {
         Frame::new()
             .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::COVER_PAD_Y))
@@ -27,7 +21,6 @@ impl PaneHead<'_> {
             });
     }
 
-    /// Draws the head line across the free width; true when the refresh icon was pressed.
     pub fn show(self, ui: &mut Ui) -> bool {
         let t = theme::tokens(ui.ctx());
         let mut pressed = false;
@@ -43,14 +36,7 @@ impl PaneHead<'_> {
                             ui.label(self.title);
                         });
                     },
-                    |ui| {
-                        if widgets::icon_button(ui, Icon::Refresh, self.refresh, false).clicked() {
-                            pressed = true;
-                        }
-                        if self.reading {
-                            Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
-                        }
-                    },
+                    |ui| pressed = Self::controls(ui, self.refresh, self.reading),
                 );
             });
         let rect = bar.response.rect;
@@ -59,6 +45,15 @@ impl PaneHead<'_> {
             rect.bottom(),
             Stroke::new(theme::KIT_STROKE, t.edge),
         );
+        pressed
+    }
+
+    pub fn controls(ui: &mut Ui, refresh: &str, reading: bool) -> bool {
+        let t = theme::tokens(ui.ctx());
+        let pressed = widgets::icon_button(ui, Icon::Refresh, refresh, false).clicked();
+        if reading {
+            Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
+        }
         pressed
     }
 }

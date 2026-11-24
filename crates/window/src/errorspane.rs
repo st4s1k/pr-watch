@@ -1,5 +1,3 @@
-// The Errors tab: Health on top, then the filters and every error below it, drawn over `ErrorsState`. It draws what `prw`
-// gave and returns what was pressed; the window sends the press.
 use crate::errors::{
     Acknowledge, ErrorRow, ErrorsAnswer, ErrorsAsk, ErrorsState, Filter, Reveal, Severity,
 };
@@ -15,25 +13,20 @@ use prw_ui::spin::Spin;
 use prw_ui::theme::{self, board::Tone as BoardTone, Palette, Tone};
 use prw_ui::widgets::{self, FoldNote};
 
-/// The words of a filter's first choice: no filter.
 const ALL: &str = "All";
 
-/// The empty list's words, as the page says them.
 const NO_ERRORS: &str =
     "No errors so far. Each one PR Watch runs into shows here once, with how often and when.";
 const NO_MATCH: &str = "Nothing matches these filters.";
 const NO_OPEN: &str = "No open errors.";
 
-/// Why a button that presses something of `prw` is off: one press runs at a time.
 const PRESS_RUNS: &str = "Waiting for the last press to finish";
 
-/// The Errors tab over the window's state.
 pub struct ErrorsPane<'a> {
     pub state: &'a mut ErrorsState,
 }
 
 impl ErrorsPane<'_> {
-    /// The tab; the press of a button, when there was one this frame.
     pub fn ui(&mut self, ui: &mut Ui) -> Option<ErrorsAsk> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -58,15 +51,8 @@ impl ErrorsPane<'_> {
         ask
     }
 
-    /// The title, where `prw` keeps the errors, why the last read failed, and the two links that show files in Finder
-    /// (off while a press runs, as `free` is false).
     fn head(&self, ui: &mut Ui, free: bool, ask: &mut Option<ErrorsAsk>) {
         let t = theme::tokens(ui.ctx());
-        ui.label(
-            RichText::new("Errors")
-                .font(theme::semibold(theme::TITLE))
-                .color(t.text),
-        );
         if let Some(answer) = self.state.answer.as_ref().filter(|a| !a.path.is_empty()) {
             ui.label(RichText::new(&answer.path).color(t.muted));
         }
@@ -97,7 +83,6 @@ impl ErrorsPane<'_> {
         });
     }
 
-    /// Health: its heading with what Check again found and the button, then a line for each check.
     fn health(&self, ui: &mut Ui, now: f64, ask: &mut Option<ErrorsAsk>) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -148,7 +133,6 @@ impl ErrorsPane<'_> {
         });
     }
 
-    /// What Check again said: muted, with what changed in amber, or why it failed in red.
     fn said(ui: &mut Ui, said: &Said) {
         let t = theme::tokens(ui.ctx());
         match said {
@@ -172,8 +156,6 @@ impl ErrorsPane<'_> {
         }
     }
 
-    /// One check: a dot in its colour, its name, what it found, and the fix under one that is not green. A check that moved
-    /// at the last Check again stands lit.
     fn check(ui: &mut Ui, check: &Check, lit: bool, t: &Palette) {
         crate::profile_fn!();
         let fill = if lit {
@@ -217,14 +199,12 @@ impl ErrorsPane<'_> {
             });
     }
 
-    /// Blue words that press something of `prw`: off, with the reason on hover, while another press runs.
     fn press_link(ui: &mut Ui, words: &str, free: bool) -> Response {
         ui.add_enabled_ui(free, |ui| widgets::link(ui, words, false))
             .inner
             .on_disabled_hover_text(PRESS_RUNS)
     }
 
-    /// The filters, Acknowledge, then the open errors and the resolved ones folded under them.
     fn list(&mut self, ui: &mut Ui, free: bool, ask: &mut Option<ErrorsAsk>) {
         let t = theme::tokens(ui.ctx());
         let state = &mut *self.state;
@@ -267,8 +247,6 @@ impl ErrorsPane<'_> {
         }
     }
 
-    /// Severity and Source, and Acknowledge at the right: "all" while nothing is filtered, "shown" under a filter. It is
-    /// off with none open to acknowledge, and while a press runs (`free` is false).
     fn bar(
         ui: &mut Ui,
         answer: &ErrorsAnswer,
@@ -318,7 +296,6 @@ impl ErrorsPane<'_> {
                     "Acknowledge all"
                 };
                 let button = ui.add_enabled(can_acknowledge && free, egui::Button::new(words));
-                // off with none open needs no reason; off with some open is a press that runs
                 let button = if can_acknowledge {
                     button.on_disabled_hover_text(PRESS_RUNS)
                 } else {
@@ -331,7 +308,6 @@ impl ErrorsPane<'_> {
         });
     }
 
-    /// One error: its severity and source, its message, how often and when, the fix, its link, its buttons and its details.
     fn row(
         ui: &mut Ui,
         row: &ErrorRow,
@@ -383,8 +359,6 @@ impl ErrorsPane<'_> {
         });
     }
 
-    /// A row's link, Copy details and Acknowledge, which is off while a press runs (`free` is false). Each is named with
-    /// the row's message, so a screen reader tells them apart.
     fn buttons(ui: &mut Ui, row: &ErrorRow, free: bool, ask: &mut Option<ErrorsAsk>) {
         ui.horizontal(|ui| {
             if let Some(words) = row.link_words() {
@@ -417,14 +391,12 @@ impl ErrorsPane<'_> {
         });
     }
 
-    /// The control's name for a screen reader: what it does, then the message it does it to.
     fn named(response: Response, what: &str, row: &ErrorRow) -> Response {
         let name = format!("{what}: {}", row.message);
         response.widget_info(|| WidgetInfo::labeled(Role::Link, response.enabled(), name.as_str()));
         response
     }
 
-    /// The hairline between two rows.
     fn hair(ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let (rect, _) = ui.allocate_exact_size(

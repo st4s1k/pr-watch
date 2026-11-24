@@ -1,42 +1,29 @@
-// The Chat pane: the page's chat dock as one pane of the window, one chat at a time. The head has the chat's title and End chat
-// session; the thread under it follows new messages while you are at its end, else a "↓ new" offers to take you there, and
-// "New" divides what came since you last looked; above the box the use's own slot, which for the chat that drafts a ticket is its
-// draft's row; at the bottom the box. Everything happens in the thread: a status is a line in it, never a bar beside it. A
-// chat that is not open offers New ticket. It draws what `prw` gave and returns what was pressed.
 use crate::chat::Thread;
 use crate::chatbox::{BoxGo, ChatBox};
 use crate::chatmessage::{MessageGo, MessageView, NewDivider};
 use crate::chatstate::{ChatState, ChatUse};
 use crate::draftrow::{DraftGo, DraftRow};
 use crate::sessions::Watch;
-use eframe::egui::{Align, Frame, Layout, Margin, Panel, RichText, ScrollArea, Ui};
+use eframe::egui::{Align, Frame, Margin, Panel, RichText, ScrollArea, Ui};
 use prw_core::clock;
 use prw_ui::theme;
 use prw_ui::widgets;
 
-/// How far from the end still counts as at the end.
 const NEAR: f32 = 80.0;
 
-/// What the Chat pane asks of the window in a frame.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ChatGo {
-    /// New ticket: the chat that drafts a Jira ticket opens.
     Open(ChatUse),
     Send,
-    /// Send again, or Start the session and send.
     Again,
     Stop,
-    /// End chat session.
     End,
     Undo(i64),
-    /// A button of a card of the chat, by its message and label.
     Card(i64, String),
-    /// Open terminal on a chat that did not answer: the Sessions pane shows its session's screen.
     Terminal(Watch),
     Draft(DraftGo),
 }
 
-/// The pane over the window's chat state.
 pub struct ChatPane<'a> {
     pub state: &'a mut ChatState,
 }
@@ -50,7 +37,6 @@ impl ChatPane<'_> {
         }
         let mut go = None;
         self.dropped(ui);
-        self.head(ui, &mut go);
         Panel::bottom("chat_foot")
             .frame(
                 Frame::new()
@@ -63,7 +49,6 @@ impl ChatPane<'_> {
         go
     }
 
-    /// A chat that is not open: the way to open one.
     fn empty(&self, ui: &mut Ui) -> Option<ChatGo> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
@@ -92,7 +77,6 @@ impl ChatPane<'_> {
         go
     }
 
-    /// Files dropped on the window go into the box as rows, while the box is on.
     fn dropped(&mut self, ui: &mut Ui) {
         let on = self
             .state
@@ -107,33 +91,14 @@ impl ChatPane<'_> {
         }
     }
 
-    fn head(&self, ui: &mut Ui, go: &mut Option<ChatGo>) {
-        let t = theme::tokens(ui.ctx());
-        let chat = self.state.record();
-        Frame::new()
-            .fill(t.head)
-            .inner_margin(Margin::symmetric(theme::PAD as i8, theme::TIGHT_GAP as i8))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.set_min_height(theme::HEAD_ROW - 2.0 * theme::TIGHT_GAP);
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new(self.state.title())
-                            .font(theme::semibold(theme::BODY))
-                            .color(t.text),
-                    );
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let ends =
-                            chat.is_some_and(|chat| chat.state == "started" && !chat.borrowed);
-                        if ends && ui.button("End chat session").clicked() {
-                            *go = Some(ChatGo::End);
-                        }
-                    });
-                });
-            });
+    pub fn controls(&self, ui: &mut Ui) -> Option<ChatGo> {
+        let ends = self
+            .state
+            .record()
+            .is_some_and(|chat| chat.state == "started" && !chat.borrowed);
+        (ends && ui.button("End chat session").clicked()).then_some(ChatGo::End)
     }
 
-    /// Above the box: "↓ new", the use's slot (the draft's row), then the box.
     fn foot(&mut self, ui: &mut Ui, go: &mut Option<ChatGo>) {
         if self.state.away && ui.button("\u{2193} new").clicked() {
             self.state.scroll_down = true;
@@ -160,7 +125,6 @@ impl ChatPane<'_> {
         }
     }
 
-    /// The thread, the working line and the app's lines at its end.
     fn thread(&mut self, ui: &mut Ui, go: &mut Option<ChatGo>) {
         let Some(thread) = self.state.thread.clone() else {
             let words = self.state.failed.as_ref().map_or_else(
@@ -232,7 +196,6 @@ impl ChatPane<'_> {
         }
     }
 
-    /// The end of the thread: the working line, a silent session, what `prw` refused and a chat that has ended.
     fn tail(&self, ui: &mut Ui, thread: &Thread, go: &mut Option<ChatGo>) {
         let t = theme::tokens(ui.ctx());
         let ended = thread.chat.is_ended();

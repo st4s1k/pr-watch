@@ -566,6 +566,8 @@ fn pr_review() -> PathBuf {
     skills().join("prw-pr-review")
 }
 
+const CHECKLIST: &str = "references/checklist.md";
+
 /// A file's text with each run of white space as one space: a phrase the file wraps is still found.
 fn flat(path: &Path) -> String {
     let text = fs::read_to_string(path).unwrap_or_else(|why| panic!("{}: {why}", path.display()));
@@ -613,16 +615,28 @@ fn every_pr_review_rule_has_a_place() {
     let decisions =
         fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../DECISIONS.md"))
             .unwrap();
+    let checklist = flat(&pr_review().join(CHECKLIST));
     let mut rows = 0;
     for line in table
         .lines()
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
     {
-        let cells: Vec<&str> = line.splitn(4, " | ").collect();
-        let [rule, decision, file, phrase] = cells[..] else {
-            panic!("a row is `rule | decision | file | phrase`: {line}");
+        let cells: Vec<&str> = line.splitn(5, " | ").collect();
+        let [rule, decision, file, phrase, shows] = cells[..] else {
+            panic!("a row is `rule | decision | file | phrase | shows`: {line}");
         };
         rows += 1;
+        match shows.strip_prefix("github: ") {
+            Some(line) => assert!(checklist.contains(line), "{rule}: {CHECKLIST} lacks {line}"),
+            None if shows == "github" => assert!(
+                file == CHECKLIST,
+                "{rule}: a break shows on GitHub, and {CHECKLIST} has no line for it"
+            ),
+            None => assert_eq!(
+                shows, "local",
+                "{rule}: the last cell is local, github or github: <its line in {CHECKLIST}>"
+            ),
+        }
         if decision != "-" {
             assert!(
                 decisions.contains(&format!("- **{decision}"))

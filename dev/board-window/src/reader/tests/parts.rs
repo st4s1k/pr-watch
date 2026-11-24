@@ -92,3 +92,13 @@ fn a_title_reads_from_a_plain_number_list_or_a_part_line() {
     let md = "Built in 3 parts.\nPart 1 built 2026-10-27.\nPart 2: the elm\nPart 3: the ash.\n";
     assert_eq!(words(md), ["", "the elm", "the ash"]);
 }
+
+#[test]
+fn the_part_in_hand_is_the_one_after_the_last_built() {
+    assert_eq!(Parts::hand("Plain words, no parts."), 1);
+    assert_eq!(
+        Parts::hand("Built in 3 parts: (1) one; (2) two; (3) three."),
+        1
+    );
+    assert_eq!(Parts::hand("Built in 3 parts: (1) one; (2) two; (3) three.\nPart 1 built 2026-11-24: one.\nPart 2 built 2026-11-24: two."), 3);
+}

@@ -36,6 +36,7 @@ use crate::control::{RealTmux, Tmux};
 use crate::devchat::NAME as DEV_CHAT;
 use crate::program::Program;
 use crate::queue::pairs::Pairs;
+use crate::queue::partfiles::PartFiles;
 use crate::queue::ran::Ran;
 use crate::queue::text::{slug_of, text_of};
 use crate::queue::vip::Vip;
@@ -193,11 +194,6 @@ impl Real {
 
     fn flight_file(&self, folder: &str) -> PathBuf {
         self.state(&format!("shipping-{folder}.json"))
-    }
-
-    /// Where a part build writes its item's whole new text
-    fn part_file(&self, folder: &str, title: &str) -> PathBuf {
-        self.state("items").join(format!("{folder}-{}.item", slug_of(title)))
     }
 
     /// The work folder `ship` there and clean: made at its first use, a rebase left there given up, its changes dropped
@@ -424,15 +420,12 @@ impl World for Real {
         self.q.exact(folder, title).len() == 1
     }
 
-    fn not_last_part(&mut self, folder: &str, title: &str) -> bool {
+    fn not_last_part(&mut self, folder: &str, title: &str, ahead: u32) -> bool {
         let names = self.q.exact(folder, title);
         let [name] = names.as_slice() else { return false };
-        let part = self.part_file(folder, title);
-        if part.exists() {
-            Parts::more(&fs::read_to_string(&part).unwrap_or_default())
-        } else {
-            Parts::not_last(&self.words(folder, name).unwrap_or_default())
-        }
+        let words = self.words(folder, name).unwrap_or_default();
+        let part = PartFiles::new(&self.q.tools, folder, title).text(Parts::hand(&words) + ahead);
+        if part.is_empty() { Parts::not_last_after(&words, ahead) } else { Parts::more(&part) }
     }
 
     /// The item files in that folder on origin/queue, fetched fresh, less those of a push that is on main and not yet marked
@@ -562,17 +555,18 @@ impl World for Real {
             self.say(&format!("  could not mark {title} done: {why}")); // a try again cannot help: said, settled
             return String::new();
         };
-        let part = self.part_file(folder, title); // the whole new text its build wrote
-        if part.exists() {
+        let words = self.words(folder, name).unwrap_or_default();
+        let (files, n) = (PartFiles::new(&self.q.tools, folder, title), Parts::hand(&words));
+        if let Some(part) = files.of(n) {
             let text = fs::read_to_string(&part).unwrap_or_default();
             if let Err(refused) = self.queuedir(&["replace", folder, name, &part.display().to_string()]) {
                 self.say(&format!("  {refused}"));
             }
-            let _ = fs::remove_file(&part);
+            files.remove(n);
             if Parts::more(&text) {
                 return String::new();
             } // the new text says every part is built: the item is done with this commit
-        } else if Parts::not_last(&self.words(folder, name).unwrap_or_default()) {
+        } else if Parts::not_last(&words) {
             self.say(&format!("  '{title}' has parts left and its build wrote no part text: it stays queued")); // not the last part
             return String::new();
         }

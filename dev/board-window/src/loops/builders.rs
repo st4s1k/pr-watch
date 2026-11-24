@@ -71,11 +71,6 @@ impl Builder {
         self.claims.as_ref().is_some_and(theirs)
     }
 
-    /// No pick takes `title`: it is being shipped (`shipping`), or the other builder has it
-    pub fn taken(&self, shipping: &str, title: &str) -> bool {
-        (!shipping.is_empty() && same_title(shipping, title)) || self.taken_by_other(title)
-    }
-
     /// `item` taken to build, unless the other builder holds it: whether it was taken
     pub fn claim(&mut self, item: &str) -> bool {
         self.ship_title();

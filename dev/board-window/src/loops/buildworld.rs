@@ -18,7 +18,7 @@ use crate::cmds::{files, groom, queuedir};
 use crate::control::builder::{LaneBuilder, BUILD_LANES};
 use crate::queue::ran::Ran;
 use crate::queue::pairs::Pairs;
-use crate::queue::text::slug_of;
+use crate::queue::partfiles::PartFiles;
 use crate::reader::doctors::LANES;
 use crate::reader::items::same_title;
 use crate::reader::parts::Parts;
@@ -105,12 +105,12 @@ impl Real {
         }
     }
 
-    fn part_file(&self, item: &str) -> PathBuf {
-        self.ship.state("items").join(format!("{}-{}.item", self.folder(), slug_of(item)))
+    fn part_files(&self, item: &str) -> PartFiles {
+        PartFiles::new(&self.ship.q.tools, &self.folder(), item)
     }
 
-    fn has_parts_left(&self, pick: &Pick) -> bool {
-        Parts::left_by(&fs::read_to_string(self.part_file(&pick.title)).unwrap_or_default(), &pick.text)
+    fn has_parts_left(&self, title: &str, text: &str) -> bool {
+        Parts::left_by(&self.part_files(title).text(Parts::hand(text)), text)
     }
 }
 
@@ -175,7 +175,13 @@ impl BuildWorld for Real {
         let shipping = self.builder.ship_title();
         let mut kept = Kept::default();
         let mut free = LaneQueue(&self.ship).buildable(&mut kept);
-        free.retain(|item| !in_flight.iter().any(|subject| same_title(&item.title, subject)) && !self.builder.taken(&shipping, &item.title));
+        let ships = |title: &str| in_flight.iter().any(|subject| same_title(title, subject)) || (!shipping.is_empty() && same_title(&shipping, title));
+        free.retain(|item| {
+            if self.builder.taken_by_other(&item.title) {
+                return false;
+            }
+            !ships(&item.title) || self.has_parts_left(&item.title, &LaneQueue(&self.ship).pick_of(item).text)
+        });
         LaneQueue(&self.ship).ordered(&mut kept, &free)
     }
 
@@ -255,13 +261,13 @@ impl BuildWorld for Real {
         QueueBy::as_runner(|| Park::retry_alone(&mut self.ship, title, why))
     }
 
-    fn part_path(&mut self, item: &str) -> String {
+    fn part_path(&mut self, item: &str, n: u32) -> String {
         let _ = fs::create_dir_all(self.ship.state("items"));
-        self.part_file(item).display().to_string()
+        self.part_files(item).path(n).display().to_string()
     }
 
-    fn drop_part(&mut self, item: &str) {
-        let _ = fs::remove_file(self.part_path(item));
+    fn drop_part(&mut self, item: &str, n: u32) {
+        self.part_files(item).drop(n);
     }
 
     fn set_aside(&mut self, base: &str) {
@@ -294,7 +300,7 @@ impl BuildWorld for Real {
         let shipping = self.builder.ship_title();
         LaneQueue(&self.ship).vip_item(&|pick| {
             self.builder.taken_by_other(&pick.title)
-                || (!shipping.is_empty() && same_title(&shipping, &pick.title) && !self.has_parts_left(pick))
+                || (!shipping.is_empty() && same_title(&shipping, &pick.title) && !self.has_parts_left(&pick.title, &pick.text))
         })
     }
 

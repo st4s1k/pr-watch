@@ -537,3 +537,33 @@ fn a_real_park_ends_its_running_session_and_leaves_another_item_s() {
     assert!(ended, "the parked item's session got no end");
     assert!(other_runs, "another item's session was ended too");
 }
+
+#[test]
+fn a_park_removes_the_items_part_files() {
+    let t = Tools::new("park-part-files");
+    t.item(
+        "app",
+        "oak",
+        json!({"title": "The oak table", "queued": hours_ago(1)}),
+    );
+    for file in [
+        "app-the-oak-table.part-1.item",
+        "app-the-oak-table.part-2.item",
+        "app-the-elm-chair.part-1.item",
+        "app-the-oak-table.item",
+    ] {
+        t.file(&format!("state/items/{file}"), "text\n");
+    }
+    prw_dev::queue::Queue::at(t.path())
+        .park("app", "oak", "the maintainer parked it")
+        .unwrap();
+    let left = |file: &str| t.path().join("state/items").join(file).exists();
+    assert!(
+        !left("app-the-oak-table.part-1.item") && !left("app-the-oak-table.part-2.item"),
+        "the item's part files stay"
+    );
+    assert!(
+        left("app-the-elm-chair.part-1.item") && left("app-the-oak-table.item"),
+        "another item's file or the plain one went"
+    );
+}

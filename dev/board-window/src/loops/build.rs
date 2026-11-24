@@ -37,7 +37,6 @@ pub trait BuildWorld: PassWorld {
     fn turn(&mut self, item: &str);
     /// The commit subjects after `from` up to `to`, oldest first
     fn subjects(&mut self, from: &str, to: &str) -> Vec<String>;
-    /// The queue folder's items it can build, in order, without the ones in that commit, in the ship or with the other builder
     fn work_at(&mut self, sha: &str) -> Vec<Pick>;
     /// The clone pulled, a fast-forward only
     fn pull(&mut self);
@@ -77,10 +76,8 @@ pub trait BuildWorld: PassWorld {
     fn park(&mut self, sha: &str, why: &str, title: &str) -> bool;
     /// The item back at the top marked "Retry alone"
     fn retry_alone(&mut self, title: &str, why: &str) -> bool;
-    /// Where a build writes its item's whole new text (a part built)
-    fn part_path(&mut self, item: &str) -> String;
-    /// The part file gone: an earlier build's text must not mark this one's ship (done once per item build, never at a review's fix)
-    fn drop_part(&mut self, item: &str);
+    fn part_path(&mut self, item: &str, n: u32) -> String;
+    fn drop_part(&mut self, item: &str, n: u32);
     /// What the build left is stashed, the build folder back at `base`
     fn set_aside(&mut self, base: &str);
     /// What the build folder has uncommitted goes on a branch, said

@@ -88,7 +88,7 @@ impl On<'_> {
 
     /// Where a build writes its item's new text: its file in the lane's queue folder is read only (a part built)
     fn part_note(part: &str) -> String {
-        format!(" Its file in dev/queue/<lane>/ is read only. A part built: write the item's whole new text (title, tag, body, its \"Built in <N> parts\" and each \"Part N built <date>: <what>\" line, Pinned and Queued lines) to {part}; the runner puts it in the item's file when your commit ships, and the item stays queued. The last part writes no file: the item leaves the queue when it ships.")
+        format!(" Its file in dev/queue/<lane>/ is read only. Your item's words above are the newest: its file may be one part behind, with that part still in its checks. A part built: write the item's whole new text (title, tag, body, its \"Built in <N> parts\" and each \"Part N built <date>: <what>\" line, Pinned and Queued lines) to {part}; the runner puts it in the item's file when your commit ships, and the item stays queued. The last part writes no file: the item leaves the queue when it ships.")
     }
 
     /// A fold's note: one item shipped in parts, the next unbuilt part built per session as its own commit, said by part-built (cmds/partbuilt.rs)

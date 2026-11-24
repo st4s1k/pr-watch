@@ -125,7 +125,7 @@ impl FlightPart {
                 let line = egui::Layout::left_to_right(egui::Align::Center);
                 ui.allocate_ui_with_layout(egui::vec2((ui.available_width() - room).max(0.0), ui.available_height()), line, |ui| {
                     ui.label(RichText::new(&x.id).monospace().color(TEXT3)); // its name, as the queue rows show it
-                    cut(ui, &x.title, regular(BODY), TEXT);
+                    cut(ui, if x.part.is_empty() { &x.title } else { &x.part }, regular(BODY), TEXT);
                     if vip {
                         pill(ui, "VIP", Tone::Vip, false);
                     }

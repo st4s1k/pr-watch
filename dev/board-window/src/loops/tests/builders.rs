@@ -26,10 +26,7 @@ fn taken_by_other_ignores_own_shipping() {
     std::fs::write(&file, r#"{"1":["Mine."],"2":["Other."]}"#).unwrap();
     let builder = Builder::new(Some((file.clone(), "1".into())), 2);
     assert!(!builder.taken_by_other("Mine."));
-    assert!(builder.taken("Mine.", "Mine."));
     assert!(builder.taken_by_other("Other."));
-    assert!(builder.taken("Mine.", "Other."));
     assert!(!builder.taken_by_other("Free."));
-    assert!(!builder.taken("Mine.", "Free."));
     let _ = std::fs::remove_file(&file);
 }

@@ -120,6 +120,56 @@ fn the_real_mark_of_a_part_puts_its_new_words_in_and_the_item_stays_queued() {
 }
 
 #[test]
+fn the_mark_of_a_part_takes_its_own_file_and_leaves_the_next_parts() {
+    let queueworld::World {
+        tmp: _tmp,
+        origin: _origin,
+        clone: _clone,
+        q,
+    } = queueworld::ready("mark-own-part");
+    queueworld::put(&q, "queued", "app", "big", "Big item.", json!({}), false);
+    fs::write(
+        q.pairs.root.join("items/big.md"),
+        "Words.\nBuilt in 3 parts.\n",
+    )
+    .unwrap();
+    assert!(q.branch.save("added"));
+    let (one, two) = (
+        q.tools.join("state/items/app-big-item.part-1.item"),
+        q.tools.join("state/items/app-big-item.part-2.item"),
+    );
+    fs::create_dir_all(one.parent().unwrap()).unwrap();
+    fs::write(
+        &one,
+        "**Big item.** *(S · bug)* Words.\nBuilt in 3 parts.\nPart 1 built.\n",
+    )
+    .unwrap();
+    fs::write(
+        &two,
+        "**Big item.** *(S · bug)* Words.\nBuilt in 3 parts.\nPart 1 built.\nPart 2 built.\n",
+    )
+    .unwrap();
+    let mut w = Real::on(q, Lane::of("app", "", "", ""));
+
+    assert_eq!(w.queue_done("app", "Big item", "abcdef0123"), "");
+    assert_eq!(
+        fs::read_to_string(w.q.pairs.root.join("items/big.md")).unwrap(),
+        "Words.\nBuilt in 3 parts.\nPart 1 built.\n"
+    );
+    assert!(
+        !one.exists() && two.exists(),
+        "part 1's text is used; part 2's waits for its own ship"
+    );
+
+    assert_eq!(w.queue_done("app", "Big item", "abcdef0123"), "");
+    assert_eq!(
+        fs::read_to_string(w.q.pairs.root.join("items/big.md")).unwrap(),
+        "Words.\nBuilt in 3 parts.\nPart 1 built.\nPart 2 built.\n"
+    );
+    assert!(!two.exists());
+}
+
+#[test]
 fn a_record_whose_commit_is_gone_or_whose_item_left_is_dropped_with_one_line() {
     let queued = |w: &mut Kit| w.queued = vec![("app".into(), "First item.".into())];
     let mut gone = kit();
@@ -192,4 +242,19 @@ fn an_item_with_its_parts_in_words_stays_until_its_last_part() {
     fs::write(w.q.pairs.root.join("items/big.md"), "Built in three parts.\nPart 1 built.\nPart 2 built.\n").unwrap();
     assert_eq!(w.queue_done("tools", "Big item", "abcdef0123"), "");
     assert!(queueworld::files(&w.q, "tools").is_empty(), "the last part closes its item");
+}
+
+#[test]
+fn a_part_held_with_the_last_part_after_it_is_asked_part_by_part() {
+    let queueworld::World { tmp: _tmp, origin: _origin, clone: _clone, q } = queueworld::ready("mark-ahead");
+    queueworld::put(&q, "queued", "app", "big", "Big item.", json!({}), false);
+    fs::write(q.pairs.root.join("items/big.md"), "Words.\nBuilt in 3 parts.\nPart 1 built.\n").unwrap();
+    assert!(q.branch.save("added"));
+    let items = q.tools.join("state/items");
+    fs::create_dir_all(&items).unwrap();
+    fs::write(items.join("app-big-item.part-2.item"), "Words.\nBuilt in 3 parts.\nPart 1 built.\nPart 2 built.\n").unwrap();
+    fs::write(items.join("app-big-item.part-3.item"), "Words.\nBuilt in 3 parts.\nPart 1 built.\nPart 2 built.\nPart 3 built.\n").unwrap();
+    let mut w = Real::on(q, Lane::of("app", "", "", ""));
+    assert!(w.not_last_part("app", "Big item", 0), "part 2 has part 3 after it");
+    assert!(!w.not_last_part("app", "Big item", 1), "part 3 is the last");
 }

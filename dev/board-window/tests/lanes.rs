@@ -270,7 +270,7 @@ fn a_need_in_another_lane_does_not_move_the_row() {
 #[test]
 fn the_lane_line_is_below_the_top_bar() {
     let mut r = world(true);
-    let stage = |name, state| Stage { name, state, value: String::new(), unit: String::new(), detail: String::new(), weight: 1.0, fraction: None, step: String::new(), stuck: false, session: String::new() };
+    let stage = |name, state| Stage { name, state, value: String::new(), unit: String::new(), detail: String::new(), weight: 1.0, fraction: None, step: String::new(), stuck: false, session: String::new(), opens: Default::default() };
     let flight = Flight {
         item: "Running".into(),
         commit: "abc1234".into(),
@@ -348,7 +348,7 @@ fn a_vip_row_has_a_bar_and_a_tint() {
 /// The Refactor lane with "Running" in flight, VIP or not as its flight says (the reader sets that from the item's id: tests/flight.rs)
 fn running(vip: bool) -> H {
     let mut r = world(false);
-    let stage = |name, state| Stage { name, state, value: String::new(), unit: String::new(), detail: String::new(), weight: 1.0, fraction: None, step: String::new(), stuck: false, session: String::new() };
+    let stage = |name, state| Stage { name, state, value: String::new(), unit: String::new(), detail: String::new(), weight: 1.0, fraction: None, step: String::new(), stuck: false, session: String::new(), opens: Default::default() };
     let flight = Flight {
         item: "Running".into(),
         commit: "abc1234".into(),

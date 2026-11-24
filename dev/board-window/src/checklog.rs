@@ -6,6 +6,8 @@ use crate::controls::Controls;
 use crate::icons::Icon;
 use crate::parts::{pill, quiet};
 use crate::reader::checklog::{self, CheckLog};
+use crate::reader::stagelog::Want;
+use crate::reader::stages::StageName;
 use crate::theme::{semibold, Tone, BODY, RED, SMALL, TEXT3};
 use crate::wheel::Wheel;
 use crate::Board;
@@ -26,7 +28,7 @@ const HIGH: f32 = 264.0;
 /// before one came; some(none) when no log file exists)
 pub struct Open {
     at: String,
-    logs: Vec<(String, String)>,
+    want: Want,
     live: Arc<AtomicBool>,
     got: Option<Option<CheckLog>>,
     rx: Receiver<Option<CheckLog>>,
@@ -38,26 +40,32 @@ impl Open {
         self.at == at
     }
 
-    /// Whether the card still shows the same logs: then `live` is kept for the next reading, else false
-    pub fn keeps(&self, logs: &[(String, String)], live: bool) -> bool {
-        let same = self.logs == logs;
+    pub fn stage(&self) -> StageName {
+        self.want.stage
+    }
+
+    pub fn keeps(&self, want: &Want) -> bool {
+        let same = self.want.stage == want.stage && self.want.commit == want.commit && self.want.opens == want.opens;
         if same {
-            self.live.store(live, Ordering::Relaxed);
+            self.live.store(want.live, Ordering::Relaxed);
         }
         same
     }
 
-    /// The reading, on a thread of its own: it sends at once, and again every 2 s while `live`, until nobody takes it (Close)
-    pub fn read(
-        b: &Board,
-        at: &str,
-        logs: &[(String, String)],
-        pick: Option<String>,
-        live: bool,
-    ) -> Open {
+    pub fn follows(&self, want: &Want) -> bool {
+        self.want.stage == want.stage && self.want.commit == want.commit
+    }
+
+    pub fn renewed(self, b: &Board, want: &Want) -> Open {
+        let got = self.got.clone();
+        Open { got, ..Self::read(b, &self.at, want, None) }
+    }
+
+    /// The reading, on a thread of its own: it sends at once, and again every 2 s while `want.live`, until nobody takes it (Close)
+    pub fn read(b: &Board, at: &str, want: &Want, pick: Option<String>) -> Open {
         let (send, rx) = channel();
-        let live = Arc::new(AtomicBool::new(live));
-        let (tools, again, mine, flag) = (b.tools.clone(), b.ctx.clone(), logs.to_vec(), live.clone());
+        let live = Arc::new(AtomicBool::new(want.live));
+        let (tools, again, mine, flag) = (b.tools.clone(), b.ctx.clone(), want.opens.clone(), live.clone());
         std::thread::spawn(move || loop {
             let got = tools
                 .as_deref()
@@ -75,19 +83,19 @@ impl Open {
         });
         Open {
             at: at.into(),
-            logs: logs.to_vec(),
+            want: want.clone(),
             live,
             got: None,
             rx,
         }
     }
 
-    /// The log `log` of the step logs `logs`, shown under the card `at`, with no thread behind it
-    pub fn shown(at: &str, logs: &[(String, String)], log: CheckLog) -> Open {
-        Open { at: at.into(), logs: logs.to_vec(), live: Arc::new(AtomicBool::new(false)), got: Some(Some(log)), rx: channel().1 }
+    /// The log `log` of what `want` opens, shown under the card `at`, with no thread behind it
+    pub fn shown(at: &str, want: Want, log: CheckLog) -> Open {
+        Open { at: at.into(), want, live: Arc::new(AtomicBool::new(false)), got: Some(Some(log)), rx: channel().1 }
     }
 
-    /// The Check log, when it is the one opened under the card `at`
+    /// The stage's log, when it is the one opened under the card `at`
     pub fn under(ui: &mut Ui, b: &mut Board, at: &str) {
         let Some(open) = b.check.as_mut().filter(|o| o.is_at(at)) else {
             return;
@@ -95,19 +103,20 @@ impl Open {
         while let Ok(got) = open.rx.try_recv() {
             open.got = Some(got);
         }
-        let (got, live, logs) = (open.got.clone(), open.live.load(Ordering::Relaxed), open.logs.clone());
+        let live = open.live.load(Ordering::Relaxed);
+        let (got, want, word) = (open.got.clone(), Want { live, ..open.want.clone() }, open.stage().word());
         let mut picked = None;
         part(
             ui,
             b,
             false,
-            Head::new(&format!("{} CHECK LOG", at.to_uppercase()), "Check log"),
+            Head::new(&format!("{} CHECK LOG", at.to_uppercase()), &format!("{word} log")),
             |ui, b| {
                 if live {
                     pill(ui, "live", Tone::Accent, true);
                 }
                 if let Some(log) = got.clone().flatten().filter(|l| l.steps.len() > 1) {
-                    picked = Controls::dropdown(ui, "Check log step", &log.step, &log.steps, &[]);
+                    picked = Controls::dropdown(ui, &format!("{word} log step"), &log.step, &log.steps, &[]);
                 }
                 if Controls::quiet(ui, b, Icon::Close, "Close log", "check", true, vec![]) {
                     b.check = None;
@@ -125,7 +134,7 @@ impl Open {
             },
         );
         if let Some(step) = picked {
-            b.check = Some(Self::read(b, at, &logs, Some(step), live));
+            b.check = Some(Self::read(b, at, &want, Some(step)));
         }
     }
 }

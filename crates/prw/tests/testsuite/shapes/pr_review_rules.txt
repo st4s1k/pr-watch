@@ -1,95 +1,217 @@
-# One row per rule of the pr-review skill: rule | DECISIONS heading (its start) or - | file | phrase the file holds.
+# One row per rule of the pr-review skill: rule | DECISIONS heading (its start) or - | file | phrase the file holds | shows.
 # A row whose file is "gone" says why in its phrase. The test is `every_pr_review_rule_has_a_place`.
-one PR, the smallest open one | - | SKILL.md | One PR, the smallest open one unless a stack says otherwise
-author is not the reviewer, PR is open, re-checked before posting | - | SKILL.md | Author is not the reviewer (`prw config me`)
-start-pass before the diff, end-pass at the end and on every early stop | A review pass does pr-watch's bookkeeping in two commands | SKILL.md | before reading the diff (claim and lock
-the verdict the review level allows, comment for Comments only | A review approves by itself only when | SKILL.md | The verdict its `review level:` and `verdict:` lines allow
-no ask about the description | - | SKILL.md | No ask about the description, empty or not
-the lock is up before the diff is read | - | SKILL.md | The lock is up before the diff is read
-ticket read, or its absence stated | - | SKILL.md | Ticket read, or its absence stated
-reference repos fetched at the start, read only through refs | Reviews read the reference repos at their latest main | SKILL.md | Reference repos fetched at the start
-findings posted as found, no Workflow | - | SKILL.md | Findings posted as they are found, not held for verification
-every finding survives a disprove pass and a prior-decision search | - | SKILL.md | Every finding survived a disprove pass and a prior-decision search
-one problem per comment, short, plain, with a fix snippet and an anchor | - | SKILL.md | One problem per comment, under ~100 words
-every claim links its source, pinned to a sha | - | SKILL.md | Every claim links its source inside the sentence that makes it
-the first sentence is the conclusion as a flat fact | - | SKILL.md | Blunt: the first sentence of every comment is the conclusion as a flat fact
-every comment asks for a change | - | SKILL.md | Every comment asks for a change
-no comment explains the PR back | - | SKILL.md | No comment explains the PR back to its author
-one triage note at the end of every pass | Every review pass ends with one triage note | SKILL.md | One triage note at the end of every pass
-nothing on the PR lists what was found correct or recaps the PR | - | SKILL.md | Nothing on the PR lists what was checked and found correct
-every answered thread decided by the table of step 7 | A review and your session settle each finding together | SKILL.md | Every answered thread decided by the table in §7
-every comment left still asks for something | - | SKILL.md | Every comment left on the PR still asks for something
-end-pass gives the lock its final body, dismisses it, posts the verdict and the note | - | SKILL.md | `end-pass` ends the pass
-one plain command per Bash call, files found with find | A review's commands say why | SKILL.md | One plain command per Bash call, the values written in
-WORK.md updated | - | SKILL.md | `WORK.md` updated
-Spec check in the checklist | Outside skills: we take nine changes | SKILL.md | Spec check. Each finding quotes the ticket line it fails
-Standards check in the checklist | Outside skills: we take nine changes | SKILL.md | Standards check. `code-style-rules` first
-blast radius in the checklist | Outside skills: we take nine changes | SKILL.md | Blast radius on a risky diff
-a comment about behaviour carries its proof or says not run | Outside skills: we take nine changes | SKILL.md | or says "not run"
-one command per Bash call, and why | - | SKILL.md | Why one per call: a background session runs in don't-ask mode
-every Bash description says why | A review's commands say why | SKILL.md | Every Bash description is
-a PR Watch problem is reported, never asked about | - | SKILL.md | A PR Watch problem you notice is reported, never asked about
-in private mode you answer to the story's session | A private review's report goes to its story's session only | SKILL.md | In private mode you answer to the story's session
-the review advises and never has the last word | The review advises; it does not rule | SKILL.md | The review advises; it never has the last word
-findings never block | The review advises; it does not rule | SKILL.md | **Findings never block.**
-a review after the merge is worth nothing | - | SKILL.md | a review after the merge is worth nothing
-the Reviewing step N of 6 lock, posted before the diff is read | - | SKILL.md | `Reviewing · step N of 6`
-the state re-checked before every post, stopping the post | - | SKILL.md | Re-check `gh pr view --json state` before every post
-no Workflow for a PR review | - | SKILL.md | No Workflow for a PR review
-private mode posts nothing to GitHub | Your own PRs get a private review on My PRs: nothing of it goes to GitHub | SKILL.md | Private mode: a review of your own PR, nothing on GitHub
-private mode steps, its end and its report | A private review's report goes to its story's session only | references/private.md | **End:** `prw review self-end <repo> <pr>`
-the skill is unfinished on purpose | - | SKILL.md | This skill is unfinished on purpose
-gate: the author is not the reviewer | - | references/pass.md | **Author.** `$ME` (the reviewer)
-gate: a merged or closed PR is not reviewed | - | references/pass.md | **State.** `MERGED` / `CLOSED`
-gate: another pass already running or done | - | references/pass.md | **Another pass already running or done.**
-every stop after the claim releases it | - | references/pass.md | **Every stop after the claim releases it.**
-smallest PR first | - | references/pass.md | Smallest first is what gets the most PRs reviewed
-a stack's base before its children | - | references/pass.md | **a stack's base before its children**
-one session per review pass | - | references/pass.md | **One session per review pass.**
-one plain command per Bash call, in a pass | - | references/pass.md | **One plain command per Bash call.**
-the pass ends at the head start-pass printed | - | references/pass.md | `--head` is always the head
-never infer an acceptance criterion from a PR title | - | references/read.md | Never infer an AC from a PR title
-read whole files at the PR head, three-dot diff | - | references/read.md | Read whole files at PR head, never just the diff
-reference repos at their latest main, only through prw read refs | Reviews read the reference repos at their latest main | references/read.md | **Read the reference repos at their latest main, and only through `prw read refs`.**
-a failed fetch is named and marks its findings as of the fetch | Reviews read the reference repos at their latest main | references/read.md | **A fetch that failed**
-what the pinned version really ships, through prw libfile | - | references/read.md | through `prw libfile`
-write the questions the change must answer | - | references/read.md | **Write the questions the change must answer
-Spec check: each finding quotes the ticket line | Outside skills: we take nine changes | references/read.md | ### Spec check
-what to raise: logic and flow, not small stuff | The first private review goes through the ticket criterion by criterion, critical first | references/find.md | **What to raise: logic and flow, not small stuff.**
-a small cleanup near the change is not raised | The boy-scout rule | references/find.md | **A small cleanup near the change is the boy-scout rule, not scope creep.**
-someone else's PR: its description is not reviewed | - | references/find.md | **Someone else's PR: its description is not reviewed.**
-an ask on the title holds nothing | - | references/find.md | **An ask on the title holds nothing.**
-a finding is posted only after a pass to disprove it | - | references/find.md | **disprove** it
-the repo's history is searched for a decision already taken | A story keeps its decisions, and the review reads them: the newest wins | references/find.md | Then search the repo's own history
-settle each question, never half-way | - | references/find.md | **Settle each question, never half-way.**
-Standards check: code-style-rules first, smells marked possible | Outside skills: we take nine changes | references/find.md | ### Standards check
-blast radius on a risky diff | Outside skills: we take nine changes | references/find.md | ### Blast radius
-the merge question sets the verdict, in good conscience | A review approves only when it would | references/find.md | ### The merge question
-write plain, factual, straightforward comments | - | references/post.md | Plain, factual, straightforward.
-the conclusion goes in the comment, the mechanism in WORK.md | - | references/post.md | **The conclusion goes in the comment; the mechanism goes in `WORK.md`.**
-every comment must ask for a change | - | references/post.md | **Every comment must ask for a change.**
-no last line about AI or resolving | Nothing posted on GitHub names the app | references/post.md | **No last line about AI or resolving.**
-every claim has a reference the author can open | - | references/post.md | **Back every claim with a reference the author can open
-an explanation earns its place only next to an ask | - | references/post.md | **An explanation earns its place only next to an ask.**
-a comment names every place of the same mistake in the PR | - | references/post.md | A comment names every place of the same mistake in the PR
-a comment about behaviour carries its command or test, or says not run | Outside skills: we take nine changes | references/post.md | or says "not run"
-a teammate's test: which edit of the two-edit test it passes or fails | Outside skills: we take nine changes | references/post.md | two-edit test
-stale main is the repo's check, not the review's | - | references/post.md | ### Checks on an old `main`
-never approve a PR whose base is not main | - | references/post.md | **Never approve a PR whose base is not `main`.**
-the verdict: claim the review, then always clear it | - | references/post.md | ### The verdict: claim the review, then always clear it
-the lock's body is a live status with visible progress | - | references/post.md | **Keep the body a live status with visible progress.**
-the review never waits for CI | The review never waits for CI | references/post.md | **The review never waits for CI.**
-say what the review checked | - | references/post.md | **Say what the review checked.**
-what a pass may post: its review level | A review approves by itself only when | references/post.md | **What a pass may post: its review level.**
-every pass ends with one triage note | Every review pass ends with one triage note | references/triage.md | **Every pass ends with one triage note**
-order: inline comments first, verdict, then the triage note | Every review pass ends with one triage note | references/triage.md | **Order is fixed: inline comments first, verdict, then the triage note last.**
-never open the triage note by describing the PR | - | references/triage.md | **Never open it by describing the PR.**
-the triage note lists what is open under the two heads | Outside skills: we take nine changes | references/triage.md | ### Two heads
-only comments that still ask for something stay open | - | references/next-round.md | **Only comments that still ask for something stay open on the PR.**
-correct a mistake, do not narrate the correction | - | references/next-round.md | **Correct it, do not narrate the correction.**
-every answered thread gets a decision, every round | A review and your session settle each finding together | references/next-round.md | **Every answered thread gets a decision, every round.**
-stale change requests are cleared | - | references/next-round.md | **Stale change requests are PR Watch's to clear.**
-the triage note is replaced, never edited | Every review pass ends with one triage note | references/next-round.md | **The triage note is replaced, never edited.**
-the record is read before each round | - | references/record.md | **Read it before each round**
-the record has Spec findings and Standards findings | Outside skills: we take nine changes | references/record.md | ## Spec findings
-the record's one Findings head | - | gone | split into Spec findings and Standards findings, so the two checks are never mixed
+# shows: "local" when a break of the rule shows nowhere on GitHub. A break that changes a verdict, posts or keeps a
+# comment or a note, or leaves a lock shows on GitHub: "github: <its line in references/checklist.md>", or "github"
+# for a rule whose file is that checklist. In doubt, it shows on GitHub.
+one PR, the smallest open one | - | references/checklist.md | One PR, the smallest open one unless a stack says otherwise | github
+author is not the reviewer, PR is open, re-checked before posting | - | references/checklist.md | Author is not the reviewer (`prw config me`) | github
+start-pass before the diff, end-pass at the end and on every early stop | A review pass does pr-watch's bookkeeping in two commands | references/checklist.md | before reading the diff (claim and lock | github
+the verdict the review level allows, comment for Comments only | A review approves by itself only when | references/checklist.md | The verdict its `review level:` and `verdict:` lines allow | github
+a finding on a line the diff did not change is marked existing | - | references/checklist.md | `"existing": true` | github
+no ask about the description | - | references/checklist.md | No ask about the description, empty or not | github
+the lock is up before the diff is read | - | references/checklist.md | The lock is up before the diff is read | github
+ticket read, or its absence stated | - | references/checklist.md | Ticket read, or its absence stated | github
+reference repos fetched at the start, read only through refs | Reviews read the reference repos at their latest main | references/checklist.md | Reference repos fetched at the start | github
+findings posted as found, no Workflow | - | references/checklist.md | Findings posted as they are found, not held for verification | github
+every finding survives a disprove pass and a prior-decision search | - | references/checklist.md | Every finding survived a disprove pass and a prior-decision search | github
+one problem per comment, short, plain, with a fix snippet and an anchor | - | references/checklist.md | One problem per comment, under ~100 words | github
+every claim links its source, pinned to a sha | - | references/checklist.md | Every claim links its source inside the sentence that makes it | github
+the first sentence is the conclusion as a flat fact | - | references/checklist.md | Blunt: the first sentence of every comment is the conclusion as a flat fact | github
+every comment asks for a change | - | references/checklist.md | Every comment asks for a change | github
+no comment explains the PR back | - | references/checklist.md | No comment explains the PR back to its author | github
+one triage note at the end of every pass | Every review pass ends with one triage note | references/checklist.md | One triage note at the end of every pass | github
+nothing on the PR lists what was found correct or recaps the PR | - | references/checklist.md | Nothing on the PR lists what was checked and found correct | github
+every answered thread decided by the table of step 7 | A review and your session settle each finding together | references/checklist.md | Every answered thread decided by the table in §7 | github
+every comment left still asks for something | - | references/checklist.md | Every comment left on the PR still asks for something | github
+end-pass gives the lock its final body, dismisses it, posts the verdict and the note | - | references/checklist.md | `end-pass` ends the pass | github
+one plain command per Bash call, files found with find | A review's commands say why | references/checklist.md | One plain command per Bash call, the values written in | github
+WORK.md updated | - | references/checklist.md | `WORK.md` updated | local
+Spec check in the checklist | Outside skills: we take nine changes | references/checklist.md | Spec check. Each finding quotes the ticket line it fails | github
+Standards check in the checklist | Outside skills: we take nine changes | references/checklist.md | Standards check. `code-style-rules` first | github
+blast radius in the checklist | Outside skills: we take nine changes | references/checklist.md | Blast radius on a risky diff | github
+a comment about behaviour carries its proof or says not run | Outside skills: we take nine changes | references/checklist.md | or says "not run" | github
+the Verdict step prints the checklist, ticked before end-pass | - | SKILL.md | Tick each of its lines before `end-pass` | github: Tick each line before `end-pass`
+a review session's folder is not a git checkout: read through prw read | - | SKILL.md | A review session's folder is not a git checkout | local
+a search pattern goes in single quotes | - | SKILL.md | A search pattern (an extended regex) goes in single quotes | local
+$REPO, $ME and $TICKETS resolved once, one command per call | - | SKILL.md | resolve these values once | local
+one command per Bash call, and why | - | SKILL.md | Why one per call: a background session runs in don't-ask mode | github: One plain command per Bash call, the values written in
+every Bash description says why | A review's commands say why | SKILL.md | Every Bash description is | local
+a PR Watch problem is reported, never asked about | - | SKILL.md | A PR Watch problem you notice is reported, never asked about | local
+in private mode you answer to the story's session | A private review's report goes to its story's session only | SKILL.md | In private mode you answer to the story's session | local
+someone else's PR: its reviewer is your user | - | SKILL.md | its reviewer is your user | local
+never end a turn to wait for PR Watch | - | SKILL.md | Never end a turn to wait for PR Watch | github: The turn ends with your `prw` word
+the review advises and never has the last word | The review advises; it does not rule | SKILL.md | The review advises; it never has the last word | github: Findings go up as `COMMENT` reviews
+findings never block | The review advises; it does not rule | SKILL.md | **Findings never block.** | github: Findings go up as `COMMENT` reviews
+only the lock blocks, and it always comes off | The review advises; it does not rule | SKILL.md | **Only one thing of ours may block, and it is mechanical:** | github: `end-pass` ends the pass
+the author overrules a finding by resolving its thread | The review advises; it does not rule | SKILL.md | **The author can overrule any finding** | github: A thread the author resolved is withdrawn
+findings written as plain facts with their sources | - | SKILL.md | Write findings as plain facts with their sources linked | github: Every claim links its source
+a review after the merge is worth nothing | - | SKILL.md | a review after the merge is worth nothing | github: The lock is up before the diff is read
+the Reviewing step N of 6 lock, posted before the diff is read | - | SKILL.md | `Reviewing · step N of 6` | github: The lock is up before the diff is read
+the plainly wrong posted as found, deepened by editing | - | SKILL.md | deepen the same comment by editing it | github: Findings posted as they are found
+no Workflow for a PR review | - | SKILL.md | No Workflow for a PR review | local
+one mutation run, for the single claim that matters | - | SKILL.md | One mutation run, for the single claim | local
+one skeptic at most | - | SKILL.md | One skeptic at most | local
+a run killed by the session limit is not resumed | - | SKILL.md | A run killed by the session limit is not resumed | local
+the state re-checked before every post, stopping the post | - | SKILL.md | Re-check `gh pr view --json state` before every post | github: PR is OPEN — re-checked right before posting
+private mode posts nothing to GitHub | Your own PRs get a private review on My PRs: nothing of it goes to GitHub | SKILL.md | Private mode: a review of your own PR, nothing on GitHub | github: Your own PR gets private mode
+private mode steps, its end and its report | A private review's report goes to its story's session only | references/private.md | **End:** `prw review self-end <repo> <pr>` | local
+the skill is unfinished on purpose | - | SKILL.md | This skill is unfinished on purpose | local
+gate: the author is not the reviewer | - | references/pass.md | **Author.** `$ME` (the reviewer) | github: Author is not the reviewer
+the reviewer's corrections go in the description | - | references/pass.md | Their corrections go in the PR | github: Author is not the reviewer
+gate: a merged or closed PR is not reviewed | - | references/pass.md | **State.** `MERGED` / `CLOSED` | github: PR is OPEN
+comments on a PR that then merged: their threads resolved | - | references/pass.md | If you already left comments on a PR that then merged | github: A PR that merged during the pass
+gate: another pass already running or done | - | references/pass.md | **Another pass already running or done.** | github: exit 1: stop and say why
+every stop after the claim releases it | - | references/pass.md | **Every stop after the claim releases it.** | github: on every early stop after it (`--no-mark`)
+one PR at a time, never two PRs' findings in one pass | - | references/pass.md | Never mix findings of two PRs in one pass | github: Findings of one PR only
+several PRs asked: one after another, without stopping | - | references/pass.md | **without stopping to ask** | local
+smallest PR first | - | references/pass.md | Smallest first is what gets the most PRs reviewed | local
+a stack's base before its children | - | references/pass.md | **a stack's base before its children** | github: One PR, the smallest open one unless a stack says otherwise
+re-measure after a base merges | - | references/pass.md | **re-measure after a base merges** | local
+a retarget dismisses approvals: reviewDecision read on a recheck | - | references/pass.md | read `reviewDecision`, not just the head SHA | github: On a recheck, `reviewDecision` read too
+a retargeted child never ran CI | - | references/pass.md | has still never been tested by CI | github: A child retargeted to `main` has never run CI
+a pass over its time limit is stopped | - | references/pass.md | a pass over its time limit is stopped | local
+one session per review pass | - | references/pass.md | **One session per review pass.** | github: exit 1: stop and say why
+a non-zero exit other than 1: stop and say why | - | references/pass.md | never read it as "skip" | github: exit 1: stop and say why
+one plain command per Bash call, in a pass | - | references/pass.md | **One plain command per Bash call.** | github: One plain command per Bash call
+a backslash before a space is refused: quote the argument | - | references/pass.md | A backslash before a space is refused | local
+text arguments go in single quotes | - | references/pass.md | **Text arguments go in single quotes** | local
+files written with the Write tool, in the session's folder | - | references/pass.md | Write files with the Write tool | local
+find only reads, grep and rg run no command | - | references/pass.md | `find` only reads | local
+a full review reviews the whole PR, earlier threads kept by step 7 | - | references/pass.md | With `pass: a full review` | github: With `pass: a full review`, the whole PR
+a job's log too big is saved with prw read job | - | references/pass.md | save it with `prw read job` | local
+the pass ends at the head start-pass printed | - | references/pass.md | `--head` is always the head | github: `end-pass --head <the head start-pass printed>`
+the tools PR Watch gives a pass are its words | - | references/pass.md | **The tools PR Watch gives a pass are its words.** | local
+the ticket is the key the branch, title or description names | - | references/read.md | The ticket is the key the PR's branch, title or description names | github: Ticket read, or its absence stated
+an empty sub-task takes its scope from the parent story's ACs | - | references/read.md | scope comes from the parent story's ACs | github: an empty sub-task takes its parent story's ACs
+never infer an acceptance criterion from a PR title | - | references/read.md | Never infer an AC from a PR title | github: No AC inferred from a PR title
+Jira unreachable: said in the record, verdicts unknown | - | references/read.md | If Jira is unreachable, say so in the record and mark verdicts unknown | github: Ticket read, or its absence stated
+read whole files at the PR head, three-dot diff | - | references/read.md | Read whole files at PR head, never just the diff | github: Whole files read at the PR head
+sibling services are the authority on house convention | - | references/read.md | Sibling services are the authority on house convention | github: House convention judged by the sibling services
+reference repos at their latest main, only through prw read refs | Reviews read the reference repos at their latest main | references/read.md | **Read the reference repos at their latest main, and only through `prw read refs`.** | github: read only through `prw read refs`
+the reference folders are never read with cat, Read or grep | Reviews read the reference repos at their latest main | references/read.md | Never `cat`, `Read` or `grep` those folders themselves | github: read only through `prw read refs`
+a failed fetch is named and marks its findings as of the fetch | Reviews read the reference repos at their latest main | references/read.md | **A fetch that failed** | github: a failed fetch named in the record
+what the pinned version really ships, through prw libfile | - | references/read.md | through `prw libfile` | github: A claim about a pinned library version
+libfile reads only inside the caches, no unzip | - | references/read.md | It reads only inside those caches | local
+write the questions the change must answer | - | references/read.md | **Write the questions the change must answer | github: The questions written with `prw review ask`
+the merge question asked with the others, answered last | A review approves only when it would | references/read.md | The last question is the merge question | github: The merge question answered last
+Spec check: each finding quotes the ticket line | Outside skills: we take nine changes | references/read.md | ### Spec check | github: Spec check. Each finding quotes the ticket line it fails
+what to raise: logic and flow, not small stuff | The first private review goes through the ticket criterion by criterion, critical first | references/find.md | **What to raise: logic and flow, not small stuff.** | github: Logic and flow raised, never style
+a log line's format and a metric's name must match the ticket | - | references/find.md | the format of a log line the ticket asks for | github: log formats and metric names must match the ticket
+a small cleanup near the change is not raised | The boy-scout rule | references/find.md | **A small cleanup near the change is the boy-scout rule, not scope creep.** | github: A small cleanup near the change is not raised
+someone else's PR: its description is not reviewed | - | references/find.md | **Someone else's PR: its description is not reviewed.** | github: No ask about the description
+an ask on the title holds nothing | - | references/find.md | **An ask on the title holds nothing.** | github: never `request` for asks on the title alone
+a finding is posted only after a pass to disprove it | - | references/find.md | **disprove** it | github: Every finding survived a disprove pass
+unused is disproved by a search at the head and on main | - | references/find.md | "unused" → | github: Every finding survived a disprove pass
+a test that cannot fail names the line it lets you delete | - | references/find.md | name the production line you could delete with the test still green | github: Every finding survived a disprove pass
+a broken test is blamed only after its job's attempts are compared | - | references/find.md | **check the job attempts before blaming the PR.** | github: A red test blamed on the PR only after its job's attempts were compared
+a contract claim rests on the schema and the producer | - | references/find.md | read the schema or OpenAPI, not its examples | github: A contract claim checked against the schema and its producer
+redundancy is about readers | - | references/find.md | redundancy is about **readers** | github: Redundant only after naming who reads each channel
+the repo's history is searched for a decision already taken | A story keeps its decisions, and the review reads them: the newest wins | references/find.md | Then search the repo's own history | github: a prior-decision search
+a deleted class is a decision | - | references/find.md | is a decision, not an oversight | github: a prior-decision search
+what does not survive goes in Checked and clean, never on the PR | - | references/find.md | What does not survive goes in "Checked and clean" in the record, never on the PR | github: Nothing on the PR lists what was checked and found correct
+settle each question, never half-way | - | references/find.md | **Settle each question, never half-way.** | github: Every question settled yes or no
+the broad search and each thing not checked written before the verdict | - | references/find.md | write down the broad search | github: Before the verdict, `prw review searched`
+Standards check: code-style-rules first, smells marked possible | Outside skills: we take nine changes | references/find.md | ### Standards check | github: Standards check. `code-style-rules` first
+blast radius on a risky diff | Outside skills: we take nine changes | references/find.md | ### Blast radius | github: Blast radius on a risky diff
+blast radius looks where grep stops | Outside skills: we take nine changes | references/find.md | Look where grep stops | github: Blast radius on a risky diff
+blast radius names the cheapest test in the triage note | Outside skills: we take nine changes | references/find.md | Name the cheapest test to run before the merge, in the triage note | github: the cheapest test before the merge
+the merge question sets the verdict, in good conscience | A review approves only when it would | references/find.md | ### The merge question | github: The merge question answered last
+a merge yes names the one fact it is safe because of | A review approves only when it would | references/find.md | A yes says "Safe because <one fact, with its source>" | github: A merge yes says "Safe because
+a merge no says what must happen first and who does it | A review approves only when it would | references/find.md | A no says "Not yet, | github: A no to the merge question leads the triage note
+a question one cheap read settles is settled now | A review approves only when it would | references/find.md | One cheap read or run settles it. Do it now. | github: A question one cheap read or run settles is settled now
+a loud or revertible risk: the note names the check after the deploy | A review approves only when it would | references/find.md | The triage note names the check to run after the deploy | github: the note names the check to run after the deploy
+a silent and lasting failure is a no until something shows it works | A review approves only when it would | references/find.md | The failure would be silent and would last | github: A silent, lasting failure is a no
+the bar is this repo's, and style never stops a merge | A review approves only when it would | references/find.md | The bar is this repo's, not yours | github: The merge question answered last
+follow the writing-std skill | - | references/post.md | Follow the `writing-std` skill | github: plain factual words with no rhetorical framing
+write plain, factual, straightforward comments | - | references/post.md | Plain, factual, straightforward. | github: plain factual words with no rhetorical framing
+the conclusion goes in the comment, the mechanism in WORK.md | - | references/post.md | **The conclusion goes in the comment; the mechanism goes in `WORK.md`.** | github: Blunt: the first sentence of every comment
+every comment must ask for a change | - | references/post.md | **Every comment must ask for a change.** | github: Every comment asks for a change
+a comment's shape: what happens, Expected, a small snippet | - | references/post.md | 3. `Expected:` one line. | github: Each comment says what happens now
+a fix snippet is the few lines that change | - | references/post.md | never a whole method | github: a small fix snippet, never a whole method
+no last line about AI or resolving | Nothing posted on GitHub names the app | references/post.md | **No last line about AI or resolving.** | github: No last line about AI or resolving
+every claim has a reference the author can open | - | references/post.md | **Back every claim with a reference the author can open | github: Every claim links its source
+links pinned to a sha, never a branch | - | references/post.md | pin them to a sha | github: pinned to a sha
+a fact not verified is said so and asked | - | references/post.md | say so in the comment ("not verified: …") | github: unverified facts are labelled and asked
+a suggestion block only for exactly the commented lines | - | references/post.md | block only when the fix replaces exactly the commented lines | github: A `suggestion` block only when
+the review body holds only what cannot be anchored | - | references/post.md | The review body carries only what cannot be anchored to a changed line | github: The review's body empty
+an explanation earns its place only next to an ask | - | references/post.md | **An explanation earns its place only next to an ask.** | github: No comment explains the PR back to its author
+a comment names every place of the same mistake in the PR | - | references/post.md | A comment names every place of the same mistake in the PR | github: A comment names every place of the same mistake
+a comment about behaviour carries its command or test, or says not run | Outside skills: we take nine changes | references/post.md | or says "not run" | github: or says "not run"
+a teammate's test: which edit of the two-edit test it passes or fails | Outside skills: we take nine changes | references/post.md | two-edit test | github: two-edit test
+stale main is the repo's check, not the review's | - | references/post.md | ### Checks on an old `main` | github: Stale main red or a conflict with main
+never approve a PR whose base is not main | - | references/post.md | **Never approve a PR whose base is not `main`.** | github: Never approve a PR whose base is not `main`
+the verdict: claim the review, then always clear it | - | references/post.md | ### The verdict: claim the review, then always clear it | github: `end-pass` ends the pass
+the lock's body is a live status with visible progress | - | references/post.md | **Keep the body a live status with visible progress.** | github: `prw review heartbeat` at every step, progress only
+a skipped step is named with --skip | - | references/post.md | `--skip '2=no ticket'` | github: A lock step skipped from the start named with `--skip
+the heartbeat's detail never holds a finding | - | references/post.md | Never a finding, a verdict or a recap of the PR | github: `prw review heartbeat` at every step, progress only
+the review never waits for CI | The review never waits for CI | references/post.md | **The review never waits for CI.** | github: Never wait for CI
+a check red for the PR's code is a finding, red for infra is said in the approval | The review never waits for CI | references/post.md | **A check that is already red when you post** | github: A required check red for the PR's own code is a finding
+only a check GitHub requires counts as red | The review never waits for CI | references/post.md | **Only a check GitHub requires counts as red** | github: Only a check GitHub requires counts as red
+stale main red or a conflict: the approval waits | The review never waits for CI | references/post.md | **The repo's Stale main check red, or a conflict with main** | github: Stale main red or a conflict with main
+say what the review checked | - | references/post.md | **Say what the review checked.** | github: The questions written with `prw review ask`
+an answer carries no finding's text | - | references/post.md | Never a finding's text beyond the one line | github: No finding's text in `prw review answer`
+a recheck asks one question per earlier comment | - | references/post.md | A recheck asks one question per earlier comment | github: A recheck asks one question per earlier comment
+say what the pass is waiting for | - | references/post.md | **Say what the pass is waiting for.** | github: a wait of your own with `--waiting`
+a pass that ran to its end marks, also with nothing new | - | references/post.md | A pass that ran to its end marks | github: also when it found nothing new
+what a pass may post: its review level | A review approves by itself only when | references/post.md | **What a pass may post: its review level.** | github: The verdict its `review level:` and `verdict:` lines allow
+another reviewer's open question goes under Other reviewers | - | references/post.md | Another reviewer's open question goes under **Other reviewers** | github: another reviewer's open question under **Other reviewers**
+a round's review is folded away, never deleted | - | references/post.md | the round's review is folded away (`prw review hide`), not deleted | github: folded away with `prw review hide`
+finding reviews are posted with an empty body | - | references/post.md | so post finding reviews with `"body": ""` | github: The review's body empty
+no approval by hand after end-pass | - | references/post.md | Do not approve by hand after `end-pass` | github: No approval by hand after `end-pass`
+the approval is empty | - | references/post.md | The approval is **empty** | github: not in the approval body
+one review with all the inline comments | - | references/post.md | One review with all the inline comments | github: All the round's inline comments in one `prw review post` file
+a comment is anchored inside a hunk | - | references/post.md | Anchor on a line inside a hunk | github: an anchor inside the diff
+every pass ends with one triage note | Every review pass ends with one triage note | references/triage.md | **Every pass ends with one triage note** | github: One triage note at the end of every pass
+order: inline comments first, verdict, then the triage note | Every review pass ends with one triage note | references/triage.md | **Order is fixed: inline comments first, verdict, then the triage note last.** | github: Every ask about code is an inline comment with its fix
+never approve while any ask is open | Every review pass ends with one triage note | references/triage.md | **Never approve while any ask is open** | github: Never approve while an ask is open
+a new finding on an approved PR ends with request | - | references/triage.md | end with `--verdict request`, never with an approval | github: A new finding on an approved PR
+a no to the merge question leads the note | A review approves only when it would | references/triage.md | It leads the note, with what must happen first | github: A no to the merge question leads the triage note
+squashing is never an ask | - | references/triage.md | **Squashing is never an ask.** | github: Squashing is never an ask
+an ask with no line goes in the note, and holds the approval | - | references/triage.md | An ask that has no line to anchor on | github: An ask with no line to anchor on
+exactly one triage note, the last thing in the timeline | Every review pass ends with one triage note | references/triage.md | **Exactly one triage note per PR, and it is the last thing in the timeline.** | github: One triage note at the end of every pass
+nothing open: each earlier comment and how it ended | - | references/triage.md | each earlier comment of ours and how it ended | github: with how earlier comments ended
+a build red for the PR's own code gets one line | - | references/triage.md | **A build red for the PR's own code** | github: A build red for the PR's own code
+never open the triage note by describing the PR | - | references/triage.md | **Never open it by describing the PR.** | github: The note never opens by describing the PR
+the note never says nothing blocks the merge | - | references/triage.md | "nothing blocks the merge" | github: never says "nothing blocks the merge"
+the note's items are sorted by cost of being wrong | - | references/triage.md | Sort by cost of being wrong, not ease of fixing | github: Items sorted by cost of being wrong
+the note's head line is end-pass's | - | references/triage.md | never write that line yourself | github: The note's head line is `end-pass`'s
+every item leads with the action | - | references/triage.md | Every item leads with the action | github: Each item leads with the action
+the triage note lists what is open under the two heads | Outside skills: we take nine changes | references/triage.md | ### Two heads | github: under the heads **Spec** and **Standards**
+another reviewer's question in the note, by its link | - | references/triage.md | Another reviewer's open question goes under **Other reviewers** | github: another reviewer's open question under **Other reviewers**
+only the new words decided, an earlier decision stands | - | references/next-round.md | never ask or answer again a thread an earlier pass decided | github: Only the `new:` words decided
+a thread checked against the new head | - | references/next-round.md | check each against the **new** head | github: Each thread checked at the new head
+only comments that still ask for something stay open | - | references/next-round.md | **Only comments that still ask for something stay open on the PR.** | github: Every comment left on the PR still asks for something
+a round's COMMENT review folded away once its threads are resolved | - | references/next-round.md | fold it away once its threads are resolved | github: folded away with `prw review hide`
+still true, badly worded: the old thread resolved once the new one is up | - | references/next-round.md | **Still true, badly worded** | github: A comment said again better
+correct a mistake, do not narrate the correction | - | references/next-round.md | **Correct it, do not narrate the correction.** | github: A mistake corrected, never narrated
+every answered thread gets a decision, every round | A review and your session settle each finding together | references/next-round.md | **Every answered thread gets a decision, every round.** | github: Every answered thread decided by the table in §7
+the reviewer's own hand-written threads are ours | A review and your session settle each finding together | references/next-round.md | **Threads from your own account (`prw config me`) are ours** | github: hand-written threads of the reviewer's account included
+never resolve on the word done | - | references/next-round.md | Never resolve on the word "done" | github: never resolved on the word "done"
+the author resolving our thread withdraws the finding | A review and your session settle each finding together | references/next-round.md | The finding is withdrawn | github: A thread the author resolved is withdrawn
+an answer against the reviewer's earlier decision goes to the reviewer | - | references/next-round.md | Contradicts an earlier decision of the reviewer's | github: An answer that undoes an earlier decision of the reviewer's
+the decision behind a line is searched before judging an answer | - | references/next-round.md | search for the decision behind the line | github: An answer that undoes an earlier decision of the reviewer's
+a reply-only pass ends with end-pass, one ask and answer per thread | A review pass does pr-watch's bookkeeping in two commands | references/next-round.md | A pass that only answers replies still ends with | github: a reply-only pass: one per answered thread
+stale change requests are cleared | - | references/next-round.md | **Stale change requests are PR Watch's to clear.** | github: A change request of ours that no longer holds
+other reviewers' threads are theirs to close | - | references/next-round.md | Threads opened by other reviewers (not this account) are theirs to close | github: Another reviewer's thread is theirs to close
+the triage note is replaced, never edited | Every review pass ends with one triage note | references/next-round.md | **The triage note is replaced, never edited.** | github: The note is replaced through `end-pass --note`
+no mutation run to re-prove a fix you can read | - | references/next-round.md | Do not spend a mutation run re-proving a fix | local
+WORK.md looked for with find, never ls | - | references/record.md | `find <tickets_dir>/<service> -name WORK.md` | local
+the record is read before each round | - | references/record.md | **Read it before each round** | local
+the record has Spec findings and Standards findings | Outside skills: we take nine changes | references/record.md | ## Spec findings | local
+an unverified finding is labelled in the record, never posted | - | references/record.md | UNVERIFIED labelled, never posted | github: unverified facts are labelled and asked
+the record's one Findings head | - | gone | split into Spec findings and Standards findings, so the two checks are never mixed | local
+private: nothing on GitHub | Your own PRs get a private review on My PRs: nothing of it goes to GitHub | references/private.md | **Nothing on GitHub:** | github: Your own PR gets private mode
+private: it reads only, and writes only its findings file | - | references/private.md | it writes only its findings file | local
+private: the whole diff read, page by page | - | references/private.md | Never review on the first page alone | local
+private: a finding the staged work fixes is not raised | - | references/private.md | a finding the staged work already fixes is not raised again | local
+private: the ticket's rules are read before any finding | - | references/private.md | `ticket's rules:` | local
+private: a settled finding is never raised again | - | references/private.md | one marked done or not relevant is settled, never raised again | local
+private: the criteria are only the ticket's own | The first private review goes through the ticket criterion by criterion, critical first | references/private.md | never made up from the description | local
+private: each finding is critical or minor | - | references/private.md | **Severity:** each finding is `critical` or `minor` | local
+private: another service is a heads-up, never do not merge | - | references/private.md | **Another service is a heads-up, never "Do not merge".** | local
+private: the story's decisions, the newest wins | A story keeps its decisions, and the review reads them: the newest wins | references/private.md | the newest wins | local
+private: each fix closes the problem | - | references/private.md | **Each fix closes the problem.** | local
+private: the ticket criterion by criterion in acs | The first private review goes through the ticket criterion by criterion, critical first | references/private.md | **The ticket, criterion by criterion, in `acs`:** | local
+private: a finding settled with your session | A review and your session settle each finding together | references/private.md | **Settling a finding with your session:** | local
+private: each finding has a title | - | references/private.md | **Each finding has a `title`:** | local
+private: a finding on the description or title has its where | - | references/private.md | `"where": "description"` | local

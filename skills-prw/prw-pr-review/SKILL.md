@@ -135,45 +135,8 @@ Read `references/record.md` before this step.
 
 ## Checklist
 
-- [ ] One PR, the smallest open one unless a stack says otherwise
-- [ ] Author is not the reviewer (`prw config me`); PR is OPEN — re-checked right before posting
-- [ ] `prw review start-pass <repo> <pr>` before reading the diff (claim and lock; exit 1: stop and say why);
-      `end-pass --head <the head start-pass printed>` at the end of the pass (also when it found nothing new: no
-      `--no-mark`), after at least one `prw review ask`/`answer` or `prw review limit` (a reply-only pass: one per
-      answered thread); on every early stop after it (`--no-mark`)
-- [ ] The verdict its `review level:` and `verdict:` lines allow: `comment` for Comments only, and instead of
-      `approve` while Approve by itself is off; never `request` for asks on the title alone
-- [ ] A finding on a line the diff did not change gets `"existing": true`, in the findings file and in a comment of the
-      `prw review post` file. PR Watch then writes "Already there" in the comment; such a finding never gets `--verdict request`
-- [ ] No ask about the description, empty or not; a merge risk it leaves out raised as itself (§4)
-- [ ] The lock is up before the diff is read; `prw review heartbeat` at every step, progress only
-- [ ] Ticket read, or its absence stated
-- [ ] Reference repos fetched at the start (`prw read refs sync`) and read only through `prw read refs`; a failed fetch
-      named in the record, and the findings that rest on it marked "as of <its last fetch>"
-- [ ] Findings posted as they are found, not held for verification; no Workflow
-- [ ] Every finding survived a disprove pass and a prior-decision search
-- [ ] One problem per comment, under ~100 words, plain factual words with no rhetorical framing, a fix snippet, an anchor inside the diff
-- [ ] Every claim links its source inside the sentence that makes it, pinned to a sha (code, ticket AC, ADR, CI run, earlier thread, command + result); unverified facts are labelled and asked, not asserted
-- [ ] Blunt: the first sentence of every comment is the conclusion as a flat fact; the mechanism that
-      proved it is in `WORK.md`, not on the PR
-- [ ] Every comment asks for a change; nothing repeats another reviewer or something already fixed
-- [ ] No comment explains the PR back to its author — strike the describing sentences, and if no ask
-      is left, do not post it
-- [ ] One triage note at the end of every pass (`end-pass --note`): what is still open (only what the inline comments do
-      not already say), or "Nothing outstanding" with how earlier comments ended, headed by the head commit
-- [ ] Nothing on the PR lists what was checked and found correct, or recaps what the PR does — not in a
-      comment, not in the triage note, not in the approval body; that lives in `WORK.md`
-- [ ] Every answered thread decided by the table in §7, hand-written threads of the reviewer's account included;
-      old threads resolved, never narrated
-- [ ] Every comment left on the PR still asks for something; fixed, withdrawn and informational ones resolved
-- [ ] `end-pass` ends the pass: it gives the lock its final body, dismisses it, then posts the verdict and the note
-- [ ] One plain command per Bash call, the values written in; files found with `find` (or the Glob tool), never `ls`
-- [ ] `WORK.md` updated
-- [ ] Spec check. Each finding quotes the ticket line it fails. A list names what the PR adds that the ticket never asked for.
-- [ ] Standards check. `code-style-rules` first, then code smells, each marked "possible". Never mixed with the Spec check.
-- [ ] Blast radius on a risky diff. The one fact it is safe because of, what was cleared, the cheapest test before the merge.
-- [ ] The merge question answered last, in good conscience, with a sourced reason (`references/find.md`)
-- [ ] A comment about behaviour carries the command or test that shows it, or says "not run". On a teammate's test, name the edit of the two-edit test it passes or fails.
+At the Verdict step `prw review heartbeat --step 6` prints `references/checklist.md`. Tick each of its lines before
+`end-pass`, and read the file when nothing printed.
 
 ## This skill is unfinished on purpose
 

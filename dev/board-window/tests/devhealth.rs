@@ -1,5 +1,3 @@
-// prw-dev run health (src/control/health.rs) on made-up facts: a fine world is green; each rule gives its line for one mismatch and
-// nothing when the facts agree; not green exits 1 and the JSON and the text agree. No live state, no tmux.
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp, Zoned};
@@ -23,7 +21,6 @@ fn stamp(minutes: i64) -> Timestamp {
 fn hm(minutes: i64) -> String {
     ago(minutes).strftime("%H:%M").to_string()
 }
-/// A queue.log line written <minutes> ago
 fn at(minutes: i64, words: &str) -> String {
     format!("{} {words}", ago(minutes).strftime("%Y-%m-%d %H:%M"))
 }
@@ -43,7 +40,6 @@ fn board() -> Value {
     b
 }
 
-/// A world where everything is fine
 fn world() -> Facts {
     let tmux = ["watchdog", "health", "queue", "bugs", "testfix", "tools-runner", "refactor", "tests", "errors", "refactor-2"];
     Facts {
@@ -60,6 +56,7 @@ fn world() -> Facts {
         folders: ["app", "bugs", "refactor", "tests", "tools"].iter().map(|id| (id.to_string(), 0)).collect::<BTreeMap<_, _>>(),
         sessions: r#"{"refactor":{"builders":2}}"#.into(),
         board: board(),
+        builds_mounted: true,
     }
 }
 fn without(mut f: Facts, name: &str) -> Facts {
@@ -204,7 +201,7 @@ fn the_board_agrees_with_folders_tmux_and_log() {
         ["board: the tools runner shows not running, its tmux session is running · tools"]
     );
     let mut flying = tools(json!({"queue": {"count": 31}, "flight": {}}));
-    flying.folders.insert("tools".into(), 32); // an item past its check: the folder still holds it
+    flying.folders.insert("tools".into(), 32);
     assert_eq!(lines(Facts::board_agrees, &flying), none());
     flying.board["tools"]["flight"] = Value::Null;
     assert_eq!(lines(Facts::board_agrees, &flying).len(), 1);
@@ -250,4 +247,12 @@ fn the_health_check_red_over_30_min_and_the_log_cleanup() {
     assert_eq!(lines(Facts::logs_clean, &day("")), ["log cleanup never ran: state/.logs-day is missing · tools"]);
     assert_eq!(lines(Facts::logs_clean, &without(day(""), "pr-watch-health")), none(), "no loop, no cleanup to wait for");
     assert_eq!(lines(Facts::logs_clean, &Facts { stopped: true, ..day("") }), none());
+}
+
+#[test]
+fn a_builds_disk_not_mounted_is_one_line() {
+    assert_eq!(lines(Facts::builds_disk, &world()), none());
+    let off = Facts { builds_mounted: false, ..world() };
+    assert_eq!(lines(Facts::builds_disk, &off), ["builds disk not mounted: cargo builds on the main disk (prw-dev run setup builds) · dev session"]);
+    assert_eq!(off.problems().len(), 1);
 }

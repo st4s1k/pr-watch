@@ -4,10 +4,7 @@ use crate::limits::Limits;
 use crate::Error;
 use prw_core::action::Word;
 
-/// The reads that open a page in your browser with `--web` (`-w`), each with the one other short switch that may come
-/// bundled before the `w` (`-cw`). Not `run list`: there `-w` is `--workflow`, a filter. A pass may show nothing on your
-/// screen.
-const PAGES: [(&str, &str); 10] = [
+const PAGES: [(&str, &str); 11] = [
     ("pr view", "c"),
     ("pr diff", ""),
     ("pr checks", ""),
@@ -18,6 +15,7 @@ const PAGES: [(&str, &str); 10] = [
     ("issue view", "c"),
     ("issue list", ""),
     ("issue ls", ""),
+    ("search code", ""),
 ];
 
 /// The call asks gh to open its page in your browser.

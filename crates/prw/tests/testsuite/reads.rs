@@ -422,3 +422,64 @@ mod libfile_pom {
         );
     }
 }
+
+mod guard_plain_reads {
+    use crate::common;
+
+    use common::guardworld::{bash, limits, refused, world, KINDS};
+
+    #[test]
+    fn a_plan_session_may_search_code_and_not_open_its_page() {
+        let (s, folder) = world();
+        let plan = limits("plan", &folder, &[]);
+
+        let found = bash(&s, &plan, &folder, "gh search code x --owner o --json path");
+        assert_eq!(found.code, 0, "{}", found.err);
+        for command in [
+            "gh search code x --web",
+            "gh search code x -w",
+            "gh search repos x",
+        ] {
+            let run = bash(&s, &plan, &folder, command);
+            assert!(refused(&run), "{command}: {} {}", run.code, run.err);
+        }
+    }
+
+    #[test]
+    fn every_session_may_list_branches_and_not_change_one() {
+        let (s, folder) = world();
+        for kind in KINDS {
+            let lim = limits(kind, &folder, &[]);
+            let in_folder = format!("git -C {folder} branch -a");
+            for command in [
+                "git branch",
+                "git branch -a",
+                "git branch -r -vv",
+                "git branch --list",
+                "git branch --show-current",
+                "git branch --contains HEAD",
+                "git branch -a --merged origin/main",
+                in_folder.as_str(),
+            ] {
+                let run = bash(&s, &lim, &folder, command);
+                assert_eq!(run.code, 0, "{kind}: {command}: {}", run.err);
+            }
+            for command in [
+                "git branch x",
+                "git branch -D x",
+                "git branch -m x y",
+                "git branch -v x",
+                "git branch -a x",
+                "git branch --contains HEAD x",
+                "git branch --contains -D x",
+                "git branch --list x",
+                "git branch --edit-description",
+            ] {
+                let run = bash(&s, &lim, &folder, command);
+                assert!(refused(&run), "{kind}: {command}: {} {}", run.code, run.err);
+            }
+            let named = bash(&s, &lim, &folder, "git branch x");
+            assert!(named.err.contains("branch -a"), "{}", named.err);
+        }
+    }
+}

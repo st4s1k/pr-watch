@@ -70,4 +70,4 @@ On 2026-11-18 between 01:50 and 02:24, the job session API-5673-orders used 4.4 
 
 **How:** when the week jumps 2 % or more in 30 minutes, find the session with ListAgents and ask it to cap its agents. The job comes first, so never stop its work.
 
-When the usage chart flatlines (Antigravity work, long test runs), lower "Ahead at most" (`prw-dev run gate-set '{"points":N}'`). The maintainer asked for this 2026-11-24, and that day it went from 14 to 10.
+When the usage chart flatlines (Antigravity work, long test runs), lower "Ahead at most" (`prw-dev run gate-set '{"points":N}'`). The maintainer asked for this 2026-11-24, and that day it went from 14 to 10. Leave a buffer: never below the current lead plus 1 %, so one build still fits (the maintainer, 2026-11-24).

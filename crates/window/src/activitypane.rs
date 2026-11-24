@@ -10,6 +10,7 @@ use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};
 use prw_ui::widgets::{self, FoldNote};
+use std::borrow::Cow;
 
 const ALL: &str = "All";
 
@@ -87,7 +88,7 @@ impl ActivityPane<'_> {
         for row in &answer.items {
             if let Some(row_go) = Self::row(ui, row, now) {
                 *go = Some(match row_go {
-                    RowGo::Open(url) => ActivityGo::Open(url),
+                    RowGo::Open(url) => ActivityGo::Open(url.to_string()),
                     RowGo::Settings => ActivityGo::Settings,
                 });
             }
@@ -170,7 +171,7 @@ impl ActivityPane<'_> {
         ui.add_space(theme::ROW_GAP);
     }
 
-    fn row(ui: &mut Ui, row: &ActivityRow, now: i64) -> Option<RowGo> {
+    fn row<'a>(ui: &mut Ui, row: &'a ActivityRow, now: i64) -> Option<RowGo<'a>> {
         crate::profile_fn!();
         let kind = row.kind();
         let when = LogRow::when_ago(&row.at, now);
@@ -178,8 +179,8 @@ impl ActivityPane<'_> {
         let shown = LogRow {
             icon: kind.map_or(Icon::Activity, ActivityKind::icon),
             tone: kind.map_or(Tone::Plain, ActivityKind::tone),
-            what: &row.text,
-            when: &when,
+            what: Cow::Borrowed(&row.text),
+            when,
             at: &row.at,
             title: &row.detail,
             link: go.is_some(),

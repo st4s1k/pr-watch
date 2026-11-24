@@ -71,10 +71,10 @@ impl ActivityKind {
 }
 
 /// Where a click on a row goes.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum RowGo {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RowGo<'a> {
     /// The row's page, such as its PR on GitHub.
-    Open(String),
+    Open(&'a str),
     /// A settings change shows Settings.
     Settings,
 }
@@ -100,12 +100,12 @@ impl ActivityRow {
 
     /// Where a click goes: its page when it has one, else Settings for a settings change. An update opens nothing until
     /// What's new has moved to the window.
-    pub fn go(&self) -> Option<RowGo> {
+    pub fn go(&self) -> Option<RowGo<'_>> {
         match (
             self.url.as_deref().filter(|url| !url.is_empty()),
             self.kind(),
         ) {
-            (Some(url), _) => Some(RowGo::Open(url.to_string())),
+            (Some(url), _) => Some(RowGo::Open(url)),
             (None, Some(ActivityKind::Config)) => Some(RowGo::Settings),
             (None, _) => None,
         }

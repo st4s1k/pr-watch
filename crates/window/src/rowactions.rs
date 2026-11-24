@@ -50,29 +50,77 @@ pub enum Does {
     Watch(Watch),
 }
 
-/// One button of a row: its words, what it says under the pointer, its weight and what it does.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RowAction {
-    pub label: String,
-    pub hover: String,
-    pub weight: Weight,
-    pub does: Does,
+enum Act<'a> {
+    View(View),
+    Send(TicketPress),
+    Move { point: &'a str, yes: bool },
+    AskStart,
+    Open(&'a str),
+    Watch(&'a Watch),
 }
 
-impl RowAction {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum View {
+    Stages,
+    Chat,
+    Expand,
+}
+
+/// One button of a row: its words, what it says under the pointer, its weight and what it does.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RowAction<'a> {
+    pub label: &'a str,
+    pub hover: &'a str,
+    pub weight: Weight,
+    key: &'a str,
+    version: &'a str,
+    act: Act<'a>,
+}
+
+impl RowAction<'_> {
     /// Draws the button in its weight: the green box or the blue words, with its hover text. The response is its click.
     pub fn show(&self, ui: &mut Ui) -> Response {
         let response = match self.weight {
-            Weight::Main => widgets::main_button(ui, &self.label),
-            Weight::Word => widgets::link(ui, &self.label, false),
-            Weight::Chip => Self::chip(ui, &self.label),
-            Weight::Icon(icon) => widgets::icon_button(ui, icon, &self.label, false),
+            Weight::Main => widgets::main_button(ui, self.label),
+            Weight::Word => widgets::link(ui, self.label, false),
+            Weight::Chip => Self::chip(ui, self.label),
+            Weight::Icon(icon) => widgets::icon_button(ui, icon, self.label, false),
         };
         if self.hover.is_empty() {
             response
         } else {
-            response.on_hover_text(&self.hover)
+            response.on_hover_text(self.hover)
         }
+    }
+
+    pub fn does(&self) -> Does {
+        let key = || self.key.to_string();
+        match &self.act {
+            Act::View(View::Stages) => Does::Show(Show::Stages(key())),
+            Act::View(View::Chat) => Does::Show(Show::Chat(key())),
+            Act::View(View::Expand) => Does::Show(Show::Expand(key())),
+            Act::Send(press) => self.sent(press.clone()),
+            Act::Move { point, yes } => self.sent(TicketPress::JiraMove {
+                point: point.to_string(),
+                yes: *yes,
+            }),
+            Act::AskStart => Does::AskStart,
+            Act::Open(url) => Does::Open(url.to_string()),
+            Act::Watch(session) => Does::Watch((*session).clone()),
+        }
+    }
+
+    pub fn is_chat(&self) -> bool {
+        self.act == Act::View(View::Chat)
+    }
+
+    fn sent(&self, press: TicketPress) -> Does {
+        Does::Send(CardAction::Ticket {
+            key: self.key.to_string(),
+            version: self.version.to_string(),
+            press,
+        })
     }
 
     /// The tinted chip as wide as its words: blue on a blue wash.
@@ -98,113 +146,106 @@ struct Of<'a> {
     version: &'a str,
 }
 
-impl Of<'_> {
-    fn send(&self, press: TicketPress) -> Does {
-        Does::Send(CardAction::Ticket {
-            key: self.key.to_string(),
-            version: self.version.to_string(),
-            press,
-        })
+impl<'a> Of<'a> {
+    fn action(&self, label: &'a str, weight: Weight, act: Act<'a>) -> RowAction<'a> {
+        self.hovering(label, "", weight, act)
     }
 
-    fn action(label: &str, weight: Weight, does: Does) -> RowAction {
+    fn hovering(
+        &self,
+        label: &'a str,
+        hover: &'a str,
+        weight: Weight,
+        act: Act<'a>,
+    ) -> RowAction<'a> {
         RowAction {
-            label: label.to_string(),
-            hover: String::new(),
+            label,
+            hover,
             weight,
-            does,
+            key: self.key,
+            version: self.version,
+            act,
         }
     }
 
     /// The two buttons that answer the Jira move `prw` asks: Move and Not now, or, with the For QA note still empty, a
     /// link to write it and "It needs none".
-    fn moves(&self, ask: &MoveAsk, href: &str) -> [RowAction; 2] {
-        let answer = |yes| {
-            self.send(TicketPress::JiraMove {
-                point: ask.point.clone(),
-                yes,
-            })
+    fn moves(&self, ask: &'a MoveAsk, href: &'a str) -> [RowAction<'a>; 2] {
+        let answer = |yes| Act::Move {
+            point: &ask.point,
+            yes,
         };
         if ask.note {
             [
-                Self::action("Write the note", Weight::Main, Does::Open(href.to_string())),
-                Self::action("It needs none", Weight::Word, answer(true)),
+                self.action("Write the note", Weight::Main, Act::Open(href)),
+                self.action("It needs none", Weight::Word, answer(true)),
             ]
         } else {
             [
-                Self::action("Move", Weight::Main, answer(true)),
-                Self::action("Not now", Weight::Word, answer(false)),
+                self.action("Move", Weight::Main, answer(true)),
+                self.action("Not now", Weight::Word, answer(false)),
             ]
         }
     }
 
     /// The views of the ticket, which every row has: Stages while `prw` keeps a step for it (`mapped`), the chip of the
     /// row's right end, then Chat (the ticket's own chat, for every ticket) and Expand, the icon at its very end.
-    fn views(&self, mapped: bool) -> Vec<RowAction> {
-        let show = |label: &str, hover: &str, weight, show| RowAction {
-            label: label.to_string(),
-            hover: hover.to_string(),
-            weight,
-            does: Does::Show(show),
-        };
+    fn views(&self, mapped: bool) -> Vec<RowAction<'a>> {
+        let show =
+            |label, hover, weight, view| self.hovering(label, hover, weight, Act::View(view));
         let mut views = Vec::new();
         if mapped {
-            let stages = Show::Stages(self.key.to_string());
             views.push(show(
                 "Stages",
                 "Where this ticket is: its steps, Reading to Done",
                 Weight::Chip,
-                stages,
+                View::Stages,
             ));
         }
-        let chat = Show::Chat(self.key.to_string());
-        views.push(show("Chat", "Chat about this ticket", Weight::Word, chat));
-        let expand = Show::Expand(self.key.to_string());
+        views.push(show(
+            "Chat",
+            "Chat about this ticket",
+            Weight::Word,
+            View::Chat,
+        ));
         views.push(show(
             "Expand ticket",
             "",
             Weight::Icon(Icon::Expand),
-            expand,
+            View::Expand,
         ));
         views
     }
 
     /// The button of a row's `button` or `menu`, none for an act the window does not draw, or one with nothing to do.
-    fn act(&self, button: &RowButton) -> Option<RowAction> {
-        let (_, weight, does) = ACTS.iter().find(|(act, ..)| *act == button.act)?;
-        Some(RowAction {
-            label: button.label.clone(),
-            hover: button.title.clone(),
-            weight: *weight,
-            does: does(self, button)?,
-        })
+    fn act(&self, button: &'a RowButton) -> Option<RowAction<'a>> {
+        let (_, weight, act) = ACTS.iter().find(|(act, ..)| *act == button.act)?;
+        Some(self.hovering(&button.label, &button.title, *weight, act(button)?))
     }
 }
 
-type Doing = fn(&Of, &RowButton) -> Option<Does>;
+type Doing = for<'a> fn(&'a RowButton) -> Option<Act<'a>>;
 
 /// The acts `prw` gives a row's button or menu: how heavy each is and what pressing it does. Start asks first, and
 /// Resume, its counterpart on a stopped ticket, presses at once. Open terminal (`term`) shows the session `prw` names, and
 /// is left out when it names none. An act that is not here is left out.
 const ACTS: [(&str, Weight, Doing); 5] = [
-    ("build", Weight::Main, |of, _| {
-        Some(of.send(TicketPress::Build))
+    ("build", Weight::Main, |_| {
+        Some(Act::Send(TicketPress::Build))
     }),
-    ("start", Weight::Main, |of, button| {
+    ("start", Weight::Main, |button| {
         Some(if button.label == "Start" {
-            Does::AskStart
+            Act::AskStart
         } else {
-            of.send(TicketPress::Start { full: None })
+            Act::Send(TicketPress::Start { full: None })
         })
     }),
-    ("unclaim", Weight::Word, |of, _| {
-        Some(of.send(TicketPress::Unclaim))
+    ("unclaim", Weight::Word, |_| {
+        Some(Act::Send(TicketPress::Unclaim))
     }),
-    ("mine", Weight::Word, |of, _| {
-        Some(of.send(TicketPress::Mine))
-    }),
-    ("term", Weight::Word, |_, button| {
-        button.session.clone().map(Does::Watch)
+    ("mine", Weight::Word, |_| Some(Act::Send(TicketPress::Mine))),
+    ("term", Weight::Word, |button| {
+        button.session.as_ref().map(Act::Watch)
     }),
 ];
 
@@ -215,7 +256,7 @@ impl RowActions {
     /// The buttons of `row`, in the order they stand: the Jira move asked of you, then its button, then its menu.
     /// `version` is the row's kept step's, which a press sends. A row has one green box at most: the first keeps it and
     /// each later one is blue words.
-    pub fn of(row: &TicketRow, version: &str) -> Vec<RowAction> {
+    pub fn of<'a>(row: &'a TicketRow, version: &'a str) -> Vec<RowAction<'a>> {
         let of = Of {
             key: &row.key,
             version,

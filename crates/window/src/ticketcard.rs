@@ -81,7 +81,7 @@ pub struct TicketCardView<'a> {
     pub row: &'a TicketRow,
     pub version: &'a str,
     pub indent: bool,
-    pub actions: &'a [RowAction],
+    pub actions: &'a [RowAction<'a>],
     pub pending: &'a Pending,
 }
 

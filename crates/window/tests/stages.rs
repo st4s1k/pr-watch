@@ -9,7 +9,7 @@ use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::app::App;
 use prw_window::expand::{Adf, BlockKind, Comments};
-use prw_window::rowactions::{Does, RowActions, Show, Weight};
+use prw_window::rowactions::{Does, RowAction, RowActions, Show, Weight};
 use prw_window::stages::{ArrowMark, BoxMark, StagesAnswer};
 use prw_window::tickets::Tickets;
 
@@ -69,8 +69,8 @@ fn a_row_with_a_step_kept_has_stages_and_every_row_has_expand() {
     let views = |key: &str| -> Vec<(String, Weight)> {
         RowActions::of(row_of(&tickets, key), "1.0")
             .into_iter()
-            .filter(|action| matches!(action.does, Does::Show(_)))
-            .map(|action| (action.label, action.weight))
+            .filter(|action| matches!(action.does(), Does::Show(_)))
+            .map(|action| (action.label.to_string(), action.weight))
             .collect()
     };
     let expand = (
@@ -490,7 +490,7 @@ fn comments_are_threads_one_level_deep_and_none_is_lost() {
 fn the_buttons_open_the_views_of_their_row() {
     let tickets = stages_world();
     let actions = RowActions::of(row_of(&tickets, "API-212"), "1.0");
-    let does: Vec<Does> = actions.into_iter().map(|action| action.does).collect();
+    let does: Vec<Does> = actions.iter().map(RowAction::does).collect();
     assert!(does.contains(&Does::Show(Show::Stages("API-212".into()))));
     assert!(does.contains(&Does::Show(Show::Expand("API-212".into()))));
 }

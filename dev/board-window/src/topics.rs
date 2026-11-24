@@ -1,5 +1,5 @@
 // `prw-dev topics start <tools>`: the SessionStart hook (startup|clear) for chats in the pr-watch clone. It hands
-// Claude the open topics, one line each (dev/topics/*.md), and /settle's hand-over once. After /clear the settle
+// Claude the open topics, one line each (~/.pr-watch-dev/topics/*.md), and /settle's hand-over once. After /clear the settle
 // mod (dev/settle-mod) sends "resume", so the maintainer types only /clear. The chat is never renamed by a topic
 // (the maintainer, 2026-11-06: "never rename this session, you're pr-watch-dev"). The maintainer (2026-11-01): "notes could be split in separate files by
 // topics/threads"; (2026-11-02) "Cut it to what /settle lacks". Any error: nothing printed, exit 0.
@@ -12,13 +12,13 @@ use std::path::{Path, PathBuf};
 /// One open topic: its file name, its one line and its state
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Topic {
-    pub stem: String, // the file's name without .md: dev/topics/<stem>.md
+    pub stem: String, // the file's name without .md: ~/.pr-watch-dev/topics/<stem>.md
     pub name: String,
     pub line: String,
     pub state: String,
 }
 
-/// The notes file of the away mode (dev/topics/away.md): it is no topic
+/// The notes file of the away mode (~/.pr-watch-dev/topics/away.md): it is no topic
 const MODE_NOTES: [&str; 1] = ["away"];
 
 /// The topic files as /settle writes them: "# <name>", one line, "State: <s>. Opened: <date>"
@@ -44,7 +44,7 @@ fn parse(stem: &str, text: &str) -> Topic {
     Topic { stem: stem.to_string(), name: bare(name), line: bare(line), state }
 }
 
-/// The open topics: dev/topics/*.md, never done/ nor the notes files of the modes, sorted by name, a live VIP topic first
+/// The open topics: ~/.pr-watch-dev/topics/*.md, never done/ nor the notes files of the modes, sorted by name, a live VIP topic first
 pub fn open(tools: &Path) -> Vec<Topic> {
     let mut files: Vec<PathBuf> = fs::read_dir(DevHome::of(&tools).join("topics"))
         .map(|d| d.flatten().map(|e| e.path()).collect())
@@ -60,7 +60,7 @@ pub fn open(tools: &Path) -> Vec<Topic> {
     topics
 }
 
-/// One topic by its file name: dev/topics/<name>.md, else dev/topics/done/<name>.md
+/// One topic by its file name: ~/.pr-watch-dev/topics/<name>.md, else ~/.pr-watch-dev/topics/done/<name>.md
 pub fn read(tools: &Path, name: &str) -> Option<Topic> {
     let dirs = [DevHome::of(&tools).join("topics"), DevHome::of(&tools).join("topics/done")];
     dirs.iter().find_map(|d| Some(parse(name, &fs::read_to_string(d.join(format!("{name}.md"))).ok()?)))
@@ -139,24 +139,23 @@ then go on.";
 
 /// The dev mode, its notes file and the quiz rule, for a chat that cleared in an away mode. The chat has kept no
 /// notes after a clear that did not say the mode (2026-11-07 05:17).
-fn mode_line(mode: &str) -> String {
-    format!(
-        "Dev mode is {mode}. Its notes go in dev/topics/away.md. A blocker becomes a topic in dev/topics/, raised when the mode goes back to normal: no quiz, no push."
-    )
+fn mode_line(mode: &str, topics: &Path) -> String {
+    let topics = topics.display();
+    format!("Dev mode is {mode}. Its notes go in {topics}/away.md. A blocker becomes a topic in {topics}/, raised when the mode goes back to normal: no quiz, no push.")
 }
 
 /// What the hook hands Claude, in order: the /clear words, the dev mode when away, the hand-over, the list, how to pick
-pub fn context(source: &str, mode: Option<&str>, handover: &str, topics: &[Topic]) -> String {
+pub fn context(source: &str, mode: Option<&str>, handover: &str, topics: &[Topic], folder: &Path) -> String {
     let mut parts = Vec::new();
     if source == "clear" {
         parts.push(RESUME_WORDS.to_string());
-        parts.extend(mode.map(mode_line));
+        parts.extend(mode.map(|m| mode_line(m, folder)));
     }
     if !handover.trim().is_empty() {
         parts.push(format!("The hand-over of /settle (answer the maintainer's message in it first):\n\n{handover}"));
     }
     parts.push(format!("Open topics:\n{}", list(topics)));
-    parts.push("Name one: read only dev/topics/<name>.md.".to_string());
+    parts.push(format!("Name one: read only {}/<name>.md.", folder.display()));
     parts.join("\n\n")
 }
 
@@ -175,7 +174,7 @@ fn start(tools: &Path) -> Option<()> {
     let handover_file = DevHome::of(&tools).join("state/settle-handover.md");
     let handover = if dev_chat { fs::read_to_string(&handover_file).unwrap_or_default() } else { String::new() };
     let mode = crate::away::Away::here().mode();
-    let text = context(source, mode.as_deref(), &handover, &open(tools));
+    let text = context(source, mode.as_deref(), &handover, &open(tools), &DevHome::of(tools).join("topics"));
     println!("{}", json!({ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": text } }));
     if dev_chat {
         let _ = fs::remove_file(&handover_file);

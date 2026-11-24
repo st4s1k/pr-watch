@@ -4,7 +4,7 @@ Not loaded by themselves, to keep every session small (the maintainer, 2026-10-0
 WORK.md and DECISIONS.md that every session reread on every reply). Read before working here:
 
 - **BUILDING.md**: the rules for building; the queues
-  live in `dev/queue/{app,bugs,tests,tools}/` on the `queue` branch.
+  live in `~/.pr-watch-dev/queue/{app,bugs,tests,tools}/` on the `queue` branch.
 - **DECISIONS.md**: the settled choices, one file each in `decisions/`. List the titles with
   `grep -n '^- \*\*' DECISIONS.md`, then open the files your work touches before deciding anything. Never reopen one
   without the maintainer.

@@ -27,9 +27,9 @@ Every UI change, however small, gets a rendered mockup before it is queued. Beha
 
 ## Before queuing
 
-- Grep the queue folders (`dev/queue/{app,bugs,tests,tools,refactor,parked,later}/`) by the item's words. After `queue-add`, run `dev/board-window/target/release/prw-dev run overlap <id>`. An offer to queue names the item it folds into or says none covers it (2026-10-19, 10-22). Propose the general class of fix first.
+- Grep the queue folders (`~/.pr-watch-dev/queue/{app,bugs,tests,tools,refactor,parked,later}/`) by the item's words. After `queue-add`, run `dev/board-window/target/release/prw-dev run overlap <id>`. An offer to queue names the item it folds into or says none covers it (2026-10-19, 10-22). Propose the general class of fix first.
 - If overlap says "names no file", the item gives no repo paths and the check sees nothing. Remove it and re-add it with the paths named. Do not edit the file by hand (2026-11-17 devboard fold item, edited by hand).
-- Grep the queue on the queue branch (`git fetch origin queue`, then `git grep <words> origin/queue`), by the item's words, not its file name. On 2026-11-17 I grepped file names under main's `dev/queue` and missed the item queued at 00:55, so I queued two duplicates.
+- Grep the queue on the queue branch (`git fetch origin queue`, then `git grep <words> origin/queue`), by the item's words, not its file name. On 2026-11-17 I grepped file names under main's `~/.pr-watch-dev/queue` and missed the item queued at 00:55, so I queued two duplicates.
 - A new yes that changes a queued, unbuilt item rewrites that item (`queuedir replace`, the id and its Needs kept), never a new item that patches it. Only a shipped item gets a follow-up. The maintainer, 2026-11-17 02:46: we "can change the course of things that are not implemented, instead of patching them with new items".
 - Fold when an item is discussed, with every queued item it fits, no size cap (2026-11-08 "fold as soon as we discuss"). The groom is not the one to fold. Folds save check-lock time, not usage.
 - Read the lane's last lines in queue.log. Until an item is on main, a new yes joins it (DECISIONS "A new yes joins a queued item until it is on main", 2026-11-18); once the tools item for it ships, use its word. Only an item on main gets a follow-up. Before moving an item aside, check no runner is building it (a paused build resumes) (2026-11-03).
@@ -68,7 +68,7 @@ A job of a few lines is done at once by a `build` agent and pushed, not queued. 
 - queue-add drops a line "Needs: <id>" without a word. The form is "Needs: item <id> done", one per line. Check the item's JSON for its needs after the add (2026-11-12, fable-worker-1).
 - `queuedir replace` with no bold title keeps the item's head. With a title, repeat every Needs and Confirmed line (2026-11-12).
 - queue-add wants `Follows: DECISIONS <commit or quoted entry title>` in a behaviour or feature item, a commit that touched DECISIONS.md or decisions/, or a bold title in DECISIONS.md. It refuses with "name the decision this item carries out (its title in DECISIONS.md, then its decisions/<name>.md file); a new rule gets its file and line first"; `--force` passes it (2026-11-09).
-- `dev/topics` is git-ignored: a builder's worktree has none of it. An item names a topic file by its full path or carries the facts, and a commit leaves the topic file out (2026-11-15 cron-settings).
+- `~/.pr-watch-dev/topics` is git-ignored: a builder's worktree has none of it. An item names a topic file by its full path or carries the facts, and a commit leaves the topic file out (2026-11-15 cron-settings).
 
 ## Which lanes matter
 

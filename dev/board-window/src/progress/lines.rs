@@ -121,7 +121,7 @@ impl Lines {
         let mut out = vec![];
         for (i, n) in needs.iter().enumerate() {
             let why = Lines::sentence(&n.why);
-            let proof = if why.is_empty() { format!("See dev/queue/parked/{}/.", crate::read::folder(&n.lane)) } else { why };
+            let proof = if why.is_empty() { format!("See ~/.pr-watch-dev/queue/parked/{}/.", crate::read::folder(&n.lane)) } else { why };
             let ask = format!("Parked {} \"{}\":", Lines::parked_noun(&n.lane), Lines::short(&n.title));
             let lead = format!("  {}. ", i + 1);
             let one = format!("{lead}{ask} {proof}");

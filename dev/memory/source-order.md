@@ -12,4 +12,4 @@ Order for every session: Antigravity (Claude, then Neon, then Argon) > subscript
 
 **Why:** the maintainer, 2026-11-22: Antigravity resets weekly and every five hours, so unused quota is lost. The subscription should last as long as possible. The API credit is a $200 gift that comes once a month with the Ultra plan, so it is the last resort. Neon is new, cheaper, and beats the Anthropic models at some work.
 
-**How to apply:** never put the API credit before the subscription, or the subscription before Antigravity, in dev/state/sources.json. Any new source or rule should optimize the three together toward this goal. See [[usage]].
+**How to apply:** never put the API credit before the subscription, or the subscription before Antigravity, in ~/.pr-watch-dev/state/sources.json. Any new source or rule should optimize the three together toward this goal. See [[usage]].

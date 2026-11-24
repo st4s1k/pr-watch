@@ -37,7 +37,7 @@ fn each_lane_has_its_words_on_tests() {
 fn the_tests_runner_runs_one_file_never_the_suite() {
     let p = On { base: "base1", dev: "/w/pr-watch-work/testfix", lane: "testfix" }.build_prompt("PROMPT\n", "RULES", "x.a.A.test_b fails on v1.", "");
     assert!(p.contains("`git -C ../pr-watch-work/testfix checkout -B <branch> base1`. You are the TESTS runner: "), "{p}");
-    assert!(p.contains("first of the tests queue (dev/queue/tests/)") && p.contains("no `--changelog` in `prw-dev run ship-docs`"));
+    assert!(p.contains("first of the tests queue ({DEV_HOME}/queue/tests/)") && p.contains("no `--changelog` in `prw-dev run ship-docs`"));
     assert!(p.contains("its `cargo nextest run -E '...'` from the item") && p.contains("`cargo nextest run -p <crate>`"));
     assert!(p.contains("Never the whole workspace and never another crate") && p.ends_with("\n\nYour item: x.a.A.test_b fails on v1."));
     let plan = On { base: "b", dev: "/w/pr-watch-work/testfix", lane: "testfix" }.plan_prompt("P", "/t/p.md", "", "X.");

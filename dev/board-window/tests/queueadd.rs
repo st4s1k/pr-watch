@@ -58,7 +58,7 @@ fn a_tools_item_is_a_pair_on_origin_at_the_rules_place() {
     let big = item("A big one.", "L", "feature", "Confirmed: the maintainer, 2026-10-22: \"yes\".\nFollows: DECISIONS Rule one\n");
     let (code, out, err) = add(&w, "big", &big, &["--lane", "tools"]);
     assert_eq!((code, err.as_str()), (0, ""));
-    assert_eq!(out, "tools place 1 of 1: after '(top)', before '(end)'\nwrote dev/queue/tools/big.json\n");
+    assert_eq!(out, "tools place 1 of 1: after '(top)', before '(end)'\nwrote ~/.pr-watch-dev/queue/tools/big.json\n");
     let json = json_of(&w.q, "tools/big.json");
     assert!(json["queued"].as_str().is_some_and(|q| q.len() == 16 && q.as_bytes()[10] == b' '), "{json}");
     assert_eq!((&json["title"], &json["size"], &json["kind"], &json["content"]), (&json!("A big one."), &json!("L"), &json!("feature"), &json!(["items/big.md"])));
@@ -80,7 +80,7 @@ fn a_bug_goes_to_bugs_and_a_tests_item_to_tests() {
     let w = ready("add-lanes");
     decided(&w);
     let first = add(&w, "bug-a", TESTS_ITEM, &["--lane", "tests"]);
-    assert_eq!((first.0, first.1.as_str()), (0, "tests place 1 of 1: after '(top)', before '(end)'\nwrote dev/queue/tests/bug-a.json\n"), "{}", first.2);
+    assert_eq!((first.0, first.1.as_str()), (0, "tests place 1 of 1: after '(top)', before '(end)'\nwrote ~/.pr-watch-dev/queue/tests/bug-a.json\n"), "{}", first.2);
     assert!(add(&w, "bug-b", OTHER, &["--force", "--lane", "tests"]).1.starts_with("tests place 2 of 2"));
     assert_eq!(files(&w.q, "tests"), ["bug-a.json", "bug-b.json"]);
     let plain = add(&w, "bug-c", TESTS_ITEM, &[]); // with no lane: the bug runner's
@@ -92,7 +92,7 @@ fn a_bug_goes_to_bugs_and_a_tests_item_to_tests() {
     assert!(on_origin(&w).contains(&"tests/bug-b.json".to_string()));
     let last = add(&w, "end", &item("Placed last.", "S", "bug", "Placed: last\n"), &[]); // Placed: last goes to later/, still said
     assert_eq!(last.0, 0, "{}", last.2);
-    assert!(last.1.contains("wrote dev/queue/bugs/end.json"), "{}", last.1);
+    assert!(last.1.contains("wrote ~/.pr-watch-dev/queue/bugs/end.json"), "{}", last.1);
     assert_eq!(files(&w.q, "later/bugs"), ["end.json"]);
 }
 

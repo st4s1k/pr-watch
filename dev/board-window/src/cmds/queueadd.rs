@@ -1,9 +1,9 @@
 // `prw-dev run queue-add <name> <item file> [--dry-run] [--force] [--lane ...]` (it replaced node's queue-add.mjs): puts a new
-// queue item in its queue folder at the place the queue rule gives it, a pair dev/queue/<lane>/<id>.json + dev/queue/items/<id>.md,
+// queue item in its queue folder at the place the queue rule gives it, a pair ~/.pr-watch-dev/queue/<lane>/<id>.json + ~/.pr-watch-dev/queue/items/<id>.md,
 // committed and pushed on the `queue` branch (main never moves). It needs the size tag, gets a Queued line, and an item with its title
 // already there is refused. With no --lane the item's own kind says: a bug goes to bugs, the rest to app; --lane tests: the tests
 // runner's queue; --lane refactor: the Refactor lane's (kind refactor, a Gain: line with a number; --force passes both). A behaviour or feature item names the DECISIONS line it carries out:
-// `Follows: DECISIONS <commit or quoted entry title>`; --force passes it. A line `Topic: dev/topics/<name>.md` of a VIP topic marks the item VIP. An item is
+// `Follows: DECISIONS <commit or quoted entry title>`; --force passes it. A line `Topic: ~/.pr-watch-dev/topics/<name>.md` of a VIP topic marks the item VIP. An item is
 // about 10 lines: what you'll see first, then the smallest build; an XL is split into parts, each its own item (the maintainer,
 // 2026-10-22).
 // After the add is saved, the fold question (queuepropose.rs) asks one short session whether the new item folds with queued items that
@@ -56,10 +56,11 @@ fn lane_of(flag: &str, text: &str) -> String {
     if Checks::tag_of(text).is_some_and(|(_, kind)| kind == "bug") { "bugs" } else { "app" }.to_string()
 }
 
-/// The topic a line `Topic: dev/topics/<name>.md` names
+/// The topic a line `Topic: ~/.pr-watch-dev/topics/<name>.md` names
 fn topic_of(text: &str) -> Option<&str> {
     let line = text.lines().find_map(|l| l.trim().strip_prefix("Topic:"))?;
-    let name = line.trim().trim_matches('`').strip_prefix("dev/topics/")?.strip_suffix(".md")?;
+    let path = line.trim().trim_matches('`');
+    let name = path.strip_prefix("~/.pr-watch-dev/topics/").or_else(|| path.strip_prefix("dev/topics/"))?.strip_suffix(".md")?;
     (!name.is_empty()).then_some(name)
 }
 
@@ -73,7 +74,7 @@ fn mark_by_topic(q: &Queue, text: &str, lane: &str, id: &str, told: &mut Said) {
             told.line(said.lines().next().unwrap_or("VIP mark failed"));
         }
         Some(_) => {}
-        None => told.line(&format!("no dev/topics/{name}.md: not marked VIP")),
+        None => told.line(&format!("no ~/.pr-watch-dev/topics/{name}.md: not marked VIP")),
     }
 }
 
@@ -145,7 +146,7 @@ pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
         text.push_str(&format!("\nQueued: {}", Queue::now()));
     }
     if !q.branch.ensure() {
-        return told.fail(1, "not queued: the queue folder dev/queue is not there (see queue.log)");
+        return told.fail(1, "not queued: the queue folder ~/.pr-watch-dev/queue is not there (see queue.log)");
     }
     if let Some(id) = q.titles_of(&lane).get(&no_dots(&Checks::title(&text))) {
         return told.fail(1, &format!("not queued: already queued as {id}"));
@@ -166,7 +167,7 @@ pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
     match got {
         Err(why) => told.fail(1, &format!("not queued: {why}")),
         Ok(id) => {
-            told.line(&format!("wrote dev/queue/{lane}/{id}.json"));
+            told.line(&format!("wrote ~/.pr-watch-dev/queue/{lane}/{id}.json"));
             mark_by_topic(q, &text, &lane, &id, &mut told);
             told.added = Some((lane, id));
             told

@@ -63,7 +63,7 @@ impl FlightPart {
                         Ok(InFlight::Item(Flight { by: Some(By::Hand), .. })) => "by hand",
                         _ => "by the tools runner",
                     };
-                    quiet(ui, format!("From dev/queue/tools, built {by}"), TEXT3);
+                    quiet(ui, format!("From ~/.pr-watch-dev/queue/tools, built {by}"), TEXT3);
                 }
                 let building = l.queue.rows.iter().find(|x| x.building); // under In flight, not in Queue
                 // the queue's building item replaces "Nothing builds or ships now." (honest state)

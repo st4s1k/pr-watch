@@ -10,13 +10,13 @@ metadata:
 
 ## Usage
 
-Keep usage conservative. The pacing gate is a mode on the dev board with its state in `dev/state/gate.json` (`mode`, `keep`, `keep_day`). Read it for the current setting, never a number from memory (2026-10-09). Whether it holds a build comes from `prw-dev run usage --gate` ([[talking-to-the-maintainer]]). Leave it as the maintainer set it.
+Keep usage conservative. The pacing gate is a mode on the dev board with its state in `~/.pr-watch-dev/state/gate.json` (`mode`, `keep`, `keep_day`). Read it for the current setting, never a number from memory (2026-10-09). Whether it holds a build comes from `prw-dev run usage --gate` ([[talking-to-the-maintainer]]). Leave it as the maintainer set it.
 
 - Say every number in %, never bare "points" (2026-10-05).
 - Report the week only. The plan has no 5-hour limit since 2026-11-01. `prw-dev run progress` prints only the week.
 - The maintainer's reserve is a share of the week per work day left, set on the board ("kept for your own work"), not by a cron of mine.
 - Antigravity sessions never count in the Claude week (2026-10-30).
-- Quota left comes from the live quota read (the devboard tooltip), never a wait file in dev/state (2026-11-07, stale antigravity-gemini-until).
+- Quota left comes from the live quota read (the devboard tooltip), never a wait file in ~/.pr-watch-dev/state (2026-11-07, stale antigravity-gemini-until).
 - A new session every 2-3 queue items. Topic files carry the state. `autoContinueAtUsageLimit` is on.
 - Report a shipped build's cost with `prw-dev run buildcost <stamp>`. The `get-usage` skill reads the account.
 
@@ -30,7 +30,7 @@ Used up 2026-11-14 near 18:17, by the flow watch session ("API credit used up: b
 
 **Why:** 2026-10-24 "Now, until spent", the week was at 98.3 % and the credit expires.
 
-**How:** the balance is only the Console billing page. This Mac's count in dev/state/api-credit.json misses spend (it said $137 spent when the Console showed it used up on 2026-11-01). Never state a balance not read this turn.
+**How:** the balance is only the Console billing page. This Mac's count in ~/.pr-watch-dev/state/api-credit.json misses spend (it said $137 spent when the Console showed it used up on 2026-11-01). Never state a balance not read this turn.
 
 ## Fable resets
 
@@ -50,7 +50,7 @@ This chat (pr-watch-dev) runs on Fable 5.2 at medium effort since 2026-11-10 16:
 
 ## The runners are on Fable (2026-11-11)
 
-Read 2026-11-11 01:46 from the maintainer's devboard picture: every runner and job (Features, Bugs, Tests, Tools, Refactor, Groom, Docs sweep, Doctors, Errors triage) plans and builds on Fable 5.2, source Subscription. Antigravity is out of quota until Fri 13 Nov 18:41. So the runners draw on the Fable bar day and night. "The runners stay as set" above no longer holds. Read the Settings table on the devboard before saying what the runners cost. `dev/state/sessions.json` showed source "antigravity" at the same time, so it is not the live source.
+Read 2026-11-11 01:46 from the maintainer's devboard picture: every runner and job (Features, Bugs, Tests, Tools, Refactor, Groom, Docs sweep, Doctors, Errors triage) plans and builds on Fable 5.2, source Subscription. Antigravity is out of quota until Fri 13 Nov 18:41. So the runners draw on the Fable bar day and night. "The runners stay as set" above no longer holds. Read the Settings table on the devboard before saying what the runners cost. `~/.pr-watch-dev/state/sessions.json` showed source "antigravity" at the same time, so it is not the live source.
 
 The mistake: at 01:45 I told the maintainer the night uses little Fable, from sessions.json and this note, without the devboard's table.
 
@@ -60,7 +60,7 @@ Two things still run on other models when the devboard's table says Fable everyw
 
 ## Back off Fable (2026-11-12 18:05)
 
-On the maintainer's word ("change devboard settings after fable reset") the dev chat set `dev/state/sessions.json` back to the models of 2026-11-08 and 09 read from queue.log: every lane plans on Opus and builds on Sonnet; groom, docs sweep and errors triage on Opus. Efforts and sources unchanged. A build in flight keeps its model until it ends.
+On the maintainer's word ("change devboard settings after fable reset") the dev chat set `~/.pr-watch-dev/state/sessions.json` back to the models of 2026-11-08 and 09 read from queue.log: every lane plans on Opus and builds on Sonnet; groom, docs sweep and errors triage on Opus. Efforts and sources unchanged. A build in flight keeps its model until it ends.
 
 ## Job sessions count on the week too (2026-11-18)
 

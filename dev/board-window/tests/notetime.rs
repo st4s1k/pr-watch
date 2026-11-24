@@ -111,3 +111,9 @@ fn a_command_that_writes_no_topic_or_memory_file_passes() {
     let other = bash("date; cat >> dev/README.md <<'EOF'\n- 23:59, a note\nEOF");
     assert!(Guard::refusal_at(&other, at(2026, 11, 5, 22, 31)).is_none());
 }
+
+#[test]
+fn a_note_into_the_new_topics_folder_is_read_too() {
+    let note = bash("date; cat >> ~/.pr-watch-dev/topics/x.md <<'EOF'\n\n## Notes (2026-11-05 22:27)\nEOF");
+    blocked(&note, at(2026, 11, 5, 22, 20), "2026-11-05 22:27", "22:20");
+}

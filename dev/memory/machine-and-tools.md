@@ -24,7 +24,7 @@ Ghostty since 2026-10-09 (also IntelliJ's terminal). Ghostty draws block glyphs 
 
 ## Machine load
 
-One full test suite at a time, no fifth build beside the runners, heavy jobs under `nice -n 10`, ticket sessions first. Numbers are in DECISIONS "The Mac stays cool" and dev/state/sessions.json. Check `uptime` before another heavy job. A build agent never waits on the Mac's load. A guard rule for that was removed 2026-11-08 ("unpredictable"). The 2026-11-05 rule that a hand build waits for the Mac was dropped 16:49 on 11-09, the newer rule wins.
+One full test suite at a time, no fifth build beside the runners, heavy jobs under `nice -n 10`, ticket sessions first. Numbers are in DECISIONS "The Mac stays cool" and ~/.pr-watch-dev/state/sessions.json. Check `uptime` before another heavy job. A build agent never waits on the Mac's load. A guard rule for that was removed 2026-11-08 ("unpredictable"). The 2026-11-05 rule that a hand build waits for the Mac was dropped 16:49 on 11-09, the newer rule wins.
 
 ## Dev board and mod edits go live
 
@@ -34,7 +34,7 @@ The create-mod template's check.sh ends with "ALL CHECKS PASSED", and the ticket
 
 ## Size reminder and clearing
 
-Suggest /clear when a session grows big, after saving the open topic to `dev/topics/<name>.md`. The hook `dev/board-window/target/release/prw-dev run session-size-reminder` fires at 15 MB, then every 5 MB. Act on it in that reply ([[settle-reminder]]). After /clear the SessionStart hook lists open topics and the settle mod sends "resume". Session crons survive /clear.
+Suggest /clear when a session grows big, after saving the open topic to `~/.pr-watch-dev/topics/<name>.md`. The hook `dev/board-window/target/release/prw-dev run session-size-reminder` fires at 15 MB, then every 5 MB. Act on it in that reply ([[settle-reminder]]). After /clear the SessionStart hook lists open topics and the settle mod sends "resume". Session crons survive /clear.
 
 ## Shell traps (zsh)
 

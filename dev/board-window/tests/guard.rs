@@ -146,3 +146,12 @@ fn a_forced_worktree_removal_is_refused_and_a_plain_one_allowed() {
     assert!(Guard::refusal(&bash("git worktree add -f ../x b")).is_none());
     assert!(Guard::refusal(&bash("git branch -d x && git commit -m 'no git worktree remove --force'")).is_none());
 }
+
+#[test]
+fn an_edit_in_the_new_queue_place_is_refused() {
+    let home = std::env::var("HOME").unwrap();
+    for path in [format!("{home}/.pr-watch-dev/queue/tools/x.json"), "/clone/dev/queue/tools/x.json".to_string()] {
+        let hook = json!({"tool_name": "Edit", "tool_input": {"file_path": path}});
+        assert!(Guard::refusal(&hook).is_some_and(|why| why.starts_with("queue-edit")), "{path}");
+    }
+}

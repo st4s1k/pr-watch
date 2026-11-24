@@ -25,9 +25,9 @@ Dialogue, not yes. Debate first, then a quiz.
 - Mid-workday, take every pick that can be undone myself and say "Went with <pick>". A question that must wait goes to the topic file with a picture or one real case, asked after work (2026-11-10 12:44, "I can't think right now, you don't give me enough data to make a decision").
 - No quiz while they drive, in away mode, or on a turn the settle mod's "resume" started. Take my Recommended pick if it can be undone and say "Went with <pick>, <why>". What cannot be undone waits in the topic file and hand-over. A hook refused these quizzes from 2026-11-06 to 2026-11-19; no hook does now (hooks only stop damage), so the rule is mine to keep (2026-11-02, 2026-11-06 night lost until 09:20).
 
-- In away mode I decide alone, also a yes on a picture I drew or had drawn, and I never hand an open question back as "yours". Each decision goes in the topic file's "Decided" section with its why and "The downside of my pick", then DECISIONS the same day when it sets a rule, then the queue with "dev chat pick, maintainer away". Nothing is pushed to the phone. A blocker I cannot decide becomes a topic in dev/topics/, raised when the mode is normal again. A settled DECISIONS entry is never reopened alone. After a /clear the standing order still holds, read it here.
+- In away mode I decide alone, also a yes on a picture I drew or had drawn, and I never hand an open question back as "yours". Each decision goes in the topic file's "Decided" section with its why and "The downside of my pick", then DECISIONS the same day when it sets a rule, then the queue with "dev chat pick, maintainer away". Nothing is pushed to the phone. A blocker I cannot decide becomes a topic in ~/.pr-watch-dev/topics/, raised when the mode is normal again. A settled DECISIONS entry is never reopened alone. After a /clear the standing order still holds, read it here.
 - A "waiting for you" list breaks the away rule above. Each item carries its case and my pick; better, I decide it. The maintainer, 2026-11-18 19:06: "asking me questions without context gives me nothing to base by decision on". "No push" in away mode means no phone push, not git push.
-- When the mode goes back to normal, my first reply sums up that day's away notes (dev/topics/away.md) in a few short lines, not the notes themselves: what I decided, what I queued, what waits for them. Then the notes' state says closed, read back (the maintainer, 2026-11-15 01:17: "always recap away notes when switching to normal", then "recap/summarize, you get me").
+- When the mode goes back to normal, my first reply sums up that day's away notes (~/.pr-watch-dev/topics/away.md) in a few short lines, not the notes themselves: what I decided, what I queued, what waits for them. Then the notes' state says closed, read back (the maintainer, 2026-11-15 01:17: "always recap away notes when switching to normal", then "recap/summarize, you get me").
 
 **Why:** 2026-11-12 15:04 the maintainer went remote and asked for decisions with their reasons. After the /clear of 15:16 I listed three open yeses as theirs again. They asked a second time at 15:31, and then asked me to save the order before another clear.
 
@@ -48,12 +48,12 @@ Each question gets its own first line, answered before any build news (2026-10-1
 
 The rule is one, say only what I read or started this turn. Each line is a past miss.
 - An agent's claim about a picture, cause or count, open the picture, read the file or log first (2026-10-23 "A is next to the key").
-- A place in a queue, only once queued, from `dev/state/vip-<lane>.json` or the board, never the item's text (2026-10-27, 2026-11-05).
+- A place in a queue, only once queued, from `~/.pr-watch-dev/state/vip-<lane>.json` or the board, never the item's text (2026-10-27, 2026-11-05).
 - A count of a store, count the way its own code links the files. A folded item lists its parts in `content` (2026-11-07, 71 "orphans").
 - A reason that names a part of the app, grep DECISIONS (2026-10-30 Tailscale).
 - A quiz option about how the app acts, check DECISIONS and `dev/specs/ticket-states.md`, `state-machine.md` (2026-11-03 draft PR, 2026-11-05 PR step). A better idea changes the spec first.
 - A Rust bug, say what the old app did, from the Python twin in git history, before the quiz (2026-11-03). Build the fix the old way.
-- What builds, the lane's last `[<lane>] start:` line in `dev/state/queue.log` and the whole Running now block (2026-11-03).
+- What builds, the lane's last `[<lane>] start:` line in `~/.pr-watch-dev/state/queue.log` and the whole Running now block (2026-11-03).
 - Whether the usage gate holds a build, run `prw-dev run usage --gate`, exit 0 is no wait, never gate.json's points (2026-11-07). Why a release waits, the release code and cut lines in queue.log (2026-11-06). Why a review waits: `~/.pr-watch/logs/actions.log`, not the dev runners' queue.log (2026-11-05).
 - The app's version, Info.plist and `ps` at brief time (2026-11-03).
 - A topic's place, count the older waiting topics first (2026-11-03).

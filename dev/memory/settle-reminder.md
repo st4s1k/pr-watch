@@ -1,6 +1,6 @@
 ---
 name: settle-reminder
-description: "Clear by topic, not chat size; run /settle myself at once when a topic settles; a new topic waits in dev/topics/; the hand-over points at the waiting ones"
+description: "Clear by topic, not chat size; run /settle myself at once when a topic settles; a new topic waits in ~/.pr-watch-dev/topics/; the hand-over points at the waiting ones"
 metadata:
   node_type: memory
   type: feedback
@@ -15,13 +15,13 @@ Clear by topic, not by size. A topic is settled when its decision is in DECISION
 **How:**
 - Never ask the maintainer to type /settle. The settle mod clears and sends resume itself (2026-11-05, "Time to /settle" twice).
 - Discern a new topic myself, even without the word "topic". A hook asks the topic question on every message (2026-11-02).
-- A new topic while one is open waits in `dev/topics/<name>.md` (state waiting, their words word for word, pictures in dev/topics/images). A background dig starts on it at once (2026-11-03). Steps are in dev/skills/settle/SKILL.md and DECISIONS "Chats settle by topic, not by size". dev/topics is git-ignored (work names, screenshots).
+- A new topic while one is open waits in `~/.pr-watch-dev/topics/<name>.md` (state waiting, their words word for word, pictures in ~/.pr-watch-dev/topics/images). A background dig starts on it at once (2026-11-03). Steps are in dev/skills/settle/SKILL.md and DECISIONS "Chats settle by topic, not by size". ~/.pr-watch-dev/topics is git-ignored (work names, screenshots).
 - A topic that waits only on agents counts as settled. Save and clear at once, carrying the new message. Never work the new topic in the old chat.
 - A big chat gets /handover (saves the open topic, clears, continues the same topic). Hand over past about 5 MB once the topic waits only on agents, with `settle save` and done false.
 - A topic's states are open, digging, waiting, settled, closed (the maintainer, 2026-11-19, topics-1, renamed decided to settled and the old settled to closed). Settled means the fix is picked and the item queued or built. Closed means /settle ran. /topics and the devboard fold the closed ones.
 - Changing a topic's state line to closed by hand is not closing it. Each settled topic gets the settle skill at once, and the skill closes it. On 2026-11-13 seven topics were set closed (then called settled) by hand in one chat, with no hand-over and no clear.
 - The settle sweep keeps a topic whose state holds "follow-up", whatever word comes first (2026-11-08 fixing-not-freed).
-- Always check the open topics (`/topics`, dev/topics/) and ask the maintainer to address them, so few stay open. They do not want 20+ open: too much decision making. While they are away, decide alone with the Recommended pick and write the reasons in the topic and DECISIONS (2026-11-13 03:00).
+- Always check the open topics (`/topics`, ~/.pr-watch-dev/topics/) and ask the maintainer to address them, so few stay open. They do not want 20+ open: too much decision making. While they are away, decide alone with the Recommended pick and write the reasons in the topic and DECISIONS (2026-11-13 03:00).
 - Never bring a bare topic: each one gets a dig first (facts, options each with pros and cons, a pick argued and defended against each other option, at most three questions; enough to decide from alone, 03:22), and I ask with the pick as Recommended. A topic a runner writes (a test red after two fixes, DECISIONS 2026-11-13 03:20) gets its dig as soon as I see it (2026-11-13 03:21).
 - At night, while the maintainer sleeps, settle each topic as it closes, and hand over once the chat passes about 5 MB, even with no topic open. That stops the chat growing all night and wasting usage (2026-11-14 03:30, "don't forget to settle, handover and clear sometimes").
 - 2026-11-13 02:45-03:27: I worked six topics in one chat and marked them closed (then called settled) only when the maintainer asked "when should settle happen?". The moment a decision is written and its queue agent is started, run /settle in that same reply; a new message then rides along as `carried`, never worked here.

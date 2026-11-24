@@ -24,8 +24,20 @@ const READS: [&str; 12] = [
     "range-diff",
     "merge-tree",
 ];
-/// The forms of `git remote` that only name the remotes; any other word after it adds, removes or changes one.
 const REMOTE_READS: &str = "remote, remote -v, remote get-url <name>";
+const BRANCH_READS: &str =
+    "branch, branch -a, -r, -v, -vv, --list, --show-current, --contains <ref>, --merged <ref>";
+const BRANCH_FLAGS: [&str; 8] = [
+    "-a",
+    "--all",
+    "-r",
+    "--remotes",
+    "-v",
+    "-vv",
+    "--list",
+    "--show-current",
+];
+const BRANCH_AT: [&str; 2] = ["--contains", "--merged"];
 const CHMOD_ONLY: &str = "git update-index runs only as --chmod=+x <path> in your folder";
 const RESTORE_ONLY: &str =
     "git checkout runs only as `git checkout HEAD -- <path>` and git restore only as `git restore <path>`, each path in your folder";
@@ -39,13 +51,26 @@ const DENIED: [&str; 6] = [
     "--no-index",
 ];
 
-/// `git remote`, `git remote -v` and `git remote get-url <name>` read; the rest of `git remote` writes.
 fn is_remote_read(rest: &[String]) -> bool {
     match rest {
         [] => true,
         [flag] => flag == "-v" || flag == "--verbose",
         [get, name] => get == "get-url" && !name.starts_with('-'),
         _ => false,
+    }
+}
+
+fn is_branch_read(rest: &[String]) -> bool {
+    match rest {
+        [] => true,
+        [flag, at, more @ ..]
+            if BRANCH_AT.iter().any(|at_flag| *at_flag == flag) && !at.starts_with('-') =>
+        {
+            is_branch_read(more)
+        }
+        [flag, more @ ..] => {
+            BRANCH_FLAGS.iter().any(|known| *known == flag) && is_branch_read(more)
+        }
     }
 }
 
@@ -87,12 +112,14 @@ impl<'a> GitCall<'a> {
             return Err(Error::KeptOff(line));
         }
         let remote_read = sub == "remote" && is_remote_read(&args[1..]);
+        let branch_read = sub == "branch" && is_branch_read(&args[1..]);
         if !READS.contains(&sub.as_str())
             && !remote_read
+            && !branch_read
             && !spec.git_writes.contains(&sub.as_str())
         {
             return Err(Error::Refused(format!(
-                "PR Watch does git {sub}. You may read ({}, {REMOTE_READS}){}",
+                "PR Watch does git {sub}. You may read ({}, {REMOTE_READS}, {BRANCH_READS}){}",
                 READS.join(", "),
                 if spec.git_writes.is_empty() {
                     String::new()

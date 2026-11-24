@@ -57,6 +57,7 @@ impl CheckSteps<'_> {
 
     /// One step: its dot, its name and summary, the seconds at the right, and its lines under it.
     fn row(ui: &mut Ui, step: &PanelStep) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let tone = Self::tone(&step.state);
         ui.horizontal(|ui| {

@@ -33,6 +33,7 @@ pub struct List<'a> {
 
 impl List<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<ListAction> {
+        crate::profile_fn!();
         let mut action = None;
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;
 
@@ -125,6 +126,7 @@ impl List<'_> {
         selected: &mut Option<String>,
         folds: &mut Folds,
     ) {
+        crate::profile_fn!();
         match my_prs.as_ref() {
             Some(data) if data.band.cards.is_empty() => {
                 if data.cover.is_none() && read_failed.is_none() {
@@ -354,6 +356,7 @@ impl List<'_> {
     }
 
     fn row(ui: &mut Ui, card: &Card, num_w: f32, selected: &mut Option<String>) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let is_selected = selected.as_deref() == Some(card.key.as_str());
         let (rect, response) =

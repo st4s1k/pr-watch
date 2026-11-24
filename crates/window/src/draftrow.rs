@@ -64,6 +64,7 @@ pub struct DraftRow<'a> {
 
 impl DraftRow<'_> {
     pub fn show(&self, ui: &mut Ui) -> Option<DraftGo> {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         if let Some(said) = self.state.said.as_ref().filter(|said| said.ok) {
             ui.horizontal_wrapped(|ui| {

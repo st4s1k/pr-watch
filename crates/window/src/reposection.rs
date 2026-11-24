@@ -53,6 +53,7 @@ impl ReposSection<'_> {
         repo: &crate::repostool::RepoRow,
         asks: &mut Vec<ToolAsk>,
     ) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let key = format!("repo {}", repo.repo);
         let fold = format!("repo details {}", repo.repo);

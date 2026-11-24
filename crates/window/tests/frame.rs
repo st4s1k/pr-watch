@@ -537,3 +537,87 @@ fn the_view_menu_brings_a_closed_pane_back_and_resets_the_layout() {
         "Reset layout gives the default"
     );
 }
+
+#[allow(clippy::disallowed_methods)]
+fn cargo_says(root: &Path, args: &[&str]) -> Vec<u8> {
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let output = std::process::Command::new(cargo)
+        .args(args)
+        .current_dir(root)
+        .output()
+        .expect("run cargo");
+    assert!(output.status.success(), "cargo {args:?} failed");
+    output.stdout
+}
+
+#[test]
+fn no_release_build_has_puffin() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let metadata: Value = serde_json::from_slice(&cargo_says(
+        &root,
+        &["metadata", "--format-version", "1", "--no-deps"],
+    ))
+    .expect("cargo metadata is JSON");
+    let package = |name: &str| {
+        metadata["packages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|found| found["name"] == name)
+            .unwrap_or_else(|| panic!("the workspace has no package {name}"))
+            .clone()
+    };
+    let window = package("prw-window");
+    let puffin = window["dependencies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|dep| dep["name"] == "puffin")
+        .expect("the window holds puffin");
+    assert_eq!(
+        puffin["optional"], true,
+        "puffin is an optional dependency of the window's dev feature"
+    );
+    assert_eq!(
+        package("prw")["features"]["dev"],
+        serde_json::json!(["prw-window/dev"]),
+        "prw forwards its dev feature to the window"
+    );
+
+    let release = cargo_says(
+        &root,
+        &[
+            "tree",
+            "--workspace",
+            "-e",
+            "no-dev",
+            "--locked",
+            "--prefix",
+            "none",
+        ],
+    );
+    let release = String::from_utf8(release).expect("cargo tree is text");
+    let found: Vec<&str> = release
+        .lines()
+        .filter(|line| line.starts_with("puffin"))
+        .collect();
+    assert!(
+        found.is_empty(),
+        "the crates a release builds hold puffin: {found:?}"
+    );
+
+    for script in [
+        "bin/build-app.sh",
+        "bin/release.sh",
+        ".github/workflows/release-dmg.yml",
+    ] {
+        let text = std::fs::read_to_string(root.join(script)).expect("a build script");
+        for line in text.lines() {
+            let flag = line.contains("--features") || line.contains(" -F");
+            assert!(
+                !line.contains("all-features") && !(flag && line.contains("dev")),
+                "{script} turns the dev feature on: {line}"
+            );
+        }
+    }
+}

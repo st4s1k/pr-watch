@@ -26,6 +26,7 @@ pub struct Painted {
 impl SessionRowView<'_> {
     /// Draws the row across the free width and gives its response (a click when it opens) and the press clicked.
     pub fn show(&self, ui: &mut Ui) -> Painted {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let width = ui.available_width();
         let room = width - 2.0 * theme::PAD - theme::ICON_BOX - theme::SMALL_GAP;

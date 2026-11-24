@@ -44,6 +44,7 @@ impl UsageChartView<'_> {
 
     /// The legend, the picture and the words under it.
     pub fn show(&self, ui: &mut Ui) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         ui.horizontal_wrapped(|ui| legend(ui, &self.swatches(ui)));
         ui.add_space(theme::ROW_GAP);

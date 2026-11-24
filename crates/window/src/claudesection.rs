@@ -214,6 +214,7 @@ impl ClaudeSection<'_> {
     /// One instruction: where it applies, its kind, what it says (red with its reason on hover once it is gone), Edit and
     /// Remove, which asks first.
     fn row(&mut self, ui: &mut Ui, item: &Instruction, asks: &mut Vec<ToolAsk>) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         ui.horizontal_wrapped(|ui| {
             let place =

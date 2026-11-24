@@ -14,6 +14,7 @@ pub struct Sidebar<'a> {
 
 impl Sidebar<'_> {
     pub fn ui(&mut self, ui: &mut Ui) {
+        crate::profile_fn!();
         egui::Frame::new()
             .inner_margin(Margin::symmetric(6, 6))
             .show(ui, |ui| {
@@ -96,6 +97,7 @@ impl Sidebar<'_> {
 
     /// A 22 px item of the list, lit when picked. Its name starts after the icon's room.
     fn item(ui: &mut Ui, name: &str, picked: bool) -> (Rect, egui::Response) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), theme::ROW), Sense::click());

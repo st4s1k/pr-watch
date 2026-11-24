@@ -79,6 +79,7 @@ impl RowView<'_> {
     /// Paints the row. Its buttons stand at the right of the first line, unless it is open with a card under it: the
     /// card shows them at its foot.
     pub fn show(&self, ui: &mut Ui) -> Painted {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let under = self.under(t);

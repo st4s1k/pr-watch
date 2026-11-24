@@ -25,6 +25,7 @@ pub struct DraftPane<'a> {
 
 impl DraftPane<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<DraftGo> {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         let Some(draft) = self.state.shown.clone() else {

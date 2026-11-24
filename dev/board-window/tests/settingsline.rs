@@ -302,3 +302,15 @@ fn the_review_row_gives_its_model_and_effort() {
     let cheap = json!({"bySize": {"review": {"M": {"model": "sonnet"}, "L": {"model": "haiku"}}}});
     assert_eq!([review("M", &cheap), review("L", &cheap)], ["opus high off", "opus high off"]);
 }
+
+#[test]
+fn a_rest_ending_at_the_same_time_is_said_once_even_after_its_wait_was_cleared() {
+    let state = tools("said-once").join("state");
+    let now = Timestamp::now();
+    let until = now.as_second() + 3600;
+    assert!(Pool::Gemini.rest(&state, until, now));
+    fs::remove_file(Pool::Gemini.wait_file(&state)).unwrap();
+    assert!(!Pool::Gemini.rest(&state, until, now));
+    fs::remove_file(Pool::Gemini.wait_file(&state)).unwrap();
+    assert!(Pool::Gemini.rest(&state, until + 60, now));
+}

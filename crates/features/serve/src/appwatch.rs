@@ -122,8 +122,7 @@ impl AppWatch {
 }
 
 pub fn routes() -> Router<App> {
-    Router::new()
-        .route("/api/app/leaving", post(leaving))
+    Router::new().route("/api/app/leaving", post(leaving))
 }
 
 /// POST /api/app/leaving {"pid": N, "window": "shown"}: the app is about to quit for an update.

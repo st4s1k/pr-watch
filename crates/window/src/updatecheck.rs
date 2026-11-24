@@ -37,10 +37,6 @@ impl UpdateCheck {
         self.running = None;
     }
 
-    pub fn is_busy(&self) -> bool {
-        self.running.is_some()
-    }
-
     /// The link, and under it "Looking for updates…" or what the last look found; gives whether the link was pressed.
     pub fn ui(&self, ui: &mut Ui) -> bool {
         let t = theme::tokens(ui.ctx());

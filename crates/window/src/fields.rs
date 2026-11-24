@@ -182,10 +182,6 @@ impl FieldsState {
         self.read(prw);
     }
 
-    pub fn is_busy(&self) -> bool {
-        self.reading.is_some()
-    }
-
     /// What `key` holds in the last answer.
     pub fn value(&self, key: &str) -> Option<&str> {
         self.answer

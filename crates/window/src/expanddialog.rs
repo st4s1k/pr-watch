@@ -15,10 +15,6 @@ use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets;
-use std::time::Duration;
-
-/// How soon comments still being read are looked at again.
-const READING_AGAIN: Duration = Duration::from_millis(100);
 
 /// How far a reply, a list's inner list or a quote stands in, in points.
 const INDENT: f32 = 18.0;
@@ -46,9 +42,6 @@ impl ExpandDialog {
             return;
         };
         view.poll();
-        if view.is_reading() {
-            ctx.request_repaint_after(READING_AGAIN);
-        }
         let size = ctx.content_rect().size() * theme::SCREEN_SHARE;
         let modal = Modal::new(Id::unique("prw-expand"))
             .show(ctx, |ui| Self::body(ui, view, row, size, asks));

@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The window draws an answer when it comes
+
+- **Changed** The window draws an answer from GitHub, Jira or a session in the frame it comes. Before, it drew a frame
+  every 100 ms while it waited. It asks macOS for the Open at Login state on a thread, at most once in 2 seconds.
+- **Changed** Open at Login in the menu-bar menu stays grey, with no tick, until macOS has answered. Before, it showed Off
+  for that moment, though it is on by default.
+
 ### Tool buttons can be dragged between the icon bars
 
 - **Added** You can drag a tool button to any of the four groups of the two icon bars. These are Repos, Sessions,

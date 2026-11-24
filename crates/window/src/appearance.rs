@@ -136,11 +136,6 @@ impl AppearanceState {
         }
     }
 
-    /// Whether a read or a keep is in flight.
-    pub fn is_busy(&self) -> bool {
-        self.reading.is_some() || self.keeping.is_some()
-    }
-
     /// Installs the palette the look shows, when it is not the one in the context. Until the look has been read the window
     /// keeps the one it started with, so it never flashes through a theme the maintainer did not pick.
     pub fn apply(&self, ctx: &Context) {

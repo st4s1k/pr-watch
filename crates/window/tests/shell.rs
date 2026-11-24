@@ -17,7 +17,7 @@ use prw_window::appmenu::AppMenu;
 use prw_window::around::Around;
 use prw_window::banner::Banner;
 use prw_window::heard::Heard;
-use prw_window::loginitem::{Login, LoginFailed, LoginItem, LoginState};
+use prw_window::loginitem::{Login, LoginFailed, LoginItem, LoginState, LOOK_EVERY};
 use prw_window::menuaction::MenuAction;
 use prw_window::pane::Pane;
 use prw_window::panel::PanelAnswer;
@@ -30,11 +30,14 @@ use prw_window::swap::Swap;
 use prw_window::systemerror::SystemError;
 use prw_window::tray::{Bar, Item, Listen, Tray};
 use prw_window::traymenu::{Choice, Entry, TrayMenu};
+use prw_window::wake::Wake;
 use prw_window::window::Window;
 use serde_json::json;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
+use std::thread::ThreadId;
 use std::time::Duration;
 
 const WORLD: &str = include_str!("worlds/panel.json");
@@ -166,7 +169,7 @@ fn folder(name: &str) -> PathBuf {
 fn the_first_start_opens_at_login_and_no_later_start_asks_again() {
     let dir = folder("login-once");
     let (fake, state, asked) = FakeLogin::new();
-    let login = Login::new(Box::new(fake), dir.join("login-asked"));
+    let mut login = Login::new(Box::new(fake), dir.join("login-asked"));
     login.once_by_default().unwrap();
     assert_eq!(*state.lock().unwrap(), LoginState::On);
     // the person turns it off: the next start leaves it off
@@ -205,7 +208,7 @@ fn a_refused_login_item_says_why_and_a_wait_for_approval_is_a_refusal_too() {
 
     let (mut waiting, _, _) = FakeLogin::new();
     waiting.approval = true;
-    let login = Login::new(Box::new(waiting), dir.join("login-asked-2"));
+    let mut login = Login::new(Box::new(waiting), dir.join("login-asked-2"));
     assert_eq!(
         login.toggle().unwrap_err().detail,
         "it waits for your approval in System Settings"
@@ -216,7 +219,7 @@ fn a_refused_login_item_says_why_and_a_wait_for_approval_is_a_refusal_too() {
 fn an_uninstall_takes_the_login_item_and_its_mark_away_so_a_reinstall_opens_at_login_again() {
     let dir = folder("login-forget");
     let (fake, state, asked) = FakeLogin::new();
-    let login = Login::new(Box::new(fake), dir.join("login-asked"));
+    let mut login = Login::new(Box::new(fake), dir.join("login-asked"));
     login.once_by_default().unwrap();
     login.forget();
     assert_eq!(*state.lock().unwrap(), LoginState::Off);
@@ -226,6 +229,167 @@ fn an_uninstall_takes_the_login_item_and_its_mark_away_so_a_reinstall_opens_at_l
         *asked.lock().unwrap(),
         ["register", "unregister", "register"]
     );
+}
+
+struct CountingLogin {
+    state: Arc<Mutex<LoginState>>,
+    looks: Arc<AtomicUsize>,
+}
+
+impl CountingLogin {
+    fn new() -> (Self, Arc<Mutex<LoginState>>, Arc<AtomicUsize>) {
+        let state = Arc::new(Mutex::new(LoginState::Off));
+        let looks = Arc::new(AtomicUsize::new(0));
+        let counting = CountingLogin {
+            state: state.clone(),
+            looks: looks.clone(),
+        };
+        (counting, state, looks)
+    }
+}
+
+impl LoginItem for CountingLogin {
+    fn state(&self) -> LoginState {
+        self.looks.fetch_add(1, Ordering::SeqCst);
+        *self.state.lock().unwrap()
+    }
+
+    fn register(&self) -> Result<(), SystemError> {
+        *self.state.lock().unwrap() = LoginState::On;
+        Ok(())
+    }
+
+    fn unregister(&self) -> Result<(), SystemError> {
+        *self.state.lock().unwrap() = LoginState::Off;
+        Ok(())
+    }
+
+    fn open_settings(&self) {}
+}
+
+fn waking() -> (Wake, Receiver<()>) {
+    let (woken, came) = channel();
+    (
+        Wake::new(move || {
+            let _ = woken.send(());
+        }),
+        came,
+    )
+}
+
+fn answer_came(came: &Receiver<()>) {
+    came.recv_timeout(Duration::from_secs(10)).unwrap();
+}
+
+#[test]
+fn sixty_frames_in_a_second_ask_macos_for_the_login_item_once() {
+    let dir = folder("login-looks");
+    let (counting, state, looks) = CountingLogin::new();
+    let (wake, came) = waking();
+    let mut login = Login::new(Box::new(counting), dir.join("login-asked")).with_wake(wake);
+    assert_eq!(login.seen_on(0.0), None, "no answer yet: unknown");
+    answer_came(&came);
+    for frame in 1..60 {
+        assert_eq!(login.seen_on(f64::from(frame) / 60.0), Some(false));
+    }
+    assert_eq!(looks.load(Ordering::SeqCst), 1);
+    *state.lock().unwrap() = LoginState::On;
+    assert_eq!(
+        login.seen_on(0.99),
+        Some(false),
+        "the kept answer, not yet asked again"
+    );
+    assert_eq!(
+        login.seen_on(LOOK_EVERY),
+        Some(false),
+        "the new look has not answered"
+    );
+    answer_came(&came);
+    assert_eq!(
+        login.seen_on(LOOK_EVERY + 0.01),
+        Some(true),
+        "the state set meanwhile"
+    );
+    assert_eq!(looks.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn a_login_toggle_shows_in_the_next_frame() {
+    let dir = folder("login-toggle-seen");
+    let (counting, _, _) = CountingLogin::new();
+    let (wake, came) = waking();
+    let mut login = Login::new(Box::new(counting), dir.join("login-asked")).with_wake(wake);
+    assert_eq!(login.seen_on(0.0), None);
+    answer_came(&came);
+    assert_eq!(login.seen_on(0.1), Some(false));
+    login.toggle().unwrap();
+    assert_eq!(
+        login.seen_on(0.2),
+        Some(true),
+        "on before any new look comes in"
+    );
+}
+
+struct WhereLogin(Arc<Mutex<Vec<ThreadId>>>);
+
+impl LoginItem for WhereLogin {
+    fn state(&self) -> LoginState {
+        self.0.lock().unwrap().push(std::thread::current().id());
+        LoginState::On
+    }
+
+    fn register(&self) -> Result<(), SystemError> {
+        Ok(())
+    }
+
+    fn unregister(&self) -> Result<(), SystemError> {
+        Ok(())
+    }
+
+    fn open_settings(&self) {}
+}
+
+#[test]
+fn the_look_at_the_login_item_runs_off_the_frames_thread_and_wakes_the_window() {
+    let dir = folder("login-thread");
+    let looked_on = Arc::new(Mutex::new(Vec::new()));
+    let (wake, came) = waking();
+    let mut login = Login::new(
+        Box::new(WhereLogin(looked_on.clone())),
+        dir.join("login-asked"),
+    )
+    .with_wake(wake);
+    login.seen_on(0.0);
+    answer_came(&came);
+    let threads = looked_on.lock().unwrap().clone();
+    assert!(!threads.is_empty(), "macOS was asked");
+    assert!(!threads.contains(&std::thread::current().id()));
+}
+
+#[test]
+fn a_login_toggle_off_asks_macos_for_no_state_on_the_frames_thread() {
+    let dir = folder("login-toggle-thread");
+    let looked_on = Arc::new(Mutex::new(Vec::new()));
+    let (wake, came) = waking();
+    let mut login = Login::new(
+        Box::new(WhereLogin(looked_on.clone())),
+        dir.join("login-asked"),
+    )
+    .with_wake(wake);
+    login.seen_on(0.0);
+    answer_came(&came);
+    assert_eq!(login.seen_on(0.1), Some(true));
+    looked_on.lock().unwrap().clear();
+    login.toggle().unwrap();
+    assert_eq!(
+        login.seen_on(0.2),
+        Some(false),
+        "off before any new look comes in"
+    );
+    assert!(!looked_on
+        .lock()
+        .unwrap()
+        .contains(&std::thread::current().id()));
 }
 
 // ---------- Quit ----------
@@ -458,7 +622,7 @@ fn the_menu_on_a_working_day() {
         answer: Some(&working),
         lost: None,
         checking: false,
-        login_on: true,
+        login_on: Some(true),
     };
     let said = titles(&menu.entries());
     assert!(said[0].starts_with("line: "), "{said:?}");
@@ -480,13 +644,29 @@ fn the_menu_on_a_working_day() {
 }
 
 #[test]
+fn the_menu_shows_no_state_of_open_at_login_until_it_is_known() {
+    let working = answer(WORLD);
+    let menu = TrayMenu {
+        answer: Some(&working),
+        lost: None,
+        checking: false,
+        login_on: None,
+    };
+    let said = titles(&menu.entries());
+    assert!(
+        said.contains(&"Open at Login (greyed)".to_string()),
+        "{said:?}"
+    );
+}
+
+#[test]
 fn the_menu_while_shut_down_offers_power_on_and_no_check() {
     let off = answer(OFF);
     let menu = TrayMenu {
         answer: Some(&off),
         lost: None,
         checking: false,
-        login_on: false,
+        login_on: Some(false),
     };
     let said = titles(&menu.entries());
     assert!(said.contains(&"Check Now (greyed)".to_string()), "{said:?}");
@@ -501,14 +681,14 @@ fn the_menu_while_a_check_runs_and_before_the_dashboard_answers() {
         answer: Some(&working),
         lost: None,
         checking: true,
-        login_on: false,
+        login_on: Some(false),
     };
     assert!(titles(&running.entries()).contains(&"Checking…".to_string()));
     let silent = TrayMenu {
         answer: None,
         lost: Some("prw serve is not running"),
         checking: false,
-        login_on: false,
+        login_on: Some(false),
     };
     let said = titles(&silent.entries());
     assert_eq!(said[0], "line: prw serve is not running");

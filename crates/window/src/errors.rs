@@ -292,10 +292,6 @@ impl ErrorsState {
             .and_then(|answer| answer.summary.worst())
     }
 
-    pub fn is_reading(&self) -> bool {
-        self.reading.is_some() || self.pressing.is_some() || self.health.is_reading()
-    }
-
     /// Whether a press of Acknowledge, Logs folder or Support bundle is waiting for `prw`: the tab turns those buttons
     /// off until it answers.
     pub fn is_pressing(&self) -> bool {

@@ -7,6 +7,7 @@ use crate::loginitem::Login;
 use crate::refusal::Refusal;
 use crate::shell::Shell;
 use crate::swap::{Swap, EVERY};
+use crate::wake::Wake;
 use eframe::egui::Context;
 use std::path::PathBuf;
 use std::sync::mpsc::channel;
@@ -35,7 +36,7 @@ impl AppStart {
     }
 
     /// Sets `app` up as the PR Watch app. Run while the app starts, on the main thread.
-    pub fn apply(self, app: App, ctx: &Context) -> App {
+    pub fn apply(self, app: App, ctx: &Context, wake: Wake) -> App {
         if let Some(refusal) = self.refusal {
             return app.with_refusal(refusal);
         }
@@ -53,7 +54,7 @@ impl AppStart {
         let item = Box::new(crate::smlogin::SmLogin);
         #[cfg(not(target_os = "macos"))]
         let item = Box::new(crate::loginitem::NoLogin);
-        let login = Login::new(item, self.state_dir.join("login-asked"));
+        let login = Login::new(item, self.state_dir.join("login-asked")).with_wake(wake);
         let shell = Shell::new(self.around, login, swapped);
         #[cfg(target_os = "macos")]
         {

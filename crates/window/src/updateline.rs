@@ -123,11 +123,6 @@ impl Default for UpdateState {
 }
 
 impl UpdateState {
-    /// Whether a read or the update itself is in flight.
-    pub fn is_busy(&self) -> bool {
-        self.reading.is_some() || matches!(self.install, Install::Running(_))
-    }
-
     pub fn is_open(&self) -> bool {
         self.open
     }

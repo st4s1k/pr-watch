@@ -431,21 +431,6 @@ impl SettingsState {
         false
     }
 
-    pub fn has_pending(&self) -> bool {
-        self.reading.is_some()
-            || !self.saving.is_empty()
-            || self.signing_in.is_some()
-            || self.checking_access.is_some()
-            || self.sign_in_after_save
-            || self.check_after_save
-            || self.jira.is_busy()
-            || self.keys.is_busy()
-            || self.appearance.is_busy()
-            || self.update_check.is_busy()
-            || self.fields.is_busy()
-            || self.tools.has_pending()
-    }
-
     pub fn sign_in_running(&self) -> bool {
         self.accounts
             .as_ref()
@@ -454,13 +439,17 @@ impl SettingsState {
     }
 
     pub fn next_sign_in_wait(&self, now: f64) -> Option<f64> {
-        if !self.sign_in_running() {
+        if self.reading.is_some() || !self.sign_in_running() {
             return None;
         }
         let left = self
             .read_at
             .map_or(0.0, |at| (SIGN_IN_EVERY - (now - at)).max(0.0));
         Some(left)
+    }
+
+    pub fn next_tool_wait(&self, now: f64) -> Option<f64> {
+        self.tools.next_wait(now, self.section)
     }
 
     pub fn begin_frame(&mut self) {

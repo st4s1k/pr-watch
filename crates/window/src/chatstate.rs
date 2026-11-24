@@ -139,10 +139,6 @@ impl Default for ChatState {
 }
 
 impl ChatState {
-    pub fn is_busy(&self) -> bool {
-        self.reading.is_some() || !self.pressing.is_empty() || self.draft.is_reading()
-    }
-
     /// The chat is being opened.
     pub fn is_opening(&self) -> bool {
         self.pressing
@@ -433,8 +429,15 @@ impl ChatState {
     }
 
     /// Seconds until the next read is due while a pane of the chat shows; none while a read runs or no chat is open.
-    pub fn next_wait(&self, now: f64, shown: bool) -> Option<f64> {
-        (shown && self.id.is_some() && self.reading.is_none()).then(|| (self.next - now).max(0.0))
+    pub fn next_wait(&self, now: f64, shown: bool, draft_shown: bool) -> Option<f64> {
+        let chat = (shown && self.id.is_some() && self.reading.is_none())
+            .then(|| (self.next - now).max(0.0));
+        let draft = self.draft.next_wait(
+            now,
+            self.id.is_some() && self.drafts(),
+            shown || draft_shown,
+        );
+        [chat, draft].into_iter().flatten().reduce(f64::min)
     }
 
     fn answered(&mut self, prw: &dyn Prw, doing: Doing, told: &Told) -> Option<ChatEvent> {

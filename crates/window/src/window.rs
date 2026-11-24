@@ -10,6 +10,7 @@ use crate::macbar::MacBar;
 use crate::prw::Prw;
 #[cfg(target_os = "macos")]
 use crate::tray::Tray;
+use crate::wake::Wake;
 use eframe::egui;
 use prw_ui::theme;
 use std::path::PathBuf;
@@ -38,13 +39,18 @@ impl Window {
 
     /// Opens the window with the layout kept in `layout`, and runs it until it closes. `app`: it is the PR Watch app (`prw window
     /// --app`), which starts the dashboard, stops everything at Quit and opens at login.
-    pub fn open(layout: PathBuf, prw: Box<dyn Prw>, app: Option<AppStart>) -> eframe::Result {
+    pub fn open(
+        layout: PathBuf,
+        prw: impl FnOnce(Wake) -> Box<dyn Prw>,
+        app: Option<AppStart>,
+    ) -> eframe::Result {
         eframe::run_native(
             "PR Watch",
             Self::options(),
             Box::new(|cc| {
                 Self::setup(&cc.egui_ctx);
-                let app_window = App::new(layout, prw);
+                let wake = Wake::of_root(&cc.egui_ctx);
+                let app_window = App::new(layout, prw(wake.clone()));
                 #[cfg(target_os = "macos")]
                 let app_window = {
                     // a click on the Dock icon or a launch shows the window again after its close hid it; Cmd-Q runs Quit
@@ -52,7 +58,7 @@ impl Window {
                     app_window.with_tray(Tray::new(Box::new(MacBar)))
                 };
                 Ok(Box::new(match app {
-                    Some(start) => start.apply(app_window, &cc.egui_ctx),
+                    Some(start) => start.apply(app_window, &cc.egui_ctx, wake),
                     None => app_window,
                 }))
             }),

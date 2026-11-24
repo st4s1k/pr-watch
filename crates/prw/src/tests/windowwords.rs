@@ -3,9 +3,18 @@ use prw_core::action::ButtonWord;
 use prw_window::activity::ActivityKind;
 use prw_window::logs::{LogName, Which};
 use prw_window::minepress::MinePress;
+use prw_window::wake::Wake;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::thread::JoinHandle;
+use std::time::Duration;
+
+fn served(state_dir: StateDir) -> Served {
+    Served {
+        state_dir,
+        wake: Wake::default(),
+    }
+}
 
 /// A state folder whose `prw serve` is a socket in this test: it answers the one request the window sends with `status`
 /// (such as `200 OK`) and `body`, as JSON.
@@ -91,11 +100,27 @@ impl Answering {
 #[test]
 fn check_now_answers_why_it_could_not_when_no_serve_runs() {
     let folder = std::env::temp_dir().join(format!("prw-window-words-{}", std::process::id()));
-    let said = Served(StateDir::new(folder.clone()))
+    let said = served(StateDir::new(folder.clone()))
         .check_now()
         .recv()
         .unwrap();
     assert_eq!(said, "prw serve is not running");
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
+fn an_answer_of_the_door_wakes_the_window() {
+    let folder = std::env::temp_dir().join(format!("prw-window-wakes-{}", std::process::id()));
+    let (woken, wake_came) = std::sync::mpsc::channel();
+    let door = Served {
+        state_dir: StateDir::new(folder.clone()),
+        wake: Wake::new(move || {
+            let _ = woken.send(());
+        }),
+    };
+    let answer = door.check_now();
+    wake_came.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert_eq!(answer.try_recv().unwrap(), "prw serve is not running");
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
@@ -192,7 +217,7 @@ fn reviews_asks_for_the_bands() {
         "200 OK",
         r#"{"band":{"bands":[{"name":"author","title":"Author's turn","count":1,"said":"nothing needs you","empty":"","folded":false,"rows":[{"key":"api#212","repo":"api","number":212,"title":"Void a market","url":"https://github.com/acme/api/pull/212","author":"lena","authorName":"Lena Kim","lines":40,"mark":"fix","words":"CI is red","tone":"","at":"2026-11-23T11:00:00Z","old":false,"checks":"red"}]}],"loading":null,"none":null},"cover":null}"#,
     );
-    let answer = Served(serving.state_dir.clone())
+    let answer = served(serving.state_dir.clone())
         .reviews()
         .recv()
         .unwrap()
@@ -212,7 +237,7 @@ fn queue_reads_api_queue() {
         "200 OK",
         r#"{"queues":[{"name":"prs","title":"PR reviews","workers":{"words":"2 workers · 1 busy","tip":"hover"},"empty":null,"bar":{"words":"PR reviews: 1 running, 2 workers","tone":"blue"},"rows":[{"key":"web#77","repo":"web","number":77,"mine":false,"stub":false,"mark":"running","place":"","what":"web #77 · 120 lines","why":"Reviewing now","tone":"muted","next":[],"held":null,"presses":[{"do":"review-pause","words":"Pause","tip":"Pause it"}],"opens":"reviews"}]},{"name":"mine","title":"My PRs","workers":{"words":"1 worker · 0 busy","tip":""},"empty":"Nothing queued","bar":{"words":"My PRs: idle, 1 worker","tone":"muted"},"rows":[]}],"notes":["4 of 10 passes today"]}"#,
     );
-    let answer = Served(serving.state_dir.clone())
+    let answer = served(serving.state_dir.clone())
         .queue()
         .recv()
         .unwrap()
@@ -236,7 +261,7 @@ fn usage_reads_api_usage_and_a_limit_is_saved_through_the_settings_door() {
         "200 OK",
         r#"{"ok":true,"read":true,"lines":["PR Watch: about 12 % of your week on this Mac"],"kinds":[{"label":"Reviews","facts":"1 pass · Opus","share":"12 %"}],"failed":null,"spend":"Spend less","limits":{"week":20,"window":null,"stop_week":90,"stop_window":90,"resume":true,"gap":2.4,"resumeAt":4.1,"shares":[5,10,20,30,50],"stops":[70,80,90],"gaps":{"5":0.2}},"head":"PR Watch: week 12 % of its 20 %","waits":"","chart":{"week":{"name":"Week","ymin":0,"ymax":20,"yticks":[0,10,20],"xticks":[{"x":0.0,"label":"Sun"}],"budget":[[0.0,0.0],[100.0,20.0]],"used":[[0.0,0.0],[23.1,6.4]],"resume":null,"zig":null,"now":[23.1,6.4],"rings":[{"x":27.0,"y":7.7,"kind":"pause"}],"out":null,"catch":{"x":40.0,"y":6.4,"time":"Tue 09:10"},"texts":["catches up"]},"day":{"name":"Day"}}}"#,
     );
-    let answer = Served(serving.state_dir.clone())
+    let answer = served(serving.state_dir.clone())
         .usage()
         .recv()
         .unwrap()
@@ -255,7 +280,7 @@ fn usage_reads_api_usage_and_a_limit_is_saved_through_the_settings_door() {
     assert_eq!(week.catch.map(|mark| mark.time), Some("Tue 09:10".into()));
 
     let serving = Answering::new("usage-save", "200 OK", r#"{"ok":true,"message":"Saved."}"#);
-    let said = Served(serving.state_dir.clone())
+    let said = served(serving.state_dir.clone())
         .set_setting("usage.week".into(), "30".into())
         .recv()
         .unwrap();
@@ -276,7 +301,7 @@ fn stop_ticket_posts_key_and_version() {
         "200 OK",
         r#"{"ok":true,"message":"stopped"}"#,
     );
-    let said = Served(serving.state_dir.clone())
+    let said = served(serving.state_dir.clone())
         .card_action(CardAction::Ticket {
             key: "API-191".into(),
             version: "1.4".into(),
@@ -444,7 +469,7 @@ fn a_refused_set_gives_the_rule_as_its_error() {
         "400 Bad Request",
         r#"{"ok":false,"message":"a host name, e.g. github.com"}"#,
     );
-    let result = Served(serving.state_dir.clone())
+    let result = served(serving.state_dir.clone())
         .set_setting("github_host".into(), "bad!".into())
         .recv()
         .unwrap();
@@ -459,7 +484,7 @@ fn a_refused_jira_test_returns_its_error_message() {
         "400 Bad Request",
         r#"{"ok":false,"message":"HTTP 401: Jira refused this email and token."}"#,
     );
-    let result = Served(serving.state_dir.clone())
+    let result = served(serving.state_dir.clone())
         .test_jira(
             "https://acme.atlassian.net".into(),
             "me@mail.test".into(),
@@ -481,7 +506,7 @@ fn an_answer_of_welcome_reads_as_its_rows() {
         "200 OK",
         r#"{"rows":[{"key":"repo","title":"No repo is watched","say":"Add a repo.","button":"Add repo","link":"","after":""}]}"#,
     );
-    let welcome = Served(serving.state_dir.clone())
+    let welcome = served(serving.state_dir.clone())
         .welcome()
         .recv()
         .unwrap()
@@ -499,7 +524,7 @@ fn an_answer_of_tickets_reads_as_its_lines() {
         "200 OK",
         r#"{"login":true,"groups":[{"rows":[{"key":"API-1","title":"A story","url":"https://j/browse/API-1","subtasks":[{"key":"API-2","title":"A subtask","url":"https://j/browse/API-2"}]}]}]}"#,
     );
-    let tickets = Served(serving.state_dir.clone())
+    let tickets = served(serving.state_dir.clone())
         .tickets(TicketsRead::Kept)
         .recv()
         .unwrap()
@@ -520,7 +545,7 @@ fn opening_the_tab_and_the_round_arrow_post_their_own_reads() {
         (TicketsRead::Now, r#"{"now": true}"#),
     ] {
         let serving = Answering::new("tickets-read", "200 OK", answer);
-        let tickets = Served(serving.state_dir.clone())
+        let tickets = served(serving.state_dir.clone())
             .tickets(read)
             .recv()
             .unwrap()
@@ -545,7 +570,7 @@ fn a_failed_answer_of_tickets_says_why() {
         "200 OK",
         r#"{"ok":false,"message":"database is locked"}"#,
     );
-    let why = Served(serving.state_dir.clone())
+    let why = served(serving.state_dir.clone())
         .tickets(TicketsRead::Kept)
         .recv()
         .unwrap()
@@ -572,7 +597,7 @@ fn errors_reads_api_errors() {
         "200 OK",
         r#"{"ok":true,"message":null,"summary":{"open":1,"worst":"error"},"path":"/state/db","errors":[{"id":"e1","source":"loop","severity":"error","message":"A check failed","fixHint":null,"link":null,"count":1,"firstSeen":"2026-11-23T14:41:00Z","lastSeen":"2026-11-23T14:41:00Z","recoveredAt":null,"acknowledged":false,"acknowledgedAt":null,"resolved":false,"times":"once · 14:41","text":"loop error A check failed"}]}"#,
     );
-    let answer = Served(serving.state_dir.clone())
+    let answer = served(serving.state_dir.clone())
         .errors()
         .recv()
         .unwrap()
@@ -600,7 +625,7 @@ fn acknowledge_posts_ids_or_all() {
             "200 OK",
             r#"{"ok":true,"message":"Acknowledged 2 errors","errors":[]}"#,
         );
-        let said = Served(serving.state_dir.clone())
+        let said = served(serving.state_dir.clone())
             .acknowledge_errors(which.clone())
             .recv()
             .unwrap();
@@ -625,7 +650,7 @@ fn health_fresh_asks_with_fresh_1() {
             "200 OK",
             r#"{"ok":true,"green":true,"at":"2026-11-23T14:41:00Z","checks":[{"id":"gh","level":"green","name":"GitHub","text":"ok","fix":""}],"problems":[]}"#,
         );
-        let health = Served(serving.state_dir.clone())
+        let health = served(serving.state_dir.clone())
             .health(fresh)
             .recv()
             .unwrap()
@@ -644,7 +669,7 @@ fn an_answer_of_health_without_checks_is_no_answer() {
         "200 OK",
         r#"{"ok":true,"at":"2026-11-23T14:41:00Z"}"#,
     );
-    let answer = Served(serving.state_dir.clone())
+    let answer = served(serving.state_dir.clone())
         .health(false)
         .recv()
         .unwrap();
@@ -663,7 +688,7 @@ fn reveal_posts_its_action_word() {
             "200 OK",
             r#"{"ok":true,"message":"Shown in Finder"}"#,
         );
-        let said = Served(serving.state_dir.clone())
+        let said = served(serving.state_dir.clone())
             .reveal(reveal)
             .recv()
             .unwrap();
@@ -692,7 +717,7 @@ fn activity_asks_kind_repo_and_page() {
         repo: Some("acme/api".into()),
         page: 2,
     };
-    let answer = Served(serving.state_dir.clone())
+    let answer = served(serving.state_dir.clone())
         .activity(ask)
         .recv()
         .unwrap()
@@ -715,7 +740,7 @@ fn a_failed_answer_of_activity_says_why() {
         "500 Internal Server Error",
         r#"{"error":"failed","message":"the logs could not be read"}"#,
     );
-    let said = Served(serving.state_dir.clone())
+    let said = served(serving.state_dir.clone())
         .activity(ActivityAsk::default())
         .recv()
         .unwrap();
@@ -739,7 +764,7 @@ fn logs_asks_name_and_after_or_before() {
             name: LogName::Events,
             which,
         };
-        let answer = Served(serving.state_dir.clone())
+        let answer = served(serving.state_dir.clone())
             .logs(ask)
             .recv()
             .unwrap()
@@ -765,7 +790,7 @@ fn reveal_log_posts_its_name() {
             "200 OK",
             r#"{"ok":true,"message":"Showing the file"}"#,
         );
-        let said = Served(serving.state_dir.clone())
+        let said = served(serving.state_dir.clone())
             .reveal(Reveal::Log(name))
             .recv()
             .unwrap();
@@ -792,7 +817,7 @@ fn sessions_asks_its_page() {
         "200 OK",
         r#"{"rows":[{"id":"review-api-212","name":"api #212 · review","facts":"running · started 14:41","detail":"","tone":"blue","state":"running","own":"","startedAt":"2026-11-23T14:41:00Z","endedAt":null,"watchlog":[]}],"page":2,"pages":3,"total":120,"live":1,"rogue":0,"path":"/state/pr-watch.db"}"#,
     );
-    let answer = Served(serving.state_dir.clone())
+    let answer = served(serving.state_dir.clone())
         .sessions(2)
         .recv()
         .unwrap()
@@ -814,7 +839,7 @@ fn session_screen_asks_its_id() {
         r#"{"ok":true,"live":true,"ended":"","rows":[[{"text":"ready","fg":{"ansi":2},"bg":"ground","bold":false,"dim":false,"italic":false,"under":false}]]}"#,
     );
     // an id with a `/` and a space is one value of the query, not two
-    let screen = Served(serving.state_dir.clone())
+    let screen = served(serving.state_dir.clone())
         .session_screen("a/b c".into())
         .recv()
         .unwrap()
@@ -835,7 +860,7 @@ fn a_session_with_no_screen_says_why() {
         "404 Not Found",
         r#"{"ok":false,"message":"No screen for this session."}"#,
     );
-    let said = Served(serving.state_dir.clone())
+    let said = served(serving.state_dir.clone())
         .session_screen("nobody".into())
         .recv()
         .unwrap();
@@ -866,7 +891,7 @@ fn review_now_posts_its_press_and_reads_the_busy_question() {
         "200 OK",
         r#"{"ok":true,"message":"api #212: waits at the front, its queue's workers are busy","busy":{"key":"api#212","queue":"prs","title":"All 2 PR-review workers are busy","sub":"Start api #212 now?","pause":{"repo":"web","pr":81,"title":"Pause web #81 and start it","text":"web #81 started by itself at 11:02."},"add":{"title":"Add another worker and start it","text":"3 reviews at the same time."},"wait":{"title":"Wait at the front","text":"It starts when a worker is free."}},"status":{"repos":[]}}"#,
     );
-    let pressed = Served(serving.state_dir.clone())
+    let pressed = served(serving.state_dir.clone())
         .review_now("api".into(), 212)
         .recv()
         .unwrap()
@@ -901,7 +926,7 @@ fn a_refused_review_now_says_why() {
         "400 Bad Request",
         r#"{"ok":false,"message":"api #212: its review runs now"}"#,
     );
-    let answer = Served(serving.state_dir.clone())
+    let answer = served(serving.state_dir.clone())
         .review_now("api".into(), 212)
         .recv()
         .unwrap();
@@ -916,7 +941,7 @@ fn a_refused_review_now_says_why_without_the_prs_name() {
         "400 Bad Request",
         r#"{"ok":false,"message":"api #212: its review is paused: Resume it","line":"its review is paused: Resume it"}"#,
     );
-    let answer = Served(serving.state_dir.clone())
+    let answer = served(serving.state_dir.clone())
         .review_now("api".into(), 212)
         .recv()
         .unwrap();
@@ -957,7 +982,7 @@ fn held_mine_posts_usage_mine() {
 fn stages_asks_a_tickets_map_by_its_key_and_a_prs_by_repo_and_number() {
     let body = r#"{"ok":true,"kind":"ticket","sub":"API-212","key":"API-212","line":[{"t":"3","b":true}],"picture":{"view":[0,0,100,50],"boxes":[]}}"#;
     let ticket = Answering::new("stages-ticket", "200 OK", body);
-    let answer = Served(ticket.state_dir.clone())
+    let answer = served(ticket.state_dir.clone())
         .stages("ticket:API-212".into())
         .recv()
         .unwrap()
@@ -971,7 +996,7 @@ fn stages_asks_a_tickets_map_by_its_key_and_a_prs_by_repo_and_number() {
     assert_eq!(answer.picture.view, [0.0, 0.0, 100.0, 50.0]);
 
     let pr = Answering::new("stages-pr", "200 OK", body);
-    Served(pr.state_dir.clone())
+    served(pr.state_dir.clone())
         .stages("api#195".into())
         .recv()
         .unwrap()
@@ -983,7 +1008,7 @@ fn stages_asks_a_tickets_map_by_its_key_and_a_prs_by_repo_and_number() {
     );
 
     let review = Answering::new("stages-review", "200 OK", body);
-    Served(review.state_dir.clone())
+    served(review.state_dir.clone())
         .stages("review:web#78".into())
         .recv()
         .unwrap()
@@ -1002,7 +1027,7 @@ fn stages_of_a_ticket_nothing_is_kept_for_says_why() {
         "404 Not Found",
         r#"{"ok":false,"message":"Nothing is kept for this PR."}"#,
     );
-    let said = Served(serving.state_dir.clone())
+    let said = served(serving.state_dir.clone())
         .stages("ticket:NONE-9".into())
         .recv()
         .unwrap();
@@ -1017,7 +1042,7 @@ fn comments_asks_the_ticket_and_keeps_a_jira_that_did_not_answer_as_a_failure() 
         "200 OK",
         r#"{"ok":true,"rows":[{"key":"API-212","id":"7","who":"Ana","full":"2026-10-21T10:00:00.000+0200","url":"https://jira/browse/API-212?focusedCommentId=7","body":"Thanks"}]}"#,
     );
-    let all = Served(serving.state_dir.clone())
+    let all = served(serving.state_dir.clone())
         .comments("API-212".into())
         .recv()
         .unwrap()
@@ -1035,7 +1060,7 @@ fn comments_asks_the_ticket_and_keeps_a_jira_that_did_not_answer_as_a_failure() 
         "200 OK",
         r#"{"ok":false,"message":"Can't read Jira comments: no Jira login"}"#,
     );
-    let all = Served(down.state_dir.clone())
+    let all = served(down.state_dir.clone())
         .comments("API-212".into())
         .recv()
         .unwrap()
@@ -1054,7 +1079,7 @@ fn the_update_line_reads_api_update_line() {
         "200 OK",
         r#"{"show":"line","words":"v1.261.17 available","why":"this copy has local changes","dialog":{"sub":"v1.261.16 → v1.261.17 · the newest release on x","warnings":["this copy has local changes"],"notes":[{"title":"v1.261.17 · 2026-11-23","lines":["Fixed the sweep"],"parts":[]}]}}"#,
     );
-    let answer = Served(serving.state_dir.clone())
+    let answer = served(serving.state_dir.clone())
         .update_line()
         .recv()
         .unwrap()
@@ -1076,7 +1101,7 @@ fn update_now_posts_api_update_and_gives_its_words_or_why_not() {
         "200 OK",
         r#"{"ok":true,"message":"updated v1.261.16 -> v1.261.17","updated":true}"#,
     );
-    let said = Served(serving.state_dir.clone())
+    let said = served(serving.state_dir.clone())
         .update_now()
         .recv()
         .unwrap();
@@ -1089,7 +1114,7 @@ fn update_now_posts_api_update_and_gives_its_words_or_why_not() {
         "409 Conflict",
         r#"{"ok":false,"message":"not updated: local changes to tracked files (a.rs)"}"#,
     );
-    let refused = Served(refusing.state_dir.clone())
+    let refused = served(refusing.state_dir.clone())
         .update_now()
         .recv()
         .unwrap();
@@ -1107,7 +1132,7 @@ fn settings_fields_reads_api_settings_fields_into_sections_of_settings_with_part
         "200 OK",
         r#"{"sections":{"general":[{"name":"Title","help":"The name.","advanced":false,"group":"","parts":[{"key":"title","label":"","kind":"text","value":"Our PRs","default":"PR watch","live":true,"choices":[]}]}],"checking":[{"name":"Check PRs every","help":"","advanced":false,"group":"","parts":[{"key":"check_interval","label":"","kind":"time","value":"300","default":"60","live":true,"choices":[["0","Manual"],["300","5 min"]]}]}]}}"#,
     );
-    let answer = Served(serving.state_dir.clone())
+    let answer = served(serving.state_dir.clone())
         .fields()
         .recv()
         .unwrap()
@@ -1137,7 +1162,7 @@ fn the_look_is_read_from_and_kept_at_api_ui() {
         "200 OK",
         r#"{"ui": {"mode": "dark", "darkTheme": "mocha", "lightTheme": "latte"}}"#,
     );
-    let look = Served(serving.state_dir.clone())
+    let look = served(serving.state_dir.clone())
         .look()
         .recv()
         .unwrap()
@@ -1148,7 +1173,7 @@ fn the_look_is_read_from_and_kept_at_api_ui() {
     assert_eq!(look.light, "latte");
 
     let serving = Answering::new("keep-look", "200 OK", r#"{"ok":true,"ui":{}}"#);
-    let said = Served(serving.state_dir.clone())
+    let said = served(serving.state_dir.clone())
         .keep_look(look)
         .recv()
         .unwrap();
@@ -1168,7 +1193,7 @@ fn panel_reads_api_panel() {
         "200 OK",
         r##"{"configured":true,"yourTurn":2,"needsYou":1,"count":3,"look":{"badge":"off","dot":false,"grey":true},"tip":"PR Watch: shut down","line":"Watcher off","state":{"text":"Shut down","since":"21:50","tone":"red","off":true},"off":true,"manual":false,"interval":60,"presets":[{"seconds":0,"text":"manual"},{"seconds":60,"text":"1 min"}],"tiles":[{"id":"me","name":"your turn","count":2,"caption":"Your turn · 2","more":0,"rows":[{"repo":"api","number":7,"title":"Void a market","url":"https://github.com/acme/api/pull/7","right":{"text":"#7","tone":""}}]}],"switches":[{"id":"notify","name":"Notifications","on":true}],"errors":{"open":1,"worst":"critical"},"running":["api #7"],"update":null}"##,
     );
-    let answer = Served(serving.state_dir.clone())
+    let answer = served(serving.state_dir.clone())
         .panel()
         .recv()
         .unwrap()
@@ -1230,7 +1255,7 @@ fn update_check_posts_api_update_check_and_gives_its_words_or_why_not() {
         "200 OK",
         r#"{"ok":true,"message":"up to date","install":false,"update":{}}"#,
     );
-    let said = Served(serving.state_dir.clone())
+    let said = served(serving.state_dir.clone())
         .update_check()
         .recv()
         .unwrap();
@@ -1243,7 +1268,7 @@ fn update_check_posts_api_update_check_and_gives_its_words_or_why_not() {
         "500 Internal Server Error",
         r#"{"ok":false,"message":"could not reach GitHub"}"#,
     );
-    let failed = Served(failing.state_dir.clone())
+    let failed = served(failing.state_dir.clone())
         .update_check()
         .recv()
         .unwrap();
@@ -1258,7 +1283,7 @@ fn whats_new_reads_the_notes_of_one_version() {
         "200 OK",
         r#"{"ok":true,"entries":[{"title":"v1.261.16 · 2026-11-23","lines":[],"parts":[{"title":"A fix","lines":["It works."]}]}],"more":false}"#,
     );
-    let answer = Served(serving.state_dir.clone())
+    let answer = served(serving.state_dir.clone())
         .whats_new("v1.261.16".into())
         .recv()
         .unwrap()
@@ -1279,7 +1304,7 @@ fn merged_reads_the_lists_of_one_repo() {
         "200 OK",
         r##"{"prs":{"heading":"Merged today","count":1,"rows":[{"key":"web#75","repo":"web","number":75,"title":"Keep the cart","url":"https://github.com/acme/web/pull/75","branch":"feature/cart","meta":"#75 · sam · 14:41","by":"merged by sam","gone":false,"refused":null,"delete":{"state":"offer","label":"Delete branch","tip":"Deletes feature/cart","ask":{"title":"Delete feature/cart on GitHub?","lines":["a line"],"yes":"Delete branch"}}}],"older":[],"olderWord":null,"bulk":null},"mine":null}"##,
     );
-    let answer = Served(serving.state_dir.clone())
+    let answer = served(serving.state_dir.clone())
         .merged(Some("a/b".into()))
         .recv()
         .unwrap()
@@ -1329,7 +1354,7 @@ fn every_merged_press_posts_the_pages_own_body_to_its_address() {
             "200 OK",
             r#"{"ok":true,"message":"Deleted feature/cart"}"#,
         );
-        let said = Served(serving.state_dir.clone())
+        let said = served(serving.state_dir.clone())
             .merged_press(press)
             .recv()
             .unwrap();
@@ -1348,7 +1373,7 @@ fn a_refused_merged_press_says_why() {
         "502 Bad Gateway",
         r#"{"ok":false,"message":"Protected branch (HTTP 422)"}"#,
     );
-    let said = Served(serving.state_dir.clone())
+    let said = served(serving.state_dir.clone())
         .merged_press(MergedPress::Branch(MergedPr {
             repo: "web".into(),
             pr: 75,
@@ -1366,7 +1391,7 @@ fn recent_asks_its_repo_and_page() {
         "200 OK",
         r#"{"items":[{"at":"2026-11-23T14:41:00Z","kind":"new","what":"api#3: new PR","full":null,"url":"https://github.com/acme/api/pull/3","author":{"login":"lena","name":"Lena Kim","said":false}}],"page":2,"pages":3,"total":12}"#,
     );
-    let answer = Served(serving.state_dir.clone())
+    let answer = served(serving.state_dir.clone())
         .recent(prw_window::recent::RecentAsk {
             repo: Some("api".into()),
             page: 2,
@@ -1390,7 +1415,7 @@ fn a_tool_read_asks_its_address_and_gives_the_json_of_the_answer() {
         "200 OK",
         r#"{"host":"github.com","repos":[{"repo":"acme/api"}]}"#,
     );
-    let told = Served(serving.state_dir.clone())
+    let told = served(serving.state_dir.clone())
         .tool_read("/api/settings/repos".into())
         .recv()
         .unwrap();
@@ -1407,7 +1432,7 @@ fn a_tool_post_sends_its_body_and_a_refusal_keeps_its_json_with_the_view_after()
         "400 Bad Request",
         r#"{"ok":false,"message":"short name must be unique","errors":{"repos.web":"short name must be unique"},"view":{"repos":[]}}"#,
     );
-    let told = Served(serving.state_dir.clone())
+    let told = served(serving.state_dir.clone())
         .tool_post(
             "/api/settings/repos".into(),
             json!({"do": "repo.set", "repo": "acme/api", "key": "name", "value": "web"}),
@@ -1429,7 +1454,7 @@ fn a_tool_post_sends_its_body_and_a_refusal_keeps_its_json_with_the_view_after()
 #[test]
 fn a_tool_answer_that_is_not_json_says_why_in_its_message() {
     let serving = Answering::new("tool-text", "502 Bad Gateway", "not json");
-    let told = Served(serving.state_dir.clone())
+    let told = served(serving.state_dir.clone())
         .tool_read("/api/settings/claude".into())
         .recv()
         .unwrap();
@@ -1441,7 +1466,7 @@ fn a_tool_answer_that_is_not_json_says_why_in_its_message() {
 #[test]
 fn settings_fields_found_asks_with_the_words_encoded_and_with_none_asks_for_all() {
     let serving = Answering::new("settings-find", "200 OK", r#"{"sections":{}}"#);
-    let answer = Served(serving.state_dir.clone())
+    let answer = served(serving.state_dir.clone())
         .fields_found("merge squash & more".into())
         .recv()
         .unwrap()
@@ -1453,7 +1478,7 @@ fn settings_fields_found_asks_with_the_words_encoded_and_with_none_asks_for_all(
     );
     assert!(answer.section("general").is_empty());
     let serving = Answering::new("settings-find-none", "200 OK", r#"{"sections":{}}"#);
-    Served(serving.state_dir.clone())
+    served(serving.state_dir.clone())
         .fields_found("  ".into())
         .recv()
         .unwrap()

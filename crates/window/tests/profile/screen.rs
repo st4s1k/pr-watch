@@ -87,8 +87,7 @@ impl Screen {
                 &[("ReviewRowView::show", ROWS)],
                 reviews,
                 |app| only(app, Pane::Reviews),
-            )
-            .allowed(12.5),
+            ),
             Screen::pane("My tickets", &[("RowView::show", ROWS)], tickets, |app| {
                 only(app, Pane::Tickets)
             })

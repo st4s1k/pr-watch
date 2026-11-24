@@ -4,7 +4,7 @@
 // dimmed behind it; Close, Escape and a press on the dim close it. It is read when it opens and when another map is picked,
 // never by a timer. A PR's dialog with several PRs on its ticket picks between them in a list of its own.
 use crate::prw::Prw;
-use crate::stages::{Kind, LegendMark, Piece, StagesAnswer, StagesView};
+use crate::stages::{Kind, LegendMark, Piece, StagesAnswer, StagesView, Zoom};
 use crate::stagesdiagram::Diagram;
 use crate::stageslist::{List, ListGo};
 use eframe::egui::{
@@ -15,6 +15,7 @@ use egui_extras::{Size, StripBuilder};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::widgets::{self, Mark};
+use std::collections::HashSet;
 
 /// What the dialog's head and body ask for in a frame.
 #[derive(Debug, PartialEq, Eq)]
@@ -75,17 +76,20 @@ impl StagesDialog {
     fn content(ui: &mut Ui, view: &mut StagesView) -> Option<Go> {
         let t = theme::tokens(ui.ctx());
         let mut go = Self::head(ui, view);
-        let Some(answer) = view.answer.clone() else {
-            let words = view.failed.as_deref().unwrap_or("Reading Stages\u{2026}");
-            let ink = if view.failed.is_some() {
-                t.red
-            } else {
-                t.muted
-            };
+        let StagesView {
+            answer,
+            failed,
+            shown,
+            zoom,
+            ..
+        } = view;
+        let Some(answer) = answer.as_ref() else {
+            let words = failed.as_deref().unwrap_or("Reading Stages\u{2026}");
+            let ink = if failed.is_some() { t.red } else { t.muted };
             ui.label(RichText::new(words).color(ink));
             return go;
         };
-        go = go.or(Self::sub(ui, &answer));
+        go = go.or(Self::sub(ui, answer));
         Self::line(ui, t, &answer.line);
         for note in [&answer.kept, &answer.note]
             .into_iter()
@@ -93,7 +97,7 @@ impl StagesDialog {
         {
             ui.label(RichText::new(note.as_str()).color(t.muted));
         }
-        go.or(Self::columns(ui, view, &answer))
+        go.or(Self::columns(ui, answer, shown, zoom))
     }
 
     /// Back (to the map this one was opened from), the title and Close.
@@ -179,9 +183,13 @@ impl StagesDialog {
     }
 
     /// The list, and beside it the picture with its legend.
-    fn columns(ui: &mut Ui, view: &mut StagesView, answer: &StagesAnswer) -> Option<Go> {
+    fn columns(
+        ui: &mut Ui,
+        answer: &StagesAnswer,
+        shown: &HashSet<String>,
+        zoom: &mut Zoom,
+    ) -> Option<Go> {
         let mut go = None;
-        let shown = view.shown.clone();
         StripBuilder::new(ui)
             .size(Size::exact(theme::STAGES_LIST))
             .size(Size::remainder())
@@ -191,23 +199,18 @@ impl StagesDialog {
                         .id_salt("stages-list")
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
-                            go = go.take().or(List {
-                                answer,
-                                shown: &shown,
-                            }
-                            .ui(ui)
-                            .map(Go::List));
+                            go = go.take().or(List { answer, shown }.ui(ui).map(Go::List));
                         });
                 });
                 strip.cell(|ui| {
-                    go = go.take().or(Self::picture(ui, view, answer));
+                    go = go.take().or(Self::picture(ui, answer, zoom));
                 });
             });
         go
     }
 
     /// The picture over its legend. Gives the box pressed.
-    fn picture(ui: &mut Ui, view: &mut StagesView, answer: &StagesAnswer) -> Option<Go> {
+    fn picture(ui: &mut Ui, answer: &StagesAnswer, zoom: &mut Zoom) -> Option<Go> {
         let mut go = None;
         Panel::bottom("stages-legend")
             .exact_size(theme::ROW + theme::SMALL_GAP)
@@ -217,7 +220,7 @@ impl StagesDialog {
         CentralPanel::default().frame(Frame::new()).show(ui, |ui| {
             let mut diagram = Diagram {
                 picture: &answer.picture,
-                zoom: &mut view.zoom,
+                zoom,
             };
             go = diagram.ui(ui).map(Go::Box);
         });

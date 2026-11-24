@@ -57,7 +57,7 @@ impl ReposSection<'_> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let key = format!("repo {}", repo.repo);
-        let fold = format!("repo details {}", repo.repo);
+        let fold = Folds::repo(&repo.repo);
         let open = self.folds.open(&fold, false);
         ui.horizontal_wrapped(|ui| {
             let mut on = repo.on;

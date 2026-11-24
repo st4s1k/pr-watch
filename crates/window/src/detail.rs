@@ -4,6 +4,7 @@
 // pieces, and Review row.
 use crate::cardbar::CardBar;
 use crate::cardouts::Outs;
+use crate::fold::Fold;
 use crate::foldbody::FoldBody;
 use crate::folds::Folds;
 use crate::myprs::{parts, Card, CardFold, CardReview, CardStep, FoldRow, Piece, PlanCriterion};
@@ -49,21 +50,8 @@ impl Detail<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<CardAction> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
-        let Some(card) = self
-            .state
-            .selected
-            .as_deref()
-            .and_then(|key| {
-                self.state
-                    .my_prs
-                    .as_ref()?
-                    .band
-                    .cards
-                    .iter()
-                    .find(|c| c.key == key)
-            })
-            .cloned()
-        else {
+        let (card, mut outs) = Outs::of(&mut *self.state);
+        let Some(card) = card else {
             ui.add_space(theme::WIDE_GAP);
             ui.vertical_centered(|ui| {
                 ui.label(RichText::new("Pick a pull request in the list").color(t.muted))
@@ -72,7 +60,6 @@ impl Detail<'_> {
         };
 
         let mut action = None;
-        let mut outs = Outs::of(&mut *self.state);
 
         ScrollArea::vertical()
             .auto_shrink([false, false])
@@ -81,9 +68,9 @@ impl Detail<'_> {
                 Frame::new()
                     .inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::DETAIL_PAD_Y))
                     .show(ui, |ui| {
-                        Self::head(ui, &card);
+                        Self::head(ui, card);
                         ui.add_space(theme::SECTION_GAP);
-                        if let Some(pressed) = CardBar::show(ui, &card, &mut outs) {
+                        if let Some(pressed) = CardBar::show(ui, card, &mut outs) {
                             action = Some(pressed);
                         }
                         if !card.steps.is_empty() {
@@ -92,17 +79,17 @@ impl Detail<'_> {
                         }
                         if let Some(fold) = &card.fold {
                             ui.add_space(theme::SECTION_GAP);
-                            if let Some(pressed) = Self::fold(ui, &card, fold, &mut outs) {
+                            if let Some(pressed) = Self::fold(ui, card, fold, &mut outs) {
                                 action = Some(pressed);
                             }
                         }
                         if !card.plan.is_empty() {
                             ui.add_space(theme::SECTION_GAP);
-                            Self::plan(ui, &card, outs.folds);
+                            Self::plan(ui, card, outs.folds);
                         }
                         if let Some(review) = &card.review {
                             ui.add_space(theme::SECTION_GAP);
-                            if let Some(pressed) = Self::review(ui, &card, review, &mut outs) {
+                            if let Some(pressed) = Self::review(ui, card, review, &mut outs) {
                                 action = Some(pressed);
                             }
                         }
@@ -438,7 +425,7 @@ impl Detail<'_> {
     fn fold_header(
         ui: &mut Ui,
         folds: &mut Folds,
-        key: &str,
+        key: &Fold<'_>,
         start: bool,
         title: &str,
         count: &str,

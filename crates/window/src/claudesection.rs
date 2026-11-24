@@ -65,7 +65,7 @@ impl ClaudeSection<'_> {
 
     /// "How it works": the skill (a list when the switch has several), its steps and what applies throughout.
     fn how(&mut self, ui: &mut Ui, which: &str, skills: &[String], asks: &mut Vec<ToolAsk>) {
-        let fold = format!("claude how {which}");
+        let fold = Folds::how(which);
         let was = self.folds.open(&fold, false);
         let mut open = was;
         widgets::fold_header(ui, "How it works", "", FoldNote::default(), None, &mut open);

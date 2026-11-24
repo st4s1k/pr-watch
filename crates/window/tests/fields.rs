@@ -15,6 +15,7 @@ use egui_kittest::{
 };
 use prw_window::app::App;
 use prw_window::fields::{FieldKind, Fields};
+use prw_window::folds::Folds;
 use prw_window::pane::Pane;
 use prw_window::settings::Section;
 use std::sync::{Arc, Mutex};
@@ -322,7 +323,7 @@ fn what_the_page_keeps_under_advanced_is_folded_at_first_and_stays_as_it_was_lef
         .state()
         .state
         .folds
-        .open("settings general advanced", false));
+        .open(&Folds::advanced("general"), false));
     harness.state_mut().state.settings.section = Section::Reviews;
     harness.run_steps(3);
     assert!(

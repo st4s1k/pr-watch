@@ -2937,3 +2937,24 @@ fn hovering_a_card_whose_title_is_cut_shows_the_full_title_only() {
         "the row, and a tooltip of exactly the title"
     );
 }
+
+#[test]
+fn a_card_says_its_repo_lines_draft_and_age() {
+    let card = |repo: &str, lines: Option<u64>, draft: bool, age: Option<&str>| Card {
+        repo: repo.to_string(),
+        lines,
+        draft,
+        age: age.map(str::to_string),
+        ..Card::default()
+    };
+    assert_eq!(
+        card("api", Some(142), true, Some("1 h")).meta(),
+        "api · 142 lines · draft · 1 h"
+    );
+    assert_eq!(card("api", None, false, Some("1 h")).meta(), "api · 1 h");
+    assert_eq!(
+        card("", Some(142), true, Some("1 h")).meta(),
+        "142 lines · draft · 1 h"
+    );
+    assert_eq!(card("", None, false, None).meta(), "");
+}

@@ -2,6 +2,7 @@
 // refresh icon's read now), and the pane that draws the groups over it. What you opened is the window's `Folds`.
 // The window sorts and counts nothing: the groups, their order and their counts are what `prw` gave.
 use crate::ask::Ask;
+use crate::fold::Fold;
 use crate::folds::Folds;
 use crate::neededcard::NeededCard;
 use crate::othersband::OthersBand;
@@ -539,7 +540,7 @@ impl Opening<'_> {
         row: &TicketRow,
         indent: bool,
         actions: &[RowAction],
-        fold: &str,
+        fold: &Fold<'_>,
     ) {
         crate::profile_fn!();
         let picked = self.picked.as_deref() == Some(row.key.as_str());

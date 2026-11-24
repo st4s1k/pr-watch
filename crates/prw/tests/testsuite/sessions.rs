@@ -972,6 +972,11 @@ mod session_now {
         let flags = ["--ticket", "0a1b2c3d", "--folder", folder.to_str().unwrap()];
         let id: String = w.start("a", "chat", &flags)["id"].as_str().unwrap().into();
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "INSERT INTO chats (id, spec, args, session, state, at, last) VALUES ('0a1b2c3d', 'Chat', '{}', ?1, 'started', 0, 0)",
+            [&id],
+        )
+        .unwrap();
         for (n, (who, kind)) in thread.iter().enumerate() {
             db.execute(
                 "INSERT INTO chat_messages (chat, n, at, who, kind, text, fields) VALUES ('0a1b2c3d', ?1, 0, ?2, ?3, 't', '{}')",
@@ -1709,8 +1714,8 @@ mod session_surface {
 
     use crate::common::PRW;
 
-    const KINDS: [&str; 8] = [
-        "review", "fix", "conflict", "check", "plan", "build", "chat", "watch",
+    const KINDS: [&str; 7] = [
+        "review", "fix", "conflict", "check", "plan", "build", "watch",
     ];
     const FIXTURE: &str = "tests/testsuite/shapes/session_surface.txt";
     const SOURCES: &str = "prompts and skills";
@@ -2513,7 +2518,7 @@ mod word_checks_first {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::chatworld::{open, open_started, serve_at};
+    use common::chatworld::{open_started, serve_at};
     use common::reviewsworld;
     use common::ticketworld::{say, setup, ticket, T0};
     use common::{wait, World};
@@ -2747,7 +2752,7 @@ mod word_checks_first {
             ),
             (
                 &["ticket-draft", "0a1b2c3d", "create"],
-                "chat 0a1b2c3d is not an open New ticket or Ticket chat",
+                "chat 0a1b2c3d is not open",
             ),
         ] {
             let run = s.prw(words);
@@ -2758,18 +2763,19 @@ mod word_checks_first {
 
     #[test]
     fn an_open_chat_says_the_line_of_a_wrong_shape_after_its_own_checks() {
-        const ONLY: &str = "the Ticket chat may only edit its own ticket and its subtasks";
         const BODY: &str = "body takes the markdown in one quoted argument, or one file";
         let (w, _jira) = setup(&[ticket("PRJ-2131", "Add the void flag to orders")]);
         let server = serve_at(&w, "chatwords", T0);
-        let own = open_started(&server, "Ticket", json!({"key": "PRJ-2131"}));
+        let own = open_started(&server, "Chat", json!({"key": "PRJ-2131"}));
         assert!(
-            wait(|| w.session(session_id(Kind::Chat, &own, "", "")).is_some()),
+            wait(|| w
+                .session(session_id(Kind::Chat, "PRJ-2131", "", ""))
+                .is_some()),
             "the chat's session"
         );
-        let new = open(&server, "New ticket", json!({"about": "retry"}));
+        let new = open_started(&server, "Chat", json!({"about": "retry"}));
         let (mine, drafts, other) = (
-            session_id(Kind::Chat, &own, "", ""),
+            session_id(Kind::Chat, "PRJ-2131", "", ""),
             session_id(Kind::Chat, &new, "", ""),
             session_id(Kind::Plan, "PRJ-2131", "orders", ""),
         );
@@ -2794,19 +2800,14 @@ mod word_checks_first {
                 &["sessions", &own, "read", "story", "--last", "many"],
                 "usage: prw sessions <chat> list",
             ),
-            // a Ticket chat is asked about the word first: a ticket that is not its own, nothing being edited, a word
-            // it never says
-            (mine, &["ticket-draft", &own, "edit", "PRJ-9", "more"], ONLY),
-            (mine, &["ticket-draft", &own, "show", "more"], ONLY),
-            (mine, &["ticket-draft", &own, "body"], ONLY),
-            (mine, &["ticket-draft", &own, "needs", "more"], ONLY),
-            // its own ticket with more words after it is the line of the wrong shape
             (
                 mine,
-                &["ticket-draft", &own, "edit", "PRJ-2131", "more"],
+                &["ticket-draft", &own, "edit", "PRJ-9", "more"],
                 DRAFT_USAGE,
             ),
-            // a New ticket chat says the line of each wrong shape
+            (mine, &["ticket-draft", &own, "show", "more"], DRAFT_USAGE),
+            (mine, &["ticket-draft", &own, "body"], BODY),
+            (mine, &["ticket-draft", &own, "needs", "more"], DRAFT_USAGE),
             (drafts, &["ticket-draft", &new, "show", "more"], DRAFT_USAGE),
             (
                 drafts,

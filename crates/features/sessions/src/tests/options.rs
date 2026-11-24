@@ -168,3 +168,35 @@ fn none_on_sonnet_or_for_a_short_pass_or_a_fix() {
     fix.end_standing(&job(Kind::Fix, false));
     assert_eq!(fix.prompt, "words\n");
 }
+
+#[test]
+fn chat_session_names_match_ticket_pr_and_clean_shapes() {
+    assert_eq!(
+        name(Kind::Chat, "API-5110", "orders", ""),
+        "API-5110-orders-ticket-chat"
+    );
+    assert_eq!(name(Kind::Chat, "API-5110", "", ""), "API-5110-ticket-chat");
+    assert_eq!(
+        name(Kind::Chat, "API-5380", "orders", "186"),
+        "API-5380-orders-186-pr-chat"
+    );
+    assert_eq!(name(Kind::Chat, "", "orders", "186"), "orders-186-pr-chat");
+    assert_eq!(name(Kind::Chat, "69a79bad", "", ""), "69a79bad-chat");
+}
+
+#[test]
+fn a_chat_s_first_prompt_is_its_context_alone() {
+    let state = StateDir::new("/no/such/state");
+    let chat = Job {
+        input: "the context",
+        ..job(Kind::Chat, false)
+    };
+    assert_eq!(Options::of(&chat, &state, "id").prompt, "the context");
+    let plan = Job {
+        input: "the context",
+        ..job(Kind::Plan, false)
+    };
+    assert!(Options::of(&plan, &state, "id")
+        .prompt
+        .contains("Your words:"));
+}

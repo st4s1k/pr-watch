@@ -1,11 +1,4 @@
-//! Create and Update: the only places PR Watch writes a Jira ticket for the New ticket chat, each on your press, after
-//! the preview. Create reads the project's create screen, copies the sibling's fields (plan.rs), sends the ticket and its
-//! links, and the chat says "<KEY> created" and ends with its draft. Update changes an existing ticket's summary and
-//! description after reading it again: a ticket someone changed since it was read is shown again, never overwritten
-//! unseen. Both answer (status, {ok, message, ...}); a Jira that refuses or fails leaves the draft as it is.
-
-use prw_chat::session::ChatSession;
-use prw_core::chat::{Chat, NEW_TICKET};
+use prw_core::chat::Chat;
 use prw_core::jira::{adf, Fail, Jira};
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -173,9 +166,6 @@ impl<'a> Press<'a> {
             self.now,
         );
         Draft::new(self.conn, self.chat).remove();
-        if let Some(record) = Chat::get(self.conn, self.chat) {
-            let _ = ChatSession::of(self.state_dir, &record).close(self.conn, self.now);
-        }
     }
 
     /// The ticket the asking session is told about: the ask of that chat is created, and its session (or, when that ended,
@@ -380,12 +370,6 @@ impl<'a> Press<'a> {
                     &json!({"link": link}),
                     self.now,
                 );
-                // the Ticket chat stays; the New ticket chat ends with its ticket
-                if let Some(record) =
-                    Chat::get(self.conn, self.chat).filter(|r| r.spec == NEW_TICKET)
-                {
-                    let _ = ChatSession::of(self.state_dir, &record).close(self.conn, self.now);
-                }
                 Self::answer(
                     200,
                     &format!("{key} updated."),

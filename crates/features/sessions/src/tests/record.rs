@@ -99,3 +99,153 @@ fn a_renamed_session_takes_what_keys_on_its_name_and_a_kept_name_refuses() {
         );
     }
 }
+
+fn claimed_by(conn: &mut Connection, id: &str, kind: Kind, key: &str, pr: &str) -> Claim {
+    let wanted = Record {
+        id: id.into(),
+        kind,
+        key: key.into(),
+        pr: pr.into(),
+        state: "starting".into(),
+        ..Record::default()
+    };
+    Record::claim(conn, &wanted, false).unwrap()
+}
+
+#[test]
+fn a_running_chat_does_not_block_ticket_claim_or_autofix() {
+    let dir = StateDir::new(
+        std::env::temp_dir().join(format!("prw-record-{}-chat-holds", std::process::id())),
+    );
+    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let ticket_chat = claimed_by(
+        &mut conn,
+        "API-5110-orders-ticket-chat",
+        Kind::Chat,
+        "API-5110",
+        "",
+    );
+    let pr_chat = claimed_by(
+        &mut conn,
+        "orders-186-pr-chat",
+        Kind::Chat,
+        "",
+        "orders#186",
+    );
+    assert_eq!(
+        ticket_chat,
+        Claim::Placed("API-5110-orders-ticket-chat".into())
+    );
+    assert_eq!(pr_chat, Claim::Placed("orders-186-pr-chat".into()));
+
+    assert_eq!(
+        claimed_by(
+            &mut conn,
+            "API-5110-orders-plan",
+            Kind::Plan,
+            "API-5110",
+            ""
+        ),
+        Claim::Placed("API-5110-orders-plan".into())
+    );
+    assert_eq!(
+        claimed_by(&mut conn, "orders-186-fix", Kind::Fix, "", "orders#186"),
+        Claim::Placed("orders-186-fix".into())
+    );
+    assert_eq!(
+        claimed_by(
+            &mut conn,
+            "orders-186-pr-chat-2",
+            Kind::Chat,
+            "",
+            "orders#186"
+        ),
+        Claim::Has("orders-186-pr-chat".into()),
+        "a second chat on the same card finds the one that runs"
+    );
+
+    for id in ["orders-186-fix", "API-5110-orders-plan"] {
+        Record::set_state(&mut conn, id, Session::Ended).unwrap();
+    }
+    assert!(Record::worker_of_pr(&conn, "orders#186").unwrap().is_none());
+    assert!(Record::of_pr(&conn, "orders#186").unwrap().is_none());
+    assert!(Record::of_word(&conn, "API-5110").unwrap().is_none());
+    assert!(Record::story_of(&conn, "API-5110").unwrap().is_none());
+}
+
+#[test]
+fn a_stopped_chat_takes_up_only_its_own_session_never_another_chats_on_the_card() {
+    let dir = StateDir::new(
+        std::env::temp_dir().join(format!("prw-record-{}-chat-own", std::process::id())),
+    );
+    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let chat = |id: &str, since: i64| Record {
+        id: id.into(),
+        kind: Kind::Chat,
+        key: "API-5110".into(),
+        since,
+        state: "starting".into(),
+        ..Record::default()
+    };
+    let (older, newer) = ("API-5110-ticket-chat", "API-5110-ticket-chat-2");
+    for (id, since) in [(older, 1), (newer, 2)] {
+        Record::claim(&mut conn, &chat(id, since), false).unwrap();
+        Record::set_state(&mut conn, id, Session::Ended).unwrap();
+    }
+
+    assert_eq!(
+        Record::claim_chat(&mut conn, &chat(older, 3), older).unwrap(),
+        Claim::Resumed(older.into()),
+        "the chat that owns the older session goes on in it, not in the newest of the card"
+    );
+    Record::set_state(&mut conn, older, Session::Ended).unwrap();
+    assert_eq!(
+        Record::claim_chat(&mut conn, &chat("API-5110-ticket-chat-3", 4), "").unwrap(),
+        Claim::Placed("API-5110-ticket-chat-3".into()),
+        "a new chat on the card starts a session of its own"
+    );
+}
+
+#[test]
+fn a_chat_takes_up_its_own_session_whatever_its_name_and_names_a_new_one_by_the_job() {
+    let dir = StateDir::new(
+        std::env::temp_dir().join(format!("prw-record-{}-chat-old", std::process::id())),
+    );
+    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let old = Record {
+        id: "0a1b2c3d-chat".into(),
+        kind: Kind::Chat,
+        key: "0a1b2c3d".into(),
+        since: 1,
+        state: "starting".into(),
+        ..Record::default()
+    };
+    Record::claim(&mut conn, &old, false).unwrap();
+    Record::set_state(&mut conn, &old.id, Session::Ended).unwrap();
+    let ticket_chat = |since: i64| Record {
+        id: "API-5110-orders-ticket-chat".into(),
+        kind: Kind::Chat,
+        key: "API-5110".into(),
+        since,
+        state: "starting".into(),
+        ..Record::default()
+    };
+
+    assert_eq!(
+        Record::claim_chat(&mut conn, &ticket_chat(2), "0a1b2c3d-chat").unwrap(),
+        Claim::Resumed("0a1b2c3d-chat".into()),
+        "a chat from before the names went on in its own session"
+    );
+    Record::set_state(&mut conn, "0a1b2c3d-chat", Session::Ended).unwrap();
+    assert_eq!(
+        Record::claim_chat(&mut conn, &ticket_chat(3), "").unwrap(),
+        Claim::Placed("API-5110-orders-ticket-chat".into()),
+        "a chat with no session of its own is named by its job"
+    );
+    Record::set_state(&mut conn, "API-5110-orders-ticket-chat", Session::Ended).unwrap();
+    assert_eq!(
+        Record::claim_chat(&mut conn, &ticket_chat(4), "no-such-session").unwrap(),
+        Claim::Placed("API-5110-orders-ticket-chat-2".into()),
+        "a session that is not there is no session to take up"
+    );
+}

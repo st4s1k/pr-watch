@@ -9,6 +9,7 @@ use prw_core::session::attach::Attach;
 use prw_core::session::client::Client;
 use prw_core::session::start;
 use prw_core::session::start::Launch;
+use prw_core::session::Kind;
 use prw_core::wire::{json, refused, usage, Args, Reply};
 use prw_sessions::end::End;
 use prw_sessions::event::Event;
@@ -112,12 +113,16 @@ impl SessionsWords<'_> {
     /// `prw sessions start <kind> [--repo ..] [--pr ..] [--ticket ..] [--folder ..] [--input ..]`: the session of a job.
     pub fn start_job(&self, kind: &str) -> Reply {
         let args = self.args;
-        let kind = prw_guard::parse_kind(kind).ok_or_else(|| {
-            usage(format!(
-                "{kind} is no kind of session: {}",
-                prw_guard::kind_names()
-            ))
-        })?;
+        let jobs = Kind::ALL.into_iter().filter(|kind| *kind != Kind::Mine);
+        let kind = Kind::parse(kind)
+            .filter(|kind| *kind != Kind::Mine)
+            .ok_or_else(|| {
+                let names: Vec<&str> = jobs.map(Kind::word).collect();
+                usage(format!(
+                    "{kind} is no kind of session: {}",
+                    names.join(", ")
+                ))
+            })?;
         let flag = |name| args.flag(name).unwrap_or_default();
         let job = Job {
             kind,

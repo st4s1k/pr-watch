@@ -8,7 +8,7 @@ use crate::common::session_id;
 use prw_core::session::Kind;
 
 use common::chatworld::{
-    chat, get, jira_with_create, of_kind, open, open_started, serve_at, story, thread,
+    chat, get, jira_with_create, of_kind, open_started, serve_at, story, thread,
 };
 use common::ticketworld::{post, say, stage, world_of, T0};
 use common::World;
@@ -43,7 +43,7 @@ fn sent(jira: &FakeJira, at: usize) -> Value {
 fn the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_the_converted_body() {
     let (w, jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let id = open(&server, "New ticket", json!({"about": "retry"}));
+    let id = open_started(&server, "Chat", json!({"about": "retry"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
 
@@ -175,8 +175,7 @@ fn the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_th
         "the title is the summary, the rest is converted"
     );
 
-    // the chat says so and ends; a second press finds the draft gone
-    assert_eq!(chat(&server, &id)["chat"]["state"], "ended");
+    assert_eq!(chat(&server, &id)["chat"]["state"], "started");
     assert!(of_kind(&server, &id, "status")
         .iter()
         .any(|one| one["text"].as_str().unwrap().contains("PRJ-2300 created")));
@@ -190,7 +189,7 @@ fn the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_th
 fn a_field_jira_requires_is_asked_never_guessed() {
     let (w, jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let id = open(&server, "New ticket", json!({"about": "a task"}));
+    let id = open_started(&server, "Chat", json!({"about": "a task"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     assert_eq!(
@@ -217,23 +216,19 @@ fn a_field_jira_requires_is_asked_never_guessed() {
 }
 
 #[test]
-fn the_ticket_chat_edits_only_its_own_ticket_and_its_subtasks_and_jira_changes_on_your_press() {
+fn a_chat_on_a_ticket_edits_any_ticket_with_no_guard_and_jira_changes_on_your_press() {
     let (w, jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let id = open_started(&server, "Ticket", json!({"key": "PRJ-2121"}));
-    let session = session_id(Kind::Chat, &id, "", "");
+    let id = open_started(&server, "Chat", json!({"key": "PRJ-2121"}));
+    let session = session_id(Kind::Chat, "PRJ-2121", "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
 
     assert_eq!(
         run(&["ticket-draft", &id, "edit", "PRJ-2122"]).code,
-        2,
-        "another story's key"
+        0,
+        "another story's key is no refusal: a chat has no guard"
     );
-    assert_eq!(
-        run(&["ticket-draft", &id, "set", "type=Task"]).code,
-        2,
-        "it never creates"
-    );
+    assert_eq!(run(&["ticket-draft", &id, "set", "type=Task"]).code, 0);
     assert_eq!(run(&["ticket-draft", &id, "edit", "PRJ-2121"]).code, 0);
     assert_eq!(
         run(&[
@@ -267,7 +262,7 @@ fn the_ticket_chat_edits_only_its_own_ticket_and_its_subtasks_and_jira_changes_o
     assert_ne!(
         chat(&server, &id)["chat"]["state"],
         "ended",
-        "the Ticket chat stays"
+        "the chat stays"
     );
     server.stop();
 }
@@ -292,6 +287,42 @@ fn asked(w: &World, session: &str, what: &str) -> String {
         .expect("the id")
         .trim_end_matches(['.', '\n'])
         .to_string()
+}
+
+#[test]
+fn a_chat_begun_by_a_ticket_that_is_needed_hears_the_ask_at_every_start() {
+    let (w, _jira) = setup_new();
+    let server = serve_at(&w, "nt", T0);
+    let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
+    assert_eq!(started["ok"], true, "{started}");
+    let plan = session_id(Kind::Plan, "PRJ-2121", "orders", "");
+    let ask = asked(&w, plan, "Add the audit line");
+    let opened = post(
+        &server,
+        "/api/newticket/needed/open",
+        &json!({"id": ask, "how": "open"}),
+    );
+    assert_eq!(opened["ok"], true, "{opened}");
+    let chat_id = opened["chat"]["id"].as_str().unwrap().to_string();
+    let first = common::ticketworld::prompt(&w, "nt", 1);
+    assert!(first.contains("What: Add the audit line"), "{first}");
+    assert!(
+        first.contains("started on a ticket that a session says is needed"),
+        "{first}"
+    );
+
+    let stopped = post(&server, "/api/chat/stop", &json!({"id": chat_id}));
+    assert_eq!(stopped["ok"], true, "{stopped}");
+    let sent = post(
+        &server,
+        "/api/chat/send",
+        &json!({"id": chat_id, "text": "go on"}),
+    );
+    assert_eq!(sent["ok"], true, "{sent}");
+    let again = common::ticketworld::prompt(&w, "nt", 2);
+    assert!(again.contains("What: Add the audit line"), "{again}");
+    assert!(again.contains("Why: Out of scope here"), "{again}");
+    server.stop();
 }
 
 #[test]
@@ -370,8 +401,8 @@ fn a_story_session_closes_its_own_ask_for_a_ticket_and_another_story_cannot() {
 fn a_ticket_chat_that_edits_its_ticket_hears_the_line_of_a_wrong_show_and_a_wrong_body() {
     let (w, _jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let id = open_started(&server, "Ticket", json!({"key": "PRJ-2121"}));
-    let session = session_id(Kind::Chat, &id, "", "");
+    let id = open_started(&server, "Chat", json!({"key": "PRJ-2121"}));
+    let session = session_id(Kind::Chat, "PRJ-2121", "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
 
     assert_eq!(run(&["ticket-draft", &id, "edit", "PRJ-2121"]).code, 0);
@@ -488,7 +519,7 @@ fn setup_people(first: &[(&str, &str)]) -> (World, FakeJira) {
 fn an_assignee_named_once_in_jira_keeps_its_id_and_shows_its_name() {
     let (w, jira) = setup_people(&[]);
     let server = serve_at(&w, "nt", T0);
-    let id = open(&server, "New ticket", json!({"about": "x"}));
+    let id = open_started(&server, "Chat", json!({"about": "x"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     let set = run(&[
@@ -523,7 +554,7 @@ fn an_assignee_named_once_in_jira_keeps_its_id_and_shows_its_name() {
 fn an_assignee_jira_has_twice_or_never_is_refused_with_names() {
     let (w, _jira) = setup_people(&[]);
     let server = serve_at(&w, "nt", T0);
-    let id = open(&server, "New ticket", json!({"about": "x"}));
+    let id = open_started(&server, "Chat", json!({"about": "x"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     assert_eq!(run(&["ticket-draft", &id, "set", "summary=x"]).code, 0);
@@ -551,7 +582,7 @@ fn an_assignee_jira_has_twice_or_never_is_refused_with_names() {
 fn a_set_that_changes_only_the_id_says_changed_and_moves_the_version() {
     let (w, _jira) = setup_people(&[]);
     let server = serve_at(&w, "nt", T0);
-    let id = open(&server, "New ticket", json!({"about": "x"}));
+    let id = open_started(&server, "Chat", json!({"about": "x"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     assert_eq!(
@@ -576,7 +607,7 @@ fn a_set_that_changes_only_the_id_says_changed_and_moves_the_version() {
 fn show_prints_each_field_and_what_is_missing() {
     let (w, _jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let id = open(&server, "New ticket", json!({"about": "a task"}));
+    let id = open_started(&server, "Chat", json!({"about": "a task"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     assert_eq!(
@@ -603,7 +634,7 @@ fn show_prints_each_field_and_what_is_missing() {
 fn a_second_show_of_one_version_adds_no_row() {
     let (w, _jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let id = open(&server, "New ticket", json!({"about": "a task"}));
+    let id = open_started(&server, "Chat", json!({"about": "a task"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     assert_eq!(
@@ -630,7 +661,7 @@ fn a_failed_create_ends_in_one_dot() {
         r#"400 {"errors":{"assignee":"Please select a valid user."}}"#,
     )]);
     let server = serve_at(&w, "nt", T0);
-    let id = open(&server, "New ticket", json!({"about": "x"}));
+    let id = open_started(&server, "Chat", json!({"about": "x"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     assert_eq!(
@@ -663,7 +694,7 @@ fn a_refused_field_keeps_jiras_words() {
         r#"400 {"errors":{"components":"Component is required."}}"#,
     )]);
     let server = serve_at(&w, "nt", T0);
-    let id = open(&server, "New ticket", json!({"about": "x"}));
+    let id = open_started(&server, "Chat", json!({"about": "x"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     let set = run(&[
@@ -692,7 +723,7 @@ fn an_assignee_refused_with_another_field_keeps_both() {
         r#"400 {"errors":{"assignee":"Please select a valid user.","components":"Component is required."}}"#,
     )]);
     let server = serve_at(&w, "nt", T0);
-    let id = open(&server, "New ticket", json!({"about": "x"}));
+    let id = open_started(&server, "Chat", json!({"about": "x"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     let set = run(&[
@@ -722,7 +753,7 @@ fn a_refused_assignee_without_a_name_keeps_jiras_words() {
         r#"400 {"errors":{"assignee":"Please select a valid user."}}"#,
     )]);
     let server = serve_at(&w, "nt", T0);
-    let id = open(&server, "New ticket", json!({"about": "x"}));
+    let id = open_started(&server, "Chat", json!({"about": "x"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     let set = run(&[
@@ -749,7 +780,7 @@ fn a_refused_assignee_without_a_name_keeps_jiras_words() {
 fn the_criteria_reach_jira_in_order_with_their_numbers() {
     let (w, jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let id = open(&server, "New ticket", json!({"about": "x"}));
+    let id = open_started(&server, "Chat", json!({"about": "x"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     let set = run(&[
@@ -789,7 +820,7 @@ fn the_criteria_reach_jira_in_order_with_their_numbers() {
 fn a_show_after_your_message_adds_a_row_with_a_button() {
     let (w, _jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let id = open(&server, "New ticket", json!({"about": "a task"}));
+    let id = open_started(&server, "Chat", json!({"about": "a task"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     assert_eq!(
@@ -817,7 +848,7 @@ fn a_name_ending_in_a_bracket_is_looked_up_and_me_is_not_printed_as_an_id() {
         r#"[{"accountId":"a-1","displayName":"Ann Lee","active":true}]"#,
     )]);
     let server = serve_at(&w, "nt", T0);
-    let id = open(&server, "New ticket", json!({"about": "x"}));
+    let id = open_started(&server, "Chat", json!({"about": "x"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     assert_eq!(
@@ -936,7 +967,7 @@ fn a_new_key_told_to_no_session_is_sent_once_when_one_runs_again() {
 fn the_draft_read_names_its_fields_and_its_newest_change() {
     let (w, _jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let id = open(&server, "New ticket", json!({"about": "retry"}));
+    let id = open_started(&server, "Chat", json!({"about": "retry"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let run = |words: &[&str]| say(&w, (session, "nt"), words);
     let set = run(&[
@@ -971,7 +1002,7 @@ fn the_draft_read_names_its_fields_and_its_newest_change() {
 fn a_title_typed_in_the_view_is_one_changed_line_undone_from_the_chat() {
     let (w, jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
-    let id = open(&server, "New ticket", json!({"about": "retry"}));
+    let id = open_started(&server, "Chat", json!({"about": "retry"}));
     let session = session_id(Kind::Chat, &id, "", "");
     let set = say(
         &w,

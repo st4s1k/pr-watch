@@ -64,9 +64,6 @@ impl PrwCall<'_> {
             .map(String::as_str)
             .filter(|arg| !arg.starts_with('-'))
             .unwrap_or("");
-        if word.name == Word::Sessions {
-            return self.sessions();
-        }
         // a word with no forms takes its own arguments after it; one with forms takes one of them first. A form that
         // ends in `/` stands for every address that starts with it.
         let has_forms = word.forms.iter().any(|form| !form.is_empty());
@@ -127,19 +124,6 @@ impl PrwCall<'_> {
                 self.call.limits.kind.word()
             ))),
         }
-    }
-
-    /// `prw sessions <chat> list | read <who> | tell <who> "<text>"`: a chat talks to the sessions of its card, never
-    /// starts or ends one (PR Watch's own `sessions start` is not a chat's word).
-    fn sessions(&self) -> Result<(), Error> {
-        let args = self.args;
-        let id = args
-            .get(1)
-            .is_some_and(|id| id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit()));
-        if id && ["list", "read", "tell"].contains(&args.get(2).map_or("", String::as_str)) {
-            return Ok(());
-        }
-        Err("prw sessions takes <chat> list | read <who> | tell <who> \"<text>\"".into())
     }
 
     /// `prw read job <repo> <job-id> <file>` writes a file: only into the session's own scratchpad.

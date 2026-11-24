@@ -23,16 +23,16 @@ impl<'a> Unanswered<'a> {
         }
     }
 
-    /// Whether a chat's session ends a turn with your message last in its thread (a status line of the app does not
-    /// count; any other message of the session does, `changed` and a draft too) and was not sent back already.
-    pub fn owed(&self) -> bool {
+    pub fn owed(&self) -> Option<String> {
         if self.session.kind != Kind::Chat || self.hook["stop_hook_active"] == true {
-            return false;
+            return None;
         }
-        Chat::messages(self.conn, &self.session.key, 0)
+        let chat = Chat::for_session(self.conn, &self.session.id)?;
+        Chat::messages(self.conn, &chat.id, 0)
             .iter()
             .rev()
             .find(|message| message["who"] != "app")
             .is_some_and(|message| message["who"] == "you")
+            .then_some(chat.id)
     }
 }

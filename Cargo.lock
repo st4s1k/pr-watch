@@ -4262,7 +4262,6 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "prw-core",
- "prw-errors",
  "prw-sessions",
  "prw-usage",
  "rusqlite",

@@ -188,6 +188,60 @@ fn a_working_session_shows_its_words_and_time_with_stop_and_end_chat_session_ask
 }
 
 #[test]
+fn end_chat_session_leaves_the_pane_of_a_ticket_chat_open_to_say_it_ended() {
+    let (prw, seen) = Watching::new();
+    let mut harness = window("chat-end-ticket.json", prw);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().open_chat(ChatUse::ticket("SHOP-4664"));
+    harness.run_steps(10);
+    harness.get_by_label("End chat session").click();
+    harness.run_steps(8);
+    assert_eq!(
+        posted(&seen, "/api/chat/close"),
+        vec![json!({"id": "ab12cd34"})]
+    );
+    assert!(
+        harness.state().state.chat.id.is_some(),
+        "only the chat opened to draft a ticket goes with its pane"
+    );
+}
+
+#[test]
+fn a_thread_with_no_draft_reads_none_and_shows_no_row() {
+    let (prw, seen) = Watching::new();
+    let plain = thread(|body| {
+        body["messages"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|message| message["kind"] != "draft");
+    });
+    let prw = prw.tool_read_answers("/api/chat", vec![plain]);
+    let mut harness = chat_window("chat-no-draft.json", prw);
+    harness.run_steps(40);
+    let draft_reads = seen
+        .lock()
+        .unwrap()
+        .tool_reads
+        .iter()
+        .filter(|path| path.starts_with("/api/newticket/draft"))
+        .count();
+    assert_eq!(draft_reads, 0, "a chat with no draft has none to read");
+    assert!(!shown(&harness, "Create it"));
+}
+
+#[test]
+fn end_chat_session_shows_only_while_the_chats_session_runs() {
+    for (state, shows) in [("started", true), ("stopped", false), ("ended", false)] {
+        let (prw, _) = Watching::new();
+        let told = thread(|body| body["chat"]["state"] = json!(state));
+        let prw = prw.tool_read_answers("/api/chat", vec![told]);
+        let harness = chat_window(&format!("chat-end-shows-{state}.json"), prw);
+        assert_eq!(shown(&harness, "End chat session"), shows, "{state}");
+    }
+}
+
+#[test]
 fn a_status_line_with_a_button_starts_the_session_again() {
     let (prw, seen) = Watching::new();
     let line = |action: &str| {

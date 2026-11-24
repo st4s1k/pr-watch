@@ -235,12 +235,10 @@ impl Found {
         Ok(())
     }
 
-    /// A live session of PR Watch's, other than the review, holds the PR: yours (`Kind::Mine`) does not.
     fn worked_on(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
-        Ok(Record::live(ctx.conn)
-            .map_err(refused)?
-            .iter()
-            .any(|one| one.pr == key && !matches!(one.kind, Kind::Review | Kind::Mine)))
+        Ok(Record::live(ctx.conn).map_err(refused)?.iter().any(|one| {
+            one.pr == key && !matches!(one.kind, Kind::Review | Kind::Mine | Kind::Chat)
+        }))
     }
 
     /// The item move each mark makes.

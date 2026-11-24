@@ -1,52 +1,31 @@
-# Chat sessions: who they talk to and what they may run
+# Chat sessions: who they talk to
 
-Settled 2026-10-27 (section 7); queued as section 6's items. The goal: a chat never breaks for a missing permission,
-and never gets in the way of a session at work. The maintainer: "it can interact with card related sessions, albeit
+Settled 2026-10-27 (section 7); queued as section 6's items. Sections 2 and 4, a chat's word table and its never list,
+and checks 1 to 5 and 7 of section 5 went with the guard of a chat (2026-11-22). The goal: a chat never breaks for a
+missing permission, and never gets in the way of a session at work. The maintainer: "it can interact with card related sessions, albeit
 PR or ticket, messaging them, reading their histories if they are ended, to avoid interfering with the actual session
 work"; then "own session but we need to determine a robust set of permissions and communication rules".
 
 ## 1. Who
 
-Every chat has its own session; the Ticket chat stops borrowing the ticket's. A chat talks only to PR Watch's own
-sessions of its card: never to your own sessions, another card's sessions, or pr-watch-dev.
+A chat's session is your own Claude session: no guard, no word list and no permission prompts (DECISIONS, "A chat has
+its own session", 2026-11-12 and 2026-11-22). It starts on your first message, in the folder of the chat's first
+context: the ticket's folder, your folder of the PR's repo, or the chat's own folder. It is named as every session is,
+with its stage last: `<ticket>-<repo>-ticket-chat`, `<ticket>-<repo>-<number>-pr-chat` or `<id>-chat`. The name is only
+a name: Start, a claim, Auto-fix and the owner's clock never count a chat as a session on the card. A chat that
+stopped takes up its own ended session, by its id, so a chat from before these names goes on under its old name; a new
+session is named by its job. A new chat on the card never takes up an earlier chat's. The app's own first words (a
+ticket is needed) are kept with the chat and heard at every start. Its launch sets
+`skipDangerousModePermissionPrompt`, so Claude Code's accept dialog of the no-prompt mode waits for nobody in the
+hidden terminal. A chat that started before the guard went has the guard's hook still: `prw guard` lets a `chat` call
+pass.
 
-| Chat | Where | Its card's sessions |
-|---|---|---|
-| New ticket | My tickets | the session that said a ticket is needed |
-| Ticket | My PRs, one per story | the story's session (`<KEY> · Implementing`), its other-repo sessions, each PR's fix session (`<KEY> · Fixing #<PR>`), each PR's private review |
-| PR card (later) | a My PRs card | that PR's fix session and private review, its story's session |
-| Settings, Questions for others (later) | their page | none |
-
-A chat reads the history of each of them, live or ended (Q4). It messages the story's sessions while they run. A
-running fix session hears only about its own findings and comments, never a new change (Q2). It never messages a private review, which holds a lock on
-GitHub. Nor the session that asked for a ticket, or one that ended.
+A chat talks to the sessions of its card, as its first context says. Two rules protect the one who receives, whoever
+sends: it never messages a private review, which holds a lock on GitHub, and a running fix session hears only about its
+own findings and comments, never a new change (Q2).
 
 A chat names a session by its role, not its id: `story`, `story@<repo>`, `fix#<PR>`, `review#<PR>`. A Resume gives a
 new id, and the role follows it.
-
-## 2. Permissions: one table per chat
-
-Today the context text names commands by hand, apart from `ctl_words`. The bare-word bug lived in that gap: the
-guard checks only the word, the list wants `<word> *`, and a text said `board [open]`.
-
-The fix: each spec lists its words once, as `Word(name, forms, says)`. A form is one sample argument, and `""` means
-the word runs bare. Code makes three things from that one table:
-1. the permission list: `Bash(<ctl> <word> *)`, plus `Bash(<ctl> <word>)` when a form is bare;
-2. the guard's `ctl_words`: the names;
-3. the "Your words" block of the session's first message, from the forms and says. A context never names a command.
-
-| Chat | Words |
-|---|---|
-| every chat | `chat <id> <kind> "<text>"` (its own thread), `sessions <id> list`, `sessions <id> read <who>`, `sessions <id> tell <who> "<text>"` |
-| New ticket | and `ticket-draft`, `code`, `board`, `prs`, `pr-checks`, `refs` |
-| Ticket | and `ticket-draft` (only `edit` of its own ticket and its subtasks), `jira transition`, `line`, `row`, `qa` on its own ticket (only on your ask), `code`, `board`, `prs`, `pr-checks`, `refs` |
-
-Tools: `Read`, the spec's skill and `writing-std`. Nothing else: no free Bash, Grep, Glob, Edit, Write, Agent, Monitor
-or SendMessage. The guard keeps writes in the chat's folder and the temp folders, and refuses every Jira write but those four on the Ticket chat's own ticket.
-
-The "Your words" block ends with one rule: one plain command per call, with no pipe, `&&` or `$(…)`. Each word cuts
-its own output, so the session never needs `| head`. The Ticket chat follows no build skill: its rules sit in its
-context.
 
 ## 3. Messaging
 
@@ -81,31 +60,11 @@ context.
    open. "The plan changes": back to Planning. An answer only moves nothing. Rework is the build session's job, never
    the fix session's.
 
-## 4. Never
-
-A chat's session never:
-- starts, stops, resumes or ends any session but its own: only the table's move makes the app resume one;
-- pushes, commits or merges, or writes a file outside its chat folder;
-- writes to Jira: no create, edit, comment or move (a draft waits for your Update press);
-- changes another session's work: no `change`, `step`, `ask`, `claim`, `wait` or `reply`, so it asks the owner;
-- messages a review, your own sessions, or another card's sessions.
-
-No chat's table has a word for these, so the permission list and the guard both refuse them.
-
 ## 5. The check that stops "missing permission" bugs
 
-One test file, `tests/test_chatwords.py`, runs over every spec in `bin/chatuses.py`. It needs no tmux and no Claude
-Code: it reads rules the way Claude Code does (`tests/permrules.py`).
-1. Each form of each word passes the permission list and the guard, the path in both quotings. A bare form passes bare.
-2. Every `<ctl> <word>` the first message names is in the spec's table, and every word of the table is named there.
-3. `pr-watch-ctl.sh` sends every word of every table to a script.
-4. A chat's guard words are never empty, because empty means every word.
-5. The guard holds no chat word that no table gives.
-6. The other side: the reply command a chat tells a session (`chat <id> ask` and `say`) passes that session's list and guard.
-   That covers the fix session's (`bin/fixtools.py`) and the ticket's session's (`bin/devhands.py`).
-7. Every skill the first message names is on the list.
-
-A new chat spec is covered the day it joins `USES`.
+The reply command a chat tells a session (`chat <id> ask` and `say`) passes that session's list and guard. That covers
+the fix session's (`bin/fixtools.py`) and the ticket's session's (`bin/devhands.py`). A chat's own words need no check:
+its session has no list and no guard.
 
 ## 6. Items, each test first and seen failing
 

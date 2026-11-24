@@ -1,38 +1,128 @@
 use super::*;
 
+fn chat_with(args: Value) -> Chat {
+    Chat {
+        id: "0a1b2c3d".into(),
+        spec: "Chat".into(),
+        args,
+        session: String::new(),
+        state: "stopped".into(),
+        hold: String::new(),
+        at: 0,
+        last: 0,
+        seen: 0,
+    }
+}
+
+fn first_of(args: Value, messages: &[Value]) -> String {
+    let state_dir = StateDir::new("/no/such/state");
+    Context::of(&state_dir, &chat_with(args)).text("", messages)
+}
+
 #[test]
-fn both_chats_write_by_the_writing_std_skill() {
-    for (name, template) in [("new ticket", NEW_TICKET_TEXT), ("ticket", TICKET_TEXT)] {
-        assert_eq!(
-            template.matches("prw-writing-std skill").count(),
-            1,
-            "the {name} chat's prompt names the skill once"
+fn every_chat_first_message_says_you_read_only_the_chat() {
+    for args in [
+        serde_json::json!({"key": "PRJ-1"}),
+        serde_json::json!({"pr": "orders#186"}),
+        serde_json::json!({}),
+    ] {
+        let first = first_of(args.clone(), &[]);
+        assert!(
+            first.contains("only through the chat") && first.contains("is not seen"),
+            "{args}: {first}"
         );
+        assert!(first.contains("prw chat 0a1b2c3d say"), "{args}: {first}");
+        assert_eq!(first.matches("prw-writing-std skill").count(), 1, "{args}");
     }
 }
 
 #[test]
-fn both_chats_first_message_says_you_read_only_the_chat() {
-    let state_dir = StateDir::new("/no/such/state");
-    for spec in [NEW_TICKET, TICKET] {
-        let chat = Chat {
-            id: "0a1b2c3d".into(),
-            spec: spec.into(),
-            args: serde_json::json!({"key": "PRJ-1"}),
-            session: String::new(),
-            state: "stopped".into(),
-            hold: String::new(),
-            at: 0,
-            last: 0,
-            seen: 0,
-        };
-        let first = Context::of(&state_dir, &chat).text("", &[]);
-        assert!(
-            first.contains("only through the chat") && first.contains("is not seen"),
-            "{spec}: {first}"
-        );
-        assert!(first.contains("prw chat 0a1b2c3d say"), "{spec}: {first}");
+fn one_chat_prompt_names_card_as_start_and_forbids_nothing() {
+    let ticket = first_of(serde_json::json!({"key": "API-5110"}), &[]);
+    let pr = first_of(
+        serde_json::json!({"pr": "orders#186", "key": "API-5380"}),
+        &[],
+    );
+    let clean = first_of(serde_json::json!({}), &[]);
+    assert!(ticket
+        .contains("started on the ticket API-5110. That is where it began; it is not its limit"));
+    assert!(pr.contains("started on the PR orders#186 of the ticket API-5380"));
+    assert!(clean.contains("started on the app alone, with no card"));
+    for first in [&ticket, &pr, &clean] {
+        let lowered = first.to_lowercase();
+        for forbids in [
+            "never",
+            "must not",
+            "do not",
+            "don't",
+            "may not",
+            "not allowed",
+            "refuse",
+            "only on your user's ask",
+            "you may only",
+            "may only",
+        ] {
+            assert!(
+                !lowered.contains(forbids),
+                "a line that forbids ({forbids}): {first}"
+            );
+        }
+        assert!(first.contains("advice"), "{first}");
     }
+    let said = [
+        serde_json::json!({"who": "you", "kind": "say", "text": "why is it stuck?", "fields": {}}),
+    ];
+    let again = first_of(serde_json::json!({"key": "API-5110"}), &said);
+    assert!(
+        again.ends_with("You: why is it stuck?\n"),
+        "the message that started the session is in it: {again}"
+    );
+}
+
+#[test]
+fn the_first_prompt_gives_every_word_a_chat_used_to_have_as_advice() {
+    let first = first_of(serde_json::json!({}), &[]);
+    for word in [
+        "prw chat 0a1b2c3d say|ask|changed|working",
+        "prw ticket-draft 0a1b2c3d",
+        "`set <field>=<value>...`",
+        "`body \"<markdown>\"`",
+        "`edit <KEY>`",
+        "`needs`",
+        "`like <KEY>`",
+        "`show`",
+        "prw read board",
+        "looks-like=<KEY>",
+        "prw sessions 0a1b2c3d tell <who>",
+        "prw ticket-reopen <KEY>",
+        "prw ticket-start <KEY>",
+        "prw jira transition <KEY>",
+        "Create it",
+    ] {
+        assert!(first.contains(word), "{word}: {first}");
+    }
+}
+
+#[test]
+fn the_sessions_line_says_it_lists_the_card_the_chat_started_on() {
+    let first = first_of(serde_json::json!({}), &[]);
+    assert!(
+        first.contains(
+            "`prw sessions 0a1b2c3d list` names the sessions of the card the chat started on"
+        ),
+        "{first}"
+    );
+    assert!(!first.contains("the sessions the app runs"), "{first}");
+}
+
+#[test]
+fn a_chat_begun_by_a_ticket_that_is_needed_says_so_and_not_that_it_has_no_card() {
+    let first = first_of(serde_json::json!({"needed": "7f3a2b1c"}), &[]);
+    assert!(
+        first.contains("started on a ticket that a session says is needed"),
+        "{first}"
+    );
+    assert!(!first.contains("no card"), "{first}");
 }
 
 #[test]
@@ -69,24 +159,4 @@ fn the_newest_message_goes_in_whole_and_older_ones_are_cut() {
         .collect();
     assert_eq!(lines[0].len(), "You: ".len() + 800);
     assert_eq!(lines[1].len(), "You: ".len() + 2000);
-}
-
-#[test]
-fn the_ticket_chat_moves_its_ticket_and_edits_its_status_comment_only_on_ask() {
-    for word in ["transition", "line", "row", "qa"] {
-        assert!(
-            TICKET_TEXT.contains(&format!("prw jira {word} {{key}}")),
-            "the Ticket chat is told `prw jira {word} {{key}}`"
-        );
-    }
-    let asked = TICKET_TEXT
-        .split(". ")
-        .find(|sentence| sentence.contains("prw jira transition {key}"))
-        .expect("the sentence that gives the words");
-    assert!(
-        TICKET_TEXT.contains("Only on your user's ask, and never by yourself:"),
-        "{asked}"
-    );
-    assert!(TICKET_TEXT.contains("you write nothing else to Jira"));
-    assert!(!NEW_TICKET_TEXT.contains("prw jira"));
 }

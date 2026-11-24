@@ -9,7 +9,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_chat::api::Api;
 use prw_chat::view::View;
-use prw_core::chat::{Chat, TICKET};
+use prw_core::chat::Chat;
 use prw_core::clock;
 use prw_core::store::Connection;
 use prw_newticket::api::NewTicketApi;
@@ -69,12 +69,13 @@ impl ChatRoutes {
             .on_db(move |shared, conn| {
                 let now = clock::now();
                 let opened = Api::new(&shared.state_dir, conn, now).open(&request, "");
-                // a new Jira comment on the ticket is the first message of its chat, and seen
-                if let (TICKET, Some(key), Some(id)) = (
-                    request["spec"].as_str().unwrap_or(""),
-                    request["args"]["key"].as_str(),
-                    opened.1["chat"]["id"].as_str(),
-                ) {
+                let chat = opened.1["chat"]["id"]
+                    .as_str()
+                    .and_then(|id| Chat::get(conn, id));
+                if let Some((id, key)) = chat
+                    .as_ref()
+                    .and_then(|chat| Some((&chat.id, chat.ticket()?)))
+                {
                     CommentSeen {
                         reg: &shared.registry,
                         key,
@@ -87,15 +88,13 @@ impl ChatRoutes {
             .await
     }
 
-    /// What you type in the Ticket chat while the story's session asks is its answer, word for word, as My tickets' card
-    /// sends it; any other message is the chat's own.
     fn ticket_answer(
         shared: &Shared,
         conn: &mut Connection,
         request: &Value,
         now: i64,
     ) -> Option<(u16, Value)> {
-        let chat = Chat::get(conn, request["id"].as_str()?).filter(|chat| chat.spec == TICKET)?;
+        let chat = Chat::get(conn, request["id"].as_str()?)?;
         let text = request["text"]
             .as_str()
             .filter(|text| !text.trim().is_empty())?;

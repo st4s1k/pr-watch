@@ -1713,7 +1713,7 @@ mod act_jira_create {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::chatworld::{get, jira_with_create, open, serve_at, story};
+    use common::chatworld::{get, jira_with_create, open_started, serve_at, story};
     use common::ticketworld::{post, say, world_of, T0};
     use serde_json::{json, Value};
 
@@ -1724,7 +1724,7 @@ mod act_jira_create {
         common::ticketworld::check(&w, T0);
         let before = jira.writes().len();
         let server = serve_at(&w, "act", T0);
-        let id = open(&server, "New ticket", json!({"about": "retry"}));
+        let id = open_started(&server, "Chat", json!({"about": "retry"}));
         let session = session_id(Kind::Chat, &id, "", "");
         let run = |words: &[&str]| say(&w, (session, "act"), words);
 
@@ -2560,9 +2560,7 @@ mod act_jira_writes {
     use serde_json::json;
     use testkit::{FakeJira, Sandbox};
 
-    const KINDS: [&str; 7] = [
-        "review", "fix", "conflict", "check", "plan", "build", "chat",
-    ];
+    const KINDS: [&str; 6] = ["review", "fix", "conflict", "check", "plan", "build"];
 
     #[test]
     fn create_and_description_put_each_send_one_write_and_none_from_any_session() {

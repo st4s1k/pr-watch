@@ -109,7 +109,6 @@ impl ChatPane<'_> {
         }
     }
 
-    /// The title, and End chat session while the chat runs and its session is its own.
     fn head(&self, ui: &mut Ui, go: &mut Option<ChatGo>) {
         let t = theme::tokens(ui.ctx());
         let chat = self.state.record();
@@ -126,7 +125,8 @@ impl ChatPane<'_> {
                             .color(t.text),
                     );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let ends = chat.is_some_and(|chat| !chat.is_ended() && !chat.borrowed);
+                        let ends =
+                            chat.is_some_and(|chat| chat.state == "started" && !chat.borrowed);
                         if ends && ui.button("End chat session").clicked() {
                             *go = Some(ChatGo::End);
                         }

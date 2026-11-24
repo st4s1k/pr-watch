@@ -5,6 +5,7 @@ use std::process::ExitCode;
 
 use prw_core::clock;
 use prw_core::macwait::Macwait;
+use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{json, Args, Reply};
 use serde_json::{json, Value};
@@ -25,6 +26,11 @@ pub(crate) enum Pass {
 /// What the hook says on stdout for a lent command: allowed, whatever the launch list holds.
 const ALLOWED: &str = r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"lent by a handed change"}}"#;
 
+fn of_an_old_chat(limits: &str) -> bool {
+    serde_json::from_str::<Value>(limits)
+        .is_ok_and(|limits| limits["kind"].as_str() == Some(Kind::Chat.word()))
+}
+
 /// The hook: `limits` is the JSON in the settings' command, the call is on stdin.
 pub fn hook(limits: &str, in_cache: limits::CacheUsage) -> ExitCode {
     let mut input = String::new();
@@ -33,6 +39,9 @@ pub fn hook(limits: &str, in_cache: limits::CacheUsage) -> ExitCode {
         .map_err(Error::from)
         .and_then(|_| serde_json::from_str::<Value>(&input).map_err(Error::Call))
         .and_then(|call| {
+            if of_an_old_chat(limits) {
+                return Ok((Pass::Plain, String::new()));
+            }
             let limits = limits::Limits::parse(limits, in_cache)?;
             let heavy = ToolCall::of(&call, &limits).check().inspect_err(|line| {
                 Refused {

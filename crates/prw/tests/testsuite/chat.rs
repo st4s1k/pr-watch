@@ -33,7 +33,7 @@ mod chats {
     fn a_chat_has_a_session_of_its_own_that_ends_after_30_idle_minutes_and_its_thread_stays() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "chat", T0);
-        let id = open(&server, "New ticket", json!({"about": "a retry flag"}));
+        let id = open_started(&server, "Chat", json!({"about": "a retry flag"}));
         let session = session_id(Kind::Chat, &id, "", "");
         assert!(wait(|| w.session(session).is_some()), "its own session");
 
@@ -44,7 +44,7 @@ mod chats {
         assert!(first.contains("ticket-draft"), "{first}");
 
         // the same use opened again is the same chat, with no second session
-        let again = open(&server, "New ticket", json!({"about": "a retry flag"}));
+        let again = open(&server, "Chat", json!({"about": "a retry flag"}));
         assert_eq!(again, id);
         let sessions = w.sessions();
         let chats = sessions.iter().filter(|one| one["kind"] == "chat");
@@ -84,16 +84,11 @@ mod chats {
         assert_eq!(other.code, 2, "{}", other.out);
         assert_eq!(of_kind(&server, &id, "say").len(), 1);
 
-        // 29 idle minutes: it runs; 31: its session ends and the chat with it, the thread kept
         check(&w, SOON);
         assert_eq!(chat(&server, &id)["chat"]["state"], "started");
         check(&w, LATER);
-        assert_eq!(chat(&server, &id)["chat"]["state"], "ended");
+        assert_eq!(chat(&server, &id)["chat"]["state"], "stopped");
         assert_eq!(w.state_of(session), "ended");
-        assert_eq!(
-            say(&w, (session, "chat"), &["chat", &id, "say", "late"]).code,
-            2
-        );
 
         // a restart of the server shows the same thread
         server.stop();
@@ -110,7 +105,7 @@ mod chats {
     fn a_message_that_starts_a_session_is_in_its_first_prompt_and_typed_never() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "tm", T0);
-        let id = open(&server, "Ticket", json!({"key": "PRJ-2121"}));
+        let id = open(&server, "Chat", json!({"key": "PRJ-2121"}));
         let send = |text: &str| post(&server, "/api/chat/send", &json!({"id": id, "text": text}));
         assert_eq!(send("move this ticket")["ok"], true);
         let first = common::ticketworld::prompt(&w, "tm", 0);
@@ -141,8 +136,8 @@ mod chats {
     fn a_message_starts_the_ticket_chats_session_and_opening_it_starts_none() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let server = serve_at(&w, "tm", T0);
-        let id = open(&server, "Ticket", json!({"key": "PRJ-2121"}));
-        let session = session_id(Kind::Chat, &id, "", "");
+        let id = open(&server, "Chat", json!({"key": "PRJ-2121"}));
+        let session = session_id(Kind::Chat, "PRJ-2121", "", "");
         assert_eq!(chat(&server, &id)["chat"]["state"], "stopped");
         assert!(w.session(session).is_none(), "opening starts nothing");
 
@@ -155,7 +150,7 @@ mod chats {
         assert!(w.session(session).is_some(), "your message starts it");
         assert_eq!(chat(&server, &id)["chat"]["state"], "started");
         let first = common::ticketworld::prompt(&w, "tm", 0);
-        assert!(first.contains("alone in its own message"), "{first}");
+        assert!(first.contains("started on the ticket PRJ-2121"), "{first}");
 
         check(&w, LATER);
         assert_eq!(chat(&server, &id)["chat"]["state"], "stopped");
@@ -170,6 +165,62 @@ mod chats {
         );
         assert_eq!(again["ok"], true, "{again}");
         assert_eq!(chat(&server, &id)["chat"]["state"], "started");
+        server.stop();
+    }
+
+    #[test]
+    fn a_new_chat_on_a_card_starts_its_own_conversation_and_a_stopped_chat_goes_on_in_its_own() {
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
+        let server = serve_at(&w, "own", T0);
+        let send = |id: &str, text: &str| {
+            let sent = post(&server, "/api/chat/send", &json!({"id": id, "text": text}));
+            assert_eq!(sent["ok"], true, "{sent}");
+        };
+        let first = open(&server, "Chat", json!({"key": "PRJ-2121"}));
+        send(&first, "alpha words");
+        let old = session_id(Kind::Chat, "PRJ-2121", "", "");
+        assert!(w.session(old).is_some());
+
+        let closed = post(&server, "/api/chat/close", &json!({"id": first}));
+        assert_eq!(closed["ok"], true, "{closed}");
+        assert_eq!(w.state_of(old), "ended");
+
+        let second = open(&server, "Chat", json!({"key": "PRJ-2121"}));
+        assert_ne!(second, first, "an ended chat is not found again");
+        send(&second, "beta words");
+        let launches = w.launches("own", 2);
+        let args = |n: usize| launches[n]["args"].as_array().unwrap();
+        assert_ne!(
+            common::flag(args(1), "--session-id"),
+            common::flag(args(0), "--session-id"),
+            "a new chat is a new conversation, not the ended chat's"
+        );
+        assert_eq!(common::flag(args(1), "--name"), "PRJ-2121-ticket-chat-2");
+        let heard = common::ticketworld::prompt(&w, "own", 1);
+        assert!(heard.contains("beta words"), "{heard}");
+        assert!(!heard.contains("alpha words"), "{heard}");
+        assert!(w.session("PRJ-2121-ticket-chat-2").is_some());
+
+        check(&w, LATER);
+        assert_eq!(chat(&server, &second)["chat"]["state"], "stopped");
+        send(&second, "gamma words");
+        let again = w.launches("own", 3);
+        let resumed = again[2]["args"].as_array().unwrap();
+        assert_eq!(
+            common::flag(resumed, "--name"),
+            "PRJ-2121-ticket-chat-2",
+            "a stopped chat takes up its own session"
+        );
+        assert_eq!(
+            common::flag(resumed, "--session-id"),
+            common::flag(args(1), "--session-id"),
+            "and goes on in its own conversation (the fake claude writes none, so it starts under the same id)"
+        );
+        assert_eq!(
+            w.state_of(old),
+            "ended",
+            "the earlier chat's session stays ended"
+        );
         server.stop();
     }
 
@@ -329,8 +380,8 @@ mod chats {
         assert_eq!(started["ok"], true, "{started}");
         let story_id = session_id(Kind::Plan, "PRJ-2121", "orders", "");
         let plan_name = story_id;
-        let id = open_started(&server, "Ticket", json!({"key": "PRJ-2121"}));
-        let mine = session_id(Kind::Chat, &id, "", "");
+        let id = open_started(&server, "Chat", json!({"key": "PRJ-2121"}));
+        let mine = session_id(Kind::Chat, "PRJ-2121", "orders", "");
         assert!(
             wait(|| w.session(mine).is_some()),
             "the Ticket chat's own session"
@@ -578,8 +629,8 @@ mod chat_ask_back {
         let server = serve_at(&w, tag, T0);
         let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2131"}));
         assert_eq!(started["ok"], true, "{started}");
-        let id = open_started(&server, "Ticket", json!({"key": "PRJ-2131"}));
-        let mine = session_id(Kind::Chat, &id, "", "");
+        let id = open_started(&server, "Chat", json!({"key": "PRJ-2131"}));
+        let mine = session_id(Kind::Chat, "PRJ-2131", "orders", "");
         assert!(wait(|| w.session(mine).is_some()), "the chat's session");
         if tell {
             let told = say(

@@ -1,5 +1,3 @@
-// What target-sweep asks this Mac: the processes, the folder each works in, the free disk and the clock (a test stands in
-// for them).
 use crate::error::IoAt;
 use crate::reader::procs::{self, Proc};
 use crate::Error;
@@ -11,16 +9,19 @@ use std::time::SystemTime;
 
 pub trait World {
     fn procs(&self) -> Result<Vec<Proc>, Error>;
-    /// Each process's pid and the folder it works in
     fn cwds(&self) -> Result<Vec<(String, PathBuf)>, Error>;
-    /// The free disk where <at> is, in GB; an error counts as 100 GB
     fn free_gb(&self, at: &Path) -> f64;
     fn now(&self) -> SystemTime;
+    fn builds_disk(&self) -> PathBuf;
 }
 
 pub struct Real;
 
 impl World for Real {
+    fn builds_disk(&self) -> PathBuf {
+        crate::buildsdisk::BuildsDisk::here().mount().to_path_buf()
+    }
+
     fn procs(&self) -> Result<Vec<Proc>, Error> {
         procs::ps()
     }
@@ -44,7 +45,7 @@ impl World for Real {
 
     fn free_gb(&self, at: &Path) -> f64 {
         let Ok(path) = CString::new(at.as_os_str().as_bytes()) else { return 100.0 };
-        let mut disk: libc::statvfs = unsafe { std::mem::zeroed() }; // plain numbers: all zero is a valid value
+        let mut disk: libc::statvfs = unsafe { std::mem::zeroed() };
         if unsafe { libc::statvfs(path.as_ptr(), &mut disk) } != 0 {
             return 100.0;
         }

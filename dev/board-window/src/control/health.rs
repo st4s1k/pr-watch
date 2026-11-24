@@ -1,7 +1,3 @@
-// `health [--json]` (twin of runner/ts/devhealth.ts, now gone): the dev side's "am I healthy?" answered from the facts and no AI
-// (the maintainer, 2026-10-28: "the dev board checks its own numbers"). Green, or one line per problem: what, since when, who must
-// answer. Six rules, each a method of `Facts`; `Facts::read` reads them for real and read only. The board's own read is made in this
-// process (`Progress::data`), so it can fail no more.
 use crate::cmds::devhome::DevHome;
 use super::builder::{LaneBuilder, BUILD_LANES};
 use super::holds::{Holds, ALL, OFF_WHY, WATCHDOG_KEY};
@@ -18,24 +14,23 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
-/// What the rules read
 pub struct Facts {
     pub now: Zoned,
-    pub watchdog_look: Option<Timestamp>, // state/.watchdog-up's time: the watchdog's last look
-    pub up: BTreeSet<String>,             // the tmux sessions that run
-    pub holds: Holds,                     // state/holds.json
-    pub stopped: bool,                    // the board's Stop (state/STOPPED)
-    pub restarts: BTreeSet<String>,       // the tmux sessions whose restart waits (state/.restart-<tmux>)
-    pub lines: Vec<String>,               // queue.log
-    pub last_look: Option<Timestamp>,     // state/.progress-seen: when the maintainer last saw the board
-    pub health: Value,                    // state/health.json
-    pub logs_day: String,                 // state/.logs-day: the day of the last log cleanup, "" when none
-    pub folders: BTreeMap<String, usize>, // the items waiting in dev/queue/<lane id>/
-    pub sessions: String,                 // state/sessions.json's text: each build lane's builders
-    pub board: Value,                     // the board's data (progress --json --peek)
+    pub watchdog_look: Option<Timestamp>,
+    pub up: BTreeSet<String>,
+    pub holds: Holds,
+    pub stopped: bool,
+    pub restarts: BTreeSet<String>,
+    pub lines: Vec<String>,
+    pub last_look: Option<Timestamp>,
+    pub health: Value,
+    pub logs_day: String,
+    pub folders: BTreeMap<String, usize>,
+    pub sessions: String,
+    pub board: Value,
+    pub builds_mounted: bool,
 }
 
-/// One thing wrong
 #[derive(Serialize, Clone)]
 pub struct Problem {
     pub rule: String,
@@ -52,15 +47,12 @@ impl Problem {
     }
 }
 
-/// The answer as JSON
 #[derive(Serialize)]
 struct Answer<'a> {
     green: bool,
     problems: &'a [Problem],
 }
 
-/// A lane the watchdog watches: its key in `watched`, its name, tmux session, whether it is a runner, and the id of the Pause
-/// that holds it (a runner or the tests job)
 struct Lane {
     key: &'static str,
     name: &'static str,
@@ -70,7 +62,6 @@ struct Lane {
 }
 
 impl Lane {
-    /// The eight lanes of the table, then the build lanes' builders 2 up (`sessions`: state/sessions.json)
     fn table(sessions: &str) -> Vec<Lane> {
         let mut all: Vec<Lane> = LANES.iter().enumerate().map(|(i, l)| Lane { key: l.1, name: l.3, tmux: l.4, runner: i < 5, pause: (i < 6).then_some(l.0) }).collect();
         for l in LANES.iter().take(5).filter(|l| BUILD_LANES.contains(&l.0)) {
@@ -86,16 +77,14 @@ impl Lane {
     }
 }
 
-/// What the board shows of one runner
 struct Shown {
     count: Option<i64>,
     running: bool,
     item: String,
-    flying: bool, // an item in flight: its file is still in the folder
+    flying: bool,
 }
 
 impl Shown {
-    /// A runner's block of the board's data by its lane id; none when the block is null
     fn of(board: &Value, id: &str) -> Option<Shown> {
         let block = match id {
             "app" => board,
@@ -119,7 +108,6 @@ impl Shown {
 static LEFT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:left for the maintainer|queue folder: \S+: .* → parked .* by the runner$)").expect("a fixed pattern"));
 
 impl Facts {
-    /// A time as "14:05", in the zone of now
     fn hm(&self, at: Timestamp) -> String {
         at.to_zoned(self.now.time_zone().clone()).strftime("%H:%M").to_string()
     }
@@ -132,17 +120,14 @@ impl Facts {
         own.iter().find(|(k, _)| *k == key).map_or(&[], |(_, lines)| lines.as_slice())
     }
 
-    /// A line that says a runner stopped (a line that starts with a space is a note)
     fn is_stop(words: &str) -> bool {
         !words.starts_with(' ') && ["stopping", "stopped (STOP", "the queue is empty", "no progress on"].iter().any(|w| words.contains(w))
     }
 
-    /// The maintainer's stop, or the end: no trouble
     fn is_maintainers(words: &str) -> bool {
         words.contains("stopped (STOP") || words.contains("the queue is empty")
     }
 
-    /// A start line's title: no "(while the item before is tested)", no end dots or spaces
     fn title_of(start: &str) -> &str {
         start.strip_suffix(" (while the item before is tested)").unwrap_or(start).trim_end_matches(['.', ' '])
     }
@@ -151,8 +136,6 @@ impl Facts {
         text.chars().take(60).collect()
     }
 
-    /// Whether the maintainer's own switch holds this lane: off, a restart that waits, its stop or a Pause, or its last stop was
-    /// the maintainer's with no start since
     fn left_to_you(&self, l: &Lane, mine: &[String]) -> bool {
         let key = LoopSessions::key_of(l.tmux);
         let stop_at = mine.iter().rposition(|x| Self::is_stop(said(x)));
@@ -164,7 +147,6 @@ impl Facts {
             || (l.runner && stop_at.is_some_and(ended))
     }
 
-    /// 1. The watchdog looked in the last 10 min (not when the maintainer turned it off or stopped everything)
     pub fn watchdog_looks(&self) -> Vec<Problem> {
         if self.stopped || self.holds.waiting.get(WATCHDOG_KEY).is_some_and(|w| w == OFF_WHY) {
             return vec![];
@@ -178,7 +160,6 @@ impl Facts {
         vec![Problem::new("watchdog", "watchdog: no look in 10 min".into(), "dev session", self.watchdog_look.map_or(String::new(), |at| self.hm(at)))]
     }
 
-    /// 2. Every lane that should run runs: a stop or a pause of the maintainer's is no problem
     pub fn lanes_run(&self) -> Vec<Problem> {
         if self.stopped {
             return vec![];
@@ -198,7 +179,6 @@ impl Facts {
             .collect()
     }
 
-    /// 3. Nothing "left for the maintainer", no item parked by the runner, since the maintainer last saw the board (else the last 2 h)
     pub fn left_for_you(&self) -> Vec<Problem> {
         let from = self.last_look.unwrap_or_else(|| self.now.timestamp() - jiff::SignedDuration::from_mins(120));
         self.lines
@@ -210,7 +190,6 @@ impl Facts {
             .collect()
     }
 
-    /// 4. The board's numbers agree with the folders, the tmux sessions and the log, lane by lane
     pub fn board_agrees(&self) -> Vec<Problem> {
         let own = lanes::watched(&self.lines);
         LANES
@@ -221,13 +200,12 @@ impl Facts {
                 let Some(shown) = Shown::of(&self.board, l.0) else { return vec![wrong("is missing".into())] };
                 let (there, folder) = (self.up.contains(l.4), self.folders.get(l.0).copied().unwrap_or(0) as i64);
                 let mut found = vec![];
-                let held = shown.flying && shown.count.is_some_and(|c| c + 1 == folder); // past its check the board drops it, the folder keeps it until the push
+                let held = shown.flying && shown.count.is_some_and(|c| c + 1 == folder);
                 if shown.count != Some(folder) && !held {
                     let count = shown.count.map_or("unknown".to_string(), |c| c.to_string());
                     found.push(wrong(format!("shows {count} waiting, its folder holds {folder}")));
                 }
                 if shown.running != there && !self.restarts.contains(l.4) {
-                    // a restart that waits counts as running
                     let state = |on| if on { "running" } else { "not running" };
                     found.push(wrong(format!("shows {}, its tmux session is {}", state(shown.running), state(there))));
                 }
@@ -241,11 +219,10 @@ impl Facts {
             .collect()
     }
 
-    /// 5. The runners' health check (state/health.json) is not red over 30 min
     pub fn health_green(&self) -> Vec<Problem> {
         let h = &self.health;
         if self.stopped {
-            return vec![]; // the health loop ended with the rest
+            return vec![];
         }
         if h["at"].as_str().is_none_or(str::is_empty) {
             return vec![Problem::new("health", "runners' health check: health.json unreadable".into(), "watchdog", String::new())];
@@ -258,7 +235,6 @@ impl Facts {
         vec![Problem::new("health", format!("runners' health check red since {}: {}", self.hm(since), failing.join(", ")), "maintainer", String::new())]
     }
 
-    /// 6. The log cleanup ran today or yesterday (while the health loop runs; it does the cleanup)
     pub fn logs_clean(&self) -> Vec<Problem> {
         if self.stopped || !self.up.contains(HEALTH) {
             return vec![];
@@ -271,12 +247,18 @@ impl Facts {
         vec![Problem::new("logs", what, "tools", String::new())]
     }
 
-    /// Every problem, rule by rule
-    pub fn problems(&self) -> Vec<Problem> {
-        [Facts::watchdog_looks, Facts::lanes_run, Facts::left_for_you, Facts::board_agrees, Facts::health_green, Facts::logs_clean].iter().flat_map(|rule| rule(self)).collect()
+    pub fn builds_disk(&self) -> Vec<Problem> {
+        if self.builds_mounted {
+            return vec![];
+        }
+        vec![Problem::new("builds", crate::buildsdisk::NOT_MOUNTED.into(), "dev session", String::new())]
     }
 
-    /// The answer: its text (or JSON) and exit status, 0 green, 1 not
+    pub fn problems(&self) -> Vec<Problem> {
+        let rules = [Facts::watchdog_looks, Facts::lanes_run, Facts::left_for_you, Facts::board_agrees, Facts::health_green, Facts::logs_clean, Facts::builds_disk];
+        rules.iter().flat_map(|rule| rule(self)).collect()
+    }
+
     pub fn answer(&self, json: bool) -> (String, i32) {
         let found = self.problems();
         let green = found.is_empty();
@@ -290,13 +272,11 @@ impl Facts {
         (text, if green { 0 } else { 1 })
     }
 
-    /// The items waiting in dev/queue/<id>/
     fn waiting(w: &World, id: &str) -> usize {
-        let files = std::fs::read_dir(DevHome::of(&w.tools).join("queue").join(id));
+        let files = std::fs::read_dir(DevHome::of(w.tools).join("queue").join(id));
         files.map_or(0, |d| d.flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".json")).count())
     }
 
-    /// The facts, for real and read only. The board first, tmux and the folders right after: they change least in between
     pub(crate) fn read(w: &World) -> Facts {
         let board = crate::progress::Progress::data(w.tools);
         let sessions = w.read("sessions.json");
@@ -320,10 +300,10 @@ impl Facts {
             folders,
             sessions,
             board,
+            builds_mounted: crate::buildsdisk::BuildsDisk::here().mounted(),
         }
     }
 
-    /// prw-dev run health [--json]
     pub(crate) fn told(w: &World, first: &str) -> Told {
         if !first.is_empty() && first != "--json" {
             return Told::failed(2, "usage: prw-dev run health [--json]".into());

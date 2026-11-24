@@ -1,11 +1,7 @@
-// The board's window: the dev board's cards, top to bottom, drawn with egui's own widgets from the read of
-// the window's own reader (reader/; live.rs keeps it up to date; slow.rs runs git fetch and the usage call
-// beside it; the tests draw the day case, tests/progress/day, read in their own process), with the
-// chart's numbers: the window makes all of usage.chart itself (chart.rs). Every button runs a `prw-dev run` command
-// (run.rs) and never edits a file.
 mod board;
 pub use prw_ui::area;
 mod budget;
+pub mod buildsdisk;
 pub mod bundle;
 pub mod cmds;
 pub mod control;

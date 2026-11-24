@@ -1,12 +1,3 @@
-// The dev side's check (it was two shell scripts): the settle mod's tests (tests: claude plugin test), the type check (types: tsc -p settle-mod --noEmit, TypeScript 7), the plugin check (plugin: claude
-// plugin validate), the Python left (readers: no .py under dev/ but the kept ones of specs/ts-kept.txt),
-// the board's window (window.rs, then the ticket board's crate when the commits change it: ticketboard.rs) and the strings check (strings: the strings command, strings.rs). All six unless some are named,
-// in the order named. Before them, once a day and only when online, tsc is updated to TypeScript's latest release
-// (state/.tsc-updated says when it last looked); --no-update never looks. A failed part says so with the end of its
-// output. Each test part (tests, window) runs with a temp folder of its own (TMPDIR): a process or a folder it left
-// there fails the run, is named, and is stopped or deleted (the maintainer, 2026-10-14: "yes" to ending six runner loops a
-// test run had left going for hours, and to this check). A clone has no .claude-plugin/types (Claude Code writes them when
-// it loads the plugin): the type check then uses the repo's copy, settle-mod/plugin-types/.
 mod ticketboard;
 mod window;
 
@@ -28,30 +19,26 @@ use std::time::{Duration, SystemTime};
 pub const ARGS: &str = "[--no-update] [tests] [types] [plugin] [readers] [window] [strings]";
 pub const HELP: &str = "the dev side's checks, all six unless some are named: the settle mod's tests, the type check, the plugin check, the Python left, the window's cargo tests and the strings check.\nA test part that leaves a process or a folder in its temp folder fails the run. --no-update: no look at npm for a newer tsc. Exit 0 every part passed, 1 not, 2 a wrong call.";
 
-pub const PARTS: [&str; 6] = ["tests", "types", "plugin", "readers", "window", "strings"]; // the landing reads a failed run's parts by them (`CheckParts`)
-const OWN_TEMP: [&str; 2] = ["tests", "window"]; // the test parts: each gets a temp folder of its own
-const NODE_CACHE: &str = "node-compile-cache"; // node's own cache, left by a real claude run
-const DAY: u64 = 86400; // seconds
-const SHOWN: usize = 25; // the lines of a failed part's end
+pub const PARTS: [&str; 6] = ["tests", "types", "plugin", "readers", "window", "strings"];
+const OWN_TEMP: [&str; 2] = ["tests", "window"];
+const NODE_CACHE: &str = "node-compile-cache";
+const DAY: u64 = 86400;
+const SHOWN: usize = 25;
 const NEW_PYTHON: &str = "new Python in dev/: write it in Rust (DECISIONS: Rust for everything but UI; the kept ones: specs/ts-kept.txt):";
 
-static KILLED: AtomicBool = AtomicBool::new(false); // SIGTERM or SIGINT came
+static KILLED: AtomicBool = AtomicBool::new(false);
 
 extern "C" fn killed(_: libc::c_int) {
     KILLED.store(true, Ordering::SeqCst);
 }
 
-/// The dev side's check, as one type
 pub struct Check;
 
 impl Check {
-    /// Whether a signal asked the check to stop
     fn stopped() -> bool {
         KILLED.load(Ordering::SeqCst)
     }
 
-    /// The words of a call: whether tsc is updated first, and the parts to run, in the order named (none named: all). None
-    /// when a word is no part
     fn picked(args: &[String]) -> Option<(bool, Vec<&'static str>)> {
         let mut parts = vec![];
         for word in args.iter().filter(|word| *word != "--no-update") {
@@ -60,7 +47,6 @@ impl Check {
         Some((!args.iter().any(|word| word == "--no-update"), if parts.is_empty() { PARTS.to_vec() } else { parts }))
     }
 
-    /// A part's line, and under a failed one the end of what it said; a failed type check names the TypeScript that raised it
     fn verdict(part: &str, passed: bool, said: &str, typescript: &str) -> String {
         if passed {
             return format!("ok    {part}");
@@ -71,15 +57,12 @@ impl Check {
         format!("FAIL  {part}{by}\n{}", end.join("\n"))
     }
 
-    /// A left process's command as the check says it: its program without its path, 200 characters at most
     fn shown(command: &str) -> String {
         let program = command.split(' ').next().unwrap_or("");
         let from = program.rfind('/').map_or(0, |slash| slash + 1);
         command[from..].chars().take(200).collect()
     }
 
-    /// What a part left behind, as lines (none: nothing left): each process's command, then each entry of its temp folder, a
-    /// folder with its first 6 entries, which says which test made it
     fn left_lines(part: &str, commands: &[String], entries: &[(String, Vec<String>)]) -> Vec<String> {
         if commands.is_empty() && entries.is_empty() {
             return vec![];
@@ -92,57 +75,50 @@ impl Check {
         std::iter::once(format!("FAIL  {part} left behind")).chain(process).chain(entry).collect()
     }
 
-    /// The Python files git lists that are there and are no line of the kept ones
     fn new_python(listed: &str, kept: &str, there: &dyn Fn(&str) -> bool) -> Vec<String> {
         let kept: Vec<&str> = kept.lines().collect();
         listed.lines().filter(|path| !path.is_empty() && there(path) && !kept.contains(path)).map(String::from).collect()
     }
 
-    /// The Claude Code version the repo's copy of the types was written by, from its first line ("... Claude Code 2.1.296.")
     fn types_version(first_line: &str) -> Option<&str> {
         let (_, version) = first_line.strip_suffix('.')?.rsplit_once("Claude Code ")?;
         (version.starts_with(|c: char| c.is_ascii_digit()) && !version.contains(' ')).then_some(version)
     }
 
-    /// One command of a part, run to its end with the part's temp folder (SIGINT or SIGTERM to the check ends it): whether it
-    /// passed, and all it said
     fn command(cmd: &mut Command, tmp: Option<&Path>) -> (bool, String) {
         if Self::stopped() {
-            return (false, String::new()); // nothing starts after a stop
+            return (false, String::new());
         }
         if let Some(tmp) = tmp {
             cmd.env("TMPDIR", tmp);
         }
+        crate::buildsdisk::BuildsDisk::here().aim(cmd);
         let ended = limited::run(cmd.stdin(Stdio::null()), Duration::MAX, &Self::stopped, &mut |child| {
-            // SAFETY: SIGTERM to the child this call started and still waits for
             unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };
         });
         (ended.status == 0, ended.log)
     }
 
-    /// Whether a file the commits since main change (its path from the repo's top) is one `wanted` takes. No git, or no main: no
     fn changed(tools: &Path, wanted: impl Fn(&str) -> bool) -> bool {
         let listed = Setup::git(tools, &["diff", "--name-only", "origin/main...HEAD"]).unwrap_or_default();
         listed.lines().any(wanted)
     }
 
-    /// The TypeScript that tsc is ("" when there is none)
     fn tsc_version() -> String {
         Setup::output(Command::new("tsc").arg("--version")).and_then(|said| said.split_whitespace().last().map(String::from)).unwrap_or_default()
     }
 
-    /// tsc brought to TypeScript's latest release, at most once a day; offline or a failed install keeps the tsc there is
     fn update_tsc(tools: &Path) {
-        let mark = DevHome::of(&tools).join("state/.tsc-updated");
+        let mark = DevHome::of(tools).join("state/.tsc-updated");
         if age_of(&mark).is_some_and(|age| age < DAY) {
-            return; // it looked within a day
+            return;
         }
         let Some(latest) = Setup::output(Command::new("npm").args(["view", "typescript", "version", "--fetch-timeout=10000", "--fetch-retries=0"])).filter(|v| !v.is_empty()) else { return };
         let have = Self::tsc_version();
         if latest != have {
             if !Setup::quiet(Command::new("npm").args(["install", "-g", &format!("typescript@{latest}"), "--silent"])) {
                 println!("tsc: the update to {latest} failed: {have} stays");
-                return; // no mark: the next run tries again
+                return;
             }
             println!("tsc updated: {} -> {}", if have.is_empty() { "none" } else { &have }, Self::tsc_version());
         }
@@ -150,7 +126,6 @@ impl Check {
         let _ = fs::File::options().create(true).append(true).open(&mark).and_then(|file| file.set_modified(SystemTime::now()));
     }
 
-    /// No types from Claude Code here (a clone): the repo's copy, never over what is there
     fn own_types(settle: &Path) {
         let (types, copy) = (settle.join(".claude-plugin/types"), settle.join("plugin-types"));
         if types.join("tsconfig.json").is_file() || !copy.join("tsconfig.json").is_file() {
@@ -164,18 +139,16 @@ impl Check {
         println!("      types: none from Claude Code here; the repo's copy, from Claude Code {version}");
     }
 
-    /// The Python left: no .py under dev/ (the files git sees) but the kept ones
     fn readers(tools: &Path) -> (bool, String) {
         let listed = Setup::git(tools, &["ls-files", "--cached", "--others", "--exclude-standard", "--full-name", "--", "*.py"]).unwrap_or_default();
         let kept = fs::read_to_string(tools.join("specs/ts-kept.txt")).unwrap_or_default();
-        let extra = Self::new_python(&listed, &kept, &|path| tools.join("..").join(path).exists()); // git names them from the repo's top
+        let extra = Self::new_python(&listed, &kept, &|path| tools.join("..").join(path).exists());
         if !extra.is_empty() {
             return (false, format!("{NEW_PYTHON}\n{}\n", extra.join("\n")));
         }
         (true, String::new())
     }
 
-    /// One part, run: whether it passed, and all it said
     fn part(name: &str, tools: &Path, tmp: Option<&Path>) -> (bool, String) {
         let settle = tools.join("settle-mod");
         let claude = |verb: &str, folder: &Path| {
@@ -198,14 +171,13 @@ impl Check {
                 if !passed {
                     return (false, said);
                 }
-                let (passed, board) = TicketboardTests::run(tools, tmp); // the ticket board's crate: no other suite runs it
+                let (passed, board) = TicketboardTests::run(tools, tmp);
                 (passed, said + &board)
             }
-            _ => Strings::here().check(&tools.join(".."), false), // strings: the words are in ~/.pr-watch-dev/strings.txt
+            _ => Strings::here().check(&tools.join(".."), false),
         }
     }
 
-    /// What a test part left in its temp folder, said and stopped: whether there was any
     fn left_behind(part: &str, tmp: &Path) -> bool {
         let procs = Leftovers::now();
         let left = procs.inside(&tmp.display().to_string(), std::process::id() as i32);
@@ -221,20 +193,17 @@ impl Check {
         !lines.is_empty()
     }
 
-    /// `check [--no-update] [part]...`: exit 0 every part passed, 1 one failed or left something behind, 2 a wrong call, 130
-    /// stopped by a signal
     pub fn main(tools: &Path, args: &[String]) -> i32 {
         let Some((update, parts)) = Self::picked(args) else {
             eprintln!("usage: prw-dev run check {ARGS}");
             return 2;
         };
         if update {
-            Self::update_tsc(tools); // before the checks, never during one
+            Self::update_tsc(tools);
         }
-        let temp = Some(std::env::temp_dir()).filter(|dir| dir.is_absolute()).unwrap_or_else(|| PathBuf::from("/tmp")); // an empty TMPDIR is no folder
+        let temp = Some(std::env::temp_dir()).filter(|dir| dir.is_absolute()).unwrap_or_else(|| PathBuf::from("/tmp"));
         let folder = temp.join(format!("devboard-check.{}", std::process::id()));
-        let _ = fs::remove_dir_all(&folder); // an old run's, with this pid
-        // its real path: the folder as the parts' processes see it (/private/var, not /var)
+        let _ = fs::remove_dir_all(&folder);
         let run = match fs::create_dir_all(&folder).and_then(|()| fs::canonicalize(&folder)) {
             Ok(real) => RunFolder(real),
             Err(why) => {
@@ -242,7 +211,6 @@ impl Check {
                 return 1;
             }
         };
-        // SAFETY: the handler only sets a flag
         unsafe {
             libc::signal(libc::SIGTERM, killed as extern "C" fn(libc::c_int) as libc::sighandler_t);
             libc::signal(libc::SIGINT, killed as extern "C" fn(libc::c_int) as libc::sighandler_t);
@@ -265,7 +233,7 @@ impl Check {
             }
         }
         if Self::stopped() {
-            return 130; // a stop while the last part's leftovers were read: no verdict
+            return 130;
         }
         if failed.is_empty() {
             println!("ALL BOARD CHECKS PASSED (TypeScript {})", Self::tsc_version());
@@ -276,13 +244,10 @@ impl Check {
     }
 }
 
-/// The run's folder, which holds each test part's temp folder: at the end, Ctrl-C too, what still runs in it is ended and
-/// it is deleted
 struct RunFolder(PathBuf);
 
 impl RunFolder {
     fn kill(pid: i32) {
-        // SAFETY: SIGKILL to a process that runs in, or names, this check's own temp folder
         unsafe { libc::kill(pid, libc::SIGKILL) };
     }
 }

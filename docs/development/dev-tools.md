@@ -501,6 +501,15 @@ target-sweep` (`board-window/src/cmds/targetsweep/`) deletes them:
   nothing changed for 24 hours. Under 30 GB free disk it skips the wait. Each delete is one queue.log line with the GB.
 A folder that a process works in or names is kept. So is one where the check fails.
 
+The builds disk (2026-11-24): every cargo write went through fseventsd. At load 140 to 210 it held 9.1 GB and swap was
+59 of 60 GB. So the runners' cargo runs build on a disk of their own, with its fsevents log off:
+`~/.pr-watch-dev/prw-builds.sparseimage`, mounted at `~/.pr-watch-dev/prw-builds` (`prw-dev run setup builds`, no sudo).
+The runners' check, the tests job, the release and `prw-dev run check` set `CARGO_TARGET_DIR` to
+`<disk>/<work folder>/<crate folder>/target` (`board-window/src/buildsdisk.rs`). Boot and the dev board attach the
+disk; while it is not mounted, cargo builds where it did and `prw-dev run health` says so in one line. The sweep covers
+the disk too: a work folder's twin goes with it, and a twin with no work folder goes after 24 idle hours. The image
+does not shrink while mounted; each attach compacts it first.
+
 Test leftovers: a killed test process leaves its `prw-sandbox-<pid>-<n>` folder in the temp folder, and its sessions.
 Each nextest run sweeps them at its start (`.config/nextest.toml`, the testkit's `sweep-leftovers`). `prw-dev run
 test-sweep <folder>` sweeps when a session, a cargo check or a tests job run ends. A folder goes, after its session hosts

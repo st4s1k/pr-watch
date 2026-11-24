@@ -1,6 +1,3 @@
-// `prw-dev run target-sweep` (src/cmds/targetsweep/): a build's files deleted once the build that used them ends, an ended
-// worktree's `target/` gone, and the watchdog's net by idle time and free disk. Test 1 runs the real cargo and cargo-sweep
-// on a tiny workspace; the others stand in for the processes, the free disk and the clock.
 use prw_dev::cmds::targetsweep::{TargetSweep, World};
 use prw_dev::reader::procs::Proc;
 use prw_dev::Error;
@@ -32,15 +29,18 @@ fn log(tools: &Path) -> Vec<String> {
     fs::read_to_string(tools.join("state/queue.log")).unwrap_or_default().lines().map(String::from).collect()
 }
 
-/// A made-up Mac: its processes, their folders, the free disk and the clock
 struct Fake {
     procs: Result<Vec<Proc>, String>,
     cwds: Result<Vec<(String, PathBuf)>, String>,
     free: f64,
     now: SystemTime,
+    builds: PathBuf,
 }
 
 impl World for Fake {
+    fn builds_disk(&self) -> PathBuf {
+        self.builds.clone()
+    }
     fn procs(&self) -> Result<Vec<Proc>, Error> {
         self.procs.clone().map_err(Error::Failed)
     }
@@ -55,16 +55,14 @@ impl World for Fake {
     }
 }
 
-/// Nothing runs, 100 GB free, the clock `hours` ahead of the files just written
 fn idle(hours: u64) -> Fake {
-    Fake { procs: Ok(vec![]), cwds: Ok(vec![]), free: 100.0, now: SystemTime::now() + Duration::from_secs(hours * HOUR) }
+    Fake { procs: Ok(vec![]), cwds: Ok(vec![]), free: 100.0, now: SystemTime::now() + Duration::from_secs(hours * HOUR), builds: PathBuf::from("/var/empty/no-builds-disk") }
 }
 
 fn proc(pid: &str, command: &str) -> Proc {
     Proc { pid: pid.into(), ppid: "1".into(), secs: 10, command: command.into() }
 }
 
-/// A work folder with build files in its own `target/` and in dev/board-window's
 fn folder(at: &Path) -> PathBuf {
     put(&at.join("src/main.rs"), "fn main() {}\n");
     put(&at.join("target/debug/deps/libx.rlib"), "x");
@@ -85,7 +83,6 @@ fn rlib(ws: &Path, name: &str) -> bool {
     })
 }
 
-/// The app with its two path dependencies; `gone`: whether it still uses `gone`
 fn app(ws: &Path, gone: bool) {
     let dep = if gone { "gone = { path = \"../gone\" }\n" } else { "" };
     put(&ws.join("app/Cargo.toml"), &format!("[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nkept = {{ path = \"../kept\" }}\n{dep}"));
@@ -108,7 +105,7 @@ fn a_dependency_three_builds_used_stays_and_a_dropped_one_goes() {
     app(&ws, true);
     let folder = ws.display().to_string();
     let item = |change: &dyn Fn()| {
-        std::thread::sleep(Duration::from_millis(1100)); // the stamp may keep whole seconds
+        std::thread::sleep(Duration::from_millis(1100));
         TargetSweep::run(&tools, &args(&["stamp", &folder])).unwrap();
         change();
         TargetSweep::run(&tools, &args(&["used", &folder])).unwrap();
@@ -131,10 +128,10 @@ fn an_ended_worktree_keeps_no_target() {
     let dir = temp("drop");
     let tools = dir.join("clone/dev");
     let tree = folder(&dir.join("clone/.claude/worktrees/agent-a1"));
-    put(&tree.join("target.gone/debug/old.rlib"), "o"); // a delete cut off before
+    put(&tree.join("target.gone/debug/old.rlib"), "o");
     assert_eq!(TargetSweep::hook_tree(&tools, r#"{"agent_id": "a1", "hook_event_name": "SubagentStop"}"#), Some(tree.clone()));
     assert_eq!(TargetSweep::hook_tree(&tools, r#"{"agent_id": "../../x"}"#), None);
-    let me = format!("prw-dev run target-sweep drop {}", tree.display()); // this process names it only to sweep it
+    let me = format!("prw-dev run target-sweep drop {}", tree.display());
     let w = Fake { procs: Ok(vec![Proc { pid: std::process::id().to_string(), ppid: "1".into(), secs: 1, command: me }]), ..idle(0) };
     TargetSweep::drop_at(&w, &tools, &tree);
     assert!(!tree.join("target").exists() && !tree.join("dev/board-window/target").exists() && !tree.join("target.gone").exists());
@@ -186,5 +183,36 @@ fn a_check_that_fails_keeps_the_folder() {
     fs::set_permissions(&one, fs::Permissions::from_mode(0o755)).unwrap();
     assert!(one.join("target").exists(), "a folder it cannot enter: kept");
     assert!(log(&tools).is_empty(), "{:?}", log(&tools));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_ended_worktree_keeps_no_target_on_the_builds_disk_either() {
+    let dir = temp("droptwin");
+    let tools = dir.join("clone/dev");
+    let tree = folder(&dir.join("pr-watch-work/dev"));
+    let twin = folder(&dir.join("builds/dev"));
+    TargetSweep::drop_at(&Fake { builds: dir.join("builds"), ..idle(0) }, &tools, &tree);
+    assert!(!tree.join("target").exists() && !twin.join("target").exists() && !twin.join("dev/board-window/target").exists());
+    assert_eq!(log(&tools).len(), 4, "one line per target/: {:?}", log(&tools));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_net_sweeps_a_twin_with_its_work_folder_and_one_without_only_when_idle() {
+    let dir = temp("nettwin");
+    let tools = dir.join("clone/dev");
+    let work = dir.join("pr-watch-work");
+    let builds = dir.join("builds");
+    let roots = [work.clone()];
+    folder(&work.join("dev"));
+    let twin = folder(&builds.join("dev"));
+    let alone = folder(&builds.join("gone"));
+    let w = |hours: u64, free: f64| Fake { builds: builds.clone(), free, ..idle(hours) };
+    TargetSweep::net_at(&w(23, 20.0), &tools, &roots);
+    assert!(!twin.join("target").exists(), "20 GB free: a work folder's twin goes with it");
+    assert!(alone.join("target").exists(), "a twin with no work folder goes only once idle 24 h");
+    TargetSweep::net_at(&w(25, 100.0), &tools, &roots);
+    assert!(!alone.join("target").exists() && !alone.join("dev/board-window/target").exists(), "idle 25 h: deleted");
     let _ = fs::remove_dir_all(&dir);
 }

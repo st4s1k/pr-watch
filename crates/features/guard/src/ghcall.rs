@@ -4,7 +4,7 @@ use crate::limits::Limits;
 use crate::Error;
 use prw_core::action::Word;
 
-const PAGES: [(&str, &str); 11] = [
+const PAGES: [(&str, &str); 12] = [
     ("pr view", "c"),
     ("pr diff", ""),
     ("pr checks", ""),
@@ -16,6 +16,7 @@ const PAGES: [(&str, &str); 11] = [
     ("issue list", ""),
     ("issue ls", ""),
     ("search code", ""),
+    ("search prs", ""),
 ];
 
 /// The call asks gh to open its page in your browser.

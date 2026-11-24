@@ -221,6 +221,7 @@ const REVIEW: Spec = Spec {
         "run view",
         "run list",
         "repo view",
+        "search prs",
         "api",
     ],
     builds: false,

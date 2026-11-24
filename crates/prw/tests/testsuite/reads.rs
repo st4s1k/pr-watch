@@ -444,6 +444,23 @@ mod guard_plain_reads {
     }
 
     #[test]
+    fn a_review_session_may_search_prs_and_not_open_their_page() {
+        let (s, folder) = world();
+        let review = limits("review", &folder, &[]);
+
+        let found = bash(&s, &review, &folder, "gh search prs --repo o/r x");
+        assert_eq!(found.code, 0, "{}", found.err);
+        for command in [
+            "gh search prs x --web",
+            "gh search prs x -w",
+            "gh search repos x",
+        ] {
+            let run = bash(&s, &review, &folder, command);
+            assert!(refused(&run), "{command}: {} {}", run.code, run.err);
+        }
+    }
+
+    #[test]
     fn every_session_may_list_branches_and_not_change_one() {
         let (s, folder) = world();
         for kind in KINDS {

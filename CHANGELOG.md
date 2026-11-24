@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review session may run gh search prs
+
+- **Fixed** A review session can now run `gh search prs --repo <host>/<owner>/<repo> <word>`. Before, the guard
+  refused it, and Errors showed a refused step.
+- **Fixed** `--web` and `-w` stay refused for it, as for `gh search code`.
+
 ### Ended chats keep their message box
 
 - **Fixed** An ended chat now keeps its message box below the ended line. Your next message sends again and resumes the same Claude conversation.

@@ -72,6 +72,10 @@ impl GitHooks {
             eprintln!("Commit refused: personal or company strings above (prw-dev run strings).");
             return 1;
         }
+        if !formatted(&root) {
+            eprintln!("Commit refused: staged Rust files are not formatted (cargo fmt).");
+            return 1;
+        }
         let git_dir = git_out(&["rev-parse", "--absolute-git-dir"]).map(PathBuf::from).unwrap_or_else(|| root.join(".git"));
         let flagged = DecisionsWriting::flagged(&root, &git_dir);
         if flagged.is_empty() {
@@ -223,6 +227,25 @@ impl GitHooks {
 }
 
 /// Whether the pushed refs (git's stdin: local ref, local sha, remote ref, remote sha, a line each) include main
+fn formatted(root: &Path) -> bool {
+    let staged = git_out(&["diff", "--cached", "--name-only", "--diff-filter=ACMR", "--", "*.rs"]).unwrap_or_default();
+    let files: Vec<PathBuf> = staged.lines().filter(|f| !f.starts_with("dev/")).map(|f| root.join(f)).collect();
+    if files.is_empty() {
+        return true;
+    }
+    let home = std::env::var("HOME").unwrap_or_default();
+    let cargo_bin = PathBuf::from(home).join(".cargo/bin/rustfmt");
+    let rustfmt = if cargo_bin.is_file() { cargo_bin } else { PathBuf::from("rustfmt") };
+    let out = Command::new(rustfmt).args(["--check", "--edition", "2021"]).args(&files).output();
+    match out {
+        Ok(o) if o.status.code() == Some(1) => {
+            print!("{}", String::from_utf8_lossy(&o.stdout));
+            false
+        }
+        _ => true,
+    }
+}
+
 fn pushes_main(stdin: &str) -> bool {
     stdin.lines().any(|l| l.split_whitespace().nth(2) == Some("refs/heads/main"))
 }

@@ -1,4 +1,6 @@
 #![allow(clippy::disallowed_methods)]
+#[path = "profile/clock.rs"]
+mod clock;
 mod common;
 #[path = "profile/long.rs"]
 mod long;
@@ -11,6 +13,7 @@ use common::fixed::{Fixed, REVIEWS_WORLD, TICKETS_WORLD, WORLD};
 use eframe::egui::{self, Key};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
+use measured::Measured;
 use prw_window::app::App;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
@@ -153,7 +156,7 @@ fn profiles_all_seventeen_screens_over_long_lists() {
     assert_eq!(screens.len(), 17, "every screen of the window is profiled");
     let mut places: BTreeMap<String, (String, f64)> = BTreeMap::new();
     for screen in &screens {
-        let measured = screen.measure();
+        let measured = Measured::of(screen);
         assert!(
             !measured.costs.is_empty(),
             "{} records no scope",

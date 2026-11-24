@@ -14,6 +14,10 @@ The test `profiles_all_seventeen_screens_over_long_lists` draws each of the 17 s
 draws one warm-up frame, then 30 frames. The frame time is the median of the 30. Each scope's cost is its median over the
 same 30 frames, so a busy Mac moves it less than a mean would.
 
+Since part 2 a frame's time is the CPU time of its thread, not the wall time (`FrameClock` in
+`crates/window/tests/profile/clock.rs`). The tables of "Each screen" and "The first ten costs" were measured before, in wall
+time, and stay as they are. The numbers of "The budget" are CPU time.
+
 Each list that a screen draws as rows holds 60 rows. The test checks it. `Screen::drawn` names the screen's row builder, and
 the test fails when a frame calls it fewer than 60 times. The lists are:
 
@@ -90,10 +94,51 @@ All screens together, by total self time per frame (the sum of each screen's cos
 - `App::tiles_ui` and `Bars::top` cost between 0.2 and 0.6 ms of their own on every screen. That time sits in code with no
   scope yet. The part that fixes it marks that code first.
 - `UsagePane::ui` and `DraftPane::ui` are single scopes with nothing marked inside. The part that fixes one marks its loops first.
-- Settings (28 ms), Errors (10 ms) and Chat (9.6 ms) are over 8 ms. Part 2 gives each a limit of its measured median plus
-  half again.
+- Settings (28 ms), Errors (10 ms) and Chat (9.6 ms) are over 8 ms. In CPU time PR reviews, My tickets, Review queue and
+  Usage are over it in some runs too. Part 2 gives these seven an `allowed` limit (see "The budget").
 - The test's `prw` answers at once, so the profile cannot show a wait on GitHub, Jira, git or the disk. Part 5 finds those in
   the code, with the scopes in place.
+
+## The budget
+
+The test `every_screen_draws_a_frame_within_its_limit` holds each of the 17 screens to a limit. Run it with
+`cargo nextest run -p prw-window --test budget --no-capture`. It prints one line per screen, with its median and its limit.
+When a screen is over, the test names the screen and its time, as in `<screen> draws a frame in 47.20 ms, its limit is 45.00 ms`.
+
+- A screen draws one warm-up frame, then 30 frames, and its median is taken. A median over the limit gets two more
+  series of 30 frames. The screen passes at the first median within its limit, and fails when all three are over.
+- The frame time is the CPU time of the test's thread (`CLOCK_THREAD_CPUTIME_ID`). It counts the code of the frame, not the
+  time spent waiting for a core. On 2026-11-24 at a load average of 125 to 135 the wall median of PR reviews took 27.97 ms,
+  then 9.25 ms. Its CPU time moved by a third at most.
+- The limit is 8 ms, half of a 60 Hz frame. The limits stand in `Screen::all()` (`crates/window/tests/profile/screen.rs`):
+  a screen over 8 ms has `allowed(<ms>)`. Its limit is its measured median times 1.5, rounded up to 0.5 ms. Usage failed
+  at its first limit on a loaded run, so its limit is its highest median seen, times 1.5.
+- The part that fixes a screen removes its `allowed`. Each of parts 3 to 5 reports the medians of the screens it touched,
+  before and after, from this test.
+- It runs on macOS, in the plain build. Linux and Windows build it and skip it, and so does `--features dev`, because puffin
+  would add to each frame. The test `a_screen_over_its_limit_is_named_with_its_time` runs everywhere.
+
+Measured on 2026-11-24 on this Mac, at a load average of 64 to 140. This is the "before" of parts 3 to 5.
+
+| Screen | Median frame | Limit |
+|---|---|---|
+| My PRs | 6.57 ms | 8 ms |
+| PR reviews | 8.31 ms | 12.5 ms |
+| My tickets | 8.13 ms | 12.5 ms |
+| Stages | 6.51 ms | 8 ms |
+| New ticket | 7.00 ms | 8 ms |
+| Sessions | 4.51 ms | 8 ms |
+| Review queue | 7.50 ms | 11.5 ms |
+| Usage | 7.89 ms | 13.5 ms |
+| Errors | 13.61 ms | 20.5 ms |
+| Health | 5.90 ms | 8 ms |
+| Activity | 3.79 ms | 8 ms |
+| Logs | 4.89 ms | 8 ms |
+| Settings | 29.95 ms | 45 ms |
+| Welcome | 4.21 ms | 8 ms |
+| Search popup | 7.46 ms | 8 ms |
+| Chat | 9.74 ms | 15 ms |
+| Menu-bar panel | 1.68 ms | 8 ms |
 
 ## In a dev build
 

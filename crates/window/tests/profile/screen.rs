@@ -1,10 +1,11 @@
+#![allow(dead_code)]
+use crate::clock::FrameClock;
 use crate::common::fixed::{
     Fixed, ACTIVITY_WORLD, ERRORS_WORLD, EVENTS_WORLD, QUEUE_WORLD, REVIEWS_WORLD, SESSIONS_WORLD,
     STAGES_STORY, STAGES_TICKETS_WORLD, TICKETS_WORLD, USAGE_WORLD, WORLD,
 };
 use crate::common::watching::{CHAT_DRAFT_WORLD, CHAT_WORLD, REPOS_WORLD};
 use crate::long::Long;
-use crate::measured::Measured;
 use eframe::egui;
 use egui_kittest::Harness;
 use prw_window::app::App;
@@ -16,24 +17,26 @@ use prw_window::pane::Pane;
 use prw_window::panel::PanelAnswer;
 use prw_window::panelstate::PanelState;
 use prw_window::panelview::PanelView;
-use prw_window::profile::Profiler;
 use prw_window::rowactions::Show;
 use prw_window::search::{Scope, Search};
 use prw_window::settings::Section;
 use prw_window::welcome::Welcome;
 use prw_window::window::Window;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const ROWS: usize = 60;
 const OPEN_ERRORS: usize = 2;
-const FRAMES: usize = 30;
+pub const FRAMES: usize = 30;
+pub const FRAME_LIMIT_MS: f64 = 8.0;
+const SERIES: usize = 3;
 const WELCOME_WORLD: &str = include_str!("../worlds/welcome-all-missing.json");
 const PANEL_WORLD: &str = include_str!("../worlds/panel.json");
 
 pub struct Screen {
     pub name: &'static str,
     pub drawn: &'static [(&'static str, usize)],
+    pub limit_ms: f64,
     prw: fn() -> Fixed,
     kind: Kind,
 }
@@ -44,30 +47,33 @@ enum Kind {
     Panel,
 }
 
-enum Shown {
+pub enum Shown {
     Window(Box<Harness<'static, App>>),
-    Panel(Box<Harness<'static>>, Box<Profiler>),
+    Panel(Box<Harness<'static>>),
 }
 
 impl Shown {
-    fn step(&mut self) -> Duration {
-        if let Shown::Panel(_, profiler) = self {
-            profiler.new_frame();
-        }
-        let started = Instant::now();
+    pub fn step(&mut self) -> Duration {
+        let clock = FrameClock::start();
         match self {
             Shown::Window(harness) => harness.step(),
-            Shown::Panel(harness, _) => harness.step(),
+            Shown::Panel(harness) => harness.step(),
         };
-        started.elapsed()
+        clock.elapsed()
     }
 
-    fn profiler(&self) -> &Profiler {
-        match self {
-            Shown::Window(harness) => &harness.state().profiler,
-            Shown::Panel(_, profiler) => profiler,
-        }
+    pub fn median(&mut self) -> Duration {
+        median((0..FRAMES).map(|_| self.step()).collect())
     }
+
+    pub fn is_panel(&self) -> bool {
+        matches!(self, Shown::Panel(_))
+    }
+}
+
+pub fn median(mut times: Vec<Duration>) -> Duration {
+    times.sort();
+    times[times.len() / 2]
 }
 
 impl Screen {
@@ -81,10 +87,12 @@ impl Screen {
                 &[("ReviewRowView::show", ROWS)],
                 reviews,
                 |app| only(app, Pane::Reviews),
-            ),
+            )
+            .allowed(12.5),
             Screen::pane("My tickets", &[("RowView::show", ROWS)], tickets, |app| {
                 only(app, Pane::Tickets)
-            }),
+            })
+            .allowed(12.5),
             Screen::pane("Stages", &[("List::entry", ROWS)], stages, |app| {
                 only(app, Pane::Tickets);
                 app.state.folds.keep(&Folds::ticket("API-212"), true);
@@ -106,11 +114,13 @@ impl Screen {
                 &[("QueueRowView::show", ROWS)],
                 queue,
                 |app| only(app, Pane::Queue),
-            ),
-            Screen::pane("Usage", &[], usage, |app| only(app, Pane::Usage)),
+            )
+            .allowed(11.5),
+            Screen::pane("Usage", &[], usage, |app| only(app, Pane::Usage)).allowed(13.5),
             Screen::pane("Errors", &[("ErrorsPane::row", ROWS)], errors, |app| {
                 only(app, Pane::Errors)
-            }),
+            })
+            .allowed(20.5),
             Screen::pane("Health", &[("ErrorsPane::check", ROWS)], health, |app| {
                 only(app, Pane::Errors)
             }),
@@ -131,7 +141,8 @@ impl Screen {
                     only(app, Pane::Settings);
                     app.state.settings.section = Section::ReposRules;
                 },
-            ),
+            )
+            .allowed(45.0),
             Screen::pane("Welcome", &[("WelcomePane::row", ROWS)], plain, |app| {
                 only(app, Pane::Welcome);
                 let rows = Long::world(WELCOME_WORLD, &[("/rows", ROWS)]);
@@ -145,10 +156,12 @@ impl Screen {
             Screen::pane("Chat", &[("MessageView::show", ROWS)], chat, |app| {
                 only(app, Pane::Chat);
                 app.open_chat(ChatUse::new_ticket());
-            }),
+            })
+            .allowed(15.0),
             Screen {
                 name: "Menu-bar panel",
                 drawn: &[("PanelView::pr_row", ROWS)],
+                limit_ms: FRAME_LIMIT_MS,
                 prw: panel,
                 kind: Kind::Panel,
             },
@@ -164,24 +177,44 @@ impl Screen {
         Screen {
             name,
             drawn,
+            limit_ms: FRAME_LIMIT_MS,
             prw,
             kind: Kind::Pane(set_up),
         }
     }
 
-    pub fn measure(&self) -> Measured {
+    pub fn allowed(self, ms: f64) -> Screen {
+        Screen {
+            limit_ms: ms,
+            ..self
+        }
+    }
+
+    pub fn drew(&self) -> f64 {
+        let mut shown = self.warmed();
+        let mut least = f64::MAX;
+        for _ in 0..SERIES {
+            least = least.min(shown.median().as_secs_f64() * 1000.0);
+            if least <= self.limit_ms {
+                break;
+            }
+        }
+        least
+    }
+
+    pub fn over(&self, ms: f64) -> Option<String> {
+        (ms > self.limit_ms).then(|| {
+            format!(
+                "{} draws a frame in {ms:.2} ms, its limit is {:.2} ms",
+                self.name, self.limit_ms
+            )
+        })
+    }
+
+    pub fn warmed(&self) -> Shown {
         let mut shown = self.show();
         shown.step();
-        let mut times = Vec::new();
-        let mut frames = Vec::new();
-        for _ in 0..FRAMES {
-            times.push(shown.step());
-            frames.push(shown.profiler().costs(1));
-        }
-        shown.step();
-        frames.push(shown.profiler().costs(1));
-        frames.remove(0);
-        Measured::new(self.name, times, &frames)
+        shown
     }
 
     fn show(&self) -> Shown {
@@ -207,7 +240,7 @@ impl Screen {
                 PanelView::show(ui, &state, false);
             });
         harness.run_steps(3);
-        Shown::Panel(Box::new(harness), Box::new(Profiler::new(layout("panel"))))
+        Shown::Panel(Box::new(harness))
     }
 }
 

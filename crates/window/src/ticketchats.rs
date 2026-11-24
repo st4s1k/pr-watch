@@ -38,8 +38,7 @@ pub struct TicketChat {
 #[derive(Default)]
 pub struct TicketChats {
     chats: BTreeMap<String, TicketChat>,
-    /// The keys last asked, and the read in flight.
-    reading: Option<(String, Receiver<Told>)>,
+    reading: Option<Receiver<Told>>,
     read_for: String,
     read_at: Option<f64>,
 }
@@ -71,10 +70,8 @@ impl TicketChats {
         }
     }
 
-    /// Takes the answer that has come, and reads the chats of `keys` while My tickets shows (`shown`): at once for other keys, else
-    /// when the last read is 30 seconds old.
-    pub fn poll(&mut self, prw: &dyn Prw, now: f64, shown: bool, keys: &[String]) {
-        if let Some((_, receiver)) = &self.reading {
+    pub fn poll(&mut self, prw: &dyn Prw, now: f64, shown: bool, asked: &str) {
+        if let Some(receiver) = &self.reading {
             let told = match receiver.try_recv() {
                 Ok(told) => Some(told),
                 Err(TryRecvError::Empty) => None,
@@ -85,13 +82,15 @@ impl TicketChats {
                 self.took(&told);
             }
         }
-        let asked = keys.join(",");
+        if !shown {
+            return;
+        }
         let due = self.read_at.is_none_or(|at| now - at >= AGAIN) || asked != self.read_for;
-        if shown && !asked.is_empty() && self.reading.is_none() && due {
-            self.read_for = asked.clone();
+        if !asked.is_empty() && self.reading.is_none() && due {
+            self.read_for = asked.to_string();
             self.read_at = Some(now);
-            let path = format!("/api/ticketchat?keys={}", Query::encoded(&asked));
-            self.reading = Some((asked, prw.tool_read(path)));
+            let path = format!("/api/ticketchat?keys={}", Query::encoded(asked));
+            self.reading = Some(prw.tool_read(path));
         }
     }
 

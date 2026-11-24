@@ -199,7 +199,23 @@ impl Findable {
 pub struct Sources<'a> {
     pub table: &'a KeyTable,
     pub cards: &'a [Card],
+    pub cards_version: Option<f64>,
     pub jira_signed_in: bool,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct FindableKey {
+    cards: Option<f64>,
+    jira_signed_in: bool,
+}
+
+impl FindableKey {
+    fn of(sources: &Sources) -> Self {
+        FindableKey {
+            cards: sources.cards_version,
+            jira_signed_in: sources.jira_signed_in,
+        }
+    }
 }
 
 type TicketsAnswer = Result<Tickets, String>;
@@ -242,6 +258,7 @@ pub struct Search {
     /// The find Enter gives, counted over the groups in the order they show.
     pub picked: usize,
     lines: Vec<TicketLine>,
+    findable: Option<(FindableKey, Findable)>,
     tickets: Reading,
     /// The field has not had the focus yet: it takes it once, when the popup opens.
     fresh: bool,
@@ -254,6 +271,7 @@ impl Search {
             scope,
             picked: 0,
             lines: Vec::new(),
+            findable: None,
             tickets: Reading::Wanted,
             fresh: true,
         }
@@ -264,8 +282,6 @@ impl Search {
         matches!(self.tickets, Reading::Waiting(_))
     }
 
-    /// Draws the popup while one is open. Its answer is the find that was picked, by Enter or a click: the popup closes
-    /// then. Escape and a click outside close it too.
     pub fn show(
         ctx: &egui::Context,
         slot: &mut Option<Search>,
@@ -275,12 +291,16 @@ impl Search {
         crate::profile_fn!();
         let search = slot.as_mut()?;
         search.poll(prw, sources.jira_signed_in);
-        let findable = Findable::of(
-            sources.table,
-            sources.cards,
-            &search.lines,
-            sources.jira_signed_in,
-        );
+        let key = FindableKey::of(sources);
+        let findable = match search.findable.take() {
+            Some((kept, findable)) if kept == key => findable,
+            _ => Findable::of(
+                sources.table,
+                sources.cards,
+                &search.lines,
+                sources.jira_signed_in,
+            ),
+        };
         let steps = Steps::take(ctx);
         let id = Id::unique("prw-search");
         let area =
@@ -297,13 +317,14 @@ impl Search {
             None => {
                 if close {
                     *slot = None;
+                } else {
+                    search.findable = Some((key, findable));
                 }
                 None
             }
         }
     }
 
-    /// Asks for the tickets when they are wanted, and takes the answer when it has come.
     fn poll(&mut self, prw: &dyn Prw, jira_signed_in: bool) {
         let wanted = jira_signed_in && self.scope.holds(FoundKind::Tickets);
         if wanted && matches!(self.tickets, Reading::Wanted) {
@@ -315,6 +336,7 @@ impl Search {
         match answer.try_recv() {
             Ok(Ok(tickets)) => {
                 self.lines = tickets.lines();
+                self.findable = None;
                 self.tickets = Reading::Done;
             }
             Ok(Err(why)) => self.tickets = Reading::Failed(why),

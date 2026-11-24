@@ -3,8 +3,8 @@
 // older ones on request. Each log keeps its own rows, so a switch back finds them where they were. The window works out
 // nothing of the lines: the order, the offsets and the counts are what `prw` gave.
 use crate::errors::Severity;
+use crate::logdays::{Day, LogDays};
 use crate::prw::Prw;
-use prw_core::clock;
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -14,6 +14,8 @@ pub const LOGS_EVERY: f64 = 3.0;
 
 /// How far down the list a view must be scrolled to stop following the newest row, in points.
 pub const SCROLLED_DOWN: f32 = 24.0;
+
+pub const ALL: &str = "All";
 
 /// The two logs the pane follows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +39,13 @@ impl LogName {
         match self {
             LogName::Events => "Events",
             LogName::Errors => "Errors",
+        }
+    }
+
+    fn filtered_by(self, line: &LogLine) -> Option<&str> {
+        match self {
+            LogName::Events => line.repo.as_deref(),
+            LogName::Errors => Some(line.source.as_str()),
         }
     }
 }
@@ -171,12 +180,6 @@ impl LogFilter {
     }
 }
 
-/// One day of a log, under its heading, with its lines newest first.
-pub struct Day<'a> {
-    pub name: String,
-    pub lines: Vec<&'a LogLine>,
-}
-
 /// What a read of one log was for.
 #[derive(Clone, Copy)]
 enum Wanted {
@@ -212,6 +215,8 @@ pub struct LogFollow {
     pub failed: Option<String>,
     /// The new lines that came on top while the view was scrolled down and not yet seen.
     pub fresh: usize,
+    pub names: Vec<String>,
+    version: u64,
     loaded: bool,
     reading: Option<(Wanted, Receiver<Result<LogsAnswer, String>>)>,
     /// When the next follow is due, on egui's clock.
@@ -229,10 +234,16 @@ impl LogFollow {
             file: String::new(),
             failed: None,
             fresh: 0,
+            names: vec![ALL.to_string()],
+            version: 0,
             loaded: false,
             reading: None,
             next: 0.0,
         }
+    }
+
+    pub fn version(&self) -> u64 {
+        self.version
     }
 
     /// Whether a read of the log is in flight.
@@ -327,11 +338,14 @@ impl LogFollow {
         if !answer.file.is_empty() {
             self.file = answer.file.clone();
         }
-        match wanted {
+        let took = match wanted {
             Wanted::Last => self.replace(answer),
             Wanted::After if answer.reset => self.replace(answer),
             Wanted::After => {
                 self.end = answer.end;
+                if answer.lines.is_empty() {
+                    return Took::Added(0);
+                }
                 let added = answer.lines.iter().filter(|line| shows(line)).count();
                 self.total += answer.lines.len();
                 self.lines.extend(answer.lines);
@@ -341,13 +355,34 @@ impl LogFollow {
                 Took::Added(added)
             }
             Wanted::Before => {
+                self.older = answer.older;
+                if answer.lines.is_empty() {
+                    return Took::Older;
+                }
                 let mut lines = answer.lines;
                 lines.append(&mut self.lines);
                 self.lines = lines;
-                self.older = answer.older;
                 Took::Older
             }
-        }
+        };
+        self.version += 1;
+        self.names = self.named();
+        took
+    }
+
+    fn named(&self) -> Vec<String> {
+        let mut names: Vec<&str> = self
+            .lines
+            .iter()
+            .filter_map(|line| self.name.filtered_by(line))
+            .filter(|name| !name.is_empty())
+            .collect();
+        names.sort_unstable();
+        names.dedup();
+        std::iter::once(ALL)
+            .chain(names)
+            .map(String::from)
+            .collect()
     }
 
     fn replace(&mut self, answer: LogsAnswer) -> Took {
@@ -401,6 +436,7 @@ pub struct LogsState {
     /// The errors whose Details are open, by their place in the log.
     pub details: HashSet<i64>,
     pub scroll: LogScroll,
+    kept: LogDays,
     was_shown: bool,
 }
 
@@ -413,6 +449,7 @@ impl Default for LogsState {
             filter: LogFilter::default(),
             details: HashSet::new(),
             scroll: LogScroll::default(),
+            kept: LogDays::default(),
             was_shown: false,
         }
     }
@@ -442,37 +479,24 @@ impl LogsState {
         self.events.is_reading() || self.errors.is_reading()
     }
 
-    /// The lines of the picked log that the filter lets through, newest first, each day under its heading as `now` names
-    /// it. A line whose time does not read stands in a day of its own, "Unknown day", where it falls.
-    pub fn days(&self, now: i64) -> Vec<Day<'_>> {
-        let follow = self.follow();
-        let mut days: Vec<(Option<i64>, Day)> = Vec::new();
-        let shown = follow
-            .lines
-            .iter()
-            .rev()
-            .filter(|line| self.filter.shows(self.picked, line));
-        for line in shown {
-            let secs = clock::parse(&line.at);
-            let day = secs.map(|secs| (secs + clock::local_offset(secs)).div_euclid(clock::DAY));
-            match days.last_mut() {
-                Some((last, group)) if *last == day => group.lines.push(line),
-                _ => {
-                    let name = secs.map_or_else(
-                        || "Unknown day".to_string(),
-                        |secs| clock::day_name(secs, now),
-                    );
-                    days.push((
-                        day,
-                        Day {
-                            name,
-                            lines: vec![line],
-                        },
-                    ));
-                }
-            }
+    pub fn days(&mut self, now: i64) -> (&[Day], &LogFollow) {
+        let follow = match self.picked {
+            LogName::Events => &self.events,
+            LogName::Errors => &self.errors,
+        };
+        if !self
+            .kept
+            .fits(self.picked, follow.version(), &self.filter, now)
+        {
+            self.kept = LogDays::of(
+                self.picked,
+                follow.version(),
+                &follow.lines,
+                &self.filter,
+                now,
+            );
         }
-        days.into_iter().map(|(_, day)| day).collect()
+        (self.kept.days(), follow)
     }
 
     /// Switches to another log and reads it at once.

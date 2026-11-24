@@ -280,9 +280,7 @@ impl ErrorsPane<'_> {
                 filter.severity = Severity::ALL.into_iter().find(|s| s.word() == picked);
             }
             ui.label(RichText::new("Source").color(t.muted));
-            let sources: Vec<String> = std::iter::once(ALL.to_string())
-                .chain(answer.sources())
-                .collect();
+            let sources: Vec<&str> = std::iter::once(ALL).chain(answer.sources()).collect();
             let shown = filter.source.as_deref().unwrap_or(ALL);
             if let Some(picked) =
                 controls::dropdown_with(ui, "Source", shown, &sources, &[], None, &barred, chevron)

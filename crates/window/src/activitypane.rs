@@ -130,8 +130,8 @@ impl ActivityPane<'_> {
                 *go = Some(ActivityGo::Kind(kind));
             }
             ui.label(RichText::new("Repo").color(t.muted));
-            let repos: Vec<String> = std::iter::once(ALL.to_string())
-                .chain(answer.repos.iter().cloned())
+            let repos: Vec<&str> = std::iter::once(ALL)
+                .chain(answer.repos.iter().map(String::as_str))
                 .collect();
             let shown = state.ask.repo.as_deref().unwrap_or(ALL);
             if let Some(picked) =

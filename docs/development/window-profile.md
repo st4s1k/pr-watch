@@ -90,14 +90,15 @@ All screens together, by total self time per frame (the sum of each screen's cos
 - A row builder costs about 9 to 235 µs per row, on every frame. Seven of the ten costs are row builders (rows 1, 3, 4, 5, 7,
   8 and 10).
 - Part 3 took the copies out of row 1 (`RulesSection::row`) and out of `DraftPane::ui`, and the thread copy of
-  `ChatPane::thread`. Row 4 (`MessageView::show`, `chatmessage.rs`) is not touched: it is still open, with its cost
+  `ChatPane::thread`. Row 4 (`MessageView::show`, `chatmessage.rs`) is not touched. It is still open, with its cost
   unchanged. A frame of the rules, the presets and Claude Code sections of Settings no longer copies a whole answer or an
   option list of strings. The answers of the Settings tools, the chat's thread and the draft sit in an `Arc`, and a pick
   reads its choices where they are. The rule rows pick from one list of repos and one of authors, built once per frame for
   all the rows (`RuleLists`, `rulelists.rs`). These are two lists of pointers, no string copied. They are not kept between
-  frames, and no version number tells when the data changed: 96 % of a rule row is egui drawing it, so keeping the lists
-  would save next to nothing. Part 4 does the same for My tickets, the Search popup, Logs, Activity and Errors. Part 5
-  takes the strings. Part 6 takes the threads and the repaint.
+  frames. No version number tells when the data changed. 96 % of a rule row is egui drawing it, so keeping the lists
+  would save next to nothing. Part 4 took the lists of My tickets, the Search popup, Logs, Activity and Errors out of the
+  frame. They are kept between frames, or borrowed and not copied (see "Part 4"). Part 5 takes the strings. Part 6 takes the
+  threads and the repaint.
 - Sampling the budget test (`sample`, 1 ms steps) put 4 % of `RulesSection::row` in building strings and 96 % in egui
   drawing. `ErrorsPane::row` took 2 % and `QueueRowView::show` 12 % in strings. So part 3 moved the medians of Settings,
   Chat and New ticket by no more than the noise of a loaded Mac (see "Part 3").
@@ -127,7 +128,8 @@ When a screen is over, the test names the screen and its time, as in `<screen> d
   then 9.25 ms. Its CPU time moved by a third at most.
 - The limit is 8 ms, half of a 60 Hz frame. The limits stand in `Screen::all()` (`crates/window/tests/profile/screen.rs`):
   a screen over 8 ms has `allowed(<ms>)`. Its limit is its measured median times 1.5, rounded up to 0.5 ms. Usage failed
-  at its first limit on a loaded run, so its limit is its highest median seen, times 1.5.
+  at its first limit on a loaded run, so its limit is its highest median seen, times 1.5. The Search popup got its
+  `allowed` in part 4 by the same rule: its highest median seen was 8.53 ms, so its limit is 13 ms.
 - The part that fixes a screen removes its `allowed`. Each of parts 3 to 6 reports the medians of the screens it touched.
   It gives them before and after, from this test.
 - It runs on macOS, in the plain build. Linux and Windows build it and skip it, and so does `--features dev`, because puffin
@@ -151,7 +153,7 @@ Measured on 2026-11-24 on this Mac, at a load average of 64 to 140. This is the 
 | Logs | 4.89 ms | 8 ms |
 | Settings | 29.95 ms | 45 ms |
 | Welcome | 4.21 ms | 8 ms |
-| Search popup | 7.46 ms | 8 ms |
+| Search popup | 7.46 ms | 13 ms |
 | Chat | 9.74 ms | 15 ms |
 | Menu-bar panel | 1.68 ms | 8 ms |
 
@@ -177,6 +179,58 @@ answer. They are in `ReposSection::view`, `RulesSection::rules`, four of `Claude
 The profile draws Settings on its Repos & rules section, so the medians above do not show the Claude Code section. One more
 run of the budget test after the review's fixes, at a load average of 152: Settings 22.07 ms, Chat 7.67 ms, New ticket
 6.07 ms. All three are within their limits.
+
+### Part 4
+
+Lists kept or borrowed for My tickets, the Search popup, Logs, Activity and Errors. Measured on 2026-11-24 in one sitting, at a
+load average of 126 to 136. The old code ran the budget test 3 times, then the new code 3 times. My tickets and Errors keep
+their `allowed`, because their highest median after (10.30 and 14.86 ms) is over 7 ms. The Search popup gets one: its
+highest median seen is 8.53 ms, over 7 ms, so its limit is 13 ms (8.53 times 1.5, rounded up to 0.5 ms). The other limits do
+not move.
+
+| Screen | Before (median, range) | After (median, range) | Limit |
+|---|---|---|---|
+| My tickets | 8.00 ms (7.69 to 8.41) | 8.59 ms (8.36 to 10.30) | 12.5 ms |
+| Search popup | 7.43 ms (7.38 to 7.84) | 7.50 ms (7.37 to 7.79) | 13 ms |
+| Logs | 4.41 ms (4.06 to 4.83) | 4.64 ms (4.43 to 5.65) | 8 ms |
+| Activity | 4.40 ms (3.37 to 5.08) | 3.85 ms (3.79 to 4.35) | 8 ms |
+| Errors | 12.52 ms (12.33 to 13.97) | 13.10 ms (12.70 to 14.86) | 20.5 ms |
+
+The medians do not move beyond the noise. What changed is the work in each frame and the copies.
+
+- Logs. `LogDays` (`logdays.rs`) keeps the days of the picked log. It is built again when the log has a new answer, the filter
+  changes, another log is picked or the local day changes. A frame no longer filters every line, reads the zone for every
+  line or names every day. The pane draws from the kept days and borrows their names (`LogsState::days` refreshes when needed and returns `(&[Day], &LogFollow)`),
+  so no frame copies a name or builds a list of lines. The Repo and Source choices are built once per answer
+  (`LogFollow::names`), not sorted and copied in each frame. The cost `LogsPane::lines` stays second on Logs. It was 0.91 ms
+  before and 0.95 ms after, at a load average of 159 in the test profile, before the last review's fixes. It has no scope
+  inside it, so the strings of each row (`LogsPane::event`, `LogsPane::error` and `LogsPane::when`) count in its self time.
+  Part 5 takes them.
+- My tickets. `Tickets::keys` borrows each key. The frame used to clone the key, title and address of every ticket to get
+  its keys (`App::poll_tickets`). `TicketsState` now keeps the joined keys of each answer, so no frame walks the tickets for
+  them, and `TicketChats::poll` takes them as a `&str`. The asks for a ticket (`NeededCard::placed`) are borrowed too. The
+  pane clones the `Arc` of the answer, not its asks.
+- Search popup. `Search` keeps its `Findable` while the cards and the Jira sign-in stay the same, and until a tickets answer
+  comes. The cards are told apart by `state.read_at`, set with every My PRs answer. `Search::show` is not among the three
+  costliest scopes of the screen, before or after. The My PRs list behind it costs more (`List::row`, 2.17 ms), then its own
+  87 rows (`Search::row`, 0.74 ms).
+- Errors and Activity. The Source and Repo choices are `Vec<&str>` borrowed from the answer, not strings copied in each frame.
+- The Search popup sat at its 8 ms limit before and after. On one run at a load average of 56 all three series were over
+  it (8.53 ms) and the test failed. The old code did the same once (8.42 ms). A review asked for headroom, as for the other
+  screens over 7 ms, so the popup now has `allowed(13.0)`.
+- `LogDays` takes the picked log, its version, its lines and the filter, not the whole `LogsState`. `tests/logdays.rs` tests
+  it alone: it fits what it was built from, and stops fitting for each part of its key.
+
+One more run of the budget test after the last review's fixes, at a load average of 74 to 162: My tickets 6.88 ms, Search
+popup 7.69 ms, Logs 4.59 ms, Activity 3.42 ms, Errors 11.15 ms. All five are within their limits.
+
+The `.clone()` in `crates/window/src` went from 389 to 385. `format!` plus `to_string()` went from 548 to 547: the chat read
+keeps its keys with one `to_string()` where it kept a clone.
+
+Part 5 takes what is left of these screens. That is the strings of a row (`RowActions::of`, `LogsPane::when`,
+`Found::name`, `LogRow::when_ago` and `Filter::shown`) and the `LogFilter` clone in `LogsPane::ui` and `LogsState::poll`. It
+takes the Kind labels of Activity too (`activitypane.rs`), at most five short strings with a count. Drawing only the rows in
+view needs the maintainer's yes. The threads and the repaint are part 6.
 
 ## In a dev build
 

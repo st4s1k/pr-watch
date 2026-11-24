@@ -396,15 +396,8 @@ impl App {
         if self.state.jira_signed_in {
             self.state.tickets.read_when_due(&*self.prw, now);
         }
-        let keys: Vec<String> = self
-            .state
-            .tickets
-            .answer
-            .as_ref()
-            .map(|tickets| tickets.lines().into_iter().map(|line| line.key).collect())
-            .unwrap_or_default();
         let shown = self.on_screen(Pane::Tickets);
-        self.state.tickets.chats.poll(&*self.prw, now, shown, &keys);
+        self.state.tickets.poll_chats(&*self.prw, now, shown);
     }
 
     fn poll_errors(&mut self, now: f64) {
@@ -1510,6 +1503,7 @@ impl App {
                 .my_prs
                 .as_ref()
                 .map_or(&[][..], |data| &data.band.cards[..]),
+            cards_version: self.state.read_at,
             jira_signed_in: self.state.jira_signed_in,
         };
         if let Some(found) = Search::show(ui.ctx(), &mut self.state.search, &sources, &*self.prw) {

@@ -20,7 +20,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 fn card(repo: &str, number: u32, title: &str) -> Card {
     Card {
@@ -385,10 +385,13 @@ fn answered<T>(answer: T) -> Receiver<T> {
     receive
 }
 
+type Held = Arc<Mutex<Option<mpsc::Sender<Result<Tickets, String>>>>>;
+
 /// A `prw` with PRs and tickets to give. It counts the checks and the reads of the tickets; the reads it is not asked
 /// about never answer.
 struct Searching {
     jira: bool,
+    held: Option<Held>,
     /// Why the read of the tickets fails, when it does
     tickets_fail: Option<&'static str>,
     checks: Arc<AtomicUsize>,
@@ -446,6 +449,11 @@ impl Prw for Searching {
 
     fn tickets(&self, _read: TicketsRead) -> Receiver<Result<Tickets, String>> {
         self.ticket_reads.fetch_add(1, Ordering::SeqCst);
+        if let Some(held) = &self.held {
+            let (send, receive) = mpsc::channel();
+            *held.lock().unwrap() = Some(send);
+            return receive;
+        }
         answered(match self.tickets_fail {
             Some(why) => Err(why.into()),
             None => Ok(tickets_answer()),
@@ -538,6 +546,7 @@ struct World {
     harness: Harness<'static, App>,
     checks: Arc<AtomicUsize>,
     ticket_reads: Arc<AtomicUsize>,
+    held: Held,
 }
 
 impl World {
@@ -568,6 +577,12 @@ impl World {
     fn ticket_reads(&self) -> usize {
         self.ticket_reads.load(Ordering::SeqCst)
     }
+
+    fn answer_tickets(&mut self) {
+        let send = self.held.lock().unwrap().take().expect("a read is waiting");
+        send.send(Ok(tickets_answer())).unwrap();
+        self.harness.run_steps(3);
+    }
 }
 
 fn window(name: &str, jira: bool) -> World {
@@ -575,14 +590,24 @@ fn window(name: &str, jira: bool) -> World {
 }
 
 fn window_reading(name: &str, jira: bool, tickets_fail: Option<&'static str>) -> World {
+    built(name, jira, tickets_fail, false)
+}
+
+fn window_holding_the_tickets(name: &str) -> World {
+    built(name, true, None, true)
+}
+
+fn built(name: &str, jira: bool, tickets_fail: Option<&'static str>, hold: bool) -> World {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("search");
     std::fs::create_dir_all(&dir).unwrap();
     let layout = dir.join(name);
     let _ = std::fs::remove_file(&layout);
     let checks = Arc::new(AtomicUsize::new(0));
     let ticket_reads = Arc::new(AtomicUsize::new(0));
+    let held: Held = Arc::default();
     let prw = Searching {
         jira,
+        held: hold.then(|| held.clone()),
         tickets_fail,
         checks: checks.clone(),
         ticket_reads: ticket_reads.clone(),
@@ -597,6 +622,7 @@ fn window_reading(name: &str, jira: bool, tickets_fail: Option<&'static str>) ->
         harness,
         checks,
         ticket_reads,
+        held,
     }
 }
 
@@ -801,4 +827,57 @@ fn a_click_in_a_pane_takes_the_focus_from_the_pane_focused_before() {
         Some(Scope::Prs),
         "Settings was focused; a click in the detail pane moves the focus there"
     );
+}
+
+#[test]
+fn a_pr_that_came_while_the_popup_is_open_is_found() {
+    let mut world = window("pr-came.json", false);
+    world.open_popup();
+    world.type_in_the_field("late arrival");
+    assert!(world.harness.query_by_label("#500 Late arrival").is_none());
+    let app = world.harness.state_mut();
+    let data = app.state.my_prs.as_mut().expect("My PRs was read in");
+    data.band.cards.push(card("api", 500, "Late arrival"));
+    app.state.read_at = app.state.read_at.map(|at| at + 10.0);
+    world.harness.run_steps(3);
+    assert!(
+        world.harness.query_by_label("#500 Late arrival").is_some(),
+        "the popup looks through the PR that came after it opened"
+    );
+}
+
+#[test]
+fn tickets_that_came_after_the_popup_opened_are_found() {
+    let mut world = window_holding_the_tickets("tickets-late.json");
+    world.open_popup();
+    world.type_in_the_field("API-31");
+    assert!(
+        world
+            .harness
+            .query_by_label("API-31 Rotate the client keys")
+            .is_none(),
+        "the tickets have not answered"
+    );
+    world.answer_tickets();
+    world.harness.get_by_label("API-31 Rotate the client keys");
+}
+
+#[test]
+fn the_tickets_follow_the_jira_sign_in_while_the_popup_is_open() {
+    let mut world = window("jira-in-out.json", true);
+    world.open_popup();
+    world.type_in_the_field("API-31");
+    world.harness.get_by_label("API-31 Rotate the client keys");
+    world.harness.state_mut().state.jira_signed_in = false;
+    world.harness.run_steps(3);
+    assert!(
+        world
+            .harness
+            .query_by_label("API-31 Rotate the client keys")
+            .is_none(),
+        "signed out: no ticket row"
+    );
+    world.harness.state_mut().state.jira_signed_in = true;
+    world.harness.run_steps(3);
+    world.harness.get_by_label("API-31 Rotate the client keys");
 }

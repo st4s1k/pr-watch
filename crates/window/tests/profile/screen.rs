@@ -152,7 +152,8 @@ impl Screen {
                 let mut search = Search::new(Scope::All);
                 search.query = "a".into();
                 app.state.search = Some(search);
-            }),
+            })
+            .allowed(13.0),
             Screen::pane("Chat", &[("MessageView::show", ROWS)], chat, |app| {
                 only(app, Pane::Chat);
                 app.open_chat(ChatUse::new_ticket());

@@ -14,10 +14,8 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-/// Does `$act` (`scroll_to_me`, `click`) to the node of `$target` in `$harness`: how many nodes carry its label, and whether
-/// there was one.
-macro_rules! click_in {
-    ($harness:expr, $target:expr, $act:ident) => {{
+macro_rules! find_in {
+    ($harness:expr, $target:expr) => {{
         let target: Target = $target;
         let found: Vec<_> = match target.role {
             Some(role) => $harness
@@ -25,19 +23,19 @@ macro_rules! click_in {
                 .collect(),
             None => $harness.query_all_by_label(target.label).collect(),
         };
+        let count = found.len();
         let node = match target.nth {
-            Nth::First => found.first(),
-            Nth::Last => found.last(),
-            Nth::At(at) => found.get(at),
+            Nth::First => found.into_iter().next(),
+            Nth::Last => found.into_iter().last(),
+            Nth::At(at) => found.into_iter().nth(at),
         };
-        match node {
-            Some(node) => {
-                node.$act();
-                (found.len(), true)
-            }
-            None => (found.len(), false),
-        }
+        (count, node)
     }};
+}
+
+pub enum Missed {
+    Absent(usize),
+    Locked,
 }
 
 pub enum Shown {
@@ -118,35 +116,65 @@ impl Shown {
         };
     }
 
-    /// The node `target` names, pressed; the number of nodes with its label when there is none.
-    pub fn click(&mut self, target: Target) -> Result<(), usize> {
-        // a long section is scrolled to its control first, as a person's hand would
-        match self {
-            Shown::Window(harness) => {
-                click_in!(harness, target, scroll_to_me);
-                harness.run_steps(3);
+    pub fn bring(&mut self, target: Target) {
+        if let Shown::Window(harness) = self {
+            if let (_, Some(node)) = find_in!(harness, target) {
+                node.scroll_to_me();
             }
-            Shown::Panel(_) => {}
-        }
-        let (found, clicked) = match self {
-            Shown::Window(harness) => click_in!(harness, target, click),
-            Shown::Panel(harness) => click_in!(harness, target, click),
-        };
-        if clicked {
-            Ok(())
-        } else {
-            Err(found)
+            harness.run_steps(3);
         }
     }
 
-    /// Types `words` into the first node of `target`'s label; false when there is none.
-    pub fn type_text(&mut self, target: Target, words: &str) -> bool {
-        // the field takes the focus first, as a click in it does
-        if self.click(target).is_err() {
-            return false;
+    pub fn click(&mut self, target: Target) -> Result<(), Missed> {
+        let (found, locked) = match self {
+            Shown::Window(harness) => Self::press_in(find_in!(harness, target)),
+            Shown::Panel(harness) => Self::press_in(find_in!(harness, target)),
+        };
+        match locked {
+            None => Err(Missed::Absent(found)),
+            Some(true) => Err(Missed::Locked),
+            Some(false) => Ok(()),
         }
-        self.run_steps(2);
+    }
+
+    fn press_in(found: (usize, Option<egui_kittest::Node<'_>>)) -> (usize, Option<bool>) {
+        let (count, node) = found;
+        let locked = node.map(|node| {
+            let locked = node.accesskit_node().is_disabled();
+            if !locked {
+                node.click();
+            }
+            locked
+        });
+        (count, locked)
+    }
+
+    pub fn locked(&self, target: Target) -> Option<bool> {
+        let node = match self {
+            Shown::Window(harness) => find_in!(harness, target).1,
+            Shown::Panel(harness) => find_in!(harness, target).1,
+        };
+        node.map(|node| node.accesskit_node().is_disabled())
+    }
+
+    pub fn hold_time(&mut self) {
         match self {
+            Shown::Window(harness) => {
+                let now = harness.ctx.input(|i| i.time);
+                harness.input_mut().time = Some(now);
+            }
+            Shown::Panel(harness) => {
+                let now = harness.ctx.input(|i| i.time);
+                harness.input_mut().time = Some(now);
+            }
+        }
+    }
+
+    pub fn type_text(&mut self, target: Target, words: &str) -> Result<(), Missed> {
+        self.bring(target);
+        self.click(target)?;
+        self.run_steps(2);
+        let typed = match self {
             Shown::Window(harness) => harness
                 .query_all_by_label(target.label)
                 .next()
@@ -157,6 +185,11 @@ impl Shown {
                 .next()
                 .map(|node| node.type_text(words))
                 .is_some(),
+        };
+        if typed {
+            Ok(())
+        } else {
+            Err(Missed::Absent(0))
         }
     }
 

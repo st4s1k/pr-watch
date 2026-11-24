@@ -7,7 +7,7 @@
 // state/.progress-landed.json, and the clone's main is checked for newer program code (restart.rs: Restart to update).
 // A fourth thread keeps Antigravity's models and efforts in state/agy-models.json (reader/agy.rs): it reads agy when the
 // kept list is stale, at most once a day while all is well.
-use notify::{RecursiveMode, Watcher};
+use notify::{Config, PollWatcher, RecursiveMode, Watcher};
 use crate::reader::agy::{self, AgyCatalog};
 use crate::error::IoAt;
 use crate::Error;
@@ -31,6 +31,7 @@ pub const USAGE_LIMIT: Duration = Duration::from_secs(60);
 pub const CATALOG_LOOK: Duration = Duration::from_secs(10);
 /// A burst of gate.json writes runs the usage call once, after it has been quiet this long
 const QUIET: Duration = Duration::from_millis(150);
+const POLL_EVERY: Duration = Duration::from_millis(50);
 
 /// The calls, each a command and its arguments, the folder the list read runs in (one of no repo), the
 /// read of Antigravity's list, and the check for newer program code that follows each fetch
@@ -65,7 +66,7 @@ impl Calls {
 
 /// The running calls: they stop when the board is gone (their next wake finds no reader)
 pub struct Slow {
-    _watcher: Option<notify::RecommendedWatcher>,
+    _watcher: Option<Box<dyn Watcher + Send>>,
 }
 
 /// What `call` prints, run in `dir` and stopped after `limit`; nothing when it fails
@@ -144,10 +145,18 @@ fn quiet_build(tools: &Path, window_newer: bool, built: &mut Option<String>) {
 
 /// Starts the calls; `wake` is told after each run, for a new read; `newer` is set when main has newer program code
 pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<restart::Newer>) -> Slow {
+    start_watching(tools, calls, wake, newer, false)
+}
+
+pub fn start_polling(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<restart::Newer>) -> Slow {
+    start_watching(tools, calls, wake, newer, true)
+}
+
+fn start_watching(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<restart::Newer>, poll: bool) -> Slow {
     let tools = tools.to_path_buf();
     let (gate_tx, gate_rx) = channel::<()>();
     let (err_tx, err_rx) = channel::<()>();
-    let watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+    let on_event = move |event: notify::Result<notify::Event>| {
         let named = |want: &str| event.as_ref().is_ok_and(|e| e.paths.iter().any(|p| p.file_name().is_some_and(|n| n == want)));
         if named("gate.json") {
             let _ = gate_tx.send(());
@@ -155,9 +164,14 @@ pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<restart::N
         if named("errors.json") {
             let _ = err_tx.send(());
         }
-    })
-    .ok()
-    .map(|mut w| {
+    };
+    let watcher: Option<Box<dyn Watcher + Send>> = if poll {
+        let cfg = Config::default().with_poll_interval(POLL_EVERY).with_compare_contents(true);
+        PollWatcher::new(on_event, cfg).ok().map(|w| Box::new(w) as Box<dyn Watcher + Send>)
+    } else {
+        notify::recommended_watcher(on_event).ok().map(|w| Box::new(w) as Box<dyn Watcher + Send>)
+    };
+    let watcher = watcher.map(|mut w| {
         let _ = w.watch(&tools.join("state"), RecursiveMode::NonRecursive);
         w
     });

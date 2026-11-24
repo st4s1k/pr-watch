@@ -16,6 +16,7 @@ Dialogue, not yes. Debate first, then a quiz.
 
 **How:**
 - Debate one point at a time, my claim, the argument, the cost, then ask. Lead with disagreement and my pick. Offer the simpler version first. Challenge my own earlier picks.
+- Every pick is written as "My pick is X, because <why it beats the other option>. The downside of my pick is that <its cost>." in one paragraph, also in a short question line. Why: 2026-11-25 a bare "My pick is yes" came twice in one night, and the maintainer wants arguments for every pick. The Stop hook `prw-dev run reply-check` refuses a reply with a pick that lacks them, once it is built.
 - Once the options are settled, every decision goes in one AskUserQuestion (2026-10-24, Pocock rounds 2026-11-03). My pick first, marked Recommended, with its reason in its own text. Each other option says what it costs. One quiz holds every decision that is unblocked now. A fact is mine to find, never a question.
 - Options say what the maintainer sees happen, never code words or a dig's letters (2026-11-05 "dont understand", 2026-11-09 "what A B C D means", 2026-11-16 board-latency "give me a summary first", "I don't know what the change was"). Before the quiz, say in steps what happens today, with one real case.
 - Print a list (outcomes, items, steps) plain in the chat first, as a table or numbered lines. Then quiz on it. The quiz box shows only short text (2026-11-10 00:22, "could you first print the list normally, so it would be readable, and then quiz?").

@@ -1,0 +1,117 @@
+use std::ffi::OsStr;
+use std::fs;
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+const NAME: &str = "prw-builds";
+const SIZE: &str = "200g";
+const NO_LOG: &str = ".fseventsd/no_log";
+const NO_INDEX: &str = ".metadata_never_index";
+const HDIUTIL: &str = "/usr/bin/hdiutil";
+pub const NOT_MOUNTED: &str = "builds disk not mounted: cargo builds on the main disk (prw-dev run setup builds)";
+
+pub struct BuildsDisk {
+    image: PathBuf,
+    mount: PathBuf,
+}
+
+impl BuildsDisk {
+    pub fn of(home: &Path) -> BuildsDisk {
+        let dev = home.join(".pr-watch-dev");
+        BuildsDisk { image: dev.join(format!("{NAME}.sparseimage")), mount: dev.join(NAME) }
+    }
+
+    pub fn here() -> BuildsDisk {
+        Self::of(&PathBuf::from(std::env::var_os("HOME").unwrap_or_default()))
+    }
+
+    pub fn mount(&self) -> &Path {
+        &self.mount
+    }
+
+    pub fn mounted(&self) -> bool {
+        let device = |path: &Path| fs::metadata(path).map(|m| m.dev()).ok();
+        let above = self.mount.parent().and_then(device);
+        device(&self.mount).is_some_and(|own| above.is_some_and(|up| up != own))
+    }
+
+    pub fn twin(&self, folder: &Path) -> PathBuf {
+        self.mount.join(folder.file_name().unwrap_or_default())
+    }
+
+    pub fn root_of(cmd: &Command) -> Option<PathBuf> {
+        let here = cmd.get_current_dir().map(Path::to_path_buf).or_else(|| std::env::current_dir().ok())?;
+        let args: Vec<&OsStr> = cmd.get_args().collect();
+        let named = args.iter().enumerate().find_map(|(i, arg)| match arg.to_str()? {
+            "--manifest-path" => args.get(i + 1).map(PathBuf::from),
+            other => other.strip_prefix("--manifest-path=").map(PathBuf::from),
+        });
+        match named {
+            Some(manifest) => here.join(manifest).parent().map(Path::to_path_buf),
+            None => Some(here),
+        }
+    }
+
+    pub fn target_for(&self, root: &Path) -> Option<PathBuf> {
+        let root = fs::canonicalize(root).ok()?;
+        let top = root.ancestors().find(|folder| folder.join(".git").exists())?;
+        Some(self.twin(top).join(root.strip_prefix(top).ok()?).join("target"))
+    }
+
+    pub fn aim(&self, cmd: &mut Command) {
+        if !self.mounted() {
+            return;
+        }
+        if let Some(target) = Self::root_of(cmd).and_then(|root| self.target_for(&root)) {
+            cmd.env("CARGO_TARGET_DIR", target);
+        }
+    }
+
+    fn hdiutil(args: &[&OsStr]) -> Result<(), String> {
+        let out = Command::new(HDIUTIL).args(args).stdin(Stdio::null()).output().map_err(|why| format!("hdiutil: {why}"))?;
+        if out.status.success() {
+            return Ok(());
+        }
+        let said = String::from_utf8_lossy(&out.stderr);
+        Err(format!("hdiutil {}: {}", args[0].to_string_lossy(), said.lines().last().unwrap_or("failed")))
+    }
+
+    pub fn attach(&self) -> Result<(), String> {
+        if self.mounted() {
+            return Ok(());
+        }
+        if !self.image.is_file() {
+            return Err(format!("no {}", self.image.display()));
+        }
+        fs::create_dir_all(&self.mount).map_err(|why| format!("{}: {why}", self.mount.display()))?;
+        let _ = Self::hdiutil(&["compact".as_ref(), self.image.as_os_str()]);
+        Self::hdiutil(&["attach".as_ref(), "-nobrowse".as_ref(), "-noautoopen".as_ref(), "-mountpoint".as_ref(), self.mount.as_os_str(), self.image.as_os_str()])
+    }
+
+    fn detach(&self) -> Result<(), String> {
+        Self::hdiutil(&["detach".as_ref(), self.mount.as_os_str()])
+    }
+
+    pub fn make(&self) -> Result<Vec<String>, String> {
+        let mut did = vec![];
+        if !self.image.is_file() {
+            let _ = self.image.parent().map(fs::create_dir_all);
+            let made = ["create", "-type", "SPARSE", "-fs", "APFS", "-size", SIZE, "-volname", NAME].map(OsStr::new);
+            Self::hdiutil(&[made.as_slice(), &[self.image.as_os_str()]].concat())?;
+            did.push(format!("made {}", self.image.display()));
+        }
+        if !self.mounted() {
+            self.attach()?;
+            did.push(format!("attached at {}", self.mount.display()));
+        }
+        if !self.mount.join(NO_LOG).is_file() {
+            let put = |rel: &str| fs::create_dir_all(self.mount.join(rel).parent().unwrap_or(&self.mount)).and_then(|()| fs::write(self.mount.join(rel), ""));
+            put(NO_LOG).and_then(|()| put(NO_INDEX)).map_err(|why| format!("{}: {why}", self.mount.display()))?;
+            self.detach()?;
+            self.attach()?;
+            did.push("its fsevents log off".to_string());
+        }
+        Ok(did)
+    }
+}

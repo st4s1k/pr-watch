@@ -66,6 +66,10 @@ own (source "the change": what the diff touches that the ticket does not name), 
 "always": CI on this head, earlier comments answered). Each is a plain yes-or-no sentence. They stay with you and in
 `WORK.md`; none goes on the PR.
 
+The last question is the merge question, with the source "merge". Its words are "In good conscience, would a reviewer
+of this repo let this head merge now?". Ask it here with the others. Answer it last, just before the verdict, as `references/find.md` says
+under "The merge question".
+
 ### Spec check
 
 The first of the review's two checks asks whether the PR does what the ticket asked, no more and no less.

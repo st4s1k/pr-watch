@@ -239,7 +239,8 @@ What GitHub does that you must plan for:
 
 Then post the real outcome, re-checking `state` first:
 
-- **Nothing outstanding** — every finding of mine fixed or withdrawn, nothing left to ask for → `--verdict approve`.
+- **Nothing outstanding** — every finding of mine fixed or withdrawn, nothing left to ask for, and the merge question
+  answered yes (§4) → `--verdict approve`.
   The approval is **empty**: it is the whole message. Never recap what the PR does, what the author fixed, or what
   you checked and found correct — they know what they wrote, and a recap is the same noise as a triage
   note saying nothing is wrong. If one thing is still genuinely outstanding for someone else, that one

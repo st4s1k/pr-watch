@@ -21,6 +21,8 @@ triage notes". So:
   description is never an ask (§4). If a new finding turns up on a PR already approved, post the inline
   comment and end with `--verdict request`, never with an approval. An approval plus a note
   asking for a code change was posted once and was called out as wrong.
+- A no to the merge question (§4, "The merge question") is an open ask. It leads the note, with what must happen first
+  and who does it.
 - Then, after the review is posted, the triage note: which open item matters most and what goes wrong if
   it is not done. One or two sentences per item, no code.
 - **Squashing is never an ask.** Not inline, not in the triage note, not in the approval. The author
@@ -40,6 +42,7 @@ outstanding."; your file starts under it. One short line
 each, only what a reader could take for open: each earlier comment of ours and how it ended (fixed in \`def5678\`,
 resolved by the author, withdrawn), a red check and why it is not the PR's (a flake: the failing test and "re-run
 the job"), a released hold. Nothing else: no recap of what the PR does or what was checked.
+The check to run after the deploy, when the merge question named one, is such a line.
 **A build red for the PR's own code**: one line naming the check and what in the PR breaks it; do not repeat the
 log.
 

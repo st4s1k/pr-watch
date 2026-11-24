@@ -61,9 +61,8 @@ Read `references/private.md` before it.
 
 ## The review advises; it never has the last word
 
-This review is a helper: it finds problems people might miss, and it can be wrong. The author and the
-human reviewers decide. Why: an automated reviewer that blocks on its own findings turns its mistakes
-into stalled PRs.
+This review is a helper: it finds problems people might miss, and it can be wrong. The author and the human
+reviewers decide. Why: an automated reviewer that blocks on its own findings turns its mistakes into stalled PRs.
 
 - **Findings never block.** They are posted as `COMMENT` reviews, never `REQUEST_CHANGES`. Withholding
   our approval is not a block: other reviewers can still approve and merge.
@@ -116,7 +115,7 @@ Read `references/read.md` before this step.
 
 ## 4. Find, disprove, then check it is not a decision already taken
 Find the problems and try to disprove each one. This is the Standards check, and the blast radius of a risky diff.
-Read `references/find.md` before this step.
+Then answer the merge question, which sets the verdict. Read `references/find.md` before this step.
 
 ## 5. Write and post
 Write short comments with linked sources, post them, then give the verdict and clear the lock.
@@ -173,6 +172,7 @@ Read `references/record.md` before this step.
 - [ ] Spec check. Each finding quotes the ticket line it fails. A list names what the PR adds that the ticket never asked for.
 - [ ] Standards check. `code-style-rules` first, then code smells, each marked "possible". Never mixed with the Spec check.
 - [ ] Blast radius on a risky diff. The one fact it is safe because of, what was cleared, the cheapest test before the merge.
+- [ ] The merge question answered last, in good conscience, with a sourced reason (`references/find.md`)
 - [ ] A comment about behaviour carries the command or test that shows it, or says "not run". On a teammate's test, name the edit of the two-edit test it passes or fails.
 
 ## This skill is unfinished on purpose

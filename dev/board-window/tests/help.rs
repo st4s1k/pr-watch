@@ -8,7 +8,7 @@ fn run(name: &str, args: &[&str]) -> (Option<i32>, String, usize) {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("help-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(args).current_dir(&dir).output().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(args).current_dir(&dir).env_remove("PR_WATCH_TOOLS").output().unwrap();
     let said = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     (out.status.code(), said, fs::read_dir(&dir).unwrap().count())
 }
@@ -29,6 +29,7 @@ fn try_run(dir: &Path, args: &[&str]) -> (Option<i32>, String) {
     let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
         .args(args)
         .current_dir(dir)
+        .env_remove("PR_WATCH_TOOLS")
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .spawn()
@@ -57,4 +58,42 @@ fn an_unknown_command_opens_no_window_and_makes_no_folder() {
     left.sort();
     assert_eq!(left, ["plain"], "a folder was made");
     assert_eq!(fs::read_dir(dir.join("plain")).unwrap().count(), 0, "plain/ was written into");
+}
+
+#[test]
+fn no_word_makes_a_state_folder() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("help-nostate-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    for args in [vec!["guard"], vec!["help"], vec!["queue-add"], vec!["queuedir"], vec!["run"], vec!["usage"], vec!["writing"], vec!["progress", "writing"]] {
+        let (_, said) = try_run(&dir, &args);
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0, "{args:?} made a folder: {said}");
+    }
+}
+
+#[test]
+fn another_folder_with_a_runner_is_not_written() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("help-other-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("other/runner")).unwrap();
+    for args in [vec!["other"], vec!["progress", "other"]] {
+        let (code, said) = try_run(&dir, &args);
+        assert_eq!(code, Some(2), "{args:?}: {said}");
+    }
+    let left: Vec<_> = fs::read_dir(dir.join("other")).unwrap().map(|e| e.unwrap().file_name()).collect();
+    assert_eq!(left, ["runner"], "other/ was written into");
+}
+
+#[test]
+fn worker_settle_topics_and_flags_make_no_state_folder_in_another_folder() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("help-hooks-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("other")).unwrap();
+    for args in [vec!["worker", "take", "other"], vec!["settle", "save", "other"], vec!["topics", "start", "other"], vec!["topics", "list", "stray"], vec!["progress", "--peek", "--json"]] {
+        let (code, said) = try_run(&dir, &args);
+        assert_eq!(code, Some(2), "{args:?}: {said}");
+    }
+    assert_eq!(fs::read_dir(dir.join("other")).unwrap().count(), 0, "other/ was written into");
+    let left: Vec<_> = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
+    assert_eq!(left, ["other"], "a folder was made");
 }

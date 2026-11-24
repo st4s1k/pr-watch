@@ -3,6 +3,7 @@
 // `Branch::keep_work` (queue/branch.rs) is the build loop's too, before each build (loops/buildworld.rs), and the fix folder's (ship/world.rs).
 use crate::cmds::devhome::DevHome;
 use crate::cmds::devmove::DevMove;
+use crate::cmds::devsetup::exclude::Exclude;
 use crate::cmds::devsetup::agent::LaunchAgent;
 use crate::githooks::GitHooks;
 use super::RealTmux;
@@ -87,9 +88,10 @@ impl Ends for RealEnds<'_> {
     fn move_home(&self) -> Result<Vec<String>, String> {
         let Some(mv) = DevMove::of(self.tools).filter(|_| DevMove::may_run(self.tools, &RealTmux)) else { return Ok(vec![]) };
         let mut lines = mv.run().map_err(|e| e.to_string())?;
+        Exclude::waiting(&mv.repo, mv.pending());
         if !lines.is_empty() {
             if let Err(e) = GitHooks::install(self.tools) {
-                lines.push(format!("the git hooks did not link to the new folder: {e}")); // git runs no hook till then
+                lines.push(format!("the git hooks did not link to the new folder: {e}"));
             }
             LaunchAgent::rewrite(self.tools);
         }

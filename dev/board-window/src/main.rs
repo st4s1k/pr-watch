@@ -1,10 +1,16 @@
 use prw_dev::cmds::devhome::DevHome;
 use eframe::egui::ViewportCommand;
 use prw_dev::{dockpath::DockPath, live, once, restart, slow, Board, Shell};
-use std::path::PathBuf;
 use std::sync::Arc;
 
 const USAGE: &str = "usage: prw-dev <tools folder> | tray  (the commands: prw-dev run help)";
+
+fn refuse_other(word: Option<&String>) {
+    if let Some(word) = word.filter(|w| prw_dev::cmds::own_folder(w).is_none()) {
+        eprintln!("{word} is not this program's tools folder");
+        std::process::exit(2);
+    }
+}
 
 fn main() -> eframe::Result {
     let path = std::env::var("PATH").unwrap_or_default();
@@ -17,11 +23,23 @@ fn main() -> eframe::Result {
             println!("{USAGE}");
             return Ok(());
         }
-        Some("progress") => std::process::exit(prw_dev::progress::Progress::main(&args[1..])),
-        Some("settle") => std::process::exit(prw_dev::settle::main(&args[1..])),
-        Some("worker") => std::process::exit(prw_dev::workertab::main(&args[1..])),
+        Some("progress") => {
+            refuse_other(args.get(1).filter(|w| !matches!(w.as_str(), "--help" | "-h")));
+            std::process::exit(prw_dev::progress::Progress::main(&args[1..]))
+        }
+        Some("settle") => {
+            refuse_other(args.get(2));
+            std::process::exit(prw_dev::settle::main(&args[1..]))
+        }
+        Some("worker") => {
+            refuse_other(args.get(2));
+            std::process::exit(prw_dev::workertab::main(&args[1..]))
+        }
         Some("run") => std::process::exit(prw_dev::cmds::main(&args[1..])),
-        Some("topics") => std::process::exit(prw_dev::topics::main(&args[1..])),
+        Some("topics") => {
+            refuse_other(args.get(2));
+            std::process::exit(prw_dev::topics::main(&args[1..]))
+        }
         _ => {}
     }
     if args.first().is_some_and(|a| a == "tray") {
@@ -31,9 +49,8 @@ fn main() -> eframe::Result {
         std::process::exit(prw_dev::bundle::Bundle::main(&args));
     }
     let from_app = args.first().is_none_or(|a| a.starts_with("-psn"));
-    let own = from_app.then(|| std::env::current_exe().ok().and_then(|e| prw_dev::program::Program::tools_of(&e))).flatten();
-    let given = args.first().filter(|a| !from_app && PathBuf::from(a).join("runner").is_dir());
-    let Some(tools) = own.or_else(|| given.map(PathBuf::from)) else {
+    let own = if from_app { prw_dev::cmds::tools_folder() } else { args.first().and_then(|a| prw_dev::cmds::own_folder(a)) };
+    let Some(tools) = own else {
         if let Some(word) = args.first().filter(|_| !from_app) {
             eprintln!("unknown command {word}");
         }

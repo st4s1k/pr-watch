@@ -59,7 +59,7 @@ fn reach<'a>(
 
 /// Opens the list `name` and picks `words` in it.
 fn pick(harness: &mut Harness<'static, App>, name: &str, words: &str) {
-    harness.get_by_role_and_label(Role::ComboBox, name).click();
+    reach(harness, Role::ComboBox, name).click();
     harness.run_steps(3);
     harness.get_by_label(words).click();
     harness.run_steps(4);

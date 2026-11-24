@@ -11,6 +11,28 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings, Welcome and Usage open in their own windows
+
+- **Changed** Settings, Welcome and Usage now open as their own windows, not as tabs. The main window stays live under them, and in a dev build the UI kit does the same. A second open brings the window to the front, also one sitting minimized in the Dock.
+- **Changed** `Cmd+W` closes the window in front. The main window never closes by it. Closing the main window closes the other windows with it.
+- **Changed** View and Help leave the top bar. They are now native menus in the Mac menu bar, next to PR Watch, with the same entries.
+- **Added** `PR Watch` › `Settings…` opens the Settings window. Its key is `Cmd+,`.
+- **Changed** Add repo, opened from Settings or Welcome, now shows in that window, not in the main one. A window closed during an add still gets its answer.
+- **Changed** The keys work in these windows as in the main one. In Settings, `Cmd+F` searches the settings, and the search shows in that window.
+- **Changed** A pick in that search, or a view key pressed there, brings the main window to the front. `View` › `Reset layout` closes these windows.
+- **Fixed** A choice in the Mac menu bar did nothing while the main window was minimized. It now brings the window back and does the choice.
+
+### Settings, Welcome and Usage open in their own windows
+
+- **Changed** Settings, Welcome and Usage now open as their own windows, not as tabs. The main window stays live under them, and in a dev build the UI kit does the same. A second open brings the window to the front, also one sitting minimized in the Dock.
+- **Changed** `Cmd+W` closes the window in front. The main window never closes by it. Closing the main window closes the other windows with it.
+- **Changed** View and Help leave the top bar. They are now native menus in the Mac menu bar, next to PR Watch, with the same entries.
+- **Added** `PR Watch` › `Settings…` opens the Settings window. Its key is `Cmd+,`.
+- **Changed** Add repo, opened from Settings or Welcome, now shows in that window, not in the main one. A window closed during an add still gets its answer.
+- **Changed** The keys work in these windows as in the main one. In Settings, `Cmd+F` searches the settings, and the search shows in that window.
+- **Changed** A pick in that search, or a view key pressed there, brings the main window to the front. `View` › `Reset layout` closes these windows.
+- **Fixed** A choice in the Mac menu bar did nothing while the main window was minimized. It now brings the window back and does the choice.
+
 ### A press shows at once
 
 - **Fixed** A press now shows its new state in the next frame, dim, until `prw` answers. This covers Rebase now, Rebase

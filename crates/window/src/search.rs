@@ -2,7 +2,7 @@
 // the Settings sections, the PRs of the last My PRs read and your tickets (only while Jira is signed in). Enter, or a click,
 // gives the pick to the window, which opens it. The popup reads the tickets once when it opens; the window checks nothing.
 use crate::keys::{Act, KeyTable};
-use crate::myprs::Card;
+use crate::myprs::{Card, MyPrs};
 use crate::pane::Pane;
 use crate::prw::Prw;
 use crate::settings::{Section, Settings};
@@ -201,6 +201,22 @@ pub struct Sources<'a> {
     pub cards: &'a [Card],
     pub cards_version: Option<f64>,
     pub jira_signed_in: bool,
+}
+
+impl<'a> Sources<'a> {
+    pub fn new(
+        table: &'a KeyTable,
+        my_prs: Option<&'a MyPrs>,
+        cards_version: Option<f64>,
+        jira_signed_in: bool,
+    ) -> Self {
+        Sources {
+            table,
+            cards: my_prs.map_or(&[][..], |data| &data.band.cards[..]),
+            cards_version,
+            jira_signed_in,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]

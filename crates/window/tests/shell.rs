@@ -13,10 +13,12 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use panelled::Panelled;
 use prw_window::app::App;
+use prw_window::appmenu::AppMenu;
 use prw_window::around::Around;
 use prw_window::banner::Banner;
 use prw_window::heard::Heard;
 use prw_window::loginitem::{Login, LoginFailed, LoginItem, LoginState};
+use prw_window::menuaction::MenuAction;
 use prw_window::pane::Pane;
 use prw_window::panel::PanelAnswer;
 use prw_window::presence::Presence;
@@ -566,6 +568,7 @@ fn a_window_that_opens_hidden_tells_its_window_to_hide_after_eframes_first_show(
 #[derive(Clone, Default)]
 struct Bars {
     choices: Arc<Mutex<Option<Sender<Choice>>>>,
+    actions: Arc<Mutex<Option<Sender<MenuAction>>>>,
     menus: Arc<Mutex<Vec<Vec<Entry>>>>,
     removed: Arc<Mutex<usize>>,
 }
@@ -576,6 +579,7 @@ struct FakeItem(Bars);
 impl Bar for FakeBar {
     fn item(&self, _autosave_name: &str, listen: Listen) -> Option<Box<dyn Item>> {
         *self.0.choices.lock().unwrap() = Some(listen.choices);
+        *self.0.actions.lock().unwrap() = Some(listen.menu_actions);
         Some(Box::new(FakeItem(self.0.clone())))
     }
 }
@@ -587,6 +591,7 @@ impl Item for FakeItem {
     fn set_menu(&self, entries: &[Entry]) {
         self.0.menus.lock().unwrap().push(entries.to_vec());
     }
+    fn set_app_menu(&self, _menu: &AppMenu) {}
 }
 
 impl Drop for FakeItem {
@@ -678,6 +683,12 @@ impl Running {
     fn choose(&mut self, choice: Choice) {
         let sender = self.bars.choices.lock().unwrap().clone();
         sender.expect("the icon was made").send(choice).unwrap();
+        self.step();
+    }
+
+    fn choose_in_menu_bar(&mut self, action: MenuAction) {
+        let sender = self.bars.actions.lock().unwrap().clone();
+        sender.expect("the icon was made").send(action).unwrap();
         self.step();
     }
 
@@ -990,4 +1001,57 @@ fn app_dialog_pictures() {
         .expect("draw the question")
         .save(folder.join("app-login-failed.png"))
         .unwrap();
+}
+
+#[test]
+fn a_choice_in_the_mac_menu_bar_is_done_and_opens_the_window_it_names() {
+    let mut run = running("menu-bar-choice", WORLD, FakeLogin::new().0);
+    assert!(!run.harness.state().on_screen(Pane::Settings));
+    run.choose_in_menu_bar(MenuAction::Settings);
+    assert!(run.harness.state().on_screen(Pane::Settings));
+    assert!(
+        !run.commands.contains(&ViewportCommand::Visible(true)),
+        "a shown main window is left as it is"
+    );
+}
+
+#[test]
+fn a_choice_in_the_mac_menu_bar_shows_the_hidden_window_first() {
+    let mut run = running("menu-bar-hidden", WORLD, FakeLogin::new().0);
+    run.harness
+        .input_mut()
+        .viewports
+        .entry(ViewportId::ROOT)
+        .or_default()
+        .events
+        .push(egui::ViewportEvent::Close);
+    run.step();
+    assert!(run.harness.state().is_hidden());
+    run.commands.clear();
+
+    run.choose_in_menu_bar(MenuAction::Settings);
+    assert!(run.commands.contains(&ViewportCommand::Visible(true)));
+    assert!(!run.harness.state().is_hidden());
+    assert!(run.harness.state().on_screen(Pane::Settings));
+}
+
+#[test]
+fn a_choice_in_the_mac_menu_bar_restores_a_minimized_window_before_it_asks_for_the_focus() {
+    let mut run = running("menu-bar-minimized", WORLD, FakeLogin::new().0);
+    run.harness
+        .input_mut()
+        .viewports
+        .entry(ViewportId::ROOT)
+        .or_default()
+        .minimized = Some(true);
+    run.step();
+    run.commands.clear();
+
+    run.choose_in_menu_bar(MenuAction::Settings);
+    let at = |wanted: ViewportCommand| run.commands.iter().position(|command| *command == wanted);
+    let restore = at(ViewportCommand::Minimized(false)).expect("the window is restored");
+    let focus = at(ViewportCommand::Focus).expect("the window is focused");
+    assert!(restore < focus, "{:?}", run.commands);
+    assert!(!run.commands.contains(&ViewportCommand::Visible(true)));
+    assert!(run.harness.state().on_screen(Pane::Settings));
 }

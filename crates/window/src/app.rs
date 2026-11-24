@@ -1,5 +1,6 @@
 use crate::activity::ActivityGo;
 use crate::addrepo::AddRepo;
+use crate::appmenu::AppMenu;
 use crate::ask::Ask;
 use crate::bars::Bars;
 use crate::busyask::BusyAsk;
@@ -20,6 +21,7 @@ use crate::list::ListAction;
 use crate::logspane::LogsGo;
 use crate::look::Look;
 use crate::mainview::MainView;
+use crate::menuaction::MenuAction;
 use crate::menuicon::Ink;
 use crate::mergedask::MergedAsk;
 use crate::mergedview::MergedGo;
@@ -51,6 +53,7 @@ use crate::shutdownask::ShutdownAsk;
 use crate::slot::Slot;
 use crate::stages::{StagesView, REVIEW, TICKET};
 use crate::stagesdialog::StagesDialog;
+use crate::standalone::Standalone;
 use crate::startask::StartAsk;
 use crate::state::State;
 use crate::tool::Tool;
@@ -62,6 +65,7 @@ use crate::usagepane::UsageGo;
 use crate::waitform::WaitForm;
 use crate::welcome::{Go, Shown};
 use crate::whatsnew::{WhatsNewDialog, WhatsNewState};
+use crate::windowhosts::WindowHosts;
 use eframe::egui::{self, Context, Frame, Panel, Rect, Ui};
 use prw_ui::theme;
 use std::collections::HashMap;
@@ -90,6 +94,8 @@ pub struct App {
     presence: Presence,
     shell: Option<Shell>,
     refusal: Option<Refusal>,
+    hosts: WindowHosts,
+    root_focused: bool,
     #[cfg(feature = "dev")]
     pub profiler: Profiler,
 }
@@ -119,6 +125,8 @@ impl App {
             presence: Presence::default(),
             shell: None,
             refusal: None,
+            hosts: WindowHosts::default(),
+            root_focused: true,
             #[cfg(feature = "dev")]
             profiler: Profiler::new(profile),
         };
@@ -189,6 +197,7 @@ impl App {
             self.menu_chose(Choice::Quit, ui.ctx(), now);
         }
         if self.presence.is_hidden() {
+            self.close_windows();
             let now = ui.ctx().input(|i| i.time);
             self.poll_panel(ui.ctx(), now);
             self.schedule_panel(ui.ctx(), now);
@@ -225,6 +234,7 @@ impl App {
                 }
             }
         }
+        self.take_back_focus(ui.ctx());
         let doubled = Keys::double_shift(ui.ctx(), &mut self.double_shift);
         if !self.state.settings.keys.is_recording() && self.state.search.is_none() {
             #[cfg(feature = "dev")]
@@ -243,10 +253,24 @@ impl App {
         bars.left_icons(ui);
         bars.right_icons(ui);
         self.frame_ui(ui);
+        if std::mem::take(&mut self.hosts.raise_main) {
+            self.presence.show(ui.ctx());
+        }
         self.schedule_repaint(ui.ctx());
         self.keep_layout();
         #[cfg(feature = "dev")]
         self.profiler.show(ui.ctx());
+    }
+
+    fn take_back_focus(&mut self, ctx: &Context) {
+        let focused = ctx.input(|i| i.viewport().focused) != Some(false);
+        if focused
+            && !self.root_focused
+            && self.focused.is_some_and(|pane| pane.standalone().is_some())
+        {
+            self.focused = None;
+        }
+        self.root_focused = focused;
     }
 
     pub fn act(&mut self, act: Act) {
@@ -261,6 +285,7 @@ impl App {
     }
 
     fn open_search(&mut self, scope: Scope) {
+        self.hosts.search = self.focused.and_then(Pane::standalone);
         self.state.search = Some(Search::new(scope));
     }
 
@@ -326,7 +351,7 @@ impl App {
 
     fn ask_my_prs(&mut self) {
         self.reading = Some(self.prw.my_prs());
-        if self.frame.holds(Pane::Welcome) || self.state.welcome.awaits_first_answer() {
+        if self.on_screen(Pane::Welcome) || self.state.welcome.awaits_first_answer() {
             self.state.welcome.read(&*self.prw);
         }
         let shown = self.on_screen(Pane::Errors);
@@ -485,6 +510,8 @@ impl App {
         for choice in chosen {
             self.menu_chose(choice, ctx, now);
         }
+        self.sync_app_menu(ctx);
+        self.run_menu_actions(ctx);
         if !self.state.panel.open {
             return;
         }
@@ -497,6 +524,41 @@ impl App {
         if let Some(go) = shown.go {
             self.panel_go(go, ctx, now);
         }
+    }
+
+    fn main_shown(&self, ctx: &Context) -> bool {
+        !self.presence.is_hidden() && ctx.input(|i| i.viewport().minimized) != Some(true)
+    }
+
+    fn sync_app_menu(&mut self, ctx: &Context) {
+        let menu = AppMenu::build(&self.frame, self.state.jira_signed_in, self.main_shown(ctx));
+        if let Some(tray) = &mut self.tray {
+            tray.set_app_menu(menu);
+        }
+    }
+
+    fn run_menu_actions(&mut self, ctx: &Context) {
+        let actions = self
+            .tray
+            .as_ref()
+            .map(Tray::menu_actions)
+            .unwrap_or_default();
+        if actions.is_empty() {
+            return;
+        }
+        let stuck = !self.main_shown(ctx);
+        for action in actions {
+            let standalone = match action {
+                MenuAction::Settings | MenuAction::Welcome => true,
+                MenuAction::Show(pane) => pane.standalone().is_some(),
+                MenuAction::ResetLayout => false,
+            };
+            if stuck || !standalone {
+                self.presence.show(ctx);
+            }
+            self.menu_action(action);
+        }
+        ctx.request_repaint();
     }
 
     pub fn panel_go(&mut self, go: PanelGo, ctx: &Context, now: f64) {
@@ -1099,6 +1161,7 @@ impl App {
     }
 
     pub fn reset_layout(&mut self) {
+        self.close_windows();
         self.frame = FrameLayout::default();
     }
 
@@ -1106,9 +1169,24 @@ impl App {
         self.layout.keep(&self.frame, &self.state.folds);
     }
 
+    pub fn menu_action(&mut self, action: MenuAction) {
+        match action {
+            MenuAction::Settings => self.focus_pane(Pane::Settings),
+            MenuAction::ResetLayout => self.reset_layout(),
+            MenuAction::Show(pane) => self.focus_pane(pane),
+            MenuAction::Welcome => self.show_welcome(),
+        }
+    }
+
     pub fn focus_pane(&mut self, pane: Pane) {
+        if pane.standalone().is_none() && self.focused.and_then(Pane::standalone).is_some() {
+            self.hosts.raise_main = true;
+        }
         self.frame.focus_pane(pane);
         self.focused = Some(pane);
+        if let Some(window) = pane.standalone() {
+            self.hosts.focus = Some(window);
+        }
     }
 
     pub fn show_welcome(&mut self) {
@@ -1120,6 +1198,7 @@ impl App {
         match go {
             Some(Go::Settings(section)) => self.open_setting(section),
             Some(Go::AddRepo) => {
+                self.hosts.add_repo = Some(Standalone::Welcome);
                 self.state.add_repo.get_or_insert_with(AddRepo::new);
             }
             None => {}
@@ -1131,10 +1210,15 @@ impl App {
         if self.focused == Some(pane) {
             self.focused = None;
         }
+        if let Some(window) = pane.standalone() {
+            self.hosts.closed(window, &mut self.state.add_repo);
+        }
     }
 
-    fn draw_tool_slot(ui: &mut Ui, look: &mut Look<'_>, tool: Tool) {
-        look.tool_slot(ui, tool.pane());
+    fn close_windows(&mut self) {
+        for window in self.frame.windows.clone() {
+            self.close_pane(window.pane());
+        }
     }
 
     pub fn frame_ui(&mut self, ui: &mut Ui) {
@@ -1189,14 +1273,14 @@ impl App {
                             .default_size(wanted)
                             .size_range(theme::SIDE_MIN..=max_half)
                             .frame(Frame::new().fill(t.bg))
-                            .show(ui, |ui| Self::draw_tool_slot(ui, &mut look, left));
+                            .show(ui, |ui| look.tool_slot(ui, left));
                         egui::CentralPanel::default()
                             .frame(Frame::new().fill(t.bg))
-                            .show(ui, |ui| Self::draw_tool_slot(ui, &mut look, right));
+                            .show(ui, |ui| look.tool_slot(ui, right));
                         Some(half_grip.kept(sizes.bottom_left, half.response.rect.width()))
                     }
                     (Some(tool), None) | (None, Some(tool)) => {
-                        Self::draw_tool_slot(ui, &mut look, tool);
+                        look.tool_slot(ui, tool);
                         None
                     }
                     (None, None) => None,
@@ -1217,7 +1301,7 @@ impl App {
                 .default_size(wanted)
                 .size_range(theme::SIDE_MIN..=max_side)
                 .frame(Frame::new().fill(fill))
-                .show(ui, |ui| Self::draw_tool_slot(ui, &mut look, tool));
+                .show(ui, |ui| look.tool_slot(ui, tool));
             seen.left = grip.kept(sizes.left, left.response.rect.width());
         }
         if let Some(tool) = right_open {
@@ -1230,12 +1314,15 @@ impl App {
                 .default_size(wanted)
                 .size_range(theme::SIDE_MIN..=max_side)
                 .frame(Frame::new().fill(fill))
-                .show(ui, |ui| Self::draw_tool_slot(ui, &mut look, tool));
+                .show(ui, |ui| look.tool_slot(ui, tool));
             seen.right = grip.kept(sizes.right, right.response.rect.width());
         }
         egui::CentralPanel::default()
             .frame(Frame::new().fill(t.bg))
             .show(ui, |ui| look.draw(ui, middle));
+        let drawn = self
+            .hosts
+            .draw(ui.ctx(), &mut self.frame.windows, &*self.prw, &mut look);
         let (action, card_action, mut settings_asks, go, tickets_read) = (
             look.action,
             look.card_action,
@@ -1265,10 +1352,18 @@ impl App {
         self.state.settings.finish_frame(&mut settings_asks);
         for ask in settings_asks {
             if ask == SettingsAsk::Tool(ToolAsk::OpenAddRepo) {
+                self.hosts.add_repo = Some(Standalone::Settings);
                 self.state.add_repo.get_or_insert_with(AddRepo::new);
                 continue;
             }
             self.state.settings.send(ask, &*self.prw);
+        }
+        self.hosts.keep_only(&self.frame.windows);
+        if drawn.doubled {
+            self.open_search(Scope::All);
+        }
+        for act in drawn.acts {
+            self.act(act);
         }
         if let Some(watch) = self.state.watch.take() {
             self.watch(watch);
@@ -1320,22 +1415,31 @@ impl App {
         WhatsNewDialog::show(ui.ctx(), &mut self.state.whats_new);
         RaiseDialog::show(ui.ctx(), &mut self.state.queue.press, &*self.prw);
         MergedAsk::show(ui.ctx(), &mut self.state.merged, &*self.prw);
-        if let Some(words) = AddRepo::show(ui.ctx(), &mut self.state.add_repo, &*self.prw) {
+        let added = drawn.added.or_else(|| {
+            if self.hosts.add_repo.is_none() {
+                AddRepo::show(ui.ctx(), &mut self.state.add_repo, &*self.prw)
+            } else {
+                None
+            }
+        });
+        if let Some(words) = added {
             self.said = words;
             self.state.settings.tools.repos.reread(&*self.prw);
             self.read_my_prs_fresh();
         }
-        let sources = Sources {
-            table: &self.state.settings.keys.table,
-            cards: self
-                .state
-                .my_prs
-                .as_ref()
-                .map_or(&[][..], |data| &data.band.cards[..]),
-            cards_version: self.state.read_at,
-            jira_signed_in: self.state.jira_signed_in,
-        };
-        if let Some(found) = Search::show(ui.ctx(), &mut self.state.search, &sources, &*self.prw) {
+        let found = drawn.found.or_else(|| {
+            if self.hosts.search.is_some() {
+                return None;
+            }
+            let sources = Sources::new(
+                &self.state.settings.keys.table,
+                self.state.my_prs.as_ref(),
+                self.state.read_at,
+                self.state.jira_signed_in,
+            );
+            Search::show(ui.ctx(), &mut self.state.search, &sources, &*self.prw)
+        });
+        if let Some(found) = found {
             self.open_found(found);
         }
         match action {
@@ -1359,6 +1463,8 @@ impl App {
 
 impl eframe::App for App {
     fn logic(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        self.sync_app_menu(ctx);
+        self.run_menu_actions(ctx);
         self.presence.keep_running(ctx);
     }
 

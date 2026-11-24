@@ -321,6 +321,12 @@ impl<'a> Run<'a> {
         } else if EndWords(&end.result).already_built() && self.shipping {
             self.w.say(&format!("  \"{item}\" is already in the base: not a failure")); // it is being shipped: the next pass picks again
             self.start = from;
+        } else if EndWords(&end.result).already_built() && lane == "tests" {
+            if !self.finish(false) {
+                return STOPPING;
+            }
+            self.w.drop_item(item, &format!("already green at base: {}", end.result));
+            self.base.clear();
         } else if EndWords(&end.result).already_built() {
             if !self.finish(false) || !self.park_it("-", &end.result, item, &could_not) {
                 return STOPPING; // no ship of it runs: it would be picked again every round, so it is parked with the build's words

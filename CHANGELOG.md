@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review reads its checklist right before the verdict
+
+- **Changed** At the Verdict step, `prw review heartbeat` prints the review skill's checklist. The session ticks each
+  line before it ends the pass.
+- **Changed** The review skill's checklist has a file of its own, with a line for each rule whose break shows on GitHub.
+
 ### A chat reads any session and every page of the app
 
 - **Added** `prw read session <id> [--last <n>]` gives the history of any session, live or ended. A chat uses it to see

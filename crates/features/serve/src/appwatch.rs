@@ -61,11 +61,6 @@ impl AppWatch {
         })
     }
 
-    /// True when an app stream is held: an app is there to hear a request.
-    pub fn open(&self) -> bool {
-        self.held.load(Ordering::SeqCst) > 0
-    }
-
     pub fn hold(self: &Arc<Self>) -> AppHold {
         self.held.fetch_add(1, Ordering::SeqCst);
         AppHold(self.clone())

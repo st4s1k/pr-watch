@@ -1,27 +1,30 @@
-// The window's frame: its kept layout, its key table, Check now and the keys that switch tabs. Drawn headless by
-// egui_kittest; nothing opens a window.
-use eframe::egui::{Key, Modifiers};
+use eframe::egui::{Key, Modifiers, Role};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
 };
-use egui_tiles::Tree;
+use prw_ui::theme;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
 use prw_window::folds::Folds;
+use prw_window::framelayout::FrameLayout;
 use prw_window::keys::Act;
-use prw_window::layout::Layout;
+use prw_window::mainview::MainView;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
+use prw_window::panel::PanelAnswer;
+use prw_window::panelsizes::PanelSizes;
 use prw_window::prw::{CardAction, Prw};
+use prw_window::queue::QueueAnswer;
+use prw_window::tool::Tool;
+use prw_window::whatsnew::WhatsNew;
 use prw_window::window::Window;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 
-/// A layout file of this test's own, under the target folder, with nothing on it
 fn fresh(name: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("frame");
     std::fs::create_dir_all(&dir).unwrap();
@@ -30,18 +33,39 @@ fn fresh(name: &str) -> PathBuf {
     file
 }
 
-/// The tree as a value: the same layout is the same value, whatever order its tiles are held in
-fn value(tree: &Tree<Pane>) -> Value {
-    serde_json::to_value(tree).unwrap()
+fn value(frame: &FrameLayout) -> Value {
+    serde_json::to_value(frame).unwrap()
 }
 
-/// The tree a layout file holds
-fn on_file(file: &Path) -> Tree<Pane> {
+fn on_file(file: &Path) -> FrameLayout {
     serde_json::from_str(&std::fs::read_to_string(file).unwrap()).expect("the file holds a layout")
 }
 
-/// A `prw` that counts the checks it is asked for, and answers each at once
-struct Counting(Arc<AtomicUsize>);
+struct Counting {
+    asked: Arc<AtomicUsize>,
+    panel: Option<PanelAnswer>,
+    queue: Option<QueueAnswer>,
+}
+
+impl Counting {
+    fn plain(asked: Arc<AtomicUsize>) -> Self {
+        Self {
+            asked,
+            panel: None,
+            queue: None,
+        }
+    }
+
+    fn with_bars(asked: Arc<AtomicUsize>) -> Self {
+        let panel = PanelAnswer::parse(include_str!("worlds/panel.json")).unwrap();
+        let queue = QueueAnswer::parse(include_str!("worlds/queue.json")).unwrap();
+        Self {
+            asked,
+            panel: Some(panel),
+            queue: Some(queue),
+        }
+    }
+}
 
 impl Prw for Counting {
     fn reviews(&self) -> std::sync::mpsc::Receiver<Result<prw_window::reviews::Reviews, String>> {
@@ -100,8 +124,38 @@ impl Prw for Counting {
         std::sync::mpsc::channel().1
     }
 
+    fn panel(&self) -> mpsc::Receiver<Result<PanelAnswer, String>> {
+        let (send, receive) = mpsc::channel();
+        match &self.panel {
+            Some(panel) => {
+                let _ = send.send(Ok(panel.clone()));
+            }
+            None => {
+                let _ = send.send(Err("no answer".into()));
+            }
+        }
+        receive
+    }
+
+    fn queue(&self) -> mpsc::Receiver<Result<QueueAnswer, String>> {
+        let (send, receive) = mpsc::channel();
+        if let Some(queue) = &self.queue {
+            let _ = send.send(Ok(queue.clone()));
+        }
+        receive
+    }
+
+    fn whats_new(&self, _version: String) -> mpsc::Receiver<Result<WhatsNew, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(WhatsNew {
+            ok: true,
+            ..WhatsNew::default()
+        }));
+        receive
+    }
+
     fn check_now(&self) -> mpsc::Receiver<String> {
-        let asked = self.0.fetch_add(1, Ordering::SeqCst) + 1;
+        let asked = self.asked.fetch_add(1, Ordering::SeqCst) + 1;
         let (send, receive) = mpsc::channel();
         send.send(format!("Check {asked} done")).unwrap();
         receive
@@ -190,7 +244,7 @@ impl Prw for Counting {
 
 fn app_at(file: &Path) -> (App, Arc<AtomicUsize>) {
     let asked = Arc::new(AtomicUsize::new(0));
-    let app = App::new(file.to_path_buf(), Box::new(Counting(asked.clone())));
+    let app = App::new(file.to_path_buf(), Box::new(Counting::plain(asked.clone())));
     (app, asked)
 }
 
@@ -201,43 +255,35 @@ fn harness(app: App) -> Harness<'static, App> {
         .build_eframe(|_cc| app)
 }
 
-/// A few frames: a press is read in one, the answer in the next
 fn settle(harness: &mut Harness<'static, App>) {
     for _ in 0..3 {
         harness.step();
     }
 }
 
-/// Takes a pane out of the tree, as its tab's × does
-fn close(app: &mut App, pane: Pane) {
-    let id = app.tree.tiles.find_pane(&pane).unwrap();
-    app.tree.remove_recursively(id);
-}
-
 fn shown(app: &App, pane: Pane) -> bool {
-    app.tree
-        .active_tiles()
-        .into_iter()
-        .any(|id| app.tree.tiles.find_pane(&pane) == Some(id))
+    app.on_screen(pane)
 }
 
 #[test]
-fn a_kept_layout_read_back_gives_the_same_tree() {
+fn a_kept_layout_read_back_gives_the_same_frame() {
     let file = fresh("kept.json");
     let (mut app, _) = app_at(&file);
-    close(&mut app, Pane::Logs);
+    app.focus_pane(Pane::Logs);
+    app.close_pane(Pane::Detail);
     app.keep_layout();
 
     let (again, _) = app_at(&file);
-    assert_eq!(value(&again.tree), value(&app.tree));
-    assert!(again.tree.tiles.find_pane(&Pane::Logs).is_none());
+    assert_eq!(value(&again.frame), value(&app.frame));
+    assert!(again.on_screen(Pane::Logs));
+    assert!(!again.on_screen(Pane::Detail));
 }
 
 #[test]
-fn the_folds_are_kept_beside_the_tree_and_read_back() {
+fn the_folds_are_kept_beside_the_frame_and_read_back() {
     let file = fresh("folds-kept.json");
     let (mut app, _) = app_at(&file);
-    close(&mut app, Pane::Logs);
+    app.focus_pane(Pane::Logs);
     app.state.folds.keep(&Folds::group("API-5"), false);
     app.state.folds.keep(&Folds::band("Quiet"), true);
     app.keep_layout();
@@ -246,28 +292,39 @@ fn the_folds_are_kept_beside_the_tree_and_read_back() {
     assert_eq!(again.state.folds, app.state.folds);
     assert!(!again.state.folds.open(&Folds::group("API-5"), true));
     assert!(again.state.folds.open(&Folds::band("Quiet"), false));
-    assert_eq!(
-        value(&again.tree),
-        value(&app.tree),
-        "the tree is as kept too"
-    );
-    assert!(
-        on_file(&file).tiles.find_pane(&Pane::Logs).is_none(),
-        "the file still reads as a tree"
-    );
+    assert_eq!(value(&again.frame), value(&app.frame));
+    assert_eq!(on_file(&file).left_bottom.open, Some(Tool::Logs));
 }
 
 #[test]
-fn a_file_with_only_the_tree_reads_as_no_folds() {
-    let file = fresh("tree-only.json");
+fn a_file_with_only_the_frame_reads_as_no_folds() {
+    let file = fresh("frame-only.json");
     std::fs::write(
         &file,
-        serde_json::to_string(&Layout::default_tree()).unwrap(),
+        serde_json::to_string(&FrameLayout::default()).unwrap(),
     )
     .unwrap();
     let (app, _) = app_at(&file);
     assert_eq!(app.state.folds, Folds::default());
-    assert_eq!(value(&app.tree), value(&Layout::default_tree()));
+    assert_eq!(value(&app.frame), value(&FrameLayout::default()));
+}
+
+#[test]
+fn an_old_egui_tiles_file_resets_to_default_while_keeping_folds() {
+    let file = fresh("old-tiles.json");
+    let mut folds = Folds::default();
+    folds.keep(&Folds::group("API-5"), false);
+    let old = serde_json::json!({
+        "tiles": {"next_id": 1, "tiles": {}},
+        "root": null,
+        "folds": folds,
+    });
+    std::fs::write(&file, old.to_string()).unwrap();
+
+    let (app, _) = app_at(&file);
+    assert_eq!(value(&app.frame), value(&FrameLayout::default()));
+    assert!(!app.state.folds.open(&Folds::group("API-5"), true));
+    assert_eq!(value(&on_file(&file)), value(&FrameLayout::default()));
 }
 
 #[test]
@@ -276,65 +333,34 @@ fn the_layout_is_kept_at_each_change_without_a_call_of_the_window() {
     let (app, _) = app_at(&file);
     let mut harness = harness(app);
     harness.run();
-    close(harness.state_mut(), Pane::Logs);
+    harness.state_mut().focus_pane(Pane::Logs);
     settle(&mut harness);
-    assert!(
-        on_file(&file).tiles.find_pane(&Pane::Logs).is_none(),
-        "the file holds the tree without Logs"
-    );
-}
-
-fn file_naming(name: &str) -> String {
-    serde_json::to_string(&Layout::default_tree())
-        .unwrap()
-        .replace("\"Logs\"", &format!("\"{name}\""))
+    assert_eq!(on_file(&file).left_bottom.open, Some(Tool::Logs));
 }
 
 #[test]
-fn a_kept_layout_naming_a_pane_this_build_lacks_opens_without_that_pane() {
-    let file = fresh("unknown-pane.json");
-    std::fs::write(&file, file_naming("NoSuchPane")).unwrap();
+fn a_kept_layout_naming_a_tool_this_build_lacks_drops_that_tool() {
+    let file = fresh("unknown-tool.json");
+    let mut raw = serde_json::to_value(FrameLayout::default()).unwrap();
+    raw["left_bottom"]["tools"]
+        .as_array_mut()
+        .unwrap()
+        .push(Value::String("NoSuchTool".into()));
+    raw["left_bottom"]["open"] = Value::String("NoSuchTool".into());
+    std::fs::write(&file, raw.to_string()).unwrap();
+
     let (app, _) = app_at(&file);
-    let default = Layout::default_tree();
-    assert!(app.tree.tiles.find_pane(&Pane::Logs).is_none());
-    for pane in [
-        Pane::Sidebar,
-        Pane::List,
-        Pane::Detail,
-        Pane::Recent,
-        Pane::Sessions,
-    ] {
-        assert!(app.tree.tiles.find_pane(&pane).is_some(), "{pane:?} stays");
-    }
-    assert_eq!(
-        app.tree
-            .tiles
-            .iter()
-            .filter(|(_, tile)| matches!(tile, egui_tiles::Tile::Pane(_)))
-            .count(),
-        default
-            .tiles
-            .iter()
-            .filter(|(_, tile)| matches!(tile, egui_tiles::Tile::Pane(_)))
-            .count()
-            - 1,
-        "the rest of the layout is the one kept"
-    );
+    assert_eq!(value(&app.frame), value(&FrameLayout::default()));
+    assert!(app.on_screen(Pane::Sidebar));
+    assert!(app.on_screen(Pane::Detail));
 }
 
 #[cfg(not(feature = "dev"))]
 #[test]
-fn a_release_build_has_no_ui_kit_and_a_layout_naming_it_opens_without_it() {
+fn a_release_build_has_no_ui_kit() {
     assert!(
         Pane::ALL.iter().all(|pane| pane.title() != "UI kit"),
         "the pane list has no UI kit"
-    );
-    let file = fresh("ui-kit-kept.json");
-    std::fs::write(&file, file_naming("UiKit")).unwrap();
-    let (app, _) = app_at(&file);
-    assert!(
-        app.tree.tiles.find_pane(&Pane::Recent).is_some(),
-        "the layout kept is read"
     );
 }
 
@@ -350,19 +376,17 @@ fn a_broken_layout_file_gives_the_default_and_is_replaced() {
     let file = fresh("broken.json");
     std::fs::write(&file, "{oops").unwrap();
     let (app, _) = app_at(&file);
-    assert_eq!(value(&app.tree), value(&Layout::default_tree()));
+    assert_eq!(value(&app.frame), value(&FrameLayout::default()));
     assert_eq!(app.state.folds, Folds::default(), "no folds");
     assert_eq!(
         value(&on_file(&file)),
-        value(&Layout::default_tree()),
+        value(&FrameLayout::default()),
         "the file now holds the default"
     );
 }
 
 #[test]
 fn a_change_replaces_the_layout_file_and_never_rewrites_it_in_place() {
-    // A second hard link to the file keeps what the file held: a rewrite in place would show on it half done, a replaced
-    // file leaves it whole, so a window that reads while another writes never reads a torn layout.
     let file = fresh("replace.json");
     let (mut app, _) = app_at(&file);
     let before = std::fs::read_to_string(&file).unwrap();
@@ -370,7 +394,7 @@ fn a_change_replaces_the_layout_file_and_never_rewrites_it_in_place() {
     let _ = std::fs::remove_file(&held);
     std::fs::hard_link(&file, &held).unwrap();
 
-    close(&mut app, Pane::Logs);
+    app.focus_pane(Pane::Logs);
     app.keep_layout();
 
     assert_eq!(
@@ -378,17 +402,14 @@ fn a_change_replaces_the_layout_file_and_never_rewrites_it_in_place() {
         before,
         "the old file was left whole"
     );
-    assert!(
-        on_file(&file).tiles.find_pane(&Pane::Logs).is_none(),
-        "the path holds the new tree"
-    );
+    assert_eq!(on_file(&file).left_bottom.open, Some(Tool::Logs));
 }
 
 #[test]
 fn a_kept_layout_leaves_no_file_but_its_own() {
     let file = fresh("alone.json");
     let (mut app, _) = app_at(&file);
-    close(&mut app, Pane::Logs);
+    app.focus_pane(Pane::Logs);
     app.keep_layout();
 
     let name = file.file_name().unwrap().to_string_lossy().to_string();
@@ -445,68 +466,55 @@ fn keys_show_the_nth_pane_and_the_next_one() {
     let (app, _) = app_at(&fresh("tabs.json"));
     let mut harness = harness(app);
     harness.run();
-    assert!(
-        !shown(harness.state(), Pane::Logs),
-        "Logs is behind Recent at the start"
-    );
+    assert!(!shown(harness.state(), Pane::Logs));
 
-    harness.key_press_modifiers(Modifiers::COMMAND, Key::Num5);
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Num8);
     settle(&mut harness);
-    assert!(
-        shown(harness.state(), Pane::Logs),
-        "Cmd/Ctrl+5 shows the fifth pane"
-    );
+    assert!(shown(harness.state(), Pane::Logs));
 
     harness.key_press_modifiers(Modifiers::CTRL, Key::Tab);
     settle(&mut harness);
-    assert!(
-        shown(harness.state(), Pane::Sessions),
-        "Ctrl+Tab shows the next one"
-    );
+    assert!(shown(harness.state(), Pane::Activity));
 }
 
 #[test]
-fn ctrl_tab_steps_from_the_tab_clicked_with_the_mouse() {
+fn ctrl_tab_steps_from_the_tool_clicked_with_the_mouse() {
     let (app, _) = app_at(&fresh("tab-clicked.json"));
     let mut harness = harness(app);
     harness.run();
 
-    // the tab, not the status bar's Logs item: only a tab says whether it is selected
     harness
         .query_all_by_label("Logs")
         .find(|node| node.accesskit_node().toggled().is_some())
-        .expect("a tab named Logs")
+        .expect("an icon button named Logs")
         .click();
     settle(&mut harness);
-    assert!(shown(harness.state(), Pane::Logs), "the click shows Logs");
+    assert!(shown(harness.state(), Pane::Logs));
 
     harness.key_press_modifiers(Modifiers::CTRL, Key::Tab);
     settle(&mut harness);
-    assert!(
-        shown(harness.state(), Pane::Sessions),
-        "Ctrl+Tab goes on from the clicked tab, to Sessions"
-    );
+    assert!(shown(harness.state(), Pane::Activity));
 }
 
 #[test]
-fn ctrl_tab_steps_through_the_tabs_of_a_group_and_wraps() {
+fn ctrl_tab_steps_through_the_tools_of_a_slot_and_wraps() {
     let (app, _) = app_at(&fresh("tab-group.json"));
     let mut harness = harness(app);
     harness.run();
+    harness.state_mut().focus_pane(Pane::Detail);
     let mut seen = Vec::new();
     for _ in 0..3 {
         harness.key_press_modifiers(Modifiers::CTRL, Key::Tab);
         settle(&mut harness);
         seen.push(
-            [Pane::Recent, Pane::Logs, Pane::Sessions]
+            [Pane::Detail, Pane::Queue, Pane::Chat]
                 .into_iter()
                 .find(|pane| shown(harness.state(), *pane)),
         );
     }
     assert_eq!(
         seen,
-        [Some(Pane::Logs), Some(Pane::Sessions), Some(Pane::Recent)],
-        "each press shows a tab not shown before, round the one group that has tabs"
+        [Some(Pane::Queue), Some(Pane::Chat), Some(Pane::Detail)],
     );
 }
 
@@ -515,27 +523,253 @@ fn the_view_menu_brings_a_closed_pane_back_and_resets_the_layout() {
     let (app, _) = app_at(&fresh("view.json"));
     let mut harness = harness(app);
     harness.run();
-    close(harness.state_mut(), Pane::Logs);
-    harness.run();
+    assert!(!harness.state().on_screen(Pane::Logs));
 
     harness.get_by_label("View").click();
     harness.run();
     harness.get_by_label("Show Logs").click();
     harness.run();
-    assert!(
-        harness.state().tree.tiles.find_pane(&Pane::Logs).is_some(),
-        "Show Logs brings it back"
-    );
+    assert!(harness.state().on_screen(Pane::Logs));
 
     harness.get_by_label("View").click();
     harness.run();
     harness.get_by_label("Reset layout").click();
     harness.run();
     assert_eq!(
-        value(&harness.state().tree),
-        value(&Layout::default_tree()),
+        value(&harness.state().frame),
+        value(&FrameLayout::default()),
         "Reset layout gives the default"
     );
+}
+
+#[test]
+fn version_sits_in_the_status_bar_at_least_24px_tall() {
+    let asked = Arc::new(AtomicUsize::new(0));
+    let app = App::new(fresh("version.json"), Box::new(Counting::with_bars(asked)));
+    let mut harness = harness(app);
+    harness.run_steps(4);
+
+    let button = harness.get_by_role_and_label(Role::Button, "What's new");
+    let rect = button.rect();
+    let content = harness.ctx.content_rect();
+    assert!(rect.height() >= 24.0);
+    assert!(rect.top() >= content.bottom() - 30.0);
+    assert!(rect.right() >= content.right() - 20.0);
+
+    button.click();
+    harness.run_steps(4);
+    harness.get_by_label("Version v1.261.16");
+}
+
+#[test]
+fn tool_slots_never_stack_and_keep_open_state_across_relaunch() {
+    let file = fresh("slots-relaunch.json");
+    let (app, _) = app_at(&file);
+    let mut harness = harness(app);
+    harness.run();
+
+    harness.state_mut().toggle_tool(Tool::Logs);
+    harness.run_steps(2);
+    assert!(harness.state().on_screen(Pane::Logs));
+
+    harness.state_mut().toggle_tool(Tool::Sessions);
+    harness.run_steps(2);
+    assert!(harness.state().on_screen(Pane::Sessions));
+    assert!(!harness.state().on_screen(Pane::Logs));
+
+    harness.state_mut().toggle_tool(Tool::Sessions);
+    harness.run_steps(2);
+    assert!(!harness.state().on_screen(Pane::Sessions));
+
+    harness.state_mut().toggle_tool(Tool::Logs);
+    harness.state_mut().toggle_tool(Tool::Repos);
+    harness.run_steps(2);
+    assert!(harness.state().on_screen(Pane::Logs));
+    assert!(!harness.state().on_screen(Pane::Sidebar));
+
+    let (reopened, _) = app_at(&file);
+    assert!(reopened.on_screen(Pane::Logs));
+    assert!(!reopened.on_screen(Pane::Sidebar));
+    assert!(reopened.on_screen(Pane::Detail));
+}
+
+#[test]
+fn status_queue_click_switches_to_reviews_and_opens_queue() {
+    let asked = Arc::new(AtomicUsize::new(0));
+    let app = App::new(
+        fresh("status-queue.json"),
+        Box::new(Counting::with_bars(asked)),
+    );
+    let mut harness = harness(app);
+    harness.run_steps(4);
+    assert_eq!(harness.state().frame.view, MainView::MyPrs);
+    assert!(harness.state().on_screen(Pane::Detail));
+    assert!(!harness.state().on_screen(Pane::Queue));
+
+    harness
+        .get_by_label("PR reviews: 1 running, 2 workers")
+        .click();
+    harness.run_steps(4);
+    assert!(harness.state().on_screen(Pane::Reviews));
+    assert!(harness.state().on_screen(Pane::Queue));
+    assert!(!harness.state().on_screen(Pane::Detail));
+}
+
+#[test]
+fn each_view_opens_its_own_right_panel_and_a_hidden_one_stays_hidden() {
+    let mut frame = FrameLayout::default();
+    assert_eq!(frame.right_top.open, Some(Tool::Detail));
+
+    frame.set_view(MainView::Reviews);
+    assert_eq!(frame.right_top.open, Some(Tool::ReviewQueue));
+    frame.set_view(MainView::MyTickets);
+    assert_eq!(frame.right_top.open, Some(Tool::Detail));
+    frame.set_view(MainView::MyPrs);
+    assert_eq!(frame.right_top.open, Some(Tool::Detail));
+
+    frame.toggle_tool(Tool::Detail);
+    frame.set_view(MainView::Reviews);
+    assert_eq!(frame.right_top.open, None);
+
+    frame.toggle_tool(Tool::Chat);
+    frame.set_view(MainView::MyPrs);
+    assert_eq!(frame.right_top.open, Some(Tool::Chat));
+}
+
+#[test]
+fn settings_opened_over_the_welcome_leaves_it_to_come_back_to() {
+    let mut frame = FrameLayout::default();
+    frame.focus_pane(Pane::Welcome);
+    frame.focus_pane(Pane::Settings);
+    assert_eq!(frame.middle_pane(), Pane::Settings);
+    assert!(frame.holds(Pane::Welcome));
+    assert!(!frame.on_screen(Pane::Welcome));
+
+    frame.close_pane(Pane::Settings);
+    assert_eq!(frame.middle_pane(), Pane::Welcome);
+
+    frame.focus_pane(Pane::Settings);
+    frame.set_view(MainView::MyPrs);
+    assert_eq!(frame.middle_pane(), Pane::List);
+    assert!(!frame.holds(Pane::Welcome));
+}
+
+#[test]
+fn the_panel_sizes_are_kept_and_the_panels_open_at_them() {
+    let file = fresh("sizes.json");
+    let mut frame = FrameLayout {
+        sizes: PanelSizes {
+            left: 260.0,
+            right: 300.0,
+            bottom: 200.0,
+            bottom_left: 500.0,
+        },
+        ..FrameLayout::default()
+    };
+    frame.left_bottom.open = Some(Tool::Logs);
+    std::fs::write(&file, serde_json::to_string(&frame).unwrap()).unwrap();
+
+    let (app, _) = app_at(&file);
+    assert_eq!(app.frame.sizes, frame.sizes);
+    let mut harness = harness(app);
+    harness.run_steps(4);
+
+    let state = harness.state();
+    let width = |pane| state.pane_rect(pane).unwrap().width();
+    assert!((width(Pane::Sidebar) - 260.0).abs() < 2.0);
+    assert!((width(Pane::Detail) - 300.0).abs() < 2.0);
+    assert!((state.pane_rect(Pane::Logs).unwrap().height() - 200.0).abs() < 2.0);
+    assert_eq!(state.frame.sizes, frame.sizes);
+}
+
+fn drag_edge(harness: &mut Harness<'static, App>, from: f32, to: f32, y: f32) {
+    harness.hover_at(eframe::egui::pos2(from, y));
+    harness.step();
+    harness.drag_at(eframe::egui::pos2(from, y));
+    harness.step();
+    harness.hover_at(eframe::egui::pos2((from + to) / 2.0, y));
+    harness.step();
+    harness.hover_at(eframe::egui::pos2(to, y));
+    harness.step();
+    harness.drop_at(eframe::egui::pos2(to, y));
+    settle(harness);
+}
+
+#[test]
+fn a_dragged_panel_keeps_its_new_width_and_reset_layout_gives_the_default_back() {
+    let (app, _) = app_at(&fresh("drag-reset.json"));
+    let mut harness = harness(app);
+    harness.run_steps(4);
+    let edge = harness.state().pane_rect(Pane::Detail).unwrap();
+    drag_edge(&mut harness, edge.left(), edge.left() - 80.0, 300.0);
+    let dragged = harness.state().pane_rect(Pane::Detail).unwrap().width();
+    assert!(
+        (dragged - (theme::SIDE_RIGHT + 80.0)).abs() < 3.0,
+        "the drag widens Detail, now {dragged}"
+    );
+    assert!((harness.state().frame.sizes.right - dragged).abs() < 2.0);
+
+    harness.get_by_label("View").click();
+    harness.run();
+    harness.get_by_label("Reset layout").click();
+    settle(&mut harness);
+    let after = harness.state().pane_rect(Pane::Detail).unwrap().width();
+    assert!(
+        (after - theme::SIDE_RIGHT).abs() < 2.0,
+        "Reset layout draws Detail at its default again, now {after}"
+    );
+    assert_eq!(harness.state().frame.sizes, PanelSizes::default());
+}
+
+#[test]
+fn a_smaller_window_cuts_the_panels_without_changing_their_kept_sizes() {
+    let file = fresh("small-window.json");
+    let mut frame = FrameLayout::default();
+    frame.left_bottom.open = Some(Tool::Logs);
+    std::fs::write(&file, serde_json::to_string(&frame).unwrap()).unwrap();
+    let (app, _) = app_at(&file);
+    let mut harness = harness(app);
+    harness.run_steps(4);
+    harness.set_size(eframe::egui::vec2(800.0, 500.0));
+    settle(&mut harness);
+
+    let state = harness.state();
+    let cut = state.pane_rect(Pane::Detail).unwrap().width();
+    assert!(
+        cut < theme::SIDE_RIGHT - 10.0,
+        "the small window cuts Detail, now {cut}"
+    );
+    assert_eq!(
+        state.frame.sizes,
+        PanelSizes::default(),
+        "the kept sizes stay"
+    );
+
+    harness.set_size(eframe::egui::vec2(1600.0, 900.0));
+    settle(&mut harness);
+    let back = harness.state().pane_rect(Pane::Detail).unwrap().width();
+    assert!(
+        (back - theme::SIDE_RIGHT).abs() < 2.0,
+        "the larger window draws Detail at the kept width, now {back}"
+    );
+}
+
+#[test]
+fn the_bottom_panel_runs_under_both_side_panels() {
+    let file = fresh("bottom-wide.json");
+    let mut frame = FrameLayout::default();
+    frame.left_bottom.open = Some(Tool::Logs);
+    std::fs::write(&file, serde_json::to_string(&frame).unwrap()).unwrap();
+    let (app, _) = app_at(&file);
+    let mut harness = harness(app);
+    harness.run_steps(4);
+
+    let state = harness.state();
+    let rect = |pane| state.pane_rect(pane).unwrap();
+    let (logs, side, detail) = (rect(Pane::Logs), rect(Pane::Sidebar), rect(Pane::Detail));
+    assert!(logs.left() <= side.left() + 1.0);
+    assert!(logs.right() >= detail.right() - 1.0);
+    assert!(logs.top() >= side.bottom() - 1.0);
 }
 
 #[allow(clippy::disallowed_methods)]

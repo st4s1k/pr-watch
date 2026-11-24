@@ -123,10 +123,10 @@ fn a_pr_is_found_by_its_number_and_by_a_word_of_its_title() {
 fn every_typed_word_must_be_in_the_row() {
     let findable = everything(false);
     assert_eq!(
-        found(&findable, "3 tab", Scope::All),
-        vec![(FoundKind::Actions, vec!["Show tab 3".to_string()])]
+        found(&findable, "3 tool", Scope::All),
+        vec![(FoundKind::Actions, vec!["Show view or tool 3".to_string()])]
     );
-    assert!(found(&findable, "tab upload", Scope::All).is_empty());
+    assert!(found(&findable, "tool upload", Scope::All).is_empty());
 }
 
 #[test]
@@ -655,10 +655,7 @@ fn enter_on_a_pr_opens_it_in_detail() {
     world.press(Key::Enter);
     let app = world.harness.state();
     assert_eq!(app.state.selected.as_deref(), Some("api#412"));
-    assert!(
-        app.tree.tiles.find_pane(&Pane::Detail).is_some(),
-        "the detail pane is back"
-    );
+    assert!(app.on_screen(Pane::Detail), "the detail pane is back");
     assert!(!world.popup_is_open());
 }
 
@@ -670,14 +667,14 @@ fn enter_on_a_setting_opens_settings_on_it() {
     world.press(Key::Enter);
     let app = world.harness.state();
     assert_eq!(app.state.settings.section, Section::Credentials);
-    assert!(app.tree.tiles.find_pane(&Pane::Settings).is_some());
+    assert!(app.on_screen(Pane::Settings));
 }
 
 #[test]
 fn the_arrows_move_the_pick_and_a_click_gives_it() {
     let mut world = window("arrows.json", false);
     world.open_popup();
-    world.type_in_the_field("tab");
+    world.type_in_the_field("tool");
     let picked = |world: &World| world.harness.state().state.search.as_ref().unwrap().picked;
     assert_eq!(picked(&world), 0);
     world.press(Key::ArrowDown);
@@ -687,7 +684,7 @@ fn the_arrows_move_the_pick_and_a_click_gives_it() {
     assert_eq!(picked(&world), 1);
     world.type_in_the_field(" 4");
     assert_eq!(picked(&world), 0, "a new word starts at the first find");
-    world.harness.get_by_label("Show tab 4").click();
+    world.harness.get_by_label("Show view or tool 4").click();
     world.harness.run_steps(3);
     assert!(!world.popup_is_open(), "a click gives its find too");
 }
@@ -699,10 +696,7 @@ fn a_ticket_picked_shows_its_row_in_my_tickets() {
     world.type_in_the_field("API-32");
     world.press(Key::Enter);
     let app = world.harness.state();
-    assert!(
-        app.tree.tiles.find_pane(&Pane::Tickets).is_some(),
-        "the My tickets pane is shown"
-    );
+    assert!(app.on_screen(Pane::Tickets), "the My tickets pane is shown");
     assert_eq!(app.state.tickets.picked.as_deref(), Some("API-32"));
     assert!(
         app.state.folds.open(&Folds::ticket("API-31"), false),
@@ -730,16 +724,24 @@ fn tickets_are_read_once_per_open_only_while_signed_in() {
     );
 
     let mut world = window("signed-in.json", true);
-    assert_eq!(world.ticket_reads(), 0, "nothing is read before the popup");
+    let before = world.ticket_reads();
     world.open_popup();
     world.type_in_the_field("api");
     world.harness.run_steps(5);
-    assert_eq!(world.ticket_reads(), 1, "read once, however many frames");
+    assert_eq!(
+        world.ticket_reads(),
+        before + 1,
+        "read once, however many frames"
+    );
     world.harness.get_by_label("API-31 Rotate the client keys");
     world.press(Key::Escape);
     world.open_popup();
     world.harness.run_steps(5);
-    assert_eq!(world.ticket_reads(), 2, "once more for the next open");
+    assert_eq!(
+        world.ticket_reads(),
+        before + 2,
+        "once more for the next open"
+    );
 }
 
 #[test]
@@ -782,8 +784,7 @@ fn a_click_in_a_pane_takes_the_focus_from_the_pane_focused_before() {
     world.harness.state_mut().focus_pane(Pane::Settings);
     world.harness.run_steps(3);
     let app = world.harness.state();
-    let detail = app.tree.tiles.find_pane(&Pane::Detail).unwrap();
-    let inside = app.tree.tiles.rect(detail).unwrap().center();
+    let inside = app.pane_rect(Pane::Detail).unwrap().center();
     world.harness.hover_at(inside);
     world.harness.run_steps(2);
     for pressed in [true, false] {

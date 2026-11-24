@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The window works like IntelliJ, with no tabs
+
+- **Changed** The window has no tab strip. The left icon bar picks the view. The views are PR reviews, My PRs and My tickets. Each view keeps its name as its heading. My tickets shows how many rows wait on its button.
+- **Added** A right icon bar holds the side panels. They are Detail, Review queue and Chat. A click on a button hides its panel, and another click shows it. One panel shows at a time. PR reviews opens with Review queue, and My PRs and My tickets with Detail.
+- **Changed** A second click on Repos hides the repos side bar. Sessions, Logs, Activity, Errors and Recent open from the left icon bar in a bottom panel. Their counts stay on the buttons. The bottom panel runs under both side panels. The sizes of the panels are kept for the next launch.
+- **Changed** The top bar drops "PR Watch" and the version. The version sits at the bottom right of the status bar and opens What's new. Your kept window layout starts from the default once.
+- **Changed** Settings › Keys now says "Next view or tool" and "Show view or tool 1" to "9", not tabs. Their keys stay as they were. The View menu calls the repos side bar "Repos".
+- **Fixed** View › Reset layout now also gives the panels their default widths back. A smaller window no longer shrinks the kept panel sizes. Only a drag of a panel edge changes them.
+
 ### A review session may run gh search prs
 
 - **Fixed** A review session can now run `gh search prs --repo <host>/<owner>/<repo> <word>`. Before, the guard

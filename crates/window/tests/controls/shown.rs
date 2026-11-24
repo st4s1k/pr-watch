@@ -67,7 +67,6 @@ impl Shown {
             .build_eframe(|_cc| App::new(layout, Box::new(prw)));
         harness.run_steps(3);
         if !matches!(pane, Pane::List | Pane::Detail) {
-            harness.state_mut().close_pane(Pane::List);
             harness.state_mut().close_pane(Pane::Detail);
         }
         harness.state_mut().focus_pane(pane);

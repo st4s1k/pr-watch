@@ -90,7 +90,7 @@ impl LogsPane<'_> {
                     0 => "Errors · none open".to_string(),
                     open => format!("Errors · {open} open"),
                 };
-                let hover = "The Errors tab: each error once, how often and when, Acknowledge, and the health check";
+                let hover = "The Errors panel: each error once, how often and when, Acknowledge, and the health check";
                 if widgets::link(ui, &words, false).on_hover_text(hover).clicked() {
                     *go = Some(LogsGo::OpenErrors);
                 }

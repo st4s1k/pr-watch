@@ -23,13 +23,13 @@ impl PaneScenes {
             Scene::of("Errors › Check again", Pane::Errors, Worlds::prs)
                 .sends("GET /api/health?fresh=1"),
             Scene::of(
-                "Status bar › Sessions: 3 live sessions, 1 rogue",
+                "Icon bar › Sessions: 3 live sessions, 1 rogue",
                 Pane::List,
                 Worlds::prs,
             )
             .pressing(Target::label("Sessions: 3 live sessions, 1 rogue"))
             .shows("Refresh Sessions"),
-            Scene::of("Status bar › Errors: 2 open", Pane::List, Worlds::prs)
+            Scene::of("Icon bar › Errors: 2 open", Pane::List, Worlds::prs)
                 .pressing(Target::label("Errors: 2 open"))
                 .shows("Acknowledge all"),
             Scene::of("Logs › Show older", Pane::Logs, Worlds::prs).sends("GET /api/logs"),

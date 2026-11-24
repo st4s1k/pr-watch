@@ -475,20 +475,10 @@ fn the_pane_reads_only_while_it_is_on_screen() {
 fn the_errors_link_opens_the_errors_tab() {
     let (prw, _) = Watching::new();
     let mut harness = logs_window("logs-link.json", prw);
-    assert!(harness
-        .state()
-        .tree
-        .tiles
-        .find_pane(&Pane::Errors)
-        .is_none());
+    assert!(!harness.state().on_screen(Pane::Errors));
     harness.get_by_label("Errors · 2 open").click();
     harness.run_steps(6);
-    assert!(harness
-        .state()
-        .tree
-        .tiles
-        .find_pane(&Pane::Errors)
-        .is_some());
+    assert!(harness.state().on_screen(Pane::Errors));
 }
 
 #[test]

@@ -1,7 +1,9 @@
 // Every pane the window has.
+use crate::mainview::MainView;
+use crate::tool::Tool;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, Serialize, Deserialize)]
 pub enum Pane {
     Sidebar,
     List,
@@ -45,32 +47,49 @@ impl Pane {
         Pane::Welcome,
     ];
 
-    /// Whether the pane opens as a tab of the main group, where it has room, and not as a strip of its own.
-    pub fn opens_in_the_main_tabs(self) -> bool {
-        #[cfg(feature = "dev")]
-        if self == Pane::UiKit {
-            return true;
+    pub fn main_view(self) -> Option<MainView> {
+        match self {
+            Pane::Reviews => Some(MainView::Reviews),
+            Pane::List => Some(MainView::MyPrs),
+            Pane::Tickets => Some(MainView::MyTickets),
+            Pane::Sidebar
+            | Pane::Queue
+            | Pane::Detail
+            | Pane::Recent
+            | Pane::Logs
+            | Pane::Sessions
+            | Pane::Settings
+            | Pane::Welcome
+            | Pane::Errors
+            | Pane::Activity
+            | Pane::Usage
+            | Pane::Chat
+            | Pane::Draft => None,
+            #[cfg(feature = "dev")]
+            Pane::UiKit => None,
         }
-        matches!(
-            self,
-            Pane::Settings
-                | Pane::Welcome
-                | Pane::Tickets
-                | Pane::Reviews
-                | Pane::Queue
-                | Pane::Errors
-                | Pane::Activity
-                | Pane::Usage
-                | Pane::Draft
-        )
     }
 
-    /// How much room a pane that opens as a strip of its own takes next to the others: a chat needs twice a list's width.
-    pub fn strip_share(self) -> f32 {
-        if self == Pane::Chat {
-            2.0
-        } else {
-            1.0
+    pub fn tool(self) -> Option<Tool> {
+        match self {
+            Pane::Sidebar => Some(Tool::Repos),
+            Pane::Detail => Some(Tool::Detail),
+            Pane::Queue => Some(Tool::ReviewQueue),
+            Pane::Chat => Some(Tool::Chat),
+            Pane::Sessions => Some(Tool::Sessions),
+            Pane::Logs => Some(Tool::Logs),
+            Pane::Activity => Some(Tool::Activity),
+            Pane::Errors => Some(Tool::Errors),
+            Pane::Recent => Some(Tool::Recent),
+            Pane::List
+            | Pane::Reviews
+            | Pane::Tickets
+            | Pane::Settings
+            | Pane::Welcome
+            | Pane::Usage
+            | Pane::Draft => None,
+            #[cfg(feature = "dev")]
+            Pane::UiKit => None,
         }
     }
 
@@ -100,7 +119,7 @@ impl Pane {
 
     pub fn title(self) -> &'static str {
         match self {
-            Pane::Sidebar => "Sidebar",
+            Pane::Sidebar => "Repos",
             Pane::List => "My PRs",
             Pane::Reviews => "PR reviews",
             Pane::Queue => "Review queue",

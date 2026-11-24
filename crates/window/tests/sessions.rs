@@ -5,6 +5,7 @@
 // Drawn headless by egui_kittest; nothing opens a window.
 mod common;
 
+use common::scrolled_click;
 use common::watching::{
     ended_screen_world, fix_clock, screen_world, sessions_world, window, Seen, Watching,
 };
@@ -41,7 +42,7 @@ fn screens(seen: &Arc<Mutex<Seen>>) -> Vec<String> {
 fn status_item(harness: &Harness<'static, App>, name: &str) -> Option<String> {
     harness
         .query_all_by_label_contains(name)
-        .find(|node| node.accesskit_node().toggled().is_none())
+        .find(|node| node.accesskit_node().role() == eframe::egui::Role::Button)
         .and_then(|node| node.accesskit_node().label())
 }
 
@@ -191,7 +192,7 @@ fn older_asks_the_next_page() {
     assert!(harness.query_by_label("Page 1 of 2").is_some());
     assert!(harness.query_by_label("Newer").is_some() && harness.query_by_label("Older").is_some());
     let before = pages(&seen).len();
-    harness.get_by_label("Older").click();
+    scrolled_click(&mut harness, "Older");
     harness.run_steps(6);
     let asked = pages(&seen);
     assert_eq!(asked[before..], [2], "one read, of page 2");
@@ -376,6 +377,10 @@ fn an_ended_screen_says_when_it_ended_and_is_not_live() {
     let (prw, _) = Watching::new();
     let prw = prw.screen_answers(vec![Ok(ended_screen_world())]);
     let mut harness = sessions_window("sessions-ended-screen.json", prw);
+    harness
+        .get_by_label_contains("api #209 · review")
+        .scroll_to_me();
+    harness.run_steps(3);
     harness.get_by_label_contains("api #209 · review").click();
     harness.run_steps(4);
     assert!(harness.query_by_label("View only · ended").is_some());
@@ -476,24 +481,10 @@ fn the_status_bars_sessions_item_opens_the_pane() {
     let mut harness = window("sessions-status-opens.json", prw);
     harness.state_mut().close_pane(Pane::Sessions);
     harness.run_steps(2);
-    assert!(harness
-        .state()
-        .tree
-        .tiles
-        .find_pane(&Pane::Sessions)
-        .is_none());
-    harness
-        .query_all_by_label_contains("Sessions: ")
-        .find(|node| node.accesskit_node().toggled().is_none())
-        .expect("the status bar's Sessions item")
-        .click();
+    assert!(!harness.state().on_screen(Pane::Sessions));
+    harness.get_by_label_contains("Sessions: ").click();
     harness.run_steps(4);
-    assert!(harness
-        .state()
-        .tree
-        .tiles
-        .find_pane(&Pane::Sessions)
-        .is_some());
+    assert!(harness.state().on_screen(Pane::Sessions));
 }
 
 /// The presses sent to `prw`, in order.
@@ -514,6 +505,12 @@ fn link(harness: &Harness<'static, App>, words: &str) -> usize {
     harness
         .query_all_by_role_and_label(eframe::egui::Role::Link, words)
         .count()
+}
+
+fn click_link(harness: &mut Harness<'static, App>, words: &str, nth: usize) {
+    nth_link(harness, words, nth).scroll_to_me();
+    harness.run_steps(3);
+    nth_link(harness, words, nth).click();
 }
 
 /// The `nth` link of these words, counted from the top of the list.
@@ -573,7 +570,7 @@ fn stop_asks_first_and_sends_nothing_until_the_red_button() {
     let (prw, seen) = Watching::new();
     let mut harness = sessions_window("sessions-stop.json", prw);
     let question = "Stop the review of api #212?";
-    nth_link(&harness, "Stop", 0).click();
+    click_link(&mut harness, "Stop", 0);
     harness.run_steps(3);
     harness.get_by_label(question);
     assert!(
@@ -590,7 +587,7 @@ fn stop_asks_first_and_sends_nothing_until_the_red_button() {
     assert!(harness.query_by_label(question).is_none());
     assert!(pressed(&seen).is_empty(), "Cancel sends nothing");
 
-    nth_link(&harness, "Stop", 0).click();
+    click_link(&mut harness, "Stop", 0);
     harness.run_steps(3);
     harness
         .get_by_role_and_label(eframe::egui::Role::Button, "Stop")
@@ -612,7 +609,7 @@ fn stop_asks_first_and_sends_nothing_until_the_red_button() {
 fn end_it_asks_first_and_names_the_host() {
     let (prw, seen) = Watching::new();
     let mut harness = sessions_window("sessions-end-it.json", prw);
-    nth_link(&harness, "End it", 0).click();
+    click_link(&mut harness, "End it", 0);
     harness.run_steps(3);
     harness.get_by_label("End api #12 · review?");
     harness.get_by_label(
@@ -639,9 +636,9 @@ fn end_it_asks_first_and_names_the_host() {
 fn end_session_and_export_send_at_once_without_a_question() {
     let (prw, seen) = Watching::new();
     let mut harness = sessions_window("sessions-end-session.json", prw);
-    nth_link(&harness, "End session", 0).click();
+    click_link(&mut harness, "End session", 0);
     harness.run_steps(4);
-    nth_link(&harness, "Export", 2).click();
+    click_link(&mut harness, "Export", 2);
     harness.run_steps(4);
     assert_eq!(
         pressed(&seen),
@@ -657,9 +654,9 @@ fn end_session_and_export_send_at_once_without_a_question() {
 fn a_press_is_sent_once_while_it_is_in_flight_and_a_finished_one_reads_sessions_again() {
     let (prw, seen) = Watching::new();
     let mut harness = sessions_window("sessions-in-flight.json", prw.holding_presses());
-    nth_link(&harness, "End session", 0).click();
+    click_link(&mut harness, "End session", 0);
     harness.run_steps(3);
-    nth_link(&harness, "End session", 0).click();
+    click_link(&mut harness, "End session", 0);
     harness.run_steps(3);
     assert_eq!(
         pressed(&seen).len(),
@@ -682,7 +679,7 @@ fn a_press_is_sent_once_while_it_is_in_flight_and_a_finished_one_reads_sessions_
 fn a_refused_press_says_why_and_reads_nothing_new_of_the_row() {
     let (prw, seen) = Watching::new();
     let mut harness = sessions_window("sessions-refused.json", prw.holding_presses());
-    nth_link(&harness, "Export", 0).click();
+    click_link(&mut harness, "Export", 0);
     harness.run_steps(3);
     let held = seen.lock().unwrap().held.remove(0);
     held.send(Err(

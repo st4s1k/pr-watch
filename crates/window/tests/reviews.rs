@@ -489,21 +489,17 @@ fn the_tab_opens_beside_my_prs_and_the_view_menu_lists_it() {
         Pane::Reviews.in_view_menu(false),
         "PR reviews needs no Jira"
     );
-    assert!(Pane::Reviews.opens_in_the_main_tabs());
+    assert_eq!(
+        Pane::Reviews.main_view(),
+        Some(prw_window::mainview::MainView::Reviews)
+    );
     assert_eq!(Pane::Reviews.title(), "PR reviews");
 
     let (prw, _) = Watching::new();
     let mut harness = window("reviews-tab.json", prw);
     harness.state_mut().focus_pane(Pane::Reviews);
     harness.run_steps(3);
-    let tiles = &harness.state().tree.tiles;
-    let group = |pane: Pane| tiles.find_pane(&pane).and_then(|id| tiles.parent_of(id));
-    assert!(group(Pane::Reviews).is_some());
-    assert_eq!(
-        group(Pane::Reviews),
-        group(Pane::List),
-        "a tab of the group My PRs is in"
-    );
+    assert!(harness.state().on_screen(Pane::Reviews));
 }
 
 // ---------- the opened card: its pills, its lines, Approve and a running review's steps ----------

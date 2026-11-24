@@ -23,12 +23,7 @@ fn started_window(name: &str) -> (Harness<'static, App>, Reads, Actions) {
 }
 
 fn shows_tickets(harness: &Harness<'static, App>) -> bool {
-    harness
-        .state()
-        .tree
-        .tiles
-        .find_pane(&Pane::Tickets)
-        .is_some()
+    harness.state().on_screen(Pane::Tickets)
 }
 
 #[test]
@@ -132,13 +127,13 @@ fn the_band_stands_above_the_first_sprint_with_its_rows() {
 #[test]
 fn the_tab_shows_how_many_rows_wait() {
     let (harness, _) = tickets_window("badge.json", vec![Ok(waiting_world())]);
-    harness.get_by_label("My tickets 2");
+    harness.get_by_label("My tickets: 2 waiting");
 }
 
 #[test]
 fn no_row_waiting_gives_no_badge() {
     let (harness, _) = tickets_window("no-badge.json", vec![]);
-    assert!(harness.query_by_label("My tickets 2").is_none());
+    assert!(harness.query_by_label_contains("waiting").is_none());
     assert!(
         harness.query_by_label("Waiting for you").is_none(),
         "no band either"
@@ -157,12 +152,21 @@ fn the_pane_reads_the_kept_list_then_jira_once() {
 }
 
 #[test]
-fn nothing_is_read_while_the_pane_is_closed() {
-    let (prw, reads) = Jira::new(true, vec![]);
-    let mut harness = window_at(fresh("closed.json"), prw);
+fn nothing_is_read_while_jira_is_signed_out() {
+    let (prw, reads) = Jira::new(false, vec![]);
+    let mut harness = window_at(fresh("signed-out-reads.json"), prw);
+    harness.run_steps(10);
+    assert!(reads_of(&reads).is_empty(), "no Jira, no read");
+}
+
+#[test]
+fn the_list_is_read_while_another_view_shows_so_its_button_counts_the_waiting() {
+    let (prw, reads) = Jira::new(true, vec![Ok(waiting_world())]);
+    let mut harness = window_at(fresh("other-view.json"), prw);
     harness.run_steps(10);
     assert!(!shows_tickets(&harness));
-    assert!(reads_of(&reads).is_empty(), "no pane, no read");
+    assert_eq!(reads_of(&reads).first(), Some(&TicketsRead::Kept));
+    harness.get_by_label("My tickets: 2 waiting");
 }
 
 #[test]

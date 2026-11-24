@@ -70,6 +70,7 @@ impl ChatScenes {
             Scene::of("My tickets › Chat", Pane::Tickets, || {
                 Worlds::tickets(TICKETS_WORLD)
             })
+            .pressing(Target::last("Chat"))
             .sends("POST /api/chat/open"),
             Scene::of("My tickets › Chat, new messages", Pane::Tickets, || {
                 Worlds::tickets(TICKETS_WORLD)

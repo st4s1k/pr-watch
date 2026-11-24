@@ -6,6 +6,7 @@ pub mod fixed;
 pub mod watching;
 
 use eframe::egui;
+use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
@@ -22,6 +23,12 @@ use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
+
+pub fn scrolled_click(harness: &mut Harness<'static, App>, label: &str) {
+    harness.get_by_label(label).scroll_to_me();
+    harness.run_steps(3);
+    harness.get_by_label(label).click();
+}
 
 const WORLD: &str = include_str!("../worlds/my-tickets.json");
 const WAITING_WORLD: &str = include_str!("../worlds/my-tickets-waiting.json");

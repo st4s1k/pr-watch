@@ -200,6 +200,8 @@ mod chats {
         assert!(heard.contains("beta words"), "{heard}");
         assert!(!heard.contains("alpha words"), "{heard}");
         assert!(w.session("PRJ-2121-ticket-chat-2").is_some());
+        // its first prompt word comes a moment after the start: wait for it, or it lands after the idle below
+        common::reviewsworld::prompted(&w, "PRJ-2121-ticket-chat-2");
 
         check(&w, LATER);
         assert_eq!(chat(&server, &second)["chat"]["state"], "stopped");

@@ -21,6 +21,9 @@ is not a no.
 The bar is the repo's own. Its ticket, its ADRs, its sibling services and its earlier review threads set it. Style
 never stops a merge. A no never blocks by itself (DECISIONS "The review advises; it does not rule").
 
+The runners' review session asks the same question of each commit (`dev/runner/prompt-review.md`). Its no is a find,
+so the fix session takes it up.
+
 Why: on 2026-11-24 a pass approved a chart change with two questions not settled, and the PR merged 10 minutes later.
 Both open questions asked whether the service's logs still arrived. On 2026-11-25 the maintainer asked the review to
 judge the merge as a reviewer of the project would, in good conscience.

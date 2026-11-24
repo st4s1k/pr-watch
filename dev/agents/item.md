@@ -27,19 +27,19 @@ letters and digits, joined with dashes. Cut it at 40 characters and drop a dash 
 
 Below, `run` means `dev/board-window/target/release/prw-dev run`.
 
-1. Read the last lines of `dev/state/queue.log` for the lane. Grep `dev/queue/{app,bugs,tests,tools,refactor,parked,later}/`
+1. Read the last lines of `~/.pr-watch-dev/state/queue.log` for the lane. Grep `~/.pr-watch-dev/queue/{app,bugs,tests,tools,refactor,parked,later}/`
    for items with the same words. Name the item yours folds into, or say that none covers it. Never touch the file of
    an item that is building, ready or in its check.
-2. Write the item in queue-add's form in `dev/sessions/item-<id>.item`. List the titles in DECISIONS.md first (its
+2. Write the item in queue-add's form in `~/.pr-watch-dev/sessions/item-<id>.item`. List the titles in DECISIONS.md first (its
    lines starting `- **`), then read the files in `decisions/` that your item touches. The first line is
    `**<title>** *(<size> · <kind>)*`, where the kind is bug, parity, behaviour, feature, docs or polish, never the
    lane. Then write Why, What you'll see, What happens by itself and Expected. Add a
-   `Follows: DECISIONS <commit or quoted entry title>` line, which a bug or a refactor does not need. When the brief names a topic, add a line `Topic: dev/topics/<name>.md`: queue-add marks the item VIP when that topic is VIP. End with the
+   `Follows: DECISIONS <commit or quoted entry title>` line, which a bug or a refactor does not need. When the brief names a topic, add a line `Topic: ~/.pr-watch-dev/topics/<name>.md`: queue-add marks the item VIP when that topic is VIP. End with the
    Confirmed line, on one line, holding the maintainer's yes word for word. Put the mockup's path in What you'll see.
 3. Run `prw writing check` on the file and fix what it says.
-4. Run `run queue-add item-<id> dev/sessions/item-<id>.item --lane <lane>`, then `run overlap <id>`.
+4. Run `run queue-add item-<id> ~/.pr-watch-dev/sessions/item-<id>.item --lane <lane>`, then `run overlap <id>`.
 5. Print the id, the lane and the place in the queue. If queue-add ends with "Fold proposed", print those words with
    their command and do not run the fold.
 
-Write no file under `dev/queue/` yourself. End with exactly one last line, `READY <id> <lane> <place>` or
+Write no file under `~/.pr-watch-dev/queue/` yourself. End with exactly one last line, `READY <id> <lane> <place>` or
 `FAILED <why>`.

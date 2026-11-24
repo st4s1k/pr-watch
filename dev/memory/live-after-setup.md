@@ -7,7 +7,7 @@ metadata:
 
 ## The hook runs the parts
 
-A commit message with "Live after prw-dev run setup <parts>" gets those parts run by the post-merge hook when this checkout pulls or fast-forwards (since 2026-11-07, detached, main checkout only). Output goes to dev/state/live-after.log.
+A commit message with "Live after prw-dev run setup <parts>" gets those parts run by the post-merge hook when this checkout pulls or fast-forwards (since 2026-11-07, detached, main checkout only). Output goes to ~/.pr-watch-dev/state/live-after.log.
 
 **Why:** 2026-11-02 /settle shipped 12:01, live 12:55. 2026-11-07 da902b426, 14:02 to 14:26.
 

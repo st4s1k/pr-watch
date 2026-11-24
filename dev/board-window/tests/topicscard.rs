@@ -74,14 +74,14 @@ fn a_row_per_topic_waiting_first_and_the_closed_ones_in_a_closed_fold() {
 fn a_click_opens_a_row_to_its_whole_line_and_its_file_and_a_second_click_shuts_it() {
     let w = World::new("open");
     let mut h = board(&w);
-    assert!(h.query_by_label("dev/topics/a.md").is_none());
+    assert!(h.query_by_label("~/.pr-watch-dev/topics/a.md").is_none());
     h.get_by_role_and_label(Role::Button, "topic a").click();
     settle(&mut h);
-    assert!(h.query_by_label("dev/topics/a.md").is_some(), "no file path under the open row");
+    assert!(h.query_by_label("~/.pr-watch-dev/topics/a.md").is_some(), "no file path under the open row");
     assert!(h.query_all_by_label("Follow up on the first thing.").count() >= 1);
     h.get_by_role_and_label(Role::Button, "topic a").click();
     settle(&mut h);
-    assert!(h.query_by_label("dev/topics/a.md").is_none(), "the row stays open after a second click");
+    assert!(h.query_by_label("~/.pr-watch-dev/topics/a.md").is_none(), "the row stays open after a second click");
 }
 
 #[test]

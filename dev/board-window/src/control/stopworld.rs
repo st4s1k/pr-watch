@@ -2,6 +2,10 @@
 // build folders and the lock on origin (originlock.rs). Git runs through the queue's own runner (a 60 s limit, PR_WATCH_REPO).
 // `Branch::keep_work` (queue/branch.rs) is the build loop's too, before each build (loops/buildworld.rs), and the fix folder's (ship/world.rs).
 use crate::cmds::devhome::DevHome;
+use crate::cmds::devmove::DevMove;
+use crate::cmds::devsetup::agent::LaunchAgent;
+use crate::githooks::GitHooks;
+use super::RealTmux;
 use super::originlock::Origin;
 use crate::cmds::files;
 use crate::queue::Queue;
@@ -23,6 +27,8 @@ pub trait Ends {
     fn free_origin(&self);
     /// A work folder: <the clone's parent, or PR_WATCH_WORK>/<name>
     fn work(&self, name: &str) -> PathBuf;
+    fn move_home(&self) -> Result<Vec<String>, String>;
+    fn tray_again(&self);
     /// The time now (the wait can take minutes)
     fn now(&self) -> Zoned;
 }
@@ -77,5 +83,19 @@ impl Ends for RealEnds<'_> {
     }
     fn now(&self) -> Zoned {
         Zoned::now()
+    }
+    fn move_home(&self) -> Result<Vec<String>, String> {
+        let Some(mv) = DevMove::of(self.tools).filter(|_| DevMove::may_run(self.tools, &RealTmux)) else { return Ok(vec![]) };
+        let mut lines = mv.run().map_err(|e| e.to_string())?;
+        if !lines.is_empty() {
+            if let Err(e) = GitHooks::install(self.tools) {
+                lines.push(format!("the git hooks did not link to the new folder: {e}")); // git runs no hook till then
+            }
+            LaunchAgent::rewrite(self.tools);
+        }
+        Ok(lines)
+    }
+    fn tray_again(&self) {
+        LaunchAgent::kick(self.tools);
     }
 }

@@ -23,7 +23,7 @@ A build in progress lives in the worktree `../pr-watch-work/dev` on a branch nam
    command for each thing still missing. Run it again at any time: it changes only what is missing. If it says macOS
    checks each new program, add your terminal under System Settings › Privacy & Security › Developer Tools.
    Setup also links each file of `dev/agents/` into `.claude/agents/`, so the dev chat has its build, dig, item and mockup agents. The folder goes into `.git/info/exclude`, as the skills' does, so the links never show as untracked.
-4. Optional: type `/devboard`, or run `dev/board-window/target/release/prw-dev app` and open `dev/state/Devboard.dmg`. It puts the PR Watch (Devboard) app in `/Applications`.
+4. Optional: type `/devboard`, or run `dev/board-window/target/release/prw-dev app` and open `~/.pr-watch-dev/state/Devboard.dmg`. It puts the PR Watch (Devboard) app in `/Applications`.
    `prw-dev run setup` never does this. A new Mac's runner waits, stopped, until you press Start on the dev board (`prw-dev run start`).
 
 Two Macs that both run the runners (the maintainer, 2026-10-13: "Lock on origin"): only one builds at a time. Before
@@ -112,10 +112,15 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   The UI kit is the UI kit pane of the egui window, built only with the `dev` feature of `crates/window` (the developer edition; `View › Show UI kit`, `crates/ui/src/kit.rs` and `kitparts/`). It shows every shared part in each state: a control has normal, hover, disabled, busy and error. The web UI kit (`/ui-kit`) went with the page (part 36 of the egui window).
   The devboard has its own parts picture in `board-window/tests/look.rs`. It draws `look-parts*.png`: every shared part in its looks, then each under the pointer. Its rule test is `crates/ui/tests/rules.rs`, shared with the toolkit and the new window. No file outside `crates/ui/src/theme.rs` and `tables.rs` may add a raw colour, a raw size or a hand-built table beyond its count in the test's list. The list only shrinks.
 - `memory/`: Claude's memory notes for this project; Claude Code's own folder for them is a link here (`prw-dev run setup memory`).
-- `specs/`: the written-up specs of queued items, deleted when the item ships (`queuedir done` drops the ones no other item and no file names); `specs/design-system.md` is the app's look rules, read before any mockup or build of the page; audits and plans go in `dev/topics/`; `DECISIONS.md` and `BUILDING.md` are at the repo's top.
-- Not in git: `state/` (what the runners write as they run: `queue.log` says each step), `sessions/` (each session's
-  answer and logs). Every path of them comes from `DevHome::of(tools)` (`board-window/src/cmds/devhome.rs`);
-  `PR_WATCH_DEV_HOME` names another folder for a second copy.
+- `specs/`: the written-up specs of queued items, deleted when the item ships (`queuedir done` drops the ones no other item and no file names); `specs/design-system.md` is the app's look rules, read before any mockup or build of the page; audits and plans go in `~/.pr-watch-dev/topics/`; `DECISIONS.md` and `BUILDING.md` are at the repo's top.
+- Not in git: the local files live in `~/.pr-watch-dev` (the maintainer, 2026-11-17 01:47): `state/` (what the runners write as they run:
+  `queue.log` says each step), `sessions/` (each session's answer and logs), `topics/`, `queue/`, `usage/*.json`, `shots/`, `mockups/` (but
+  `egui-app`) and `neutral-words.local.txt`. They move there once, while the runners are stopped: the Start after a Stop, or
+  `prw-dev run setup state`; a folder in both places (a session wrote into the new one early) is merged file by file, a file or `state/` or `queue/` in both stops the move and is named, and a step that fails puts the done ones back. Then the git hooks link again and the tray starts again (a helper ends every tray, then launchd or a plain start makes a new one); an open window follows by itself within 30 s. A tray, health, errors, tests or watchdog session that runs keeps the files in `dev/`. Every path of them comes from `DevHome::of(tools)`
+  (`board-window/src/cmds/devhome.rs`): in the clone this Mac's folder (`PR_WATCH_DEV_HOME` names another) once its `state/` is there, until then
+  the clone's own; in a worktree its own `board-window/target/dev-home`, so a build never writes this Mac's; in a test world with no
+  `board-window/Cargo.toml` the tools folder itself. The words files (`strings.txt`, `neutral-words.local.txt`) and a mockup path
+  in an item are this Mac's always (`DevHome::mac()`).
 - The queue is the folder `queue/<lane>/` (items `<id>.json` plus `queue/items/<id>.md`, written only by code:
   `queue-add`, `queuedir`), the worktree of the branch `queue`, ignored by main. `queuedir`, `queue-add` and `unpark` run whole in `prw-dev`
   (`board-window/src/queue/`: `mod.rs` the verbs of `Queue` (a new item and its place, replace, fold, the moves, the sync of files written by hand), `branch.rs` git on the branch,
@@ -166,7 +171,7 @@ the Usage card. Only builds wait; the maintainer's own sessions and PR Watch's n
 climbs through the week, `board-window/src/curve.rs`), auto (daily), the whole week, all but my work days, all but a fixed share,
 up to the calendar, their own budget, their own rate, the week's line. Each keeps its own numbers, so a switch back finds them.
 - The week's line (the maintainer, 2026-11-18: "the start is our current position and the end is the start of the next week"; topic
-  `dev/topics/chat-pacing.md`) measures the whole week, not the builds. At each read it starts at the week used now and ends at 100 %
+  `~/.pr-watch-dev/topics/chat-pacing.md`) measures the whole week, not the builds. At each read it starts at the week used now and ends at 100 %
   at the reset. A build waits for the line to climb its cost plus the cost of the builds running. The wait counts from its
   ask (kept for its runner alone, in `state/gate-line.json`, and forgotten 10 min after its wait ended) and stops at the
   reset. The hold the cards show is the latest end of the asks still waiting. A build with no cost never waits; a runner's ask
@@ -180,7 +185,7 @@ up to the calendar, their own budget, their own rate, the week's line. Each keep
 
 ## The queue runner
 
-`prw-dev run start` works through `dev/queue/<lane>/` in tmux, one item at a time: the usage gate, then a fresh
+`prw-dev run start` works through `~/.pr-watch-dev/queue/<lane>/` in tmux, one item at a time: the usage gate, then a fresh
 headless session builds and commits the first item and ends with `READY <sha>`. What an earlier build left uncommitted
 goes on a branch `stopped/dev-<time>` (found 2026-10-09: an earlier build's leftovers stop the next one). The
 runner (no tokens) then checks the item and pushes it; each failed check gets one fix session, then the item
@@ -190,7 +195,7 @@ parks and the queue goes on. A release waits for the full suite.
   green, release is a go"). The bugs and refactor items queued at the last release finish. Then the full suite runs on
   main's head (`ship/suite.rs`, in the test checkout under the cargo lock). Red: its failures are queued in the tests
   lane and nothing is cut. The next cut waits for them, then runs the suite again. A test parked after two fixes gets a
-  topic in `dev/topics/`, and the maintainer decides. Green: the release goes. A push keeps its bump until the cut.
+  topic in `~/.pr-watch-dev/topics/`, and the maintainer decides. Green: the release goes. A push keeps its bump until the cut.
   The cut starts on a feature, or a fix 24 h old, once the newest tag is 1 h old. It starts only when nothing it waits for is left. A bugs push keeps a patch, and a features push keeps a minor (2026-10-26: "Lane rule + cut check"). A feature build must be
   fully covered by its own tests (2026-10-26: "no feature build goes untested (fully)").
 - The tests job (`prw-dev run tests`, in `board-window/src/testsjob/`; tmux
@@ -419,7 +424,7 @@ starts `prw-dev run session` for the fix session, a process of its own. A replay
 Docs pictures are settled by rule. Any other clash gets one short session in the fix folder, in the caller's own process.
 A word to the dev chat goes through `board-window/src/session/tell.rs`.
 
-A topic that blocks work can be VIP too: its State line holds ", VIP (<the block>)" after the first word, and it sorts first in the topic lists. An item whose text has a line `Topic: dev/topics/<name>.md` of a VIP topic is marked VIP by queue-add (it says "by topic <name>"). A release whose suite is red marks its new tests-lane fixes VIP (it says "by the release"), and its parked-test topic is VIP.
+A topic that blocks work can be VIP too: its State line holds ", VIP (<the block>)" after the first word, and it sorts first in the topic lists. An item whose text has a line `Topic: ~/.pr-watch-dev/topics/<name>.md` of a VIP topic is marked VIP by queue-add (it says "by topic <name>"). A release whose suite is red marks its new tests-lane fixes VIP (it says "by the release"), and its parked-test topic is VIP.
 
 A VIP waits for the items it needs. Each item it needs counts as VIP too, all the way down, in any lane (the maintainer,
 2026-11-03: "if an item has dependecies, and becomes vip, it's deps become vip, and their deps become vip and so on").
@@ -436,7 +441,7 @@ through the same `vip` code: the groom (`run vip <lane> "<title start>"`), the w
 ## The tests runner (2026-10-22)
 
 The maintainer, 2026-10-21: "I basically want to take the tests from the bug runner queue and put them in a separate
-runner to run in parallel, and not pile up". The tests job's failing tests go to `dev/queue/tests/`; the fourth runner
+runner to run in parallel, and not pile up". The tests job's failing tests go to `~/.pr-watch-dev/queue/tests/`; the fourth runner
 (tmux `pr-watch-testfix`) is the bug runner's loop on that list. Its sessions run the failing test alone by its nextest filter, then its crate, and
 start each item at once, whatever this Mac's load (the maintainer, 2026-10-22: "I don't like that load is stopping the
 tests queue").
@@ -456,7 +461,7 @@ again from scratch. Kept: the queues, the logs, the branches. Never touched: you
 ## The Refactor runner (was the Rust runner until 2026-11-08)
 
 The maintainer, 2026-10-29: "yes to all four"; 2026-11-08: "rename the rust queue to Improvements how we planned" (DECISIONS "The Refactor lane makes the code better and changes no behaviour"). The fifth runner (tmux `pr-watch-refactor`) is the bug runner's loop on
-`dev/queue/refactor/`; each item makes the Rust code faster, simpler or closer to Rust's idiom and changes no behaviour, and names its gain as a number. The port's items went to the app and bugs lanes, which build Rust the same way (the cargo check, the rebase, the release). A commit that touches
+`~/.pr-watch-dev/queue/refactor/`; each item makes the Rust code faster, simpler or closer to Rust's idiom and changes no behaviour, and names its gain as a number. The port's items went to the app and bugs lanes, which build Rust the same way (the cargo check, the rebase, the release). A commit that touches
 `crates/` ships only when cargo fmt, clippy and test pass on this Mac (`board-window/src/ship/cargo.rs`); the three systems run once a day
 on main's head, never before a ship (above). Its test steps, the devboard's window tests and `linux-test` (`board-window/src/cmds/linuxtest.rs`) take one lock on this Mac (`~/.cargo/prw-test.lock`): one full cargo test run at a time; a wait is said in queue.log and the check's log with who holds it and since when.
 
@@ -475,7 +480,7 @@ it builds. The fold's `start:` line may be in yesterday's archived log, so `part
 ## The tools runner (2026-10-07)
 
 The maintainer: "I hoped it would be automated", then a third runner, "tool runner" (tmux `pr-watch-tools-runner`,
-`prw-dev run loop` with LANE `tools`; `specs/tools-runner.md`). It builds `dev/queue/tools/` one item at a time, in a fresh worktree
+`prw-dev run loop` with LANE `tools`; `specs/tools-runner.md`). It builds `~/.pr-watch-dev/queue/tools/` one item at a time, in a fresh worktree
 of the repo on a branch `tools/<slug>`, with the dev side's own check (the worktree's `prw-dev run check --no-update`, built by cargo first), and lands the
 item on main under the ship lock. The tools are the pr-watch repo's `dev/` (2026-10-13: "I want to be able to continue
 development from any github host or machine, so pr-watch-tools has to become part of the repo"), and their queue is a

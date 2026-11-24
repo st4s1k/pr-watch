@@ -17,13 +17,13 @@ and never start anything with run_in_background.
 1. Read BUILDING.md's Rules for building, and your item's own
    text at the end of this task; list DECISIONS.md's rules (`grep -n '^- \*\*' DECISIONS.md`) and open the files in decisions/ that your item touches
    (CLAUDE.md no longer loads either file: the maintainer agreed to cut what every session rereads). Your item is from
-   `dev/queue/<lane>/`. `git fetch`; in ../pr-watch-work/dev create a branch named after the item from origin/main
+   `{DEV_HOME}/queue/<lane>/`. `git fetch`; in ../pr-watch-work/dev create a branch named after the item from origin/main
    (`git -C ../pr-watch-work/dev checkout -B <branch> origin/main`). If ../pr-watch-work/dev has uncommitted changes, stop with
    FAILED and say so.
 2. If {TOOLS}/specs/ has a spec for the item, follow it; else the item's text at the end of this task is the
    spec. Look changes: build only what an approved mockup or the item's words fix; if a look is not settled, render
    a mockup into {TOOLS}/mockups/, commit nothing for it, and end with
-   `WAITING <item title> · <the question, naming the mockup>`: the runner parks the item in dev/queue/parked/<lane>/
+   `WAITING <item title> · <the question, naming the mockup>`: the runner parks the item in {DEV_HOME}/queue/parked/<lane>/
    with that question and goes on.
    An item that touches `dashboard/` or `crates/features/pages/templates/` reads `{TOOLS}/specs/design-system.md` first.
 3. Build it yourself, the smallest build (an item is about 10 lines; an XL is split into parts, each its own item; a fold is one item built in parts too).

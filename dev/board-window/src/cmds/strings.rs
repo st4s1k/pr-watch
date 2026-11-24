@@ -22,8 +22,7 @@ pub struct Strings {
 impl Strings {
     /// The words file of this Mac: PRW_STRINGS_FILE, else ~/.pr-watch-dev/strings.txt
     pub fn here() -> Strings {
-        let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
-        Strings { file: std::env::var_os("PRW_STRINGS_FILE").filter(|f| !f.is_empty()).map_or_else(|| home.join(".pr-watch-dev/strings.txt"), PathBuf::from) }
+        Strings { file: std::env::var_os("PRW_STRINGS_FILE").filter(|f| !f.is_empty()).map_or_else(|| crate::cmds::devhome::DevHome::mac().join("strings.txt"), PathBuf::from) }
     }
 
     pub fn file(&self) -> &Path {

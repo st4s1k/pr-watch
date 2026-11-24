@@ -1,7 +1,7 @@
 # Building pr-watch: the rules
 
-The rules for every builder, Claude or not. Items live in `dev/queue/<lane>/` on the `queue` branch; the open topics are
-`dev/topics/<name>.md`. Why things are the way they are: `DECISIONS.md` lists them and `decisions/<name>.md` holds each (add a
+The rules for every builder, Claude or not. Items live in `~/.pr-watch-dev/queue/<lane>/` on the `queue` branch; the open topics are
+`~/.pr-watch-dev/topics/<name>.md`. Why things are the way they are: `DECISIONS.md` lists them and `decisions/<name>.md` holds each (add a
 decision the day the maintainer settles it, with its reason, when it passes the bar at the top of that file: a new file
 and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 `git log`.
@@ -15,7 +15,7 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   and never start its dashboard (its `config.json` is unused); the tests run in sandboxes. To deliver: push to
   `main`; a push of the app, bugs or Refactor lane cuts a release at once, and the app offers it.
 - Start a new session every 2 or 3 queue items (a long session rereads a big context at every reply); before ending
-  one, the topic file in `dev/topics/` says exactly where things are.
+  one, the topic file in `~/.pr-watch-dev/topics/` says exactly where things are.
 - Build in a worktree on a branch, directly in a Claude session opened here (`claude` in the clone), never from a session in a service repo. No build workflow from one.
 - A hand build's worktree goes under `../pr-watch-work.noindex/<item>`, never beside the repo, so Spotlight skips its build folder.
 - Items that touch different files may build side by side, each in its own folder `../pr-watch-<item>` on a branch
@@ -36,7 +36,7 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 - PR Watch assumes no repo language or build tool: only Git, GitHub, Jira, Claude Code, tmux, macOS.
 - A change people can see needs a rendered picture and the maintainer's yes before it is built; its docs page
   follows it. Pictures: the egui window drawn headless by egui_kittest (the egui skill, rule 4), never a visible
-  window; saved under `~/.pr-watch-dev/mockups/<name>/`, never in git (the dev chat added this on 2026-11-19, from dev/topics/no-default-presets.md; the web page and its Chrome pictures went on 2026-11-23, part 36 of the egui window, the dev chat changed it).
+  window; saved under `~/.pr-watch-dev/mockups/<name>/`, never in git (the dev chat added this on 2026-11-19, from ~/.pr-watch-dev/topics/no-default-presets.md; the web page and its Chrome pictures went on 2026-11-23, part 36 of the egui window, the dev chat changed it).
 - Before calling a feature done, check: can the user do this without leaving the dashboard?
 - A commit to main that touches the files of a running tools build makes that build's merge refuse and the item parks
   (2026-10-10: a hand fix in a test file and a plugin version bump). Wait for the build to ship, or rebase the parked
@@ -92,8 +92,8 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 - Nobody writes an item into BUILDING.md. A runner build hands its CHANGELOG lines to `prw-dev run ship-docs --changelog`;
   a build by hand writes them under `## Unreleased`. App feature or bug: CHANGELOG lines, as `git show 363cae195`
   does; test fix or dev tools (`dev/`): none.
-- Mark the item done in the same commit, or a runner builds it again: its file moves to `dev/queue/done/<lane>/`
-  (`./dev/board-window/target/release/prw-dev run queuedir done <lane> <name> <sha7>`); no Done line anywhere. `dev/queue/` is the worktree of
+- Mark the item done in the same commit, or a runner builds it again: its file moves to `~/.pr-watch-dev/queue/done/<lane>/`
+  (`./dev/board-window/target/release/prw-dev run queuedir done <lane> <name> <sha7>`); no Done line anywhere. `~/.pr-watch-dev/queue/` is the worktree of
   the `queue` branch: every lane's item file changes are committed and pushed there.
 - Commit messages plain; no Co-Authored-By or other AI attribution lines. The pre-commit check refuses personal or
   company names in shipped files (`prw-dev run strings`; its words are in `~/.pr-watch-dev/strings.txt`, in no repo): write "the maintainer", never a name. No personal or company

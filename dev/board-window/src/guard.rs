@@ -16,7 +16,7 @@ pub const RULES: &[(&str, &str)] = &[
     ("pkill-wide", "pkill -f with a pattern that names no absolute folder: it ends what other sessions and the runners run"),
     ("airport", "networksetup -getairportnetwork says Wi-Fi is off on working Wi-Fi: use the curl check"),
     ("wide-glob", "a ** glob over the whole Workspace folder runs for minutes: grep the writer's code for the path"),
-    ("queue-edit", "an edit to a file under dev/queue/ is lost: use prw-dev run queuedir replace, replace-part or drop-part, or queue-add"),
+    ("queue-edit", "an edit to a file under dev/queue/ or ~/.pr-watch-dev/queue/ is lost: use prw-dev run queuedir replace, replace-part or drop-part, or queue-add"),
     ("agent-model", "an agent with no model runs on Opus: name sonnet, or opus for a hard bug"),
     ("agent-max", "an agent at effort max on Sonnet or Opus. A plan or a decision runs on Fable at high. Research (a dig, a search, a review) runs on Opus at xhigh, and so does any work while Fable is at its limit"),
     ("rm-glob", "an rm with a glob and no nullglob: in zsh a glob with no match stops the whole command, and the rest is not removed"),
@@ -46,8 +46,8 @@ impl Guard {
         match tool {
             "Bash" => bash(text("command")?),
             "Glob" => glob(text("path")?, text("pattern").unwrap_or("")),
-            "Edit" | "Write" => text("file_path").filter(|p| p.contains("/dev/queue/")).map(|_| {
-                "queue-edit: never edit a file under dev/queue/. Change an item with `prw-dev run queuedir replace <lane> <item> <file>` (whole text, first part), `replace-part <lane> <item> <part> <file>` (one part) or `drop-part <lane> <item> <part> <why>` (take a part out); a new item: `prw-dev run queue-add`.".to_string()
+            "Edit" | "Write" => text("file_path").filter(|p| p.contains("/dev/queue/") || p.contains("/.pr-watch-dev/queue/")).map(|_| {
+                "queue-edit: never edit a file under dev/queue/ or ~/.pr-watch-dev/queue/. Change an item with `prw-dev run queuedir replace <lane> <item> <file>` (whole text, first part), `replace-part <lane> <item> <part> <file>` (one part) or `drop-part <lane> <item> <part> <why>` (take a part out); a new item: `prw-dev run queue-add`.".to_string()
             }),
             "Agent" => agent(input),
             "AskUserQuestion" => crate::devchat::DevChat::name(hook).filter(|name| name != crate::devchat::NAME).map(|name| {
@@ -266,7 +266,7 @@ fn note_time(tool: &str, input: &Value, now: DateTime) -> Option<String> {
         "Edit" => (text("file_path")?, text("new_string")?),
         _ => return None,
     };
-    if !["dev/topics/", "dev/memory/"].iter().any(|d| target.contains(d)) {
+    if !["dev/topics/", "dev/memory/", ".pr-watch-dev/topics/"].iter().any(|d| target.contains(d)) {
         return None;
     }
     body.lines().filter(|l| !l.trim_start().starts_with('>')).find_map(|line| later_than(line, now))

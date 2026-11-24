@@ -25,7 +25,7 @@ has the arrow (DECISIONS.md), and tests/test_native.py fails on the hand after t
 without it. Take these lines out, a mockup's `cursor: pointer` too, then run ship-docs again:
   ";
 const AGAIN: &str = "Draw it again with {TOOLS}/{PROGRAM} run side-by-side: --blur-built blurs the built half's words, and a word in
-the mockup half goes in {TOOLS}/pictures/neutral-words.local.txt (\"real = neutral\"), so it is swapped. Then run ship-docs
+the mockup half goes in ~/.pr-watch-dev/neutral-words.local.txt (\"real = neutral\"), so it is swapped. Then run ship-docs
 again.";
 const CHECK: &str = "prw writing check";
 const WRITING_RULES: &str = "ship-docs: write the changelog section to the writing-std skill (skills-prw/writing-std/SKILL.md). Its first

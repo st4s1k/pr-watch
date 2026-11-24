@@ -3,7 +3,7 @@ name: progress
 description: Report how the pr-watch queue runner is doing, in a few plain lines, what was released, what is being shipped and built, how the tests job does, what waits in its list, whether the runner runs, and usage against the calendar, and say why when it stopped. Use when the maintainer asks "how's the progress?", "what's the status", "is the runner running", "what shipped", or types /progress, even if they don't name the runner.
 when_to_use: 'how is the progress, progress, status of the queue, what shipped, what was released, is the runner running, is it stuck, why did it stop'
 disable-model-invocation: true
-allowed-tools: Bash(dev/board-window/target/release/prw-dev run progress) Bash(dev/board-window/target/release/prw-dev run progress *) Bash(tail -n 12 dev/state/queue.log)
+allowed-tools: Bash(dev/board-window/target/release/prw-dev run progress) Bash(dev/board-window/target/release/prw-dev run progress *) Bash(tail -n 12 ~/.pr-watch-dev/state/queue.log)
 metadata:
   skill-docs-version: "6"
 ---
@@ -16,7 +16,7 @@ Write the report by the `writing-std` skill, then run `prw writing check` on the
    note), what waits in its list, whether the runner runs, and usage ("94 % of the week, 12 % ahead of the calendar"). It
    remembers the time of this call; `--peek` reads without moving it (use it when you only check something).
 2. If it says the runner is NOT running, or a line shows a failure, run
-   `tail -n 12 dev/state/queue.log` and say why it stopped in one line (which item,
+   `tail -n 12 ~/.pr-watch-dev/state/queue.log` and say why it stopped in one line (which item,
    which test, first error line).
 3. Answer in the maintainer's style: short plain lines, no build-up. Releases one line each with their version and
    the feature in a few words, never the whole changelog text. Then being shipped, being built, the tests job, next, usage. A

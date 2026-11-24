@@ -1,4 +1,4 @@
-// The delete topic a groom cut opens (DECISIONS "Groom the queue", Then of 2026-11-14 00:59; dev/topics/groom-delete-topic.md):
+// The delete topic a groom cut opens (DECISIONS "Groom the queue", Then of 2026-11-14 00:59; ~/.pr-watch-dev/topics/groom-delete-topic.md):
 // `groom cut <list> <title start> <file>` parks the item and writes `topics/delete-<id>.md` from the four lines in `<file>`, and
 // `groom settle <id> delete|keep|later ["<why>"]` carries out the maintainer's pick and marks the topic settled.
 use crate::cmds::devhome::DevHome;
@@ -142,7 +142,7 @@ pub fn settle(q: &Queue, id: &str, pick: &str, why: &str) -> Told {
     let (was_state, was_why) = parse_was(field("Was: ").unwrap_or("queued"));
     let cut_why = field("Why: ").unwrap_or("");
     if !q.branch.ensure() {
-        return Told::failed(1, "groom settle: the queue folder dev/queue is not there (see queue.log)".into());
+        return Told::failed(1, "groom settle: the queue folder ~/.pr-watch-dev/queue is not there (see queue.log)".into());
     }
     std::env::remove_var("QUEUE_BY"); // the maintainer's pick, run by hand
     let res = with_lock(&DevHome::of(&q.tools).join("state/queue-folder.lock.d"), || -> Result<(), Error> {

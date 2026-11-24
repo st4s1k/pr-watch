@@ -90,10 +90,10 @@ pub fn systems_check(w: &mut dyn DayWorld, sha: &str) -> Found {
 pub fn fix_item(system: &str, sha: &str, log: &str, at: &str) -> (String, String, String) {
     let sha7 = short(sha);
     let title = format!("{system} fails on {sha7}.");
-    let file = log.rsplit('/').next().unwrap_or(log); // in the clone's dev/sessions/, where a session in the clone finds it
+    let file = log.rsplit('/').next().unwrap_or(log);
     let text = format!(
         "**{title}** *(S · bug)* Found by the check of the three systems on main's head {sha7} ({at}): \
-         cargo fmt, clippy or test fails on {system}. The failed job's log is dev/sessions/{file}: read it and find the cause. \
+         cargo fmt, clippy or test fails on {system}. The failed job's log is {{DEV_HOME}}/sessions/{file}: read it and find the cause. \
          Fix the code for that system, and keep what differs per system behind the core adapter (dev/specs/rust-migration.md, \
          rule 4). Add a test that fails without the fix, where this Mac can run it. The next check runs after the next release and checks {system} again.\n"
     );

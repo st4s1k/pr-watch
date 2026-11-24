@@ -17,7 +17,7 @@
 - [Rust for everything](rust-everything.md) — UI too since egui; no Python, no new TS/JS, no shell; a new script is a Rust command
 - [Live after setup](live-after-setup.md) — "Live after prw-dev run setup <part>" runs by the post-merge hook; a commit runs here only once main has it; /reload-plugins
 - [No approvals, no connecting](delegation-no-approvals.md) — delegated work runs unattended; the maintainer does no sign-ins or token passing
-- [Settle reminder](settle-reminder.md) — clear by topic, not size; run /settle myself at once; waiting topics live in dev/topics/; always ask to address open topics, few open
+- [Settle reminder](settle-reminder.md) — clear by topic, not size; run /settle myself at once; waiting topics live in ~/.pr-watch-dev/topics/; always ask to address open topics, few open
 - [Notes in my words](notes-in-my-words.md) — reasons in my words with the date; quotes only in three places; times from date; new text passes prw writing check
 - [Job first](job-first.md) — the paid job comes first; job-session asks jump the line; no questions mid-workday; weekends quiet
 - [Plan by owner](plan-by-owner.md) — fix by who owns the action: correct, consistent, organic; no guard widening or relays

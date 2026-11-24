@@ -23,14 +23,20 @@ pub struct Wait {
     pub agent: bool,
 }
 
+fn placed(written: &str, home: &Path) -> PathBuf {
+    match written.strip_prefix("~/.pr-watch-dev/") {
+        Some(rest) => crate::cmds::devhome::DevHome::mac_for(home).join(rest),
+        None => home.join(written.strip_prefix("~/").unwrap_or(written)),
+    }
+}
+
 /// Each `~/.pr-watch-dev/mockups/<...>.png` in `text`, as written and with `~` replaced by `home`, once each in order
 pub fn named(text: &str, home: &Path) -> Vec<(String, PathBuf)> {
     let mut out: Vec<(String, PathBuf)> = vec![];
     for m in PATH.find_iter(text) {
         let written = m.as_str();
         if !out.iter().any(|(w, _)| w == written) {
-            let rel = written.strip_prefix("~/").unwrap_or(written);
-            out.push((written.to_string(), home.join(rel)));
+            out.push((written.to_string(), placed(written, home)));
         }
     }
     out
@@ -41,7 +47,7 @@ pub fn drawn(w: &Wait, home: &Path) -> bool {
     !w.missing.is_empty()
         && w.missing
             .iter()
-            .all(|p| home.join(p.strip_prefix("~/").unwrap_or(p)).is_file())
+            .all(|p| placed(p, home).is_file())
 }
 
 /// The `state/picture-waits.json` table: `{ "<id>": Wait }`

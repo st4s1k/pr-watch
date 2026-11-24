@@ -172,7 +172,7 @@ fn the_switch_on_queues_one_bugs_item_for_each_red_system() {
     assert_eq!((name.as_str(), title.as_str()), ("systems-windows-a1b2c3d", "windows fails on a1b2c3d."));
     assert_eq!(on.added[0].1, text);
     assert!(text.starts_with("**windows fails on a1b2c3d.** *(S · bug)* Found by the check of the three systems on main's head a1b2c3d (2026-10-30 04:12): "), "{text}");
-    assert!(text.contains("dev/sessions/systems-a1b2c3d.log") && !text.contains("/t/"), "{text}"); // the clone's own path, not this Mac's
+    assert!(text.contains("{DEV_HOME}/sessions/systems-a1b2c3d.log") && !text.contains("/t/"), "{text}");
     assert!(text.contains("core adapter") && text.ends_with("The next check runs after the next release and checks windows again.\n"), "{text}");
     assert!(on.said.contains(&format!("  windows: {TOOK}")) && on.said.contains(&format!("  linux: {TOOK}")), "{:?}", on.said);
 

@@ -258,6 +258,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Every dangerous action asks first (2026-11-06).](decisions/every-dangerous-action-asks-first.md)** — 2026-11-06
 - **[Each action has one place in the window (2026-11-24).](decisions/each-action-has-one-place-in-the-window.md)** — 2026-11-24
 - **[The window works like IntelliJ: views on the left, their panels on the right, no tabs (2026-11-24).](decisions/the-window-works-like-intellij.md)** — 2026-11-24
+- **[A long list draws only the rows in view, and no row ever pops in or out (2026-11-24).](decisions/a-long-list-draws-only-the-rows-in-view-and-never.md)** — 2026-11-24
 
 ## How we build
 

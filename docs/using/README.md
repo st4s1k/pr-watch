@@ -78,7 +78,7 @@ An answer shows as *"Accepted: …"* or *"Your answer: …"* and has **Change** 
 answers are kept, a reload shows them, and the session hears nothing until the last question has one: then the whole
 round goes as one message, each question with its answer and whether you accepted it. A question that names a draft, such as a
 `jira-comment-*.md` in the ticket's folder, names it by its file name and shows it in a fold under it, *"Draft ·
-<name>"*: open, its text and **Copy**. The box takes a pasted Slack or Jira thread, and ⌘Return sends
+<name>"*: open, its text and **Copy**. The box takes a pasted Slack or Jira thread, and Return sends (Shift+Return adds a line)
 it. Your answer then shows in the box's place, *"sending…"* until its session has it. A send that times out is tried
 again, then typed into the session's window, and an answer the session already has is never sent twice. When your answer is a question, the session's reply shows above its question, and the question opens again in the same words. A round keeps the answers you gave, and your next press sends it again. If it did
 not go, the box comes back with your words, after a reload too, and the reason. A session that is gone says to press

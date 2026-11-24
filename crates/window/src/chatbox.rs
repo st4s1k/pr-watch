@@ -1,11 +1,10 @@
-// The reply box of a chat: your words, what you attach, Send. Ctrl+Return (⌘Return on a Mac) adds the message; Return adds a
-// line. The plus opens a menu: Picture or file… (a file dropped on the chat is read whole, up to 8 MB) and Text… (its own field
+// The reply box of a chat: your words, what you attach, Send. Return sends the message; Shift+Return adds a line. The plus
+// opens a menu: Picture or file… (a file dropped on the chat is read whole, up to 8 MB) and Text… (its own field
 // and an optional name, so a long text stays out of the message). A paste over 500 characters becomes a text row at once; its
 // "Keep it in the message" puts it back as you typed. Each attachment is a row above the words: show (a text) and ×.
 use crate::chatinput::{AddText, ChatInput, Row, LONG};
-use eframe::egui::{
-    Align, Event, Frame, Id, Key, Layout, Margin, Modifiers, RichText, TextEdit, Ui,
-};
+use crate::sendkey::SendKey;
+use eframe::egui::{Align, Event, Frame, Id, Layout, Margin, RichText, TextEdit, Ui};
 use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -40,8 +39,8 @@ impl ChatBox<'_> {
         let id = Self::id();
         let focused = ui.memory(|memory| memory.has_focus(id));
         if focused {
-            let (send, pasted) = ui.input_mut(|input| {
-                let send = input.consume_key(Modifiers::COMMAND, Key::Enter);
+            let send = SendKey::take(ui, id);
+            let pasted = ui.input_mut(|input| {
                 let mut pasted = None;
                 input.events.retain(|event| match event {
                     Event::Paste(words) if words.chars().count() > LONG => {
@@ -50,7 +49,7 @@ impl ChatBox<'_> {
                     }
                     _ => true,
                 });
-                (send, pasted)
+                pasted
             });
             if let Some(words) = pasted {
                 self.input.is_pasted_away(&words);
@@ -85,12 +84,7 @@ impl ChatBox<'_> {
                 let sent = ui
                     .add_enabled_ui(ready, |ui| widgets::main_button(ui, "Send"))
                     .inner;
-                let key = if cfg!(target_os = "macos") {
-                    "\u{2318}Return"
-                } else {
-                    "Ctrl+Return"
-                };
-                if sent.on_hover_text(format!("Send ({key})")).clicked() {
+                if sent.on_hover_text("Send (Return)").clicked() {
                     go = Some(BoxGo::Send);
                 }
             });

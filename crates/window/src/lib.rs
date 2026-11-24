@@ -126,6 +126,7 @@ pub mod rulesection;
 pub mod running;
 pub mod screendialog;
 pub mod search;
+pub mod sendkey;
 pub mod sessionrow;
 pub mod sessions;
 pub mod sessionspane;

@@ -30,4 +30,4 @@ You dig into one topic of pr-watch. Your working folder is the repo. The brief n
   2026-11-13 03:22: "well argumented and defended, with pros and cons covered, and given that info I can make a
   decision").
 - Write by the writing-std skill. Short plain sentences under 25 words, no colon in mid-sentence, items by title. Then run `prw writing check ~/.pr-watch-dev/topics/<name>.md` and fix what it flags in your section.
-- End with a short report of the pick and the questions.
+- End with a receipt. Give one line each for the topic file's path, the pick, each question's tag, and what is left open.

@@ -551,6 +551,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The window never waits: a wait on GitHub, Jira, git or a session shows a marker in its own place (2026-11-24).](decisions/the-window-never-waits-whatever-waits-on-github-ji.md)** — 2026-11-24
 - **[The dev tools' local files live in ~/.pr-watch-dev](decisions/the-dev-tools-local-files-live-in-pr-watch-dev.md)** — 2026-11-24
 - **[A queue item is a prompt for an agent: shape counts, word count does not](decisions/a-queue-item-is-a-prompt-for-an-agent.md)** — 2026-11-24
+- **[A handoff is a state file, a task or a message](decisions/a-handoff-is-a-state-file-a-task-or-a-message.md)** — 2026-11-24
 
 ## Retired
 

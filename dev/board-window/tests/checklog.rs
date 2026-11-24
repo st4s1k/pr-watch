@@ -1,6 +1,7 @@
 // A check's log read for the Check log part (reader/checklog.rs): the last 30 lines and how many are not shown, the failed
 // cargo tests first, a log that is gone, and the last step that has a log. Made-up files in a temp folder.
 use prw_dev::reader::checklog::read;
+use prw_dev::reader::stagelog::Opens;
 use std::path::Path;
 
 // the temp folder goes when the test ends, a failed one included
@@ -28,11 +29,13 @@ fn world(name: &str, files: &[(&str, String)]) -> Dir {
     Dir(dir)
 }
 
-fn logs(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
-    pairs
-        .iter()
-        .map(|(a, b)| (a.to_string(), format!("sessions/{b}")))
-        .collect()
+fn logs(pairs: &[(&str, &str)]) -> Opens {
+    Opens::files(
+        &pairs
+            .iter()
+            .map(|(a, b)| (a.to_string(), format!("sessions/{b}")))
+            .collect::<Vec<_>>(),
+    )
 }
 
 fn numbered(n: usize) -> String {
@@ -75,7 +78,7 @@ fn a_failed_cargo_log_shows_its_failures_first() {
 fn no_log_file_reads_as_log_removed() {
     let dir = world("none", &[]);
     assert!(read(&dir, &logs(&[("check", "tools-check-oak.log")]), None).is_none());
-    assert!(read(Path::new("/nonexistent-folder"), &[], None).is_none());
+    assert!(read(Path::new("/nonexistent-folder"), &Opens::default(), None).is_none());
 }
 
 #[test]

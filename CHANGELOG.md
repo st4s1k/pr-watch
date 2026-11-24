@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cmd-Q ends the app, and a launch while the window is hidden shows it
+
+- **Fixed** Cmd-Q and Quit in the app menu now run PR Watch's own Quit. The window process and `prw serve --app` end,
+  and a running review is named first. Before, the app kept running with no window.
+- **Fixed** Opening the app while its window is hidden shows the window and brings it to the front.
+
 ### A plan session may search code, and a session may list branches
 
 - **Fixed** A plan session can now run `gh search code`, so it can find which repo holds a name. With `--web` it stays refused.

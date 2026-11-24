@@ -6,6 +6,7 @@ use eframe::egui::Context;
 use objc2::runtime::{AnyObject, Bool, ClassBuilder, NSObject};
 use objc2::{msg_send, sel, ClassType};
 use prw_window::dock::Dock;
+use prw_window::presence::Knock;
 use std::sync::mpsc::channel;
 
 #[test]
@@ -27,5 +28,26 @@ fn a_click_on_the_dock_icon_reaches_the_window_through_the_delegate() {
         msg_send![delegate, applicationShouldHandleReopen: delegate, hasVisibleWindows: Bool::NO]
     };
     assert!(answer.as_bool(), "macOS may go on with its own reopen");
-    assert!(heard.try_recv().is_ok(), "the click is sent to the window");
+    assert_eq!(
+        heard.try_recv(),
+        Ok(Knock::Reopen),
+        "the click is sent to the window"
+    );
+}
+
+#[test]
+fn cmd_q_is_cancelled_in_the_delegate_and_sent_to_the_window_as_a_quit() {
+    let builder = ClassBuilder::new(c"WinitApplicationDelegate", NSObject::class())
+        .expect("the stand-in delegate class");
+    let class = builder.register();
+    let (clicks, heard) = channel();
+    assert!(Dock::listen(clicks, Context::default()));
+    assert!(class.responds_to(sel!(applicationShouldTerminate:)));
+    let delegate: *mut AnyObject = unsafe { msg_send![class, new] };
+    let answer: usize = unsafe { msg_send![delegate, applicationShouldTerminate: delegate] };
+    assert_eq!(
+        answer, 0,
+        "NSTerminateCancel: the window's own Quit ends the app"
+    );
+    assert_eq!(heard.try_recv(), Ok(Knock::Quit));
 }

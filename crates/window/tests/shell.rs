@@ -544,7 +544,9 @@ fn a_window_that_opens_hidden_tells_its_window_to_hide_after_eframes_first_show(
             time: Some(time),
             ..egui::RawInput::default()
         };
-        let mut out = ctx.run_ui(input, |ui| presence.frame(ui.ctx()));
+        let mut out = ctx.run_ui(input, |ui| {
+            presence.frame(ui.ctx());
+        });
         out.textures_delta.clear();
         out.viewport_output[&ViewportId::ROOT]
             .commands

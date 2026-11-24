@@ -8,12 +8,21 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 /// `eframe` shows the window after its first pass; the passes after it say hide again, a few to be sure.
 const SETTLING: u8 = 3;
 
+/// What the system asks of the app from outside: a launch or a Dock click while it runs, or Cmd-Q.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Knock {
+    /// The app is opened again: the window shows.
+    Reopen,
+    /// Cmd-Q or Quit in the app menu: it runs the app's own Quit.
+    Quit,
+}
+
 /// What the main window is doing: shown, hidden by its close, or on its way out.
 pub struct Presence {
     hidden: bool,
     quitting: bool,
-    dock: Receiver<()>,
-    sender: Sender<()>,
+    dock: Receiver<Knock>,
+    sender: Sender<Knock>,
     /// The egui time of the last pass that ran `ui`: a wake at that same time has run no `ui` yet.
     painted_at: Option<f64>,
     /// Passes still to tell a window that starts hidden to hide: `eframe` shows every window after its first pass.
@@ -52,8 +61,8 @@ impl Presence {
         ctx.send_viewport_cmd_to(ViewportId::ROOT, command);
     }
 
-    /// Where a click on the Dock icon is sent.
-    pub fn dock_clicks(&self) -> Sender<()> {
+    /// Where the system's knocks (a Dock click, a launch, Cmd-Q) are sent.
+    pub fn knocks(&self) -> Sender<Knock> {
         self.sender.clone()
     }
 
@@ -72,9 +81,9 @@ impl Presence {
         self.hidden = true;
     }
 
-    /// Takes this frame's close request and Dock clicks: a close hides the window (unless Quit asked for it), a Dock click
-    /// shows it.
-    pub fn frame(&mut self, ctx: &Context) {
+    /// Takes this frame's close request and knocks: a close hides the window (unless Quit asked for it), a reopen shows it.
+    /// Gives whether Cmd-Q was knocked: the app answers it with its own Quit.
+    pub fn frame(&mut self, ctx: &Context) -> bool {
         self.painted_at = Some(ctx.input(|i| i.time));
         if self.settling > 0 {
             self.settling -= 1;
@@ -86,9 +95,11 @@ impl Presence {
             Self::tell(ctx, ViewportCommand::CancelClose);
             self.hide(ctx);
         }
-        if self.dock.try_iter().count() > 0 {
+        let knocks: Vec<Knock> = self.dock.try_iter().collect();
+        if knocks.contains(&Knock::Reopen) {
             self.show(ctx);
         }
+        knocks.contains(&Knock::Quit)
     }
 
     /// Brings the window forward, from out of sight too.

@@ -1,8 +1,11 @@
-// A click on the Dock icon of a running app that has no window open: macOS asks the app's delegate
-// `applicationShouldHandleReopen:hasVisibleWindows:`. winit's delegate does not answer it, so this adds the method to winit's
-// delegate class once, before the first window event, and sends each such click to the window (`Presence`), which shows itself
-// again, as the Swift app's `applicationShouldHandleReopen` did. It must run on the main thread with the event loop made,
+// What macOS asks of a running app through its delegate, which winit's does not answer. A click on the Dock icon, or a launch,
+// of an app with no window open: `applicationShouldHandleReopen:hasVisibleWindows:`; the window (`Presence`) shows itself
+// again, as the Swift app's did. Cmd-Q and Quit in the app menu: `applicationShouldTerminate:`, which winit leaves to AppKit's
+// own exit that skips the app's Quit (the watcher and `prw serve` kept running); the answer is Cancel and the window runs its
+// own Quit, which ends the app when everything is stopped. This adds both methods to winit's delegate class once, before the
+// first window event. It must run on the main thread with the event loop made,
 // which is where `eframe` makes the app.
+use crate::presence::Knock;
 use eframe::egui::Context;
 use objc2::ffi::class_addMethod;
 use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, Sel};
@@ -14,49 +17,76 @@ use std::sync::OnceLock;
 /// The class of winit's application delegate, as winit names it.
 const DELEGATE: &std::ffi::CStr = c"WinitApplicationDelegate";
 
-/// Where a click on the Dock icon goes, and the window to wake.
-static CLICKS: OnceLock<(Sender<()>, Context)> = OnceLock::new();
+/// Where the knocks go, and the window to wake.
+static CLICKS: OnceLock<(Sender<Knock>, Context)> = OnceLock::new();
 
 /// The Dock icon.
 pub struct Dock;
 
 impl Dock {
-    /// Sends each click on the Dock icon to `clicks` and wakes `wake`. Gives whether the delegate took the method.
-    pub fn listen(clicks: Sender<()>, wake: Context) -> bool {
+    /// Sends each knock (a Dock click or launch, Cmd-Q) to `clicks` and wakes `wake`. Gives whether the delegate took both methods.
+    pub fn listen(clicks: Sender<Knock>, wake: Context) -> bool {
         if CLICKS.set((clicks, wake)).is_err() {
             return false; // listening already
         }
         let Some(class) = AnyClass::get(DELEGATE) else {
             return false;
         };
-        let types = CString::new(format!("{}@:@{}", Bool::ENCODING, Bool::ENCODING))
+        let reopen_types = CString::new(format!("{}@:@{}", Bool::ENCODING, Bool::ENCODING))
             .expect("an encoding has no zero byte");
-        let method: extern "C-unwind" fn(&AnyObject, Sel, &AnyObject, Bool) -> Bool = reopen;
-        // SAFETY: `reopen` takes (self, _cmd, sender, hasVisibleWindows) and returns a BOOL, as `types` says; the class is
-        // winit's delegate, which has no such method yet, so nothing is replaced.
-        let imp: Imp = unsafe { std::mem::transmute(method) };
-        let added = unsafe {
-            class_addMethod(
-                class as *const AnyClass as *mut AnyClass,
-                sel!(applicationShouldHandleReopen:hasVisibleWindows:),
-                imp,
-                types.as_ptr(),
+        let terminate_types =
+            CString::new(format!("{}@:@", usize::ENCODING)).expect("an encoding has no zero byte");
+        type Reopen = extern "C-unwind" fn(&AnyObject, Sel, &AnyObject, Bool) -> Bool;
+        type Terminate = extern "C-unwind" fn(&AnyObject, Sel, &AnyObject) -> usize;
+        // SAFETY: each function takes what its `types` say, a BOOL or an NSUInteger back; the class is winit's delegate, which
+        // has neither method, so nothing is replaced.
+        let (reopen, terminate): (Imp, Imp) = unsafe {
+            (
+                std::mem::transmute::<Reopen, Imp>(reopen),
+                std::mem::transmute::<Terminate, Imp>(terminate),
             )
         };
-        added.as_bool()
+        let class = class as *const AnyClass as *mut AnyClass;
+        unsafe {
+            class_addMethod(
+                class,
+                sel!(applicationShouldHandleReopen:hasVisibleWindows:),
+                reopen,
+                reopen_types.as_ptr(),
+            )
+            .as_bool()
+                && class_addMethod(
+                    class,
+                    sel!(applicationShouldTerminate:),
+                    terminate,
+                    terminate_types.as_ptr(),
+                )
+                .as_bool()
+        }
     }
 }
 
-/// The delegate's answer: the click is sent on, and macOS may go on with its own reopen.
+/// Sends a knock to the window.
+fn knock(knock: Knock) {
+    if let Some((clicks, wake)) = CLICKS.get() {
+        let _ = clicks.send(knock);
+        wake.request_repaint();
+    }
+}
+
+/// The delegate's answer to a Dock click or a launch: the window shows, and macOS may go on with its own reopen.
 extern "C-unwind" fn reopen(
     _this: &AnyObject,
     _cmd: Sel,
     _app: &AnyObject,
     _visible: Bool,
 ) -> Bool {
-    if let Some((clicks, wake)) = CLICKS.get() {
-        let _ = clicks.send(());
-        wake.request_repaint();
-    }
+    knock(Knock::Reopen);
     Bool::YES
+}
+
+/// The delegate's answer to Cmd-Q: not now (NSTerminateCancel). The window runs its Quit, which ends the app.
+extern "C-unwind" fn terminate(_this: &AnyObject, _cmd: Sel, _app: &AnyObject) -> usize {
+    knock(Knock::Quit);
+    0
 }

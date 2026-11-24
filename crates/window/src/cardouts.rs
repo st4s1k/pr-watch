@@ -4,6 +4,8 @@
 use crate::ask::Ask;
 use crate::did::DidPanel;
 use crate::folds::Folds;
+use crate::pending::Pending;
+use crate::rebaseask::RebaseState;
 use crate::rowactions::Show;
 use crate::sessions::Watch;
 use crate::state::State;
@@ -19,6 +21,8 @@ pub struct Outs<'a> {
     /// The PRs Rebase now or Rebase all behind was pressed for.
     pub rebase: &'a mut Option<Vec<String>>,
     pub wait: &'a mut Option<WaitForm>,
+    pub pending: &'a Pending,
+    pub rebase_reading: &'a RebaseState,
 }
 
 impl<'a> Outs<'a> {
@@ -31,6 +35,8 @@ impl<'a> Outs<'a> {
             did_wanted,
             rebase_wanted,
             wait_form,
+            pending,
+            rebase,
             ..
         } = state;
         Outs {
@@ -41,6 +47,8 @@ impl<'a> Outs<'a> {
             did_wanted,
             rebase: rebase_wanted,
             wait: wait_form,
+            pending,
+            rebase_reading: rebase,
         }
     }
 }

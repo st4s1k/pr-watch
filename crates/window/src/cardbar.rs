@@ -6,6 +6,7 @@ use crate::ask::Ask;
 use crate::cardouts::Outs;
 use crate::minepress::MinePress;
 use crate::myprs::{Card, Tell, TellMove, TicketStop};
+use crate::pending::{Control, Intent, Pending};
 use crate::prw::{CardAction, TicketPress};
 use crate::rowactions::{RowAction, Show};
 use crate::waitform::WaitForm;
@@ -17,45 +18,60 @@ pub struct CardBar;
 
 impl CardBar {
     pub fn show(ui: &mut Ui, card: &Card, outs: &mut Outs) -> Option<CardAction> {
-        let switches = Self::switches(ui, card);
+        let switches = Self::switches(ui, card, outs.pending);
         let offers = Self::offers(ui, card, outs);
         switches.or(offers)
     }
 
-    /// Auto-fix and Auto-push (disabled while Auto-fix is off).
-    fn switches(ui: &mut Ui, card: &Card) -> Option<CardAction> {
+    fn switches(ui: &mut Ui, card: &Card, pending: &Pending) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
+        let shown = |control: &Control, now: bool| match pending.intent(control, &card.key) {
+            Some(Intent::On(on)) => on,
+            _ => now,
+        };
+        let fix_on = shown(&Control::AutoFix, card.auto_fix);
         let mut action = None;
-        ui.horizontal_wrapped(|ui| {
-            let mut auto_fix = card.auto_fix;
-            let fix_label = ui.label(RichText::new("Auto-fix").color(t.muted));
-            let fix_switch =
-                widgets::switch(ui, &mut auto_fix, "Auto-fix").labelled_by(fix_label.id);
-            if fix_switch.changed() {
-                action = Some(CardAction::AutoFix {
-                    key: card.key.clone(),
-                    repo: card.repo.clone(),
-                    number: card.number,
-                    on: auto_fix,
+        ui.vertical(|ui| {
+            ui.horizontal_wrapped(|ui| {
+                let mut auto_fix = fix_on;
+                let waits = pending.waits(&Control::AutoFix, &card.key);
+                let fix_label = ui.label(RichText::new("Auto-fix").color(t.muted));
+                let fix_switch = widgets::pending(ui, waits, |ui| {
+                    widgets::switch(ui, &mut auto_fix, "Auto-fix").labelled_by(fix_label.id)
                 });
-            }
-
-            ui.add_space(theme::BAR_GAP);
-            let push_colour = if card.auto_fix { t.muted } else { t.dim };
-            ui.add_enabled_ui(card.auto_fix, |ui| {
-                let mut auto_push = card.auto_push;
-                let push_label = ui.label(RichText::new("Auto-push").color(push_colour));
-                let push_switch =
-                    widgets::switch(ui, &mut auto_push, "Auto-push").labelled_by(push_label.id);
-                if push_switch.changed() {
-                    action = Some(CardAction::AutoPush {
+                if fix_switch.changed() {
+                    action = Some(CardAction::AutoFix {
                         key: card.key.clone(),
                         repo: card.repo.clone(),
                         number: card.number,
-                        on: auto_push,
+                        on: auto_fix,
                     });
                 }
+
+                ui.add_space(theme::BAR_GAP);
+                let push_colour = if fix_on { t.muted } else { t.dim };
+                ui.add_enabled_ui(fix_on, |ui| {
+                    let mut auto_push = shown(&Control::AutoPush, card.auto_push);
+                    let waits = pending.waits(&Control::AutoPush, &card.key);
+                    let push_label = ui.label(RichText::new("Auto-push").color(push_colour));
+                    let push_switch = widgets::pending(ui, waits, |ui| {
+                        widgets::switch(ui, &mut auto_push, "Auto-push").labelled_by(push_label.id)
+                    });
+                    if push_switch.changed() {
+                        action = Some(CardAction::AutoPush {
+                            key: card.key.clone(),
+                            repo: card.repo.clone(),
+                            number: card.number,
+                            on: auto_push,
+                        });
+                    }
+                });
             });
+            for control in [Control::AutoFix, Control::AutoPush] {
+                if let Some(why) = pending.reason(&control, &card.key) {
+                    widgets::refused(ui, why);
+                }
+            }
         });
         action
     }

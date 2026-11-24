@@ -5,6 +5,7 @@ use crate::merged::Which;
 use crate::mergedview::{MergedGo, MergedView};
 use crate::myprs::{Band, Card, Group, MyPrs, Sub};
 use crate::panehead::PaneHead;
+use crate::pending::Control;
 use crate::state::State;
 use eframe::egui::{
     self, containers::Sides, text::LayoutJob, Frame, Margin, Pos2, Rect, RichText, ScrollArea,
@@ -100,22 +101,60 @@ impl List<'_> {
     /// Rebase all behind (N): two or more of your PRs are behind main and no rebase runs on them. It asks first, in the
     /// window's question, what it would push.
     fn rebase_all(&mut self, ui: &mut Ui) {
-        let keys = match self.state.my_prs.as_ref() {
-            Some(data) if data.band.rebase_all.len() > 1 => data.band.rebase_all.clone(),
-            _ => return,
+        let all: Vec<String> = match self.state.my_prs.as_ref() {
+            Some(data) => data.band.rebase_all.clone(),
+            None => return,
         };
+        let pending = &self.state.pending;
+        let rebasing = all
+            .iter()
+            .any(|key| pending.intent(&Control::Rebase, key).is_some());
+        let waits = all.iter().any(|key| pending.waits(&Control::Rebase, key));
+        let reason = all
+            .iter()
+            .find_map(|key| pending.reason(&Control::Rebase, key))
+            .map(str::to_string);
+        let keys: Vec<String> = all
+            .into_iter()
+            .filter(|key| pending.intent(&Control::Rebase, key).is_none())
+            .collect();
+        let reading = self.state.rebase.is_reading();
+        if keys.len() < 2 && !rebasing && reason.is_none() {
+            return;
+        }
         ui.horizontal(|ui| {
             ui.add_space(theme::PAD);
-            let words = format!("Rebase all behind ({})", keys.len());
-            let tip = "Rebase each of your PRs behind main on it and push them, one after another (asks first)";
-            let response = widgets::link(ui, &words, false).on_hover_text(tip);
-            response.widget_info(|| {
-                WidgetInfo::labeled(egui::Role::Button, true, "Rebase all behind")
-            });
-            if response.clicked() {
-                self.state.rebase_wanted = Some(keys);
+            if rebasing {
+                let t = theme::tokens(ui.ctx());
+                widgets::pending(ui, waits, |ui| {
+                    ui.label(RichText::new("Rebasing\u{2026}").color(t.blue))
+                });
+            }
+            if keys.len() >= 2 {
+                let words = if reading {
+                    "Reading GitHub\u{2026}".to_string()
+                } else {
+                    format!("Rebase all behind ({})", keys.len())
+                };
+                let tip = "Rebase each of your PRs behind main on it and push them, one after another (asks first)";
+                let response = ui
+                    .add_enabled_ui(!reading, |ui| widgets::link(ui, &words, false))
+                    .inner
+                    .on_hover_text(tip);
+                response.widget_info(|| {
+                    WidgetInfo::labeled(egui::Role::Button, !reading, "Rebase all behind")
+                });
+                if response.clicked() {
+                    self.state.rebase_wanted = Some(keys);
+                }
             }
         });
+        if let Some(why) = reason {
+            ui.horizontal(|ui| {
+                ui.add_space(theme::PAD);
+                widgets::refused(ui, &why);
+            });
+        }
     }
 
     /// The band's cards, or the words that say why there are none.

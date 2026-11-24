@@ -1790,9 +1790,10 @@ fn failed_switch_action_reverts_when_server_is_unreachable() {
             .is_disabled(),
         "failed Auto-fix toggle must revert Auto-fix back to off (keeping Auto-push disabled)"
     );
-    assert!(
-        !harness.state().state.my_prs.as_ref().unwrap().band.cards[0].auto_fix,
-        "card.auto_fix must revert to false after action and follow-up read both fail"
+    assert_ne!(
+        harness.get_by_label("Auto-fix").accesskit_node().toggled(),
+        Some(egui::accesskit::Toggled::True),
+        "the drawn Auto-fix switch must be off again after action and follow-up read both fail"
     );
 
     // Same for Auto-push when Auto-fix starts on.
@@ -1814,9 +1815,13 @@ fn failed_switch_action_reverts_when_server_is_unreachable() {
 
     harness2.get_by_label("Auto-push").click();
     harness2.run_steps(4);
-    assert!(
-        !harness2.state().state.my_prs.as_ref().unwrap().band.cards[0].auto_push,
-        "card.auto_push must revert to false after action and follow-up read both fail"
+    assert_ne!(
+        harness2
+            .get_by_label("Auto-push")
+            .accesskit_node()
+            .toggled(),
+        Some(egui::accesskit::Toggled::True),
+        "the drawn Auto-push switch must be off again after action and follow-up read both fail"
     );
 }
 

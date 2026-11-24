@@ -357,6 +357,7 @@ pub const HEADING: f32 = 15.0; // a heading in Markdown
 pub const ICON: f32 = 15.0;
 pub const CARET: f32 = 16.0; // the fold arrow's box
 pub const PAD: f32 = 8.0; // the side padding of a row
+pub const SIDEBAR_INDENT: f32 = 30.0;
 pub const NO_GAP: f32 = 0.0;
 pub const NO_MARGIN: i8 = 0;
 pub const TIGHT_GAP: f32 = 2.0;

@@ -28,4 +28,6 @@ You build one small change to pr-watch, as the brief says.
 - Quote the last line of `prw-dev run check`. Run it on the tree you push, after your final rebase, with the
   worktree's own `prw-dev` built there by cargo. The main checkout's binary checks main, not your tree. On 2026-11-18
   a build reported ALL BOARD CHECKS PASSED, and the test it had broken then failed on main.
+- High load is no reason to skip it. With no full check, push nothing and report FAILED: not checked. On 2026-11-24 a
+  push with "clippy not rerun" left a dead method on main, and two queued items were parked for main's own faults.
 - Rust tests run with `cargo nextest run` plus `cargo test --doc`, never plain `cargo test`, as the runner's check does.

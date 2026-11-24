@@ -1,0 +1,21 @@
+---
+name: the-window-works-like-intellij
+date: 2026-11-24
+section: product
+state: in force
+---
+
+# The window works like IntelliJ: views on the left, their panels on the right, no tabs (2026-11-24).
+
+The window has no tab strip. The left icon bar picks the view (PR reviews, My PRs, My tickets), and the view fills the
+middle. A right icon bar holds the view's own side panels: the Review queue on PR reviews, Detail on My PRs and My
+tickets. Each panel is open by default, and a click on its button hides it or shows it again. The same goes for Repos on
+the left.
+- Settings is its own window, not a view.
+- View and Help are menus in the Mac menu bar, not buttons in the top bar.
+- The window shows its name once, in the Mac title bar. The top bar does not repeat it.
+
+Why: the maintainer tried the egui window on 2026-11-24 and said "I don't like that everything is a tab". Each view has
+its own layout, so a tab adds a choice that means nothing. They asked for it to work "just like in IntelliJ", a layout
+they use every day. A Mac app keeps its menus in the menu bar, so the top bar's View and Help buttons repeat a place the
+Mac already gives. This goes with "Each action has one place in the window".

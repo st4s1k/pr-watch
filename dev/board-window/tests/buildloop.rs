@@ -987,3 +987,11 @@ fn an_item_whose_picture_is_missing_is_not_built_and_the_next_one_is() {
     assert_eq!(w.pictured, ["A.", "B."]);
     assert_eq!(w.built(), ["B."]);
 }
+
+#[test]
+fn a_tests_build_already_green_at_base_drops_the_item_and_parks_nothing() {
+    let end = "FAILED First. · already fixed at base abc1234: the test passes";
+    let mut w = kit("tests", &["First.", "Second.", ""], vec![ended(end, "sonnet"), ready("sha2", "Second.")]);
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert!(w.has(&format!("drop First.: already green at base: {end}")) && w.count("park") == 0 && w.has("ship sha2"));
+}

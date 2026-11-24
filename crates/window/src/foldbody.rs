@@ -160,7 +160,7 @@ impl FoldBody {
         let choices: Vec<Choice> =
             serde_json::from_str(mark["choices"].as_str().unwrap_or("[]")).unwrap_or_default();
         let shown = mark["label"].as_str().unwrap_or("");
-        let labels: Vec<String> = choices.iter().map(|one| one.label.clone()).collect();
+        let labels: Vec<&str> = choices.iter().map(|one| one.label.as_str()).collect();
         let picked = ui
             .push_id(("mark", id), |ui| toolparts::pick(ui, name, shown, &labels))
             .inner?;

@@ -10,6 +10,7 @@ use eframe::egui::{
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::widgets::{self, Mark};
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 /// What a press on the list asks for.
@@ -39,7 +40,7 @@ struct Entry<'a> {
     /// A teammate's PR's Reviewing now: a line for each round, under its words.
     rounds: &'a [String],
     /// The name of the row for a screen reader and a test: the same as `name` unless a title follows it.
-    label: String,
+    label: &'a str,
     /// Dim the name: a step still to go.
     quiet: bool,
     /// The tone the row's name and tint take: the one it is in.
@@ -123,9 +124,9 @@ impl List<'_> {
     fn stage(&self, ui: &mut Ui, row: &StageRow, sign: Sign, tone: Option<Tone>) -> Option<ListGo> {
         let open = self.shown.contains(&row.key);
         let since = if row.time.is_empty() && !row.since.is_empty() {
-            format!("since {}", row.since)
+            Cow::Owned(format!("since {}", row.since))
         } else {
-            row.time.clone()
+            Cow::Borrowed(row.time.as_str())
         };
         let entry = Entry {
             sign,
@@ -134,7 +135,7 @@ impl List<'_> {
             words: &row.words,
             detail: if open { &row.detail } else { "" },
             rounds: &row.rounds,
-            label: row.label.clone(),
+            label: &row.label,
             quiet: false,
             tone,
         };
@@ -156,7 +157,7 @@ impl List<'_> {
             words: &one.who,
             detail: "",
             rounds: &[],
-            label: one.label.clone(),
+            label: &one.label,
             quiet: true,
             tone: None,
         };
@@ -179,7 +180,7 @@ impl List<'_> {
             words: &one.words,
             detail: "",
             rounds: &[],
-            label: one.key.clone(),
+            label: &one.key,
             quiet: false,
             tone: None,
         };
@@ -215,11 +216,14 @@ impl List<'_> {
         } else {
             entry.tone.map_or(t.text, |tone| tone.colour(t))
         };
-        let time = ui.painter().layout_no_wrap(
-            entry.time.to_string(),
-            theme::regular(theme::SMALL),
-            t.muted,
-        );
+        let time = (!entry.time.is_empty()).then(|| {
+            ui.painter().layout_no_wrap(
+                entry.time.to_string(),
+                theme::regular(theme::SMALL),
+                t.muted,
+            )
+        });
+        let time_width = time.as_ref().map_or(0.0, |galley| galley.size().x);
         let name = widgets::truncated(
             ui,
             entry.name,
@@ -229,7 +233,7 @@ impl List<'_> {
                 theme::semibold(theme::BODY)
             },
             name_ink,
-            (room - time.size().x - theme::WIDE_GAP).max(0.0),
+            (room - time_width - theme::WIDE_GAP).max(0.0),
         );
         let words =
             (!entry.words.is_empty()).then(|| Self::wrapped(ui, entry.words, t.muted, room));
@@ -257,12 +261,7 @@ impl List<'_> {
         };
         let (rect, response) = ui.allocate_exact_size(egui::vec2(width, high), sense);
         response.widget_info(|| {
-            WidgetInfo::selected(
-                Role::Button,
-                true,
-                press.unwrap_or(false),
-                entry.label.as_str(),
-            )
+            WidgetInfo::selected(Role::Button, true, press.unwrap_or(false), entry.label)
         });
         Self::ground(
             ui,
@@ -281,11 +280,13 @@ impl List<'_> {
         let left = rect.left() + text_x;
         let mut top = rect.top() + (theme::ROW - name.size().y) / 2.0;
         ui.painter().galley(Pos2::new(left, top), name, name_ink);
-        ui.painter().galley(
-            Pos2::new(rect.right() - pad - time.size().x, top),
-            time,
-            t.muted,
-        );
+        if let Some(time) = time {
+            ui.painter().galley(
+                Pos2::new(rect.right() - pad - time_width, top),
+                time,
+                t.muted,
+            );
+        }
         top = rect.top() + theme::ROW;
         let lines = words.into_iter().chain(rounds).chain(detail);
         for galley in lines {

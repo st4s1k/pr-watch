@@ -218,6 +218,10 @@ impl Diagram<'_> {
         let colour = colour.gamma_multiply(fade);
         let stroke = Stroke::new(place.len(width).max(1.0), colour);
         let points: Vec<Pos2> = arrow.points.iter().map(|p| place.at(p[0], p[1])).collect();
+        let tip = match points.as_slice() {
+            [.., before, last] => Some((*before, *last)),
+            _ => None,
+        };
         if dashed {
             painter.extend(Shape::dashed_line(
                 &points,
@@ -226,10 +230,10 @@ impl Diagram<'_> {
                 place.len(5.0),
             ));
         } else {
-            painter.add(Shape::line(points.clone(), stroke));
+            painter.add(Shape::line(points, stroke));
         }
-        if let [.., before, last] = points.as_slice() {
-            Self::head(painter, place, *before, *last, colour);
+        if let Some((before, last)) = tip {
+            Self::head(painter, place, before, last, colour);
         }
         if let Some(label) = &arrow.label {
             let ink = if arrow.mark == ArrowMark::Off {

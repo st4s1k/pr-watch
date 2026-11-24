@@ -4,6 +4,7 @@
 use crate::ask::Ask;
 use crate::did::DidPanel;
 use crate::folds::Folds;
+use crate::myprs::Card;
 use crate::pending::Pending;
 use crate::rebaseask::RebaseState;
 use crate::rowactions::Show;
@@ -26,8 +27,10 @@ pub struct Outs<'a> {
 }
 
 impl<'a> Outs<'a> {
-    pub fn of(state: &'a mut State) -> Self {
+    pub fn of(state: &'a mut State) -> (Option<&'a Card>, Self) {
         let State {
+            my_prs,
+            selected,
             folds,
             asking,
             watch,
@@ -39,7 +42,10 @@ impl<'a> Outs<'a> {
             rebase,
             ..
         } = state;
-        Outs {
+        let card = selected
+            .as_deref()
+            .and_then(|key| my_prs.as_ref()?.band.card(key));
+        let outs = Outs {
             folds,
             asking,
             watch,
@@ -49,6 +55,7 @@ impl<'a> Outs<'a> {
             wait: wait_form,
             pending,
             rebase_reading: rebase,
-        }
+        };
+        (card, outs)
     }
 }

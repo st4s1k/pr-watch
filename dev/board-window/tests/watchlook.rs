@@ -382,11 +382,11 @@ fn a_check_in_line_for_the_tools_runners_or_the_cuts_cargo_lock_is_not_stuck() {
     ]);
     w.alive(&["pr-watch-tests", "pr-watch-bugs", "pr-watch-queue", "pr-watch-tools-runner"]);
     w.log.extend([ago(239, "[bugs]   3cf1224 runs cargo"), ago(238, "[bugs]   waits for the tools runner's devboard window tests (since 04:17), then runs cargo tests of 3cf1224")]);
-    w.cargo = "888".into();
+    w.cargo = vec!["888".into()];
     assert!(!Watch::look_once(&mut w), "the tools runner holds the cargo lock");
     w.procs.push(proc("999", "1", 60, "/t/board-window/target/release/prw-dev run release"));
     w.log.push(ago(237, "[bugs]   waits for the runner's release suite of 3f14e1f (since 04:17), then runs cargo tests of 3cf1224"));
-    w.cargo = "999".into();
+    w.cargo = vec!["999".into()];
     assert!(!Watch::look_once(&mut w), "the cut holds the cargo lock");
 }
 
@@ -396,9 +396,9 @@ fn a_ship_waiting_in_line_for_the_other_runners_cargo_tests_is_not_stuck() {
     w.pane("pr-watch-queue", "700");
     w.procs.extend([proc("700", "1", 600, "/t/board-window/target/release/prw-dev run loop"), proc("777", "700", 60, "cargo nextest run")]);
     w.log.extend([ago(239, "[bugs]   3cf1224 runs cargo"), ago(238, "[bugs]   waits for the feature runner's cargo tests, then its own")]);
-    w.cargo = "777".into();
+    w.cargo = vec!["777".into()];
     assert!(!Watch::look_once(&mut w), "the feature runner holds the cargo tests lock");
-    w.cargo = String::new();
+    w.cargo = vec![];
     w.results = [doc("READY - doctor · ended it")].into();
     assert!(Watch::look_once(&mut w), "nobody holds it: the line is no reason to wait");
 }

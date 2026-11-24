@@ -36,7 +36,7 @@ const NOTES_TREE: &str = "tools-notes"; // where the clone's own notes are commi
 const LAND_LOCK: &str = ".tools-land.lock"; // held from the push to the clone taking it: Stop now lets it finish
 const FIRST_RUN: [&str; 5] = ["tests", "types", "plugin", "readers", "strings"]; // all but the window
 
-/// The real world of a landing: the shipping's (its queue, git, the ship lock, the work folders) and the one cargo lock
+/// The real world of a landing: the shipping's (its queue, git, the ship lock, the work folders) and the two cargo slots
 pub struct Real {
     pub ship: Ship,
     pub cargo_lock: PathBuf,
@@ -227,9 +227,12 @@ impl LandWorld for Real {
         self.ok(&self.tree(), &["merge-base", "--is-ancestor", MAIN, "HEAD"])
     }
 
-    /// Two runs, one log: all but the window; then the window's cargo tests, under the cargo lock
+    /// Two runs, one log: all but the window; then the window's cargo tests, both under a cargo slot
     fn check(&mut self, log: &str) -> bool {
         let (log, dir, make) = (Path::new(log), self.in_tree(), self.check);
+        self.flight(&["check", "--if", "check", "--note", "waits for the cargo lock"]); // the board says the wait
+        let _slot = self.ship.take_slot(&self.cargo_lock, "devboard check", "runs the devboard check", None);
+        self.flight(&["check", "--if", "check", "--note", "the runner's own check"]);
         let mut run = |parts: &[String], to: &Path, append: bool| {
             let _ = to.parent().map(fs::create_dir_all);
             let out = if append { fs::OpenOptions::new().create(true).append(true).open(to) } else { fs::File::create(to) };
@@ -243,11 +246,7 @@ impl LandWorld for Real {
         let mut flakes: Vec<String> = vec![];
         let first = CheckParts::run(&mut run, &FIRST_RUN, log, false, &mut |parts| flakes.extend_from_slice(parts));
         self.flaky(&mut flakes);
-        self.flight(&["check", "--if", "check", "--note", "waits for the cargo lock"]); // the board says the wait
-        self.ship.take_lock(&self.cargo_lock, "devboard window tests", "runs devboard window tests", Some(log));
-        self.flight(&["check", "--if", "check", "--note", "the runner's own check"]);
         let window = CheckParts::run(&mut run, &["window"], log, true, &mut |parts| flakes.extend_from_slice(parts));
-        let _ = fs::remove_dir_all(&self.cargo_lock);
         self.flaky(&mut flakes);
         window && first
     }

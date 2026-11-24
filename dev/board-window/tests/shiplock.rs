@@ -160,3 +160,63 @@ fn each_runner_is_named_by_its_lane_and_a_doctor_by_who() {
     assert_eq!(of("bugs", "", "a doctor"), ["a doctor", "[bugs] ", "bugs", "bugs"]);
     assert_eq!(Lane::of("", "", "", "bugs").folder, "bugs"); // the board's Park names the row's queue folder
 }
+
+/// The two slots of a limit, in a temp folder of this test's own, not made yet
+fn slots_at(name: &str) -> [PathBuf; 2] {
+    let first = lock_at(name);
+    let second = first.with_file_name(".ship.lock.2");
+    [first, second]
+}
+
+/// The slots taken for pid 77 by `step`: the one it took and what was said. `alive`: the pids that run; `slept`: called at each sleep
+fn take_slot(slots: &[PathBuf; 2], alive: &[&str], slept: &dyn Fn(usize)) -> (PathBuf, Vec<String>, Vec<u64>) {
+    let said = RefCell::new(vec![]);
+    let sleeps = RefCell::new(vec![]);
+    let w = LockWorld {
+        stopped: &String::new,
+        alive: &|pid| alive.contains(&pid),
+        sleep: &|seconds| {
+            sleeps.borrow_mut().push(seconds);
+            slept(sleeps.borrow().len());
+        },
+        say: &|line| said.borrow_mut().push(line.to_string()),
+    };
+    let taken = w.hold_any(slots, "77", &QUEUE_CHANGE);
+    (taken, said.into_inner(), sleeps.into_inner())
+}
+
+#[test]
+fn a_free_slot_is_taken_while_the_other_is_held() {
+    let slots = slots_at("one-free");
+    held(&slots[0], "41", "the bug runner: cargo tests");
+    let (taken, said, slept) = take_slot(&slots, &["41"], &|_| {});
+    assert_eq!((taken, text(&slots[1], "pid").as_str()), (slots[1].clone(), "77\n"));
+    assert!(said.is_empty() && slept.is_empty(), "{said:?} {slept:?}");
+}
+
+#[test]
+fn a_third_waits_while_two_hold_the_slots_and_goes_when_one_ends() {
+    let slots = slots_at("third");
+    held(&slots[0], "41", "the bug runner: cargo tests");
+    held(&slots[1], "42", "the tests runner: release suite");
+    let at = since(&slots[0]);
+    let ends = |n| {
+        if n == 2 {
+            fs::remove_dir_all(&slots[1]).unwrap();
+        }
+    };
+    let (taken, said, slept) = take_slot(&slots, &["41", "42"], &ends);
+    assert_eq!(slept, [LOOK, LOOK]);
+    assert_eq!(said, [format!("  waits for the bug runner's cargo tests (since {at}), then pushes the queue change")]);
+    assert_eq!((taken, text(&slots[0], "pid").as_str(), text(&slots[1], "pid").as_str()), (slots[1].clone(), "41\n", "77\n"));
+}
+
+#[test]
+fn a_slot_whose_holder_is_gone_is_taken() {
+    let slots = slots_at("one-dead");
+    held(&slots[0], "41", "the bug runner: cargo tests");
+    held(&slots[1], "42", "the tests runner: release suite");
+    let (taken, said, slept) = take_slot(&slots, &["41"], &|_| {});
+    assert_eq!((taken, text(&slots[0], "pid").as_str()), (slots[1].clone(), "41\n"));
+    assert!(said.is_empty() && slept.is_empty(), "{said:?} {slept:?}");
+}

@@ -1,5 +1,3 @@
-// The window: the IntelliJ frame (a main view in the middle, four tool slots around it), its kept layout, the keys and Check
-// now. The top bar, the two icon bars and the status bar are drawn by bars.rs.
 use crate::activity::ActivityGo;
 use crate::addrepo::AddRepo;
 use crate::ask::Ask;
@@ -71,10 +69,8 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
 
-/// How often the window reads `/api/my-prs` from `prw serve`, in seconds.
 const REFRESH_EVERY: f64 = 10.0;
 
-/// How often the window wakes while a check or read is in flight.
 const POLL_EVERY: Duration = Duration::from_millis(100);
 
 pub struct App {
@@ -89,24 +85,17 @@ pub struct App {
     checking: Option<Receiver<String>>,
     reading: Option<Receiver<Result<MyPrs, String>>>,
     acting: Vec<(CardAction, Receiver<Result<String, String>>)>,
-    /// A post-check read waiting for an overlapping earlier read to finish.
     reread: bool,
-    /// The menu-bar icon, while the window runs it (`prw window`); none in a test.
     tray: Option<Tray>,
-    /// Where the icon's panel stands, and what it has seen of its focus.
     panel_window: PanelWindow,
-    /// Whether the main window shows or is hidden by its close, and what shows it again.
     presence: Presence,
-    /// What the PR Watch app does around the window (`prw window --app`); none for a window opened by hand and in a test.
     shell: Option<Shell>,
-    /// Why the app does not start, when it does not: the question that says so stands, and nothing else is drawn.
     refusal: Option<Refusal>,
     #[cfg(feature = "dev")]
     pub profiler: Profiler,
 }
 
 impl App {
-    /// The window; its layout is read from `layout` when that holds one, else the first layout is written there
     pub fn new(layout: PathBuf, prw: Box<dyn Prw>) -> Self {
         #[cfg(feature = "dev")]
         let profile = layout.with_extension("puffin");
@@ -142,58 +131,47 @@ impl App {
         app
     }
 
-    /// The window shows the menu-bar icon too, and opens its panel on a click.
     pub fn with_tray(mut self, tray: Tray) -> Self {
         self.tray = Some(tray);
         self
     }
 
-    /// The window is the PR Watch app: its Quit stops everything, an update's swap makes it leave, and the rest of `Shell`.
     pub fn with_shell(mut self, shell: Shell) -> Self {
         self.shell = Some(shell);
         self.state.settings.tools.uninstall.in_app = true;
         self
     }
 
-    /// The app must not start: the question says why, with a Quit, and nothing else is drawn.
     pub fn with_refusal(mut self, refusal: Refusal) -> Self {
         self.refusal = Some(refusal);
         self
     }
 
-    /// The window opens hidden (a login launch): only the menu-bar icon shows.
     pub fn start_hidden(mut self) -> Self {
         self.presence = Presence::hidden_at_start();
         self
     }
 
-    /// Where the system's clicks on a notification are sent, while the window is the app.
     pub fn heard_to(&self) -> Option<std::sync::mpsc::Sender<Heard>> {
         self.shell.as_ref().map(Shell::heard_to)
     }
 
-    /// Whether the window's close hid it: the app runs on from the menu bar.
     pub fn is_hidden(&self) -> bool {
         self.presence.is_hidden()
     }
 
-    /// Opens What's new for `version` and reads its notes.
     pub fn open_whats_new(&mut self, version: &str) {
         self.state.whats_new = Some(WhatsNewState::open(version, &*self.prw));
     }
 
-    /// Keeps the look a pick of the top bar's theme menu asks for: it shows at once and `prw` keeps it.
     pub fn keep_look(&mut self, look: crate::appearance::Appearance) {
         self.state.settings.appearance.keep(look, &*self.prw);
     }
 
-    /// Where the system's knocks are sent: a Dock click or a launch shows the window again, Cmd-Q quits.
     pub fn knocks(&self) -> std::sync::mpsc::Sender<crate::presence::Knock> {
         self.presence.knocks()
     }
 
-    /// The whole window: the bars, then the frame in what is left. A hidden window draws nothing and does only what the
-    /// menu-bar icon and its panel need.
     pub fn show(&mut self, ui: &mut Ui) {
         #[cfg(feature = "dev")]
         self.profiler.new_frame();
@@ -273,7 +251,6 @@ impl App {
         self.profiler.show(ui.ctx());
     }
 
-    /// Does what a key or a button says
     pub fn act(&mut self, act: Act) {
         match act {
             Act::CheckNow => self.check_now(),
@@ -285,12 +262,10 @@ impl App {
         }
     }
 
-    /// Opens the search popup over the window, on `scope`.
     fn open_search(&mut self, scope: Scope) {
         self.state.search = Some(Search::new(scope));
     }
 
-    /// Does what Enter or a click on a find of the search popup says.
     fn open_found(&mut self, found: Found) {
         match found {
             Found::Action(act) => self.act(act),
@@ -306,7 +281,6 @@ impl App {
         }
     }
 
-    /// Shows Settings on `section`.
     fn open_setting(&mut self, section: Section) {
         self.state.settings.section = section;
         self.focus_pane(Pane::Settings);
@@ -316,7 +290,6 @@ impl App {
         self.checking.is_some()
     }
 
-    /// Asks `prw` for a check of everything now. One at a time: a press while one runs does nothing.
     fn check_now(&mut self) {
         if self.is_checking() {
             return;
@@ -325,7 +298,6 @@ impl App {
         self.checking = Some(self.prw.check_now());
     }
 
-    /// Takes the answer of Check now when it has come and triggers a fresh My PRs read
     fn poll_check(&mut self) {
         let Some(answer) = &self.checking else {
             return;
@@ -347,7 +319,6 @@ impl App {
         }
     }
 
-    /// Reads `/api/my-prs` from `prw serve`. One at a time: a second ask while one runs does nothing.
     pub fn read_my_prs(&mut self) {
         if self.reading.is_some() {
             return;
@@ -355,8 +326,6 @@ impl App {
         self.ask_my_prs();
     }
 
-    /// Starts a read of `/api/my-prs`, and reads `/api/welcome` with it while the Welcome tab shows or no answer of it
-    /// has come yet, and `/api/errors` (and Health while the Errors tab shows) as the badges count them.
     fn ask_my_prs(&mut self) {
         self.reading = Some(self.prw.my_prs());
         if self.frame.holds(Pane::Welcome) || self.state.welcome.awaits_first_answer() {
@@ -370,7 +339,6 @@ impl App {
         self.read_merged_and_recent();
     }
 
-    /// Reads `/api/my-prs`, or queues one fresh read for as soon as an overlapping earlier read returns.
     fn read_my_prs_fresh(&mut self) {
         if self.reading.is_some() {
             self.reread = true;
@@ -380,8 +348,6 @@ impl App {
         self.ask_my_prs();
     }
 
-    /// Takes the answer of `/api/my-prs` when it arrives, and starts a periodic read every 10 s.
-    /// A failed read keeps the last band and sets `state.read_failed`.
     fn poll_read(&mut self, ctx: &Context) {
         let now = ctx.input(|i| i.time);
         if let Some(answer) = &self.reading {
@@ -418,7 +384,6 @@ impl App {
         }
     }
 
-    /// Notes whether Jira is signed in. Signed out, My tickets goes: its pane closes. True when it changed.
     fn set_jira_signed_in(&mut self, signed_in: bool) -> bool {
         if !signed_in {
             self.close_pane(Pane::Tickets);
@@ -458,46 +423,37 @@ impl App {
         self.pane_rects.get(&pane).copied()
     }
 
-    /// Whether the Activity tab is on screen.
     fn activity_tab_shown(&self) -> bool {
         self.on_screen(Pane::Activity)
     }
 
-    /// Takes the answer of `/api/activity`, and reads it once as the tab comes on screen.
     fn poll_activity(&mut self) {
         let tab = self.activity_tab_shown();
         self.state.activity.opened(&*self.prw, tab);
         self.state.activity.poll(&*self.prw);
     }
 
-    /// Takes the answer of `/api/logs`, and follows the picked log while the Logs pane is on screen.
     fn poll_logs(&mut self, now: f64) {
         let shown = self.on_screen(Pane::Logs);
         self.state.logs.poll(&*self.prw, now, shown);
     }
 
-    /// Takes the answers of `/api/sessions` and of the open screen, and reads the list while the Sessions pane is on screen.
     fn poll_sessions(&mut self, now: f64) {
         let shown = self.on_screen(Pane::Sessions);
         self.state.sessions.poll(&*self.prw, now, shown);
     }
 
-    /// Takes the answer of `/api/reviews`, and reads again while the PR reviews pane is on screen.
     fn poll_reviews(&mut self, now: f64) {
         let shown = self.on_screen(Pane::Reviews);
         self.state.reviews.poll(&*self.prw, now, shown);
     }
 
-    /// Takes the answer of `/api/queue`, and reads it once as the Review queue pane comes on screen. The status bar's two items
-    /// read it too, so the round that reads My PRs reads it with them.
     fn poll_queue(&mut self) {
         let shown = self.on_screen(Pane::Queue);
         self.state.queue.opened(&*self.prw, shown);
         self.state.queue.poll(&*self.prw);
     }
 
-    /// Reads `/api/panel` for the top bar and the menu-bar icon (every few seconds, faster while its panel is open), sets the
-    /// icon, opens the panel on a click on it and draws the panel while it is open.
     fn poll_panel(&mut self, ctx: &Context, now: f64) {
         self.state.panel.poll(&*self.prw, now);
         let mut chosen = Vec::new();
@@ -544,8 +500,6 @@ impl App {
         }
     }
 
-    /// Does a press of the panel (its own, or the top bar's Power and interval, which are the same words): `PanelState` does
-    /// its part through `prw`, and what is the window's comes back.
     pub fn panel_go(&mut self, go: PanelGo, ctx: &Context, now: f64) {
         if let Some(outside) = self.state.panel.go(go, &*self.prw) {
             self.panel_outside(outside, ctx, now);
@@ -557,8 +511,6 @@ impl App {
         self.panel_window.closed(now);
     }
 
-    /// Does what the panel left to the window: a check, a PR on GitHub, a pane of the window (shown if the close hid it), or
-    /// the end of the app.
     pub fn panel_outside(&mut self, outside: Outside, ctx: &Context, now: f64) {
         match outside {
             Outside::CheckNow => self.act(Act::CheckNow),
@@ -577,13 +529,12 @@ impl App {
         }
     }
 
-    /// Quit. As the PR Watch app, the window and the icon go at once and everything stops first; the app ends when that is done.
     fn quit(&mut self, ctx: &Context, now: f64) {
         let Some(shell) = &mut self.shell else {
             return self.presence.quit(ctx);
         };
         if shell.is_uninstalled() {
-            return self.presence.quit(ctx); // nothing is left to stop
+            return self.presence.quit(ctx);
         }
         shell.quit(now);
         self.close_panel(now);
@@ -594,8 +545,6 @@ impl App {
         ctx.request_repaint();
     }
 
-    /// An uninstall ran (Settings › Uninstall answered ok): the app takes its login item away and the dashboard is left stopped. The
-    /// window stays to show what was removed; closing it or Quit ends the app, which moves itself to the Trash.
     fn uninstalled(&mut self) {
         if let Some(shell) = &mut self.shell {
             shell.uninstalled();
@@ -603,8 +552,6 @@ impl App {
         }
     }
 
-    /// What the app around the window has to say: a click on a notification, a stop that is done, an update's swap. And the
-    /// question that says Open at Login failed, while it stands.
     fn poll_shell(&mut self, ctx: &Context) {
         let now = ctx.input(|i| i.time);
         let shown = !self.presence.is_hidden();
@@ -638,7 +585,6 @@ impl App {
         }
     }
 
-    /// Does what a row of the icon's right-click menu says.
     fn menu_chose(&mut self, choice: Choice, ctx: &Context, now: f64) {
         match choice {
             Choice::OpenWindow => self.presence.show(ctx),
@@ -665,7 +611,6 @@ impl App {
         }
     }
 
-    /// The next read of the panel while the window is hidden, and the repaints its panel wants while it is open.
     fn schedule_panel(&self, ctx: &Context, now: f64) {
         if self.state.panel.is_busy() || self.state.panel.open {
             ctx.request_repaint_after(POLL_EVERY);
@@ -674,20 +619,16 @@ impl App {
         }
     }
 
-    /// Takes the answers of `/api/usage` and of the limits being saved, and reads Usage once as the pane comes on screen.
     fn poll_usage(&mut self) {
         let shown = self.on_screen(Pane::Usage);
         self.state.usage.opened(&*self.prw, shown);
         self.state.usage.poll(&*self.prw);
     }
 
-    /// Whether a Merged list is on screen: My PRs or PR reviews, which they close.
     fn merged_shown(&self) -> bool {
         self.on_screen(Pane::List) || self.on_screen(Pane::Reviews)
     }
 
-    /// Takes the answers of `/api/merged` and of its presses (their words go to the status bar), and reads the lists once as
-    /// a list comes on screen and again when another repo is picked.
     fn poll_merged(&mut self) {
         let shown = self.merged_shown();
         let repo = self.state.repo_filter.clone();
@@ -696,8 +637,6 @@ impl App {
         }
     }
 
-    /// Takes the answer of `/api/recent`, and reads it once as the Recent pane comes on screen. Another repo picked is its first
-    /// page again.
     fn poll_recent(&mut self) {
         let shown = self.on_screen(Pane::Recent);
         let repo = self.state.repo_filter.clone();
@@ -705,8 +644,6 @@ impl App {
         self.state.recent.poll(&*self.prw);
     }
 
-    /// The round that reads My PRs reads the Merged lists with it, only while My PRs or PR reviews shows, and Recent while it
-    /// shows.
     fn read_merged_and_recent(&mut self) {
         let repo = self.state.repo_filter.clone();
         if self.merged_shown() {
@@ -717,8 +654,6 @@ impl App {
         }
     }
 
-    /// Does what a Merged list asked: × and Clear all go at once and are sent, Delete branch and Delete merged branches… ask
-    /// first.
     fn merged_go(&mut self, go: MergedGo) {
         let (prw, merged) = (&*self.prw, &mut self.state.merged);
         match go {
@@ -729,7 +664,6 @@ impl App {
         }
     }
 
-    /// Does what the Recent pane asked: another page is read, an update line opens the Update available dialog.
     fn recent_go(&mut self, go: Option<RecentGo>) {
         match go {
             Some(RecentGo::Page(page)) => self.state.recent.page(&*self.prw, page),
@@ -738,7 +672,6 @@ impl App {
         }
     }
 
-    /// Does what the Usage pane asked: a read or a limit goes to `prw`, the gap as typed and the chart's view stay here.
     fn usage_go(&mut self, go: Option<UsageGo>) {
         if go == Some(UsageGo::Models) {
             self.state.folds.keep(&Folds::advanced("reviews"), true);
@@ -756,9 +689,6 @@ impl App {
         }
     }
 
-    /// Takes the answers of the Review now presses. `prw` queued the review (or says why it did not), and PR reviews is read
-    /// again for the card it changed. When every worker is busy the question of how comes: asked here, or answered at once
-    /// with the answer kept by "Do this every time".
     fn poll_review_now(&mut self) {
         let polled = self.state.reviews.now.poll();
         if polled.is_empty() {
@@ -785,9 +715,6 @@ impl App {
         self.state.reviews.read_after_press(&*self.prw);
     }
 
-    /// Does what the PR reviews pane asked: a read goes to `prw`, Retry runs a check, a click opens or folds a card in the
-    /// window, Review now is pressed, a press of a card is sent (after its question, when it asks one) or shows a
-    /// session's screen.
     fn reviews_go(&mut self, go: Option<ReviewsGo>, ctx: &Context) {
         match go {
             Some(ReviewsGo::Refresh) => self.state.reviews.refresh(&*self.prw),
@@ -818,8 +745,6 @@ impl App {
         }
     }
 
-    /// Does what the Review queue pane asked: a read goes to `prw`, a click on a row shows its card (in PR reviews, or in
-    /// Detail for a PR of yours), a press is sent (after its question, when it asks one), Copy as prompt copies.
     fn queue_go(&mut self, go: Option<QueueGo>, ctx: &Context) {
         match go {
             Some(QueueGo::Refresh) => self.state.queue.refresh(&*self.prw),
@@ -852,8 +777,6 @@ impl App {
         }
     }
 
-    /// Does what the Sessions pane asked: a read or a page goes to `prw`, a row opens its screen in the dialog, a press is
-    /// sent (after its question, when it asks one).
     fn sessions_go(&mut self, go: Option<SessionsGo>) {
         let prw = &*self.prw;
         let sessions = &mut self.state.sessions;
@@ -867,14 +790,11 @@ impl App {
         }
     }
 
-    /// Opens the chat of `using` in the Chat pane, which comes to the front.
     pub fn open_chat(&mut self, using: ChatUse) {
         self.state.chat.open(&*self.prw, using);
         self.focus_pane(Pane::Chat);
     }
 
-    /// Takes what a chat's calls answered, and reads the thread (and the draft) while a pane of the chat is on screen. A chat
-    /// that ended takes its panes with it; a card that opened a ticket shows My tickets.
     fn poll_chat(&mut self, now: f64) {
         for ask in self.state.tickets.asks.take_opened() {
             self.open_chat(ChatUse::needed(&ask));
@@ -891,8 +811,6 @@ impl App {
         }
     }
 
-    /// Does what the Chat pane or the Draft pane asked. A send, Stop, End chat session, Undo, a card's button and each press on the
-    /// draft go to `prw` as the page sends them; Open › shows the Draft pane.
     fn chat_go(&mut self, go: Option<ChatGo>) {
         let prw = &*self.prw;
         let chat = &mut self.state.chat;
@@ -931,10 +849,6 @@ impl App {
         }
     }
 
-    /// Open terminal: the Sessions pane comes to the front and shows the screen of the session named, view only. Typing
-    /// stays in your own terminal (`prw attach`).
-    /// The panel of a pass that runs follows the card it came from: its steps move as the review does, and it leaves the live pass
-    /// when the pass ends.
     fn follow_did(&mut self) {
         let (Some(view), Some(reviews)) =
             (self.state.did.as_mut(), self.state.reviews.answer.as_ref())
@@ -952,7 +866,6 @@ impl App {
         self.state.sessions.open(&*self.prw, watch.id, watch.name);
     }
 
-    /// Stages or Expand on a ticket: the map or the ticket opens in its dialog over the window, and the other one closes.
     fn show_view(&mut self, show: Show) {
         match show {
             Show::Stages(key) => {
@@ -974,7 +887,6 @@ impl App {
         }
     }
 
-    /// Does what the Activity tab asked: a read or a pick goes to `prw`, a row opens its page or Settings.
     fn activity_go(&mut self, go: Option<ActivityGo>, ctx: &Context) {
         let prw = &*self.prw;
         let activity = &mut self.state.activity;
@@ -989,8 +901,6 @@ impl App {
         }
     }
 
-    /// Does what the Logs pane asked: the other log is read at once, older lines are asked for, the file is shown in Finder
-    /// (through the Errors press, which says its words in the status bar), or the Errors tab opens.
     fn logs_go(&mut self, go: Option<LogsGo>) {
         match go {
             Some(LogsGo::Pick(name)) => self.state.logs.pick(&*self.prw, name),
@@ -1004,7 +914,6 @@ impl App {
         }
     }
 
-    /// Does what the Errors tab asked: its presses go to `prw`, a copy says so in the status bar.
     fn errors_ask(&mut self, ask: Option<ErrorsAsk>) {
         match ask {
             Some(ErrorsAsk::Copied) => self.said = "Copied the details".into(),
@@ -1013,7 +922,6 @@ impl App {
         }
     }
 
-    /// Schedules the next frame while a check or read is in flight, or when the next 10 s refresh is due.
     fn schedule_repaint(&self, ctx: &Context) {
         if self.checking.is_some()
             || self.reading.is_some()
@@ -1077,8 +985,6 @@ impl App {
         }
     }
 
-    /// Sends a card press to `prw`: a switch shows at once until the fresh read lands, a press `prw` offered
-    /// (or Start a fix session) waits for what `prw` says next. The same press twice in flight is sent once.
     fn send_card_action(&mut self, action: CardAction) {
         let in_flight = || {
             self.acting
@@ -1126,7 +1032,6 @@ impl App {
         self.acting.push((action, receiver));
     }
 
-    /// The watched repo of the sidebar by its GitHub name.
     fn watched_mut(&mut self, repo: &str) -> Option<&mut Watched> {
         self.state
             .my_prs
@@ -1141,7 +1046,6 @@ impl App {
             .and_then(|data| data.band.cards.iter_mut().find(|card| card.key == key))
     }
 
-    /// Polls in-flight card bar actions, updates status text, reverts failed presses, and refreshes My PRs.
     fn poll_actions(&mut self) {
         let mut remaining = Vec::with_capacity(self.acting.len());
         let mut failed = Vec::new();
@@ -1173,7 +1077,6 @@ impl App {
                         ..
                     } = &action
                     {
-                        // the box comes back with what was written, and the reason under it
                         self.state.tickets.asks.unsent(key, text, why.clone());
                     }
                     self.said = why;
@@ -1203,21 +1106,16 @@ impl App {
             self.read_my_prs_fresh();
         }
         if ticket_pressed {
-            // the ticket's step moved or its switch flipped (or neither did): the list shows what `prw` kept now
             self.state.tickets.read(&*self.prw, TicketsRead::Kept);
         }
         if queue_pressed {
-            // a Pause, Resume or Stop moves the review between the queue's rows
             self.state.queue.read_after_press(&*self.prw);
         }
         if reviews_pressed && self.on_screen(Pane::Reviews) {
-            // an approval or a Pause changes the card: read again, once the press is in
             self.state.reviews.refresh(&*self.prw);
         }
     }
 
-    /// Whether a press is sent once while it is in flight: the presses `prw` answers with words, not the switches,
-    /// which show at once and may be flipped back before `prw` answers.
     fn sent_once(action: &CardAction) -> bool {
         match action {
             CardAction::Press { .. }
@@ -1282,7 +1180,6 @@ impl App {
         }
     }
 
-    /// A failed switch goes back to what it was, unless a later press of it is still in flight.
     fn revert_action(&mut self, action: &CardAction) {
         if self
             .acting
@@ -1423,8 +1320,7 @@ impl App {
     }
 
     fn draw_tool_slot(ui: &mut Ui, look: &mut Look<'_>, tool: Tool) {
-        Look::panel_title(ui, tool.pane().title());
-        look.draw(ui, tool.pane());
+        look.tool_slot(ui, tool.pane());
     }
 
     pub fn frame_ui(&mut self, ui: &mut Ui) {
@@ -1639,7 +1535,6 @@ impl App {
 }
 
 impl eframe::App for App {
-    /// At each wake of the app, shown or not: a hidden window asks for one pass of `ui` for the icon and the panel.
     fn logic(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
         self.presence.keep_running(ctx);
     }

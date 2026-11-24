@@ -22,7 +22,7 @@ use crate::tickets::TicketsRead;
 use crate::uikit::UiKit;
 use crate::usagepane::{UsageGo, UsagePane};
 use crate::welcome::{Go, WelcomePane};
-use eframe::egui::{Align, Frame, Layout, Margin, Rect, RichText, Stroke, Ui};
+use eframe::egui::{containers::Sides, Frame, Margin, Rect, RichText, Stroke, Ui};
 use prw_ui::theme;
 use std::collections::HashMap;
 
@@ -47,7 +47,50 @@ pub struct Look<'a> {
 }
 
 impl Look<'_> {
-    pub fn panel_title(ui: &mut Ui, title: &str) {
+    pub fn tool_slot(&mut self, ui: &mut Ui, pane: Pane) {
+        let title = match pane {
+            Pane::Chat => self.state.chat.title(),
+            _ => pane.title().to_string(),
+        };
+        Self::panel_title(ui, &title, |ui| self.title_controls(ui, pane));
+        self.draw(ui, pane);
+    }
+
+    fn title_controls(&mut self, ui: &mut Ui, pane: Pane) {
+        match pane {
+            Pane::Queue => {
+                let go = (QueuePane {
+                    state: &self.state.queue,
+                })
+                .controls(ui);
+                self.queue_go = go.or(self.queue_go.take());
+            }
+            Pane::Sessions => {
+                let go = (SessionsPane {
+                    state: &mut self.state.sessions,
+                })
+                .controls(ui);
+                self.sessions_go = go.or(self.sessions_go.take());
+            }
+            Pane::Activity => {
+                let go = (ActivityPane {
+                    state: &mut self.state.activity,
+                })
+                .controls(ui);
+                self.activity_go = go.or(self.activity_go.take());
+            }
+            Pane::Chat => {
+                let go = (ChatPane {
+                    state: &mut self.state.chat,
+                })
+                .controls(ui);
+                self.chat_go = go.or(self.chat_go.take());
+            }
+            _ => {}
+        }
+    }
+
+    fn panel_title(ui: &mut Ui, title: &str, controls: impl FnOnce(&mut Ui)) {
         let t = theme::tokens(ui.ctx());
         let bar = Frame::new()
             .fill(t.head)
@@ -55,13 +98,19 @@ impl Look<'_> {
             .show(ui, |ui| {
                 ui.set_height(theme::HEAD_ROW);
                 ui.set_width(ui.available_width());
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    ui.label(
-                        RichText::new(title)
-                            .font(theme::semibold(theme::BODY))
-                            .color(t.text),
-                    );
-                });
+                Sides::new().shrink_left().truncate().show(
+                    ui,
+                    |ui| {
+                        ui.horizontal_centered(|ui| {
+                            ui.label(
+                                RichText::new(title)
+                                    .font(theme::semibold(theme::BODY))
+                                    .color(t.text),
+                            );
+                        });
+                    },
+                    controls,
+                );
             });
         let rect = bar.response.rect;
         ui.painter().hline(

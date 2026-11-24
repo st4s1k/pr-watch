@@ -645,20 +645,33 @@ impl Card {
 
     /// The metadata line: "repo · N lines · draft · age" (each optional part omitted when absent).
     pub fn meta(&self) -> String {
-        let mut parts = Vec::with_capacity(4);
-        if !self.repo.is_empty() {
-            parts.push(self.repo.clone());
+        let mut meta = self.repo.clone();
+        meta.push_str(&self.meta_tail());
+        meta
+    }
+
+    pub fn meta_tail(&self) -> String {
+        use std::fmt::Write as _;
+        let age = self.age.as_deref().filter(|age| !age.is_empty());
+        if self.lines.is_none() && !self.draft && age.is_none() {
+            return String::new();
         }
+        let mut tail = String::from(if self.repo.is_empty() { "" } else { " · " });
+        let mut separator = "";
         if let Some(lines) = self.lines {
-            parts.push(format!("{lines} lines"));
+            let _ = write!(tail, "{lines} lines");
+            separator = " · ";
         }
         if self.draft {
-            parts.push("draft".to_string());
+            tail.push_str(separator);
+            tail.push_str("draft");
+            separator = " · ";
         }
-        if let Some(age) = self.age.as_deref().filter(|a| !a.is_empty()) {
-            parts.push(age.to_string());
+        if let Some(age) = age {
+            tail.push_str(separator);
+            tail.push_str(age);
         }
-        parts.join(" · ")
+        tail
     }
 
     /// The amber call badge text when decisions wait for you on this card.

@@ -98,7 +98,8 @@ All screens together, by total self time per frame (the sum of each screen's cos
   frames. No version number tells when the data changed. 96 % of a rule row is egui drawing it, so keeping the lists
   would save next to nothing. Part 4 took the lists of My tickets, the Search popup, Logs, Activity and Errors out of the
   frame. They are kept between frames, or borrowed and not copied (see "Part 4"). Part 5 took the strings of those five
-  screens (see "Part 5"). Parts 7 to 9 take the strings of the other screens. Part 6 took the repaint: a thread that has an
+  screens (see "Part 5"). Part 7 took the strings of My PRs, PR reviews, Review queue and Stages, and the fold keys (see
+"Part 7"). Parts 8 and 9 take the strings of the other screens. Part 6 took the repaint: a thread that has an
   answer wakes the window, and the window no longer polls for it (see "Part 6"). It found no read to move onto a thread.
 - Sampling the budget test (`sample`, 1 ms steps) put 4 % of `RulesSection::row` in building strings and 96 % in egui
   drawing. `ErrorsPane::row` took 2 % and `QueueRowView::show` 12 % in strings. So part 3 moved the medians of Settings,
@@ -380,6 +381,62 @@ the menu-bar menu then says "Checking…" until the window shows.
 
 Not run: no headless test shows a hidden window that takes the wake of a real thread. The live check is this. With the window
 closed, the menu-bar count follows a new PR within about 10 s.
+
+### Part 7
+
+Strings borrowed for My PRs, PR reviews, Review queue and Stages, and the fold keys. Measured on 2026-11-24 in one sitting.
+The old code ran the budget test 3 times at a load average of 29 to 70. The new code ran it 3 times at 46 to 116. The Mac was
+busier for the new runs, so their times are not compared with the old ones. The allocations do not depend on the load. They are
+the proof of this part, and the count is the same in every run. The medians are the middle of 3 runs.
+
+| Screen | Allocations before | after | Median before (range) | Median after (range) | Limit |
+|---|---|---|---|---|---|
+| My PRs | 3774 | 3103 | 4.90 ms (4.61 to 5.11) | 4.50 ms (4.27 to 5.26) | 8 ms |
+| PR reviews | 4735 | 4064 | 6.51 ms (6.18 to 6.58) | 6.38 ms (6.35 to 6.70) | 12.5 ms, now 8 ms |
+| Review queue | 3942 | 3857 | 6.01 ms (5.53 to 6.63) | 6.54 ms (6.38 to 7.22) | 11.5 ms |
+| Stages | 2678 | 1969 | 2.96 ms (2.84 to 3.05) | 2.80 ms (2.79 to 2.92) | 8 ms |
+| My tickets | 4069 | 3947 | 5.90 ms (5.88 to 6.12) | 6.07 ms (5.82 to 6.17) | 12.5 ms |
+| Settings | 16034 | 15918 | 23.12 ms (21.31 to 23.38) | 23.25 ms (23.05 to 24.44) | 45 ms |
+
+New ticket stays at 3038 allocations. PR reviews loses its `allowed` and holds the 8 ms limit. Its highest median after is
+6.70 ms, under the 7 ms this part sets for dropping a limit. Review queue keeps its `allowed`, because its highest median
+after is 7.22 ms. Part 7 fixes the rows `List::row`, `ReviewRowView::show`, `QueueRowView::show`, `List::entry` and `Detail::ui`.
+
+- Fold keys. A key is a `Fold` (`fold.rs`), four pieces of text borrowed from the row. Its nine builders and the three new ones
+  (`how`, `repo`, `again`) build no `String`. `Folds::open` reads the map through a `Borrow` of the key's pieces and allocates
+  nothing, which the test `a_fold_is_read_with_no_allocation` holds. `Folds::keep` joins the pieces into one `String` on a press.
+  The map is still `BTreeMap<String, bool>`, so the layout file reads as before (`a_fold_kept_by_an_older_window_reads_back`).
+- My PRs. `List::row` lays the state word and the title out once, at their room. Their `Galley::elided` says a cut text, so the
+  second layout that measured the full width is gone. The "#N ↗" link moves its galley and reads its words from it. `meta_job`
+  appends one `String`, built by `Card::meta_tail`, where it joined a list of three. `List::rebase_all` clones no keys in a frame.
+  It borrows the list and the reason, counts the keys, and clones them on the click. `Detail::ui` borrows the opened card
+  (`Outs::of` gives it), where it cloned the whole card. `FoldBody::mark_box` borrows its labels.
+- PR reviews. `Line::of` lays " · " out once for a row, where each of its 4 places laid it out. `put`, `hover` and `link` move
+  their text into the layout. `link` reads its words from the galley. `fit` lays out once.
+- Review queue. `QueueRowView::presses_width` sums the widths with no list. Nothing else in a queue row can borrow, because each
+  other string is the one copy egui's layout takes. So this screen hardly moves.
+- Stages. The dialog clones neither the answer nor the `shown` set in a frame. `Entry.label` and the `since` words borrow. A
+  row lays its time out only when it has text. `Diagram::arrow` moves its points into the line.
+- My tickets and Settings. The fold keys of their rows, the Advanced folds, Claude Code's "How it works" and a repo's details.
+
+What stays, and why:
+
+- egui's `layout` and `layout_no_wrap` take a `String`. A row's words each cost one allocation, borrowed or not.
+- Each row builds its hover words in every frame, in `ReviewRowView::show` and `List::row`. egui also hands those words to the
+  screen reader as the row's description. A hover built only when shown changes what a screen reader hears. It needs its own item.
+- `List::number_width` formats and lays out the number of every card in each frame. A kept width needs a key of the answer, the
+  font and the zoom.
+- The words of an opened card (`cardbar.rs`, `cardquestion.rs`, `checksteps.rs` and the rest of `foldbody.rs`) are each the one
+  `String` their label takes, once a frame.
+
+Counted with `grep -o` over `crates/window/src`. `.clone()` went from 393 to 376. `format!` plus `to_string()` went from 556 to
+534. The 12 files this part touched keep 62 clones. 32 of them run only on a press, and 5 clone an `Arc`.
+
+The 58 pictures of `crates/window/tests/look.rs` are the same, file by file with `cmp`, before and after. The test
+`settings_keys_conflict_picture` fails on the base commit too when `PRW_PICTURES` is set, and draws no file.
+
+Found, needs a bugs item: `CHANGELOG.md` holds "Tool buttons can be dragged between the icon bars" and "Settings, Welcome and
+Usage open in their own windows" twice under `## Unreleased`, on main too.
 
 ## In a dev build
 

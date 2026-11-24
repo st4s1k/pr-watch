@@ -101,25 +101,28 @@ impl List<'_> {
     /// Rebase all behind (N): two or more of your PRs are behind main and no rebase runs on them. It asks first, in the
     /// window's question, what it would push.
     fn rebase_all(&mut self, ui: &mut Ui) {
-        let all: Vec<String> = match self.state.my_prs.as_ref() {
-            Some(data) => data.band.rebase_all.clone(),
-            None => return,
+        let State {
+            my_prs,
+            pending,
+            rebase,
+            rebase_wanted,
+            ..
+        } = &mut *self.state;
+        let Some(data) = my_prs.as_ref() else {
+            return;
         };
-        let pending = &self.state.pending;
+        let all = &data.band.rebase_all;
+        let free = |key: &&String| pending.intent(&Control::Rebase, key).is_none();
         let rebasing = all
             .iter()
             .any(|key| pending.intent(&Control::Rebase, key).is_some());
         let waits = all.iter().any(|key| pending.waits(&Control::Rebase, key));
         let reason = all
             .iter()
-            .find_map(|key| pending.reason(&Control::Rebase, key))
-            .map(str::to_string);
-        let keys: Vec<String> = all
-            .into_iter()
-            .filter(|key| pending.intent(&Control::Rebase, key).is_none())
-            .collect();
-        let reading = self.state.rebase.is_reading();
-        if keys.len() < 2 && !rebasing && reason.is_none() {
+            .find_map(|key| pending.reason(&Control::Rebase, key));
+        let behind = all.iter().filter(free).count();
+        let reading = rebase.is_reading();
+        if behind < 2 && !rebasing && reason.is_none() {
             return;
         }
         ui.horizontal(|ui| {
@@ -130,11 +133,11 @@ impl List<'_> {
                     ui.label(RichText::new("Rebasing\u{2026}").color(t.blue))
                 });
             }
-            if keys.len() >= 2 {
+            if behind >= 2 {
                 let words = if reading {
                     "Reading GitHub\u{2026}".to_string()
                 } else {
-                    format!("Rebase all behind ({})", keys.len())
+                    format!("Rebase all behind ({behind})")
                 };
                 let tip = "Rebase each of your PRs behind main on it and push them, one after another (asks first)";
                 let response = ui
@@ -145,14 +148,14 @@ impl List<'_> {
                     WidgetInfo::labeled(egui::Role::Button, !reading, "Rebase all behind")
                 });
                 if response.clicked() {
-                    self.state.rebase_wanted = Some(keys);
+                    *rebase_wanted = Some(all.iter().filter(free).cloned().collect());
                 }
             }
         });
         if let Some(why) = reason {
             ui.horizontal(|ui| {
                 ui.add_space(theme::PAD);
-                widgets::refused(ui, &why);
+                widgets::refused(ui, why);
             });
         }
     }
@@ -438,14 +441,8 @@ impl List<'_> {
         } else {
             0.0
         };
-        let natural_state = ui
-            .painter()
-            .layout_no_wrap(card.word.clone(), state_font.clone(), state_colour)
-            .size()
-            .x;
         let max_state = ((right - left) * 0.42 - spin_w).max(0.0);
-        let state_w = natural_state.min(max_state);
-        let state_galley = widgets::truncated(ui, &card.word, state_font, state_colour, state_w);
+        let state_galley = widgets::truncated(ui, &card.word, state_font, state_colour, max_state);
         let state_x = right - state_galley.size().x;
         ui.painter().galley(
             Pos2::new(state_x, cy - state_galley.size().y / 2.0),
@@ -485,14 +482,15 @@ impl List<'_> {
         num_w: f32,
     ) -> (bool, bool) {
         let t = theme::tokens(ui.ctx());
-        let num_text = format!("#{} ↗", card.number);
-        let num_galley =
-            ui.painter()
-                .layout_no_wrap(num_text.clone(), theme::regular(theme::BODY), t.blue);
+        let num_galley = ui.painter().layout_no_wrap(
+            format!("#{} ↗", card.number),
+            theme::regular(theme::BODY),
+            t.blue,
+        );
         let num_pos = Pos2::new(left, cy - num_galley.size().y / 2.0);
         let mut link_hovered = false;
         if card.url.is_empty() {
-            ui.painter().galley(num_pos, num_galley.clone(), t.blue);
+            ui.painter().galley(num_pos, num_galley, t.blue);
         } else {
             let num_rect = Rect::from_min_size(num_pos, num_galley.size());
             let mut child = ui.new_child(
@@ -501,31 +499,26 @@ impl List<'_> {
                     .id_salt(("pr-link", &card.key)),
             );
             child.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-            controls::web_link(&mut child, &num_text, &card.url);
+            controls::web_link(&mut child, num_galley.text(), &card.url);
             link_hovered = child.ui_contains_pointer();
         }
         let title_left = left + num_w + theme::SMALL_GAP;
         let title_room = (left + room - title_left).max(0.0);
-        let title_font = theme::semibold(theme::BODY);
-        let title_natural = ui
-            .painter()
-            .layout_no_wrap(card.title.clone(), title_font.clone(), t.text)
-            .size()
-            .x;
         let title = widgets::truncated(
             ui,
             &card.title,
-            title_font,
+            theme::semibold(theme::BODY),
             t.text,
-            title_natural.min(title_room),
+            title_room,
         );
+        let title_cut = title.elided;
+        let title_size = title.size();
         ui.painter().galley(
-            Pos2::new(title_left, cy - title.size().y / 2.0),
-            title.clone(),
+            Pos2::new(title_left, cy - title_size.y / 2.0),
+            title,
             t.text,
         );
-        let title_cut = title.size().x < title_natural;
-        let x = title_left + title.size().x + theme::SMALL_GAP;
+        let x = title_left + title_size.x + theme::SMALL_GAP;
         let meta_room = left + room - x - theme::PAD;
         if meta_room > theme::HEAD_ROW {
             let meta = Self::meta_job(t, card, meta_room);
@@ -549,20 +542,10 @@ impl List<'_> {
                 TextFormat::simple(theme::semibold(theme::BODY), t.text),
             );
         }
-        let mut rest = Vec::new();
-        if let Some(lines) = card.lines {
-            rest.push(format!("{lines} lines"));
-        }
-        if card.draft {
-            rest.push("draft".to_string());
-        }
-        if let Some(age) = card.age.as_deref().filter(|a| !a.is_empty()) {
-            rest.push(age.to_string());
-        }
-        if !rest.is_empty() {
-            let prefix = if card.repo.is_empty() { "" } else { " · " };
+        let tail = card.meta_tail();
+        if !tail.is_empty() {
             job.append(
-                &format!("{prefix}{}", rest.join(" · ")),
+                &tail,
                 0.0,
                 TextFormat::simple(theme::regular(theme::BODY), t.muted),
             );

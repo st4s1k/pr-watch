@@ -39,9 +39,8 @@ impl QueueRowView<'_> {
     /// How wide the presses stand: their words and the gaps between them, as they draw.
     fn presses_width(&self, ui: &Ui) -> f32 {
         let t = theme::tokens(ui.ctx());
-        let words: Vec<f32> = self
-            .row
-            .presses
+        let presses = &self.row.presses;
+        let words: f32 = presses
             .iter()
             .map(|press| {
                 let font = theme::regular(theme::BODY);
@@ -50,9 +49,8 @@ impl QueueRowView<'_> {
                     .layout_no_wrap(press.words.clone(), font, t.text);
                 galley.size().x
             })
-            .collect();
-        let gaps = words.len().saturating_sub(1) as f32 * theme::WIDE_GAP;
-        words.iter().sum::<f32>() + gaps
+            .sum();
+        words + presses.len().saturating_sub(1) as f32 * theme::WIDE_GAP
     }
 
     /// Draws the row across the free width and gives its response and what was pressed in it.

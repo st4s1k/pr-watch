@@ -10,6 +10,7 @@ mod long;
 mod screen;
 
 use allocs::Counting;
+use prw_window::folds::Folds;
 use screen::Screen;
 
 #[global_allocator]
@@ -54,4 +55,21 @@ fn a_screen_over_its_limit_is_named_with_its_time() {
         said.ends_with("its limit is 0.00 ms"),
         "it names the limit: {said}"
     );
+}
+
+#[test]
+fn a_fold_is_read_with_no_allocation() {
+    let mut folds = Folds::default();
+    folds.keep(&Folds::ticket("API-31"), true);
+    let mut seen = (false, false);
+    let allocated = Counting::during(|| {
+        seen.0 = folds.open(&Folds::ticket("API-31"), false);
+        seen.1 = folds.open(&Folds::part("acme/api#212", "row behind-1"), true);
+    });
+    assert_eq!(
+        seen,
+        (true, true),
+        "a kept fold reads as kept, an unkept one as its start"
+    );
+    assert_eq!(allocated, 0, "a fold is read with no allocation");
 }

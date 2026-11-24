@@ -10,15 +10,15 @@ pub struct Counting;
 
 impl Counting {
     pub fn a_frame(shown: &mut Shown) -> u64 {
-        let mut counts: Vec<u64> = (0..FRAMES)
-            .map(|_| {
-                let before = Self::so_far();
-                shown.step();
-                Self::so_far() - before
-            })
-            .collect();
+        let mut counts: Vec<u64> = (0..FRAMES).map(|_| Self::during(|| shown.step())).collect();
         counts.sort_unstable();
         counts[counts.len() / 2]
+    }
+
+    pub fn during<T>(work: impl FnOnce() -> T) -> u64 {
+        let before = Self::so_far();
+        let _ = work();
+        Self::so_far() - before
     }
 
     fn so_far() -> u64 {

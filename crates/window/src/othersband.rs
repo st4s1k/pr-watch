@@ -240,7 +240,7 @@ impl OthersBand<'_> {
             link: String::new(),
         }
         .id();
-        let again = format!("again {press}");
+        let again = Folds::again(&press);
         if let Some(sent) = &q.answer {
             if !folds.open(&again, false) {
                 ui.label(

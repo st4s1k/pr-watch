@@ -11,6 +11,23 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Tool buttons can be dragged between the icon bars
+
+- **Added** You can drag a tool button to any of the four groups of the two icon bars. These are Repos, Sessions,
+  Logs, Activity, Errors, Recent, Detail, Review queue and Chat. The place it would land turns blue, and a tooltip at
+  the pointer says `Move to Left Top`, `Move to Right Top`, `Move to Bottom Left` or `Move to Bottom Right`. Let go
+  there and the button sits in that group. A panel that was open opens on that side, and a closed one stays closed.
+
+
+
+### Tool buttons can be dragged between the icon bars
+
+- **Added** You can drag a tool button to any of the four groups of the two icon bars. These are Repos, Sessions,
+  Logs, Activity, Errors, Recent, Detail, Review queue and Chat. The place it would land turns blue, and a tooltip at
+  the pointer says `Move to Left Top`, `Move to Right Top`, `Move to Bottom Left` or `Move to Bottom Right`. Let go
+  there and the button sits in that group. A panel that was open opens on that side, and a closed one stays closed.
+  The place is kept between launches. The three view buttons stay where they are.
+
 ### Settings, Welcome and Usage open in their own windows
 
 - **Changed** Settings, Welcome and Usage now open as their own windows, not as tabs. The main window stays live under them, and in a dev build the UI kit does the same. A second open brings the window to the front, also one sitting minimized in the Dock.

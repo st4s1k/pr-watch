@@ -11,6 +11,8 @@ The window has no tab strip. The left icon bar picks the view (PR reviews, My PR
 middle. A right icon bar holds the view's own side panels: the Review queue on PR reviews, Detail on My PRs and My
 tickets. Each panel is open by default, and a click on its button hides it or shows it again. The same goes for Repos on
 the left.
+- A tool button can be dragged to any of the four icon-bar groups: left top, right top, bottom left and bottom right
+  (2026-11-24). Each group shows one panel at a time, and panels never stack. Where each button sits is kept.
 - Settings is its own window, not a view.
 - View and Help are menus in the Mac menu bar, not buttons in the top bar.
 - The window shows its name once, in the Mac title bar. The top bar does not repeat it.

@@ -85,11 +85,21 @@ impl FrameLayout {
 
     fn follow_view_panel(&mut self, view: MainView) {
         let own = view.panel();
-        for slot in Slot::ALL {
-            let state = self.slot_mut(slot);
-            if state.open.is_some_and(Tool::is_view_panel) && state.tools.contains(&own) {
-                state.open = Some(own);
-            }
+        let Some(from) = Slot::ALL.into_iter().find(|&slot| {
+            self.slot(slot)
+                .open
+                .is_some_and(|tool| tool.is_view_panel() && tool != own)
+        }) else {
+            return;
+        };
+        let home = self.slot_for(own);
+        if home.open.is_some_and(|tool| !tool.is_view_panel()) {
+            return;
+        }
+        home.open = Some(own);
+        let home = self.slot_of(own);
+        if Some(from) != home {
+            self.slot_mut(from).open = None;
         }
     }
 
@@ -109,6 +119,25 @@ impl FrameLayout {
         } else {
             Some(tool)
         };
+    }
+
+    pub fn move_tool(&mut self, tool: Tool, to: Slot, at: usize) {
+        let was_open = Slot::ALL
+            .into_iter()
+            .any(|slot| self.slot(slot).open == Some(tool));
+        for slot in Slot::ALL {
+            let state = self.slot_mut(slot);
+            state.tools.retain(|other| *other != tool);
+            if state.open == Some(tool) {
+                state.open = None;
+            }
+        }
+        let state = self.slot_mut(to);
+        let at = at.min(state.tools.len());
+        state.tools.insert(at, tool);
+        if was_open {
+            state.open = Some(tool);
+        }
     }
 
     pub fn open_tool(&mut self, tool: Tool) {

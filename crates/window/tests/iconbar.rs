@@ -1,12 +1,15 @@
 mod common;
 
 use common::watching::{window, Watching};
+use eframe::egui::{pos2, Pos2};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
 };
 use prw_window::app::App;
 use prw_window::pane::Pane;
+use prw_window::slot::Slot;
+use prw_window::tool::Tool;
 
 fn open() -> Harness<'static, App> {
     let (prw, _) = Watching::new();
@@ -153,4 +156,148 @@ fn second_repos_click_hides_and_third_shows_sidebar() {
     press(&mut harness, "Repos");
     assert!(shown(&harness, Pane::Sidebar));
     harness.get_by_label("All repos");
+}
+
+fn button_rect(harness: &Harness<'static, App>, name: &str) -> eframe::egui::Rect {
+    harness
+        .query_all_by_label_contains(name)
+        .find(|node| node.accesskit_node().toggled().is_some())
+        .unwrap_or_else(|| panic!("the icon bar's {name} button"))
+        .rect()
+}
+
+fn drag(harness: &mut Harness<'static, App>, from: Pos2, to: Pos2) {
+    harness.hover_at(from);
+    harness.step();
+    harness.drag_at(from);
+    harness.step();
+    harness.hover_at(from + (to - from) * 0.5);
+    harness.step();
+    harness.hover_at(to);
+    harness.step();
+    harness.step();
+}
+
+fn moves(harness: &Harness<'static, App>) -> bool {
+    harness
+        .query_all_by_label_contains("Move to")
+        .next()
+        .is_some()
+}
+
+#[test]
+fn a_dragged_tool_button_names_its_place_and_lands_there() {
+    let rows = [
+        ("Sessions", "Move to Right Top", Slot::RightTop),
+        ("Repos", "Move to Bottom Right", Slot::RightBottom),
+        ("Detail", "Move to Bottom Left", Slot::LeftBottom),
+        ("Logs", "Move to Left Top", Slot::LeftTop),
+    ];
+    for (name, words, slot) in rows {
+        let mut harness = open();
+        let from = button_rect(&harness, name).center();
+        let repos = button_rect(&harness, "Repos");
+        let to = match slot {
+            Slot::RightTop => pos2(1380.0, 100.0),
+            Slot::RightBottom => pos2(1380.0, 800.0),
+            Slot::LeftBottom => pos2(20.0, 800.0),
+            Slot::LeftTop => pos2(20.0, repos.max.y + 6.0),
+        };
+        drag(&mut harness, from, to);
+        harness.get_by_label(words);
+        harness.drop_at(to);
+        harness.run_steps(4);
+        let tool = [Tool::Sessions, Tool::Repos, Tool::Detail, Tool::Logs]
+            .into_iter()
+            .find(|tool| tool.pane().title() == name)
+            .unwrap();
+        assert_eq!(harness.state().frame.slot_of(tool), Some(slot), "{name}");
+    }
+}
+
+#[test]
+fn a_moved_tool_opens_its_panel_on_its_new_side() {
+    let mut harness = open();
+    let from = button_rect(&harness, "Sessions").center();
+    let to = pos2(1380.0, 100.0);
+    drag(&mut harness, from, to);
+    harness.drop_at(to);
+    harness.run_steps(4);
+    press(&mut harness, "Sessions");
+    let sessions = harness
+        .state()
+        .pane_rect(Pane::Sessions)
+        .expect("Sessions is open");
+    assert!(sessions.center().x > 700.0, "Sessions opens on the right");
+    assert!(!shown(&harness, Pane::Detail), "one panel to a place");
+}
+
+#[test]
+fn a_tool_button_released_outside_the_icon_bars_stays_where_it_was() {
+    let mut harness = open();
+    let from = button_rect(&harness, "Sessions").center();
+    let to = pos2(700.0, 450.0);
+    drag(&mut harness, from, to);
+    assert!(!moves(&harness));
+    harness.drop_at(to);
+    harness.run_steps(4);
+    assert_eq!(
+        harness.state().frame.slot_of(Tool::Sessions),
+        Some(Slot::LeftBottom)
+    );
+    assert!(!shown(&harness, Pane::Sessions));
+}
+
+#[test]
+fn a_view_button_does_not_drag() {
+    let mut harness = open();
+    let before = harness.state().frame.clone();
+    let from = button_rect(&harness, "My PRs").center();
+    let to = pos2(1380.0, 100.0);
+    drag(&mut harness, from, to);
+    assert!(!moves(&harness));
+    harness.drop_at(to);
+    harness.run_steps(4);
+    assert_eq!(harness.state().frame, before);
+}
+
+#[test]
+fn drag_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let mut harness = open();
+    let from = button_rect(&harness, "Sessions").center();
+    drag(&mut harness, from, pos2(1380.0, 100.0));
+    harness
+        .render()
+        .expect("draw the window")
+        .save(std::path::Path::new(&folder).join("drag-right-top.png"))
+        .unwrap();
+}
+
+#[test]
+fn a_tool_button_dragged_with_another_mouse_button_does_not_move() {
+    use eframe::egui::{Event, Modifiers, PointerButton};
+    let mut harness = open();
+    let from = button_rect(&harness, "Sessions").center();
+    let to = pos2(1380.0, 100.0);
+    let press = |pos: Pos2, pressed: bool| Event::PointerButton {
+        pos,
+        button: PointerButton::Secondary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    harness.hover_at(from);
+    harness.step();
+    harness.event(press(from, true));
+    harness.step();
+    harness.event(Event::PointerMoved(to));
+    harness.event(press(to, false));
+    harness.step();
+    harness.run_steps(4);
+    assert_eq!(
+        harness.state().frame.slot_of(Tool::Sessions),
+        Some(Slot::LeftBottom)
+    );
 }

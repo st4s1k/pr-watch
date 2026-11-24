@@ -297,19 +297,19 @@ impl Bars<'_> {
     fn tool_groups(&mut self, ui: &mut Ui, top: Slot, bottom: Slot) {
         let upper = self.app.frame.slot(top).tools.clone();
         for tool in upper {
-            self.tool_button(ui, tool);
+            self.tool_button(ui, top, tool);
         }
         ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
             let lower = self.app.frame.slot(bottom).tools.clone();
             for tool in lower.into_iter().rev() {
-                self.tool_button(ui, tool);
+                self.tool_button(ui, bottom, tool);
             }
         });
     }
 
     pub fn left_icons(&mut self, ui: &mut Ui) {
         crate::profile_fn!();
-        Panel::left("icon_bar")
+        let bar = Panel::left("icon_bar")
             .exact_size(theme::ACTS)
             .frame(Self::icon_bar_frame(ui))
             .resizable(false)
@@ -321,11 +321,14 @@ impl Bars<'_> {
                 ui.separator();
                 self.tool_groups(ui, Slot::LeftTop, Slot::LeftBottom);
             });
+        self.app
+            .tool_drag
+            .saw_bar(Slot::LeftTop, Slot::LeftBottom, bar.response.rect);
     }
 
     pub fn right_icons(&mut self, ui: &mut Ui) {
         crate::profile_fn!();
-        Panel::right("right_icon_bar")
+        let bar = Panel::right("right_icon_bar")
             .exact_size(theme::ACTS)
             .frame(Self::icon_bar_frame(ui))
             .resizable(false)
@@ -333,13 +336,16 @@ impl Bars<'_> {
                 ui.spacing_mut().item_spacing.y = theme::ICON_BAR_GAP;
                 self.tool_groups(ui, Slot::RightTop, Slot::RightBottom);
             });
+        self.app
+            .tool_drag
+            .saw_bar(Slot::RightTop, Slot::RightBottom, bar.response.rect);
     }
 
     fn view_button(&mut self, ui: &mut Ui, view: MainView) {
         let picked = self.app.on_screen(view.pane());
         let (name, badge) = self.view_label_and_badge(view);
         if self
-            .draw_icon_button(ui, view.icon(), &name, picked, badge)
+            .draw_icon_button(ui, view.icon(), &name, picked, badge, Sense::click())
             .clicked()
         {
             self.app.set_view(view);
@@ -367,13 +373,19 @@ impl Bars<'_> {
         }
     }
 
-    fn tool_button(&mut self, ui: &mut Ui, tool: Tool) {
+    fn tool_button(&mut self, ui: &mut Ui, slot: Slot, tool: Tool) {
         let picked = self.app.on_screen(tool.pane());
         let (name, badge) = self.tool_label_and_badge(tool);
-        if self
-            .draw_icon_button(ui, tool.icon(), &name, picked, badge)
-            .clicked()
-        {
+        let response = self.draw_icon_button(
+            ui,
+            tool.icon(),
+            &name,
+            picked,
+            badge,
+            Sense::click_and_drag(),
+        );
+        self.app.tool_drag.saw_button(slot, tool, &response);
+        if response.clicked() {
             self.app.toggle_tool(tool);
         }
     }
@@ -428,10 +440,10 @@ impl Bars<'_> {
         name: &str,
         picked: bool,
         badge: Option<(String, Tone)>,
+        sense: Sense,
     ) -> Response {
         let t = theme::tokens(ui.ctx());
-        let (rect, response) =
-            ui.allocate_exact_size(Vec2::splat(theme::TOOL_BUTTON), Sense::click());
+        let (rect, response) = ui.allocate_exact_size(Vec2::splat(theme::TOOL_BUTTON), sense);
         response.widget_info(|| egui::WidgetInfo::selected(Role::Button, true, picked, name));
         if picked || response.hovered() {
             ui.painter().rect_filled(

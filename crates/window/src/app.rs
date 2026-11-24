@@ -28,6 +28,7 @@ use crate::mergedview::MergedGo;
 use crate::myprs::MyPrs;
 use crate::pane::Pane;
 use crate::panelgrip::PanelGrip;
+use crate::panelsizes::PanelSizes;
 use crate::panelstate::{Outside, PanelGo};
 use crate::panelwindow::PanelWindow;
 use crate::pending::{Control, Ended, Listed};
@@ -57,6 +58,7 @@ use crate::standalone::Standalone;
 use crate::startask::StartAsk;
 use crate::state::State;
 use crate::tool::Tool;
+use crate::tooldrag::ToolDrag;
 use crate::tools::ToolAsk;
 use crate::tray::Tray;
 use crate::traymenu::{Choice, TrayMenu};
@@ -79,6 +81,7 @@ const POLL_EVERY: Duration = Duration::from_millis(100);
 
 pub struct App {
     pub frame: FrameLayout,
+    pub tool_drag: ToolDrag,
     pub state: State,
     pub said: String,
     focused: Option<Pane>,
@@ -107,6 +110,7 @@ impl App {
         let (layout, frame, folds) = Layout::open(layout);
         let mut app = App {
             frame,
+            tool_drag: ToolDrag::default(),
             state: State {
                 folds,
                 ..State::new()
@@ -246,12 +250,14 @@ impl App {
                 self.act(act);
             }
         }
+        self.tool_drag.begin_frame();
         let mut bars = Bars { app: self };
         bars.top(ui);
         bars.notices(ui);
         bars.status(ui);
         bars.left_icons(ui);
         bars.right_icons(ui);
+        self.drop_tool(ui);
         self.frame_ui(ui);
         if std::mem::take(&mut self.hosts.raise_main) {
             self.presence.show(ui.ctx());
@@ -260,6 +266,22 @@ impl App {
         self.keep_layout();
         #[cfg(feature = "dev")]
         self.profiler.show(ui.ctx());
+    }
+
+    fn drop_tool(&mut self, ui: &Ui) {
+        let area = ui.available_rect_before_wrap();
+        let frame = &self.frame;
+        let held = self.tool_drag.held();
+        let zone = |slot: Slot| {
+            let shown = |other: Slot| {
+                other == slot
+                    || (frame.slot(other).open.is_some() && frame.slot(other).open != held)
+            };
+            frame.sizes.zone(slot, area, shown)
+        };
+        if let Some((tool, slot, at)) = self.tool_drag.frame(ui.ctx(), zone) {
+            self.frame.move_tool(tool, slot, at);
+        }
     }
 
     fn take_back_focus(&mut self, ctx: &Context) {
@@ -1253,8 +1275,8 @@ impl App {
         let sizes = self.frame.sizes;
         let mut seen = sizes;
         if bottom_left.is_some() || bottom_right.is_some() {
-            let max_bottom = (ui.available_height() * 0.5).max(theme::BOTTOM_MIN);
-            let wanted = sizes.bottom.clamp(theme::BOTTOM_MIN, max_bottom);
+            let max_bottom = PanelSizes::bottom_limit(ui.available_height());
+            let wanted = sizes.bottom_fit(ui.available_height());
             let grip = PanelGrip::tall(ui, "slot_bottom", wanted);
             grip.hold(ui);
             let bottom = Panel::bottom("slot_bottom")
@@ -1264,8 +1286,8 @@ impl App {
                 .frame(Frame::new().fill(t.bg))
                 .show(ui, |ui| match (bottom_left, bottom_right) {
                     (Some(left), Some(right)) => {
-                        let max_half = (ui.available_width() * 0.75).max(theme::SIDE_MIN);
-                        let wanted = sizes.bottom_left.clamp(theme::SIDE_MIN, max_half);
+                        let max_half = PanelSizes::half_limit(ui.available_width());
+                        let wanted = sizes.half_fit(ui.available_width());
                         let half_grip = PanelGrip::wide(ui, "slot_left_bottom", wanted);
                         half_grip.hold(ui);
                         let half = Panel::left("slot_left_bottom")
@@ -1290,10 +1312,11 @@ impl App {
                 seen.bottom_left = half;
             }
         }
-        let max_side = (ui.available_width() * 0.45).max(theme::SIDE_MIN);
+        let width = ui.available_width();
+        let max_side = PanelSizes::side_limit(width);
         if let Some(tool) = left_open {
             let fill = if tool == Tool::Repos { t.side } else { t.bg };
-            let wanted = sizes.left.clamp(theme::SIDE_MIN, max_side);
+            let wanted = sizes.left_fit(width);
             let grip = PanelGrip::wide(ui, "slot_left_top", wanted);
             grip.hold(ui);
             let left = Panel::left("slot_left_top")
@@ -1306,7 +1329,7 @@ impl App {
         }
         if let Some(tool) = right_open {
             let fill = if tool == Tool::Repos { t.side } else { t.bg };
-            let wanted = sizes.right.clamp(theme::SIDE_MIN, max_side);
+            let wanted = sizes.right_fit(width);
             let grip = PanelGrip::wide(ui, "slot_right_top", wanted);
             grip.hold(ui);
             let right = Panel::right("slot_right_top")

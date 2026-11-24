@@ -262,11 +262,6 @@ impl DidView {
         }
     }
 
-    /// Whether a read is in flight.
-    pub fn is_reading(&self) -> bool {
-        self.listing.is_some() || self.choosing.is_some()
-    }
-
     /// Takes the answers that have come. The runs show in the picker, and a pass that is not shown yet is chosen as the page
     /// does: the one `prw` picked.
     pub fn poll(&mut self, prw: &dyn Prw) {

@@ -12,10 +12,12 @@ use egui_kittest::{
 };
 use prw_window::app::App;
 use prw_window::pane::Pane;
+use prw_window::phone::PHONE_EVERY;
 use prw_window::prw::Told;
 use prw_window::settings::Section;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 /// The window with Settings on `section`, with all the room the panes beside it leave.
 fn settings_window(name: &str, section: Section, prw: Watching) -> Harness<'static, App> {
@@ -86,6 +88,39 @@ fn the_phone_reads_as_its_section_comes_on_screen_and_shows_its_address_and_its_
     assert_eq!(
         toggled(&harness, "Open on your phone"),
         Some(eframe::egui::accesskit::Toggled::True)
+    );
+}
+
+fn repaint_delay(harness: &Harness<'static, App>) -> Duration {
+    harness
+        .output()
+        .viewport_output
+        .get(&eframe::egui::ViewportId::ROOT)
+        .expect("root viewport output")
+        .repaint_delay
+}
+
+#[test]
+fn a_phone_that_is_on_asks_for_a_frame_to_read_it_again_while_its_section_shows() {
+    let (prw, _) = Watching::new();
+    let harness = settings_window("tools-phone-wait.json", Section::Phone, prw);
+    let delay = repaint_delay(&harness);
+    assert!(
+        delay > Duration::ZERO && delay <= Duration::from_secs_f64(PHONE_EVERY),
+        "the next read of the phone is due within {PHONE_EVERY} s: {delay:?}"
+    );
+}
+
+#[test]
+fn a_phone_asks_for_no_frame_while_settings_is_closed() {
+    let (prw, _) = Watching::new();
+    let mut harness = settings_window("tools-phone-closed.json", Section::Phone, prw);
+    harness.state_mut().close_pane(Pane::Settings);
+    harness.run_steps(4);
+    let delay = repaint_delay(&harness);
+    assert!(
+        delay > Duration::from_secs_f64(PHONE_EVERY),
+        "a closed Settings is not read for: {delay:?}"
     );
 }
 

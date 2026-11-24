@@ -76,11 +76,6 @@ impl ReviewNow {
         self.in_flight.iter().any(|press| press.key == key)
     }
 
-    /// Whether any press waits for `prw`.
-    pub fn is_pressing(&self) -> bool {
-        !self.in_flight.is_empty()
-    }
-
     /// Why `prw` did not start the review of `key`, while its card still has this `stamp` (or none is known yet).
     pub fn refused(&self, key: &str, stamp: &str) -> Option<&str> {
         let refusal = self.refusals.get(key)?;

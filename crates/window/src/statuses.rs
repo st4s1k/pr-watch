@@ -43,10 +43,6 @@ impl StatusesState {
         self.presses.is_flying("again")
     }
 
-    pub fn is_busy(&self) -> bool {
-        self.feed.is_busy() || self.presses.is_busy()
-    }
-
     /// Takes the answers that came; whether Jira was read now, so the lists of statuses are to be read again.
     pub fn poll(&mut self, prw: &dyn Prw) -> bool {
         self.feed.poll(|| prw.tool_read(KEPT.into()));

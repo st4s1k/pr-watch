@@ -152,10 +152,6 @@ impl HealthState {
         self.checking.is_some()
     }
 
-    pub fn is_reading(&self) -> bool {
-        self.checking.is_some() || self.loading.is_some()
-    }
-
     /// Whether the check `id` is lit at `now`: it moved at the last Check again, less than four seconds ago.
     pub fn is_lit(&self, id: &str, now: f64) -> bool {
         now < self.lit_until && self.lit.iter().any(|lit| lit == id)

@@ -58,8 +58,8 @@ impl Shell {
         }
     }
 
-    pub fn login_is_on(&self) -> bool {
-        self.login.is_on()
+    pub fn login_is_on(&mut self, now: f64) -> Option<bool> {
+        self.login.seen_on(now)
     }
 
     /// The menu's Open at Login: a refusal goes to Errors and a question says it at once.

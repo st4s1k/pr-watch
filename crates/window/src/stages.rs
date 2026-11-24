@@ -305,10 +305,6 @@ impl StagesView {
         }
     }
 
-    pub fn is_reading(&self) -> bool {
-        self.reading.is_some()
-    }
-
     /// Opens `key` from this map: Back comes back to this one.
     pub fn go(&mut self, prw: &dyn Prw, key: String) {
         self.trail.push(std::mem::take(&mut self.key));

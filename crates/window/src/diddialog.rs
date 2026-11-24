@@ -13,10 +13,6 @@ use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
 use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::widgets::{self, Mark};
-use std::time::Duration;
-
-/// How soon a read still in flight is looked at again, so its answer shows without a press.
-const READING_AGAIN: Duration = Duration::from_millis(100);
 
 /// What the dialog asks in a frame.
 #[derive(Debug, PartialEq, Eq)]
@@ -38,9 +34,6 @@ impl DidDialog {
             return;
         };
         view.poll(prw);
-        if view.is_reading() {
-            ctx.request_repaint_after(READING_AGAIN);
-        }
         let size = ctx.content_rect().size() * theme::STAGES_SHARE;
         let modal = Modal::new(Id::unique("prw-did")).show(ctx, |ui| Self::body(ui, view, size));
         let dismissed = modal.should_close();

@@ -77,10 +77,6 @@ impl UndoState {
             .send(BACK, || prw.tool_post("/api/config/rollback".into(), body));
     }
 
-    pub fn is_busy(&self) -> bool {
-        self.feed.is_busy() || self.presses.is_busy()
-    }
-
     /// Why the undo was refused.
     pub fn refused(&self) -> Option<&Said> {
         self.presses.said(BACK).filter(|said| !said.ok)

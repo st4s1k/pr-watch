@@ -244,10 +244,6 @@ impl ScreenView {
         }
     }
 
-    pub fn is_reading(&self) -> bool {
-        self.reading.is_some()
-    }
-
     /// Whether the screen on show is a live one.
     pub fn is_live(&self) -> bool {
         self.screen.as_ref().is_some_and(|screen| screen.live)
@@ -322,11 +318,6 @@ impl SessionsState {
     /// Whether a read of the list is in flight.
     pub fn is_listing(&self) -> bool {
         self.reading.is_some()
-    }
-
-    /// Whether a read of the list or of the open screen is in flight.
-    pub fn is_reading(&self) -> bool {
-        self.is_listing() || self.screen.as_ref().is_some_and(ScreenView::is_reading)
     }
 
     fn ask(&mut self, prw: &dyn Prw) {

@@ -181,6 +181,7 @@ pub mod usage;
 pub mod usagechart;
 pub mod usagepane;
 pub mod waitform;
+pub mod wake;
 pub mod welcome;
 pub mod whatsnew;
 pub mod window;

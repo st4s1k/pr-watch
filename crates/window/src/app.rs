@@ -515,7 +515,7 @@ impl App {
                     answer: self.state.panel.answer.as_ref(),
                     lost: self.state.panel.lost.as_deref(),
                     checking: self.checking.is_some(),
-                    login_on: self.shell.as_ref().is_some_and(Shell::login_is_on),
+                    login_on: self.shell.as_mut().and_then(|shell| shell.login_is_on(now)),
                 }
                 .entries(),
             );
@@ -695,7 +695,7 @@ impl App {
     }
 
     fn schedule_panel(&self, ctx: &Context, now: f64) {
-        if self.state.panel.is_busy() || self.state.panel.open {
+        if self.state.panel.open {
             ctx.request_repaint_after(POLL_EVERY);
         } else if let Some(wait) = self.state.panel.next_wait(now) {
             ctx.request_repaint_after(Duration::from_secs_f64(wait));
@@ -1009,65 +1009,37 @@ impl App {
         if self.state.pending.take_fresh() {
             ctx.request_repaint();
         }
-        if self.checking.is_some()
-            || self.reading.is_some()
-            || self.state.pending.is_waiting()
-            || self.state.settings.has_pending()
-            || self.state.welcome.is_reading()
-            || self.state.tickets.is_reading()
-            || self.state.tickets.asks.is_busy()
-            || self.state.errors.is_reading()
-            || self.state.activity.is_reading()
-            || self.state.logs.is_reading()
-            || self.state.sessions.is_reading()
-            || self.state.reviews.is_reading()
-            || self.state.queue.is_reading()
-            || self.state.usage.is_reading()
-            || self.state.update.is_busy()
-            || self
-                .state
-                .whats_new
-                .as_ref()
-                .is_some_and(WhatsNewState::is_reading)
-            || self.state.panel.is_busy()
-            || self.state.panel.open
-            || self.state.merged.is_reading()
-            || self.state.recent.is_reading()
-            || self.state.chat.is_busy()
-            || self.state.reviews.now.is_pressing()
-            || self.state.search.as_ref().is_some_and(Search::is_reading)
-        {
+        if self.state.panel.open {
             ctx.request_repaint_after(POLL_EVERY);
-            return;
         }
         let now = ctx.input(|i| i.time);
-        if let Some(wait) = self.state.panel.next_wait(now) {
-            ctx.request_repaint_after(Duration::from_secs_f64(wait));
-        }
-        if let Some(wait) = self.state.settings.next_sign_in_wait(now) {
-            ctx.request_repaint_after(Duration::from_secs_f64(wait));
-        }
-        if let Some(wait) = self.state.errors.next_wait(now) {
-            ctx.request_repaint_after(Duration::from_secs_f64(wait));
-        }
-        if let Some(wait) = self.state.logs.next_wait(now, self.on_screen(Pane::Logs)) {
-            ctx.request_repaint_after(Duration::from_secs_f64(wait));
-        }
-        let sessions_shown = self.on_screen(Pane::Sessions);
-        if let Some(wait) = self.state.sessions.next_wait(now, sessions_shown) {
-            ctx.request_repaint_after(Duration::from_secs_f64(wait));
-        }
-        let reviews_shown = self.on_screen(Pane::Reviews);
-        if let Some(wait) = self.state.reviews.next_wait(now, reviews_shown) {
-            ctx.request_repaint_after(Duration::from_secs_f64(wait));
-        }
-        let chat_shown = self.on_screen(Pane::Chat) || self.on_screen(Pane::Draft);
-        if let Some(wait) = self.state.chat.next_wait(now, chat_shown) {
-            ctx.request_repaint_after(Duration::from_secs_f64(wait));
-        }
-        if let Some(at) = self.state.read_at {
-            let left = (REFRESH_EVERY - (now - at)).max(0.0);
-            ctx.request_repaint_after(Duration::from_secs_f64(left));
+        let my_prs_wait = self
+            .state
+            .read_at
+            .filter(|_| self.reading.is_none())
+            .map(|at| (REFRESH_EVERY - (now - at)).max(0.0));
+        let waits = [
+            self.state.panel.next_wait(now),
+            self.state.settings.next_sign_in_wait(now),
+            self.state.errors.next_wait(now),
+            self.state.logs.next_wait(now, self.on_screen(Pane::Logs)),
+            self.state
+                .sessions
+                .next_wait(now, self.on_screen(Pane::Sessions)),
+            self.state
+                .reviews
+                .next_wait(now, self.on_screen(Pane::Reviews)),
+            self.state
+                .chat
+                .next_wait(now, self.on_screen(Pane::Chat), self.on_screen(Pane::Draft)),
+            self.state
+                .settings
+                .next_tool_wait(now)
+                .filter(|_| self.on_screen(Pane::Settings)),
+            my_prs_wait,
+        ];
+        if let Some(soonest) = waits.into_iter().flatten().reduce(f64::min) {
+            ctx.request_repaint_after(Duration::from_secs_f64(soonest));
         }
     }
 
@@ -1410,10 +1382,6 @@ impl App {
                 }
             }
             self.said = said.join("; ");
-        }
-        if self.state.rebase.is_reading() {
-            ui.ctx()
-                .request_repaint_after(std::time::Duration::from_millis(100));
         }
         let answered = Ask::show(ui.ctx(), &mut self.state.asking);
         let waited = WaitForm::show(ui.ctx(), &mut self.state.wait_form);

@@ -182,10 +182,6 @@ pub struct RecentState {
 }
 
 impl RecentState {
-    pub fn is_reading(&self) -> bool {
-        self.reading.is_some()
-    }
-
     /// Reads the page asked for. Asked while one runs, it reads again when that one is in.
     pub fn read(&mut self, prw: &dyn Prw) {
         if self.reading.is_some() {

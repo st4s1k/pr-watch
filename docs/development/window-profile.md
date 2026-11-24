@@ -98,7 +98,8 @@ All screens together, by total self time per frame (the sum of each screen's cos
   frames. No version number tells when the data changed. 96 % of a rule row is egui drawing it, so keeping the lists
   would save next to nothing. Part 4 took the lists of My tickets, the Search popup, Logs, Activity and Errors out of the
   frame. They are kept between frames, or borrowed and not copied (see "Part 4"). Part 5 took the strings of those five
-  screens (see "Part 5"). Parts 7 to 9 take the strings of the other screens. Part 6 takes the threads and the repaint.
+  screens (see "Part 5"). Parts 7 to 9 take the strings of the other screens. Part 6 took the repaint: a thread that has an
+  answer wakes the window, and the window no longer polls for it (see "Part 6"). It found no read to move onto a thread.
 - Sampling the budget test (`sample`, 1 ms steps) put 4 % of `RulesSection::row` in building strings and 96 % in egui
   drawing. `ErrorsPane::row` took 2 % and `QueueRowView::show` 12 % in strings. So part 3 moved the medians of Settings,
   Chat and New ticket by no more than the noise of a loaded Mac (see "Part 3").
@@ -112,8 +113,8 @@ All screens together, by total self time per frame (the sum of each screen's cos
 - `UsagePane::ui` and `DraftPane::ui` are single scopes with nothing marked inside. The part that fixes one marks its loops first.
 - Settings (28 ms), Errors (10 ms) and Chat (9.6 ms) are over 8 ms. In CPU time PR reviews, My tickets, Review queue and
   Usage are over it in some runs too. Part 2 gives these seven an `allowed` limit (see "The budget").
-- The test's `prw` answers at once, so the profile cannot show a wait on GitHub, Jira, git or the disk. Part 6 finds those in
-  the code, with the scopes in place.
+- The test's `prw` answers at once, so the profile cannot show a wait on GitHub, Jira, git or the disk. Part 6 read the code
+  for those. Every ask of `prw` already runs on a thread. No read runs in a frame (see "Part 6").
 
 ## The budget
 
@@ -295,6 +296,90 @@ moves to a press still counts.
 
 Part 7 takes the fold keys: `Folds::ticket` and its eight siblings build a `String` per row. Drawing only the rows in view still
 needs the maintainer's yes.
+
+### Part 6
+
+The repaint. A frame is drawn when an answer comes, not every 100 ms while the window waits. This part fixes no row of the
+page: the test's `prw` answers at once, so the page shows no wait.
+
+What the plan session found, before the change:
+
+- No read of GitHub, Jira or git runs in a frame. Every ask of `prw` already runs on a thread and answers over a channel
+  (`Served::on_thread`, `windowwords.rs`). Part 6 moves none.
+- No thread and the frame write the same value. Part 6 adds no lock.
+- `App::schedule_repaint` asked for a frame every 100 ms while one of 23 waits was open. No thread woke the frame.
+- `Shell::login_is_on` asked macOS for the login item on every frame. One call took 210 ms. That is the median of 300 calls
+  of `SMAppService.mainApp.status`, measured on 2026-11-24 from a program outside an app bundle. Inside the bundle it is not
+  measured.
+
+What changed:
+
+- `Wake` (`wake.rs`) is a call that asks the window for a frame. `Window::open` makes it from the egui context with
+  `Wake::of_root` and gives it to the window's door to `prw` and to the login item. `Served::on_thread` runs the ask through
+  `Wake::on_thread`: the thread sends its answer, drops the sender, then wakes the window. Work that panics sends nothing and
+  wakes the window just the same. The wake asks for the root window, not for the window drawn at that instant: an answer that
+  lands while the menu-bar panel is drawn would wake the panel's window, which may close in that frame, and the request would
+  be lost.
+- `App::schedule_repaint` asks for a frame at the soonest of the timed waits (the menu-bar panel, the sign-in, Errors, Logs,
+  Sessions, PR reviews, the chat and the My PRs refresh). It asks for no frame while a wait is open. The open menu-bar panel
+  and a running Quit keep their 100 ms poll, because a hidden window gets no input of its own and a quit lasts seconds.
+- A timed wait gives nothing while its own read is open. The sign-in wait and the My PRs wait did not check that. They would
+  have asked for a frame on every frame, with the 100 ms floor gone.
+- The delay a frame asks for with a read open was 100 ms. It is now no frame at all, then the next timed read: 10 s in the test
+  `a_wait_asks_for_no_frame_before_its_answer`.
+- `Login::seen_on` gives the last answer at once and asks macOS on a thread of its own, through `Wake`, at most once in
+  `LOOK_EVERY`, 2 s. No look waits in a frame for the 210 ms. Until the first answer the menu row is grey with no tick: the
+  state is unknown, not off. A toggle turns the kept answer round, so it asks no look in its frame. It still registers or
+  unregisters in its frame, and a turn on reads the approval state there. It shows its new state at the next frame, and an
+  uninstall forgets the answer. A login item changed in System Settings shows in the menu up to 2 s later. Inside the app
+  bundle the look is not measured, and its call from a thread is not run.
+- The chat and the draft each have their wait (`ChatState::next_wait`, `DraftState::next_wait`). The chat's wait counts only
+  while the Chat pane shows, because only that pane reads the chat. Counting the Draft pane for it would give 0 on every
+  frame, as the chat is not read then. The phone has its wait too (`PhoneState::next_read`): 5 s while Settings shows the Phone section with the
+  phone on.
+- Deleted, with no caller left: `SettingsState::has_pending`, `Tools::has_pending`, `TicketAsks::is_busy`, `is_busy` of
+  the keys, look, update check, fields, phone, Claude Code, statuses, repos, undo, uninstall, chat, update line and panel
+  states, `is_reading` of Welcome, Errors, Health, Sessions (both), What's new, Merged, Recent, the draft, Expand, Did and
+  Stages, `ReviewNow::is_pressing`, and the three `READING_AGAIN` polls of the Expand, Did and Stages dialogs.
+
+The budget test before and after. The two runs were at a load average of 171 and 83, so the times are not compared. The
+allocations are the same, as this part changes no code of a frame. The limits stay as they were.
+
+| Screen | Median before | Median after | Allocations |
+|---|---|---|---|
+| My PRs | 5.71 ms | 4.67 ms | 3774 |
+| PR reviews | 6.89 ms | 6.34 ms | 4735 |
+| My tickets | 8.30 ms | 6.20 ms | 4069 |
+| Stages | 3.64 ms | 3.08 ms | 2678 |
+| New ticket | 5.67 ms | 4.67 ms | 3038 |
+| Sessions | 4.50 ms | 4.24 ms | 2527 |
+| Review queue | 8.87 ms | 6.43 ms | 3942 |
+| Usage | 6.94 ms | 6.33 ms | 3377 |
+| Errors | 11.60 ms | 10.39 ms | 5778 |
+| Health | 5.09 ms | 5.04 ms | 2734 |
+| Activity | 3.18 ms | 3.20 ms | 2652 |
+| Logs | 5.19 ms | 4.02 ms | 2936 |
+| Settings | 26.07 ms | 22.79 ms | 16034 |
+| Welcome | 3.26 ms | 3.25 ms | 2158 |
+| Search popup | 5.48 ms | 5.62 ms | 3752 |
+| Chat | 8.49 ms | 7.80 ms | 4779 |
+| Menu-bar panel | 1.59 ms | 1.44 ms | 1320 |
+
+Counted with `grep -o` over `crates/window/src`, this part re-counts its base, so the numbers differ from part 5's. `.clone()`
+went from 389 to 391: two clones of an `Arc`, in `Wake::on_thread` and in `Window::open`. `format!` plus `to_string()` stayed
+at 555.
+
+Left for part 9: `Layout::keep` (`layout.rs`) turns the layout and the folds into JSON on every frame to compare them. It writes
+the file in the frame on a change.
+
+Found, needs an item of its own: `ChatInput::attach_path` (`chatinput.rs`) reads a dropped file in the frame, whole, before the
+8 MB check. A thread needs a marker row, which is a new look.
+
+Found, a bug, read in the code and not run: with the window hidden, `App::show` returns before `poll_check`. A Check Now from
+the menu-bar menu then says "Checking…" until the window shows.
+
+Not run: no headless test shows a hidden window that takes the wake of a real thread. The live check is this. With the window
+closed, the menu-bar count follows a new PR within about 10 s.
 
 ## In a dev build
 

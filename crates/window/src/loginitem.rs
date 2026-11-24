@@ -2,9 +2,12 @@
 // Mac's own login item is behind `LoginItem` (`smlogin.rs`), so a test hands it a fake. What was asked once is a mark in a file
 // of the state folder; an uninstall takes the item and the mark away, so a reinstall opens at login again.
 use crate::systemerror::SystemError;
+use crate::wake::Wake;
 use eframe::egui::{Context, Id, Modal, RichText};
 use prw_ui::theme::{self, semibold};
 use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::Arc;
 
 /// Whether the system opens the app at login.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,7 +19,7 @@ pub enum LoginState {
 }
 
 /// The system's login item of this app.
-pub trait LoginItem {
+pub trait LoginItem: Send + Sync {
     fn state(&self) -> LoginState;
     fn register(&self) -> Result<(), SystemError>;
     fn unregister(&self) -> Result<(), SystemError>;
@@ -61,20 +64,53 @@ impl LoginFailed {
     }
 }
 
+pub const LOOK_EVERY: f64 = 2.0;
+
 /// The app's Open at Login.
 pub struct Login {
-    pub item: Box<dyn LoginItem>,
+    pub item: Arc<dyn LoginItem>,
     /// The mark that the default was applied once.
     asked: PathBuf,
+    wake: Wake,
+    on: Option<bool>,
+    looked: Option<f64>,
+    looking: Option<Receiver<bool>>,
 }
 
 impl Login {
     pub fn new(item: Box<dyn LoginItem>, asked: PathBuf) -> Self {
-        Login { item, asked }
+        Login {
+            item: item.into(),
+            asked,
+            wake: Wake::default(),
+            on: None,
+            looked: None,
+            looking: None,
+        }
     }
 
-    pub fn is_on(&self) -> bool {
-        self.item.state() == LoginState::On
+    pub fn with_wake(mut self, wake: Wake) -> Self {
+        self.wake = wake;
+        self
+    }
+
+    pub fn seen_on(&mut self, now: f64) -> Option<bool> {
+        if let Some(receiver) = &self.looking {
+            match receiver.try_recv() {
+                Ok(on) => {
+                    self.on = Some(on);
+                    self.looking = None;
+                }
+                Err(TryRecvError::Empty) => {}
+                Err(TryRecvError::Disconnected) => self.looking = None,
+            }
+        }
+        if self.looking.is_none() && self.looked.is_none_or(|at| now - at >= LOOK_EVERY) {
+            self.looked = Some(now);
+            let item = Arc::clone(&self.item);
+            self.looking = Some(self.wake.on_thread(move || item.state() == LoginState::On));
+        }
+        self.on
     }
 
     /// The first start opens the app at login by default, and never again: a person who turned it off keeps it off.
@@ -90,12 +126,24 @@ impl Login {
     }
 
     /// The menu's Open at Login: on when it is off, off when it is on.
-    pub fn toggle(&self) -> Result<(), LoginFailed> {
-        self.turn(!self.is_on())
+    pub fn toggle(&mut self) -> Result<(), LoginFailed> {
+        let on = !self
+            .on
+            .unwrap_or_else(|| self.item.state() == LoginState::On);
+        self.looking = None;
+        self.looked = None;
+        let turned = self.turn(on);
+        if turned.is_ok() {
+            self.on = Some(on);
+        }
+        turned
     }
 
     /// An uninstall ran: the item goes, and so does the mark.
-    pub fn forget(&self) {
+    pub fn forget(&mut self) {
+        self.on = Some(false);
+        self.looking = None;
+        self.looked = None;
         let _ = self.item.unregister();
         let _ = std::fs::remove_file(&self.asked);
     }

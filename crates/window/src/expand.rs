@@ -313,10 +313,6 @@ impl ExpandView {
         }
     }
 
-    pub fn is_reading(&self) -> bool {
-        self.reading.is_some()
-    }
-
     /// Takes the comments when they have come.
     pub fn poll(&mut self) {
         let Some(receiver) = &self.reading else {

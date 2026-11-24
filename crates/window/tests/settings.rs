@@ -34,10 +34,11 @@ fn fresh(name: &str) -> PathBuf {
 }
 
 type Sets = Arc<Mutex<Vec<(String, String)>>>;
+type HeldReads = Arc<Mutex<VecDeque<Receiver<Result<Accounts, String>>>>>;
 
 struct Fake {
     accounts_reads: Arc<AtomicUsize>,
-    accounts_pending: Mutex<VecDeque<Receiver<Result<Accounts, String>>>>,
+    accounts_pending: HeldReads,
     accounts_queue: Mutex<VecDeque<Result<Accounts, String>>>,
     accounts_fallback: Mutex<Accounts>,
     my_prs_reads: Arc<AtomicUsize>,
@@ -60,7 +61,7 @@ impl Fake {
         let jira_signed_in = initial.jira.signed_in;
         Fake {
             accounts_reads: Arc::new(AtomicUsize::new(0)),
-            accounts_pending: Mutex::new(VecDeque::new()),
+            accounts_pending: Arc::new(Mutex::new(VecDeque::new())),
             accounts_queue: Mutex::new(VecDeque::new()),
             accounts_fallback: Mutex::new(initial),
             my_prs_reads: Arc::new(AtomicUsize::new(0)),
@@ -430,9 +431,8 @@ fn check_github_access_asks_once() {
     h.get_by_label("GitHub access is fine. gh is logged in as me, and 2 repos read.");
 }
 
-#[test]
-fn a_running_sign_in_shows_its_code_and_reads_again() {
-    let signed_out = Accounts {
+fn signed_out() -> Accounts {
+    Accounts {
         github: GithubAccount {
             host: String::new(),
             host_default: "github.com".into(),
@@ -449,8 +449,40 @@ fn a_running_sign_in_shows_its_code_and_reads_again() {
                 why: String::new(),
             },
         },
-    };
-    let prw = Fake::new(signed_out);
+    }
+}
+
+#[test]
+fn a_running_sign_in_asks_for_no_frame_while_its_read_is_open() {
+    let prw = Fake::new(signed_out());
+    let reads = prw.accounts_reads.clone();
+    let held_reads = prw.accounts_pending.clone();
+    let mut h = harness("sign-in-read-open.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_label("Sign in").click();
+    h.run_steps(4);
+    h.get_by_label("8F2A-91C3");
+    let after_start = reads.load(Ordering::SeqCst);
+
+    let (_never_answers, held) = mpsc::channel();
+    held_reads.lock().unwrap().push_back(held);
+    let next_time = h.ctx.input(|i| i.time) + SIGN_IN_EVERY + 0.1;
+    h.input_mut().time = Some(next_time);
+    h.run_steps(3);
+
+    assert_eq!(
+        reads.load(Ordering::SeqCst),
+        after_start + 1,
+        "the sign-in's next read is open"
+    );
+    let now = h.ctx.input(|i| i.time);
+    assert_eq!(h.state().state.settings.next_sign_in_wait(now), None);
+}
+
+#[test]
+fn a_running_sign_in_shows_its_code_and_reads_again() {
+    let prw = Fake::new(signed_out());
     let reads = prw.accounts_reads.clone();
     let sign_ins = prw.sign_ins.clone();
     let mut h = harness("sign-in.json", prw);

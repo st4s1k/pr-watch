@@ -679,7 +679,7 @@ fn repaint_delay(harness: &Harness<'_, App>) -> Duration {
 }
 
 #[test]
-fn app_schedules_repaints_for_periodic_poll_and_in_flight_requests() {
+fn a_wait_asks_for_no_frame_before_its_answer() {
     let mut initial = calm_world("Idle PR");
     initial.cover = Some(offline_cover());
     let (prw, handle) = PendingPrw::new(
@@ -704,7 +704,6 @@ fn app_schedules_repaints_for_periodic_poll_and_in_flight_requests() {
         "idle window after receiving an answer must schedule the 10 s periodic poll, got {after_answer:?}"
     );
 
-    // Advance 10 s so poll_read starts a periodic read (pending); must schedule a 100 ms repaint.
     let next_time = harness.ctx.input(|i| i.time) + 10.5;
     harness.input_mut().time = Some(next_time);
     harness.step();
@@ -715,8 +714,8 @@ fn app_schedules_repaints_for_periodic_poll_and_in_flight_requests() {
     );
     let during_periodic = repaint_delay(&harness);
     assert!(
-        during_periodic <= Duration::from_millis(100),
-        "starting a periodic read must schedule a 100 ms repaint, got {during_periodic:?}"
+        during_periodic > Duration::from_millis(100),
+        "a periodic read waiting for its answer must ask for no frame, got {during_periodic:?}"
     );
 
     // Finish the periodic read; the very frame that receives the answer must schedule the 10 s poll.
@@ -729,9 +728,8 @@ fn app_schedules_repaints_for_periodic_poll_and_in_flight_requests() {
         "frame receiving a read answer must schedule the 10 s periodic poll, got {right_after_periodic:?}"
     );
 
-    // Clicking Refresh My PRs starts a read after poll_read has already run; must schedule 100 ms.
     harness.get_by_label("Refresh My PRs").click();
-    harness.step();
+    harness.run();
     assert_eq!(
         handle.reads.load(Ordering::SeqCst),
         3,
@@ -739,17 +737,16 @@ fn app_schedules_repaints_for_periodic_poll_and_in_flight_requests() {
     );
     let during_refresh = repaint_delay(&harness);
     assert!(
-        during_refresh <= Duration::from_millis(100),
-        "clicking Refresh My PRs must schedule a 100 ms repaint, got {during_refresh:?}"
+        during_refresh > Duration::from_millis(100),
+        "a refresh waiting for its answer must ask for no frame, got {during_refresh:?}"
     );
 
     let send = handle.pending_reads.lock().unwrap().pop_front().unwrap();
     send.send(Ok(initial)).unwrap();
     harness.step();
 
-    // Clicking Retry starts Check now after poll_check has already run; must schedule 100 ms.
     harness.get_by_label("Retry").click();
-    harness.step();
+    harness.run();
     assert_eq!(
         handle.checks.load(Ordering::SeqCst),
         1,
@@ -757,8 +754,8 @@ fn app_schedules_repaints_for_periodic_poll_and_in_flight_requests() {
     );
     let during_retry = repaint_delay(&harness);
     assert!(
-        during_retry <= Duration::from_millis(100),
-        "clicking Retry must schedule a 100 ms repaint, got {during_retry:?}"
+        during_retry > Duration::from_millis(100),
+        "a check waiting for its answer must ask for no frame, got {during_retry:?}"
     );
     drop(handle.pending_checks);
 }

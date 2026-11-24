@@ -130,6 +130,10 @@ impl Tools {
         }
     }
 
+    pub fn next_wait(&self, now: f64, section: Section) -> Option<f64> {
+        self.phone.next_read(now, section == Section::Phone)
+    }
+
     /// Takes the answers that came.
     pub fn poll(&mut self, prw: &dyn Prw, now: f64, section: Section) -> Polled {
         let mut polled = Polled::default();
@@ -174,16 +178,6 @@ impl Tools {
         self.phone
             .feed
             .reread(|| prw.tool_read("/api/phone".into()));
-    }
-
-    pub fn has_pending(&self) -> bool {
-        self.phone.is_busy()
-            || self.claude.is_busy()
-            || self.statuses.is_busy()
-            || self.repos.is_busy()
-            || self.undo.is_busy()
-            || self.uninstall.is_busy()
-            || self.adding.is_some()
     }
 }
 

@@ -93,10 +93,6 @@ impl WelcomeState {
         self.read(prw);
     }
 
-    pub fn is_reading(&self) -> bool {
-        self.reading.is_some()
-    }
-
     /// True until the first answer has come: a failed read is asked again, with the tab shut.
     pub fn awaits_first_answer(&self) -> bool {
         !self.answered_once

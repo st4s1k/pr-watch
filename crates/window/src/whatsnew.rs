@@ -45,11 +45,6 @@ impl WhatsNewState {
         }
     }
 
-    /// Whether the read is in flight.
-    pub fn is_reading(&self) -> bool {
-        self.reading.is_some()
-    }
-
     fn poll(&mut self) {
         let Some(receiver) = &self.reading else {
             return;

@@ -13,7 +13,7 @@
 - [Flag max effort](flag-max-effort.md) — say "Worth /effort max" in one line first and wait; ask for "Back to /effort medium" once settled
 - [Reviewers](reviewers.md) — the maintainer's PRs get only their team's Java developers, never .NET or DevOps
 - [Devboard look](dev-board-instrument-look.md) — dense like Blender or IntelliJ: 22 px rows, flat buttons, radius 3; judge layout by alignment and boxes; say "the devboard"
-- [Fast and cheap](fast-and-cheap.md) — not production code: take risks, cheapest path; no trial runs; no timers or holds for a start date
+- [Fast and cheap](fast-and-cheap.md) — not production code: take risks, cheapest path; no trial runs; no timers; but code is written clean the first time
 - [Rust for everything](rust-everything.md) — UI too since egui; no Python, no new TS/JS, no shell; a new script is a Rust command
 - [Live after setup](live-after-setup.md) — "Live after prw-dev run setup <part>" runs by the post-merge hook; a commit runs here only once main has it; /reload-plugins
 - [No approvals, no connecting](delegation-no-approvals.md) — delegated work runs unattended; the maintainer does no sign-ins or token passing

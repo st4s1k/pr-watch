@@ -1,6 +1,6 @@
 ---
 name: fast-and-cheap
-description: "PR Watch is not production code: take risks, cheapest path, no trial periods or timers; a one-pass run of what people see is fine"
+description: "PR Watch is not production code: take risks, cheapest path, no trial periods or timers; but code is written clean the first time"
 metadata:
   type: feedback
 ---
@@ -11,6 +11,6 @@ No timers, crons or holds for a "not before" date. Queue it last and let the usa
 
 **Why:** 2026-10-30 refusing a 3-working-day run beside the old app, "this is not production code, we are taking risks and moving fast and forward as cheap as possible". 2026-11-08 "no need for crons".
 
-Ship first, dirty, then refactor: a build lands the feature, and the Refactor lane later improves speed and applies Rust best practices where they are missing (DECISIONS "The Refactor lane makes the code better and changes no behaviour"). So a build brief does not ask for polish beyond its own tests. The maintainer, 2026-11-22: "we ship first dirty, then refactor, that's why we have the refactor lane".
+Code is written clean the first time (DECISIONS "New code is written clean the first time", 2026-11-24). Fast and cheap means few trials and gates, never dirty code: agents copy the code around them, so dirty code spreads faster than the Refactor lane cleans it. A build brief asks for clean code. The maintainer, 2026-11-24, dropping 2026-11-22's "ship first dirty, then refactor".
 
 A capability the maintainer wants is never deleted for want of load or usage: queue it, and the gate and the pause pace it. 2026-11-22, after I deleted "The Tools lane runs any count of builders" as waiting for spare load: "I still wanted the tools lane to allow multiple builders, I want that ability, I don't need a perpetually disabled add builder button". It is back in the tools lane.

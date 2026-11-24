@@ -80,6 +80,7 @@ impl SessionHooks {
         Self::remove(hooks, "Stop", &["board-window settle stop", "prw-dev settle stop"]); // the settle mod runs it now
         Self::remove(hooks, "Stop", &["dev-open-question", "dev-settle-due"]); // hooks only stop damage (2026-11-19)
         Self::put(hooks, "Stop", None, &["dev-live-state"], &format!("{beside}/dev-live-state"), 10); // a press told with no live read (livestate.rs)
+        Self::put(hooks, "Stop", None, &["prw-dev run reply-check"], &format!("{beside}/prw-dev run reply-check"), 10);
         Self::put(hooks, "SubagentStop", None, &["target-sweep drop"], &format!("{beside}/prw-dev run target-sweep drop --hook"), 60); // an agent worktree's target/
         Self::object(root, "extraKnownMarketplaces").insert("pr-watch-tools".into(), json!({"source": {"source": "directory", "path": tools}}));
         Self::object(root, "enabledPlugins").insert("settle-mod@pr-watch-tools".into(), json!(true)); // the settle mod, in this clone only

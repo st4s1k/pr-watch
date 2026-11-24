@@ -26,6 +26,7 @@ pub mod queueadd;
 pub mod queuepropose;
 pub mod queuedir;
 pub mod refactorfind;
+pub mod replycheck;
 pub mod restart;
 pub mod screenguard;
 pub mod setorder;
@@ -63,6 +64,7 @@ use lanemark::LaneMark;
 use limitalert::LimitAlert;
 use mergedrivers::MergeDriver;
 use partbuilt::PartBuilt;
+use replycheck::ReplyCheck;
 use restart::Relaunch;
 use screenguard::ScreenGuard;
 use setorder::SetOrder;
@@ -105,6 +107,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("set-order", "<plan|build> add <api|antigravity|subscription> | remove|up|down <n> | source <n> <word> | model <n> <value> | exclude <api|antigravity|subscription> add|remove <model> | equal add <fm> <fe> <tm> <te> | equal set <n> <from-model|from-effort|to-model|to-effort> <value> | equal remove <n>", "the Sources card's Plan order, Build order, excluded models or equal levels changed in state/sources.json (the devboard's presses run it); n counts from 1."),
     ("source", "<runner|bugs|testfix|tools|refactor> <order|subscription|api|antigravity>", "what a runner's sessions run on, as the board's Settings radio sets it (the maintainer, 2026-10-25); \"runner\" is the feature runner."),
     ("session-size-reminder", "", "the dev session's UserPromptSubmit hook: past 5 MB of transcript it asks Claude to save progress and run /handover, again after 5 MB more. Never blocks."),
+    ("reply-check", "", "the dev chat's Stop hook: a pick (\"my pick is\") in the last reply needs \"because\" and \"downside\" in its paragraph or the next, else it exits 2 and says what is missing. Never loops: it nudges once."),
     ("chat-room", "", "the dev chat's UserPromptSubmit hook: the week used, the week's line and the room it climbs to the next 07:00, as context on each prompt. Never blocks."),
     ("buildcost", "[since]", "each runner build session's own time and cost since that answer-file stamp (like 20261007-0148): its stamp, model, how, minutes, main and subagent M units, agent logs, result."),
     ("limit-alert", "", "one macOS notification when the week's Claude limit really blocks, then it ends (it looks every 5 min)."),
@@ -265,6 +268,7 @@ pub fn main(args: &[String]) -> i32 {
         "live-after" => return crate::githooks::GitHooks::live_after(&tools, &args[1..]),
         "release-mirror" => return Mirror::main(&tools),
         "session-size-reminder" => return SizeReminder::main(&tools),
+        "reply-check" => return ReplyCheck::main(),
         "chat-room" => return usage::chatroom::ChatRoom::main(&tools),
         "buildcost" => return BuildCost::main(&tools, &args[1..]),
         "limit-alert" => return LimitAlert::main(&tools),

@@ -84,6 +84,7 @@ pub mod shipping;
 pub mod series;
 pub mod shares;
 mod sizes;
+pub mod stagelog;
 pub mod stages;
 pub mod stuck;
 pub mod checklog;

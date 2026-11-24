@@ -6,6 +6,9 @@ use crate::cmds::devhome::DevHome;
 use crate::cells::ROW_HIGH;
 use crate::fonts;
 use crate::lane::Lanes;
+use crate::reader::flight::Flight;
+use crate::reader::stagelog::Want;
+use crate::reader::stages::StageName;
 use crate::reader::suitelog::{self, SuiteLog};
 use crate::run::{self, Cmd, Done, Recorder, Runner, Then};
 use crate::jobs::Jobs;
@@ -52,7 +55,7 @@ pub struct Board {
     pub suite: Option<Result<SuiteLog, Error>>, // the tests job's log, opened under its card, or why it cannot be
     pub check: Option<checklog::Open>, // the check's log, opened under In flight by a press on Check (checklog.rs)
     pub session: Option<sessionview::View>, // the session whose steps show under a card (sessionview.rs)
-    pub later_seen: HashSet<String>,        // the Later tables met: each starts folded once
+    pub stage: Option<(String, StageName)>,    pub later_seen: HashSet<String>,        // the Later tables met: each starts folded once
     pub read_failed: bool,                  // the last read failed: the board shows the one before
     pub session_high: Option<f32>, // the session view's steps area as high as dragged and kept; None: its share of the window
     pub marks: egui_commonmark::CommonMarkCache, // what the open row's Markdown keeps between frames
@@ -144,6 +147,7 @@ impl Board {
             suite: None,
             check: None,
             session: None,
+            stage: None,
             later_seen: HashSet::new(),
             read_failed: false,
             session_high: None,
@@ -373,6 +377,12 @@ impl Board {
 
     /// Shows the session `t` under the card `at` (a part's key, or "SESSIONS"); one session shows at a time
     pub fn open_session(&mut self, at: &str, t: Target) {
+        if self.check.as_ref().is_some_and(|o| o.is_at(at)) {
+            self.check = None;
+        }
+        if self.stage.as_ref().is_some_and(|(lane, _)| lane == at) {
+            self.stage = None;
+        }
         self.folded.remove(sessionview::KEY);
         self.session = Some(sessionview::View::open(
             &crate::cmds::files::claude_dir(),
@@ -393,25 +403,64 @@ impl Board {
         });
     }
 
-    /// Opens the Check log of `logs` under the card `at`; `live` while the check runs
-    pub fn open_check(&mut self, at: &str, logs: &[(String, String)], live: bool) {
-        self.folded
-            .remove(&format!("{} CHECK LOG", at.to_uppercase()));
-        self.check = Some(checklog::Open::read(self, at, logs, None, live));
+    pub fn stage_open(&self, at: &str, name: StageName) -> bool {
+        let named = self.stage.as_ref().is_some_and(|(lane, open)| lane == at && *open == name);
+        named
+            && match name {
+                StageName::Build => self.session.as_ref().is_some_and(|v| v.at == at),
+                _ => self.check.as_ref().is_some_and(|o| o.is_at(at) && o.stage() == name),
+            }
     }
 
-    /// Whether the Check log is open under the card `at`
-    pub fn check_open(&self, at: &str) -> bool {
-        self.check.as_ref().is_some_and(|o| o.is_at(at))
+    fn shut_stage(&mut self, at: &str) {
+        self.check = None;
+        if self.session.as_ref().is_some_and(|v| v.at == at) {
+            self.session = None;
+        }
+        self.stage = None;
     }
 
-    /// What the lane's card shows now: `logs` of the item in flight (none: no item) and whether its check runs. A log opened for
-    /// another item shuts; one whose check ended stops being read again
-    pub fn sync_check(&mut self, at: &str, logs: &[(String, String)], live: bool) {
-        match self.check.as_ref().filter(|o| o.is_at(at)) {
-            Some(open) if open.keeps(logs, live) => {}
-            Some(_) => self.check = None,
-            None => {}
+    pub fn press_stage(&mut self, at: &str, name: StageName, f: &Flight) {
+        let was_open = self.stage_open(at, name);
+        self.shut_stage(at);
+        if was_open {
+            return;
+        }
+        match name {
+            StageName::Build => {
+                let over = f.stages.iter().find(|s| s.name == StageName::Build && !s.session.is_empty());
+                match (over, read::runner_session(&self.read, at)) {
+                    (Some(s), _) => self.open_session(at, Target::of_build(&s.session)),
+                    (None, Some(s)) => self.open_session(at, Target::of_runner(&s)),
+                    (None, None) => {}
+                }
+            }
+            StageName::Check | StageName::Push | StageName::Release => {
+                if let Some(want) = Want::of(f, name) {
+                    self.folded.remove(&format!("{} CHECK LOG", at.to_uppercase()));
+                    self.check = Some(checklog::Open::read(self, at, &want, None));
+                }
+            }
+            StageName::Merge | StageName::Live => {}
+        }
+        self.stage = Some((at.to_string(), name));
+        if !self.stage_open(at, name) {
+            self.stage = None;
+        }
+    }
+
+    pub fn sync_stage(&mut self, at: &str, f: Option<&Flight>) {
+        let Some(open) = self.check.take_if(|o| o.is_at(at)) else {
+            return;
+        };
+        match f.and_then(|f| Want::of(f, open.stage())) {
+            Some(want) if open.keeps(&want) => self.check = Some(open),
+            Some(want) if open.follows(&want) => self.check = Some(open.renewed(self, &want)),
+            _ => {
+                if self.stage.as_ref().is_some_and(|(lane, _)| lane == at) {
+                    self.stage = None;
+                }
+            }
         }
     }
 

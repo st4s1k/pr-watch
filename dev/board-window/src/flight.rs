@@ -15,9 +15,9 @@ use crate::reader::flight::{By, Flight, InFlight};
 use crate::reader::queue::QueueRow;
 use crate::reader::sessions::RunnerSession;
 use crate::reader::shipping::StageState;
+use crate::reader::stagelog::Want;
 use crate::reader::stages::{Stage, StageName};
 use crate::run::cmd;
-use crate::sessionview::Target;
 use crate::widths::Widths;
 use crate::theme::{regular, semibold, Tone, AMBER, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3, VIOLET};
 use crate::Board;
@@ -28,6 +28,8 @@ const PUSH_HOVER: &str = "Pushes the commit to main when the check passes. Nothi
 const LIVE_HOVER: &str = "Done when the runners restart on the new build. Nothing to open.";
 /// What the Build stage says on hover while its session has steps to read, running or over: it opens them (tips.rs has the same words for Session)
 const BUILD_HOVER: &str = "Shows the session's steps under this card.";
+const PUSH_OPEN_HOVER: &str = "Shows the queue log's lines for this commit under this card.";
+const RELEASE_HOVER: &str = "Shows the release's suite and cut logs under this card.";
 use jiff::{tz::TimeZone, Timestamp};
 
 /// A lane's In flight part
@@ -40,11 +42,7 @@ impl FlightPart {
         let builder = crate::control::builder::LaneBuilder::of_key(l.key);
         let lane = builder.map_or(l.key, |b| b.row.1); // a lane's builders share its Pause
         let head = builder.map_or("In flight".to_string(), |b| format!("In flight, builder {}", b.n));
-        let (logs, running) = match &l.flight {
-            Ok(InFlight::Item(f)) => (f.check_logs.as_slice(), f.stages.iter().any(|s| s.name == StageName::Check && s.state == StageState::Running)),
-            _ => (&[][..], false),
-        };
-        b.sync_check(l.key, logs, running); // a log of another item shuts; a check that ended is read no more
+        b.sync_stage(l.key, l.flight.as_ref().ok().and_then(InFlight::item));
         part(
             ui,
             b,
@@ -77,20 +75,8 @@ impl FlightPart {
                     (Err(why), _) | (_, Err(why)) => quiet(ui, why.to_string(), RED),
                     (_, Ok(InFlight::Item(f))) => {
                         let session = runner_session(&b.read, l.key);
-                        let pressed = Self::item(ui, b, l.key, f, unit, session, f.vip);
-                        match pressed {
-                            Some(StageName::Check) if b.check_open(l.key) => b.check = None, // a second press shuts it
-                            Some(StageName::Check) => b.open_check(l.key, &f.check_logs, running),
-                            // Build opens its session's steps under this card: the finished build's, else the runner's that runs
-                            Some(StageName::Build) => {
-                                let over = f.stages.iter().find(|s| s.name == StageName::Build && !s.session.is_empty());
-                                match (over, runner_session(&b.read, l.key)) {
-                                    (Some(s), _) => b.open_session(l.key, Target::of_build(&s.session)),
-                                    (None, Some(s)) => b.open_session(l.key, Target::of_runner(&s)),
-                                    (None, None) => {}
-                                }
-                            }
-                            _ => {}
+                        if let Some(name) = Self::item(ui, b, l.key, f, unit, session, f.vip) {
+                            b.press_stage(l.key, name, f);
                         }
                         if let Some(x) = building.filter(|x| crate::room::plain(&x.title) != crate::room::plain(&f.item)) {
                             Self::building_row(ui, l.key, x, x.vip);
@@ -194,7 +180,7 @@ impl FlightPart {
 
     /// The item in flight, straight in its part: its title, its facts in a grid, the progress bar, then its stages side by side;
     /// `session` is the runner's session that builds it, whose row says where it runs and on which model; a `vip` item has a VIP
-    /// pill right of its title and a violet bar; gives the stage whose name was pressed (the Check, once it has a log)
+    /// pill right of its title and a violet bar; gives the stage whose name was pressed (one with a view to open)
     fn item(ui: &mut Ui, b: &mut Board, key: &str, f: &Flight, unit: Option<f64>, session: Option<RunnerSession>, vip: bool) -> Option<StageName> {
         let web = b.web.clone();
         let web = web.as_str();
@@ -236,15 +222,14 @@ impl FlightPart {
         ui.columns(f.stages.len(), |c| {
             for (s, ui) in f.stages.iter().zip(c.iter_mut()) {
                 let (mark, colour) = Self::mark(s);
+                let opens = Want::of(f, s.name).is_some();
                 let hover = match s.name {
-                    StageName::Push => Some(PUSH_HOVER),
+                    StageName::Push if !opens => Some(PUSH_HOVER),
                     StageName::Live => Some(LIVE_HOVER),
                     _ => None,
                 };
-                let check = s.name == StageName::Check && s.state != StageState::Waits && !f.check_logs.is_empty();
-                // Build shows its session's steps while one runs, and once the build is over when its session is known
                 let build = s.name == StageName::Build && (steps || !s.session.is_empty());
-                let linked = check || build;
+                let linked = opens || build;
                 let cell = ui.scope(|ui| {
                 ui.horizontal(|ui| {
                     match mark {
@@ -259,10 +244,14 @@ impl FlightPart {
                     if !linked {
                         ui.label(name);
                     } else {
-                        let button = ui.add(egui::Button::new(name).frame_when_inactive(false).corner_radius(3.0).min_size(egui::vec2(0.0, 22.0)));
-                        if build {
-                            button.clone().on_hover_text(BUILD_HOVER);
-                        }
+                        let open = b.stage_open(key, s.name);
+                        let button = ui.add(egui::Button::new(name).selected(open).frame_when_inactive(false).corner_radius(3.0).min_size(egui::vec2(0.0, 22.0)));
+                        match s.name {
+                            StageName::Build => button.clone().on_hover_text(BUILD_HOVER),
+                            StageName::Push => button.clone().on_hover_text(PUSH_OPEN_HOVER),
+                            StageName::Release => button.clone().on_hover_text(RELEASE_HOVER),
+                            _ => button.clone(),
+                        };
                         if button.clicked() {
                             pressed = Some(s.name);
                         }

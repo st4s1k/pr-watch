@@ -13,6 +13,7 @@ use prw_dev::reader::items::{Kind, Size};
 use prw_dev::reader::runner::State;
 use prw_dev::reader::shipping::{Ship, StageState};
 use prw_dev::reader::stages::{Stage, StageName};
+use prw_dev::reader::stagelog::Want;
 use prw_dev::reader::suitelog::Failure;
 use prw_dev::{Board, Recorder};
 use serde_json::{json, Value};
@@ -88,7 +89,7 @@ fn long_log() -> CheckLog {
 /// The board in its Check with `log` opened under it
 fn showing(log: CheckLog) -> Harness<'static, Board> {
     let mut board = Board::running(read_in_check(), std::sync::Arc::new(Recorder::new()));
-    board.check = Some(Open::shown("refactor", &in_check().check_logs, log));
+    board.check = Some(Open::shown("refactor", Want::of(&in_check(), StageName::Check).expect("the check's logs"), log));
     drawn_from(board, WIDE)
 }
 

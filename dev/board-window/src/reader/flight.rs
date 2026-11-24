@@ -86,6 +86,15 @@ pub enum InFlight {
     Nothing,
 }
 
+impl InFlight {
+    pub fn item(&self) -> Option<&Flight> {
+        match self {
+            InFlight::Item(f) => Some(f),
+            _ => None,
+        }
+    }
+}
+
 /// A lane of the four, or a builder 2 or more of one: its key in the read, its queue folder, the lane a build's .how names, how
 /// the watchdog names it and its sessions' lane ("" for the feature runner)
 pub(super) struct Row {

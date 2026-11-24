@@ -142,7 +142,7 @@ fn push_and_live_say_on_hover_that_they_open_nothing() {
 fn a_second_press_on_check_shuts_the_log() {
     let mut h = running(read_in_check(in_check()), &Recorder::new(), WIDE);
     click_in(&mut h, "REFACTOR IN FLIGHT", "Check");
-    assert!(h.state().check_open("refactor"));
+    assert!(h.state().stage_open("refactor", StageName::Check));
     click_in(&mut h, "REFACTOR IN FLIGHT", "Check");
-    assert!(!h.state().check_open("refactor"));
+    assert!(!h.state().stage_open("refactor", StageName::Check));
 }

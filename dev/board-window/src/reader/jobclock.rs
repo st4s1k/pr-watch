@@ -8,6 +8,7 @@
 // the last sweep ran (from state/.docswept's mtime or state/docsweep.json's `at`), when it runs next (in each
 // release, before the tag: the rule alone), the last sweep of every page (state/.docswept-all) and how many pages the last sweep queued in the
 // hover, and whether a sweep's tmux session (pr-watch-docs-sweep) runs now.
+use crate::cmds::devhome::DevHome;
 use super::holds::iso;
 use super::when::When;
 use super::{moment::local, Kept};
@@ -118,7 +119,7 @@ impl JobClock {
     /// The Groom's clock from state/groom-check.json; `panes` are tmux's (session, pid) pairs
     pub fn groom(kept: &mut Kept, tools: &Path, now: &Zoned, panes: &[(String, String)]) -> JobClock {
         let running = panes.iter().any(|(session, _)| session == SWEEP);
-        let text = kept.read(&tools.join("state/groom-check.json"));
+        let text = kept.read(&DevHome::of(&tools).join("state/groom-check.json"));
         let state = match text.as_deref().map(serde_json::from_str::<Value>) {
             None => Value::Null,
             Some(Ok(v)) => v,
@@ -133,7 +134,7 @@ impl JobClock {
             }
         };
         let (mut last, next, tip) = Self::groom_words(&state, now);
-        let log = kept.read(&tools.join("state/queue.log")).unwrap_or_default();
+        let log = kept.read(&DevHome::of(&tools).join("state/queue.log")).unwrap_or_default();
         last = Self::last_sweep(&log, now).unwrap_or(last);
         JobClock { last, next, tip, running, why: None }
     }
@@ -155,7 +156,7 @@ impl JobClock {
 
     /// Reads state/docsweep.json: its `at` (seconds since 1970) and `queued` count
     fn docs_record(kept: &mut Kept, tools: &Path) -> Result<Option<(Option<i64>, usize)>, Error> {
-        let Some(text) = kept.read(&tools.join("state/docsweep.json")) else { return Ok(None) };
+        let Some(text) = kept.read(&DevHome::of(&tools).join("state/docsweep.json")) else { return Ok(None) };
         let v: Value = serde_json::from_str(&text).map_err(|e| Error::Unread(format!("state/docsweep.json does not parse: {e}")))?;
         let at = match v["at"].as_str() {
             None | Some("") => None,
@@ -169,11 +170,11 @@ impl JobClock {
     pub fn docs_sweep(kept: &mut Kept, tools: &Path, now: &Zoned, panes: &[(String, String)]) -> JobClock {
         let running = panes.iter().any(|(session, _)| session == DOCS_SWEEP);
         let fail = |why: String| JobClock { last: String::new(), next: String::new(), tip: String::new(), running, why: Some(why) };
-        let swept = match Self::mark_at(&tools.join("state/.docswept"), "state/.docswept") {
+        let swept = match Self::mark_at(&DevHome::of(&tools).join("state/.docswept"), "state/.docswept") {
             Ok(v) => v,
             Err(why) => return fail(why.to_string()),
         };
-        let all = match Self::mark_at(&tools.join("state/.docswept-all"), "state/.docswept-all") {
+        let all = match Self::mark_at(&DevHome::of(&tools).join("state/.docswept-all"), "state/.docswept-all") {
             Ok(v) => v,
             Err(why) => return fail(why.to_string()),
         };

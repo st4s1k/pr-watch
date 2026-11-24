@@ -2,6 +2,7 @@
 // good build, at the old window's place, though a window runs (the old one closes itself after the answer). Without the
 // word `restart` the call opens the app (bundle.rs). `board-window` is the same call under an old window's name. Twin of
 // runner/ts/tools/prw-dev.mjs.
+use crate::cmds::devhome::DevHome;
 use std::fs::{self, OpenOptions};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -38,7 +39,7 @@ impl Relaunch {
         start: impl FnOnce(&Path, &[String]) -> Result<(), Error>,
     ) -> Result<String, Error> {
         build().map_err(|said| Error::Failed(Self::last_error(&said.to_string())))?;
-        fs::create_dir_all(tools.join("state"))?;
+        fs::create_dir_all(DevHome::of(&tools).join("state"))?;
         let program = Self::program(&tools.join("board-window"), Path::new("/Applications"));
         start(&program, &[tools.display().to_string(), place.unwrap_or("restart").to_string()])?;
         Ok("restarted".into())
@@ -53,7 +54,7 @@ impl Relaunch {
 
     /// Starts the program apart from this one (its own process group), what it says going to state/prw-dev.log
     fn start(tools: &Path, program: &Path, argv: &[String]) -> Result<(), Error> {
-        let log = OpenOptions::new().create(true).append(true).open(tools.join("state/prw-dev.log"))?;
+        let log = OpenOptions::new().create(true).append(true).open(DevHome::of(&tools).join("state/prw-dev.log"))?;
         let err = log.try_clone()?;
         Command::new(program).args(argv).current_dir(tools).stdin(Stdio::null()).stdout(log).stderr(err).process_group(0)
             .spawn().map(|_| ()).at(program.display().to_string())

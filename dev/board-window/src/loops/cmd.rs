@@ -2,6 +2,7 @@
 // control/runners.rs starts it in the runner's tmux session): the feature, bug, tests or Refactor runner's
 // build loop (build.rs; FIRST: a built commit shipped first), or the tools runner's (tools.rs, also `prw-dev run tools-loop`).
 // And `UntilStop`, the one loop until Stop of the tests job, the errors loop and the watchdog.
+use crate::cmds::devhome::DevHome;
 use super::build::{BuildLoop, BuildWorld};
 use super::buildworld;
 use super::passworld::LoopEnd;
@@ -57,7 +58,7 @@ impl LoopCmd {
 
     /// The devboard's Stop is on (state/STOPPED)
     pub(crate) fn stopped(tools: &Path) -> bool {
-        tools.join("state").join(crate::control::start::STOPPED).is_file()
+        DevHome::of(&tools).join("state").join(crate::control::start::STOPPED).is_file()
     }
 
     /// A loop's nap, which Stop ends early: 30 s at a time (a shorter nap, as long as it is)

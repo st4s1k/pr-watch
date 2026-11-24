@@ -4,6 +4,7 @@
 // own stamp and the watchdog's start again in its tmux pane, PR Watch's tables, moves and health through prw, the dev health, a word to the dev chat,
 // the release clock (git in the clone), the groom's tick and the build files' net in this process. Twin of
 // runner/ts/watchworld.mjs, flowworld.mjs's reads, releasetime.mjs and codestamp.mjs, which are gone; tests/watchreal.rs.
+use crate::cmds::devhome::DevHome;
 use super::daily::Daily;
 use super::dark::Dark;
 use super::WatchWorld;
@@ -76,7 +77,7 @@ impl Real {
     }
 
     fn state(&self) -> PathBuf {
-        self.ship.q.tools.join("state")
+        DevHome::of(&self.ship.q.tools).join("state")
     }
 
     /// `run` on the switches' world of this tools folder, with this tmux

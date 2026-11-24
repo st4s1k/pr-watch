@@ -2,6 +2,7 @@
 // lane's build folder; the queue folder with the groom and the park, all in this process; the ship beside
 // the next build (shipbeside.rs); the replay onto a fixed item (ship/world.rs). A pass's own world is
 // pass.rs, the lane's queue lanequeue.rs, its sessions starts.rs; what this builder holds (its build, its ship) is builders.rs.
+use crate::cmds::devhome::DevHome;
 use super::batch::BatchItem;
 use super::build::BuildWorld;
 use super::builders::Builder;
@@ -244,7 +245,7 @@ impl BuildWorld for Real {
     }
 
     fn last_shipped(&mut self) -> String {
-        let state = self.ship.q.tools.join("state");
+        let state = DevHome::of(&self.ship.q.tools).join("state");
         let marks = files::object(&state.join(LaneMark::file_name(&state, &self.ship.lane.marks)));
         marks.get("shipped").and_then(|sha| sha.as_str()).unwrap_or("").trim().to_string()
     }
@@ -323,8 +324,8 @@ impl BuildWorld for Real {
         if !self.git(&dev, &["status", "--porcelain"]).stdout.trim().is_empty() || !self.git(&dev, &["checkout", "-q", "--detach", sha]).ok() {
             return None;
         }
-        let log = self.ship.q.tools.join("sessions").join(format!("recheck-{}.log", crate::ship::short(sha)));
-        let _ = fs::create_dir_all(self.ship.q.tools.join("sessions"));
+        let log = DevHome::of(&self.ship.q.tools).join("sessions").join(format!("recheck-{}.log", crate::ship::short(sha)));
+        let _ = fs::create_dir_all(DevHome::of(&self.ship.q.tools).join("sessions"));
         let passed = Cargo::alone(&dev, &log, tests);
         BatchItem::failing_of(tests, &fs::read_to_string(&log).unwrap_or_default(), passed)
     }

@@ -5,6 +5,7 @@
 // inside the week never moves them), your learned work day (usage/usage-workday.json), auto (daily)'s pieces
 // (gate-pieces.json) and the week hour by hour (series.rs). What cannot be read is a reason in red where the figure would
 // be, and counted in the header; a number it cannot read is never 0. The chart's own numbers (usage.chart) are made by the window from these (chart.rs).
+use crate::cmds::devhome::DevHome;
 use super::credit::{self, Credit};
 use super::gaterule::{Gate, Mode};
 use super::gateheld::{GateHeld, GatePause};
@@ -178,7 +179,7 @@ fn pace_line(cal: &Value, now: &Zoned) -> Option<(i64, i64)> {
 
 /// Auto (daily)'s pieces of this week (state/gate-pieces.json, usage/pieces.ts), each slope in % a day; none of another week
 fn pieces(kept: &mut Kept, tools: &Path, line: (i64, i64)) -> Vec<Piece> {
-    let Some(file) = kept.json(&tools.join("state/gate-pieces.json")) else { return vec![] };
+    let Some(file) = kept.json(&DevHome::of(&tools).join("state/gate-pieces.json")) else { return vec![] };
     let (Some(week), Some(list)) = (moment(&file["week_reset"]), file["pieces"].as_array()) else {
         return vec![];
     };
@@ -216,22 +217,22 @@ fn gate(kept: &mut Kept, path: &Path) -> Gate {
 
 /// The usage of the files in `tools`/state and `tools`/usage, at `now`
 pub fn read(kept: &mut Kept, tools: &Path, now: &Zoned) -> Usage {
-    read_at(kept, tools, now, &tools.join("state/gate.json"))
+    read_at(kept, tools, now, &DevHome::of(&tools).join("state/gate.json"))
 }
 
 /// The same with the gate's rule in the file `gate` (a check of a state)
 pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> Usage {
-    let line = match kept.read(&tools.join("state/.progress-usage")) {
+    let line = match kept.read(&DevHome::of(&tools).join("state/.progress-usage")) {
         Some(text) => serde_json::from_str::<Result<Line, String>>(&text)
             .unwrap_or_else(|_| Err("state/.progress-usage is not the usage figures yet: prw-dev run usage --figures has not run".into())),
         None => Err("no usage line yet: prw-dev run usage --figures has not answered".into()),
     };
     let gate = gate(kept, gate_file);
     let tz = now.time_zone();
-    let held = kept.json(&tools.join("state/gate-held.json")).and_then(|h| GateHeld::pause(&h, now));
-    let cal = kept.json(&tools.join("usage/usage-calibration.json")).unwrap_or(Value::Null);
+    let held = kept.json(&DevHome::of(&tools).join("state/gate-held.json")).and_then(|h| GateHeld::pause(&h, now));
+    let cal = kept.json(&DevHome::of(&tools).join("usage/usage-calibration.json")).unwrap_or(Value::Null);
     let pace = pace_line(&cal, now);
-    let work = kept.json(&tools.join("usage/usage-workday.json")).unwrap_or(Value::Null);
+    let work = kept.json(&DevHome::of(&tools).join("usage/usage-workday.json")).unwrap_or(Value::Null);
     let day_end = work["end"].as_f64();
     let daily = gate.mode == Mode::AutoDaily;
     let auto_day = line.as_ref().ok().and_then(|l| l.day).filter(|_| daily).or(work["day"].as_f64());
@@ -258,7 +259,7 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
         keep,
         pieces: pace.filter(|_| daily || gate.from_now()).map_or(vec![], |line| pieces(kept, tools, line)),
         series: series::read(kept, tools).map_err(|why| why.to_string()),
-        credit: credit::read(kept, &tools.join("state"), pace.map_or(now.timestamp().as_second() - WEEK, |(from, _)| from)),
+        credit: credit::read(kept, &DevHome::of(&tools).join("state"), pace.map_or(now.timestamp().as_second() - WEEK, |(from, _)| from)),
         chart: Value::Null,
         gate,
     }

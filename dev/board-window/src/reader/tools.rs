@@ -7,6 +7,7 @@
 // know, is an error shown red, not an empty lane. A stage ends at the next one's start only when that is not before its own
 // (a time left by the part before ends nothing). An item built in parts has a Parts row (partsrow.rs), and Build says its
 // session's last step (laststep.rs). It was tools.ts in devboard/hooks/reader/.
+use crate::cmds::devhome::DevHome;
 use crate::error::IoAt;
 use crate::Error;
 use super::buildcosts::{self, Built};
@@ -196,7 +197,7 @@ fn build_session<'a>(r: &Record, built: &'a [Built]) -> &'a str {
 
 /// The Tools item of this title in dev/queue/tools: its id and its text
 fn queued(kept: &mut Kept, tools: &Path, title: &str) -> Option<(String, String)> {
-    let found = items::folder(kept, &tools.join("queue"), "tools").rows.into_iter().find(|(i, _, _)| same_title(&i.title, title));
+    let found = items::folder(kept, &DevHome::of(&tools).join("queue"), "tools").rows.into_iter().find(|(i, _, _)| same_title(&i.title, title));
     found.map(|(i, md, _)| (i.id, md))
 }
 
@@ -210,7 +211,7 @@ fn last_step(r: &Record, sessions: &Sessions, stop: Timestamp) -> Option<LastSte
 /// The item in flight of the Tools lane, or why it cannot be made; `record` as read, `lines` the lane's lines of queue.log
 pub fn read(kept: &mut Kept, tools: &Path, record: &Result<Option<Record>, Error>, sessions: &Sessions, built: &[Built], lines: &[String], now: Timestamp) -> Result<InFlight, Error> {
     let Some(r) = record.as_ref().map_err(Error::again)? else { return Ok(InFlight::Nothing) };
-    let paused = tools_paused_at(kept, &tools.join("state"));
+    let paused = tools_paused_at(kept, &DevHome::of(&tools).join("state"));
     let mut all = stages(r, paused, now);
     all[0].session = build_session(r, built).into();
     let stop = paused.unwrap_or(now);
@@ -226,7 +227,7 @@ pub fn read(kept: &mut Kept, tools: &Path, record: &Result<Option<Record>, Error
     let began = r.since.map_or(String::new(), hm);
     let (size, kind) = (r.size.map_or("", Size::word), r.kind.as_ref().map_or("", Kind::word));
     let file = queued(kept, tools, &r.item);
-    let where_at = partsrow::Where { repo: &tools.join(".."), plans: &tools.join("state/plans"), lane: "tools" };
+    let where_at = partsrow::Where { repo: &tools.join(".."), plans: &DevHome::of(&tools).join("state/plans"), lane: "tools" };
     // pushed (Merge on): the text calls the part built, and the next one is not in hand until its build starts
     let in_hand = if matches!(r.stage, StageName::Build | StageName::Check) { began.as_str() } else { "" };
     let parts = file.as_ref().and_then(|(id, md)| partsrow::read(kept, &where_at, id, md, &r.item, lines, in_hand, now));

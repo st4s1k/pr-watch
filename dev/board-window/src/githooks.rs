@@ -2,6 +2,7 @@
 // post-merge in state/git-hooks/ by `prw-dev run git-hooks` (prw-dev run setup githooks); core.hooksPath names that folder, so
 // every worktree of the clone runs the main clone's program. Git skips a hook that is not there without a word, so
 // `install` refuses while the program is not built.
+use crate::cmds::devhome::DevHome;
 use crate::cmds::strings::Strings;
 use crate::decisionswriting::DecisionsWriting;
 use crate::program::Program;
@@ -137,7 +138,7 @@ impl GitHooks {
             return 0;
         }
         let tools = Path::new(&common).parent().unwrap_or(Path::new("/")).join("dev");
-        let log = tools.join("state/live-after.log");
+        let log = DevHome::of(&tools).join("state/live-after.log");
         let sha = git_out(&["rev-parse", "--short", "HEAD"]).unwrap_or_default();
         let started = std::fs::OpenOptions::new().create(true).append(true).open(&log).and_then(|out| {
             let err = out.try_clone()?;
@@ -205,7 +206,7 @@ impl GitHooks {
         if !program.is_file() {
             return Err(Error::Refused("dev-git-hook not built: prw-dev run setup board first".into()));
         }
-        let folder = tools.join("state/git-hooks");
+        let folder = DevHome::of(&tools).join("state/git-hooks");
         std::fs::create_dir_all(&folder).at(folder.display().to_string())?;
         let mut changed = Vec::new();
         for name in HOOKS {
@@ -265,7 +266,7 @@ fn ship_lock() -> PathBuf {
     }
     let common = Command::new("git").args(["rev-parse", "--path-format=absolute", "--git-common-dir"]).output().ok();
     let common = common.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
-    PathBuf::from(common).join("../dev/state/.ship.lock")
+    DevHome::of(PathBuf::from(common).join("../dev")).join("state/.ship.lock")
 }
 
 /// Whether `pid` is this process or one above it (ps's table once, 50 steps at most; ps failed: no)

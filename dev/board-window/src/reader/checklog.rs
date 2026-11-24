@@ -1,6 +1,7 @@
 // A check's log for the Check log part under In flight: the steps that have a log, the step shown (the last that has one, the one
 // the check stopped at, unless you pick), what failed first and the log's last lines. The Tools lane's check has one log; the
 // other lanes' have one per step. Read on a thread of its own by the window (checklog.rs there), never in a frame.
+use crate::cmds::devhome::DevHome;
 use super::suitelog::{failures, Failure};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -67,7 +68,7 @@ pub fn read(tools: &Path, logs: &[(String, String)], pick: Option<&str>) -> Opti
         .filter_map(|(step, path)| {
             Some((
                 step,
-                String::from_utf8_lossy(&std::fs::read(tools.join(path)).ok()?).into_owned(),
+                String::from_utf8_lossy(&std::fs::read(DevHome::of(&tools).join(path)).ok()?).into_owned(),
             ))
         })
         .collect();

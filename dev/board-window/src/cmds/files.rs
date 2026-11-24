@@ -1,5 +1,6 @@
 // What the commands share for the files they write (twins of runner/ts/records.mjs): a lock folder that holds its
 // maker's pid, a JSON file put in place whole (a temp file, then a rename), and a line in state/queue.log.
+use crate::cmds::devhome::DevHome;
 use crate::error::{Error, IoAt};
 use serde::Serialize;
 use serde_json::{ser::PrettyFormatter, Map, Serializer, Value};
@@ -129,7 +130,7 @@ pub fn who(board: bool) -> &'static str {
 /// A line in state/queue.log as the runners write it: "YYYY-MM-DD HH:MM <line>", this Mac's time, no lane tag
 pub fn say(tools: &Path, line: &str) {
     let at = jiff::Zoned::now().strftime("%Y-%m-%d %H:%M");
-    if let Ok(mut log) = fs::OpenOptions::new().create(true).append(true).open(tools.join("state/queue.log")) {
+    if let Ok(mut log) = fs::OpenOptions::new().create(true).append(true).open(DevHome::of(&tools).join("state/queue.log")) {
         let _ = writeln!(log, "{at} {line}");
     }
 }

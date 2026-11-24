@@ -5,6 +5,7 @@
 // "about 0 min". The Tools lane's rows are read the same way (part 8): the item in flight first and marked while it is built
 // or checked, with what its build session spent so far, out of the queue once it waits to merge or go live (tools.rs reads
 // its record).
+use crate::cmds::devhome::DevHome;
 use crate::control::builder::LaneBuilder;
 use crate::queue::pictures::{drawn, Waits};
 use crate::Error;
@@ -280,7 +281,7 @@ fn building_row(kept: &mut Kept, queue: &Path, tools: &Path, id: &str, title: &s
 /// runner's order, the VIP-marked ones right after the first; `out`: an item that is no queue item any more (it waits to merge
 /// or go live)
 fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str, &str), (building, out): (Option<&str>, &[&str]), vip: &[Lift], now: Timestamp) -> Listed<QueueRow> {
-    let (queue, state) = (tools.join("queue"), tools.join("state"));
+    let (queue, state) = (DevHome::of(&tools).join("queue"), DevHome::of(&tools).join("state"));
     let mut listed = items::folder(kept, &queue, ids.0);
     let found: Vec<(Item, String)> = std::mem::take(&mut listed.rows).into_iter().map(|(i, md, _)| (i, md)).collect();
     let mut rows: Vec<QueueRow> = vec![];

@@ -1,6 +1,7 @@
 // `gate-set <json>`: state/gate.json (what the builds may use, the usage gate) written whole: its fields now, the JSON's
 // fields over them (the devboard's "Builds may use" picker gives {"mode": "auto"}). Written to a file beside it, then
 // moved over, so the gate never reads half a file. A change leaves a line in queue.log (who, mode and keep).
+use crate::cmds::devhome::DevHome;
 use super::files::{object, put_beside, say, who};
 use crate::error::Error;
 use crate::reader::gaterule::MODES;
@@ -23,14 +24,14 @@ impl GateSet {
                 return Err(Error::Refused(format!("mode is one of {}", keys.join(", "))));
             }
         }
-        let path = tools.join("state/gate.json");
+        let path = DevHome::of(&tools).join("state/gate.json");
         let mut gate = object(&path);
         let was = gate.clone();
         gate.extend(change);
         put_beside(&path, &Value::Object(gate.clone()).to_string())?;
         if gate.get("mode") != was.get("mode") || gate.get("rate_now") != was.get("rate_now") {
             // A switch (or the rate's "from now") starts the line afresh: the next look makes the first piece (the maintainer, 2026-11-10: count from the switch)
-            let _ = std::fs::remove_file(tools.join("state/gate-pieces.json"));
+            let _ = std::fs::remove_file(DevHome::of(&tools).join("state/gate-pieces.json"));
         }
         Self::tell(tools, board, &was, &gate);
         Ok(String::new())

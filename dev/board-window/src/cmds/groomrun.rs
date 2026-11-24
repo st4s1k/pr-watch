@@ -8,6 +8,7 @@
 // tools': .groom-wanted-tools) and lock (state/.groom.lock, .groom-tools.lock; its pid, the same text node wrote, so a runner on the
 // old code and one on the new keep out of each other), state/.groomed (when the last groom began), the record (groom.rs) and a Claude
 // session in the clone. One groom runs at a time on the queue: a sweep waits for the lock, and what was added meanwhile is groomed after it.
+use crate::cmds::devhome::DevHome;
 use super::files::{age_of, alive};
 use super::survived::Survived;
 use super::{groom, groomcheck};
@@ -158,6 +159,8 @@ pub fn freedom(t: &str, list: &str) -> String {
 
 /// The groom session's task: `added` the new titles, read first
 pub fn groom_prompt(t: &str, repo: &str, scope: &str, added: &[String]) -> String {
+    let home = DevHome::of(t);
+    let home = home.display();
     let news = format!("New: {}.", added.iter().map(|a| format!("\"{a}\"")).collect::<Vec<_>>().join("; "));
     let list = if scope == "tools" { "tools" } else { "<queue|bugs|refactor>" };
     let keep = format!("{} {DECIDE}", freedom(t, list));
@@ -168,7 +171,7 @@ pub fn groom_prompt(t: &str, repo: &str, scope: &str, added: &[String]) -> Strin
     if scope == "tools" {
         return format!(
             "An item was added to the pr-watch dev tools' own queue, and the runner grooms it; you are that short \
-session, started by the runner; nobody is watching. {news} The list: the item files in {t}/queue/tools/ \
+session, started by the runner; nobody is watching. {news} The list: the item files in {home}/queue/tools/ \
 (one file per item; the runner reads them in the queue rule's order). Read the new items first. {overlap}\
 Check every item against {t}/../docs/development/dev-tools.md and {t}/specs/, \
 and each new item against every other item. Shipped (what it asks is on main already: its code and tests, \
@@ -179,10 +182,10 @@ git -C {t} log and the files in {t}) and proven: \
     }
     format!(
         "An item was added to the pr-watch queue, and the runner grooms its lists; you are that short session, \
-started by the runner; nobody is watching. {news} The lists: the item files of the app queue ({t}/queue/app/), \
-the Bugs ({t}/queue/bugs/), the Refactor lane ({t}/queue/refactor/), the parked ones that wait for the maintainer ({t}/queue/parked/app/, \
-{t}/queue/parked/bugs/, {t}/queue/parked/refactor/) and the later ones ({t}/queue/later/app/, {t}/queue/later/bugs/, \
-{t}/queue/later/refactor/), one file per item. \
+started by the runner; nobody is watching. {news} The lists: the item files of the app queue ({home}/queue/app/), \
+the Bugs ({home}/queue/bugs/), the Refactor lane ({home}/queue/refactor/), the parked ones that wait for the maintainer ({home}/queue/parked/app/, \
+{home}/queue/parked/bugs/, {home}/queue/parked/refactor/) and the later ones ({home}/queue/later/app/, {home}/queue/later/bugs/, \
+{home}/queue/later/refactor/), one file per item. \
 Read the new items first. {overlap}Check every item against DECISIONS.md (git -C {repo} show \
 origin/main:DECISIONS.md, its lines starting \"- **\"; a decision is a file in decisions/, open the ones an item touches) and the newest decisions (git -C {repo} log -5 -p \
 origin/main -- DECISIONS.md decisions/), and each new item against every other item. Shipped (what it asks is on main \
@@ -297,7 +300,7 @@ pub struct Real {
 
 /// The groom's real world for `scope` (queues, tools or all). The sweep (all) takes both locks, so no add's groom runs beside it
 pub fn real(tools: &Path, scope: &str) -> Real {
-    let state = tools.join("state");
+    let state = DevHome::of(&tools).join("state");
     let locks = [(scope != "tools", ".groom.lock"), (scope != "queues", ".groom-tools.lock")];
     Real {
         session: SessionWorld::at(tools, &Queue::at(tools).branch.repo, Flags::default()),
@@ -416,7 +419,7 @@ impl GroomWorld for Real {
     }
 
     fn groomed(&mut self) {
-        let _ = fs::write(self.tools_dir().join("state/.groomed"), "");
+        let _ = fs::write(DevHome::of(self.tools_dir()).join("state/.groomed"), "");
     }
 
     fn begin(&mut self) {

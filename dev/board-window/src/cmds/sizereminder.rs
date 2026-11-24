@@ -5,6 +5,7 @@
 // have a limit of some kind ... but before suggesting always save progress somewhere, so that info isn't lost".
 // It reads the hook's JSON on stdin, the transcript's size and what was said
 // before (state/.session-size-reminded.json: each session's size when last reminded).
+use crate::cmds::devhome::DevHome;
 use serde_json::{json, Map, Value};
 use std::fs;
 use std::io::Read;
@@ -51,9 +52,9 @@ impl SizeReminder {
         if size_mb < FIRST_MB {
             return None;
         }
-        let file = tools.join("state/.session-size-reminded.json");
+        let file = DevHome::of(&tools).join("state/.session-size-reminded.json");
         let mut state: Map<String, Value> = fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        let note = Self::reminder(size_mb, state.get(session).and_then(Value::as_f64), &tools.join("topics").to_string_lossy())?;
+        let note = Self::reminder(size_mb, state.get(session).and_then(Value::as_f64), &DevHome::of(&tools).join("topics").to_string_lossy())?;
         state.insert(session.to_string(), json!(size_mb));
         fs::write(&file, Value::Object(state).to_string()).ok()?;
         Some(Self::output(&note))

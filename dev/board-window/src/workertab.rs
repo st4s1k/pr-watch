@@ -8,6 +8,7 @@
 //
 // The settle mod (dev/settle-mod) asks both: it takes the message before Claude reads it, runs /clear and /effort,
 // then sends the text. The task waits in a file, so it outlives the clear.
+use crate::cmds::devhome::DevHome;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Read;
@@ -54,7 +55,7 @@ pub fn task(message: &str) -> Option<Task> {
 /// Keeps the task under a name of its own and returns the name; create-new, so two takes never share a file
 fn take(tools: &Path, message: &str) -> Option<String> {
     let json = serde_json::to_string(&task(message)?).ok()?;
-    let dir = tools.join(KEPT);
+    let dir = DevHome::of(&tools).join(KEPT);
     fs::create_dir_all(&dir).ok()?;
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos();
     (0..100).map(|n| format!("{}-{stamp}-{n}", std::process::id())).find(|name| {
@@ -68,7 +69,7 @@ fn next(tools: &Path, name: &str) -> Option<String> {
     if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
         return None;
     }
-    let file = tools.join(KEPT).join(name);
+    let file = DevHome::of(&tools).join(KEPT).join(name);
     let json = fs::read_to_string(&file).ok()?;
     fs::remove_file(&file).ok()?;
     Some(json)

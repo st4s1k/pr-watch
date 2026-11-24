@@ -2,6 +2,7 @@
 // rule (reader/order.rs, the rule the board shows), the picture check on a picked item (queue/pictures.rs), the VIP marks,
 // the items added since the last look. The lane is the ship world's (`ship.lane`): its id is its queue folder, its stop and
 // its key in the holds; its state name is the usage gate's, the turn's and the marks file's.
+use crate::cmds::devhome::DevHome;
 use super::pick::Pick;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::queuedir;
@@ -30,7 +31,7 @@ impl LaneQueue<'_> {
     pub fn buildable(&self, kept: &mut Kept) -> Vec<Item> {
         let ship = self.0;
         let queue = &ship.q.pairs.root;
-        let waits = Waits::read(&ship.q.tools.join("state"));
+        let waits = Waits::read(&DevHome::of(&ship.q.tools).join("state"));
         self.ended_without_picture(&waits);
         let pause = plain(&self.pause_mark());
         let paused = |title: &str| !pause.is_empty() && plain(title) == pause;
@@ -50,7 +51,7 @@ impl LaneQueue<'_> {
     /// says one queue.log line, and returns false. A record not written starts no session
     pub fn picture_ready(&self, pick: &Pick) -> bool {
         let ship = self.0;
-        let state = ship.q.tools.join("state");
+        let state = DevHome::of(&ship.q.tools).join("state");
         let id = pick.name.strip_suffix(".json").unwrap_or(&pick.name);
         if Waits::read(&state).contains_key(id) {
             return false;
@@ -86,7 +87,7 @@ impl LaneQueue<'_> {
     /// start it), so a failed or cut-off session is not silent
     fn ended_without_picture(&self, waits: &BTreeMap<String, Wait>) {
         let ship = self.0;
-        let state = ship.q.tools.join("state");
+        let state = DevHome::of(&ship.q.tools).join("state");
         for (id, wait) in waits.iter().filter(|(_, w)| w.agent && !drawn(w, &ship.home)) {
             if Waits::end_file(&state, id).is_file() {
                 let _ = Waits::put(&state, id, Wait { agent: false, ..wait.clone() });
@@ -104,7 +105,7 @@ impl LaneQueue<'_> {
     /// `free` in the order the runner picks them, at the lane's saved turn
     pub fn ordered(&self, kept: &mut Kept, free: &[Item]) -> Vec<Pick> {
         let ship = self.0;
-        let turn = Order::saved_turn(kept, &ship.q.tools.join("state"), &ship.lane.folder, Lane::state_of(&ship.lane.env));
+        let turn = Order::saved_turn(kept, &DevHome::of(&ship.q.tools).join("state"), &ship.lane.folder, Lane::state_of(&ship.lane.env));
         Order { items: free, turn, now: Timestamp::now() }.picks().into_iter().map(|at| self.pick_of(&free[at])).collect()
     }
 
@@ -173,7 +174,7 @@ impl LaneQueue<'_> {
     /// The lane's "pause here" title from its own marks file only (state/lane-<lane>.json, kind pause-here); "" when none
     pub fn pause_mark(&self) -> String {
         let ship = self.0;
-        let state = ship.q.tools.join("state");
+        let state = DevHome::of(&ship.q.tools).join("state");
         let file = state.join(LaneMark::file_name(&state, Lane::state_of(&ship.lane.env)));
         let marks: Option<Value> = fs::read_to_string(file).ok().and_then(|text| serde_json::from_str(&text).ok());
         marks.as_ref().and_then(|marks| marks["pause-here"].as_str()).unwrap_or("").to_string()

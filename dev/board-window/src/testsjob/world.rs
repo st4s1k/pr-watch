@@ -7,6 +7,7 @@
 // the server, the Tests heading's line in tests-job.json. The bundled files': the list and the files in the release's own
 // dashboard/vendor/ (the test checkout), and OSV-Scanner on a lock file in a temp folder (it exits 1 when it finds holes). Twin of
 // runner/ts/testsworld.mjs, sonarworld.mjs and vendorworld.mjs, which are gone; tests/testsjobreal.rs.
+use crate::cmds::devhome::DevHome;
 use super::bugs::BugWorld;
 use super::bugworld::Bugs;
 use super::item::Item;
@@ -166,7 +167,7 @@ impl TestsWorld for Real {
 
     /// The top Pause or the job's own, read as they are: a Stop on top never hides one
     fn paused(&mut self) -> bool {
-        let paused = Holds::read(&self.ship.q.tools.join("state")).paused;
+        let paused = Holds::read(&DevHome::of(&self.ship.q.tools).join("state")).paused;
         paused.contains_key(ALL) || paused.contains_key(&id_of("tests"))
     }
 
@@ -232,7 +233,7 @@ impl TestsWorld for Real {
     }
 
     fn suite_log(&mut self, sha: &str) -> String {
-        self.ship.q.tools.join("sessions").join(format!("suite-{}.log", short(sha))).display().to_string()
+        DevHome::of(&self.ship.q.tools).join("sessions").join(format!("suite-{}.log", short(sha))).display().to_string()
     }
 
     /// Under the cargo lock: one full suite at a time on this Mac (DECISIONS). Only a whole run sweeps the build files: a part
@@ -263,7 +264,7 @@ impl TestsWorld for Real {
     }
 
     fn slept(&mut self) -> f64 {
-        Slept::mac(&self.ship.q.tools.join("state"))
+        Slept::mac(&DevHome::of(&self.ship.q.tools).join("state"))
     }
 }
 

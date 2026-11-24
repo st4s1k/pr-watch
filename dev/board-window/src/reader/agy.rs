@@ -6,6 +6,7 @@
 // sent, so a read costs no quota. The read is kept in state/agy-models.json; `FALLBACK` is the last resort when there is
 // none, and the pickers say so. Types first (the maintainer, 2026-11-08: "how can you TDD without structs and traits?"):
 // `AgyCatalog::read` takes an `AgyConfig`, the real `AcpConfig` or a test's `RecordedConfig`.
+use crate::cmds::devhome::DevHome;
 use crate::error::IoAt;
 use crate::Error;
 use crate::cmds::files::put_beside;
@@ -314,7 +315,7 @@ pub fn stale(state: &Path, now: i64) -> bool {
 pub fn keep_read(tools: &Path, got: Result<AgyCatalog, Error>, now: i64) {
     let cache = match got {
         Ok(catalog) => Cache { at: now, err: String::new(), models: catalog.models },
-        Err(why) => Cache { at: now, err: why.to_string(), models: cache_in(&tools.join("state")).map(|old| old.models).unwrap_or_default() },
+        Err(why) => Cache { at: now, err: why.to_string(), models: cache_in(&DevHome::of(&tools).join("state")).map(|old| old.models).unwrap_or_default() },
     };
     crate::slow::keep(tools, FILE, &json!(cache).to_string());
 }

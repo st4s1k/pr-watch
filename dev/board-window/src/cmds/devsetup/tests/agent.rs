@@ -9,3 +9,15 @@ fn the_plist_is_plistlibs_text() {
 \t<key>RunAtLoad</key>\n\t<true/>\n\t<key>StandardErrorPath</key>\n\t<string>/t/dev/state/boot.log</string>\n\t<key>StandardOutPath</key>\n\t<string>/t/dev/state/boot.log</string>\n</dict>\n</plist>\n";
     assert_eq!(LaunchAgent::plist("local.x", "/t/dev", "/a&b:/c<d>:/bin"), want);
 }
+
+#[test]
+fn a_named_home_reaches_the_tray_at_login() {
+    let root = std::env::temp_dir().join(format!("agent-named-home-{}", std::process::id()));
+    let tools = root.join("dev");
+    std::fs::create_dir_all(tools.join("../.git")).unwrap();
+    std::env::set_var("PR_WATCH_DEV_HOME", "/h/home");
+    let text = LaunchAgent::plist("local.x", &tools.to_string_lossy(), "/bin");
+    std::env::remove_var("PR_WATCH_DEV_HOME");
+    std::fs::remove_dir_all(&root).unwrap();
+    assert!(text.contains("<key>PR_WATCH_DEV_HOME</key>\n\t\t<string>/h/home</string>"), "{text}");
+}

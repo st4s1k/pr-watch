@@ -16,6 +16,7 @@ mod options;
 mod runningnow;
 mod usagewords;
 
+use crate::cmds::devhome::DevHome;
 use crate::cmds::usage::World;
 use crate::read;
 use crate::reader::lanes::Stopped;
@@ -56,7 +57,7 @@ impl Progress {
             return 2;
         };
         let tools = PathBuf::from(tools);
-        let state = tools.join("state");
+        let state = DevHome::of(&tools).join("state");
         // its own fetch and usage figures each time; the window's read keeps them on threads, and --json takes what they kept
         let at = Moment::now(&tools);
         if !opts.json {
@@ -89,7 +90,7 @@ impl Progress {
         let mut kept = Kept::default();
         let mut board = json!({});
         at.overlay(&mut kept, &mut board);
-        let seen = std::fs::read_to_string(tools.join("state").join(".progress-seen")).ok();
+        let seen = std::fs::read_to_string(DevHome::of(&tools).join("state").join(".progress-seen")).ok();
         let look = Look::of(seen.as_deref(), opts.all, opts.since.as_deref(), opts.json, &at.zoned);
         let log = crate::reader::log::PastLog { path: &at.log }.lines(&mut kept, &at.zoned.strftime("%Y-%m-%d").to_string());
         let more = Extra::read(&mut kept, tools, &at, &log, &look, &board);

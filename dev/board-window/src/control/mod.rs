@@ -22,6 +22,7 @@ pub(crate) mod stop;
 pub mod stopworld;
 mod tmux;
 
+use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
 use crate::cmds::told::Told;
 use crate::error::Error;
@@ -53,7 +54,7 @@ pub struct World<'a> {
 impl World<'_> {
     /// The state folder
     pub(crate) fn dir(&self) -> std::path::PathBuf {
-        self.tools.join("state")
+        DevHome::of(&self.tools).join("state")
     }
     pub(crate) fn state(&self, name: &str) -> std::path::PathBuf {
         self.dir().join(name)

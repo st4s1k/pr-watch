@@ -1,6 +1,7 @@
 // `lane-mark <lane> <kind> <text>`: the devboard's Mark all seen. That lane's mark of that kind is kept in
 // state/lane-<lane>.json (the file the runners and the watchdog write, under the same lock). Twin of
 // setLaneMark in runner/ts/lanestate.mjs.
+use crate::cmds::devhome::DevHome;
 use super::files::update_record;
 use crate::error::Error;
 use crate::reader::holds::PAUSE_ROWS;
@@ -28,7 +29,7 @@ impl LaneMark {
         if !KINDS.contains(&kind) {
             return Err(Error::Usage(USAGE.into()));
         }
-        let state = tools.join("state");
+        let state = DevHome::of(&tools).join("state");
         update_record(&state.join(Self::file_name(&state, lane)), |marks| {
             marks.insert(kind.into(), Value::String(format!("{text}\n")));
         })?;

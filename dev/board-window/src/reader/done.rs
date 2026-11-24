@@ -4,6 +4,7 @@
 // one path for all five lanes. An app lane's item shows once a release carried it live (found on main by its sha, else
 // its title). One push of one item is one row, however many commits name it. Only Mark all seen empties it: the lane's
 // file keeps the time. A read that fails is an Err with its reason, drawn in red (donegit.rs holds the git calls).
+use crate::cmds::devhome::DevHome;
 use crate::Error;
 use super::donegit::{git, in_lane, live_on_main, queue_commits, sonar_words, Commit, Live};
 use crate::control::builder::LaneBuilder;
@@ -96,7 +97,7 @@ fn shown_at(kept: &mut Kept, repo: &Path, at: &str, path: &str) -> Option<String
 /// The item a commit's .json file names, as (the text of its first content file, its size, whether it was a VIP), each ""
 /// or false when none is found: from queue/ on the disk, else from the commit itself
 fn item_of(kept: &mut Kept, repo: &Path, tools: &Path, id: &str, c: &Commit) -> (String, String, bool) {
-    let queue = tools.join("queue");
+    let queue = DevHome::of(&tools).join("queue");
     let base = c.file.rsplit('/').next().unwrap_or(&c.file);
     let done = format!("done/{id}/{base}");
     let json = kept.json(&queue.join(&c.file)).or_else(|| kept.json(&queue.join(&done))).or_else(|| {
@@ -135,7 +136,7 @@ fn row(at: jiff::Timestamp, sha: String, c: &Commit) -> DoneRow {
 
 /// Each lane's Done: the five lanes, keyed queue, bugs, testfix, tools, refactor
 pub fn read(kept: &mut Kept, tools: &Path) -> Read {
-    let (state, repo) = (tools.join("state"), tools.join(".."));
+    let (state, repo) = (DevHome::of(&tools).join("state"), tools.join(".."));
     let moved = kept.read(&state.join(".lane-ids")).is_some();
     let all = queue_commits(kept, &repo);
     let oldest_app = all

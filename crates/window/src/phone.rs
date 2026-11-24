@@ -5,6 +5,7 @@ use crate::myprs::null_default;
 use crate::prw::Prw;
 use crate::toolfeed::{Feed, Presses};
 use serde::Deserialize;
+use std::sync::Arc;
 
 /// How often the state reads while the phone is on, in seconds.
 pub const PHONE_EVERY: f64 = 5.0;
@@ -79,7 +80,6 @@ impl PhoneState {
         self.feed.is_busy() || self.presses.is_busy()
     }
 
-    /// Takes the answers that came; reads again every few seconds while the phone is on and nothing refused it.
     pub fn poll(&mut self, prw: &dyn Prw, now: f64, showing: bool) {
         if self.feed.poll(|| prw.tool_read("/api/phone".into())) {
             self.read_at = Some(now);
@@ -88,7 +88,7 @@ impl PhoneState {
             if key == SWITCH {
                 let phone = told.body["phone"].clone();
                 match serde_json::from_value::<PhoneAnswer>(phone) {
-                    Ok(answer) if told.ok => self.feed.answer = Some(answer),
+                    Ok(answer) if told.ok => self.feed.answer = Some(Arc::new(answer)),
                     _ => self.feed.reread(|| prw.tool_read("/api/phone".into())),
                 }
                 self.read_at = Some(now);

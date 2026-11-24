@@ -10,6 +10,7 @@ use crate::query::Query;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::Arc;
 
 /// Seconds between reads of the thread while the pane shows.
 const READ_EVERY: f64 = 3.0;
@@ -82,7 +83,7 @@ pub enum ChatEvent {
 pub struct ChatState {
     pub using: Option<ChatUse>,
     pub id: Option<String>,
-    pub thread: Option<Thread>,
+    pub thread: Option<Arc<Thread>>,
     pub failed: Option<String>,
     /// What `prw` refused, under the thread.
     pub note: String,
@@ -167,7 +168,9 @@ impl ChatState {
     }
 
     pub fn drafts(&self) -> bool {
-        self.thread.as_ref().is_some_and(Thread::has_draft)
+        self.thread
+            .as_ref()
+            .is_some_and(|thread| thread.has_draft())
     }
 
     fn is_new_ticket(&self) -> bool {
@@ -349,7 +352,6 @@ impl ChatState {
             .map(|message| message.n)
     }
 
-    /// The thread's answer: `since` and `seen` as the page keeps them, and at the end of the thread it is told as seen.
     fn loaded(&mut self, prw: &dyn Prw, thread: Thread) {
         let last = thread.last();
         if self.since.is_none() && thread.seen.is_some_and(|seen| seen < last) {
@@ -364,7 +366,7 @@ impl ChatState {
             self.away = !self.at_end;
             self.last = last;
         }
-        self.thread = Some(thread);
+        self.thread = Some(Arc::new(thread));
         if self.at_end {
             self.mark(prw, last);
         }

@@ -2,7 +2,7 @@
 // list (where it applies, its kind, what it says, Edit and Remove) with an editor opening in the row's place and Add a file,
 // Add a skill and Add text under it; Permission rules with Add them for me; and the skill pick of Start in my session. A press
 // is asked of `prw`, which answers with the list as it stands, so the window shows what is kept and nothing else.
-use crate::claudetool::{ClaudeState, Editor, How, Instruction, FIRST_HOW};
+use crate::claudetool::{ClaudeState, Editor, How, Instruction, Instructions, FIRST_HOW};
 use crate::folds::Folds;
 use crate::toolparts;
 use crate::tools::ToolAsk;
@@ -28,16 +28,9 @@ pub struct ClaudeSection<'a> {
 }
 
 impl ClaudeSection<'_> {
-    /// One of the three switches: it, its line and its "How it works".
     pub fn switch(&mut self, ui: &mut Ui, which: &str, name: &str, asks: &mut Vec<ToolAsk>) {
-        let Some(switch) = self
-            .state
-            .feed
-            .answer
-            .as_ref()
-            .and_then(|answer| answer.switch(which))
-            .cloned()
-        else {
+        let answer = self.state.feed.answer.clone();
+        let Some(switch) = answer.as_deref().and_then(|answer| answer.switch(which)) else {
             self.unread(ui);
             return;
         };
@@ -154,29 +147,23 @@ impl ClaudeSection<'_> {
             });
     }
 
-    /// Your instructions: the list, the editor, the Add buttons and the line about what these may never do.
     pub fn instructions(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
-        let Some(listed) = self
-            .state
-            .feed
-            .answer
-            .as_ref()
-            .map(|answer| answer.instructions.clone())
-        else {
+        let Some(answer) = self.state.feed.answer.clone() else {
             self.unread(ui);
             return;
         };
+        let listed = &answer.instructions;
         let t = theme::tokens(ui.ctx());
         let editing = self.state.editor.as_ref().and_then(|e| e.id);
         for item in &listed.items {
             if editing == Some(item.id) {
-                self.editor(ui, &listed.skills, Some(item), asks);
+                self.editor(ui, listed, Some(item), asks);
             } else {
                 self.row(ui, item, asks);
             }
         }
         if self.state.editor.as_ref().is_some_and(|e| e.id.is_none()) {
-            self.editor(ui, &listed.skills, None, asks);
+            self.editor(ui, listed, None, asks);
         }
         if listed.items.is_empty() && self.state.editor.is_none() {
             toolparts::muted(ui, "None yet.");
@@ -261,46 +248,37 @@ impl ClaudeSection<'_> {
         }
     }
 
-    /// The editor: where (a list), the value (a file's path, a skill from a list, or a text), Save and Cancel.
     fn editor(
         &mut self,
         ui: &mut Ui,
-        skills: &[String],
+        listed: &Instructions,
         item: Option<&Instruction>,
         asks: &mut Vec<ToolAsk>,
     ) {
         let Some(mut editor) = self.state.editor.clone() else {
             return;
         };
-        let places = item.map_or_else(
-            || {
-                self.state
-                    .feed
-                    .answer
-                    .as_ref()
-                    .map(|a| a.instructions.repos.clone())
-                    .unwrap_or_default()
-            },
+        let skills = &listed.skills;
+        let places: Vec<&str> = item.map_or_else(
+            || listed.repos.iter().map(String::as_str).collect(),
             |item| {
                 item.words
                     .places
                     .iter()
                     .skip(1)
-                    .map(|place| place.v.clone())
+                    .map(|place| place.v.as_str())
                     .collect()
             },
         );
-        let mut options = vec!["Every repo".to_string()];
-        options.extend(places.iter().cloned());
-        if !editor.place.is_empty() && !places.contains(&editor.place) {
-            options.push(format!("{} · not watched", editor.place));
-        }
-        let shown = if editor.place.is_empty() {
-            "Every repo".to_string()
-        } else if places.contains(&editor.place) {
-            editor.place.clone()
-        } else {
-            format!("{} · not watched", editor.place)
+        let odd = (!editor.place.is_empty() && !places.iter().any(|place| *place == editor.place))
+            .then(|| format!("{} · not watched", editor.place));
+        let mut options = vec!["Every repo"];
+        options.extend(&places);
+        options.extend(odd.as_deref());
+        let shown = match &odd {
+            Some(odd) => odd.clone(),
+            None if editor.place.is_empty() => "Every repo".to_string(),
+            None => editor.place.clone(),
         };
         let mut save = false;
         let mut cancel = false;
@@ -352,13 +330,12 @@ impl ClaudeSection<'_> {
         self.state.editor = if cancel { None } else { Some(editor) };
     }
 
-    /// Permission rules: the rule `prw` would add, and Add them for me.
     pub fn permission_rules(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
-        let Some(rules) = self.state.feed.answer.as_ref().map(|a| a.rules.clone()) else {
+        let Some(answer) = self.state.feed.answer.clone() else {
             self.unread(ui);
             return;
         };
-        for rule in &rules {
+        for rule in &answer.rules {
             ui.add(egui::Label::new(RichText::new(rule).monospace()).selectable(true));
         }
         ui.add_space(theme::ROW_GAP);
@@ -379,34 +356,17 @@ impl ClaudeSection<'_> {
         toolparts::said(ui, self.state.presses.said("rules"));
     }
 
-    /// The skill Start in my session opens, picked from a list and kept at once.
     pub fn mine(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
-        let Some(mine) = self
-            .state
-            .feed
-            .answer
-            .as_ref()
-            .map(|answer| answer.instructions.mine.clone())
-        else {
+        let Some(answer) = self.state.feed.answer.clone() else {
             self.unread(ui);
             return;
         };
-        let words = |value: &str| {
-            mine.choices
-                .iter()
-                .find(|[kept, _]| kept == value)
-                .map_or(value.to_string(), |[_, words]| words.clone())
-        };
-        let options: Vec<String> = mine
-            .choices
-            .iter()
-            .map(|[_, words]| words.clone())
-            .collect();
+        let mine = &answer.instructions.mine;
         if let Some(picked) = toolparts::pick(
             ui,
             "Skill for Start in my session",
-            &words(&mine.skill),
-            &options,
+            mine.words_of(&mine.skill),
+            &mine.all_words(),
         ) {
             if let Some([value, _]) = mine.choices.iter().find(|[_, words]| *words == picked) {
                 asks.push(ToolAsk::MinePick(value.clone()));

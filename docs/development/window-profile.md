@@ -88,7 +88,22 @@ All screens together, by total self time per frame (the sum of each screen's cos
 ## What it says
 
 - A row builder costs about 9 to 235 µs per row, on every frame. Seven of the ten costs are row builders (rows 1, 3, 4, 5, 7,
-  8 and 10). Part 3 builds each row once, when its data changes.
+  8 and 10).
+- Part 3 took the copies out of row 1 (`RulesSection::row`) and out of `DraftPane::ui`, and the thread copy of
+  `ChatPane::thread`. Row 4 (`MessageView::show`, `chatmessage.rs`) is not touched: it is still open, with its cost
+  unchanged. A frame of the rules, the presets and Claude Code sections of Settings no longer copies a whole answer or an
+  option list of strings. The answers of the Settings tools, the chat's thread and the draft sit in an `Arc`, and a pick
+  reads its choices where they are. The rule rows pick from one list of repos and one of authors, built once per frame for
+  all the rows (`RuleLists`, `rulelists.rs`). These are two lists of pointers, no string copied. They are not kept between
+  frames, and no version number tells when the data changed: 96 % of a rule row is egui drawing it, so keeping the lists
+  would save next to nothing. Part 4 does the same for My tickets, the Search popup, Logs, Activity and Errors. Part 5
+  takes the strings. Part 6 takes the threads and the repaint.
+- Sampling the budget test (`sample`, 1 ms steps) put 4 % of `RulesSection::row` in building strings and 96 % in egui
+  drawing. `ErrorsPane::row` took 2 % and `QueueRowView::show` 12 % in strings. So part 3 moved the medians of Settings,
+  Chat and New ticket by no more than the noise of a loaded Mac (see "Part 3").
+- Most of a row's time is egui drawing it, and every pane draws all its rows, in view or not (only `addrepo.rs` uses
+  `show_rows`). Drawing only the rows in view would cut that time. It also takes the other rows out of the Tab order and out of
+  the screen reader's tree, so it changes a feature. It needs the maintainer's yes and an item of its own.
 - A rule row of Settings costs 0.23 ms, five times a repo row (`ReposSection::repo`, 0.04 ms). With 60 rules Settings takes
   28 ms a frame. With the 4 rules of the first profile it took 8 ms.
 - `App::tiles_ui` and `Bars::top` cost between 0.2 and 0.6 ms of their own on every screen. That time sits in code with no
@@ -96,7 +111,7 @@ All screens together, by total self time per frame (the sum of each screen's cos
 - `UsagePane::ui` and `DraftPane::ui` are single scopes with nothing marked inside. The part that fixes one marks its loops first.
 - Settings (28 ms), Errors (10 ms) and Chat (9.6 ms) are over 8 ms. In CPU time PR reviews, My tickets, Review queue and
   Usage are over it in some runs too. Part 2 gives these seven an `allowed` limit (see "The budget").
-- The test's `prw` answers at once, so the profile cannot show a wait on GitHub, Jira, git or the disk. Part 5 finds those in
+- The test's `prw` answers at once, so the profile cannot show a wait on GitHub, Jira, git or the disk. Part 6 finds those in
   the code, with the scopes in place.
 
 ## The budget
@@ -113,12 +128,12 @@ When a screen is over, the test names the screen and its time, as in `<screen> d
 - The limit is 8 ms, half of a 60 Hz frame. The limits stand in `Screen::all()` (`crates/window/tests/profile/screen.rs`):
   a screen over 8 ms has `allowed(<ms>)`. Its limit is its measured median times 1.5, rounded up to 0.5 ms. Usage failed
   at its first limit on a loaded run, so its limit is its highest median seen, times 1.5.
-- The part that fixes a screen removes its `allowed`. Each of parts 3 to 5 reports the medians of the screens it touched,
-  before and after, from this test.
+- The part that fixes a screen removes its `allowed`. Each of parts 3 to 6 reports the medians of the screens it touched.
+  It gives them before and after, from this test.
 - It runs on macOS, in the plain build. Linux and Windows build it and skip it, and so does `--features dev`, because puffin
   would add to each frame. The test `a_screen_over_its_limit_is_named_with_its_time` runs everywhere.
 
-Measured on 2026-11-24 on this Mac, at a load average of 64 to 140. This is the "before" of parts 3 to 5.
+Measured on 2026-11-24 on this Mac, at a load average of 64 to 140. This is the "before" of parts 3 to 6.
 
 | Screen | Median frame | Limit |
 |---|---|---|
@@ -139,6 +154,29 @@ Measured on 2026-11-24 on this Mac, at a load average of 64 to 140. This is the 
 | Search popup | 7.46 ms | 8 ms |
 | Chat | 9.74 ms | 15 ms |
 | Menu-bar panel | 1.68 ms | 8 ms |
+
+### Part 3
+
+Answers shared and rule lists made once per frame: Settings, Chat and New ticket. Measured on 2026-11-24 in one sitting. The
+old code ran 3 times at a load average of 69 to 47. The new code ran 5 times at 77 to 45. The limits do not move: Settings
+stays at 45 ms and Chat at 15 ms, their highest medians in the table above (29.95 and 9.74 ms) times 1.5. The 5 runs were on
+a quieter Mac than the first ones, so their highest medians would give lower limits that a busier Mac fails. Chat keeps its
+`allowed` because its highest median in the 5 runs, 8.07 ms, is over 7 ms.
+
+| Screen | Before (median, range) | After (median, range) | Limit |
+|---|---|---|---|
+| Settings | 22.20 ms (20.89 to 22.23) | 21.45 ms (21.23 to 26.90) | 45 ms |
+| Chat | 7.35 ms (7.19 to 8.51) | 7.59 ms (7.26 to 8.07) | 15 ms |
+| New ticket | 5.23 ms (5.14 to 5.35) | 5.45 ms (5.33 to 5.88) | 8 ms |
+
+The medians do not move beyond the noise. What changed is the copies. The `.clone()` in `crates/window/src` went from 397 to
+389. `format!` plus `to_string()` went from 558 to 548. Ten of the `.clone()` left clone an `Arc`, a pointer and not an
+answer. They are in `ReposSection::view`, `RulesSection::rules`, four of `ClaudeSection` (`switch`, `instructions`,
+`permission_rules` and `mine`), the two preset readers, the chat's thread and the draft.
+
+The profile draws Settings on its Repos & rules section, so the medians above do not show the Claude Code section. One more
+run of the budget test after the review's fixes, at a load average of 152: Settings 22.07 ms, Chat 7.67 ms, New ticket
+6.07 ms. All three are within their limits.
 
 ## In a dev build
 

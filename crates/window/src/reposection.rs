@@ -11,6 +11,7 @@ use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
 use serde_json::json;
+use std::sync::Arc;
 
 /// The repos and the groups over their state.
 pub struct ReposSection<'a> {
@@ -19,7 +20,7 @@ pub struct ReposSection<'a> {
 }
 
 impl ReposSection<'_> {
-    fn view(&self) -> Option<ReposAnswer> {
+    fn view(&self) -> Option<Arc<ReposAnswer>> {
         self.state.feed.answer.clone()
     }
 

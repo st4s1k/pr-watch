@@ -5,10 +5,11 @@ use crate::prw::Told;
 use serde::de::DeserializeOwned;
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::Arc;
 
 /// One tool's answer and its read.
 pub struct Feed<T> {
-    pub answer: Option<T>,
+    pub answer: Option<Arc<T>>,
     /// Why the last read did not come, shown until one does.
     pub failed: Option<String>,
     reading: Option<Receiver<Told>>,
@@ -75,7 +76,6 @@ impl<T: DeserializeOwned> Feed<T> {
         landed
     }
 
-    /// An answer taken: it reads into the tool's type, or it says why it did not.
     pub fn take(&mut self, told: &Told) -> bool {
         if !told.ok {
             self.failed = Some(told.message());
@@ -83,7 +83,7 @@ impl<T: DeserializeOwned> Feed<T> {
         }
         match told.read::<T>("") {
             Ok(answer) => {
-                self.answer = Some(answer);
+                self.answer = Some(Arc::new(answer));
                 self.failed = None;
                 true
             }

@@ -36,7 +36,7 @@ fn pressed(seen: &Arc<Mutex<Seen>>) -> Vec<CardAction> {
 }
 
 fn shown(harness: &Harness<'static, App>, pane: Pane) -> bool {
-    harness.state().tree.tiles.find_pane(&pane).is_some()
+    harness.state().on_screen(pane)
 }
 
 /// The `nth` link of these words, counted from the top of the list.

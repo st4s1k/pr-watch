@@ -12,7 +12,6 @@ use crate::folds::Folds;
 use crate::logs::LogsState;
 use crate::mergedstate::MergedState;
 use crate::myprs::MyPrs;
-use crate::pane::Pane;
 use crate::panelstate::PanelState;
 use crate::prw::CardAction;
 use crate::queue::QueueState;
@@ -33,61 +32,6 @@ use crate::usage::UsageState;
 use crate::waitform::WaitForm;
 use crate::welcome::WelcomeState;
 use crate::whatsnew::WhatsNewState;
-use prw_ui::icons::Icon;
-
-/// A button of the icon bar: it shows the pane it names, or focuses it when it is open.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum IconButton {
-    Reviews,
-    MyPrs,
-    MyTickets,
-    Repos,
-}
-
-impl IconButton {
-    pub const TOP: [IconButton; 3] = [
-        IconButton::Reviews,
-        IconButton::MyPrs,
-        IconButton::MyTickets,
-    ];
-    pub const TOP_WITHOUT_JIRA: [IconButton; 2] = [IconButton::Reviews, IconButton::MyPrs];
-    pub const BOTTOM: [IconButton; 1] = [IconButton::Repos];
-
-    pub fn top(jira_signed_in: bool) -> &'static [IconButton] {
-        if jira_signed_in {
-            &Self::TOP
-        } else {
-            &Self::TOP_WITHOUT_JIRA
-        }
-    }
-
-    pub fn title(self) -> &'static str {
-        match self {
-            IconButton::Reviews => "PR reviews",
-            IconButton::MyPrs => "My PRs",
-            IconButton::MyTickets => "My tickets",
-            IconButton::Repos => "Repos",
-        }
-    }
-
-    pub fn icon(self) -> Icon {
-        match self {
-            IconButton::Reviews => Icon::Review,
-            IconButton::MyPrs => Icon::PullRequest,
-            IconButton::MyTickets => Icon::Tickets,
-            IconButton::Repos => Icon::Repos,
-        }
-    }
-
-    pub fn pane(self) -> Pane {
-        match self {
-            IconButton::Reviews => Pane::Reviews,
-            IconButton::MyPrs => Pane::List,
-            IconButton::MyTickets => Pane::Tickets,
-            IconButton::Repos => Pane::Sidebar,
-        }
-    }
-}
 
 pub struct State {
     pub jira_signed_in: bool,

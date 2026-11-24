@@ -1,16 +1,16 @@
-// The three bars around the tiles: the top bar (View and Help menus, status, Check now, icons), the icon bar (each button
-// shows its pane) and the status bar. They are fixed; only what is inside the tiles can be moved.
 use crate::app::App;
 use crate::checksteps::CheckSteps;
 use crate::errors::Severity;
 use crate::keys::Act;
+use crate::mainview::MainView;
 use crate::notices::Notices;
 use crate::pane::Pane;
 use crate::panel::PanelAnswer;
 use crate::panelstate::PanelGo;
 use crate::queue::QueueBar;
-use crate::state::IconButton;
+use crate::slot::Slot;
 use crate::thememenu::ThemeMenu;
+use crate::tool::Tool;
 use crate::updateline::UpdateSpot;
 use eframe::egui::{
     self, Align, Frame, Layout, Margin, Panel, Popup, Pos2, Rect, Response, RichText, Role, Sense,
@@ -22,7 +22,6 @@ use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};
 use prw_ui::widgets;
 
-/// The bars, over the app they act on
 pub struct Bars<'a> {
     pub app: &'a mut App,
 }
@@ -33,16 +32,13 @@ impl Bars<'_> {
         let t = theme::tokens(ui.ctx());
         let frame = Frame::new()
             .fill(t.chrome)
-            .inner_margin(Margin::symmetric(10, 0));
+            .inner_margin(Margin::symmetric(theme::BAR_PAD_X, theme::BAR_PAD_Y));
         Panel::top("top_bar")
             .exact_size(theme::BAR)
             .frame(frame)
             .show_separator_line(false)
             .show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
-                    ui.label(RichText::new("PR Watch").font(theme::semibold(theme::BODY)));
-                    self.version(ui);
-                    ui.separator();
                     self.view_menu(ui);
                     self.help_menu(ui);
                     self.status_chip(ui);
@@ -56,7 +52,6 @@ impl Bars<'_> {
             });
     }
 
-    /// Help: Welcome, which brings the Welcome tab back and reads what is missing again
     fn help_menu(&mut self, ui: &mut Ui) {
         ui.menu_button("Help", |ui| {
             if ui.button("Welcome").clicked() {
@@ -66,8 +61,6 @@ impl Bars<'_> {
         });
     }
 
-    /// View: Reset layout, and a row to bring back each pane that was closed (Welcome has its own place in Help, My
-    /// tickets only shows while Jira is signed in)
     fn view_menu(&mut self, ui: &mut Ui) {
         ui.menu_button("View", |ui| {
             if ui.button("Reset layout").clicked() {
@@ -81,7 +74,7 @@ impl Bars<'_> {
                 .copied()
                 .filter(|pane| pane.in_view_menu(jira))
             {
-                let shown = self.app.tree.tiles.find_pane(&pane).is_some();
+                let shown = self.app.on_screen(pane);
                 if ui
                     .add_enabled(!shown, egui::Button::new(format!("Show {}", pane.title())))
                     .clicked()
@@ -93,8 +86,6 @@ impl Bars<'_> {
         });
     }
 
-    /// The state `prw` gives ("2 min ago", "Shut down since 21:50", "Checking · step 2 of 4") with a dot in its colour. It opens the
-    /// check's steps.
     fn status_chip(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let panel = &self.app.state.panel;
@@ -121,7 +112,7 @@ impl Bars<'_> {
                 answer.state.tone.tone().colour(t),
             ),
             (None, Some(why)) => (why.clone(), t.red),
-            (None, None) => ("Starting…".to_string(), t.muted),
+            (None, None) => ("Starting\u{2026}".to_string(), t.muted),
         };
         controls::dot(ui, colour, true);
         let words = RichText::new(text).font(theme::semibold(theme::BODY));
@@ -141,18 +132,16 @@ impl Bars<'_> {
         }
     }
 
-    /// " · step 2 of 4" while a check runs.
     fn step_tail(answer: &PanelAnswer) -> String {
         let steps = &answer.check.steps;
         match steps.iter().position(|step| step.state == "running") {
             Some(at) if answer.state.text == "Checking" => {
-                format!(" · step {} of {}", at + 1, steps.len())
+                format!(" \u{b7} step {} of {}", at + 1, steps.len())
             }
             _ => String::new(),
         }
     }
 
-    /// The check interval's choices, as the panel gives them: manual, 1 min and so on; the one in force shows.
     fn interval(&mut self, ui: &mut Ui) {
         let Some(answer) = self.app.state.panel.answer.as_ref().filter(|a| !a.off) else {
             return;
@@ -182,7 +171,6 @@ impl Bars<'_> {
         }
     }
 
-    /// The version this copy runs; a press opens What's new.
     fn version(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let Some(version) = self
@@ -196,8 +184,9 @@ impl Bars<'_> {
         else {
             return;
         };
-        let button =
-            egui::Button::new(RichText::new(&version).color(t.muted).monospace()).frame(false);
+        let button = egui::Button::new(RichText::new(&version).color(t.muted).monospace())
+            .frame(false)
+            .min_size(egui::vec2(theme::NO_GAP, theme::STATUS));
         let response = ui.add(button);
         response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, "What's new"));
         if response
@@ -208,18 +197,16 @@ impl Bars<'_> {
         }
     }
 
-    /// The "Check now" button: a green wash with a green edge. It runs a check of everything now, as Cmd/Ctrl+R does,
-    /// and waits while one runs.
     fn check_now(&mut self, ui: &mut Ui) -> Response {
         let t = theme::tokens(ui.ctx());
         let button = egui::Button::new(
             RichText::new("Check now")
                 .color(t.green)
-                .font(theme::semibold(12.5)),
+                .font(theme::semibold(theme::CHECK_NOW_TEXT)),
         )
         .fill(t.green_wash)
-        .stroke(Stroke::new(1.0, t.green_edge))
-        .min_size(egui::vec2(0.0, 24.0));
+        .stroke(Stroke::new(theme::KIT_STROKE, t.green_edge))
+        .min_size(egui::vec2(theme::NO_GAP, theme::STATUS));
         let response = ui.add_enabled(!self.app.is_checking(), button);
         if response.clicked() {
             self.app.act(Act::CheckNow);
@@ -227,7 +214,6 @@ impl Bars<'_> {
         response
     }
 
-    /// The update line, or the Update button, when `prw` says a release is found; a press opens its dialog
     fn update_spot(&mut self, ui: &mut Ui) {
         let state = &mut self.app.state.update;
         if state
@@ -252,12 +238,12 @@ impl Bars<'_> {
             power.rect,
             theme::corner(),
             t.red_wash,
-            Stroke::new(1.0, t.red_edge),
+            Stroke::new(theme::KIT_STROKE, t.red_edge),
             egui::StrokeKind::Inside,
         );
         Icon::Power.paint(
             ui,
-            Rect::from_center_size(power.rect.center(), Vec2::splat(14.0)),
+            Rect::from_center_size(power.rect.center(), Vec2::splat(theme::POWER_ICON)),
             t.red,
         );
         if power.clicked() {
@@ -270,18 +256,8 @@ impl Bars<'_> {
         }
         self.bell(ui);
         self.theme_button(ui);
-        let bottom_shown = self
-            .app
-            .tree
-            .tiles
-            .find_pane(&Pane::Recent)
-            .is_some_and(|id| self.app.tree.is_visible(id));
-        if widgets::icon_button(ui, Icon::BottomPanel, "Bottom panel", bottom_shown).clicked() {
-            self.app.toggle_bottom();
-        }
     }
 
-    /// The bell: Notifications on or off, as the panel's own switch; it lights while they are on, and is crossed while they are off.
     fn bell(&mut self, ui: &mut Ui) {
         let on = self.app.state.panel.answer.as_ref().and_then(|answer| {
             answer
@@ -312,7 +288,6 @@ impl Bars<'_> {
         }
     }
 
-    /// The theme button: the mode and the theme of each side, kept at once.
     fn theme_button(&mut self, ui: &mut Ui) {
         let response = widgets::icon_button(ui, Icon::Moon, "Theme", false);
         let look = self.app.state.settings.appearance.look.clone();
@@ -324,7 +299,6 @@ impl Bars<'_> {
         }
     }
 
-    /// The notices under the top bar, when there are any: a pause note and a banner.
     pub fn notices(&mut self, ui: &mut Ui) {
         crate::profile_fn!();
         let go = {
@@ -347,37 +321,154 @@ impl Bars<'_> {
         }
     }
 
-    /// The icon bar: the main features from the top, Repos apart at the bottom edge; each button shows its pane, or brings it
-    /// to the front when it is open
-    pub fn icons(&mut self, ui: &mut Ui) {
+    fn icon_bar_frame(ui: &Ui) -> Frame {
+        Frame::new()
+            .fill(theme::tokens(ui.ctx()).side)
+            .inner_margin(Margin::symmetric(
+                theme::ICON_BAR_PAD_X,
+                theme::ICON_BAR_PAD_Y,
+            ))
+    }
+
+    fn tool_groups(&mut self, ui: &mut Ui, top: Slot, bottom: Slot) {
+        let upper = self.app.frame.slot(top).tools.clone();
+        for tool in upper {
+            self.tool_button(ui, tool);
+        }
+        ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
+            let lower = self.app.frame.slot(bottom).tools.clone();
+            for tool in lower.into_iter().rev() {
+                self.tool_button(ui, tool);
+            }
+        });
+    }
+
+    pub fn left_icons(&mut self, ui: &mut Ui) {
         crate::profile_fn!();
-        let t = theme::tokens(ui.ctx());
-        let frame = Frame::new()
-            .fill(t.side)
-            .inner_margin(Margin::symmetric(5, 6));
         Panel::left("icon_bar")
             .exact_size(theme::ACTS)
-            .frame(frame)
+            .frame(Self::icon_bar_frame(ui))
             .resizable(false)
             .show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = 4.0;
-                for view in IconButton::top(self.app.state.jira_signed_in) {
-                    self.icon_button(ui, *view);
+                ui.spacing_mut().item_spacing.y = theme::ICON_BAR_GAP;
+                for view in MainView::shown(self.app.state.jira_signed_in) {
+                    self.view_button(ui, *view);
                 }
-                ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
-                    for view in IconButton::BOTTOM {
-                        self.icon_button(ui, view);
-                    }
-                });
+                ui.separator();
+                self.tool_groups(ui, Slot::LeftTop, Slot::LeftBottom);
             });
     }
 
-    fn icon_button(&mut self, ui: &mut Ui, view: IconButton) {
-        let t = theme::tokens(ui.ctx());
+    pub fn right_icons(&mut self, ui: &mut Ui) {
+        crate::profile_fn!();
+        Panel::right("right_icon_bar")
+            .exact_size(theme::ACTS)
+            .frame(Self::icon_bar_frame(ui))
+            .resizable(false)
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = theme::ICON_BAR_GAP;
+                self.tool_groups(ui, Slot::RightTop, Slot::RightBottom);
+            });
+    }
+
+    fn view_button(&mut self, ui: &mut Ui, view: MainView) {
         let picked = self.app.on_screen(view.pane());
-        let name = view.title();
-        let (rect, response) = ui.allocate_exact_size(egui::vec2(30.0, 30.0), Sense::click());
-        response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, picked, name));
+        let (name, badge) = self.view_label_and_badge(view);
+        if self
+            .draw_icon_button(ui, view.icon(), &name, picked, badge)
+            .clicked()
+        {
+            self.app.set_view(view);
+        }
+    }
+
+    fn view_label_and_badge(&self, view: MainView) -> (String, Option<(String, Tone)>) {
+        let waiting = match view {
+            MainView::MyTickets => self
+                .app
+                .state
+                .tickets
+                .answer
+                .as_ref()
+                .map_or(0, |answer| answer.waiting),
+            MainView::Reviews | MainView::MyPrs => 0,
+        };
+        if waiting > 0 {
+            (
+                format!("{}: {waiting} waiting", view.pane().title()),
+                Some((waiting.to_string(), Tone::Amber)),
+            )
+        } else {
+            (view.pane().title().to_string(), None)
+        }
+    }
+
+    fn tool_button(&mut self, ui: &mut Ui, tool: Tool) {
+        let picked = self.app.on_screen(tool.pane());
+        let (name, badge) = self.tool_label_and_badge(tool);
+        if self
+            .draw_icon_button(ui, tool.icon(), &name, picked, badge)
+            .clicked()
+        {
+            self.app.toggle_tool(tool);
+        }
+    }
+
+    fn tool_label_and_badge(&self, tool: Tool) -> (String, Option<(String, Tone)>) {
+        match tool {
+            Tool::Repos => (
+                tool.pane().title().to_string(),
+                Some(("2".to_string(), Tone::Amber)),
+            ),
+            Tool::Sessions => match &self.app.state.sessions.answer {
+                Some(answer) if answer.rogue > 0 => (
+                    answer.count_name(),
+                    Some((answer.rogue.to_string(), Tone::Red)),
+                ),
+                Some(answer) if answer.live > 0 => (
+                    answer.count_name(),
+                    Some((answer.live.to_string(), Tone::Muted)),
+                ),
+                _ => (tool.pane().title().to_string(), None),
+            },
+            Tool::Errors => {
+                let open = self.app.state.errors.open();
+                let worst = self
+                    .app
+                    .state
+                    .errors
+                    .worst()
+                    .map_or(Tone::Amber, Severity::tone);
+                if open > 0 {
+                    (
+                        format!("Errors: {open} open"),
+                        Some((open.to_string(), worst)),
+                    )
+                } else {
+                    (tool.pane().title().to_string(), None)
+                }
+            }
+            Tool::Detail
+            | Tool::ReviewQueue
+            | Tool::Chat
+            | Tool::Logs
+            | Tool::Activity
+            | Tool::Recent => (tool.pane().title().to_string(), None),
+        }
+    }
+
+    fn draw_icon_button(
+        &self,
+        ui: &mut Ui,
+        icon: Icon,
+        name: &str,
+        picked: bool,
+        badge: Option<(String, Tone)>,
+    ) -> Response {
+        let t = theme::tokens(ui.ctx());
+        let (rect, response) =
+            ui.allocate_exact_size(Vec2::splat(theme::TOOL_BUTTON), Sense::click());
+        response.widget_info(|| egui::WidgetInfo::selected(Role::Button, true, picked, name));
         if picked || response.hovered() {
             ui.painter().rect_filled(
                 rect,
@@ -385,21 +476,19 @@ impl Bars<'_> {
                 if picked { t.raised } else { t.hover },
             );
         }
-        view.icon().paint(
+        icon.paint(
             ui,
-            Rect::from_center_size(rect.center(), Vec2::splat(theme::ICON + 2.0)),
+            Rect::from_center_size(rect.center(), Vec2::splat(theme::TOOL_ICON)),
             if picked { t.text } else { t.muted },
         );
-        if view == IconButton::Repos {
-            let badge = Rect::from_min_size(
-                rect.right_top() + egui::vec2(-9.0, -3.0),
-                egui::vec2(13.0, 13.0),
+        if let Some((text, tone)) = badge {
+            let badge_rect = Rect::from_min_size(
+                rect.right_top() + egui::vec2(theme::BADGE_INSET_X, theme::BADGE_INSET_Y),
+                Vec2::splat(theme::BADGE_SIDE),
             );
-            widgets::badge(ui, badge, "2", Tone::Amber);
+            widgets::badge(ui, badge_rect, &text, tone);
         }
-        if response.on_hover_text(name).clicked() {
-            self.app.focus_pane(view.pane());
-        }
+        response.on_hover_text(name)
     }
 
     pub fn status(&mut self, ui: &mut Ui) {
@@ -407,14 +496,14 @@ impl Bars<'_> {
         let t = theme::tokens(ui.ctx());
         let frame = Frame::new()
             .fill(t.chrome)
-            .inner_margin(Margin::symmetric(10, 0));
+            .inner_margin(Margin::symmetric(theme::BAR_PAD_X, theme::BAR_PAD_Y));
         Panel::bottom("status_bar")
             .exact_size(theme::STATUS)
             .frame(frame)
             .show_separator_line(true)
             .show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
-                    ui.spacing_mut().item_spacing.x = 14.0;
+                    ui.spacing_mut().item_spacing.x = theme::STATUS_GAP;
                     if !self.app.said.is_empty() {
                         ui.label(
                             RichText::new(self.app.said.as_str())
@@ -422,47 +511,8 @@ impl Bars<'_> {
                                 .color(t.muted),
                         );
                     }
-                    if Self::status_item(ui, Some(Icon::BottomPanel), "Logs", "Logs", None)
-                        .clicked()
-                    {
-                        self.app.focus_pane(Pane::Logs);
-                    }
-                    if Self::status_item(ui, Some(Icon::Activity), "Activity", "Activity", None)
-                        .clicked()
-                    {
-                        self.app.focus_pane(Pane::Activity);
-                    }
-                    let (count, name) = match &self.app.state.sessions.answer {
-                        Some(answer) if answer.rogue > 0 => {
-                            (Some((answer.rogue, Tone::Red)), answer.count_name())
-                        }
-                        Some(answer) if answer.live > 0 => {
-                            (Some((answer.live, Tone::Muted)), answer.count_name())
-                        }
-                        _ => (None, "Sessions".to_string()),
-                    };
-                    if Self::status_item(ui, Some(Icon::Repos), "Sessions", &name, count).clicked()
-                    {
-                        self.app.focus_pane(Pane::Sessions);
-                    }
-                    let open = self.app.state.errors.open();
-                    let worst = self
-                        .app
-                        .state
-                        .errors
-                        .worst()
-                        .map_or(Tone::Amber, Severity::tone);
-                    let count = (open > 0).then_some((open, worst));
-                    let name = if open > 0 {
-                        format!("Errors: {open} open")
-                    } else {
-                        "Errors".to_string()
-                    };
-                    if Self::status_item(ui, Some(Icon::Warning), "Errors", &name, count).clicked()
-                    {
-                        self.app.focus_pane(Pane::Errors);
-                    }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        self.version(ui);
                         let answer = self.app.state.queue.answer.as_ref();
                         let bars = answer.into_iter().flat_map(|a| a.queues.iter().rev());
                         let mut pressed = false;
@@ -470,6 +520,7 @@ impl Bars<'_> {
                             pressed |= Self::queue_item(ui, &queue.bar).clicked();
                         }
                         if pressed {
+                            self.app.set_view(MainView::Reviews);
                             self.app.focus_pane(Pane::Queue);
                         }
                     });
@@ -477,52 +528,6 @@ impl Bars<'_> {
             });
     }
 
-    /// One item of the status bar: a small icon, its words, and a count in its tone when there is one. `name` is what a
-    /// screen reader says of it.
-    fn status_item(
-        ui: &mut Ui,
-        icon: Option<Icon>,
-        text: &str,
-        name: &str,
-        count: Option<(usize, Tone)>,
-    ) -> Response {
-        let t = theme::tokens(ui.ctx());
-        let font = theme::regular(theme::STATUS_TEXT);
-        let galley = ui.painter().layout_no_wrap(text.to_owned(), font, t.muted);
-        let width = 16.0 + galley.size().x + if count.is_some() { 22.0 } else { 0.0 };
-        let (rect, response) =
-            ui.allocate_exact_size(egui::vec2(width, theme::STATUS), Sense::click());
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
-        let colour = match count {
-            _ if response.hovered() => t.text,
-            Some((_, tone)) => tone.colour(t),
-            None => t.muted,
-        };
-        if let Some(icon) = icon {
-            icon.paint(
-                ui,
-                Rect::from_center_size(
-                    Pos2::new(rect.left() + 6.0, rect.center().y),
-                    Vec2::splat(12.0),
-                ),
-                colour,
-            );
-        }
-        let text_pos = Pos2::new(rect.left() + 16.0, rect.center().y - galley.size().y / 2.0);
-        let x_end = text_pos.x + galley.size().x;
-        ui.painter().galley(text_pos, galley, colour);
-        if let Some((open, tone)) = count {
-            let badge = Rect::from_min_size(
-                Pos2::new(x_end + 5.0, rect.center().y - 7.0),
-                egui::vec2(14.0, 14.0),
-            );
-            widgets::badge(ui, badge, &open.to_string(), tone);
-        }
-        response.on_hover_cursor(egui::CursorIcon::PointingHand)
-    }
-
-    /// A queue's state at the right of the status bar, as `prw` words it: the words, then a dot in the colour of its tone. A
-    /// click shows the Review queue.
     fn queue_item(ui: &mut Ui, bar: &QueueBar) -> Response {
         let t = theme::tokens(ui.ctx());
         let font = theme::regular(theme::STATUS_TEXT);
@@ -533,7 +538,7 @@ impl Bars<'_> {
         let width = galley.size().x + theme::SMALL_GAP + dot_box;
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(width, theme::STATUS), Sense::click());
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &bar.words));
+        response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, &bar.words));
         let words = if response.hovered() { t.text } else { t.muted };
         let at = Pos2::new(rect.left(), rect.center().y - galley.size().y / 2.0);
         ui.painter().galley(at, galley, words);

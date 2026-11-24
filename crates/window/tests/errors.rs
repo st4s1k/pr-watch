@@ -2,6 +2,9 @@
 // `GET /api/health`). The types are tested alone (the world's rows, the filter and what Acknowledge sends, what Check
 // again says), then the window over a `prw` that records what it was asked: the status bar opens the tab, a
 // press goes out once, and the badges say the open count. Drawn headless by egui_kittest; nothing opens a window.
+mod common;
+
+use common::scrolled_click;
 use eframe::egui::{self, OutputCommand};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -294,12 +297,7 @@ fn errors_window(name: &str) -> (Harness<'static, App>, Arc<Mutex<Log>>) {
 }
 
 fn shown(harness: &Harness<'static, App>) -> bool {
-    harness
-        .state()
-        .tree
-        .tiles
-        .find_pane(&Pane::Errors)
-        .is_some()
+    harness.state().on_screen(Pane::Errors)
 }
 
 fn ids<'a>(rows: &[&'a ErrorRow]) -> Vec<&'a str> {
@@ -622,11 +620,7 @@ fn status_bar_errors_opens_the_pane() {
     let (recorder, _) = Recorder::new(Ok(world()), vec![]);
     let mut harness = window("status-opens.json", recorder);
     assert!(!shown(&harness), "the default layout has no Errors tab");
-    harness
-        .query_all_by_label("Errors: 2 open")
-        .find(|node| node.accesskit_node().toggled().is_none())
-        .expect("the status bar's Errors item")
-        .click();
+    harness.get_by_label("Errors: 2 open").click();
     harness.run_steps(4);
     assert!(shown(&harness), "the click shows the Errors tab");
 }
@@ -676,9 +670,7 @@ fn the_tab_reads_health_when_it_opens() {
 fn acknowledge_posts_once_then_reads_again() {
     let (mut harness, log) = errors_window("acknowledge.json");
     let reads = log.lock().unwrap().error_reads;
-    harness
-        .get_by_label("Acknowledge: GitHub rejected the token")
-        .click();
+    scrolled_click(&mut harness, "Acknowledge: GitHub rejected the token");
     harness.run_steps(6);
     assert_eq!(
         log.lock().unwrap().acknowledged,
@@ -829,9 +821,7 @@ fn the_buttons_wait_while_a_press_runs() {
 #[test]
 fn copy_details_copies_the_row_text() {
     let (mut harness, _) = errors_window("copy.json");
-    harness
-        .get_by_label("Copy details: GitHub rejected the token")
-        .click();
+    scrolled_click(&mut harness, "Copy details: GitHub rejected the token");
     harness.step(); // the click is the last of its three frames: its output holds the copy
     let copied: Vec<&str> = harness
         .output()

@@ -14,7 +14,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Notifications bell (switch) · `POST /api/action notify-on` `POST /api/action notify-off` · rust-settings · test: settings · window: Menu-bar panel › Notifications · window: Settings › Notifications · sends POST /api/settings/set notifications.on · window: Top bar › Notifications
 - Settings gear (button) · opens /settings · rust-install · test: settings_page · window: Top bar › Settings
 - Theme and motion menu (menu) · `POST /api/ui` · rust-serve · test: serve · window: Settings › Appearance · window: Top bar › Theme
-- Version button, opens What's new (button) · `GET /api/whatsnew` · rust-install · test: updates · window: Top bar › What's new
+- Version button, opens What's new (button) · `GET /api/whatsnew` · rust-install · test: updates · window: Status bar › What's new
 - Update available, Install (button) · `POST /api/update` · rust-install · test: updates · window: Top bar › Update now
 - Check for updates (link) · `POST /api/update/check` · rust-install · test: updates · window: Settings › Check for updates
 - What's new, Don't show this after updates (switch) · `POST /api/action whats-new` · rust-settings · test: settings · window: Settings › Show What's new · sends POST /api/settings/set update_show_whats_new
@@ -136,7 +136,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Kind and Repo filters, the pager (menu) · `GET /api/activity` · rust-check-loop · test: errors_health · window: Activity › Kind · window: Activity › Older
 
 ### Errors
-- Errors button, opens the sheet (link) · `GET /api/errors` · rust-check-loop · test: errors_health · window: Status bar › Errors: 2 open
+- Errors button, opens the sheet (link) · `GET /api/errors` · rust-check-loop · test: errors_health · window: Icon bar › Errors: 2 open
 - Acknowledge one, Acknowledge all (button) · `POST /api/errors/acknowledge` · rust-check-loop · test: errors_health · window: Errors › Acknowledge: GitHub rejected the token · window: Errors › Acknowledge all
 - Logs folder (button) · `POST /api/action reveal-logs` · rust-check-loop · test: controls_own · window: Errors › Logs folder
 - Support bundle (button) · `POST /api/action support-bundle` · rust-check-loop · test: errors_health · window: Errors › Support bundle
@@ -150,7 +150,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Show file (button) · `POST /api/action reveal-log` · rust-check-loop · test: errors_health · window: Logs › Show the file
 
 ### Sessions
-- Sessions button, the sheet and its pager (link) · `GET /api/sessions` · rust-sessions · test: session_page · window: Status bar › Sessions: 3 live sessions, 1 rogue · window: Sessions › Refresh Sessions
+- Sessions button, the sheet and its pager (link) · `GET /api/sessions` · rust-sessions · test: session_page · window: Icon bar › Sessions: 3 live sessions, 1 rogue · window: Sessions › Refresh Sessions
 - End it on a red row (button) · `POST /api/action end-rogue` · rust-sessions · test: session_page · window: Sessions › End it · asks first
 - Open terminal, Stop, End session and Export on a row: the same buttons as on a card (button) · `POST /api/terminal/open` `POST /api/terminal/export` · rust-sessions · test: session_page · window: Sessions › api #212 · review, running · started 14:41, Reading the diff · Bash · sends GET /api/sessions/screen · window: Sessions › Stop · asks first · sends POST /api/action review-stop · window: Sessions › End session · sends POST /api/action review-close · window: Sessions › Export
 

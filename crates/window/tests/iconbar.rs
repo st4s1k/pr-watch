@@ -1,6 +1,3 @@
-// The icon bar holds the main features only: Repos keeps the sidebar, and My PRs and My tickets open their pane as a tab of the main
-// group, or bring it to the front when it is open. Activity and Errors are the status bar's. The top bar says nothing of sample data in a normal start. Drawn headless
-// by egui_kittest over a `prw` that answers every read with the world.
 mod common;
 
 use common::watching::{window, Watching};
@@ -16,20 +13,10 @@ fn open() -> Harness<'static, App> {
     window("iconbar.json", prw)
 }
 
-/// Whether `pane` is a tab in the tree.
 fn shown(harness: &Harness<'static, App>, pane: Pane) -> bool {
-    harness.state().tree.tiles.find_pane(&pane).is_some()
+    harness.state().on_screen(pane)
 }
 
-/// Whether `pane` is the tab in front of its group.
-fn in_front(harness: &Harness<'static, App>, pane: Pane) -> bool {
-    let tree = &harness.state().tree;
-    tree.tiles
-        .find_pane(&pane)
-        .is_some_and(|id| tree.active_tiles().contains(&id))
-}
-
-/// The icon bar's button of that name: the only one of the name that says whether it is picked.
 fn press(harness: &mut Harness<'static, App>, name: &str) {
     harness
         .query_all_by_label_contains(name)
@@ -39,18 +26,27 @@ fn press(harness: &mut Harness<'static, App>, name: &str) {
     harness.run_steps(4);
 }
 
+fn heading(harness: &Harness<'static, App>, name: &str) -> bool {
+    harness.query_all_by_label_contains(name).any(|node| {
+        node.accesskit_node().toggled().is_none()
+            && node
+                .accesskit_node()
+                .label()
+                .or_else(|| node.accesskit_node().value())
+                .and_then(|label| label.strip_prefix(name).map(str::to_owned))
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+    })
+}
+
 #[test]
-fn my_prs_brings_its_tab_to_the_front_when_another_is_in_front() {
+fn my_prs_brings_its_view_back_when_an_overlay_is_shown() {
     let mut harness = open();
-    harness.state_mut().focus_pane(Pane::Errors);
+    harness.state_mut().focus_pane(Pane::Settings);
     harness.run_steps(4);
-    assert!(in_front(&harness, Pane::Errors));
-    assert!(!in_front(&harness, Pane::List));
+    assert!(shown(&harness, Pane::Settings));
+    assert!(!shown(&harness, Pane::List));
     press(&mut harness, "My PRs");
-    assert!(
-        in_front(&harness, Pane::List),
-        "the second click focuses it"
-    );
+    assert!(shown(&harness, Pane::List));
 }
 
 #[test]
@@ -62,33 +58,25 @@ fn the_sidebar_keeps_the_repos_list_whatever_the_icon_bar_opens() {
 }
 
 #[test]
-fn the_top_bar_does_not_say_sample_data() {
+fn the_top_bar_does_not_say_sample_data_or_pr_watch() {
     let harness = open();
     assert!(harness.query_by_label("Sample data").is_none());
+    assert!(harness.query_by_label("PR Watch").is_none());
 }
 
 #[test]
-fn the_icon_bar_has_no_activity_or_errors_button() {
-    let harness = open();
-    for name in ["Activity", "Errors"] {
-        assert!(
-            harness.query_all_by_label_contains(name).all(|node| node
-                .accesskit_node()
-                .toggled()
-                .is_none()
-                || node.rect().left() > 40.0),
-            "the icon bar has no {name} button; the status bar's item is the one place"
-        );
-    }
-}
-
-#[test]
-fn the_status_bar_opens_the_activity_tab() {
+fn activity_and_errors_buttons_sit_in_the_left_bottom_icon_bar() {
     let mut harness = open();
+    for name in ["Activity", "Errors"] {
+        let node = harness
+            .query_all_by_label_contains(name)
+            .find(|node| node.accesskit_node().toggled().is_some())
+            .unwrap_or_else(|| panic!("the icon bar's {name} button"));
+        assert!(node.rect().left() < 40.0);
+    }
     assert!(!shown(&harness, Pane::Activity));
-    harness.get_by_label("Activity").click();
-    harness.run_steps(4);
-    assert!(in_front(&harness, Pane::Activity));
+    press(&mut harness, "Activity");
+    assert!(shown(&harness, Pane::Activity));
 }
 
 fn top_of(harness: &Harness<'static, App>, name: &str) -> f32 {
@@ -101,26 +89,66 @@ fn top_of(harness: &Harness<'static, App>, name: &str) -> f32 {
 }
 
 #[test]
-fn pr_reviews_is_first_then_my_prs_and_repos_is_pinned_to_the_bottom() {
+fn pr_reviews_is_first_then_my_prs_and_left_bottom_tools_sit_at_the_bottom() {
     let harness = open();
     let reviews = top_of(&harness, "PR reviews");
     let my_prs = top_of(&harness, "My PRs");
     let repos = top_of(&harness, "Repos");
-    assert!(reviews < my_prs, "PR reviews comes before My PRs");
+    assert!(reviews < my_prs);
+    assert!(my_prs < repos);
     if harness.state().state.jira_signed_in {
         assert!(my_prs < top_of(&harness, "My tickets"));
     }
     let bottom = harness.ctx.content_rect().bottom();
-    assert!(
-        repos > bottom - 100.0,
-        "Repos stands at the bottom edge, apart from the others: {repos} of {bottom}"
-    );
+    let recent = top_of(&harness, "Recent");
+    assert!(recent > bottom - 100.0);
 }
 
 #[test]
-fn pr_reviews_opens_its_tab() {
+fn left_icon_click_switches_main_view_with_no_tab_strip() {
     let mut harness = open();
+    assert!(shown(&harness, Pane::List));
     assert!(!shown(&harness, Pane::Reviews));
+    assert!(heading(&harness, "My PRs"), "the view's own heading");
+    assert!(!heading(&harness, "PR reviews"));
+
     press(&mut harness, "PR reviews");
-    assert!(in_front(&harness, Pane::Reviews));
+    assert!(shown(&harness, Pane::Reviews));
+    assert!(!shown(&harness, Pane::List));
+    assert!(heading(&harness, "PR reviews"), "the view's own heading");
+
+    press(&mut harness, "My PRs");
+    assert!(shown(&harness, Pane::List));
+    assert!(!shown(&harness, Pane::Reviews));
+}
+
+#[test]
+fn right_icon_click_hides_and_shows_side_panel() {
+    let mut harness = open();
+    assert!(shown(&harness, Pane::Detail));
+
+    press(&mut harness, "Detail");
+    assert!(!shown(&harness, Pane::Detail));
+
+    press(&mut harness, "Detail");
+    assert!(shown(&harness, Pane::Detail));
+
+    press(&mut harness, "Review queue");
+    assert!(shown(&harness, Pane::Queue));
+    assert!(!shown(&harness, Pane::Detail));
+}
+
+#[test]
+fn second_repos_click_hides_and_third_shows_sidebar() {
+    let mut harness = open();
+    assert!(shown(&harness, Pane::Sidebar));
+    harness.get_by_label("All repos");
+
+    press(&mut harness, "Repos");
+    assert!(!shown(&harness, Pane::Sidebar));
+    assert!(harness.query_by_label("All repos").is_none());
+
+    press(&mut harness, "Repos");
+    assert!(shown(&harness, Pane::Sidebar));
+    harness.get_by_label("All repos");
 }

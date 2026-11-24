@@ -69,8 +69,10 @@ impl BarScenes {
                 .after(&[Target::label("Theme")])
                 .pressing(Target::label("Darcula"))
                 .sends("POST /api/ui"),
-            Scene::of("Top bar › What's new", Pane::List, || Self::over(|_| {}))
-                .shows("Version v1.261.16"),
+            Scene::of("Status bar › What's new", Pane::List, || {
+                Self::over(|_| {})
+            })
+            .shows("Version v1.261.16"),
             Scene::of("Top bar › OK", Pane::List, || {
                 Self::over(Self::pause_note)
             })

@@ -214,12 +214,7 @@ fn harness(name: &str, answers: Vec<Answer>) -> (Harness<'static, App>, Arc<Atom
 }
 
 fn shows_welcome(harness: &Harness<'static, App>) -> bool {
-    harness
-        .state()
-        .tree
-        .tiles
-        .find_pane(&Pane::Welcome)
-        .is_some()
+    harness.state().on_screen(Pane::Welcome)
 }
 
 #[test]
@@ -239,7 +234,7 @@ fn something_missing_opens_the_welcome_tab_at_start() {
     let (h, reads) = harness("opens.json", vec![Ok(welcome(ALL_MISSING))]);
     assert!(shows_welcome(&h), "a row is missing: the tab is open");
     assert_eq!(reads.load(Ordering::SeqCst), 1, "one read at start");
-    h.get_by_label("Welcome");
+    h.get_by_label("Welcome to PR Watch");
     h.get_by_label("No repo is watched");
     h.get_by_role_and_label(Role::Link, "Add repo");
 }
@@ -438,8 +433,25 @@ fn the_sign_in_button_opens_settings_on_github() {
         .click();
     h.run_steps(4);
 
-    assert!(h.state().tree.tiles.find_pane(&Pane::Settings).is_some());
+    assert!(h.state().on_screen(Pane::Settings));
     assert_eq!(h.state().state.settings.section, Section::Github);
+}
+
+#[test]
+fn the_welcome_waits_under_the_settings_its_button_opened() {
+    let (mut h, _) = harness("under.json", vec![Ok(welcome(JIRA_ONLY))]);
+    h.get_by_role_and_label(Role::Link, "Open Settings › Jira")
+        .click();
+    h.run_steps(4);
+    assert!(h.state().on_screen(Pane::Settings));
+    assert!(!shows_welcome(&h));
+
+    h.state_mut().close_pane(Pane::Settings);
+    h.run_steps(4);
+    assert!(
+        shows_welcome(&h),
+        "the rows are still missing: back to them"
+    );
 }
 
 #[test]
@@ -449,7 +461,7 @@ fn the_jira_button_opens_settings_on_jira() {
         .click();
     h.run_steps(4);
 
-    assert!(h.state().tree.tiles.find_pane(&Pane::Settings).is_some());
+    assert!(h.state().on_screen(Pane::Settings));
     assert_eq!(h.state().state.settings.section, Section::Jira);
 }
 

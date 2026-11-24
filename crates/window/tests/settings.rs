@@ -324,7 +324,7 @@ fn the_gear_opens_settings_and_reads_once() {
     let reads = prw.accounts_reads.clone();
     let mut h = harness("gear.json", prw);
     assert!(
-        h.state().tree.tiles.find_pane(&Pane::Settings).is_none(),
+        !h.state().on_screen(Pane::Settings),
         "Settings is closed at start"
     );
     assert_eq!(
@@ -337,8 +337,8 @@ fn the_gear_opens_settings_and_reads_once() {
     h.run_steps(4);
 
     assert!(
-        h.state().tree.tiles.find_pane(&Pane::Settings).is_some(),
-        "the gear opens the Settings tab"
+        h.state().on_screen(Pane::Settings),
+        "the gear opens Settings"
     );
     assert_eq!(
         reads.load(Ordering::SeqCst),
@@ -723,7 +723,7 @@ fn while_jira_is_signed_out_no_ticket_view_or_tab_is_listed() {
     let mut h = harness("jira-shown.json", prw);
     h.get_by_label("My tickets").click();
     h.run_steps(3);
-    assert!(h.state().tree.tiles.find_pane(&Pane::Tickets).is_some());
+    assert!(h.state().on_screen(Pane::Tickets));
 }
 
 #[test]
@@ -894,7 +894,7 @@ fn settings_jira_test_and_save_call_prw_and_update_state() {
     // Clearing Jira site signs Jira back out, hides My tickets and closes its tab.
     h.get_by_label("My tickets").click();
     h.run_steps(3);
-    assert!(h.state().tree.tiles.find_pane(&Pane::Tickets).is_some());
+    assert!(h.state().on_screen(Pane::Tickets));
     h.state_mut().focus_pane(Pane::Settings);
     h.run_steps(3);
 
@@ -910,5 +910,5 @@ fn settings_jira_test_and_save_call_prw_and_update_state() {
         h.query_by_label("My tickets").is_none(),
         "My tickets hides again when Site is cleared"
     );
-    assert!(h.state().tree.tiles.find_pane(&Pane::Tickets).is_none());
+    assert!(!h.state().on_screen(Pane::Tickets));
 }

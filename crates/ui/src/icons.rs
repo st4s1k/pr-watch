@@ -46,8 +46,11 @@ pub enum Icon {
     Unlock,
     /// An arrow up: Move up, a place earlier in a queue.
     ArrowUp,
-    /// An arrow down: Move down, a place later in a queue.
     ArrowDown,
+    Queue,
+    Detail,
+    Logs,
+    Sessions,
 }
 
 impl Icon {
@@ -114,6 +117,16 @@ impl Icon {
             ),
             Icon::ArrowUp => svg!(r#"<path d="M8 13V3"/><path d="M4 7l4-4 4 4"/>"#),
             Icon::ArrowDown => svg!(r#"<path d="M8 3v10"/><path d="M4 9l4 4 4-4"/>"#),
+            Icon::Queue => svg!(
+                r#"<path d="M2.5 4h11M2.5 8h7.5M2.5 12h5.5"/><path d="M11.5 10l2.5 2-2.5 2"/>"#
+            ),
+            Icon::Detail => svg!(
+                r#"<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M9.5 2.5v11"/><path d="M4.5 6h2.5M4.5 9h2.5"/>"#
+            ),
+            Icon::Logs => svg!(r#"<path d="M2.5 4h11M2.5 8h11M2.5 12h7"/>"#),
+            Icon::Sessions => svg!(
+                r#"<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M4.5 6l2 2-2 2"/><path d="M8 10h3.5"/>"#
+            ),
         }
     }
 

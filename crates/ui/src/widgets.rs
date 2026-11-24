@@ -4,9 +4,7 @@ use crate::controls;
 use crate::icons::Icon;
 use crate::theme::{self, Palette, Tone};
 use egui::{
-    self,
-    text::{LayoutJob, TextFormat},
-    Align2, Color32, Pos2, Rect, Response, Role, Sense, Shape, Stroke, Ui, WidgetInfo,
+    self, Align2, Color32, Pos2, Rect, Response, Role, Sense, Shape, Stroke, Ui, WidgetInfo,
 };
 
 /// The dot at the start of a row
@@ -93,25 +91,6 @@ pub fn badge(ui: &Ui, rect: Rect, text: &str, tone: Tone) {
         theme::semibold(theme::BADGE_TEXT),
         ink,
     );
-}
-
-/// A tab's title with an amber count after it: `title` in the colour the tab gives it, a space, then `count` in the
-/// amber badge's ink on its wash (a text background, so its corners are square)
-pub fn badge_job(t: &Palette, title: &str, count: &str) -> LayoutJob {
-    let (fill, ink) = badge_colours(t, Tone::Amber);
-    let plain = TextFormat::simple(theme::regular(theme::BODY), theme::INHERITED);
-    let mut job = LayoutJob::default();
-    job.append(title, 0.0, plain.clone());
-    job.append(" ", 0.0, plain);
-    let badge = TextFormat {
-        font_id: theme::semibold(theme::BADGE_TEXT),
-        color: ink,
-        background: fill,
-        expand_bg: theme::BADGE_PAD,
-        ..Default::default()
-    };
-    job.append(count, 0.0, badge);
-    job
 }
 
 /// The on/off switch: a track and a knob. `label` is its accessible name.

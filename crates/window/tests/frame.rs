@@ -20,6 +20,7 @@ use prw_window::panelsizes::PanelSizes;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::queue::QueueAnswer;
 use prw_window::search::Scope;
+use prw_window::slot::Slot;
 use prw_window::tool::Tool;
 use prw_window::tray::{Bar, Item, Listen, Tray};
 use prw_window::traymenu::{Choice, Entry};
@@ -1164,4 +1165,113 @@ fn the_view_menu_lists_the_current_view_and_the_open_panels_as_ways_back_while_t
     let away = AppMenu::build(&frame, false, false);
     assert!(enabled(&away, Pane::List));
     assert!(enabled(&away, Pane::Logs));
+}
+
+#[test]
+fn a_moved_tool_sits_once_in_its_new_slot_at_the_place_given() {
+    let mut frame = FrameLayout::default();
+    frame.move_tool(Tool::Sessions, Slot::RightTop, 1);
+    assert_eq!(
+        frame.right_top.tools,
+        [Tool::Detail, Tool::Sessions, Tool::ReviewQueue, Tool::Chat]
+    );
+    assert_eq!(
+        frame.left_bottom.tools,
+        [Tool::Logs, Tool::Activity, Tool::Errors, Tool::Recent]
+    );
+    let once = frame.clone();
+    frame.move_tool(Tool::Sessions, Slot::RightTop, 1);
+    assert_eq!(frame, once);
+}
+
+#[test]
+fn an_open_tool_moves_open_and_a_closed_one_stays_closed() {
+    let mut frame = FrameLayout::default();
+    frame.move_tool(Tool::Repos, Slot::RightBottom, 0);
+    assert_eq!(frame.right_bottom.open, Some(Tool::Repos));
+    assert_eq!(frame.left_top.open, None);
+    frame.move_tool(Tool::Logs, Slot::RightTop, 0);
+    assert_eq!(frame.right_top.open, Some(Tool::Detail));
+}
+
+#[test]
+fn a_moved_tool_button_is_kept_across_relaunch() {
+    let file = fresh("moved-tool.json");
+    let (app, _) = app_at(&file);
+    let mut harness = harness(app);
+    harness
+        .state_mut()
+        .frame
+        .move_tool(Tool::Logs, Slot::RightBottom, 0);
+    settle(&mut harness);
+    assert_eq!(on_file(&file).slot_of(Tool::Logs), Some(Slot::RightBottom));
+    let (again, _) = app_at(&file);
+    assert_eq!(again.frame.slot_of(Tool::Logs), Some(Slot::RightBottom));
+}
+
+#[test]
+fn a_view_switch_after_a_move_still_opens_that_views_own_panel() {
+    let mut frame = FrameLayout::default();
+    frame.move_tool(Tool::ReviewQueue, Slot::RightBottom, 0);
+    frame.set_view(MainView::Reviews);
+    assert_eq!(frame.right_top.open, None);
+    assert_eq!(frame.right_bottom.open, Some(Tool::ReviewQueue));
+    frame.set_view(MainView::MyPrs);
+    assert_eq!(frame.right_top.open, Some(Tool::Detail));
+    assert_eq!(frame.right_bottom.open, None);
+}
+
+#[test]
+fn a_side_tint_stops_above_an_open_bottom_panel_and_a_lone_bottom_one_fills_the_width() {
+    use eframe::egui::{pos2, Rect};
+    let area = Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 600.0));
+    let sizes = PanelSizes::default();
+    let bottom_open = |slot: Slot| matches!(slot, Slot::LeftBottom | Slot::LeftTop);
+    let side = sizes.zone(Slot::LeftTop, area, bottom_open);
+    let bottom = sizes.zone(Slot::LeftBottom, area, bottom_open);
+    assert!(side.bottom() <= bottom.top());
+    assert_eq!(bottom.right(), area.right());
+    assert_eq!(bottom.left(), area.left());
+
+    let only_side = sizes.zone(Slot::RightTop, area, |slot| slot == Slot::RightTop);
+    assert_eq!(only_side.bottom(), area.bottom());
+
+    let both = |slot: Slot| matches!(slot, Slot::LeftBottom | Slot::RightBottom);
+    let left = sizes.zone(Slot::LeftBottom, area, both);
+    let right = sizes.zone(Slot::RightBottom, area, both);
+    assert_eq!(left.right(), right.left());
+    assert!(left.width() < area.width());
+}
+
+#[test]
+fn a_view_switch_leaves_a_panel_that_holds_another_tool_alone() {
+    let mut frame = FrameLayout::default();
+    frame.set_view(MainView::Reviews);
+    frame.move_tool(Tool::ReviewQueue, Slot::RightBottom, 0);
+    frame.open_tool(Tool::Chat);
+    frame.set_view(MainView::MyPrs);
+    assert_eq!(frame.right_top.open, Some(Tool::Chat));
+
+    let mut frame = FrameLayout::default();
+    frame.move_tool(Tool::ReviewQueue, Slot::LeftBottom, 0);
+    frame.open_tool(Tool::Logs);
+    frame.set_view(MainView::Reviews);
+    assert_eq!(frame.left_bottom.open, Some(Tool::Logs));
+}
+
+#[test]
+fn a_side_tint_is_as_wide_as_the_side_panel_opens() {
+    use eframe::egui::{pos2, Rect};
+    let area = Rect::from_min_max(pos2(0.0, 0.0), pos2(1190.0, 600.0));
+    let wide = PanelSizes {
+        left: 700.0,
+        right: 5.0,
+        ..PanelSizes::default()
+    };
+    let shown = |_: Slot| false;
+    assert_eq!(wide.zone(Slot::LeftTop, area, shown).width(), 1190.0 * 0.45);
+    assert_eq!(
+        wide.zone(Slot::RightTop, area, shown).width(),
+        theme::SIDE_MIN
+    );
 }

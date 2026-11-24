@@ -15,4 +15,13 @@ impl Slot {
         Slot::LeftBottom,
         Slot::RightBottom,
     ];
+
+    pub fn place(self) -> &'static str {
+        match self {
+            Slot::LeftTop => "Left Top",
+            Slot::RightTop => "Right Top",
+            Slot::LeftBottom => "Bottom Left",
+            Slot::RightBottom => "Bottom Right",
+        }
+    }
 }

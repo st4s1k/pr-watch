@@ -436,6 +436,7 @@ pub const KIT_PLOT_HEIGHT: f32 = 110.0;
 pub const USAGE_PLOT_HIGH: f32 = 190.0; // the Usage pane's chart
 pub const KIT_CUT_WIDTH: f32 = 160.0;
 pub const KIT_STROKE: f32 = 1.0;
+pub const DROP_ZONE: f32 = 0.25;
 pub const TERM_WASH: f32 = 0.18; // a terminal ground: its colour at this strength over the panel
 pub const TERM_MIX: f32 = 0.45; // the two mixed colours of a terminal: how much of the second joins the first
 pub const TERM_DIM: f32 = 0.6; // faint text on a terminal screen

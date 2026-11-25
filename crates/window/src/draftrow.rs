@@ -40,12 +40,12 @@ impl WriteButton<'_> {
             .as_ref()
             .is_some_and(|said| !said.duplicate.is_empty());
         let word = if duplicate {
-            "Create anyway".to_string()
+            "Create anyway"
         } else {
-            self.draft.press_word()
+            &self.draft.words.press
         };
         let pressed = ui
-            .add_enabled_ui(!self.state.is_busy(), |ui| widgets::main_button(ui, &word))
+            .add_enabled_ui(!self.state.is_busy(), |ui| widgets::main_button(ui, word))
             .inner
             .clicked();
         match (pressed, duplicate, self.draft.is_edit()) {
@@ -88,7 +88,7 @@ impl DraftRow<'_> {
                             .font(theme::semibold(theme::BODY))
                             .color(t.text),
                     );
-                    ui.label(RichText::new(format!("\u{b7} {}", draft.where_())).color(t.muted));
+                    ui.label(RichText::new(&draft.words.place).color(t.muted));
                 });
                 let title = if draft.summary.is_empty() {
                     "(no title yet)"
@@ -96,14 +96,8 @@ impl DraftRow<'_> {
                     &draft.summary
                 };
                 ui.add(eframe::egui::Label::new(RichText::new(title).color(t.text)).truncate());
-                if !draft.missing.is_empty() {
-                    ui.label(
-                        RichText::new(format!(
-                            "Jira still needs: {}. Ask for it in the chat.",
-                            draft.missing.join(", ")
-                        ))
-                        .color(t.amber),
-                    );
+                if !draft.words.needs.is_empty() {
+                    ui.label(RichText::new(&draft.words.needs).color(t.amber));
                 }
                 if let Some(said) = self
                     .state

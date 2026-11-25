@@ -474,8 +474,11 @@ pub fn regular(size: f32) -> FontId {
     FontId::new(size, FontFamily::Proportional)
 }
 
+static SEMIBOLD_FAMILY: std::sync::LazyLock<FontFamily> =
+    std::sync::LazyLock::new(|| FontFamily::Name(SEMIBOLD.into()));
+
 pub fn semibold(size: f32) -> FontId {
-    FontId::new(size, FontFamily::Name(SEMIBOLD.into()))
+    FontId::new(size, SEMIBOLD_FAMILY.clone())
 }
 
 /// What a mark or a state text says, and so its colour

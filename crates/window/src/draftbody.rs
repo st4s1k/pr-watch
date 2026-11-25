@@ -89,7 +89,7 @@ impl DraftBody {
 
     /// Draws the body across the free width: the diff when there is one, else the text whole. `open` holds the folds that
     /// were opened, which the caller keeps from one frame to the next.
-    pub fn show(&self, ui: &mut Ui, open: &mut HashSet<String>) {
+    pub fn show(&self, ui: &mut Ui, open: &mut HashSet<u64>) {
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = theme::NO_GAP;
             match &self.diff {
@@ -102,11 +102,11 @@ impl DraftBody {
     /// A new ticket's body, line by line.
     fn whole(&self, ui: &mut Ui) {
         if self.body.trim().is_empty() {
-            Line::new(Side::Same, vec![Piece::plain(NO_BODY)]).show(ui);
+            Line::whole(NO_BODY).show(ui);
             return;
         }
         for line in self.body.lines() {
-            Line::new(Side::Same, vec![Piece::plain(line)]).show(ui);
+            Line::whole(line).show(ui);
         }
     }
 }
@@ -114,27 +114,30 @@ impl DraftBody {
 impl BodyDiff {
     /// The count line, then the rows. A fold is keyed by its count and its first line, so a fresh read of the same draft
     /// keeps it open.
-    pub fn show(&self, ui: &mut Ui, open: &mut HashSet<String>) {
+    pub fn show(&self, ui: &mut Ui, open: &mut HashSet<u64>) {
         crate::profile_fn!();
         self.head_line(ui);
         for row in &self.rows {
             match row {
-                DiffRow::Context { text } => {
-                    Line::new(Side::Same, vec![Piece::plain(text)]).show(ui)
-                }
-                DiffRow::Removed { parts } => Line::new(Side::Removed, parts.clone()).show(ui),
-                DiffRow::Added { parts } => Line::new(Side::Added, parts.clone()).show(ui),
+                DiffRow::Context { text } => Line::whole(text).show(ui),
+                DiffRow::Removed { parts } => Line::pieces(Side::Removed, parts).show(ui),
+                DiffRow::Added { parts } => Line::pieces(Side::Added, parts).show(ui),
                 DiffRow::Fold { n, text, lines } => {
-                    let key = format!("{n}:{}", lines.first().map_or("", String::as_str));
-                    let mut shown = open.contains(&key);
+                    let key = eframe::egui::util::hash((n, lines.first()));
+                    let was = open.contains(&key);
+                    let mut shown = was;
                     widgets::fold_header(ui, text, "", FoldNote::default(), None, &mut shown);
-                    if shown {
-                        open.insert(key);
-                        for line in lines {
-                            Line::new(Side::Same, vec![Piece::plain(line)]).show(ui);
+                    if shown != was {
+                        if shown {
+                            open.insert(key);
+                        } else {
+                            open.remove(&key);
                         }
-                    } else {
-                        open.remove(&key);
+                    }
+                    if shown {
+                        for line in lines {
+                            Line::whole(line).show(ui);
+                        }
                     }
                 }
             }
@@ -150,7 +153,7 @@ impl BodyDiff {
         job.append(name, 0.0, format(theme::semibold(theme::BODY), t.text));
         if !counts.is_empty() {
             job.append(
-                &format!(" · {counts}"),
+                &self.head[name.len()..],
                 0.0,
                 format(theme::regular(theme::BODY), t.muted),
             );
@@ -173,24 +176,31 @@ impl BodyDiff {
     }
 }
 
-impl Piece {
-    fn plain(text: &str) -> Piece {
-        Piece {
-            text: text.to_string(),
-            marked: false,
-        }
-    }
+/// The words of a line: one unmarked text, or pieces some of which are marked.
+enum Words<'a> {
+    Whole(&'a str),
+    Pieces(&'a [Piece]),
 }
 
 /// One line of the diff: a sign, and its words with the changed ones marked.
-pub struct Line {
+pub struct Line<'a> {
     side: Side,
-    parts: Vec<Piece>,
+    words: Words<'a>,
 }
 
-impl Line {
-    fn new(side: Side, parts: Vec<Piece>) -> Line {
-        Line { side, parts }
+impl<'a> Line<'a> {
+    fn whole(text: &'a str) -> Line<'a> {
+        Line {
+            side: Side::Same,
+            words: Words::Whole(text),
+        }
+    }
+
+    fn pieces(side: Side, parts: &'a [Piece]) -> Line<'a> {
+        Line {
+            side,
+            words: Words::Pieces(parts),
+        }
     }
 
     /// The line as one run of text: each piece in its own section, the marked ones on the marking fill.
@@ -224,16 +234,26 @@ impl Line {
         };
         let gutter = theme::PAD + theme::ICON_BOX + theme::SMALL_GAP;
         let width = ui.available_width();
-        let galley = ui.painter().layout_job(Self::job(
-            &self.parts,
-            (width - gutter - theme::PAD).max(0.0),
-            ink,
-            mark,
-        ));
+        let room = (width - gutter - theme::PAD).max(0.0);
+        let job = match self.words {
+            Words::Whole(text) => {
+                let mut job = LayoutJob::default();
+                job.wrap.max_width = room;
+                job.append(
+                    text,
+                    0.0,
+                    TextFormat::simple(theme::regular(theme::BODY), ink),
+                );
+                job
+            }
+            Words::Pieces(parts) => Self::job(parts, room, ink, mark),
+        };
+        let galley = ui.painter().layout_job(job);
         let height = (galley.size().y + 2.0 * theme::TIGHT_GAP).max(theme::ROW);
         let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
-        let text: String = self.parts.iter().map(|piece| piece.text.as_str()).collect();
-        response.widget_info(|| WidgetInfo::labeled(Role::Label, true, format!("{said}{text}")));
+        response.widget_info(|| {
+            WidgetInfo::labeled(Role::Label, true, format_args!("{said}{}", galley.text()))
+        });
         ui.painter().rect_filled(rect, 0.0, fill);
         let top = rect.top() + theme::TIGHT_GAP;
         let box_at = Rect::from_min_size(

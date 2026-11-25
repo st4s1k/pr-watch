@@ -10,6 +10,7 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_window::app::App;
 use prw_window::chatstate::ChatUse;
+use prw_window::draft::Draft;
 use prw_window::pane::Pane;
 use prw_window::prw::Told;
 use serde_json::{json, Value};
@@ -333,4 +334,42 @@ fn a_frame_with_only_the_draft_on_screen_asks_for_no_frame_at_once() {
         delay > Duration::ZERO,
         "the chat is not read while only the draft shows, so it has no wait due: {delay:?}"
     );
+}
+
+#[test]
+fn a_new_tickets_draft_is_read_with_its_words_and_its_body() {
+    common::watching::fix_clock();
+    let world: Value = serde_json::from_str(CHAT_DRAFT_WORLD).unwrap();
+    let draft = Draft::parse(&world).expect("a valid draft");
+    let words = &draft.words;
+    assert_eq!(
+        words.under,
+        "Task in SHOP, under SHOP-4100 \u{b7} relates to SHOP-4664"
+    );
+    assert_eq!(words.place, "\u{b7} Task under SHOP-4100");
+    assert_eq!(words.press, "Create it");
+    assert_eq!(words.needs, "");
+    assert_eq!(words.updated, "Updated 14:33");
+    assert_eq!(words.removes, ["Remove relates to SHOP-4664"]);
+    assert!(!draft.blocks.is_empty());
+}
+
+#[test]
+fn an_edits_draft_is_read_with_its_words_and_no_blocks() {
+    common::watching::fix_clock();
+    let diff: Value = serde_json::from_str(include_str!("worlds/draft-diff.json")).unwrap();
+    let mut world: Value = serde_json::from_str(CHAT_DRAFT_WORLD).unwrap();
+    world["mode"] = json!("edit");
+    world["key"] = json!("SHOP-4987");
+    world["missing"] = json!(["Team"]);
+    world["body"] = diff["body"].clone();
+    world["diff"] = diff["diff"].clone();
+    let draft = Draft::parse(&world).expect("a valid draft");
+    assert_eq!(draft.words.place, "\u{b7} Changing SHOP-4987");
+    assert_eq!(draft.words.press, "Update SHOP-4987");
+    assert_eq!(
+        draft.words.needs,
+        "Jira still needs: Team. Ask for it in the chat."
+    );
+    assert!(draft.blocks.is_empty());
 }

@@ -61,6 +61,7 @@ impl DraftPane<'_> {
 
     /// "Create in Jira" with its first line under it, and the Close ×.
     fn head(&self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
@@ -69,11 +70,7 @@ impl DraftPane<'_> {
                         .font(theme::semibold(theme::TITLE))
                         .color(t.text),
                 );
-                let mut line = draft.lines.first().cloned().unwrap_or_default();
-                for link in &draft.links {
-                    line.push_str(&format!(" \u{b7} {link}"));
-                }
-                ui.label(RichText::new(line).color(t.muted));
+                ui.label(RichText::new(&draft.words.under).color(t.muted));
             });
             ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
                 if widgets::icon_button(ui, Icon::Cross, "Close the draft", false).clicked() {
@@ -121,7 +118,7 @@ impl DraftPane<'_> {
     }
 
     /// One field: its name over its value.
-    fn field(ui: &mut Ui, name: &str, value: impl FnOnce(&mut Ui)) {
+    fn field(ui: &mut Ui, name: impl Into<String>, value: impl FnOnce(&mut Ui)) {
         let t = theme::tokens(ui.ctx());
         ui.add_space(theme::TIGHT_GAP);
         ui.label(RichText::new(name).color(t.muted).small());
@@ -130,6 +127,7 @@ impl DraftPane<'_> {
 
     /// The fields: the title, which you edit, and what `prw` read of the rest.
     fn fields(&mut self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         ScrollArea::vertical().id_salt("draft_fields").auto_shrink([false, false]).show(ui, |ui| {
             ui.set_width(FIELDS - theme::SMALL_GAP);
@@ -156,7 +154,7 @@ impl DraftPane<'_> {
                     } else {
                         draft.copied.join(" \u{b7} ")
                     };
-                    Self::field(ui, &format!("Copied from {}", draft.like), |ui| {
+                    Self::field(ui, format!("Copied from {}", draft.like), |ui| {
                         ui.label(copied);
                     });
                 }
@@ -180,15 +178,15 @@ impl DraftPane<'_> {
 
     /// The links the draft makes, each with a × that takes it off.
     fn links(&self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
+        crate::profile_fn!();
         if draft.links.is_empty() {
             ui.label("(none)");
         }
-        for link in &draft.links {
+        for (link, name) in draft.links.iter().zip(&draft.words.removes) {
             ui.horizontal(|ui| {
                 ui.label(link);
-                let name = format!("Remove {link}");
                 let remove = ui.add_enabled_ui(!self.state.is_busy(), |ui| {
-                    widgets::icon_button(ui, Icon::Cross, &name, false)
+                    widgets::icon_button(ui, Icon::Cross, name, false)
                 });
                 if remove
                     .inner
@@ -203,6 +201,7 @@ impl DraftPane<'_> {
 
     /// The body as Jira will show it, with the note of the newest change above it.
     fn read(&mut self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let noted = self.state.noted;
         ScrollArea::vertical()
@@ -212,7 +211,7 @@ impl DraftPane<'_> {
                 if let Some(change) = draft.change.as_ref().filter(|change| change.n > noted) {
                     ui.horizontal_wrapped(|ui| {
                         ui.label(
-                            RichText::new(format!("Updated {}", change.clock()))
+                            RichText::new(&draft.words.updated)
                                 .font(theme::semibold(theme::BODY))
                                 .color(t.text),
                         );
@@ -234,7 +233,7 @@ impl DraftPane<'_> {
                         ui.label(RichText::new("(no body yet)").color(t.muted));
                     }
                     None => ChatView {
-                        text: &draft.body.body,
+                        blocks: &draft.blocks,
                     }
                     .show(ui),
                 }

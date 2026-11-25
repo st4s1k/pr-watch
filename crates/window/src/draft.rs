@@ -1,7 +1,9 @@
 // The New ticket chat's draft, as `GET /api/newticket/draft` gives it, and what `prw` answers a press on it. `prw` works out
 // the fields, the lines under the heading, what Jira still needs and, for an edit, the diff of the body against the description
 // now in Jira (`DraftBody` draws that). Nothing is written to Jira before a press of Create it.
+use crate::chattext::{Block, ChatText};
 use crate::draftbody::DraftBody;
+use crate::draftwords::DraftWords;
 use crate::myprs::null_default;
 use crate::prw::Told;
 use serde::Deserialize;
@@ -84,11 +86,20 @@ pub struct Draft {
     pub ready: bool,
     #[serde(flatten)]
     pub body: DraftBody,
+    #[serde(skip)]
+    pub words: DraftWords,
+    #[serde(skip)]
+    pub blocks: Vec<Block>,
 }
 
 impl Draft {
     pub fn parse(body: &serde_json::Value) -> Result<Draft, serde_json::Error> {
-        Draft::deserialize(body)
+        let mut draft = Draft::deserialize(body)?;
+        draft.words = DraftWords::of(&draft);
+        if draft.body.diff.is_none() {
+            draft.blocks = ChatText::blocks(&draft.body.body);
+        }
+        Ok(draft)
     }
 
     pub fn is_edit(&self) -> bool {

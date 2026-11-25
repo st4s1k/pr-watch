@@ -4444,6 +4444,7 @@ dependencies = [
 name = "prw-reads"
 version = "0.1.0"
 dependencies = [
+ "mockall",
  "prw-core",
  "serde_json",
 ]
@@ -4501,6 +4502,7 @@ dependencies = [
  "prw-merge",
  "prw-newticket",
  "prw-pr",
+ "prw-reads",
  "prw-rebase",
  "prw-reviews",
  "prw-sessions",

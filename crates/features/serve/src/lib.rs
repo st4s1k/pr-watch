@@ -7,6 +7,7 @@ mod app;
 mod appwatch;
 mod asked;
 mod cards;
+pub mod cardsources;
 mod chatroutes;
 mod dataversion;
 mod error;

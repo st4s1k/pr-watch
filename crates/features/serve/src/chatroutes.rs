@@ -8,15 +8,18 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_chat::api::Api;
+use prw_chat::session::ChatSession;
 use prw_chat::view::View;
 use prw_core::chat::Chat;
 use prw_core::clock;
 use prw_core::store::Connection;
 use prw_newticket::api::NewTicketApi;
+use prw_reads::cardtext::CardText;
 use prw_tickets::CommentSeen;
 use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
+use crate::cardsources::CardSources;
 
 type Ask = Query<HashMap<String, String>>;
 
@@ -124,12 +127,42 @@ impl ChatRoutes {
         })
     }
 
+    fn card_text(shared: &Shared, id: &str) -> String {
+        let Ok(conn) = shared.reader() else {
+            return String::new();
+        };
+        let Some(chat) = Chat::get(&conn, id) else {
+            return String::new();
+        };
+        if ChatSession::live(&conn, &chat).is_some() {
+            return String::new();
+        }
+        let Some(target) = chat.card() else {
+            return String::new();
+        };
+        CardText::of(&CardSources::of(&shared.state_dir))
+            .text(target, clock::now())
+            .unwrap_or_default()
+    }
+
+    async fn card_of(app: &State<App>, request: &Value) -> String {
+        let shared = app.shared.clone();
+        let id = request["id"].as_str().unwrap_or("").to_string();
+        tokio::task::spawn_blocking(move || Self::card_text(&shared, &id))
+            .await
+            .unwrap_or_default()
+    }
+
     async fn send(app: State<App>, Json(request): Json<Value>) -> Response {
+        let card = Self::card_of(&app, &request).await;
         app.0
             .on_db(move |shared, conn| {
                 let now = clock::now();
-                Self::ticket_answer(shared, conn, &request, now)
-                    .unwrap_or_else(|| Api::new(&shared.state_dir, conn, now).send(&request))
+                Self::ticket_answer(shared, conn, &request, now).unwrap_or_else(|| {
+                    Api::new(&shared.state_dir, conn, now)
+                        .with_card(&card)
+                        .send(&request)
+                })
             })
             .await
     }

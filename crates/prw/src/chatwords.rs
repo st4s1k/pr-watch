@@ -7,10 +7,12 @@ use prw_chat::card_words::CardWords;
 use prw_chat::words::{ChatWord, Flags};
 use prw_core::action::{CardTalk, ChatPost, Parsed, Read, TicketDraft, Word, REFS_USAGE};
 use prw_core::clock;
-use prw_core::wire::{refused, usage, Args, Reply};
+use prw_core::wire::{usage, Args, Reply};
 use prw_reads::addresses::Address;
+use prw_reads::cardtext::CardText;
 use prw_reads::github::GitHubRead;
 use prw_reads::jira::JiraRead;
+use prw_serve::cardsources::CardSources;
 use prw_sessions::history::History;
 use prw_sessions::record::Record;
 
@@ -21,7 +23,7 @@ use crate::app::App;
 /// Each form is written with its `refs` word in the line (`refs sync | refs status | refs ls ...`): `ls` alone is no read.
 const REFS_FORMS: &str = REFS_USAGE.split_at("usage: prw read ".len()).1;
 
-const READS: [(&str, &str); 11] = [
+const READS: [(&str, &str); 12] = [
     ("list", "list"),
     ("/api/", "<address>"),
     (
@@ -35,6 +37,7 @@ const READS: [(&str, &str); 11] = [
     ("code", "code <repo> <pattern> | code <repo> show <path>"),
     ("job", "job <repo> <job-id> <file>"),
     ("session", "session <id> [--last <n>]"),
+    ("card", "card <KEY|repo#n>"),
     ("refs", REFS_FORMS),
 ];
 
@@ -111,14 +114,7 @@ impl ChatWords<'_> {
 
     /// One address of the page, read from the server that runs.
     fn address(&self, at: &str) -> Reply {
-        Address(at).read(|path| {
-            let (status, body) = prw_serve::Serve::of(self.app.state_dir()).get(path)?;
-            if status == 200 {
-                Ok(body)
-            } else {
-                Err(refused(format!("{path} answered {status}: {body}")))
-            }
-        })
+        Address(at).read(|path| prw_serve::Serve::of(self.app.state_dir()).read(path))
     }
 
     fn history(&self, id: &str, last: Option<usize>) -> Reply {
@@ -195,6 +191,9 @@ impl ChatWords<'_> {
             }
             .job(id, file),
             Read::Session { id, last } => self.history(id, last),
+            Read::Card(target) => {
+                CardText::of(&CardSources::of(state_dir)).text(target, clock::now())
+            }
         }
     }
 }

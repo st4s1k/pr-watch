@@ -37,7 +37,7 @@ impl<'a> CardWords<'a> {
         if me != chat.session {
             return Err(usage(format!("only chat {id}'s own session runs `prw sessions`; a told session may only ask or say while its ask is open")));
         }
-        let members = Members::of(conn, &chat, &card(conn, &chat));
+        let members = Members::of(conn, &card(conn, &chat));
         let not_there = |who: &str| {
             let names: Vec<&str> = members.iter().map(|one| one.role.as_str()).collect();
             usage(format!(

@@ -80,6 +80,10 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   responsible for what you ask it to do.
 - The session reads every page of the app (`prw read list` names them) and the history of any session, live or ended
   (`prw read session <id>`), not only the card's.
+- A chat that starts on a PR or a ticket gets the card's whole text in its first message, with the time it was read. That
+  is the Jira ticket, each PR as GitHub has it, PR Watch's own view of the card, why its review waits and the
+  card's sessions with their state. It holds no diff and no comment text. `prw read card <KEY|repo#n>` gives the same
+  text again, fresh.
 - The chat has a session of its own. Your first message starts it, opening starts nothing, and after 30 idle minutes your
   next message starts it again in the same session. A new chat on the card starts clean, with no memory of an earlier
   chat's. **End chat session** shows only while the session runs; **Stop** on the ticket's card stays. The session is

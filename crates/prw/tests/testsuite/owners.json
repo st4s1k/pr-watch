@@ -97,6 +97,7 @@
     "prw-serve -> prw-merge",
     "prw-serve -> prw-newticket",
     "prw-serve -> prw-pr",
+    "prw-serve -> prw-reads",
     "prw-serve -> prw-rebase",
     "prw-serve -> prw-reviews",
     "prw-serve -> prw-sessions",

@@ -1,6 +1,7 @@
+use std::cmp::Reverse;
 use std::ops::Deref;
 
-use prw_core::chat::Chat;
+use prw_core::clock;
 use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
@@ -9,6 +10,7 @@ use prw_sessions::record::Record;
 use crate::card::Card;
 
 const KINDS: [Kind; 4] = [Kind::Plan, Kind::Build, Kind::Fix, Kind::Review];
+const WITH_YOURS: [Kind; 5] = [Kind::Plan, Kind::Build, Kind::Fix, Kind::Review, Kind::Mine];
 
 /// One session of a card with the role the chat knows it by.
 pub struct Member {
@@ -24,31 +26,47 @@ impl Member {
             .map_or(String::new(), |pr| pr.number().to_string())
     }
 
-    /// A member's role: `fix#<n>`, `review#<n>`, `story`, or `story@<repo>` for a story session after the first.
+    /// A member's role: `fix#<n>`, `review#<n>`, `yours`, `story`, or `story@<repo>` for a story session after the first.
     fn role_of(record: &Record, stories: usize) -> String {
         match record.kind {
             Kind::Fix => format!("fix#{}", Self::number_of(record)),
             Kind::Review => format!("review#{}", Self::number_of(record)),
-            Kind::Plan
-            | Kind::Build
-            | Kind::Conflict
-            | Kind::Check
-            | Kind::Chat
-            | Kind::Watch
-            | Kind::Mine => match record.repo() {
-                repo if stories > 1 && !repo.is_empty() => format!("story@{repo}"),
-                _ => "story".to_string(),
-            },
+            Kind::Mine => "yours".to_string(),
+            Kind::Plan | Kind::Build | Kind::Conflict | Kind::Check | Kind::Chat | Kind::Watch => {
+                match record.repo() {
+                    repo if stories > 1 && !repo.is_empty() => format!("story@{repo}"),
+                    _ => "story".to_string(),
+                }
+            }
         }
     }
 
     /// The state as people say it.
-    fn state_word(state: &str) -> &str {
-        match state {
-            "waits_for_approval" => "waits for approval",
-            "starting" => "starting",
-            other => other,
+    fn state_word(record: &Record) -> &str {
+        let state = record.state.as_str();
+        if record.kind == Kind::Mine && state != "ended" {
+            "running, busy or idle unknown"
+        } else if state == "waits_for_approval" {
+            "waits for approval"
+        } else {
+            state
         }
+    }
+
+    fn words(&self, text: Option<&str>) -> String {
+        let at = self.record.event_at.max(self.record.began);
+        let since = format!("since {}", clock::stamp(at));
+        [
+            Some(self.role.as_str()),
+            Some(self.record.id.as_str()),
+            Some(Self::state_word(&self.record)),
+            text,
+            Some(since.as_str()),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join("  ")
     }
 }
 
@@ -64,13 +82,19 @@ impl Deref for Members {
 }
 
 impl Members {
-    pub fn of(conn: &Connection, chat: &Chat, card: &Card) -> Self {
+    pub fn of(conn: &Connection, card: &Card) -> Self {
+        Self::found(conn, card, &KINDS)
+    }
+
+    pub fn with_yours(conn: &Connection, card: &Card) -> Self {
+        Self::found(conn, card, &WITH_YOURS)
+    }
+
+    fn found(conn: &Connection, card: &Card, kinds: &[Kind]) -> Self {
         let mut found: Vec<Record> = Record::all(conn)
             .unwrap_or_default()
             .into_iter()
-            .filter(|record| {
-                record.id != chat.session && KINDS.contains(&record.kind) && card.holds(record)
-            })
+            .filter(|record| kinds.contains(&record.kind) && card.holds(record))
             .collect();
         // a plan that went on as a build shares its conversation: the build stands for both
         let goes_on: Vec<String> = found
@@ -81,13 +105,13 @@ impl Members {
         found.retain(|one| {
             one.kind == Kind::Build || one.claude.is_empty() || !goes_on.contains(&one.claude)
         });
-        found.sort_by_key(|record| std::cmp::Reverse(record.began));
+        found.sort_by_key(|record| (record.kind != Kind::Mine, Reverse(record.began)));
         let mut stories = 0;
         Self(
             found
                 .into_iter()
                 .map(|record| {
-                    if !matches!(record.kind, Kind::Fix | Kind::Review) {
+                    if !matches!(record.kind, Kind::Fix | Kind::Review | Kind::Mine) {
                         stories += 1;
                     }
                     let role = Member::role_of(&record, stories);
@@ -116,21 +140,17 @@ impl Members {
         }
         self.iter()
             .map(|one| {
-                let at = one.record.event_at.max(one.record.began);
+                let now = &one.record.now;
                 format!(
-                    "{}  {}  {}  {}  since {}\n",
-                    one.role,
-                    one.record.id,
-                    Member::state_word(&one.record.state),
-                    if one.record.now.is_empty() {
-                        "-"
-                    } else {
-                        &one.record.now
-                    },
-                    prw_core::clock::stamp(at),
+                    "{}\n",
+                    one.words(Some(if now.is_empty() { "-" } else { now }))
                 )
             })
             .collect()
+    }
+
+    pub fn states(&self) -> Vec<String> {
+        self.iter().map(|one| one.words(None)).collect()
     }
 }
 

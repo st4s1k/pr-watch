@@ -81,6 +81,12 @@ impl Chat {
             .filter(|_| !self.args["pr"].is_string())
     }
 
+    pub fn card(&self) -> Option<&str> {
+        self.args["pr"]
+            .as_str()
+            .or_else(|| self.args["key"].as_str())
+    }
+
     pub fn find_open(conn: &Connection, args: &Value) -> Option<Chat> {
         let begun = args.as_object().is_some_and(|args| !args.is_empty());
         if !begun {

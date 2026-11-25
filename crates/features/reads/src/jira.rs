@@ -3,7 +3,7 @@ use prw_core::config::Settings;
 use prw_core::jira::{adf, Jira};
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure};
-use serde_json::json;
+use serde_json::{json, Value};
 
 fn prw_jira_failure(fail: prw_core::jira::Fail) -> Failure {
     usage(match fail {
@@ -74,8 +74,7 @@ impl JiraRead<'_> {
             .collect())
     }
 
-    /// `read ticket <KEY>`: its whole text, criteria, subtasks, links, comments.
-    pub fn ticket(&self, key: &str) -> Result<String, Failure> {
+    pub(crate) fn key(key: &str) -> Result<&str, Failure> {
         if key.split_once('-').is_none_or(|(project, number)| {
             project.is_empty()
                 || !project
@@ -86,13 +85,10 @@ impl JiraRead<'_> {
         }) {
             return Err(usage(format!("{key:?} is not a ticket key")));
         }
-        let jira = self.open()?;
-        let issue = jira
-            .get(&format!(
-            "/rest/api/3/issue/{key}?fields=summary,status,description,subtasks,issuelinks,comment"
-        ))
-            .map_err(prw_jira_failure)?;
-        let fields = &issue["fields"];
+        Ok(key)
+    }
+
+    fn facts_of(key: &str, fields: &Value) -> String {
         let mut out = format!(
             "{key} · {}\nstatus: {}\n\n{}\n",
             fields["summary"].as_str().unwrap_or(""),
@@ -125,6 +121,30 @@ impl JiraRead<'_> {
                 other["key"].as_str().unwrap_or("")
             ));
         }
+        out
+    }
+
+    fn issue(&self, key: &str, fields: &str) -> Result<Value, Failure> {
+        self.open()?
+            .get(&format!("/rest/api/3/issue/{key}?fields={fields}"))
+            .map_err(prw_jira_failure)
+    }
+
+    pub fn facts(&self, key: &str) -> Result<String, Failure> {
+        let key = Self::key(key)?;
+        let issue = self.issue(key, "summary,status,description,subtasks,issuelinks")?;
+        Ok(Self::facts_of(key, &issue["fields"]))
+    }
+
+    /// `read ticket <KEY>`: its whole text, criteria, subtasks, links, comments.
+    pub fn ticket(&self, key: &str) -> Result<String, Failure> {
+        let key = Self::key(key)?;
+        let issue = self.issue(
+            key,
+            "summary,status,description,subtasks,issuelinks,comment",
+        )?;
+        let fields = &issue["fields"];
+        let mut out = Self::facts_of(key, fields);
         out.push_str("\ncomments:\n");
         for comment in fields["comment"]["comments"]
             .as_array()

@@ -176,9 +176,10 @@ easily view them and copy them for people who make the architectural or design d
 3. **The repo.** Check the repo PR Watch picked against the ticket's component, its text and the parent's other
    PRs. Look for those in each repo PR Watch watches: `prw config repos` prints them (name,
    host, owner/repo); search each with `gh pr list -R <host>/<owner/repo> --search "<parent key>" --state all`. The
-   pick stands, never asked again, unless the ticket points to another repo or the pick had no clue (Start took the
-   first repo): then write what you found in `$WORK/notes.md`, then ask, and name the repo and why. When your user
-   says yes to the repo you asked about, or names a repo PR Watch watches, run `prw repo $KEY <repo>`, then stop. PR
+   pick stands unless the ticket, its story (a "Repo / Module:" or "Repo / Service:" line) or the parent's PRs point to
+   one other watched repo: then write what you found in `$WORK/notes.md`, run `prw repo $KEY <repo>` yourself, and stop.
+   Ask only when the repo cannot be inferred: no clue at all (Start took the first repo), or clues that point to two
+   repos. Then name the repos and why. When your user names a watched repo or says yes to one, run `prw repo`, then stop. PR
    Watch ends this session and starts a new one in that repo, with your notes. Never move on a question or a doubt
    ("why would you start it in ops?"): answer it, then ask the same "Move to <repo>?" again with `prw ask $KEY --again "<reply>"`. A change the criteria need in another repo PR Watch watches goes in the
    plan, one line per repo: `Also in: <repo>: <the change>`, and `Merges first: <repo>` when one PR must merge before
@@ -401,7 +402,7 @@ Nothing else is written anywhere.
 | A question for your user | their answer, as PR Watch's message | one question, at most 500 characters, then stop | `prw ask $KEY "<question>"`; an answer that is a question: `prw ask $KEY --again "<reply>"` |
 | A question for someone else | their answer, as PR Watch's message, with its link | one question in parts; then what you read of the answer | `prw question $KEY --for "<who>" --blocks "<what>\|none" --file <json>`, `prw decided $KEY <id> "<what you read>"` |
 | Your question, answered elsewhere | — | taken back from the card, with why | `prw unask $KEY "<why>"` |
-| The repo | the one PR Watch picked | another, only on a yes to your ask or a watched repo's name; a question gets your reply with `--again`; then stop | `prw repo $KEY <repo>` |
+| The repo | the one PR Watch picked | another when the ticket, story or parent PRs point to one; ask only when it cannot be inferred; a question gets your reply with `--again`; then stop | `prw repo $KEY <repo>` |
 | The plan | — | `$WORK/plan.md`, and notes in `$WORK/notes.md` | the Write and Edit tools |
 | The branch | origin/main, or an open PR's branch your change needs | nothing: PR Watch makes the one branch, named after the key | `Base:` line of `plan.md` |
 | The PR | — | its title, description and base | `prw pr-staged $KEY --title … --message-file … --body-file …` opens it; then `prw pr-edit <repo#number> --body-file <file>`, `prw pr-edit <repo#number> --base <branch>` for a base the plan got wrong, never after the PR below merged |

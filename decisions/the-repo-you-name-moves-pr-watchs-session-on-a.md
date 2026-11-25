@@ -22,3 +22,4 @@ moves only on a yes or a repo name. A question in reply gets its answer in the c
 move the chat says "Moved to <repo>", not "No session runs".
 Why: the maintainer, 2026-10-29, quiz "Answer, ask again", after a session took "why would you start it in ops then?"
 as a yes and moved, the question unanswered.
+Then (2026-11-25) the session moves to the repo the ticket, its story or the parent's PRs point to by itself, and asks only when the repo cannot be inferred: no clue, or clues that point to two repos. Was: it asked "Move to <repo>?" whenever the ticket pointed to another repo. Why: a ticket session asked to move to a repo its story already named on a "Repo / Service:" line. The maintainer, 2026-11-25: "this is a stupid question", then "only if impossible to infer the repo, then ask it".

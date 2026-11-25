@@ -161,6 +161,7 @@ prompts-and-skills prw jira render
 prompts-and-skills prw jira render --comments
 prompts-and-skills prw jira root
 prompts-and-skills prw jira row
+prompts-and-skills prw jira row --remove
 prompts-and-skills prw jira sync
 prompts-and-skills prw jira text
 prompts-and-skills prw jira transition

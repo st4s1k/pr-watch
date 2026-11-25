@@ -292,7 +292,9 @@ your user. If it is there, edit it with its id; post only when there is none.
 It starts with the heading `#### Status`, then its parts, each a `####` heading:
 
 - **Summary**: what the story delivers, in two or three lines.
-- **Pull requests**: a table, Subtask | What | Pull request | State ("Open", "Merged (<sha>)"). One row per PR.
+- **Pull requests**: a table, Subtask | What | Pull request | State ("Open", "Merged (<sha>)"). One row per PR. The
+  Pull request cell holds the PR's `<repo>#<number>` as its text, linked to the PR:
+  `[orders#207](https://github.com/acme/orders/pull/207)`.
 - **Differs from the ticket**: each acceptance criterion built otherwise: what the ticket says, what was built, who
   asked for it: the ticket, the story, the spec only, or nobody. A decision is cited by its link (the Slack thread,
   the Jira comment), never a name and a date alone. "Nothing" when it does not differ.
@@ -309,8 +311,9 @@ place (smart links, mentions and other rows stay; no row for the PR adds one). A
 `$WORK/line.md` and run `prw jira line <story> "<heading>" "<words of the old line>" $WORK/line.md`: PR Watch changes the one
 line under that heading that holds the words (none or several: it refuses, give more of the line); a line that is no
 longer true goes with `prw jira line <story> "<heading>" "<words of the old line>" --remove` (a section left with no line
-reads "Nothing."). The lines of a merged subtask under Waiting on and Not changed are PR Watch's: it takes them off when
-the subtask's last PR merges, so leave them. Never rebuild the comment from an export. Write it by the writing-std skill: every PR and ticket named
+reads "Nothing."). A row that is no longer true goes with
+`prw jira row <story> <repo#number> --remove`. The lines of a merged subtask under Waiting on and Not changed are PR
+Watch's: it takes them off when the subtask's last PR merges, so leave them. Never rebuild the comment from an export. Write it by the writing-std skill: every PR and ticket named
 in it is a link, at each mention. With Finish in Jira off, post and edit nothing.
 
 When PR Watch tells you "<NEW> is created" for your ask, put it in the status comment's Waiting on, and go on.

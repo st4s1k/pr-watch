@@ -71,6 +71,21 @@ impl Repo {
         }
     }
 
+    pub fn pull_of(link: &str) -> Option<(Repo, u64)> {
+        let at = link.find("/pull/")?;
+        let start = link[..at].rfind("://")? + 3;
+        let mut path = link[start..at].split('/');
+        let (host, owner, repo) = (path.next()?, path.next()?, path.next()?);
+        let number: String = link[at + 6..]
+            .chars()
+            .take_while(char::is_ascii_digit)
+            .collect();
+        let number = number.parse().ok()?;
+        path.next()
+            .is_none()
+            .then(|| (Repo::at(host, &format!("{owner}/{repo}")), number))
+    }
+
     /// The GitHub host: the repo's own, else github.com.
     pub fn host_or_default(&self) -> &str {
         if self.host.is_empty() {

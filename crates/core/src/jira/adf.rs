@@ -275,6 +275,22 @@ pub fn to_adf(text: &str) -> Value {
     .doc()
 }
 
+pub fn links(node: &Value) -> Vec<&str> {
+    let card = (node["type"] == "inlineCard").then(|| node["attrs"]["url"].as_str());
+    let marked = node["marks"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|mark| mark["type"] == "link")
+        .filter_map(|mark| mark["attrs"]["href"].as_str());
+    let inside = node["content"].as_array().into_iter().flatten();
+    card.flatten()
+        .into_iter()
+        .chain(marked)
+        .chain(inside.flat_map(links))
+        .collect()
+}
+
 /// The plain text of an ADF node (Jira's description or a comment).
 pub fn plain(node: &Value) -> String {
     match node {

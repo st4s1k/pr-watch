@@ -99,10 +99,10 @@ All screens together, by total self time per frame (the sum of each screen's cos
   would save next to nothing. Part 4 took the lists of My tickets, the Search popup, Logs, Activity and Errors out of the
   frame. They are kept between frames, or borrowed and not copied (see "Part 4"). Part 5 took the strings of those five
   screens (see "Part 5"). Part 7 took the strings of My PRs, PR reviews, Review queue and Stages, and the fold keys (see
-"Part 7"). Part 8 took the strings of Settings (see "Part 8"). Part 9 took Chat and New ticket (see "Part 9"). Part 10 takes
-  the strings of the other screens. Part 6
-  took the repaint: a thread that has an answer wakes the window, and the window no longer polls for it (see "Part 6"). It
-  found no read to move onto a thread.
+  "Part 7"). Part 8 took the strings of Settings (see "Part 8"). Part 9 took Chat and New ticket (see "Part 9"). Part 10
+  took the strings of the bars, Sessions, Usage and the menu-bar panel, and the write check of the layout file (see "Part 10").
+  Part 6 took the repaint: a thread that has an answer wakes the window, and the window no longer polls for it (see
+  "Part 6"). It found no read to move onto a thread.
 - Sampling the budget test (`sample`, 1 ms steps) put 4 % of `RulesSection::row` in building strings and 96 % in egui
   drawing. `ErrorsPane::row` took 2 % and `QueueRowView::show` 12 % in strings. So part 3 moved the medians of Settings,
   Chat and New ticket by no more than the noise of a loaded Mac (see "Part 3").
@@ -111,8 +111,8 @@ All screens together, by total self time per frame (the sum of each screen's cos
   the screen reader's tree, so it changes a feature. It needs the maintainer's yes and an item of its own.
 - A rule row of Settings costs 0.23 ms, five times a repo row (`ReposSection::repo`, 0.04 ms). With 60 rules Settings takes
   28 ms a frame. With the 4 rules of the first profile it took 8 ms.
-- `App::tiles_ui` and `Bars::top` cost between 0.2 and 0.6 ms of their own on every screen. That time sits in code with no
-  scope yet. The part that fixes it marks that code first.
+- `App::tiles_ui` and `Bars::top` cost between 0.2 and 0.6 ms of their own on every screen. That time sat in code with no
+  scope. `App::tiles_ui` is `App::frame_ui` now. Part 10 marked the bars and the frame, and took their strings.
 - `UsagePane::ui` and `DraftPane::ui` are single scopes with nothing marked inside. The part that fixes one marks its loops first.
 - Settings (28 ms), Errors (10 ms) and Chat (9.6 ms) are over 8 ms. In CPU time PR reviews, My tickets, Review queue and
   Usage are over it in some runs too. Part 2 gives these seven an `allowed` limit (see "The budget").
@@ -138,7 +138,8 @@ frame's thread allocates. It holds them to no limit. Parts 5, 7, 8, 9 and 10 rea
   `allowed` in part 4 by the same rule. Its highest median seen was 8.53 ms, so its limit is 13 ms. Part 5 kept it, and the
   one of My tickets: the medians did not move beyond the noise.
 - The part that fixes a screen removes its `allowed`. Each of parts 3 to 10 reports the medians of the screens it touched.
-  It gives them before and after, from this test.
+  It gives them before and after, from this test. Part 7 removed the one of PR reviews. Part 10 removed those of My tickets,
+  Review queue, Usage and the Search popup, whose highest median was under 7 ms. Settings, Errors and Chat keep theirs.
 - It runs on macOS, in the plain build. Linux and Windows build it and skip it, and so does `--features dev`, because puffin
   would add to each frame. The test `a_screen_over_its_limit_is_named_with_its_time` runs everywhere.
 
@@ -588,6 +589,98 @@ Found, read in egui's code and not measured: `ui.spacing_mut()` in a new child `
 clone-on-write. Most rows of the window do it.
 
 Found: only tests draw `DraftBody::whole`. The Draft pane draws a new ticket's body with `ChatView`.
+
+### Part 10
+
+Strings borrowed for the bars, the tiles, Sessions, Usage and the menu-bar panel, and a layout file that is compared with no
+JSON. Measured on 2026-11-25. The old numbers are the "after" column of "Part 9". The code was the same at the start of this
+part. The new code ran the budget test 3 times at a load average of 33 to 51. The part 9 runs were at 31 to 124, so the
+times are not compared. The allocations do not depend on the load, and the count is the same in every run. The medians are
+the middle of 3 runs.
+
+| Screen | Allocations before | after | Median before (range) | Median after (range) | Limit |
+|---|---|---|---|---|---|
+| My PRs | 2888 | 2777 | 4.66 ms (4.60 to 5.48) | 3.94 ms (3.84 to 4.20) | 8 ms |
+| PR reviews | 3924 | 3815 | 6.88 ms (6.55 to 7.22) | 5.75 ms (5.44 to 5.97) | 8 ms |
+| My tickets | 3854 | 3745 | 6.16 ms (6.02 to 7.03) | 5.21 ms (5.17 to 5.71) | 8 ms |
+| Stages | 1862 | 1751 | 3.16 ms (3.11 to 3.60) | 2.48 ms (2.47 to 2.59) | 8 ms |
+| New ticket | 2652 | 2542 | 5.03 ms (4.91 to 5.48) | 4.37 ms (4.26 to 4.58) | 8 ms |
+| Sessions | 2379 | 2268 | 4.76 ms (4.44 to 5.02) | 3.71 ms (3.60 to 3.73) | 8 ms |
+| Review queue | 3760 | 3649 | 6.65 ms (6.64 to 7.11) | 5.75 ms (5.45 to 6.13) | 8 ms |
+| Usage | 3271 | 3116 | 6.43 ms (6.32 to 6.63) | 5.82 ms (5.76 to 6.03) | 8 ms |
+| Errors | 5413 | 5302 | 10.80 ms (10.28 to 10.81) | 9.53 ms (9.29 to 9.75) | 20.5 ms |
+| Health | 2570 | 2459 | 5.54 ms (5.12 to 5.85) | 4.57 ms (4.35 to 4.60) | 8 ms |
+| Activity | 2545 | 2434 | 3.37 ms (3.09 to 3.53) | 2.85 ms (2.81 to 2.87) | 8 ms |
+| Logs | 2749 | 2638 | 4.09 ms (4.05 to 4.17) | 3.34 ms (3.30 to 3.51) | 8 ms |
+| Settings | 13701 | 13592 | 25.60 ms (23.29 to 27.79) | 20.18 ms (20.00 to 20.96) | 45 ms |
+| Welcome | 2011 | 1902 | 3.95 ms (3.86 to 4.39) | 2.74 ms (2.69 to 2.92) | 8 ms |
+| Search popup | 2996 | 2885 | 5.44 ms (5.01 to 5.69) | 4.58 ms (4.26 to 4.69) | 8 ms |
+| Chat | 3977 | 3867 | 8.40 ms (7.33 to 8.42) | 6.96 ms (6.52 to 7.06) | 15 ms |
+| Menu-bar panel | 1251 | 1243 | 1.50 ms (1.45 to 1.54) | 1.36 ms (1.35 to 1.39) | 8 ms |
+
+Every screen allocates about 110 fewer times in a frame, and Usage 155 fewer. No screen allocates more. The frame is drawn
+on every screen, so what the frame itself builds each time is paid by all of them. This part marks the code of two rows of
+"Each screen" that had no scope, `App::tiles_ui` (now `App::frame_ui`) and `Bars::top`, and takes their strings. My tickets, Review queue, Usage and the Search
+popup lose their `allowed`: their highest median after is under 7 ms. Chat keeps its `allowed`, as its highest is 7.06 ms.
+
+- The layout file. `Layout::keep` turned the frame and the folds into JSON on every frame, to compare them with the last
+  write. It allocated 42 times in the test's call with nothing changed. It now keeps the last written pair (`FrameLayout`, `Folds`)
+  and compares the two, so a frame with nothing changed allocates nothing (the test
+  `a_layout_that_did_not_change_is_kept_with_no_allocation`). The JSON is built only when the pair changed.
+- `App::show` keeps the layout only while no pointer button is down. A panel edge that is dragged writes the file once. That is
+  when it is let go, not on every frame of the drag (the test `a_dragged_panel_edge_is_written_when_it_is_let_go`). Closing the
+  window still writes it (`on_exit`).
+- The View menu. `MenuBarItem` holds the pane's name, and the title "Show <name>" is built where the Mac menu is made
+  (`MenuBarItem::title`). `AppMenu::build` built one `String` for each pane before.
+- The check interval. `PanelPreset` is `AsRef<str>` and `PanelAnswer::every` gives a `Cow`. The Every list of the top bar and
+  the one of the panel pick from `presets` and copy no list of strings. `PanelAnswer::seconds_of` finds a preset by its
+  words. The top bar and the panel each had a copy of that search.
+- The bars. The status chip builds its words in one `String` (`Bars::chip_words`, `step_tail`). The version is borrowed and
+  copied on the click only. The theme button borrows the look. `tool_groups` loops by index and copies no list of tools. A
+  button's name is a `Cow<'static, str>`. Only a counted name (Sessions, Errors, a waiting ticket) is built. `Look::tool_slot`
+  copies a title only for Chat. `Sidebar::repos` borrows the list of watched repos and copies it no more.
+- Sessions. `SessionRow::under_name` gives an iterator and no `Vec`.
+- Usage. `UsageLimits` holds `share_words` and `stop_words`. Each holds the none word first, then each choice in %. They are built once, as
+  the answer is parsed (`UsageAnswer::parse`). A list shows from them and its shown word is a `Cow`. It borrows the none
+  word, or the word of the choice that equals the saved number. A number that equals no choice, and a number just typed, are
+  built as before. This is equal to the exact number, not within 0.01: a saved 10.004 shows "10.004 %" as it did. The chart's
+  four closures borrow the ticks of the view and copy none. `numbers`, `chart`, `budget` and `stops` are scopes of the profile.
+- The menu-bar panel. The name a tile, a PR row and the "+3 more" row give a screen reader is built inside `widget_info`, where
+  egui asks for it. The Errors row's name is a `Cow`.
+- Health and Welcome have no change. Each string left in them is the one copy its label takes.
+
+The test `a_limit_list_has_its_none_word_first_then_each_choice_in_percent` pins the words the lists had, so it cannot fail first
+except by not compiling. The two tests above failed first for the right reason. One counted 42 allocations. The other found
+a file written while the edge was held.
+
+What stays, and why:
+
+- Each hover text. egui hands it to the screen reader, so building it only when shown changes what a screen reader hears.
+- The Chat tool's title, the name of a repo's switch in the sidebar and a badge's number. Each is the one `String` its label takes.
+- The tray's icon words and its menu (`PanelState::shown`, `TrayMenu::entries`).
+- A session row's list of galleys.
+- The gap field of Usage.
+- The points of a chart line.
+- The write of the layout file in the frame, once for each change.
+
+Counted with `grep -o` over `crates/window/src`. `.clone()` went from 367 to 359, and `format!` plus `to_string()` went from 523
+to 512. The 72 pictures of `look.rs`, `appearance.rs`, `traypictures.rs`, `iconbar.rs` and `topbar.rs` are the same, file by file
+with `cmp`, before and after. The test `settings_keys_conflict_picture` fails on the base commit too when `PRW_PICTURES` is set,
+and draws no file.
+
+The gain of the whole item, from 10 parts:
+
+- `.clone()` in `crates/window/src` went from 399 to 359. The goal was under 200. It is not met.
+- `format!` plus `to_string()` went from 551 to 512. The goal was under 300. It is not met.
+- Settings (20.18 ms) and Errors (9.53 ms) are still over 8 ms. Chat (6.96 ms) is under it and keeps its `allowed` as its
+  highest median is over 7 ms. Most of what is left in them is egui drawing every row, in view or not. The app item "Every long
+  list draws only the rows in view, and no row pops in or out" owns that time.
+- A window with nothing changed draws no frame. Part 6 did it. This part makes a frame that does draw allocate less.
+
+Found, not fixed: the Repos button always shows the badge "2" (`bars.rs:403`). It is a fixed value and needs a bugs item.
+
+Found, read in egui's code and not measured: `ui.spacing_mut()` in a new child `Ui` copies the whole `Style`, because `style_mut` is
+clone-on-write. Most rows of the window do it. It is out of scope of this item.
 
 ## In a dev build
 

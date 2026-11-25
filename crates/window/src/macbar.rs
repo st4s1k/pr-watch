@@ -162,7 +162,7 @@ impl Item for MacItem {
         for item in &menu.view_panes {
             let _ = view.append(&MenuItem::with_id(
                 item.action.id(),
-                &item.title,
+                item.title(),
                 item.enabled,
                 None,
             ));

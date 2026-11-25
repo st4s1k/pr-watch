@@ -16,7 +16,7 @@ impl AppMenu {
             .filter(|pane| pane.in_view_menu(jira))
             .map(|pane| MenuBarItem {
                 action: MenuAction::Show(pane),
-                title: format!("Show {}", pane.title()),
+                name: pane.title(),
                 enabled: pane.standalone().is_some() || !main_shown || !frame.on_screen(pane),
             })
             .collect();

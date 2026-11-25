@@ -332,7 +332,7 @@ fn a_session_of_yours_says_its_name_and_folder_once() {
     let answer = sessions_world();
     let yours = &answer.rows[3];
     assert_eq!(
-        yours.under_name(),
+        yours.under_name().collect::<Vec<_>>(),
         ["since 14:20"],
         "the name has what it is; only its facts go under it"
     );
@@ -343,7 +343,7 @@ fn a_session_of_yours_says_its_name_and_folder_once() {
     );
     let ours = &answer.rows[0];
     assert_eq!(
-        ours.under_name(),
+        ours.under_name().collect::<Vec<_>>(),
         [
             "running · started 14:41",
             "Reading the diff · Bash",

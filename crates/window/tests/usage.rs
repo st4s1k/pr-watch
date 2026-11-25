@@ -66,6 +66,16 @@ fn pick(harness: &mut Harness<'static, App>, name: &str, words: &str) {
 }
 
 #[test]
+fn a_limit_list_has_its_none_word_first_then_each_choice_in_percent() {
+    let limits = usage_world().limits;
+    assert_eq!(
+        limits.share_words,
+        ["No limit", "5 %", "10 %", "20 %", "30 %", "50 %"]
+    );
+    assert_eq!(limits.stop_words, ["Off", "70 %", "80 %", "90 %"]);
+}
+
+#[test]
 fn the_world_parses_into_limits_with_their_choices_the_sessions_and_the_chart_of_each_view() {
     let answer = usage_world();
     assert!(answer.ok && answer.read);

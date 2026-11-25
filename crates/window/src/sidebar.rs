@@ -52,18 +52,21 @@ impl Sidebar<'_> {
         if response.clicked() {
             self.state.repo_filter = None;
         }
-        // The repos `prw` watches, as its last My PRs read lists them
-        let watched = self
-            .state
-            .my_prs
+        let State {
+            my_prs,
+            repo_filter,
+            repo_switch,
+            pending,
+            ..
+        } = &mut *self.state;
+        let watched = my_prs
             .as_ref()
-            .map(|read| read.watched.clone())
-            .unwrap_or_default();
-        for repo in &watched {
+            .map_or(&[][..], |read| read.watched.as_slice());
+        for repo in watched {
             let (rect, response) = Self::item(
                 ui,
                 &repo.name,
-                self.state.repo_filter.as_deref() == Some(repo.name.as_str()),
+                repo_filter.as_deref() == Some(repo.name.as_str()),
             );
             let dot = match (repo.error.is_empty(), repo.waiting) {
                 (false, _) => t.red,
@@ -76,18 +79,11 @@ impl Sidebar<'_> {
                 egui::vec2(28.0, 16.0),
             );
             // `prw` keeps the repo's switch: a flip is sent as a press, and the switch shows what the read says
-            let mut on = match self
-                .state
-                .pending
-                .intent(&Control::RepoAutoReview, &repo.repo)
-            {
+            let mut on = match pending.intent(&Control::RepoAutoReview, &repo.repo) {
                 Some(Intent::On(on)) => on,
                 _ => repo.auto_review,
             };
-            let waits = self
-                .state
-                .pending
-                .waits(&Control::RepoAutoReview, &repo.repo);
+            let waits = pending.waits(&Control::RepoAutoReview, &repo.repo);
             let flipped = ui
                 .scope_builder(UiBuilder::new().max_rect(switch_rect), |ui| {
                     widgets::pending(ui, waits, |ui| {
@@ -97,21 +93,17 @@ impl Sidebar<'_> {
                 })
                 .inner;
             if flipped {
-                self.state.repo_switch = Some(CardAction::RepoAutoReview {
+                *repo_switch = Some(CardAction::RepoAutoReview {
                     repo: repo.repo.clone(),
                     on,
                 });
             } else if response.clicked() {
-                self.state.repo_filter = Some(repo.name.clone());
+                *repo_filter = Some(repo.name.clone());
             }
             if !repo.error.is_empty() {
                 response.on_hover_text(&repo.error);
             }
-            if let Some(why) = self
-                .state
-                .pending
-                .reason(&Control::RepoAutoReview, &repo.repo)
-            {
+            if let Some(why) = pending.reason(&Control::RepoAutoReview, &repo.repo) {
                 let room = ui.available_width() - theme::SIDEBAR_INDENT - theme::PAD;
                 let galley = widgets::truncated(ui, why, theme::regular(theme::BODY), t.red, room);
                 ui.horizontal(|ui| {

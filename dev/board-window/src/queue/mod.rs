@@ -86,7 +86,7 @@ impl Queue {
 
     /// The queue of `tools` in the clone `repo`, with `git_bin` run under `timeout`; its folder is `tools/queue`
     pub fn new(tools: &Path, repo: PathBuf, git_bin: PathBuf, timeout: Duration) -> Queue {
-        let root = DevHome::of(&tools).join(BRANCH);
+        let root = DevHome::of(tools).join(BRANCH);
         Queue {
             tools: tools.to_path_buf(),
             branch: Branch {

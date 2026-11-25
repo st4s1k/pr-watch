@@ -95,7 +95,7 @@ pub fn parse(text: &str) -> Result<WeekSeries, Error> {
 
 /// The week hour by hour: none while the file is not there
 pub fn read(kept: &mut Kept, tools: &Path) -> Result<Option<WeekSeries>, Error> {
-    let file = DevHome::of(&tools).join("state/.progress-series");
+    let file = DevHome::of(tools).join("state/.progress-series");
     match kept.read(&file) {
         Some(text) => parse(&text).map(Some),
         None if file.exists() => Err(Error::Unread(

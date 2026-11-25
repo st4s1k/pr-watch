@@ -56,7 +56,7 @@ impl Tips {
         }
     }
 
-    pub fn switch_tip<'a>(name: &'a str) -> &'a str {
+    pub fn switch_tip(name: &str) -> &str {
         Self::find(name, "")
             .filter(|tip| !tip.is_empty())
             .unwrap_or(name)

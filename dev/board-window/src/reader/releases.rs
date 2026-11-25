@@ -16,6 +16,7 @@ use crate::Error;
 use jiff::Zoned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -174,7 +175,7 @@ fn app(
         .collect();
     let today = lines.iter().filter(|(at, _)| came_today(*at, now)).count();
     lines.drain(..lines.len().saturating_sub(SHOWN.max(today)));
-    let file = DevHome::of(&tools).join("state/.progress-releases-2.json");
+    let file = DevHome::of(tools).join("state/.progress-releases-2.json");
     let held = kept
         .json(&file)
         .and_then(|v| v.as_object().cloned())
@@ -242,7 +243,7 @@ pub fn since(
                 }
         })
         .collect();
-    let file = DevHome::of(&tools).join("state/.progress-releases-2.json");
+    let file = DevHome::of(tools).join("state/.progress-releases-2.json");
     let held = std::fs::read_to_string(&file)
         .ok()
         .and_then(|t| serde_json::from_str::<Value>(&t).ok())
@@ -289,7 +290,7 @@ pub fn read(kept: &mut Kept, tools: &Path, log: &[String], now: &Zoned) -> Relea
     let mut bad = vec![];
     let mut all = app(kept, tools, log, now, &mut bad);
     all.extend(Boards { tools, now }.read(kept, &mut bad));
-    all.sort_by(|a, b| b.at.cmp(&a.at)); // stable: a tie keeps PR Watch's first
+    all.sort_by_key(|r| Reverse(r.at)); // stable: a tie keeps PR Watch's first
     let today = all.iter().filter(|r| came_today(r.at, now)).count();
     all.truncate(SHOWN.max(today));
     Released {

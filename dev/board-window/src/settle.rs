@@ -241,7 +241,7 @@ fn save(tools: &Path) -> Result<(), Error> {
         fs::write(path, text).at(path.display().to_string())
     };
     write(
-        &DevHome::of(&tools).join("state/settle-handover.md"),
+        &DevHome::of(tools).join("state/settle-handover.md"),
         &handover(&s),
     )?;
     if !s.lessons.is_empty() {
@@ -257,20 +257,20 @@ fn save(tools: &Path) -> Result<(), Error> {
         }
         write(&table, &text)?;
     }
-    let topic = DevHome::of(&tools)
+    let topic = DevHome::of(tools)
         .join("topics")
         .join(format!("{}.md", s.topic));
     if s.done && topic.exists() {
-        let done = DevHome::of(&tools).join("topics/done");
+        let done = DevHome::of(tools).join("topics/done");
         fs::create_dir_all(&done)?;
         fs::rename(&topic, done.join(format!("{}.md", s.topic)))?;
     }
-    write(&DevHome::of(&tools).join(FLAG), "")
+    write(&DevHome::of(tools).join(FLAG), "")
 }
 
 /// Run at each reply's end: the flag, set by `save`, is taken once and clear is printed; else a settled topic, once
 fn stop(tools: &Path, hook: &Value) -> Option<&'static str> {
-    let flag = DevHome::of(&tools).join(FLAG);
+    let flag = DevHome::of(tools).join(FLAG);
     let age = fs::metadata(&flag)
         .and_then(|m| m.modified())
         .ok()
@@ -290,7 +290,7 @@ fn ask(tools: &Path, hook: &Value) -> Option<&'static str> {
         .map(|t| t.stem)
         .collect();
     settled.sort(); // `open` puts a VIP topic first
-    let file = DevHome::of(&tools).join(ASKED);
+    let file = DevHome::of(tools).join(ASKED);
     let before = fs::read_to_string(&file).unwrap_or_default();
     let mut asked: Vec<&str> = before
         .lines()
@@ -317,7 +317,7 @@ fn grant_file(tools: &Path, session: &str) -> std::path::PathBuf {
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
         .collect();
-    DevHome::of(&tools).join(GRANTS).join(if name.is_empty() {
+    DevHome::of(tools).join(GRANTS).join(if name.is_empty() {
         "unknown".to_string()
     } else {
         name
@@ -335,7 +335,7 @@ fn log(tools: &Path, session: &str, what: &str) {
     if let Ok(mut file) = fs::OpenOptions::new()
         .append(true)
         .create(true)
-        .open(DevHome::of(&tools).join(LOG))
+        .open(DevHome::of(tools).join(LOG))
     {
         let _ = file.write_all(line.as_bytes());
     }
@@ -345,7 +345,7 @@ fn log(tools: &Path, session: &str, what: &str) {
 pub fn grant(tools: &Path, session: &str) {
     let file = grant_file(tools, session);
     let made =
-        fs::create_dir_all(DevHome::of(&tools).join(GRANTS)).and_then(|()| fs::write(&file, ""));
+        fs::create_dir_all(DevHome::of(tools).join(GRANTS)).and_then(|()| fs::write(&file, ""));
     log(
         tools,
         session,

@@ -37,7 +37,7 @@ impl Claudes<'_> {
         !name.is_empty()
             && !name.contains('/')
             && ["topics", "topics/done"].iter().any(|d| {
-                DevHome::of(&tools)
+                DevHome::of(tools)
                     .join(d)
                     .join(format!("{name}.md"))
                     .exists()

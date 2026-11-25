@@ -69,13 +69,11 @@ fn an_unknown_source_is_red_not_api_credit() {
         .find(|t| t.words == "banana")
         .expect("the face says banana");
     assert_eq!(face.colour, prw_dev::theme::RED);
-    assert_eq!(
-        h.get_by_label("source tools")
-            .accesskit_node()
-            .description()
-            .is_some_and(|d| d.contains("banana")),
-        true
-    );
+    assert!(h
+        .get_by_label("source tools")
+        .accesskit_node()
+        .description()
+        .is_some_and(|d| d.contains("banana")));
 }
 
 #[test]

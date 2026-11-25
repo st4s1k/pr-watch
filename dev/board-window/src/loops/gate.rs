@@ -188,7 +188,7 @@ impl GateAsk {
         if let Ok(mut log) = fs::OpenOptions::new()
             .append(true)
             .create(true)
-            .open(DevHome::of(&tools).join("state/queue.log"))
+            .open(DevHome::of(tools).join("state/queue.log"))
         {
             let _ = writeln!(log, "{why}");
         }
@@ -197,7 +197,7 @@ impl GateAsk {
     /// The ask of the runner of `lane` in the tools folder `tools`, for real; `say`: the runner's line in queue.log
     pub fn ask_at(tools: &Path, lane: &str, say: &mut dyn FnMut(&str)) -> bool {
         Self::ask(
-            &DevHome::of(&tools).join("state"),
+            &DevHome::of(tools).join("state"),
             lane,
             &mut Real { tools, lane, say },
         )
@@ -206,7 +206,7 @@ impl GateAsk {
     /// Whether the usage gate has room now for the runner of `lane` in the tools folder `tools`, for real, and leaves no claim
     pub fn has_room_at(tools: &Path, lane: &str, say: &mut dyn FnMut(&str)) -> bool {
         Self::has_room(
-            &DevHome::of(&tools).join("state"),
+            &DevHome::of(tools).join("state"),
             lane,
             &mut Real { tools, lane, say },
         )

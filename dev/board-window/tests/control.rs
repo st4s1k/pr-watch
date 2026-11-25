@@ -40,6 +40,8 @@ impl Tmux for Fake {
     }
 }
 
+type OnSleep = Box<dyn Fn(&Lab)>;
+
 struct Lab {
     t: PathBuf,
     tmux: Fake,
@@ -47,7 +49,7 @@ struct Lab {
     slept: RefCell<Vec<u64>>,
     running: Cell<bool>, // a process that `pgrep -f` looks for runs (the watchdog's doctor)
     looked: RefCell<Vec<String>>, // the patterns `pgrep -f` was asked for
-    on_sleep: RefCell<Option<Box<dyn Fn(&Lab)>>>, // what happens in the world at each sleep
+    on_sleep: RefCell<Option<OnSleep>>, // what happens in the world at each sleep
     living: RefCell<BTreeSet<i32>>, // the pids that run (a push's, a runner's session)
     sessions: RefCell<Vec<i32>>, // the runners' sessions the end takes
     kept: RefCell<Vec<String>>, // the work folders kept: "<dir> <name> · <why>"

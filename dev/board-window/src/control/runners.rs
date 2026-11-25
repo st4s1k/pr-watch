@@ -166,7 +166,7 @@ impl LoopSessions<'_> {
             return false;
         }
         w.remove(&format!("{MARK}{name}")); // started by hand: its old restart mark would end it again
-        if LaneBuilder::of_tmux(name).map_or(true, |b| b.n < 2) {
+        if LaneBuilder::of_tmux(name).is_none_or(|b| b.n < 2) {
             // an extra builder added to a lane that runs keeps the lane's "Stop after"
             let id = Self::key_of(name);
             Holds::set_text(&w.dir(), Kind::Stopped, id, "");

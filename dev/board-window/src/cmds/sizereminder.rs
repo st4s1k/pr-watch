@@ -56,7 +56,7 @@ impl SizeReminder {
         if size_mb < FIRST_MB {
             return None;
         }
-        let file = DevHome::of(&tools).join("state/.session-size-reminded.json");
+        let file = DevHome::of(tools).join("state/.session-size-reminded.json");
         let mut state: Map<String, Value> = fs::read_to_string(&file)
             .ok()
             .and_then(|t| serde_json::from_str(&t).ok())
@@ -64,7 +64,7 @@ impl SizeReminder {
         let note = Self::reminder(
             size_mb,
             state.get(session).and_then(Value::as_f64),
-            &DevHome::of(&tools).join("topics").to_string_lossy(),
+            &DevHome::of(tools).join("topics").to_string_lossy(),
         )?;
         state.insert(session.to_string(), json!(size_mb));
         fs::write(&file, Value::Object(state).to_string()).ok()?;

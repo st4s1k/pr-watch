@@ -463,7 +463,7 @@ pub fn keep_read(tools: &Path, got: Result<AgyCatalog, Error>, now: i64) {
         Err(why) => Cache {
             at: now,
             err: why.to_string(),
-            models: cache_in(&DevHome::of(&tools).join("state"))
+            models: cache_in(&DevHome::of(tools).join("state"))
                 .map(|old| old.models)
                 .unwrap_or_default(),
         },

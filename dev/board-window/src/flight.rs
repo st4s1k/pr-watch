@@ -64,9 +64,7 @@ impl FlightPart {
             |ui, b| {
                 if l.key == "tools" {
                     let by = match &l.flight {
-                        Ok(InFlight::Item(Flight {
-                            by: Some(By::Hand), ..
-                        })) => "by hand",
+                        Ok(InFlight::Item(f)) if matches!(f.by, Some(By::Hand)) => "by hand",
                         _ => "by the tools runner",
                     };
                     quiet(

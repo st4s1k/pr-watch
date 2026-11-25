@@ -42,7 +42,7 @@ pub struct Start {
 
 /// The starts kept, oldest first; none when there is no file
 pub fn starts(tools: &Path) -> Vec<Start> {
-    let text = std::fs::read_to_string(DevHome::of(&tools).join(FILE)).unwrap_or_default();
+    let text = std::fs::read_to_string(DevHome::of(tools).join(FILE)).unwrap_or_default();
     text.lines()
         .map(str::trim)
         .filter(|l| !l.is_empty())
@@ -151,8 +151,8 @@ pub fn read(tools: &Path, built: Option<&str>) -> Option<News> {
         .filter_map(|s| serde_json::to_string(s).ok())
         .map(|l| l + "\n")
         .collect();
-    let _ = std::fs::create_dir_all(DevHome::of(&tools).join("state"));
-    let _ = std::fs::write(DevHome::of(&tools).join(FILE), text);
+    let _ = std::fs::create_dir_all(DevHome::of(tools).join("state"));
+    let _ = std::fs::write(DevHome::of(tools).join(FILE), text);
     before?;
     (!titles.is_empty()).then(|| News {
         key: format!("built:{built}"),

@@ -123,7 +123,7 @@ fn on_main(
 /// Runs the git calls of `landed` (on the slow thread beside `git fetch`) and keeps the answer in state/.progress-landed.json
 pub fn keep(kept: &mut Kept, tools: &Path) {
     let titles = super::errors::open_in_store(kept, tools);
-    if titles.is_empty() && !DevHome::of(&tools).join("state").join(FILE).exists() {
+    if titles.is_empty() && !DevHome::of(tools).join("state").join(FILE).exists() {
         return;
     }
     let got = on_main(kept, tools, &titles).map_err(|why| why.to_string());
@@ -145,7 +145,7 @@ pub fn landed(
             bad: vec![],
         });
     }
-    let mut found = match kept.read(&DevHome::of(&tools).join("state").join(FILE)) {
+    let mut found = match kept.read(&DevHome::of(tools).join("state").join(FILE)) {
         None => BTreeMap::new(),
         Some(text) => {
             let got: Result<BTreeMap<String, Status>, String> = serde_json::from_str(&text)
@@ -171,7 +171,7 @@ pub fn landed(
 /// The text of every item file there is: each lane's queued and parked items (title and text)
 fn item_texts(kept: &mut Kept, tools: &Path) -> Result<String, Error> {
     let mut texts = vec![];
-    let queue = DevHome::of(&tools).join("queue");
+    let queue = DevHome::of(tools).join("queue");
     for (dir, _) in items::lanes() {
         for sub in [dir.to_string(), format!("parked/{dir}")] {
             let listed = items::folder(kept, &queue, &sub);

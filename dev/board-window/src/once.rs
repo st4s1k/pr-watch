@@ -63,7 +63,7 @@ pub fn start(tools: &Path, wait: bool) -> Start {
 }
 
 pub fn start_with(tools: &Path, wait: Option<Duration>, mut stop: impl FnMut(u32)) -> Start {
-    let state = DevHome::of(&tools).join("state");
+    let state = DevHome::of(tools).join("state");
     let _ = std::fs::create_dir_all(&state);
     let Ok(file) = File::create(state.join("prw-dev.lock")) else {
         return Start::Open(None); // no lock to take: a window beats none
@@ -93,24 +93,24 @@ pub fn ask_front(tools: &Path) {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_millis());
     let _ = std::fs::write(
-        DevHome::of(&tools).join("state").join(FRONT),
+        DevHome::of(tools).join("state").join(FRONT),
         now.to_string(),
     );
 }
 
 /// Asks the window for the Stop now question; it comes up when the window reads the file
 pub fn ask_stop_now(tools: &Path) {
-    let _ = std::fs::write(DevHome::of(&tools).join("state").join(ASK), "stop-now");
+    let _ = std::fs::write(DevHome::of(tools).join("state").join(ASK), "stop-now");
 }
 
 /// Removes the ask file
 pub fn clear_ask(tools: &Path) {
-    let _ = std::fs::remove_file(DevHome::of(&tools).join("state").join(ASK));
+    let _ = std::fs::remove_file(DevHome::of(tools).join("state").join(ASK));
 }
 
 /// True when the ask file is fresh (under 30 s); an old one, left behind, is removed and not answered
 pub fn fresh_ask(tools: &Path) -> bool {
-    let file = DevHome::of(&tools).join("state").join(ASK);
+    let file = DevHome::of(tools).join("state").join(ASK);
     let fresh = std::fs::metadata(&file)
         .and_then(|m| m.modified())
         .is_ok_and(|t| t.elapsed().is_ok_and(|e| e < Duration::from_secs(30)));

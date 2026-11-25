@@ -91,7 +91,7 @@ pub(super) fn ship_logs(commit: &str) -> Vec<(String, String)> {
 /// What a lane has in flight: an item, the last release (nothing else is on its way), or nothing
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub enum InFlight {
-    Item(Flight),
+    Item(Box<Flight>),
     Released { version: String, at: Option<String> },
     Nothing,
 }
@@ -308,7 +308,7 @@ pub fn read(
     let keys: Vec<&str> = with.runners.iter().map(|(k, _)| *k).collect();
     let trees = runner::trees(with.table, with.panes, &keys);
     let lock = kept
-        .read(&DevHome::of(&with.tools).join("state/.ship.lock/pid"))
+        .read(&DevHome::of(with.tools).join("state/.ship.lock/pid"))
         .unwrap_or_default()
         .trim()
         .to_string();
@@ -319,7 +319,7 @@ pub fn read(
     let vip = vipneeds::lifted(kept, with.tools);
     let asleep = hang::notes(
         &kept
-            .read(&DevHome::of(&with.tools).join("state/.mac-sleep"))
+            .read(&DevHome::of(with.tools).join("state/.mac-sleep"))
             .unwrap_or_default(),
     );
     let none = HashSet::new();
@@ -398,10 +398,12 @@ fn lane(kept: &mut Kept, c: &Ctx) -> Result<InFlight, Error> {
         !s.parked && (s.shipping() || s.nothing) && !(c.runner.building.is_some() && waits_only(s))
     });
     if testing.is_some() || (ship.is_some() && (rerun.is_some() || finishing)) {
-        return shipped(kept, c, &u, ship, testing.as_ref(), rerun.as_ref()).map(InFlight::Item);
+        return shipped(kept, c, &u, ship, testing.as_ref(), rerun.as_ref())
+            .map(Box::new)
+            .map(InFlight::Item);
     }
     if let Some(b) = &c.runner.building {
-        return building(kept, c, &u, b).map(InFlight::Item);
+        return building(kept, c, &u, b).map(Box::new).map(InFlight::Item);
     }
     Ok(match ship.filter(|s| s.release == StageState::Done) {
         Some(s) => InFlight::Released {
@@ -439,7 +441,7 @@ pub(super) struct ItemFile {
 
 /// The item's file in its lane's queue folder, else its done folder
 pub(super) fn item_file(kept: &mut Kept, c: &Ctx, title: &str) -> ItemFile {
-    let queue = DevHome::of(&c.with.tools).join("queue");
+    let queue = DevHome::of(c.with.tools).join("queue");
     for sub in [c.row.folder.to_string(), format!("done/{}", c.row.folder)] {
         let found = items::fields_in(kept, &queue, &sub)
             .rows
@@ -535,7 +537,7 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
     };
     let at = Where {
         repo: &c.with.tools.join(".."),
-        plans: &DevHome::of(&c.with.tools).join("state/plans"),
+        plans: &DevHome::of(c.with.tools).join("state/plans"),
         lane: c.row.folder,
     };
     let row = if id.is_empty() {

@@ -368,11 +368,14 @@ pub fn parse(args: &[String], config: &str) -> Result<Options, Error> {
     Ok(o)
 }
 
+type Shoot<'a> = &'a dyn Fn(&Path, &Path, u32, u32) -> Result<(), Error>;
+type Swift<'a> = &'a dyn Fn(&str, &[String], &str) -> Result<String, Error>;
+
 /// What the run reaches outside itself: the real words (neutral.rs's pairs), headless Chrome and the Swift tools; the tests give their own
 pub struct World<'a> {
     pub pairs: Vec<Pair>,
-    pub shoot: &'a dyn Fn(&Path, &Path, u32, u32) -> Result<(), Error>,
-    pub swift: &'a dyn Fn(&str, &[String], &str) -> Result<String, Error>,
+    pub shoot: Shoot<'a>,
+    pub swift: Swift<'a>,
 }
 
 /// Node's path.resolve: absolute, `..` and `.` gone

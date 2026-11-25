@@ -47,7 +47,7 @@ impl LimitAlert {
             Regex::new(r"(?i)usage limit|hit your .*limit|limit reached").expect("a fixed pattern");
         let (world, log) = (
             World::real(tools),
-            DevHome::of(&tools).join("state/queue.log"),
+            DevHome::of(tools).join("state/queue.log"),
         );
         let mut start = std::fs::metadata(&log).map_or(0, |m| m.len());
         loop {

@@ -37,7 +37,7 @@ impl LaneMark {
         if !KINDS.contains(&kind) {
             return Err(Error::Usage(USAGE.into()));
         }
-        let state = DevHome::of(&tools).join("state");
+        let state = DevHome::of(tools).join("state");
         update_record(&state.join(Self::file_name(&state, lane)), |marks| {
             marks.insert(kind.into(), Value::String(format!("{text}\n")));
         })?;

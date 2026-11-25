@@ -405,7 +405,9 @@ fn the_lane_line_is_below_the_top_bar() {
         step: None,
         vip: false,
     };
-    common::flight(&mut r, "refactor", |f| *f = InFlight::Item(flight));
+    common::flight(&mut r, "refactor", |f| {
+        *f = InFlight::Item(Box::new(flight))
+    });
     let mut h = board(r, 400.0);
     scroll_past(&mut h, "REFACTOR QUEUE", 20.0 + 26.0 + 3.0 * 22.0 - 40.0);
     let bar = h
@@ -551,7 +553,9 @@ fn running(vip: bool) -> H {
         step: None,
         vip,
     };
-    common::flight(&mut r, "refactor", |f| *f = InFlight::Item(flight));
+    common::flight(&mut r, "refactor", |f| {
+        *f = InFlight::Item(Box::new(flight))
+    });
     board(r, 2200.0)
 }
 
@@ -687,7 +691,7 @@ fn the_building_item_is_under_in_flight() {
     );
     assert!(words(&h, "Nothing builds or ships now.").is_empty());
     assert!(
-        words(&h, "18").len() >= 1,
+        !words(&h, "18").is_empty(),
         "the head counts the rows that wait"
     );
 }

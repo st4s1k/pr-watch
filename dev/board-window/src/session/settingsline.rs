@@ -257,7 +257,7 @@ impl SettingsLine {
 
     /// What the tool prints for `args` in that tools folder: the real orders, the real switches, waits and credit
     pub fn at(tools: &Path, args: &[String]) -> String {
-        let state = DevHome::of(&tools).join("state");
+        let state = DevHome::of(tools).join("state");
         let json: Option<Value> = std::fs::read_to_string(state.join("sessions.json"))
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok());

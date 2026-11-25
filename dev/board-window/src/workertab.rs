@@ -69,7 +69,7 @@ pub fn task(message: &str) -> Option<Task> {
 /// Keeps the task under a name of its own and returns the name; create-new, so two takes never share a file
 fn take(tools: &Path, message: &str) -> Option<String> {
     let json = serde_json::to_string(&task(message)?).ok()?;
-    let dir = DevHome::of(&tools).join(KEPT);
+    let dir = DevHome::of(tools).join(KEPT);
     fs::create_dir_all(&dir).ok()?;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -91,7 +91,7 @@ fn next(tools: &Path, name: &str) -> Option<String> {
     if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
         return None;
     }
-    let file = DevHome::of(&tools).join(KEPT).join(name);
+    let file = DevHome::of(tools).join(KEPT).join(name);
     let json = fs::read_to_string(&file).ok()?;
     fs::remove_file(&file).ok()?;
     Some(json)

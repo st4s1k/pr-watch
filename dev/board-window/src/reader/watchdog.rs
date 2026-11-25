@@ -100,7 +100,7 @@ pub fn lines(log: &[String], start: &str) -> (String, Vec<String>) {
     let last = said.last().map_or(String::new(), |l| {
         format!(
             "{} {}",
-            &l.chars().skip(11).take(5).collect::<String>(),
+            l.chars().skip(11).take(5).collect::<String>(),
             after(l, "watchdog: ")
         )
     });

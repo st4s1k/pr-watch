@@ -724,12 +724,14 @@ fn a_poolless_antigravity_step_is_ready_when_switch_is_on() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let now = jiff::Timestamp::now();
-    for step in [agy("gemini-pro-orchestrator-g1-pro")] {
+    {
+        let step = agy("gemini-pro-orchestrator-g1-pro");
         assert!(!Chain::ready(&step, &dir, now), "switch off: {step:?}");
         assert!(!Chain::can_run(&step, &dir, now), "switch off: {step:?}");
     }
     std::fs::write(dir.join("antigravity.on"), "x").unwrap();
-    for step in [agy("gemini-pro-orchestrator-g1-pro")] {
+    {
+        let step = agy("gemini-pro-orchestrator-g1-pro");
         assert!(Chain::ready(&step, &dir, now), "switch on: {step:?}");
         assert!(Chain::can_run(&step, &dir, now), "switch on: {step:?}");
     }

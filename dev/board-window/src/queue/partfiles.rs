@@ -13,7 +13,7 @@ pub struct PartFiles {
 impl PartFiles {
     pub fn new(tools: &std::path::Path, folder: &str, title: &str) -> PartFiles {
         PartFiles {
-            items: DevHome::of(&tools).join("state/items"),
+            items: DevHome::of(tools).join("state/items"),
             folder: folder.to_string(),
             title: title.to_string(),
         }

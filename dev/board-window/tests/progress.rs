@@ -283,7 +283,7 @@ fn the_watchdog_off_is_a_stuck_row_for_the_error_watch_only_while_the_runner_run
     let off = ("watchdog-off".to_string(), "warning".to_string());
     assert_eq!(
         rows(Case::new("room").with_ps(|l| !l.contains("prw-dev run watch"))),
-        [off.clone()]
+        std::slice::from_ref(&off)
     );
     assert!(!rows(Case::new("room")).contains(&off), "it runs");
     // no runner runs: no alarm for the watchdog (the runners are the news)

@@ -62,15 +62,17 @@ pub struct Board {
     pub marks: egui_commonmark::CommonMarkCache, // what the open row's Markdown keeps between frames
     jobs: Sender<Job>, // the commands wait here for the one thread that runs them, in order
     answers: Receiver<Done>,
-    logs: (
-        Sender<Result<SuiteLog, Error>>,
-        Receiver<Result<SuiteLog, Error>>,
-    ), // the suite log's answer
+    logs: SuiteLogChannel,        // the suite log's answer
     undo: HashMap<String, Value>, // the read before each press that changed it, until the next read or its answer
     holds: hold::Holds,           // the numbers a box press set, kept over a read for a moment
     live: Option<live::Live>,
     pub(crate) ctx: Arc<Mutex<Option<egui::Context>>>, // to draw again when an answer comes
 }
+
+type SuiteLogChannel = (
+    Sender<Result<SuiteLog, Error>>,
+    Receiver<Result<SuiteLog, Error>>,
+);
 
 /// A command waiting to run
 struct Job {
@@ -342,7 +344,7 @@ impl Board {
         if !self.read.is_null() && confirm::take_stop_now(ui.ctx()) {
             if let Some(tools) = &self.tools {
                 let _ =
-                    std::fs::remove_file(DevHome::of(&tools).join("state").join(crate::once::ASK));
+                    std::fs::remove_file(DevHome::of(tools).join("state").join(crate::once::ASK));
             }
             confirm::ask(
                 ui.ctx(),

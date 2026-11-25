@@ -123,7 +123,7 @@ impl Boards<'_> {
                 return vec![];
             }
         };
-        let file = DevHome::of(&tools).join("state/.progress-boards.json");
+        let file = DevHome::of(tools).join("state/.progress-boards.json");
         let mut versions: Map<String, Value> = kept
             .json(&file)
             .and_then(|v| v.as_object().cloned())

@@ -246,7 +246,7 @@ fn the_steps_area_is_55_percent_of_the_window_high_at_first() {
     picture(&mut h, "session-view-open", None); // the whole window, as its height is the view's share
     let high = steps_high(&h);
     assert!(
-        high >= 0.55 * 700.0 && high <= 0.55 * 700.0 + 40.0,
+        (0.55 * 700.0..=0.55 * 700.0 + 40.0).contains(&high),
         "the steps area is {high} high, not 385"
     );
     assert_eq!(

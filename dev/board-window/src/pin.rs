@@ -115,7 +115,7 @@ pub fn pinned(ui: &mut Ui, b: &mut Board) {
     let read = b.read.clone();
     let Some((l, lane)) = lanes(&read).into_iter().find_map(|l| {
         let d = frame_of(l.title)?;
-        (d.frame.min.y < view.top() && d.frame.max.y > view.top()).then(|| (d.frame, l))
+        (d.frame.min.y < view.top() && d.frame.max.y > view.top()).then_some((d.frame, l))
     }) else {
         return;
     };

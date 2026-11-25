@@ -176,7 +176,7 @@ fn check(tools: &Path, file: &Path) -> Health {
         .map(|(name, _)| *name)
         .collect();
     let h = next_health(&failing, &load(file), &jiff::Zoned::now());
-    let _ = std::fs::create_dir_all(DevHome::of(&tools).join("state"));
+    let _ = std::fs::create_dir_all(DevHome::of(tools).join("state"));
     slow::keep(
         tools,
         "health.json",
@@ -187,7 +187,7 @@ fn check(tools: &Path, file: &Path) -> Health {
 
 /// The health now: the record of state/health.json while it is younger than `cached` seconds, else the three checks
 pub fn look(tools: &Path, cached: Option<f64>) -> Health {
-    let file = DevHome::of(&tools).join("state/health.json");
+    let file = DevHome::of(tools).join("state/health.json");
     let kept = cached.and_then(|seconds| {
         let old = load(&file);
         let now = jiff::Timestamp::now().as_millisecond();

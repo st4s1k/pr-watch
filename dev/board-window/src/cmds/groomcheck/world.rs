@@ -131,7 +131,7 @@ fn stray(queue: &Path, sub: &str, notes: &mut Vec<String>) {
 
 /// Every item of every lane, the done ids and the repo's files; `git` calls that fail leave their set empty and say why in `notes`
 pub fn load(tools: &Path) -> World {
-    let (queue, mut kept) = (DevHome::of(&tools).join("queue"), Kept::default());
+    let (queue, mut kept) = (DevHome::of(tools).join("queue"), Kept::default());
     let (mut live, mut fates, mut notes) = (vec![], HashMap::new(), vec![]);
     let mut listed: HashSet<String> = HashSet::new(); // every items/…md some json lists, live or done
     for (folder, state) in items::lanes() {
@@ -232,7 +232,7 @@ pub fn load(tools: &Path) -> World {
     let decisions = fs::read_to_string(repo.join("DECISIONS.md"))
         .map(|t| titles_of(&t))
         .unwrap_or_default();
-    let state = DevHome::of(&tools).join("state");
+    let state = DevHome::of(tools).join("state");
     let log = fs::read_to_string(state.join("queue.log"))
         .map(|t| t.lines().map(str::to_string).collect())
         .unwrap_or_default();

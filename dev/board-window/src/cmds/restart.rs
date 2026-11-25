@@ -52,7 +52,7 @@ impl Relaunch {
         start: impl FnOnce(&Path, &[String]) -> Result<(), Error>,
     ) -> Result<String, Error> {
         build().map_err(|said| Error::Failed(Self::last_error(&said.to_string())))?;
-        fs::create_dir_all(DevHome::of(&tools).join("state"))?;
+        fs::create_dir_all(DevHome::of(tools).join("state"))?;
         let program = Self::program(&tools.join("board-window"), Path::new("/Applications"));
         start(
             &program,
@@ -86,7 +86,7 @@ impl Relaunch {
         let log = OpenOptions::new()
             .create(true)
             .append(true)
-            .open(DevHome::of(&tools).join("state/prw-dev.log"))?;
+            .open(DevHome::of(tools).join("state/prw-dev.log"))?;
         let err = log.try_clone()?;
         Command::new(program)
             .args(argv)

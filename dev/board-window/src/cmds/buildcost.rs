@@ -28,8 +28,7 @@ impl BuildCost {
             .ok()?
             .lines()
             .map(str::trim)
-            .filter(|l| !l.is_empty())
-            .last()
+            .rfind(|l| !l.is_empty())
             .map(str::to_string)
     }
 
@@ -48,7 +47,7 @@ impl BuildCost {
     /// One line per build session named from `since` on, in its answer file's order: its stamp, model, how, minutes, main
     /// and subagents' M units, its agents' log count and its result
     pub fn lines(tools: &Path, project: &Path, since: &str) -> Vec<String> {
-        let sessions = DevHome::of(&tools).join("sessions");
+        let sessions = DevHome::of(tools).join("sessions");
         let mut names: Vec<String> = fs::read_dir(&sessions)
             .into_iter()
             .flatten()

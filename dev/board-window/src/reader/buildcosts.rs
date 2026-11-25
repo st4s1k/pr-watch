@@ -166,7 +166,7 @@ fn tagged(kept: &mut Kept, tools: &Path, lane: &str, item: &str) -> (String, Str
         _ => "app",
     };
     for sub in [folder.to_string(), format!("done/{folder}")] {
-        let found = items::fields_in(kept, &DevHome::of(&tools).join("queue"), &sub);
+        let found = items::fields_in(kept, &DevHome::of(tools).join("queue"), &sub);
         if let Some((i, _, _)) = found
             .rows
             .iter()
@@ -218,7 +218,7 @@ fn read_build(
         .read(&PathBuf::from(format!("{}.how", answer.display())))
         .unwrap_or_default();
     let how: Vec<&str> = how_text.lines().collect();
-    let named = named_cost(kept, &DevHome::of(&tools).join("sessions"), claude, &how);
+    let named = named_cost(kept, &DevHome::of(tools).join("sessions"), claude, &how);
     let Some(units) = units_of(&own).zip(named).map(|(own, named)| own + named) else {
         return Some(Entry::default()); // a log not read whole: no build to go by
     };
@@ -279,8 +279,8 @@ pub fn read(kept: &mut Kept, tools: &Path, claude: &Path) -> Vec<Built> {
 /// The same as of `now`
 pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> Vec<Built> {
     let (state, answers) = (
-        DevHome::of(&tools).join("state"),
-        DevHome::of(&tools).join("sessions"),
+        DevHome::of(tools).join("state"),
+        DevHome::of(tools).join("sessions"),
     );
     let mut store = stored(kept, &state);
     let mut names: Vec<String> = fs::read_dir(&answers)

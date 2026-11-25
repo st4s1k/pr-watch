@@ -81,7 +81,7 @@ fn reads_live_state(cmd: &str) -> bool {
         || cmd.contains("gh pr view")
         || cmd.contains("gh pr checks")
         || cmd
-            .split(|c: char| c == ';' || c == '&' || c == '|' || c == '\n')
+            .split([';', '&', '|', '\n'])
             .any(|p| p.trim_start().starts_with("prw ") || p.trim_start().starts_with("prw-dev "))
         || (cmd.contains("sqlite3") && cmd.contains(".pr-watch/pr-watch.db"))
 }

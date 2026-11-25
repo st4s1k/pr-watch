@@ -350,7 +350,7 @@ impl DayView {
         let today = d["today"].as_bool() == Some(true);
         ui.visuals_mut().override_text_color = Some(TEXT3);
         let shown = Plot::new("day chart")
-            .id(egui::Id::new(("day chart", num(d, "start") as i64))) // a day of its own; the test reads its range by it
+            .id(egui::Id::unique(("day chart", num(d, "start") as i64))) // a day of its own; the test reads its range by it
             .height(CHART_HIGH)
             .show_background(false)
             .allow_drag(false)
@@ -475,7 +475,8 @@ impl DayView {
                             .style(LineStyle::Dashed { length: 4.0 }),
                     );
                 }
-                for (key, colour) in [("cross", week)] {
+                {
+                    let (key, colour) = ("cross", week);
                     if let Some(at) = point(&d[key]) {
                         p.vline(
                             VLine::new("", at[0])

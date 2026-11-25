@@ -47,7 +47,7 @@ impl Lines {
         let left = room.saturating_sub(Lines::width(before) + Lines::width(after));
         format!(
             "{before}{}{after}",
-            Lines::cut(&Lines::plain(t), left.min(TITLE).max(20))
+            Lines::cut(&Lines::plain(t), left.clamp(20, TITLE))
         )
     }
 

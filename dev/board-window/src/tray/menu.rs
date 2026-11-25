@@ -2,7 +2,7 @@
 // icon and its rows say; when it changes, the menu is made again. The words are the Runners card's and the lanes' own.
 use crate::lanehead::LaneHead;
 use crate::read::{holds, lanes};
-use crate::rowstate::{RowState, LANES};
+use crate::rowstate::RowState;
 use serde_json::Value;
 
 /// How the icon looks: lit while runners run, paused while all are paused by you, dim when none runs

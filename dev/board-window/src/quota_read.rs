@@ -44,7 +44,7 @@ impl QuotaRead {
     }
 
     fn read_keyed(tools: &Path, call: &[String], dir: &Path, now: i64, key: &str) -> bool {
-        let state = DevHome::of(&tools).join("state");
+        let state = DevHome::of(tools).join("state");
         if Self::fresh(
             &std::fs::read_to_string(state.join(".progress-quota.json")).unwrap_or_default(),
             now,

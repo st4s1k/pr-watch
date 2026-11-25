@@ -147,10 +147,11 @@ impl Folders {
     /// Whether a file is in the folder, at any depth
     fn holds_file(dir: &Path) -> bool {
         fs::read_dir(dir).into_iter().flatten().flatten().any(|e| {
-            e.path()
-                .is_dir()
-                .then(|| Self::holds_file(&e.path()))
-                .unwrap_or(true)
+            if e.path().is_dir() {
+                Self::holds_file(&e.path())
+            } else {
+                true
+            }
         })
     }
 

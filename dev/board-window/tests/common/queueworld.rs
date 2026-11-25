@@ -131,7 +131,7 @@ pub fn on_origin(w: &World) -> Vec<String> {
 pub fn files(q: &Queue, sub: &str) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(q.pairs.root.join(sub))
         .map(|d| {
-            d.filter_map(|e| Some(e.ok()?.file_name().into_string().ok()?))
+            d.filter_map(|e| e.ok()?.file_name().into_string().ok())
                 .collect()
         })
         .unwrap_or_default();

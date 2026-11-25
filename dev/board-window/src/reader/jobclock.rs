@@ -149,7 +149,7 @@ impl JobClock {
         panes: &[(String, String)],
     ) -> JobClock {
         let running = panes.iter().any(|(session, _)| session == SWEEP);
-        let text = kept.read(&DevHome::of(&tools).join("state/groom-check.json"));
+        let text = kept.read(&DevHome::of(tools).join("state/groom-check.json"));
         let state = match text.as_deref().map(serde_json::from_str::<Value>) {
             None => Value::Null,
             Some(Ok(v)) => v,
@@ -165,7 +165,7 @@ impl JobClock {
         };
         let (mut last, next, tip) = Self::groom_words(&state, now);
         let log = kept
-            .read(&DevHome::of(&tools).join("state/queue.log"))
+            .read(&DevHome::of(tools).join("state/queue.log"))
             .unwrap_or_default();
         last = Self::last_sweep(&log, now).unwrap_or(last);
         JobClock {
@@ -200,7 +200,7 @@ impl JobClock {
 
     /// Reads state/docsweep.json: its `at` (seconds since 1970) and `queued` count
     fn docs_record(kept: &mut Kept, tools: &Path) -> Result<Option<(Option<i64>, usize)>, Error> {
-        let Some(text) = kept.read(&DevHome::of(&tools).join("state/docsweep.json")) else {
+        let Some(text) = kept.read(&DevHome::of(tools).join("state/docsweep.json")) else {
             return Ok(None);
         };
         let v: Value = serde_json::from_str(&text)
@@ -239,14 +239,14 @@ impl JobClock {
             why: Some(why),
         };
         let swept = match Self::mark_at(
-            &DevHome::of(&tools).join("state/.docswept"),
+            &DevHome::of(tools).join("state/.docswept"),
             "state/.docswept",
         ) {
             Ok(v) => v,
             Err(why) => return fail(why.to_string()),
         };
         let all = match Self::mark_at(
-            &DevHome::of(&tools).join("state/.docswept-all"),
+            &DevHome::of(tools).join("state/.docswept-all"),
             "state/.docswept-all",
         ) {
             Ok(v) => v,

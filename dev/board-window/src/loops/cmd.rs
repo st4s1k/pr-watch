@@ -75,7 +75,7 @@ impl LoopCmd {
 
     /// The devboard's Stop is on (state/STOPPED)
     pub(crate) fn stopped(tools: &Path) -> bool {
-        DevHome::of(&tools)
+        DevHome::of(tools)
             .join("state")
             .join(crate::control::start::STOPPED)
             .is_file()

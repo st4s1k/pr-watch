@@ -119,7 +119,9 @@ impl ShipDocs {
     /// worktree, in pairs
     pub fn run(w: &mut dyn World, wt: &str, args: &[String]) -> Result<(), Error> {
         let opts: HashMap<&str, &str> = args
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|pair| (pair[0].as_str(), pair[1].as_str()))
             .collect();
         let failed = |why: Error| Error::Failed(format!("ship-docs: {why}"));

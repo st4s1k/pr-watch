@@ -183,7 +183,7 @@ pub fn flight_line(r: &Map<String, Value>) -> String {
 fn queued(tools: &Path) -> Vec<Found> {
     let listed = items::fields_in(
         &mut Kept::default(),
-        &DevHome::of(&tools).join("queue"),
+        &DevHome::of(tools).join("queue"),
         "tools",
     );
     listed
@@ -224,7 +224,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
         eprintln!("{USAGE}");
         return 1;
     }
-    let default = DevHome::of(&tools).join("state/tools-flight.json");
+    let default = DevHome::of(tools).join("state/tools-flight.json");
     let path = arg(args, "--to", &default.display().to_string());
     let path = Path::new(&path);
     if stage == "clear" {

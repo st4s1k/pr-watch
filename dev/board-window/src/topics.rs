@@ -51,7 +51,7 @@ fn parse(stem: &str, text: &str) -> Topic {
 
 /// The open topics: ~/.pr-watch-dev/topics/*.md, never done/ nor the notes files of the modes, sorted by name, a live VIP topic first
 pub fn open(tools: &Path) -> Vec<Topic> {
-    let mut files: Vec<PathBuf> = fs::read_dir(DevHome::of(&tools).join("topics"))
+    let mut files: Vec<PathBuf> = fs::read_dir(DevHome::of(tools).join("topics"))
         .map(|d| d.flatten().map(|e| e.path()).collect())
         .unwrap_or_default();
     files.retain(|p| p.is_file() && p.extension().is_some_and(|e| e == "md"));
@@ -77,8 +77,8 @@ pub fn open(tools: &Path) -> Vec<Topic> {
 /// One topic by its file name: ~/.pr-watch-dev/topics/<name>.md, else ~/.pr-watch-dev/topics/done/<name>.md
 pub fn read(tools: &Path, name: &str) -> Option<Topic> {
     let dirs = [
-        DevHome::of(&tools).join("topics"),
-        DevHome::of(&tools).join("topics/done"),
+        DevHome::of(tools).join("topics"),
+        DevHome::of(tools).join("topics/done"),
     ];
     dirs.iter().find_map(|d| {
         Some(parse(
@@ -218,7 +218,7 @@ fn start(tools: &Path) -> Option<()> {
     if source == "clear" {
         crate::settle::grant(tools, hook["session_id"].as_str().unwrap_or("")); // `settle resume` takes it: one resume
     }
-    let handover_file = DevHome::of(&tools).join("state/settle-handover.md");
+    let handover_file = DevHome::of(tools).join("state/settle-handover.md");
     let handover = if dev_chat {
         fs::read_to_string(&handover_file).unwrap_or_default()
     } else {

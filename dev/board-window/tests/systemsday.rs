@@ -180,7 +180,7 @@ fn each_answer_is_said_and_the_board_reads_the_red_line() {
     assert_eq!(
         both.said[1..],
         [
-            format!("systems a1b2c3d: fails on windows"),
+            "systems a1b2c3d: fails on windows".to_string(),
             format!("systems a1b2c3d: no answer from linux (log {LOG})")
         ]
     );
@@ -232,7 +232,7 @@ fn the_head_is_kept_only_after_the_run() {
 
 #[test]
 fn the_switch_on_queues_one_bugs_item_for_each_red_system() {
-    assert!(!QUEUE_FIX_ITEMS); // the maintainer wants the Mac first
+    const { assert!(!QUEUE_FIX_ITEMS) }; // the maintainer wants the Mac first
     let mut off = made(["failure", "failure", "success"]);
     systems_day(&mut off, QUEUE_FIX_ITEMS);
     assert!(off.added.is_empty());

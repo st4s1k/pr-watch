@@ -26,7 +26,7 @@ impl WindowTests {
         );
         let checkout = common.as_deref().and_then(|dir| Path::new(dir).parent());
         checkout.map_or_else(
-            || DevHome::of(&tools).join("state/flaky.log"),
+            || DevHome::of(tools).join("state/flaky.log"),
             |top| DevHome::of(top.join("dev")).join("state/flaky.log"),
         )
     }

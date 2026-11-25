@@ -329,7 +329,7 @@ fn a_kind_banana_is_red_and_counted() {
         Err("banana".to_string())
     );
     let why = format!("Error {ID}: kind \"banana\" is not one the triage gives");
-    assert_eq!(got.bad, [why.clone()]);
+    assert_eq!(got.bad, std::slice::from_ref(&why));
     // the header counts it; the card says it in red and does not call the error done
     t.file("state/errors.json", &json!(store).to_string());
     let mut made = json!({});

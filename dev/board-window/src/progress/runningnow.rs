@@ -121,7 +121,7 @@ impl RunningNow<'_> {
     /// The in-flight item of a lane that is being shipped, if it is
     fn flight_of(&self, key: &str) -> Option<Flight> {
         match read::flight(self.r, key) {
-            Ok(InFlight::Item(f)) => Some(f),
+            Ok(InFlight::Item(f)) => Some(*f),
             _ => None,
         }
     }

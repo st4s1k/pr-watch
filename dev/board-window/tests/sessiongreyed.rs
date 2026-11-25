@@ -16,13 +16,10 @@ use prw_dev::reader::shipping::{Ship, StageState};
 use prw_dev::reader::stages::{self, Stage, StageName};
 use prw_dev::Board;
 use prw_dev::Recorder;
-use serde_json::{from_value, json, Value};
-use std::result::Result;
+use serde_json::{json, Value};
 
 const RUST_ITEM: &str =
     "Rust parity: the pull request list sorts its rows the way the old app does";
-/// The Tools lane's item
-const TOOLS_ITEM: &str = "The queue runner writes each step to its log with the time it began";
 
 fn rust_session(minutes: u64) -> RunnerSession {
     RunnerSession {
@@ -140,7 +137,9 @@ fn read_rust_in_check() -> Value {
         x.building = None;
         x.ship = Some(rust_ship());
     });
-    common::flight(&mut r, "refactor", |f| *f = InFlight::Item(rust_in_check()));
+    common::flight(&mut r, "refactor", |f| {
+        *f = InFlight::Item(Box::new(rust_in_check()))
+    });
     r["sessions"]["runner"] = json!([]);
     r
 }
@@ -165,7 +164,9 @@ fn read_rust_in_build() -> Value {
             note: String::new(),
         });
     });
-    common::flight(&mut r, "refactor", |f| *f = InFlight::Item(rust_in_build()));
+    common::flight(&mut r, "refactor", |f| {
+        *f = InFlight::Item(Box::new(rust_in_build()))
+    });
     r["sessions"]["runner"] = json!([rust_session(12)]);
     r
 }
@@ -393,7 +394,7 @@ fn an_antigravity_build_opens_its_steps_from_the_build_stage() {
 
 #[test]
 fn an_antigravity_session_has_its_runner_row_session_button_on() {
-    let mut h = running(read_rust_in_build_on_antigravity(), &Recorder::new(), WIDE);
+    let h = running(read_rust_in_build_on_antigravity(), &Recorder::new(), WIDE);
     let runners = card(&h, "RUNNERS").frame;
     let off = h
         .query_all(By::new().label("Session").role(Role::Button))

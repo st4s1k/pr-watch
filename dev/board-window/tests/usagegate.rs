@@ -355,7 +355,7 @@ fn rate_waits_over_the_weeks_line() {
     c.write("state", "gate.json", json!({"mode": "rate", "rate": 5})); // the line: 0 % at the week's start, 17.5 % now
     let (code, words) = c.gate(&[]);
     assert_eq!(code, 2);
-    has(&words, &"the builds used 37.5 % of the week; their line is at 17.5 % (0 % at the week's start, then 5 % a day).");
+    has(&words, "the builds used 37.5 % of the week; their line is at 17.5 % (0 % at the week's start, then 5 % a day).");
     assert!(held(&c).exists());
     c.write("state", "gate.json", json!({"mode": "rate", "rate": 60})); // 30 % a day: they are under it
     assert_eq!(c.gate(&[]), (0, String::new()));

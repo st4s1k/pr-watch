@@ -61,7 +61,7 @@ impl Pauses<'_> {
     /// The pids the runners' sessions wrote (sessions/*.pid); with `lane`, only that runner's: the sessions its own Pause holds,
     /// named on the third line of the session's .how
     fn pids(&self, lane: &str) -> Vec<i32> {
-        let dir = DevHome::of(&self.w.tools).join("sessions");
+        let dir = DevHome::of(self.w.tools).join("sessions");
         let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
             .map(|d| d.flatten().map(|e| e.path()).collect())
             .unwrap_or_default();

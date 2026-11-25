@@ -170,7 +170,7 @@ fn text(v: Option<&Value>) -> String {
 }
 
 /// The record in a field; an empty one when it is not there or not a record
-fn record<'a>(v: Option<&'a Value>) -> &'a Given {
+fn record(v: Option<&Value>) -> &Given {
     static NONE: std::sync::LazyLock<Given> = std::sync::LazyLock::new(Map::new);
     v.and_then(Value::as_object).unwrap_or(&NONE)
 }
@@ -501,7 +501,7 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
         .parent()
         .map(|p| p.display().to_string())
         .unwrap_or_default();
-    let state = DevHome::of(&tools).join("state");
+    let state = DevHome::of(tools).join("state");
     let at = || jiff::Zoned::now().strftime("%H:%M").to_string();
     let mut print = |l: &str| {
         let _ = writeln!(std::io::stdout(), "{l}");

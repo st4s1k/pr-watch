@@ -41,7 +41,7 @@ impl Unpark {
         if lane == "tools" {
             return back(title);
         }
-        let root = format!("{}/", DevHome::of(&tools).join("queue").display());
+        let root = format!("{}/", DevHome::of(tools).join("queue").display());
         if let Some(stem) = file
             .filter(|f| f.starts_with(&root))
             .and_then(|f| f.strip_suffix(".json"))

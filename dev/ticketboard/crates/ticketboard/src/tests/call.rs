@@ -45,6 +45,10 @@ fn every_form_parses_and_any_other_is_a_wrong_call() {
         Call::parse(&jira("name")).expect("the name"),
         Call::Name { ask: ask.clone() }
     );
+    assert_eq!(
+        Call::parse(&jira("peer")).expect("the peer"),
+        Call::Peer { ask: ask.clone() }
+    );
     for wrong in [
         "",
         "moves .",
@@ -53,6 +57,8 @@ fn every_form_parses_and_any_other_is_a_wrong_call() {
         "pace a b c",
         "name .",
         "name a b c",
+        "peer .",
+        "peer a b c",
         "probe",
         "probe a b",
         "jira a",

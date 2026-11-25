@@ -108,13 +108,14 @@ fn a_wrong_call_says_the_usage_and_exits_2() {
         &["moves", "."],
         &["pace", "."],
         &["name", "."],
+        &["peer", "."],
     ] {
         let run = board(&home, args);
         assert_eq!(run.status.code(), Some(2), "{args:?}");
         let err = String::from_utf8_lossy(&run.stderr);
         assert!(
             err.contains(
-                "ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask> | moves <folder> <ask> | pace <folder> <ask> | name <folder> <ask>"
+                "ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask> | moves <folder> <ask> | pace <folder> <ask> | name <folder> <ask> | peer <folder> <ask>"
             ),
             "{args:?}: {err}"
         );
@@ -165,5 +166,11 @@ fn the_asks_the_hooks_make_are_taken_by_each_word() {
     assert_eq!(
         String::from_utf8_lossy(&name.stdout),
         "{\"name\":\"INV-7-invoices\",\"started\":false}\n"
+    );
+    let peer = board(&home, &["peer", &repo, &hooks_ask("peer")]);
+    assert_eq!(peer.status.code(), Some(0), "the ask was read");
+    assert_eq!(
+        String::from_utf8_lossy(&peer.stdout),
+        "{\"key\":\"s-platform\",\"name\":\"platform-chat\",\"notice\":null,\"text\":\"on it\"}\n"
     );
 }

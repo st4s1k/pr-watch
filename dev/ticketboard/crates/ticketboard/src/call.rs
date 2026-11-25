@@ -1,9 +1,9 @@
 //! What the board is asked, as the program's words: `ticketboard probe <folder>`, `jira <folder> <ask>`,
-//! `jira-probe <folder> <ask>`, `board <folder> <ask>`, `moves <folder> <ask>`, `pace <folder> <ask>` and
-//! `name <folder> <ask>`. An ask is one JSON argument, so the plugin writes no file.
+//! `jira-probe <folder> <ask>`, `board <folder> <ask>`, `moves <folder> <ask>`, `pace <folder> <ask>`,
+//! `name <folder> <ask>` and `peer <folder> <ask>`. An ask is one JSON argument, so the plugin writes no file.
 use crate::Error;
 
-pub const USAGE: &str = "ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask> | moves <folder> <ask> | pace <folder> <ask> | name <folder> <ask>";
+pub const USAGE: &str = "ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask> | moves <folder> <ask> | pace <folder> <ask> | name <folder> <ask> | peer <folder> <ask>";
 
 /// A word of the reader.
 #[derive(Debug, PartialEq, Eq)]
@@ -20,6 +20,7 @@ pub enum Call {
     Moves { ask: String },
     Pace { ask: String },
     Name { ask: String },
+    Peer { ask: String },
 }
 
 impl Call {
@@ -43,6 +44,7 @@ impl Call {
             ["moves", _folder, ask] => Ok(Call::Moves { ask: ask.into() }),
             ["pace", _folder, ask] => Ok(Call::Pace { ask: ask.into() }),
             ["name", _folder, ask] => Ok(Call::Name { ask: ask.into() }),
+            ["peer", _folder, ask] => Ok(Call::Peer { ask: ask.into() }),
             _ => Err(Error::WrongCall),
         }
     }

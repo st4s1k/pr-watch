@@ -9,7 +9,7 @@ import { CWD, has, hasNot, opened, picked, settle, start, STAMPS, stubs } from '
 const keys = (ask: unknown) => Object.keys(ask as object).sort()
 const askedOf = (runs: string[][], word: string) => runs.filter((r) => r[0] === BIN && r[1] === word).map((r) => (r[3] ? JSON.parse(r[3]) : null))
 
-test('every ask the hooks make has the keys of its example, for each of the seven words', async ($, on) => {
+test('every ask the hooks make has the keys of its example, for each of the eight words', async ($, on) => {
   const { calls, clock } = stubs(on, { store: picked() })
   on('classic.UserPromptSubmit', () => ({}))
   await start($)                                                            // a picked story: the board and the Jira card are read at once
@@ -17,6 +17,7 @@ test('every ask the hooks make has the keys of its example, for each of the seve
   await clock.advance(3000)
   await settle(clock, () => askedOf(calls.runs, 'jira').length > 0, 5000)
   for (let t = 0; t < 2 * 60 * 1000 && askedOf(calls.runs, 'jira-probe').length === 0; t += 1000) await clock.advance(1000)   // the first probe, at 30 s
+  await $.session.receive({ origin: { kind: 'peer' }, text: '<cross-session-message from="uds:/run/s/102.sock" from-name="platform-chat">hi</cross-session-message>' } as never)   // the board is read: whose it is is asked of the program
   for (const word of Object.keys(ASKS)) {
     const asks = askedOf(calls.runs, word)
     expect(asks.length, word + ' was asked').toBeGreaterThan(0)
@@ -88,4 +89,11 @@ test('the engine answers the example name ask as the program does: the session\'
   const { program } = stubs(on, { store: picked() })
   const r = await program([BIN, 'name', CWD, JSON.stringify(ASKS.name!.ask)])
   expect([r.code, r.stdout]).toEqual([0, '{"name":"INV-7-invoices","started":false}\n'])
+})
+
+// As src/tests/binary.rs: the example ask is a message from the platform session, and the engine's twin of peers.rs gives the same line
+test('the engine answers the example peer ask as the program does: whose the message is', async (_$, on) => {
+  const { program } = stubs(on, { store: picked() })
+  const r = await program([BIN, 'peer', CWD, JSON.stringify(ASKS.peer!.ask)])
+  expect([r.code, r.stdout]).toEqual([0, '{"key":"s-platform","name":"platform-chat","notice":null,"text":"on it"}\n'])
 })

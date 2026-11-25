@@ -106,3 +106,7 @@ export type Data = BoardData | NoBoard
 export type Msg = { dir: 'out' | 'in'; at: string; text: string }
 export type Convo = { name: string; msgs: Msg[]; notice?: string; closed?: boolean }
 export type Convos = Record<string, Convo>
+
+// Which conversation a delivery belongs to, as the program says it (`ticketboard peer`): "" for key keeps nothing; the notice is
+// null unless the text was a delivery notice
+export type PeerSaid = { key: string; name: string; notice: string | null; text: string }

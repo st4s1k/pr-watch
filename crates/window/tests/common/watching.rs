@@ -20,7 +20,7 @@ use prw_window::queue::QueueAnswer;
 use prw_window::recent::{RecentAnswer, RecentAsk};
 use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
-use prw_window::sessions::{Screen, SessionsAnswer};
+use prw_window::sessions::{Screen, ScreenSize, SessionsAnswer};
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::updateline::UpdateLine;
 use prw_window::usage::UsageAnswer;
@@ -175,6 +175,8 @@ pub struct Seen {
     pub sessions: Vec<usize>,
     /// The ids of the sessions whose screens were asked for, in order.
     pub screens: Vec<String>,
+    /// The session ids and the columns and rows they were sized to, in order.
+    pub sizes: Vec<(String, u16, u16)>,
     /// The keys of the Stages maps asked for, in order.
     pub stages: Vec<String>,
     /// How many times PR reviews was read.
@@ -268,6 +270,8 @@ pub struct Watching {
     merged_press: Mutex<Queue<String>>,
     merged_after: Mutex<Option<MergedAnswer>>,
     recent: Mutex<Queue<RecentAnswer>>,
+    /// The size the session's terminal has now: each sizing answers it and takes the new one.
+    sized: Mutex<ScreenSize>,
     open_errors: usize,
     /// Whether a Merged press waits for its answer (`Seen::held_merged`) instead of being answered at once.
     holding_merged: bool,
@@ -308,6 +312,7 @@ impl Watching {
             merged_press: Mutex::new(Queue::new(vec![], Ok("Done".into()))),
             merged_after: Mutex::new(None),
             recent: Mutex::new(Queue::new(vec![], Ok(RecentAnswer::default()))),
+            sized: Mutex::new(ScreenSize { cols: 80, rows: 24 }),
             open_errors: 2,
             holding_merged: false,
             holding: false,
@@ -561,6 +566,12 @@ impl Prw for Watching {
         self.seen.lock().unwrap().screens.push(id);
         let answer = self.screens.lock().unwrap().take();
         Self::answered(answer)
+    }
+
+    fn session_size(&self, id: String, cols: u16, rows: u16) -> Receiver<Answer<ScreenSize>> {
+        self.seen.lock().unwrap().sizes.push((id, cols, rows));
+        let was = std::mem::replace(&mut *self.sized.lock().unwrap(), ScreenSize { cols, rows });
+        Self::answered(Ok(was))
     }
 
     fn reviews(&self) -> Receiver<Answer<Reviews>> {

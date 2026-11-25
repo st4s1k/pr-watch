@@ -35,7 +35,7 @@ use prw_window::recent::{RecentAnswer, RecentAsk};
 use prw_window::refusal::Refusal;
 use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
-use prw_window::sessions::{Screen, SessionsAnswer};
+use prw_window::sessions::{Screen, ScreenSize, SessionsAnswer};
 use prw_window::stages::{StagesAnswer, REVIEW, TICKET};
 use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::updateline::UpdateLine;
@@ -734,6 +734,25 @@ impl Prw for Served {
     fn session_screen(&self, id: String) -> Receiver<Result<Screen, String>> {
         let path = format!("/api/sessions/screen?id={}", Query::encoded(&id));
         self.read(path, "session screen", Screen::parse)
+    }
+
+    /// Posts `POST /api/sessions/size` to the running `prw serve` on its own thread: sizes the session `id` to `cols` x `rows`
+    /// and gives the size it had, or why not.
+    fn session_size(
+        &self,
+        id: String,
+        cols: u16,
+        rows: u16,
+    ) -> Receiver<Result<ScreenSize, String>> {
+        let body = json!({"id": id, "cols": cols, "rows": rows}).to_string();
+        self.on_thread(move |state_dir| {
+            match prw_serve::Serve::of(state_dir).post("/api/sessions/size", &body) {
+                Ok((200, raw)) => ScreenSize::parse_was(&raw)
+                    .map_err(|err| format!("could not read the session size answer: {err}")),
+                Ok((status, raw)) => Err(Self::why(status, &raw)),
+                Err(failure) => Err(failure.line),
+            }
+        })
     }
 
     /// Reads `GET /api/stages`: a ticket's or a story's map for `ticket:KEY`, a teammate's PR you review for

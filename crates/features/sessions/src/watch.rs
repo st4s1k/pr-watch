@@ -75,7 +75,7 @@ pub struct Watched {
 
 impl Watched {
     /// A session's id is a name the page made: letters, digits and `-_.` only, so it never reaches another file.
-    fn fits(id: &str) -> bool {
+    pub fn fits(id: &str) -> bool {
         (1..=120).contains(&id.len())
             && !id.contains("..")
             && id

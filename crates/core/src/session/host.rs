@@ -57,7 +57,9 @@ fn nonzero(n: u16) -> NonZeroU16 {
 }
 
 impl Terminal {
-    fn resize(&mut self, cols: u16, rows: u16) {
+    /// Sizes the terminal to `cols` x `rows` and gives the size it had.
+    fn resize(&mut self, cols: u16, rows: u16) -> (u16, u16) {
+        let (was_rows, was_cols) = self.screen.screen().size();
         let size = PtySize {
             rows: rows.max(1),
             cols: cols.max(1),
@@ -66,6 +68,7 @@ impl Terminal {
         };
         let _ = self.master.resize(size);
         self.screen.set_size(nonzero(rows), nonzero(cols));
+        (was_cols.get(), was_rows.get())
     }
 
     fn type_in(&mut self, bytes: &[u8]) {
@@ -257,6 +260,13 @@ async fn serve(mut conn: Box<dyn Duplex>, terminal: Shared, meta: Meta) {
                 let _ = lock(&terminal).killer.kill();
                 reply(&json!({"ended": true}))
             }
+            Kind::Resize => match request.window() {
+                Some((cols, rows)) => {
+                    let (was_cols, was_rows) = lock(&terminal).resize(cols, rows);
+                    reply(&json!({"cols": was_cols, "rows": was_rows}))
+                }
+                None => continue,
+            },
             Kind::Attach => {
                 if let Some((cols, rows)) = request.window() {
                     attach(conn, &terminal, cols, rows).await;

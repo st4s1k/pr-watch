@@ -29,7 +29,31 @@ impl SystemFont {
         Self::add(&mut defs, &mut semibold);
         defs.families
             .insert(FontFamily::Name(SEMIBOLD.into()), semibold);
+        Self::add_symbols(&mut defs);
         ctx.set_fonts(defs);
+    }
+
+    /// Noto Sans Symbols and Symbols 2 (SIL OFL, `assets/fonts/OFL.txt`) behind Hack in the monospace family: Claude
+    /// Code's spinner and tool marks, which Hack lacks
+    fn add_symbols(defs: &mut FontDefinitions) {
+        let faces: [(&str, &'static [u8]); 2] = [
+            (
+                "symbols",
+                include_bytes!("../assets/fonts/NotoSansSymbols.ttf"),
+            ),
+            (
+                "symbols 2",
+                include_bytes!("../assets/fonts/NotoSansSymbols2-Regular.ttf"),
+            ),
+        ];
+        for (name, bytes) in faces {
+            defs.font_data
+                .insert(name.into(), Arc::new(FontData::from_static(bytes)));
+            defs.families
+                .get_mut(&FontFamily::Monospace)
+                .unwrap()
+                .push(name.into());
+        }
     }
 
     /// Adds the system UI font to the proportional family and its semibold cut to `semibold`

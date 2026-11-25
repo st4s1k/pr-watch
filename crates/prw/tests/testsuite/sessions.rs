@@ -1615,6 +1615,47 @@ mod session_screen {
     }
 
     #[test]
+    fn the_window_sizes_the_session_to_its_dialog_and_gives_the_size_back() {
+        let s = Sandbox::new(env!("CARGO_BIN_EXE_prw"));
+        host(&s, ID);
+        let _cleanup = Cleanup(&s);
+        let server = Server::start(&s, &[]);
+        runs_with(&server, ID, "ready");
+        let size = |cols: u16, rows: u16| {
+            server.api(
+                "POST",
+                "/api/sessions/size",
+                &json!({"id": ID, "cols": cols, "rows": rows}),
+            )
+        };
+        let sized = size(120, 40);
+        assert_eq!(sized.code, 200, "{}", sized.body);
+        assert_eq!(
+            sized.json(),
+            json!({"ok": true, "was": {"cols": 80, "rows": 24}})
+        );
+        s.prw(&["send", ID, "size"]);
+        runs_with(&server, ID, "size 120x40");
+        let given_back = size(80, 24);
+        assert_eq!(given_back.json()["was"], json!({"cols": 120, "rows": 40}));
+        s.prw(&["send", ID, "size"]);
+        runs_with(&server, ID, "size 80x24");
+    }
+
+    #[test]
+    fn a_session_nothing_knows_cannot_be_sized() {
+        let s = Sandbox::new(env!("CARGO_BIN_EXE_prw"));
+        let server = Server::start(&s, &[]);
+        let sized = server.api(
+            "POST",
+            "/api/sessions/size",
+            &json!({"id": "nobody", "cols": 100, "rows": 30}),
+        );
+        assert_eq!(sized.code, 404, "{}", sized.body);
+        assert_eq!(sized.json()["ok"], false);
+    }
+
+    #[test]
     fn a_session_nothing_knows_has_no_screen() {
         let s = Sandbox::new(env!("CARGO_BIN_EXE_prw"));
         let server = Server::start(&s, &[]);

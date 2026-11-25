@@ -8,7 +8,7 @@ use std::time::Duration;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_sessions::end::End;
 use prw_sessions::page::Page;
@@ -32,6 +32,7 @@ impl SessionRoutes {
         Router::new()
             .route("/api/sessions", get(Self::list))
             .route("/api/sessions/screen", get(Self::screen))
+            .route("/api/sessions/size", post(Self::size))
     }
 
     fn failed(code: StatusCode, message: &str) -> Response {
@@ -70,6 +71,32 @@ impl SessionRoutes {
         match watched {
             Some(watched) => Json(watched.answer()).into_response(),
             None => Self::failed(StatusCode::NOT_FOUND, "No screen for this session."),
+        }
+    }
+
+    /// `POST /api/sessions/size {id, cols, rows}`: sizes the session's terminal to the window's dialog, so its program draws
+    /// at that width, and answers the size it had (`was`), which the window gives back when the dialog closes. No key is
+    /// sent. 404 for a session that does not run.
+    async fn size(State(app): State<App>, Json(ask): Json<serde_json::Value>) -> Response {
+        let state_dir = app.shared.state_dir.clone();
+        let id = ask["id"].as_str().unwrap_or_default().to_string();
+        let part = |name: &str| ask[name].as_u64().and_then(|n| u16::try_from(n).ok());
+        let (Some(cols), Some(rows)) = (part("cols"), part("rows")) else {
+            return Self::failed(StatusCode::BAD_REQUEST, "The size needs cols and rows.");
+        };
+        let sized = tokio::task::spawn_blocking(move || {
+            Watched::fits(&id)
+                .then(|| Client::new(&state_dir).resize(&id, cols, rows).ok())
+                .flatten()
+        })
+        .await
+        .ok()
+        .flatten();
+        match sized {
+            Some((cols, rows)) => {
+                Json(json!({"ok": true, "was": {"cols": cols, "rows": rows}})).into_response()
+            }
+            None => Self::failed(StatusCode::NOT_FOUND, "No such session is running."),
         }
     }
 

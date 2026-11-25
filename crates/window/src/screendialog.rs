@@ -3,6 +3,7 @@
 // the palette's colours scrolled both ways, and a line under it that says what it is. About 80 % of the window's width and
 // height, the window dimmed behind it; ×, Escape and a press on the dim close it. Nothing here sends a key. The monospace
 // face has no bold cut, so bold text is drawn as plain text.
+use crate::prw::Prw;
 use crate::sessions::{Screen, ScreenRun, ScreenView, SCREEN_EVERY};
 use eframe::egui::{
     self,
@@ -21,20 +22,22 @@ pub struct ScreenDialog;
 impl ScreenDialog {
     /// Draws the dialog while a screen is open. ×, Escape and a press outside close it: the screen is dropped, and the
     /// reads of it stop.
-    pub fn show(ctx: &egui::Context, slot: &mut Option<ScreenView>) {
-        let Some(view) = slot.as_ref() else {
+    pub fn show(ctx: &egui::Context, slot: &mut Option<ScreenView>, prw: &dyn Prw) {
+        let Some(view) = slot.as_mut() else {
             return;
         };
         let size = ctx.content_rect().size() * theme::SCREEN_SHARE;
         let modal =
             Modal::new(Id::unique("prw-session-screen")).show(ctx, |ui| Self::body(ui, view, size));
         if modal.inner || modal.should_close() {
-            *slot = None;
+            if let Some(view) = slot.take() {
+                view.restore(prw);
+            }
         }
     }
 
     /// The dialog's content, `size` wide and high with its margin: its head, the screen and its foot. True when × was pressed.
-    fn body(ui: &mut Ui, view: &ScreenView, size: Vec2) -> bool {
+    fn body(ui: &mut Ui, view: &mut ScreenView, size: Vec2) -> bool {
         let margin = f32::from(theme::KIT_CARD_PAD);
         Frame::new()
             .inner_margin(Margin::same(theme::KIT_CARD_PAD))
@@ -47,7 +50,7 @@ impl ScreenDialog {
     }
 
     /// The head, the screen and the foot, in the room `body` made.
-    fn content(ui: &mut Ui, view: &ScreenView) -> bool {
+    fn content(ui: &mut Ui, view: &mut ScreenView) -> bool {
         let t = theme::tokens(ui.ctx());
         let mut closed = false;
         Sides::new().shrink_left().truncate().show(
@@ -116,14 +119,30 @@ impl ScreenDialog {
         })
     }
 
-    /// The screen, or why there is none: a failed read of a screen already shown says so above it.
-    fn screen(ui: &mut Ui, view: &ScreenView) {
+    /// The monospace face the screen is drawn in.
+    fn font() -> FontId {
+        FontId::monospace(theme::CODE_SIZE)
+    }
+
+    /// The columns and rows of the room `ui` has left, in the screen's own face.
+    fn room(ui: &Ui) -> (u16, u16) {
+        let font = Self::font();
+        let (width, height) =
+            ui.fonts_mut(|fonts| (fonts.glyph_width(&font, 'm'), fonts.row_height(&font)));
+        let space = ui.available_size();
+        ((space.x / width) as u16, (space.y / height) as u16)
+    }
+
+    /// The screen, or why there is none: a failed read of a screen already shown says so above it. A live screen tells the
+    /// view how many columns and rows fit, for the session to be sized to.
+    fn screen(ui: &mut Ui, view: &mut ScreenView) {
         let t = theme::tokens(ui.ctx());
         let Some(screen) = &view.screen else {
             let words = view.failed.as_deref().unwrap_or("Reading the screen…");
             ui.label(RichText::new(words).color(t.muted));
             return;
         };
+        let live = screen.live;
         if let Some(why) = &view.failed {
             ui.label(RichText::new(format!("The screen did not update: {why}")).color(t.amber));
         }
@@ -135,17 +154,21 @@ impl ScreenDialog {
             };
             ui.label(RichText::new(format!("Ended{when} · last screen")).color(t.muted));
         }
+        let (cols, rows) = Self::room(ui);
         ScrollArea::both()
             .id_salt("session_screen_scroll")
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.add(Label::new(Self::job(screen, t)).wrap_mode(TextWrapMode::Extend));
             });
+        if live {
+            view.fit(cols, rows);
+        }
     }
 
     /// The screen as one text: each run in its colours, a row to a line.
     fn job(screen: &Screen, t: &Palette) -> LayoutJob {
-        let font = FontId::monospace(theme::CODE_SIZE);
+        let font = Self::font();
         let mut job = LayoutJob::default();
         for row in &screen.rows {
             for run in row {

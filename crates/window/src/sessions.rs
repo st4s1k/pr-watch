@@ -217,6 +217,24 @@ impl Screen {
     }
 }
 
+/// The size of a session's terminal, in columns and rows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub struct ScreenSize {
+    pub cols: u16,
+    pub rows: u16,
+}
+
+impl ScreenSize {
+    /// The size a session had before it was sized, from the body of `POST /api/sessions/size`: `{"ok": true, "was": {..}}`.
+    pub fn parse_was(body: &str) -> Result<ScreenSize, serde_json::Error> {
+        #[derive(Deserialize)]
+        struct Sized {
+            was: ScreenSize,
+        }
+        serde_json::from_str::<Sized>(body).map(|sized| sized.was)
+    }
+}
+
 type Reading<T> = Receiver<Result<T, String>>;
 
 /// A session's screen open in its dialog: the last screen read, why a read failed, and the one read in flight. A live
@@ -228,6 +246,12 @@ pub struct ScreenView {
     pub failed: Option<String>,
     reading: Option<Reading<Screen>>,
     next: f64,
+    /// The columns and rows the dialog has room for, as it last drew.
+    fit: Option<ScreenSize>,
+    /// The size last asked of the session, and the one it had before the first ask.
+    sized: Option<ScreenSize>,
+    was: Option<ScreenSize>,
+    sizing: Option<Reading<ScreenSize>>,
 }
 
 impl ScreenView {
@@ -241,6 +265,22 @@ impl ScreenView {
             failed: None,
             reading,
             next: 0.0,
+            fit: None,
+            sized: None,
+            was: None,
+            sizing: None,
+        }
+    }
+
+    /// The dialog has room for `cols` x `rows`: a live session is sized to it at the next poll, once for each size.
+    pub fn fit(&mut self, cols: u16, rows: u16) {
+        self.fit = Some(ScreenSize { cols, rows });
+    }
+
+    /// Gives the session the size it had before the dialog sized it. Nothing when it was never sized.
+    pub fn restore(&self, prw: &dyn Prw) {
+        if let Some(was) = self.was {
+            prw.session_size(self.id.clone(), was.cols, was.rows);
         }
     }
 
@@ -255,8 +295,37 @@ impl ScreenView {
         self.screen.as_ref().is_none_or(|screen| screen.live)
     }
 
-    /// Takes the answer that has come: a failed read keeps the last screen. A screen read again is read when it is due.
+    /// Takes the answers that have come and asks what is due: the screen again, and the dialog's size.
     pub fn poll(&mut self, prw: &dyn Prw, now: f64) {
+        self.read(prw, now);
+        self.size(prw, now);
+    }
+
+    /// Asks the live session for the size the dialog has room for when it changed, and keeps the size it had before the
+    /// first ask. A failed ask is not repeated: the session stays at the size it has. The screen is read again at once.
+    fn size(&mut self, prw: &dyn Prw, now: f64) {
+        if let Some(receiver) = &self.sizing {
+            match receiver.try_recv() {
+                Err(TryRecvError::Empty) => return,
+                Ok(Ok(was)) => {
+                    self.was.get_or_insert(was);
+                    self.next = now;
+                }
+                Ok(Err(_)) | Err(TryRecvError::Disconnected) => {}
+            }
+            self.sizing = None;
+        }
+        if let Some(fit) = self
+            .fit
+            .filter(|fit| self.is_live() && self.sized != Some(*fit))
+        {
+            self.sized = Some(fit);
+            self.sizing = Some(prw.session_size(self.id.clone(), fit.cols, fit.rows));
+        }
+    }
+
+    /// Takes the answer that has come: a failed read keeps the last screen. A screen read again is read when it is due.
+    fn read(&mut self, prw: &dyn Prw, now: f64) {
         if let Some(receiver) = &self.reading {
             let result = match receiver.try_recv() {
                 Ok(result) => result,
@@ -346,12 +415,15 @@ impl SessionsState {
 
     /// Opens the screen of the session `id`, named `name`, in its dialog.
     pub fn open(&mut self, prw: &dyn Prw, id: String, name: String) {
+        self.close_screen(prw);
         self.screen = Some(ScreenView::open(prw, id, name));
     }
 
-    /// Closes the dialog: what was in flight for it is dropped.
-    pub fn close_screen(&mut self) {
-        self.screen = None;
+    /// Closes the dialog: what was in flight for it is dropped, and its session gets its own size back.
+    pub fn close_screen(&mut self, prw: &dyn Prw) {
+        if let Some(view) = self.screen.take() {
+            view.restore(prw);
+        }
     }
 
     /// Takes the answer that has come. A failed read keeps the last rows. The page `prw` answered stays the page asked,

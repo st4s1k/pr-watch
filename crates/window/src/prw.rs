@@ -19,7 +19,7 @@ use crate::rebaseask::RebaseFacts;
 use crate::recent::{RecentAnswer, RecentAsk};
 use crate::reviewnow::Pressed;
 use crate::reviews::Reviews;
-use crate::sessions::{Screen, SessionsAnswer};
+use crate::sessions::{Screen, ScreenSize, SessionsAnswer};
 use crate::stages::StagesAnswer;
 use crate::tickets::{Tickets, TicketsRead};
 use crate::updateline::UpdateLine;
@@ -383,6 +383,18 @@ pub trait Prw {
     /// Reads `GET /api/sessions/screen` from `prw serve`: the screen of the session `id`, the host's while it runs, else
     /// its last one, or why not (a session with no screen says so). View only: no key goes to the session.
     fn session_screen(&self, id: String) -> Receiver<Result<Screen, String>>;
+
+    /// Posts `POST /api/sessions/size` to `prw serve`: sizes the terminal of the session `id` to `cols` x `rows`, so its program
+    /// draws at the width of the screen's dialog, and answers the size it had. No key goes to the session. It never answers
+    /// by default, for a `Prw` that does not size.
+    fn session_size(
+        &self,
+        _id: String,
+        _cols: u16,
+        _rows: u16,
+    ) -> Receiver<Result<ScreenSize, String>> {
+        std::sync::mpsc::channel().1
+    }
 
     /// Reads `GET /api/update/line` from `prw serve`: what the top bar shows of a found release (the line, the Update button
     /// or nothing) and what its dialog says, or why the read failed. It never answers by default, for a `Prw` that does not read it.

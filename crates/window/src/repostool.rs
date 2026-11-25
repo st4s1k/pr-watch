@@ -5,8 +5,10 @@
 // asks first (a stop, a delete).
 use crate::myprs::null_default;
 use crate::prw::{Prw, Told};
+use crate::reponames::RepoNames;
+use crate::rulenames::RuleNames;
 use crate::toolfeed::{Feed, Presses};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -27,6 +29,18 @@ pub struct RepoRow {
     pub folder: String,
     #[serde(deserialize_with = "null_default")]
     pub rebase_check: String,
+    #[serde(skip)]
+    pub names: RepoNames,
+}
+
+impl RepoRow {
+    fn named<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<Self>, D::Error> {
+        let mut repos: Vec<Self> = null_default(from)?;
+        for repo in &mut repos {
+            repo.names = RepoNames::of(&repo.repo);
+        }
+        Ok(repos)
+    }
 }
 
 /// A named list of GitHub logins.
@@ -107,9 +121,19 @@ pub struct RuleRow {
     pub up: bool,
     #[serde(deserialize_with = "null_default")]
     pub down: bool,
+    #[serde(skip)]
+    pub names: RuleNames,
 }
 
 impl RuleRow {
+    fn named<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<Self>, D::Error> {
+        let mut rows: Vec<Self> = null_default(from)?;
+        for row in &mut rows {
+            row.names = RuleNames::of(row);
+        }
+        Ok(rows)
+    }
+
     /// The choice of a switch in force, or "".
     pub fn switch(&self, key: &str) -> &str {
         self.switches
@@ -146,7 +170,7 @@ pub struct RuleGroup {
     pub title: String,
     #[serde(deserialize_with = "null_default")]
     pub line: String,
-    #[serde(deserialize_with = "null_default")]
+    #[serde(deserialize_with = "RuleRow::named")]
     pub rows: Vec<RuleRow>,
 }
 
@@ -303,7 +327,7 @@ pub struct ReposAnswer {
     /// Automatic review is off for all repos: a repo's switch does nothing.
     #[serde(deserialize_with = "null_default")]
     pub review_off: bool,
-    #[serde(deserialize_with = "null_default")]
+    #[serde(deserialize_with = "RepoRow::named")]
     pub repos: Vec<RepoRow>,
     #[serde(deserialize_with = "null_default")]
     pub groups: Vec<Group>,

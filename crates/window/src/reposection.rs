@@ -38,7 +38,7 @@ impl ReposSection<'_> {
             self.unread(ui);
             return;
         };
-        toolparts::muted(ui, &format!("{} watched", view.repos.len()));
+        toolparts::muted(ui, format!("{} watched", view.repos.len()));
         for repo in &view.repos {
             ui.add_space(theme::ROW_GAP);
             self.repo(ui, &view, repo, asks);
@@ -56,19 +56,18 @@ impl ReposSection<'_> {
     ) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
-        let key = format!("repo {}", repo.repo);
+        let key = &repo.names.key;
         let fold = Folds::repo(&repo.repo);
         let open = self.folds.open(&fold, false);
         ui.horizontal_wrapped(|ui| {
             let mut on = repo.on;
-            let name = format!("Auto review {}", repo.repo);
             let hover = if view.review_off {
                 "Automatic review is off for all repos: turn it on in Settings › Automation"
             } else {
                 ""
             };
-            ui.add_enabled_ui(!self.state.presses.is_flying(&key), |ui| {
-                let switch = widgets::switch(ui, &mut on, &name);
+            ui.add_enabled_ui(!self.state.presses.is_flying(key), |ui| {
+                let switch = widgets::switch(ui, &mut on, &repo.names.switch);
                 let switch = if hover.is_empty() { switch } else { switch.on_hover_text(hover) };
                 if switch.changed() {
                     asks.push(ToolAsk::Repos {
@@ -89,7 +88,7 @@ impl ReposSection<'_> {
         if open {
             self.details(ui, view, repo, asks);
         }
-        toolparts::said(ui, self.state.presses.said(&key).filter(|said| !said.ok));
+        toolparts::said(ui, self.state.presses.said(key).filter(|said| !said.ok));
     }
 
     /// A repo's details: four texts kept when you leave them, and Stop watching.
@@ -100,7 +99,7 @@ impl ReposSection<'_> {
         repo: &crate::repostool::RepoRow,
         asks: &mut Vec<ToolAsk>,
     ) {
-        let key = format!("repo {}", repo.repo);
+        let key = &repo.names.key;
         let host_hint = format!("{} (your default)", view.host);
         let fields: [(&str, &str, &str, &str); 4] = [
             ("name", "Short name", &repo.name, ""),
@@ -222,7 +221,7 @@ impl ReposSection<'_> {
                         .font(theme::semibold(theme::BODY))
                         .color(t.text),
                 );
-                toolparts::muted(ui, &group.logins.join(", "));
+                toolparts::muted(ui, group.logins.join(", "));
                 if widgets::link(ui, "Edit", false).clicked() {
                     self.state.group = Some(GroupEditor {
                         was: group.name.clone(),

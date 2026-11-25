@@ -7,6 +7,7 @@ use crate::prw::Prw;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::Arc;
 
 /// How a part is drawn and what it saves.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -157,7 +158,7 @@ type Reading = Receiver<Result<Fields, String>>;
 /// What the window keeps of these settings: the last answer, why a read failed and the read in flight.
 #[derive(Default)]
 pub struct FieldsState {
-    pub answer: Option<Fields>,
+    pub answer: Option<Arc<Fields>>,
     pub failed: Option<String>,
     /// The Search settings text the answer is for: only the settings it keeps are in the answer.
     pub find: String,
@@ -200,7 +201,11 @@ impl FieldsState {
 
     /// Shows `key` as `value` until the next read: a save landed.
     pub fn patch(&mut self, key: &str, value: &str) {
-        if let Some(part) = self.answer.as_mut().and_then(|fields| fields.part_mut(key)) {
+        if let Some(part) = self
+            .answer
+            .as_mut()
+            .and_then(|fields| Arc::make_mut(fields).part_mut(key))
+        {
             part.value = value.to_string();
         }
     }
@@ -220,7 +225,7 @@ impl FieldsState {
                 match result {
                     Ok(answer) => {
                         self.failed = None;
-                        self.answer = Some(answer);
+                        self.answer = Some(Arc::new(answer));
                     }
                     Err(why) => self.failed = Some(why),
                 }

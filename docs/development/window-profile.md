@@ -99,8 +99,9 @@ All screens together, by total self time per frame (the sum of each screen's cos
   would save next to nothing. Part 4 took the lists of My tickets, the Search popup, Logs, Activity and Errors out of the
   frame. They are kept between frames, or borrowed and not copied (see "Part 4"). Part 5 took the strings of those five
   screens (see "Part 5"). Part 7 took the strings of My PRs, PR reviews, Review queue and Stages, and the fold keys (see
-"Part 7"). Parts 8 and 9 take the strings of the other screens. Part 6 took the repaint: a thread that has an
-  answer wakes the window, and the window no longer polls for it (see "Part 6"). It found no read to move onto a thread.
+"Part 7"). Part 8 took the strings of Settings (see "Part 8"). Parts 9 and 10 take the strings of the other screens. Part 6
+  took the repaint: a thread that has an answer wakes the window, and the window no longer polls for it (see "Part 6"). It
+  found no read to move onto a thread.
 - Sampling the budget test (`sample`, 1 ms steps) put 4 % of `RulesSection::row` in building strings and 96 % in egui
   drawing. `ErrorsPane::row` took 2 % and `QueueRowView::show` 12 % in strings. So part 3 moved the medians of Settings,
   Chat and New ticket by no more than the noise of a loaded Mac (see "Part 3").
@@ -123,7 +124,7 @@ The test `every_screen_draws_a_frame_within_its_limit` holds each of the 17 scre
 `cargo nextest run -p prw-window --test budget --no-capture`. It prints one line per screen, with its median and its limit.
 When a screen is over, the test names the screen and its time, as in `<screen> draws a frame in 47.20 ms, its limit is 45.00 ms`.
 Since part 5 it prints the allocations of a frame beside each line too. That is the median over 30 frames of what the
-frame's thread allocates. It holds them to no limit. Parts 5, 7, 8 and 9 read it as the proof of a string borrowed.
+frame's thread allocates. It holds them to no limit. Parts 5, 7, 8, 9 and 10 read it as the proof of a string borrowed.
 
 - A screen draws one warm-up frame, then 30 frames, and its median is taken. A median over the limit gets two more
   series of 30 frames. The screen passes at the first median within its limit, and fails when all three are over.
@@ -135,7 +136,7 @@ frame's thread allocates. It holds them to no limit. Parts 5, 7, 8 and 9 read it
   at its first limit on a loaded run, so its limit is its highest median seen, times 1.5. The Search popup got its
   `allowed` in part 4 by the same rule. Its highest median seen was 8.53 ms, so its limit is 13 ms. Part 5 kept it, and the
   one of My tickets: the medians did not move beyond the noise.
-- The part that fixes a screen removes its `allowed`. Each of parts 3 to 9 reports the medians of the screens it touched.
+- The part that fixes a screen removes its `allowed`. Each of parts 3 to 10 reports the medians of the screens it touched.
   It gives them before and after, from this test.
 - It runs on macOS, in the plain build. Linux and Windows build it and skip it, and so does `--features dev`, because puffin
   would add to each frame. The test `a_screen_over_its_limit_is_named_with_its_time` runs everywhere.
@@ -370,7 +371,7 @@ Counted with `grep -o` over `crates/window/src`, this part re-counts its base, s
 went from 389 to 391: two clones of an `Arc`, in `Wake::on_thread` and in `Window::open`. `format!` plus `to_string()` stayed
 at 555.
 
-Left for part 9: `Layout::keep` (`layout.rs`) turns the layout and the folds into JSON on every frame to compare them. It writes
+Left for part 10: `Layout::keep` (`layout.rs`) turns the layout and the folds into JSON on every frame to compare them. It writes
 the file in the frame on a change.
 
 Found, needs an item of its own: `ChatInput::attach_path` (`chatinput.rs`) reads a dropped file in the frame, whole, before the
@@ -437,6 +438,81 @@ The 58 pictures of `crates/window/tests/look.rs` are the same, file by file with
 
 Found, needs a bugs item: `CHANGELOG.md` holds "Tool buttons can be dragged between the icon bars" and "Settings, Welcome and
 Usage open in their own windows" twice under `## Unreleased`, on main too.
+
+### Part 8
+
+Strings borrowed for Settings. Measured on 2026-11-25 in one sitting. The old code ran the budget test 3 times at a load average
+of 12 to 22. The new code ran it 3 times at 25 to 46. The Mac was busier for the new runs, so their times are not compared with the
+old ones. The allocations do not depend on the load. They are the proof of this part, and the count is the same in every run.
+The medians are the middle of 3 runs.
+
+| Screen | Allocations before | after | Median before (range) | Median after (range) | Limit |
+|---|---|---|---|---|---|
+| My PRs | 3103 | 3103 | 4.19 ms (4.17 to 4.31) | 3.81 ms (3.81 to 3.84) | 8 ms |
+| PR reviews | 4064 | 4064 | 6.33 ms (5.97 to 6.50) | 5.45 ms (5.44 to 5.48) | 8 ms |
+| My tickets | 3947 | 3947 | 5.67 ms (5.61 to 5.75) | 5.25 ms (5.18 to 5.64) | 12.5 ms |
+| Stages | 1969 | 1969 | 2.89 ms (2.67 to 2.92) | 2.54 ms (2.49 to 2.54) | 8 ms |
+| New ticket | 3038 | 3038 | 4.63 ms (4.45 to 4.68) | 4.18 ms (4.17 to 4.21) | 8 ms |
+| Sessions | 2472 | 2472 | 3.94 ms (3.72 to 3.98) | 3.54 ms (3.53 to 3.96) | 8 ms |
+| Review queue | 3857 | 3857 | 5.99 ms (5.96 to 6.16) | 5.47 ms (5.43 to 5.94) | 11.5 ms |
+| Usage | 3321 | 3310 | 6.04 ms (5.88 to 6.49) | 5.87 ms (5.53 to 5.98) | 13.5 ms |
+| Errors | 5723 | 5719 | 9.99 ms (9.36 to 10.19) | 8.89 ms (8.88 to 9.42) | 20.5 ms |
+| Health | 2679 | 2675 | 4.77 ms (4.40 to 5.10) | 4.18 ms (4.13 to 4.29) | 8 ms |
+| Activity | 2645 | 2641 | 2.84 ms (2.78 to 3.60) | 2.70 ms (2.64 to 2.78) | 8 ms |
+| Logs | 2881 | 2877 | 3.74 ms (3.67 to 4.33) | 3.26 ms (3.25 to 3.54) | 8 ms |
+| Settings | 15918 | 13806 | 24.07 ms (21.41 to 26.93) | 20.28 ms (20.05 to 20.68) | 45 ms |
+| Welcome | 2103 | 2103 | 3.07 ms (3.05 to 3.18) | 2.71 ms (2.70 to 2.71) | 8 ms |
+| Search popup | 3202 | 3202 | 4.93 ms (4.54 to 5.19) | 4.10 ms (4.10 to 4.14) | 13 ms |
+| Chat | 4724 | 4724 | 7.65 ms (7.31 to 9.09) | 7.32 ms (6.97 to 7.58) | 15 ms |
+| Menu-bar panel | 1320 | 1319 | 1.57 ms (1.50 to 1.70) | 1.37 ms (1.37 to 1.51) | 8 ms |
+
+Settings drops 2112 allocations of 15918, 13 %. Settings keeps its `allowed`: its highest median after is 20.68 ms, over the
+7 ms this part sets for dropping a limit. Part 8 fixes the rows `RulesSection::row`, `ReposSection::repo` and
+`FieldsSection::setting` of "The first ten costs". The other screens that move draw a dropdown.
+
+- The dropdown (`dropdown_with`, `crates/ui/src/controls.rs`). It kept a copy of its shown words to know its width again. It keeps
+  their hash (`egui::util::hash`) and the width. It also copied the whole `Style` for each dropdown. `ui.style()` held an `Arc`,
+  so `style_mut` made a copy of the style. It now keeps the `widgets` it flattens and puts them back. A rule row draws up to 6
+  dropdowns, so most of the gain is here. Usage, Errors, Health, Activity, Logs and the menu-bar panel move by 1 to 11 for that.
+- The text box (`toolparts::typed` and `SettingsState::edit`). It edits a `Cow` that borrows the draft, or else the saved text.
+  It copies the text when you type, and when focus leaves it. A frame in which you do neither copies nothing.
+- `toolparts::muted` and `red` take `impl Into<String>`, so a text built in the frame moves into its label. It is not copied
+  again. `RulesSection::fixed` and `rules` build each sentence once, and Everyone's in one `String`.
+- `FieldsState::answer` is an `Arc<Fields>`. `FieldsSection::ui` clones the `Arc` and copies no section. `find` is not a
+  `String`. `FieldsSection::control` borrows its shown text and the name of its control, and builds a name only for a setting
+  with several parts. A save writes through `Arc::make_mut`, on a press.
+- The names of a rule and of a repo (`RuleNames`, `RepoNames`: `rulenames.rs`, `reponames.rs`). `RuleRow::named` and
+  `RepoRow::named` build them once, as an answer is read. A frame builds no name for the controls of a rule or of a repo.
+  The names hold the words the controls had, which the tests `a_rule_row_is_read_with_the_names_of_its_controls` and
+  `a_repo_row_is_read_with_its_key_and_the_name_of_its_switch` pin. Those two cannot fail first: they pin words that exist.
+  A row made without reading an answer has empty names, so rows are made only by reading one.
+
+What stays, and why:
+
+- The hover words of the grid's column members, of a preset's Use and of a theme's swatch. egui hands them to the screen reader.
+  A hover built only when shown changes what the screen reader says.
+- An editor that is open (a group, a preset, an instruction, a new rule), the row of the new rule and the reference repos box.
+  Each copies what it edits while it is open. A person types in one at a time.
+- The account on the GitHub and Jira pages, which is copied once a frame. The three keys of the Claude Code switches. A group's key.
+- The name of a control whose setting has several parts. It joins the setting's name and the part's label.
+- Drawing only the rows in view. It is the app item "Every long list draws only the rows in view, and no row pops in or out".
+
+Counted with `grep -o` over `crates/window/src`. `.clone()` went from 376 to 374. `format!` plus `to_string()` went from 534 to 529.
+
+The 60 pictures of `crates/window/tests/look.rs` and `appearance.rs` are the same, file by file with `cmp`, before and after. The test
+`settings_keys_conflict_picture` fails on the base commit too when `PRW_PICTURES` is set, and draws no file.
+
+Left for part 9, Chat and New ticket:
+
+- `MessageView::bubble` (`chatmessage.rs`) copies each message's text for its menu.
+- `ChatView::show` (`chattext.rs`) reads every message's markdown again in each frame, with a `String` per line and per span.
+  Reading it once per message, and once per draft body (`draftpane.rs`), takes it out of the frame.
+- `ChatView::lines` (`chattext.rs`) builds the screen reader's words and the address of each link in each frame.
+- `DraftPane::head` and `links` (`draftpane.rs`) build a `String` per link.
+- `BodyDiff::show` and `DraftBody::whole` (`draftbody.rs`) copy each line into a `Piece`. `Line::show` joins its text in each frame.
+
+Found, a bug, read in the code and not run: `ReposState::pressed` (`repostool.rs`) drops every draft whose key starts with the key
+of the kept rule. A kept press on rule 1 also drops what is typed on rules 10 to 19.
 
 ## In a dev build
 

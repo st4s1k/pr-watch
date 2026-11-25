@@ -20,6 +20,7 @@ use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
 use prw_ui::theme;
 use prw_ui::widgets;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -561,18 +562,15 @@ impl SettingsState {
         width: f32,
     ) -> Option<SettingsAsk> {
         let saving = self.saving.iter().any(|(k, _)| k == key);
-        let mut text = self
-            .drafts
-            .get(key)
-            .cloned()
-            .unwrap_or_else(|| saved.to_string());
+        let mut text = Cow::Borrowed(self.drafts.get(key).map_or(saved, String::as_str));
         let field = TextEdit::singleline(&mut text)
             .hint_text(hint)
             .desired_width(width);
         let res = ui.add_enabled(!saving, field).labelled_by(label);
         let mut ask = None;
-        if res.changed() {
-            self.drafts.insert(key.into(), text);
+        let typed = res.changed().then(|| text.into_owned());
+        if let Some(typed) = typed {
+            self.drafts.insert(key.into(), typed);
             self.clear_field_error(key);
         }
         if (res.has_focus() && self.field_error(key).is_none()) || res.changed() {

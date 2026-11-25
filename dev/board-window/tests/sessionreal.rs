@@ -27,6 +27,7 @@ done
 echo $$ > "$OUT/own"
 echo "who=$WHO fold=$QUEUE_NO_FOLD incremental=$CARGO_INCREMENTAL tools=${PR_WATCH_TOOLS-none} held=${HELD-none} key=${ANTHROPIC_API_KEY-none}" > "$OUT/env"
 echo "${ANTHROPIC_AUTH_TOKEN-none}" > "$OUT/token"
+echo "${GEMINI_API_KEY-none}" > "$OUT/gemini"
 echo '{"type":"system","subtype":"init","session_id":"s1","model":"claude-opus-5-5"}'
 echo '{"type":"result","result":"READY - build","session_id":"s1"}'
 echo "a warning" >&2
@@ -38,10 +39,14 @@ printf '%s\n' "$@" > "$OUT/own-words"
 exec "$PRW_DEV" "$@"
 "#;
 
-/// A stand-in for the keychain: $KEYCHAIN is the key it gives, none when empty
+/// A stand-in for the keychain: its words kept in $OUT, then $KEYCHAIN (the API credit's key) or $GEMINI_KEYCHAIN (the Gemini
+/// key) is what it gives, none when empty
 const SECURITY: &str = r#"#!/bin/sh
-[ -n "$KEYCHAIN" ] || exit 44
-echo "$KEYCHAIN"
+echo "$*" >> "$OUT/security"
+case "$*" in
+  *prw-gemini-api-key*) [ -n "$GEMINI_KEYCHAIN" ] || exit 44; echo "$GEMINI_KEYCHAIN" ;;
+  *) [ -n "$KEYCHAIN" ] || exit 44; echo "$KEYCHAIN" ;;
+esac
 "#;
 
 /// A stand-in for the ant CLI: `ant auth print-credentials --access-token` gives $ANT_TOKEN (the access token, refreshed by
@@ -51,13 +56,16 @@ const ANT: &str = r#"#!/bin/sh
 echo "$ANT_TOKEN"
 "#;
 
-/// A stand-in for agy: its model, its last word (the effort) and whether it got a key kept in $OUT, then a real refusal's
-/// words (2026-10-30), exit 3. The quota read the session makes first (`agy -p /usage`, df2f25311) is no model call: not kept
+/// A stand-in for agy: its model, its last word (the effort), the keys it got and its --settings kept in $OUT, its words in
+/// agy-args, then (when $LEAK is set) a line that holds the Gemini key and a real refusal's words (2026-10-30), exit 3. The
+/// quota read the session makes first (`agy -p /usage`, df2f25311) is no model call: not kept
 const AGY: &str = r#"#!/bin/sh
 [ "$2" = "/usage" ] && exit 3
-for word; do [ "$last" = "--model" ] && model=$word; last=$word; done
-echo "$model $last key=${ANTHROPIC_API_KEY-none}" >> "$OUT/agy"
+for word; do [ "$last" = "--model" ] && model=$word; [ "$last" = "--settings" ] && settings=$word; last=$word; done
+echo "$model $last key=${GEMINI_API_KEY-none} api=${ANTHROPIC_API_KEY-none} settings=${settings-none}" >> "$OUT/agy"
+printf '%s\n' "$@" >> "$OUT/agy-args"
 printf '%s\n' "$2" > "$OUT/agy-prompt"
+[ -n "$LEAK" ] && echo "agy: the key $GEMINI_API_KEY was refused" >&2
 echo 'AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 2h49m28s."}' >&2
 exit 3
 "#;
@@ -87,6 +95,9 @@ fn home(name: &str) -> Home {
     }
     fs::write(h.tools.join("runner/charter.md"), "# Who does what\n\nFixing is ours.\n").unwrap();
     fs::write(h.tools.join("runner/prompt-agy.md"), "AGY NOTE\n").unwrap();
+    fs::create_dir_all(h.top.join(".pr-watch")).unwrap();
+    let company = serde_json::json!({"repos": [{"name": "orders", "repo": "acme/acme-orders"}], "github_host": "git.acme.test", "jira_site": "https://acme.atlassian.test", "jira_team": "KEY-team", "tickets_dir": "~/tickets"});
+    fs::write(h.top.join(".pr-watch/config.json"), company.to_string()).unwrap();
     let now = jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string();
     fs::write(h.tools.join("state/health.json"), format!(r#"{{"green":true,"at":"{now}","failing":[],"red_since":null}}"#)).unwrap();
     program(&h.top.join("bin/claude"), CLAUDE);
@@ -113,7 +124,7 @@ impl Home {
         program.arg("run").args(words).env("PATH", format!("{}:/usr/bin:/bin", self.top.join("bin").display()));
         program.env("HOME", &self.top).env("PR_WATCH_TOOLS", &self.tools).env("PR_WATCH_REPO", &self.repo).env("PR_WATCH_WORK", self.top.join("work"));
         program.env("OUT", &self.out).env("TOOLS_DIR", &self.tools).env("PRW_DEV", env!("CARGO_BIN_EXE_prw-dev"));
-        for name in ["LANE", "BUILDER", "WHO", "HELD", "QUEUE_BY", "ANTHROPIC_API_KEY", "CLAUDE_CONFIG_DIR"] {
+        for name in ["LANE", "BUILDER", "WHO", "HELD", "QUEUE_BY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "CLAUDE_CONFIG_DIR"] {
             program.env_remove(name);
         }
         program.envs(more.iter().copied());
@@ -251,13 +262,15 @@ fn a_refusal_on_antigravity_rests_each_pool_tells_the_dev_chat_and_goes_on_as_cl
     let h = home("agy");
     let (repo, end) = (h.repo.display().to_string(), h.top.join("end.json"));
     fs::write(h.tools.join("state/sessions.json"), r#"{"":{"build":{"model":"opus","effort":"max"},"source":"antigravity"}}"#).unwrap();
+    fs::write(h.tools.join("state/sources.json"), r#"{"plan":["subscription"],"build":["antigravity gemini-4-neon","antigravity gemini-4-argon","subscription"]}"#).unwrap();
     fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
-    fs::write(h.tools.join("state/api-key.on"), "x").unwrap(); // the API credit is on too: agy still gets no key
+    fs::write(h.tools.join("state/api-key.on"), "x").unwrap(); // the API credit is on too: agy gets its own key only
     fs::write(h.tools.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap(); // room is open: no real repo scan in the test
-    let ran = h.run_with(&["session", "build", &repo, &end.display().to_string(), "Do the task."], &[("KEYCHAIN", "sk-made-up")]);
+    let ran = h.run_with(&["session", "build", &repo, &end.display().to_string(), "Do the task."], &[("KEYCHAIN", "sk-made-up"), ("GEMINI_KEYCHAIN", "gem-made-up")]);
     assert!(ran.status.success(), "{}{}", String::from_utf8_lossy(&ran.stderr), h.log());
-    // the Claude models, then Neon, each with no key; then Claude Code takes the task at once, told a first session stopped
-    assert_eq!(h.out("agy"), "claude-opus-5-5 high key=none\ngemini-4-neon high key=none\ngemini-4-argon high key=none\n");
+    // Neon, then Argon, each with the Gemini key and no API key; then Claude Code takes the task at once, told a first session stopped
+    let settings = r#"settings={"modelProvider":"gemini"}"#;
+    assert_eq!(h.out("agy"), format!("gemini-4-neon high key=gem-made-up api=none {settings}\ngemini-4-argon high key=gem-made-up api=none {settings}\n"));
     assert!(h.out("agy-prompt").starts_with("A first session stopped partway: look at the folder's state, then go on.\n\n# Who does what") && h.out("agy-prompt").ends_with("\n\nAGY NOTE\n\n"), "{}", h.out("agy-prompt"));
     assert!(h.out("args").starts_with("-p\nA first session stopped partway: look at the folder's state, then go on.\n\n# Who does what\n\nFixing is ours.\n\nDo the task.\n\n") && !h.out("args").contains("--resume"), "{}", h.out("args"));
     let ended: Value = serde_json::from_str(&fs::read_to_string(&end).unwrap()).unwrap();
@@ -265,7 +278,7 @@ fn a_refusal_on_antigravity_rests_each_pool_tells_the_dev_chat_and_goes_on_as_cl
     // each pool rests on its own until "Resets in 2h49m28s", said in queue.log; the dev chat is told once for each
     let now = jiff::Timestamp::now().as_second();
     let mut untils = vec![];
-    for name in ["antigravity-until", "antigravity-gemini-until", "antigravity-argon-until"] {
+    for name in ["antigravity-gemini-until", "antigravity-argon-until"] {
         let until: i64 = fs::read_to_string(h.tools.join("state").join(name)).unwrap().trim().parse().unwrap();
         assert!((until - now - (2 * 3600 + 49 * 60 + 28)).abs() < 120, "{name}: {until}");
         untils.push(until);
@@ -273,10 +286,8 @@ fn a_refusal_on_antigravity_rests_each_pool_tells_the_dev_chat_and_goes_on_as_cl
     assert!(!h.tools.join("state/antigravity-misses").exists());
     let log = h.log();
     for said in [
-        "  Antigravity's Claude models refused: AGY_ERROR: {\"short_error\":\"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 2h49m28s.\"} \u{b7} back ",
-        "  Antigravity's Gemini models refused: AGY_ERROR: ",
+        "  Antigravity's Gemini models refused: AGY_ERROR: {\"short_error\":\"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 2h49m28s.\"} \u{b7} back ",
         "  Antigravity's Gemini 4 Argon refused: AGY_ERROR: ",
-        "  build session: Antigravity stopped partway: it goes on at once on Antigravity's Gemini models\n",
         "  build session: Antigravity stopped partway: it goes on at once on Antigravity's Gemini 4 Argon\n",
         "  build session: Antigravity stopped partway: it goes on at once as a Claude Code session\n",
         "  build session: READY - build \u{b7} ",
@@ -287,12 +298,78 @@ fn a_refusal_on_antigravity_rests_each_pool_tells_the_dev_chat_and_goes_on_as_cl
     // each message went to the dev chat's own socket, between the messenger's two lines of dashes
     let told = h.out("tell");
     let sent: Vec<&str> = told.lines().filter(|line| line.contains(" refused: back to it ")).collect();
-    assert!(sent.len() == 3 && sent[0].starts_with("Antigravity's Claude models refused: back to it ") && sent[1].starts_with("Antigravity's Gemini models refused: back to it ") && sent[2].starts_with("Antigravity's Gemini 4 Argon refused: back to it "), "{told}");
-    assert_eq!(told.matches("SendMessage to \"uds:/t/dev.sock\" (the Claude session pr-watch-dev)").count(), 3, "{told}");
+    assert!(sent.len() == 2 && sent[0].starts_with("Antigravity's Gemini models refused: back to it ") && sent[1].starts_with("Antigravity's Gemini 4 Argon refused: back to it "), "{told}");
+    assert_eq!(told.matches("SendMessage to \"uds:/t/dev.sock\" (the Claude session pr-watch-dev)").count(), 2, "{told}");
     let source = fs::read_dir(h.tools.join("sessions")).unwrap().flatten().map(|file| file.path()).filter(|path| path.extension().is_some_and(|ext| ext == "source"));
     let mut sources: Vec<String> = source.map(|path| fs::read_to_string(path).unwrap()).collect();
     sources.sort();
-    assert!(sources.contains(&format!(r#"{{"source":"claude","model":"opus","effort":"max","out_till":{}}}"#, untils[2])), "{sources:?}"); // the Claude run after a refusal: out till then
+    assert!(sources.contains(&format!(r#"{{"source":"claude","model":"opus","effort":"max","out_till":{}}}"#, untils[1])), "{sources:?}"); // the Claude run after a refusal: out till then
+
+    // the key was read once for the session, from the service and account the keychain names, and is in agy's environment only
+    let user = std::env::var("USER").unwrap_or_default();
+    assert_eq!(h.out("security").lines().filter(|line| line.contains("prw-gemini-api-key")).count(), 1, "{}", h.out("security"));
+    assert!(h.out("security").contains(&format!("find-generic-password -s prw-gemini-api-key -a {user} -w")), "{}", h.out("security"));
+    assert_eq!(h.out("gemini"), "none\n", "Claude Code gets no Gemini key");
+    let asked = h.out("agy-args");
+    assert!(asked.contains("\n--settings\n{\"modelProvider\":\"gemini\"}\n") && !asked.contains("gem-made-up"), "{asked}");
+    let mut kept = String::from_utf8_lossy(&ran.stdout).into_owned() + &String::from_utf8_lossy(&ran.stderr) + &h.log();
+    for file in fs::read_dir(h.tools.join("sessions")).unwrap().flatten() {
+        kept += &fs::read_to_string(file.path()).unwrap_or_default();
+    }
+    assert!(!kept.contains("gem-made-up"), "{kept}");
+}
+
+#[test]
+fn a_line_of_agys_stderr_with_the_key_is_cut_and_the_sign_in_settings_stay() {
+    let h = home("agy-leak");
+    let (repo, end) = (h.repo.display().to_string(), h.top.join("end.json").display().to_string());
+    fs::write(h.tools.join("state/sessions.json"), r#"{"":{"source":"antigravity"}}"#).unwrap();
+    fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
+    fs::write(h.tools.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap();
+    let own = h.top.join(".gemini/antigravity-cli");
+    fs::create_dir_all(&own).unwrap();
+    fs::write(own.join("settings.json"), r#"{"telemetryEnabled": false}"#).unwrap();
+    let before = fs::metadata(own.join("settings.json")).unwrap().modified().unwrap();
+    let ran = h.run_with(&["session", "build", &repo, &end, "Do the task."], &[("GEMINI_KEYCHAIN", "gem-made-up"), ("LEAK", "1")]);
+    assert!(ran.status.success(), "{}{}", String::from_utf8_lossy(&ran.stderr), h.log());
+    assert!(h.out("agy").contains("key=gem-made-up"), "{}", h.out("agy"));
+    let errs: Vec<String> = fs::read_dir(h.tools.join("sessions")).unwrap().flatten().map(|file| file.path()).filter(|path| path.extension().is_some_and(|ext| ext == "err")).map(|path| fs::read_to_string(path).unwrap()).collect();
+    assert!(errs.iter().any(|err| err.contains("agy: the key *** was refused\n")), "{errs:?}");
+    assert!(errs.iter().all(|err| !err.contains("gem-made-up")), "{errs:?}");
+    assert_eq!(fs::read_to_string(own.join("settings.json")).unwrap(), r#"{"telemetryEnabled": false}"#);
+    assert_eq!(fs::metadata(own.join("settings.json")).unwrap().modified().unwrap(), before);
+    assert_eq!(fs::read_dir(&own).unwrap().count(), 1, "no other file is made there");
+}
+
+#[test]
+fn with_no_key_in_the_keychain_the_antigravity_step_is_dropped_and_one_line_says_so() {
+    let h = home("agy-nokey");
+    let (repo, end) = (h.repo.display().to_string(), h.top.join("end.json").display().to_string());
+    fs::write(h.tools.join("state/sessions.json"), r#"{"":{"source":"antigravity"}}"#).unwrap();
+    fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
+    fs::write(h.tools.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap();
+    let ran = h.run(&["session", "build", &repo, &end, "Do the task."]);
+    assert!(ran.status.success(), "{}{}", String::from_utf8_lossy(&ran.stderr), h.log());
+    assert_eq!(h.out("agy"), "", "agy never started");
+    assert!(!h.out("args").is_empty(), "Claude Code took the task");
+    let line = "Antigravity is on but the keychain holds no prw-gemini-api-key, so it is skipped";
+    assert_eq!(h.log().matches(line).count(), 1, "{}", h.log());
+}
+
+#[test]
+fn a_session_that_names_company_data_never_starts_on_antigravity_nor_reads_the_key() {
+    let h = home("agy-company");
+    let (repo, end) = (h.repo.display().to_string(), h.top.join("end.json").display().to_string());
+    fs::write(h.tools.join("state/sessions.json"), r#"{"":{"source":"antigravity"}}"#).unwrap();
+    fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
+    fs::write(h.tools.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap();
+    let ran = h.run_with(&["session", "build", &repo, &end, "Fix KEY-1234 in acme-orders."], &[("GEMINI_KEYCHAIN", "gem-made-up")]);
+    assert!(ran.status.success(), "{}{}", String::from_utf8_lossy(&ran.stderr), h.log());
+    assert_eq!((h.out("agy"), h.out("security")), (String::new(), String::new()));
+    assert!(h.out("args").contains("Fix KEY-1234 in acme-orders."), "{}", h.out("args"));
+    let ran = h.run_with(&["session", "build", &repo, &end, "Rename a helper."], &[("GEMINI_KEYCHAIN", "gem-made-up")]);
+    assert!(ran.status.success(), "{}{}", String::from_utf8_lossy(&ran.stderr), h.log());
+    assert!(h.out("agy").contains("gemini-4-neon"), "{}", h.out("agy"));
 }
 
 #[test]

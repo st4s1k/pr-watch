@@ -179,6 +179,7 @@ fn antigravity_adds_nothing_while_it_runs() {
     // the bug runner picked Antigravity (`features`: the feature runner too), its switch and when its refusal wait ends
     let with = |switch: bool, until: Option<i64>, features: bool| {
         let mut set = Settings { antigravity_on: switch, antigravity_until: Ok(until), ..Settings::default() };
+        set.orders.plan = set.orders.build.clone();
         if until.is_some_and(|until| until > Timestamp::now().as_second()) {
             set.pools_open.clear(); // the wait rests every pool in these orders
         }

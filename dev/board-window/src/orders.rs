@@ -9,7 +9,6 @@ use crate::reader::settings::{Settings, Source, JOBS};
 use crate::reader::sources::Step;
 use crate::run::cmd;
 use crate::runners::RUNNERS;
-use crate::session::agy::Agy;
 use crate::session::chain::{Chain, ChainSources};
 use crate::session::masters::Masters;
 use crate::settings::{head_name, model, model_key, models_for, row_name};
@@ -25,7 +24,6 @@ use std::ops::Range;
 const SOURCES: [&str; 3] = ["API credit", "Antigravity", "Subscription"];
 const WORDS: [&str; 3] = ["api", "antigravity", "subscription"];
 const LANE_NAMES: [&str; 5] = ["Features", "Bugs", "Tests", "Tools", "Refactor"];
-const CLAUDE: &str = "Row's Claude"; // the model "claude" is: the row's own
 const NOT_LISTED: &str = "agy does not list this model, so it is skipped";
 const STEP_WIDE: f32 = 34.0;
 const ICON_GAP: f32 = 4.0;
@@ -83,11 +81,9 @@ impl OrdersTable {
         });
     }
 
-    /// The Model dropdown's options: the row's Claude, then every non-excluded model agy lists
+    /// The Model dropdown's options: every non-excluded model agy lists
     fn model_options(s: &Settings) -> Vec<String> {
-        std::iter::once(CLAUDE.to_string())
-            .chain(s.agy.names_without(s.orders.excluded_of("antigravity")))
-            .collect()
+        s.agy.names_without(s.orders.excluded_of("antigravity"))
     }
 
     /// The widths of the Source, Model and Exclude columns, one for both tables so their columns stand on one x
@@ -104,13 +100,9 @@ impl OrdersTable {
         Cols { source, model, exclude }
     }
 
-    /// A step's model face: "Row's Claude", the name agy shows, else the value as stored (red when the step is skipped)
+    /// A step's model face: the name agy shows, else the value as stored (red when the step is skipped)
     fn model_face(s: &Settings, model_id: &str) -> String {
-        match s.agy.name_of(model_id) {
-            _ if model_id == "claude" => CLAUDE.to_string(),
-            Some(name) => name.to_string(),
-            None => model_id.to_string(),
-        }
+        s.agy.name_of(model_id).unwrap_or(model_id).to_string()
     }
 
     /// The display label for an excluded model id on `source`
@@ -132,7 +124,7 @@ impl OrdersTable {
         for (title, steps) in [("Plan", &s.orders.plan), ("Build", &s.orders.build)] {
             for step in steps {
                 if let Step::Agy(m) = step {
-                    if m != "claude" && s.orders.is_excluded("antigravity", m) {
+                    if s.orders.is_excluded("antigravity", m) {
                         Self::push_unique(out, format!("{title}: {} is skipped, it is excluded", step.words(&s.agy)));
                     }
                 }
@@ -144,7 +136,7 @@ impl OrdersTable {
     /// named by `skip_orders` are not repeated per row
     fn skip_row(s: &Settings, owner: &str, stage: &str, pick: Source, row: &crate::session::Settings, label: &str, out: &mut Vec<String>) {
         let masters = Masters { api: true, agy: true };
-        let src = ChainSources { order: s.orders.of(stage), cat: &s.agy, excluded: &s.orders.excluded, equal: &s.orders.equal };
+        let src = ChainSources { order: s.orders.of(stage), cat: &s.agy, excluded: &s.orders.excluded, equal: &s.orders.equal, company: false, keyed: true };
         let claude_id = |source: &str, claude: &str| {
             let alias = if claude.is_empty() { "default" } else { claude };
             if s.orders.is_excluded(source, alias) {
@@ -162,23 +154,10 @@ impl OrdersTable {
             }
         };
         for step in Chain::skipped_excluded(&src, pick, masters, row, label) {
-            let mapped = Chain::step_level(&step, row, label, &s.agy, &s.orders.equal);
+            let mapped = Chain::step_level(&step, row, label, &s.orders.equal);
             let line = match &step {
                 Step::Api => Self::skip_line(s, owner, "API credit", "api", &claude_id("api", &mapped.model)),
                 Step::Subscription => Self::skip_line(s, owner, "Subscription", "subscription", &claude_id("subscription", &mapped.model)),
-                Step::Agy(m) if m == "claude" => {
-                    let agy_id = Agy::name("claude", &mapped);
-                    let id = if s.orders.is_excluded("antigravity", &agy_id) {
-                        agy_id.as_str()
-                    } else if !mapped.model.is_empty() && s.orders.is_excluded("antigravity", &mapped.model) {
-                        mapped.model.as_str()
-                    } else if let Some(f) = Chain::claude_alias(&mapped.model).filter(|f| s.orders.is_excluded("antigravity", f)) {
-                        f
-                    } else {
-                        "claude"
-                    };
-                    Self::skip_line(s, owner, "Antigravity", "antigravity", id)
-                }
                 Step::Agy(m) if m == &row.model => Self::skip_line(s, owner, "Antigravity", "antigravity", m),
                 Step::Agy(_) => continue,
             };
@@ -390,7 +369,7 @@ impl OrdersTable {
                                     shown.response.on_hover_text(NOT_LISTED);
                                 }
                                 if let Some(o) = picked {
-                                    let value = if o == CLAUDE { "claude" } else { s.agy.value_of(&o).unwrap_or(&o) };
+                                    let value = s.agy.value_of(&o).unwrap_or(&o);
                                     b.press(format!("{name}: {o}"), cmd(&["set-order", stage, "model", &n, value]));
                                 }
                             }

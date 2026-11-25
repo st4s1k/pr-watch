@@ -13,13 +13,13 @@ use prw_dev::reader::Kept;
 use prw_dev::{Board, Recorder};
 use serde_json::{json, Value};
 
-const NAMES: [&str; 5] = ["Gemini 4 Argon", "Gemini 3.8 Flash", "Claude Opus 5.5", "Claude Sonnet 5.5", "GPT-OSS 120B (Medium)"];
+const NAMES: [&str; 2] = ["Gemini 4 Argon", "Gemini 3.8 Flash"];
 
 fn words(list: &[&str]) -> Vec<String> {
     list.iter().map(|w| w.to_string()).collect()
 }
 
-/// agy's list as recorded: five models, GPT-OSS with no efforts
+/// agy's list as recorded: the Gemini models of five (the Claude and GPT-OSS ones are not offered on a key)
 fn recorded() -> AgyCatalog {
     let reply = |text: &str| serde_json::from_str::<Value>(text).unwrap();
     let new = reply(include_str!("../fixtures/agy-acp-new.json"));
@@ -27,12 +27,24 @@ fn recorded() -> AgyCatalog {
     AgyCatalog::read(&mut RecordedConfig::new(new, &[("gpt-oss-120b-medium", set)])).unwrap()
 }
 
+/// The same list where Gemini 3.8 Flash takes no effort
+fn recorded_bare() -> AgyCatalog {
+    let reply = |text: &str| serde_json::from_str::<Value>(text).unwrap();
+    let new = reply(include_str!("../fixtures/agy-acp-new.json"));
+    let set = reply(include_str!("../fixtures/agy-acp-set-gpt-oss.json"));
+    AgyCatalog::read(&mut RecordedConfig::new(new, &[("gemini-3.8-flash", set)])).unwrap()
+}
+
 /// The settings read from a folder where the docs sweep has that model, effort and source; `listed`: agy's list is kept
 fn read_with(name: &str, model: &str, effort: &str, source: &str, listed: bool) -> Settings {
+    read_catalog(name, model, effort, source, listed.then(recorded))
+}
+
+fn read_catalog(name: &str, model: &str, effort: &str, source: &str, kept: Option<AgyCatalog>) -> Settings {
     let t = Tools::new(name);
     t.file("state/sessions.json", &json!({"docsweep": {"model": model, "effort": effort, "source": source}}).to_string());
-    if listed {
-        agy::keep_read(t.path(), Ok(recorded()), 1_800_000_000);
+    if let Some(list) = kept {
+        agy::keep_read(t.path(), Ok(list), 1_800_000_000);
     }
     settings::read(&mut Kept::default(), &t.path().join("state"), &t.path().join("sessions"), &t.path().join("home"))
 }
@@ -54,24 +66,24 @@ fn a_job_on_antigravity_lists_agys_models_and_that_models_efforts() {
     let s = read_with("jobset-agy", "gemini-3.8-flash", "low", "antigravity", true);
     assert_eq!(model_face(&s, "docsweep"), Face::Pick { shown: "Gemini 3.8 Flash".into(), options: words(&NAMES) });
     assert_eq!(effort_face(&s, "docsweep"), Face::Pick { shown: "low".into(), options: words(&["low", "medium", "high"]) });
-    assert_eq!(model_value(&s, "docsweep", "Claude Opus 5.5"), "claude-opus-5-5", "a pick stores agy's value, whole");
+    assert_eq!(model_value(&s, "docsweep", "Gemini 4 Argon"), "gemini-4-argon", "a pick stores agy's value, whole");
     assert_eq!(fallback_hover(&s, "docsweep"), None, "agy's own list");
     let rec = Recorder::new();
     let mut h = drawn(&s, &rec);
     assert_eq!(h.get_by_label("docsweep model").value().as_deref(), Some("Gemini 3.8 Flash"));
     assert_eq!(h.get_by_label("docsweep effort").value().as_deref(), Some("low"));
-    choose(&mut h, "docsweep model", "GPT-OSS 120B (Medium)");
+    choose(&mut h, "docsweep model", "Gemini 4 Argon");
     common::wait_for(&mut h, &rec, 1);
     choose(&mut h, "docsweep effort", "medium");
     common::wait_for(&mut h, &rec, 2);
-    assert_eq!(rec.calls(), ["set-setting docsweep model gpt-oss-120b-medium", "set-setting docsweep effort medium"]);
+    assert_eq!(rec.calls(), ["set-setting docsweep model gemini-4-argon", "set-setting docsweep effort medium"]);
 }
 
 #[test]
 fn a_model_with_no_efforts_has_no_effort_picker() {
-    let s = read_with("jobset-none", "gpt-oss-120b-medium", "low", "antigravity", true);
+    let s = read_catalog("jobset-none", "gemini-3.8-flash", "low", "antigravity", Some(recorded_bare()));
     assert_eq!(effort_face(&s, "docsweep"), Face::None);
-    assert_eq!(model_face(&s, "docsweep"), Face::Pick { shown: "GPT-OSS 120B (Medium)".into(), options: words(&NAMES) });
+    assert_eq!(model_face(&s, "docsweep"), Face::Pick { shown: "Gemini 3.8 Flash".into(), options: words(&NAMES) });
     let rec = Recorder::new();
     let mut h = drawn(&s, &rec);
     let face = h.get_by_label("docsweep effort");
@@ -107,7 +119,7 @@ fn a_job_on_the_subscription_lists_claudes_names_as_today() {
     let claude: Vec<String> = s.models.iter().map(|m| m.version.clone()).collect();
     assert_eq!(model_face(&s, "docsweep"), Face::Pick { shown: "sonnet".into(), options: claude.clone() });
     assert_eq!(effort_face(&s, "docsweep"), Face::Pick { shown: "xhigh".into(), options: words(&JOB_EFFORTS) });
-    assert_eq!(model_value(&s, "docsweep", "Claude Opus 5.5"), "Claude Opus 5.5", "no agy value off Antigravity");
+    assert_eq!(model_value(&s, "docsweep", "Gemini 4 Argon"), "Gemini 4 Argon", "no agy value off Antigravity");
     assert_eq!(fallback_hover(&s, "docsweep"), None);
     // on Antigravity with a model agy does not list: shown as stored, with Claude's efforts
     let odd = read_with("jobset-odd", "sonnet", "xhigh", "antigravity", true);
@@ -135,10 +147,10 @@ fn the_fallback_list_says_so_in_the_hover() {
 fn the_jobs_card_draws_a_paused_job_and_the_antigravity_pickers() {
     let t = Tools::new("jobset-picture");
     let job = |model: &str, effort: &str| json!({"model": model, "effort": effort, "source": "antigravity"});
-    let all = json!({"docsweep": job("gemini-3.8-flash", "low"), "triage": job("gpt-oss-120b-medium", "low"), "groom": job("claude-opus-5-5", "max")});
+    let all = json!({"docsweep": job("gemini-4-argon", "low"), "triage": job("gemini-3.8-flash", "low"), "groom": job("claude-opus-5-5", "max")});
     t.file("state/sessions.json", &all.to_string());
     t.file("state/antigravity.on", ""); // Antigravity runs, so each Source reads its pick
-    agy::keep_read(t.path(), Ok(recorded()), 1_800_000_000);
+    agy::keep_read(t.path(), Ok(recorded_bare()), 1_800_000_000);
     let s = settings::read(&mut Kept::default(), &t.path().join("state"), &t.path().join("sessions"), &t.path().join("home"));
     let mut jobs = prw_dev::reader::jobrows::defaults();
     let docs = jobs.iter_mut().find(|j| j.key == "docsweep").unwrap();
@@ -151,7 +163,7 @@ fn the_jobs_card_draws_a_paused_job_and_the_antigravity_pickers() {
     for _ in 0..3 {
         settle(&mut h);
     }
-    for (face, shown) in [("docsweep model", "Gemini 3.8 Flash"), ("triage effort", "none"), ("groom effort", "max"), ("doctor effort", "high")] {
+    for (face, shown) in [("docsweep model", "Gemini 4 Argon"), ("triage effort", "none"), ("groom effort", "max"), ("doctor effort", "high")] {
         assert_eq!(h.get_by_label(face).value().as_deref(), Some(shown), "{face}");
     }
     let frame = card(&h, "JOBS").frame;
@@ -188,14 +200,8 @@ fn the_jobs_settings_have_no_when_field() {
 #[test]
 fn excluded_models_stay_out_of_job_dropdowns() {
     let mut s = read_with("jobset-excluded", "gemini-3.8-flash", "low", "antigravity", true);
-    s.orders.excluded.entry("antigravity".into()).or_default().push("gpt-oss-120b-medium".into());
-    assert_eq!(
-        model_face(&s, "docsweep"),
-        Face::Pick {
-            shown: "Gemini 3.8 Flash".into(),
-            options: words(&["Gemini 4 Argon", "Gemini 3.8 Flash", "Claude Opus 5.5", "Claude Sonnet 5.5"]),
-        }
-    );
+    s.orders.excluded.entry("antigravity".into()).or_default().push("gemini-4-argon".into());
+    assert_eq!(model_face(&s, "docsweep"), Face::Pick { shown: "Gemini 3.8 Flash".into(), options: words(&["Gemini 3.8 Flash"]) });
     // API credit and subscription jobs omit models excluded on their source
     let mut api = read_with("jobset-api-excluded", "opus", "high", "api", true);
     api.models = vec![

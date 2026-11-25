@@ -190,6 +190,7 @@ fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
     let tools = q.tools.clone();
     std::env::set_var("LANE", "bugs"); // what the runner takes from its environment is not the script's
     std::env::set_var("PR_WATCH_TOOLS", &tools);
+    std::env::set_var("HOME", tmp.join("home")); // the cut takes a cargo slot: never one of this Mac's, which a runner may hold
     let mut w = Real::on(q, Lane::of("bugs", "", "", ""));
     w.work = tmp.join("work"); // never this Mac's work folders
     fs::create_dir_all(&w.work).unwrap();
@@ -643,7 +644,7 @@ fn record(json: &str) -> serde_json::Map<String, serde_json::Value> {
 fn a_waiting_app_page_makes_the_cut_wait_for_its_docs_item() {
     let now = vec!["docs-sweep".to_string(), "other".to_string()];
     let r = record(r#"{"queued": [], "waiting": ["README.md"], "failed": []}"#);
-    assert_eq!(Docs::app_ids(&r, now), Ok(vec!["docs-sweep".to_string()]));
+    assert_eq!(Docs::app_ids(&r, now).unwrap(), ["docs-sweep"]);
 }
 
 #[test]
@@ -655,5 +656,5 @@ fn an_app_page_that_did_not_queue_is_a_failed_sweep_not_no_drift() {
 #[test]
 fn no_app_page_is_no_ids_and_no_error() {
     let r = record(r#"{"queued": ["docs/development/dev-tools.md"], "waiting": [], "failed": []}"#);
-    assert_eq!(Docs::app_ids(&r, vec!["docs-sweep".to_string()]), Ok(vec![]));
+    assert!(Docs::app_ids(&r, vec!["docs-sweep".to_string()]).unwrap().is_empty());
 }

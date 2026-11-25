@@ -2,6 +2,7 @@
 // build folders and the lock on origin (originlock.rs). Git runs through the queue's own runner (a 60 s limit, PR_WATCH_REPO).
 // `Branch::keep_work` (queue/branch.rs) is the build loop's too, before each build (loops/buildworld.rs), and the fix folder's (ship/world.rs).
 use crate::cmds::devhome::DevHome;
+use crate::error::Error;
 use crate::cmds::devmove::DevMove;
 use crate::cmds::devsetup::exclude::Exclude;
 use crate::cmds::devsetup::agent::LaunchAgent;
@@ -28,7 +29,7 @@ pub trait Ends {
     fn free_origin(&self);
     /// A work folder: <the clone's parent, or PR_WATCH_WORK>/<name>
     fn work(&self, name: &str) -> PathBuf;
-    fn move_home(&self) -> Result<Vec<String>, String>;
+    fn move_home(&self) -> Result<Vec<String>, Error>;
     fn tray_again(&self);
     /// The time now (the wait can take minutes)
     fn now(&self) -> Zoned;
@@ -85,9 +86,9 @@ impl Ends for RealEnds<'_> {
     fn now(&self) -> Zoned {
         Zoned::now()
     }
-    fn move_home(&self) -> Result<Vec<String>, String> {
+    fn move_home(&self) -> Result<Vec<String>, Error> {
         let Some(mv) = DevMove::of(self.tools).filter(|_| DevMove::may_run(self.tools, &RealTmux)) else { return Ok(vec![]) };
-        let mut lines = mv.run().map_err(|e| e.to_string())?;
+        let mut lines = mv.run()?;
         Exclude::waiting(&mv.repo, mv.pending());
         if !lines.is_empty() {
             if let Err(e) = GitHooks::install(self.tools) {

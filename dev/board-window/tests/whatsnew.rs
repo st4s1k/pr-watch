@@ -2,8 +2,8 @@
 // and lists the subjects of the program commits between them as one note in Notifications. A commit that changes only tests
 // is no update; no file kept before is no note; past 8 titles a "Show all" fold (the board's chevron) holds the rest.
 mod common;
-use common::{card, click, commit_files, drawn_from, fold, picture, quiet, settle, Tools, H, WIDE};
-use egui_kittest::kittest::Queryable;
+use common::{card, click, commit_files, drawn_from, fold, picture, quiet, Tools, H, WIDE};
+use egui_kittest::kittest::{By, Queryable};
 use prw_dev::Board;
 use std::fs;
 
@@ -131,10 +131,9 @@ fn past_eight_titles_a_show_all_fold_holds_the_rest() {
     for n in [1, 2] {
         h.get_by_label(&format!("Change number {n}"));
     }
-    assert!(
-        h.query_by_label_contains("more").is_none(),
-        "an \"and N more\" cut"
-    );
+    // other cards say "more" in their own words: only the cut's line counts
+    let cut = By::new().predicate(|n| n.label().or_else(|| n.value()).is_some_and(|t| t.starts_with("and ") && t.ends_with(" more")));
+    assert!(h.query_all(cut).next().is_none(), "an \"and N more\" cut");
 }
 
 #[test]

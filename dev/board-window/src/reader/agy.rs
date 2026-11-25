@@ -9,6 +9,7 @@
 use crate::cmds::devhome::DevHome;
 use crate::error::IoAt;
 use crate::session::agy::Agy;
+use crate::session::keychain::Keychain;
 use crate::Error;
 use crate::cmds::files::put_beside;
 use serde::{Deserialize, Serialize};
@@ -197,15 +198,17 @@ pub struct AcpConfig {
 impl AcpConfig {
     /// Starts `call` (the real one: `agy acp`) in `dir` and says hello; `limit` is for the whole read
     pub fn start(call: &[String], dir: &Path, limit: Duration) -> Result<AcpConfig, Error> {
+        Self::start_keyed(call, dir, limit, "")
+    }
+
+    pub fn start_keyed(call: &[String], dir: &Path, limit: Duration, key: &str) -> Result<AcpConfig, Error> {
         let (program, args) = call.split_first().ok_or_else(|| Error::Failed("agy acp: no command".into()))?;
-        let mut child = Command::new(program)
-            .args(args)
-            .current_dir(dir)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .at("agy acp")?;
+        let mut run = Command::new(program);
+        run.args(args).current_dir(dir).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        if !key.is_empty() {
+            run.env("GEMINI_API_KEY", key);
+        }
+        let mut child = run.spawn().at("agy acp")?;
         let (stdin, stdout) = (child.stdin.take(), child.stdout.take());
         let (tx, lines) = channel();
         std::thread::spawn(move || {
@@ -269,7 +272,12 @@ pub fn agy_program() -> String {
 
 /// The list read from agy now, run in `dir` (a folder of no repo); agy is ended after it
 pub fn read_live(dir: &Path) -> Result<AgyCatalog, Error> {
-    AgyCatalog::read(&mut AcpConfig::start(&[agy_program(), "acp".to_string()], dir, LIMIT)?)
+    let key = key().ok_or_else(|| Error::Failed("agy acp: no Gemini key read from the keychain, agy not started".into()))?;
+    AgyCatalog::read(&mut AcpConfig::start_keyed(&[agy_program(), "acp".to_string()], dir, LIMIT, &key)?)
+}
+
+pub fn key() -> Option<String> {
+    Some(Keychain::read(Keychain::GEMINI_KEY)).filter(|key| !key.is_empty())
 }
 
 /// state/agy-models.json as kept: when it was read (seconds since 1970), why the last read failed ("" when it did not),

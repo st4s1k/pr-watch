@@ -385,11 +385,11 @@ mod code_shape {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
-    fn root() -> PathBuf {
+    pub(crate) fn root() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
     }
 
-    fn tracked() -> Vec<String> {
+    pub(crate) fn tracked() -> Vec<String> {
         let listed = Command::new("git")
             .arg("-C")
             .arg(root())
@@ -508,7 +508,7 @@ mod code_shape {
     }
 
     /// The end of the string, comment or char that starts at `i`, or none when `i` starts none of them.
-    fn literal_end(c: &[u8], i: usize) -> Option<usize> {
+    pub(crate) fn literal_end(c: &[u8], i: usize) -> Option<usize> {
         let n = c.len();
         let find = |from: usize, stop: &dyn Fn(usize) -> bool| (from..n).find(|k| stop(*k));
         match c[i] {
@@ -984,6 +984,132 @@ fn i(from: &mut (impl AsyncRead + Unpin)) {}
             "{}\n{NOBODY}\nThe baseline now:\n{}",
             lines.join("\n"),
             serde_json::to_string_pretty(&numbers).unwrap()
+        );
+    }
+}
+
+mod code_comments {
+    use super::code_shape::{literal_end, off_line, root, tracked};
+    use serde_json::{json, Value};
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::path::Path;
+
+    fn key_of(path: &str) -> Option<String> {
+        if !path.ends_with(".rs") {
+            return None;
+        }
+        match path.split('/').collect::<Vec<_>>().as_slice() {
+            ["crates", "features", name, _, ..] | ["crates", name, _, ..] => Some(name.to_string()),
+            ["dev", "board-window", "src", folder, _, ..] => {
+                Some(format!("board-window/src/{folder}"))
+            }
+            ["dev", "board-window", top, _, ..] => Some(format!("board-window/{top}")),
+            ["dev", name, _, ..] => Some(name.to_string()),
+            _ => None,
+        }
+    }
+
+    fn places(file: &str, text: &str) -> Vec<String> {
+        let c = text.as_bytes();
+        let (mut found, mut line, mut i) = (Vec::new(), 1, 0);
+        while i < c.len() {
+            let literal = literal_end(c, i);
+            if literal.is_some() && c[i] == b'/' {
+                found.push(format!("{file}:{line}"));
+            }
+            let end = literal.unwrap_or(i + 1);
+            line += c[i..end].iter().filter(|byte| **byte == b'\n').count();
+            i = end;
+        }
+        found
+    }
+
+    fn off(found: &BTreeMap<String, Vec<String>>, baseline: &Value) -> Vec<String> {
+        let counted = baseline.as_object().into_iter().flat_map(|row| row.keys());
+        let keys: BTreeSet<&String> = found.keys().chain(counted).collect();
+        keys.into_iter()
+            .filter_map(|key| {
+                let places = found.get(key).map_or(&[][..], Vec::as_slice);
+                let was = baseline[key]["comments"].as_u64().unwrap_or(0) as usize;
+                off_line(key, "comments", places.len(), was, places)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_planted_comment_is_counted() {
+        let text = r#"// one
+/// two
+fn a() {} // three
+//! four
+/* five
+six */
+fn b() {} // seven
+"#;
+        assert_eq!(
+            places("x.rs", text),
+            ["x.rs:1", "x.rs:2", "x.rs:3", "x.rs:4", "x.rs:5", "x.rs:7"]
+        );
+    }
+
+    #[test]
+    fn a_planted_string_char_or_attribute_is_no_comment() {
+        let text = r##"#![allow(dead_code)]
+const A: &str = "http://x";
+const B: &str = r"//";
+const C: char = '/';
+#[test]
+"##;
+        assert_eq!(places("x.rs", text), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_count_one_above_or_below_its_baseline_fails() {
+        let found = BTreeMap::from([(
+            "a".to_string(),
+            vec!["a.rs:1".to_string(), "a.rs:2".to_string()],
+        )]);
+        let lines = |baseline: Value| off(&found, &baseline);
+        assert_eq!(lines(json!({"a": {"comments": 2}})), Vec::<String>::new());
+        let above = ["`a` has 2 `comments`, baseline 1: a.rs:1, a.rs:2"];
+        assert_eq!(lines(json!({"a": {"comments": 1}})), above);
+        let unknown = ["`a` has 2 `comments`, baseline 0: a.rs:1, a.rs:2"];
+        assert_eq!(lines(json!({})), unknown);
+        let below = ["lower `a.comments` to 2 in the baseline file in this change"];
+        assert_eq!(lines(json!({"a": {"comments": 3}})), below);
+        let gone = ["lower `gone.comments` to 0 in the baseline file in this change"];
+        assert_eq!(
+            lines(json!({"a": {"comments": 2}, "gone": {"comments": 1}})),
+            gone
+        );
+    }
+
+    #[test]
+    fn each_crate_holds_its_baseline() {
+        let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for path in tracked() {
+            let Some(key) = key_of(&path) else {
+                continue;
+            };
+            let text = std::fs::read_to_string(root().join(&path))
+                .unwrap_or_else(|error| panic!("{path}: {error}"));
+            found.entry(key).or_default().extend(places(&path, &text));
+        }
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testsuite/code_comments.json");
+        let baseline: Value =
+            serde_json::from_str(&std::fs::read_to_string(file).unwrap_or_else(|_| "{}".into()))
+                .unwrap();
+        let lines = off(&found, &baseline);
+        let now: BTreeMap<&String, Value> = found
+            .iter()
+            .filter(|(_, places)| !places.is_empty())
+            .map(|(key, places)| (key, json!({"comments": places.len()})))
+            .collect();
+        assert!(
+            lines.is_empty(),
+            "{}\nDelete the comment. Nobody raises a number (DECISIONS \"The code carries no comments\").\nThe baseline now:\n{}",
+            lines.join("\n"),
+            serde_json::to_string_pretty(&now).unwrap()
         );
     }
 }

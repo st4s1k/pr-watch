@@ -73,6 +73,10 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
 - A change that adds, moves or renames a control of the window edits its line in `dev/specs/controls-list.md` in the same
   commit, and adds its scene to `crates/window/tests/controls/` (DECISIONS "The window's controls list is its feature
   map", 2026-11-23). That test presses each listed control by its label.
+- A commit adds no comment to a Rust file, and no count in `crates/prw/tests/testsuite/code_comments.json` goes up.
+  A commit that deletes a comment lowers its crate's count there, in the same commit.
+  `cargo nextest run -p prw -E 'test(code_comments)'` names the count (DECISIONS "The code carries no comments",
+  2026-11-24).
 - A test never relies on what an earlier test changed. Two runs at once slow each other down: a server test can drop a
   connection under load; rerun it before calling it a failure.
 - Each type is tested alone (DECISIONS "Each type is tested alone: its parts come in through traits, and its test

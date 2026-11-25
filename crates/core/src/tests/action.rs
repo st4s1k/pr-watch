@@ -92,6 +92,7 @@ fn call(word: Word) -> (&'static [&'static str], &'static [&'static str]) {
         Word::QueueOrder => (&["orders#7", "orders#8"], &[]),
         Word::Reply => (&["orders", "7", "12", "done"], &[]),
         Word::Switch => (&["orders#7", "auto-fix", "on"], &[]),
+        Word::Press => (&["pr-push", "orders", "7"], &[]),
         Word::Read => (&["refs", "status"], &[]),
         Word::AutoReviewHours => (&["08:00", "19:00"], &[]),
         Word::Chat => (&["0a1b2c3d", "say", "the words"], &[]),
@@ -132,6 +133,7 @@ fn wrong<'a>(action: &'a Action) -> Option<&'a Failure> {
         Action::Jira(said) => said.as_ref().err(),
         Action::ReadRefs(said) => said.as_ref().err(),
         Action::AutoReviewHours(said) => said.as_ref().err(),
+        Action::Button(said) => said.as_ref().err(),
         Action::Chat(Ok(ChatPost { kind, .. })) => kind.as_ref().err(),
         Action::Chat(said) => said.as_ref().err(),
         Action::ChatSessions(CardTalk { asks, .. }) => asks.as_ref().err(),
@@ -274,4 +276,15 @@ fn the_notification_word_takes_one_json_text() {
         Some(Action::WindowNotify(r#"{"title":"T"}"#))
     );
     assert_eq!(parsed(&["window", "notify"]), None);
+}
+
+#[test]
+fn press_is_a_word_of_prw() {
+    assert_eq!(
+        parsed(&["press", "pr-push", "orders", "7"]),
+        Some(Action::Button(Ok(Button::Fix(FixButton::Push(
+            PrKey::new("orders", 7)
+        )))))
+    );
+    assert!(matches!(parsed(&["press"]), Some(Action::Button(Err(_)))));
 }

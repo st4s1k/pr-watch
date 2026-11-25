@@ -43,6 +43,7 @@ crate::worded! {
         FixesStaged = "fixes-staged",
         Reply = "reply",
         Switch = "switch",
+        Press = "press",
         ConflictsSolved = "conflicts-solved",
         ConflictsCall = "conflicts-call",
         Open = "open",

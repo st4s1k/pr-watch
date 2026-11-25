@@ -121,6 +121,43 @@ pub(crate) mod pr_rebase {
     }
 
     #[test]
+    fn the_word_with_ask_says_what_a_rebase_would_do() {
+        let s = Sandbox::new(PRW);
+        s.config(OFF);
+        let remote = remote(&s);
+        let stack = remote.stacked(&s);
+        remote.main_moves(&s, "c.txt", "from main\n");
+        let mut under = mine(167, (&remote.head, BRANCH, "main"), "behind");
+        under.1["reviews"] = json!({"nodes": [{"author": {"login": "lena"}, "state": "APPROVED",
+            "commit": {"oid": remote.head}, "url": "https://github.com/acme/orders/pull/167"}]});
+        open_prs(&s, &[under, mine(168, (&stack, STACK, BRANCH), "clean")]);
+        check(&s);
+        check(&s);
+
+        let mixed = ["press", "rebase-now", "orders#167", "orders#999", "--ask"];
+        let said = s.prw(&mixed);
+        assert_eq!(said.code, 0, "{}", said.err);
+        assert_eq!(
+            said.out,
+            format!(
+                "would rebase orders #167 · {BRANCH} on main · behind 1 · \
+                 may drop the approvals of lena · followed by orders #168\n\
+                 orders #999: not one of your open PRs\n"
+            )
+        );
+        let whole = s.prw(&[&mixed[..], &["--json"]].concat());
+        assert_eq!(whole.code, 0, "{}", whole.err);
+        let body: Value = serde_json::from_str(&whole.out).unwrap();
+        assert_eq!(body["prs"][0]["key"], "orders#167", "{body}");
+        assert_eq!(
+            body["refused"],
+            json!(["orders #999: not one of your open PRs"])
+        );
+        assert_eq!(remote.branch_head(&s), remote.head, "asking pushes nothing");
+        assert_eq!(state(&s), "behind_main");
+    }
+
+    #[test]
     fn a_stacked_pr_is_rebased_after_its_base() {
         let s = Sandbox::new(PRW);
         s.config(ON);

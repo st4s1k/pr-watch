@@ -77,6 +77,37 @@ impl Pressed<'_> {
         (ok, body)
     }
 
+    pub fn would(body: &Value) -> Vec<String> {
+        body["prs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(Self::would_line)
+            .collect()
+    }
+
+    fn would_line(fact: &Value) -> String {
+        let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
+        let named = |one: &Value| PrKey::shown_of(&text(&one["key"]));
+        let list = |name: &str| fact[name].as_array().into_iter().flatten();
+        let mut line = format!(
+            "would rebase {} · {} on {} · behind {}",
+            named(fact),
+            text(&fact["branch"]),
+            text(&fact["base"]),
+            fact["behind"]
+        );
+        let approvals: Vec<String> = list("approvals").map(text).collect();
+        if !approvals.is_empty() {
+            line += &format!(" · may drop the approvals of {}", approvals.join(", "));
+        }
+        let followers: Vec<String> = list("follow").map(named).collect();
+        if !followers.is_empty() {
+            line += &format!(" · followed by {}", followers.join(", "));
+        }
+        line
+    }
+
     /// One pressed PR rebased: what the toast says of it. A clash starts the conflict session, as Solve does; a start
     /// that fails is the refusal, and the PR stays in Conflicts with main.
     fn rebased(

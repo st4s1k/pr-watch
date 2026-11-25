@@ -3132,7 +3132,7 @@ mod reviews_paused_stays {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::reviewsworld::{check, github, running, serve, CONFIG, T1};
+    use common::reviewsworld::{check, github, prw, running, serve, CONFIG, T1};
     use common::{wait, World};
     use serde_json::{json, Value};
 
@@ -3196,6 +3196,54 @@ mod reviews_paused_stays {
         assert_eq!(pass(&w), "running");
         let typed = || std::fs::read_to_string(w.log("rev")).unwrap_or_default();
         assert!(wait(|| typed().contains("continue")), "{}", typed());
+    }
+
+    #[test]
+    fn the_word_pauses_the_pass_as_the_button_does() {
+        let w = World::new(
+            &CONFIG
+                .replace("\"prs\": 1", "\"prs\": 4")
+                .replace("\"max_per_day\": 2", "\"max_per_day\": 9"),
+        );
+        github(&w);
+        check(&w, T1);
+        assert!(running(&w).contains(&review_id().to_string()));
+        let said = prw(&w, T1, &["press", "review-pause", "orders", "201"]);
+        assert_eq!(said.code, 0, "{}", said.err);
+        assert!(said.out.contains("paused"), "{}", said.out);
+        assert_eq!(pass(&w), "paused");
+        let again = prw(&w, T1, &["press", "review-pause", "orders", "201"]);
+        assert_eq!(again.code, 1, "{}", again.out);
+        assert!(
+            again.err.contains("no review runs to pause"),
+            "{}",
+            again.err
+        );
+        assert_eq!(pass(&w), "paused", "the pass stays paused");
+    }
+
+    #[test]
+    fn the_busy_word_refuses_a_way_it_does_not_know_before_it_keeps_anything() {
+        let w = World::new(
+            &CONFIG
+                .replace("\"prs\": 1", "\"prs\": 4")
+                .replace("\"max_per_day\": 2", "\"max_per_day\": 9"),
+        );
+        github(&w);
+        check(&w, T1);
+        let kept = || {
+            let text = std::fs::read_to_string(w.s.state().join("config.json")).unwrap();
+            serde_json::from_str::<Value>(&text).unwrap()["auto_review"]["when_busy"].clone()
+        };
+        assert!(kept().is_null());
+        let typo = prw(
+            &w,
+            T1,
+            &["press", "review-busy", "orders", "201", "puase", "--always"],
+        );
+        assert_eq!(typo.code, 1, "{}", typo.out);
+        assert!(typo.err.contains("puase is not a way"), "{}", typo.err);
+        assert!(kept().is_null(), "the typo was kept: {}", kept());
     }
 
     #[test]
@@ -3659,6 +3707,10 @@ mod reviews_private {
         assert_eq!(findings(&server)[1]["mark"], "done");
         let (code, said) = mark(&server, F2, "bogus");
         assert_eq!((code, &said["ok"]), (400, &json!(false)), "{said}");
+        let line = said["message"].as_str().unwrap();
+        for known in ["done", "not relevant", "left as is", "pick:review"] {
+            assert!(line.contains(&format!("{known:?}")), "{line}");
+        }
         let (code, said) = mark(&server, "orders-167-f9", "done");
         assert_eq!((code, &said["ok"]), (400, &json!(false)), "{said}");
         server.stop();

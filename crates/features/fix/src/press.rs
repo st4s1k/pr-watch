@@ -264,8 +264,6 @@ impl Press {
         }
     }
 
-    /// The telling row: start the fix session now, stop or go on telling the one told, keep or throw away the unsaved
-    /// changes.
     pub fn tell_row(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, how: Tell) -> Said {
         let (key, toast) = match Self::pr_of(ctx, state_dir, pr) {
             Ok(found) => found,
@@ -317,11 +315,15 @@ impl Press {
         if session.is_empty() {
             return (false, format!("{toast}: which session?"));
         }
+        let telling = tell::Tell::of(session, &key);
+        if !telling.is_yours_to_change(ctx.conn) {
+            return (false, format!("{toast}: {session} does not hold this PR"));
+        }
         let name = if name.is_empty() { session } else { name };
         let done = if stop {
-            tell::Tell::of(session, &key).stop(ctx.conn)
+            telling.stop(ctx.conn)
         } else {
-            tell::Tell::of(session, &key).again(ctx.conn)
+            telling.again(ctx.conn)
         };
         match done {
             Ok(()) if stop => (

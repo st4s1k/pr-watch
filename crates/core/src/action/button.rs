@@ -1,13 +1,12 @@
 //! The buttons of the page: `POST /api/action {"action": <word>, ...}`. One closed set, written once (`ButtonWord`).
 //! A press is parsed once, here, into a `Button`, and prw-serve does each button in one `match`.
 //! A button carries its PR and its own fields, so no owner reads the request.
-//! Ten of the words are words of `prw` too (`Word`): `prw` says them to the running server or to the same owner.
 //! The switches, `<id>-on`, `<id>-off` and `repo-<id>-on|off`, are an open set of the settings.
 use serde_json::Value;
 
-use super::Parsed;
+use super::{Parsed, Steer};
 use crate::prkey::PrKey;
-use crate::wire::refused;
+use crate::wire::{refused, usage, Args};
 
 crate::worded! {
     /// A word of the page's buttons, as the request's `action` says it.
@@ -322,9 +321,133 @@ impl<'a> Button<'a> {
             ButtonWord::WhatsNew => Button::Settings(SettingsButton::WhatsNew { on: on("on") }),
         })
     }
+
+    pub fn said(rest: &'a [&'a str], args: &Args) -> Parsed<Button<'a>> {
+        let word = rest.first().and_then(|first| ButtonWord::parse(first));
+        let (Some(word), Some(rest)) = (word, rest.get(1..)) else {
+            return Err(usage(format!(
+                "usage: prw press <button> ...\n{}",
+                Steer::lines().trim_end()
+            )));
+        };
+        let wrong = || Steer::how(word);
+        let on_pr = || match rest {
+            [repo, pr] => PrKey::said(repo, pr),
+            _ => Err(wrong()),
+        };
+        match word {
+            ButtonWord::RebaseNow => Ok(Button::RebaseNow {
+                keys: rest.to_vec(),
+                ask: args.has("--ask"),
+            }),
+            ButtonWord::ConflictSolve => Ok(Button::ConflictSolve(on_pr()?)),
+            ButtonWord::CheckRerun => match rest {
+                [repo, pr, check] => Ok(Button::CheckRerun {
+                    pr: PrKey::said(repo, pr)?,
+                    check,
+                }),
+                _ => Err(wrong()),
+            },
+            ButtonWord::CheckAgain => Ok(Button::CheckAgain(on_pr()?)),
+            ButtonWord::MergeAgain => Ok(Button::MergeAgain(on_pr()?)),
+            ButtonWord::ThreadSend => match rest {
+                [repo, pr, ids @ ..] => Ok(Button::Fix(FixButton::Send {
+                    pr: PrKey::said(repo, pr)?,
+                    ids: ids.to_vec(),
+                })),
+                _ => Err(wrong()),
+            },
+            ButtonWord::ThreadAutofix => match rest {
+                [repo, pr, on] => Ok(Button::Fix(FixButton::AutoFix {
+                    pr: PrKey::said(repo, pr)?,
+                    on: Self::on_off(on).ok_or_else(wrong)?,
+                })),
+                _ => Err(wrong()),
+            },
+            ButtonWord::ThreadAutopush => match rest {
+                [repo, pr, on] => Ok(Button::Fix(FixButton::AutoPush {
+                    pr: PrKey::said(repo, pr)?,
+                    on: Self::on_off(on).ok_or_else(wrong)?,
+                })),
+                _ => Err(wrong()),
+            },
+            ButtonWord::ThreadTell => match rest {
+                [repo, pr, how @ ..] => Ok(Button::Fix(FixButton::Tell {
+                    pr: PrKey::said(repo, pr)?,
+                    how: Tell::said(how).ok_or_else(wrong)?,
+                })),
+                _ => Err(wrong()),
+            },
+            ButtonWord::PrPush => Ok(Button::Fix(FixButton::Push(on_pr()?))),
+            ButtonWord::PrReady => Ok(Button::Fix(FixButton::MarkReady(on_pr()?))),
+            ButtonWord::QuietMove => Ok(Button::Review(ReviewButton::QuietMove(on_pr()?))),
+            ButtonWord::QuietBack => Ok(Button::Review(ReviewButton::QuietBack(on_pr()?))),
+            ButtonWord::MarkFinding => match rest {
+                [repo, pr, id, mark] => Ok(Self::marked(PrKey::said(repo, pr)?, id, mark, "")),
+                [repo, pr, id, mark, why] => {
+                    Ok(Self::marked(PrKey::said(repo, pr)?, id, mark, why))
+                }
+                _ => Err(wrong()),
+            },
+            ButtonWord::ReviewClose => Ok(Button::Review(ReviewButton::Close(on_pr()?))),
+            ButtonWord::ReviewPause => Ok(Button::Review(ReviewButton::Pause(on_pr()?))),
+            ButtonWord::ReviewResume => Ok(Button::Review(ReviewButton::Resume(on_pr()?))),
+            ButtonWord::ReviewBusy => match rest {
+                [repo, pr, how] => Ok(Button::Review(ReviewButton::Busy {
+                    pr: PrKey::said(repo, pr)?,
+                    how,
+                    always: args.has("--always"),
+                })),
+                _ => Err(wrong()),
+            },
+            ButtonWord::Run
+            | ButtonWord::Status
+            | ButtonWord::Shutdown
+            | ButtonWord::PowerOn
+            | ButtonWord::Reopen
+            | ButtonWord::Quit
+            | ButtonWord::RevealLog
+            | ButtonWord::RevealLogs
+            | ButtonWord::SupportBundle
+            | ButtonWord::TakeWatcher
+            | ButtonWord::PauseNoteSeen
+            | ButtonWord::EndRogue
+            | ButtonWord::ReviewNow
+            | ButtonWord::ReviewMine
+            | ButtonWord::ReviewStop
+            | ButtonWord::QueueOrder
+            | ButtonWord::AtOnce
+            | ButtonWord::Interval
+            | ButtonWord::Hours
+            | ButtonWord::WhatsNew => Err(wrong()),
+        }
+    }
+
+    fn marked(pr: PrKey, id: &'a str, mark: &'a str, why: &'a str) -> Button<'a> {
+        Button::Review(ReviewButton::MarkFinding { pr, id, mark, why })
+    }
+
+    fn on_off(word: &str) -> Option<bool> {
+        match word {
+            "on" => Some(true),
+            "off" => Some(false),
+            _ => None,
+        }
+    }
 }
 
 impl<'a> Tell<'a> {
+    fn said(how: &'a [&'a str]) -> Option<Tell<'a>> {
+        match how {
+            ["keep"] => Some(Tell::Keep),
+            ["throw"] => Some(Tell::Throw),
+            ["start"] => Some(Tell::Session(Ok(Told::Start))),
+            ["stop", session] => Some(Tell::Session(Ok(Told::Stop { session, name: "" }))),
+            ["again", session] => Some(Tell::Session(Ok(Told::Again { session, name: "" }))),
+            _ => None,
+        }
+    }
+
     /// What the request's `do` asks of the telling row of the PR it names.
     fn parse(request: &'a Value) -> Tell<'a> {
         let (session, name) = (text(request, "session"), text(request, "name"));

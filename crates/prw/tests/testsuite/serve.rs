@@ -2641,6 +2641,20 @@ mod status_threads {
         assert_eq!(send(json!(["c1"]))["ok"], true);
         assert_eq!(send(json!(["c9"]))["ok"], false);
 
+        let typo = tell(
+            &server,
+            json!({"do": "stop", "session": "typo", "name": "typo"}),
+        );
+        assert_eq!(typo["ok"], false, "{typo}");
+        assert!(
+            typo["message"]
+                .as_str()
+                .unwrap()
+                .contains("typo does not hold this PR"),
+            "{typo}"
+        );
+        assert_eq!(card(&server)["thread"]["tell"]["state"], "started");
+
         // you stop telling it: the items wait, and Tell again goes back
         assert_eq!(
             tell(
@@ -2652,6 +2666,12 @@ mod status_threads {
         let stopped = card(&server);
         assert_eq!(stopped["thread"]["tell"]["state"], "stopped", "{stopped}");
         assert_eq!(stopped["thread"]["owners"]["f1"]["kind"], "waits");
+        let again_typo = tell(
+            &server,
+            json!({"do": "again", "session": "typo", "name": "typo"}),
+        );
+        assert_eq!(again_typo["ok"], false, "{again_typo}");
+        assert_eq!(card(&server)["thread"]["tell"]["state"], "stopped");
         assert_eq!(
             tell(
                 &server,

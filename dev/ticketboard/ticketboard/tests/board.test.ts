@@ -1,7 +1,7 @@
 // The board laid out as cards of rows (lines.ts, rows/): pure, no stubs
 import { expect, test } from 'claude-code/testing'
-import { accSummary, allRows, board, innerWidth, rowWidth } from '../hooks/lines.ts'
-import type { AccGroup, BoardData, Tone } from '../hooks/model.ts'
+import { allRows, board, innerWidth, rowWidth } from '../hooks/lines.ts'
+import type { BoardData } from '../hooks/model.ts'
 import type { Row } from '../hooks/rows/text.ts'
 import { BOARD, cardOf, fits, said } from './kit.ts'
 
@@ -95,15 +95,39 @@ test('acceptance is grouped by state, not one mark per AC', () => {
   const acs = allRows(board(BOARD, 95, [])).filter((r) => r.key.startsWith('acc-') && !r.key.startsWith('acc-check-')).map(said)   // checks.test.ts
   expect(acs.length).toBe(3)
   expect(acs[0]).toMatch(/^▾ Acceptance +5 drafted · 1 waiting$/)
-  const g = (state: string, acs: string): AccGroup => ({ state, acs, mark: '', tone: 'dim' as Tone, what: '', need: '' })
-  expect(accSummary({ total: 6, met: 0, groups: [g('review', 'AC 1–6')] })).toBe('6 in review')
-  expect(accSummary({ total: 7, met: 5, groups: [g('met', 'AC 1–4, 7'), g('loose', 'AC 5–6')] })).toBe('5 met · 2 untracked')
-  expect(accSummary({ total: 6, met: 6, groups: [g('met', 'AC 1–6')] })).toBe('6 of 6 met')
-  expect(accSummary({ total: 5, met: 0, groups: [g('running', 'AC 2–3'), g('missing', 'AC 5'), g('drafted', 'AC 1'), g('untested', 'AC 4'), g('ignored', 'AC 6')] }))
-    .toBe('2 CI running · 1 test not found · 1 drafted · 1 untested · 1 ignored')
-  expect(accSummary({ total: 1, met: 1, groups: [g('met', 'AC 1'), g('tested', 'NFR latency')] })).toBe('1 of 1 met · NFR 0 of 1 met')
   expect(acs[1]).toBe('◐ AC 2–6   tests drafted in ABC-103')
   expect(acs[2]).toBe('○ AC 1     InvoiceIssued schema declares optional integer  ·  needs 0.1.60')
   // the same at 95 columns: "needs" follows the text, it is not pushed to the edge
   expect(said(find(allRows(board(BOARD, 95, [])), 'acc-AC 1'))).toBe(acs[2])
+})
+
+// Every number a heading says is the program's (counts.rs): the rows only draw it, and with none given they say none
+test('the rows draw the program\'s counts and count none themselves', () => {
+  const counts = { percent: 7, subtasks: 9, planned: 5, open_prs: 8, busy: 4 }
+  const data: BoardData = {
+    ...BOARD, counts, planning: { ...BOARD.planning, done: false },
+    acceptance: { ...BOARD.acceptance, summary: 'as the program says' }, jira: { ...BOARD.jira, new: 0, open: 7, blocked: 2 },
+  }
+  const KEYS = ['story', 'planning', 'subtasks', 'stack', 'acceptance', 'jira', 'sessions']
+  const shut = { fold: Object.fromEntries(KEYS.map((k) => [k, false])) }
+  const head = (d: BoardData, key: string) => said(cardOf(board(d, 140, [], '', shut), key)[0])
+  expect(head(data, 'story')).toMatch(/ 7% · \d+ of \d+ steps /)
+  expect(head(data, 'planning')).toMatch(/ 5 of \d+ done$/)
+  expect(head(data, 'subtasks')).toMatch(new RegExp(' ' + BOARD.legend.map((l) => `${l.count} ${l.label}`).join(' · ') + '$'))
+  expect(head(data, 'stack')).toMatch(/ 8 open PRs$/)
+  expect(head(data, 'acceptance')).toMatch(/ as the program says$/)
+  expect(head(data, 'jira')).toMatch(/ 7 open · 2 blocked$/)
+  expect(head(data, 'sessions')).toMatch(/ · 4 busy$/)
+  const open = allRows(board(data, 140, []))
+  expect(said(find(open, 'bar'))).toMatch(/ 7%$/)
+  expect(said(find(open, 'meta'))).toMatch(/ 9 subtasks /)
+  const { counts: _counts, ...bare } = data
+  const { summary: _summary, ...acceptance } = BOARD.acceptance
+  const { open: _open, blocked: _blocked, ...jira } = BOARD.jira
+  const none: BoardData = { ...bare, acceptance, jira: { ...jira, new: 0, tickets: jira.tickets.map(({ tone: _tone, ...t }) => t) } }
+  fits(none, ['ABC-101'])
+  fits(none, ['ABC-101'], shut)
+  for (const view of [{}, shut]) {
+    for (const row of allRows(board(none, 140, ['ABC-101'], '', view))) expect([row.key, said(row)]).not.toMatch(/undefined|NaN/)
+  }
 })

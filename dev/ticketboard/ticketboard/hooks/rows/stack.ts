@@ -9,10 +9,11 @@ import { card, fit, heading, plural, spread, T, tone, widthOf, type CardNode, ty
 
 type Tree = { root?: { repo: string; base: string }; node?: StackNode; repo?: string; children: Map<string, Tree> }
 
-export function stackCard(chains: Chain[], subs: Subtask[], w: number, service: string, open = true): CardNode {
-  const prs = new Set(chains.flatMap((c) => c.nodes.filter((n) => n.number).map((n) => n.url))).size
+// `prs`: how many PRs are open, as the program counted them; none from an older program, then folded it says none
+export function stackCard(chains: Chain[], subs: Subtask[], w: number, service: string, open = true, prs?: number): CardNode {
+  const folded = prs === undefined ? '' : plural(prs, 'open PR')
   const rows: Row[] = [{ key: 'stack-h', segs: spread(heading('Branches', open, 10),
-    [T(open ? 'Open PRs, from the default branch up' : plural(prs, 'open PR'), { d: true })], w) }]
+    [T(open ? 'Open PRs, from the default branch up' : folded, { d: true })], w) }]
   return card('stack', open ? [...rows, ...stackLines(chains, subs, w, service)] : rows)
 }
 

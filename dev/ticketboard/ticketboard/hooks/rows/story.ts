@@ -16,17 +16,20 @@ export function storyCard(data: BoardData, w: number, problem: string, corner: C
   const st = data.story
   const story: Row[] = []
   const b = data.bar
-  const pct = `${Math.round((b.done / Math.max(1, b.total)) * 100)}%`
+  const counts = data.counts                                   // the program's numbers; none from an older program, then none is said
+  const pct = counts ? `${counts.percent}%` : ''
   const paused = corner.paused != null
   const time: Seg[] = paused ? (open ? [] : [T('paused', { c: 'amber' })])
     : corner.checking ? [spin('spin-refresh'), T(' refreshing', { d: true })] : corner.left != null ? [T(`↻ ${corner.left}s`, { d: true })] : [T(data.now || '', { d: true })]
-  const when: Seg[] = [...(open ? [] : [T(`${pct} · ${b.done} of ${b.total} steps   `, { d: true })]), ...time, ...(time.length ? [T('   ')] : []), pauseButton(paused)]
+  const share = [pct, `${b.done} of ${b.total} steps`].filter(Boolean).join(' · ')
+  const when: Seg[] = [...(open ? [] : [T(share + '   ', { d: true })]), ...time, ...(time.length ? [T('   ')] : []), pauseButton(paused)]
   const titleW = w - 2 - st.key.length - 2 - widthOf(when) - 2
   story.push({ key: 'title', segs: spread([mark(open), T(st.key, { b: true, c: 'blue' }), T('  '), T(fit(st.title, titleW), { b: true })], when, w) })
   if (!open) return card('story', story)
   if (paused) story.push({ key: 'paused', segs: [T(fit(pausedLine(corner.paused!), w), { c: 'amber' })] })
-  const n = data.subtasks.every((s) => s.key === st.key) ? 0 : new Set(data.subtasks.map((s) => s.key)).size   // 0: its own one
-  const meta = [st.code, st.kind, n ? n + (n === 1 ? ' subtask' : ' subtasks') : 'no subtasks', data.branch ? (data.away ? data.service + ' on ' : 'on ') + data.branch : '',
+  const n = counts?.subtasks                                   // 0: its own one
+  const subtasks = n === undefined ? '' : n ? n + (n === 1 ? ' subtask' : ' subtasks') : 'no subtasks'
+  const meta = [st.code, st.kind, subtasks, data.branch ? (data.away ? data.service + ' on ' : 'on ') + data.branch : '',
     data.pinned ? 'picked' : ''].filter(Boolean).join('  ·  ')
   story.push({ key: 'meta', segs: [T(fit(meta, w), { d: true })] })
   wrap(problem, w).forEach((t, i) => story.push({ key: 'problem' + (i || ''), segs: [T(t, { c: 'red' })] }))
@@ -62,8 +65,8 @@ function legendRow(data: BoardData, w: number): Seg[] {
 
 // Planning, while steps 1–6 are not all done
 export function planningCard(data: BoardData, w: number, open = true): CardNode {
-  const done = data.planning.steps.filter((p) => p.state === 'done').length
-  const plan: Row[] = [{ key: 'plan-h', segs: spread(heading('Planning', open, 10), [T(`${done} of ${data.planning.steps.length} done`, { d: true })], w) }]
+  const done = data.counts ? [T(`${data.counts.planned} of ${data.planning.steps.length} done`, { d: true })] : []
+  const plan: Row[] = [{ key: 'plan-h', segs: spread(heading('Planning', open, 10), done, w) }]
   if (!open) return card('planning', plan)
   data.planning.steps.forEach((p, i) => {
     const [m, c] = STEP_MARK[p.state] || STEP_MARK.todo

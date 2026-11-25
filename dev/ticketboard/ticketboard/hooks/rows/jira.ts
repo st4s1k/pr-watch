@@ -8,23 +8,14 @@ import { blank, fit, heading, label, link, pad, plural, spread, T, tone, widthOf
 
 const NEWS_SHOWN = 8
 
-// A ticket's status in the board's colours, one meaning each on every card: red blocked, blue doing, amber waiting,
-// dim closed; to do and the rest plain. Pure.
-export function statusTone(t: JiraTicket): Tone | null {
-  const s = t.status.toLowerCase()
-  return t.closed ? 'dim' : /block/.test(s) ? 'red' : /progress|review|test|qa|develop/.test(s) ? 'blue'
-    : /pending|hold|wait/.test(s) ? 'amber' : null
-}
-
 export function jiraRows(jira: Jira | null | undefined, w: number, storyKey = '', open?: boolean): Row[] {
   if (!jira) return []
   if (!jira.ok) return [{ key: 'jira-h', segs: spread([label('Jira', 10)], [T(fit(jira.why || 'not read', w - 12), { d: true })], w) }]
   const n = jira.new || 0
   const shut = open === undefined ? !n : !open
-  const live = jira.tickets.filter((t) => t.rel !== 'story' && !t.closed)
-  const blocked = live.filter((t) => statusTone(t) === 'red').length
+  const { open: openTickets, blocked } = jira                       // the tickets still open and the blocked among them: the program's counts
   const right: Seg[] = n ? [T(`${n} new`, { c: 'amber' }), T('   '), { btn: { key: 'jira-seen', label: 'Mark read', press: 'jira-seen', plain: true } }]
-    : [T('nothing new', { d: true }), ...(shut && live.length ? [T(` · ${live.length} open`, { d: true }), ...(blocked ? [T(' · ', { d: true }), T(`${blocked} blocked`, { c: 'red' })] : [])] : [])]
+    : [T('nothing new', { d: true }), ...(shut && openTickets ? [T(` · ${openTickets} open`, { d: true }), ...(blocked ? [T(' · ', { d: true }), T(`${blocked} blocked`, { c: 'red' })] : [])] : [])]
   const rows: Row[] = [{ key: 'jira-h', segs: spread(heading('Jira' + (storyKey ? ' · ' + storyKey : ''), !shut), right, w) }]
   if (shut) return rows
   const shown = (jira.events || []).slice(-NEWS_SHOWN)
@@ -108,7 +99,7 @@ function ticketTree(tickets: JiraTicket[], w: number): Row[] {
       if (titleW >= 8) segs.push(T(pad(title, titleW - 2) + '  ', { d: true }))
       const room = w - widthOf(segs)
       const status = pad(b.t.status, Math.min(statusW, room))
-      const c = statusTone(b.t)
+      const c = b.t.tone                                       // the colour the program gave the status
       segs.push(T(status, c ? tone(c) : {}),
         T(fit(b.t.assignee || 'nobody', room - status.length), b.t.assignee === 'you' ? {} : { d: true }))
       return { key: 'jira-t-' + b.t.key, segs }

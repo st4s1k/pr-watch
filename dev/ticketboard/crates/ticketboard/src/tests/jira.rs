@@ -271,3 +271,38 @@ fn the_jira_word_gives_the_comments_by_someone_else_on_the_story_and_its_subtask
     assert_eq!(none["ok"], false); // a story that is not found has no comments to tell
     assert_eq!(none.get("comments"), None);
 }
+
+#[test]
+fn a_tickets_status_has_the_boards_colour() {
+    let tone = |status: &str, closed: bool| {
+        let mut t = card_of(&Fake::new(), &seen(&[])).tickets[0].clone();
+        t.status = status.into();
+        t.closed = closed;
+        t.tone().map(Tone::word)
+    };
+    let got = [
+        tone("Done", true),
+        tone("Blocked", false),
+        tone("In Progress", false),
+        tone("In Review", false),
+        tone("Testing", false),
+        tone("In QA", false),
+        tone("Pending", false),
+        tone("On Hold", false),
+        tone("Open", false),
+        tone("To Do", false),
+    ];
+    let want = [
+        Some("dim"),
+        Some("red"),
+        Some("blue"),
+        Some("blue"),
+        Some("blue"),
+        Some("blue"),
+        Some("amber"),
+        Some("amber"),
+        None,
+        None,
+    ];
+    assert_eq!(got, want);
+}

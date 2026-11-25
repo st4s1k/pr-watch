@@ -2,7 +2,6 @@
 import { expect, test } from 'claude-code/testing'
 import { allRows, board, innerWidth, rowWidth } from '../hooks/lines.ts'
 import type { JiraTicket } from '../hooks/model.ts'
-import { statusTone } from '../hooks/rows/jira.ts'
 import { BOARD, cardOf, clickHead, command, fits, has, hasNot, mount, picked, said, settle, start, stubs, told } from './kit.ts'
 
 test('jira: its own read, what is new on the card and in the status line, seen kept for every session', async ($, on) => {
@@ -91,7 +90,8 @@ test('the tickets as a tree: the story, its subtasks in order, closed ones too, 
 
 test('a closed subtask is a row in subtask order, its status dim; only closed links fold, and with none there is no fold line', () => {
   const t = (key: string, rel: string, status: string, more: Partial<JiraTicket> = {}): JiraTicket =>
-    ({ key, rel, status, summary: 'Title ' + key, assignee: 'd.one', updated: '', closed: status === 'Closed', url: 'https://jira.example/browse/' + key, via: 'ABC-1', ...more })
+    ({ key, rel, status, summary: 'Title ' + key, assignee: 'd.one', updated: '', closed: status === 'Closed', url: 'https://jira.example/browse/' + key, via: 'ABC-1',
+      tone: status === 'Closed' ? 'dim' : null, ...more })     // the colour the program gives a status
   const story = t('ABC-1', 'story', 'Pending')
   const subs = [t('ABC-2', 'subtask', 'Pending'), t('ABC-3', 'subtask', 'Closed'), t('ABC-4', 'subtask', 'Pending')]
   const rows = (tickets: JiraTicket[]) => cardOf(board(BOARD, 95, [], '', { jira: { ok: true, new: 0, events: [], tickets }, fold: { jira: true } }), 'jira').slice(1)
@@ -115,7 +115,7 @@ test('the open links: blockers first, each word once over its group, a title aft
     t('XY-17', 'linked', 'In Progress', 'Revision in every event', { how: 'implements', assignee: '' }),
     t('ABC-298', 'linked', 'Closed', 'Old blocker', { how: 'blocked by' }), t('ABC-332', 'linked', 'Testing', 'Platform schema', { how: 'blocked by' }),
     t('ABC-334', 'linked', 'To Do', 'Platform release', { how: 'blocked by' }), t('ABC-331', 'linked', 'Closed', 'Column', { how: 'After' })]
-  const jira = { ok: true, new: 0, events: [], tickets }
+  const jira = { ok: true, new: 0, events: [], tickets, open: 5, blocked: 1 }
   const rows = cardOf(board(BOARD, 140, [], '', { jira, fold: { jira: true } }), 'jira')
   expect(rows.slice(1).map((r) => said(r).replace(/ {2,}/g, '  ').trimEnd())).toEqual([
     '  ABC-100  story  Pending  you',
@@ -134,12 +134,6 @@ test('the open links: blockers first, each word once over its group, a title aft
   for (const columns of [60, 80, 95, 110, 140]) {
     for (const r of cardOf(board(BOARD, columns, [], '', { jira, fold: { jira: true } }), 'jira')) expect(rowWidth(r)).toBeLessThan(innerWidth(columns) + 1)
   }
-})
-
-test('a ticket\'s status in the board\'s colours: red blocked, blue doing, amber waiting, dim closed, to do plain', () => {
-  const tone = (status: string, closed = false) => statusTone({ key: 'ABC-1', rel: 'linked', status, assignee: '', updated: '', closed, url: '' })
-  expect([tone('Done', true), tone('Blocked'), tone('In Progress'), tone('In Review'), tone('Testing'), tone('In QA'), tone('Pending'),
-    tone('On Hold'), tone('Open'), tone('To Do')]).toEqual(['dim', 'red', 'blue', 'blue', 'blue', 'blue', 'amber', 'amber', null, null])
 })
 
 test('a linked ticket\'s PRs in any repo hang under it with where each stands; one that only mentions the key is not its', { timeoutMs: 40000 }, async ($, on) => {

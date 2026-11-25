@@ -90,7 +90,7 @@ test('a click in the card selects it, its edge blue; its keys, ▲ ▼ and the w
 })
 
 test('with no conversation going the card is one line: how many sessions, how many busy; a conversation opens it by itself', () => {
-  const data = { ...BOARD, sessions: live(14).map((s, i) => (i < 2 ? { ...s, status: 'busy' } : s)) }
+  const data = { ...BOARD, counts: { ...BOARD.counts!, busy: 2 }, sessions: live(14).map((s, i) => (i < 2 ? { ...s, status: 'busy' } : s)) }   // the program counts the busy ones
   const shut = allRows(board(data, 95, [], '', { talk: {} }).filter((n) => n.k === 'card' && n.key === 'sessions'))
   expect(shut.length).toBe(1)
   expect(said(shut[0])).toMatch(/^▸ Sessions +14 on this Mac · 2 busy$/)

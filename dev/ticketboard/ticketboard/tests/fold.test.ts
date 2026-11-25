@@ -12,6 +12,7 @@ const CARDS = ['story', 'next', 'planning', 'subtasks', 'stack', 'acceptance', '
 const FOLDED = { fold: Object.fromEntries(CARDS.map((k) => [k, false])) }
 const DATA: BoardData = {
   ...BOARD,
+  counts: { ...BOARD.counts!, planned: 1 },
   planning: { done: false, steps: [{ name: 'Brief', state: 'done', fact: 'brief.md' }, { name: 'Survey', state: 'now', fact: '' }, { name: 'WORK.md', state: 'todo', fact: '' }] },
   slack: [{ url: 'https://slack.example/archives/C1/p1', file: 'WORK.md', what: 'the schema thread' }],
 }

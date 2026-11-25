@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use crate::buildwords::BuildWait;
+use crate::buttonwords::ButtonWords;
 use prw_core::action::Action;
 use prw_core::check::{Place, Round};
 use prw_core::config::Settings;
@@ -139,7 +140,6 @@ impl App {
         }
     }
 
-    /// The word dispatch. Each arm is one call on the file that owns the action's words.
     fn act(self, args: &Args, command: &[String], action: Action) -> Reply {
         let state_dir = &self.state_dir;
         let app = &self;
@@ -199,6 +199,7 @@ impl App {
             Action::ReplyDrop { pr, id, text } => PushWords { app, args }.reply_drop(pr, id, text),
             Action::PrEdit(pr) => PushWords { app, args }.pr_edit(pr),
             Action::Switch { key, name, value } => PushWords { app, args }.switch(key, name, value),
+            Action::Button(said) => ButtonWords { app, args }.run(said),
             Action::Conflict(said) => RebaseWords { app, args }.run(said),
             Action::Fix(said) => FixWords { app, args }.run(said),
             Action::ReviewQueue(said) => ReviewWords { app }.run(said),

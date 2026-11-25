@@ -177,9 +177,28 @@ prompts-and-skills prw pr-edit --body-file
 prompts-and-skills prw pr-edit --title
 prompts-and-skills prw pr-staged
 prompts-and-skills prw pr-staged --body-file --message-file --title
+prompts-and-skills prw press check-again
+prompts-and-skills prw press check-rerun
+prompts-and-skills prw press conflict-solve
+prompts-and-skills prw press mark-finding
+prompts-and-skills prw press merge-again
+prompts-and-skills prw press pr-push
+prompts-and-skills prw press pr-ready
+prompts-and-skills prw press quiet-back
+prompts-and-skills prw press quiet-move
+prompts-and-skills prw press rebase-now --ask
+prompts-and-skills prw press review-busy --always
+prompts-and-skills prw press review-close
+prompts-and-skills prw press review-pause
+prompts-and-skills prw press review-resume
+prompts-and-skills prw press thread-autofix
+prompts-and-skills prw press thread-autopush
+prompts-and-skills prw press thread-send
+prompts-and-skills prw press thread-tell
 prompts-and-skills prw question
 prompts-and-skills prw question --blocks --file --for
 prompts-and-skills prw question --blocks --file --for --pr
+prompts-and-skills prw queue-order --auto
 prompts-and-skills prw read
 prompts-and-skills prw read board
 prompts-and-skills prw read card
@@ -198,6 +217,7 @@ prompts-and-skills prw report --detail --pr
 prompts-and-skills prw report --pr
 prompts-and-skills prw resolve
 prompts-and-skills prw review
+prompts-and-skills prw review answer
 prompts-and-skills prw review ask
 prompts-and-skills prw review checks-end
 prompts-and-skills prw review checks-end --none
@@ -207,24 +227,33 @@ prompts-and-skills prw review conflict-end --none
 prompts-and-skills prw review conflict-start
 prompts-and-skills prw review end-pass --head --no-mark
 prompts-and-skills prw review heartbeat
+prompts-and-skills prw review heartbeat --step
 prompts-and-skills prw review hide
 prompts-and-skills prw review limit
 prompts-and-skills prw review post
 prompts-and-skills prw review release
+prompts-and-skills prw review searched
 prompts-and-skills prw review self-end
 prompts-and-skills prw review self-start
 prompts-and-skills prw review settle
 prompts-and-skills prw review start-pass
 prompts-and-skills prw review threads
 prompts-and-skills prw review tidy
+prompts-and-skills prw review-mine
+prompts-and-skills prw review-now
+prompts-and-skills prw review-stop
+prompts-and-skills prw send
 prompts-and-skills prw sessions
 prompts-and-skills prw sessions --all
 prompts-and-skills prw sessions --last
+prompts-and-skills prw sessions restart
+prompts-and-skills prw sessions start --pr --repo --ticket
 prompts-and-skills prw settled
 prompts-and-skills prw settled --diff
 prompts-and-skills prw settled --folder
 prompts-and-skills prw settled --folder --reply
 prompts-and-skills prw state list
+prompts-and-skills prw state move --by
 prompts-and-skills prw state moves --since
 prompts-and-skills prw step
 prompts-and-skills prw switches

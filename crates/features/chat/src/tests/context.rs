@@ -215,3 +215,13 @@ fn the_card_text_stands_after_the_basics_and_before_the_thread() {
     );
     assert!(basics < card && card < thread, "{first}");
 }
+
+#[test]
+fn the_first_prompt_lists_a_cards_buttons_as_words() {
+    let first = first_of(serde_json::json!({}), &[]);
+    for line in prw_core::action::Steer::lines().lines() {
+        assert!(first.contains(line), "{line}");
+    }
+    assert!(first.contains("prw state move"), "{first}");
+    assert!(!first.contains("reveal-log"), "{first}");
+}

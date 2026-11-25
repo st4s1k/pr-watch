@@ -8,7 +8,11 @@ use crate::settingswords::SettingsWords;
 /// The variable a launch sets to the kind of its session (`review`, `fix`, ...).
 pub const KIND_VAR: &str = "PRW_SESSION_KIND";
 
-const UNLISTED: [(Word, &str); 4] = [
+const UNLISTED: [(Word, &str); 5] = [
+    (
+        Word::Press,
+        "press a button of a card as your user; `prw press` alone lists the buttons",
+    ),
     (
         Word::Sessions,
         "talk to the sessions of your chat's card: `<id> list`, `<id> read <who> [--last <n>]`, `<id> tell <who> \"<text>\"`",

@@ -48,6 +48,7 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 | look | `Palette` (`theme.rs`) | ui | 5 raw colours (in `dev/board-window`), 107 raw sizes and 6 hand-built tables stay in the files of `KEPT` in `crates/ui/tests/rules.rs` across `ui`, `window` and `board-window`, and that list only falls | none queued |
 | egui window | `Window`, `App` | window | none: every pane reads `prw serve` (the sample lines of `data.rs` went with part 34, when Recent moved) | none queued |
 
-Two tests hold the counts and only let them fall: `code.rs` block `code_shape` (loose functions, collection aliases, tuple arguments, per
-crate) and `code.rs` block `owners` (crate edges and depth, `.as_str()` matches, `_ =>` arms on our own enums). Clippy bans `Gh::find`,
+Three tests hold the counts and only let them fall: `code.rs` block `code_shape` (loose functions, collection aliases, tuple arguments, per
+crate), `code.rs` block `owners` (crate edges and depth, `.as_str()` matches, `_ =>` arms on our own enums) and `code.rs` block
+`code_comments` (comments, per crate and per devboard folder). Clippy bans `Gh::find`,
 `Command::new` and the clock reads outside `core` (`crates/clippy.toml`).

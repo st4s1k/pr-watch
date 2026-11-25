@@ -44,7 +44,7 @@ and the hooks Claude Code must load stay JavaScript. The 57 files of `hooks/`, e
   `notices.ts`, `pause.ts`, `planning.ts`, `rename.ts`, `start.ts`, `talk.ts`.
 - Logic, 22, move: all 17 of `reader/`, and `jirasync.ts` (gone in part 5), `checknews.ts`, `comments.ts`, `peers.ts`, `backoff.ts`.
 
-Eleven parts, one item each (part 8 was too big for one build, so it is cut in four):
+Thirteen parts, one item each. Part 8 was too big for one build, so it is cut in four. Part 11 was three moves, so it is cut in three:
 
 1. The story's files: the crate `ticketboard`, `ticketboard probe <folder>`, and the reading of `words`, `work`,
    `checks`, `tickets` and `locate`. Built.
@@ -104,8 +104,12 @@ Eleven parts, one item each (part 8 was too big for one build, so it is cut in f
 10. The pace comes from the program. Built. `pace.rs` decides the waits (30 s, 1, 2, 4, 8, 15 min; URLs 2, 4, 8,
     15 min) and how long gh's answers are kept. The board's `sig` says what a change is. The word is
     `ticketboard pace <folder> <ask>`. `backoff.ts` is gone. Live after `prw-dev run setup ticketboard`.
-11. The names, the peers and the counts come from the program. They are the name rules of `rename.ts` and `peers.ts`,
-    and the counts in `rows/`. Each part's plan decides what of its file is a rule.
+11. The session's names come from the program. Built. `names.rs` decides the name a story gives the session, the old name that
+    is due the repo, and what a typed or started prompt names. The word is `ticketboard name <folder> <ask>`, and the
+    board's JSON has `names`. `sessionName`, `numberOf`, `oldNames` and `typedName` are gone from `rename.ts`. Live after
+    `prw-dev run setup ticketboard`.
+12. The peers come from the program. They are the name rules of `peers.ts`. To come.
+13. The counts come from the program. They are the counts in `rows/`. To come.
 
 Why Rust first. The plugin changes at the merge (the link `~/.claude/skills/ticketboard`), and the program at
 `prw-dev run setup ticketboard`. Part 1 changes no plugin code, and nothing called `probe` until part 5.

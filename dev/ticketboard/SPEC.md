@@ -45,8 +45,10 @@ One reader: the program `ticketboard` (Rust, the crate `crates/ticketboard`, out
 through one `Facts` trait (git and gh by their commands, the files, Jira over HTTP). It gives the board as one answer,
 and the mod only draws it. Its words are `probe <folder>`, `board <folder> <ask>`, `jira <folder> <ask>`,
 `jira-probe <folder> <ask>`, `moves <folder> <ask>` (the Jira news of a card: `{known, card}` in, `{known, said}`
-out) and `pace <folder> <ask>` (the waits between reads: `{pace, read, changed}` in, the three waits out). The board's
-answer has a `sig`, a hash of what it shows but the time and the sessions. Each ask is one JSON argument. The program
+out), `pace <folder> <ask>` (the waits between reads: `{pace, read, changed}` in, the three waits out) and
+`name <folder> <ask>` (what a prompt names the session: `{names, prompt, source}` in, `{name, started}` out). The board's
+answer has a `sig`, a hash of what it shows but the time and the sessions. It has `names` too, what the session
+may be called (`own`, `due`, `repo` and `keys`). Each ask is one JSON argument. The program
 is read only. It never writes to GitHub, Jira,
 the tickets folder or any repo, except its own gh and Jira cache in the temp folder. One save is the exception.
 `jira-probe` saves the story's Jira exports when the probe sees a ticket of the story or a subtask change, and that
@@ -122,6 +124,7 @@ yet", so a saved export is enough for a story to be listed.
   with `/rename` to the ticket number its title starts with (`BIL-018:`, any `ABC-7:`), else to its Jira key, plus the
   repo: `BIL-018-billing`; once per name. A session still named the old way (`BIL-018`, the bare number of any
   story of the repo) takes the repo too, by itself; the board reads once at start for it, also with no story. A subtask key names it after its story.
+  The program decides each name (`names.rs`); the hooks only run `/rename` and set the title.
 - With no story on the branch, `/ticketboard` opens the Stories view. It lists the stories of local branches, then
   the repo's other story folders ("no branch yet"), and has a box for any ticket key. Choosing a story with no branch,
   typing a key, or `/ticketboard KEY` for a story with no folder or no branch, asks first. The pane asks, in place of

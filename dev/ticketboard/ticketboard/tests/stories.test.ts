@@ -231,6 +231,16 @@ test('the prompt PR Watch starts a session with names it at once, also before th
   expect(calls.commands).toEqual([])                                // no /rename behind the first turn
 })
 
+test('a typed /ticket-workflow KEY from a command-line prompt names no session; only the person types it', async ($, on) => {
+  const { clock } = stubs(on)
+  on('classic.UserPromptSubmit', () => ({}))
+  await opened($)
+  const title = async (source: string) => (await $.classic.UserPromptSubmit({ prompt: '/ticket-workflow ABC-110', source } as never)).sessionTitle
+  expect(await title('cli')).toBeUndefined()
+  expect(await title('user')).toBe('INV-8-invoices')
+  await clock.advance(2000)
+})
+
 test('a prompt in other words names no session', async ($, on) => {
   const { clock } = stubs(on)
   on('classic.UserPromptSubmit', () => ({}))

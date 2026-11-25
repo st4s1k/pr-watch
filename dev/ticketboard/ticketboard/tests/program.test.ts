@@ -9,9 +9,11 @@ import { CWD, has, hasNot, opened, picked, settle, start, STAMPS, stubs } from '
 const keys = (ask: unknown) => Object.keys(ask as object).sort()
 const askedOf = (runs: string[][], word: string) => runs.filter((r) => r[0] === BIN && r[1] === word).map((r) => (r[3] ? JSON.parse(r[3]) : null))
 
-test('every ask the hooks make has the keys of its example, for each of the six words', async ($, on) => {
+test('every ask the hooks make has the keys of its example, for each of the seven words', async ($, on) => {
   const { calls, clock } = stubs(on, { store: picked() })
+  on('classic.UserPromptSubmit', () => ({}))
   await start($)                                                            // a picked story: the board and the Jira card are read at once
+  await $.classic.UserPromptSubmit({ prompt: '/ticket-workflow ABC-100' })                  // the name is asked of the program
   await clock.advance(3000)
   await settle(clock, () => askedOf(calls.runs, 'jira').length > 0, 5000)
   for (let t = 0; t < 2 * 60 * 1000 && askedOf(calls.runs, 'jira-probe').length === 0; t += 1000) await clock.advance(1000)   // the first probe, at 30 s
@@ -79,4 +81,11 @@ test('the engine answers the example pace ask as the program does: the lowest wa
   const { program } = stubs(on, { store: picked() })
   const r = await program([BIN, 'pace', CWD, JSON.stringify(ASKS.pace!.ask)])
   expect([r.code, r.stdout]).toEqual([0, '{"github":30000,"jira":30000,"urls":120000}\n'])
+})
+
+// As src/tests/binary.rs: the example ask names the story's session, and the engine's twin of names.rs gives the same line
+test('the engine answers the example name ask as the program does: the session\'s name', async (_$, on) => {
+  const { program } = stubs(on, { store: picked() })
+  const r = await program([BIN, 'name', CWD, JSON.stringify(ASKS.name!.ask)])
+  expect([r.code, r.stdout]).toEqual([0, '{"name":"INV-7-invoices","started":false}\n'])
 })

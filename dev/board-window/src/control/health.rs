@@ -1,8 +1,8 @@
-use crate::cmds::devhome::DevHome;
 use super::builder::{LaneBuilder, BUILD_LANES};
 use super::holds::{Holds, ALL, OFF_WHY, WATCHDOG_KEY};
 use super::runners::{LoopSessions, HEALTH, WATCHDOG};
 use super::World;
+use crate::cmds::devhome::DevHome;
 use crate::cmds::told::Told;
 use crate::reader::doctors::LANES;
 use crate::reader::lanes::{self, stamp_at, text as said};
@@ -42,8 +42,21 @@ pub struct Problem {
 
 impl Problem {
     fn new(rule: &str, what: String, owner: &str, since: String) -> Problem {
-        let line = format!("{what}{} · {owner}", if since.is_empty() { String::new() } else { format!(" since {since}") });
-        Problem { rule: rule.into(), what, since, owner: owner.into(), line }
+        let line = format!(
+            "{what}{} · {owner}",
+            if since.is_empty() {
+                String::new()
+            } else {
+                format!(" since {since}")
+            }
+        );
+        Problem {
+            rule: rule.into(),
+            what,
+            since,
+            owner: owner.into(),
+            line,
+        }
     }
 }
 
@@ -63,7 +76,17 @@ struct Lane {
 
 impl Lane {
     fn table(sessions: &str) -> Vec<Lane> {
-        let mut all: Vec<Lane> = LANES.iter().enumerate().map(|(i, l)| Lane { key: l.1, name: l.3, tmux: l.4, runner: i < 5, pause: (i < 6).then_some(l.0) }).collect();
+        let mut all: Vec<Lane> = LANES
+            .iter()
+            .enumerate()
+            .map(|(i, l)| Lane {
+                key: l.1,
+                name: l.3,
+                tmux: l.4,
+                runner: i < 5,
+                pause: (i < 6).then_some(l.0),
+            })
+            .collect();
         for l in LANES.iter().take(5).filter(|l| BUILD_LANES.contains(&l.0)) {
             all.extend((2..=LaneBuilder::builders_of(sessions, l.0)).map(|n| Lane {
                 key: LaneBuilder::kept(LaneBuilder::marks("", l.1, n)),
@@ -95,7 +118,11 @@ impl Shown {
             return None;
         }
         let tools = id == "tools";
-        let item = if tools { &block["runner"]["item"] } else { &block["building"]["item"] };
+        let item = if tools {
+            &block["runner"]["item"]
+        } else {
+            &block["building"]["item"]
+        };
         Some(Shown {
             count: block["queue"]["count"].as_i64(),
             running: block["runner"]["running"].as_bool().unwrap_or(false),
@@ -105,11 +132,16 @@ impl Shown {
     }
 }
 
-static LEFT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:left for the maintainer|queue folder: \S+: .* → parked .* by the runner$)").expect("a fixed pattern"));
+static LEFT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?:left for the maintainer|queue folder: \S+: .* → parked .* by the runner$)")
+        .expect("a fixed pattern")
+});
 
 impl Facts {
     fn hm(&self, at: Timestamp) -> String {
-        at.to_zoned(self.now.time_zone().clone()).strftime("%H:%M").to_string()
+        at.to_zoned(self.now.time_zone().clone())
+            .strftime("%H:%M")
+            .to_string()
     }
 
     fn minutes_since(&self, at: Timestamp) -> f64 {
@@ -117,11 +149,21 @@ impl Facts {
     }
 
     fn of<'a>(own: &'a [(&'static str, Vec<String>)], key: &str) -> &'a [String] {
-        own.iter().find(|(k, _)| *k == key).map_or(&[], |(_, lines)| lines.as_slice())
+        own.iter()
+            .find(|(k, _)| *k == key)
+            .map_or(&[], |(_, lines)| lines.as_slice())
     }
 
     fn is_stop(words: &str) -> bool {
-        !words.starts_with(' ') && ["stopping", "stopped (STOP", "the queue is empty", "no progress on"].iter().any(|w| words.contains(w))
+        !words.starts_with(' ')
+            && [
+                "stopping",
+                "stopped (STOP",
+                "the queue is empty",
+                "no progress on",
+            ]
+            .iter()
+            .any(|w| words.contains(w))
     }
 
     fn is_maintainers(words: &str) -> bool {
@@ -129,7 +171,10 @@ impl Facts {
     }
 
     fn title_of(start: &str) -> &str {
-        start.strip_suffix(" (while the item before is tested)").unwrap_or(start).trim_end_matches(['.', ' '])
+        start
+            .strip_suffix(" (while the item before is tested)")
+            .unwrap_or(start)
+            .trim_end_matches(['.', ' '])
     }
 
     fn cut(text: &str) -> String {
@@ -139,25 +184,50 @@ impl Facts {
     fn left_to_you(&self, l: &Lane, mine: &[String]) -> bool {
         let key = LoopSessions::key_of(l.tmux);
         let stop_at = mine.iter().rposition(|x| Self::is_stop(said(x)));
-        let ended = |i: usize| Self::is_maintainers(said(&mine[i])) && !mine[i..].iter().any(|x| said(x).starts_with("start: "));
+        let ended = |i: usize| {
+            Self::is_maintainers(said(&mine[i]))
+                && !mine[i..].iter().any(|x| said(x).starts_with("start: "))
+        };
         self.holds.waiting.get(key).is_some_and(|w| w == OFF_WHY)
             || self.restarts.contains(l.tmux)
             || (l.runner && self.holds.held(false, key).held == "stopped")
-            || l.pause.is_some_and(|p| (l.runner && self.holds.paused.contains_key(ALL)) || self.holds.paused.contains_key(p))
+            || l.pause.is_some_and(|p| {
+                (l.runner && self.holds.paused.contains_key(ALL))
+                    || self.holds.paused.contains_key(p)
+            })
             || (l.runner && stop_at.is_some_and(ended))
     }
 
     pub fn watchdog_looks(&self) -> Vec<Problem> {
-        if self.stopped || self.holds.waiting.get(WATCHDOG_KEY).is_some_and(|w| w == OFF_WHY) {
+        if self.stopped
+            || self
+                .holds
+                .waiting
+                .get(WATCHDOG_KEY)
+                .is_some_and(|w| w == OFF_WHY)
+        {
             return vec![];
         }
         if !self.up.contains(WATCHDOG) {
-            return vec![Problem::new("watchdog", "watchdog: its tmux session is gone".into(), "dev session", String::new())];
+            return vec![Problem::new(
+                "watchdog",
+                "watchdog: its tmux session is gone".into(),
+                "dev session",
+                String::new(),
+            )];
         }
-        if self.watchdog_look.is_some_and(|at| self.minutes_since(at) <= 10.0) {
+        if self
+            .watchdog_look
+            .is_some_and(|at| self.minutes_since(at) <= 10.0)
+        {
             return vec![];
         }
-        vec![Problem::new("watchdog", "watchdog: no look in 10 min".into(), "dev session", self.watchdog_look.map_or(String::new(), |at| self.hm(at)))]
+        vec![Problem::new(
+            "watchdog",
+            "watchdog: no look in 10 min".into(),
+            "dev session",
+            self.watchdog_look.map_or(String::new(), |at| self.hm(at)),
+        )]
     }
 
     pub fn lanes_run(&self) -> Vec<Problem> {
@@ -174,18 +244,32 @@ impl Facts {
                     return None;
                 }
                 let at = mine.last().and_then(|x| stamp_at(x));
-                Some(Problem::new("lane", format!("{} is not running", l.name), "watchdog", at.map_or(String::new(), |t| self.hm(t))))
+                Some(Problem::new(
+                    "lane",
+                    format!("{} is not running", l.name),
+                    "watchdog",
+                    at.map_or(String::new(), |t| self.hm(t)),
+                ))
             })
             .collect()
     }
 
     pub fn left_for_you(&self) -> Vec<Problem> {
-        let from = self.last_look.unwrap_or_else(|| self.now.timestamp() - jiff::SignedDuration::from_mins(120));
+        let from = self
+            .last_look
+            .unwrap_or_else(|| self.now.timestamp() - jiff::SignedDuration::from_mins(120));
         self.lines
             .iter()
             .filter_map(|line| {
                 let at = stamp_at(line).filter(|at| *at > from)?;
-                LEFT.is_match(said(line)).then(|| Problem::new("left", said(line).chars().take(120).collect(), "maintainer", self.hm(at)))
+                LEFT.is_match(said(line)).then(|| {
+                    Problem::new(
+                        "left",
+                        said(line).chars().take(120).collect(),
+                        "maintainer",
+                        self.hm(at),
+                    )
+                })
             })
             .collect()
     }
@@ -196,23 +280,47 @@ impl Facts {
             .iter()
             .take(5)
             .flat_map(|l| {
-                let wrong = |what: String| Problem::new("board", format!("board: {} {what}", l.3), "tools", String::new());
-                let Some(shown) = Shown::of(&self.board, l.0) else { return vec![wrong("is missing".into())] };
-                let (there, folder) = (self.up.contains(l.4), self.folders.get(l.0).copied().unwrap_or(0) as i64);
+                let wrong = |what: String| {
+                    Problem::new(
+                        "board",
+                        format!("board: {} {what}", l.3),
+                        "tools",
+                        String::new(),
+                    )
+                };
+                let Some(shown) = Shown::of(&self.board, l.0) else {
+                    return vec![wrong("is missing".into())];
+                };
+                let (there, folder) = (
+                    self.up.contains(l.4),
+                    self.folders.get(l.0).copied().unwrap_or(0) as i64,
+                );
                 let mut found = vec![];
                 let held = shown.flying && shown.count.is_some_and(|c| c + 1 == folder);
                 if shown.count != Some(folder) && !held {
                     let count = shown.count.map_or("unknown".to_string(), |c| c.to_string());
-                    found.push(wrong(format!("shows {count} waiting, its folder holds {folder}")));
+                    found.push(wrong(format!(
+                        "shows {count} waiting, its folder holds {folder}"
+                    )));
                 }
                 if shown.running != there && !self.restarts.contains(l.4) {
                     let state = |on| if on { "running" } else { "not running" };
-                    found.push(wrong(format!("shows {}, its tmux session is {}", state(shown.running), state(there))));
+                    found.push(wrong(format!(
+                        "shows {}, its tmux session is {}",
+                        state(shown.running),
+                        state(there)
+                    )));
                 }
-                let start = Self::of(&own, l.1).iter().rfind(|x| said(x).starts_with("start: "));
+                let start = Self::of(&own, l.1)
+                    .iter()
+                    .rfind(|x| said(x).starts_with("start: "));
                 let last = start.map_or("none", |x| Self::title_of(&said(x)["start: ".len()..]));
                 if !shown.item.is_empty() && Self::title_of(&shown.item) != last {
-                    found.push(wrong(format!("shows building \"{}\", the log's last start is \"{}\"", Self::cut(&shown.item), Self::cut(last))));
+                    found.push(wrong(format!(
+                        "shows building \"{}\", the log's last start is \"{}\"",
+                        Self::cut(&shown.item),
+                        Self::cut(last)
+                    )));
                 }
                 found
             })
@@ -225,25 +333,51 @@ impl Facts {
             return vec![];
         }
         if h["at"].as_str().is_none_or(str::is_empty) {
-            return vec![Problem::new("health", "runners' health check: health.json unreadable".into(), "watchdog", String::new())];
+            return vec![Problem::new(
+                "health",
+                "runners' health check: health.json unreadable".into(),
+                "watchdog",
+                String::new(),
+            )];
         }
-        let Some(since) = h["red_since"].as_str().and_then(iso) else { return vec![] };
+        let Some(since) = h["red_since"].as_str().and_then(iso) else {
+            return vec![];
+        };
         if h["green"] != json!(false) || self.minutes_since(since) <= 30.0 {
             return vec![];
         }
-        let failing: Vec<&str> = h["failing"].as_array().map_or(vec![], |a| a.iter().filter_map(Value::as_str).collect());
-        vec![Problem::new("health", format!("runners' health check red since {}: {}", self.hm(since), failing.join(", ")), "maintainer", String::new())]
+        let failing: Vec<&str> = h["failing"]
+            .as_array()
+            .map_or(vec![], |a| a.iter().filter_map(Value::as_str).collect());
+        vec![Problem::new(
+            "health",
+            format!(
+                "runners' health check red since {}: {}",
+                self.hm(since),
+                failing.join(", ")
+            ),
+            "maintainer",
+            String::new(),
+        )]
     }
 
     pub fn logs_clean(&self) -> Vec<Problem> {
         if self.stopped || !self.up.contains(HEALTH) {
             return vec![];
         }
-        let yesterday = self.now.date().yesterday().map_or(String::new(), |d| d.to_string());
+        let yesterday = self
+            .now
+            .date()
+            .yesterday()
+            .map_or(String::new(), |d| d.to_string());
         if self.logs_day >= yesterday {
             return vec![];
         }
-        let what = if self.logs_day.is_empty() { "log cleanup never ran: state/.logs-day is missing".to_string() } else { format!("log cleanup stopped: last ran {}", self.logs_day) };
+        let what = if self.logs_day.is_empty() {
+            "log cleanup never ran: state/.logs-day is missing".to_string()
+        } else {
+            format!("log cleanup stopped: last ran {}", self.logs_day)
+        };
         vec![Problem::new("logs", what, "tools", String::new())]
     }
 
@@ -251,11 +385,24 @@ impl Facts {
         if self.builds_mounted {
             return vec![];
         }
-        vec![Problem::new("builds", crate::buildsdisk::NOT_MOUNTED.into(), "dev session", String::new())]
+        vec![Problem::new(
+            "builds",
+            crate::buildsdisk::NOT_MOUNTED.into(),
+            "dev session",
+            String::new(),
+        )]
     }
 
     pub fn problems(&self) -> Vec<Problem> {
-        let rules = [Facts::watchdog_looks, Facts::lanes_run, Facts::left_for_you, Facts::board_agrees, Facts::health_green, Facts::logs_clean, Facts::builds_disk];
+        let rules = [
+            Facts::watchdog_looks,
+            Facts::lanes_run,
+            Facts::left_for_you,
+            Facts::board_agrees,
+            Facts::health_green,
+            Facts::logs_clean,
+            Facts::builds_disk,
+        ];
         rules.iter().flat_map(|rule| rule(self)).collect()
     }
 
@@ -263,27 +410,53 @@ impl Facts {
         let found = self.problems();
         let green = found.is_empty();
         let text = if json {
-            serde_json::to_string(&Answer { green, problems: &found }).unwrap_or_default()
+            serde_json::to_string(&Answer {
+                green,
+                problems: &found,
+            })
+            .unwrap_or_default()
         } else if green {
             "dev: green".to_string()
         } else {
-            found.iter().map(|p| p.line.as_str()).collect::<Vec<_>>().join("\n")
+            found
+                .iter()
+                .map(|p| p.line.as_str())
+                .collect::<Vec<_>>()
+                .join("\n")
         };
         (text, if green { 0 } else { 1 })
     }
 
     fn waiting(w: &World, id: &str) -> usize {
         let files = std::fs::read_dir(DevHome::of(w.tools).join("queue").join(id));
-        files.map_or(0, |d| d.flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".json")).count())
+        files.map_or(0, |d| {
+            d.flatten()
+                .filter(|e| e.file_name().to_string_lossy().ends_with(".json"))
+                .count()
+        })
     }
 
     pub(crate) fn read(w: &World) -> Facts {
         let board = crate::progress::Progress::data(w.tools);
         let sessions = w.read("sessions.json");
         let table = Lane::table(&sessions);
-        let up = [WATCHDOG, HEALTH].into_iter().chain(table.iter().map(|l| l.tmux)).filter(|name| w.tmux.has(name)).map(String::from).collect();
-        let folders = LANES.iter().take(5).map(|l| (l.0.to_string(), Self::waiting(w, l.0))).collect();
-        let restarts = w.named(super::runners::MARK).iter().filter_map(|n| n.strip_prefix(super::runners::MARK)).map(String::from).collect();
+        let up = [WATCHDOG, HEALTH]
+            .into_iter()
+            .chain(table.iter().map(|l| l.tmux))
+            .filter(|name| w.tmux.has(name))
+            .map(String::from)
+            .collect();
+        let folders = LANES
+            .iter()
+            .take(5)
+            .map(|l| (l.0.to_string(), Self::waiting(w, l.0)))
+            .collect();
+        let restarts = w
+            .named(super::runners::MARK)
+            .iter()
+            .filter_map(|n| n.strip_prefix(super::runners::MARK))
+            .map(String::from)
+            .collect();
         let today = w.now.strftime("%Y-%m-%d").to_string();
         let modified = std::fs::metadata(w.state(".watchdog-up")).and_then(|m| m.modified());
         Facts {
@@ -293,7 +466,10 @@ impl Facts {
             holds: Holds::read(&w.dir()),
             stopped: w.there("STOPPED"),
             restarts,
-            lines: crate::reader::log::PastLog { path: &w.state("queue.log") }.lines(&mut Kept::default(), &today),
+            lines: crate::reader::log::PastLog {
+                path: &w.state("queue.log"),
+            }
+            .lines(&mut Kept::default(), &today),
             last_look: iso(&w.read(".progress-seen")),
             health: serde_json::from_str(&w.read("health.json")).unwrap_or(json!({})),
             logs_day: w.read(".logs-day").trim().to_string(),
@@ -309,6 +485,10 @@ impl Facts {
             return Told::failed(2, "usage: prw-dev run health [--json]".into());
         }
         let (text, code) = Self::read(w).answer(first == "--json");
-        Told { code, out: format!("{text}\n"), err: String::new() }
+        Told {
+            code,
+            out: format!("{text}\n"),
+            err: String::new(),
+        }
     }
 }

@@ -7,13 +7,13 @@
 // the landing or the park (toolsland/). A VIP mark goes first (the usage gate and your Pause still hold it). An empty queue
 // waits, never ends. Its queue.log lines start "[tools] ". Pure: the runner's world comes in as a `ToolsWorld`, the real one
 // is toolsworld.rs.
-use crate::cmds::devhome::DevHome;
 use super::gatewait::GateWait;
 use super::nap::Nap;
 use super::passworld::{LockGate, LoopEnd, PassWorld, Tries, BETWEEN};
 use super::pick::Pick;
 use super::plan::{Ask, Build, PlanBuild};
 use super::prompts::On;
+use crate::cmds::devhome::DevHome;
 use crate::queue::text::slug_of;
 use crate::session::End;
 use crate::ship::short;
@@ -130,16 +130,39 @@ impl Tree<'_> {
         }
         let home = DevHome::of(t);
         let home = home.display();
-        let pair = if name.ends_with(".json") { format!("; a pair: its words are in the file its content names, under {home}/queue/items/") } else { String::new() };
-        let change = if part.is_empty() { ".".to_string() } else { format!("; to change it (a part built, a new title) write its whole new text to {part}.") };
+        let pair = if name.ends_with(".json") {
+            format!(
+                "; a pair: its words are in the file its content names, under {home}/queue/items/"
+            )
+        } else {
+            String::new()
+        };
+        let change = if part.is_empty() {
+            ".".to_string()
+        } else {
+            format!(
+                "; to change it (a part built, a new title) write its whole new text to {part}."
+            )
+        };
         format!(" Your item's text: {home}/queue/tools/{name} (read only{pair}){change}")
     }
 
     /// The plan session's task: runner/prompt-plan.md, then the runner's note (its folder, the plan's file, the build's words when
     /// it found the last plan wrong)
-    pub fn plan_prompt(&self, prompt: &str, file: &str, wrong: &str, item: &str, text: &str) -> String {
+    pub fn plan_prompt(
+        &self,
+        prompt: &str,
+        file: &str,
+        wrong: &str,
+        item: &str,
+        text: &str,
+    ) -> String {
         let Tree { wt, branch, head } = self;
-        let corrected = if wrong.is_empty() { String::new() } else { format!(" The build found your last plan wrong: {wrong}. Correct the plan.") };
+        let corrected = if wrong.is_empty() {
+            String::new()
+        } else {
+            format!(" The build found your last plan wrong: {wrong}. Correct the plan.")
+        };
         format!(
             "{}\n\nRUNNER NOTE: you plan for the tools runner: the tools are the pr-watch repo's dev/ folder; your folder is {wt}, on branch {branch}, made from main at {} (read in it; edit and commit nothing). In place of BUILDING.md and DECISIONS.md read docs/development/dev-tools.md and dev/specs/ for your item; the item's own text is in its file in the queue folder (named below; read it, never change it). Never touch the live folder, its state/ or sessions/ (the plan file below is the one thing you write there). Write the plan to {file}.{corrected} Your item: {item}{text}",
             prompt.trim_end(),
@@ -162,7 +185,14 @@ impl OneItem<'_> {
         let wt = self.w.wt();
         let head = self.w.head(&wt);
         let note = Tree::item_note(&self.w.t(), &self.pick.name, part);
-        told(&Tree { wt: &wt, branch: self.branch, head: &head }, &note)
+        told(
+            &Tree {
+                wt: &wt,
+                branch: self.branch,
+                head: &head,
+            },
+            &note,
+        )
     }
 }
 
@@ -180,7 +210,8 @@ impl Build for OneItem<'_> {
     }
 
     fn session(&mut self, task: &str, label: &str, ask: &Ask) -> End {
-        self.w.session(task, label, &self.pick.size, &self.pick.title, ask)
+        self.w
+            .session(task, label, &self.pick.size, &self.pick.title, ask)
     }
 
     fn size(&self) -> String {
@@ -189,14 +220,20 @@ impl Build for OneItem<'_> {
 
     fn plan_task(&mut self, file: &str, wrong: &str) -> String {
         let (prompt, item) = (self.w.plan_prompt(), self.pick.title.clone());
-        self.task("", |tree, note| tree.plan_prompt(&prompt, file, wrong, &item, note))
+        self.task("", |tree, note| {
+            tree.plan_prompt(&prompt, file, wrong, &item, note)
+        })
     }
 
     fn build_task(&mut self, plan: &str) -> String {
         let (prompt, item) = (self.w.prompt(), self.pick.title.clone());
         let part = self.w.part_path(&item);
         let task = self.task(&part, |tree, note| tree.build_prompt(&prompt, &item, note));
-        if plan.is_empty() { task } else { task + &PlanBuild::note(plan, "PARKED ") }
+        if plan.is_empty() {
+            task
+        } else {
+            task + &PlanBuild::note(plan, "PARKED ")
+        }
     }
 
     /// A retry or a second build starts in a worktree of its own
@@ -209,12 +246,15 @@ impl Build for OneItem<'_> {
     }
 
     fn review_file(&mut self) -> String {
-        self.w.plan_file(&format!("{}-review", slug_of(&self.pick.title)))
+        self.w
+            .plan_file(&format!("{}-review", slug_of(&self.pick.title)))
     }
 
     fn review_task(&mut self, file: &str, sha: &str) -> String {
         let (prompt, item) = (self.w.review_prompt(), self.pick.title.clone());
-        self.task("", |tree, note| On::review_prompt(&prompt, tree.wt, sha, file, &format!("{item}{note}"), false))
+        self.task("", |tree, note| {
+            On::review_prompt(&prompt, tree.wt, sha, file, &format!("{item}{note}"), false)
+        })
     }
 
     fn review_on(&mut self) -> String {
@@ -244,7 +284,8 @@ impl ToolsLoop {
                 return LoopEnd::stopped(w, "stopped (STOP-tools file)");
             }
             let vip = w.vip_item(); // a VIP mark (your Pause and the usage gate still hold it)
-            if !w.off_subscription() && !w.gate() { // a build off the subscription spends none of the Claude week
+            if !w.off_subscription() && !w.gate() {
+                // a build off the subscription spends none of the Claude week
                 GateWait::run(w);
                 continue;
             }
@@ -254,10 +295,18 @@ impl ToolsLoop {
             }
             let added = w.new_items();
             w.groom(&added); // an item added: the groom looks at the queue
-            let pick = if vip.is_some() { vip.clone() } else { w.first_item() };
+            let pick = if vip.is_some() {
+                vip.clone()
+            } else {
+                w.first_item()
+            };
             heard = Self::unread_said(w, &heard);
             let Some(pick) = pick else {
-                let words = if heard.is_empty() { "the tools' queue is empty: waiting for an item" } else { "the tools' queue holds no item it can read: waiting for one" };
+                let words = if heard.is_empty() {
+                    "the tools' queue is empty: waiting for an item"
+                } else {
+                    "the tools' queue holds no item it can read: waiting for one"
+                };
                 if Nap::idle(w, words, &code) {
                     return LoopEnd::Stopped; // the restart is asked
                 }
@@ -265,7 +314,10 @@ impl ToolsLoop {
             };
             w.set_idle(false);
             if vip.is_none() && built.stuck(&pick.text) {
-                w.say(&format!("no progress on \"{}\" twice: stopping", pick.title)); // by its text: an item built in parts moves
+                w.say(&format!(
+                    "no progress on \"{}\" twice: stopping",
+                    pick.title
+                )); // by its text: an item built in parts moves
                 return LoopEnd::Stopping;
             }
             if Nap::pause_here(w, &pick.title) {
@@ -303,16 +355,25 @@ impl ToolsLoop {
     pub fn build_item(w: &mut dyn ToolsWorld, pick: &Pick) -> Built {
         let item = pick.title.as_str();
         let branch = Tree::free_branch(item, &mut |branch| w.branch_exists(branch));
-        let no_tree = format!("stopping: no worktree at {} for {branch} (see queue.log)", w.wt());
+        let no_tree = format!(
+            "stopping: no worktree at {} for {branch} (see queue.log)",
+            w.wt()
+        );
         w.drop_part(item); // a new text left by a build cut short is no part of this one
         if !w.fresh_tree(&branch) {
             w.say(&no_tree);
             return Built::Stopping;
         }
-        w.flight(&["build", "--item", item, "--branch", &branch, "--by", "runner"]);
+        w.flight(&[
+            "build", "--item", item, "--branch", &branch, "--by", "runner",
+        ]);
         w.say(&format!("start: {item}"));
         w.turn(item);
-        let Some(end) = PlanBuild::run(&mut OneItem { w: &mut *w, pick, branch: &branch }) else {
+        let Some(end) = PlanBuild::run(&mut OneItem {
+            w: &mut *w,
+            pick,
+            branch: &branch,
+        }) else {
             w.say(&no_tree);
             return Built::Stopping;
         };
@@ -320,25 +381,46 @@ impl ToolsLoop {
             w.hold_while(); // a ticket session waits for the Mac: no check starts
             w.land(item, &branch);
         } else if !end.result.is_empty() {
-            w.park_item(item, &branch, &format!("the build session says: {}", Self::said(&end.result)));
+            w.park_item(
+                item,
+                &branch,
+                &format!("the build session says: {}", Self::said(&end.result)),
+            );
         } else if end.stopped {
             w.drop_tree(&branch); // its stop came while paused: nothing kept, built afresh
             w.flight(&["clear"]);
             return Built::Again;
         } else if end.cut_off() {
             w.say(&if end.limited {
-                format!("  the account's usage limit: the same item {}", end.limit_wait.again)
+                format!(
+                    "  the account's usage limit: the same item {}",
+                    end.limit_wait.again
+                )
             } else if end.login {
-                "  the login failed: the same item again once it works".to_string() // no nap: the login wait holds the start
+                "  the login failed: the same item again once it works".to_string()
+            // no nap: the login wait holds the start
             } else {
                 "  the network or the API is down: the same item again in 30 min".to_string()
             });
             w.drop_tree(&branch); // nothing kept: built afresh
             w.flight(&["clear"]);
-            Nap::of(w, if end.limited { end.limit_wait.seconds } else if end.login { 0 } else { AGAIN_WAIT });
+            Nap::of(
+                w,
+                if end.limited {
+                    end.limit_wait.seconds
+                } else if end.login {
+                    0
+                } else {
+                    AGAIN_WAIT
+                },
+            );
             return Built::Again;
         } else {
-            w.park_item(item, &branch, "the build session did not finish (no result line)");
+            w.park_item(
+                item,
+                &branch,
+                "the build session did not finish (no result line)",
+            );
         }
         Built::Built
     }

@@ -18,8 +18,8 @@
 // Writes state/tools-flight.json (--to another file) whole: a temp file beside it, then a rename. Each stage keeps when it
 // began (at), so the board says how long each took. Build starts afresh at each part of an item built in parts and again
 // when its build session begins: the times and the pauses of the part before go, so Build never ends before it began.
-use crate::cmds::devhome::DevHome;
 use super::files;
+use crate::cmds::devhome::DevHome;
 use crate::error::Error;
 use crate::reader::{items, Kept};
 use serde_json::{Map, Value};
@@ -44,7 +44,10 @@ pub enum Moved {
 
 /// The value after `name` in the command line (not its last word), else `fallback`
 pub fn arg(args: &[String], name: &str, fallback: &str) -> String {
-    let at = args.iter().position(|a| a == name).filter(|i| i + 1 < args.len());
+    let at = args
+        .iter()
+        .position(|a| a == name)
+        .filter(|i| i + 1 < args.len());
     at.map_or(fallback.to_string(), |i| args[i + 1].clone())
 }
 
@@ -71,12 +74,18 @@ pub fn find_item(start: &str, items: &[Found]) -> Found {
     let want = no_dots(start);
     let whole = items.iter().find(|(t, _, _)| no_dots(t) == want); // the whole title first
     let any = whole.or_else(|| items.iter().find(|(t, _, _)| t.starts_with(want)));
-    any.cloned().unwrap_or_else(|| (start.to_string(), String::new(), String::new()))
+    any.cloned()
+        .unwrap_or_else(|| (start.to_string(), String::new(), String::new()))
 }
 
 /// The record after `args` (its stage first), from the one there (`old`, empty for none): `Skip` when --if names another
 /// stage; `Refused` when no item is in flight. `find`: an item named by its start, from the queue folder. `when`: now
-pub fn moved(mut old: Map<String, Value>, args: &[String], find: &dyn Fn(&str) -> Found, when: &str) -> Moved {
+pub fn moved(
+    mut old: Map<String, Value>,
+    args: &[String],
+    find: &dyn Fn(&str) -> Found,
+    when: &str,
+) -> Moved {
     let stage = args.first().map_or("", String::as_str);
     let only_if = arg(args, "--if", "");
     if !only_if.is_empty() && text(old.get("stage")) != only_if {
@@ -88,18 +97,38 @@ pub fn moved(mut old: Map<String, Value>, args: &[String], find: &dyn Fn(&str) -
         if no_dots(&title) != no_dots(text(old.get("item"))) {
             old = Map::new();
         }
-        let keep = |name: &str, new: String| if new.is_empty() { Value::String(text(old.get(name)).to_string()) } else { Value::String(new) };
+        let keep = |name: &str, new: String| {
+            if new.is_empty() {
+                Value::String(text(old.get(name)).to_string())
+            } else {
+                Value::String(new)
+            }
+        };
         let (size, kind) = (keep("size", size), keep("kind", kind));
-        let by = old.get("by").filter(|b| !b.is_null()).cloned().unwrap_or_else(|| "runner".into());
-        old.extend([("item".to_string(), title.into()), ("size".to_string(), size), ("kind".to_string(), kind), ("by".to_string(), by)]);
+        let by = old
+            .get("by")
+            .filter(|b| !b.is_null())
+            .cloned()
+            .unwrap_or_else(|| "runner".into());
+        old.extend([
+            ("item".to_string(), title.into()),
+            ("size".to_string(), size),
+            ("kind".to_string(), kind),
+            ("by".to_string(), by),
+        ]);
     }
     if !truthy(old.get("item")) {
         return Moved::Refused("no item in flight: name it with --item".to_string());
     }
-    let mut at = old.get("at").and_then(Value::as_object).cloned().unwrap_or_default();
+    let mut at = old
+        .get("at")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
     let came = text(old.get("stage")) != stage;
     // Build starts afresh when a part begins (a move to build, or the item named again) and when its build session does
-    let afresh = stage == "build" && (came || !item.is_empty() || arg(args, "--note", "").starts_with(SESSION));
+    let afresh = stage == "build"
+        && (came || !item.is_empty() || arg(args, "--note", "").starts_with(SESSION));
     if afresh {
         at.clear(); // the check, merge, live and done times left are the part before's
         old.remove("held"); // and so is the time a pause held it
@@ -110,7 +139,11 @@ pub fn moved(mut old: Map<String, Value>, args: &[String], find: &dyn Fn(&str) -
         let since = old.get("since").filter(|s| truthy(Some(s))).cloned(); // the same stage again: a new note, the same start
         at.insert(stage.to_string(), since.unwrap_or_else(|| when.into()));
     }
-    let by = old.get("by").and_then(Value::as_str).unwrap_or("runner").to_string();
+    let by = old
+        .get("by")
+        .and_then(Value::as_str)
+        .unwrap_or("runner")
+        .to_string();
     let branch = arg(args, "--branch", text(old.get("branch")));
     let mut record = old;
     record.insert("stage".into(), stage.into());
@@ -123,7 +156,10 @@ pub fn moved(mut old: Map<String, Value>, args: &[String], find: &dyn Fn(&str) -
     record.remove("failed");
     let failed = arg(args, "--failed", "");
     if !failed.is_empty() {
-        record.insert("failed".into(), serde_json::json!({"what": failed, "at": when}));
+        record.insert(
+            "failed".into(),
+            serde_json::json!({"what": failed, "at": when}),
+        );
     }
     Moved::Record(record)
 }
@@ -131,13 +167,36 @@ pub fn moved(mut old: Map<String, Value>, args: &[String], find: &dyn Fn(&str) -
 /// What the call prints: the item, its stage, its note
 pub fn flight_line(r: &Map<String, Value>) -> String {
     let note = text(r.get("note"));
-    format!("{} · {}{}", text(r.get("item")), text(r.get("stage")), if note.is_empty() { String::new() } else { format!(" · {note}") })
+    format!(
+        "{} · {}{}",
+        text(r.get("item")),
+        text(r.get("stage")),
+        if note.is_empty() {
+            String::new()
+        } else {
+            format!(" · {note}")
+        }
+    )
 }
 
 /// The tools lane's queued items: title, size and kind
 fn queued(tools: &Path) -> Vec<Found> {
-    let listed = items::fields_in(&mut Kept::default(), &DevHome::of(&tools).join("queue"), "tools");
-    listed.rows.into_iter().map(|(i, _, _)| (i.title, i.size.word().to_string(), i.kind.word().to_string())).collect()
+    let listed = items::fields_in(
+        &mut Kept::default(),
+        &DevHome::of(&tools).join("queue"),
+        "tools",
+    );
+    listed
+        .rows
+        .into_iter()
+        .map(|(i, _, _)| {
+            (
+                i.title,
+                i.size.word().to_string(),
+                i.kind.word().to_string(),
+            )
+        })
+        .collect()
 }
 
 /// A record put whole in `path`: a temp file beside it, then a rename
@@ -146,9 +205,16 @@ fn write(path: &Path, record: &Map<String, Value>) -> Result<(), Error> {
     if let Some(folder) = folder {
         std::fs::create_dir_all(folder)?;
     }
-    let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis();
+    let ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
     let tmp = path.with_file_name(format!(".tools-flight.{}.{ms}.tmp", std::process::id()));
-    files::put(path, &tmp, &(files::pretty(&Value::Object(record.clone())) + "\n"))
+    files::put(
+        path,
+        &tmp,
+        &(files::pretty(&Value::Object(record.clone())) + "\n"),
+    )
 }
 
 /// `tools-flight <stage> ...`: the record moved; exit 0 done, 1 a wrong stage or no item in flight
@@ -166,7 +232,9 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
         return 0;
     }
     let find = |start: &str| find_item(start, &queued(tools));
-    let when = jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S%:z").to_string();
+    let when = jiff::Zoned::now()
+        .strftime("%Y-%m-%dT%H:%M:%S%:z")
+        .to_string();
     match moved(files::object(path), args, &find, &when) {
         Moved::Skip => 0,
         Moved::Refused(why) => {

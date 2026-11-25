@@ -36,7 +36,10 @@ impl Waits {
         if at.is_empty() {
             return String::new();
         }
-        let probed: i64 = lines.next().and_then(|l| l.trim().parse().ok()).unwrap_or(0);
+        let probed: i64 = lines
+            .next()
+            .and_then(|l| l.trim().parse().ok())
+            .unwrap_or(0);
         let said = format!("login failed at {at}, waiting");
         if w.seconds() - probed < PROBE_EVERY {
             return said;
@@ -62,7 +65,10 @@ impl Waits {
             return PAUSED_WHY.to_string();
         }
         if let Some(red) = w.red() {
-            return format!("paused: {}; goes on by itself when green", red.strip_prefix("red: ").unwrap_or(&red));
+            return format!(
+                "paused: {}; goes on by itself when green",
+                red.strip_prefix("red: ").unwrap_or(&red)
+            );
         }
         Self::login_why(w)
     }
@@ -71,7 +77,14 @@ impl Waits {
     /// wait is said once (a wait by a rule is also given to the runner's holds), and "resumed" once it ends. A ticket session that
     /// waits for the Mac holds every start, looked at every 10 s. `wait_only`: the stop ends a wait only, never a start that has
     /// none (a session of an item that goes on when its runner's stop came). `over`: ends the wait too, at each look
-    pub fn ready(w: &mut dyn World, file: &str, held: &str, item: &str, wait_only: bool, over: &mut dyn FnMut() -> bool) -> bool {
+    pub fn ready(
+        w: &mut dyn World,
+        file: &str,
+        held: &str,
+        item: &str,
+        wait_only: bool,
+        over: &mut dyn FnMut() -> bool,
+    ) -> bool {
         let mut said = String::new();
         let mut h = Hold::default();
         loop {
@@ -94,7 +107,12 @@ impl Waits {
                 }
                 said.clear();
                 if w.mac_holds(&mut h) {
-                    w.waiting(h.said.trim_start().strip_prefix("holds: ").unwrap_or(&h.said));
+                    w.waiting(
+                        h.said
+                            .trim_start()
+                            .strip_prefix("holds: ")
+                            .unwrap_or(&h.said),
+                    );
                     w.sleep(POLL);
                     continue;
                 }
@@ -103,7 +121,11 @@ impl Waits {
             }
             if why != said {
                 w.say(&why);
-                w.waiting(if why == PAUSED_WHY || why == STOP_WHY { "" } else { &why }); // yours are holds of their own, not waits
+                w.waiting(if why == PAUSED_WHY || why == STOP_WHY {
+                    ""
+                } else {
+                    &why
+                }); // yours are holds of their own, not waits
             }
             said = why;
             w.sleep(LOOK);

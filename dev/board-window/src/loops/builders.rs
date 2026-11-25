@@ -20,16 +20,32 @@ impl Builder {
     /// The other builder holds `title`: its list in `record` ({"1": [titles], "2": [titles]}) has it; a pair or a part ("A · B")
     /// counts by each of its pieces
     pub fn taken_by(record: &Map<String, Value>, me: &str, title: &str) -> bool {
-        let held_by_other = |held: &Value| held.as_str().is_some_and(|held| held.split(" · ").any(|piece| title.split(" · ").any(|mine| same_title(piece, mine))));
-        record.iter().any(|(who, list)| who != me && list.as_array().is_some_and(|list| list.iter().any(held_by_other)))
+        let held_by_other = |held: &Value| {
+            held.as_str().is_some_and(|held| {
+                held.split(" · ")
+                    .any(|piece| title.split(" · ").any(|mine| same_title(piece, mine)))
+            })
+        };
+        record.iter().any(|(who, list)| {
+            who != me
+                && list
+                    .as_array()
+                    .is_some_and(|list| list.iter().any(held_by_other))
+        })
     }
 
     /// A builder that holds nothing; `claims`: the lane's file and this builder's name in it; `count`: the lane's builders. A
     /// start clears its own earlier claim and every claim of a number over the count (a builder cut off never cleared its own)
     pub fn new(claims: Option<(PathBuf, String)>, count: u32) -> Builder {
-        let builder = Builder { claims, building: String::new(), shipping: None };
+        let builder = Builder {
+            claims,
+            building: String::new(),
+            shipping: None,
+        };
         if let Some((file, _)) = &builder.claims {
-            let _ = update_record(file, |record| record.retain(|who, _| who.parse::<u32>().map_or(true, |n| n <= count)));
+            let _ = update_record(file, |record| {
+                record.retain(|who, _| who.parse::<u32>().map_or(true, |n| n <= count))
+            });
         }
         builder.note();
         builder
@@ -37,8 +53,14 @@ impl Builder {
 
     /// The titles a builder of `building` holds: that one, then its ship's
     fn held<'a>(&'a self, building: &'a str) -> Vec<&'a str> {
-        let shipping = self.shipping.as_ref().map_or("", |(title, _)| title.as_str());
-        let mut held: Vec<&str> = [building, shipping].into_iter().filter(|title| !title.is_empty()).collect();
+        let shipping = self
+            .shipping
+            .as_ref()
+            .map_or("", |(title, _)| title.as_str());
+        let mut held: Vec<&str> = [building, shipping]
+            .into_iter()
+            .filter(|title| !title.is_empty())
+            .collect();
         held.dedup();
         held
     }
@@ -46,7 +68,9 @@ impl Builder {
     /// What it holds, written for the other builder
     fn note(&self) {
         if let Some((file, me)) = &self.claims {
-            let _ = update_record(file, |record| drop(record.insert(me.to_string(), json!(self.held(&self.building))))); // not written: the next look writes it
+            let _ = update_record(file, |record| {
+                drop(record.insert(me.to_string(), json!(self.held(&self.building))))
+            }); // not written: the next look writes it
         }
     }
 
@@ -59,11 +83,19 @@ impl Builder {
 
     /// The title being shipped, "" when no ship runs. A ship that ended hides its item from no pick any more
     pub fn ship_title(&mut self) -> String {
-        if self.shipping.as_ref().is_some_and(|(title, ship)| !title.is_empty() && ship.is_finished()) {
-            self.shipping.iter_mut().for_each(|(title, _)| title.clear());
+        if self
+            .shipping
+            .as_ref()
+            .is_some_and(|(title, ship)| !title.is_empty() && ship.is_finished())
+        {
+            self.shipping
+                .iter_mut()
+                .for_each(|(title, _)| title.clear());
             self.note();
         }
-        self.shipping.as_ref().map_or(String::new(), |(title, _)| title.clone())
+        self.shipping
+            .as_ref()
+            .map_or(String::new(), |(title, _)| title.clone())
     }
 
     pub fn taken_by_other(&self, title: &str) -> bool {
@@ -97,7 +129,11 @@ impl Builder {
 
     /// That ship waited for: its answer, "" when it gave none
     pub fn shipped(&mut self) -> String {
-        let answer = self.shipping.take().and_then(|(_, ship)| ship.join().ok()).unwrap_or_default();
+        let answer = self
+            .shipping
+            .take()
+            .and_then(|(_, ship)| ship.join().ok())
+            .unwrap_or_default();
         self.note();
         answer
     }

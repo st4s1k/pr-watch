@@ -8,16 +8,16 @@
 // tools': .groom-wanted-tools) and lock (state/.groom.lock, .groom-tools.lock; its pid, the same text node wrote, so a runner on the
 // old code and one on the new keep out of each other), state/.groomed (when the last groom began), the record (groom.rs) and a Claude
 // session in the clone. One groom runs at a time on the queue: a sweep waits for the lock, and what was added meanwhile is groomed after it.
-use crate::cmds::devhome::DevHome;
 use super::files::{age_of, alive};
 use super::survived::Survived;
 use super::{groom, groomcheck};
-use crate::program::PROGRAM;
+use crate::cmds::devhome::DevHome;
 use crate::devchat::NAME as DEV;
+use crate::program::PROGRAM;
 use crate::queue::Queue;
+use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
 use crate::session::world::Real as SessionWorld;
-use crate::session::cmd::SessionCmd;
 use crate::session::{End, Opts, World as _};
 use serde_json::Value;
 use std::fs;
@@ -84,8 +84,19 @@ pub fn started_by(lines: &[String]) -> String {
             None => counts.push((list, 1)),
         }
     }
-    let part = |(i, (list, n)): (usize, &(&str, usize))| format!("{n} {}to {}", if i == 0 { "added " } else { "" }, named(list));
-    counts.iter().enumerate().map(part).collect::<Vec<_>>().join(", ")
+    let part = |(i, (list, n)): (usize, &(&str, usize))| {
+        format!(
+            "{n} {}to {}",
+            if i == 0 { "added " } else { "" },
+            named(list)
+        )
+    };
+    counts
+        .iter()
+        .enumerate()
+        .map(part)
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// The groom asks nothing (the maintainer, 2026-11-08 19:00: "groom should not ask questions, ever, it shoudl be an independent
@@ -111,8 +122,16 @@ const END: &str = "Never end your reply while something of yours runs. End with 
 /// scopes: queue-add for the merged item, groom drop for each part (their queues are the folders dev/queue/<lane>/)
 pub fn fold_rules(t: &str, repo: &str, scope: &str) -> String {
     let tools = scope == "tools";
-    let lane = if tools { "--lane tools" } else { "[--lane bugs for a Bugs item, --lane refactor for a Refactor item]" };
-    let drop = if tools { "tools" } else { "<queue|bugs|refactor>" };
+    let lane = if tools {
+        "--lane tools"
+    } else {
+        "[--lane bugs for a Bugs item, --lane refactor for a Refactor item]"
+    };
+    let drop = if tools {
+        "tools"
+    } else {
+        "<queue|bugs|refactor>"
+    };
     let how = format!(
         "To fold: put the merged item in a file and run {t}/{PROGRAM} run queue-add <name> <file> {lane} --force, then for each part still queued \
 {t}/{PROGRAM} run groom drop {drop} \"<part title start>\" \"folded into <the merged title>\"."
@@ -161,8 +180,19 @@ pub fn freedom(t: &str, list: &str) -> String {
 pub fn groom_prompt(t: &str, repo: &str, scope: &str, added: &[String]) -> String {
     let home = DevHome::of(t);
     let home = home.display();
-    let news = format!("New: {}.", added.iter().map(|a| format!("\"{a}\"")).collect::<Vec<_>>().join("; "));
-    let list = if scope == "tools" { "tools" } else { "<queue|bugs|refactor>" };
+    let news = format!(
+        "New: {}.",
+        added
+            .iter()
+            .map(|a| format!("\"{a}\""))
+            .collect::<Vec<_>>()
+            .join("; ")
+    );
+    let list = if scope == "tools" {
+        "tools"
+    } else {
+        "<queue|bugs|refactor>"
+    };
     let keep = format!("{} {DECIDE}", freedom(t, list));
     let folds = fold_rules(t, repo, scope);
     let overlap = format!(
@@ -222,10 +252,16 @@ fn taken(w: &mut dyn GroomWorld, ran: &mut usize) -> bool {
     if lines.is_empty() {
         return false; // the holder before us took them
     }
-    let titles: Vec<String> = lines.iter().map(|l| l.split('\t').nth(1).unwrap_or(l).to_string()).collect();
+    let titles: Vec<String> = lines
+        .iter()
+        .map(|l| l.split('\t').nth(1).unwrap_or(l).to_string())
+        .collect();
     if w.clean(&titles) {
         // the code check finds nothing (the maintainer, 2026-11-06 10:37: "yes to both groom questions"): the model is skipped
-        w.say(&format!("groom: {}: the code check found nothing, no session", started_by(&lines)));
+        w.say(&format!(
+            "groom: {}: the code check found nothing, no session",
+            started_by(&lines)
+        ));
         return true;
     }
     w.groomed();
@@ -247,7 +283,12 @@ fn taken(w: &mut dyn GroomWorld, ran: &mut usize) -> bool {
 /// wants kept; that holder's loop, or either runner's next pass, runs them
 pub fn groom_on(w: &mut dyn GroomWorld, list: &str, added: &[String]) -> usize {
     if !added.is_empty() {
-        w.want(&added.iter().map(|title| format!("{list}\t{title}")).collect::<Vec<_>>());
+        w.want(
+            &added
+                .iter()
+                .map(|title| format!("{list}\t{title}"))
+                .collect::<Vec<_>>(),
+        );
     }
     let mut ran = 0;
     while !w.wanted().is_empty() && w.lock() {
@@ -301,19 +342,34 @@ pub struct Real {
 /// The groom's real world for `scope` (queues, tools or all). The sweep (all) takes both locks, so no add's groom runs beside it
 pub fn real(tools: &Path, scope: &str) -> Real {
     let state = DevHome::of(&tools).join("state");
-    let locks = [(scope != "tools", ".groom.lock"), (scope != "queues", ".groom-tools.lock")];
+    let locks = [
+        (scope != "tools", ".groom.lock"),
+        (scope != "queues", ".groom-tools.lock"),
+    ];
     Real {
         session: SessionWorld::at(tools, &Queue::at(tools).branch.repo, Flags::default()),
         scope: scope.to_string(),
-        wants: state.join(if scope == "tools" { ".groom-wanted-tools" } else { ".groom-wanted" }),
-        locks: locks.into_iter().filter(|(mine, _)| *mine).map(|(_, name)| state.join(name)).collect(),
+        wants: state.join(if scope == "tools" {
+            ".groom-wanted-tools"
+        } else {
+            ".groom-wanted"
+        }),
+        locks: locks
+            .into_iter()
+            .filter(|(mine, _)| *mine)
+            .map(|(_, name)| state.join(name))
+            .collect(),
     }
 }
 
 /// A file made with this pid in it; false when it is there
 fn make(path: &Path) -> bool {
-    let made = fs::OpenOptions::new().write(true).create_new(true).open(path);
-    made.and_then(|mut file| file.write_all(std::process::id().to_string().as_bytes())).is_ok()
+    let made = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path);
+    made.and_then(|mut file| file.write_all(std::process::id().to_string().as_bytes()))
+        .is_ok()
 }
 
 fn rid(path: &Path) {
@@ -323,10 +379,17 @@ fn rid(path: &Path) {
 /// The lock's holder runs: its pid is alive and that process did not begin after the lock was written (a younger one got the pid from a
 /// reboot; a process `ps` cannot tell about still holds); however long it holds. No pid yet: a holder a moment old
 fn held(lock: &Path) -> bool {
-    let Some(age) = age_of(lock) else { return false };
+    let Some(age) = age_of(lock) else {
+        return false;
+    };
     let text = fs::read_to_string(lock).unwrap_or_default();
     let pid = text.trim();
-    let runs = if !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()) { pid.parse().is_ok_and(alive) && crate::reader::procs::run_of(pid).is_none_or(|(ran, _)| ran + 1 >= age) } else { age < NO_PID };
+    let runs = if !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()) {
+        pid.parse().is_ok_and(alive)
+            && crate::reader::procs::run_of(pid).is_none_or(|(ran, _)| ran + 1 >= age)
+    } else {
+        age < NO_PID
+    };
     runs
 }
 
@@ -351,7 +414,12 @@ fn take_lock(lock: &Path) -> bool {
 }
 
 fn lines_of(path: &Path) -> Vec<String> {
-    fs::read_to_string(path).unwrap_or_default().split('\n').filter(|l| !l.is_empty()).map(String::from).collect()
+    fs::read_to_string(path)
+        .unwrap_or_default()
+        .split('\n')
+        .filter(|l| !l.is_empty())
+        .map(String::from)
+        .collect()
 }
 
 impl Real {
@@ -361,7 +429,14 @@ impl Real {
 
     /// One of the record's verbs for this scope (groom.rs): what it printed, "" when it broke
     fn record(&self, verb: &str) -> String {
-        Survived::of(|| groom::run_on(&self.session.ship.q, &[verb.to_string(), self.scope.clone()]).printed()).unwrap_or_default()
+        Survived::of(|| {
+            groom::run_on(
+                &self.session.ship.q,
+                &[verb.to_string(), self.scope.clone()],
+            )
+            .printed()
+        })
+        .unwrap_or_default()
     }
 }
 
@@ -379,8 +454,18 @@ impl GroomWorld for Real {
     }
 
     fn want(&mut self, lines: &[String]) {
-        if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(&self.wants) {
-            let _ = file.write_all(lines.iter().map(|l| format!("{l}\n")).collect::<String>().as_bytes());
+        if let Ok(mut file) = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.wants)
+        {
+            let _ = file.write_all(
+                lines
+                    .iter()
+                    .map(|l| format!("{l}\n"))
+                    .collect::<String>()
+                    .as_bytes(),
+            );
         }
     }
 
@@ -436,19 +521,30 @@ impl GroomWorld for Real {
 
     /// The check not answering "clean" (a refusal, a queue it cannot read, a check that broke): the model runs, as before
     fn clean(&mut self, titles: &[String]) -> bool {
-        let asked: Vec<String> = ["add".to_string()].into_iter().chain(titles.iter().cloned()).collect();
-        Survived::of(|| groomcheck::run(&self.tools_dir(), &asked)).is_some_and(|said| said.is_ok_and(|said| said.trim() == "clean"))
+        let asked: Vec<String> = ["add".to_string()]
+            .into_iter()
+            .chain(titles.iter().cloned())
+            .collect();
+        Survived::of(|| groomcheck::run(&self.tools_dir(), &asked))
+            .is_some_and(|said| said.is_ok_and(|said| said.trim() == "clean"))
     }
 
     /// Nothing due prints nothing
     fn sweep_task(&mut self) -> Option<String> {
-        let said = Survived::of(|| groomcheck::run(&self.tools_dir(), &["sweep".to_string()]))?.ok()?;
+        let said =
+            Survived::of(|| groomcheck::run(&self.tools_dir(), &["sweep".to_string()]))?.ok()?;
         let task: Value = serde_json::from_str(&said).ok()?;
         task["prompt"].as_str().map(String::from)
     }
 
     fn session(&mut self, task: &str, label: &str) -> End {
-        SessionCmd::start(&self.tools_dir(), &self.session.ship.q.branch.repo, task, label, Opts::default())
+        SessionCmd::start(
+            &self.tools_dir(),
+            &self.session.ship.q.branch.repo,
+            task,
+            label,
+            Opts::default(),
+        )
     }
 
     fn say(&mut self, line: &str) {

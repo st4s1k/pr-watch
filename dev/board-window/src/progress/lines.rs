@@ -11,7 +11,8 @@ use std::sync::LazyLock;
 pub const LINE: usize = 100;
 pub const TITLE: usize = 60;
 
-static LOWER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z]+(?-u:\b)").expect("a fixed pattern"));
+static LOWER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[a-z]+(?-u:\b)").expect("a fixed pattern"));
 
 /// The words of /progress laid out
 pub struct Lines;
@@ -44,7 +45,10 @@ impl Lines {
     /// `before`, the title, `after` in `room` columns: the title cut to what the words around it leave, never under 20
     pub fn fit(before: &str, t: &str, after: &str, room: usize) -> String {
         let left = room.saturating_sub(Lines::width(before) + Lines::width(after));
-        format!("{before}{}{after}", Lines::cut(&Lines::plain(t), left.min(TITLE).max(20)))
+        format!(
+            "{before}{}{after}",
+            Lines::cut(&Lines::plain(t), left.min(TITLE).max(20))
+        )
     }
 
     /// A sentence: a first word of small letters made big, a full stop at the end unless it has one
@@ -84,22 +88,52 @@ impl Lines {
 
     /// A time of day, "HH:MM", this Mac's
     pub fn hm(at: jiff::Timestamp) -> String {
-        at.to_zoned(TimeZone::system()).strftime("%H:%M").to_string()
+        at.to_zoned(TimeZone::system())
+            .strftime("%H:%M")
+            .to_string()
     }
 
     /// Released: how many, from which to which; the last three newest first, time, version and title in columns. `from`: "today",
     /// or since --since and --all's time
     pub fn released(all: &[Release], from: &str) -> Vec<String> {
-        let (Some(first), Some(last)) = (all.first(), all.last()) else { return vec![] };
-        let span = if all.len() > 1 { format!("{} to {}", first.tag, last.tag) } else { first.tag.clone() };
+        let (Some(first), Some(last)) = (all.first(), all.last()) else {
+            return vec![];
+        };
+        let span = if all.len() > 1 {
+            format!("{} to {}", first.tag, last.tag)
+        } else {
+            first.tag.clone()
+        };
         let newest: Vec<&Release> = all.iter().rev().take(3).collect();
-        let wide = newest.iter().map(|r| Lines::width(&r.tag)).max().unwrap_or(0);
-        let head = format!("Released {from}: {} ({span}){}", all.len(), if all.len() > 3 { "; the last three:" } else { ":" });
+        let wide = newest
+            .iter()
+            .map(|r| Lines::width(&r.tag))
+            .max()
+            .unwrap_or(0);
+        let head = format!(
+            "Released {from}: {} ({span}){}",
+            all.len(),
+            if all.len() > 3 {
+                "; the last three:"
+            } else {
+                ":"
+            }
+        );
         let mut out = vec![head];
         for r in newest {
             let time = jiff::Timestamp::from_second(r.at).map_or(String::new(), Lines::hm);
             let lead = format!("  {time}  {:<wide$}  ", r.tag);
-            out.push(format!("{lead}{}", Lines::cut(&r.titles.join("; "), LINE.saturating_sub(Lines::width(&lead)))).trim_end().to_string());
+            out.push(
+                format!(
+                    "{lead}{}",
+                    Lines::cut(
+                        &r.titles.join("; "),
+                        LINE.saturating_sub(Lines::width(&lead))
+                    )
+                )
+                .trim_end()
+                .to_string(),
+            );
         }
         out
     }
@@ -121,15 +155,29 @@ impl Lines {
         let mut out = vec![];
         for (i, n) in needs.iter().enumerate() {
             let why = Lines::sentence(&n.why);
-            let proof = if why.is_empty() { format!("See ~/.pr-watch-dev/queue/parked/{}/.", crate::read::folder(&n.lane)) } else { why };
-            let ask = format!("Parked {} \"{}\":", Lines::parked_noun(&n.lane), Lines::short(&n.title));
+            let proof = if why.is_empty() {
+                format!(
+                    "See ~/.pr-watch-dev/queue/parked/{}/.",
+                    crate::read::folder(&n.lane)
+                )
+            } else {
+                why
+            };
+            let ask = format!(
+                "Parked {} \"{}\":",
+                Lines::parked_noun(&n.lane),
+                Lines::short(&n.title)
+            );
             let lead = format!("  {}. ", i + 1);
             let one = format!("{lead}{ask} {proof}");
             if Lines::width(&one) <= LINE {
                 out.push(one);
             } else {
                 out.push(Lines::cut(&format!("{lead}{ask}"), LINE));
-                out.push(Lines::cut(&format!("{}{proof}", " ".repeat(Lines::width(&lead))), LINE));
+                out.push(Lines::cut(
+                    &format!("{}{proof}", " ".repeat(Lines::width(&lead))),
+                    LINE,
+                ));
             }
         }
         out

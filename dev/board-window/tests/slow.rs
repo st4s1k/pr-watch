@@ -2,12 +2,12 @@
 // read goes on and a press (run.rs) runs at once. The usage call's figures and the series are kept in state/ for the read, each run wakes the read, and a
 // change of gate.json runs the usage call again. No real git, no real command and no window.
 mod common;
-use prw_dev::Error;
+use common::World;
 use prw_dev::live::{self, Reading};
 use prw_dev::reader::Kept;
-use prw_dev::{Runner, Shell};
 use prw_dev::slow::{self, Calls};
-use common::World;
+use prw_dev::Error;
+use prw_dev::{Runner, Shell};
 use serde_json::json;
 use std::fs;
 use std::path::Path;
@@ -52,25 +52,48 @@ fn ten_second_stand_ins_hold_nothing() {
         catalog: |_| Err(Error::Failed("no agy in a test".into())),
         newer: |_| false,
     };
-    fs::write(w.path().join("ps.txt"), "    1     0 20-00:00:00 /sbin/launchd\n").unwrap(); // this Mac's processes are not what is timed
+    fs::write(
+        w.path().join("ps.txt"),
+        "    1     0 20-00:00:00 /sbin/launchd\n",
+    )
+    .unwrap(); // this Mac's processes are not what is timed
     fs::write(w.path().join("panes.txt"), "").unwrap();
     std::env::set_var("PRW_PS", w.path().join("ps.txt"));
     std::env::set_var("PRW_PANES", w.path().join("panes.txt"));
     let live = live::start_with(w.path(), None, live::read);
     let _slow = slow::start_polling(w.path(), calls, live.wake.clone(), Default::default());
-    live.rx.recv_timeout(Duration::from_secs(30)).expect("the first reading while the calls sleep").unwrap();
+    live.rx
+        .recv_timeout(Duration::from_secs(30))
+        .expect("the first reading while the calls sleep")
+        .unwrap();
     std::thread::sleep(Duration::from_millis(350));
     w.touch("queue.log");
-    fs::write(w.path().join("state/queue.log"), "2026-10-31 09:00 start: x\n").unwrap();
-    live.rx.recv_timeout(Duration::from_secs(30)).expect("a second reading while the calls sleep").unwrap();
+    fs::write(
+        w.path().join("state/queue.log"),
+        "2026-10-31 09:00 start: x\n",
+    )
+    .unwrap();
+    live.rx
+        .recv_timeout(Duration::from_secs(30))
+        .expect("a second reading while the calls sleep")
+        .unwrap();
     // a press runs at once, while both calls still sleep: they have not ended when its answer is in
-    let said = Shell { tools: w.path().to_path_buf() }.run(&["ping".to_string()]).expect("the press");
+    let said = Shell {
+        tools: w.path().to_path_buf(),
+    }
+    .run(&["ping".to_string()])
+    .expect("the press");
     assert!(said.contains("\"n\""), "{said}");
-    assert!(!w.path().join("fetched").exists() && !w.path().join("used").exists(), "the press waited for a call");
+    assert!(
+        !w.path().join("fetched").exists() && !w.path().join("used").exists(),
+        "the press waited for a call"
+    );
     // no sleep is left behind for the check's left-behind test
     fs::write(w.path().join("release"), "").unwrap();
     let markers = ["fetched", "used", "serieds"];
-    assert!(until(60, || markers.iter().all(|m| w.path().join(m).exists())));
+    assert!(until(60, || markers
+        .iter()
+        .all(|m| w.path().join(m).exists())));
 }
 
 #[test]
@@ -88,7 +111,8 @@ fn usage_figures_are_kept_whole_and_wake_the_read() {
     let _slow = slow::start_polling(w.path(), calls, live.wake.clone(), Default::default());
     let state = w.path().join("state");
     let kept = |name: &str| fs::read_to_string(state.join(name)).unwrap_or_default();
-    assert!(until(3, || kept(".progress-usage") == "{\"Ok\":1}" && kept(".progress-series") == "{\"s\":1}"));
+    assert!(until(3, || kept(".progress-usage") == "{\"Ok\":1}"
+        && kept(".progress-series") == "{\"s\":1}"));
     let end = Instant::now() + Duration::from_secs(6);
     let mut most = 0;
     while most < 2 && Instant::now() < end {
@@ -96,8 +120,14 @@ fn usage_figures_are_kept_whole_and_wake_the_read() {
             most = most.max(r.unwrap()["n"].as_i64().unwrap());
         }
     }
-    assert!(most >= 2, "the read was not woken by the usage call, n = {most}");
-    assert!(until(10, || w.path().join("fetched").exists()), "no sleep is left behind");
+    assert!(
+        most >= 2,
+        "the read was not woken by the usage call, n = {most}"
+    );
+    assert!(
+        until(10, || w.path().join("fetched").exists()),
+        "no sleep is left behind"
+    );
 }
 
 #[test]
@@ -116,7 +146,10 @@ fn a_gate_change_runs_usage_again() {
     assert!(until(3, || lines(&w, "ran") == 1), "the first run");
     std::thread::sleep(Duration::from_millis(300)); // the watcher is up
     w.touch("gate.json");
-    assert!(until(2, || lines(&w, "ran") == 2), "a second run within 1.5 s of the change");
+    assert!(
+        until(2, || lines(&w, "ran") == 2),
+        "a second run within 1.5 s of the change"
+    );
 }
 
 #[test]
@@ -140,12 +173,27 @@ fn a_stale_list_is_read_and_kept() {
     let _slow = slow::start_polling(w.path(), calls, wake, Default::default());
     assert!(until(5, || kept().is_some()), "the list was not kept");
     let list = agy::cached(kept().as_deref());
-    assert_eq!((list.names().len(), list.why_fallback), (2, None), "a read that worked is agy's list");
+    assert_eq!(
+        (list.names().len(), list.why_fallback),
+        (2, None),
+        "a read that worked is agy's list"
+    );
     assert!(!agy::stale(&state, now()));
-    assert!(woken.recv_timeout(Duration::from_secs(5)).is_ok(), "the read was not woken");
+    assert!(
+        woken.recv_timeout(Duration::from_secs(5)).is_ok(),
+        "the read was not woken"
+    );
     fs::write(w.path().join("release"), "").unwrap(); // no sleep is left behind: both end before the folder goes
-    assert!(woken.recv_timeout(Duration::from_secs(10)).is_ok(), "the other calls did not end");
-    assert!(until(10, || ["fetched", "used"].iter().all(|m| w.path().join(m).exists())), "a call was left waiting");
+    assert!(
+        woken.recv_timeout(Duration::from_secs(10)).is_ok(),
+        "the other calls did not end"
+    );
+    assert!(
+        until(10, || ["fetched", "used"]
+            .iter()
+            .all(|m| w.path().join(m).exists())),
+        "a call was left waiting"
+    );
 }
 
 #[test]
@@ -154,7 +202,13 @@ fn the_series_call_is_prw_dev() {
     let calls = Calls::of(tools);
     for (call, last) in [(calls.series, "--series"), (calls.usage, "--figures")] {
         assert_eq!(call[0], "/x/tools/board-window/target/release/prw-dev");
-        assert_eq!(call[1..], ["run", "usage", last], "the built program, not bash and run-queue.sh: no node starts each minute");
-        assert!(call.iter().all(|word| word != "bash" && !word.ends_with("run-queue.sh")));
+        assert_eq!(
+            call[1..],
+            ["run", "usage", last],
+            "the built program, not bash and run-queue.sh: no node starts each minute"
+        );
+        assert!(call
+            .iter()
+            .all(|word| word != "bash" && !word.ends_with("run-queue.sh")));
     }
 }

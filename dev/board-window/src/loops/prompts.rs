@@ -51,7 +51,13 @@ impl On<'_> {
     /// A builder from 2 up is told its own folders (" You are builder <n> …"; "" for builder 1, whose folders the lane's words name)
     fn builder_note(dev: &str) -> String {
         let own = Self::name_of(dev);
-        let Some(n) = own.rsplit_once('-').map(|(_, n)| n).filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) else { return String::new() };
+        let Some(n) = own
+            .rsplit_once('-')
+            .map(|(_, n)| n)
+            .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        else {
+            return String::new();
+        };
         format!(" You are builder {n} of this lane: wherever the steps or the note name the lane's build or fix folder, use ../pr-watch-work/{own} and ../pr-watch-work/{own}-fix; never touch the others, other builders work there.")
     }
 
@@ -103,7 +109,14 @@ impl On<'_> {
     /// where the build writes its item's new text ("": nowhere)
     pub fn build_prompt(&self, prompt: &str, tests: &str, item: &str, part: &str) -> String {
         let On { base, dev, lane } = self;
-        let (folder, part) = (Self::shown(dev), if part.is_empty() { String::new() } else { Self::part_note(part) });
+        let (folder, part) = (
+            Self::shown(dev),
+            if part.is_empty() {
+                String::new()
+            } else {
+                Self::part_note(part)
+            },
+        );
         format!(
             "{}\n\nRUNNER NOTE, overrides step 1's base: build on commit {base}, not origin/main: `git -C {folder} checkout -B <branch> {base}`.{} It holds the items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. Read WORK.md and DECISIONS.md from ../pr-watch-work/dev after the checkout (this folder's may be one item behind).{}\n\nYour item: {item}{part}",
             prompt.trim_end(),
@@ -123,8 +136,16 @@ impl On<'_> {
             _ => "",
         };
         let note = Self::builder_note(dev);
-        let own = if note.is_empty() { own.to_string() } else { format!("{own}{} ", note.trim_start()) };
-        let corrected = if wrong.is_empty() { String::new() } else { format!(" The build found your last plan wrong: {wrong}. Correct the plan.") };
+        let own = if note.is_empty() {
+            own.to_string()
+        } else {
+            format!("{own}{} ", note.trim_start())
+        };
+        let corrected = if wrong.is_empty() {
+            String::new()
+        } else {
+            format!(" The build found your last plan wrong: {wrong}. Correct the plan.")
+        };
         format!(
             "{}\n\nRUNNER NOTE: read the code at commit {base}, not origin/main: `git -C {folder} checkout --detach {base}` (a checkout to read in; edit and commit nothing there). {own}Read WORK.md and DECISIONS.md from {folder} after the checkout. Write the plan to {file}.{corrected}\n\nYour item: {item}",
             prompt.trim_end()
@@ -133,22 +154,40 @@ impl On<'_> {
 
     /// The review session's task: runner/prompt-review.md, then the runner's note (the folder the commit is in, the commit, the file for the
     /// finds; `refactor`: the Refactor lane's five questions too)
-    pub fn review_prompt(prompt: &str, folder: &str, sha: &str, file: &str, item: &str, refactor: bool) -> String {
-        let five = if refactor { " This is a Refactor item: ask the five questions too." } else { "" };
+    pub fn review_prompt(
+        prompt: &str,
+        folder: &str,
+        sha: &str,
+        file: &str,
+        item: &str,
+        refactor: bool,
+    ) -> String {
+        let five = if refactor {
+            " This is a Refactor item: ask the five questions too."
+        } else {
+            ""
+        };
         format!("{}\n\nRUNNER NOTE: review `git -C {folder} show {sha}`; edit and commit nothing; write the finds to {file}.{five}\n\nYour item: {item}", prompt.trim_end())
     }
 
     /// The tests rules of a base commit: the Tests section of its BUILDING.md, else of its WORK.md (a base from before the
     /// rename). `show` gives a file's text there, none when the commit has no such file
     pub fn tests_rules(show: &mut dyn FnMut(&str) -> Option<String>) -> String {
-        ["BUILDING.md", "WORK.md"].iter().find_map(|file| show(file)).map(|text| Self::tests_section(&text)).unwrap_or_default()
+        ["BUILDING.md", "WORK.md"]
+            .iter()
+            .find_map(|file| show(file))
+            .map(|text| Self::tests_section(&text))
+            .unwrap_or_default()
     }
 
     /// The "### Tests" heading and its lines up to the next "## " or "### " heading, trimmed; "" when there is none
     pub fn tests_section(rules: &str) -> String {
         let lines: Vec<&str> = rules.split('\n').collect();
-        let Some(from) = lines.iter().position(|line| line.trim() == "### Tests") else { return String::new() };
-        let heading = |line: &&str| line.trim_start_matches('#').starts_with(' ') && line.starts_with("##");
+        let Some(from) = lines.iter().position(|line| line.trim() == "### Tests") else {
+            return String::new();
+        };
+        let heading =
+            |line: &&str| line.trim_start_matches('#').starts_with(' ') && line.starts_with("##");
         let rest = &lines[from + 1..];
         let end = rest.iter().position(heading).unwrap_or(rest.len());
         lines[from..=from + end].join("\n").trim().to_string()

@@ -29,7 +29,11 @@ fn a_full_week_has_no_room() {
     let c = Case::new("chatroom-full");
     c.reading(100.0, reset(), Value::Null);
     let said = ChatRoom::words(&c.world(|| Ok(Value::Null)), now()).unwrap();
-    assert!(said.contains("room 0.0 % until tomorrow 07:00") && said.ends_with(" Start no agent the maintainer did not ask for."), "{said}");
+    assert!(
+        said.contains("room 0.0 % until tomorrow 07:00")
+            && said.ends_with(" Start no agent the maintainer did not ask for."),
+        "{said}"
+    );
 }
 
 #[test]

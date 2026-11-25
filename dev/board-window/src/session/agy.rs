@@ -15,15 +15,21 @@ const REST: i64 = 5 * 3600; // seconds of rest when the refusal names no time
 pub const SETTINGS: &str = r#"{"modelProvider":"gemini"}"#;
 
 /// A session that stopped partway on Antigravity goes on as a Claude session with these words before its prompt
-pub const AGY_GOES_ON: &str = "A first session stopped partway: look at the folder's state, then go on.";
+pub const AGY_GOES_ON: &str =
+    "A first session stopped partway: look at the folder's state, then go on.";
 
 /// A pool with less than this % left is skipped, so only an empty one is. A pool is used until it is empty or refuses, so the
 /// Neon quota gets used up (the dev chat changed it on 2026-11-22, from 10 %, which was the rule of 2026-11-04)
 pub const TOO_LOW: u8 = 1;
 
-static REFUSAL: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)(?:^AGY_ERROR:)|(?:\b(?:sign(?:ed)?|log(?:ged)?) ?in\b)|(?:\bunauthenticated\b)").expect("a fixed pattern"));
-static WAIT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(?:in|after)\s+([0-9])").expect("a fixed pattern"));
+static REFUSAL: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)(?:^AGY_ERROR:)|(?:\b(?:sign(?:ed)?|log(?:ged)?) ?in\b)|(?:\bunauthenticated\b)",
+    )
+    .expect("a fixed pattern")
+});
+static WAIT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\b(?:in|after)\s+([0-9])").expect("a fixed pattern"));
 
 /// A runner session on Antigravity: its model, its arguments, how a refusal reads and when to try again
 pub struct Agy;
@@ -40,7 +46,9 @@ impl Agy {
 
     /// Its effort: the setting's own when `cat` lists it for `agy_model`, else low, medium or high, else high
     pub fn effort<'a>(agy_model: &str, s: &'a Settings, cat: &AgyCatalog) -> &'a str {
-        if cat.has_effort(agy_model, &s.effort) || matches!(s.effort.as_str(), "low" | "medium" | "high") {
+        if cat.has_effort(agy_model, &s.effort)
+            || matches!(s.effort.as_str(), "low" | "medium" | "high")
+        {
             &s.effort
         } else {
             "high"
@@ -50,13 +58,32 @@ impl Agy {
     /// agy's arguments: the prompt, the conversation to go on in, no approvals, no slash commands, the stream, the Gemini API
     /// provider for this call alone, the model by its whole name and its effort apart (checked 2026-11-08: `--model
     /// gemini-3.8-flash --effort low` ran). No `--effort` for a model `cat` lists with no efforts
-    pub fn args(prompt: &str, conversation: &str, model: &str, s: &Settings, cat: &AgyCatalog) -> Vec<String> {
+    pub fn args(
+        prompt: &str,
+        conversation: &str,
+        model: &str,
+        s: &Settings,
+        cat: &AgyCatalog,
+    ) -> Vec<String> {
         let mut args = vec!["-p".to_string(), prompt.to_string()];
         if !conversation.is_empty() {
             args.extend(["--conversation".to_string(), conversation.to_string()]);
         }
-        args.extend(["--dangerously-skip-permissions", "--disable-slash-commands", "--output-format", "stream-json", "--settings", SETTINGS, "--model"].map(String::from));
-        let takes_effort = cat.efforts_of(model).is_none_or(|efforts| !efforts.is_empty());
+        args.extend(
+            [
+                "--dangerously-skip-permissions",
+                "--disable-slash-commands",
+                "--output-format",
+                "stream-json",
+                "--settings",
+                SETTINGS,
+                "--model",
+            ]
+            .map(String::from),
+        );
+        let takes_effort = cat
+            .efforts_of(model)
+            .is_none_or(|efforts| !efforts.is_empty());
         let effort = Self::effort(model, s, cat);
         args.push(model.to_string());
         if takes_effort {
@@ -68,7 +95,13 @@ impl Agy {
     /// agy gave up: an "AGY_ERROR:" line (a model or API failure, the quota the usual one) or a sign-in line, in the last 5 lines
     /// of its stderr; "" when it did not
     pub fn refusal_line(err: &str) -> String {
-        Ends::split_lines(err).into_iter().rev().take(5).find(|l| REFUSAL.is_match(l)).unwrap_or("").to_string()
+        Ends::split_lines(err)
+            .into_iter()
+            .rev()
+            .take(5)
+            .find(|l| REFUSAL.is_match(l))
+            .unwrap_or("")
+            .to_string()
     }
 
     pub fn refused(err: &str) -> bool {
@@ -88,7 +121,9 @@ impl Agy {
                 Some('s') => 1,
                 _ => return left,
             };
-            let Ok(count) = rest[..digits].parse::<i64>() else { return left };
+            let Ok(count) = rest[..digits].parse::<i64>() else {
+                return left;
+            };
             if letters.next().is_some_and(|c| c.is_ascii_alphabetic()) {
                 return left; // "ms", "min": no unit of ours
             }
@@ -105,11 +140,16 @@ impl Agy {
     /// When Antigravity is tried again, in seconds since 1970: the wait the refusal names ("Resets in 2h49m28s", "in 2h 30m",
     /// "after 3h58m"), a clock time ("resets 21:40"), else 5 hours
     pub fn refusal_until(line: &str, now: Timestamp) -> i64 {
-        let left = WAIT.captures(line).and_then(|m| m.get(1)).map_or(0, |first| Self::wait_named(&line[first.start()..]));
+        let left = WAIT
+            .captures(line)
+            .and_then(|m| m.get(1))
+            .map_or(0, |first| Self::wait_named(&line[first.start()..]));
         if left > 0 {
             return Self::seconds_of(now) + left;
         }
-        Reset::of(line, now).map_or(Self::seconds_of(now) + REST, |clock| Self::seconds_of(clock.at))
+        Reset::of(line, now).map_or(Self::seconds_of(now) + REST, |clock| {
+            Self::seconds_of(clock.at)
+        })
     }
 
     /// What the session line says of the run's size, from the result's total tokens: "Antigravity 8.6k tokens"

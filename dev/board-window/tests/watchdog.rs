@@ -1,10 +1,10 @@
 // The watchdog row, read by the window: running when its command is in the process table, red (never "Off") when ps
 // could not run, the doctors it used and its last line.
 mod common;
+use common::Tools;
 use prw_dev::reader::procs::{ps_by, ps_lines};
 use prw_dev::reader::watchdog;
 use prw_dev::reader::Kept;
-use common::Tools;
 
 #[test]
 fn a_ps_that_exits_1_is_red_not_off() {
@@ -12,13 +12,25 @@ fn a_ps_that_exits_1_is_red_not_off() {
     let why = table.as_ref().unwrap_err().to_string();
     assert!(why.starts_with("ps: exit 1"), "{why}");
     let t = Tools::new("watchdog-ps");
-    let w = watchdog::read(&mut Kept::default(), &t.path().join("state"), &[], &table, 0);
+    let w = watchdog::read(
+        &mut Kept::default(),
+        &t.path().join("state"),
+        &[],
+        &table,
+        0,
+    );
     assert_eq!(w.running.as_ref().unwrap_err(), &why);
     // the window words it red, with the reason, and never says Off
     let (_, tone, words) = prw_dev::watchdog_words(&w);
     assert_eq!(tone, prw_dev::theme::Tone::Bad);
-    assert!(words.starts_with("ps: exit 1") && !words.contains("Off"), "{words}");
-    assert!(ps_by("/no/such/ps").unwrap_err().to_string().starts_with("ps: "));
+    assert!(
+        words.starts_with("ps: exit 1") && !words.contains("Off"),
+        "{words}"
+    );
+    assert!(ps_by("/no/such/ps")
+        .unwrap_err()
+        .to_string()
+        .starts_with("ps: "));
 }
 
 #[test]
@@ -38,5 +50,8 @@ fn the_watchdog_runs_when_its_command_is_in_the_table() {
         assert_eq!(watchdog::read(&mut Kept::default(), &state, &[], &only, 0).running, Ok(false), "{held}");
     }
     assert_eq!((w.doctors, w.full.len()), (0, 0));
-    assert_eq!(watchdog::read(&mut Kept::default(), &state, &[], &off, 0).running, Ok(false));
+    assert_eq!(
+        watchdog::read(&mut Kept::default(), &state, &[], &off, 0).running,
+        Ok(false)
+    );
 }

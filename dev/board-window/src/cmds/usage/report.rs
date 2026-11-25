@@ -21,15 +21,23 @@ impl Report {
     fn per_day(w: &World, rows: &[Row]) -> String {
         let mut days: BTreeMap<String, (String, f64)> = BTreeMap::new();
         for r in rows {
-            let day = days.entry(w.said(r.at, "%Y-%m-%d")).or_insert_with(|| (w.said(r.at, "%a %d"), 0.0));
+            let day = days
+                .entry(w.said(r.at, "%Y-%m-%d"))
+                .or_insert_with(|| (w.said(r.at, "%a %d"), 0.0));
             day.1 += r.units;
         }
-        days.values().map(|(label, units)| format!("{label} {:.1} M", units / M)).collect::<Vec<_>>().join(" · ")
+        days.values()
+            .map(|(label, units)| format!("{label} {:.1} M", units / M))
+            .collect::<Vec<_>>()
+            .join(" · ")
     }
 
     /// This Mac's midnight today, in ms
     fn midnight(w: &World, now: i64) -> i64 {
-        jiff::Timestamp::from_millisecond(now).ok().and_then(|t| t.to_zoned(w.tz.clone()).start_of_day().ok()).map_or(now, |z| z.timestamp().as_millisecond())
+        jiff::Timestamp::from_millisecond(now)
+            .ok()
+            .and_then(|t| t.to_zoned(w.tz.clone()).start_of_day().ok())
+            .map_or(now, |z| z.timestamp().as_millisecond())
     }
 
     /// `usage` with no arguments, as the lines it prints
@@ -37,7 +45,12 @@ impl Report {
         let rows = Logs::new(w).since(now - WEEK);
         let g = Gate::read(w.json(&w.state("gate.json")).as_ref());
         let total = |since: i64| Row::sum(&rows, |r| r.at >= since) / M;
-        let mut out = vec![format!("last 5 h {:.1} M · today {:.1} M · 7 days {:.1} M units", total(now - 5 * HOUR), total(Report::midnight(w, now)), total(now - WEEK))];
+        let mut out = vec![format!(
+            "last 5 h {:.1} M · today {:.1} M · 7 days {:.1} M units",
+            total(now - 5 * HOUR),
+            total(Report::midnight(w, now)),
+            total(now - WEEK)
+        )];
         let figures = Figures::of(w, now, &rows);
         out.push(match &figures {
             Ok((f, _, _)) => f.second(&g),
@@ -49,7 +62,11 @@ impl Report {
         if let Ok((_, used, week_reset)) = figures {
             let begin = week_reset - WEEK;
             let spans = Falls::week_spans(w, used, week_reset, now);
-            let ends = |part: &[&Row]| Series::across(part, &rows, &spans).last().map_or(0.0, |p| p.1); // a part's share of the week now
+            let ends = |part: &[&Row]| {
+                Series::across(part, &rows, &spans)
+                    .last()
+                    .map_or(0.0, |p| p.1)
+            }; // a part's share of the week now
             let (mine, theirs) = Runners::of(w, begin).split(&rows);
             out.push(format!(
                 "builds {:.1} % of the week since {} (the runners' own sessions) · PR Watch {:.1} %",

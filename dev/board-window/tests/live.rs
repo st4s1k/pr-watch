@@ -3,12 +3,12 @@
 // are never closer than MIN_GAP, and a read that fails leaves the board as it was. And the real read of a temp folder shows
 // a changed file (and, run by hand, within half a second). No real state and no window.
 mod common;
-use prw_dev::live::{self, Reading};
-use prw_dev::reader::Kept;
-use prw_dev::{Board, Error};
 use common::{settle, Tools, World};
 use eframe::egui;
 use egui_kittest::Harness;
+use prw_dev::live::{self, Reading};
+use prw_dev::reader::Kept;
+use prw_dev::{Board, Error};
 use serde_json::json;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -39,7 +39,10 @@ fn it_reads_at_once_and_again_after_a_file_in_state_changes() {
     assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(5)).unwrap()), 1);
     std::thread::sleep(PAUSE); // two reads are never closer than MIN_GAP
     w.touch("queue.log");
-    let second = live.rx.recv_timeout(Duration::from_secs(5)).expect("a new read");
+    let second = live
+        .rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("a new read");
     assert_eq!(n(second), 2);
 }
 
@@ -52,7 +55,10 @@ fn a_burst_of_touches_is_a_few_reads_at_most_not_one_each() {
     for i in 0..8 {
         w.touch(&format!("f{i}")); // back to back: a busy Mac may split the burst, never into one read each
     }
-    let _ = live.rx.recv_timeout(Duration::from_secs(20)).expect("a read for the burst"); // a busy Mac is slow to say it
+    let _ = live
+        .rx
+        .recv_timeout(Duration::from_secs(20))
+        .expect("a read for the burst"); // a busy Mac is slow to say it
     let mut reads = 1;
     while live.rx.recv_timeout(Duration::from_millis(1500)).is_ok() {
         reads += 1;
@@ -77,7 +83,11 @@ fn a_change_just_after_a_read_waits_until_the_gap_has_passed() {
     w.touch("soon");
     assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(20)).unwrap()), 2);
     let times = times.lock().unwrap();
-    assert!(times[1] - times[0] >= live::MIN_GAP, "{:?}", times[1] - times[0]);
+    assert!(
+        times[1] - times[0] >= live::MIN_GAP,
+        "{:?}",
+        times[1] - times[0]
+    );
 }
 
 /// The real read of a temp folder, past its first read and its idle gap, then one line added to the log: the time from the
@@ -92,22 +102,37 @@ fn write_then_read(name: &str) -> (Duration, serde_json::Value) {
     std::env::set_var("CLAUDE_CONFIG_DIR", t.path().join("claude")); // nor this Mac's Claude Code records
     let live = live::start_with(t.path(), None, live::read);
     let started = Instant::now();
-    let first = live.rx.recv_timeout(Duration::from_secs(10)).expect("a first read").unwrap();
-    assert!(first["log"]["Ok"].to_string().contains("The item"), "the real read: {}", first["log"]);
+    let first = live
+        .rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("a first read")
+        .unwrap();
+    assert!(
+        first["log"]["Ok"].to_string().contains("The item"),
+        "the real read: {}",
+        first["log"]
+    );
     std::thread::sleep(PAUSE.max(started.elapsed() * 2));
     while live.rx.try_recv().is_ok() {}
     let wrote = Instant::now();
     let mut log = fs::read_to_string(t.path().join("state/queue.log")).unwrap();
     log.push_str("2026-10-31 09:05 [bugs] start: A bug\n");
     fs::write(t.path().join("state/queue.log"), log).unwrap();
-    let second = live.rx.recv_timeout(Duration::from_secs(10)).expect("a new read").unwrap();
+    let second = live
+        .rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("a new read")
+        .unwrap();
     (wrote.elapsed(), second)
 }
 
 #[test]
 fn a_changed_file_brings_a_new_read_with_the_change_in_it() {
     let (_, second) = write_then_read("live-real");
-    assert!(second["log"]["Ok"].to_string().contains("A bug"), "the new line is in the read");
+    assert!(
+        second["log"]["Ok"].to_string().contains("A bug"),
+        "the new line is in the read"
+    );
 }
 
 // The speed goal is not in the check (a busy Mac fails any wall-clock limit): `cargo nextest run --run-ignored only` runs it
@@ -121,7 +146,10 @@ fn a_changed_file_shows_within_half_a_second() {
 #[test]
 fn a_read_that_panics_is_a_failed_read_not_a_stopped_thread() {
     let failed = live::guarded(|| panic!("a file was odd"));
-    assert_eq!(failed.unwrap_err().to_string(), "the read broke: a file was odd");
+    assert_eq!(
+        failed.unwrap_err().to_string(),
+        "the read broke: a file was odd"
+    );
     assert_eq!(live::guarded(|| json!({"a": 1})).unwrap(), json!({"a": 1}));
 }
 
@@ -145,10 +173,16 @@ fn a_failed_read_keeps_the_board_and_says_so_until_a_read_works() {
     fs::write(w.path().join("fail"), "").unwrap();
     w.touch("x");
     until(&mut h, &|b| b.read_failed);
-    assert_eq!(h.state().read["n"], json!(1), "the board lost its last good read");
+    assert_eq!(
+        h.state().read["n"],
+        json!(1),
+        "the board lost its last good read"
+    );
     fs::remove_file(w.path().join("fail")).unwrap();
     w.touch("y");
-    until(&mut h, &|b| !b.read_failed && b.read["n"].as_i64() > Some(1));
+    until(&mut h, &|b| {
+        !b.read_failed && b.read["n"].as_i64() > Some(1)
+    });
 }
 
 #[test]
@@ -162,7 +196,11 @@ fn an_idle_board_asks_for_no_frame_sooner_than_a_second_and_a_new_read_asks_at_o
         *s = (*s).min(i.delay);
     });
     h.run_steps(120);
-    assert_eq!(*soonest.lock().unwrap(), Duration::MAX, "an idle board asks for a frame");
+    assert_eq!(
+        *soonest.lock().unwrap(),
+        Duration::MAX,
+        "an idle board asks for a frame"
+    );
     // a running lane turns its mark: thirty frames a second at most, never one a frame
     let mut busy = common::board(1100.0);
     let turning = Arc::new(Mutex::new(Duration::MAX));
@@ -173,7 +211,10 @@ fn an_idle_board_asks_for_no_frame_sooner_than_a_second_and_a_new_read_asks_at_o
     });
     busy.run_steps(120);
     let ask = *turning.lock().unwrap();
-    assert!((Duration::from_millis(25)..=Duration::from_millis(40)).contains(&ask), "{ask:?}");
+    assert!(
+        (Duration::from_millis(25)..=Duration::from_millis(40)).contains(&ask),
+        "{ask:?}"
+    );
 }
 
 #[test]
@@ -182,16 +223,40 @@ fn the_read_is_shared_not_copied_each_frame() {
     let before = h.state().read.clone();
     h.hover_at(egui::pos2(300.0, 300.0));
     h.run_steps(10);
-    assert!(std::sync::Arc::ptr_eq(&before, &h.state().read), "the read was copied");
+    assert!(
+        std::sync::Arc::ptr_eq(&before, &h.state().read),
+        "the read was copied"
+    );
 }
 
 #[test]
 fn a_session_writing_at_every_step_wakes_no_read() {
-    for name in ["live.log", "2026-10-31-1554-build.txt.live", "suite-abc1234.log", "suite-abc1234.log.rerun", ".progress-usage", ".board-shares.json", ".board-seen.json", "x.tmp"] {
-        assert!(live::its_own(Path::new("/t/state").join(name).as_path()), "{name} would keep the window reading");
+    for name in [
+        "live.log",
+        "2026-10-31-1554-build.txt.live",
+        "suite-abc1234.log",
+        "suite-abc1234.log.rerun",
+        ".progress-usage",
+        ".board-shares.json",
+        ".board-seen.json",
+        "x.tmp",
+    ] {
+        assert!(
+            live::its_own(Path::new("/t/state").join(name).as_path()),
+            "{name} would keep the window reading"
+        );
     }
-    for name in ["queue.log", "tests-job.json", "holds.json", "STOPPED", "20261031-141100-build.txt.pid"] {
-        assert!(!live::its_own(Path::new("/t/state").join(name).as_path()), "{name} is news");
+    for name in [
+        "queue.log",
+        "tests-job.json",
+        "holds.json",
+        "STOPPED",
+        "20261031-141100-build.txt.pid",
+    ] {
+        assert!(
+            !live::its_own(Path::new("/t/state").join(name).as_path()),
+            "{name} is news"
+        );
     }
 }
 
@@ -215,5 +280,9 @@ fn two_reads_are_never_closer_than_twice_what_a_read_took() {
     assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(5)).unwrap()), 2);
     let starts = starts.lock().unwrap();
     // 200 ms of the first read, then twice its time (400 ms) from its end: the next starts 600 ms after the first
-    assert!(starts[1] - starts[0] >= Duration::from_millis(550), "{:?}", starts[1] - starts[0]);
+    assert!(
+        starts[1] - starts[0] >= Duration::from_millis(550),
+        "{:?}",
+        starts[1] - starts[0]
+    );
 }

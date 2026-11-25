@@ -25,26 +25,40 @@ pub struct Holds(Vec<Held>);
 impl Holds {
     /// A press `what` whose first call is `args`
     pub fn note(&mut self, what: &str, args: &[String]) {
-        self.0.push(Held { what: what.to_string(), args: args.to_vec(), since: Instant::now(), answered: None });
+        self.0.push(Held {
+            what: what.to_string(),
+            args: args.to_vec(),
+            since: Instant::now(),
+            answered: None,
+        });
     }
 
     /// The press `what` was answered: it is held for HOLD more
     pub fn answered(&mut self, what: &str) {
-        if let Some(h) = self.0.iter_mut().find(|h| h.what == what && h.answered.is_none()) {
+        if let Some(h) = self
+            .0
+            .iter_mut()
+            .find(|h| h.what == what && h.answered.is_none())
+        {
             h.answered = Some(Instant::now());
         }
     }
 
     /// The press `what` failed: it is no longer held
     pub fn failed(&mut self, what: &str) {
-        if let Some(i) = self.0.iter().position(|h| h.what == what && h.answered.is_none()) {
+        if let Some(i) = self
+            .0
+            .iter()
+            .position(|h| h.what == what && h.answered.is_none())
+        {
             self.0.remove(i);
         }
     }
 
     /// Puts on a new `read` the presses whose command still runs or answered less than HOLD ago; forgets the older ones
     pub fn over(&mut self, read: &mut Value) {
-        self.0.retain(|h| h.answered.is_none_or(|at| at.elapsed() < HOLD));
+        self.0
+            .retain(|h| h.answered.is_none_or(|at| at.elapsed() < HOLD));
         for h in &self.0 {
             Press::apply(read, &h.args);
         }
@@ -57,11 +71,17 @@ impl Holds {
 
     /// True when the press `what` runs and has run for BUSY_AFTER: its button greys
     pub fn busy(&self, what: &str) -> bool {
-        self.0.iter().any(|h| h.what == what && h.answered.is_none() && h.since.elapsed() >= BUSY_AFTER)
+        self.0
+            .iter()
+            .any(|h| h.what == what && h.answered.is_none() && h.since.elapsed() >= BUSY_AFTER)
     }
 
     /// How long until the next press turns busy, when one is not yet
     pub fn busy_in(&self) -> Option<Duration> {
-        self.0.iter().filter(|h| h.answered.is_none()).filter_map(|h| BUSY_AFTER.checked_sub(h.since.elapsed())).min()
+        self.0
+            .iter()
+            .filter(|h| h.answered.is_none())
+            .filter_map(|h| BUSY_AFTER.checked_sub(h.since.elapsed()))
+            .min()
     }
 }

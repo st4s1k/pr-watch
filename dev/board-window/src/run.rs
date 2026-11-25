@@ -18,7 +18,9 @@ pub fn cmd(words: &[&str]) -> Cmd {
 
 /// Runs a command's calls with `runner`: its last answer, or the first failure
 pub fn run_steps(runner: &dyn Runner, steps: &[Vec<String>]) -> Result<String, Error> {
-    steps.iter().try_fold(String::new(), |_, args| runner.run(args))
+    steps
+        .iter()
+        .try_fold(String::new(), |_, args| runner.run(args))
 }
 
 /// This Mac's time now as the runner writes it ("2026-10-29T10:41:07"), from `date`

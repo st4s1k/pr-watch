@@ -11,11 +11,10 @@
 // print-credentials --access-token`, which refreshes it; asked again for each session as it lasts about 8 hours) goes to claude as
 // ANTHROPIC_AUTH_TOKEN, with no ANTHROPIC_API_KEY beside it. Neither giving one: the session starts on the subscription and
 // one line says so. The key and the token are never logged, never written. When the credit is used up its switch stays on: sessions run on the subscription for an hour, then try it again; a paid session ends the rest. An Antigravity session gets no input; it gets the Gemini key (keychain item prw-gemini-api-key) in its own environment as GEMINI_API_KEY, and a line of its stderr that holds the key is cut to ***.
-use crate::cmds::devhome::DevHome;
-use super::ends::Ends;
-use super::flags::Flags;
 use super::chain::Chain;
 use super::company::Company;
+use super::ends::Ends;
+use super::flags::Flags;
 use super::keychain::Keychain;
 use super::masters::Masters;
 use super::pool::Pool;
@@ -24,24 +23,30 @@ use super::redact::Redact;
 use super::settingsline::SettingsLine;
 use super::texts::Texts;
 use super::{Session, Settings, World};
+use crate::cmds::devhome::DevHome;
+use crate::cmds::files::object;
 use crate::cmds::switches::Switches;
 use crate::cmds::testsweep::TestSweep;
 use crate::cmds::{files, healthcheck, usage};
+use crate::control::{
+    builder::LaneBuilder,
+    holds::{Holds, ALL},
+    id_of,
+    start::STOPPED,
+};
 use crate::loops::gate::GateAsk;
-use crate::control::{builder::LaneBuilder, holds::{Holds, ALL}, id_of, start::STOPPED};
 use crate::progress::lines::Lines;
 use crate::reader::agy::AgyCatalog;
 use crate::reader::doctors::LANES;
+use crate::reader::record;
 use crate::reader::settings::{job, lane, Source, JOBS, LANES as LANES_OF};
 use crate::reader::sources::{EqualRow, Orders, Step};
-use crate::reader::record;
-use crate::cmds::files::object;
 use crate::reader::when::When;
+use crate::ship::lane::Lane;
+use crate::ship::leftovers::Leftovers;
 use crate::ship::macwait::{Hold, MacWait};
 use crate::ship::process::Process;
 use crate::ship::world::Real as Ship;
-use crate::ship::lane::Lane;
-use crate::ship::leftovers::Leftovers;
 use crate::ship::World as Shipping;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -73,13 +78,22 @@ impl Real {
     fn bin(name: &str) -> PathBuf {
         let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/bin");
         let dirs = BIN_DIRS.iter().map(PathBuf::from).chain([home]);
-        dirs.map(|dir| dir.join(name)).find(|path| path.exists()).unwrap_or_else(|| PathBuf::from(name))
+        dirs.map(|dir| dir.join(name))
+            .find(|path| path.exists())
+            .unwrap_or_else(|| PathBuf::from(name))
     }
 
     /// The runner's tmux session, by its lane ("" for a lane that is no runner's)
     fn tmux_named(lane: &Lane) -> String {
-        let state = if lane.env.is_empty() { "queue" } else { lane.env.as_str() };
-        LANES.iter().find(|l| l.1 == state).map_or("".to_string(), |l| LaneBuilder::tmux(l.4, lane.builder))
+        let state = if lane.env.is_empty() {
+            "queue"
+        } else {
+            lane.env.as_str()
+        };
+        LANES
+            .iter()
+            .find(|l| l.1 == state)
+            .map_or("".to_string(), |l| LaneBuilder::tmux(l.4, lane.builder))
     }
 
     /// The Gemini API key, asked from the keychain until it gives one, then kept for this session; "" when it gave none
@@ -94,7 +108,10 @@ impl Real {
     /// PRW_SESSION_LOOP is the loop's pid: node's hand-over stands between the loop and this process, and stays when the loop ends.
     /// A session a command runs in its own process (a replay's clash in a ship) ends that command with it
     fn end_with_parent() {
-        let the_loop = std::env::var("PRW_SESSION_LOOP").ok().and_then(|pid| pid.parse::<i32>().ok()).filter(|pid| *pid > 1);
+        let the_loop = std::env::var("PRW_SESSION_LOOP")
+            .ok()
+            .and_then(|pid| pid.parse::<i32>().ok())
+            .filter(|pid| *pid > 1);
         // SAFETY: getppid reads this process's parent id and cannot fail
         if the_loop.is_some_and(|pid| !files::alive(pid)) || unsafe { libc::getppid() } == 1 {
             std::process::exit(1);
@@ -105,10 +122,18 @@ impl Real {
     /// Twin of `appStateDir` in runner/ts/world.mjs
     pub fn app_state_dir(home: &Path) -> PathBuf {
         let app = home.join("Library/Application Support/PR Watch");
-        let config: Option<Value> = fs::read_to_string(app.join("config.json")).ok().and_then(|text| serde_json::from_str(&text).ok());
-        match config.as_ref().and_then(|config| config["state_dir"].as_str()).filter(|named| !named.is_empty()) {
+        let config: Option<Value> = fs::read_to_string(app.join("config.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok());
+        match config
+            .as_ref()
+            .and_then(|config| config["state_dir"].as_str())
+            .filter(|named| !named.is_empty())
+        {
             Some("~") => home.to_path_buf(),
-            Some(named) => named.strip_prefix("~/").map_or_else(|| PathBuf::from(named), |rest| home.join(rest)),
+            Some(named) => named
+                .strip_prefix("~/")
+                .map_or_else(|| PathBuf::from(named), |rest| home.join(rest)),
             None => app.join("state"),
         }
     }
@@ -124,10 +149,31 @@ impl Real {
         if let Some(who) = flags.who {
             ship.lane.who = who;
         }
-        let held = flags.held.unwrap_or_else(|| std::env::var("HELD").unwrap_or_default());
-        let own = if matches!(ship.lane.env.as_str(), "bugs" | "testfix" | "tools" | "refactor") { ship.lane.env.clone() } else { "queue".to_string() };
-        let pauses = if held.is_empty() { flags.pauses.unwrap_or(own) } else { String::new() };
-        Real { ship, dir: dir.to_path_buf(), pauses, held, started: flags.started, tmux, gemini: None }
+        let held = flags
+            .held
+            .unwrap_or_else(|| std::env::var("HELD").unwrap_or_default());
+        let own = if matches!(
+            ship.lane.env.as_str(),
+            "bugs" | "testfix" | "tools" | "refactor"
+        ) {
+            ship.lane.env.clone()
+        } else {
+            "queue".to_string()
+        };
+        let pauses = if held.is_empty() {
+            flags.pauses.unwrap_or(own)
+        } else {
+            String::new()
+        };
+        Real {
+            ship,
+            dir: dir.to_path_buf(),
+            pauses,
+            held,
+            started: flags.started,
+            tmux,
+            gemini: None,
+        }
     }
 
     fn tools(&self) -> &Path {
@@ -140,14 +186,27 @@ impl Real {
 
     /// The settings tool's words for a job's own key, or this lane's, then `more`
     fn asked(&self, stage: &str, more: &[&str]) -> Vec<String> {
-        let whose = if JOBS.iter().any(|(key, ..)| *key == stage) { vec!["--job", stage] } else { vec![self.ship.lane.env.as_str()] };
-        whose.into_iter().chain(more.iter().copied()).map(String::from).collect()
+        let whose = if JOBS.iter().any(|(key, ..)| *key == stage) {
+            vec!["--job", stage]
+        } else {
+            vec![self.ship.lane.env.as_str()]
+        };
+        whose
+            .into_iter()
+            .chain(more.iter().copied())
+            .map(String::from)
+            .collect()
     }
 
     /// When a wait ends, as the log says it: "at 18:41" today, "Fri 6 Nov 18:41" on another day
     fn back_at(until: i64) -> String {
         let now = Timestamp::now();
-        When::ends(Timestamp::from_second(until).unwrap_or(now), now, &TimeZone::system(), "at ")
+        When::ends(
+            Timestamp::from_second(until).unwrap_or(now),
+            now,
+            &TimeZone::system(),
+            "at ",
+        )
     }
 
     /// A message to the dev chat; one not reached is left at that
@@ -169,16 +228,35 @@ impl Real {
     /// The access token of the maintainer's `ant auth login`, "" when ant gave none (not installed, not signed in). ant refreshes
     /// an expired token itself, so each session asks again
     fn from_ant() -> String {
-        let ran = Command::new("ant").args(["auth", "print-credentials", "--access-token"]).stdin(Stdio::null()).stderr(Stdio::null()).output();
-        ran.ok().filter(|out| out.status.success()).map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string()).unwrap_or_default()
+        let ran = Command::new("ant")
+            .args(["auth", "print-credentials", "--access-token"])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output();
+        ran.ok()
+            .filter(|out| out.status.success())
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
+            .unwrap_or_default()
     }
 
     /// The credential for a session on the API credit, as the variable claude reads it, and the queue.log line that says where
     /// it runs: the keychain's key (ANTHROPIC_API_KEY), else the ant sign-in's token (ANTHROPIC_AUTH_TOKEN); none: the subscription
     fn credential(&self, label: &str) -> Option<(&'static str, String)> {
         let tag = &self.ship.lane.tag;
-        let found = Some(Keychain::read(Keychain::API_KEY)).filter(|key| !key.is_empty()).map(|key| ("ANTHROPIC_API_KEY", key, "session on the API credit"))
-            .or_else(|| Some(Self::from_ant()).filter(|token| !token.is_empty()).map(|token| ("ANTHROPIC_AUTH_TOKEN", token, "session on the API credit, by the ant sign-in")));
+        let found = Some(Keychain::read(Keychain::API_KEY))
+            .filter(|key| !key.is_empty())
+            .map(|key| ("ANTHROPIC_API_KEY", key, "session on the API credit"))
+            .or_else(|| {
+                Some(Self::from_ant())
+                    .filter(|token| !token.is_empty())
+                    .map(|token| {
+                        (
+                            "ANTHROPIC_AUTH_TOKEN",
+                            token,
+                            "session on the API credit, by the ant sign-in",
+                        )
+                    })
+            });
         let Some((name, value, line)) = found else {
             files::say(self.tools(), &format!("{tag}api key on, but neither the keychain nor the ant sign-in gave one: session starts on the subscription ({label})"));
             return None;
@@ -190,7 +268,12 @@ impl Real {
     /// The full sha of commit `sha` in `dirs`: itself when it is one in the first; a folder's HEAD when only that starts with
     /// its first 9 characters; "" when it is no commit (a made-up sha: git cat-file fails)
     fn commit_in(&self, dirs: &[PathBuf], sha: &str) -> String {
-        let git = |dir: &Path, args: &[&str]| Some(self.ship.q.branch.run(dir, args, "")).filter(|ran| ran.ok()).map(|ran| ran.stdout.trim().to_string()).unwrap_or_default();
+        let git = |dir: &Path, args: &[&str]| {
+            Some(self.ship.q.branch.run(dir, args, ""))
+                .filter(|ran| ran.ok())
+                .map(|ran| ran.stdout.trim().to_string())
+                .unwrap_or_default()
+        };
         if !(4..=40).contains(&sha.len()) || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
             return String::new();
         }
@@ -201,7 +284,10 @@ impl Real {
             return String::new();
         }
         let start = sha[..9].to_lowercase();
-        dirs.iter().map(|dir| git(dir, &["rev-parse", "HEAD"])).find(|head| head.starts_with(&start)).unwrap_or_default()
+        dirs.iter()
+            .map(|dir| git(dir, &["rev-parse", "HEAD"]))
+            .find(|head| head.starts_with(&start))
+            .unwrap_or_default()
     }
 }
 
@@ -213,7 +299,8 @@ impl World for Real {
     /// The top Pause or the lane's own, read as they are: a Stop on top never hides one
     fn paused(&mut self) -> bool {
         let paused = Holds::read(&self.state()).paused;
-        paused.contains_key(ALL) || (!self.pauses.is_empty() && paused.contains_key(&id_of(&self.pauses)))
+        paused.contains_key(ALL)
+            || (!self.pauses.is_empty() && paused.contains_key(&id_of(&self.pauses)))
     }
 
     fn came(&mut self, stop: &str) -> bool {
@@ -222,13 +309,27 @@ impl World for Real {
             "" => false,
             STOPPED => state.join(STOPPED).is_file(),
             // this runner's own restart: each builder ends at its own mark, though the other cleared the shared stop
-            _ if !self.tmux.is_empty() && state.join(format!(".restart-{}", self.tmux)).is_file() => true,
-            lane => Holds::read(&state).held(state.join(STOPPED).exists(), lane).held == "stopped",
+            _ if !self.tmux.is_empty()
+                && state.join(format!(".restart-{}", self.tmux)).is_file() =>
+            {
+                true
+            }
+            lane => {
+                Holds::read(&state)
+                    .held(state.join(STOPPED).exists(), lane)
+                    .held
+                    == "stopped"
+            }
         }
     }
 
     fn item_parked(&mut self, item: &str) -> bool {
-        !item.is_empty() && self.ship.q.find(&self.ship.lane.folder, item, "parked", true).is_some()
+        !item.is_empty()
+            && self
+                .ship
+                .q
+                .find(&self.ship.lane.folder, item, "parked", true)
+                .is_some()
     }
 
     fn waiting(&mut self, why: &str) {
@@ -266,9 +367,16 @@ impl World for Real {
     /// One `claude -p "Say ok"` on the cheapest model (haiku, low effort, no tools)
     fn probe(&mut self) -> bool {
         let mut claude = Command::new(Self::bin("claude"));
-        claude.args(["-p", "Say ok", "--model", "haiku", "--effort", "low", "--tools", ""]);
-        let Ok(Some(ran)) = Process::output_within(&mut claude, PROBE_LIMIT) else { return false };
-        let (out, err) = (String::from_utf8_lossy(&ran.stdout), String::from_utf8_lossy(&ran.stderr));
+        claude.args([
+            "-p", "Say ok", "--model", "haiku", "--effort", "low", "--tools", "",
+        ]);
+        let Ok(Some(ran)) = Process::output_within(&mut claude, PROBE_LIMIT) else {
+            return false;
+        };
+        let (out, err) = (
+            String::from_utf8_lossy(&ran.stdout),
+            String::from_utf8_lossy(&ran.stderr),
+        );
         ran.status.success() && !out.trim().is_empty() && !Ends::login_end(&out, &err)
     }
 
@@ -309,7 +417,9 @@ impl World for Real {
     /// The MCP servers in the user's ~/.claude.json (none when none or unreadable), but the SonarQube one
     fn mcp(&mut self) -> String {
         let file = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".claude.json");
-        let json: Option<Value> = fs::read_to_string(file).ok().and_then(|text| serde_json::from_str(&text).ok());
+        let json: Option<Value> = fs::read_to_string(file)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok());
         Session::mcp_without(json.as_ref().map(|json| &json["mcpServers"]))
     }
 
@@ -333,7 +443,13 @@ impl World for Real {
         Self::end_with_parent(); // before a start leaves its first file
         let sessions = DevHome::of(&self.tools()).join("sessions");
         let _ = fs::create_dir_all(&sessions);
-        sessions.join(format!("{}-{label}.txt", jiff::Zoned::now().strftime("%Y%m%d-%H%M%S"))).display().to_string()
+        sessions
+            .join(format!(
+                "{}-{label}.txt",
+                jiff::Zoned::now().strftime("%Y%m%d-%H%M%S")
+            ))
+            .display()
+            .to_string()
     }
 
     /// This process failing after this: its caller does not run the session again
@@ -348,7 +464,9 @@ impl World for Real {
     }
 
     fn read(&mut self, path: &str) -> String {
-        fs::read(path).map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).unwrap_or_default()
+        fs::read(path)
+            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+            .unwrap_or_default()
     }
 
     /// claude <args> in the folder, its stdout into live, its stderr added to <answer>.err, its pid in <answer>.pid while it
@@ -357,11 +475,20 @@ impl World for Real {
     fn claude(&mut self, answer: &str, label: &str, args: &[String], bin: &str) {
         Self::end_with_parent();
         let (err, pid) = (format!("{answer}.err"), format!("{answer}.pid"));
-        let credential = Some(bin).filter(|bin| *bin == "api").and_then(|_| self.credential(label));
-        let gemini = if bin == "agy" { self.gemini_key().to_string() } else { String::new() };
+        let credential = Some(bin)
+            .filter(|bin| *bin == "api")
+            .and_then(|_| self.credential(label));
+        let gemini = if bin == "agy" {
+            self.gemini_key().to_string()
+        } else {
+            String::new()
+        };
         let mut live = self.ship.own_part(&["live", answer, label]);
         live.stdin(Stdio::piped()).stderr(std::io::stdout()); // its errors on the tmux pane, as from bash
-        if credential.as_ref().is_some_and(|(name, ..)| *name == "ANTHROPIC_AUTH_TOKEN") {
+        if credential
+            .as_ref()
+            .is_some_and(|(name, ..)| *name == "ANTHROPIC_AUTH_TOKEN")
+        {
             live.env("PRW_API_TOKEN", "1"); // claude names no key source for a token: live counts its cost all the same
         }
         let mut live = match live.spawn() {
@@ -369,17 +496,35 @@ impl World for Real {
             Err(why) => return Self::append(&err, &format!("live: {why}\n")),
         };
         let mut run = Command::new(if bin == "api" { "claude" } else { bin }); // the API credit is claude with a key
-        run.args(args).current_dir(&self.dir).stdin(if bin == "agy" { Stdio::null() } else { Stdio::inherit() });
+        run.args(args)
+            .current_dir(&self.dir)
+            .stdin(if bin == "agy" {
+                Stdio::null()
+            } else {
+                Stdio::inherit()
+            });
         run.stdout(live.stdin.take().map_or_else(Stdio::null, Stdio::from));
         if gemini.is_empty() {
-            run.stderr(fs::OpenOptions::new().create(true).append(true).open(&err).map_or_else(|_| Stdio::null(), Stdio::from));
+            run.stderr(
+                fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(&err)
+                    .map_or_else(|_| Stdio::null(), Stdio::from),
+            );
         } else {
             run.stderr(Stdio::piped()).env("GEMINI_API_KEY", &gemini);
         }
-        run.env("CARGO_INCREMENTAL", "0").env("WHO", &self.ship.lane.who).env("QUEUE_NO_FOLD", "1"); // a runner's session adds with no fold question
-        run.env_remove("PR_WATCH_TOOLS").env_remove("HELD").env_remove("PRW_SESSION_LOOP");
+        run.env("CARGO_INCREMENTAL", "0")
+            .env("WHO", &self.ship.lane.who)
+            .env("QUEUE_NO_FOLD", "1"); // a runner's session adds with no fold question
+        run.env_remove("PR_WATCH_TOOLS")
+            .env_remove("HELD")
+            .env_remove("PRW_SESSION_LOOP");
         if let Some((name, value)) = credential {
-            run.env_remove("ANTHROPIC_API_KEY").env_remove("ANTHROPIC_AUTH_TOKEN").env(name, value); // one credential, never two
+            run.env_remove("ANTHROPIC_API_KEY")
+                .env_remove("ANTHROPIC_AUTH_TOKEN")
+                .env(name, value); // one credential, never two
         }
         let started = run.spawn();
         drop(run); // claude has its own end of the pipe: live reads to its end
@@ -399,16 +544,24 @@ impl World for Real {
         }
         let _ = live.wait();
         let _ = fs::remove_file(&pid);
-        let lane = if self.ship.lane.env.is_empty() { "queue" } else { self.ship.lane.env.as_str() };
+        let lane = if self.ship.lane.env.is_empty() {
+            "queue"
+        } else {
+            self.ship.lane.env.as_str()
+        };
         let left = Leftovers::end(&self.dir, &format!("{lane} {label} session"), self.tools()); // what it started and left running
         if !left.is_empty() {
             self.say(&left);
         }
-        let _ = TestSweep::run(self.tools(), &[self.dir.display().to_string()]); // and what its killed tests left in the temp folder
+        let _ = TestSweep::run(self.tools(), &[self.dir.display().to_string()]);
+        // and what its killed tests left in the temp folder
     }
 
     fn order(&mut self, stage: &str) -> Vec<Step> {
-        Orders::read(&self.state()).0.of(Chain::stage(stage)).to_vec()
+        Orders::read(&self.state())
+            .0
+            .of(Chain::stage(stage))
+            .to_vec()
     }
 
     fn excluded(&mut self) -> BTreeMap<String, Vec<String>> {
@@ -425,8 +578,14 @@ impl World for Real {
         if JOBS.iter().any(|(key, ..)| *key == stage) {
             return job(&all, stage).source.unwrap_or_default();
         }
-        let (key, id) = LANES_OF.iter().find(|(key, _)| *key == self.ship.lane.env).copied().unwrap_or(LANES_OF[0]);
-        lane(&record(all.get(id).or_else(|| all.get(key))), id).source.unwrap_or_default()
+        let (key, id) = LANES_OF
+            .iter()
+            .find(|(key, _)| *key == self.ship.lane.env)
+            .copied()
+            .unwrap_or(LANES_OF[0]);
+        lane(&record(all.get(id).or_else(|| all.get(key))), id)
+            .source
+            .unwrap_or_default()
     }
 
     fn masters(&mut self) -> Masters {
@@ -451,14 +610,20 @@ impl World for Real {
     }
 
     fn agy_catalog(&mut self) -> AgyCatalog {
-        crate::reader::agy::cached(fs::read_to_string(self.state().join(crate::reader::agy::FILE)).ok().as_deref())
+        crate::reader::agy::cached(
+            fs::read_to_string(self.state().join(crate::reader::agy::FILE))
+                .ok()
+                .as_deref(),
+        )
     }
 
     /// Its pool rests until then, every runner; said once to the dev chat, by the one that began it
     fn agy_refused(&mut self, words: &str, until: i64, pool: Pool, left: Option<u8>) {
         let first = pool.rest(&self.state(), until, Timestamp::now());
         let (name, back) = (pool.name(), Self::back_at(until));
-        let at = left.map(|left| format!(" at {left} % left")).unwrap_or_default();
+        let at = left
+            .map(|left| format!(" at {left} % left"))
+            .unwrap_or_default();
         self.say(&format!("  {name} refused{at}: {words} · back {back}"));
         if first {
             self.tell(&format!("{name} refused: back to it {back}"));
@@ -467,20 +632,33 @@ impl World for Real {
 
     /// The pool's quota, from a read made now unless the last is under a minute old (quota_read.rs)
     fn week_full(&mut self) -> bool {
-        let line = fs::read_to_string(self.state().join(".progress-usage")).ok().and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
-        line.and_then(|line| line["Ok"]["week"].as_f64()).is_some_and(|week| week >= 100.0)
+        let line = fs::read_to_string(self.state().join(".progress-usage"))
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+        line.and_then(|line| line["Ok"]["week"].as_f64())
+            .is_some_and(|week| week >= 100.0)
     }
 
     fn agy_quota(&mut self, pool: Pool) -> Option<Quota> {
         let key = self.gemini_key().to_string();
         crate::quota_read::QuotaRead::read_live(self.tools(), &key);
-        Quota::of(&fs::read_to_string(self.state().join(".progress-quota.json")).unwrap_or_default(), pool, Timestamp::now())
+        Quota::of(
+            &fs::read_to_string(self.state().join(".progress-quota.json")).unwrap_or_default(),
+            pool,
+            Timestamp::now(),
+        )
     }
 
     /// It rests until the limit's refill, like a refusal; the line says the percent
     fn agy_skipped(&mut self, pool: Pool, q: &Quota) {
         if pool.rest(&self.state(), q.until, Timestamp::now()) {
-            self.say(&format!("  {} skipped: {} % of {} left · back {}", pool.name(), q.percent, q.of, Self::back_at(q.until)));
+            self.say(&format!(
+                "  {} skipped: {} % of {} left · back {}",
+                pool.name(),
+                q.percent,
+                q.of,
+                Self::back_at(q.until)
+            ));
         }
     }
 
@@ -492,11 +670,15 @@ impl World for Real {
     fn no_room(&mut self) -> bool {
         let tools = self.tools().to_path_buf();
         let lane = Lane::state_of(&self.ship.lane.env).to_string();
-        !GateAsk::has_room_at(&tools, &lane, &mut |line| Shipping::say(&mut self.ship, line))
+        !GateAsk::has_room_at(&tools, &lane, &mut |line| {
+            Shipping::say(&mut self.ship, line)
+        })
     }
 
     fn waits_for_room(&mut self, back: Option<i64>) {
-        let when = back.map_or("no refill time is known".to_string(), |until| format!("the earliest refill is {}", Self::back_at(until)));
+        let when = back.map_or("no refill time is known".to_string(), |until| {
+            format!("the earliest refill is {}", Self::back_at(until))
+        });
         self.say(&format!("  the Claude week has no room: no session takes the subscription, it waits for the API credit or Antigravity ({when})"));
     }
 
@@ -513,13 +695,20 @@ impl World for Real {
         if !Switches::used_up(&self.state(), Timestamp::now()) {
             return;
         }
-        let line = &format!("API credit used up: sessions run {next} until {}", Self::back_at(Timestamp::now().as_second() + 3600));
+        let line = &format!(
+            "API credit used up: sessions run {next} until {}",
+            Self::back_at(Timestamp::now().as_second() + 3600)
+        );
         files::say(self.tools(), &format!("{}{line}", self.ship.lane.tag));
         self.tell(line);
     }
 
     fn commit_of(&mut self, sha: &str) -> String {
-        let dirs = [self.dir.clone(), self.ship.work.join(&self.ship.lane.fix), self.ship.work.join(&self.ship.lane.dev)];
+        let dirs = [
+            self.dir.clone(),
+            self.ship.work.join(&self.ship.lane.fix),
+            self.ship.work.join(&self.ship.lane.dev),
+        ];
         self.commit_in(&dirs, sha)
     }
 
@@ -527,8 +716,13 @@ impl World for Real {
         if sids.is_empty() {
             return "0.00 M units (0 replies)".to_string();
         }
-        let asked: Vec<String> = ["--session".to_string()].into_iter().chain(sids.iter().cloned()).collect();
-        usage::World::run(self.tools(), &asked).map(|said| said.trim_end_matches('\n').to_string()).unwrap_or_default()
+        let asked: Vec<String> = ["--session".to_string()]
+            .into_iter()
+            .chain(sids.iter().cloned())
+            .collect();
+        usage::World::run(self.tools(), &asked)
+            .map(|said| said.trim_end_matches('\n').to_string())
+            .unwrap_or_default()
     }
 }
 

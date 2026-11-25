@@ -7,7 +7,9 @@ pub struct NoWindow;
 
 impl NoWindow {
     /// The first words that start no window
-    pub const WORDS: [&str; 8] = ["run", "progress", "settle", "worker", "topics", "help", "--help", "-h"];
+    pub const WORDS: [&str; 8] = [
+        "run", "progress", "settle", "worker", "topics", "help", "--help", "-h",
+    ];
 
     /// Takes the program out of the Dock and the app switcher before anything else: `prw-dev run <command>` never shows an icon,
     /// whatever a command touches. Not for the window or `prw-dev tray`, which set their own.
@@ -16,7 +18,8 @@ impl NoWindow {
         use objc2::MainThreadMarker;
         use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
         if let Some(main) = MainThreadMarker::new() {
-            NSApplication::sharedApplication(main).setActivationPolicy(NSApplicationActivationPolicy::Prohibited);
+            NSApplication::sharedApplication(main)
+                .setActivationPolicy(NSApplicationActivationPolicy::Prohibited);
         }
     }
 

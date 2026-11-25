@@ -16,11 +16,21 @@ pub struct NoSession;
 impl NoSession {
     /// An action that is greyed with `why` on hover while it has one, else the plain action; true when pressed
     #[allow(clippy::too_many_arguments)]
-    pub fn action_why(ui: &mut Ui, b: &mut Board, icon: Icon, words: &str, owner: &str, kind: Kind, why: Option<&str>, cmd: Cmd) -> bool {
+    pub fn action_why(
+        ui: &mut Ui,
+        b: &mut Board,
+        icon: Icon,
+        words: &str,
+        owner: &str,
+        kind: Kind,
+        why: Option<&str>,
+        cmd: Cmd,
+    ) -> bool {
         match why {
             None => Controls::action(ui, b, icon, words, owner, kind, cmd),
             Some(why) => {
-                ui.add_enabled(false, Controls::button_face(icon, words, kind)).on_disabled_hover_text(why);
+                ui.add_enabled(false, Controls::button_face(icon, words, kind))
+                    .on_disabled_hover_text(why);
                 false
             }
         }
@@ -43,7 +53,12 @@ impl NoSession {
     }
 
     /// Why a runner row's Session is greyed: the runner's own error, nothing building, or what its lane's flight says
-    pub fn row_why(r: &Value, lane: &str, runner: &Result<Runner, Error>, building: bool) -> Option<String> {
+    pub fn row_why(
+        r: &Value,
+        lane: &str,
+        runner: &Result<Runner, Error>,
+        building: bool,
+    ) -> Option<String> {
         if let Err(e) = runner {
             return Some(e.to_string());
         }

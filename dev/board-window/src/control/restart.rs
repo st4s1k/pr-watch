@@ -6,8 +6,8 @@ use super::holds::{Holds, Kind, OFF_WHY, WATCHDOG_KEY};
 use super::runners::{LoopSessions, ERRORS, HEALTH, MARK, RESTART, TESTS, WATCHDOG};
 use super::start::STOPPED;
 use super::{lines, World};
-use crate::program::Program;
 use crate::cmds::told::Told;
+use crate::program::Program;
 use serde_json::json;
 
 /// The stop a restart puts on a runner (held() says: by a rule)
@@ -24,12 +24,22 @@ impl Restarts<'_> {
     /// Whether a loop is turned off: its wait says so, or its old `.off-` file is still there
     fn turned_off(&self, key: &str) -> bool {
         let w = self.w;
-        Holds::read(&w.dir()).waiting.get(key).is_some_and(|why| why == OFF_WHY) || Kind::Waiting.old_names(key, true).iter().any(|n| w.there(n))
+        Holds::read(&w.dir())
+            .waiting
+            .get(key)
+            .is_some_and(|why| why == OFF_WHY)
+            || Kind::Waiting
+                .old_names(key, true)
+                .iter()
+                .any(|n| w.there(n))
     }
 
     /// The pattern of a doctor session's live in ps: the watchdog's doctor works now
     pub(crate) fn doctor_pattern(tools: &std::path::Path) -> String {
-        format!("{} run live [^ ]*-doctor.txt doctor", Program::of(tools).display())
+        format!(
+            "{} run live [^ ]*-doctor.txt doctor",
+            Program::of(tools).display()
+        )
     }
 
     /// The watchdog on the new files at once, unless its doctor works now (it starts again by itself once it sees its code changed)
@@ -69,7 +79,12 @@ impl Restarts<'_> {
         for name in names {
             w.touch(&format!("{MARK}{name}"));
             if LaneBuilder::of_tmux(name).is_some() {
-                Holds::set(&w.dir(), Kind::Stopped, LoopSessions::key_of(name), &json!({"at": w.stamp(), "why": RESTART_WHY}));
+                Holds::set(
+                    &w.dir(),
+                    Kind::Stopped,
+                    LoopSessions::key_of(name),
+                    &json!({"at": w.stamp(), "why": RESTART_WHY}),
+                );
             }
         }
         if names.is_empty() {
@@ -79,7 +94,13 @@ impl Restarts<'_> {
         if w.tmux.has(RESTART) {
             w.tmux.kill(RESTART);
         }
-        w.tmux.start(RESTART, &LoopSessions::retried(&format!("LANE= {} restart-wait", Program::run_line(&w.tools)))); // the new build may be half written
+        w.tmux.start(
+            RESTART,
+            &LoopSessions::retried(&format!(
+                "LANE= {} restart-wait",
+                Program::run_line(&w.tools)
+            )),
+        ); // the new build may be half written
     }
 
     /// The tmux sessions of these runners
@@ -96,7 +117,9 @@ impl Restarts<'_> {
     pub(crate) fn restart(&self) -> Told {
         let w = self.w;
         if w.there(STOPPED) {
-            return lines(&["stopped by you: start starts everything on the new files".to_string()]);
+            return lines(
+                &["stopped by you: start starts everything on the new files".to_string()],
+            );
         }
         if w.tmux.has(WATCHDOG) {
             self.watchdog_again();
@@ -108,13 +131,19 @@ impl Restarts<'_> {
         if found.is_empty() {
             return lines(&["no runner runs: prw-dev run start starts them".to_string()]);
         }
-        let stopped = |id: &str| Holds::read(&w.dir()).held(w.there(STOPPED), id).held == "stopped" || Kind::Stopped.old_names(id, true).iter().any(|n| w.there(n)); // an old STOP file still counts
+        let stopped = |id: &str| {
+            Holds::read(&w.dir()).held(w.there(STOPPED), id).held == "stopped"
+                || Kind::Stopped.old_names(id, true).iter().any(|n| w.there(n))
+        }; // an old STOP file still counts
         let stays = |r: &(String, &str)| stopped(r.1) && !w.there(&format!("{MARK}{}", r.0));
         let (stay, again): (Vec<_>, Vec<_>) = found.into_iter().partition(stays);
         self.ask_restart(&Self::names(&again));
         let mut said = vec![];
         if !again.is_empty() {
-            said.push(format!("restarts after its item: {}", Self::names(&again).join(" ")));
+            said.push(format!(
+                "restarts after its item: {}",
+                Self::names(&again).join(" ")
+            ));
         }
         if !stay.is_empty() {
             said.push(format!("stays stopped: {}", Self::names(&stay).join(" ")));
@@ -137,7 +166,9 @@ impl Restarts<'_> {
                     left = true;
                     continue;
                 }
-                let over = LaneBuilder::of_tmux(name).is_some_and(|b| b.n > LaneBuilder::builders_of(&w.read("sessions.json"), b.row.0)); // fewer builders now: it stays off
+                let over = LaneBuilder::of_tmux(name).is_some_and(|b| {
+                    b.n > LaneBuilder::builders_of(&w.read("sessions.json"), b.row.0)
+                }); // fewer builders now: it stays off
                 if !over && LaneBuilder::of_tmux(name).is_some() {
                     LoopSessions { w }.start_runner(name, "");
                 }

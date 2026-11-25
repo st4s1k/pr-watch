@@ -30,8 +30,14 @@ fn a_second_start_while_one_runs_opens_nothing() {
     let _first = opened(start(&t, false));
     assert!(!front(&t).exists());
     assert!(matches!(start(&t, false), Start::Front));
-    assert!(front(&t).exists(), "the open window was not asked to come forward");
-    assert_eq!(ALREADY, "The devboard is already open: brought it to the front.");
+    assert!(
+        front(&t).exists(),
+        "the open window was not asked to come forward"
+    );
+    assert_eq!(
+        ALREADY,
+        "The devboard is already open: brought it to the front."
+    );
     let _ = std::fs::remove_dir_all(&t);
 }
 
@@ -62,7 +68,10 @@ fn restarts_swap_ends_with_one_window() {
     std::thread::sleep(Duration::from_millis(200));
     drop(old);
     let new = waiting.join().unwrap();
-    assert!(matches!(start(&t, false), Start::Front), "two windows are open");
+    assert!(
+        matches!(start(&t, false), Start::Front),
+        "two windows are open"
+    );
     drop(new);
     let _ = std::fs::remove_dir_all(&t);
 }

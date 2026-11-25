@@ -5,16 +5,18 @@ mod common;
 use common::saved;
 use common::{card, choose, picture, running, settle, H, WIDE};
 
-use prw_dev::reader::gaterule::Mode;
-use prw_dev::reader::gateheld::GatePause;
-use prw_dev::Recorder;
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
+use prw_dev::reader::gateheld::GatePause;
+use prw_dev::reader::gaterule::Mode;
+use prw_dev::Recorder;
 use serde_json::Value;
 
 fn read_in(mode: &str) -> Value {
     let mut r = saved();
-    common::usage(&mut r, |u| u.gate.mode = Mode::of(mode).expect("a choice of the gate"));
+    common::usage(&mut r, |u| {
+        u.gate.mode = Mode::of(mode).expect("a choice of the gate")
+    });
     r
 }
 
@@ -25,7 +27,12 @@ fn boxes(h: &H) -> Vec<f64> {
         .query_all(By::new())
         .filter(|n| [Role::SpinButton, Role::Slider].contains(&n.accesskit_node().role()))
         .filter(|n| usage.contains(n.rect().center()))
-        .map(|n| (n.rect().min.y, n.accesskit_node().numeric_value().expect("a number")))
+        .map(|n| {
+            (
+                n.rect().min.y,
+                n.accesskit_node().numeric_value().expect("a number"),
+            )
+        })
         .collect();
     found.sort_by(|a, b| a.0.total_cmp(&b.0));
     found.into_iter().map(|(_, v)| v).collect()
@@ -49,13 +56,25 @@ fn each_choice_shows_its_controls_with_the_reads_numbers() {
         if mode == "auto" {
             let on: Vec<_> = h
                 .query_all(By::new().role(Role::Button))
-                .filter(|n| n.accesskit_node().label().is_some_and(|l| l.starts_with("Free from ")))
-                .filter(|n| n.accesskit_node().toggled().is_some_and(|t| t != eframe::egui::accesskit::Toggled::False))
+                .filter(|n| {
+                    n.accesskit_node()
+                        .label()
+                        .is_some_and(|l| l.starts_with("Free from "))
+                })
+                .filter(|n| {
+                    n.accesskit_node()
+                        .toggled()
+                        .is_some_and(|t| t != eframe::egui::accesskit::Toggled::False)
+                })
                 .map(|n| n.accesskit_node().label().unwrap_or_default().to_string())
                 .collect();
             assert_eq!(on, ["Free from Fri"], "the lit day");
             let hour = h.get_by_label("no limit at");
-            assert_eq!(hour.accesskit_node().value().as_deref(), Some("17:00"), "the hour");
+            assert_eq!(
+                hour.accesskit_node().value().as_deref(),
+                Some("17:00"),
+                "the hour"
+            );
         }
         if mode == "calendar" {
             let usage = card(&h, "USAGE").frame;
@@ -85,13 +104,20 @@ fn each_row_has_its_hover_text() {
     for (mode, rows) in rows {
         let mut h = running(read_in(mode), &Recorder::new(), WIDE);
         for (label, hover) in rows {
-            let at = h.query_all(By::new().label(label).role(Role::Label)).next().expect("the label").rect();
+            let at = h
+                .query_all(By::new().label(label).role(Role::Label))
+                .next()
+                .expect("the label")
+                .rect();
             h.hover_at(at.center());
             for _ in 0..8 {
                 h.step();
                 std::thread::sleep(std::time::Duration::from_millis(60));
             }
-            assert!(said(&h).iter().any(|w| w == hover), "{mode} {label}: no hover text {hover:?}");
+            assert!(
+                said(&h).iter().any(|w| w == hover),
+                "{mode} {label}: no hover text {hover:?}"
+            );
             h.hover_at(eframe::egui::pos2(1.0, 1.0));
             settle(&mut h);
         }
@@ -103,7 +129,11 @@ fn a_pick_shows_the_new_choices_boxes_at_once() {
     let mut h = running(read_in("whole"), &Recorder::new(), WIDE);
     assert!(boxes(&h).is_empty(), "the whole week has a box");
     choose(&mut h, "builds may use", "all but my work days");
-    assert_eq!(boxes(&h), [8.0], "the pick's box is not there before any read");
+    assert_eq!(
+        boxes(&h),
+        [8.0],
+        "the pick's box is not there before any read"
+    );
     settle(&mut h);
 }
 
@@ -146,10 +176,17 @@ const NOTES: [&str; 8] = [
 /// The menu's rows, each its name and its note
 fn rows(h: &H) -> Vec<(String, String)> {
     h.query_all(By::new().role(Role::Button))
-        .filter(|n| NAMES.iter().any(|(_, name)| n.accesskit_node().label().as_deref() == Some(name)))
+        .filter(|n| {
+            NAMES
+                .iter()
+                .any(|(_, name)| n.accesskit_node().label().as_deref() == Some(name))
+        })
         .map(|n| {
             let a = n.accesskit_node();
-            (a.label().unwrap_or_default(), a.description().unwrap_or_default().replace('\u{a0}', " "))
+            (
+                a.label().unwrap_or_default(),
+                a.description().unwrap_or_default().replace('\u{a0}', " "),
+            )
         })
         .collect()
 }
@@ -162,7 +199,10 @@ fn the_menu_says_each_choices_effect_now() {
     settle(&mut h);
     let rows = rows(&h);
     for ((_, name), note) in NAMES.iter().zip(NOTES) {
-        assert!(rows.iter().any(|(n, d)| n == name && d == note), "no row {name}: {note}; rows {rows:?}");
+        assert!(
+            rows.iter().any(|(n, d)| n == name && d == note),
+            "no row {name}: {note}; rows {rows:?}"
+        );
     }
 }
 
@@ -188,7 +228,11 @@ fn a_press_on_a_rows_note_picks_it() {
         h.step();
     }
     settle(&mut h);
-    assert_eq!(boxes(&h), [8.0], "the press on the note did not pick the row");
+    assert_eq!(
+        boxes(&h),
+        [8.0],
+        "the press on the note did not pick the row"
+    );
 }
 
 #[test]
@@ -207,14 +251,26 @@ fn the_line_under_the_dropdown_follows_each_pick() {
         let mut r = read_in(mode);
         common::usage(&mut r, |u| {
             (u.gate.budget, u.held) = (40.0, None); // the budget the gate holds while it is the choice
-            u.pieces = vec![prw_dev::reader::usage::Piece { at: "2026-10-29T07:00:00".into(), y0: 6.6, per_day: 5.04 }]; // 4 days to the reset
+            u.pieces = vec![prw_dev::reader::usage::Piece {
+                at: "2026-10-29T07:00:00".into(),
+                y0: 6.6,
+                per_day: 5.04,
+            }]; // 4 days to the reset
         });
         let h = running(r, &Recorder::new(), WIDE);
         for words in want {
-            let near: Vec<_> = said(&h).into_iter().filter(|w| w.starts_with("Builds") || w.contains("under it") || w.contains("over it")).collect();
+            let near: Vec<_> = said(&h)
+                .into_iter()
+                .filter(|w| {
+                    w.starts_with("Builds") || w.contains("under it") || w.contains("over it")
+                })
+                .collect();
             assert!(says(&h, words), "{mode}: no {words:?}; said {near:?}");
         }
-        assert!(!says(&h, "They wait now."), "{mode} waits in the saved week");
+        assert!(
+            !says(&h, "They wait now."),
+            "{mode} waits in the saved week"
+        );
     }
 }
 
@@ -226,15 +282,22 @@ fn they_wait_now_only_past_the_line() {
         assert!(!says(&h, "They wait now."), "{mode} waits at 80 %");
         common::line(&mut r, |l| l.week_used = Some(over));
         let h = running(r, &Recorder::new(), WIDE);
-        assert!(says(&h, "They wait now."), "{mode} does not wait at {over} %");
+        assert!(
+            says(&h, "They wait now."),
+            "{mode} does not wait at {over} %"
+        );
     }
     let mut r = read_in("auto");
     common::usage(&mut r, |u| u.held = Some(GatePause::default()));
-    assert!(says(&running(r, &Recorder::new(), WIDE), "They wait now."), "auto does not wait while held");
+    assert!(
+        says(&running(r, &Recorder::new(), WIDE), "They wait now."),
+        "auto does not wait while held"
+    );
 }
 
 #[test]
-fn a_number_gate_json_holds_wrongly_is_red_at_its_control_and_a_mode_it_does_not_know_under_the_dropdown() {
+fn a_number_gate_json_holds_wrongly_is_red_at_its_control_and_a_mode_it_does_not_know_under_the_dropdown(
+) {
     let mut r = read_in("calendar");
     let points = r#"state/gate.json: "points" is "x", not a number"#;
     let mode = r#"state/gate.json: "mode" is "banana", not one of the gate's choices"#;
@@ -244,24 +307,47 @@ fn a_number_gate_json_holds_wrongly_is_red_at_its_control_and_a_mode_it_does_not
     });
     let h = running(r, &Recorder::new(), WIDE);
     let usage = card(&h, "USAGE").frame;
-    let words: Vec<_> = common::texts_and_dots(&h).0.into_iter().filter(|x| usage.contains(x.rect.center())).collect();
+    let words: Vec<_> = common::texts_and_dots(&h)
+        .0
+        .into_iter()
+        .filter(|x| usage.contains(x.rect.center()))
+        .collect();
     for why in [points, mode] {
-        let found = words.iter().find(|x| x.words == why).unwrap_or_else(|| panic!("{why} is not drawn"));
+        let found = words
+            .iter()
+            .find(|x| x.words == why)
+            .unwrap_or_else(|| panic!("{why} is not drawn"));
         assert_eq!(found.colour, prw_dev::theme::RED);
     }
     // the reason for the points sits at the points' row, the mode's under the dropdown, above the rows
-    let (row, under) = (words.iter().find(|x| x.words == points).unwrap(), words.iter().find(|x| x.words == mode).unwrap());
-    assert!(under.rect.center().y < row.rect.center().y, "the mode's reason is above the rows");
-    assert!(words.iter().any(|x| x.words.starts_with("Ahead at most")), "the row still has its label");
+    let (row, under) = (
+        words.iter().find(|x| x.words == points).unwrap(),
+        words.iter().find(|x| x.words == mode).unwrap(),
+    );
+    assert!(
+        under.rect.center().y < row.rect.center().y,
+        "the mode's reason is above the rows"
+    );
+    assert!(
+        words.iter().any(|x| x.words.starts_with("Ahead at most")),
+        "the row still has its label"
+    );
 }
 
 #[test]
 fn the_daily_sentence_says_the_room_of_the_lines_last_piece() {
     let mut r = read_in("auto-daily");
     common::usage(&mut r, |u| {
-        u.pieces = vec![prw_dev::reader::usage::Piece { at: "2026-10-29T07:00:00".into(), y0: 6.6, per_day: 5.04 }]; // 4 days to the reset
+        u.pieces = vec![prw_dev::reader::usage::Piece {
+            at: "2026-10-29T07:00:00".into(),
+            y0: 6.6,
+            per_day: 5.04,
+        }]; // 4 days to the reset
     });
     let h = running(r, &Recorder::new(), WIDE);
-    let near: Vec<_> = said(&h).into_iter().filter(|w| w.starts_with("You use")).collect();
+    let near: Vec<_> = said(&h)
+        .into_iter()
+        .filter(|w| w.starts_with("You use"))
+        .collect();
     assert!(says(&h, "You use about 8.0 % a work day and 8.0 % a weekend day, and 16 % stays yours. Builds get 20 % until Mon 07:00, evenly."), "said {near:?}");
 }

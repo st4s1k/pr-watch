@@ -4,30 +4,50 @@
 // and its cells from the left. A narrow window drops "follows changes", the subtitle, "· N cores" and the time, in that order.
 mod common;
 use common::saved;
+use common::{
+    card, drawn_from, open_status, read_row, set_stuck, set_unread, settle, status, texts_and_dots,
+    watchdog, Text, H,
+};
+use common::{hold, runner, set_stop, WIDE};
+use eframe::egui::{Id, Rect};
+use egui_kittest::kittest::Queryable;
 use prw_dev::header::Header;
 use prw_dev::loadmeter::Meter;
 use prw_dev::reader::stuck::{StuckRow, Tone as Row};
 use prw_dev::theme::{Tone, AMBER, RED, TEXT};
 use prw_dev::{summary, Board};
-use common::{card, drawn_from, open_status, read_row, set_stuck, set_unread, settle, status, texts_and_dots, watchdog, Text, H};
-use common::{hold, runner, set_stop, WIDE};
-use eframe::egui::{Id, Rect};
-use egui_kittest::kittest::Queryable;
 use serde_json::{json, Value};
 use std::time::Instant;
 
 fn row(key: &str, tone: Row, what: &str) -> StuckRow {
-    StuckRow { key: key.into(), tone, what: what.into(), since: String::new() }
+    StuckRow {
+        key: key.into(),
+        tone,
+        what: what.into(),
+        since: String::new(),
+    }
 }
 
 fn three(r: &mut Value) {
-    set_stuck(r, &[row("a", Row::Error, "First thing"), row("b", Row::Error, "Second thing"), row("c", Row::Warning, "Third thing")]);
+    set_stuck(
+        r,
+        &[
+            row("a", Row::Error, "First thing"),
+            row("b", Row::Error, "Second thing"),
+            row("c", Row::Warning, "Third thing"),
+        ],
+    );
 }
 
 /// A calm load in the header: the real one is read from the system, and a busy Mac shows a wide number
 fn calm_load(h: &mut H) {
-    let calm = Meter { load: 3.2, cores: 10, limit: 20.0 };
-    h.ctx.data_mut(|d| d.insert_temp(Id::unique("load-meter"), (Instant::now(), Some(calm))));
+    let calm = Meter {
+        load: 3.2,
+        cores: 10,
+        limit: 20.0,
+    };
+    h.ctx
+        .data_mut(|d| d.insert_temp(Id::unique("load-meter"), (Instant::now(), Some(calm))));
     settle(h);
 }
 
@@ -40,7 +60,11 @@ fn drawn(r: Value, width: f32) -> H {
 /// The texts above the Runners card: the header bar's
 fn header(h: &H) -> Vec<Text> {
     let top = card(h, "USAGE").frame.min.y;
-    texts_and_dots(h).0.into_iter().filter(|t| t.rect.max.y <= top).collect()
+    texts_and_dots(h)
+        .0
+        .into_iter()
+        .filter(|t| t.rect.max.y <= top)
+        .collect()
 }
 
 fn find<'a>(all: &'a [Text], words: &str) -> Option<&'a Text> {
@@ -52,11 +76,27 @@ fn a_calm_read_is_a_plain_status_and_two_unread_lines_are_amber_with_a_count() {
     let h = drawn(saved(), WIDE);
     assert_eq!(status(&h), "Status");
     assert_eq!(summary(&Board::new(saved())), (0, Tone::Good));
-    let word = find(&header(&h), "Status").expect("no Status in the header").colour;
+    let word = find(&header(&h), "Status")
+        .expect("no Status in the header")
+        .colour;
     assert_eq!(word, TEXT, "all fine: plain words");
-    assert_eq!(texts_and_dots(&h).0.iter().filter(|t| t.words.contains("Nothing stuck")).count(), 0, "the old words are gone");
+    assert_eq!(
+        texts_and_dots(&h)
+            .0
+            .iter()
+            .filter(|t| t.words.contains("Nothing stuck"))
+            .count(),
+        0,
+        "the old words are gone"
+    );
     let mut r = saved();
-    set_unread(&mut r, &["Source: antigravity is unknown", "Usage: week_unit is missing"]);
+    set_unread(
+        &mut r,
+        &[
+            "Source: antigravity is unknown",
+            "Usage: week_unit is missing",
+        ],
+    );
     let h = drawn(r.clone(), WIDE);
     assert_eq!(status(&h), "Status 2");
     assert_eq!(summary(&Board::new(r)), (2, Tone::Warn));
@@ -97,7 +137,10 @@ fn the_watchdog_off_is_red_and_counted_once_and_plain_under_a_stop() {
     let mut h = drawn(r, WIDE);
     assert_eq!(status(&h), "Status 1");
     open_status(&mut h);
-    assert!(h.query_all_by_label_contains("ps: exit 1").count() >= 1, "the reason is not shown");
+    assert!(
+        h.query_all_by_label_contains("ps: exit 1").count() >= 1,
+        "the reason is not shown"
+    );
 }
 
 #[test]
@@ -106,7 +149,15 @@ fn a_node_row_shows_its_words_in_the_popup() {
     r["stuck"] = json!([{"key": "bugs-stopped:06:40:x", "tone": "error", "what": "bug runner stopped: x", "since": "06:40", "minutes": null}]);
     let mut h = drawn(r, WIDE);
     assert_eq!(status(&h), "Status 1");
-    assert_eq!(texts_and_dots(&h).0.iter().filter(|t| t.words.contains("bug runner stopped: x")).count(), 0, "the sentence shows before the click");
+    assert_eq!(
+        texts_and_dots(&h)
+            .0
+            .iter()
+            .filter(|t| t.words.contains("bug runner stopped: x"))
+            .count(),
+        0,
+        "the sentence shows before the click"
+    );
     open_status(&mut h);
     h.get_by_label_contains("1 stuck");
     h.get_by_label_contains("bug runner stopped: x");
@@ -117,7 +168,11 @@ fn a_node_row_shows_its_words_in_the_popup() {
     assert_eq!(status(&h), "Status 3");
     open_status(&mut h);
     for s in ["First thing", "Second thing", "Third thing"] {
-        assert_eq!(h.query_all_by_label_contains(s).count(), 1, "{s} is not listed once");
+        assert_eq!(
+            h.query_all_by_label_contains(s).count(),
+            1,
+            "{s} is not listed once"
+        );
     }
 }
 
@@ -146,7 +201,11 @@ fn the_watchdog_row_says_what_the_watchdog_is_on_hover() {
 fn the_watchdog_row_left_the_runners_card() {
     let h = drawn(saved(), WIDE);
     let runners = card(&h, "RUNNERS").frame;
-    let in_card = texts_and_dots(&h).0.into_iter().filter(|t| runners.contains(t.rect.center()) && t.words == "Watchdog").count();
+    let in_card = texts_and_dots(&h)
+        .0
+        .into_iter()
+        .filter(|t| runners.contains(t.rect.center()) && t.words == "Watchdog")
+        .count();
     assert_eq!(in_card, 0);
 }
 
@@ -165,15 +224,34 @@ fn the_read_row_counts_the_unread_lines() {
 fn right_to_left_the_header_reads_live_the_load_then_status() {
     let h = drawn(saved(), WIDE);
     let head = header(&h);
-    let (status, load, live) = (find(&head, "Status").unwrap(), find(&head, "Load").unwrap(), find(&head, "Live").unwrap());
-    assert!(status.rect.max.x <= load.rect.min.x, "Status is not left of the load");
-    assert!(load.rect.min.x <= live.rect.min.x, "the load is not left of Live");
+    let (status, load, live) = (
+        find(&head, "Status").unwrap(),
+        find(&head, "Load").unwrap(),
+        find(&head, "Live").unwrap(),
+    );
+    assert!(
+        status.rect.max.x <= load.rect.min.x,
+        "Status is not left of the load"
+    );
+    assert!(
+        load.rect.min.x <= live.rect.min.x,
+        "the load is not left of Live"
+    );
     // the load reads left to right: Load, the number, the cores, the cells
     let number = find(&head, "3.2").expect("the number");
     let cores = find(&head, "10 cores").expect("the cores");
-    assert!(load.rect.max.x <= number.rect.min.x, "the number is left of Load");
-    assert!(number.rect.max.x <= cores.rect.min.x, "the cores are left of the number");
-    let cells = common::painted(&h).0.into_iter().filter(|(r, filled, _)| *filled && r.width() == 3.0 && r.height() == 10.0);
+    assert!(
+        load.rect.max.x <= number.rect.min.x,
+        "the number is left of Load"
+    );
+    assert!(
+        number.rect.max.x <= cores.rect.min.x,
+        "the cores are left of the number"
+    );
+    let cells = common::painted(&h)
+        .0
+        .into_iter()
+        .filter(|(r, filled, _)| *filled && r.width() == 3.0 && r.height() == 10.0);
     let first = cells.map(|(r, ..)| r.min.x).fold(f32::INFINITY, f32::min);
     assert!(first >= cores.rect.max.x, "the cells are left of the cores");
 }
@@ -192,12 +270,21 @@ fn the_header_drops_its_parts_in_order() {
         }
         assert_eq!(status(&h), "Status 3");
         for t in &head {
-            assert!(t.rect.min.x >= 0.0 && t.rect.max.x <= w, "{} is outside the window at {w}", t.words);
+            assert!(
+                t.rect.min.x >= 0.0 && t.rect.max.x <= w,
+                "{} is outside the window at {w}",
+                t.words
+            );
         }
         for (i, a) in head.iter().enumerate() {
             for b in &head[i + 1..] {
                 let both = Rect::intersect(a.rect.shrink(0.5), b.rect.shrink(0.5));
-                assert!(both.width() <= 0.0 || both.height() <= 0.0, "{} and {} overlap at {w}", a.words, b.words);
+                assert!(
+                    both.width() <= 0.0 || both.height() <= 0.0,
+                    "{} and {} overlap at {w}",
+                    a.words,
+                    b.words
+                );
             }
         }
         let now = [
@@ -206,13 +293,19 @@ fn the_header_drops_its_parts_in_order() {
             find(&head, "What the development flow runs").is_some(),
             find(&head, "follows changes").is_some(),
         ];
-        assert!(now.iter().skip_while(|k| **k).all(|k| !*k), "{now:?} at {w} is not a prefix of the keep order");
+        assert!(
+            now.iter().skip_while(|k| **k).all(|k| !*k),
+            "{now:?} at {w} is not a prefix of the keep order"
+        );
         for i in 0..4 {
             assert!(!now[i] || before[i], "part {i} is back at {w}");
         }
         if w == 1100.0 {
             // the Done N and Update items take room (2026-11-19, 2026-11-20): the subtitle goes with follows changes, the time and cores stay
-            assert!(now[..2].iter().all(|k| *k), "1100 pt drops more than the subtitle and follows changes: {now:?}");
+            assert!(
+                now[..2].iter().all(|k| *k),
+                "1100 pt drops more than the subtitle and follows changes: {now:?}"
+            );
         }
         before = now;
     }
@@ -223,7 +316,13 @@ fn fit_drops_follows_first_then_subtitle_cores_time() {
     let parts = [40.0, 50.0, 200.0, 100.0]; // time, cores, subtitle, follows
     let all = 300.0 + 390.0 + 4.0 * 8.0; // fixed + parts + their spacing
     assert_eq!(Header::fit(all, 300.0, parts), [true; 4]);
-    assert_eq!(Header::fit(all - 1.0, 300.0, parts), [true, true, true, false]);
-    assert_eq!(Header::fit(all - 100.0 - 8.0 - 1.0, 300.0, parts), [true, true, false, false]);
+    assert_eq!(
+        Header::fit(all - 1.0, 300.0, parts),
+        [true, true, true, false]
+    );
+    assert_eq!(
+        Header::fit(all - 100.0 - 8.0 - 1.0, 300.0, parts),
+        [true, true, false, false]
+    );
     assert_eq!(Header::fit(100.0, 300.0, parts), [false; 4]);
 }

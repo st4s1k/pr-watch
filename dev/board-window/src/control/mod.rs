@@ -18,15 +18,38 @@ use crate::cmds::files;
 use crate::cmds::told::Told;
 use crate::error::Error;
 use crate::reader::doctors::LANES;
-pub use stopworld::Ends;
-pub use tmux::{RealTmux, Tmux};
 use jiff::Zoned;
 use std::path::Path;
 use std::process::{Command, Stdio};
+pub use stopworld::Ends;
+pub use tmux::{RealTmux, Tmux};
 
 pub const NAMES: [&str; 25] = [
-    "pause", "resume", "pause-at", "status", "start-queue", "start-bugs", "start-testfix", "start-tools", "start-refactor", "start-tests",
-    "stop-bugs", "stop-testfix", "stop-tools", "stop-refactor", "stop-tests", "stop-errors", "unwatch", "start", "boot", "restart", "restart-wait", "stop", "stop-all", "stop-wait", "health",
+    "pause",
+    "resume",
+    "pause-at",
+    "status",
+    "start-queue",
+    "start-bugs",
+    "start-testfix",
+    "start-tools",
+    "start-refactor",
+    "start-tests",
+    "stop-bugs",
+    "stop-testfix",
+    "stop-tools",
+    "stop-refactor",
+    "stop-tests",
+    "stop-errors",
+    "unwatch",
+    "start",
+    "boot",
+    "restart",
+    "restart-wait",
+    "stop",
+    "stop-all",
+    "stop-wait",
+    "health",
 ];
 
 pub struct World<'a> {
@@ -57,12 +80,22 @@ impl World<'_> {
         let _ = std::fs::remove_file(self.state(name));
     }
     pub(crate) fn touch(&self, name: &str) {
-        if let Ok(file) = std::fs::OpenOptions::new().create(true).append(true).open(self.state(name)) {
+        if let Ok(file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(self.state(name))
+        {
             let _ = file.set_modified(std::time::SystemTime::now());
         }
     }
     pub(crate) fn named(&self, start: &str) -> Vec<String> {
-        let mut names: Vec<String> = std::fs::read_dir(self.dir()).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| n.starts_with(start)).collect();
+        let mut names: Vec<String> = std::fs::read_dir(self.dir())
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .filter(|n| n.starts_with(start))
+            .collect();
         names.sort();
         names
     }
@@ -78,7 +111,11 @@ impl World<'_> {
 
     fn words_of(name: &str) -> (&'static str, usize, usize) {
         match name {
-            "pause" | "resume" => ("[queue|bugs|testfix|tools|refactor|tests|groom|docsweep|doctor|errors]", 0, 1),
+            "pause" | "resume" => (
+                "[queue|bugs|testfix|tools|refactor|tests|groom|docsweep|doctor|errors]",
+                0,
+                1,
+            ),
             "pause-at" => ("<queue|bugs|testfix|tools|refactor> [<title>]", 1, 2),
             "start" => ("[sha]", 0, 1),
             "stop-all" => ("<now|after>", 1, 1),
@@ -88,17 +125,26 @@ impl World<'_> {
     }
 
     pub fn run(&self, args: &[String]) -> Told {
-        let Some((name, rest)) = args.split_first() else { return Told::failed(2, "usage: prw-dev run <name> <args>".into()) };
+        let Some((name, rest)) = args.split_first() else {
+            return Told::failed(2, "usage: prw-dev run <name> <args>".into());
+        };
         let (usage, fewest, most) = Self::words_of(name);
         if rest.len() < fewest || rest.len() > most {
-            return Told::failed(2, format!("usage: prw-dev run {name} {usage}").trim_end().to_string());
+            return Told::failed(
+                2,
+                format!("usage: prw-dev run {name} {usage}")
+                    .trim_end()
+                    .to_string(),
+            );
         }
         let first = rest.first().map(String::as_str).unwrap_or("");
         let loops = runners::LoopSessions { w: self };
         match name.as_str() {
             "pause" => pause::Pauses { w: self }.pause(first),
             "resume" => pause::Pauses { w: self }.resume(first),
-            "pause-at" => pause::Pauses { w: self }.at(first, rest.get(1).map(String::as_str).unwrap_or("")),
+            "pause-at" => {
+                pause::Pauses { w: self }.at(first, rest.get(1).map(String::as_str).unwrap_or(""))
+            }
             "status" => status::StatusLines { w: self }.lines(),
             "start" => start::Starts { w: self }.start(first),
             "boot" => start::Starts { w: self }.boot(),
@@ -116,20 +162,40 @@ impl World<'_> {
     }
 
     fn pgrep(pattern: &str) -> bool {
-        Command::new("pgrep").args(["-f", pattern]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
+        Command::new("pgrep")
+            .args(["-f", pattern])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success())
     }
 
     fn real<T>(tools: &Path, board: bool, run: impl FnOnce(&World) -> T) -> T {
         Self::real_on(tools, &RealTmux, board, run)
     }
 
-    pub(crate) fn real_on<T>(tools: &Path, tmux: &dyn Tmux, board: bool, run: impl FnOnce(&World) -> T) -> T {
+    pub(crate) fn real_on<T>(
+        tools: &Path,
+        tmux: &dyn Tmux,
+        board: bool,
+        run: impl FnOnce(&World) -> T,
+    ) -> T {
         let tools = &tools.components().collect::<std::path::PathBuf>();
         let sleep = |seconds: u64| std::thread::sleep(std::time::Duration::from_secs(seconds));
         let end = |pid: i32| {
             unsafe { libc::kill(pid, libc::SIGTERM) };
         };
-        run(&World { tools, tmux, ends: &stopworld::RealEnds { tools }, end: &end, sleep: &sleep, running: &Self::pgrep, now: Zoned::now(), board })
+        run(&World {
+            tools,
+            tmux,
+            ends: &stopworld::RealEnds { tools },
+            end: &end,
+            sleep: &sleep,
+            running: &Self::pgrep,
+            now: Zoned::now(),
+            board,
+        })
     }
 
     pub fn main(tools: &Path, args: &[String], board: bool) -> Told {
@@ -157,7 +223,11 @@ pub(crate) fn tag_of(state: &str) -> String {
 }
 
 pub(crate) fn lane_named(name: &str) -> Option<(&'static str, &'static str)> {
-    let row = LANES.iter().find(|l| l.1 == name).or_else(|| LANES.iter().find(|l| l.2 == name)).or_else(|| LANES.iter().find(|l| l.0 == name));
+    let row = LANES
+        .iter()
+        .find(|l| l.1 == name)
+        .or_else(|| LANES.iter().find(|l| l.2 == name))
+        .or_else(|| LANES.iter().find(|l| l.0 == name));
     row.map(|l| (l.0, l.3))
 }
 
@@ -170,5 +240,9 @@ pub(crate) fn lines(said: &[String]) -> Told {
 }
 
 pub(crate) fn refused(line: String) -> Told {
-    Told { code: 2, out: format!("{line}\n"), err: String::new() }
+    Told {
+        code: 2,
+        out: format!("{line}\n"),
+        err: String::new(),
+    }
 }

@@ -56,14 +56,11 @@ impl LimitMarks {
                 y: num(s, "y"),
             });
         }
-        let piece = list(&u.chart["plan"]["line"])
-            .iter()
-            .map(points)
-            .find(|q| {
-                q.first()
-                    .zip(q.last())
-                    .is_some_and(|(a, b)| a[0] <= now && now <= b[0])
-            });
+        let piece = list(&u.chart["plan"]["line"]).iter().map(points).find(|q| {
+            q.first()
+                .zip(q.last())
+                .is_some_and(|(a, b)| a[0] <= now && now <= b[0])
+        });
         if let Some(q) = piece {
             let y = Paths(&q).height_at(now);
             all.push(Tag {

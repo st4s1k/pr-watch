@@ -25,11 +25,20 @@ pub struct End {
 
 impl End {
     pub fn stopped(answer: String) -> End {
-        End { answer, limit_wait: LimitWait::none(), stopped: true, ..End::default() }
+        End {
+            answer,
+            limit_wait: LimitWait::none(),
+            stopped: true,
+            ..End::default()
+        }
     }
 
     pub fn waits_for_source() -> End {
-        End { result: WAITS_FOR_SOURCE.to_string(), limit_wait: LimitWait::none(), ..End::default() }
+        End {
+            result: WAITS_FOR_SOURCE.to_string(),
+            limit_wait: LimitWait::none(),
+            ..End::default()
+        }
     }
 
     pub fn waits(&self) -> bool {

@@ -24,8 +24,14 @@ impl Seen {
     /// The marks in `tools/state/.board-seen.json`; none when it is missing or no JSON
     pub fn read(tools: &Path) -> Seen {
         let file = DevHome::of(&tools).join("state/.board-seen.json");
-        let keys = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        Seen { keys, file: Some(file) }
+        let keys = std::fs::read_to_string(&file)
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default();
+        Seen {
+            keys,
+            file: Some(file),
+        }
     }
 
     pub fn has(&self, key: &str) -> bool {

@@ -22,13 +22,26 @@ impl Quota {
             return None;
         }
         let mut low: Option<Quota> = None;
-        for limit in parse(read["out"].as_str().unwrap_or("")).into_iter().flatten() {
-            let (Some(percent), Some(until)) = (limit.left, limit.refill) else { continue };
+        for limit in parse(read["out"].as_str().unwrap_or(""))
+            .into_iter()
+            .flatten()
+        {
+            let (Some(percent), Some(until)) = (limit.left, limit.refill) else {
+                continue;
+            };
             if limit.family != pool.family() || low.as_ref().is_some_and(|l| percent >= l.percent) {
                 continue;
             }
-            let of = if limit.span == Span::FiveHours { "the five hours" } else { "the week" };
-            low = Some(Quota { percent, of: of.to_string(), until });
+            let of = if limit.span == Span::FiveHours {
+                "the five hours"
+            } else {
+                "the week"
+            };
+            low = Some(Quota {
+                percent,
+                of: of.to_string(),
+                until,
+            });
         }
         low
     }

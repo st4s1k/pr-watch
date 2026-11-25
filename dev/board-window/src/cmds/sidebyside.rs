@@ -2,12 +2,12 @@
 // picture (DESCRIPTION below says it all; it is its --help). Reads the pictures, shoots the page in headless Chrome
 // (pictures/chrome.rs), reads the picture's words (pictures/realwords.rs) and writes it. Twin of pictures/sidebyside.ts and
 // side-by-side.mjs. The exit: 0 done, 1 stopped with its words, 2 a wrong call (the usage and the error).
+use crate::error::{Error, IoAt};
 use crate::pictures::chrome::Chrome;
 use crate::pictures::neutral::{Neutral, Pair};
 use crate::pictures::pngdpi::PngDpi;
 use crate::pictures::realwords::RealWords;
 use crate::pictures::swifttool::SwiftTool;
-use crate::error::{Error, IoAt};
 use base64::Engine;
 use std::path::{Component, Path, PathBuf};
 
@@ -94,7 +94,11 @@ pub struct Picture {
 
 fn picture(file: &str, scale: Option<u32>) -> Result<Picture, Error> {
     let data = std::fs::read(file).at(file)?;
-    Ok(Picture { file: file.to_string(), size: PngDpi::size(&data, file, scale)?, data: base64::engine::general_purpose::STANDARD.encode(data) })
+    Ok(Picture {
+        file: file.to_string(),
+        size: PngDpi::size(&data, file, scale)?,
+        data: base64::engine::general_purpose::STANDARD.encode(data),
+    })
 }
 
 fn last_name(path: &str) -> &str {
@@ -103,12 +107,18 @@ fn last_name(path: &str) -> &str {
 
 /// Python's html.escape
 fn escape_html(text: &str) -> String {
-    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#x27;")
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#x27;")
 }
 
 /// The picture at its CSS size, the PNG inside the page; only `part` (x, y, w, h) of it when given
 fn shown(data: &str, width: u32, height: u32, part: Option<Clip>) -> String {
-    let picture = format!(r#"<img src="data:image/png;base64,{data}" style="width:{width}px;height:{height}px"#);
+    let picture = format!(
+        r#"<img src="data:image/png;base64,{data}" style="width:{width}px;height:{height}px"#
+    );
     match part {
         None => picture + "\">",
         Some((x, y, w, h)) => format!("<div style=\"width:{w}px;height:{h}px;overflow:hidden\">{picture};margin:-{y}px 0 0 -{x}px\"></div>"),
@@ -134,13 +144,26 @@ pub fn figure(title: &str, picture: &Picture, with: &Figure) -> Result<Side, Err
     let (width, height) = picture.size;
     let (x, y, w, h) = with.clip.unwrap_or((0, 0, width, height));
     if w == 0 || h == 0 || x.saturating_add(w) > width || y.saturating_add(h) > height {
-        return Err(Error::Refused(format!("--mockup-clip {x},{y},{w},{h} is not inside the mockup ({width} x {height} px)")));
+        return Err(Error::Refused(format!(
+            "--mockup-clip {x},{y},{w},{h} is not inside the mockup ({width} x {height} px)"
+        )));
     }
-    let file = with.named.filter(|n| !n.is_empty()).unwrap_or(&picture.file);
-    let name = format!("{title} · {} · {w} px wide{}", Neutral::swap(last_name(file), with.pairs), with.note);
+    let file = with
+        .named
+        .filter(|n| !n.is_empty())
+        .unwrap_or(&picture.file);
+    let name = format!(
+        "{title} · {} · {w} px wide{}",
+        Neutral::swap(last_name(file), with.pairs),
+        with.note
+    );
     let wide = side_width(&name, w);
     Ok((
-        format!("<figure style=\"width:{wide}px\"><figcaption>{}</figcaption>{}</figure>", escape_html(&name), shown(&picture.data, width, height, with.clip)),
+        format!(
+            "<figure style=\"width:{wide}px\"><figcaption>{}</figcaption>{}</figure>",
+            escape_html(&name),
+            shown(&picture.data, width, height, with.clip)
+        ),
         wide,
         LABEL + h,
     ))
@@ -152,10 +175,20 @@ pub fn kept(picture: &Picture, width: i64, built_name: &str) -> Result<Side, Err
     let narrow = u32::try_from(width).unwrap_or(0); // none, or too wide for any picture: refused below
     let wide = side_width(&format!("Built · {built_name} · {width} px wide"), narrow);
     if narrow == 0 || PAD.saturating_add(wide) > full {
-        return Err(Error::Refused(format!("--redraw {width}: {} is {full} px wide", last_name(&picture.file))));
+        return Err(Error::Refused(format!(
+            "--redraw {width}: {} is {full} px wide",
+            last_name(&picture.file)
+        )));
     }
     let h = high.saturating_sub(2 * PAD);
-    Ok((format!("<figure style=\"width:{wide}px\">{}</figure>", shown(&picture.data, full, high, Some((PAD, PAD, wide, h)))), wide, h))
+    Ok((
+        format!(
+            "<figure style=\"width:{wide}px\">{}</figure>",
+            shown(&picture.data, full, high, Some((PAD, PAD, wide, h)))
+        ),
+        wide,
+        h,
+    ))
 }
 
 /// The page and its size in CSS px
@@ -173,7 +206,11 @@ fn sheet(left: &Side, right: &Side) -> Side {
 /// Python's urllib.parse.quote: / kept
 fn quote(path: &str) -> String {
     path.bytes().fold(String::new(), |mut out, b| {
-        if b.is_ascii_alphanumeric() || b"/_.-~".contains(&b) { out.push(b as char) } else { out += &format!("%{b:02X}") }
+        if b.is_ascii_alphanumeric() || b"/_.-~".contains(&b) {
+            out.push(b as char)
+        } else {
+            out += &format!("%{b:02X}")
+        }
         out
     })
 }
@@ -196,10 +233,22 @@ fn clip_of(text: &str) -> Result<Option<Clip>, Error> {
     if text.is_empty() {
         return Ok(None);
     }
-    let parts: Vec<Option<u32>> = text.split(',').map(|p| p.trim()).map(|p| if p.bytes().all(|b| b.is_ascii_digit()) { p.parse().ok() } else { None }).collect();
+    let parts: Vec<Option<u32>> = text
+        .split(',')
+        .map(|p| p.trim())
+        .map(|p| {
+            if p.bytes().all(|b| b.is_ascii_digit()) {
+                p.parse().ok()
+            } else {
+                None
+            }
+        })
+        .collect();
     match parts[..] {
         [Some(x), Some(y), Some(w), Some(h)] => Ok(Some((x, y, w, h))),
-        _ => Err(Error::Refused(format!("--mockup-clip {text}: give X,Y,W,H in CSS px, e.g. 0,60,750,1400"))),
+        _ => Err(Error::Refused(format!(
+            "--mockup-clip {text}: give X,Y,W,H in CSS px, e.g. 0,60,750,1400"
+        ))),
     }
 }
 
@@ -231,33 +280,51 @@ fn integer(flag: &str, value: &str) -> Result<i64, Error> {
     let text = value.trim();
     let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
     let ok = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
-    text.parse().ok().filter(|_| ok).ok_or_else(|| wrong(format!("argument {flag}: invalid int value: '{value}'")))
+    text.parse()
+        .ok()
+        .filter(|_| ok)
+        .ok_or_else(|| wrong(format!("argument {flag}: invalid int value: '{value}'")))
 }
 
 /// A scale: a whole number that is not below 0
 fn scale(flag: &str, value: &str) -> Result<u32, Error> {
-    u32::try_from(integer(flag, value)?).map_err(|_| wrong(format!("argument {flag}: invalid int value: '{value}'")))
+    u32::try_from(integer(flag, value)?)
+        .map_err(|_| wrong(format!("argument {flag}: invalid int value: '{value}'")))
 }
 
 /// The arguments as argparse read them; a wrong call is an error with the usage (`config`: the config's default)
 pub fn parse(args: &[String], config: &str) -> Result<Options, Error> {
-    let mut o = Options { built_name: "built.png".to_string(), config: config.to_string(), ..Options::default() };
+    let mut o = Options {
+        built_name: "built.png".to_string(),
+        config: config.to_string(),
+        ..Options::default()
+    };
     let (mut given, mut out, mut at): (Vec<&str>, bool, usize) = (Vec::new(), false, 0);
     while at < args.len() {
         let arg = args[at].as_str();
         at += 1;
-        let cut = if arg.starts_with("--") { arg.find('=') } else { None }; // --out=<file> as --out <file>
+        let cut = if arg.starts_with("--") {
+            arg.find('=')
+        } else {
+            None
+        }; // --out=<file> as --out <file>
         let (flag, inline) = cut.map_or((arg, None), |c| (&arg[..c], Some(&arg[c + 1..])));
         match (flag, inline) {
             ("--as-drawn", None) => o.as_drawn = true,
             ("--blur-built", None) => o.blur_built = true,
             ("-h" | "--help", None) => o.help = true,
-            ("--out" | "--built-scale" | "--mockup-scale" | "--mockup-page" | "--mockup-clip" | "--redraw" | "--built-name" | "--config", _) => {
+            (
+                "--out" | "--built-scale" | "--mockup-scale" | "--mockup-page" | "--mockup-clip"
+                | "--redraw" | "--built-name" | "--config",
+                _,
+            ) => {
                 let value = match inline {
                     Some(v) => v,
                     None => {
                         at += 1;
-                        args.get(at - 1).map(String::as_str).ok_or_else(|| wrong(format!("argument {flag}: expected one argument")))?
+                        args.get(at - 1).map(String::as_str).ok_or_else(|| {
+                            wrong(format!("argument {flag}: expected one argument"))
+                        })?
                     }
                 };
                 match flag {
@@ -271,19 +338,31 @@ pub fn parse(args: &[String], config: &str) -> Result<Options, Error> {
                     _ => o.config = value.to_string(),
                 }
             }
-            _ if arg.starts_with('-') && arg != "-" => return Err(wrong(format!("unrecognized arguments: {arg}"))),
+            _ if arg.starts_with('-') && arg != "-" => {
+                return Err(wrong(format!("unrecognized arguments: {arg}")))
+            }
             _ => given.push(arg),
         }
     }
     if o.help {
         return Ok(o);
     }
-    let missing: Vec<&str> = ["built", "mockup"].into_iter().skip(given.len()).chain((!out).then_some("--out")).collect();
+    let missing: Vec<&str> = ["built", "mockup"]
+        .into_iter()
+        .skip(given.len())
+        .chain((!out).then_some("--out"))
+        .collect();
     if !missing.is_empty() {
-        return Err(wrong(format!("the following arguments are required: {}", missing.join(", "))));
+        return Err(wrong(format!(
+            "the following arguments are required: {}",
+            missing.join(", ")
+        )));
     }
     if given.len() > 2 {
-        return Err(wrong(format!("unrecognized arguments: {}", given[2..].join(" "))));
+        return Err(wrong(format!(
+            "unrecognized arguments: {}",
+            given[2..].join(" ")
+        )));
     }
     (o.built, o.mockup) = (given[0].to_string(), given[1].to_string());
     Ok(o)
@@ -315,7 +394,10 @@ fn resolve(path: &str) -> PathBuf {
 fn neutral_copy(a: &Options, page: &str, w: &World, shot: &Path) -> Result<(), Error> {
     let (width, height) = picture(&a.mockup, a.mockup_scale)?.size;
     let html = std::fs::read_to_string(page).at(page)?;
-    let folder = resolve(page).parent().map(|p| p.display().to_string()).unwrap_or_default();
+    let folder = resolve(page)
+        .parent()
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
     let text = with_base(&Neutral::page(&html, &w.pairs), &folder); // its own files
     let file = PathBuf::from(format!("{}.html", shot.display()));
     std::fs::write(&file, text).at(file.display().to_string())?;
@@ -329,26 +411,77 @@ fn checked(png: &Path, built_width: u32, width: u32, w: &World, blur: bool) -> R
     let shown = RealWords::check(w.swift, png, &w.pairs, Some(edge_of(device, built_width, width)), blur).map_err(|e| {
         Error::Failed(format!("side-by-side: the picture's words could not be read, so real names cannot be ruled out: {e}. Nothing was written."))
     })?;
-    if shown.is_empty() { Ok(()) } else { Err(Error::Refused(REAL.replace("{said}", &RealWords::said(&shown, "The picture")))) }
+    if shown.is_empty() {
+        Ok(())
+    } else {
+        Err(Error::Refused(
+            REAL.replace("{said}", &RealWords::said(&shown, "The picture")),
+        ))
+    }
 }
 
 /// The two halves, shot, checked and written to `out` (`temp`: the files beside it that are made on the way)
-fn build(a: &Options, w: &World, clip: Option<Clip>, page: &str, out: &Path, temp: &str) -> Result<(), Error> {
+fn build(
+    a: &Options,
+    w: &World,
+    clip: Option<Clip>,
+    page: &str,
+    out: &Path,
+    temp: &str,
+) -> Result<(), Error> {
     let pairs = &w.pairs[..];
     let right = if a.as_drawn {
-        figure("Mockup", &picture(&a.mockup, a.mockup_scale)?, &Figure { named: None, clip, note: "", pairs })?
+        figure(
+            "Mockup",
+            &picture(&a.mockup, a.mockup_scale)?,
+            &Figure {
+                named: None,
+                clip,
+                note: "",
+                pairs,
+            },
+        )?
     } else {
         neutral_copy(a, page, w, Path::new(&format!("{temp}.mockup.png")))?;
-        figure("Mockup", &picture(&format!("{temp}.mockup.png"), None)?, &Figure { named: Some(&a.mockup), clip, note: " · names made neutral", pairs })?
+        figure(
+            "Mockup",
+            &picture(&format!("{temp}.mockup.png"), None)?,
+            &Figure {
+                named: Some(&a.mockup),
+                clip,
+                note: " · names made neutral",
+                pairs,
+            },
+        )?
     };
     let left = match a.redraw.filter(|r| *r != 0) {
         Some(redraw) => kept(&picture(&a.built, None)?, redraw, &a.built_name)?,
-        None => figure("Built", &picture(&a.built, a.built_scale)?, &Figure { named: None, clip: None, note: "", pairs })?,
+        None => figure(
+            "Built",
+            &picture(&a.built, a.built_scale)?,
+            &Figure {
+                named: None,
+                clip: None,
+                note: "",
+                pairs,
+            },
+        )?,
     };
     let (html, width, height) = sheet(&left, &right);
     std::fs::write(format!("{temp}.html"), html).at(format!("{temp}.html"))?;
-    (w.shoot)(Path::new(&format!("{temp}.html")), Path::new(&format!("{temp}.png")), width, height)?;
-    checked(Path::new(&format!("{temp}.png")), left.1, width, w, a.blur_built)?;
+    (w.shoot)(
+        Path::new(&format!("{temp}.html")),
+        Path::new(&format!("{temp}.png")),
+        width,
+        height,
+    )?;
+    checked(
+        Path::new(&format!("{temp}.png")),
+        left.1,
+        width,
+        w,
+        a.blur_built,
+    )?;
     std::fs::rename(format!("{temp}.png"), out).at(out.display().to_string()) // only now: with --redraw, out is the picture read
 }
 
@@ -358,10 +491,19 @@ pub fn draw(a: &Options, w: &World) -> Result<String, Error> {
     for file in [&a.built, &a.mockup] {
         picture(file, None)?; // both PNGs, before anything is written
     }
-    let page = if a.mockup_page.is_empty() { Path::new(&a.mockup).with_extension("html").display().to_string() } else { a.mockup_page.clone() };
+    let page = if a.mockup_page.is_empty() {
+        Path::new(&a.mockup)
+            .with_extension("html")
+            .display()
+            .to_string()
+    } else {
+        a.mockup_page.clone()
+    };
     if !a.as_drawn && !Path::new(&page).is_file() {
         return Err(Error::Refused(if a.mockup_page.is_empty() {
-            NO_PAGE.replace("{mockup}", &a.mockup).replace("{page}", last_name(&page))
+            NO_PAGE
+                .replace("{mockup}", &a.mockup)
+                .replace("{page}", last_name(&page))
         } else {
             format!("side-by-side: --mockup-page {page}: no such file")
         }));
@@ -369,9 +511,23 @@ pub fn draw(a: &Options, w: &World) -> Result<String, Error> {
     let out = resolve(&a.out);
     let folder = out.parent().map(Path::to_path_buf).unwrap_or_default();
     std::fs::create_dir_all(&folder).at(folder.display().to_string())?;
-    let temp = folder.join(format!(".{}", out.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())).display().to_string();
+    let temp = folder
+        .join(format!(
+            ".{}",
+            out.file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default()
+        ))
+        .display()
+        .to_string();
     let done = build(a, w, clip, &page, &out, &temp);
-    for made in [".html", ".png", ".png.blur.png", ".mockup.png", ".mockup.png.html"] {
+    for made in [
+        ".html",
+        ".png",
+        ".png.blur.png",
+        ".mockup.png",
+        ".mockup.png.html",
+    ] {
         let _ = std::fs::remove_file(format!("{temp}{made}")); // only the picture stays
     }
     done.map(|()| out.display().to_string())
@@ -385,5 +541,12 @@ pub fn run(tools: &Path, rest: &[String]) -> Result<String, Error> {
     }
     let swift = |name: &str, args: &[String], given: &str| SwiftTool::run(tools, name, args, given);
     let pairs = Neutral::pairs(tools, Path::new(&options.config))?;
-    draw(&options, &World { pairs, shoot: &Chrome::shoot, swift: &swift })
+    draw(
+        &options,
+        &World {
+            pairs,
+            shoot: &Chrome::shoot,
+            swift: &swift,
+        },
+    )
 }

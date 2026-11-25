@@ -11,6 +11,7 @@
 // parked. A ticket session that waits for the Mac holds each check (macwait.rs). The docs check and the changed files' tests
 // are not ported: tests/run.sh left with the Python app, so both passed without running a test.
 use super::cargo::Cargo;
+use super::checked::Checked;
 use super::covered::Covered;
 use super::each::Each;
 use super::flight::Flight;
@@ -21,7 +22,6 @@ use super::push::{Broke, Push};
 use super::queueby::QueueBy;
 use super::sessionend::SessionEnd;
 use super::shipped::Shipped;
-use super::checked::Checked;
 use super::world::Real;
 use super::wrong::Wrong;
 use super::{short, ShipWorld};
@@ -44,13 +44,20 @@ impl Shipping {
         Flight::settle_left(w, folder); // an item an earlier ship put on main but did not mark
         let title = Flight::title_for(w, folder, sha, given); // a restart has none: the recorded one
         if !title.is_empty() && w.item_done(&title, sha) {
-            w.say(&format!("  {} not checked: its item is done with this commit", short(sha))); // shipped by another ship meanwhile
+            w.say(&format!(
+                "  {} not checked: its item is done with this commit",
+                short(sha)
+            )); // shipped by another ship meanwhile
             return Shipped::Shipped;
         }
         let seen = Flight::item_seen(w, &title);
         let skip = Flight::is_checked(w, folder, sha); // a held commit: checked already
         let seen = Flight::note_ship(w, folder, sha, &title, seen);
-        let how = if seen.is_none() && Self::parked_during_build(w, sha, &title) { Shipped::Parked } else { Self::ship_checked(w, lane, sha, &title, seen.as_deref(), skip) };
+        let how = if seen.is_none() && Self::parked_during_build(w, sha, &title) {
+            Shipped::Parked
+        } else {
+            Self::ship_checked(w, lane, sha, &title, seen.as_deref(), skip)
+        };
         if how == Shipped::Parked {
             w.set_flight(folder, None);
         }
@@ -60,7 +67,12 @@ impl Shipping {
     /// Its item was parked while it was being built (`item_changed` sees only a park during the ship; 2026-11-02 the docs sweep,
     /// parked mid-build, would have shipped): no check, no push, its build kept at refs/parked/<slug> for the unpark
     fn parked_during_build(w: &mut dyn ShipWorld, sha: &str, title: &str) -> bool {
-        let Some(slug) = Some(title).filter(|t| !t.is_empty()).and_then(|t| w.parked_slug(t)) else { return false };
+        let Some(slug) = Some(title)
+            .filter(|t| !t.is_empty())
+            .and_then(|t| w.parked_slug(t))
+        else {
+            return false;
+        };
         w.mark_parked(&slug, sha);
         w.say(&format!("  {} not pushed: its item was parked during the build; its build is refs/parked/{slug}", short(sha)));
         true
@@ -71,7 +83,10 @@ impl Shipping {
     fn checked(w: &mut dyn ShipWorld, lane: &Lane, sha: &str) -> Result<Option<Wrong>, Shipped> {
         let check = Checked::of(w, sha);
         if !check.timed_out.is_empty() {
-            w.say(&format!("  the parse check timed out on {}: stopping", check.timed_out)); // no syntax error: no fix session
+            w.say(&format!(
+                "  the parse check timed out on {}: stopping",
+                check.timed_out
+            )); // no syntax error: no fix session
             return Err(Shipped::Stopping);
         }
         if !check.bad.is_empty() {
@@ -91,7 +106,13 @@ impl Shipping {
 
     /// The fix sessions of one failing check: the first, and one more on Opus, high, when it did not finish and nothing cut it
     /// off. The end of the last, and whether no session is left to try (it ran on Opus, or it was the Opus retry)
-    fn mended(w: &mut dyn ShipWorld, lane: &Lane, wrong: &Wrong, retry: bool, item: (&str, &str, Option<&str>)) -> (SessionEnd, bool) {
+    fn mended(
+        w: &mut dyn ShipWorld,
+        lane: &Lane,
+        wrong: &Wrong,
+        retry: bool,
+        item: (&str, &str, Option<&str>),
+    ) -> (SessionEnd, bool) {
         let (sha, title, seen) = item;
         let prompt = wrong.fix_prompt(&On::shown(&lane.fix), &On::shown(&lane.dev));
         w.fix_tree(sha);
@@ -108,12 +129,23 @@ impl Shipping {
         (w.fix_session(&prompt, true, sha, title, seen), true)
     }
 
-    fn ship_checked(w: &mut dyn ShipWorld, lane: &Lane, sha: &str, title: &str, seen: Option<&str>, mut skip: bool) -> Shipped {
+    fn ship_checked(
+        w: &mut dyn ShipWorld,
+        lane: &Lane,
+        sha: &str,
+        title: &str,
+        seen: Option<&str>,
+        mut skip: bool,
+    ) -> Shipped {
         let mut sha = sha.to_string();
         let mut fixed: HashMap<&'static str, bool> = HashMap::new(); // the checks a fix session was started for: true when none is left to try
         loop {
             MacWait::hold_while(w, &mut Hold::default()); // a ticket session waits for the Mac: no check starts, a re-check too
-            let wrong = match if std::mem::take(&mut skip) { Ok(None) } else { Self::checked(w, lane, &sha) } {
+            let wrong = match if std::mem::take(&mut skip) {
+                Ok(None)
+            } else {
+                Self::checked(w, lane, &sha)
+            } {
                 Ok(Some(wrong)) => wrong,
                 Ok(None) => match Self::landing(w, lane, &sha, title, seen) {
                     Ok(how) => return how,
@@ -132,49 +164,100 @@ impl Shipping {
                 w.say("  still failing after a fix session: stopping");
                 return Shipped::Stopping;
             }
-            let (end, last) = Self::mended(w, lane, &wrong, tried == Some(false), (&sha, title, seen)); // false: the first fix did not make it pass
-            let ended = if end.stopped { Flight::item_ended(w, &sha, title, seen) } else { None }; // its wait for the session ended with the item
+            let (end, last) =
+                Self::mended(w, lane, &wrong, tried == Some(false), (&sha, title, seen)); // false: the first fix did not make it pass
+            let ended = if end.stopped {
+                Flight::item_ended(w, &sha, title, seen)
+            } else {
+                None
+            }; // its wait for the session ended with the item
             if let Some(ended) = ended {
-                let how = if ended == Shipped::Shipped { "already shipped" } else { "not shipped: its item was parked or dropped" };
-                w.say(&format!("  {} {how} while it waited for a fix session", short(&sha)));
+                let how = if ended == Shipped::Shipped {
+                    "already shipped"
+                } else {
+                    "not shipped: its item was parked or dropped"
+                };
+                w.say(&format!(
+                    "  {} {how} while it waited for a fix session",
+                    short(&sha)
+                ));
                 return ended;
             }
             fixed.insert(wrong.check, last);
             if end.result.starts_with("READY") {
-                sha = end.result.split_whitespace().nth(1).unwrap_or(&sha).to_string();
+                sha = end
+                    .result
+                    .split_whitespace()
+                    .nth(1)
+                    .unwrap_or(&sha)
+                    .to_string();
                 continue;
             }
             if end.limited || end.login || end.credit {
                 w.say(&if end.limited {
-                    format!("  the usage limit stopped the fix session: the check {}", end.limit_again)
+                    format!(
+                        "  the usage limit stopped the fix session: the check {}",
+                        end.limit_again
+                    )
                 } else if end.login {
-                    "  the fix session was cut off (the login): the check again once it works".to_string() // the login wait holds its start
+                    "  the fix session was cut off (the login): the check again once it works"
+                        .to_string() // the login wait holds its start
                 } else {
-                    "  the fix session was cut off (the API credit): the check again in 30 min".to_string()
+                    "  the fix session was cut off (the API credit): the check again in 30 min"
+                        .to_string()
                 });
                 if !end.login {
-                    w.sleep(if end.limited { end.limit_seconds } else { CUT_WAIT });
+                    w.sleep(if end.limited {
+                        end.limit_seconds
+                    } else {
+                        CUT_WAIT
+                    });
                 }
                 fixed.remove(wrong.check); // it gets a fix session of its own again
                 continue;
             }
-            let result = if end.result.is_empty() { "no result line" } else { &end.result };
-            let why = format!("the fix session did not finish ({result}); log {}", wrong.log);
-            return if Park::run(w, &sha, &why, title) { Shipped::Parked } else { Shipped::Stopping };
+            let result = if end.result.is_empty() {
+                "no result line"
+            } else {
+                &end.result
+            };
+            let why = format!(
+                "the fix session did not finish ({result}); log {}",
+                wrong.log
+            );
+            return if Park::run(w, &sha, &why, title) {
+                Shipped::Parked
+            } else {
+                Shipped::Stopping
+            };
         }
     }
 
     /// The checked `sha` pushed, its item marked shipped. A replay over main that fails cargo is `Err`: it goes to a fix session
-    fn landing(w: &mut dyn ShipWorld, lane: &Lane, sha: &str, title: &str, seen: Option<&str>) -> Result<Shipped, Broke> {
-        if Flight::item_changed(w, sha, title, seen) || Flight::later_changed(w, &lane.folder, sha) {
+    fn landing(
+        w: &mut dyn ShipWorld,
+        lane: &Lane,
+        sha: &str,
+        title: &str,
+        seen: Option<&str>,
+    ) -> Result<Shipped, Broke> {
+        if Flight::item_changed(w, sha, title, seen) || Flight::later_changed(w, &lane.folder, sha)
+        {
             w.set_flight(&lane.folder, None); // an edited item is built again
             return Ok(Shipped::Held); // the branch stays; the item is neither shipped nor parked
         }
         let each = Each::of(w, &lane.env, sha); // the tests runner's batch
         if !each.sha.is_empty() {
-            let bugs = if lane.env.is_empty() { w.bugs_queued() } else { 0 }; // the feature runner: no push, no release while a bug waits
+            let bugs = if lane.env.is_empty() {
+                w.bugs_queued()
+            } else {
+                0
+            }; // the feature runner: no push, no release while a bug waits
             if bugs > 0 {
-                w.say(&format!("  {} not pushed: {bugs} bugs queued", short(&each.sha)));
+                w.say(&format!(
+                    "  {} not pushed: {bugs} bugs queued",
+                    short(&each.sha)
+                ));
                 Flight::note_held(w, &lane.folder, &each.sha); // shipped again from its record once Bugs are empty
                 return Ok(Shipped::Held);
             }
@@ -183,9 +266,20 @@ impl Shipping {
                 Err(Some(broke)) => return Err(broke),
                 Err(None) => return Ok(Shipped::Unpushed),
             };
-            let own = if title.is_empty() { w.subject(&landed) } else { title.to_string() };
-            let recorded = || Flight::record_of(w, &lane.folder, &landed).map(|record| record.titles); // a commit that followed a held one: both items
-            let titles: Vec<String> = each.shipped.or_else(recorded).unwrap_or_else(|| vec![own]).into_iter().filter(|t| !t.is_empty()).collect();
+            let own = if title.is_empty() {
+                w.subject(&landed)
+            } else {
+                title.to_string()
+            };
+            let recorded =
+                || Flight::record_of(w, &lane.folder, &landed).map(|record| record.titles); // a commit that followed a held one: both items
+            let titles: Vec<String> = each
+                .shipped
+                .or_else(recorded)
+                .unwrap_or_else(|| vec![own])
+                .into_iter()
+                .filter(|t| !t.is_empty())
+                .collect();
             Flight::mark_shipped(w, &lane.folder, &titles, &landed);
         }
         for p in &each.parks {
@@ -193,7 +287,11 @@ impl Shipping {
                 return Ok(Shipped::Stopping);
             }
         }
-        Ok(if each.sha.is_empty() { Shipped::Parked } else { Shipped::Shipped })
+        Ok(if each.sha.is_empty() {
+            Shipped::Parked
+        } else {
+            Shipped::Shipped
+        })
     }
 
     /// `prw-dev run ship <sha> [answer file] [title]`: 0 shipped, 2 parked or a wrong call, 1 held back, not pushed or stopping.

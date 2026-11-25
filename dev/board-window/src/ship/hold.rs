@@ -45,7 +45,11 @@ impl LockWorld<'_> {
     /// The one that waits, as its line names it: a runner's line is its own (its tag says whose); any other names itself ("a doctor
     /// waits for …"), so no runner's card takes its wait for the runner's
     fn waiter(who: &str) -> String {
-        if Lane::is_runner(who) { String::new() } else { format!("{who} ") }
+        if Lane::is_runner(who) {
+            String::new()
+        } else {
+            format!("{who} ")
+        }
     }
 
     /// A file in the lock: not written, held all the same
@@ -54,12 +58,18 @@ impl LockWorld<'_> {
     }
 
     fn read(lock: &Path, name: &str) -> String {
-        fs::read_to_string(lock.join(name)).unwrap_or_default().trim().to_string()
+        fs::read_to_string(lock.join(name))
+            .unwrap_or_default()
+            .trim()
+            .to_string()
     }
 
     /// When the lock was taken ("13:01", the folder's change time), "" when unknown
     fn since(lock: &Path) -> String {
-        let at = fs::metadata(lock).and_then(|m| m.modified()).ok().and_then(|t| jiff::Timestamp::try_from(t).ok());
+        let at = fs::metadata(lock)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| jiff::Timestamp::try_from(t).ok());
         at.map(Lines::hm).unwrap_or_default()
     }
 
@@ -94,8 +104,17 @@ impl LockWorld<'_> {
             let holder = Self::read(&locks[0], "pid");
             if !holder.is_empty() && holder != told {
                 let at = Self::since(&locks[0]);
-                let at = if at.is_empty() { String::new() } else { format!(" (since {at})") };
-                (self.say)(&format!("  {}waits for {}{at}, then {}", Self::waiter(step.who), Self::theirs(&Self::read(&locks[0], "for"), &holder), step.next));
+                let at = if at.is_empty() {
+                    String::new()
+                } else {
+                    format!(" (since {at})")
+                };
+                (self.say)(&format!(
+                    "  {}waits for {}{at}, then {}",
+                    Self::waiter(step.who),
+                    Self::theirs(&Self::read(&locks[0], "for"), &holder),
+                    step.next
+                ));
                 told = holder;
             }
             (self.sleep)(LOOK);
@@ -110,11 +129,18 @@ impl Slot {
         let _ = first.parent().map(fs::create_dir_all);
         let w = LockWorld {
             stopped: &String::new,
-            alive: &|pid| pid.parse::<i32>().is_ok_and(|p| p > 0 && crate::cmds::files::alive(p)),
+            alive: &|pid| {
+                pid.parse::<i32>()
+                    .is_ok_and(|p| p > 0 && crate::cmds::files::alive(p))
+            },
             sleep: &|seconds| std::thread::sleep(std::time::Duration::from_secs(seconds)),
             say: &|line| println!("{line}"),
         };
-        Slot(w.hold_any(&crate::ship::cargo::Cargo::slots_beside(first), &std::process::id().to_string(), step))
+        Slot(w.hold_any(
+            &crate::ship::cargo::Cargo::slots_beside(first),
+            &std::process::id().to_string(),
+            step,
+        ))
     }
 }
 

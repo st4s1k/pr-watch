@@ -19,8 +19,15 @@ impl Sleep {
     /// reading a little lower than the last note keeps the last note's sleep; a note between two with the same sleep goes too
     /// (nothing slept there), so a day awake is a few lines
     pub fn noted(old: &[Note], read: Note) -> Vec<Note> {
-        let mut kept: Vec<Note> = old.iter().filter(|n| n.at < read.at && n.at > read.at - KEEP && n.slept <= read.slept + DRIFT).copied().collect();
-        let now = Note { at: read.at, slept: read.slept.max(kept.last().map_or(0, |n| n.slept)) };
+        let mut kept: Vec<Note> = old
+            .iter()
+            .filter(|n| n.at < read.at && n.at > read.at - KEEP && n.slept <= read.slept + DRIFT)
+            .copied()
+            .collect();
+        let now = Note {
+            at: read.at,
+            slept: read.slept.max(kept.last().map_or(0, |n| n.slept)),
+        };
         if let [.., a, b] = kept[..] {
             if a.slept == b.slept && b.slept == now.slept {
                 kept.pop();
@@ -32,7 +39,9 @@ impl Sleep {
 
     /// The notes as the file's text
     pub fn text(list: &[Note]) -> String {
-        list.iter().map(|n| format!("{} {}\n", n.at, n.slept)).collect()
+        list.iter()
+            .map(|n| format!("{} {}\n", n.at, n.slept))
+            .collect()
     }
 
     /// The Mac's sleep, noted now (state/.mac-sleep), its dark wake counted as sleep (state/.mac-dark): its notes, the newest now;
@@ -43,7 +52,13 @@ impl Sleep {
         let (now, is_dark) = (w.seconds(), w.dark());
         let dark = Dark::next(Dark::of(&w.read(DARK_FILE)), now, slept, is_dark);
         w.write(DARK_FILE, &dark.text());
-        let asleep = Sleep::noted(&old, Note { at: now, slept: slept + dark.dark });
+        let asleep = Sleep::noted(
+            &old,
+            Note {
+                at: now,
+                slept: slept + dark.dark,
+            },
+        );
         w.write(SLEEP_FILE, &Sleep::text(&asleep));
         asleep
     }

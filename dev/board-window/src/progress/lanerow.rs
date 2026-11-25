@@ -37,7 +37,11 @@ impl LaneRow<'_> {
             ("paused", _, _) => state = LaneRow::room_wait(self.paused),
             _ => {}
         }
-        let waits = if self.count > 0 { vec![format!("{} in its list", self.count)] } else { vec![] };
+        let waits = if self.count > 0 {
+            vec![format!("{} in its list", self.count)]
+        } else {
+            vec![]
+        };
         let mut lines = if !self.doing.is_empty() {
             let mut lines = self.doing;
             if !state.is_empty() && self.state != "waiting" {
@@ -45,7 +49,13 @@ impl LaneRow<'_> {
             }
             lines
         } else {
-            std::iter::once(if state.is_empty() { "running".to_string() } else { state }).chain(waits).collect()
+            std::iter::once(if state.is_empty() {
+                "running".to_string()
+            } else {
+                state
+            })
+            .chain(waits)
+            .collect()
         };
         lines.extend(self.more);
         lines
@@ -69,7 +79,11 @@ impl LaneRow<'_> {
     /// A runner's stop: since when, why, on which item
     fn stopped_words(s: &Stopped) -> String {
         let why = format!("stopped since {}: {}", s.time, s.why);
-        if !s.item.is_empty() && Lines::width(&why) < ROOM - 30 { Lines::fit(&format!("{why} (on \""), &s.item, "\")", ROOM) } else { why }
+        if !s.item.is_empty() && Lines::width(&why) < ROOM - 30 {
+            Lines::fit(&format!("{why} (on \""), &s.item, "\")", ROOM)
+        } else {
+            why
+        }
     }
 
     /// A runner's wait at the gate in words: "Waits for room · 02:10"

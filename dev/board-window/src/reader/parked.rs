@@ -2,9 +2,9 @@
 // Later and the Waiting card itself in Rust", the read in Rust, part 2): the time and why of its `parked` (or `cut`)
 // field, what it waits for, its file (Unpark needs it) and its text; newest first. A file that fails its checks is a
 // line in `bad`.
-use crate::cmds::devhome::DevHome;
 use super::items::{folder, lanes, titles, Item, Listed};
 use super::Kept;
+use crate::cmds::devhome::DevHome;
 use crate::room::plain;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -24,8 +24,13 @@ pub struct ParkedRow {
 /// What a wait is: met by a step done, by maintenance mode, or by the maintainer's word; else unknown
 fn known(wait: &str) -> bool {
     let w = wait.trim().to_lowercase();
-    let step = w.strip_prefix("state machine step ").is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()));
-    step || w == "maintenance mode" || w == "the maintainer's word" || w == "the maintainer\u{2019}s word" || w == "the maintainers word"
+    let step = w
+        .strip_prefix("state machine step ")
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()));
+    step || w == "maintenance mode"
+        || w == "the maintainer's word"
+        || w == "the maintainer\u{2019}s word"
+        || w == "the maintainers word"
 }
 
 /// The words a parked row shows for its waits: "" for none
@@ -42,8 +47,14 @@ fn wait_label(waits: &[String]) -> String {
 /// the switch", or "waits for" something but not "waits for the maintainer": it waits for an event or another item
 pub fn waits_on_you(why: &str) -> bool {
     let start = why.split(" · waits: ").next().unwrap_or(why);
-    let start = start.split(" · can't check '").next().unwrap_or(start).trim().to_lowercase();
-    !(start.starts_with("after the switch") || (start.contains("waits for") && !start.contains("waits for the maintainer")))
+    let start = start
+        .split(" · can't check '")
+        .next()
+        .unwrap_or(start)
+        .trim()
+        .to_lowercase();
+    !(start.starts_with("after the switch")
+        || (start.contains("waits for") && !start.contains("waits for the maintainer")))
 }
 
 /// When and why the item was parked, or cut ("cut: <why>")
@@ -59,15 +70,24 @@ fn parked_or_cut(item: &Item) -> Option<(&str, String)> {
 /// rust is a half-done Unpark: left out (Tools keeps all)
 pub fn read(kept: &mut Kept, tools: &Path) -> Vec<(&'static str, Listed<ParkedRow>)> {
     let queue = DevHome::of(&tools).join("queue");
-    let back: Vec<String> = lanes().filter(|(_, key)| *key != "tools").flat_map(|(dir, _)| titles(kept, &queue, dir)).collect();
+    let back: Vec<String> = lanes()
+        .filter(|(_, key)| *key != "tools")
+        .flat_map(|(dir, _)| titles(kept, &queue, dir))
+        .collect();
     lanes()
         .map(|(dir, key)| {
             let made = folder(kept, &queue, &format!("parked/{dir}"));
-            let mut out = Listed { rows: vec![], bad: made.bad };
+            let mut out = Listed {
+                rows: vec![],
+                bad: made.bad,
+            };
             let mut rows = vec![];
             for (item, md, file) in &made.rows {
                 let Some((at, why)) = parked_or_cut(item) else {
-                    out.bad.push(format!("parked/{dir}/{}.json: no parked or cut time", item.id));
+                    out.bad.push(format!(
+                        "parked/{dir}/{}.json: no parked or cut time",
+                        item.id
+                    ));
                     continue;
                 };
                 let title = plain(&item.title);
@@ -76,7 +96,13 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Vec<(&'static str, Listed<ParkedRo
                         w if w.is_empty() => why,
                         w => format!("{why} · {w}"),
                     };
-                    let row = ParkedRow { title, day: at[5..].to_string(), why, file: file.display().to_string(), md: md.clone() };
+                    let row = ParkedRow {
+                        title,
+                        day: at[5..].to_string(),
+                        why,
+                        file: file.display().to_string(),
+                        md: md.clone(),
+                    };
                     rows.push((at.to_string(), row));
                 }
             }

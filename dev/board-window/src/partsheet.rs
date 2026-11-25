@@ -6,7 +6,7 @@ use crate::controls::{self, Barred, Controls, Kind};
 use crate::icons::Icon;
 use crate::parts::{self, fact};
 use crate::tables::{col, nothing, table, Cell, Row, Table};
-use crate::theme::{regular, BODY, CONTROL_HIGH, TEXT2, TEXT3, Tone};
+use crate::theme::{regular, Tone, BODY, CONTROL_HIGH, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{RichText, Ui};
 use egui_extras::Column;
@@ -36,7 +36,13 @@ fn tone(look: Look) -> Tone {
 
 /// One row of the sheet: the part's name, then a cell for each look it has. A normal cell is recorded; a disabled one is
 /// drawn greyed
-fn part(ui: &mut Ui, b: &mut Board, name: &str, has: &[Look], mut draw: impl FnMut(&mut Ui, &mut Board, Look, &str)) {
+fn part(
+    ui: &mut Ui,
+    b: &mut Board,
+    name: &str,
+    has: &[Look],
+    mut draw: impl FnMut(&mut Ui, &mut Board, Look, &str),
+) {
     ui.label(name);
     for look in LOOKS {
         if !has.contains(&look) {
@@ -84,26 +90,62 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
             parts::callout(ui, tone(l), Icon::Alert, "Stopped", "");
         });
         part(ui, b, "quiet", TONED, |ui, _, l, _| {
-            parts::quiet(ui, "Waits for room", if l == Look::Error { TEXT2 } else { TEXT3 });
+            parts::quiet(
+                ui,
+                "Waits for room",
+                if l == Look::Error { TEXT2 } else { TEXT3 },
+            );
         });
         part(ui, b, "cut", NORMAL, |ui, _, _, _| {
-            parts::cut(ui, "A long line cut where it does not fit 14:41", regular(BODY), TEXT2);
+            parts::cut(
+                ui,
+                "A long line cut where it does not fit 14:41",
+                regular(BODY),
+                TEXT2,
+            );
         });
         part(ui, b, "code_job", NORMAL, |ui, _, _, _| {
             let job = parts::code_job("the `prw` row", regular(BODY), TEXT2, ui);
             ui.label(job);
         });
         part(ui, b, "grid, row", NORMAL, |ui, _, _, id| {
-            parts::grid(ui, id, 2, |ui| parts::row(ui, "name", |ui| drop(ui.label("value"))));
+            parts::grid(ui, id, 2, |ui| {
+                parts::row(ui, "name", |ui| drop(ui.label("value")))
+            });
         });
         part(ui, b, "action", TONED, |ui, b, l, id| {
-            Controls::action(ui, b, Icon::Play, "Start", id, if l == Look::Error { Kind::Danger } else { Kind::Plain }, vec![]);
+            Controls::action(
+                ui,
+                b,
+                Icon::Play,
+                "Start",
+                id,
+                if l == Look::Error {
+                    Kind::Danger
+                } else {
+                    Kind::Plain
+                },
+                vec![],
+            );
         });
         part(ui, b, "menu_action", NORMAL, |ui, b, _, _| {
-            Controls::menu_action(ui, b, Icon::Stop, "Stop all", Kind::Danger, vec![("Stop now", vec![])]);
+            Controls::menu_action(
+                ui,
+                b,
+                Icon::Stop,
+                "Stop all",
+                Kind::Danger,
+                vec![("Stop now", vec![])],
+            );
         });
         part(ui, b, "pick_way", NORMAL, |ui, _, _, _| {
-            Controls::pick_way(ui, Icon::Pause, "Pause", Kind::Plain, vec![("Pause here", vec![])]);
+            Controls::pick_way(
+                ui,
+                Icon::Pause,
+                "Pause",
+                Kind::Plain,
+                vec![("Pause here", vec![])],
+            );
         });
         part(ui, b, "row_action", NORMAL, |ui, b, _, id| {
             Controls::row_action(ui, b, Icon::Park, "Park", id, vec![]);
@@ -115,10 +157,27 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
             Controls::quiet(ui, b, Icon::Close, "Close", id, l == Look::Normal, vec![]);
         });
         part(ui, b, "quiet_why", NORMAL, |ui, b, _, id| {
-            Controls::quiet_why(ui, b, Icon::Session, "Session", id, Some("No session runs"), vec![]);
+            Controls::quiet_why(
+                ui,
+                b,
+                Icon::Session,
+                "Session",
+                id,
+                Some("No session runs"),
+                vec![],
+            );
         });
         part(ui, b, "quiet_tip", NORMAL, |ui, b, _, id| {
-            Controls::quiet_tip(ui, b, Icon::Restart, "Run now", id, "Starts it", None, vec![]);
+            Controls::quiet_tip(
+                ui,
+                b,
+                Icon::Restart,
+                "Run now",
+                id,
+                "Starts it",
+                None,
+                vec![],
+            );
         });
         part(ui, b, "switch", NORMAL, |ui, _, _, id| {
             controls::switch(ui, &mut true, id, "A switch");
@@ -126,7 +185,9 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
         part(ui, b, "checkbox", NORMAL, |ui, _, _, _| {
             controls::checkbox(ui, &mut true, "A checkbox");
         });
-        part(ui, b, "flip", NORMAL, |ui, b, _, id| Controls::flip(ui, b, id, false, |_| vec![]));
+        part(ui, b, "flip", NORMAL, |ui, b, _, id| {
+            Controls::flip(ui, b, id, false, |_| vec![])
+        });
         part(ui, b, "dropdown", NORMAL, |ui, _, _, id| {
             Controls::dropdown(ui, id, "one", &["one", "two"], &[]);
         });
@@ -135,9 +196,24 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
         });
         part(ui, b, "pick_barred", NORMAL, |ui, b, _, id| {
             let barred = ["two".to_string()];
-            Controls::pick_barred(ui, b, id, "one", &["one", "two"], &[], None, &Barred { options: &barred, note: "never" }, |_| vec![]);
+            Controls::pick_barred(
+                ui,
+                b,
+                id,
+                "one",
+                &["one", "two"],
+                &[],
+                None,
+                &Barred {
+                    options: &barred,
+                    note: "never",
+                },
+                |_| vec![],
+            );
         });
-        part(ui, b, "web_link", NORMAL, |ui, _, _, _| controls::web_link(ui, "A page", "https://example.invalid"));
+        part(ui, b, "web_link", NORMAL, |ui, _, _, _| {
+            controls::web_link(ui, "A page", "https://example.invalid")
+        });
         part(ui, b, "dot", NORMAL, |ui, _, l, _| {
             controls::dot(ui, tone(l).colour(), true);
         });
@@ -160,9 +236,25 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
         cells: vec!["14:41".into(), n.into(), "M".into()],
         ..Row::default()
     });
-    let columns = [col("When", Cell::Time), col("Title", Cell::Title), col("Size", Cell::Size)];
+    let columns = [
+        col("When", Cell::Time),
+        col("Title", Cell::Title),
+        col("Size", Cell::Size),
+    ];
     let from = ui.cursor().min;
-    table(ui, b, Table { key: "PARTS SHEET", columns: &columns, actions: &[], menu: &[], act: &nothing, first: 3 }, rows.into());
+    table(
+        ui,
+        b,
+        Table {
+            key: "PARTS SHEET",
+            columns: &columns,
+            actions: &[],
+            menu: &[],
+            act: &nothing,
+            first: 3,
+        },
+        rows.into(),
+    );
     let at = eframe::egui::Rect::from_min_max(from, ui.min_rect().max);
     parts::record(ui, "PART table", at, at);
 }

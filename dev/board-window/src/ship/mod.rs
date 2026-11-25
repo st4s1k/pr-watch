@@ -55,7 +55,12 @@ pub trait World {
     /// A commit's subject, "" when none
     fn subject(&mut self, sha: &str) -> String;
     /// The first of `names` that a queued item has, moved to parked/<lane>/ with `why` and `build`: its title and its slug
-    fn queue_parked(&mut self, names: &[String], why: &str, build: &str) -> Option<(String, String)>;
+    fn queue_parked(
+        &mut self,
+        names: &[String],
+        why: &str,
+        build: &str,
+    ) -> Option<(String, String)>;
     /// refs/parked/<slug>
     fn mark_parked(&mut self, slug: &str, sha: &str);
     /// The last sha this runner put on main (its lane's shipped mark)
@@ -186,7 +191,14 @@ pub trait ShipWorld: World {
     fn bugs_queued(&mut self) -> usize;
     /// One fix session in the clone; `retry`: on Opus, high. Its wait to start ends when the item of `sha` and `title`, read as
     /// `seen` when the ship began, ended meanwhile
-    fn fix_session(&mut self, prompt: &str, retry: bool, sha: &str, title: &str, seen: Option<&str>) -> SessionEnd;
+    fn fix_session(
+        &mut self,
+        prompt: &str,
+        retry: bool,
+        sha: &str,
+        title: &str,
+        seen: Option<&str>,
+    ) -> SessionEnd;
 }
 
 /// The branch every push lands on, as the clone names it

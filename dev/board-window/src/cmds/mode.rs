@@ -1,9 +1,9 @@
 // `prw-dev run mode [normal|away]`: the dev chat's one mode, in ~/.pr-watch/dev-mode.json (the mode band's buttons and the
 // /mode skill run it). Away: nothing is pushed to the phone (away.rs); a blocker becomes a topic. No word prints the mode and, when away, the notes file. A mode file from before the one away
 // mode (night, remote, backpack) reads as away until the next press (away.rs).
-use crate::cmds::devhome::DevHome;
 use super::files::update_record;
 use crate::away::{Away, MODES};
+use crate::cmds::devhome::DevHome;
 use crate::error::Error;
 use std::path::Path;
 

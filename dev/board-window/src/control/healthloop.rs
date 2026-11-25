@@ -6,8 +6,8 @@ use super::builder::LaneBuilder;
 use super::logs::LogDay;
 use super::originlock::Origin;
 use super::{RealTmux, Tmux};
-use crate::program::Program;
 use crate::cmds::files;
+use crate::program::Program;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -29,14 +29,28 @@ impl HealthLoop<'_> {
 
     /// The health check, run: its output dropped, its errors shown
     fn check(&self) {
-        let _ = self.command().stdin(Stdio::null()).stdout(Stdio::null()).status();
+        let _ = self
+            .command()
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .status();
     }
 
     /// One pass: the check, the lock, the logs
     fn pass(&self) {
         self.check();
-        Origin::real(self.tools).keep_lock(RealTmux.list().iter().any(|name| LaneBuilder::of_tmux(name).is_some()));
-        if let Err(why) = (LogDay { tools: self.tools, now: &jiff::Zoned::now() }).rotate() {
+        Origin::real(self.tools).keep_lock(
+            RealTmux
+                .list()
+                .iter()
+                .any(|name| LaneBuilder::of_tmux(name).is_some()),
+        );
+        if let Err(why) = (LogDay {
+            tools: self.tools,
+            now: &jiff::Zoned::now(),
+        })
+        .rotate()
+        {
             files::say(self.tools, &format!("logs: the daily step failed: {why}"));
         }
     }

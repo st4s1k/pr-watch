@@ -10,7 +10,8 @@ use crate::sessionview::Target;
 use crate::theme::{regular, RED, SMALL, TEXT, TEXT3};
 use crate::Board;
 use eframe::egui::{
-    self, containers::Sides, vec2, Align, Color32, Context, FontId, Label, Layout, RichText, TextStyle, Ui,
+    self, containers::Sides, vec2, Align, Color32, Context, FontId, Label, Layout, RichText,
+    TextStyle, Ui,
 };
 use std::cell::RefCell;
 
@@ -27,7 +28,7 @@ pub struct SessionRow<'a> {
     pub owner: &'a str, // who `>_` was pressed on, for the press's record
     pub state: String,
     pub more: String, // a faint tail after the state ("" for none): on the line when it fits, else under it
-    pub red: bool, // the tail is red: something in it is unknown
+    pub red: bool,    // the tail is red: something in it is unknown
     pub hover: String, // what the name and the state say when hovered ("" for nothing)
     pub path: &'a str, // the folder; "" for none
     pub open: Option<Target>, // what Session shows under the card
@@ -37,7 +38,18 @@ pub struct SessionRow<'a> {
 /// One session row, 22 pt high; its tail wraps under it only when it does not fit on the line
 pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
     let b = RefCell::new(b); // `>_` and End both press; the two sides draw one after the other
-    let SessionRow { dot: mark, name, owner, state, more, red, hover, path, mut open, end } = r;
+    let SessionRow {
+        dot: mark,
+        name,
+        owner,
+        state,
+        more,
+        red,
+        hover,
+        path,
+        mut open,
+        end,
+    } = r;
     let tail = format!("\u{b7} {more}");
     let tail_colour = if red { RED } else { TEXT3 };
     let tip = |label: egui::Response| {
@@ -52,7 +64,15 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
             .show(
                 ui,
                 |ui| {
-                    if Controls::quiet_why(ui, &mut b.borrow_mut(), Icon::Session, "Session", owner, None, vec![]) {
+                    if Controls::quiet_why(
+                        ui,
+                        &mut b.borrow_mut(),
+                        Icon::Session,
+                        "Session",
+                        owner,
+                        None,
+                        vec![],
+                    ) {
                         if let Some(t) = open.take() {
                             b.borrow_mut().open_session("SESSIONS", t);
                         }
@@ -74,7 +94,8 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
                         tip(ui.label(words));
                     }
                     tip(ui.label(RichText::new(&state).color(TEXT3)));
-                    let wrap = !more.is_empty() && width(ui.ctx(), &tail, &font) > ui.available_width() - gap;
+                    let wrap = !more.is_empty()
+                        && width(ui.ctx(), &tail, &font) > ui.available_width() - gap;
                     if !more.is_empty() && !wrap {
                         ui.label(RichText::new(&tail).color(tail_colour));
                     }
@@ -108,7 +129,11 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
 }
 
 fn width(ctx: &Context, words: &str, font: &FontId) -> f32 {
-    ctx.fonts_mut(|f| f.layout_no_wrap(words.into(), font.clone(), Color32::WHITE).size().x)
+    ctx.fonts_mut(|f| {
+        f.layout_no_wrap(words.into(), font.clone(), Color32::WHITE)
+            .size()
+            .x
+    })
 }
 
 /// The path cut to fit `room`: the whole path, else its first folder, "…" and its last ("~/.pr-watch/…/web-API-5127"),
@@ -123,7 +148,10 @@ fn middle(ctx: &Context, path: &str, font: &FontId, room: f32) -> String {
         tries.push(format!("{}/…/{last}", parts[..first].join("/")));
         tries.push(format!("…/{last}"));
     }
-    tries.into_iter().find(|s| !s.is_empty() && fits(s)).unwrap_or_default()
+    tries
+        .into_iter()
+        .find(|s| !s.is_empty() && fits(s))
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

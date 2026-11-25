@@ -14,9 +14,13 @@ impl TicketboardTests {
         if !Check::changed(tools, |path| path.starts_with("dev/ticketboard/")) {
             return (true, String::new());
         }
-        let cargo = std::env::var_os("CARGO").filter(|path| !path.is_empty()).map_or_else(crate::program::Program::cargo, PathBuf::from);
+        let cargo = std::env::var_os("CARGO")
+            .filter(|path| !path.is_empty())
+            .map_or_else(crate::program::Program::cargo, PathBuf::from);
         let mut tests = Command::new(cargo);
-        tests.args(["nextest", "run", "--manifest-path"]).arg(tools.join("ticketboard/crates/ticketboard/Cargo.toml"));
+        tests
+            .args(["nextest", "run", "--manifest-path"])
+            .arg(tools.join("ticketboard/crates/ticketboard/Cargo.toml"));
         Check::command(&mut tests, tmp)
     }
 }

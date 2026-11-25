@@ -19,18 +19,33 @@ pub struct LimitWait {
 impl LimitWait {
     /// The wait when the message names no reset time
     pub fn none() -> LimitWait {
-        LimitWait { seconds: LIMIT_WAIT, again: format!("again in {} min", LIMIT_WAIT / 60) }
+        LimitWait {
+            seconds: LIMIT_WAIT,
+            again: format!("again in {} min", LIMIT_WAIT / 60),
+        }
     }
 
     /// The wait after the limit's line `line` ("" none) at `now`
     pub fn after(line: &str, now: Timestamp) -> LimitWait {
-        let Some(reset) = Reset::of(line, now) else { return Self::none() };
+        let Some(reset) = Reset::of(line, now) else {
+            return Self::none();
+        };
         let left = reset.at.as_millisecond() - now.as_millisecond();
         if left <= 0 || left > LONGEST * 1000 {
             return Self::none();
         }
-        let Ok(again) = Timestamp::from_millisecond(reset.at.as_millisecond() + AFTER_RESET * 1000) else { return Self::none() };
+        let Ok(again) = Timestamp::from_millisecond(reset.at.as_millisecond() + AFTER_RESET * 1000)
+        else {
+            return Self::none();
+        };
         let seconds = (again.as_millisecond() - now.as_millisecond() + 999).div_euclid(1000);
-        LimitWait { seconds: seconds as u64, again: format!("again at {} (the limit resets {})", reset.clock(again), reset.clock(reset.at)) }
+        LimitWait {
+            seconds: seconds as u64,
+            again: format!(
+                "again at {} (the limit resets {})",
+                reset.clock(again),
+                reset.clock(reset.at)
+            ),
+        }
     }
 }

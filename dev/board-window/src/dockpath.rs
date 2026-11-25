@@ -6,7 +6,11 @@ pub struct DockPath;
 impl DockPath {
     /// `path` with Homebrew's, the system's and `home`'s `.local/bin` added where they are missing
     pub fn fixed(path: &str, home: &str) -> String {
-        let mut parts: Vec<String> = path.split(':').filter(|p| !p.is_empty()).map(String::from).collect();
+        let mut parts: Vec<String> = path
+            .split(':')
+            .filter(|p| !p.is_empty())
+            .map(String::from)
+            .collect();
         let local = format!("{home}/.local/bin");
         let mut wanted = vec!["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
         if !home.is_empty() {

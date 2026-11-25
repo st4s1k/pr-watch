@@ -14,16 +14,38 @@ const IDLE: i64 = 3 * 3600;
 
 /// The stamp of the newest "queue folder: <folder>: <title>: queued → done (" line
 pub fn last_done(log: &[String], folder: &str) -> Option<i64> {
-    let re = Regex::new(&format!(r"queue folder: {}: .+: \S+ → done \(", regex::escape(folder))).ok()?;
-    log.iter().filter(|l| re.is_match(lanes::text(l))).filter_map(|l| lanes::stamp_at(l)).map(|t| t.as_second()).max()
+    let re = Regex::new(&format!(
+        r"queue folder: {}: .+: \S+ → done \(",
+        regex::escape(folder)
+    ))
+    .ok()?;
+    log.iter()
+        .filter(|l| re.is_match(lanes::text(l)))
+        .filter_map(|l| lanes::stamp_at(l))
+        .map(|t| t.as_second())
+        .max()
 }
 
 /// What the runner of `state` started last: the title and the time (a lane may have builders 2..n)
 pub fn started(log: &[String], state: &str) -> Option<(String, i64)> {
     let runners = lanes::split(log);
-    let mine = runners.iter().filter(|(k, _)| *k == state || LaneBuilder::of_key(k).is_some_and(|b| b.row.1 == state));
-    let last = |lines: &Vec<String>| lines.iter().rev().find(|l| lanes::text(l).starts_with("start: ")).and_then(|l| Some((lanes::start_item(lanes::text(l)), lanes::stamp_at(l)?.as_second())));
-    mine.filter_map(|(_, lines)| last(lines)).max_by_key(|(_, at)| *at)
+    let mine = runners
+        .iter()
+        .filter(|(k, _)| *k == state || LaneBuilder::of_key(k).is_some_and(|b| b.row.1 == state));
+    let last = |lines: &Vec<String>| {
+        lines
+            .iter()
+            .rev()
+            .find(|l| lanes::text(l).starts_with("start: "))
+            .and_then(|l| {
+                Some((
+                    lanes::start_item(lanes::text(l)),
+                    lanes::stamp_at(l)?.as_second(),
+                ))
+            })
+    };
+    mine.filter_map(|(_, lines)| last(lines))
+        .max_by_key(|(_, at)| *at)
 }
 
 /// The head of the chain a need leads to: the live item whose own needs are all met
@@ -36,7 +58,9 @@ fn head<'a>(w: &'a World, id: &str, seen: &mut HashSet<String>) -> Option<&'a En
     if unmet.is_empty() {
         return Some(e);
     }
-    unmet.iter().find_map(|n| head(w, parts::need_of(n).0, seen))
+    unmet
+        .iter()
+        .find_map(|n| head(w, parts::need_of(n).0, seen))
 }
 
 /// The rule that holds the lane, in words
@@ -69,8 +93,17 @@ pub struct Look<'a> {
 /// The queued items of a lane, the head that blocks the most (the lower id on a tie)
 fn blocking<'a>(w: &'a World, folder: &str) -> Option<(&'a Entry, usize)> {
     let mut count: Vec<(&Entry, usize)> = vec![];
-    for e in w.live.iter().filter(|e| e.folder == folder && e.place == Place::Queued) {
-        let heads: HashSet<&str> = w.unmet(&e.item.needs).iter().filter_map(|n| head(w, parts::need_of(n).0, &mut HashSet::new())).map(|h| h.item.id.as_str()).collect();
+    for e in w
+        .live
+        .iter()
+        .filter(|e| e.folder == folder && e.place == Place::Queued)
+    {
+        let heads: HashSet<&str> = w
+            .unmet(&e.item.needs)
+            .iter()
+            .filter_map(|n| head(w, parts::need_of(n).0, &mut HashSet::new()))
+            .map(|h| h.item.id.as_str())
+            .collect();
         for id in heads {
             match count.iter_mut().find(|(h, _)| h.item.id == id) {
                 Some(c) => c.1 += 1,
@@ -78,22 +111,50 @@ fn blocking<'a>(w: &'a World, folder: &str) -> Option<(&'a Entry, usize)> {
             }
         }
     }
-    count.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.item.id.cmp(&a.0.item.id)))
+    count
+        .into_iter()
+        .max_by(|a, b| a.1.cmp(&b.1).then(b.0.item.id.cmp(&a.0.item.id)))
 }
 
 pub fn looks(w: &World, now: i64) -> Vec<Look<'_>> {
-    items::lanes().map(|(folder, state)| {
-        let queued: Vec<&Entry> = w.live.iter().filter(|e| e.folder == folder && e.place == Place::Queued).collect();
-        let ready = queued.iter().filter(|e| w.unmet(&e.item.needs).is_empty()).count();
-        let done = last_done(&w.log, folder);
-        let building = started(&w.log, state).filter(|(_, at)| done.is_none_or(|d| *at >= d));
-        let head = if !queued.is_empty() && ready == 0 { blocking(w, folder) } else { None };
-        Look { folder, state, queued: queued.len(), ready, idle: done.map(|d| now - d), head, hold: hold(w, folder, state), building }
-    }).collect()
+    items::lanes()
+        .map(|(folder, state)| {
+            let queued: Vec<&Entry> = w
+                .live
+                .iter()
+                .filter(|e| e.folder == folder && e.place == Place::Queued)
+                .collect();
+            let ready = queued
+                .iter()
+                .filter(|e| w.unmet(&e.item.needs).is_empty())
+                .count();
+            let done = last_done(&w.log, folder);
+            let building = started(&w.log, state).filter(|(_, at)| done.is_none_or(|d| *at >= d));
+            let head = if !queued.is_empty() && ready == 0 {
+                blocking(w, folder)
+            } else {
+                None
+            };
+            Look {
+                folder,
+                state,
+                queued: queued.len(),
+                ready,
+                idle: done.map(|d| now - d),
+                head,
+                hold: hold(w, folder, state),
+                building,
+            }
+        })
+        .collect()
 }
 
 fn lane_flag(l: &Look, why: String) -> Flag {
-    Flag { state: l.state.to_string(), title: "the lane".into(), why }
+    Flag {
+        state: l.state.to_string(),
+        title: "the lane".into(),
+        why,
+    }
 }
 
 pub fn flags(looks: &[Look]) -> Vec<Flag> {
@@ -102,14 +163,28 @@ pub fn flags(looks: &[Look]) -> Vec<Flag> {
         if l.queued > 0 && l.ready == 0 {
             let head = match l.head {
                 Some((h, _)) => {
-                    let place = if h.place == Place::Queued { String::new() } else { format!(", {}", h.place.word()) };
+                    let place = if h.place == Place::Queued {
+                        String::new()
+                    } else {
+                        format!(", {}", h.place.word())
+                    };
                     format!("the head is {} {}{place}", h.folder, h.item.id)
                 }
                 None => "no head (a need loop?)".into(),
             };
-            out.push(lane_flag(l, format!("{} queued, none can build; {head}", l.queued)));
-        } else if l.ready > 0 && l.idle.is_some_and(|i| i >= IDLE) && l.building.is_none() && l.hold.is_none() {
-            out.push(lane_flag(l, "finished nothing in 3 h while ready items wait, and no hold names why".into()));
+            out.push(lane_flag(
+                l,
+                format!("{} queued, none can build; {head}", l.queued),
+            ));
+        } else if l.ready > 0
+            && l.idle.is_some_and(|i| i >= IDLE)
+            && l.building.is_none()
+            && l.hold.is_none()
+        {
+            out.push(lane_flag(
+                l,
+                "finished nothing in 3 h while ready items wait, and no hold names why".into(),
+            ));
         }
     }
     out
@@ -121,19 +196,34 @@ fn span(secs: i64) -> String {
 
 pub fn lines(looks: &[Look]) -> Vec<String> {
     let mut out = vec![];
-    for l in looks.iter().filter(|l| l.ready > 0 && l.idle.is_some_and(|i| i >= IDLE)) {
+    for l in looks
+        .iter()
+        .filter(|l| l.ready > 0 && l.idle.is_some_and(|i| i >= IDLE))
+    {
         let tail = match (&l.building, &l.hold) {
             (Some((title, at)), _) => format!("; builds {} since {}", dots_off(title), clock(*at)),
             (None, Some(why)) => format!("; held: {why}"),
             (None, None) => continue,
         };
-        out.push(format!("{}: finished nothing for {}, {} ready items wait{tail}", l.folder, span(l.idle.unwrap_or(0)), l.ready));
+        out.push(format!(
+            "{}: finished nothing for {}, {} ready items wait{tail}",
+            l.folder,
+            span(l.idle.unwrap_or(0)),
+            l.ready
+        ));
     }
-    let each: Vec<String> = looks.iter().map(|l| format!("{} {}", l.folder, l.idle.map_or("unknown".into(), span))).collect();
+    let each: Vec<String> = looks
+        .iter()
+        .map(|l| format!("{} {}", l.folder, l.idle.map_or("unknown".into(), span)))
+        .collect();
     out.push(format!("idle: {}", each.join(", ")));
     out
 }
 
 fn clock(at: i64) -> String {
-    jiff::Timestamp::from_second(at).map_or(String::new(), |t| t.to_zoned(jiff::tz::TimeZone::system()).strftime("%H:%M").to_string())
+    jiff::Timestamp::from_second(at).map_or(String::new(), |t| {
+        t.to_zoned(jiff::tz::TimeZone::system())
+            .strftime("%H:%M")
+            .to_string()
+    })
 }

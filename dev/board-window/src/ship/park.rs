@@ -1,8 +1,8 @@
 // An item out of the queue (it was runner/ts/park.ts): its file moves to dev/queue/parked/<lane>/ with the why, its build is
 // kept at refs/parked/<slug>, and the queue goes on. The last shipped sha is main's head, so the next item moves onto it. Its
 // move is made under the ship lock, which is let go on every way out. A retry alone is here too: the item back at the top.
-use super::world::Real;
 use super::held::Held;
+use super::world::Real;
 use super::{short, World};
 use crate::cmds::queuedir;
 use crate::Error;
@@ -19,7 +19,11 @@ impl Park {
     /// either name (said in queue.log; 2026-10-07: the bug runner stopped for 12 h on an item its build had renamed)
     pub fn run(w: &mut dyn World, sha: &str, why: &str, title: &str) -> bool {
         let build = short(sha);
-        let held = Held::take(w, &format!("park of {build}"), &format!("pushes the park of {build}")); // first: the wait for it can be long
+        let held = Held::take(
+            w,
+            &format!("park of {build}"),
+            &format!("pushes the park of {build}"),
+        ); // first: the wait for it can be long
         Self::held(&mut *held.0, sha, why, title)
     }
 
@@ -28,10 +32,20 @@ impl Park {
         w.fetch();
         let built = sha != "-";
         let subject = if built { w.subject(sha) } else { String::new() };
-        let names: Vec<String> = [title.to_string(), subject].into_iter().filter(|n| !n.is_empty()).collect(); // none: it would name the first item
-        let parked = if names.is_empty() { None } else { w.queue_parked(&names, why, &short(sha)) };
+        let names: Vec<String> = [title.to_string(), subject]
+            .into_iter()
+            .filter(|n| !n.is_empty())
+            .collect(); // none: it would name the first item
+        let parked = if names.is_empty() {
+            None
+        } else {
+            w.queue_parked(&names, why, &short(sha))
+        };
         let Some((name, slug)) = parked else {
-            let first: String = names.first().map(|n| n.chars().take(70).collect()).unwrap_or_default();
+            let first: String = names
+                .first()
+                .map(|n| n.chars().take(70).collect())
+                .unwrap_or_default();
             w.say(&format!("  park: no queue item matches \"{first}\""));
             return false;
         };
@@ -40,7 +54,9 @@ impl Park {
         }
         let head = w.main_head();
         w.shipped(&head);
-        w.say(&format!("  parked \"{name}\": {why} (dev/queue/parked; the queue goes on)"));
+        w.say(&format!(
+            "  parked \"{name}\": {why} (dev/queue/parked; the queue goes on)"
+        ));
         true
     }
 
@@ -48,21 +64,37 @@ impl Park {
     /// ship lock like a park. False when no queued item has that title
     pub fn retry_alone(w: &mut Real, title: &str, why: &str) -> bool {
         let start: String = title.chars().take(40).collect();
-        let held = Held::take(w, &format!("retry of {start}"), "puts the item back at the top");
+        let held = Held::take(
+            w,
+            &format!("retry of {start}"),
+            "puts the item back at the top",
+        );
         let w = &mut *held.0;
         w.fetch();
         let folder = w.lane.folder.clone();
-        let moved = w.q.exact(&folder, title).into_iter().next().is_some_and(|name| {
-            let went = queuedir::run_on(&w.q, &["retry".to_string(), folder, name, why.to_string()]);
-            went.map_err(|refused| w.say(&format!("  {refused}"))).is_ok()
-        });
+        let moved = w
+            .q
+            .exact(&folder, title)
+            .into_iter()
+            .next()
+            .is_some_and(|name| {
+                let went =
+                    queuedir::run_on(&w.q, &["retry".to_string(), folder, name, why.to_string()]);
+                went.map_err(|refused| w.say(&format!("  {refused}")))
+                    .is_ok()
+            });
         if !moved {
-            w.say(&format!("  retry: no queue item matches \"{}\"", title.chars().take(70).collect::<String>()));
+            w.say(&format!(
+                "  retry: no queue item matches \"{}\"",
+                title.chars().take(70).collect::<String>()
+            ));
             return false;
         }
         let head = w.main_head();
         w.shipped(&head);
-        w.say(&format!("  retry alone \"{title}\": {why} (top of the queue, built alone next)"));
+        w.say(&format!(
+            "  retry alone \"{title}\": {why} (top of the queue, built alone next)"
+        ));
         true
     }
 

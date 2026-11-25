@@ -8,12 +8,18 @@ pub struct Redact;
 impl Redact {
     /// `line` with every `secret` in it cut to `***`
     pub fn line(line: &str, secret: &str) -> String {
-        if secret.is_empty() { line.to_string() } else { line.replace(secret, "***") }
+        if secret.is_empty() {
+            line.to_string()
+        } else {
+            line.replace(secret, "***")
+        }
     }
 
     /// `from` read to its end, each line added to the file `to` as `line` makes it
     pub fn copy(from: impl Read, to: &Path, secret: &str) {
-        let Ok(mut file) = OpenOptions::new().create(true).append(true).open(to) else { return };
+        let Ok(mut file) = OpenOptions::new().create(true).append(true).open(to) else {
+            return;
+        };
         let mut lines = BufReader::new(from);
         let mut raw = Vec::new();
         while lines.read_until(b'\n', &mut raw).is_ok_and(|read| read > 0) {

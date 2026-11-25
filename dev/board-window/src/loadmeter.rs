@@ -45,7 +45,11 @@ impl Meter {
 
     /// The hover: the top processes first when the load is above the cores and `top` is given
     pub fn tip(&self, top: Option<&str>) -> String {
-        let twice = if self.limit == 2.0 * self.cores as f32 { " (twice the cores)" } else { "" };
+        let twice = if self.limit == 2.0 * self.cores as f32 {
+            " (twice the cores)"
+        } else {
+            ""
+        };
         let first = match top {
             Some(t) if self.load > self.cores as f32 => format!("Top now:\n{t}\n"),
             _ => String::new(),
@@ -78,22 +82,33 @@ fn top_now(ui: &Ui) -> String {
     if let Some((_, t)) = kept.filter(|(at, _)| at.elapsed() < EVERY) {
         return t;
     }
-    let out = std::process::Command::new("ps").args(["-Ao", "pcpu=,comm=", "-r"]).env("LC_ALL", "C").output();
-    let t = out.map(|o| top(&String::from_utf8_lossy(&o.stdout))).unwrap_or_default();
+    let out = std::process::Command::new("ps")
+        .args(["-Ao", "pcpu=,comm=", "-r"])
+        .env("LC_ALL", "C")
+        .output();
+    let t = out
+        .map(|o| top(&String::from_utf8_lossy(&o.stdout)))
+        .unwrap_or_default();
     ui.data_mut(|d| d.insert_temp(id, (Instant::now(), t.clone())));
     t
 }
 
 /// The limit the runners use: `testfix.load` of the config, else twice the cores
 pub fn limit_from(config: &Value, cores: usize) -> f32 {
-    let set = config.pointer("/testfix/load").or_else(|| config.get("testfix.load"));
-    set.and_then(Value::as_f64).filter(|n| *n > 0.0).map_or(2.0 * cores as f32, |n| n as f32)
+    let set = config
+        .pointer("/testfix/load")
+        .or_else(|| config.get("testfix.load"));
+    set.and_then(Value::as_f64)
+        .filter(|n| *n > 0.0)
+        .map_or(2.0 * cores as f32, |n| n as f32)
 }
 
 pub(crate) fn config() -> Value {
     let path = std::env::var_os("PR_WATCH_CONFIG")
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".pr-watch/config.json")));
+        .or_else(|| {
+            std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".pr-watch/config.json"))
+        });
     path.and_then(|p| std::fs::read_to_string(p).ok())
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or(Value::Null)
@@ -105,7 +120,11 @@ fn read() -> Option<Meter> {
     // SAFETY: getloadavg fills at most the one slot we give it.
     let got = unsafe { libc::getloadavg(one.as_mut_ptr(), 1) };
     let cores = std::thread::available_parallelism().ok()?.get();
-    (got >= 1).then(|| Meter { load: one[0] as f32, cores, limit: limit_from(&config(), cores) })
+    (got >= 1).then(|| Meter {
+        load: one[0] as f32,
+        cores,
+        limit: limit_from(&config(), cores),
+    })
 }
 
 /// The meter in the header: read again when the last reading is 5 s old
@@ -121,20 +140,30 @@ pub fn show(ui: &mut Ui, cores: bool) {
         }
     };
     let at = draw(ui, meter, cores);
-    let panel = ui.data_mut(|d| d.get_temp_mut_or_insert_with(Id::unique("load-panel"), || LoadPanel::new(Reading::now)).clone());
+    let panel = ui.data_mut(|d| {
+        d.get_temp_mut_or_insert_with(Id::unique("load-panel"), || LoadPanel::new(Reading::now))
+            .clone()
+    });
     panel.show(&at);
 }
 
 /// How wide the meter is drawn without its cores: "Load", a figure of up to five characters and the cells
 pub fn width(ctx: &Context) -> f32 {
     let spacing = ctx.global_style().spacing.item_spacing.x;
-    Widths::text(ctx, "Load", regular(BODY)) + Widths::text(ctx, "888.8", semibold(BODY)) + CELLS as f32 * 4.0 - 1.0 + 2.0 * spacing
+    Widths::text(ctx, "Load", regular(BODY))
+        + Widths::text(ctx, "888.8", semibold(BODY))
+        + CELLS as f32 * 4.0
+        - 1.0
+        + 2.0 * spacing
 }
 
 /// How wide " · N cores" is drawn, with the gap before it; none when the cores cannot be read
 pub fn cores_width(ctx: &Context) -> f32 {
-    let Ok(n) = std::thread::available_parallelism() else { return 0.0 };
-    Widths::text(ctx, &cores_words(n.get()), regular(BODY)) + ctx.global_style().spacing.item_spacing.x
+    let Ok(n) = std::thread::available_parallelism() else {
+        return 0.0;
+    };
+    Widths::text(ctx, &cores_words(n.get()), regular(BODY))
+        + ctx.global_style().spacing.item_spacing.x
 }
 
 fn cores_words(cores: usize) -> String {
@@ -145,12 +174,22 @@ fn cores_words(cores: usize) -> String {
 pub fn draw(ui: &mut Ui, meter: Option<Meter>, cores: bool) -> Response {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
-        let word = |ui: &mut Ui, s: String, f, c| ui.add(Label::new(RichText::new(s).font(f).color(c)).sense(Sense::click()));
+        let word = |ui: &mut Ui, s: String, f, c| {
+            ui.add(Label::new(RichText::new(s).font(f).color(c)).sense(Sense::click()))
+        };
         let Some(m) = meter.filter(|m| m.cores > 0) else {
             return word(ui, "Load -".into(), regular(BODY), TEXT3);
         };
-        let number = if m.load > m.cores as f32 { m.colour() } else { TEXT2 };
-        let order = if ui.layout().prefer_right_to_left() { [3, 2, 1, 0] } else { [0, 1, 2, 3] };
+        let number = if m.load > m.cores as f32 {
+            m.colour()
+        } else {
+            TEXT2
+        };
+        let order = if ui.layout().prefer_right_to_left() {
+            [3, 2, 1, 0]
+        } else {
+            [0, 1, 2, 3]
+        };
         let mut parts = vec![];
         for part in order {
             let res = match part {
@@ -161,11 +200,16 @@ pub fn draw(ui: &mut Ui, meter: Option<Meter>, cores: bool) -> Response {
                 _ => continue,
             };
             parts.push(res.on_hover_ui(|ui| {
-                let top = (m.load > m.cores as f32).then(|| top_now(ui)).filter(|t| !t.is_empty());
+                let top = (m.load > m.cores as f32)
+                    .then(|| top_now(ui))
+                    .filter(|t| !t.is_empty());
                 ui.label(m.tip(top.as_deref()));
             }));
         }
-        parts.into_iter().reduce(|all, part| all.union(part)).unwrap_or_else(|| ui.response())
+        parts
+            .into_iter()
+            .reduce(|all, part| all.union(part))
+            .unwrap_or_else(|| ui.response())
     })
     .inner
 }
@@ -176,7 +220,8 @@ fn cells(ui: &mut Ui, m: &Meter) -> Response {
     let on = m.cells();
     for i in 0..CELLS {
         let at = Rect::from_min_size(pos2(r.min.x + i as f32 * 4.0, r.min.y), vec2(3.0, 10.0));
-        ui.painter().rect_filled(at, 1.0, if i < on { m.colour() } else { RAISED });
+        ui.painter()
+            .rect_filled(at, 1.0, if i < on { m.colour() } else { RAISED });
     }
     res
 }

@@ -22,12 +22,20 @@ use std::sync::OnceLock;
 /// A real word and its neutral one
 pub type Pair = (String, String);
 
-const REPOS: [&str; 8] = ["api", "web", "billing", "ledger", "jobs", "search", "auth", "reports"]; // the gallery's first
-const PEOPLE: [&str; 11] = ["dora-ivy", "ana-lee", "bo-reid", "dan-moss", "eli-park", "fay-wu", "mia-kos", "nico-ray", "sam-oak", "tia-park", "zoe-hart"]; // the gallery's logins
+const REPOS: [&str; 8] = [
+    "api", "web", "billing", "ledger", "jobs", "search", "auth", "reports",
+]; // the gallery's first
+const PEOPLE: [&str; 11] = [
+    "dora-ivy", "ana-lee", "bo-reid", "dan-moss", "eli-park", "fay-wu", "mia-kos", "nico-ray",
+    "sam-oak", "tia-park", "zoe-hart",
+]; // the gallery's logins
 /// the gallery's and the tour's keys, and names that only look like one
-pub const KEPT: [&str; 10] = ["API", "ABC", "PAY", "UTF", "ISO", "SHA", "RFC", "HTTP", "TLS", "ADR"];
+pub const KEPT: [&str; 10] = [
+    "API", "ABC", "PAY", "UTF", "ISO", "SHA", "RFC", "HTTP", "TLS", "ADR",
+];
 const COMMON: [&str; 7] = ["www", "github", "com", "net", "org", "io", "atlassian"]; // a host's words that name nobody
-const BLUR: &str = r#"<style>img:not([src$=".svg"]):not([src^="data:image/svg"]) { filter: blur(5px); }</style>"#; // screenshots
+const BLUR: &str =
+    r#"<style>img:not([src$=".svg"]):not([src^="data:image/svg"]) { filter: blur(5px); }</style>"#; // screenshots
 
 /// The neutral names: what swaps a real word, in a page or a word list
 pub struct Neutral;
@@ -61,7 +69,9 @@ impl Neutral {
         static URL: OnceLock<regex::Regex> = OnceLock::new();
         let url = URL.get_or_init(|| regex::Regex::new(r"^[A-Za-z0-9_]+://|/.*$").unwrap());
         let name = url.replace_all(address, "").into_owned();
-        let words = name.split('.').filter(|w| !COMMON.contains(&w.to_lowercase().as_str()));
+        let words = name
+            .split('.')
+            .filter(|w| !COMMON.contains(&w.to_lowercase().as_str()));
         let mut pairs = vec![(name.clone(), neutral.to_string())];
         pairs.extend(words.map(|w| (w.to_string(), "acme".to_string())));
         pairs
@@ -69,24 +79,45 @@ impl Neutral {
 
     /// The pairs whose real word is long enough to swap: a word of 1 or 2 letters is in too many others
     fn words_only(pairs: Vec<Pair>) -> Vec<Pair> {
-        pairs.into_iter().filter(|(real, _)| Self::length(real) >= 3).collect()
+        pairs
+            .into_iter()
+            .filter(|(real, _)| Self::length(real) >= 3)
+            .collect()
     }
 
     fn last_name(folder: &str) -> &str {
-        folder.trim_end_matches('/').rsplit('/').next().unwrap_or("")
+        folder
+            .trim_end_matches('/')
+            .rsplit('/')
+            .next()
+            .unwrap_or("")
     }
 
     /// The real words in PR Watch's config (its JSON, null when none), each with its neutral one
     pub fn configured(config: &Value) -> Vec<Pair> {
-        let Some(config) = config.as_object().filter(|c| !c.is_empty()) else { return Vec::new() };
+        let Some(config) = config.as_object().filter(|c| !c.is_empty()) else {
+            return Vec::new();
+        };
         let pair = |real: String, neutral: &str| (real, neutral.to_string());
-        let mut pairs = Self::hosts(&Self::text(config.get("jira_site")), "example.atlassian.net");
-        pairs.extend(Self::hosts(&Self::text(config.get("github_host")), "github.example.com"));
+        let mut pairs = Self::hosts(
+            &Self::text(config.get("jira_site")),
+            "example.atlassian.net",
+        );
+        pairs.extend(Self::hosts(
+            &Self::text(config.get("github_host")),
+            "github.example.com",
+        ));
         pairs.push(pair(Self::text(config.get("me")), "you"));
         pairs.push(pair(Self::text(config.get("jira_team")), "Team"));
-        let repos = config.get("repos").and_then(Value::as_array).cloned().unwrap_or_default();
+        let repos = config
+            .get("repos")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
         for (at, repo) in repos.iter().enumerate() {
-            let neutral = REPOS.get(at).map_or_else(|| format!("repo{}", at + 1), |r| r.to_string());
+            let neutral = REPOS
+                .get(at)
+                .map_or_else(|| format!("repo{}", at + 1), |r| r.to_string());
             let full = Self::text(repo.get("repo"));
             let (owner, github) = full.split_once('/').unwrap_or((full.as_str(), ""));
             pairs.push(pair(full.clone(), &format!("acme/{neutral}")));
@@ -94,10 +125,21 @@ impl Neutral {
             pairs.push(pair(Self::text(repo.get("name")), &neutral));
             pairs.push(pair(owner.to_string(), "acme"));
         }
-        let folders = config.get("reference_repos").and_then(Value::as_array).cloned().unwrap_or_default();
+        let folders = config
+            .get("reference_repos")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
         for (at, folder) in folders.iter().enumerate() {
             if let Some(folder) = folder.as_str() {
-                pairs.push(pair(Self::last_name(folder).to_string(), &if at == 0 { "reference".to_string() } else { format!("reference-{}", at + 1) }));
+                pairs.push(pair(
+                    Self::last_name(folder).to_string(),
+                    &if at == 0 {
+                        "reference".to_string()
+                    } else {
+                        format!("reference-{}", at + 1)
+                    },
+                ));
             }
         }
         Self::words_only(pairs)
@@ -111,12 +153,18 @@ impl Neutral {
         let mut add = |login: Option<&str>, name: Option<&Value>| {
             if let Some(login) = login.filter(|l| !l.is_empty()) {
                 if seen.insert(login.to_lowercase()) {
-                    found.push((login.to_string(), name.and_then(Value::as_str).map(String::from)));
+                    found.push((
+                        login.to_string(),
+                        name.and_then(Value::as_str).map(String::from),
+                    ));
                 }
             }
         };
         for (key, value) in names {
-            add(Some(key.rsplit('/').next().unwrap_or(key)), value.get("name"));
+            add(
+                Some(key.rsplit('/').next().unwrap_or(key)),
+                value.get("name"),
+            );
         }
         if let Some(prs) = data.get("prs").and_then(Value::as_array) {
             for pair in prs {
@@ -130,7 +178,9 @@ impl Neutral {
 
     fn capitalize(part: &str) -> String {
         let mut chars = part.chars();
-        chars.next().map_or(String::new(), |c| c.to_uppercase().collect::<String>() + &chars.as_str().to_lowercase())
+        chars.next().map_or(String::new(), |c| {
+            c.to_uppercase().collect::<String>() + &chars.as_str().to_lowercase()
+        })
     }
 
     /// Each login and name in PR Watch's authors.json (`names` and `data`: its "names" in the file's order, and all of it; read from the config's state_dir) with a gallery one, in the logins'
@@ -142,15 +192,29 @@ impl Neutral {
         let named = |login: &str, neutral: &str| -> Option<Pair> {
             // a name the cache could not read is the login itself
             let name = found.iter().find(|(l, _)| l == login)?.1.as_ref()?;
-            (!name.is_empty() && !logins.contains(&name.to_lowercase())).then(|| (name.clone(), neutral.to_string()))
+            (!name.is_empty() && !logins.contains(&name.to_lowercase()))
+                .then(|| (name.clone(), neutral.to_string()))
         };
         let mut pairs: Vec<Pair> = Vec::new();
-        let mut others: Vec<&str> = found.iter().map(|(l, _)| l.as_str()).filter(|l| l.to_lowercase() != me.to_lowercase()).collect();
+        let mut others: Vec<&str> = found
+            .iter()
+            .map(|(l, _)| l.as_str())
+            .filter(|l| l.to_lowercase() != me.to_lowercase())
+            .collect();
         others.sort_by_key(|l| l.to_lowercase());
         for (at, login) in others.iter().enumerate() {
-            let neutral = PEOPLE.get(at).map_or_else(|| format!("user-{}", at + 1), |p| p.to_string());
+            let neutral = PEOPLE
+                .get(at)
+                .map_or_else(|| format!("user-{}", at + 1), |p| p.to_string());
             pairs.push((login.to_string(), neutral.clone()));
-            pairs.extend(named(login, &neutral.split('-').map(Self::capitalize).collect::<Vec<_>>().join(" ")));
+            pairs.extend(named(
+                login,
+                &neutral
+                    .split('-')
+                    .map(Self::capitalize)
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            ));
         }
         for (login, _) in &found {
             if !me.is_empty() && login.to_lowercase() == me.to_lowercase() {
@@ -179,7 +243,9 @@ impl Neutral {
         let first: String = found.chars().take(1).collect();
         if Self::is_upper(&first) {
             let mut chars = neutral.chars();
-            return chars.next().map_or(String::new(), |c| c.to_uppercase().collect::<String>() + chars.as_str());
+            return chars.next().map_or(String::new(), |c| {
+                c.to_uppercase().collect::<String>() + chars.as_str()
+            });
         }
         neutral.to_string()
     }
@@ -223,9 +289,16 @@ impl Neutral {
     pub fn swap(text: &str, pairs: &[Pair]) -> String {
         static KEY: OnceLock<Regex> = OnceLock::new();
         // XYZ-3937, XYZ-023
-        let key = KEY.get_or_init(|| Regex::new(r"(?<![\p{L}\p{N}_-])([A-Z][A-Z0-9]{1,9})-(\p{Nd}+)(?![\p{L}\p{N}_])").unwrap());
+        let key = KEY.get_or_init(|| {
+            Regex::new(r"(?<![\p{L}\p{N}_-])([A-Z][A-Z0-9]{1,9})-(\p{Nd}+)(?![\p{L}\p{N}_])")
+                .unwrap()
+        });
         let text = Self::replace_all(key, text, |c| {
-            if KEPT.contains(&&c[1]) { c[0].to_string() } else { format!("API-{}", &c[2]) }
+            if KEPT.contains(&&c[1]) {
+                c[0].to_string()
+            } else {
+                format!("API-{}", &c[2])
+            }
         });
         let mut lookup: HashMap<String, &str> = HashMap::new();
         let mut reals: Vec<String> = Vec::new();
@@ -238,10 +311,15 @@ impl Neutral {
         if reals.is_empty() {
             return text;
         }
-        let Ok(words) = Regex::new(&Self::named(&reals)) else { return text };
+        let Ok(words) = Regex::new(&Self::named(&reals)) else {
+            return text;
+        };
         Self::replace_all(&words, &text, |c| {
             let found = &c[1];
-            Self::same_case(found, lookup.get(&found.to_lowercase()).copied().unwrap_or(found))
+            Self::same_case(
+                found,
+                lookup.get(&found.to_lowercase()).copied().unwrap_or(found),
+            )
         })
     }
 
@@ -251,17 +329,25 @@ impl Neutral {
         static SHOWN: OnceLock<regex::Regex> = OnceLock::new();
         static NAME: OnceLock<regex::Regex> = OnceLock::new();
         let tag = TAG.get_or_init(|| regex::Regex::new(r"<[^>]*>").unwrap());
-        let shown = SHOWN.get_or_init(|| regex::Regex::new(r#"(?i)(\b(?:value|placeholder)\s*=\s*")([^"]*)(")"#).unwrap()); // a tag's words that show on screen
+        let shown = SHOWN.get_or_init(|| {
+            regex::Regex::new(r#"(?i)(\b(?:value|placeholder)\s*=\s*")([^"]*)(")"#).unwrap()
+        }); // a tag's words that show on screen
         let name = NAME.get_or_init(|| regex::Regex::new(r"^</?\s*([\p{L}\p{N}_]+)").unwrap());
         let mut made = String::new();
         let mut inside: Option<String> = None; // a style or a script's text is not the page's text
         let mut from = 0;
         let mut part = |is_tag: bool, piece: &str, made: &mut String| {
             if !is_tag {
-                made.push_str(&if inside.is_none() { Self::swap(piece, pairs) } else { piece.to_string() });
+                made.push_str(&if inside.is_none() {
+                    Self::swap(piece, pairs)
+                } else {
+                    piece.to_string()
+                });
                 return;
             }
-            let word = name.captures(piece).map_or(String::new(), |c| c[1].to_lowercase());
+            let word = name
+                .captures(piece)
+                .map_or(String::new(), |c| c[1].to_lowercase());
             if piece.starts_with("</") {
                 if inside.as_deref() == Some(word.as_str()) {
                     inside = None;
@@ -269,7 +355,9 @@ impl Neutral {
             } else if word == "style" || word == "script" {
                 inside = Some(word);
             }
-            let swapped = shown.replace_all(piece, |c: &regex::Captures| format!("{}{}{}", &c[1], Self::swap(&c[2], pairs), &c[3]));
+            let swapped = shown.replace_all(piece, |c: &regex::Captures| {
+                format!("{}{}{}", &c[1], Self::swap(&c[2], pairs), &c[3])
+            });
             made.push_str(if inside.is_none() { &swapped } else { piece });
         };
         for found in tag.find_iter(html) {
@@ -286,28 +374,46 @@ impl Neutral {
 
     /// PR Watch's config: $NEUTRAL_CONFIG names the tests' own; else the clone's, whose dev/ `tools` is
     pub fn config(tools: &Path) -> PathBuf {
-        std::env::var_os("NEUTRAL_CONFIG").filter(|c| !c.is_empty()).map_or_else(|| tools.join("..").join("config.json"), PathBuf::from)
+        std::env::var_os("NEUTRAL_CONFIG")
+            .filter(|c| !c.is_empty())
+            .map_or_else(|| tools.join("..").join("config.json"), PathBuf::from)
     }
 
     fn read_json(path: &Path) -> Value {
-        let found: Value = std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
-        if found.is_object() { found } else { Value::Object(Map::new()) } // {} when there is none, or it is broken
+        let found: Value = std::fs::read_to_string(path)
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or(Value::Null);
+        if found.is_object() {
+            found
+        } else {
+            Value::Object(Map::new())
+        } // {} when there is none, or it is broken
     }
 
     /// Every pair of neutral-words.txt (in git: its form, and no real word), then this Mac's neutral-words.local.txt ($NEUTRAL_WORDS
     /// names another), when it has one
     pub fn known(tools: &Path) -> Result<Vec<Pair>, Error> {
         let words = tools.join("pictures").join("neutral-words.txt");
-        let mut pairs = Self::listed(&std::fs::read_to_string(&words).at(words.display().to_string())?);
-        let local = std::env::var_os("NEUTRAL_WORDS").filter(|w| !w.is_empty()).map_or_else(
-            || {
-                let home = crate::cmds::devhome::DevHome::mac().join("neutral-words.local.txt");
-                if home.is_file() { home } else { tools.join("pictures").join("neutral-words.local.txt") }
-            },
-            PathBuf::from,
-        );
+        let mut pairs =
+            Self::listed(&std::fs::read_to_string(&words).at(words.display().to_string())?);
+        let local = std::env::var_os("NEUTRAL_WORDS")
+            .filter(|w| !w.is_empty())
+            .map_or_else(
+                || {
+                    let home = crate::cmds::devhome::DevHome::mac().join("neutral-words.local.txt");
+                    if home.is_file() {
+                        home
+                    } else {
+                        tools.join("pictures").join("neutral-words.local.txt")
+                    }
+                },
+                PathBuf::from,
+            );
         if local.is_file() {
-            pairs.extend(Self::listed(&std::fs::read_to_string(&local).at(local.display().to_string())?));
+            pairs.extend(Self::listed(
+                &std::fs::read_to_string(&local).at(local.display().to_string())?,
+            ));
         }
         Ok(pairs)
     }
@@ -320,7 +426,11 @@ impl Neutral {
             return Vec::new();
         }
         let home = std::env::var("HOME").unwrap_or_default();
-        let folder = if folder == "~" || folder.starts_with("~/") { format!("{home}{}", &folder[1..]) } else { folder };
+        let folder = if folder == "~" || folder.starts_with("~/") {
+            format!("{home}{}", &folder[1..])
+        } else {
+            folder
+        };
         let file = Path::new(&folder).join("authors.json");
         let data = Self::read_json(&file);
         let text = std::fs::read_to_string(&file).unwrap_or_default();
@@ -343,7 +453,11 @@ impl Neutral {
         }
         match serde_json::from_str::<Cache>(text) {
             Ok(cache) => cache.names.0,
-            Err(_) => data.get("names").and_then(Value::as_object).map(|n| n.iter().map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default(),
+            Err(_) => data
+                .get("names")
+                .and_then(Value::as_object)
+                .map(|n| n.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+                .unwrap_or_default(),
         }
     }
 }
@@ -360,7 +474,10 @@ impl<'de> serde::Deserialize<'de> for Ordered {
             fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
                 f.write_str("a map")
             }
-            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<Ordered, A::Error> {
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<Ordered, A::Error> {
                 let mut all = Vec::new();
                 while let Some(entry) = map.next_entry()? {
                     all.push(entry);

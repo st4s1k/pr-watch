@@ -8,11 +8,11 @@
 // A fourth thread keeps Antigravity's models and efforts in state/agy-models.json (reader/agy.rs): it reads agy when the
 // kept list is stale, at most once a day while all is well.
 use crate::cmds::devhome::DevHome;
-use notify::{Config, PollWatcher, RecursiveMode, Watcher};
-use crate::reader::agy::{self, AgyCatalog};
 use crate::error::IoAt;
-use crate::Error;
+use crate::reader::agy::{self, AgyCatalog};
 use crate::restart;
+use crate::Error;
+use notify::{Config, PollWatcher, RecursiveMode, Watcher};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -53,7 +53,9 @@ impl Calls {
         let words = |args: &[&str]| args.iter().map(|a| a.to_string()).collect();
         let prw_dev = crate::program::Program::of(tools).display().to_string();
         let repo = tools.parent().unwrap_or(tools).display().to_string();
-        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_default();
         Calls {
             fetch: words(&["git", "-C", &repo, "fetch", "-q", "--tags"]),
             usage: words(&[&prw_dev, "run", "usage", "--figures"]),
@@ -82,11 +84,24 @@ pub(crate) fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String
 }
 
 /// The same, with `key` (when there is one) in the call's environment as GEMINI_API_KEY
-pub(crate) fn ran_keyed(call: &[String], dir: &Path, limit: Duration, key: &str) -> Result<String, Error> {
-    let (program, args) = call.split_first().ok_or_else(|| Error::Failed("no command".into()))?;
-    let name = Path::new(program).file_name().map_or(program.clone(), |n| n.to_string_lossy().into_owned());
+pub(crate) fn ran_keyed(
+    call: &[String],
+    dir: &Path,
+    limit: Duration,
+    key: &str,
+) -> Result<String, Error> {
+    let (program, args) = call
+        .split_first()
+        .ok_or_else(|| Error::Failed("no command".into()))?;
+    let name = Path::new(program)
+        .file_name()
+        .map_or(program.clone(), |n| n.to_string_lossy().into_owned());
     let mut run = Command::new(program);
-    run.args(args).current_dir(dir).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    run.args(args)
+        .current_dir(dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     if !key.is_empty() {
         run.env("GEMINI_API_KEY", key);
     }
@@ -100,7 +115,10 @@ pub(crate) fn ran_keyed(call: &[String], dir: &Path, limit: Duration, key: &str)
             text
         })
     };
-    let (out, err) = (all(child.stdout.take().map(|p| Box::new(p) as _)), all(child.stderr.take().map(|p| Box::new(p) as _)));
+    let (out, err) = (
+        all(child.stdout.take().map(|p| Box::new(p) as _)),
+        all(child.stderr.take().map(|p| Box::new(p) as _)),
+    );
     let end = Instant::now() + limit;
     let status = loop {
         match child.try_wait() {
@@ -116,14 +134,28 @@ pub(crate) fn ran_keyed(call: &[String], dir: &Path, limit: Duration, key: &str)
     };
     // a call stopped at its limit is not waited for: a helper it started may hold its pipes open long after
     let Some(status) = status else {
-        return Err(Error::Failed(format!("{name}: no answer in {} s", limit.as_secs())));
+        return Err(Error::Failed(format!(
+            "{name}: no answer in {} s",
+            limit.as_secs()
+        )));
     };
-    let (out, err) = (out.join().unwrap_or_default(), err.join().unwrap_or_default());
+    let (out, err) = (
+        out.join().unwrap_or_default(),
+        err.join().unwrap_or_default(),
+    );
     match status {
         s if s.success() => Ok(out),
         s => {
-            let last = err.lines().rev().find(|l| !l.trim().is_empty()).map_or(String::new(), |l| format!(": {}", l.trim()));
-            Err(Error::Failed(format!("{name}: exit {}{last}", s.code().map_or("by a signal".to_string(), |c| c.to_string()))))
+            let last = err
+                .lines()
+                .rev()
+                .find(|l| !l.trim().is_empty())
+                .map_or(String::new(), |l| format!(": {}", l.trim()));
+            Err(Error::Failed(format!(
+                "{name}: exit {}{last}",
+                s.code()
+                    .map_or("by a signal".to_string(), |c| c.to_string())
+            )))
         }
     }
 }
@@ -141,9 +173,16 @@ pub(crate) fn keep(tools: &Path, name: &str, text: &str) {
 /// in state/prw-dev.log
 fn quiet_build(tools: &Path, window_newer: bool, built: &mut Option<String>) {
     let crate_dir = tools.join("board-window");
-    if let Some(said) = restart::rebuild(&crate_dir, window_newer, built, || crate::cmds::restart::Relaunch::build(tools)) {
-        let log = std::fs::OpenOptions::new().create(true).append(true).open(DevHome::of(&tools).join("state/prw-dev.log"));
-        let _ = log.and_then(|mut f| std::io::Write::write_all(&mut f, format!("quiet build failed: {said}\n").as_bytes()));
+    if let Some(said) = restart::rebuild(&crate_dir, window_newer, built, || {
+        crate::cmds::restart::Relaunch::build(tools)
+    }) {
+        let log = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(DevHome::of(&tools).join("state/prw-dev.log"));
+        let _ = log.and_then(|mut f| {
+            std::io::Write::write_all(&mut f, format!("quiet build failed: {said}\n").as_bytes())
+        });
     }
 }
 
@@ -152,16 +191,33 @@ pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<restart::N
     start_watching(tools, calls, wake, newer, false)
 }
 
-pub fn start_polling(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<restart::Newer>) -> Slow {
+pub fn start_polling(
+    tools: &Path,
+    calls: Calls,
+    wake: Sender<()>,
+    newer: Arc<restart::Newer>,
+) -> Slow {
     start_watching(tools, calls, wake, newer, true)
 }
 
-fn start_watching(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<restart::Newer>, poll: bool) -> Slow {
+fn start_watching(
+    tools: &Path,
+    calls: Calls,
+    wake: Sender<()>,
+    newer: Arc<restart::Newer>,
+    poll: bool,
+) -> Slow {
     let tools = tools.to_path_buf();
     let (gate_tx, gate_rx) = channel::<()>();
     let (err_tx, err_rx) = channel::<()>();
     let on_event = move |event: notify::Result<notify::Event>| {
-        let named = |want: &str| event.as_ref().is_ok_and(|e| e.paths.iter().any(|p| p.file_name().is_some_and(|n| n == want)));
+        let named = |want: &str| {
+            event.as_ref().is_ok_and(|e| {
+                e.paths
+                    .iter()
+                    .any(|p| p.file_name().is_some_and(|n| n == want))
+            })
+        };
         if named("gate.json") {
             let _ = gate_tx.send(());
         }
@@ -170,21 +226,42 @@ fn start_watching(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<resta
         }
     };
     let watcher: Option<Box<dyn Watcher + Send>> = if poll {
-        let cfg = Config::default().with_poll_interval(POLL_EVERY).with_compare_contents(true);
-        PollWatcher::new(on_event, cfg).ok().map(|w| Box::new(w) as Box<dyn Watcher + Send>)
+        let cfg = Config::default()
+            .with_poll_interval(POLL_EVERY)
+            .with_compare_contents(true);
+        PollWatcher::new(on_event, cfg)
+            .ok()
+            .map(|w| Box::new(w) as Box<dyn Watcher + Send>)
     } else {
-        notify::recommended_watcher(on_event).ok().map(|w| Box::new(w) as Box<dyn Watcher + Send>)
+        notify::recommended_watcher(on_event)
+            .ok()
+            .map(|w| Box::new(w) as Box<dyn Watcher + Send>)
     };
     let watcher = watcher.map(|mut w| {
-        let _ = w.watch(&DevHome::of(&tools).join("state"), RecursiveMode::NonRecursive);
+        let _ = w.watch(
+            &DevHome::of(&tools).join("state"),
+            RecursiveMode::NonRecursive,
+        );
         w
     });
     let (fetch_wake, fetch_in) = (wake.clone(), tools.clone());
-    let (list_wake, list_in, list_dir, catalog) = (wake.clone(), tools.clone(), calls.quota_dir.clone(), calls.catalog);
+    let (list_wake, list_in, list_dir, catalog) = (
+        wake.clone(),
+        tools.clone(),
+        calls.quota_dir.clone(),
+        calls.catalog,
+    );
     std::thread::spawn(move || loop {
         // Antigravity's list: read when none is kept, the kept one is a day old, or a job's Source was set to Antigravity
-        if agy::stale(&DevHome::of(&list_in).join("state"), jiff::Timestamp::now().as_second()) {
-            agy::keep_read(&list_in, catalog(&list_dir), jiff::Timestamp::now().as_second());
+        if agy::stale(
+            &DevHome::of(&list_in).join("state"),
+            jiff::Timestamp::now().as_second(),
+        ) {
+            agy::keep_read(
+                &list_in,
+                catalog(&list_dir),
+                jiff::Timestamp::now().as_second(),
+            );
             if list_wake.send(()).is_err() {
                 return;
             }

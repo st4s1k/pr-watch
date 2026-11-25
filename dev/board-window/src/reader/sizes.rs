@@ -66,9 +66,13 @@ impl TryFrom<String> for Kind {
 
     fn try_from(word: String) -> Result<Self, crate::Error> {
         let one_word = !word.is_empty()
-            && word.split('-').all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_lowercase()));
+            && word
+                .split('-')
+                .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_lowercase()));
         if !one_word {
-            return Err(crate::Error::Unread(format!("kind \"{word}\" is not one word of lowercase letters and hyphens")));
+            return Err(crate::Error::Unread(format!(
+                "kind \"{word}\" is not one word of lowercase letters and hyphens"
+            )));
         }
         Ok(match word.as_str() {
             "bug" => Kind::Bug,

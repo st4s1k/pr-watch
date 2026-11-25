@@ -9,7 +9,10 @@ use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
 fn now() -> Zoned {
-    date(2026, 10, 26).at(12, 30, 0, 0).to_zoned(TimeZone::system()).unwrap()
+    date(2026, 10, 26)
+        .at(12, 30, 0, 0)
+        .to_zoned(TimeZone::system())
+        .unwrap()
 }
 
 fn stop(why: &str, time: &str, item: &str) -> Value {
@@ -30,22 +33,73 @@ fn each_of_the_four_runner_errors_is_one_record_with_its_source_and_lane_tools()
         "stuck": [stuck("bugs-off", "warning", "1 bug waits: the bug runner is not running", "08:00"), stuck("x", "error", "no time", "")],
     });
     let found = RunnerErrors::of(&d, &now());
-    let rows: Vec<Value> = found.iter().map(|r| json!([r["source"], r["severity"], r["message"], r["failingSince"]])).collect();
-    assert_eq!(rows, [
-        json!(["Runner", "error", "stopped: the build session did not finish", "2026-10-26T09:15:00"]),
-        json!(["Bug runner", "error", "stopped: no result line", "2026-10-26T10:00:00"]),
-        json!(["Tests runner", "error", "not queued: fatal: unable to read tree", "2026-10-26T11:05:00"]),
-        json!(["Bug runner", "error", "not dropped: x.txt", "2026-10-26T11:06:00"]),
-        json!(["Runner", "error", "not queued: y.item", "2026-10-26T11:07:00"]),
-        json!(["Stuck", "warning", "1 bug waits: the bug runner is not running", "2026-10-26T08:00:00"]),
-        json!(["Stuck", "error", "no time", null]),
-    ]);
+    let rows: Vec<Value> = found
+        .iter()
+        .map(|r| json!([r["source"], r["severity"], r["message"], r["failingSince"]]))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            json!([
+                "Runner",
+                "error",
+                "stopped: the build session did not finish",
+                "2026-10-26T09:15:00"
+            ]),
+            json!([
+                "Bug runner",
+                "error",
+                "stopped: no result line",
+                "2026-10-26T10:00:00"
+            ]),
+            json!([
+                "Tests runner",
+                "error",
+                "not queued: fatal: unable to read tree",
+                "2026-10-26T11:05:00"
+            ]),
+            json!([
+                "Bug runner",
+                "error",
+                "not dropped: x.txt",
+                "2026-10-26T11:06:00"
+            ]),
+            json!([
+                "Runner",
+                "error",
+                "not queued: y.item",
+                "2026-10-26T11:07:00"
+            ]),
+            json!([
+                "Stuck",
+                "warning",
+                "1 bug waits: the bug runner is not running",
+                "2026-10-26T08:00:00"
+            ]),
+            json!(["Stuck", "error", "no time", null]),
+        ]
+    );
     for r in &found {
         let id = r["id"].as_str().unwrap();
-        assert!(id.len() == 19 && id.starts_with("runner-") && id[7..].bytes().all(|b| b.is_ascii_hexdigit()), "{id}");
-        assert_eq!(json!([r["lane"], r["count"], r["detail"], r["link"]]), json!(["tools", 1, null, null]));
+        assert!(
+            id.len() == 19
+                && id.starts_with("runner-")
+                && id[7..].bytes().all(|b| b.is_ascii_hexdigit()),
+            "{id}"
+        );
+        assert_eq!(
+            json!([r["lane"], r["count"], r["detail"], r["link"]]),
+            json!(["tools", 1, null, null])
+        );
     }
-    assert_eq!(found.iter().map(|r| r["id"].as_str().unwrap()).collect::<BTreeSet<_>>().len(), found.len());
+    assert_eq!(
+        found
+            .iter()
+            .map(|r| r["id"].as_str().unwrap())
+            .collect::<BTreeSet<_>>()
+            .len(),
+        found.len()
+    );
     assert_eq!(RunnerErrors::of(&d, &now()), found); // the same read gives the same ids
 }
 
@@ -58,30 +112,56 @@ fn an_id_is_the_one_node_gave_the_same_error() {
         "stuck": [stuck("x", "error", "no time", "")],
     });
     let found = RunnerErrors::of(&d, &now());
-    assert_eq!(found[0], json!({"id": "runner-ff0dd33d332f", "severity": "error", "source": "Runner", "message": "stopped: the build session did not finish", "detail": null,
-        "link": null, "failingSince": "2026-10-26T09:15:00", "firstSeen": "stopped:09:15:An item.", "count": 1, "lane": "tools"}));
-    assert_eq!((&found[1]["id"], &found[1]["firstSeen"]), (&json!("runner-7bbb3735b2ef"), &json!("not-queued:2026-10-26 11:05:inbox not applied: fatal: unable to read tree é")));
-    assert_eq!((&found[2]["id"], &found[2]["firstSeen"]), (&json!("runner-9b8937c1b772"), &json!("stuck:x")));
+    assert_eq!(
+        found[0],
+        json!({"id": "runner-ff0dd33d332f", "severity": "error", "source": "Runner", "message": "stopped: the build session did not finish", "detail": null,
+        "link": null, "failingSince": "2026-10-26T09:15:00", "firstSeen": "stopped:09:15:An item.", "count": 1, "lane": "tools"})
+    );
+    assert_eq!(
+        (&found[1]["id"], &found[1]["firstSeen"]),
+        (
+            &json!("runner-7bbb3735b2ef"),
+            &json!("not-queued:2026-10-26 11:05:inbox not applied: fatal: unable to read tree é")
+        )
+    );
+    assert_eq!(
+        (&found[2]["id"], &found[2]["firstSeen"]),
+        (&json!("runner-9b8937c1b772"), &json!("stuck:x"))
+    );
 }
 
 #[test]
 fn a_stop_with_no_reason_and_a_time_later_than_now_is_yesterday() {
     let found = RunnerErrors::of(&json!({"runner": stop("", "23:50", "An item.")}), &now());
-    assert_eq!((&found[0]["message"], &found[0]["failingSince"]), (&json!("stopped: no reason given"), &json!("2026-10-25T23:50:00")));
+    assert_eq!(
+        (&found[0]["message"], &found[0]["failingSince"]),
+        (
+            &json!("stopped: no reason given"),
+            &json!("2026-10-25T23:50:00")
+        )
+    );
 }
 
 #[test]
 fn a_runner_stopped_by_you_or_finished_gives_none() {
     let d = json!({"runner": stop("stopped (STOP file)", "09:15", "An item."), "bugs": {"runner": stop("the queue is empty", "09:15", "An item.")}});
     assert!(RunnerErrors::of(&d, &now()).is_empty());
-    assert!(RunnerErrors::of(&json!({"runner": {"running": true, "stopped": {"why": "x", "time": "09:00"}}}), &now()).is_empty());
-    assert!(RunnerErrors::of(&json!({"runner": null, "bugs": null}), &now()).is_empty()); // a runner that could not be read
+    assert!(RunnerErrors::of(
+        &json!({"runner": {"running": true, "stopped": {"why": "x", "time": "09:00"}}}),
+        &now()
+    )
+    .is_empty());
+    assert!(RunnerErrors::of(&json!({"runner": null, "bugs": null}), &now()).is_empty());
+    // a runner that could not be read
 }
 
 #[test]
 fn amber_doctors_and_stuck_stop_or_failed_rows_give_none() {
     let d = json!({"stuck": [stuck("stopped:09:15:x", "error", "a", ""), stuck("bugs-stopped:x", "error", "b", ""), stuck("failed:t", "error", "c", ""),
         stuck("doctors:tests:17:09", "warning", "d", ""), stuck("doctors:tests:17:10", "error", "doctors down", "")]});
-    let rows: Vec<Value> = RunnerErrors::of(&d, &now()).iter().map(|r| json!([r["source"], r["message"], r["severity"]])).collect();
+    let rows: Vec<Value> = RunnerErrors::of(&d, &now())
+        .iter()
+        .map(|r| json!([r["source"], r["message"], r["severity"]]))
+        .collect();
     assert_eq!(rows, [json!(["Stuck", "doctors down", "error"])]);
 }

@@ -14,21 +14,28 @@ struct Home {
 
 fn claude(top: &Path, says: &str) {
     let path = top.join("bin/claude");
-    let body = format!("#!/bin/bash\nprintf '%s\\n' \"$@\" > \"{0}/args\"\npwd > \"{0}/cwd\"\n{says}\n", top.display());
+    let body = format!(
+        "#!/bin/bash\nprintf '%s\\n' \"$@\" > \"{0}/args\"\npwd > \"{0}/cwd\"\n{says}\n",
+        top.display()
+    );
     fs::write(&path, body).unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 /// An empty sessions folder and a claude that prints `says`, first on PATH
 fn home(name: &str, says: &str) -> Home {
-    let top = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("tell-{name}-{}", std::process::id()));
+    let top =
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("tell-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&top);
     fs::create_dir_all(top.join("bin")).unwrap();
     let top = fs::canonicalize(top).unwrap();
     let sessions = top.join("sessions");
     fs::create_dir_all(&sessions).unwrap();
     claude(&top, says);
-    std::env::set_var("PATH", format!("{}:/usr/bin:/bin", top.join("bin").display())); // this test's process only (nextest: one each)
+    std::env::set_var(
+        "PATH",
+        format!("{}:/usr/bin:/bin", top.join("bin").display()),
+    ); // this test's process only (nextest: one each)
     Home { top, sessions }
 }
 
@@ -39,7 +46,13 @@ impl Home {
 
     /// `text` to the session of that name, the run in the top folder; the clone is the folder `clone` there
     fn tell(&self, name: &str, text: &str) -> Option<String> {
-        Tell::send(name, text, &self.top, &self.sessions, &self.top.join("clone"))
+        Tell::send(
+            name,
+            text,
+            &self.top,
+            &self.sessions,
+            &self.top.join("clone"),
+        )
     }
 
     fn args(&self) -> String {
@@ -58,9 +71,18 @@ fn a_live_session_gets_the_message_through_one_claude_run() {
     h.record("1.json", json!({"pid": live(), "name": "dev-chat", "messagingSocketPath": "/tmp/cc-socks/1.sock", "updatedAt": 1}));
     assert_eq!(h.tell("dev-chat", "Flow: a\nFlow: b"), None);
     let args = h.args();
-    assert!(args.contains("uds:/tmp/cc-socks/1.sock") && args.contains("Flow: a\nFlow: b"), "{args}");
-    assert!(args.contains("--model\nhaiku\n--tools\nSendMessage,ToolSearch\n"), "{args}");
-    assert_eq!(fs::read_to_string(h.top.join("cwd")).unwrap().trim(), h.top.display().to_string()); // in the folder given
+    assert!(
+        args.contains("uds:/tmp/cc-socks/1.sock") && args.contains("Flow: a\nFlow: b"),
+        "{args}"
+    );
+    assert!(
+        args.contains("--model\nhaiku\n--tools\nSendMessage,ToolSearch\n"),
+        "{args}"
+    );
+    assert_eq!(
+        fs::read_to_string(h.top.join("cwd")).unwrap().trim(),
+        h.top.display().to_string()
+    ); // in the folder given
 }
 
 #[test]
@@ -77,7 +99,16 @@ fn the_newest_live_session_by_that_name_or_none() {
     fs::write(h.sessions.join("5.json"), "not json").unwrap();
     assert_eq!(h.tell("dev-chat", "x"), None);
     assert!(h.args().contains("uds:/tmp/new.sock"), "{}", h.args());
-    assert_eq!(Tell::send("dev-chat", "x", &h.top, &h.top.join("none"), &h.top.join("clone")), none); // no sessions folder
+    assert_eq!(
+        Tell::send(
+            "dev-chat",
+            "x",
+            &h.top,
+            &h.top.join("none"),
+            &h.top.join("clone")
+        ),
+        none
+    ); // no sessions folder
 }
 
 #[test]
@@ -88,7 +119,10 @@ fn held_counts_as_sent_and_failed_says_why() {
     claude(&h.top, "echo \"**FAILED** no such socket\"");
     assert_eq!(h.tell("dev-chat", "x").as_deref(), Some("no such socket"));
     claude(&h.top, "echo \"error: not logged in\" >&2; exit 1"); // an empty run
-    assert_eq!(h.tell("dev-chat", "x").as_deref(), Some("error: not logged in"));
+    assert_eq!(
+        h.tell("dev-chat", "x").as_deref(),
+        Some("error: not logged in")
+    );
 }
 
 #[test]
@@ -97,7 +131,10 @@ fn the_dev_chat_is_found_by_the_clone_folder() {
     let repo = h.top.join("clone");
     fs::create_dir_all(&repo).unwrap();
     h.record("1.json", json!({"pid": live(), "name": "topic-x", "cwd": h.top, "messagingSocketPath": "/tmp/other.sock", "updatedAt": 9}));
-    assert_eq!(h.tell("pr-watch-dev", "x"), Some("no live session named pr-watch-dev".to_string())); // another folder's
+    assert_eq!(
+        h.tell("pr-watch-dev", "x"),
+        Some("no live session named pr-watch-dev".to_string())
+    ); // another folder's
     h.record("2.json", json!({"pid": live(), "name": "topic-x", "cwd": repo, "messagingSocketPath": "/tmp/mine.sock", "updatedAt": 1}));
     assert_eq!(h.tell("pr-watch-dev", "x"), None); // whatever its name
     assert!(h.args().contains("uds:/tmp/mine.sock"), "{}", h.args());

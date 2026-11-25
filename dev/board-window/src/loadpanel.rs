@@ -3,7 +3,8 @@ use crate::memory::Pressure;
 use crate::procs::Group;
 use crate::theme::{regular, semibold, AMBER, BODY, RED, TEXT, TEXT2, TEXT3};
 use eframe::egui::{
-    Align, Color32, Context, Frame, Layout, Popup, PopupCloseBehavior, Response, RichText, Sense, Ui,
+    Align, Color32, Context, Frame, Layout, Popup, PopupCloseBehavior, Response, RichText, Sense,
+    Ui,
 };
 use egui_extras::Column;
 use prw_ui::spin::Spin;
@@ -32,11 +33,21 @@ struct Row {
 
 impl Row {
     fn head(name: &str, values: &[&str]) -> Row {
-        Row { kind: Kind::Head, name: name.into(), values: values.iter().map(|v| v.to_string()).collect(), colour: TEXT3 }
+        Row {
+            kind: Kind::Head,
+            name: name.into(),
+            values: values.iter().map(|v| v.to_string()).collect(),
+            colour: TEXT3,
+        }
     }
 
     fn line(name: &str, values: Vec<String>) -> Row {
-        Row { kind: Kind::Line, name: name.into(), values, colour: TEXT2 }
+        Row {
+            kind: Kind::Line,
+            name: name.into(),
+            values,
+            colour: TEXT2,
+        }
     }
 
     fn tinted(mut self, colour: Color32) -> Row {
@@ -71,7 +82,10 @@ pub struct LoadPanel {
 
 impl LoadPanel {
     pub fn new(read: fn() -> Reading) -> LoadPanel {
-        LoadPanel { shared: Arc::default(), read }
+        LoadPanel {
+            shared: Arc::default(),
+            read,
+        }
     }
 
     pub fn show(&self, anchor: &Response) {
@@ -83,7 +97,11 @@ impl LoadPanel {
                 ui.set_width(WIDTH);
                 ui.spacing_mut().item_spacing.y = prw_ui::theme::NO_GAP;
                 self.refresh(ui.ctx());
-                let reading = self.shared.lock().map(|s| s.reading.clone()).unwrap_or_default();
+                let reading = self
+                    .shared
+                    .lock()
+                    .map(|s| s.reading.clone())
+                    .unwrap_or_default();
                 match reading {
                     Some(r) => Self::draw(ui, &r),
                     None => Self::reading(ui),
@@ -93,7 +111,9 @@ impl LoadPanel {
 
     fn refresh(&self, ctx: &Context) {
         ctx.request_repaint_after(EVERY);
-        let Ok(mut s) = self.shared.lock() else { return };
+        let Ok(mut s) = self.shared.lock() else {
+            return;
+        };
         if s.busy || s.at.is_some_and(|at| at.elapsed() < EVERY) {
             return;
         }
@@ -113,7 +133,11 @@ impl LoadPanel {
     fn reading(ui: &mut Ui) {
         ui.horizontal(|ui| {
             Spin::spinner(ui, prw_ui::theme::SPINNER_SMALL, TEXT3);
-            ui.label(RichText::new("Reading\u{2026}").font(regular(BODY)).color(TEXT3));
+            ui.label(
+                RichText::new("Reading\u{2026}")
+                    .font(regular(BODY))
+                    .color(TEXT3),
+            );
         });
     }
 
@@ -124,13 +148,24 @@ impl LoadPanel {
     fn rows(r: &Reading) -> Vec<Row> {
         let mut rows = vec![
             Row::head("Load", &["1 min", "5 min", "15 min"]),
-            Row::line("Average", r.load.iter().map(|l| format!("{l:.1}")).collect()),
+            Row::line(
+                "Average",
+                r.load.iter().map(|l| format!("{l:.1}")).collect(),
+            ),
             Row::line("Cores", vec![r.cores.to_string()]),
             Row::line("Runners' limit", vec![format!("{:.0}", r.limit)]),
             Row::head("CPU", &["count", "cpu"]),
-            Row::line("All cores", vec![String::new(), Self::percent(r.cpu_of_all())]),
+            Row::line(
+                "All cores",
+                vec![String::new(), Self::percent(r.cpu_of_all())],
+            ),
         ];
-        rows.extend(r.procs.by_cpu(TOP).iter().map(|g| Row::of_group(g, true, false)));
+        rows.extend(
+            r.procs
+                .by_cpu(TOP)
+                .iter()
+                .map(|g| Row::of_group(g, true, false)),
+        );
         rows.push(Row::head("Memory", &["count", "memory"]));
         match &r.memory {
             Some(m) => {
@@ -147,8 +182,16 @@ impl LoadPanel {
             }
             None => rows.push(Row::line("RAM and swap", vec!["not read".into()]).tinted(AMBER)),
         }
-        rows.push(Row::line("fseventsd memory", vec![Self::size(r.fseventsd())]).tinted(r.fseventsd_colour()));
-        rows.extend(r.procs.by_memory(TOP).iter().map(|g| Row::of_group(g, false, true)));
+        rows.push(
+            Row::line("fseventsd memory", vec![Self::size(r.fseventsd())])
+                .tinted(r.fseventsd_colour()),
+        );
+        rows.extend(
+            r.procs
+                .by_memory(TOP)
+                .iter()
+                .map(|g| Row::of_group(g, false, true)),
+        );
         rows.push(Row::head("What we run", &["count", "cpu", "memory"]));
         let ours = r.procs.ours();
         if ours.is_empty() {
@@ -161,7 +204,10 @@ impl LoadPanel {
             None => Row::line("Main disk", vec!["not read".into()]).tinted(AMBER),
         });
         rows.push(match r.builds {
-            Some(s) => Row::line("Builds disk", vec![Self::size(s.used()), Self::size(s.free)]),
+            Some(s) => Row::line(
+                "Builds disk",
+                vec![Self::size(s.used()), Self::size(s.free)],
+            ),
             None => Row::line("Builds disk", vec!["not mounted".into()]).tinted(AMBER),
         });
         rows
@@ -170,9 +216,14 @@ impl LoadPanel {
     fn table(ui: &mut Ui, rows: &[Row]) {
         let cols = rows.iter().map(|r| r.values.len()).max().unwrap_or(0);
         let high = (ui.ctx().content_rect().height() - 80.0).max(200.0);
-        let mut table = TableParts::builder(ui, "load panel").sense(Sense::hover()).striped(false);
+        let mut table = TableParts::builder(ui, "load panel")
+            .sense(Sense::hover())
+            .striped(false);
         let own = rows.len() as f32 * TableParts::ROW_HIGH;
-        table = table.vscroll(true).min_scrolled_height(own.min(high)).max_scroll_height(high);
+        table = table
+            .vscroll(true)
+            .min_scrolled_height(own.min(high))
+            .max_scroll_height(high);
         table = table.column(Column::remainder().clip(true));
         for _ in 0..cols {
             table = table.column(Column::exact(VALUE));
@@ -180,7 +231,11 @@ impl LoadPanel {
         table.body(|mut body| {
             for r in rows {
                 body.row(TableParts::ROW_HIGH, |mut row| {
-                    let font = if r.kind == Kind::Head { semibold(BODY) } else { regular(BODY) };
+                    let font = if r.kind == Kind::Head {
+                        semibold(BODY)
+                    } else {
+                        regular(BODY)
+                    };
                     let name = if r.kind == Kind::Head { TEXT } else { r.colour };
                     row.col(|ui| {
                         ui.label(RichText::new(&r.name).font(font.clone()).color(name));
@@ -189,8 +244,16 @@ impl LoadPanel {
                     for c in 0..cols {
                         row.col(|ui| {
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                if let Some(v) = c.checked_sub(skip).and_then(|i| r.values.get(i)).filter(|v| !v.is_empty()) {
-                                    let font = if r.kind == Kind::Head { regular(BODY) } else { font.clone() };
+                                if let Some(v) = c
+                                    .checked_sub(skip)
+                                    .and_then(|i| r.values.get(i))
+                                    .filter(|v| !v.is_empty())
+                                {
+                                    let font = if r.kind == Kind::Head {
+                                        regular(BODY)
+                                    } else {
+                                        font.clone()
+                                    };
                                     ui.label(RichText::new(v).font(font).color(r.colour));
                                 }
                             });

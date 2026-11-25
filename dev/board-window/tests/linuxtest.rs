@@ -23,7 +23,16 @@ struct Made {
 }
 
 fn made() -> Made {
-    Made { status: 0, timed_out: false, up: true, image: true, lines: vec![], live: BTreeSet::new(), built: 0, name: String::new() }
+    Made {
+        status: 0,
+        timed_out: false,
+        up: true,
+        image: true,
+        lines: vec![],
+        live: BTreeSet::new(),
+        built: 0,
+        name: String::new(),
+    }
 }
 
 impl LinuxWorld for Made {
@@ -43,7 +52,12 @@ impl LinuxWorld for Made {
     fn run(&mut self, name: &str, _: u64) -> Ended {
         self.live.insert(name.into());
         self.name = name.into();
-        Ended { status: self.status, timed_out: self.timed_out, stopped: false, log: "a\nb".into() }
+        Ended {
+            status: self.status,
+            timed_out: self.timed_out,
+            stopped: false,
+            log: "a\nb".into(),
+        }
     }
     fn say(&mut self, line: &str) {
         self.lines.push(line.into());
@@ -58,25 +72,41 @@ fn green_fails_and_timed_out_leave_no_container() {
     assert_eq!(w.name, "prw-linux-test-refactor");
     assert!(w.live.is_empty());
 
-    let mut bad = Made { status: 101, ..made() };
+    let mut bad = Made {
+        status: 101,
+        ..made()
+    };
     assert_eq!(linux_test(&mut bad, "refactor"), "Linux: fails");
     assert!(bad.live.is_empty());
 
-    let mut slow = Made { timed_out: true, status: 137, ..made() };
+    let mut slow = Made {
+        timed_out: true,
+        status: 137,
+        ..made()
+    };
     assert_eq!(linux_test(&mut slow, "refactor"), "Linux: timed out");
     assert!(slow.live.is_empty());
 }
 
 #[test]
 fn the_image_is_built_once_and_docker_down_skips() {
-    let mut w = Made { image: false, ..made() };
+    let mut w = Made {
+        image: false,
+        ..made()
+    };
     linux_test(&mut w, "refactor");
     assert_eq!(w.built, 1);
     let mut there = made();
     linux_test(&mut there, "refactor");
     assert_eq!(there.built, 0); // only when missing
-    let mut down = Made { up: false, ..made() };
-    assert_eq!(linux_test(&mut down, "refactor"), "Linux: skipped, Docker not running");
+    let mut down = Made {
+        up: false,
+        ..made()
+    };
+    assert_eq!(
+        linux_test(&mut down, "refactor"),
+        "Linux: skipped, Docker not running"
+    );
     assert_eq!(down.name, ""); // nothing ran
 }
 
@@ -95,7 +125,8 @@ struct StandIn {
 
 impl StandIn {
     fn new(name: &str, run_body: &str) -> StandIn {
-        let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("linuxtest-{name}-{}", std::process::id()));
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("linuxtest-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         for folder in ["bin", "live", "work/rust", "tools/state"] {
             fs::create_dir_all(root.join(folder)).unwrap();
@@ -127,7 +158,10 @@ impl StandIn {
     }
 
     fn live(&self) -> Vec<String> {
-        fs::read_dir(self.root.join("live")).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().to_string()).collect()
+        fs::read_dir(self.root.join("live"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+            .collect()
     }
 }
 
@@ -145,7 +179,10 @@ fn the_command_ends_green_or_fails_with_no_container_left() {
     assert_eq!(out.status.code(), Some(0), "{said}");
     assert!(said.ends_with("test ok\nLinux: green\n"), "{said}");
     assert!(green.live().is_empty());
-    assert!(!green.root.join(".cargo/prw-test.lock").exists(), "the cargo lock is let go");
+    assert!(
+        !green.root.join(".cargo/prw-test.lock").exists(),
+        "the cargo lock is let go"
+    );
 
     let fails = StandIn::new("fails", "echo boom; exit 101");
     let out = fails.start().wait_with_output().unwrap();
@@ -177,7 +214,10 @@ fn sigterm_removes_the_container_and_the_lock() {
         std::thread::sleep(Duration::from_millis(50));
     }
     assert!(container.exists(), "the container was started and named");
-    assert!(s.root.join(".cargo/prw-test.lock").exists(), "the cargo lock is held while it runs");
+    assert!(
+        s.root.join(".cargo/prw-test.lock").exists(),
+        "the cargo lock is held while it runs"
+    );
     // SAFETY: SIGTERM to the child this test started and still holds
     unsafe { libc::kill(child.0.id() as i32, libc::SIGTERM) };
     let status = child.0.wait().unwrap();

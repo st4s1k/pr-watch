@@ -1,10 +1,10 @@
 // The window's Restart to update, the parts that need no window: which built commit is older than main's newest
 // program commit (a temp git repo, no network), the pid file only its own window removes, and the place a restart hands
 // over. No window opens.
-use prw_dev::restart::{can_update, due, handed, let_go, rebuild, Newer, Restart};
-use prw_dev::stamp::Stamp;
 use eframe::egui::{pos2, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
+use prw_dev::restart::{can_update, due, handed, let_go, rebuild, Newer, Restart};
+use prw_dev::stamp::Stamp;
 use std::path::Path;
 use std::process::Command;
 
@@ -16,7 +16,11 @@ fn git(dir: &Path, args: &[&str]) -> String {
         .args(args)
         .output()
         .expect("git runs");
-    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
@@ -37,19 +41,31 @@ fn the_built_commit_is_older_only_when_main_has_newer_program_code() {
     std::fs::create_dir_all(&dir).unwrap();
     git(&dir, &["init", "-q", "-b", "main"]);
     let a = commit(&dir, "src/a.rs", "a");
-    assert!(!Stamp::older(&dir, Some(&a)), "main's newest is the built one");
+    assert!(
+        !Stamp::older(&dir, Some(&a)),
+        "main's newest is the built one"
+    );
     let b = commit(&dir, "src/a.rs", "b");
     assert!(Stamp::older(&dir, Some(&a)), "main has newer program code");
     assert!(!Stamp::older(&dir, Some(&b)));
     commit(&dir, "tests/x.rs", "x");
-    assert!(!Stamp::older(&dir, Some(&b)), "a commit that only changes tests offers no restart");
+    assert!(
+        !Stamp::older(&dir, Some(&b)),
+        "a commit that only changes tests offers no restart"
+    );
     assert!(Stamp::older(&dir, Some(&a)));
     git(&dir, &["checkout", "-q", "-b", "side", &b]);
     let d = commit(&dir, "src/a.rs", "d");
     git(&dir, &["checkout", "-q", "main"]);
-    assert!(!Stamp::older(&dir, Some(&d)), "a commit off main is not older");
+    assert!(
+        !Stamp::older(&dir, Some(&d)),
+        "a commit off main is not older"
+    );
     assert!(!Stamp::older(&dir, None), "no stamp, no button");
-    assert!(!Stamp::older(&dir, Some(&"0".repeat(40))), "a commit git cannot place, no button");
+    assert!(
+        !Stamp::older(&dir, Some(&"0".repeat(40))),
+        "a commit git cannot place, no button"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -64,7 +80,10 @@ fn a_built_commit_rebased_off_main_is_older() {
     git(&dir, &["checkout", "-q", "-B", "main", &a]);
     commit(&dir, "src/c.rs", "c");
     git(&dir, &["cherry-pick", &built]);
-    assert!(Stamp::older(&dir, Some(&built)), "a rebased-away build offered no restart");
+    assert!(
+        Stamp::older(&dir, Some(&built)),
+        "a rebased-away build offered no restart"
+    );
     commit(&dir, "src/a.rs", "again");
     assert!(Stamp::older(&dir, Some(&built)));
     let _ = std::fs::remove_dir_all(&dir);
@@ -85,7 +104,10 @@ fn let_go_keeps_another_windows_pid() {
 
 #[test]
 fn handed_reads_size_and_place() {
-    assert_eq!(handed(Some("10,20,1100,900")), Some((pos2(10.0, 20.0), vec2(1100.0, 900.0))));
+    assert_eq!(
+        handed(Some("10,20,1100,900")),
+        Some((pos2(10.0, 20.0), vec2(1100.0, 900.0)))
+    );
     assert_eq!(handed(Some("x")), None);
     assert_eq!(handed(None), None);
 }
@@ -97,9 +119,36 @@ fn the_restart_starts_only_on_newer_code_with_no_popup_open() {
     assert!(!due(true, true, &fresh, true), "a popup is open");
     assert!(!due(false, true, &fresh, false), "the code is not newer");
     assert!(!due(true, false, &fresh, false), "Auto-update is off");
-    assert!(!due(true, true, &Restart { building: true, ..Default::default() }, false));
-    assert!(!due(true, true, &Restart { closed: true, ..Default::default() }, false));
-    assert!(!due(true, true, &Restart { tried: true, ..Default::default() }, false), "once per window");
+    assert!(!due(
+        true,
+        true,
+        &Restart {
+            building: true,
+            ..Default::default()
+        },
+        false
+    ));
+    assert!(!due(
+        true,
+        true,
+        &Restart {
+            closed: true,
+            ..Default::default()
+        },
+        false
+    ));
+    assert!(
+        !due(
+            true,
+            true,
+            &Restart {
+                tried: true,
+                ..Default::default()
+            },
+            false
+        ),
+        "once per window"
+    );
 }
 
 /// A repo shaped as the real one (the crate in dev/board-window); its crate folder
@@ -130,25 +179,49 @@ const CRATE: &str = "dev/board-window";
 fn a_commit_of_only_dev_commands_offers_no_restart() {
     let dir = repo("restart-quiet");
     let krate = dir.join(CRATE);
-    let built = commit_all(&dir, &["dev/board-window/src/lib.rs", "dev/board-window/src/notes.rs"]);
+    let built = commit_all(
+        &dir,
+        &[
+            "dev/board-window/src/lib.rs",
+            "dev/board-window/src/notes.rs",
+        ],
+    );
     // e750b1079: the topics command, its test, the setup script, its test and a decision
-    commit_all(&dir, &[
-        "DECISIONS.md",
-        "dev/board-window/src/topics.rs",
-        "dev/board-window/tests/topics.rs",
-        "dev/runner/ts/tests/setup.test.mjs",
-        "dev/setup.sh",
-    ]);
-    assert!(!Stamp::older(&krate, Some(&built)), "a topics-only commit offered a restart");
+    commit_all(
+        &dir,
+        &[
+            "DECISIONS.md",
+            "dev/board-window/src/topics.rs",
+            "dev/board-window/tests/topics.rs",
+            "dev/runner/ts/tests/setup.test.mjs",
+            "dev/setup.sh",
+        ],
+    );
+    assert!(
+        !Stamp::older(&krate, Some(&built)),
+        "a topics-only commit offered a restart"
+    );
     // each other command-only file: the guard and its hooks, away, a moved command, the groom check
     for file in [
-        "src/guard.rs", "src/away.rs", "src/held.rs", "src/settle.rs",
-        "src/bin/dev-guard.rs", "src/cmds/endsession.rs", "src/cmds/gateset.rs",
-        "src/cmds/lanemark.rs", "src/cmds/overlap.rs", "src/cmds/setsetting.rs", "src/cmds/switches.rs",
-        "src/cmds/groomcheck/checks.rs", "src/cmds/devsetup/mod.rs",
+        "src/guard.rs",
+        "src/away.rs",
+        "src/held.rs",
+        "src/settle.rs",
+        "src/bin/dev-guard.rs",
+        "src/cmds/endsession.rs",
+        "src/cmds/gateset.rs",
+        "src/cmds/lanemark.rs",
+        "src/cmds/overlap.rs",
+        "src/cmds/setsetting.rs",
+        "src/cmds/switches.rs",
+        "src/cmds/groomcheck/checks.rs",
+        "src/cmds/devsetup/mod.rs",
     ] {
         commit_all(&dir, &[&format!("{CRATE}/{file}")]);
-        assert!(!Stamp::older(&krate, Some(&built)), "{file} offered a restart");
+        assert!(
+            !Stamp::older(&krate, Some(&built)),
+            "{file} offered a restart"
+        );
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -159,11 +232,24 @@ fn a_commit_of_window_code_still_offers_a_restart() {
     let krate = dir.join(CRATE);
     let mut built = commit_all(&dir, &["dev/board-window/src/lib.rs"]);
     for file in [
-        "src/notes.rs", "src/reader/usage.rs", "src/cmds/mod.rs", "src/cmds/files.rs", "src/cmds/usage/figures.rs",
-        "src/cmds/restart.rs", "src/stamp.rs", "src/main.rs", "assets/a.png", "fixtures/a.json", "Cargo.toml", "Cargo.lock",
+        "src/notes.rs",
+        "src/reader/usage.rs",
+        "src/cmds/mod.rs",
+        "src/cmds/files.rs",
+        "src/cmds/usage/figures.rs",
+        "src/cmds/restart.rs",
+        "src/stamp.rs",
+        "src/main.rs",
+        "assets/a.png",
+        "fixtures/a.json",
+        "Cargo.toml",
+        "Cargo.lock",
     ] {
         commit_all(&dir, &[&format!("{CRATE}/{file}")]);
-        assert!(Stamp::older(&krate, Some(&built)), "{file} offered no restart");
+        assert!(
+            Stamp::older(&krate, Some(&built)),
+            "{file} offered no restart"
+        );
         built = git(&dir, &["rev-parse", "HEAD"]);
     }
     let _ = std::fs::remove_dir_all(&dir);
@@ -176,9 +262,18 @@ fn a_command_only_commit_builds_quietly_once_and_a_window_one_leaves_the_build_t
     let built = commit_all(&dir, &["dev/board-window/src/lib.rs"]);
     let mut last = None;
     let mut builds = 0;
-    let mut go = |last: &mut Option<String>, newer: bool| rebuild(&krate, newer, last, || { builds += 1; Ok(()) });
+    let mut go = |last: &mut Option<String>, newer: bool| {
+        rebuild(&krate, newer, last, || {
+            builds += 1;
+            Ok(())
+        })
+    };
     assert_eq!(go(&mut last, false), None);
-    assert_eq!(last.as_deref(), Some(built.as_str()), "the first check builds, as a window start finds the program stale");
+    assert_eq!(
+        last.as_deref(),
+        Some(built.as_str()),
+        "the first check builds, as a window start finds the program stale"
+    );
     assert_eq!(go(&mut last, false), None);
     let topics = commit_all(&dir, &["dev/board-window/src/topics.rs"]);
     go(&mut last, false);
@@ -186,8 +281,15 @@ fn a_command_only_commit_builds_quietly_once_and_a_window_one_leaves_the_build_t
     go(&mut last, false);
     commit_all(&dir, &["dev/board-window/src/notes.rs"]);
     go(&mut last, true);
-    assert_eq!(last.as_deref(), Some(topics.as_str()), "a window with newer code built; the restart builds");
-    assert_eq!(builds, 2, "one build for the first check, one for the topics commit");
+    assert_eq!(
+        last.as_deref(),
+        Some(topics.as_str()),
+        "a window with newer code built; the restart builds"
+    );
+    assert_eq!(
+        builds, 2,
+        "one build for the first check, one for the topics commit"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -197,21 +299,43 @@ fn a_failed_quiet_build_is_told_once_and_not_repeated_for_the_same_commit() {
     let krate = dir.join(CRATE);
     let built = commit_all(&dir, &["dev/board-window/src/lib.rs"]);
     let mut last = None;
-    let said = rebuild(&krate, false, &mut last, || Err(prw_dev::Error::Failed("error: no".into())));
+    let said = rebuild(&krate, false, &mut last, || {
+        Err(prw_dev::Error::Failed("error: no".into()))
+    });
     assert_eq!(said.as_deref(), Some("error: no"));
     assert_eq!(last.as_deref(), Some(built.as_str()));
-    assert_eq!(rebuild(&krate, false, &mut last, || panic!("built the same commit again")), None);
+    assert_eq!(
+        rebuild(&krate, false, &mut last, || panic!(
+            "built the same commit again"
+        )),
+        None
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn the_update_button_works_only_when_it_should() {
     let fresh = Restart::default();
-    let failed = Restart { failed: true, ..Default::default() };
-    assert!(can_update(true, &fresh), "newer code, Auto-update ticked or not");
+    let failed = Restart {
+        failed: true,
+        ..Default::default()
+    };
+    assert!(
+        can_update(true, &fresh),
+        "newer code, Auto-update ticked or not"
+    );
     assert!(can_update(false, &failed), "after a failed build");
     assert!(!can_update(false, &fresh), "nothing waiting");
-    assert!(!can_update(true, &Restart { building: true, ..Default::default() }), "it builds");
+    assert!(
+        !can_update(
+            true,
+            &Restart {
+                building: true,
+                ..Default::default()
+            }
+        ),
+        "it builds"
+    );
 }
 
 mod common;
@@ -226,7 +350,10 @@ fn window() -> (common::H, Recorder) {
 }
 
 fn restarts(rec: &Recorder) -> usize {
-    rec.calls().iter().filter(|c| c.starts_with("prw-dev restart")).count()
+    rec.calls()
+        .iter()
+        .filter(|c| c.starts_with("prw-dev restart"))
+        .count()
 }
 
 #[test]
@@ -236,7 +363,12 @@ fn newer_code_restarts_the_window_after_its_popup_was_opened_and_closed_by_a_cli
     let outside = eframe::egui::pos2(5.0, 400.0);
     h.hover_at(outside);
     for pressed in [true, false] {
-        h.event(eframe::egui::Event::PointerButton { pos: outside, button: eframe::egui::PointerButton::Primary, pressed, modifiers: Default::default() });
+        h.event(eframe::egui::Event::PointerButton {
+            pos: outside,
+            button: eframe::egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        });
         h.run_steps(1);
     } // a click outside closes it
     settle(&mut h);
@@ -295,8 +427,18 @@ fn the_update_button_is_enabled_with_newer_code_while_auto_update_is_ticked() {
     settle(&mut h);
     h.state_mut().restart.tried = true; // the restart by itself is out of the way
     click(&mut h, "Update", 0);
-    let button = h.query_all(egui_kittest::kittest::By::new().label("Update").role(eframe::egui::accesskit::Role::Button)).last().unwrap();
-    assert!(!button.accesskit_node().is_disabled(), "the popup's Update button is greyed");
+    let button = h
+        .query_all(
+            egui_kittest::kittest::By::new()
+                .label("Update")
+                .role(eframe::egui::accesskit::Role::Button),
+        )
+        .last()
+        .unwrap();
+    assert!(
+        !button.accesskit_node().is_disabled(),
+        "the popup's Update button is greyed"
+    );
 }
 
 #[test]
@@ -307,12 +449,24 @@ fn a_fetch_that_changes_newer_wakes_the_idle_window() {
     ctx.set_request_repaint_callback(move |_| {
         counted.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     });
-    let newer = Newer::waking(std::sync::Arc::new(std::sync::Mutex::new(Some(ctx.clone()))));
+    let newer = Newer::waking(std::sync::Arc::new(std::sync::Mutex::new(Some(
+        ctx.clone(),
+    ))));
     newer.set(true);
-    assert_eq!(wakes.load(std::sync::atomic::Ordering::Relaxed), 1, "the flip to newer drew no frame");
+    assert_eq!(
+        wakes.load(std::sync::atomic::Ordering::Relaxed),
+        1,
+        "the flip to newer drew no frame"
+    );
     newer.set(true);
-    assert_eq!(wakes.load(std::sync::atomic::Ordering::Relaxed), 1, "the same answer woke the window again");
-    ctx.run_ui(Default::default(), |_| {}).textures_delta.clear(); // the frame the first wake asked for; egui asks again only after one
+    assert_eq!(
+        wakes.load(std::sync::atomic::Ordering::Relaxed),
+        1,
+        "the same answer woke the window again"
+    );
+    ctx.run_ui(Default::default(), |_| {})
+        .textures_delta
+        .clear(); // the frame the first wake asked for; egui asks again only after one
     newer.set(false);
     assert_eq!(wakes.load(std::sync::atomic::Ordering::Relaxed), 2);
 }

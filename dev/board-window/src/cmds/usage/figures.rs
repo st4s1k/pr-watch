@@ -71,7 +71,11 @@ impl Figures {
     pub fn reset(&self) -> String {
         let mut words = self.week_resets.split_whitespace();
         match (words.next(), words.next(), words.next()) {
-            (Some(day), Some(number), Some(time)) if number.len() <= 2 && number.bytes().all(|b| b.is_ascii_digit()) => format!("{day} {time}"),
+            (Some(day), Some(number), Some(time))
+                if number.len() <= 2 && number.bytes().all(|b| b.is_ascii_digit()) =>
+            {
+                format!("{day} {time}")
+            }
             _ => self.week_resets.clone(),
         }
     }
@@ -84,7 +88,9 @@ impl Figures {
     /// A plan's type as it is shown: its first letter upper ("ultra" is "Ultra")
     fn shown(kind: &str) -> String {
         let mut chars = kind.chars();
-        chars.next().map_or(String::new(), |c| c.to_uppercase().chain(chars).collect())
+        chars
+            .next()
+            .map_or(String::new(), |c| c.to_uppercase().chain(chars).collect())
     }
 
     /// Keep the estimate honest for when the live numbers fail: the week's units per % (its units over its % plus the points
@@ -92,14 +98,24 @@ impl Figures {
     /// window of 1 % or more; the old file's window keys stay while the plan may have one, and go when it has none
     fn keep_calibration(w: &World, r: &Reading, rows: &[Row], now: i64) {
         let file = w.usage("usage-calibration.json");
-        let mut cal = w.json(&file).and_then(|c| c.as_object().cloned()).unwrap_or_default();
+        let mut cal = w
+            .json(&file)
+            .and_then(|c| c.as_object().cloned())
+            .unwrap_or_default();
         let week_units = Row::sum(rows, |row| row.at >= r.week_reset - WEEK);
         cal.insert("at".into(), json!(World::iso(now)));
         cal.insert("week_reset".into(), json!(World::iso(r.week_reset)));
-        cal.insert("week_per_pct".into(), json!(week_units / (r.week + Falls::read(w, r.week_reset).back())));
-        if let (Some(window), Some(window_reset)) = (r.window.filter(|v| *v >= 1.0), r.window_reset) {
+        cal.insert(
+            "week_per_pct".into(),
+            json!(week_units / (r.week + Falls::read(w, r.week_reset).back())),
+        );
+        if let (Some(window), Some(window_reset)) = (r.window.filter(|v| *v >= 1.0), r.window_reset)
+        {
             cal.insert("window_reset".into(), json!(World::iso(window_reset)));
-            cal.insert("window_per_pct".into(), json!(Row::sum(rows, |row| row.at >= window_reset - 5 * HOUR) / window));
+            cal.insert(
+                "window_per_pct".into(),
+                json!(Row::sum(rows, |row| row.at >= window_reset - 5 * HOUR) / window),
+            );
         } else if r.no_window {
             cal.remove("window_reset");
             cal.remove("window_per_pct");
@@ -155,7 +171,9 @@ impl Figures {
             no_window: r.no_window,
             extra_used: extra.as_ref().map(|e| e.used),
             extra_limit: extra.and_then(|e| e.limit),
-            left_a_day: Some(Figures::whole((100.0 - r.week) / ((r.week_reset - now) as f64 / DAY as f64).max(0.01))),
+            left_a_day: Some(Figures::whole(
+                (100.0 - r.week) / ((r.week_reset - now) as f64 / DAY as f64).max(0.01),
+            )),
         };
         Ok((figures, r.used, r.week_reset))
     }
@@ -167,10 +185,14 @@ impl Figures {
         }
         let resets = &self.window_resets;
         match (self.window, self.estimated) {
-            (Some(_), false) if resets == "none open" => "0 % of this 5 h window (none open) · ".into(),
+            (Some(_), false) if resets == "none open" => {
+                "0 % of this 5 h window (none open) · ".into()
+            }
             (Some(win), false) => format!("{win:.0} % of this 5 h window (resets {resets}) · "),
             (Some(win), true) => format!("≈ {win:.0} % of this 5 h window (resets {resets}) · "),
-            (None, true) if !self.read_at.is_empty() => "the 5 h window of the last reading has ended · ".into(),
+            (None, true) if !self.read_at.is_empty() => {
+                "the 5 h window of the last reading has ended · ".into()
+            }
             (None, true) => "no 5 h window open · ".into(),
             (None, false) => String::new(),
         }
@@ -178,8 +200,13 @@ impl Figures {
 
     /// The builds' own use against their line, by the gate's mode, with its comma first; nothing when they have no line
     fn builds_part(&self, g: &Gate) -> String {
-        let Some(builds) = self.builds else { return String::new() };
-        let (allowed, from) = (self.allowed.unwrap_or_default(), self.from.unwrap_or_default());
+        let Some(builds) = self.builds else {
+            return String::new();
+        };
+        let (allowed, from) = (
+            self.allowed.unwrap_or_default(),
+            self.from.unwrap_or_default(),
+        );
         match g.mode {
             Mode::Rate if g.from_now() => format!(", builds {builds:.1} % of their {allowed:.1} % ({} % a day from now)", g.rate),
             Mode::Rate => format!(", builds {builds:.1} % of their {allowed:.1} % ({} % at the start, {} % a day)", g.rate_start, g.rate),
@@ -198,9 +225,24 @@ impl Figures {
     /// The second line when the week is known: the 5 h window, the week and its pace, the builds, the gate's times, the tenths
     /// and where the numbers come from. Pure
     pub fn second(&self, g: &Gate) -> String {
-        let plan = if self.plan.is_empty() { String::new() } else { format!("{} · ", self.plan) };
-        let mut s = format!("  {plan}{}{}{:.0} % of the week (resets {}), ", self.window_part(), if self.estimated { "≈ " } else { "" }, self.week, self.week_resets);
-        s += &format!("{:.0} % a day left to spend; calendar {:.1} %, {}", self.left_a_day.unwrap_or_default(), self.calendar.unwrap_or_default(), self.pace);
+        let plan = if self.plan.is_empty() {
+            String::new()
+        } else {
+            format!("{} · ", self.plan)
+        };
+        let mut s = format!(
+            "  {plan}{}{}{:.0} % of the week (resets {}), ",
+            self.window_part(),
+            if self.estimated { "≈ " } else { "" },
+            self.week,
+            self.week_resets
+        );
+        s += &format!(
+            "{:.0} % a day left to spend; calendar {:.1} %, {}",
+            self.left_a_day.unwrap_or_default(),
+            self.calendar.unwrap_or_default(),
+            self.pace
+        );
         s += &self.builds_part(g);
         if !self.back.is_empty() {
             s += &format!(", on pace again about {}", self.back);
@@ -211,7 +253,10 @@ impl Figures {
             s += &format!(", no pause from {}", self.opens);
         }
         if let Some(used) = self.week_used {
-            s += &format!(", {used} % with this Mac's use since it reached {:.0} %", self.week);
+            s += &format!(
+                ", {used} % with this Mac's use since it reached {:.0} %",
+                self.week
+            );
         }
         if !self.estimated {
             s += " (live, from Anthropic)";

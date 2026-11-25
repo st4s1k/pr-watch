@@ -29,7 +29,9 @@ impl BoardTools {
                 }
             } else {
                 let (from, to) = (format!("{l}/"), format!("{t}/"));
-                if Setup::quiet(Command::new("rsync").args(["-au", &from, &to])) && fs::remove_dir_all(&link).is_ok() {
+                if Setup::quiet(Command::new("rsync").args(["-au", &from, &to]))
+                    && fs::remove_dir_all(&link).is_ok()
+                {
                     s.say(format!("skill: {l} merged into {t}"));
                 }
                 if link.symlink_metadata().is_ok() {
@@ -40,11 +42,16 @@ impl BoardTools {
         }
         let _ = fs::create_dir_all(link.parent().unwrap_or(&link));
         if link.is_symlink() {
-            s.say(format!("skill: {l} pointed at {}", fs::read_link(&link).unwrap_or_default().display()));
+            s.say(format!(
+                "skill: {l} pointed at {}",
+                fs::read_link(&link).unwrap_or_default().display()
+            ));
             let _ = fs::remove_file(&link);
         }
         if symlink(target, &link).is_ok() {
-            s.say(format!("skill: {l} -> {t} (a new Claude Code session in the clone loads it)"));
+            s.say(format!(
+                "skill: {l} -> {t} (a new Claude Code session in the clone loads it)"
+            ));
         }
     }
 
@@ -52,8 +59,14 @@ impl BoardTools {
     /// them from .claude/agents/). A link already right stays, a missing or wrong one is made; a file that is no link is
     /// left as it is and named
     fn link_agents(s: &Setup) {
-        let Ok(found) = fs::read_dir(s.t.join("agents")) else { return };
-        let mut names: Vec<String> = found.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.ends_with(".md")).collect();
+        let Ok(found) = fs::read_dir(s.t.join("agents")) else {
+            return;
+        };
+        let mut names: Vec<String> = found
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.ends_with(".md"))
+            .collect();
         names.sort();
         let dir = s.repo.join(".claude/agents");
         let _ = fs::create_dir_all(&dir);
@@ -68,7 +81,9 @@ impl BoardTools {
             } else {
                 let _ = fs::remove_file(&link); // a link that points elsewhere
                 if symlink(&target, &link).is_ok() {
-                    s.say(format!("agent: {l} -> {t} (a new Claude Code session in the clone loads it)"));
+                    s.say(format!(
+                        "agent: {l} -> {t} (a new Claude Code session in the clone loads it)"
+                    ));
                 }
             }
         }
@@ -76,7 +91,14 @@ impl BoardTools {
 
     /// The clone's own skills: ux-check and progress first, then the other folders of dev/skills/, sorted
     fn skill_names(tools: &Path) -> Vec<String> {
-        let mut found: Vec<String> = fs::read_dir(tools.join("skills")).map(|d| d.flatten().filter(|e| e.path().is_dir()).map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default();
+        let mut found: Vec<String> = fs::read_dir(tools.join("skills"))
+            .map(|d| {
+                d.flatten()
+                    .filter(|e| e.path().is_dir())
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .collect()
+            })
+            .unwrap_or_default();
         found.sort();
         let mut names: Vec<String> = ["ux-check", "progress"].map(String::from).to_vec();
         let others: Vec<String> = found.into_iter().filter(|n| !names.contains(n)).collect();
@@ -87,30 +109,45 @@ impl BoardTools {
     pub fn board(s: &mut Setup) {
         println!("Dev board");
         match Node::find() {
-            Some(n) => s.say(format!("node: {} ({})", n.display(), Setup::output(Command::new(&n).arg("--version")).unwrap_or_default())),
+            Some(n) => s.say(format!(
+                "node: {} ({})",
+                n.display(),
+                Setup::output(Command::new(&n).arg("--version")).unwrap_or_default()
+            )),
             None => {
                 s.say("node: none that runs .ts files (22.18 or newer)");
                 s.need("brew install node");
             }
         }
         match Which::on_path("tsc") {
-            Some(tsc) => s.say(format!("tsc: {}", Setup::output(Command::new(tsc).arg("--version")).unwrap_or_default())),
+            Some(tsc) => s.say(format!(
+                "tsc: {}",
+                Setup::output(Command::new(tsc).arg("--version")).unwrap_or_default()
+            )),
             None => {
                 s.say("tsc: none (the board's type check needs it)");
                 s.need("npm install -g typescript");
             }
         }
         // the old plugin's links go, because /devboard is now a skill
-        for old in [Setup::home().join(".claude/skills/devboard"), s.repo.join(".claude/skills/devboard")] {
+        for old in [
+            Setup::home().join(".claude/skills/devboard"),
+            s.repo.join(".claude/skills/devboard"),
+        ] {
             if old.is_symlink() && fs::read_link(&old).is_ok_and(|l| l == s.t.join("devboard")) {
                 let _ = fs::remove_file(&old);
-                s.say(format!("plugin: {} removed (/devboard is gone)", old.display()));
+                s.say(format!(
+                    "plugin: {} removed (/devboard is gone)",
+                    old.display()
+                ));
             }
         }
         // the clone's own skills (ux-check, progress) live in dev/skills/, in git (the maintainer, 2026-10-23: "you're the boss")
         // (a real folder of ux-check or progress in the clone moves there first, when dev/skills has none of its name)
         for name in Self::skill_names(&s.t) {
-            if s.t.join("skills").join(&name).is_dir() || s.repo.join(".claude/skills").join(&name).is_dir() {
+            if s.t.join("skills").join(&name).is_dir()
+                || s.repo.join(".claude/skills").join(&name).is_dir()
+            {
                 Self::link_skill(s, &name, &s.t.join("skills").join(&name));
             }
         }

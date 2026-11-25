@@ -10,7 +10,14 @@ use std::sync::Mutex;
 pub(crate) const BUILD_LANES: [&str; 4] = ["app", "bugs", "tests", "refactor"];
 
 /// A row of the doctors' LANES table
-pub(crate) type LaneRow = (&'static str, &'static str, &'static str, &'static str, &'static str, &'static str);
+pub(crate) type LaneRow = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+);
 
 static NAMES: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
 
@@ -24,13 +31,19 @@ pub(crate) struct LaneBuilder {
 impl LaneBuilder {
     /// How many builders a lane has: `<lane>.builders` in sessions.json when it is a number of 1 or more, else 1
     pub(crate) fn builders_of(sessions: &str, lane: &str) -> u32 {
-        Self::count(serde_json::from_str::<Value>(sessions).ok().as_ref().and_then(|j| j.get(lane)))
+        Self::count(
+            serde_json::from_str::<Value>(sessions)
+                .ok()
+                .as_ref()
+                .and_then(|j| j.get(lane)),
+        )
     }
 
     /// The count in a lane's record: its `builders` when it is a number of 1 or more, else 1 (the one rule)
     pub(crate) fn count(lane: Option<&Value>) -> u32 {
         let n = lane.and_then(|l| l.get("builders")?.as_u64());
-        n.filter(|n| *n >= 1).map_or(1, |n| n.min(u32::MAX as u64) as u32)
+        n.filter(|n| *n >= 1)
+            .map_or(1, |n| n.min(u32::MAX as u64) as u32)
     }
 
     /// A name that lives for the whole run, the same one each time it is asked (the watched lanes hold `&'static str`s; one string
@@ -52,17 +65,29 @@ impl LaneBuilder {
 
     /// Builder n's tmux session
     pub(crate) fn tmux(lane_tmux: &str, n: u32) -> String {
-        if n < 2 { lane_tmux.to_string() } else { format!("{lane_tmux}-{n}") }
+        if n < 2 {
+            lane_tmux.to_string()
+        } else {
+            format!("{lane_tmux}-{n}")
+        }
     }
 
     /// Builder n's tag in queue.log
     pub(crate) fn tag(state: &str, n: u32) -> String {
-        if n < 2 { tag_of(state) } else { format!("[{state} {n}] ") }
+        if n < 2 {
+            tag_of(state)
+        } else {
+            format!("[{state} {n}] ")
+        }
     }
 
     /// Builder n's mark name in the state files (`own`: the lane's)
     pub(crate) fn marks(own: &str, state: &str, n: u32) -> String {
-        if n < 2 { own.to_string() } else { format!("{state}{n}") }
+        if n < 2 {
+            own.to_string()
+        } else {
+            format!("{state}{n}")
+        }
     }
 
     /// Builder n's build and fix folders, for n of 2 or more (builder 1 keeps the lane's own)
@@ -76,21 +101,38 @@ impl LaneBuilder {
         if let Some(row) = LANES.iter().take(RUNNERS).find(|l| l.4 == name) {
             return Some(LaneBuilder { row, n: 1 });
         }
-        LANES.iter().take(RUNNERS).filter(|l| BUILD_LANES.contains(&l.0)).find_map(|row| {
-            let digits = name.strip_prefix(row.4)?.strip_prefix('-')?;
-            let n = digits.parse::<u32>().ok().filter(|n| *n >= 2 && digits.bytes().all(|b| b.is_ascii_digit()))?;
-            Some(LaneBuilder { row, n })
-        })
+        LANES
+            .iter()
+            .take(RUNNERS)
+            .filter(|l| BUILD_LANES.contains(&l.0))
+            .find_map(|row| {
+                let digits = name.strip_prefix(row.4)?.strip_prefix('-')?;
+                let n = digits
+                    .parse::<u32>()
+                    .ok()
+                    .filter(|n| *n >= 2 && digits.bytes().all(|b| b.is_ascii_digit()))?;
+                Some(LaneBuilder { row, n })
+            })
     }
 
     /// Every builder that is there to read: the lane's count from sessions.json, and any builder over it among the tmux `panes`
     /// (it ends after its item, and is read till then); builders 2 and up only, by lane then number
     pub(crate) fn present(sessions: &str, panes: &[(String, String)]) -> Vec<LaneBuilder> {
         let mut all = Vec::new();
-        for r in LANES.iter().take(RUNNERS).filter(|r| BUILD_LANES.contains(&r.0)) {
+        for r in LANES
+            .iter()
+            .take(RUNNERS)
+            .filter(|r| BUILD_LANES.contains(&r.0))
+        {
             let count = Self::builders_of(sessions, r.0);
             let mut ns: Vec<u32> = (2..=count).collect();
-            ns.extend(panes.iter().filter_map(|(tmux, _)| Self::of_tmux(tmux)).filter(|b| b.row.0 == r.0 && b.n > count).map(|b| b.n));
+            ns.extend(
+                panes
+                    .iter()
+                    .filter_map(|(tmux, _)| Self::of_tmux(tmux))
+                    .filter(|b| b.row.0 == r.0 && b.n > count)
+                    .map(|b| b.n),
+            );
             ns.sort_unstable();
             ns.dedup();
             all.extend(ns.into_iter().map(|n| LaneBuilder { row: r, n }));
@@ -107,7 +149,10 @@ impl LaneBuilder {
     pub(crate) fn of_key(key: &str) -> Option<LaneBuilder> {
         let state = key.trim_end_matches(|c: char| c.is_ascii_digit());
         let n = key[state.len()..].parse::<u32>().ok().filter(|n| *n >= 2)?;
-        let row = LANES.iter().take(RUNNERS).find(|r| r.1 == state && BUILD_LANES.contains(&r.0))?;
+        let row = LANES
+            .iter()
+            .take(RUNNERS)
+            .find(|r| r.1 == state && BUILD_LANES.contains(&r.0))?;
         Some(LaneBuilder { row, n })
     }
 }

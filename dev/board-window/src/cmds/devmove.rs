@@ -22,7 +22,11 @@ impl DevMove {
     pub fn of(tools: &Path) -> Option<DevMove> {
         let repo = tools.join("..");
         let clone = tools.join("board-window/Cargo.toml").is_file() && repo.join(".git").is_dir();
-        clone.then(|| DevMove { tools: tools.to_path_buf(), repo, home: DevHome::mac().to_path_buf() })
+        clone.then(|| DevMove {
+            tools: tools.to_path_buf(),
+            repo,
+            home: DevHome::mac().to_path_buf(),
+        })
     }
 
     pub fn pending(&self) -> bool {
@@ -35,12 +39,19 @@ impl DevMove {
     }
 
     fn same(a: &Path, b: &Path) -> bool {
-        let one_file = matches!((fs::canonicalize(a), fs::canonicalize(b)), (Ok(x), Ok(y)) if x == y); // a link to itself: the only copy
+        let one_file =
+            matches!((fs::canonicalize(a), fs::canonicalize(b)), (Ok(x), Ok(y)) if x == y); // a link to itself: the only copy
         !one_file && matches!((fs::read(a), fs::read(b)), (Ok(x), Ok(y)) if x == y)
     }
 
     fn children(dir: &Path, keep: impl Fn(&str) -> bool) -> Vec<String> {
-        let mut names: Vec<String> = fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|e| e.file_name().into_string().ok()).filter(|n| keep(n)).collect();
+        let mut names: Vec<String> = fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| e.file_name().into_string().ok())
+            .filter(|n| keep(n))
+            .collect();
         names.sort();
         names
     }
@@ -75,7 +86,10 @@ impl DevMove {
         for name in Self::children(&t.join("mockups"), |n| n != "egui-app") {
             add(t.join("mockups").join(&name), h.join("mockups").join(&name));
         }
-        add(t.join("pictures/neutral-words.local.txt"), h.join("neutral-words.local.txt"));
+        add(
+            t.join("pictures/neutral-words.local.txt"),
+            h.join("neutral-words.local.txt"),
+        );
         add(t.join("queue"), h.join("queue"));
         add(t.join("state"), h.join("state"));
         (steps, emptied)
@@ -84,13 +98,24 @@ impl DevMove {
     fn go(&self, from: &Path, to: &Path) -> Result<(), Error> {
         let queue = from.join(".git").exists();
         let moved = if queue {
-            Command::new("git").arg("-C").arg(&self.repo).args(["worktree", "move"]).arg(from).arg(to).output().map(|o| o.status.success())
+            Command::new("git")
+                .arg("-C")
+                .arg(&self.repo)
+                .args(["worktree", "move"])
+                .arg(from)
+                .arg(to)
+                .output()
+                .map(|o| o.status.success())
         } else {
             fs::rename(from, to).map(|()| true)
         };
         match moved {
             Ok(true) => Ok(()),
-            _ => Err(Error::Failed(format!("{} did not move to {}", from.display(), to.display()))),
+            _ => Err(Error::Failed(format!(
+                "{} did not move to {}",
+                from.display(),
+                to.display()
+            ))),
         }
     }
 
@@ -100,11 +125,17 @@ impl DevMove {
         }
         let (steps, emptied) = self.steps();
         if let Some(clash) = steps.iter().find(|s| s.to.exists()) {
-            return Err(Error::Refused(format!("{} is there already (and {} too): nothing moved, merge them by hand", clash.to.display(), clash.from.display())));
+            return Err(Error::Refused(format!(
+                "{} is there already (and {} too): nothing moved, merge them by hand",
+                clash.to.display(),
+                clash.from.display()
+            )));
         }
         let mut done: Vec<&Step> = Vec::new();
         for step in &steps {
-            let made = fs::create_dir_all(step.to.parent().unwrap_or(&self.home)).map_err(|e| Error::Failed(e.to_string())).and_then(|()| self.go(&step.from, &step.to));
+            let made = fs::create_dir_all(step.to.parent().unwrap_or(&self.home))
+                .map_err(|e| Error::Failed(e.to_string()))
+                .and_then(|()| self.go(&step.from, &step.to));
             if let Err(e) = made {
                 for back in done.iter().rev() {
                     let _ = self.go(&back.to, &back.from);
@@ -118,14 +149,21 @@ impl DevMove {
                 let _ = fs::remove_file(dir);
             }
         }
-        Ok(steps.iter().map(|s| format!("moved {} to {}", s.from.display(), s.to.display())).collect())
+        Ok(steps
+            .iter()
+            .map(|s| format!("moved {} to {}", s.from.display(), s.to.display()))
+            .collect())
     }
 
     pub fn may_run(tools: &Path, tmux: &dyn Tmux) -> bool {
         let state = tools.join("state");
         let stopped = fs::read_to_string(state.join("STOPPED")).unwrap_or_default();
-        let idle = !state.join("queue.log").exists() || stopped.lines().any(|l| l.starts_with("ended "));
-        let runs = |name: &String| LaneBuilder::of_tmux(name).is_some() || [ERRORS, HEALTH, TESTS, WATCHDOG].contains(&name.as_str());
+        let idle =
+            !state.join("queue.log").exists() || stopped.lines().any(|l| l.starts_with("ended "));
+        let runs = |name: &String| {
+            LaneBuilder::of_tmux(name).is_some()
+                || [ERRORS, HEALTH, TESTS, WATCHDOG].contains(&name.as_str())
+        };
         idle && !tmux.list().iter().any(runs)
     }
 }

@@ -13,8 +13,13 @@ impl LineAsk {
 
     /// The file's live asks, by lane; none when it is not there or not asks
     fn live(w: &World, now: i64) -> Map<String, Value> {
-        let mut all = w.json(&w.state(Self::FILE)).and_then(|v| v.as_object().cloned()).unwrap_or_default();
-        all.retain(|_, ask| Self::time(w, ask, "back").is_some_and(|back| now <= back + Self::GRACE));
+        let mut all = w
+            .json(&w.state(Self::FILE))
+            .and_then(|v| v.as_object().cloned())
+            .unwrap_or_default();
+        all.retain(|_, ask| {
+            Self::time(w, ask, "back").is_some_and(|back| now <= back + Self::GRACE)
+        });
         all
     }
 
@@ -26,13 +31,20 @@ impl LineAsk {
     /// When the build of `lane` first asked in the week that ends at `reset`, in ms; none when it has no live ask for this week
     pub fn since(w: &World, lane: &str, reset: i64, now: i64) -> Option<i64> {
         let ask = Self::live(w, now).remove(lane)?;
-        (ask["week_reset"] == World::iso(reset)).then(|| Self::time(w, &ask, "since")).flatten()
+        (ask["week_reset"] == World::iso(reset))
+            .then(|| Self::time(w, &ask, "since"))
+            .flatten()
     }
 
     /// The ask of `lane` after the gate's answer: kept from its first moment while it waits (`wait`: the week's reset and the
     /// wait's end, else none), taken away when it goes on; the other lanes' asks stay as they are. Back: the hold the board shows,
     /// the week's reset and the latest end of the asks still waiting; none when none waits
-    pub fn settle(w: &World, lane: &str, wait: Option<(i64, i64)>, now: i64) -> Option<(i64, Option<i64>)> {
+    pub fn settle(
+        w: &World,
+        lane: &str,
+        wait: Option<(i64, i64)>,
+        now: i64,
+    ) -> Option<(i64, Option<i64>)> {
         let mut all = Self::live(w, now);
         match wait {
             Some((reset, back)) => {
@@ -43,7 +55,16 @@ impl LineAsk {
                 all.remove(lane);
             }
         }
-        let hold = all.values().filter_map(|ask| Some((Self::time(w, ask, "week_reset")?, Self::time(w, ask, "back")?))).filter(|(_, back)| *back > now).max_by_key(|(_, back)| *back);
+        let hold = all
+            .values()
+            .filter_map(|ask| {
+                Some((
+                    Self::time(w, ask, "week_reset")?,
+                    Self::time(w, ask, "back")?,
+                ))
+            })
+            .filter(|(_, back)| *back > now)
+            .max_by_key(|(_, back)| *back);
         w.put(&w.state(Self::FILE), &Value::Object(all));
         hold.map(|(reset, back)| (reset, Some(back)))
     }

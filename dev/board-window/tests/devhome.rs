@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn world(name: &str, worktree: bool) -> (PathBuf, PathBuf) {
-    let top = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("devhome-{name}-{}", std::process::id()));
+    let top = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("devhome-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&top);
     fs::create_dir_all(top.join("dev/state")).unwrap();
     fs::create_dir_all(top.join("home/state")).unwrap();
@@ -27,7 +28,12 @@ fn gate_set(tools: &Path, home: &Path) {
         .env("PR_WATCH_DEV_HOME", home)
         .output()
         .unwrap();
-    assert!(out.status.success(), "{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
 }
 
 #[test]
@@ -42,7 +48,9 @@ fn the_home_named_by_the_environment_holds_the_state() {
 fn a_worktree_never_writes_the_named_home() {
     let (tools, home) = world("worktree", true);
     gate_set(&tools, &home);
-    assert!(tools.join("board-window/target/dev-home/state/gate.json").is_file());
+    assert!(tools
+        .join("board-window/target/dev-home/state/gate.json")
+        .is_file());
     assert!(!home.join("state/gate.json").exists());
 }
 
@@ -57,8 +65,17 @@ fn no_file_joins_a_local_folder_to_the_tools_folder() {
             let name = path.to_string_lossy().into_owned();
             if path.is_dir() {
                 todo.push(path);
-            } else if name.ends_with(".rs") && !name.ends_with("cmds/devhome.rs") && !name.ends_with("cmds/devmove.rs") && !name.contains("/tests/") {
-                for (n, line) in fs::read_to_string(&path).unwrap().lines().enumerate().filter(|(_, l)| joined.is_match(l)) {
+            } else if name.ends_with(".rs")
+                && !name.ends_with("cmds/devhome.rs")
+                && !name.ends_with("cmds/devmove.rs")
+                && !name.contains("/tests/")
+            {
+                for (n, line) in fs::read_to_string(&path)
+                    .unwrap()
+                    .lines()
+                    .enumerate()
+                    .filter(|(_, l)| joined.is_match(l))
+                {
                     found.push(format!("{name}:{}: {}", n + 1, line.trim()));
                 }
             }
@@ -81,7 +98,10 @@ fn a_clone_takes_the_home_only_once_its_state_is_there() {
     let (tools, home) = world("once", false);
     fs::remove_dir_all(&home).unwrap();
     gate_set(&tools, &home);
-    assert!(tools.join("state/gate.json").is_file(), "the clone keeps its own until the move");
+    assert!(
+        tools.join("state/gate.json").is_file(),
+        "the clone keeps its own until the move"
+    );
     fs::create_dir_all(home.join("state")).unwrap();
     gate_set(&tools, &home);
     assert!(home.join("state/gate.json").is_file());

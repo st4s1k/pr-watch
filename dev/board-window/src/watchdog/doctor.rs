@@ -4,11 +4,11 @@
 // names what went wrong, the log's end and what it may do; it fixes the cause where it lies (PR Watch's scripts as an S · bug
 // item, the tools as a tools item). Each step is one queue.log line: "watchdog: <lane> <what went wrong>: <what the doctor
 // did>". Pure: the world comes in. Twin of runner/ts/doctor.ts, which is gone.
-use crate::cmds::devhome::DevHome;
 use super::cure::Cure;
 use super::daily::Daily;
 use super::lane::Lane;
 use super::WatchWorld;
+use crate::cmds::devhome::DevHome;
 use crate::program::PROGRAM;
 use crate::reader::doctors::{recent_tries, tries_in, MOST};
 use crate::session::limitwait::{LimitWait, LIMIT_WAIT};
@@ -19,7 +19,11 @@ pub struct Doctor;
 impl Doctor {
     /// The lane's tries, one time a line
     fn tries_text(times: &[i64]) -> String {
-        times.iter().map(i64::to_string).collect::<Vec<_>>().join("\n")
+        times
+            .iter()
+            .map(i64::to_string)
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     /// One more try for the lane: false (said, left for the maintainer) when it had 3 in the last 12 h
@@ -28,7 +32,11 @@ impl Doctor {
         let mark = w.lane_mark(lane.key, "tries");
         let mut tries = tries_in(&mark);
         if recent_tries(&mark, now).len() >= MOST {
-            w.say(&format!("watchdog: {} {what}: left for the maintainer (the {}th in 12 h)", lane.name, MOST + 1));
+            w.say(&format!(
+                "watchdog: {} {what}: left for the maintainer (the {}th in 12 h)",
+                lane.name,
+                MOST + 1
+            ));
             return false;
         }
         tries.push(now);
@@ -45,8 +53,8 @@ impl Doctor {
 
     /// The doctor's task: what went wrong (`said`), the log's last 40 lines, what it may do and its one last line
     pub fn prompt(t: &str, log: &str, said: &str, tail: &[String]) -> String {
-    let home = DevHome::of(t);
-    let home = home.display();
+        let home = DevHome::of(t);
+        let home = home.display();
         format!(
             "Trouble in pr-watch's development flow: {said}. The log ({log}), its last 40 lines:\n{}\n\nYou are a fresh pr-watch \
              session started by the runners' watchdog. Nobody is watching: the maintainer wants the flow to go on by itself \
@@ -95,28 +103,63 @@ impl Doctor {
         w.say(&format!("{trouble}: a doctor session is on it"));
         let (lines, tools) = (w.lines(), w.tools());
         let tail = &lines[lines.len().saturating_sub(40)..];
-        let end = w.session(&Doctor::prompt(&tools, &DevHome::of(&tools).join("state/queue.log").display().to_string(), said, tail), "doctor");
+        let end = w.session(
+            &Doctor::prompt(
+                &tools,
+                &DevHome::of(&tools)
+                    .join("state/queue.log")
+                    .display()
+                    .to_string(),
+                said,
+                tail,
+            ),
+            "doctor",
+        );
         if w.stopped() {
             return Cure::Stopped; // stopped meanwhile: nothing starts again
         }
         if end.result.starts_with("READY") {
-            let sha = end.result.split(' ').nth(1).filter(|sha| *sha != "-").unwrap_or("");
-            return Cure::Done { words: Doctor::words_of(&end.result).to_string(), sha: sha.to_string() };
+            let sha = end
+                .result
+                .split(' ')
+                .nth(1)
+                .filter(|sha| *sha != "-")
+                .unwrap_or("");
+            return Cure::Done {
+                words: Doctor::words_of(&end.result).to_string(),
+                sha: sha.to_string(),
+            };
         }
         if end.limited {
             // the account's limit: not a try, again once it resets, at most 30 min later: the watchdog looks at no lane while it naps
-            let wait = if end.limit_wait.seconds <= LIMIT_WAIT { end.limit_wait } else { LimitWait::none() };
-            w.say(&format!("{trouble}: the usage limit stopped the doctor: {}", wait.again));
+            let wait = if end.limit_wait.seconds <= LIMIT_WAIT {
+                end.limit_wait
+            } else {
+                LimitWait::none()
+            };
+            w.say(&format!(
+                "{trouble}: the usage limit stopped the doctor: {}",
+                wait.again
+            ));
             Doctor::give_back(w, lane);
             w.nap(wait.seconds);
             return Cure::Again;
         }
         if end.login {
-            w.say(&format!("{trouble}: the login failed in the doctor: again once it works")); // the next doctor waits for it
+            w.say(&format!(
+                "{trouble}: the login failed in the doctor: again once it works"
+            )); // the next doctor waits for it
             Doctor::give_back(w, lane);
             return Cure::Again;
         }
-        w.say(&format!("{trouble}: left for the maintainer ({})", if end.result.is_empty() { "no result line" } else { &end.result }));
+        w.say(&format!(
+            "{trouble}: left for the maintainer ({})",
+            if end.result.is_empty() {
+                "no result line"
+            } else {
+                &end.result
+            }
+        ));
         Cure::Left
     }
 }

@@ -21,7 +21,11 @@ pub enum Suite {
 
 impl Suite {
     fn plural(n: usize) -> &'static str {
-        if n == 1 { "" } else { "s" }
+        if n == 1 {
+            ""
+        } else {
+            "s"
+        }
     }
 
     /// Why a cut waits on the last red suite's items (none when it does not): one of them is parked (its topic is written once,
@@ -31,7 +35,9 @@ impl Suite {
         if listed.is_empty() {
             return None;
         }
-        let Some(queued) = w.queued_now(LANE) else { return Some("  release waits: the tests lane could not be read".to_string()) };
+        let Some(queued) = w.queued_now(LANE) else {
+            return Some("  release waits: the tests lane could not be read".to_string());
+        };
         let mut parked = vec![]; // each parked item gets its topic, not only the first
         for id in listed.iter().filter(|id| !queued.contains(id)) {
             if let Some((title, text)) = w.parked_text(LANE, id) {
@@ -43,14 +49,22 @@ impl Suite {
             return Some(line);
         }
         let left = listed.iter().filter(|id| queued.contains(*id)).count();
-        (left > 0).then(|| format!("  release waits for {left} tests-lane item{} of the red suite", Self::plural(left)))
+        (left > 0).then(|| {
+            format!(
+                "  release waits for {left} tests-lane item{} of the red suite",
+                Self::plural(left)
+            )
+        })
     }
 
     /// The suite on `head`; none when green (the release goes), else the line that says why it waits
     pub fn run(w: &mut dyn World, head: &str) -> Option<String> {
         let sha = short(head);
         let again = w.freeze(LANE).is_some_and(|ids| !ids.is_empty());
-        w.say(&format!("  release suite {}on {sha}: the full suite on main's head", if again { "again " } else { "" }));
+        w.say(&format!(
+            "  release suite {}on {sha}: the full suite on main's head",
+            if again { "again " } else { "" }
+        ));
         match w.suite(head) {
             Self::Green => {
                 w.say(&format!("  suite passed on {sha}: release goes"));
@@ -80,10 +94,22 @@ impl Suite {
     fn topic(w: &mut dyn World, title: &str, text: &str) -> String {
         let test = title.split_whitespace().next().unwrap_or(title);
         let name = Item::name_of("red", test);
-        let when = Timestamp::from_second(w.seconds()).unwrap_or_default().to_zoned(TimeZone::system()).strftime("%Y-%m-%d %H:%M").to_string();
+        let when = Timestamp::from_second(w.seconds())
+            .unwrap_or_default()
+            .to_zoned(TimeZone::system())
+            .strftime("%Y-%m-%d %H:%M")
+            .to_string();
         let notes: Vec<String> = Self::notes_of(text).map(|l| format!("- {l}")).collect();
-        let logs: Vec<&str> = Self::notes_of(text).flat_map(str::split_whitespace).map(|word| word.trim_end_matches([',', ';', ')', '.'])).filter(|word| word.ends_with(".log") || word.ends_with(".txt")).collect();
-        let logs = if logs.is_empty() { "unknown".to_string() } else { logs.join(", ") };
+        let logs: Vec<&str> = Self::notes_of(text)
+            .flat_map(str::split_whitespace)
+            .map(|word| word.trim_end_matches([',', ';', ')', '.']))
+            .filter(|word| word.ends_with(".log") || word.ends_with(".txt"))
+            .collect();
+        let logs = if logs.is_empty() {
+            "unknown".to_string()
+        } else {
+            logs.join(", ")
+        };
         let body = format!(
             "**A test stays red after two fixes: {test}**\nState: waiting, VIP ({test} red after two fixes). Opened: {when}.\n\nTest: `{test}`\n{}\nLogs: {logs}\n\nThe release waits for it. Unpark it once fixed, or drop it.\n",
             notes.join("\n")
@@ -94,6 +120,7 @@ impl Suite {
 
     /// The lines of a parked item that say why it parked: each "Retry alone:" and "Parked:" line
     fn notes_of(text: &str) -> impl Iterator<Item = &str> {
-        text.lines().filter(|l| l.starts_with("Retry alone:") || l.starts_with("Parked:"))
+        text.lines()
+            .filter(|l| l.starts_with("Retry alone:") || l.starts_with("Parked:"))
     }
 }

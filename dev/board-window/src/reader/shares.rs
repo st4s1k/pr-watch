@@ -9,12 +9,12 @@
 // every session was read to its end once. A new week starts the file again; a reset that moved by seconds does not. Which
 // sessions are the runners' is one rule with usage/builds.ts (the builds' own use, for the gate's budget): an id in
 // sessions/*.txt.sid named from 12 h before the week on, its agents' logs beside its transcript; a change to it changes both.
-use crate::cmds::devhome::DevHome;
-use crate::Error;
 use super::kept::save;
 use super::procs::Proc;
 use super::transcripts::{chunk_on, logs_of, with_agents, Place};
 use super::Kept;
+use crate::cmds::devhome::DevHome;
+use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -53,13 +53,23 @@ impl ByRunner {
     /// the rest is others
     /// Everything the week used that was counted: the runners, the jobs and the rest
     pub fn total(&self) -> f64 {
-        self.runner + self.bugs + self.testfix + self.tools + self.refactor + self.others + self.jobs.values().sum::<f64>()
+        self.runner
+            + self.bugs
+            + self.testfix
+            + self.tools
+            + self.refactor
+            + self.others
+            + self.jobs.values().sum::<f64>()
     }
 
     /// A lane's part of the counted use, in percent: all the parts and the rest add to 100
     pub fn part(&self, lane: &str) -> f64 {
         let total = self.total();
-        if total > 0.0 { 100.0 * self.of(lane) / total } else { 0.0 }
+        if total > 0.0 {
+            100.0 * self.of(lane) / total
+        } else {
+            0.0
+        }
     }
 
     pub fn of(&self, lane: &str) -> f64 {
@@ -125,18 +135,35 @@ fn lane_of(name: &str, how: &str) -> String {
 
 /// The store as kept for this week's start (give or take its seconds); a new one for a new week
 fn store_of(kept: &mut Kept, file: &Path, start: i64) -> Store {
-    match kept.read(file).and_then(|t| serde_json::from_str::<Store>(&t).ok()) {
+    match kept
+        .read(file)
+        .and_then(|t| serde_json::from_str::<Store>(&t).ok())
+    {
         Some(was) if (was.start - start).abs() < SAME_START => was,
-        _ => Store { start, ..Store::default() },
+        _ => Store {
+            start,
+            ..Store::default()
+        },
     }
 }
 
 /// The answer files of the week (named from 12 h before it on), newest first
 fn names_of(answers: &Path, start: i64, tz: &TimeZone) -> Vec<String> {
-    let from = Timestamp::from_second(start - BEFORE).map_or(String::new(), |t| t.to_zoned(tz.clone()).strftime("%Y%m%d-%H%M%S").to_string());
-    let mut names: Vec<String> = fs::read_dir(answers).into_iter().flatten().flatten().filter_map(|e| e.file_name().into_string().ok()).collect();
+    let from = Timestamp::from_second(start - BEFORE).map_or(String::new(), |t| {
+        t.to_zoned(tz.clone()).strftime("%Y%m%d-%H%M%S").to_string()
+    });
+    let mut names: Vec<String> = fs::read_dir(answers)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| e.file_name().into_string().ok())
+        .collect();
     names.retain(|n| n.ends_with(".txt.sid") && !n.starts_with('.'));
-    let mut names: Vec<String> = names.iter().map(|n| n[..n.len() - ".sid".len()].to_string()).filter(|n| *n >= from).collect();
+    let mut names: Vec<String> = names
+        .iter()
+        .map(|n| n[..n.len() - ".sid".len()].to_string())
+        .filter(|n| *n >= from)
+        .collect();
     names.sort_by(|a, b| b.cmp(a));
     names
 }
@@ -148,7 +175,9 @@ fn add_names(kept: &mut Kept, answers: &Path, store: &mut Store, names: &[String
         if store.names.contains_key(name) {
             continue;
         }
-        let ids = kept.read(&answers.join(format!("{name}.sid"))).unwrap_or_default();
+        let ids = kept
+            .read(&answers.join(format!("{name}.sid")))
+            .unwrap_or_default();
         let mut sids: Vec<String> = vec![];
         for sid in ids.lines().map(str::trim).filter(|s| !s.is_empty()) {
             if !sids.iter().any(|s| s == sid) {
@@ -160,11 +189,27 @@ fn add_names(kept: &mut Kept, answers: &Path, store: &mut Store, names: &[String
         }
         for sid in &sids {
             match store.sids.get_mut(sid) {
-                Some(s) if s.done => *s = Session { done: false, seen: false, places: BTreeMap::new(), ..s.clone() }, // from its start: it kept no places
+                Some(s) if s.done => {
+                    *s = Session {
+                        done: false,
+                        seen: false,
+                        places: BTreeMap::new(),
+                        ..s.clone()
+                    }
+                } // from its start: it kept no places
                 Some(_) => {}
                 None => {
-                    let how = kept.read(&answers.join(format!("{name}.how"))).unwrap_or_default();
-                    store.sids.insert(sid.clone(), Session { lane: lane_of(name, &how), label: label_of(name), ..Session::default() });
+                    let how = kept
+                        .read(&answers.join(format!("{name}.how")))
+                        .unwrap_or_default();
+                    store.sids.insert(
+                        sid.clone(),
+                        Session {
+                            lane: lane_of(name, &how),
+                            label: label_of(name),
+                            ..Session::default()
+                        },
+                    );
                 }
             }
         }
@@ -175,7 +220,13 @@ fn add_names(kept: &mut Kept, answers: &Path, store: &mut Store, names: &[String
 }
 
 /// Reads on each log of session `sid` while chunks are left; whether nothing is left to read now
-fn read_session(claude: &Path, sid: &str, s: &mut Session, since: Timestamp, left: &mut usize) -> bool {
+fn read_session(
+    claude: &Path,
+    sid: &str,
+    s: &mut Session,
+    since: Timestamp,
+    left: &mut usize,
+) -> bool {
     let kept = Some(PathBuf::from(&s.main)).filter(|m| !s.main.is_empty() && m.is_file());
     if kept.is_none() {
         if *left == 0 {
@@ -210,31 +261,56 @@ fn read_session(claude: &Path, sid: &str, s: &mut Session, since: Timestamp, lef
 
 /// A session's result line: the last READY, WAITING, FAILED or PARKED of its answer ("" for none)
 fn result_of(answer: &str) -> &str {
-    answer.lines().rfind(|l| ["READY ", "WAITING ", "FAILED ", "PARKED "].iter().any(|p| l.starts_with(p))).unwrap_or("")
+    answer
+        .lines()
+        .rfind(|l| {
+            ["READY ", "WAITING ", "FAILED ", "PARKED "]
+                .iter()
+                .any(|p| l.starts_with(p))
+        })
+        .unwrap_or("")
 }
 
 /// Whether a session ended: none of its answers runs (a .pid whose process is alive) and the newest says its result or is 12 h
 /// old
 fn ended(kept: &mut Kept, answers: &Path, names: &[&String], alive: &HashSet<&str>) -> bool {
     for n in names {
-        let pid = kept.read(&answers.join(format!("{n}.pid"))).unwrap_or_default();
+        let pid = kept
+            .read(&answers.join(format!("{n}.pid")))
+            .unwrap_or_default();
         if alive.contains(pid.trim()) {
             return false;
         }
     }
-    let Some(newest) = names.first() else { return true };
+    let Some(newest) = names.first() else {
+        return true;
+    };
     if !result_of(&kept.read(&answers.join(newest)).unwrap_or_default()).is_empty() {
         return true;
     }
     let file = answers.join(newest);
-    let at = fs::metadata(&file).or_else(|_| fs::metadata(answers.join(format!("{newest}.sid")))).ok().and_then(|m| m.modified().ok());
+    let at = fs::metadata(&file)
+        .or_else(|_| fs::metadata(answers.join(format!("{newest}.sid"))))
+        .ok()
+        .and_then(|m| m.modified().ok());
     at.is_none_or(|at| at.elapsed().is_ok_and(|age| age.as_secs() as i64 > ENDED))
 }
 
 /// Each runner's units of the week in M units, none until every session was read once. `week` is the week's start (seconds
 /// since 1970); `alive` the processes that run
-pub fn read(kept: &mut Kept, tools: &Path, claude: &Path, alive: &[Proc], week: Option<i64>, tz: &TimeZone) -> Result<Option<ByRunner>, Error> {
-    let Some(start) = week else { return Err(Error::Unread("the week's start is not known: no usage calibration".into())) };
+pub fn read(
+    kept: &mut Kept,
+    tools: &Path,
+    claude: &Path,
+    alive: &[Proc],
+    week: Option<i64>,
+    tz: &TimeZone,
+) -> Result<Option<ByRunner>, Error> {
+    let Some(start) = week else {
+        return Err(Error::Unread(
+            "the week's start is not known: no usage calibration".into(),
+        ));
+    };
     let file = DevHome::of(&tools).join("state/.board-shares.json");
     let answers = DevHome::of(&tools).join("sessions");
     let mut store = store_of(kept, &file, start);
@@ -247,10 +323,21 @@ pub fn read(kept: &mut Kept, tools: &Path, claude: &Path, alive: &[Proc], week: 
     // the newest sessions first: the answer files newest first, each session once
     let mut order: Vec<String> = vec![];
     for name in &names {
-        order.extend(store.names.get(name).into_iter().flatten().filter(|s| !order.contains(s)).cloned().collect::<Vec<_>>());
+        order.extend(
+            store
+                .names
+                .get(name)
+                .into_iter()
+                .flatten()
+                .filter(|s| !order.contains(s))
+                .cloned()
+                .collect::<Vec<_>>(),
+        );
     }
     for sid in order {
-        let Some(mut s) = store.sids.remove(&sid) else { continue };
+        let Some(mut s) = store.sids.remove(&sid) else {
+            continue;
+        };
         if !s.done {
             let mut spare = if s.seen { usize::MAX } else { parts };
             let caught = read_session(claude, &sid, &mut s, since, &mut spare);
@@ -259,7 +346,10 @@ pub fn read(kept: &mut Kept, tools: &Path, claude: &Path, alive: &[Proc], week: 
             }
             if caught {
                 s.seen = true;
-                let mine: Vec<&String> = names.iter().filter(|n| store.names.get(*n).is_some_and(|ids| ids.contains(&sid))).collect();
+                let mine: Vec<&String> = names
+                    .iter()
+                    .filter(|n| store.names.get(*n).is_some_and(|ids| ids.contains(&sid)))
+                    .collect();
                 if ended(kept, &answers, &mine, &running) {
                     s.done = true;
                     s.places.clear();
@@ -275,12 +365,28 @@ pub fn read(kept: &mut Kept, tools: &Path, claude: &Path, alive: &[Proc], week: 
     if !store.sids.values().all(|s| s.seen) {
         return Ok(None);
     }
-    let lane = |l: &str| (store.sids.values().filter(|s| s.lane == l).map(|s| s.week).sum::<f64>() + 0.0) / 1e6; // + 0.0: an empty sum is -0.0
+    let lane = |l: &str| {
+        (store
+            .sids
+            .values()
+            .filter(|s| s.lane == l)
+            .map(|s| s.week)
+            .sum::<f64>()
+            + 0.0)
+            / 1e6
+    }; // + 0.0: an empty sum is -0.0
     let job_keys = super::settings::JOBS.map(|(k, _, _)| k);
     let jobs: BTreeMap<String, f64> = job_keys
         .into_iter()
         .map(|k| {
-            let sum = (store.sids.values().filter(|s| s.lane == "others" && s.label == k).map(|s| s.week).sum::<f64>() + 0.0) / 1e6;
+            let sum = (store
+                .sids
+                .values()
+                .filter(|s| s.lane == "others" && s.label == k)
+                .map(|s| s.week)
+                .sum::<f64>()
+                + 0.0)
+                / 1e6;
             (k.to_string(), sum)
         })
         .collect();

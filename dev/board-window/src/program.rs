@@ -37,7 +37,9 @@ impl Program {
     /// `cargo run ... -- run`, its words still to add
     pub fn cargo_run(tools: &Path) -> Command {
         let mut part = Command::new(Self::cargo());
-        part.args(["run", "-q", "--release", "--manifest-path"]).arg(tools.join("board-window/Cargo.toml")).args(["--bin", "prw-dev", "--", "run"]);
+        part.args(["run", "-q", "--release", "--manifest-path"])
+            .arg(tools.join("board-window/Cargo.toml"))
+            .args(["--bin", "prw-dev", "--", "run"]);
         part
     }
 
@@ -46,6 +48,9 @@ impl Program {
     pub fn tools_of(exe: &Path) -> Option<PathBuf> {
         let real = fs::canonicalize(exe).ok()?;
         let tools = real.ancestors().nth(4)?;
-        tools.join("board-window/Cargo.toml").is_file().then(|| tools.to_path_buf())
+        tools
+            .join("board-window/Cargo.toml")
+            .is_file()
+            .then(|| tools.to_path_buf())
     }
 }

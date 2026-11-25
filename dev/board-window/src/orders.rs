@@ -46,7 +46,10 @@ pub struct OrdersTable;
 impl OrdersTable {
     /// The word a source's name stands for
     fn word_of(name: &str) -> &'static str {
-        SOURCES.iter().position(|s| *s == name).map_or(WORDS[2], |at| WORDS[at])
+        SOURCES
+            .iter()
+            .position(|s| *s == name)
+            .map_or(WORDS[2], |at| WORDS[at])
     }
 
     /// The Plan table, the Build table, skip lines, the Excluded table, the Equal levels table and the line under them; a file
@@ -77,7 +80,15 @@ impl OrdersTable {
         ui.add_space(FOOT_GAP);
         ui.horizontal_wrapped(|ui| {
             ui.add_space(FOOT_GAP);
-            ui.add(Label::new(RichText::new("Rows on Order follow this. A source that is used up or off is skipped.").color(TEXT3)).wrap());
+            ui.add(
+                Label::new(
+                    RichText::new(
+                        "Rows on Order follow this. A source that is used up or off is skipped.",
+                    )
+                    .color(TEXT3),
+                )
+                .wrap(),
+            );
         });
     }
 
@@ -90,14 +101,31 @@ impl OrdersTable {
     fn widths(ui: &Ui, s: &Settings, models: &[String]) -> Cols {
         let pad = ui.spacing().button_padding.x * 2.0 + CHEVRON_WIDE; // the face's padding and chevron
         let text = |w: &str| Widths::text(ui.ctx(), w, regular(BODY)) + pad;
-        let source = SOURCES.iter().map(|w| text(w)).fold(text("Source"), f32::max);
-        let stored = s.orders.plan.iter().chain(&s.orders.build).filter_map(|step| match step {
-            Step::Agy(m) => Some(Self::model_face(s, m)),
-            _ => None,
-        });
-        let model = models.iter().cloned().chain(stored).map(|n| text(&n)).fold(text("Model").max(text("Row's own")), f32::max);
+        let source = SOURCES
+            .iter()
+            .map(|w| text(w))
+            .fold(text("Source"), f32::max);
+        let stored = s
+            .orders
+            .plan
+            .iter()
+            .chain(&s.orders.build)
+            .filter_map(|step| match step {
+                Step::Agy(m) => Some(Self::model_face(s, m)),
+                _ => None,
+            });
+        let model = models
+            .iter()
+            .cloned()
+            .chain(stored)
+            .map(|n| text(&n))
+            .fold(text("Model").max(text("Row's own")), f32::max);
         let exclude = text("Exclude");
-        Cols { source, model, exclude }
+        Cols {
+            source,
+            model,
+            exclude,
+        }
     }
 
     /// A step's model face: the name agy shows, else the value as stored (red when the step is skipped)
@@ -115,8 +143,17 @@ impl OrdersTable {
     }
 
     /// One skip line formatted for an excluded model on `source`
-    fn skip_line(s: &Settings, owner: &str, source_name: &str, source_key: &str, model_id: &str) -> String {
-        format!("{owner}: {source_name} {} is skipped, it is excluded", Self::excluded_label(s, source_key, model_id))
+    fn skip_line(
+        s: &Settings,
+        owner: &str,
+        source_name: &str,
+        source_key: &str,
+        model_id: &str,
+    ) -> String {
+        format!(
+            "{owner}: {source_name} {} is skipped, it is excluded",
+            Self::excluded_label(s, source_key, model_id)
+        )
     }
 
     /// Skip lines for excluded Antigravity models still named in Plan or Build
@@ -125,7 +162,10 @@ impl OrdersTable {
             for step in steps {
                 if let Step::Agy(m) = step {
                     if s.orders.is_excluded("antigravity", m) {
-                        Self::push_unique(out, format!("{title}: {} is skipped, it is excluded", step.words(&s.agy)));
+                        Self::push_unique(
+                            out,
+                            format!("{title}: {} is skipped, it is excluded", step.words(&s.agy)),
+                        );
                     }
                 }
             }
@@ -134,14 +174,34 @@ impl OrdersTable {
 
     /// Skip lines for excluded steps dropped from one row's chain (a runner stage or job); fixed order steps already
     /// named by `skip_orders` are not repeated per row
-    fn skip_row(s: &Settings, owner: &str, stage: &str, pick: Source, row: &crate::session::Settings, label: &str, out: &mut Vec<String>) {
-        let masters = Masters { api: true, agy: true };
-        let src = ChainSources { order: s.orders.of(stage), cat: &s.agy, excluded: &s.orders.excluded, equal: &s.orders.equal, company: false, keyed: true };
+    fn skip_row(
+        s: &Settings,
+        owner: &str,
+        stage: &str,
+        pick: Source,
+        row: &crate::session::Settings,
+        label: &str,
+        out: &mut Vec<String>,
+    ) {
+        let masters = Masters {
+            api: true,
+            agy: true,
+        };
+        let src = ChainSources {
+            order: s.orders.of(stage),
+            cat: &s.agy,
+            excluded: &s.orders.excluded,
+            equal: &s.orders.equal,
+            company: false,
+            keyed: true,
+        };
         let claude_id = |source: &str, claude: &str| {
             let alias = if claude.is_empty() { "default" } else { claude };
             if s.orders.is_excluded(source, alias) {
                 alias.to_string()
-            } else if let Some(f) = Chain::claude_alias(claude).filter(|f| s.orders.is_excluded(source, f)) {
+            } else if let Some(f) =
+                Chain::claude_alias(claude).filter(|f| s.orders.is_excluded(source, f))
+            {
                 f.to_string()
             } else {
                 let canon = Chain::claude_alias(alias).unwrap_or(alias);
@@ -156,9 +216,23 @@ impl OrdersTable {
         for step in Chain::skipped_excluded(&src, pick, masters, row, label) {
             let mapped = Chain::step_level(&step, row, label, &s.orders.equal);
             let line = match &step {
-                Step::Api => Self::skip_line(s, owner, "API credit", "api", &claude_id("api", &mapped.model)),
-                Step::Subscription => Self::skip_line(s, owner, "Subscription", "subscription", &claude_id("subscription", &mapped.model)),
-                Step::Agy(m) if m == &row.model => Self::skip_line(s, owner, "Antigravity", "antigravity", m),
+                Step::Api => Self::skip_line(
+                    s,
+                    owner,
+                    "API credit",
+                    "api",
+                    &claude_id("api", &mapped.model),
+                ),
+                Step::Subscription => Self::skip_line(
+                    s,
+                    owner,
+                    "Subscription",
+                    "subscription",
+                    &claude_id("subscription", &mapped.model),
+                ),
+                Step::Agy(m) if m == &row.model => {
+                    Self::skip_line(s, owner, "Antigravity", "antigravity", m)
+                }
                 Step::Agy(_) => continue,
             };
             Self::push_unique(out, line);
@@ -169,8 +243,14 @@ impl OrdersTable {
     fn skip_jobs(s: &Settings, out: &mut Vec<String>) {
         for (key, name, _) in JOBS {
             let Some(j) = s.jobs.get(key) else { continue };
-            let (Ok(source), Ok(m)) = (&j.source, &j.model) else { continue };
-            let row = crate::session::Settings { model: m.clone(), effort: j.effort.as_deref().unwrap_or("").to_string(), flows: String::new() };
+            let (Ok(source), Ok(m)) = (&j.source, &j.model) else {
+                continue;
+            };
+            let row = crate::session::Settings {
+                model: m.clone(),
+                effort: j.effort.as_deref().unwrap_or("").to_string(),
+                flows: String::new(),
+            };
             Self::skip_row(s, name, Chain::stage(key), *source, &row, key, out);
         }
     }
@@ -178,11 +258,17 @@ impl OrdersTable {
     /// Skip lines for excluded models still named on a runner's Plan or Build stage
     fn skip_runners(s: &Settings, out: &mut Vec<String>) {
         for ((key, _), lane_name) in RUNNERS.iter().zip(LANE_NAMES) {
-            let Some(lane) = s.lanes.get(*key) else { continue };
+            let Some(lane) = s.lanes.get(*key) else {
+                continue;
+            };
             let Ok(source) = &lane.source else { continue };
             for (stage_name, stage) in [("plan", &lane.plan), ("build", &lane.build)] {
                 let Ok(m) = &stage.model else { continue };
-                let row = crate::session::Settings { model: m.clone(), effort: stage.effort.as_deref().unwrap_or("").to_string(), flows: String::new() };
+                let row = crate::session::Settings {
+                    model: m.clone(),
+                    effort: stage.effort.as_deref().unwrap_or("").to_string(),
+                    flows: String::new(),
+                };
                 let owner = format!("{lane_name} {stage_name}");
                 Self::skip_row(s, &owner, stage_name, *source, &row, stage_name, out);
             }
@@ -253,7 +339,9 @@ impl OrdersTable {
                 let name = format!("Exclude {word}");
                 let picked = ui
                     .add_enabled_ui(!choices.is_empty(), |ui| {
-                        sized(ui, cols.exclude, |ui| Controls::dropdown(ui, &name, "Exclude", choices, &[]))
+                        sized(ui, cols.exclude, |ui| {
+                            Controls::dropdown(ui, &name, "Exclude", choices, &[])
+                        })
                     })
                     .inner;
                 if let Some(o) = picked {
@@ -262,7 +350,10 @@ impl OrdersTable {
                     } else {
                         model_key(s, &o)
                     };
-                    b.press(format!("{name}: {o}"), cmd(&["set-order", "exclude", word, "add", &value]));
+                    b.press(
+                        format!("{name}: {o}"),
+                        cmd(&["set-order", "exclude", word, "add", &value]),
+                    );
                 }
             }
         }
@@ -292,24 +383,48 @@ impl OrdersTable {
                     };
                     let mut widths: Vec<f32> = excluded
                         .iter()
-                        .map(|m| Widths::text(&ctx, &Self::excluded_label(s, word, m), regular(BODY)) + ICON_GAP + CONTROL_HIGH + EXCLUDE_PAD)
+                        .map(|m| {
+                            Widths::text(&ctx, &Self::excluded_label(s, word, m), regular(BODY))
+                                + ICON_GAP
+                                + CONTROL_HIGH
+                                + EXCLUDE_PAD
+                        })
                         .collect();
                     widths.push(cols.exclude);
                     let lines = Self::wrap_ranges(&widths, ICON_GAP, models_wide);
-                    let row_high = lines.len() as f32 * CONTROL_HIGH + (lines.len().saturating_sub(1) as f32) * theme::GAP.y;
+                    let row_high = lines.len() as f32 * CONTROL_HIGH
+                        + (lines.len().saturating_sub(1) as f32) * theme::GAP.y;
                     body.row(row_high, |mut row| {
                         row.col(|ui| {
                             ui.label(row_name(source_name));
                         });
                         row.col(|ui| {
                             if lines.len() == 1 {
-                                Self::draw_excluded_line(ui, b, s, word, excluded, &choices, cols, lines[0].clone());
+                                Self::draw_excluded_line(
+                                    ui,
+                                    b,
+                                    s,
+                                    word,
+                                    excluded,
+                                    &choices,
+                                    cols,
+                                    lines[0].clone(),
+                                );
                             } else {
                                 ui.vertical(|ui| {
                                     ui.spacing_mut().item_spacing.y = theme::GAP.y;
                                     for range in &lines {
                                         ui.horizontal(|ui| {
-                                            Self::draw_excluded_line(ui, b, s, word, excluded, &choices, cols, range.clone());
+                                            Self::draw_excluded_line(
+                                                ui,
+                                                b,
+                                                s,
+                                                word,
+                                                excluded,
+                                                &choices,
+                                                cols,
+                                                range.clone(),
+                                            );
                                         });
                                     }
                                 });
@@ -320,7 +435,14 @@ impl OrdersTable {
             });
     }
 
-    fn table(ui: &mut Ui, b: &mut Board, s: &Settings, stage: &str, cols: &Cols, models: &[String]) {
+    fn table(
+        ui: &mut Ui,
+        b: &mut Board,
+        s: &Settings,
+        stage: &str,
+        cols: &Cols,
+        models: &[String],
+    ) {
         let title = if stage == "plan" { "Plan" } else { "Build" };
         let steps = s.orders.of(stage);
         let id = |what: &str, i: usize| format!("{title} step {} {what}", i + 1);
@@ -347,10 +469,16 @@ impl OrdersTable {
                             ui.label(RichText::new(&n).color(TEXT3));
                         });
                         row.col(|ui| {
-                            let read = SOURCES[WORDS.iter().position(|w| *w == step.source()).unwrap_or(2)];
+                            let read = SOURCES
+                                [WORDS.iter().position(|w| *w == step.source()).unwrap_or(2)];
                             let name = id("source", i);
-                            if let Some(o) = sized(ui, cols.source, |ui| Controls::dropdown(ui, &name, read, &SOURCES, &[])) {
-                                b.press(format!("{name}: {o}"), cmd(&["set-order", stage, "source", &n, Self::word_of(&o)]));
+                            if let Some(o) = sized(ui, cols.source, |ui| {
+                                Controls::dropdown(ui, &name, read, &SOURCES, &[])
+                            }) {
+                                b.press(
+                                    format!("{name}: {o}"),
+                                    cmd(&["set-order", stage, "source", &n, Self::word_of(&o)]),
+                                );
                             }
                         });
                         row.col(|ui| match step {
@@ -362,7 +490,9 @@ impl OrdersTable {
                                     if red {
                                         ui.visuals_mut().override_text_color = Some(RED);
                                     }
-                                    sized(ui, cols.model, |ui| Controls::dropdown(ui, &name, &face, models, &[]))
+                                    sized(ui, cols.model, |ui| {
+                                        Controls::dropdown(ui, &name, &face, models, &[])
+                                    })
                                 });
                                 let picked = shown.inner;
                                 if red {
@@ -370,7 +500,10 @@ impl OrdersTable {
                                 }
                                 if let Some(o) = picked {
                                     let value = s.agy.value_of(&o).unwrap_or(&o);
-                                    b.press(format!("{name}: {o}"), cmd(&["set-order", stage, "model", &n, value]));
+                                    b.press(
+                                        format!("{name}: {o}"),
+                                        cmd(&["set-order", stage, "model", &n, value]),
+                                    );
                                 }
                             }
                             _ => {
@@ -383,9 +516,33 @@ impl OrdersTable {
                             let o = format!("{title} {n}");
                             let first = (i == 0).then_some("It is the first step.");
                             let last = (i + 1 == steps.len()).then_some("It is the last step.");
-                            Controls::quiet_why(ui, b, Icon::Up, "Move up", &o, first, cmd(&["set-order", stage, "up", &n]));
-                            Controls::quiet_why(ui, b, Icon::Down, "Move down", &o, last, cmd(&["set-order", stage, "down", &n]));
-                            Controls::quiet(ui, b, Icon::Close, "Remove step", &o, true, cmd(&["set-order", stage, "remove", &n]));
+                            Controls::quiet_why(
+                                ui,
+                                b,
+                                Icon::Up,
+                                "Move up",
+                                &o,
+                                first,
+                                cmd(&["set-order", stage, "up", &n]),
+                            );
+                            Controls::quiet_why(
+                                ui,
+                                b,
+                                Icon::Down,
+                                "Move down",
+                                &o,
+                                last,
+                                cmd(&["set-order", stage, "down", &n]),
+                            );
+                            Controls::quiet(
+                                ui,
+                                b,
+                                Icon::Close,
+                                "Remove step",
+                                &o,
+                                true,
+                                cmd(&["set-order", stage, "remove", &n]),
+                            );
                         });
                         row.col(|_| {}); // the filler: every step runs in its place, the ones after Subscription too
                     });
@@ -394,8 +551,13 @@ impl OrdersTable {
                     row.col(|_| {});
                     row.col(|ui| {
                         let name = format!("{title} add step");
-                        if let Some(o) = sized(ui, cols.source, |ui| Controls::dropdown(ui, &name, "Add step", &SOURCES, &[])) {
-                            b.press(format!("{name}: {o}"), cmd(&["set-order", stage, "add", Self::word_of(&o)]));
+                        if let Some(o) = sized(ui, cols.source, |ui| {
+                            Controls::dropdown(ui, &name, "Add step", &SOURCES, &[])
+                        }) {
+                            b.press(
+                                format!("{name}: {o}"),
+                                cmd(&["set-order", stage, "add", Self::word_of(&o)]),
+                            );
                         }
                     });
                     row.col(|_| {});

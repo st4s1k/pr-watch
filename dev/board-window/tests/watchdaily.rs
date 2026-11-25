@@ -6,8 +6,8 @@
 mod shipkit;
 #[path = "common/watchkit.rs"]
 mod watchkit;
-use prw_dev::reader::jobclock;
 use prw_dev::cmds::docsweep::sweep::DOCS_SWEEP;
+use prw_dev::reader::jobclock;
 use prw_dev::watchdog::daily::{Daily, SWEEP, SYSTEMS};
 use prw_dev::watchdog::trouble::CUT;
 use prw_dev::watchdog::watch::Watch;
@@ -17,7 +17,10 @@ use watchkit::*;
 const DAY: u64 = jobclock::DAY as u64;
 
 fn groom(said: &str) -> Made {
-    Made { groom: said.into(), ..world() }
+    Made {
+        groom: said.into(),
+        ..world()
+    }
 }
 
 #[test]
@@ -25,14 +28,27 @@ fn a_sweep_due_starts_in_its_own_tmux_session_and_queue_log_says_so() {
     for kind in ["daily", "weekly", "refill"] {
         let mut w = groom(&format!("1 flagged, 0 other notes\nsweep due: {kind}"));
         Daily::groom_look(&mut w);
-        assert_eq!(w.started, [format!("{SWEEP} /t/board-window/target/release/prw-dev run groom sweep")]);
-        assert_eq!(w.said, [format!("watchdog: groom: a {kind} sweep is due, started")]);
+        assert_eq!(
+            w.started,
+            [format!(
+                "{SWEEP} /t/board-window/target/release/prw-dev run groom sweep"
+            )]
+        );
+        assert_eq!(
+            w.said,
+            [format!("watchdog: groom: a {kind} sweep is due, started")]
+        );
     }
 }
 
 #[test]
 fn nothing_due_or_the_check_silent_starts_nothing() {
-    for said in ["", "3 flagged, 0 other notes", "sweep due: yearly", "no sweep due: daily"] {
+    for said in [
+        "",
+        "3 flagged, 0 other notes",
+        "sweep due: yearly",
+        "no sweep due: daily",
+    ] {
         let mut w = groom(said);
         Daily::groom_look(&mut w);
         assert_eq!(w.ticks, 1);
@@ -46,16 +62,33 @@ fn a_sweep_running_already_or_the_sessions_held_is_not_started_again() {
     running.tmux.insert(SWEEP.into());
     Daily::groom_look(&mut running);
     assert!(running.started.is_empty());
-    let mut held = Made { held: true, ..groom("sweep due: daily") };
+    let mut held = Made {
+        held: true,
+        ..groom("sweep due: daily")
+    };
     Daily::groom_look(&mut held);
     assert!(held.started.is_empty());
 }
 
-const MOVES: [&str; 3] = ["groom moved: Devtools in Rust: later → queued, its needs are all done", "groom started: pr-watch-refactor: its lane holds 2 items", "groom could not: start-tools: stopped"];
+const MOVES: [&str; 3] = [
+    "groom moved: Devtools in Rust: later → queued, its needs are all done",
+    "groom started: pr-watch-refactor: its lane holds 2 items",
+    "groom could not: start-tools: stopped",
+];
 
 #[test]
 fn the_ticks_moves_and_starts_are_told_to_the_dev_chat_in_one_message() {
-    let mut w = groom(&[&MOVES[..], &["rust · Other item: needs x: no such item", "1 flagged, 0 other notes"]].concat().join("\n"));
+    let mut w = groom(
+        &[
+            &MOVES[..],
+            &[
+                "rust · Other item: needs x: no such item",
+                "1 flagged, 0 other notes",
+            ],
+        ]
+        .concat()
+        .join("\n"),
+    );
     Daily::groom_look(&mut w);
     assert_eq!(w.told, [MOVES.join("\n")]);
     assert!(w.said.is_empty());
@@ -66,56 +99,101 @@ fn the_ticks_moves_and_starts_are_told_to_the_dev_chat_in_one_message() {
 
 #[test]
 fn an_unreached_dev_chat_is_said_in_queue_log() {
-    let mut w = Made { tells: [Some("no tmux session".to_string())].into(), ..groom(MOVES[0]) };
+    let mut w = Made {
+        tells: [Some("no tmux session".to_string())].into(),
+        ..groom(MOVES[0])
+    };
     Daily::groom_look(&mut w);
-    assert_eq!(w.said, ["watchdog: groom: pr-watch-dev not reached (no tmux session)"]);
+    assert_eq!(
+        w.said,
+        ["watchdog: groom: pr-watch-dev not reached (no tmux session)"]
+    );
 }
 
 /// A world where you paused the job with that hold id
 fn paused(id: &str, w: Made) -> Made {
     let mut w = w;
-    w.holds.paused.insert(id.into(), "2026-11-12T10:00:00".into());
+    w.holds
+        .paused
+        .insert(id.into(), "2026-11-12T10:00:00".into());
     w
 }
 
 #[test]
 fn a_paused_groom_runs_no_check_and_no_sweep() {
-    let mut w = paused("groom", groom("groom moved: An item: later → queued\nsweep due: daily"));
+    let mut w = paused(
+        "groom",
+        groom("groom moved: An item: later → queued\nsweep due: daily"),
+    );
     Daily::groom_look(&mut w);
     assert_eq!(w.ticks, 0, "the code check does not run");
     assert!(w.started.is_empty() && w.told.is_empty() && w.said.is_empty());
     w.holds.paused.clear();
     Daily::groom_look(&mut w);
-    assert_eq!((w.ticks, w.started.len()), (1, 1), "after Resume the look goes on");
+    assert_eq!(
+        (w.ticks, w.started.len()),
+        (1, 1),
+        "after Resume the look goes on"
+    );
     let mut other = paused("docsweep", groom("sweep due: daily"));
     Daily::groom_look(&mut other);
-    assert_eq!(other.started.len(), 1, "another job's Pause does not hold the groom");
+    assert_eq!(
+        other.started.len(),
+        1,
+        "another job's Pause does not hold the groom"
+    );
 }
 
 #[test]
 fn the_cut_is_due_on_a_feature_or_a_fix_24_h_old_once_the_tag_is_1_h_old() {
-    assert!(Daily::cut_due(NOW, NOW - 3600, true, None), "feature, tag 1 h old");
-    assert!(!Daily::cut_due(NOW, NOW - 3540, true, None), "tag 59 min old");
-    assert!(!Daily::cut_due(NOW, NOW - 3600, false, Some(NOW - 23 * 3600)), "fix 23 h old");
-    assert!(Daily::cut_due(NOW, NOW - 3600, false, Some(NOW - 24 * 3600)), "fix 24 h old");
-    assert!(!Daily::cut_due(NOW, NOW - 3600, false, None), "no feature and no fix");
-    assert!(Daily::cut_due(NOW, 0, true, None), "feature with no tag yet");
+    assert!(
+        Daily::cut_due(NOW, NOW - 3600, true, None),
+        "feature, tag 1 h old"
+    );
+    assert!(
+        !Daily::cut_due(NOW, NOW - 3540, true, None),
+        "tag 59 min old"
+    );
+    assert!(
+        !Daily::cut_due(NOW, NOW - 3600, false, Some(NOW - 23 * 3600)),
+        "fix 23 h old"
+    );
+    assert!(
+        Daily::cut_due(NOW, NOW - 3600, false, Some(NOW - 24 * 3600)),
+        "fix 24 h old"
+    );
+    assert!(
+        !Daily::cut_due(NOW, NOW - 3600, false, None),
+        "no feature and no fix"
+    );
+    assert!(
+        Daily::cut_due(NOW, 0, true, None),
+        "feature with no tag yet"
+    );
 }
 
 #[test]
 fn the_oldest_fix_is_the_first_commit_after_the_tag_that_changed_a_shipped_file() {
     let log = "\0100\n\ndev/x.rs\n\0200\n\ncrates/a.rs\n\0300\n\nREADME.md\n";
     assert_eq!(Daily::oldest_fix(log), Some(200));
-    assert_eq!(Daily::oldest_fix("\0100\n\ndev/x.rs\n\0200\n\ndev/y.rs\n"), None);
+    assert_eq!(
+        Daily::oldest_fix("\0100\n\ndev/x.rs\n\0200\n\ndev/y.rs\n"),
+        None
+    );
 }
 
 #[test]
-fn main_has_a_release_to_cut_when_an_app_file_changed_and_the_changelog_has_an_unreleased_section_on_top() {
-    let unreleased = "# Changelog\n\n## Unreleased\n\n**Fixed**\n\n## v1.2.3\n\n**Added**\n\n- Old.\n";
+fn main_has_a_release_to_cut_when_an_app_file_changed_and_the_changelog_has_an_unreleased_section_on_top(
+) {
+    let unreleased =
+        "# Changelog\n\n## Unreleased\n\n**Fixed**\n\n## v1.2.3\n\n**Added**\n\n- Old.\n";
     let mut w = kit();
     w.shipped_files = vec![];
     w.changelog = unreleased.into();
-    assert!(!Daily::app_unreleased(&mut w, "main0"), "dev and tests only");
+    assert!(
+        !Daily::app_unreleased(&mut w, "main0"),
+        "dev and tests only"
+    );
     w.shipped_files = vec!["dashboard/x.js".into()];
     w.changelog = "## v1.2.3\n".into();
     assert!(!Daily::app_unreleased(&mut w, "main0"), "no section");
@@ -125,14 +203,27 @@ fn main_has_a_release_to_cut_when_an_app_file_changed_and_the_changelog_has_an_u
 
 #[test]
 fn no_look_starts_the_docs_sweep_at_13_30() {
-    let mut w = Made { tag_at: NOW - 7200, unreleased: true, stop_at: 2, ..world() }; // every look has work
+    let mut w = Made {
+        tag_at: NOW - 7200,
+        unreleased: true,
+        stop_at: 2,
+        ..world()
+    }; // every look has work
     Watch::run(&mut w); // one pass of the watch loop, every look in it
-    assert!(w.started.iter().all(|s| !s.starts_with(DOCS_SWEEP)), "{:?}", w.started);
+    assert!(
+        w.started.iter().all(|s| !s.starts_with(DOCS_SWEEP)),
+        "{:?}",
+        w.started
+    );
 }
 
 /// A world with a release to cut, the newest tag 2 h old, and the cut last tried 3 days ago
 fn to_cut() -> Made {
-    let mut w = Made { tag_at: NOW - 7200, unreleased: true, ..world() };
+    let mut w = Made {
+        tag_at: NOW - 7200,
+        unreleased: true,
+        ..world()
+    };
     w.set(".release-kind", "minor\n");
     w.set(".watchdog-cut", &format!("{}\n", NOW - 3 * DAY as i64));
     w
@@ -151,7 +242,10 @@ fn a_paused_release_cut_waits_for_resume() {
 
 #[test]
 fn a_cut_that_would_wait_starts_nothing_and_says_nothing() {
-    let mut w = Made { cut_waits: Some("  release waits for 1 bug queued at the last release".into()), ..to_cut() };
+    let mut w = Made {
+        cut_waits: Some("  release waits for 1 bug queued at the last release".into()),
+        ..to_cut()
+    };
     Daily::cut_left(&mut w);
     assert!(w.started.is_empty() && w.said.is_empty());
     w.cut_waits = None;
@@ -181,14 +275,24 @@ fn a_paused_finder_starts_nothing() {
 
 #[test]
 fn a_paused_systems_check_waits_for_resume() {
-    let mut w = paused("systems", Made { tag_at: NOW - 3600, ..world() });
+    let mut w = paused(
+        "systems",
+        Made {
+            tag_at: NOW - 3600,
+            ..world()
+        },
+    );
     w.set(".watchdog-systems", &format!("{}\n", NOW - 3 * DAY as i64));
     Daily::systems_due(&mut w);
     assert!(w.started.is_empty());
     w.holds.paused.clear();
     Daily::systems_due(&mut w);
     assert_eq!(w.started.len(), 1);
-    assert!(w.started[0].starts_with(SYSTEMS) && w.started[0].ends_with("systems-day"), "{:?}", w.started);
+    assert!(
+        w.started[0].starts_with(SYSTEMS) && w.started[0].ends_with("systems-day"),
+        "{:?}",
+        w.started
+    );
 }
 
 /// A world where the check last started 3 days ago
@@ -203,11 +307,18 @@ fn the_systems_check_starts_after_a_new_tag() {
     let mut w = systems_world(NOW - 3600); // a tag newer than the last start
     Daily::systems_due(&mut w);
     assert_eq!(w.started.len(), 1);
-    assert_eq!(w.file(".watchdog-systems"), format!("{NOW}\n"), "the start is kept");
+    assert_eq!(
+        w.file(".watchdog-systems"),
+        format!("{NOW}\n"),
+        "the start is kept"
+    );
     let mut old = systems_world(NOW - 4 * DAY as i64); // the tag is older than the last start
     Daily::systems_due(&mut old);
     assert!(old.started.is_empty(), "no new tag");
-    let mut evening = Made { now: NOW - NOW % 86400 + 18 * 3600 + 40 * 60, ..systems_world(NOW - 4 * DAY as i64) }; // 18:40 UTC: no clock time starts it
+    let mut evening = Made {
+        now: NOW - NOW % 86400 + 18 * 3600 + 40 * 60,
+        ..systems_world(NOW - 4 * DAY as i64)
+    }; // 18:40 UTC: no clock time starts it
     Daily::systems_due(&mut evening);
     assert!(evening.started.is_empty(), "the clock does not start it");
 }

@@ -31,8 +31,13 @@ impl Credit {
         };
         let mut week = 0.0;
         for s in list {
-            let at = s["at"].as_str().and_then(|a| a.parse::<Timestamp>().ok()).ok_or_else(|| bad("a session has no good time"))?;
-            let usd = s["usd"].as_f64().ok_or_else(|| bad("a session has no good dollars"))?;
+            let at = s["at"]
+                .as_str()
+                .and_then(|a| a.parse::<Timestamp>().ok())
+                .ok_or_else(|| bad("a session has no good time"))?;
+            let usd = s["usd"]
+                .as_f64()
+                .ok_or_else(|| bad("a session has no good dollars"))?;
             if at.as_second() >= from {
                 week += usd;
             }
@@ -45,8 +50,13 @@ impl Credit {
 pub fn read(kept: &mut Kept, state: &Path, from: i64) -> Result<Option<Credit>, Error> {
     let path = state.join("api-credit.json");
     let Some(text) = kept.read(&path) else {
-        return if path.exists() { Err(Error::Unread("state/api-credit.json cannot be read".into())) } else { Ok(None) };
+        return if path.exists() {
+            Err(Error::Unread("state/api-credit.json cannot be read".into()))
+        } else {
+            Ok(None)
+        };
     };
-    let json = serde_json::from_str::<Value>(&text).map_err(|e| Error::Unread(format!("state/api-credit.json is not JSON: {e}")))?;
+    let json = serde_json::from_str::<Value>(&text)
+        .map_err(|e| Error::Unread(format!("state/api-credit.json is not JSON: {e}")))?;
     Credit::of(&json, from).map(Some)
 }

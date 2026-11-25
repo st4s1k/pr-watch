@@ -31,19 +31,46 @@ impl LastStep {
 /// A step line's time and words: ("15:54", "read items.rs") for "15:54 read   pr-watch/dev/a/items.rs"; a file is named by
 /// its last part, any other step keeps its words; none for a line that starts with no time
 fn said(line: &str) -> Option<(&str, String)> {
-    let at = line.get(..5).filter(|t| t.bytes().enumerate().all(|(i, c)| if i == 2 { c == b':' } else { c.is_ascii_digit() }))?;
+    let at = line.get(..5).filter(|t| {
+        t.bytes().enumerate().all(|(i, c)| {
+            if i == 2 {
+                c == b':'
+            } else {
+                c.is_ascii_digit()
+            }
+        })
+    })?;
     let rest = line[5..].strip_prefix(' ')?;
-    let (kind, what) = rest.split_once(' ').map_or((rest, ""), |(kind, what)| (kind, what.trim()));
-    let what = if what.contains('/') && !what.contains(' ') { what.rsplit('/').next().unwrap_or(what) } else { what };
-    Some((at, [kind, what].iter().filter(|w| !w.is_empty()).copied().collect::<Vec<_>>().join(" ")))
+    let (kind, what) = rest
+        .split_once(' ')
+        .map_or((rest, ""), |(kind, what)| (kind, what.trim()));
+    let what = if what.contains('/') && !what.contains(' ') {
+        what.rsplit('/').next().unwrap_or(what)
+    } else {
+        what
+    };
+    Some((
+        at,
+        [kind, what]
+            .iter()
+            .filter(|w| !w.is_empty())
+            .copied()
+            .collect::<Vec<_>>()
+            .join(" "),
+    ))
 }
 
 /// The newest step of <answer>.live (`live`): its time ("HH:MM"), its words and when the file last changed (seconds since
 /// 1970); ("", "", none) when it has no step
 pub(super) fn read(kept: &mut Kept, live: &Path) -> (String, String, Option<i64>) {
     let text = kept.read(live).unwrap_or_default();
-    let Some((at, words)) = text.lines().rev().find_map(said) else { return Default::default() };
-    let changed = std::fs::metadata(live).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok());
+    let Some((at, words)) = text.lines().rev().find_map(said) else {
+        return Default::default();
+    };
+    let changed = std::fs::metadata(live)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok());
     (at.to_string(), words, changed.map(|d| d.as_secs() as i64))
 }
 

@@ -51,7 +51,9 @@ fn the_app_is_named_pr_watch_devboard_and_links_the_clones_build() {
 fn the_icon_holds_every_size_16_to_1024() {
     let (_root, tools, apps) = world("icon");
     let app = Bundle::make(&tools, &apps).unwrap();
-    let family = IconFamily::read(File::open(app.join("Contents/Resources/devboard.icns")).unwrap()).unwrap();
+    let family =
+        IconFamily::read(File::open(app.join("Contents/Resources/devboard.icns")).unwrap())
+            .unwrap();
     let got = family.available_icons();
     for want in [
         IconType::RGBA32_16x16,
@@ -80,7 +82,9 @@ fn open_makes_a_missing_app_then_launches() {
     .unwrap();
     assert!(made);
     assert_eq!(launched, vec![apps.join("PR Watch (Devboard).app")]);
-    assert!(apps.join("PR Watch (Devboard).app/Contents/MacOS/prw-dev").exists());
+    assert!(apps
+        .join("PR Watch (Devboard).app/Contents/MacOS/prw-dev")
+        .exists());
 }
 
 #[test]
@@ -127,13 +131,27 @@ fn an_old_devboard_app_is_removed_another_is_kept() {
     let home_apps = root.0.join("home-apps");
     let own_old = apps.join("Devboard.app/Contents");
     fs::create_dir_all(&own_old).unwrap();
-    fs::write(own_old.join("Info.plist"), "<string>local.pr-watch.devboard</string>").unwrap();
+    fs::write(
+        own_old.join("Info.plist"),
+        "<string>local.pr-watch.devboard</string>",
+    )
+    .unwrap();
     let other_old = home_apps.join("Devboard.app/Contents");
     fs::create_dir_all(&other_old).unwrap();
-    fs::write(other_old.join("Info.plist"), "<string>com.other.devboard</string>").unwrap();
+    fs::write(
+        other_old.join("Info.plist"),
+        "<string>com.other.devboard</string>",
+    )
+    .unwrap();
     Bundle::remove_old(&[&apps, &home_apps]);
-    assert!(!apps.join("Devboard.app").exists(), "old Devboard.app stayed");
-    assert!(home_apps.join("Devboard.app").exists(), "another Devboard.app was removed");
+    assert!(
+        !apps.join("Devboard.app").exists(),
+        "old Devboard.app stayed"
+    );
+    assert!(
+        home_apps.join("Devboard.app").exists(),
+        "another Devboard.app was removed"
+    );
 }
 
 #[test]
@@ -143,7 +161,10 @@ fn stage_holds_the_app_and_an_applications_link() {
     let app = Bundle::stage(&tools, &dir).unwrap();
     assert_eq!(app, dir.join("PR Watch (Devboard).app"));
     assert!(app.join("Contents/MacOS/prw-dev").exists());
-    assert_eq!(fs::read_link(dir.join("Applications")).unwrap(), Path::new("/Applications"));
+    assert_eq!(
+        fs::read_link(dir.join("Applications")).unwrap(),
+        Path::new("/Applications")
+    );
 }
 
 #[test]
@@ -162,8 +183,15 @@ fn another_apps_folder_is_left_alone() {
     let (_root, tools, apps) = world("other");
     let other = apps.join("PR Watch (Devboard).app/Contents");
     fs::create_dir_all(&other).unwrap();
-    fs::write(other.join("Info.plist"), "<string>com.someone.else</string>").unwrap();
+    fs::write(
+        other.join("Info.plist"),
+        "<string>com.someone.else</string>",
+    )
+    .unwrap();
     let err = Bundle::make(&tools, &apps).unwrap_err().to_string();
-    assert!(err.contains("is not the devboard's") && err.contains(&apps.display().to_string()), "{err}");
+    assert!(
+        err.contains("is not the devboard's") && err.contains(&apps.display().to_string()),
+        "{err}"
+    );
     assert!(other.join("Info.plist").exists());
 }

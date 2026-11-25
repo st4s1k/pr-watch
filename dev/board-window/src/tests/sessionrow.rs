@@ -8,8 +8,14 @@ fn middle_gives_the_whole_path_when_it_fits_then_first_and_last_then_nothing() {
         let font = FontId::proportional(14.0);
         let w = |s: &str| width(ctx, s, &font);
         assert_eq!(middle(ctx, path, &font, w(path)), path);
-        assert_eq!(middle(ctx, path, &font, w(path) - 1.0), "~/.pr-watch/…/web-API-5127");
-        assert_eq!(middle(ctx, path, &font, w("…/web-API-5127")), "…/web-API-5127");
+        assert_eq!(
+            middle(ctx, path, &font, w(path) - 1.0),
+            "~/.pr-watch/…/web-API-5127"
+        );
+        assert_eq!(
+            middle(ctx, path, &font, w("…/web-API-5127")),
+            "…/web-API-5127"
+        );
         assert_eq!(middle(ctx, path, &font, 1.0), "");
         assert_eq!(middle(ctx, "", &font, 100.0), "");
     })

@@ -13,7 +13,10 @@ use crate::program::Program;
 use std::fs::{File, TryLockError};
 
 pub fn main(args: &[String]) -> i32 {
-    let Some(tools) = std::env::current_exe().ok().and_then(|e| Program::tools_of(&e)) else {
+    let Some(tools) = std::env::current_exe()
+        .ok()
+        .and_then(|e| Program::tools_of(&e))
+    else {
         eprintln!("prw-dev tray: run it from the clone's target/release.");
         return 1;
     };
@@ -33,7 +36,9 @@ pub fn main(args: &[String]) -> i32 {
             println!("A tray runs already.");
             return 0;
         }
-        Err(TryLockError::Error(e)) => eprintln!("prw-dev tray: the lock could not be asked ({e}): going on."),
+        Err(TryLockError::Error(e)) => {
+            eprintln!("prw-dev tray: the lock could not be asked ({e}): going on.")
+        }
     }
     if !args.iter().any(|a| a == "--no-boot") {
         let code = crate::control::World::main(&tools, &["boot".to_string()], false).print();

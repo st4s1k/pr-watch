@@ -1,9 +1,9 @@
 // A check's log for the Check log part under In flight: the steps that have a log, the step shown (the last that has one, the one
 // the check stopped at, unless you pick), what failed first and the log's last lines. The Tools lane's check has one log; the
 // other lanes' have one per step. Read on a thread of its own by the window (checklog.rs there), never in a frame.
-use crate::cmds::devhome::DevHome;
 use super::stagelog::{Opens, QUEUE};
 use super::suitelog::{failures, Failure};
+use crate::cmds::devhome::DevHome;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -68,8 +68,17 @@ pub fn read(tools: &Path, opens: &Opens, pick: Option<&str>) -> Option<CheckLog>
         .logs
         .iter()
         .filter_map(|(step, path)| {
-            let text = String::from_utf8_lossy(&std::fs::read(DevHome::of(&tools).join(path)).ok()?).into_owned();
-            Some((step, if path == QUEUE { opens.keep.lines(&text).join("\n") } else { text }))
+            let text =
+                String::from_utf8_lossy(&std::fs::read(DevHome::of(&tools).join(path)).ok()?)
+                    .into_owned();
+            Some((
+                step,
+                if path == QUEUE {
+                    opens.keep.lines(&text).join("\n")
+                } else {
+                    text
+                },
+            ))
         })
         .collect();
     let (step, text) = have

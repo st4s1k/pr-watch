@@ -39,14 +39,34 @@ impl Tell {
     fn socket_of(name: &str, sessions: &Path, repo: &Path) -> Option<String> {
         let clone = (name == DEV_CHAT).then(|| Self::real_of(repo));
         let mut found: Option<(f64, String)> = None;
-        for file in fs::read_dir(sessions).ok()?.flatten().map(|file| file.path()).filter(|path| path.extension().is_some_and(|ext| ext == "json")) {
-            let Some(row) = fs::read_to_string(file).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok()) else { continue };
+        for file in fs::read_dir(sessions)
+            .ok()?
+            .flatten()
+            .map(|file| file.path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
+        {
+            let Some(row) = fs::read_to_string(file)
+                .ok()
+                .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+            else {
+                continue;
+            };
             let ours = match &clone {
-                Some(clone) => Self::real_of(Path::new(row["cwd"].as_str().unwrap_or(""))) == *clone,
+                Some(clone) => {
+                    Self::real_of(Path::new(row["cwd"].as_str().unwrap_or(""))) == *clone
+                }
                 None => row["name"].as_str() == Some(name),
             };
-            let Some(socket) = row["messagingSocketPath"].as_str().filter(|socket| ours && !socket.is_empty()) else { continue };
-            let live = row["pid"].as_i64().and_then(|pid| i32::try_from(pid).ok()).is_some_and(|pid| pid > 0 && files::alive(pid));
+            let Some(socket) = row["messagingSocketPath"]
+                .as_str()
+                .filter(|socket| ours && !socket.is_empty())
+            else {
+                continue;
+            };
+            let live = row["pid"]
+                .as_i64()
+                .and_then(|pid| i32::try_from(pid).ok())
+                .is_some_and(|pid| pid > 0 && files::alive(pid));
             let at = row["updatedAt"].as_f64().unwrap_or(f64::MIN);
             if live && found.as_ref().is_none_or(|(newest, _)| at > *newest) {
                 found = Some((at, socket.to_string()));
@@ -57,7 +77,9 @@ impl Tell {
 
     /// A printed line without the marks around its words: `**FAILED** why` is `FAILED** why`
     fn bare(line: &str) -> &str {
-        line.trim().trim_start_matches(['*', '`', '>', '#', '-', ' ']).trim_end_matches(['*', '`'])
+        line.trim()
+            .trim_start_matches(['*', '`', '>', '#', '-', ' '])
+            .trim_end_matches(['*', '`'])
     }
 
     /// Whether the character is part of a word, as a regular expression's \w
@@ -73,25 +95,78 @@ impl Tell {
 
     /// The message sent to the session by `name`; `folder`: where the run is; `sessions`: Claude Code's records of its sessions;
     /// `repo`: the clone, which finds the dev chat. None: sent, or held for an approval. Else why it was not
-    pub fn send(name: &str, text: &str, folder: &Path, sessions: &Path, repo: &Path) -> Option<String> {
-        let Some(socket) = Self::socket_of(name, sessions, repo) else { return Some(format!("no live session named {name}")) };
+    pub fn send(
+        name: &str,
+        text: &str,
+        folder: &Path,
+        sessions: &Path,
+        repo: &Path,
+    ) -> Option<String> {
+        let Some(socket) = Self::socket_of(name, sessions, repo) else {
+            return Some(format!("no live session named {name}"));
+        };
         let mut claude = Command::new("claude");
-        claude.arg("-p").arg(Self::prompt(&socket, name, text)).args(["--name", "Dev tools · flow watch", "--model", "haiku", "--tools", &TOOLS.join(",")]);
-        claude.arg("--allowedTools").args(TOOLS).args(["--permission-mode", "dontAsk", "--strict-mcp-config", "--safe-mode"]).current_dir(folder);
+        claude
+            .arg("-p")
+            .arg(Self::prompt(&socket, name, text))
+            .args([
+                "--name",
+                "Dev tools · flow watch",
+                "--model",
+                "haiku",
+                "--tools",
+                &TOOLS.join(","),
+            ]);
+        claude
+            .arg("--allowedTools")
+            .args(TOOLS)
+            .args([
+                "--permission-mode",
+                "dontAsk",
+                "--strict-mcp-config",
+                "--safe-mode",
+            ])
+            .current_dir(folder);
         let ran = match Process::output_within(&mut claude, SEND_LIMIT) {
             Ok(Some(ran)) => ran,
             Ok(None) => return Some(format!("no answer in {} s", SEND_LIMIT.as_secs())),
             Err(why) => return Some(why.to_string().chars().take(WHY_LIMIT).collect()),
         };
-        let (out, err) = (String::from_utf8_lossy(&ran.stdout), String::from_utf8_lossy(&ran.stderr));
-        let lines: Vec<&str> = out.lines().map(Self::bare).filter(|line| !line.is_empty()).collect();
-        let said = lines.iter().rev().find(|line| WORDS.iter().any(|word| Self::after(line, word).is_some()));
+        let (out, err) = (
+            String::from_utf8_lossy(&ran.stdout),
+            String::from_utf8_lossy(&ran.stderr),
+        );
+        let lines: Vec<&str> = out
+            .lines()
+            .map(Self::bare)
+            .filter(|line| !line.is_empty())
+            .collect();
+        let said = lines
+            .iter()
+            .rev()
+            .find(|line| WORDS.iter().any(|word| Self::after(line, word).is_some()));
         let failed = match said {
-            Some(said) => Self::after(said, "FAILED")?.trim_start_matches(|c: char| !Self::in_word(c)), // SENT or HELD: it went
+            Some(said) => {
+                Self::after(said, "FAILED")?.trim_start_matches(|c: char| !Self::in_word(c))
+            } // SENT or HELD: it went
             None => "",
         };
-        let exit = format!("exit {}", ran.status.code().map_or("null".to_string(), |code| code.to_string()));
-        let whys = [failed, err.lines().find(|line| !line.trim().is_empty()).unwrap_or(""), lines.last().copied().unwrap_or(""), &exit];
-        whys.iter().find(|why| !why.is_empty()).map(|why| why.chars().take(WHY_LIMIT).collect())
+        let exit = format!(
+            "exit {}",
+            ran.status
+                .code()
+                .map_or("null".to_string(), |code| code.to_string())
+        );
+        let whys = [
+            failed,
+            err.lines()
+                .find(|line| !line.trim().is_empty())
+                .unwrap_or(""),
+            lines.last().copied().unwrap_or(""),
+            &exit,
+        ];
+        whys.iter()
+            .find(|why| !why.is_empty())
+            .map(|why| why.chars().take(WHY_LIMIT).collect())
     }
 }

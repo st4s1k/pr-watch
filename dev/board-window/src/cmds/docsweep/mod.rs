@@ -26,10 +26,10 @@
 pub mod item;
 pub mod sweep;
 
-use crate::cmds::devhome::DevHome;
 use super::files::{object, update_record};
 use super::queueadd;
 use super::told::Told;
+use crate::cmds::devhome::DevHome;
 use crate::control::RealTmux;
 use crate::error::IoAt;
 use crate::pictures::pngdpi::PngDpi;
@@ -39,7 +39,10 @@ use crate::queue::Queue;
 use crate::ship::world::Real as Ship;
 use crate::ship::World as _;
 use crate::Error;
-use item::{bullets, is_sweep, lane_of, picture_links, still_queued, summary, sweep_pages, swept, Drift, PageLines, Picture};
+use item::{
+    bullets, is_sweep, lane_of, picture_links, still_queued, summary, sweep_pages, swept, Drift,
+    PageLines, Picture,
+};
 use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -54,25 +57,41 @@ fn record_of(q: &Queue) -> PathBuf {
 
 /// What git in PR Watch's clone printed, when it ended well
 fn git(q: &Queue, args: &[&str]) -> Option<Vec<u8>> {
-    let out = Command::new(&q.branch.bin).arg("-C").arg(&q.branch.repo).args(args).output().ok()?;
+    let out = Command::new(&q.branch.bin)
+        .arg("-C")
+        .arg(&q.branch.repo)
+        .args(args)
+        .output()
+        .ok()?;
     out.status.success().then_some(out.stdout)
 }
 
 /// The bytes of `path` on PR Watch's origin/main (the clone's own file when git has none there); none: no file
 fn on_main(q: &Queue, path: &str) -> Option<Vec<u8>> {
-    git(q, &["show", &format!("origin/main:{path}")]).or_else(|| fs::read(q.branch.repo.join(path)).ok())
+    git(q, &["show", &format!("origin/main:{path}")])
+        .or_else(|| fs::read(q.branch.repo.join(path)).ok())
 }
 
 /// The newest release tag on PR Watch's main ("" when the clone has none)
 fn newest_release(q: &Queue) -> String {
-    let tag = |at: &str| git(q, &["describe", "--tags", "--abbrev=0", at]).map(|out| String::from_utf8_lossy(&out).trim().to_string());
-    tag("origin/main").or_else(|| tag("HEAD")).unwrap_or_default()
+    let tag = |at: &str| {
+        git(q, &["describe", "--tags", "--abbrev=0", at])
+            .map(|out| String::from_utf8_lossy(&out).trim().to_string())
+    };
+    tag("origin/main")
+        .or_else(|| tag("HEAD"))
+        .unwrap_or_default()
 }
 
 /// Whether two names (a tag or a sha) are the same commit in PR Watch's clone; none given: no. With `release`, `b` is a release tag:
 /// its commit only adds the CHANGELOG line over the swept commit (a sha, as a release sweep keeps it), so its parent is `a` too
 fn same_commit(q: &Queue, a: &str, b: &str, release: bool) -> bool {
-    let commit = |name: &str| git(q, &["rev-parse", "--verify", "-q", &format!("{name}^{{commit}}")]);
+    let commit = |name: &str| {
+        git(
+            q,
+            &["rev-parse", "--verify", "-q", &format!("{name}^{{commit}}")],
+        )
+    };
     if a.is_empty() || b.is_empty() || commit(a).is_none() {
         return false;
     }
@@ -108,8 +127,14 @@ fn tidy(q: &Queue, path: &str) -> String {
     let (repo, full) = (normpath(&q.branch.repo.to_string_lossy()), normpath(path));
     let (from, to): (Vec<&str>, Vec<&str>) = (repo.split('/').collect(), full.split('/').collect());
     let same = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
-    let parts: Vec<&str> = std::iter::repeat_n("..", from.len() - same).chain(to[same..].iter().copied()).collect();
-    if parts.is_empty() { ".".to_string() } else { parts.join("/") }
+    let parts: Vec<&str> = std::iter::repeat_n("..", from.len() - same)
+        .chain(to[same..].iter().copied())
+        .collect();
+    if parts.is_empty() {
+        ".".to_string()
+    } else {
+        parts.join("/")
+    }
 }
 
 /// The pictures `page` shows that are files on main, from the repo root, in the order it shows them
@@ -143,28 +168,72 @@ struct Waits {
 fn waiting_items(q: &Queue, lane: &str) -> Vec<Waits> {
     let mut found: Vec<Waits> = vec![];
     for i in q.pairs.in_dir(lane) {
-        let files = Pairs::files_of(&Pairs::rel_of("queued", lane, &i.id), &i).iter().map(|file| q.pairs.root.join(file)).collect();
-        found.push(Waits { title: i.title.clone(), text: text_of(&i, &q.pairs.md(&i)), files });
+        let files = Pairs::files_of(&Pairs::rel_of("queued", lane, &i.id), &i)
+            .iter()
+            .map(|file| q.pairs.root.join(file))
+            .collect();
+        found.push(Waits {
+            title: i.title.clone(),
+            text: text_of(&i, &q.pairs.md(&i)),
+            files,
+        });
     }
-    found.extend(q.pairs.in_dir(&format!("parked/{lane}")).into_iter().map(|i| Waits { title: i.title.clone(), text: text_of(&i, &q.pairs.md(&i)), files: vec![] }));
+    found.extend(
+        q.pairs
+            .in_dir(&format!("parked/{lane}"))
+            .into_iter()
+            .map(|i| Waits {
+                title: i.title.clone(),
+                text: text_of(&i, &q.pairs.md(&i)),
+                files: vec![],
+            }),
+    );
     found
 }
 
 /// `text` queued in `lane` through queue-add (it takes the queue's lock itself, and asks no fold question); else why not
 fn put(q: &Queue, text: &str, lane: &str) -> Result<(), Error> {
-    let name = if lane == "app" { "docs-sweep".to_string() } else { format!("docs-sweep-{lane}") };
-    let path = DevHome::of(&q.tools).join("sessions").join(format!("{name}.item"));
-    fs::create_dir_all(DevHome::of(&q.tools).join("sessions")).and_then(|()| fs::write(&path, text)).at(path.display().to_string())?;
-    let told = queueadd::add_on(q, &[name, path.display().to_string(), "--force".to_string(), "--lane".to_string(), lane.to_string()]);
+    let name = if lane == "app" {
+        "docs-sweep".to_string()
+    } else {
+        format!("docs-sweep-{lane}")
+    };
+    let path = DevHome::of(&q.tools)
+        .join("sessions")
+        .join(format!("{name}.item"));
+    fs::create_dir_all(DevHome::of(&q.tools).join("sessions"))
+        .and_then(|()| fs::write(&path, text))
+        .at(path.display().to_string())?;
+    let told = queueadd::add_on(
+        q,
+        &[
+            name,
+            path.display().to_string(),
+            "--force".to_string(),
+            "--lane".to_string(),
+            lane.to_string(),
+        ],
+    );
     if told.code == 0 {
         return Ok(());
     }
-    Err(Error::Failed(told.err.lines().rfind(|l| !l.trim().is_empty()).map_or(format!("queue-add exit {}", told.code), |l| l.trim().to_string())))
+    Err(Error::Failed(
+        told.err
+            .lines()
+            .rfind(|l| !l.trim().is_empty())
+            .map_or(format!("queue-add exit {}", told.code), |l| {
+                l.trim().to_string()
+            }),
+    ))
 }
 
 /// The waiting sweep item `old` goes out, the new one holds it: its files deleted. What each held, to put it back
 fn retire(old: &Waits) -> Vec<(&PathBuf, Vec<u8>)> {
-    let held = old.files.iter().filter_map(|file| fs::read(file).ok().map(|bytes| (file, bytes))).collect();
+    let held = old
+        .files
+        .iter()
+        .filter_map(|file| fs::read(file).ok().map(|bytes| (file, bytes)))
+        .collect();
     for file in &old.files {
         let _ = fs::remove_file(file);
     }
@@ -187,7 +256,15 @@ struct Went {
 }
 
 /// One item for the pages of `lane` that drifted
-fn queue_lane(q: &Queue, lane: &str, pages: &[&String], drifts: &[Drift], named: &[Picture], day: &str, went: &mut Went) {
+fn queue_lane(
+    q: &Queue,
+    lane: &str,
+    pages: &[&String],
+    drifts: &[Drift],
+    named: &[Picture],
+    day: &str,
+    went: &mut Went,
+) {
     let waiting = waiting_items(q, lane);
     let titles: Vec<&str> = waiting.iter().map(|w| w.title.as_str()).collect();
     let mut fresh: Vec<PageLines> = vec![]; // this sweep's pages
@@ -197,20 +274,38 @@ fn queue_lane(q: &Queue, lane: &str, pages: &[&String], drifts: &[Drift], named:
             continue;
         }
         let its: Vec<&Drift> = drifts.iter().filter(|d| d.page == **page).collect();
-        let shown = if its.is_empty() { vec![] } else { pictures_on(q, page) };
-        let listed = shown.into_iter().map(|picture| Picture { page: page.to_string(), picture, version: String::new() });
+        let shown = if its.is_empty() {
+            vec![]
+        } else {
+            pictures_on(q, page)
+        };
+        let listed = shown.into_iter().map(|picture| Picture {
+            page: page.to_string(),
+            picture,
+            version: String::new(),
+        });
         let mut pictures: Vec<Picture> = vec![]; // every picture of a page that drifted, once
-        for p in named.iter().filter(|p| p.page == **page).cloned().chain(listed) {
+        for p in named
+            .iter()
+            .filter(|p| p.page == **page)
+            .cloned()
+            .chain(listed)
+        {
             if !pictures.iter().any(|x| x.picture == p.picture) {
                 pictures.push(p);
             }
         }
-        fresh.push((page.to_string(), bullets(page, &its, &pictures, |picture| size_of(q, picture))));
+        fresh.push((
+            page.to_string(),
+            bullets(page, &its, &pictures, |picture| size_of(q, picture)),
+        ));
     }
     if fresh.is_empty() {
         return;
     }
-    let old = waiting.iter().find(|w| !w.files.is_empty() && is_sweep(&w.title)); // one waits: this sweep's pages fold into it
+    let old = waiting
+        .iter()
+        .find(|w| !w.files.is_empty() && is_sweep(&w.title)); // one waits: this sweep's pages fold into it
     let (kept, extra) = old.map(|o| sweep_pages(&o.text)).unwrap_or_default();
     let held = old.map(retire).unwrap_or_default(); // first: queue-add counts the place without the old item
     let all: Vec<PageLines> = kept.into_iter().chain(fresh.iter().cloned()).collect();
@@ -228,20 +323,33 @@ fn queue_lane(q: &Queue, lane: &str, pages: &[&String], drifts: &[Drift], named:
 
 /// The record's list `key` as its type; an empty list when it is not one
 fn list<T: serde::de::DeserializeOwned>(record: &Map<String, Value>, key: &str) -> Vec<T> {
-    record.get(key).cloned().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
+    record
+        .get(key)
+        .cloned()
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default()
 }
 
 /// `queue [--unfinished]`: an item per lane for the pages that drifted, the record closed, what it did in one line
 fn queue(q: &Queue, finished: bool) -> Told {
     let record = object(&record_of(q));
-    let (drifts, named): (Vec<Drift>, Vec<Picture>) = (list(&record, "drifts"), list(&record, "pictures"));
+    let (drifts, named): (Vec<Drift>, Vec<Picture>) =
+        (list(&record, "drifts"), list(&record, "pictures"));
     let mut pages: Vec<&String> = vec![];
-    for page in drifts.iter().map(|d| &d.page).chain(named.iter().map(|p| &p.page)) {
+    for page in drifts
+        .iter()
+        .map(|d| &d.page)
+        .chain(named.iter().map(|p| &p.page))
+    {
         if swept(page) && !pages.contains(&page) {
             pages.push(page);
         }
     }
-    let at = record.get("at").and_then(Value::as_str).filter(|at| !at.is_empty()).map_or_else(Queue::iso_now, String::from);
+    let at = record
+        .get("at")
+        .and_then(Value::as_str)
+        .filter(|at| !at.is_empty())
+        .map_or_else(Queue::iso_now, String::from);
     let day: String = at.chars().take(10).collect();
     let mut lanes: Vec<&str> = vec![];
     for lane in pages.iter().map(|p| lane_of(p)) {
@@ -251,17 +359,30 @@ fn queue(q: &Queue, finished: bool) -> Told {
     }
     let mut went = Went::default();
     for lane in lanes {
-        let its: Vec<&String> = pages.iter().copied().filter(|p| lane_of(p) == lane).collect();
+        let its: Vec<&String> = pages
+            .iter()
+            .copied()
+            .filter(|p| lane_of(p) == lane)
+            .collect();
         queue_lane(q, lane, &its, &drifts, &named, &day, &mut went);
     }
     let wrote = update_record(&record_of(q), |r| {
         r.insert("queued".to_string(), json!(went.queued));
         r.insert("waiting".to_string(), json!(went.waiting));
-        r.insert("failed".to_string(), went.failed.iter().map(|(page, why)| json!({"page": page, "why": why})).collect());
+        r.insert(
+            "failed".to_string(),
+            went.failed
+                .iter()
+                .map(|(page, why)| json!({"page": page, "why": why}))
+                .collect(),
+        );
         r.insert("finished".to_string(), json!(finished));
     });
     match wrote {
-        Ok(()) => Told::said(format!("{}\n", summary(&went.queued, &went.waiting, &went.failed))),
+        Ok(()) => Told::said(format!(
+            "{}\n",
+            summary(&went.queued, &went.waiting, &went.failed)
+        )),
         Err(why) => Told::failed(1, format!("docsweep queue: {why}")),
     }
 }
@@ -269,18 +390,38 @@ fn queue(q: &Queue, finished: bool) -> Told {
 /// `begin`: the record afresh, from the release the last finished sweep saw
 fn begin(q: &Queue, upto: &str) -> Told {
     let release = upto.is_empty(); // the newest release, not a named point
-    let upto = if release { newest_release(q) } else { upto.to_string() };
+    let upto = if release {
+        newest_release(q)
+    } else {
+        upto.to_string()
+    };
     let mut from = String::new();
     let wrote = update_record(&record_of(q), |r| {
-        let last = if r.get("finished") == Some(&json!(true)) { "upto" } else { "from" };
-        from = r.get(last).and_then(Value::as_str).unwrap_or("").to_string();
+        let last = if r.get("finished") == Some(&json!(true)) {
+            "upto"
+        } else {
+            "from"
+        };
+        from = r
+            .get(last)
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
         let fresh = json!({"at": Queue::iso_now(), "from": from, "upto": upto, "finished": false, "drifts": [], "pictures": [], "queued": [], "waiting": [], "failed": []});
         *r = fresh.as_object().cloned().unwrap_or_default();
     });
     match wrote {
         Ok(()) => {
-            let upto = if same_commit(q, &from, &upto, release) { from.clone() } else { upto }; // a sha and the tag of it are one point
-            Told::said(format!("{{\"from\": {}, \"upto\": {}}}\n", json!(from), json!(upto))) // as Python's json.dumps
+            let upto = if same_commit(q, &from, &upto, release) {
+                from.clone()
+            } else {
+                upto
+            }; // a sha and the tag of it are one point
+            Told::said(format!(
+                "{{\"from\": {}, \"upto\": {}}}\n",
+                json!(from),
+                json!(upto)
+            )) // as Python's json.dumps
         }
         Err(why) => Told::failed(1, format!("docsweep begin: {why}")),
     }
@@ -296,7 +437,10 @@ fn noted(q: &Queue, kind: &str, entry: Value, line: String) -> Told {
             notes.push(entry);
         }
     });
-    wrote.map_or_else(|why| Told::failed(1, format!("docsweep: {why}")), |()| Told::said(format!("{line}\n")))
+    wrote.map_or_else(
+        |why| Told::failed(1, format!("docsweep: {why}")),
+        |()| Told::said(format!("{line}\n")),
+    )
 }
 
 /// `run [<upto>]`: the sweep session in this process; it says what it does as it goes
@@ -313,11 +457,21 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
         ("begin", 2) => begin(q, word(1)),
         ("drift", 5) => {
             let page = tidy(q, word(1));
-            noted(q, "drifts", json!({"page": page, "old": word(2), "new": word(3), "version": word(4)}), format!("drift on {page}"))
+            noted(
+                q,
+                "drifts",
+                json!({"page": page, "old": word(2), "new": word(3), "version": word(4)}),
+                format!("drift on {page}"),
+            )
         }
         ("picture", 4) => {
             let (page, picture) = (tidy(q, word(1)), tidy(q, word(2)));
-            noted(q, "pictures", json!({"page": page, "picture": picture, "version": word(3)}), format!("picture to re-shoot on {page}: {picture}"))
+            noted(
+                q,
+                "pictures",
+                json!({"page": page, "picture": picture, "version": word(3)}),
+                format!("picture to re-shoot on {page}: {picture}"),
+            )
         }
         ("queue", 1) => queue(q, true),
         ("queue", 2) if word(1) == "--unfinished" => queue(q, false),
@@ -325,7 +479,10 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
         ("run", 2) => ran(q, word(1)),
         ("start", 1) => {
             let mut world = Ship::at(&q.tools, "");
-            Told::said(format!("{}\n", sweep::start(&q.tools, &RealTmux, &mut |line| world.say(line))))
+            Told::said(format!(
+                "{}\n",
+                sweep::start(&q.tools, &RealTmux, &mut |line| world.say(line))
+            ))
         }
         _ => Told::failed(1, format!("usage: prw-dev run docsweep {ARGS}")),
     }

@@ -30,7 +30,9 @@ pub fn up(w: &dyn Up, wait: u64, poll: u64) -> Result<bool, Error> {
     if w.status_up() {
         return Ok(false);
     }
-    let running = w.running().ok_or_else(|| Error::Failed("no SonarQube container".into()))?;
+    let running = w
+        .running()
+        .ok_or_else(|| Error::Failed("no SonarQube container".into()))?;
     if !running {
         w.clear_mcp(); // before the start, so Elasticsearch has room
         if !w.start() {
@@ -48,9 +50,14 @@ pub fn up(w: &dyn Up, wait: u64, poll: u64) -> Result<bool, Error> {
         waited += poll;
     }
     if w.killed() {
-        return Err(Error::Failed("Docker memory: SonarQube was killed for lack of memory".into()));
+        return Err(Error::Failed(
+            "Docker memory: SonarQube was killed for lack of memory".into(),
+        ));
     }
-    Err(Error::Failed(format!("SonarQube not up after {} min", wait / 60)))
+    Err(Error::Failed(format!(
+        "SonarQube not up after {} min",
+        wait / 60
+    )))
 }
 
 /// Docker and the server for real
@@ -58,8 +65,15 @@ pub struct Real;
 
 impl Real {
     fn docker(args: &[&str]) -> Option<String> {
-        let out = Command::new("docker").args(args).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
-        out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+        let out = Command::new("docker")
+            .args(args)
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()?;
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
     }
 }
 
@@ -68,8 +82,13 @@ impl Up for Real {
         Self::docker(&["info"]).is_some()
     }
     fn status_up(&self) -> bool {
-        let client = reqwest::blocking::Client::builder().timeout(Duration::from_secs(5)).build();
-        let body = client.and_then(|c| c.get("http://localhost:9000/api/system/status").send()).and_then(|r| r.error_for_status()).and_then(|r| r.text());
+        let client = reqwest::blocking::Client::builder()
+            .timeout(Duration::from_secs(5))
+            .build();
+        let body = client
+            .and_then(|c| c.get("http://localhost:9000/api/system/status").send())
+            .and_then(|r| r.error_for_status())
+            .and_then(|r| r.text());
         body.is_ok_and(|b| b.contains("\"UP\""))
     }
     fn running(&self) -> Option<bool> {
@@ -79,13 +98,15 @@ impl Up for Real {
         Self::docker(&["start", "sonarqube"]).is_some()
     }
     fn clear_mcp(&self) {
-        let ids = Self::docker(&["ps", "-aq", "--filter", "ancestor=mcp/sonarqube"]).unwrap_or_default(); // never the sonarqube server
+        let ids =
+            Self::docker(&["ps", "-aq", "--filter", "ancestor=mcp/sonarqube"]).unwrap_or_default(); // never the sonarqube server
         for id in ids.split_whitespace() {
             Self::docker(&["rm", "-f", id]);
         }
     }
     fn killed(&self) -> bool {
-        Self::docker(&["inspect", "-f", "{{.State.OOMKilled}}", "sonarqube"]).is_some_and(|s| s == "true")
+        Self::docker(&["inspect", "-f", "{{.State.OOMKilled}}", "sonarqube"])
+            .is_some_and(|s| s == "true")
     }
     fn sleep(&self, secs: u64) {
         std::thread::sleep(Duration::from_secs(secs));
@@ -94,7 +115,12 @@ impl Up for Real {
 
 /// `up` for real, SONAR_WAIT (180) and SONAR_POLL (5) seconds
 pub fn up_now() -> Result<bool, Error> {
-    let seconds = |name: &str, default: u64| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(default);
+    let seconds = |name: &str, default: u64| {
+        std::env::var(name)
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(default)
+    };
     up(&Real, seconds("SONAR_WAIT", 180), seconds("SONAR_POLL", 5))
 }
 

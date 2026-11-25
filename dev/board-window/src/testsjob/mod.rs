@@ -103,7 +103,16 @@ impl TestsJob {
             w.nap(NAP);
             w.stopped()
         };
-        UntilStop { failed: "  the tests job failed in prw-dev", bye: "tests: stopped by you" }.run(|| Real::at(tools), |w| Self::run(w), |w, line| w.say(line), rest)
+        UntilStop {
+            failed: "  the tests job failed in prw-dev",
+            bye: "tests: stopped by you",
+        }
+        .run(
+            || Real::at(tools),
+            |w| Self::run(w),
+            |w, line| w.say(line),
+            rest,
+        )
     }
 
     /// The tests job, until Stop, or until its code changed (it starts again on the new program)
@@ -155,7 +164,12 @@ impl TestsJob {
         if !git.contains("index.lock") {
             return git;
         }
-        let Some(lock) = w.index_lock().filter(|lock| !lock.held && lock.minutes >= STALE) else { return git };
+        let Some(lock) = w
+            .index_lock()
+            .filter(|lock| !lock.held && lock.minutes >= STALE)
+        else {
+            return git;
+        };
         w.unlock();
         w.say(&format!("tests {tag}: removed an index.lock of {} min in ../pr-watch-work/test that no git held", lock.minutes));
         w.checkout(sha)
@@ -182,21 +196,32 @@ impl TestsJob {
                 Suite::Green
             }
             End::Failed => {
-                let tests: Vec<String> = ran.failed.iter().map(|line| Failed::of(line).test).collect();
+                let tests: Vec<String> = ran
+                    .failed
+                    .iter()
+                    .map(|line| Failed::of(line).test)
+                    .collect();
                 if !tests.is_empty() && tests.iter().all(|t| BatchItem::is_page_test(t)) {
-                    tests.iter().for_each(|t| w.tests_job(Step::Pages, &tag, t)); // only page tests: parked, the release goes
+                    tests.iter().for_each(|t| w.tests_job(Step::Pages, &tag, t));
+                // only page tests: parked, the release goes
                 } else {
                     w.tests_job(Step::Failed, &tag, "");
                 }
                 w.say(&format!("tests {tag}: failed"));
-                Suite::Red { log: ran.log, failed: ran.failed }
+                Suite::Red {
+                    log: ran.log,
+                    failed: ran.failed,
+                }
             }
             End::Slept => {
                 w.tests_job(Step::Idle, "", "");
                 Suite::Stopped("the Mac slept during it".to_string())
             }
             End::Yielded => {
-                w.say(&format!("tests {tag}: yielded: {}", MacWait::who_waits(&ran.yielded)));
+                w.say(&format!(
+                    "tests {tag}: yielded: {}",
+                    MacWait::who_waits(&ran.yielded)
+                ));
                 w.tests_job(Step::Idle, "", "");
                 Suite::Stopped(MacWait::who_waits(&ran.yielded))
             }

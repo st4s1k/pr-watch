@@ -9,19 +9,36 @@ struct World(PathBuf);
 
 impl World {
     fn new(name: &str) -> World {
-        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("topics-{name}-{}", std::process::id()));
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("topics-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("dev/topics/done")).unwrap();
         fs::create_dir_all(dir.join("dev/state")).unwrap();
-        fs::write(dir.join("dev/topics/a.md"), "# a\n\nFirst thing. State: open. Opened: 2026-11-01\n").unwrap();
-        fs::write(dir.join("dev/topics/b.md"), "# b\n\nSecond thing.\n\nState: waiting. Opened: 2026-11-02\n").unwrap();
-        fs::write(dir.join("dev/topics/done/c.md"), "# c\n\nDone.\n\nState: done.\n").unwrap();
+        fs::write(
+            dir.join("dev/topics/a.md"),
+            "# a\n\nFirst thing. State: open. Opened: 2026-11-01\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.join("dev/topics/b.md"),
+            "# b\n\nSecond thing.\n\nState: waiting. Opened: 2026-11-02\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.join("dev/topics/done/c.md"),
+            "# c\n\nDone.\n\nState: done.\n",
+        )
+        .unwrap();
         World(dir)
     }
     /// ~/.pr-watch/dev-mode.json of this world's HOME, as mode.sh writes it
     fn set_mode(&self, mode: &str) {
         fs::create_dir_all(self.0.join(".pr-watch")).unwrap();
-        fs::write(self.0.join(".pr-watch/dev-mode.json"), format!("{{\"mode\": \"{mode}\"}}")).unwrap();
+        fs::write(
+            self.0.join(".pr-watch/dev-mode.json"),
+            format!("{{\"mode\": \"{mode}\"}}"),
+        )
+        .unwrap();
     }
     fn tools(&self) -> PathBuf {
         self.0.join("dev")
@@ -37,11 +54,17 @@ impl World {
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
-        child.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(stdin.as_bytes())
+            .unwrap();
         let out = child.wait_with_output().unwrap();
         assert_eq!(out.status.code(), Some(0));
         let text = String::from_utf8_lossy(&out.stdout).to_string();
-        serde_json::from_str::<serde_json::Value>(&text).unwrap()["hookSpecificOutput"]["additionalContext"]
+        serde_json::from_str::<serde_json::Value>(&text).unwrap()["hookSpecificOutput"]
+            ["additionalContext"]
             .as_str()
             .unwrap()
             .to_string()
@@ -58,7 +81,10 @@ impl Drop for World {
 fn three_topics_two_open() {
     let w = World::new("three");
     let text = list(&open(&w.tools()));
-    assert_eq!(text, "- a: First thing. (open)\n- b: Second thing. (waiting)");
+    assert_eq!(
+        text,
+        "- a: First thing. (open)\n- b: Second thing. (waiting)"
+    );
 }
 
 #[test]
@@ -66,7 +92,10 @@ fn clear_gives_handover_then_list() {
     let w = World::new("handover");
     fs::write(w.tools().join("state/settle-handover.md"), "# Closed: x\n").unwrap();
     let text = w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#);
-    let (hand, topics) = (text.find("# Closed: x").unwrap(), text.find("Open topics:").unwrap());
+    let (hand, topics) = (
+        text.find("# Closed: x").unwrap(),
+        text.find("Open topics:").unwrap(),
+    );
     assert!(hand < topics, "{text}");
     assert!(text.contains("sends \"resume\""), "{text}");
     assert!(!w.tools().join("state/settle-handover.md").exists());
@@ -83,7 +112,12 @@ fn raw(w: &World, stdin: &str) -> String {
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(stdin.as_bytes())
+        .unwrap();
     String::from_utf8_lossy(&child.wait_with_output().unwrap().stdout).to_string()
 }
 
@@ -91,7 +125,13 @@ fn raw(w: &World, stdin: &str) -> String {
 fn a_clear_in_a_tab_of_another_name_or_none_starts_empty_and_keeps_the_handover() {
     let w = World::new("worker-clear");
     fs::write(w.tools().join("state/settle-handover.md"), "# Closed: x\n").unwrap();
-    assert_eq!(raw(&w, r#"{"source":"clear","session_id":"s1","session_title":"temp-worker-1"}"#), "");
+    assert_eq!(
+        raw(
+            &w,
+            r#"{"source":"clear","session_id":"s1","session_title":"temp-worker-1"}"#
+        ),
+        ""
+    );
     assert_eq!(raw(&w, r#"{"source":"clear","session_id":"s1"}"#), "");
     assert!(w.tools().join("state/settle-handover.md").exists());
 }
@@ -101,7 +141,10 @@ fn a_startup_in_a_tab_of_another_name_lists_the_topics_without_the_handover() {
     let w = World::new("worker-startup");
     fs::write(w.tools().join("state/settle-handover.md"), "# Closed: x\n").unwrap();
     let text = w.start(r#"{"source":"startup","session_id":"s1","session_title":"temp-worker-1"}"#);
-    assert!(text.contains("- a: First thing. (open)") && !text.contains("# Closed: x"), "{text}");
+    assert!(
+        text.contains("- a: First thing. (open)") && !text.contains("# Closed: x"),
+        "{text}"
+    );
     assert!(w.tools().join("state/settle-handover.md").exists());
 }
 
@@ -109,7 +152,10 @@ fn a_startup_in_a_tab_of_another_name_lists_the_topics_without_the_handover() {
 fn startup_has_no_resume_words() {
     let w = World::new("startup");
     let text = w.start(r#"{"source":"startup","session_id":"s1"}"#);
-    assert!(text.contains("- a: First thing. (open)") && !text.contains("resume"), "{text}");
+    assert!(
+        text.contains("- a: First thing. (open)") && !text.contains("resume"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -117,32 +163,62 @@ fn clear_in_an_away_mode_names_the_mode_its_notes_file_and_no_quiz() {
     for mode in ["away", "night", "remote", "backpack"] {
         let w = World::new(&format!("mode-{mode}"));
         w.set_mode(mode);
-        let text = w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#);
-        let line = text.lines().find(|l| l.contains("Dev mode")).unwrap_or_else(|| panic!("{mode}: {text}"));
-        assert!(line.contains(&format!("Dev mode is {mode}")) && line.contains(&format!("{}/topics/away.md", w.tools().display())), "{line}");
-        assert!(line.contains("blocker becomes a topic") && line.contains("no quiz") && line.contains("no push"), "{line}");
+        let text =
+            w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#);
+        let line = text
+            .lines()
+            .find(|l| l.contains("Dev mode"))
+            .unwrap_or_else(|| panic!("{mode}: {text}"));
+        assert!(
+            line.contains(&format!("Dev mode is {mode}"))
+                && line.contains(&format!("{}/topics/away.md", w.tools().display())),
+            "{line}"
+        );
+        assert!(
+            line.contains("blocker becomes a topic")
+                && line.contains("no quiz")
+                && line.contains("no push"),
+            "{line}"
+        );
         assert!(!line.contains("overnight"), "{line}");
-        assert!(text.find("sends \"resume\"").unwrap() < text.find("Dev mode").unwrap(), "{text}");
+        assert!(
+            text.find("sends \"resume\"").unwrap() < text.find("Dev mode").unwrap(),
+            "{text}"
+        );
     }
 }
 
 #[test]
 fn clear_with_the_mode_off_or_unreadable_says_nothing_of_a_mode() {
     let w = World::new("mode-off");
-    assert!(!w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#).contains("Dev mode"), "no file");
+    assert!(
+        !w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#)
+            .contains("Dev mode"),
+        "no file"
+    );
     for mode in ["normal", "off"] {
         w.set_mode(mode);
-        assert!(!w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#).contains("Dev mode"), "{mode}");
+        assert!(
+            !w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#)
+                .contains("Dev mode"),
+            "{mode}"
+        );
     }
     fs::write(w.0.join(".pr-watch/dev-mode.json"), "not json").unwrap();
-    assert!(!w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#).contains("Dev mode"), "not json");
+    assert!(
+        !w.start(r#"{"source":"clear","session_id":"s1","session_title":"pr-watch-dev"}"#)
+            .contains("Dev mode"),
+        "not json"
+    );
 }
 
 #[test]
 fn startup_in_an_away_mode_adds_no_mode_line() {
     let w = World::new("mode-startup");
     w.set_mode("night");
-    assert!(!w.start(r#"{"source":"startup","session_id":"s1"}"#).contains("Dev mode"));
+    assert!(!w
+        .start(r#"{"source":"startup","session_id":"s1"}"#)
+        .contains("Dev mode"));
 }
 
 /// The UserPromptSubmit hook run on `prompt` (it is gone, 2026-11-06): what it printed
@@ -164,9 +240,24 @@ fn prompted(w: &World, prompt: &str) -> String {
 #[test]
 fn no_prompt_ever_renames_the_chat() {
     let w = World::new("prompt");
-    fs::write(w.tools().join("topics/plan-no-shell.md"), "# plan-no-shell\n\nThe plan.\n\nState: open. Opened: 2026-11-03\n").unwrap();
-    fs::write(w.tools().join("topics/away.md"), "# away\n\nNotes.\n\nState: open. Opened: 2026-11-06\n").unwrap();
-    for p in ["away mode", "away", "a", "plan-no-shell", "settle plan-no-shell", "nothing here"] {
+    fs::write(
+        w.tools().join("topics/plan-no-shell.md"),
+        "# plan-no-shell\n\nThe plan.\n\nState: open. Opened: 2026-11-03\n",
+    )
+    .unwrap();
+    fs::write(
+        w.tools().join("topics/away.md"),
+        "# away\n\nNotes.\n\nState: open. Opened: 2026-11-06\n",
+    )
+    .unwrap();
+    for p in [
+        "away mode",
+        "away",
+        "a",
+        "plan-no-shell",
+        "settle plan-no-shell",
+        "nothing here",
+    ] {
         assert!(!prompted(&w, p).contains("sessionTitle"), "{p}");
     }
 }
@@ -174,20 +265,38 @@ fn no_prompt_ever_renames_the_chat() {
 #[test]
 fn the_away_notes_file_is_not_listed_as_an_open_topic() {
     let w = World::new("modes");
-    fs::write(w.tools().join("topics/away.md"), "# away\n\nNotes.\n\nState: open. Opened: 2026-11-06\n").unwrap();
-    assert_eq!(list(&open(&w.tools())), "- a: First thing. (open)\n- b: Second thing. (waiting)");
+    fs::write(
+        w.tools().join("topics/away.md"),
+        "# away\n\nNotes.\n\nState: open. Opened: 2026-11-06\n",
+    )
+    .unwrap();
+    assert_eq!(
+        list(&open(&w.tools())),
+        "- a: First thing. (open)\n- b: Second thing. (waiting)"
+    );
 }
 
 #[test]
 fn the_list_does_not_say_the_chat_takes_a_name() {
     let w = World::new("noname");
     let text = w.start(r#"{"source":"startup","session_id":"s1"}"#);
-    assert!(text.contains(&format!("Name one: read only {}/topics/<name>.md.", w.tools().display())) && !text.contains("takes its name"), "{text}");
+    assert!(
+        text.contains(&format!(
+            "Name one: read only {}/topics/<name>.md.",
+            w.tools().display()
+        )) && !text.contains("takes its name"),
+        "{text}"
+    );
 }
 
 /// `prw-dev topics list <tools>` on a world: what it printed
 fn listed(w: &World) -> String {
-    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(["topics", "list"]).env("PR_WATCH_TOOLS", w.tools()).arg(w.tools()).output().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+        .args(["topics", "list"])
+        .env("PR_WATCH_TOOLS", w.tools())
+        .arg(w.tools())
+        .output()
+        .unwrap();
     assert_eq!(out.status.code(), Some(0));
     String::from_utf8_lossy(&out.stdout).to_string()
 }
@@ -195,11 +304,31 @@ fn listed(w: &World) -> String {
 #[test]
 fn the_list_command_says_name_and_state_word_then_the_line_waiting_first_then_one_closed_line() {
     let w = World::new("listcmd");
-    fs::write(w.tools().join("topics/d.md"), "# d\n\nFourth.\n\nState: waiting. Opened: 2026-11-03\n").unwrap();
-    fs::write(w.tools().join("topics/g.md"), "# g\n\nA follow up.\n\nState: follow-up (dug; a mockup is owed). Opened: 2026-11-03\n").unwrap();
-    fs::write(w.tools().join("topics/e.md"), "# e\n\nFifth.\n\nState: closed 2026-11-04. Opened: 2026-11-01\n").unwrap();
-    fs::write(w.tools().join("topics/f.md"), "# f\n\nSixth.\n\nState: closed (built). Opened: 2026-11-01\n").unwrap();
-    fs::write(w.tools().join("topics/h.md"), "# h\n\nSeventh.\n\nState: settled, item queued. Opened: 2026-11-01\n").unwrap();
+    fs::write(
+        w.tools().join("topics/d.md"),
+        "# d\n\nFourth.\n\nState: waiting. Opened: 2026-11-03\n",
+    )
+    .unwrap();
+    fs::write(
+        w.tools().join("topics/g.md"),
+        "# g\n\nA follow up.\n\nState: follow-up (dug; a mockup is owed). Opened: 2026-11-03\n",
+    )
+    .unwrap();
+    fs::write(
+        w.tools().join("topics/e.md"),
+        "# e\n\nFifth.\n\nState: closed 2026-11-04. Opened: 2026-11-01\n",
+    )
+    .unwrap();
+    fs::write(
+        w.tools().join("topics/f.md"),
+        "# f\n\nSixth.\n\nState: closed (built). Opened: 2026-11-01\n",
+    )
+    .unwrap();
+    fs::write(
+        w.tools().join("topics/h.md"),
+        "# h\n\nSeventh.\n\nState: settled, item queued. Opened: 2026-11-01\n",
+    )
+    .unwrap();
     assert_eq!(
         listed(&w),
         "Open (5)\n\nb \u{b7} waiting\nSecond thing.\n\nd \u{b7} waiting\nFourth.\n\na \u{b7} open\nFirst thing.\n\ng \u{b7} follow-up\nA follow up.\n\nh \u{b7} settled\nSeventh.\n\nClosed (2): e, f\n"
@@ -209,17 +338,27 @@ fn the_list_command_says_name_and_state_word_then_the_line_waiting_first_then_on
 #[test]
 fn the_list_command_with_no_closed_topic_prints_no_closed_line() {
     let w = World::new("listnoclosed");
-    assert_eq!(listed(&w), "Open (2)\n\nb \u{b7} waiting\nSecond thing.\n\na \u{b7} open\nFirst thing.\n");
+    assert_eq!(
+        listed(&w),
+        "Open (2)\n\nb \u{b7} waiting\nSecond thing.\n\na \u{b7} open\nFirst thing.\n"
+    );
 }
 
 #[test]
 fn the_list_command_cuts_a_long_line_near_90_characters_with_an_ellipsis() {
     let w = World::new("listcut");
     let long = "word ".repeat(40);
-    fs::write(w.tools().join("topics/a.md"), format!("# a\n\n{long}\n\nState: open. Opened: 2026-11-01\n")).unwrap();
+    fs::write(
+        w.tools().join("topics/a.md"),
+        format!("# a\n\n{long}\n\nState: open. Opened: 2026-11-01\n"),
+    )
+    .unwrap();
     let text = listed(&w);
     let line = text.lines().find(|l| l.starts_with("word")).unwrap();
-    assert!(line.ends_with('\u{2026}') && line.chars().count() <= 91, "{line}");
+    assert!(
+        line.ends_with('\u{2026}') && line.chars().count() <= 91,
+        "{line}"
+    );
 }
 
 #[test]
@@ -227,7 +366,11 @@ fn the_list_command_with_only_closed_topics_prints_just_the_closed_line() {
     let w = World::new("listonlyclosed");
     fs::remove_file(w.tools().join("topics/a.md")).unwrap();
     fs::remove_file(w.tools().join("topics/b.md")).unwrap();
-    fs::write(w.tools().join("topics/e.md"), "# e\n\nFifth.\n\nState: closed. Opened: 2026-11-01\n").unwrap();
+    fs::write(
+        w.tools().join("topics/e.md"),
+        "# e\n\nFifth.\n\nState: closed. Opened: 2026-11-01\n",
+    )
+    .unwrap();
     assert_eq!(listed(&w), "Closed (1): e\n");
 }
 
@@ -242,7 +385,11 @@ fn the_list_command_with_no_topics_says_so() {
 #[test]
 fn a_waiting_topic_with_a_reason_still_comes_first() {
     let w = World::new("listwaitreason");
-    fs::write(w.tools().join("topics/z.md"), "# z\n\nLast by name.\n\nState: waiting (for the maintainer's yes). Opened: 2026-11-03\n").unwrap();
+    fs::write(
+        w.tools().join("topics/z.md"),
+        "# z\n\nLast by name.\n\nState: waiting (for the maintainer's yes). Opened: 2026-11-03\n",
+    )
+    .unwrap();
     let text = listed(&w);
     let at = |s: &str| text.find(s).unwrap_or_else(|| panic!("no {s} in {text}"));
     assert!(at("z \u{b7} waiting") < at("a \u{b7} open"), "{text}");
@@ -251,23 +398,50 @@ fn a_waiting_topic_with_a_reason_still_comes_first() {
 #[test]
 fn the_list_command_with_open_leaves_out_the_closed_line() {
     let w = World::new("listopen");
-    fs::write(w.tools().join("topics/e.md"), "# e\n\nFifth.\n\nState: closed 2026-11-04. Opened: 2026-11-01\n").unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(["topics", "list"]).env("PR_WATCH_TOOLS", w.tools()).arg(w.tools()).arg("open").output().unwrap();
-    assert_eq!(String::from_utf8_lossy(&out.stdout), "Open (2)\n\nb \u{b7} waiting\nSecond thing.\n\na \u{b7} open\nFirst thing.\n");
+    fs::write(
+        w.tools().join("topics/e.md"),
+        "# e\n\nFifth.\n\nState: closed 2026-11-04. Opened: 2026-11-01\n",
+    )
+    .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+        .args(["topics", "list"])
+        .env("PR_WATCH_TOOLS", w.tools())
+        .arg(w.tools())
+        .arg("open")
+        .output()
+        .unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "Open (2)\n\nb \u{b7} waiting\nSecond thing.\n\na \u{b7} open\nFirst thing.\n"
+    );
 }
 
 #[test]
 fn a_bold_title_reads_without_stars() {
     let w = World::new("bold");
-    fs::write(w.tools().join("topics/d.md"), "# **Chat tabs**\n\nA **bold** line. State: open.\n").unwrap();
-    let d = open(&w.tools()).into_iter().find(|t| t.stem == "d").unwrap();
-    assert_eq!((d.name.as_str(), d.line.as_str()), ("Chat tabs", "A bold line."));
+    fs::write(
+        w.tools().join("topics/d.md"),
+        "# **Chat tabs**\n\nA **bold** line. State: open.\n",
+    )
+    .unwrap();
+    let d = open(&w.tools())
+        .into_iter()
+        .find(|t| t.stem == "d")
+        .unwrap();
+    assert_eq!(
+        (d.name.as_str(), d.line.as_str()),
+        ("Chat tabs", "A bold line.")
+    );
 }
 
 #[test]
 fn a_vip_topic_comes_first_in_the_start_list_and_the_list_command() {
     let w = World::new("vip-first");
-    fs::write(w.tools().join("topics/z.md"), "# z\n\nBlocks work.\n\nState: waiting, VIP (red main). Opened: 2026-11-19\n").unwrap();
+    fs::write(
+        w.tools().join("topics/z.md"),
+        "# z\n\nBlocks work.\n\nState: waiting, VIP (red main). Opened: 2026-11-19\n",
+    )
+    .unwrap();
     let names: Vec<String> = open(&w.tools()).into_iter().map(|t| t.name).collect();
     assert_eq!(names, ["z", "a", "b"]);
     assert!(list(&open(&w.tools())).starts_with("- z:"));
@@ -277,7 +451,11 @@ fn a_vip_topic_comes_first_in_the_start_list_and_the_list_command() {
 fn vip_is_read_after_the_first_word_only() {
     let w = World::new("vip-word");
     let state = |s: &str| {
-        fs::write(w.tools().join("topics/v.md"), format!("# v\n\nLine.\n\nState: {s}. Opened: 2026-11-19\n")).unwrap();
+        fs::write(
+            w.tools().join("topics/v.md"),
+            format!("# v\n\nLine.\n\nState: {s}. Opened: 2026-11-19\n"),
+        )
+        .unwrap();
         prw_dev::topics::read(&w.tools(), "v").unwrap().vip()
     };
     assert!(!state("VIP"));
@@ -288,7 +466,11 @@ fn vip_is_read_after_the_first_word_only() {
 #[test]
 fn a_closed_vip_topic_does_not_come_first() {
     let w = World::new("vip-closed");
-    fs::write(w.tools().join("topics/z.md"), "# z\n\nDone.\n\nState: closed, VIP (red main). Opened: 2026-11-19\n").unwrap();
+    fs::write(
+        w.tools().join("topics/z.md"),
+        "# z\n\nDone.\n\nState: closed, VIP (red main). Opened: 2026-11-19\n",
+    )
+    .unwrap();
     let names: Vec<String> = open(&w.tools()).into_iter().map(|t| t.name).collect();
     assert_eq!(names, ["a", "b", "z"]);
 }

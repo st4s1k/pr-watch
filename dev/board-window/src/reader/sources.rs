@@ -55,7 +55,11 @@ impl Step {
         match text.trim() {
             "api" => Some(Step::Api),
             "subscription" => Some(Step::Subscription),
-            other => other.strip_prefix("antigravity ").map(str::trim).filter(|m| !m.is_empty()).map(|m| Step::Agy(m.into())),
+            other => other
+                .strip_prefix("antigravity ")
+                .map(str::trim)
+                .filter(|m| !m.is_empty())
+                .map(|m| Step::Agy(m.into())),
         }
     }
 
@@ -85,7 +89,9 @@ impl Step {
     /// every such model while agy's list was not read (the stored names stay); a Claude or Orchestrator step of an old file never
     pub fn listed(&self, cat: &AgyCatalog) -> bool {
         match self {
-            Step::Agy(model) => Agy::offered(model) && (cat.why_fallback.is_some() || cat.name_of(model).is_some()),
+            Step::Agy(model) => {
+                Agy::offered(model) && (cat.why_fallback.is_some() || cat.name_of(model).is_some())
+            }
             _ => true,
         }
     }
@@ -109,7 +115,10 @@ pub struct EqualSide {
 
 impl EqualSide {
     pub fn new(model: &str, effort: &str) -> EqualSide {
-        EqualSide { model: model.to_string(), effort: effort.to_string() }
+        EqualSide {
+            model: model.to_string(),
+            effort: effort.to_string(),
+        }
     }
 }
 
@@ -134,14 +143,20 @@ pub struct Orders {
 impl Orders {
     /// The initial excluded models: Hydrogen on Antigravity (the maintainer, 2026-11-21; Argon left the list on 2026-11-22)
     pub fn default_excluded() -> BTreeMap<String, Vec<String>> {
-        BTreeMap::from([("antigravity".to_string(), DEFAULT_EXCLUDED_AGY.map(String::from).to_vec())])
+        BTreeMap::from([(
+            "antigravity".to_string(),
+            DEFAULT_EXCLUDED_AGY.map(String::from).to_vec(),
+        )])
     }
 
     /// The initial equal-levels rows from the Artificial Analysis chart (the maintainer, 2026-11-21)
     pub fn default_equal() -> Vec<EqualRow> {
         DEFAULT_EQUAL
             .iter()
-            .map(|(fm, fe, tm, te)| EqualRow { from: EqualSide::new(fm, fe), to: EqualSide::new(tm, te) })
+            .map(|(fm, fe, tm, te)| EqualRow {
+                from: EqualSide::new(fm, fe),
+                to: EqualSide::new(tm, te),
+            })
             .collect()
     }
 
@@ -149,15 +164,22 @@ impl Orders {
     /// first matching row wins. The first free pair of sonnet, opus, fable, haiku; all taken gives sonnet high
     pub fn free_level(&self) -> EqualSide {
         let named = |model: &str, effort: &str| {
-            self.equal.iter().flat_map(|row| [&row.from, &row.to]).any(|side| {
-                side.effort == effort && (side.model == model || Chain::claude_alias(&side.model) == Some(model))
-            })
+            self.equal
+                .iter()
+                .flat_map(|row| [&row.from, &row.to])
+                .any(|side| {
+                    side.effort == effort
+                        && (side.model == model || Chain::claude_alias(&side.model) == Some(model))
+                })
         };
         FREE_MODELS
             .iter()
             .flat_map(|model| SIZE_EFFORTS.iter().map(move |effort| (*model, *effort)))
             .find(|(model, effort)| !named(model, effort))
-            .map_or_else(|| EqualSide::new("sonnet", "high"), |(model, effort)| EqualSide::new(model, effort))
+            .map_or_else(
+                || EqualSide::new("sonnet", "high"),
+                |(model, effort)| EqualSide::new(model, effort),
+            )
     }
 
     /// Today's orders: Plan api, subscription; Build api, agy Neon, subscription
@@ -172,12 +194,20 @@ impl Orders {
 
     /// The order of a stage: "plan" the Plan order, any other the Build order
     pub fn of(&self, stage: &str) -> &[Step] {
-        if stage == "plan" { &self.plan } else { &self.build }
+        if stage == "plan" {
+            &self.plan
+        } else {
+            &self.build
+        }
     }
 
     /// The order of a stage to change: "plan" the Plan order, any other the Build order
     pub fn of_mut(&mut self, stage: &str) -> &mut Vec<Step> {
-        if stage == "plan" { &mut self.plan } else { &mut self.build }
+        if stage == "plan" {
+            &mut self.plan
+        } else {
+            &mut self.build
+        }
     }
 
     /// Excluded model ids for `source`
@@ -191,8 +221,14 @@ impl Orders {
     }
 
     /// Whether `model` is excluded on `source` in `excluded`
-    pub fn excluded_for(excluded: &BTreeMap<String, Vec<String>>, source: &str, model: &str) -> bool {
-        excluded.get(source).is_some_and(|list| list.iter().any(|m| m == model))
+    pub fn excluded_for(
+        excluded: &BTreeMap<String, Vec<String>>,
+        source: &str,
+        model: &str,
+    ) -> bool {
+        excluded
+            .get(source)
+            .is_some_and(|list| list.iter().any(|m| m == model))
     }
 
     /// What the file holds
@@ -202,7 +238,11 @@ impl Orders {
     }
 
     /// Parses one side (`from` or `to`) of an equal-levels row
-    fn parse_side(row: &serde_json::Map<String, Value>, side: &str, idx: usize) -> Result<EqualSide, Error> {
+    fn parse_side(
+        row: &serde_json::Map<String, Value>,
+        side: &str,
+        idx: usize,
+    ) -> Result<EqualSide, Error> {
         let obj = row
             .get(side)
             .and_then(Value::as_object)
@@ -214,38 +254,60 @@ impl Orders {
                 .map(String::from)
                 .ok_or_else(|| Error::Unread(format!("equal[{idx}].{side}.{key} is not a word")))
         };
-        Ok(EqualSide { model: word("model")?, effort: word("effort")? })
+        Ok(EqualSide {
+            model: word("model")?,
+            effort: word("effort")?,
+        })
     }
 
     /// Parses the optional `equal` list; absent uses the seeds, an empty list stays empty, invalid returns an unread error
     fn parse_equal(raw: Option<&Value>) -> Result<Vec<EqualRow>, Error> {
-        let Some(raw) = raw else { return Ok(Self::default_equal()) };
-        let list = raw.as_array().ok_or_else(|| Error::Unread("equal is not a list".into()))?;
+        let Some(raw) = raw else {
+            return Ok(Self::default_equal());
+        };
+        let list = raw
+            .as_array()
+            .ok_or_else(|| Error::Unread("equal is not a list".into()))?;
         let mut out = Vec::with_capacity(list.len());
         for (i, item) in list.iter().enumerate() {
             let idx = i + 1;
-            let row = item.as_object().ok_or_else(|| Error::Unread(format!("equal[{idx}] is not an object")))?;
-            out.push(EqualRow { from: Self::parse_side(row, "from", idx)?, to: Self::parse_side(row, "to", idx)? });
+            let row = item
+                .as_object()
+                .ok_or_else(|| Error::Unread(format!("equal[{idx}] is not an object")))?;
+            out.push(EqualRow {
+                from: Self::parse_side(row, "from", idx)?,
+                to: Self::parse_side(row, "to", idx)?,
+            });
         }
         Ok(out)
     }
 
     /// Parses the optional `excluded` map; absent uses the seed, invalid returns an unread error
     fn parse_excluded(raw: Option<&Value>) -> Result<BTreeMap<String, Vec<String>>, Error> {
-        let Some(raw) = raw else { return Ok(Self::default_excluded()) };
-        let map = raw.as_object().ok_or_else(|| Error::Unread("excluded is not an object".into()))?;
+        let Some(raw) = raw else {
+            return Ok(Self::default_excluded());
+        };
+        let map = raw
+            .as_object()
+            .ok_or_else(|| Error::Unread("excluded is not an object".into()))?;
         let mut out = BTreeMap::new();
         for (source, value) in map {
             if !SOURCE_KEYS.contains(&source.as_str()) {
-                return Err(Error::Unread(format!("excluded source \"{source}\" is not a source")));
+                return Err(Error::Unread(format!(
+                    "excluded source \"{source}\" is not a source"
+                )));
             }
-            let list = value.as_array().ok_or_else(|| Error::Unread(format!("excluded.{source} is not a list")))?;
+            let list = value
+                .as_array()
+                .ok_or_else(|| Error::Unread(format!("excluded.{source} is not a list")))?;
             let mut models = Vec::with_capacity(list.len());
             for item in list {
                 let model = item
                     .as_str()
                     .filter(|m| !m.is_empty() && !m.chars().any(char::is_whitespace))
-                    .ok_or_else(|| Error::Unread(format!("excluded.{source} model {item} is not a model")))?;
+                    .ok_or_else(|| {
+                        Error::Unread(format!("excluded.{source} model {item} is not a model"))
+                    })?;
                 models.push(model.to_string());
             }
             if !models.is_empty() {
@@ -257,21 +319,46 @@ impl Orders {
 
     /// The orders in a file's text: none (no file) is the defaults with no error; a text that cannot be read is the defaults and why
     pub fn of_text(text: Option<&str>) -> (Orders, Option<String>) {
-        let Some(text) = text else { return (Self::defaults(), None) };
+        let Some(text) = text else {
+            return (Self::defaults(), None);
+        };
         let bad = |why: String| (Self::defaults(), Some(format!("state/{FILE}: {why}")));
         let all: Value = match serde_json::from_str(text) {
             Ok(all) => all,
             Err(e) => return bad(format!("does not parse: {e}")),
         };
         let order = |key: &str| -> Result<Vec<Step>, Error> {
-            let list = all.get(key).and_then(Value::as_array).ok_or_else(|| Error::Unread(format!("{key} is not a list")))?;
+            let list = all
+                .get(key)
+                .and_then(Value::as_array)
+                .ok_or_else(|| Error::Unread(format!("{key} is not a list")))?;
             list.iter()
-                .map(|v| v.as_str().and_then(Step::parse).ok_or_else(|| Error::Unread(format!("{key} step {v} is not a step"))))
+                .map(|v| {
+                    v.as_str()
+                        .and_then(Step::parse)
+                        .ok_or_else(|| Error::Unread(format!("{key} step {v} is not a step")))
+                })
                 .collect()
         };
-        match (order("plan"), order("build"), Self::parse_excluded(all.get("excluded")), Self::parse_equal(all.get("equal"))) {
-            (Ok(plan), Ok(build), Ok(excluded), Ok(equal)) => (Orders { plan, build, excluded, equal }, None),
-            (Err(why), _, _, _) | (_, Err(why), _, _) | (_, _, Err(why), _) | (_, _, _, Err(why)) => bad(why.to_string()),
+        match (
+            order("plan"),
+            order("build"),
+            Self::parse_excluded(all.get("excluded")),
+            Self::parse_equal(all.get("equal")),
+        ) {
+            (Ok(plan), Ok(build), Ok(excluded), Ok(equal)) => (
+                Orders {
+                    plan,
+                    build,
+                    excluded,
+                    equal,
+                },
+                None,
+            ),
+            (Err(why), _, _, _)
+            | (_, Err(why), _, _)
+            | (_, _, Err(why), _)
+            | (_, _, _, Err(why)) => bad(why.to_string()),
         }
     }
 
@@ -283,7 +370,8 @@ impl Orders {
     /// The orders written to `state`
     pub fn write(&self, state: &Path) -> std::io::Result<()> {
         let text = serde_json::to_string_pretty(&self.json()).unwrap_or_default() + "\n";
-        crate::cmds::files::put_beside(&state.join(FILE), &text).map_err(|why| std::io::Error::other(why.to_string()))
+        crate::cmds::files::put_beside(&state.join(FILE), &text)
+            .map_err(|why| std::io::Error::other(why.to_string()))
     }
 }
 
@@ -301,17 +389,25 @@ pub fn first_start(state: &Path) {
         return;
     }
     let sessions = state.join("sessions.json");
-    if let Some(Value::Object(mut all)) = std::fs::read_to_string(&sessions).ok().and_then(|t| serde_json::from_str(&t).ok()) {
+    if let Some(Value::Object(mut all)) = std::fs::read_to_string(&sessions)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+    {
         let mut changed = false;
         for (key, one) in all.iter_mut() {
             let keeps = matches!(key.as_str(), "docsweep" | "triage");
-            if let Some(one) = one.as_object_mut().filter(|o| !keeps && o.get("source").and_then(Value::as_str) == Some("antigravity")) {
+            if let Some(one) = one.as_object_mut().filter(|o| {
+                !keeps && o.get("source").and_then(Value::as_str) == Some("antigravity")
+            }) {
                 one.remove("source");
                 changed = true;
             }
         }
         if changed {
-            let _ = crate::cmds::files::put_beside(&sessions, &(crate::cmds::files::pretty(&Value::Object(all)) + "\n"));
+            let _ = crate::cmds::files::put_beside(
+                &sessions,
+                &(crate::cmds::files::pretty(&Value::Object(all)) + "\n"),
+            );
         }
     }
     let _ = Orders::defaults().write(state);

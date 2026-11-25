@@ -11,7 +11,12 @@ use crate::theme::TEXT3;
 use crate::Board;
 use eframe::egui::{RichText, Ui};
 
-const COLUMNS: [tables::Col; 4] = [col("#", Cell::Mark), col("When", Cell::Time), col("Commit", Cell::Commit), col("Part", Cell::Title)];
+const COLUMNS: [tables::Col; 4] = [
+    col("#", Cell::Mark),
+    col("When", Cell::Time),
+    col("Commit", Cell::Commit),
+    col("Part", Cell::Title),
+];
 const PAGE: usize = 8; // the rows of a page
 
 /// The "When" cell of a line: a done part's time, "in hand since 14:26" for the part in hand, "to come" for the rest
@@ -38,9 +43,18 @@ impl PartsList<'_> {
             .iter()
             .map(|l| {
                 Row {
-                    cells: vec![l.n.to_string(), when(l, &self.row.since), l.commit.clone(), l.words.clone()],
+                    cells: vec![
+                        l.n.to_string(),
+                        when(l, &self.row.since),
+                        l.commit.clone(),
+                        l.words.clone(),
+                    ],
                     title: format!("part {}", l.n), // one title for each row: a press opens that row only
-                    mark: Some(if l.mark == PartMark::Hand && self.row.since.is_empty() { PartMark::ToCome } else { l.mark }), // no build in hand: no spinner
+                    mark: Some(if l.mark == PartMark::Hand && self.row.since.is_empty() {
+                        PartMark::ToCome
+                    } else {
+                        l.mark
+                    }), // no build in hand: no spinner
                     url: Links::commit(self.web, &l.commit).unwrap_or_default(),
                     fixed: self.in_row,
                     ..Row::default()
@@ -52,7 +66,11 @@ impl PartsList<'_> {
     fn show(&self, ui: &mut Ui, b: &mut Board) {
         let p = self.row;
         // no lane in it: the pinned header never takes it (pin.rs); a Queue row's list is its own, never the card's
-        let key = if self.in_row { format!("PARTS {} IN ROW", p.id) } else { format!("PARTS {}", p.id) };
+        let key = if self.in_row {
+            format!("PARTS {} IN ROW", p.id)
+        } else {
+            format!("PARTS {}", p.id)
+        };
         if !self.in_row && b.later_seen.insert(key.clone()) && !b.touched.contains_key(&key) {
             b.folded.insert(key.clone()); // closed at first, but in a Queue row
         }
@@ -73,32 +91,63 @@ impl PartsList<'_> {
             }
             said(ui, &after);
         };
-        part(ui, b, true, Head::new(&key, &head).after(&rest), |_, _| {}, |ui, b| {
-            let list = format!("{key} LIST");
-            let hand = p.list.iter().find(|l| l.mark == PartMark::Hand).map_or(p.part, |l| l.n) as usize;
-            let rows = tables::shown(b, &list, PAGE).min(p.list.len()).max(1); // the rows the list shows, its Rows pick or 8
-            // the page with the part in hand, set again when the part in hand changes
-            let seen = format!("{list} HAND");
-            if b.pages.insert(seen, hand) != Some(hand) {
-                b.pages.insert(list.clone(), hand.saturating_sub(1) / rows * rows);
-            }
-            let t = Table { key: &list, columns: &COLUMNS, first: PAGE, actions: &[], menu: &[], act: &tables::nothing };
-            table(ui, b, t, self.rows());
-            if let Some(why) = &p.unread {
-                crate::lane::Lanes::unread_lines(ui, std::slice::from_ref(why));
-            }
-        });
+        part(
+            ui,
+            b,
+            true,
+            Head::new(&key, &head).after(&rest),
+            |_, _| {},
+            |ui, b| {
+                let list = format!("{key} LIST");
+                let hand = p
+                    .list
+                    .iter()
+                    .find(|l| l.mark == PartMark::Hand)
+                    .map_or(p.part, |l| l.n) as usize;
+                let rows = tables::shown(b, &list, PAGE).min(p.list.len()).max(1); // the rows the list shows, its Rows pick or 8
+                                                                                   // the page with the part in hand, set again when the part in hand changes
+                let seen = format!("{list} HAND");
+                if b.pages.insert(seen, hand) != Some(hand) {
+                    b.pages
+                        .insert(list.clone(), hand.saturating_sub(1) / rows * rows);
+                }
+                let t = Table {
+                    key: &list,
+                    columns: &COLUMNS,
+                    first: PAGE,
+                    actions: &[],
+                    menu: &[],
+                    act: &tables::nothing,
+                };
+                table(ui, b, t, self.rows());
+                if let Some(why) = &p.unread {
+                    crate::lane::Lanes::unread_lines(ui, std::slice::from_ref(why));
+                }
+            },
+        );
     }
 }
 
 /// The part in hand, its push line and (folded at first) the list of every part under it
 pub fn parts(ui: &mut Ui, b: &mut Board, p: &PartsRow, web: &str) {
-    PartsList { row: p, web, in_row: false }.show(ui, b);
+    PartsList {
+        row: p,
+        web,
+        in_row: false,
+    }
+    .show(ui, b);
 }
 
 /// The same list in an open Queue row, open at first
 pub fn in_row(ui: &mut Ui, b: &mut Board, p: &PartsRow) {
     let web = b.web.clone();
     let ctx = ui.ctx().clone();
-    crate::rowmenu::RowMenu::inside(&ctx, || PartsList { row: p, web: &web, in_row: true }.show(ui, b)); // its rows are no new row of the table
+    crate::rowmenu::RowMenu::inside(&ctx, || {
+        PartsList {
+            row: p,
+            web: &web,
+            in_row: true,
+        }
+        .show(ui, b)
+    }); // its rows are no new row of the table
 }

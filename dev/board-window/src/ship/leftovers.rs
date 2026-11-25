@@ -33,15 +33,32 @@ impl Leftovers {
             let (pid, rest) = line.trim_start().split_once(' ')?;
             let (ppid, command) = rest.trim_start().split_once(' ')?;
             let pid: i32 = pid.parse().ok()?;
-            Some(Proc { pid, ppid: ppid.parse().ok()?, command: command.to_string(), cwd: cwd.get(&pid).cloned().unwrap_or_default() })
+            Some(Proc {
+                pid,
+                ppid: ppid.parse().ok()?,
+                command: command.to_string(),
+                cwd: cwd.get(&pid).cloned().unwrap_or_default(),
+            })
         };
-        Leftovers(Self::out("/bin/ps", &["-axww", "-o", "pid=,ppid=,command="]).lines().filter_map(row).collect()) // ww: whole commands in a terminal too
+        Leftovers(
+            Self::out("/bin/ps", &["-axww", "-o", "pid=,ppid=,command="])
+                .lines()
+                .filter_map(row)
+                .collect(),
+        ) // ww: whole commands in a terminal too
     }
 
     /// The processes in `dir`: their folder under it, or their command naming `dir/`, whatever their parent; never `me`
     pub fn inside(&self, dir: &str, me: i32) -> Vec<&Proc> {
         let under = format!("{}/", dir.trim_end_matches('/'));
-        self.0.iter().filter(|p| p.pid > 1 && p.pid != me && (format!("{}/", p.cwd).starts_with(&under) || p.command.contains(&under))).collect()
+        self.0
+            .iter()
+            .filter(|p| {
+                p.pid > 1
+                    && p.pid != me
+                    && (format!("{}/", p.cwd).starts_with(&under) || p.command.contains(&under))
+            })
+            .collect()
     }
 
     /// The pids to end when a session ends: all inside `dir`, with a parent or not (2026-11-09: 40 shell loops still had a live
@@ -54,7 +71,17 @@ impl Leftovers {
     pub fn orphans(&self, root: &str, me: i32) -> Vec<i32> {
         let under = format!("{}/", root.trim_end_matches('/'));
         let owned = |p: &Proc| p.command.contains("tmux") || p.command.contains("prw-dev");
-        self.0.iter().filter(|p| p.pid > 1 && p.pid != me && p.ppid == 1 && format!("{}/", p.cwd).starts_with(&under) && !owned(p)).map(|p| p.pid).collect()
+        self.0
+            .iter()
+            .filter(|p| {
+                p.pid > 1
+                    && p.pid != me
+                    && p.ppid == 1
+                    && format!("{}/", p.cwd).starts_with(&under)
+                    && !owned(p)
+            })
+            .map(|p| p.pid)
+            .collect()
     }
 
     /// The queue.log line for what was ended ("" when none)
@@ -69,7 +96,8 @@ impl Leftovers {
     /// Ends what is left of `what` in `dir` (SIGKILL: a cargo test ignores nothing worth keeping): the queue.log line to say, ""
     /// when none. Never the live tools folder `live`, where the runners themselves run
     pub fn end(dir: &Path, what: &str, live: &Path) -> String {
-        let lives = !live.as_os_str().is_empty() && (live.starts_with(dir) || dir.starts_with(live));
+        let lives =
+            !live.as_os_str().is_empty() && (live.starts_with(dir) || dir.starts_with(live));
         if dir.as_os_str().is_empty() || lives {
             return String::new();
         }
@@ -88,7 +116,11 @@ impl Leftovers {
     }
 
     fn out(program: &str, args: &[&str]) -> String {
-        Command::new(program).args(args).output().map(|out| String::from_utf8_lossy(&out.stdout).into_owned()).unwrap_or_default()
+        Command::new(program)
+            .args(args)
+            .output()
+            .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
+            .unwrap_or_default()
     }
 
     fn kill_all(pids: &[i32]) {

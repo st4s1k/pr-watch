@@ -7,8 +7,8 @@
 // pass unchanged. The watchdog starts it once a day in a session of its own. Once a week after the measures one model session
 // reads the three worst crates for what counts miss and writes at most 3 items (a bug goes to bugs). The real readers are not
 // tested (no test runs cargo): tests/refactorfind.rs tests the pass and each parse on a made-up world.
-use crate::cmds::devhome::DevHome;
 use super::{limited, queueadd};
+use crate::cmds::devhome::DevHome;
 use crate::queue::checks::Checks;
 use crate::queue::text::slug_of;
 use crate::reader::holds::pause_id;
@@ -87,13 +87,41 @@ pub trait FinderWorld {
 fn ask(m: &Measure) -> (&'static str, String, String) {
     let (what, n) = (&m.what, m.number);
     match m.kind {
-        Kind::Lint => ("lint", format!("Clear the clippy pedantic lint {what}."), format!("{n} lints cleared")),
-        Kind::Slow => ("slow", format!("Make the check {what} faster."), format!("{n} s saved")),
-        Kind::File => ("file", format!("Split {what}."), format!("{n} lines in the biggest file go down")),
-        Kind::Function => ("function", format!("Cut {what} into smaller functions."), format!("{n} lines in the biggest function go down")),
-        Kind::Complex => ("complex", format!("Make {what} simpler."), format!("cognitive complexity {n} goes down")),
-        Kind::Shape => ("shape", format!("Clear the shape guard's strays in {what}."), format!("{n} strays cleared in code_shape.json")),
-        Kind::Unused => ("unused", format!("Remove the unused dependencies of {what}."), format!("{n} unused dependencies removed")),
+        Kind::Lint => (
+            "lint",
+            format!("Clear the clippy pedantic lint {what}."),
+            format!("{n} lints cleared"),
+        ),
+        Kind::Slow => (
+            "slow",
+            format!("Make the check {what} faster."),
+            format!("{n} s saved"),
+        ),
+        Kind::File => (
+            "file",
+            format!("Split {what}."),
+            format!("{n} lines in the biggest file go down"),
+        ),
+        Kind::Function => (
+            "function",
+            format!("Cut {what} into smaller functions."),
+            format!("{n} lines in the biggest function go down"),
+        ),
+        Kind::Complex => (
+            "complex",
+            format!("Make {what} simpler."),
+            format!("cognitive complexity {n} goes down"),
+        ),
+        Kind::Shape => (
+            "shape",
+            format!("Clear the shape guard's strays in {what}."),
+            format!("{n} strays cleared in code_shape.json"),
+        ),
+        Kind::Unused => (
+            "unused",
+            format!("Remove the unused dependencies of {what}."),
+            format!("{n} unused dependencies removed"),
+        ),
     }
 }
 
@@ -109,7 +137,11 @@ pub fn find_item(m: &Measure, at: &str) -> Option<(String, String, String)> {
          Follows: DECISIONS \"The Refactor lane makes the code better and changes no behaviour\"\n",
         m.what, m.number
     );
-    Some((format!("refactor-find-{kind}-{}", slug_of(&m.what)), title, text))
+    Some((
+        format!("refactor-find-{kind}-{}", slug_of(&m.what)),
+        title,
+        text,
+    ))
 }
 
 /// One pass: nothing while the Refactor lane holds 3 items; else the measures with a number, in order, fill the room; a refused
@@ -125,7 +157,10 @@ pub fn finder_pass(w: &mut dyn FinderWorld) {
     let items: Vec<_> = measures.iter().filter_map(|m| find_item(m, &at)).collect();
     let unread = w.unread();
     if !unread.is_empty() {
-        w.say(&format!("finder: the Refactor lane holds {held} of {MOST_ITEMS}; could not read: {}", unread.join("; "))); // not "nothing to queue": the read never ran
+        w.say(&format!(
+            "finder: the Refactor lane holds {held} of {MOST_ITEMS}; could not read: {}",
+            unread.join("; ")
+        )); // not "nothing to queue": the read never ran
     }
     if items.is_empty() {
         if !unread.is_empty() {
@@ -151,7 +186,13 @@ fn crate_of(m: &Measure) -> Option<String> {
     match m.kind {
         Kind::Shape => Some(m.what.clone()),
         Kind::Unused => Some(m.what.strip_prefix("prw-").unwrap_or(&m.what).to_string()), // machete names the package (prw-core), the folder is core
-        Kind::Function | Kind::Complex | Kind::File => m.what.split_once("/src/")?.0.rsplit('/').next().map(str::to_string),
+        Kind::Function | Kind::Complex | Kind::File => m
+            .what
+            .split_once("/src/")?
+            .0
+            .rsplit('/')
+            .next()
+            .map(str::to_string),
         Kind::Slow | Kind::Lint => None,
     }
 }
@@ -176,7 +217,10 @@ pub fn read_prompt(tools: &str, repo: &str, crates: &[(String, Vec<Measure>)]) -
     let named: String = crates
         .iter()
         .map(|(name, found)| {
-            let each: Vec<String> = found.iter().map(|m| format!("{} {}: {}", ask(m).0, m.what, m.number)).collect();
+            let each: Vec<String> = found
+                .iter()
+                .map(|m| format!("{} {}: {}", ask(m).0, m.what, m.number))
+                .collect();
             format!("- {name}: {}\n", each.join("; "))
         })
         .collect();
@@ -202,7 +246,11 @@ pub fn items_of(answer: &str) -> Vec<(String, String, String)> {
     for line in answer.lines() {
         if let Some(head) = line.trim().strip_prefix("ITEM ") {
             let mut words = head.split_whitespace();
-            open = Some((words.next().unwrap_or_default().to_string(), words.next().unwrap_or_default().to_string(), String::new()));
+            open = Some((
+                words.next().unwrap_or_default().to_string(),
+                words.next().unwrap_or_default().to_string(),
+                String::new(),
+            ));
         } else if line.trim() == "END ITEM" {
             items.extend(open.take());
         } else if let Some((_, _, text)) = open.as_mut() {
@@ -222,7 +270,10 @@ pub fn model_read(w: &mut dyn FinderWorld, measures: &[Measure]) {
         return;
     }
     let names: Vec<&str> = crates.iter().map(|(name, _)| name.as_str()).collect();
-    w.say(&format!("finder: the model read of {} starts", names.join(", ")));
+    w.say(&format!(
+        "finder: the model read of {} starts",
+        names.join(", ")
+    ));
     let (tools, repo) = w.places();
     let Some(answer) = w.read(&read_prompt(&tools, &repo, &crates)) else {
         return w.say("finder: the model read was cut; the next pass tries again");
@@ -251,7 +302,8 @@ fn refusal(lane: &str, text: &str, decisions: &str) -> Option<String> {
     }
     match Checks::follows_of(text) {
         None => Some("no DECISIONS line".to_string()),
-        Some(title) => (!Checks::decisions_has_title(decisions, &title)).then(|| "DECISIONS has no such entry".to_string()),
+        Some(title) => (!Checks::decisions_has_title(decisions, &title))
+            .then(|| "DECISIONS has no such entry".to_string()),
     }
 }
 
@@ -263,15 +315,30 @@ const COMPLEX_LINT: &str = "clippy::cognitive_complexity";
 pub fn lints_of(printed: &str) -> Vec<Measure> {
     let mut count: Vec<(String, u64)> = vec![];
     for line in printed.lines() {
-        let Ok(json) = serde_json::from_str::<Value>(line) else { continue };
-        let Some(code) = json["message"]["code"]["code"].as_str().filter(|c| c.starts_with("clippy::") && *c != FUNCTION_LINT && *c != COMPLEX_LINT) else { continue };
+        let Ok(json) = serde_json::from_str::<Value>(line) else {
+            continue;
+        };
+        let Some(code) = json["message"]["code"]["code"]
+            .as_str()
+            .filter(|c| c.starts_with("clippy::") && *c != FUNCTION_LINT && *c != COMPLEX_LINT)
+        else {
+            continue;
+        };
         match count.iter_mut().find(|(name, _)| name == code) {
             Some(seen) => seen.1 += 1,
             None => count.push((code.to_string(), 1)),
         }
     }
     count.sort_by(|a, b| b.1.cmp(&a.1)); // the same count: the one seen first
-    count.into_iter().take(TOP).map(|(what, number)| Measure { kind: Kind::Lint, what, number }).collect()
+    count
+        .into_iter()
+        .take(TOP)
+        .map(|(what, number)| Measure {
+            kind: Kind::Lint,
+            what,
+            number,
+        })
+        .collect()
 }
 
 /// The worst `TOP` of `all`, most first (the same number: the first read); a number of 0 is dropped
@@ -287,7 +354,9 @@ fn worst(mut all: Vec<Measure>) -> Vec<Measure> {
 pub fn functions_of(printed: &str) -> Vec<Measure> {
     let (mut long, mut complex) = (vec![], vec![]);
     for line in printed.lines() {
-        let Ok(json) = serde_json::from_str::<Value>(line) else { continue };
+        let Ok(json) = serde_json::from_str::<Value>(line) else {
+            continue;
+        };
         let message = &json["message"];
         let (kind, list) = match message["code"]["code"].as_str() {
             Some(FUNCTION_LINT) => (Kind::Function, &mut long),
@@ -295,9 +364,21 @@ pub fn functions_of(printed: &str) -> Vec<Measure> {
             _ => continue,
         };
         let spans = message["spans"].as_array().map_or(&[][..], Vec::as_slice);
-        let Some(span) = spans.iter().find(|s| s["is_primary"] == true).or(spans.first()) else { continue };
-        let (Some(file), Some(at)) = (span["file_name"].as_str(), span["line_start"].as_u64()) else { continue };
-        let number = message["message"].as_str().and_then(|t| t.split_once('(')).map_or(0, |(_, rest)| leading_number(rest));
+        let Some(span) = spans
+            .iter()
+            .find(|s| s["is_primary"] == true)
+            .or(spans.first())
+        else {
+            continue;
+        };
+        let (Some(file), Some(at)) = (span["file_name"].as_str(), span["line_start"].as_u64())
+        else {
+            continue;
+        };
+        let number = message["message"]
+            .as_str()
+            .and_then(|t| t.split_once('('))
+            .map_or(0, |(_, rest)| leading_number(rest));
         let what = match fn_name(span) {
             Some(name) => format!("{file}::{name}"), // the name stays when code above moves the function
             None => format!("{file}:{at}"),
@@ -311,13 +392,19 @@ pub fn functions_of(printed: &str) -> Vec<Measure> {
 fn fn_name(span: &Value) -> Option<&str> {
     let line = span["text"][0]["text"].as_str()?;
     let rest = line.split_once("fn ")?.1.trim_start();
-    let end = rest.find(|c: char| !(c.is_alphanumeric() || c == '_')).unwrap_or(rest.len());
+    let end = rest
+        .find(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .unwrap_or(rest.len());
     Some(&rest[..end]).filter(|name| !name.is_empty())
 }
 
 /// The digits a text starts with as a number (0: none)
 fn leading_number(text: &str) -> u64 {
-    text.chars().take_while(char::is_ascii_digit).collect::<String>().parse().unwrap_or(0)
+    text.chars()
+        .take_while(char::is_ascii_digit)
+        .collect::<String>()
+        .parse()
+        .unwrap_or(0)
 }
 
 /// The slowest tests of a nextest log: its `PASS [   1.459s] (   1/2057) prw::testsuite a::b` lines; what is the text after the
@@ -327,16 +414,35 @@ pub fn slow_of(log: &str) -> Vec<Measure> {
         let timed = line.trim_start().strip_prefix("PASS [")?;
         let (secs, rest) = timed.split_once("s]")?;
         let what = rest.split_once(')')?.1.trim();
-        Some(Measure { kind: Kind::Slow, what: what.to_string(), number: secs.trim().parse::<f64>().ok()?.round() as u64 })
+        Some(Measure {
+            kind: Kind::Slow,
+            what: what.to_string(),
+            number: secs.trim().parse::<f64>().ok()?.round() as u64,
+        })
     });
     worst(all.collect())
 }
 
 /// The crates with the most strays in the shape guard's counts (`{"crate": {"count name": n, ...}, ...}`): the sum of each crate's counts
 pub fn shape_of(json: &str) -> Vec<Measure> {
-    let Ok(Value::Object(crates)) = serde_json::from_str::<Value>(json) else { return vec![] };
-    let sum = |counts: &Value| counts.as_object().map_or(0, |c| c.values().filter_map(Value::as_u64).sum());
-    worst(crates.iter().map(|(what, counts)| Measure { kind: Kind::Shape, what: what.clone(), number: sum(counts) }).collect())
+    let Ok(Value::Object(crates)) = serde_json::from_str::<Value>(json) else {
+        return vec![];
+    };
+    let sum = |counts: &Value| {
+        counts
+            .as_object()
+            .map_or(0, |c| c.values().filter_map(Value::as_u64).sum())
+    };
+    worst(
+        crates
+            .iter()
+            .map(|(what, counts)| Measure {
+                kind: Kind::Shape,
+                what: what.clone(),
+                number: sum(counts),
+            })
+            .collect(),
+    )
 }
 
 /// The crates with the most unused dependencies in cargo machete's output: a line `<crate> -- <path>/Cargo.toml:` starts a crate,
@@ -346,11 +452,19 @@ pub fn unused_of(printed: &str) -> Vec<Measure> {
     let mut in_crate = false;
     for line in printed.lines() {
         match line.split_once(" -- ") {
-            Some((name, rest)) if !line.starts_with(char::is_whitespace) && rest.ends_with("Cargo.toml:") => {
-                crates.push(Measure { kind: Kind::Unused, what: name.to_string(), number: 0 });
+            Some((name, rest))
+                if !line.starts_with(char::is_whitespace) && rest.ends_with("Cargo.toml:") =>
+            {
+                crates.push(Measure {
+                    kind: Kind::Unused,
+                    what: name.to_string(),
+                    number: 0,
+                });
                 in_crate = true;
             }
-            _ if in_crate && line.starts_with(char::is_whitespace) && !line.trim().is_empty() => crates.last_mut().expect("in a crate").number += 1,
+            _ if in_crate && line.starts_with(char::is_whitespace) && !line.trim().is_empty() => {
+                crates.last_mut().expect("in a crate").number += 1
+            }
             _ => in_crate = false,
         }
     }
@@ -382,7 +496,16 @@ impl Real {
     fn clippy(&mut self) -> String {
         let mut clippy = Command::new(crate::program::Program::cargo());
         clippy
-            .args(["clippy", "--workspace", "--message-format=json", "--", "-W", "clippy::pedantic", "-W", "clippy::cognitive_complexity"])
+            .args([
+                "clippy",
+                "--workspace",
+                "--message-format=json",
+                "--",
+                "-W",
+                "clippy::pedantic",
+                "-W",
+                "clippy::cognitive_complexity",
+            ])
             .current_dir(&self.w.q.branch.repo)
             .stdin(Stdio::null());
         self.ran("clippy", &mut clippy, CLIPPY_LIMIT, &[0])
@@ -392,10 +515,20 @@ impl Real {
     fn ran(&mut self, name: &str, cmd: &mut Command, limit: Duration, fine: &[i32]) -> String {
         let ended = limited::run(cmd, limit, &|| false, &mut |child| drop(child.kill()));
         if ended.timed_out {
-            self.unread.push(format!("{name} ran past {} s", limit.as_secs()));
+            self.unread
+                .push(format!("{name} ran past {} s", limit.as_secs()));
         } else if !fine.contains(&ended.status) {
-            let why = ended.log.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no word");
-            self.unread.push(format!("{name} ended with {}: {}", ended.status, why.trim()));
+            let why = ended
+                .log
+                .lines()
+                .rev()
+                .find(|l| !l.trim().is_empty())
+                .unwrap_or("no word");
+            self.unread.push(format!(
+                "{name} ended with {}: {}",
+                ended.status,
+                why.trim()
+            ));
         }
         ended.log
     }
@@ -403,27 +536,51 @@ impl Real {
     /// The crates' unused dependencies: cargo machete in the clone
     fn unused(&mut self) -> Vec<Measure> {
         let mut machete = Command::new(crate::program::Program::cargo());
-        machete.arg("machete").current_dir(&self.w.q.branch.repo).stdin(Stdio::null());
-        unused_of(&self.ran("cargo machete", &mut machete, MACHETE_LIMIT, &[0, 1])) // 1: it found some
+        machete
+            .arg("machete")
+            .current_dir(&self.w.q.branch.repo)
+            .stdin(Stdio::null());
+        unused_of(&self.ran("cargo machete", &mut machete, MACHETE_LIMIT, &[0, 1]))
+        // 1: it found some
     }
 
     /// The slowest tests of the newest cargo log in sessions/ that has a test line
     fn slow(&self) -> Vec<Measure> {
-        let Ok(dir) = fs::read_dir(DevHome::of(&self.w.q.tools).join("sessions")) else { return vec![] };
+        let Ok(dir) = fs::read_dir(DevHome::of(&self.w.q.tools).join("sessions")) else {
+            return vec![];
+        };
         let mut logs: Vec<(std::time::SystemTime, PathBuf)> = dir
             .flatten()
-            .filter(|e| e.file_name().to_string_lossy().starts_with("cargo-") && e.file_name().to_string_lossy().ends_with(".log"))
+            .filter(|e| {
+                e.file_name().to_string_lossy().starts_with("cargo-")
+                    && e.file_name().to_string_lossy().ends_with(".log")
+            })
             .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
             .collect();
         logs.sort_by(|a, b| b.0.cmp(&a.0)); // the newest first
-        logs.iter().find_map(|(_, path)| Some(slow_of(&fs::read_to_string(path).ok()?)).filter(|m| !m.is_empty())).unwrap_or_default()
+        logs.iter()
+            .find_map(|(_, path)| {
+                Some(slow_of(&fs::read_to_string(path).ok()?)).filter(|m| !m.is_empty())
+            })
+            .unwrap_or_default()
     }
 
     /// The biggest .rs files under crates/, by lines
     fn files(&self) -> Vec<Measure> {
         let listed = self.w.git(&["ls-files", "crates/*.rs"]).stdout;
-        let lines_of = |what: &str| fs::read_to_string(self.w.q.branch.repo.join(what)).map_or(0, |text| text.lines().count() as u64); // gone since ls-files: no number, no item
-        let mut sizes: Vec<Measure> = listed.lines().filter(|l| !l.is_empty()).map(|what| Measure { kind: Kind::File, what: what.to_string(), number: lines_of(what) }).collect();
+        let lines_of = |what: &str| {
+            fs::read_to_string(self.w.q.branch.repo.join(what))
+                .map_or(0, |text| text.lines().count() as u64)
+        }; // gone since ls-files: no number, no item
+        let mut sizes: Vec<Measure> = listed
+            .lines()
+            .filter(|l| !l.is_empty())
+            .map(|what| Measure {
+                kind: Kind::File,
+                what: what.to_string(),
+                number: lines_of(what),
+            })
+            .collect();
         sizes.sort_by(|a, b| b.number.cmp(&a.number));
         sizes.truncate(TOP);
         sizes
@@ -438,13 +595,25 @@ impl FinderWorld for Real {
     fn measures(&mut self) -> Vec<Measure> {
         self.unread.clear();
         let clippy = self.clippy();
-        let (complex, functions): (Vec<_>, Vec<_>) = functions_of(&clippy).into_iter().partition(|m| m.kind == Kind::Complex);
-        let shape = fs::read_to_string(self.w.q.branch.repo.join(SHAPE)).map(|json| shape_of(&json)).unwrap_or_else(|e| {
-            self.unread.push(format!("{SHAPE}: {e}"));
-            vec![]
-        });
+        let (complex, functions): (Vec<_>, Vec<_>) = functions_of(&clippy)
+            .into_iter()
+            .partition(|m| m.kind == Kind::Complex);
+        let shape = fs::read_to_string(self.w.q.branch.repo.join(SHAPE))
+            .map(|json| shape_of(&json))
+            .unwrap_or_else(|e| {
+                self.unread.push(format!("{SHAPE}: {e}"));
+                vec![]
+            });
         let unused = self.unused();
-        worst_first(vec![functions, complex, shape, unused, self.slow(), lints_of(&clippy), self.files()])
+        worst_first(vec![
+            functions,
+            complex,
+            shape,
+            unused,
+            self.slow(),
+            lints_of(&clippy),
+            self.files(),
+        ])
     }
 
     fn unread(&mut self) -> Vec<String> {
@@ -452,7 +621,9 @@ impl FinderWorld for Real {
     }
 
     fn paused(&mut self) -> bool {
-        crate::control::holds::Holds::read(&DevHome::of(&self.w.q.tools).join("state")).paused.contains_key(pause_id("finder"))
+        crate::control::holds::Holds::read(&DevHome::of(&self.w.q.tools).join("state"))
+            .paused
+            .contains_key(pause_id("finder"))
     }
 
     fn seconds(&mut self) -> i64 {
@@ -460,15 +631,24 @@ impl FinderWorld for Real {
     }
 
     fn last_read(&mut self) -> i64 {
-        fs::read_to_string(DevHome::of(&self.w.q.tools).join("state").join(READ_STAMP)).ok().and_then(|t| t.trim().parse().ok()).unwrap_or(0)
+        fs::read_to_string(DevHome::of(&self.w.q.tools).join("state").join(READ_STAMP))
+            .ok()
+            .and_then(|t| t.trim().parse().ok())
+            .unwrap_or(0)
     }
 
     fn read_done(&mut self, at: i64) {
-        drop(fs::write(DevHome::of(&self.w.q.tools).join("state").join(READ_STAMP), format!("{at}\n")));
+        drop(fs::write(
+            DevHome::of(&self.w.q.tools).join("state").join(READ_STAMP),
+            format!("{at}\n"),
+        ));
     }
 
     fn places(&mut self) -> (String, String) {
-        (self.w.q.tools.display().to_string(), self.w.q.branch.repo.display().to_string())
+        (
+            self.w.q.tools.display().to_string(),
+            self.w.q.branch.repo.display().to_string(),
+        )
     }
 
     fn decisions(&mut self) -> String {
@@ -476,8 +656,18 @@ impl FinderWorld for Real {
     }
 
     fn read(&mut self, task: &str) -> Option<String> {
-        let flags = Flags { pauses: Some(String::new()), ..Flags::default() }; // no runner's Pause holds a read that runs; the finder's own holds its start (`model_read` looks at it first)
-        read_answer(&SessionCmd::start_as(&self.w.q.tools, &self.w.q.branch.repo, task, "finder", Opts::default(), flags))
+        let flags = Flags {
+            pauses: Some(String::new()),
+            ..Flags::default()
+        }; // no runner's Pause holds a read that runs; the finder's own holds its start (`model_read` looks at it first)
+        read_answer(&SessionCmd::start_as(
+            &self.w.q.tools,
+            &self.w.q.branch.repo,
+            task,
+            "finder",
+            Opts::default(),
+            flags,
+        ))
     }
 
     fn add(&mut self, name: &str, text: &str, lane: &str) -> (bool, String) {
@@ -503,6 +693,9 @@ pub fn read_answer(end: &End) -> Option<String> {
 
 /// `prw-dev run refactor-find`: one pass. Always 0: what it queued is in queue.log
 pub fn main(tools: &Path) -> i32 {
-    finder_pass(&mut Real { w: Ship::at(tools, ""), unread: vec![] });
+    finder_pass(&mut Real {
+        w: Ship::at(tools, ""),
+        unread: vec![],
+    });
     0
 }

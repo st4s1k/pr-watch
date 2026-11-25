@@ -132,7 +132,11 @@ fn past_eight_titles_a_show_all_fold_holds_the_rest() {
         h.get_by_label(&format!("Change number {n}"));
     }
     // other cards say "more" in their own words: only the cut's line counts
-    let cut = By::new().predicate(|n| n.label().or_else(|| n.value()).is_some_and(|t| t.starts_with("and ") && t.ends_with(" more")));
+    let cut = By::new().predicate(|n| {
+        n.label()
+            .or_else(|| n.value())
+            .is_some_and(|t| t.starts_with("and ") && t.ends_with(" more"))
+    });
     assert!(h.query_all(cut).next().is_none(), "an \"and N more\" cut");
 }
 
@@ -165,7 +169,11 @@ fn picture_of_the_note() {
 fn a_commit_of_only_a_dev_command_is_no_update_note() {
     let (t, first) = start("news-quiet");
     t.file("state/.board-built", &first);
-    commit_files(&t, "The topics command changed", &[("dev/board-window/src/topics.rs", "x")]);
+    commit_files(
+        &t,
+        "The topics command changed",
+        &[("dev/board-window/src/topics.rs", "x")],
+    );
     let built = program(&t, "Window words");
     let mut h = window(&t, &built);
     fold(&mut h, "Notifications");

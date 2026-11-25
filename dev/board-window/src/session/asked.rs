@@ -20,7 +20,10 @@ pub struct Asked {
 impl Asked {
     /// The file names in one word, a space between them
     fn names(word: &str) -> Vec<String> {
-        word.split(' ').filter(|name| !name.is_empty()).map(String::from).collect()
+        word.split(' ')
+            .filter(|name| !name.is_empty())
+            .map(String::from)
+            .collect()
     }
 
     /// The flags read; none when one is unknown or lacks its value

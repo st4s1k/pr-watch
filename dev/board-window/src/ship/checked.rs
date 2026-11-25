@@ -19,17 +19,29 @@ impl Checked {
         let log = w.log_of("syntax", sha);
         let mut bad = vec![];
         let mut said = String::new();
-        for path in w.changed(sha).into_iter().filter(|path| path.ends_with(".sh")) {
-            let Some(text) = w.file_at(sha, &path) else { continue }; // the item removed it
+        for path in w
+            .changed(sha)
+            .into_iter()
+            .filter(|path| path.ends_with(".sh"))
+        {
+            let Some(text) = w.file_at(sha, &path) else {
+                continue;
+            }; // the item removed it
             let mut parsed = w.parse(&path, &text);
             if parsed.timed_out {
-                w.say(&format!("  the parse check timed out on {path}: checking it once more"));
+                w.say(&format!(
+                    "  the parse check timed out on {path}: checking it once more"
+                ));
                 parsed = w.parse(&path, &text);
             }
             said += &parsed.said;
             if parsed.timed_out {
                 w.write(&log, &said);
-                return Checked { bad, log, timed_out: path };
+                return Checked {
+                    bad,
+                    log,
+                    timed_out: path,
+                };
             }
             if !parsed.ok {
                 bad.push(path);
@@ -37,7 +49,15 @@ impl Checked {
         }
         w.write(&log, &said);
         let build = short(sha);
-        w.say(&if bad.is_empty() { format!("  {build} parses (the tests job tests its release)") } else { format!("  {build} does not parse: {}", bad.join(" ")) });
-        Checked { bad, log, timed_out: String::new() }
+        w.say(&if bad.is_empty() {
+            format!("  {build} parses (the tests job tests its release)")
+        } else {
+            format!("  {build} does not parse: {}", bad.join(" "))
+        });
+        Checked {
+            bad,
+            log,
+            timed_out: String::new(),
+        }
     }
 }

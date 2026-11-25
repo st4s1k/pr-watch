@@ -31,11 +31,18 @@ pub struct Run {
 }
 
 pub fn answered(answer: &'static str) -> Run {
-    Run { answer, ..Run::default() }
+    Run {
+        answer,
+        ..Run::default()
+    }
 }
 
 pub fn failed(err: &'static str, sid: &'static str) -> Run {
-    Run { err, sid, ..Run::default() }
+    Run {
+        err,
+        sid,
+        ..Run::default()
+    }
 }
 
 pub struct Call {
@@ -55,8 +62,8 @@ pub struct Fake {
     pub paused: bool,
     pub source: fn(Pool) -> &'static str, // what each Antigravity pool runs on: its step is ready when it says "antigravity"
     pub pick: Option<Source>, // the row's pick; none: Antigravity when a pool is on, else the subscription
-    pub api_ready: bool, // the API credit can run
-    pub api_back: usize, // after this many sleeps the API credit can run again
+    pub api_ready: bool,      // the API credit can run
+    pub api_back: usize,      // after this many sleeps the API credit can run again
     pub quota: fn(Pool) -> Option<Quota>,
     pub commit: fn(&str) -> String,
     pub came: fn(&str, usize) -> bool, // the stop, and how many sleeps so far
@@ -72,18 +79,18 @@ pub struct Fake {
     pub refusals: Vec<(String, i64, Pool)>,
     pub skipped: Vec<(Pool, u8)>,
     pub oks: u32,
-    pub stopped: &'static str, // state/STOPPED's text
+    pub stopped: &'static str,               // state/STOPPED's text
     pub red: VecDeque<Option<&'static str>>, // the health check at each look, then green
-    pub macs: VecDeque<bool>, // a ticket session waits for the Mac, at each look
-    pub waits: Vec<String>, // each wait given to the runner's holds
+    pub macs: VecDeque<bool>,                // a ticket session waits for the Mac, at each look
+    pub waits: Vec<String>,                  // each wait given to the runner's holds
     pub order: Option<Vec<Step>>, // the stage's order; none: the default Plan or Build order
     pub excluded: Option<BTreeMap<String, Vec<String>>>, // models excluded per source; none: the seed
-    pub equal: Option<Vec<EqualRow>>, // equal levels; none: the seed
+    pub equal: Option<Vec<EqualRow>>,                    // equal levels; none: the seed
     pub catalog: Option<AgyCatalog>, // agy models and efforts; none: the fallback list
-    pub no_room: bool, // the usage gate has no room in the Claude week
+    pub no_room: bool,               // the usage gate has no room in the Claude week
     pub held: &'static str,
     pub week_full_looks: usize, // the Claude week reads 100 % until this many sleeps have passed
-    pub refill: usize, // after this many sleeps a pool's refusal and low quota are over
+    pub refill: usize,          // after this many sleeps a pool's refusal and low quota are over
     pub room_waits: Vec<Option<i64>>, // each wait for room, with the earliest refill it said
     pub item_parked: fn(&str, usize, usize) -> bool,
 }
@@ -144,13 +151,18 @@ pub fn both(_: Pool) -> &'static str {
 }
 
 pub fn gemini(pool: Pool) -> &'static str {
-    if pool == Pool::Gemini { "antigravity" } else { "subscription" }
+    if pool == Pool::Gemini {
+        "antigravity"
+    } else {
+        "subscription"
+    }
 }
 
 impl Fake {
     /// A pool that refused rests until the refill (`refill` sleeps), as its wait file does
     fn rests(&self, pool: Pool) -> bool {
-        self.slept.len() < self.refill && self.refusals.iter().any(|(_, _, refused)| *refused == pool)
+        self.slept.len() < self.refill
+            && self.refusals.iter().any(|(_, _, refused)| *refused == pool)
     }
 }
 
@@ -193,7 +205,11 @@ impl World for Fake {
     }
     fn mac_holds(&mut self, h: &mut Hold) -> bool {
         let waits = self.macs.pop_front().unwrap_or(false);
-        h.said = if waits { "  holds: PRJ-1 waits for the Mac since 13:17".to_string() } else { String::new() };
+        h.said = if waits {
+            "  holds: PRJ-1 waits for the Mac since 13:17".to_string()
+        } else {
+            String::new()
+        };
         waits
     }
     fn say(&mut self, line: &str) {
@@ -241,42 +257,70 @@ impl World for Fake {
         self.files.get(path).cloned().unwrap_or_default()
     }
     fn claude(&mut self, answer: &str, label: &str, args: &[String], bin: &str) {
-        self.calls.push(Call { label: label.to_string(), args: args.to_vec(), bin: bin.to_string() });
+        self.calls.push(Call {
+            label: label.to_string(),
+            args: args.to_vec(),
+            bin: bin.to_string(),
+        });
         let run = self.runs.pop_front().unwrap_or_default();
         self.write(answer, run.answer);
         self.write(&format!("{answer}.err"), run.err);
         self.write(&format!("{answer}.sid"), run.sid);
         if !run.model.is_empty() {
-            self.write(&format!("{answer}.model"), &format!("{}\n", run.model)); // live: the model Claude Code started on
+            self.write(&format!("{answer}.model"), &format!("{}\n", run.model));
+            // live: the model Claude Code started on
         }
         self.api_ready |= run.opens_api;
         if run.tokens > 0 {
-            self.write(&format!("{answer}.tokens"), &format!("{}\n", run.tokens)); // live: an agy session's total tokens
+            self.write(&format!("{answer}.tokens"), &format!("{}\n", run.tokens));
+            // live: an agy session's total tokens
         }
     }
     fn order(&mut self, stage: &str) -> Vec<Step> {
-        self.order.clone().unwrap_or_else(|| Orders::defaults().of(Chain::stage(stage)).to_vec())
+        self.order
+            .clone()
+            .unwrap_or_else(|| Orders::defaults().of(Chain::stage(stage)).to_vec())
     }
     fn excluded(&mut self) -> BTreeMap<String, Vec<String>> {
-        self.excluded.clone().unwrap_or_else(Orders::default_excluded)
+        self.excluded
+            .clone()
+            .unwrap_or_else(Orders::default_excluded)
     }
     fn equal(&mut self) -> Vec<EqualRow> {
         self.equal.clone().unwrap_or_else(Orders::default_equal)
     }
     fn agy_catalog(&mut self) -> AgyCatalog {
-        self.catalog.clone().unwrap_or_else(|| AgyCatalog::fallback("no list was read"))
+        self.catalog
+            .clone()
+            .unwrap_or_else(|| AgyCatalog::fallback("no list was read"))
     }
     fn pick(&mut self, _: &str) -> Source {
-        self.pick.unwrap_or_else(|| if Pool::ALL.iter().any(|pool| (self.source)(*pool) == "antigravity") { Source::Antigravity } else { Source::Subscription })
+        self.pick.unwrap_or_else(|| {
+            if Pool::ALL
+                .iter()
+                .any(|pool| (self.source)(*pool) == "antigravity")
+            {
+                Source::Antigravity
+            } else {
+                Source::Subscription
+            }
+        })
     }
     fn masters(&mut self) -> Masters {
-        Masters { api: true, agy: true }
+        Masters {
+            api: true,
+            agy: true,
+        }
     }
     fn ready(&mut self, step: &Step) -> bool {
         match step {
             Step::Api => self.api_ready,
             Step::Agy(_) => step.pool().map_or_else(
-                || Pool::ALL.iter().any(|pool| (self.source)(*pool) == "antigravity"),
+                || {
+                    Pool::ALL
+                        .iter()
+                        .any(|pool| (self.source)(*pool) == "antigravity")
+                },
                 |pool| (self.source)(pool) == "antigravity" && !self.rests(pool),
             ),
             Step::Subscription => true,

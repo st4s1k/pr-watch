@@ -78,7 +78,10 @@ fn read(path: &Path) -> String {
 }
 
 fn names(dir: &Path) -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(dir).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
     names.sort();
     names
 }
@@ -107,7 +110,8 @@ struct Ran {
 }
 
 fn made(name: &str) -> Made {
-    let top = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("check-{name}-{}", std::process::id()));
+    let top =
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("check-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&top);
     let root = top.join("dev");
     let m = Made {
@@ -122,12 +126,30 @@ fn made(name: &str) -> Made {
     write(&top.join("strings.txt"), "zorblax\n"); // made-up words; the strings check greps the repo made below
     write(&m.root.join("kept/kept.py"), "print(1)\n");
     write(&m.root.join("specs/ts-kept.txt"), "dev/kept/kept.py\n"); // the repo below sees it as an untracked Python file
-    let init = Command::new("git").arg("-C").arg(&top).args(["init", "-q"]).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").env_remove("GIT_INDEX_FILE").status().unwrap();
+    let init = Command::new("git")
+        .arg("-C")
+        .arg(&top)
+        .args(["init", "-q"])
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .status()
+        .unwrap();
     assert!(init.success());
-    for (name, text) in [("npm", NPM), ("tsc", TSC), ("claude", CLAUDE), ("cargo", CARGO)] {
+    for (name, text) in [
+        ("npm", NPM),
+        ("tsc", TSC),
+        ("claude", CLAUDE),
+        ("cargo", CARGO),
+    ] {
         write(&m.bin.join(name), text);
     }
-    for script in [m.bin.join("npm"), m.bin.join("tsc"), m.bin.join("claude"), m.bin.join("cargo")] {
+    for script in [
+        m.bin.join("npm"),
+        m.bin.join("tsc"),
+        m.bin.join("claude"),
+        m.bin.join("cargo"),
+    ] {
         fs::set_permissions(script, fs::Permissions::from_mode(0o755)).unwrap();
     }
     write(&m.bin.join("version"), "7.0.2\n");
@@ -143,16 +165,34 @@ impl Made {
         for (key, _) in std::env::vars().filter(|(key, _)| key.starts_with("GIT_")) {
             check.env_remove(key); // a check run from a git hook has git's own, and git here would follow them
         }
-        let path = format!("{}:{}", self.bin.display(), std::env::var("PATH").unwrap_or_default());
-        check.args(["run", "check"]).args(args).env("PR_WATCH_TOOLS", &self.root).env("PATH", path).env("BIN", &self.bin);
+        let path = format!(
+            "{}:{}",
+            self.bin.display(),
+            std::env::var("PATH").unwrap_or_default()
+        );
+        check
+            .args(["run", "check"])
+            .args(args)
+            .env("PR_WATCH_TOOLS", &self.root)
+            .env("PATH", path)
+            .env("BIN", &self.bin);
         check.env("PRW_STRINGS_FILE", self.root.join("../strings.txt"));
-        check.env("CALLS", &self.calls).env("LATEST", "7.0.2").env("TMPDIR", &self.tmp).env("CARGO", self.bin.join("cargo"));
-        check.env("PRW_FLAKY_LOG", &self.flaky).env("GIT_CEILING_DIRECTORIES", env!("CARGO_TARGET_TMPDIR"));
-        check.env("HOME", self.root.join("../home")).env_remove(Process::SLOT_HELD);
+        check
+            .env("CALLS", &self.calls)
+            .env("LATEST", "7.0.2")
+            .env("TMPDIR", &self.tmp)
+            .env("CARGO", self.bin.join("cargo"));
+        check
+            .env("PRW_FLAKY_LOG", &self.flaky)
+            .env("GIT_CEILING_DIRECTORIES", env!("CARGO_TARGET_TMPDIR"));
+        check
+            .env("HOME", self.root.join("../home"))
+            .env_remove(Process::SLOT_HELD);
         let out = check.envs(env.iter().copied()).output().unwrap();
         Ran {
             code: out.status.code(),
-            out: String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr),
+            out: String::from_utf8_lossy(&out.stdout).into_owned()
+                + &String::from_utf8_lossy(&out.stderr),
             calls: read(&self.calls).lines().map(str::to_string).collect(),
         }
     }
@@ -168,7 +208,11 @@ fn every_part_runs_unless_some_are_named() {
     let (settle, root) = (m.settle(), m.root.display().to_string());
     let r = m.run(&["--no-update"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
-    let calls: Vec<&String> = r.calls.iter().filter(|line| !line.starts_with("tsc --version")).collect();
+    let calls: Vec<&String> = r
+        .calls
+        .iter()
+        .filter(|line| !line.starts_with("tsc --version"))
+        .collect();
     assert_eq!(
         calls,
         [
@@ -179,16 +223,31 @@ fn every_part_runs_unless_some_are_named() {
             &format!("cargo test --doc --manifest-path {root}/board-window/Cargo.toml"),
         ]
     );
-    assert!(r.out.contains("ok    readers\n") && r.out.ends_with("ALL BOARD CHECKS PASSED (TypeScript 7.0.2)\n"), "{}", r.out);
+    assert!(
+        r.out.contains("ok    readers\n")
+            && r.out
+                .ends_with("ALL BOARD CHECKS PASSED (TypeScript 7.0.2)\n"),
+        "{}",
+        r.out
+    );
 
     let r = m.run(&["--no-update", "types"], &[("TYPE_ERROR", "1")]);
     assert_eq!(r.code, Some(1), "{}", r.out);
-    assert!(r.out.contains("FAIL  types (TypeScript 7.0.2)\n      hooks/x.ts(1,1): error TS2322: no\n"), "{}", r.out);
+    assert!(
+        r.out
+            .contains("FAIL  types (TypeScript 7.0.2)\n      hooks/x.ts(1,1): error TS2322: no\n"),
+        "{}",
+        r.out
+    );
     assert!(r.out.ends_with("FAILED: types\n"), "{}", r.out);
 
     let r = m.run(&["--no-update", "runner"], &[]); // the part that went with node's tests is no word any more
     assert_eq!(r.code, Some(2), "{}", r.out);
-    assert!(r.calls.is_empty() && r.out.starts_with("usage: "), "{}", r.out);
+    assert!(
+        r.calls.is_empty() && r.out.starts_with("usage: "),
+        "{}",
+        r.out
+    );
 }
 
 #[test]
@@ -200,24 +259,52 @@ fn tsc_is_updated_once_a_day_and_never_offline() {
 
     let r = m.run(&["types"], &[("OFFLINE", "1")]);
     assert_eq!(r.code, Some(0), "{}", r.out);
-    assert!(!npm(&r, "npm install") && !m.mark.exists(), "offline: nothing installed, and the next run looks again");
+    assert!(
+        !npm(&r, "npm install") && !m.mark.exists(),
+        "offline: nothing installed, and the next run looks again"
+    );
     assert!(place(&r, &typed).is_some(), "the checks run all the same");
 
     let r = m.run(&["types"], &[("LATEST", "7.1.0")]);
     assert!(r.out.contains("tsc updated: 7.0.2 -> 7.1.0\n"), "{}", r.out);
     let installed = place(&r, "npm install -g typescript@7.1.0 --silent");
-    assert!(installed.is_some() && installed < place(&r, &typed), "installed before the checks: {:?}", r.calls);
-    assert!(r.out.ends_with("ALL BOARD CHECKS PASSED (TypeScript 7.1.0)\n"), "{}", r.out);
+    assert!(
+        installed.is_some() && installed < place(&r, &typed),
+        "installed before the checks: {:?}",
+        r.calls
+    );
+    assert!(
+        r.out
+            .ends_with("ALL BOARD CHECKS PASSED (TypeScript 7.1.0)\n"),
+        "{}",
+        r.out
+    );
 
     let r = m.run(&["types"], &[("LATEST", "7.2.0")]); // the same day: no look at npm
     assert!(!npm(&r, "npm"), "{:?}", r.calls);
 
     let old = SystemTime::now() - Duration::from_secs(2 * 86400);
-    fs::File::options().append(true).open(&m.mark).unwrap().set_modified(old).unwrap();
+    fs::File::options()
+        .append(true)
+        .open(&m.mark)
+        .unwrap()
+        .set_modified(old)
+        .unwrap();
     let r = m.run(&["types"], &[("LATEST", "7.1.0")]); // a day later: it looks; the same version installs nothing
-    assert!(place(&r, "npm view typescript version --fetch-timeout=10000 --fetch-retries=0").is_some(), "{:?}", r.calls);
+    assert!(
+        place(
+            &r,
+            "npm view typescript version --fetch-timeout=10000 --fetch-retries=0"
+        )
+        .is_some(),
+        "{:?}",
+        r.calls
+    );
     assert!(!npm(&r, "npm install"), "{:?}", r.calls);
-    assert!(fs::metadata(&m.mark).unwrap().modified().unwrap() > old + Duration::from_secs(86400), "the mark is new again");
+    assert!(
+        fs::metadata(&m.mark).unwrap().modified().unwrap() > old + Duration::from_secs(86400),
+        "the mark is new again"
+    );
 }
 
 #[test]
@@ -225,10 +312,24 @@ fn a_folder_left_in_a_parts_temp_folder_fails_the_run() {
     let m = made("leftdir");
     let r = m.run(&["--no-update", "tests"], &[("LEAVE_DIR", "1")]);
     assert_eq!(r.code, Some(1), "{}", r.out);
-    assert!(r.out.contains("ok    tests\n"), "the tests themselves passed: {}", r.out);
-    assert!(r.out.contains("FAIL  tests left behind\n      left in its temp folder: left-x (state.json)\n"), "{}", r.out);
+    assert!(
+        r.out.contains("ok    tests\n"),
+        "the tests themselves passed: {}",
+        r.out
+    );
+    assert!(
+        r.out.contains(
+            "FAIL  tests left behind\n      left in its temp folder: left-x (state.json)\n"
+        ),
+        "{}",
+        r.out
+    );
     assert!(r.out.ends_with("FAILED: tests-left-behind\n"), "{}", r.out);
-    assert!(names(&m.tmp).is_empty(), "deleted all the same: {:?}", names(&m.tmp));
+    assert!(
+        names(&m.tmp).is_empty(),
+        "deleted all the same: {:?}",
+        names(&m.tmp)
+    );
 
     let r = m.run(&["--no-update", "tests"], &[("NODE_CACHE", "1")]); // node's own cache, left by a real claude run
     assert_eq!(r.code, Some(0), "{}", r.out);
@@ -240,8 +341,14 @@ fn a_folder_left_in_a_parts_temp_folder_fails_the_run() {
 fn a_process_left_fails_the_run_and_is_stopped() {
     let m = made("leftproc");
     let pids = m.root.join("left.pids");
-    let r = m.run(&["--no-update", "tests"], &[("LEAVE", pids.to_str().unwrap())]);
-    let left: Vec<i32> = read(&pids).split_whitespace().map(|pid| pid.parse().unwrap()).collect();
+    let r = m.run(
+        &["--no-update", "tests"],
+        &[("LEAVE", pids.to_str().unwrap())],
+    );
+    let left: Vec<i32> = read(&pids)
+        .split_whitespace()
+        .map(|pid| pid.parse().unwrap())
+        .collect();
     let gone = || left.iter().all(|pid| !alive(*pid));
     for _ in 0..40 {
         if gone() {
@@ -257,7 +364,11 @@ fn a_process_left_fails_the_run_and_is_stopped() {
     assert_eq!(r.code, Some(1), "{}", r.out);
     assert_eq!(left.len(), 2, "two for the one claude call");
     assert!(r.out.contains("FAIL  tests left behind\n"), "{}", r.out);
-    assert!(r.out.contains("      a process, stopped now: sleep 60\n"), "it works in the folder: {}", r.out);
+    assert!(
+        r.out.contains("      a process, stopped now: sleep 60\n"),
+        "it works in the folder: {}",
+        r.out
+    );
     let named = regex::Regex::new(r#"\n {6}a process, stopped now: bash -c read -t 60 _ <> "\$0" \S+/devboard-check\.\d+/tests/loop\n"#).unwrap();
     assert!(named.is_match(&r.out), "it names the folder: {}", r.out);
     assert!(r.out.ends_with("FAILED: tests-left-behind\n"), "{}", r.out);
@@ -269,41 +380,76 @@ fn a_process_left_fails_the_run_and_is_stopped() {
 fn a_clone_with_no_types_gets_the_repos_copy() {
     let m = made("types");
     write(&m.settle.join("plugin-types/tsconfig.json"), "{}\n");
-    write(&m.settle.join("plugin-types/claude-code/index.d.ts"), "// Written by Claude Code 2.1.296.\n");
+    write(
+        &m.settle.join("plugin-types/claude-code/index.d.ts"),
+        "// Written by Claude Code 2.1.296.\n",
+    );
     let types = m.settle.join(".claude-plugin/types");
     let r = m.run(&["--no-update", "types"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
     assert!(types.join("claude-code/index.d.ts").exists());
     assert_eq!(read(&types.join(".gitignore")), "*\n");
-    assert!(r.out.contains("      types: none from Claude Code here; the repo's copy, from Claude Code 2.1.296\n"), "{}", r.out);
+    assert!(
+        r.out.contains(
+            "      types: none from Claude Code here; the repo's copy, from Claude Code 2.1.296\n"
+        ),
+        "{}",
+        r.out
+    );
 
     fs::remove_dir_all(&types).unwrap();
     write(&types.join("tsconfig.json"), "mine\n"); // types Claude Code wrote are left
     let r = m.run(&["--no-update", "types"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
     assert!(!r.out.contains("the repo's copy"), "{}", r.out);
-    assert_eq!((names(&types), read(&types.join("tsconfig.json")).as_str()), (vec!["tsconfig.json".to_string()], "mine\n"));
+    assert_eq!(
+        (names(&types), read(&types.join("tsconfig.json")).as_str()),
+        (vec!["tsconfig.json".to_string()], "mine\n")
+    );
 }
 
 #[test]
 fn a_test_that_fails_then_passes_alone_is_named_in_flaky_log() {
     let m = made("flaky");
     let asked = m.root.join("asked");
-    let r = m.run(&["--no-update", "window"], &[("FLAKE", asked.to_str().unwrap())]);
+    let r = m.run(
+        &["--no-update", "window"],
+        &[("FLAKE", asked.to_str().unwrap())],
+    );
     assert_eq!(r.code, Some(0), "{}", r.out);
-    assert!(read(&asked).contains("--no-fail-fast -E package(=prw-dev) & (test(=live::a_flake) | test(=a_flake))\n"), "{}", read(&asked));
-    let line = regex::Regex::new(r"^\d{4}-\d\d-\d\d \d\d:\d\d unknown prw-dev::live::a_flake\n$").unwrap();
+    assert!(
+        read(&asked).contains(
+            "--no-fail-fast -E package(=prw-dev) & (test(=live::a_flake) | test(=a_flake))\n"
+        ),
+        "{}",
+        read(&asked)
+    );
+    let line =
+        regex::Regex::new(r"^\d{4}-\d\d-\d\d \d\d:\d\d unknown prw-dev::live::a_flake\n$").unwrap();
     assert!(line.is_match(&read(&m.flaky)), "{}", read(&m.flaky));
-    assert!(r.calls.iter().any(|call| call.starts_with("cargo test --doc ")), "the doctests run after: {:?}", r.calls);
+    assert!(
+        r.calls
+            .iter()
+            .any(|call| call.starts_with("cargo test --doc ")),
+        "the doctests run after: {:?}",
+        r.calls
+    );
 }
 
 #[test]
 fn a_test_that_fails_again_alone_fails_the_window() {
     let m = made("again");
     let asked = m.root.join("asked");
-    let r = m.run(&["--no-update", "window"], &[("FLAKE", asked.to_str().unwrap()), ("AGAIN", "1")]);
+    let r = m.run(
+        &["--no-update", "window"],
+        &[("FLAKE", asked.to_str().unwrap()), ("AGAIN", "1")],
+    );
     assert_eq!(r.code, Some(1), "{}", r.out);
-    assert!(r.out.contains("FAIL  window\n") && r.out.ends_with("FAILED: window\n"), "{}", r.out);
+    assert!(
+        r.out.contains("FAIL  window\n") && r.out.ends_with("FAILED: window\n"),
+        "{}",
+        r.out
+    );
     assert!(!m.flaky.exists(), "nothing is named");
 }
 
@@ -311,11 +457,24 @@ fn a_test_that_fails_again_alone_fails_the_window() {
 fn the_strings_part_fails_on_a_hit_and_with_no_words_file() {
     let m = made("strings");
     write(&m.root.join("../notes.md"), "a zorblax here\n");
-    assert!(Command::new("git").arg("-C").arg(m.root.join("..")).args(["add", "notes.md"]).status().unwrap().success());
+    assert!(Command::new("git")
+        .arg("-C")
+        .arg(m.root.join(".."))
+        .args(["add", "notes.md"])
+        .status()
+        .unwrap()
+        .success());
     let r = m.run(&["--no-update", "strings"], &[]);
     assert_eq!(r.code, Some(1), "{}", r.out);
-    assert!(r.out.contains("FAIL  strings") && r.out.contains("notes.md:1:a zorblax here"), "{}", r.out);
-    let r = m.run(&["--no-update", "strings"], &[("PRW_STRINGS_FILE", "/no/such/words.txt")]);
+    assert!(
+        r.out.contains("FAIL  strings") && r.out.contains("notes.md:1:a zorblax here"),
+        "{}",
+        r.out
+    );
+    let r = m.run(
+        &["--no-update", "strings"],
+        &[("PRW_STRINGS_FILE", "/no/such/words.txt")],
+    );
     assert_eq!(r.code, Some(1), "{}", r.out);
     assert!(r.out.contains("make /no/such/words.txt"), "{}", r.out);
 }
@@ -324,8 +483,28 @@ fn the_strings_part_fails_on_a_hit_and_with_no_words_file() {
 fn committed(m: &Made, file: &str) {
     let top = m.root.join("..");
     let git = |args: &[&str]| {
-        let out = Command::new("git").arg("-C").arg(&top).args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]).args(args).env_remove("GIT_DIR").env_remove("GIT_WORK_TREE").env_remove("GIT_INDEX_FILE").output().unwrap();
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(&top)
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_INDEX_FILE")
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
     };
     write(&top.join("first"), "1\n");
     git(&["add", "first"]);
@@ -343,7 +522,10 @@ fn a_commit_that_changes_the_windows_code_runs_the_code_shape_and_rules_tests() 
     let r = m.run(&["--no-update", "window"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
     let shape = format!("cargo nextest run --manifest-path {}/../Cargo.toml -p prw --test testsuite -E test(each_crate_holds_its_baseline)", m.root.display());
-    let rules = format!("cargo nextest run --manifest-path {}/../Cargo.toml -p prw-ui --test rules", m.root.display());
+    let rules = format!(
+        "cargo nextest run --manifest-path {}/../Cargo.toml -p prw-ui --test rules",
+        m.root.display()
+    );
     assert!(r.calls.contains(&shape), "{:?}", r.calls);
     assert!(r.calls.contains(&rules), "{:?}", r.calls);
 
@@ -358,9 +540,23 @@ fn a_commit_that_changes_only_scripts_does_not() {
     committed(&m, "dev/scripts/x.sh");
     let r = m.run(&["--no-update", "window"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
-    assert!(!r.calls.iter().any(|call| call.contains("each_crate_holds_its_baseline")), "{:?}", r.calls);
-    assert!(!r.calls.iter().any(|call| call.contains("--test rules")), "{:?}", r.calls);
-    assert!(!r.calls.iter().any(|call| call.contains("ticketboard")), "{:?}", r.calls);
+    assert!(
+        !r.calls
+            .iter()
+            .any(|call| call.contains("each_crate_holds_its_baseline")),
+        "{:?}",
+        r.calls
+    );
+    assert!(
+        !r.calls.iter().any(|call| call.contains("--test rules")),
+        "{:?}",
+        r.calls
+    );
+    assert!(
+        !r.calls.iter().any(|call| call.contains("ticketboard")),
+        "{:?}",
+        r.calls
+    );
 }
 
 #[test]
@@ -369,12 +565,19 @@ fn a_commit_that_changes_the_ticket_board_runs_its_tests_and_a_failure_fails_the
     committed(&m, "dev/ticketboard/crates/ticketboard/src/x.rs");
     let r = m.run(&["--no-update", "window"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
-    let board = format!("cargo nextest run --manifest-path {}/ticketboard/crates/ticketboard/Cargo.toml", m.root.display());
+    let board = format!(
+        "cargo nextest run --manifest-path {}/ticketboard/crates/ticketboard/Cargo.toml",
+        m.root.display()
+    );
     assert!(r.calls.contains(&board), "{:?}", r.calls);
 
     let bad = m.run(&["--no-update", "window"], &[("FAIL_TICKETBOARD", "1")]);
     assert_eq!(bad.code, Some(1), "{}", bad.out);
-    assert!(bad.out.contains("FAIL  window\n") && bad.out.contains("ticketboard failed"), "{}", bad.out);
+    assert!(
+        bad.out.contains("FAIL  window\n") && bad.out.contains("ticketboard failed"),
+        "{}",
+        bad.out
+    );
 }
 
 #[test]
@@ -382,11 +585,26 @@ fn the_window_part_holds_a_cargo_slot_while_cargo_runs_and_lets_it_go() {
     let m = made("slot");
     let r = m.run(&["--no-update", "window"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
-    assert!(r.out.contains("window waits for the cargo lock"), "{}", r.out);
+    assert!(
+        r.out.contains("window waits for the cargo lock"),
+        "{}",
+        r.out
+    );
     let held = read(&m.root.join("calls.log.slot")).lines().count();
-    let cargos = r.calls.iter().filter(|call| call.starts_with("cargo ")).count();
-    assert_eq!(held, cargos, "every cargo call ran under the slot: {:?}", r.calls);
-    assert!(!m.root.join("../home/.cargo/prw-test.lock").exists(), "the slot is let go");
+    let cargos = r
+        .calls
+        .iter()
+        .filter(|call| call.starts_with("cargo "))
+        .count();
+    assert_eq!(
+        held, cargos,
+        "every cargo call ran under the slot: {:?}",
+        r.calls
+    );
+    assert!(
+        !m.root.join("../home/.cargo/prw-test.lock").exists(),
+        "the slot is let go"
+    );
 }
 
 #[test]

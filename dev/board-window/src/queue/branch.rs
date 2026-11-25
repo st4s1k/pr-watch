@@ -44,7 +44,9 @@ impl Branch {
         let ran = self.run(dir, args, "");
         if loud {
             let said = format!("{}{}", ran.stdout, ran.stderr);
-            said.lines().filter(|l| !l.is_empty() && !Self::SSH_NOISE.iter().any(|noise| l.contains(noise))).for_each(|l| println!("{l}"));
+            said.lines()
+                .filter(|l| !l.is_empty() && !Self::SSH_NOISE.iter().any(|noise| l.contains(noise)))
+                .for_each(|l| println!("{l}"));
         }
         ran.ok()
     }
@@ -60,7 +62,10 @@ impl Branch {
         if git(&["status", "--porcelain"]).stdout.trim().is_empty() {
             return None;
         }
-        let branch = format!("stopped/{name}-{}", jiff::Zoned::now().strftime("%Y%m%d-%H%M%S"));
+        let branch = format!(
+            "stopped/{name}-{}",
+            jiff::Zoned::now().strftime("%Y%m%d-%H%M%S")
+        );
         let message = format!("{why}: what the session left uncommitted");
         let ok = git(&["add", "-A"]).ok() // first: it settles an unmerged path as it is, markers included
             && git(&["checkout", "-q", "-b", &branch]).ok()
@@ -75,9 +80,22 @@ impl Branch {
     }
 
     /// The same with `env` set for that call (a commit's dates)
-    pub(crate) fn run_env(&self, folder: &Path, args: &[&str], input: &str, env: &[(&str, &str)]) -> Ran {
-        let child = Command::new(&self.bin).arg("-C").arg(folder).args(args).envs(env.iter().copied())
-            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
+    pub(crate) fn run_env(
+        &self,
+        folder: &Path,
+        args: &[&str],
+        input: &str,
+        env: &[(&str, &str)],
+    ) -> Ran {
+        let child = Command::new(&self.bin)
+            .arg("-C")
+            .arg(folder)
+            .args(args)
+            .envs(env.iter().copied())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn();
         let mut child = match child {
             Ok(c) => c,
             Err(e) => return Ran::failed(format!("{}: {e}", self.bin.display())),
@@ -85,7 +103,10 @@ impl Branch {
         if let Some(mut stdin) = child.stdin.take() {
             let _ = stdin.write_all(input.as_bytes());
         }
-        let (out, err) = (Branch::drain(child.stdout.take().expect("piped")), Branch::drain(child.stderr.take().expect("piped")));
+        let (out, err) = (
+            Branch::drain(child.stdout.take().expect("piped")),
+            Branch::drain(child.stderr.take().expect("piped")),
+        );
         let began = Instant::now();
         let status = loop {
             match child.try_wait() {
@@ -101,12 +122,24 @@ impl Branch {
             }
         };
         let wait = Duration::from_secs(1); // a child of a killed git can hold the pipes: not waited for
-        Ran { status, stdout: out.recv_timeout(wait).unwrap_or_default(), stderr: err.recv_timeout(wait).unwrap_or_default() }
+        Ran {
+            status,
+            stdout: out.recv_timeout(wait).unwrap_or_default(),
+            stderr: err.recv_timeout(wait).unwrap_or_default(),
+        }
     }
 
     /// Whether the commit `rev` touched DECISIONS.md or decisions/ (a name git does not know says no)
     pub fn touched_decisions(&self, rev: &str) -> bool {
-        let ran = self.git_repo(&["log", "-1", "--format=%H", rev, "--", "DECISIONS.md", "decisions/"]);
+        let ran = self.git_repo(&[
+            "log",
+            "-1",
+            "--format=%H",
+            rev,
+            "--",
+            "DECISIONS.md",
+            "decisions/",
+        ]);
         ran.ok() && !ran.stdout.trim().is_empty()
     }
 
@@ -125,7 +158,15 @@ impl Branch {
 
     /// The `queue` branch, new and empty: one commit on the empty tree. False when git said no
     fn make_branch(&self) -> bool {
-        let tree = self.run(&self.repo, &["hash-object", "-t", "tree", "-w", "--stdin"], "").stdout.trim().to_string(); // the empty tree
+        let tree = self
+            .run(
+                &self.repo,
+                &["hash-object", "-t", "tree", "-w", "--stdin"],
+                "",
+            )
+            .stdout
+            .trim()
+            .to_string(); // the empty tree
         let made = self.git_repo(&["commit-tree", &tree, "-m", "queue: the item files"]);
         if !made.ok() {
             self.say(&format!("no new branch: {}", made.stderr.trim()));
@@ -142,7 +183,10 @@ impl Branch {
         }
         self.git_repo(&["fetch", "-q", "origin", BRANCH]);
         let has = |r: &str| self.git_repo(&["rev-parse", "-q", "--verify", r]).ok();
-        let (local, remote) = (has(&format!("refs/heads/{BRANCH}")), has(&format!("refs/remotes/origin/{BRANCH}")));
+        let (local, remote) = (
+            has(&format!("refs/heads/{BRANCH}")),
+            has(&format!("refs/remotes/origin/{BRANCH}")),
+        );
         if !local && remote {
             self.git_repo(&["branch", "--track", BRANCH, &format!("origin/{BRANCH}")]);
         } else if !local && !self.make_branch() {
@@ -153,7 +197,13 @@ impl Branch {
         if self.root.is_dir() {
             let _ = fs::rename(&self.root, &aside);
         }
-        let added = self.git_repo(&["worktree", "add", "-q", &self.root.display().to_string(), BRANCH]);
+        let added = self.git_repo(&[
+            "worktree",
+            "add",
+            "-q",
+            &self.root.display().to_string(),
+            BRANCH,
+        ]);
         if aside.is_dir() {
             if added.ok() {
                 Branch::copy_dir(&aside, &self.root);
@@ -164,13 +214,20 @@ impl Branch {
             }
         }
         if !added.ok() {
-            self.say(&format!("no worktree at {}: {}", self.root.display(), added.stderr.trim()));
+            self.say(&format!(
+                "no worktree at {}: {}",
+                self.root.display(),
+                added.stderr.trim()
+            ));
             return false;
         }
         if !remote {
             let pushed = self.git(&["push", "-q", "-u", "origin", BRANCH]);
             if !pushed.ok() {
-                self.say(&format!("the new branch was not pushed (offline?): {}", pushed.stderr.trim()));
+                self.say(&format!(
+                    "the new branch was not pushed (offline?): {}",
+                    pushed.stderr.trim()
+                ));
             }
         }
         true
@@ -198,7 +255,11 @@ impl Branch {
     pub fn commit(&self, message: &str) -> bool {
         let made = self.git(&["commit", "-q", "-m", message]);
         if !made.ok() {
-            let why = if made.stderr.trim().is_empty() { made.stdout.trim().to_string() } else { made.stderr.trim().to_string() };
+            let why = if made.stderr.trim().is_empty() {
+                made.stdout.trim().to_string()
+            } else {
+                made.stderr.trim().to_string()
+            };
             self.say(&format!("commit failed: {why}"));
         }
         made.ok()
@@ -219,7 +280,10 @@ impl Branch {
     pub fn drop_from_main(&self, paths: &[String], message: &str) -> bool {
         let on = self.git_repo(&["rev-parse", "--abbrev-ref", "HEAD"]).stdout;
         if on.trim() != "main" {
-            self.say(&format!("specs not deleted: the clone is on {}, not main", on.trim()));
+            self.say(&format!(
+                "specs not deleted: the clone is on {}, not main",
+                on.trim()
+            ));
             return false;
         }
         let mut rm = vec!["rm", "-q", "--"];
@@ -231,7 +295,8 @@ impl Branch {
             return false;
         }
         for _ in 0..Branch::TRIES {
-            let pulled = self.git_repo(&["pull", "-q", "--rebase", "--autostash", "origin", "main"]);
+            let pulled =
+                self.git_repo(&["pull", "-q", "--rebase", "--autostash", "origin", "main"]);
             if !pulled.ok() {
                 self.git_repo(&["rebase", "--abort"]);
                 self.say(&format!("pull of main failed: {}", pulled.stderr.trim()));
@@ -248,7 +313,11 @@ impl Branch {
     /// The paths of the item files (.json, .md, and an old .item) changed or new in the folder, not yet committed, under the folder
     pub fn by_hand(&self) -> Vec<String> {
         let out = self.git(&["status", "--porcelain", "-uall"]).stdout;
-        out.split('\n').filter(|l| [".item", ".json", ".md"].iter().any(|e| l.ends_with(e))).filter_map(|l| l.get(3..)).map(String::from).collect()
+        out.split('\n')
+            .filter(|l| [".item", ".json", ".md"].iter().any(|e| l.ends_with(e)))
+            .filter_map(|l| l.get(3..))
+            .map(String::from)
+            .collect()
     }
 
     /// `from` copied into `to`, folders and all (what was written by hand where the worktree goes)
@@ -256,7 +325,11 @@ impl Branch {
         let _ = fs::create_dir_all(to);
         for entry in fs::read_dir(from).into_iter().flatten().flatten() {
             let (src, dst) = (entry.path(), to.join(entry.file_name()));
-            if src.is_dir() { Branch::copy_dir(&src, &dst) } else { let _ = fs::copy(&src, &dst); }
+            if src.is_dir() {
+                Branch::copy_dir(&src, &dst)
+            } else {
+                let _ = fs::copy(&src, &dst);
+            }
         }
     }
 }

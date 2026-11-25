@@ -6,7 +6,25 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 const TAKEN: [&str; 19] = [
-    "LANE", "BUILDER", "HELD", "WHO", "FIRST", "T", "S", "LOG", "TAG", "DEV", "REPO", "TEST", "W", "FIX", "SHIPPED", "PR_WATCH_REPO", "PR_WATCH_WORK", "PR_WATCH_TOOLS", "PR_WATCH_DEV_HOME",
+    "LANE",
+    "BUILDER",
+    "HELD",
+    "WHO",
+    "FIRST",
+    "T",
+    "S",
+    "LOG",
+    "TAG",
+    "DEV",
+    "REPO",
+    "TEST",
+    "W",
+    "FIX",
+    "SHIPPED",
+    "PR_WATCH_REPO",
+    "PR_WATCH_WORK",
+    "PR_WATCH_TOOLS",
+    "PR_WATCH_DEV_HOME",
 ];
 
 pub struct Process;
@@ -27,8 +45,15 @@ impl Process {
         crate::buildsdisk::BuildsDisk::here().aim(command);
     }
 
-    pub(crate) fn output_within(command: &mut Command, limit: Duration) -> std::io::Result<Option<std::process::Output>> {
-        let child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+    pub(crate) fn output_within(
+        command: &mut Command,
+        limit: Duration,
+    ) -> std::io::Result<Option<std::process::Output>> {
+        let child = command
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
         let pid = child.id();
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || drop(tx.send(child.wait_with_output())));
@@ -54,7 +79,11 @@ impl Process {
 
     pub(crate) fn temp_dir(name: &str) -> PathBuf {
         static NEXT: AtomicU32 = AtomicU32::new(0);
-        let dir = std::env::temp_dir().join(format!("{name}.{}.{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+        let dir = std::env::temp_dir().join(format!(
+            "{name}.{}.{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
         let _ = fs::create_dir_all(&dir);
         dir
     }

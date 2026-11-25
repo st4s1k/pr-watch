@@ -21,3 +21,10 @@ Why: the maintainer tried the egui window on 2026-11-24 and said "I don't like t
 its own layout, so a tab adds a choice that means nothing. They asked for it to work "just like in IntelliJ", a layout
 they use every day. A Mac app keeps its menus in the menu bar, so the top bar's View and Help buttons repeat a place the
 Mac already gives. This goes with "Each action has one place in the window".
+
+Then (2026-11-26, repos-right): the Repos button is by default the first button of the right icon bar's top group, above Detail.
+The Repos side bar is closed by default and opens on its press. Each view still opens its own right panel by default.
+The group shows one panel at a time, so Repos swaps the open Detail or Review queue panel and does not stack with it.
+A saved layout keeps where the user put Repos, and Reset layout brings the default back. This replaces "The same goes for Repos
+on the left" above. Why: the maintainer, 2026-11-26: "I think repos button should be by default on the right side first
+button". Built by the item `item-the-repos-button-is-the`.

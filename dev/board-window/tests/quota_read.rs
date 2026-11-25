@@ -85,7 +85,7 @@ fn a_read_that_shows_a_pool_free_ends_its_wait() {
 fn standin_agy(w: &World) {
     let bin = w.path().join("bin");
     fs::create_dir_all(&bin).unwrap();
-    fs::write(bin.join("agy"), format!("#!/bin/sh\necho \"key=${{GEMINI_API_KEY-none}}\" >> '{}/got'\n", w.path().display())).unwrap();
+    fs::write(bin.join("agy"), format!("#!/bin/sh\necho \"key=${{GEMINI_API_KEY-none}} args=$*\" >> '{}/got'\n", w.path().display())).unwrap();
     fs::set_permissions(bin.join("agy"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     std::env::set_var("HOME", w.path());
     std::env::set_var("PATH", format!("{}:/usr/bin:/bin", bin.display()));
@@ -100,9 +100,9 @@ fn the_live_read_never_starts_agy_without_the_key() {
 }
 
 #[test]
-fn the_live_read_gives_agy_the_key() {
+fn the_live_read_gives_agy_the_key_and_the_gemini_provider() {
     let w = World::new("quota-key");
     standin_agy(&w);
     assert!(QuotaRead::read_live(w.path(), "gem-made-up"));
-    assert_eq!(fs::read_to_string(w.path().join("got")).unwrap(), "key=gem-made-up\n");
+    assert_eq!(fs::read_to_string(w.path().join("got")).unwrap(), "key=gem-made-up args=-p /usage --settings {\"modelProvider\":\"gemini\"}\n");
 }

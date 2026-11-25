@@ -57,6 +57,6 @@ impl QuotaRead {
             return false;
         }
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-        Self::read_keyed(tools, &[agy::agy_program(), "-p".into(), "/usage".into()], &home, jiff::Timestamp::now().as_second(), key)
+        Self::read_keyed(tools, &[agy::agy_program(), "-p".into(), "/usage".into(), "--settings".into(), crate::session::agy::SETTINGS.into()], &home, jiff::Timestamp::now().as_second(), key)
     }
 }

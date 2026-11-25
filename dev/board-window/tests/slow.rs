@@ -140,7 +140,7 @@ fn a_stale_list_is_read_and_kept() {
     let _slow = slow::start_polling(w.path(), calls, wake, Default::default());
     assert!(until(5, || kept().is_some()), "the list was not kept");
     let list = agy::cached(kept().as_deref());
-    assert_eq!((list.names().len(), list.why_fallback), (5, None), "a read that worked is agy's list");
+    assert_eq!((list.names().len(), list.why_fallback), (2, None), "a read that worked is agy's list");
     assert!(!agy::stale(&state, now()));
     assert!(woken.recv_timeout(Duration::from_secs(5)).is_ok(), "the read was not woken");
     fs::write(w.path().join("release"), "").unwrap(); // no sleep is left behind: both end before the folder goes

@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 
 const NEW: &str = include_str!("../fixtures/agy-acp-new.json");
 const SET_GPT: &str = include_str!("../fixtures/agy-acp-set-gpt-oss.json");
-const NAMES: [&str; 5] = ["Gemini 4 Argon", "Gemini 3.8 Flash", "Claude Opus 5.5", "Claude Sonnet 5.5", "GPT-OSS 120B (Medium)"];
+const ASKED: [&str; 5] = ["Gemini 4 Argon", "Gemini 3.8 Flash", "Claude Opus 5.5", "Claude Sonnet 5.5", "GPT-OSS 120B (Medium)"];
+const NAMES: [&str; 2] = ["Gemini 4 Argon", "Gemini 3.8 Flash"];
 
 fn reply(text: &str) -> Value {
     serde_json::from_str(text).unwrap()
@@ -42,14 +43,40 @@ fn the_catalog_holds_every_model_once_by_its_name_with_its_efforts() {
     let cat = AgyCatalog::read(&mut config).unwrap();
     assert_eq!(cat.names(), NAMES);
     assert_eq!(cat.why_fallback, None);
-    assert_eq!((cat.value_of("Gemini 3.8 Flash"), cat.name_of("claude-opus-5-5")), (Some("gemini-3.8-flash"), Some("Claude Opus 5.5")));
+    assert_eq!((cat.value_of("Gemini 3.8 Flash"), cat.name_of("claude-opus-5-5")), (Some("gemini-3.8-flash"), None));
     assert_eq!(cat.efforts_of("gemini-3.8-flash"), Some(&words(&["low", "medium", "high"])[..]));
-    assert_eq!(cat.efforts_of("gpt-oss-120b-medium"), Some(&[][..]), "no thought_level in its reply: no efforts");
     assert_eq!(cat.efforts_of("gemini-9"), None, "a model agy does not list");
-    assert!(cat.has_effort("claude-sonnet-5-5", "low") && !cat.has_effort("claude-sonnet-5-5", "max") && !cat.has_effort("gpt-oss-120b-medium", "low"));
     let asked: Vec<Option<&str>> = config.asked.iter().map(Option::as_deref).collect();
-    let each = [None, Some("gemini-4-argon"), Some("gemini-3.8-flash"), Some("claude-opus-5-5"), Some("claude-sonnet-5-5"), Some("gpt-oss-120b-medium")];
-    assert_eq!(asked, each, "the list once, then each model once");
+    let each = [None, Some("gemini-4-argon"), Some("gemini-3.8-flash")];
+    assert_eq!(asked, each, "the list once, then each model the key offers once");
+}
+
+#[test]
+fn the_catalog_keeps_only_the_gemini_models_a_key_offers() {
+    let all = [
+        ("claude-opus-5-5", "Claude Opus 5.5"),
+        ("claude-sonnet-5-5", "Claude Sonnet 5.5"),
+        ("gpt-oss-120b-medium", "GPT-OSS 120B (Medium)"),
+        ("gemini-pro-orchestrator-g1-pro", "Orchestrator (Pro)"),
+        ("gemini-pro-orchestrator-g1-neon", "Orchestrator (Neon)"),
+        ("gemini-pro-orchestrator-g1-argon", "Orchestrator (Argon)"),
+        ("gemini-4-neon", "Gemini 4 Neon"),
+        ("gemini-4-argon", "Gemini 4 Argon"),
+        ("gemini-4-hydrogen", "Gemini 4 Hydrogen"),
+        ("gemini-4-helium", "Gemini 4 Helium"),
+        ("gemini-3.8-flash", "Gemini 3.8 Flash"),
+    ];
+    let mut listed = reply(NEW);
+    listed["result"]["configOptions"][0]["options"] = json!(all.iter().map(|(value, name)| json!({"value": value, "name": name})).collect::<Vec<_>>());
+    let cat = AgyCatalog::read(&mut RecordedConfig::new(listed, &[])).unwrap();
+    assert_eq!(cat.names(), ["Gemini 4 Neon", "Gemini 4 Argon", "Gemini 4 Hydrogen", "Gemini 4 Helium", "Gemini 3.8 Flash"]);
+    // an old cache that still holds the Claude and Orchestrator models shows the Gemini ones only
+    let old = json!({"at": 5, "err": "", "models": all.iter().map(|(value, name)| json!({"value": value, "name": name, "efforts": ["low"]})).collect::<Vec<_>>()});
+    assert_eq!(agy::cached(Some(&old.to_string())).names(), cat.names());
+    let only = json!({"at": 5, "err": "", "models": [{"value": "claude-opus-5-5", "name": "Claude Opus 5.5", "efforts": ["low"]}]});
+    assert_eq!(agy::cached(Some(&only.to_string())).names(), NAMES, "no Gemini model left: the fallback list");
+    let none = json!({"jsonrpc": "2.0", "id": 2, "result": {"sessionId": "s-1", "configOptions": [{"id": "model", "options": [{"value": "claude-opus-5-5", "name": "Claude Opus 5.5"}]}]}});
+    assert!(AgyCatalog::read(&mut RecordedConfig::new(none, &[])).is_err(), "a list with no Gemini model is no list");
 }
 
 #[test]
@@ -78,7 +105,6 @@ fn an_unreadable_reply_gives_the_fallback_and_says_why() {
         assert_eq!(cat.names(), NAMES, "{text:?}");
         assert!(cat.why_fallback.as_deref().is_some_and(|w| w.contains(why)), "{text:?}: {:?}", cat.why_fallback);
         assert_eq!(cat.efforts_of("gemini-3.8-flash"), Some(&words(&["low", "medium", "high"])[..]));
-        assert_eq!(cat.efforts_of("gpt-oss-120b-medium"), Some(&[][..]));
     }
 
     // a read is kept and is fresh for a day; a failed read keeps the old models and is tried again after 5 min
@@ -89,7 +115,6 @@ fn an_unreadable_reply_gives_the_fallback_and_says_why() {
     agy::keep_read(&t, AgyCatalog::read(&mut recorded()), now);
     let kept = || agy::cached(fs::read_to_string(state.join("agy-models.json")).ok().as_deref());
     assert_eq!((kept().names(), kept().why_fallback), (words(&NAMES), None));
-    assert_eq!(kept().efforts_of("gpt-oss-120b-medium"), Some(&[][..]));
     assert!(!agy::stale(&state, now + 86_000) && agy::stale(&state, now + 86_401), "older than a day");
     agy::keep_read(&t, Err(Error::Failed("agy acp: no answer in 8 s".into())), now + 86_401);
     assert_eq!((kept().names(), kept().why_fallback), (words(&NAMES), None), "the old models stay");
@@ -115,7 +140,7 @@ read a; echo "$a" >> asked; exec sleep 600"#;
     let began = Instant::now();
     let mut config = AcpConfig::start(&call, &t, Duration::from_secs(3)).unwrap();
     let first = config.options(None).unwrap();
-    assert_eq!(first.models.iter().map(|(_, name)| name.as_str()).collect::<Vec<_>>(), NAMES);
+    assert_eq!(first.models.iter().map(|(_, name)| name.as_str()).collect::<Vec<_>>(), ASKED);
     assert_eq!(first.efforts, Some(words(&["low", "medium", "high"])));
     assert_eq!(config.options(Some("gpt-oss-120b-medium")).unwrap().efforts, None);
     let why = config.options(Some("gemini-4-argon")).unwrap_err().to_string();

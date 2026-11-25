@@ -539,15 +539,6 @@ fn models_for_source(s: &Settings, source: Option<&Source>) -> Vec<String> {
     match source {
         Some(Source::Api) => models_for(s, "api"),
         Some(Source::Subscription) => models_for(s, "subscription"),
-        Some(Source::Antigravity) => s
-            .models
-            .iter()
-            .filter(|m| {
-                let agy_id = crate::session::agy::Agy::name("claude", &crate::session::Settings { model: m.alias.clone(), ..Default::default() });
-                !s.orders.is_excluded("antigravity", &m.alias) && !s.orders.is_excluded("antigravity", &agy_id)
-            })
-            .map(|m| m.version.clone())
-            .collect(),
         _ => models(s),
     }
 }

@@ -10,14 +10,17 @@
 // A keychain that gives none (2026-11-22, the dev chat added it): the token of the `ant auth login` sign-in (`ant auth
 // print-credentials --access-token`, which refreshes it; asked again for each session as it lasts about 8 hours) goes to claude as
 // ANTHROPIC_AUTH_TOKEN, with no ANTHROPIC_API_KEY beside it. Neither giving one: the session starts on the subscription and
-// one line says so. The key and the token are never logged, never written. When the credit is used up its switch stays on: sessions run on the subscription for an hour, then try it again; a paid session ends the rest. An Antigravity session gets no input and no key.
+// one line says so. The key and the token are never logged, never written. When the credit is used up its switch stays on: sessions run on the subscription for an hour, then try it again; a paid session ends the rest. An Antigravity session gets no input; it gets the Gemini key (keychain item prw-gemini-api-key) in its own environment as GEMINI_API_KEY, and a line of its stderr that holds the key is cut to ***.
 use crate::cmds::devhome::DevHome;
 use super::ends::Ends;
 use super::flags::Flags;
 use super::chain::Chain;
+use super::company::Company;
+use super::keychain::Keychain;
 use super::masters::Masters;
 use super::pool::Pool;
 use super::quota::Quota;
+use super::redact::Redact;
 use super::settingsline::SettingsLine;
 use super::texts::Texts;
 use super::{Session, Settings, World};
@@ -62,6 +65,7 @@ pub struct Real {
     held: String,
     started: String,
     tmux: String,
+    gemini: Option<String>,
 }
 
 impl Real {
@@ -78,11 +82,9 @@ impl Real {
         LANES.iter().find(|l| l.1 == state).map_or("".to_string(), |l| LaneBuilder::tmux(l.4, lane.builder))
     }
 
-    /// The key of the API credit from the keychain, "" when it gave none
-    fn from_keychain() -> String {
-        let user = std::env::var("USER").unwrap_or_default();
-        let ran = Command::new("security").args(["find-generic-password", "-s", "pr-watch-api-key", "-a", &user, "-w"]).stdin(Stdio::null()).stderr(Stdio::null()).output();
-        ran.ok().filter(|out| out.status.success()).map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string()).unwrap_or_default()
+    /// The Gemini API key, asked from the keychain once for this session; "" when it gave none
+    fn gemini_key(&mut self) -> &str {
+        self.gemini.get_or_insert_with(|| Keychain::read(Keychain::GEMINI_KEY))
     }
 
     /// The loop that started this session is gone, or this process has no parent left: it ends too, and starts no claude.
@@ -122,7 +124,7 @@ impl Real {
         let held = flags.held.unwrap_or_else(|| std::env::var("HELD").unwrap_or_default());
         let own = if matches!(ship.lane.env.as_str(), "bugs" | "testfix" | "tools" | "refactor") { ship.lane.env.clone() } else { "queue".to_string() };
         let pauses = if held.is_empty() { flags.pauses.unwrap_or(own) } else { String::new() };
-        Real { ship, dir: dir.to_path_buf(), pauses, held, started: flags.started, tmux }
+        Real { ship, dir: dir.to_path_buf(), pauses, held, started: flags.started, tmux, gemini: None }
     }
 
     fn tools(&self) -> &Path {
@@ -172,7 +174,7 @@ impl Real {
     /// it runs: the keychain's key (ANTHROPIC_API_KEY), else the ant sign-in's token (ANTHROPIC_AUTH_TOKEN); none: the subscription
     fn credential(&self, label: &str) -> Option<(&'static str, String)> {
         let tag = &self.ship.lane.tag;
-        let found = Some(Self::from_keychain()).filter(|key| !key.is_empty()).map(|key| ("ANTHROPIC_API_KEY", key, "session on the API credit"))
+        let found = Some(Keychain::read(Keychain::API_KEY)).filter(|key| !key.is_empty()).map(|key| ("ANTHROPIC_API_KEY", key, "session on the API credit"))
             .or_else(|| Some(Self::from_ant()).filter(|token| !token.is_empty()).map(|token| ("ANTHROPIC_AUTH_TOKEN", token, "session on the API credit, by the ant sign-in")));
         let Some((name, value, line)) = found else {
             files::say(self.tools(), &format!("{tag}api key on, but neither the keychain nor the ant sign-in gave one: session starts on the subscription ({label})"));
@@ -353,6 +355,7 @@ impl World for Real {
         Self::end_with_parent();
         let (err, pid) = (format!("{answer}.err"), format!("{answer}.pid"));
         let credential = Some(bin).filter(|bin| *bin == "api").and_then(|_| self.credential(label));
+        let gemini = if bin == "agy" { self.gemini_key().to_string() } else { String::new() };
         let mut live = self.ship.own_part(&["live", answer, label]);
         live.stdin(Stdio::piped()).stderr(std::io::stdout()); // its errors on the tmux pane, as from bash
         if credential.as_ref().is_some_and(|(name, ..)| *name == "ANTHROPIC_AUTH_TOKEN") {
@@ -365,7 +368,11 @@ impl World for Real {
         let mut run = Command::new(if bin == "api" { "claude" } else { bin }); // the API credit is claude with a key
         run.args(args).current_dir(&self.dir).stdin(if bin == "agy" { Stdio::null() } else { Stdio::inherit() });
         run.stdout(live.stdin.take().map_or_else(Stdio::null, Stdio::from));
-        run.stderr(fs::OpenOptions::new().create(true).append(true).open(&err).map_or_else(|_| Stdio::null(), Stdio::from));
+        if gemini.is_empty() {
+            run.stderr(fs::OpenOptions::new().create(true).append(true).open(&err).map_or_else(|_| Stdio::null(), Stdio::from));
+        } else {
+            run.stderr(Stdio::piped()).env("GEMINI_API_KEY", &gemini);
+        }
         run.env("CARGO_INCREMENTAL", "0").env("WHO", &self.ship.lane.who).env("QUEUE_NO_FOLD", "1"); // a runner's session adds with no fold question
         run.env_remove("PR_WATCH_TOOLS").env_remove("HELD").env_remove("PRW_SESSION_LOOP");
         if let Some((name, value)) = credential {
@@ -376,7 +383,14 @@ impl World for Real {
         match started {
             Ok(mut claude) => {
                 let _ = fs::write(&pid, format!("{}\n", claude.id()));
+                let kept = claude.stderr.take().map(|stderr| {
+                    let (to, key) = (PathBuf::from(&err), gemini.clone());
+                    std::thread::spawn(move || Redact::copy(stderr, &to, &key))
+                });
                 let _ = claude.wait();
+                if let Some(kept) = kept {
+                    let _ = kept.join();
+                }
             }
             Err(why) => Self::append(&err, &format!("{bin}: {why}\n")),
         }
@@ -419,6 +433,14 @@ impl World for Real {
     /// The credit when its switch is on and its hour has passed, a pool when its switch is on and its wait is over
     fn ready(&mut self, step: &Step) -> bool {
         Chain::ready(step, &self.state(), Timestamp::now())
+    }
+
+    fn agy_key(&mut self) -> bool {
+        !self.gemini_key().is_empty()
+    }
+
+    fn company(&mut self, text: &str) -> bool {
+        Company::read(&PathBuf::from(std::env::var_os("HOME").unwrap_or_default())).names(text)
     }
 
     fn agy_note(&mut self) -> String {

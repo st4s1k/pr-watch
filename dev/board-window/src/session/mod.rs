@@ -13,15 +13,18 @@ pub mod agy;
 mod asked;
 pub mod chain;
 pub mod cmd;
+pub mod company;
 mod end;
 pub mod flags;
 pub mod ends;
 mod goeson;
+pub mod keychain;
 pub mod limitwait;
 pub mod masters;
 mod opts;
 pub mod pool;
 pub mod quota;
+pub mod redact;
 pub mod reset;
 mod settings;
 pub mod settingsline;
@@ -132,6 +135,15 @@ pub trait World {
     fn masters(&mut self) -> Masters;
     /// Whether a step can run now: the credit's hour, the pool's wait, its switch
     fn ready(&mut self, step: &Step) -> bool;
+    /// The keychain holds the Gemini API key, read once for this session
+    fn agy_key(&mut self) -> bool {
+        true
+    }
+    /// The text names company data: a ticket, a repo, the org or a host of the config
+    fn company(&mut self, text: &str) -> bool {
+        let _ = text;
+        false
+    }
     /// runner/prompt-agy.md: what an Antigravity session is told more
     fn agy_note(&mut self) -> String;
     /// Antigravity's models and efforts, as the devboard last read them (state/agy-models.json); the fallback list when none
@@ -215,12 +227,15 @@ impl Session {
         let mut on_agy;
         let mut out_till = 0; // when Antigravity's refusal ends, once it has refused here
         let (order, pick, masters, excluded, equal) = (w.order(stage), w.pick(stage), w.masters(), w.excluded(), w.equal());
-        let src = ChainSources { order: &order, cat: &listed, excluded: &excluded, equal: &equal };
+        let mut src = ChainSources { order: &order, cat: &listed, excluded: &excluded, equal: &equal, company: w.company(task), keyed: true };
+        if masters.agy && Chain::of(&src, pick, masters, &base_set, label).iter().any(|step| matches!(step, Step::Agy(_))) && !w.agy_key() {
+            w.say(&format!("  {label} session: Antigravity is on but the keychain holds no {}, so it is skipped", keychain::Keychain::GEMINI_KEY));
+            src.keyed = false;
+        }
         for skipped in Chain::skipped_excluded(&src, pick, masters, &base_set, label) {
-            let mapped = Chain::step_level(&skipped, &base_set, stage, &listed, &equal);
+            let mapped = Chain::step_level(&skipped, &base_set, stage, &equal);
             let what = match &skipped {
                 Step::Api => if mapped.model.is_empty() { "API credit".to_string() } else { format!("API credit {}", mapped.model) },
-                Step::Agy(m) if m == "claude" => format!("Antigravity {}", Agy::name(m, &mapped)),
                 Step::Agy(m) => format!("Antigravity {m}"),
                 Step::Subscription => if mapped.model.is_empty() { "Subscription".to_string() } else { format!("Subscription {}", mapped.model) },
             };
@@ -287,10 +302,10 @@ impl Session {
             }
             told = false;
             step = steps[at].clone();
-            step_s = Chain::step_level(&step, &base_set, stage, &listed, &equal);
+            step_s = Chain::step_level(&step, &base_set, stage, &equal);
             pool = step.pool();
             on_agy = matches!(step, Step::Agy(_));
-            agy_model = if let Step::Agy(model) = &step { Agy::name(model, &step_s) } else { String::new() };
+            agy_model = if let Step::Agy(model) = &step { model.clone() } else { String::new() };
             if !sid.is_empty() && sid_agy != on_agy {
                 sid.clear(); // the other source cannot go on in that one: the task again
                 prompt = format!("{AGY_GOES_ON}\n\n{base}");
@@ -426,7 +441,7 @@ impl Session {
         }
         let used = if on_agy { Agy::tokens_line(w.read(&format!("{answer}.tokens")).trim().parse().unwrap_or(0)) } else { w.usage(&sids) };
         let shown = match &step {
-            Step::Agy(model) if model != "claude" => ran_of(&agy_model, &step_s.effort), // the log names the model and mapped effort that ran
+            Step::Agy(_) => ran_of(&agy_model, &step_s.effort), // the log names the model and mapped effort that ran
             _ => ran_of(&step_s.model, &step_s.effort),
         };
         let said = if result.is_empty() { format!("no result line (see {answer})") } else { result.clone() };

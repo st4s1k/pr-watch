@@ -8,6 +8,7 @@
 // `AgyCatalog::read` takes an `AgyConfig`, the real `AcpConfig` or a test's `RecordedConfig`.
 use crate::cmds::devhome::DevHome;
 use crate::error::IoAt;
+use crate::session::agy::Agy;
 use crate::Error;
 use crate::cmds::files::put_beside;
 use serde::{Deserialize, Serialize};
@@ -28,13 +29,7 @@ const FRESH: i64 = 24 * 3600;
 const AGAIN: i64 = 300;
 
 /// The list for when agy cannot be asked and nothing is kept: value, name, whether it takes an effort. The only list in code
-const FALLBACK: [(&str, &str, bool); 5] = [
-    ("gemini-4-argon", "Gemini 4 Argon", true),
-    ("gemini-3.8-flash", "Gemini 3.8 Flash", true),
-    ("claude-opus-5-5", "Claude Opus 5.5", true),
-    ("claude-sonnet-5-5", "Claude Sonnet 5.5", true),
-    ("gpt-oss-120b-medium", "GPT-OSS 120B (Medium)", false),
-];
+const FALLBACK: [(&str, &str, bool); 2] = [("gemini-4-argon", "Gemini 4 Argon", true), ("gemini-3.8-flash", "Gemini 3.8 Flash", true)];
 const FALLBACK_EFFORTS: [&str; 3] = ["low", "medium", "high"];
 
 /// One model agy offers: the value it is picked by, the name agy shows, and its efforts as agy names them (text, not an
@@ -105,11 +100,11 @@ impl AgyCatalog {
             .collect()
     }
 
-    /// The list from agy: the models asked once, then each model's efforts, each value once
+    /// The list from agy: the models asked once, then each model's efforts, each value once; only the Gemini models a key offers
     pub fn read(config: &mut impl AgyConfig) -> Result<AgyCatalog, Error> {
         let mut models: Vec<AgyModel> = vec![];
         for (value, name) in config.options(None)?.models {
-            if models.iter().any(|m| m.value == value) {
+            if !Agy::offered(&value) || models.iter().any(|m| m.value == value) {
                 continue;
             }
             let efforts = config.options(Some(&value))?.efforts.unwrap_or_default();
@@ -298,8 +293,13 @@ pub fn cached(text: Option<&str>) -> AgyCatalog {
     let Some(text) = text else { return AgyCatalog::fallback(&format!("state/{FILE} is not there yet")) };
     match serde_json::from_str::<Cache>(text) {
         Err(e) => AgyCatalog::fallback(&format!("state/{FILE} does not parse: {e}")),
-        Ok(cache) if cache.models.is_empty() => AgyCatalog::fallback(if cache.err.is_empty() { "agy lists no model" } else { &cache.err }),
-        Ok(cache) => AgyCatalog { models: cache.models, why_fallback: None },
+        Ok(cache) => {
+            let models: Vec<AgyModel> = cache.models.into_iter().filter(|m| Agy::offered(&m.value)).collect();
+            if models.is_empty() {
+                return AgyCatalog::fallback(if cache.err.is_empty() { "agy lists no model" } else { &cache.err });
+            }
+            AgyCatalog { models, why_fallback: None }
+        }
     }
 }
 

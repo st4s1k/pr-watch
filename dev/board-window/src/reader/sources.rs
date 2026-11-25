@@ -4,6 +4,7 @@
 // file is today's orders and its reason, drawn red on the card.
 use super::agy::AgyCatalog;
 use super::settings::SIZE_EFFORTS;
+use crate::session::agy::Agy;
 use crate::session::chain::Chain;
 use crate::session::pool::Pool;
 use crate::Error;
@@ -13,9 +14,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 pub const FILE: &str = "sources.json";
-const CLAUDE: &str = "claude"; // the row's own Claude model on agy
-const NEON: &str = "gemini-4-neon";
-const ARGON: &str = "gemini-4-argon";
+pub const NEON: &str = "gemini-4-neon";
 const DEFAULT_EXCLUDED_AGY: [&str; 1] = ["gemini-4-hydrogen"];
 const DEFAULT_EQUAL: [(&str, &str, &str, &str); 10] = [
     ("sonnet", "low", NEON, "low"),
@@ -36,17 +35,13 @@ pub const SOURCE_KEYS: [&str; 3] = ["api", "antigravity", "subscription"];
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub enum Step {
     Api,
-    /// agy with a model: "claude" is the row's own Claude model, any other value is agy's model id
+    /// agy with a model: agy's model id
     Agy(String),
     Subscription,
 }
 
 impl Step {
-    pub fn claude() -> Step {
-        Step::Agy(CLAUDE.into())
-    }
-
-    /// Its text in the file: "api", "antigravity claude", "antigravity gemini-4-neon", "subscription"
+    /// Its text in the file: "api", "antigravity gemini-4-neon", "subscription"
     pub fn text(&self) -> String {
         match self {
             Step::Api => "api".into(),
@@ -64,18 +59,16 @@ impl Step {
         }
     }
 
-    /// The Antigravity quota group it draws on: Claude and GPT for "claude", claude-* and gpt-*; Gemini for the other
-    /// gemini-* models; Argon for Argon (its own week); none for gemini-pro-orchestrator-g1-pro, API credit and subscription
+    /// The Antigravity quota group it draws on: Argon for Argon (its own week), Gemini for the other Gemini models a key offers;
+    /// none for any other model, the API credit and the subscription
     pub fn pool(&self) -> Option<Pool> {
         let Step::Agy(model) = self else { return None };
-        if model == CLAUDE || model.starts_with("claude-") || model.starts_with("gpt-") {
-            Some(Pool::Claude)
+        if !Agy::offered(model) {
+            None
         } else if model.contains("argon") {
             Some(Pool::Argon)
-        } else if model.starts_with("gemini-") && model != "gemini-pro-orchestrator-g1-pro" {
-            Some(Pool::Gemini)
         } else {
-            None
+            Some(Pool::Gemini)
         }
     }
 
@@ -88,21 +81,20 @@ impl Step {
         }
     }
 
-    /// A session may try it: the credit, the subscription and "claude" always; an Antigravity model when agy lists it, and every
-    /// model while agy's list was not read (the stored names stay)
+    /// A session may try it: the credit and the subscription always; an Antigravity model a key offers when agy lists it, and
+    /// every such model while agy's list was not read (the stored names stay); a Claude or Orchestrator step of an old file never
     pub fn listed(&self, cat: &AgyCatalog) -> bool {
         match self {
-            Step::Agy(model) if model != CLAUDE => cat.why_fallback.is_some() || cat.name_of(model).is_some(),
+            Step::Agy(model) => Agy::offered(model) && (cat.why_fallback.is_some() || cat.name_of(model).is_some()),
             _ => true,
         }
     }
 
-    /// Its words on the card: "API credit", "Antigravity Claude", "Antigravity <the name agy shows, else the id>", "Subscription"
+    /// Its words on the card: "API credit", "Antigravity <the name agy shows, else the id>", "Subscription"
     pub fn words(&self, cat: &AgyCatalog) -> String {
         match self {
             Step::Api => "API credit".into(),
             Step::Subscription => "Subscription".into(),
-            Step::Agy(model) if model == CLAUDE => "Antigravity Claude".into(),
             Step::Agy(model) => format!("Antigravity {}", cat.name_of(model).unwrap_or(model)),
         }
     }
@@ -168,11 +160,11 @@ impl Orders {
             .map_or_else(|| EqualSide::new("sonnet", "high"), |(model, effort)| EqualSide::new(model, effort))
     }
 
-    /// Today's orders: Plan api, agy Claude, subscription; Build api, agy Claude, agy Neon, agy Argon, subscription
+    /// Today's orders: Plan api, subscription; Build api, agy Neon, subscription
     pub fn defaults() -> Orders {
         Orders {
-            plan: vec![Step::Api, Step::claude(), Step::Subscription],
-            build: vec![Step::Api, Step::claude(), Step::Agy(NEON.into()), Step::Agy(ARGON.into()), Step::Subscription],
+            plan: vec![Step::Api, Step::Subscription],
+            build: vec![Step::Api, Step::Agy(NEON.into()), Step::Subscription],
             excluded: Self::default_excluded(),
             equal: Self::default_equal(),
         }

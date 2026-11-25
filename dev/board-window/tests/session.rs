@@ -18,7 +18,7 @@ use prw_dev::session::reset::Reset;
 use prw_dev::session::world::Real as SessionWorld;
 use prw_dev::session::{End, Opts, Session, Settings, Texts, BACKGROUND_PROMPT, NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOTE};
 use serde_json::{json, Value};
-use sessionkit::{answered, both, claude_pool, failed, gemini, world, Call, Fake, Run, ANSWER, GUARD, MCP, NOW};
+use sessionkit::{answered, both, failed, gemini, world, Call, Fake, Run, ANSWER, GUARD, MCP, NOW};
 
 const QUOTA: &str = "error: Individual quota reached. Resets in 2h49m28s.\nAGY_ERROR: {\"short_error\":\"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 2h49m28s.\"}\n";
 const READY: &str = "READY abc1234 build\n";
@@ -265,10 +265,20 @@ fn a_ready_sha_that_is_no_commit_fails_and_heads_start_is_head() {
 fn agy_args_pass_the_model_whole_and_its_effort_apart() {
     let s = |model: &str, effort: &str| Settings { model: model.into(), effort: effort.into(), flows: String::new() };
     let listed = AgyCatalog::fallback("a test");
-    let ends = |model: &str, step: &str| Agy::args("Do it.", "", step, &s(model, "low"), &listed)[6..].join(" ");
+    let ends = |model: &str, step: &str| Agy::args("Do it.", "", step, &s(model, "low"), &listed)[8..].join(" ");
     assert_eq!(ends("gemini-3.8-flash", "gemini-3.8-flash"), "--model gemini-3.8-flash --effort low");
-    assert_eq!(ends("gpt-oss-120b-medium", "gpt-oss-120b-medium"), "--model gpt-oss-120b-medium", "the list gives it no efforts: no --effort");
-    assert_eq!(ends("sonnet", "claude"), "--model claude-sonnet-5-5 --effort low");
+    let bare = prw_dev::reader::agy::cached(Some(r#"{"at":1,"err":"","models":[{"value":"gemini-4-hydrogen","name":"Gemini 4 Hydrogen","efforts":[]}]}"#));
+    assert_eq!(Agy::args("Do it.", "", "gemini-4-hydrogen", &s("sonnet", "low"), &bare)[8..].join(" "), "--model gemini-4-hydrogen", "the list gives it no efforts: no --effort");
+}
+
+#[test]
+fn agy_args_pick_the_gemini_api_provider_for_the_call_alone() {
+    let s = Settings { model: "sonnet".into(), effort: "medium".into(), flows: String::new() };
+    let listed = AgyCatalog::fallback("a test");
+    let first = ["-p", "Do it.", "--dangerously-skip-permissions", "--disable-slash-commands", "--output-format", "stream-json", "--settings", r#"{"modelProvider":"gemini"}"#, "--model", "gemini-4-neon", "--effort", "medium"];
+    assert_eq!(Agy::args("Do it.", "", "gemini-4-neon", &s, &listed), words(&first));
+    let on = Agy::args("Go on.", "c-1", "gemini-4-neon", &s, &listed);
+    assert_eq!(on, [words(&["-p", "Go on.", "--conversation", "c-1"]), words(&first[2..])].concat());
 }
 
 #[test]
@@ -280,7 +290,7 @@ fn a_retry_runs_on_opus_high_and_a_job_on_its_own_key() {
     assert_eq!(file(&w, &format!("{ANSWER}.how")), "retry · opus · high · workflows off\nrunner\nqueue\n");
     assert!(w.said[0].starts_with("  build session: READY abc1234 build · ") && w.said[0].ends_with(" · retry · opus · high · workflows off"), "{:?}", w.said);
     assert!(!w.calls[0].args[1].contains("WORKFLOWS ON")); // a retry reviews as the prompt says
-    assert_eq!((end.model.as_str(), Agy::name("claude", &Settings::retry())), ("opus", "claude-opus-5-5".to_string()));
+    assert_eq!(end.model.as_str(), "opus");
 
     // the stage of a label picks the settings: each job its own key, plan the plan line, the rest the build line; the size goes with it
     assert_eq!(["plan", "doctor", "triage", "groom", "build", "fix", "rebase", "docsweep"].map(Session::stage_of), ["plan", "doctor", "triage", "groom", "build", "build", "build", "docsweep"]);
@@ -301,59 +311,54 @@ fn a_retry_runs_on_opus_high_and_a_job_on_its_own_key() {
 }
 
 #[test]
-fn a_build_goes_agy_claude_then_neon_then_argon_then_claude_code() {
+fn a_build_goes_neon_then_claude_code() {
     for label in ["build", "fix"] {
-        let mut w = Fake { source: both, settings: "opus medium off", ..world(&[failed(QUOTA, ""), failed(QUOTA, ""), failed(QUOTA, ""), answered("READY x\n")]) };
+        let mut w = Fake { source: both, settings: "opus medium off", ..world(&[failed(QUOTA, ""), answered("READY x\n")]) };
         let end = run(&mut w, "Do it.", label);
-        assert_eq!(bins(&w), ["agy", "agy", "agy", "claude"], "{label}");
-        assert_eq!([agy_ran(&w.calls[0]), agy_ran(&w.calls[1])], ["claude-opus-5-5 medium", "gemini-4-neon medium"]);
-        assert_eq!(after(&w.calls[2], "--model"), Some("gemini-4-argon"));
+        assert_eq!(bins(&w), ["agy", "claude"], "{label}");
+        assert_eq!(agy_ran(&w.calls[0]), "gemini-4-neon medium");
         assert_eq!(w.calls[0].args[1], format!("{}\n\nAGY NOTE", ruled("Do it."))); // the agy note after the task
-        assert!(!w.calls[0].args.contains(&"--settings".to_string()));
-        assert!(w.calls[1].args[1].starts_with(AGY_GOES_ON));
-        assert_eq!(w.calls[3].args[1], format!("{AGY_GOES_ON}\n\n{}", ruled("Do it."))); // the task again, as Claude
-        assert_eq!(after(&w.calls[3], "--resume"), None);
-        // the wait is written once for each pool, with no sleep and no cut: each pool rests on its own
+        assert_eq!(after(&w.calls[0], "--settings"), Some(r#"{"modelProvider":"gemini"}"#));
+        assert_eq!(w.calls[1].args[1], format!("{AGY_GOES_ON}\n\n{}", ruled("Do it."))); // the task again, as Claude
+        assert_eq!(after(&w.calls[1], "--resume"), None);
+        // the wait is written once, with no sleep and no cut
         let until = now_s() + 2 * 3600 + 49 * 60 + 28;
-        assert_eq!(w.refusals.iter().map(|r| (r.1, r.2)).collect::<Vec<_>>(), [(until, Pool::Claude), (until, Pool::Gemini), (until, Pool::Argon)]);
+        assert_eq!(w.refusals.iter().map(|r| (r.1, r.2)).collect::<Vec<_>>(), [(until, Pool::Gemini)]);
         assert!(w.refusals[0].0.starts_with("AGY_ERROR: ") && w.refusals[0].0.contains("Resets in 2h49m28s"));
         assert!(w.slept.is_empty() && w.oks == 0 && !w.said.iter().any(|line| line.contains("cut off")));
         let partway: Vec<&String> = w.said.iter().filter(|line| line.contains("stopped partway")).collect();
-        assert_eq!(partway, [&format!("  {label} session: Antigravity stopped partway: it goes on at once on Antigravity's Gemini models"), &format!("  {label} session: Antigravity stopped partway: it goes on at once on Antigravity's Gemini 4 Argon"), &format!("  {label} session: Antigravity stopped partway: it goes on at once as a Claude Code session")]);
+        assert_eq!(partway, [&format!("  {label} session: Antigravity stopped partway: it goes on at once as a Claude Code session")]);
         assert_eq!(end.result, "READY x");
         // each run writes where it runs: the Claude run after a refusal its out-till
         assert_eq!(file(&w, &format!("{}.source", ANSWER.replace("build", label))), format!(r#"{{"source":"claude","model":"opus","effort":"medium","out_till":{until}}}"#));
     }
 
-    // Neon answers when the Claude pool refused: the session line names it, the Claude Code run does not happen
-    let mut neon_answers = Fake { source: both, ..world(&[failed(QUOTA, ""), Run { answer: READY, tokens: 5, ..Run::default() }]) };
+    // Neon answers: the session line names it, the Claude Code run does not happen
+    let mut neon_answers = Fake { source: both, ..world(&[Run { answer: READY, tokens: 5, ..Run::default() }]) };
     run(&mut neon_answers, "Do it.", "build");
-    assert_eq!((bins(&neon_answers), neon_answers.oks), (vec!["agy", "agy"], 1));
+    assert_eq!((bins(&neon_answers), neon_answers.oks), (vec!["agy"], 1));
     assert_eq!(neon_answers.said.last().unwrap(), "  build session: READY abc1234 build · Antigravity 5 tokens · gemini-4-neon · high · workflows off");
     assert_eq!(file(&neon_answers, &format!("{ANSWER}.source")), r#"{"source":"antigravity","model":"gemini-4-neon","effort":"high","out_till":0}"#); // Opus max maps to Neon high
 
-    // a session on Antigravity's Claude models says its tokens; a resting Claude pool is passed over; a plan never uses Neon
-    let mut agy = Fake { source: claude_pool, ..world(&[Run { answer: READY, sid: "conv-1\n", tokens: 8562, ..Run::default() }]) };
+    // a session on Antigravity says its tokens; a plan has no Antigravity step
+    let mut agy = Fake { source: gemini, ..world(&[Run { answer: READY, sid: "conv-1\n", tokens: 8562, ..Run::default() }]) };
     run(&mut agy, "Do the task.", "build");
-    assert_eq!(agy.said, ["  build session: READY abc1234 build · Antigravity 8.6k tokens · opus · max · workflows off"]);
-    let mut rested = Fake { source: gemini, ..world(&[Run { answer: "READY x\n", tokens: 1, ..Run::default() }]) };
-    run(&mut rested, "Do it.", "build");
-    assert_eq!(agy_ran(&rested.calls[0]), "gemini-4-neon high");
-    let mut plan = Fake { source: both, ..world(&[failed(QUOTA, ""), answered("READY x\n")]) };
+    assert_eq!(agy.said, ["  build session: READY abc1234 build · Antigravity 8.6k tokens · gemini-4-neon · high · workflows off"]);
+    let mut plan = Fake { source: both, ..world(&[answered("READY x\n")]) };
     run(&mut plan, "Plan.", "plan");
-    assert_eq!(bins(&plan), ["agy", "claude"]);
+    assert_eq!(bins(&plan), ["claude"]);
 
     // a Pause or a dropped network cuts an Antigravity session: it goes on in the same conversation, which has the note already
-    let mut cut = Fake { source: claude_pool, looks: [false, true, false].into(), ..world(&[failed("", "conv-1\n"), answered(READY)]) };
+    let mut cut = Fake { source: gemini, looks: [false, true, false].into(), ..world(&[failed("", "conv-1\n"), answered(READY)]) };
     run(&mut cut, "Do it.", "build");
     assert_eq!((bins(&cut), after(&cut.calls[1], "--conversation")), (vec!["agy", "agy"], Some("conv-1")));
     assert_eq!(cut.calls[1].args[1], Texts::cut_off(true));
-    let mut net = Fake { source: claude_pool, ..world(&[failed("getaddrinfo ENOTFOUND x\n", "c2\n"), answered(READY)]) };
+    let mut net = Fake { source: gemini, ..world(&[failed("getaddrinfo ENOTFOUND x\n", "c2\n"), answered(READY)]) };
     run(&mut net, "Do it.", "build");
     assert_eq!((bins(&net), net.refusals.len(), net.slept.clone()), (vec!["agy", "agy"], 0, vec![60]));
 
     // Claude's own end words are not read from an Antigravity run: its credit words go on as Claude
-    let mut credit = Fake { source: claude_pool, ..world(&[Run { answer: "Credit balance is too low\n", sid: "c\n", ..Run::default() }, answered(READY)]) };
+    let mut credit = Fake { source: gemini, ..world(&[Run { answer: "Credit balance is too low\n", sid: "c\n", ..Run::default() }, answered(READY)]) };
     run(&mut credit, "Do it.", "build");
     assert_eq!((bins(&credit), credit.said.iter().any(|line| line == "credit flag off")), (vec!["agy", "claude"], false));
 
@@ -375,36 +380,32 @@ fn a_build_goes_agy_claude_then_neon_then_argon_then_claude_code() {
     assert_eq!((bins(&refused_triage), after(&refused_triage.calls[1], "--model")), (vec!["agy", "claude"], Some("opus")));
     assert_eq!(refused_flash.refusals[0].2, Pool::Gemini);
     assert!(refused_flash.said.last().unwrap().ends_with("sonnet · high · workflows off"), "{:?}", refused_flash.said);
-    // a model agy lists that is no Claude id (GPT-OSS) never goes to Claude Code: it would end every run
-    let mut gpt = Fake { settings: "gpt-oss-120b-medium low off", ..world(&[answered("READY x\n")]) };
-    run(&mut gpt, "Triage.", "triage");
-    assert_eq!((bins(&gpt), after(&gpt.calls[0], "--model")), (vec!["claude"], Some("opus")));
-    let mut groom = Fake { source: both, settings: "gemini-3.8-flash high off", ..world(&[Run { answer: "READY x\n", tokens: 1, ..Run::default() }]) };
-    run(&mut groom, "Groom.", "groom"); // a groom with a Gemini setting stays on the Claude pool
-    assert_eq!(agy_ran(&groom.calls[0]), "claude-opus-5-5 high");
+    let mut groom = Fake { source: both, settings: "gemini-3.8-flash high off", ..world(&[answered("READY x\n")]) };
+    run(&mut groom, "Groom.", "groom"); // a groom with a Gemini setting has no Antigravity step: Claude Code takes it
+    assert_eq!((bins(&groom), after(&groom.calls[0], "--model")), (vec!["claude"], Some("opus")));
 }
 
 #[test]
 fn two_ends_with_no_result_rest_the_pool() {
     // Antigravity ending with no result and no refusal goes on as Claude at once, with no wait written
-    let mut once = Fake { source: claude_pool, ..world(&[Run { answer: "I did some work\n", sid: "conv-1\n", ..Run::default() }, answered(READY)]) };
+    let mut once = Fake { source: gemini, ..world(&[Run { answer: "I did some work\n", sid: "conv-1\n", ..Run::default() }, answered(READY)]) };
     let end = run(&mut once, "Do the task.", "build");
     assert_eq!((end.result.as_str(), bins(&once), once.refusals.len(), once.slept.len()), ("READY abc1234 build", vec!["agy", "claude"], 0, 0));
     // two in a row count as a refusal: five hours of rest
-    let mut twice = Fake { source: claude_pool, misses: 1, ..world(&[answered("half\n"), answered(READY)]) };
+    let mut twice = Fake { source: gemini, misses: 1, ..world(&[answered("half\n"), answered(READY)]) };
     run(&mut twice, "Do the task.", "build");
-    assert_eq!(twice.refusals, [("two sessions in a row ended with no result".to_string(), now_s() + 5 * 3600, Pool::Claude)]);
+    assert_eq!(twice.refusals, [("two sessions in a row ended with no result".to_string(), now_s() + 5 * 3600, Pool::Gemini)]);
 }
 
 #[test]
-fn a_pool_at_zero_percent_is_skipped_and_fable_never_goes_to_antigravity() {
+fn a_pool_at_zero_percent_is_skipped_and_fable_high_runs_on_neon_xhigh() {
     let left = |percent: u8| Some(Quota { percent, of: "the week".into(), until: 1793000000 });
     let mut low = Fake { source: gemini, quota: |pool| if pool == Pool::Gemini { Some(Quota { percent: 0, of: "the week".into(), until: 1793000000 }) } else { None }, ..world(&[answered("READY x\n")]) };
     run(&mut low, "Do it.", "build");
     assert_eq!((low.skipped.clone(), bins(&low)), (vec![(Pool::Gemini, 0)], vec!["claude"]));
     let mut both_low = Fake { source: both, quota: |_| Some(Quota { percent: 0, of: "the week".into(), until: 1793000000 }), ..world(&[answered("READY x\n")]) };
     run(&mut both_low, "Do it.", "build");
-    assert_eq!((both_low.skipped.len(), bins(&both_low)), (Pool::ALL.len(), vec!["claude"]));
+    assert_eq!((both_low.skipped.clone(), bins(&both_low)), (vec![(Pool::Gemini, 0)], vec!["claude"]), "only the pool of a step in the chain is looked at");
     let mut ok = Fake { source: gemini, quota: |pool| if pool == Pool::Gemini { Some(Quota { percent: 1, of: "the week".into(), until: 1793000000 }) } else { None }, ..world(&[Run { answer: "READY x\n", tokens: 1, ..Run::default() }]) };
     run(&mut ok, "Do it.", "build");
     assert_eq!((ok.skipped.len(), agy_ran(&ok.calls[0]).as_str()), (0, "gemini-4-neon high"));
@@ -414,12 +415,11 @@ fn a_pool_at_zero_percent_is_skipped_and_fable_never_goes_to_antigravity() {
     run(&mut sweep, "Sweep.", "docsweep");
     assert_eq!((sweep.skipped.len(), agy_ran(&sweep.calls[0]).as_str()), (0, "gemini-3.8-flash high"));
 
-    // a Fable stage never starts on Antigravity
-    let mut fable = Fake { source: claude_pool, settings: "fable high off", ..world(&[answered(READY)]) };
+    // a Fable stage on Antigravity runs on Neon at the effort its row says
+    let xhigh = prw_dev::reader::agy::cached(Some(r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high","xhigh"]}]}"#));
+    let mut fable = Fake { source: gemini, settings: "fable high off", catalog: Some(xhigh), ..world(&[Run { answer: READY, tokens: 1, ..Run::default() }]) };
     run(&mut fable, "Do the task.", "build");
-    assert_eq!(bins(&fable), ["claude"]);
-    assert_eq!(file(&fable, &format!("{ANSWER}.source")), r#"{"source":"claude","model":"fable","effort":"high","out_till":0}"#);
-    assert!(fable.said[0].ends_with("fable · high · workflows off"));
+    assert_eq!(agy_ran(&fable.calls[0]), "gemini-4-neon xhigh");
 }
 
 #[test]
@@ -575,17 +575,11 @@ fn a_refusal_names_its_wait() {
     // the model id, the arguments, the tokens
     let s = |model: &str, effort: &str| Settings { model: model.into(), effort: effort.into(), flows: String::new() };
     let listed = AgyCatalog::fallback("a test");
-    let ends = |model: &str, effort: &str, step: &str| Agy::args("Do it.", "", step, &s(model, effort), &listed)[7..].join(" ");
-    for (model, family) in [("opus", "opus"), ("sonnet", "sonnet"), ("haiku", "sonnet"), ("", "sonnet")] {
-        for (effort, level) in [("low", "low"), ("medium", "medium"), ("high", "high"), ("xhigh", "high"), ("max", "high"), ("", "high")] {
-            assert_eq!(ends(model, effort, "claude"), format!("claude-{family}-5-5 --effort {level}"));
-        }
+    let ends = |model: &str, effort: &str, step: &str| Agy::args("Do it.", "", step, &s(model, effort), &listed)[9..].join(" ");
+    for (effort, level) in [("low", "low"), ("medium", "medium"), ("high", "high"), ("xhigh", "high"), ("max", "high"), ("", "high")] {
+        assert_eq!(ends("sonnet", effort, "gemini-4-neon"), format!("gemini-4-neon --effort {level}"));
     }
-    assert_eq!(ends("fable", "high", "claude"), "claude-fable-5-2 --effort high", "a model the list does not hold keeps its effort");
     assert_eq!([ends("gemini-3.8-flash", "max", "gemini-3.8-flash"), ends("gemini-3.8-flash", "max", "gemini-4-argon")], ["gemini-3.8-flash --effort high", "gemini-4-argon --effort high"]);
-    let first = ["-p", "Do it.", "--dangerously-skip-permissions", "--disable-slash-commands", "--output-format", "stream-json", "--model", "claude-sonnet-5-5", "--effort", "low"];
-    assert_eq!(Agy::args("Do it.", "", "claude", &s("sonnet", "low"), &listed), words(&first));
-    assert_eq!(Agy::args("Go on.", "c-1", "claude", &s("sonnet", "low"), &listed), [words(&["-p", "Go on.", "--conversation", "c-1"]), words(&first[2..])].concat());
     assert_eq!([Agy::tokens_line(8562), Agy::tokens_line(950), Agy::tokens_line(1250)], ["Antigravity 8.6k tokens", "Antigravity 950 tokens", "Antigravity 1.3k tokens"]);
 
     // the last quota read: the pool's limit with the least left; disabled, old or none reads give none (2026-11-04)
@@ -651,9 +645,9 @@ fn a_groom_on_fables_limit_starts_again_on_opus_high() {
 
 #[test]
 fn a_fable_review_on_an_antigravity_runner_starts_on_claude() {
-    let mut w = Fake { source: claude_pool, settings: "fable high off", ..world(&[answered("READY 0 finds\n")]) };
+    let mut w = Fake { source: gemini, settings: "fable high off", ..world(&[answered("READY 0 finds\n")]) };
     Session::run(&mut w, "review it", "review", Opts { size: "L".into(), ..Opts::default() });
-    assert_eq!(bins(&w), ["claude"]);
+    assert_eq!(bins(&w), ["claude"], "the Plan order has no Antigravity step");
 }
 
 #[test]
@@ -670,18 +664,18 @@ fn a_build_source_names_its_review_and_an_s_build_none() {
 
 #[test]
 fn an_order_session_runs_api_then_agy_then_the_subscription() {
-    // a resting credit is passed over: the build starts on Antigravity's Claude
-    let mut rests = Fake { pick: Some(Source::Order), source: claude_pool, ..world(&[answered(READY)]) };
+    // a resting credit is passed over: the build starts on Antigravity's Neon
+    let mut rests = Fake { pick: Some(Source::Order), source: gemini, ..world(&[answered(READY)]) };
     run(&mut rests, "Do it.", "build");
     assert_eq!(bins(&rests), ["agy"]);
-    // the credit runs out in a session: it goes on at once on Antigravity's Claude, told to look at the folder, and says so once
+    // the credit runs out in a session: it goes on at once on Antigravity's Neon, told to look at the folder, and says so once
     let gone = Run { answer: "Credit balance is too low\n", sid: "sid-1\n", ..Run::default() };
-    let mut w = Fake { pick: Some(Source::Order), api_ready: true, source: claude_pool, ..world(&[gone, Run { answer: READY, tokens: 3, ..Run::default() }]) };
+    let mut w = Fake { pick: Some(Source::Order), api_ready: true, source: gemini, ..world(&[gone, Run { answer: READY, tokens: 3, ..Run::default() }]) };
     let end = run(&mut w, "Do it.", "build");
     assert_eq!((end.result.as_str(), bins(&w)), ("READY abc1234 build", vec!["api", "agy"]));
     assert!(w.calls[1].args[1].starts_with(AGY_GOES_ON));
     assert_eq!(w.said.iter().filter(|line| *line == "credit flag off").count(), 1);
-    assert!(w.said.iter().any(|line| line.ends_with("the API credit ran out: it goes on at once on Antigravity's Claude models")), "{:?}", w.said);
+    assert!(w.said.iter().any(|line| line.ends_with("the API credit ran out: it goes on at once on Antigravity's Gemini models")), "{:?}", w.said);
     assert!(w.slept.is_empty());
 }
 
@@ -697,8 +691,8 @@ fn the_credit_running_out_names_the_step_that_runs_not_a_resting_pool() {
 #[test]
 fn the_credit_running_out_names_the_step_that_runs_not_a_pool_under_ten_percent() {
     let gone = Run { answer: "Credit balance is too low\n", sid: "sid-1\n", ..Run::default() };
-    let low = |pool: Pool| if pool == Pool::Claude { Some(Quota { percent: 0, of: "the week".into(), until: 1793000000 }) } else { None };
-    let mut w = Fake { pick: Some(Source::Order), api_ready: true, source: claude_pool, quota: low, ..world(&[gone, answered(READY)]) };
+    let low = |pool: Pool| if pool == Pool::Gemini { Some(Quota { percent: 0, of: "the week".into(), until: 1793000000 }) } else { None };
+    let mut w = Fake { pick: Some(Source::Order), api_ready: true, source: gemini, quota: low, ..world(&[gone, answered(READY)]) };
     run(&mut w, "Do it.", "build");
     assert_eq!(bins(&w), ["api", "claude"]);
     assert!(w.said.iter().any(|line| line.ends_with("the API credit ran out: it goes on at once on the subscription")), "{:?}", w.said);
@@ -791,48 +785,18 @@ fn an_excluded_step_logs_a_skip_line_and_falls_through() {
         ..world(&[Run { answer: "READY x\n", tokens: 1, ..Run::default() }])
     };
     run(&mut sweep, "Sweep.", "docsweep");
-    assert_eq!((bins(&sweep), agy_ran(&sweep.calls[0]).as_str()), (vec!["agy"], "claude-sonnet-5-5 high"));
+    assert_eq!((bins(&sweep), agy_ran(&sweep.calls[0]).as_str()), (vec!["agy"], "gemini-4-neon high"));
     assert!(sweep.said.iter().any(|line| line.contains("docsweep session: skipped Antigravity gemini-4-hydrogen") && line.contains("excluded")), "{:?}", sweep.said);
 }
 
 #[test]
-fn a_poolless_antigravity_step_runs_and_never_sleeps_forever_when_no_room() {
-    let none = std::collections::BTreeMap::new();
-    // a poolless model (pool == None) runs on agy and does not touch Pool::Claude on refusal
-    let mut ok = Fake {
-        pick: Some(Source::Order),
-        order: Some(vec![Step::Agy("gemini-pro-orchestrator-g1-pro".into()), Step::Subscription]),
-        excluded: Some(none.clone()),
-        source: both,
-        ..world(&[Run { answer: READY, tokens: 3, ..Run::default() }])
-    };
-    let end = run(&mut ok, "Do it.", "build");
-    assert_eq!((end.result.as_str(), bins(&ok), agy_ran(&ok.calls[0]).as_str()), ("READY abc1234 build", vec!["agy"], "gemini-pro-orchestrator-g1-pro high"));
-    assert_eq!(ok.oks, 0, "poolless step has no pool to mark ok");
-
-    let mut refused = Fake {
-        pick: Some(Source::Order),
-        order: Some(vec![Step::Agy("gemini-pro-orchestrator-g1-pro".into()), Step::Subscription]),
-        excluded: Some(none.clone()),
-        source: both,
-        ..world(&[failed(QUOTA, ""), answered(READY)])
-    };
-    let end = run(&mut refused, "Do it.", "build");
-    assert_eq!((end.result.as_str(), bins(&refused)), ("READY abc1234 build", vec!["agy", "claude"]));
-    assert!(refused.refusals.is_empty(), "poolless step must not rest Pool::Claude");
-
-    // when not ready and the Claude week has no room, a chain with only a poolless step does not sleep forever
-    let mut no_wait = Fake {
-        pick: Some(Source::Order),
-        order: Some(vec![Step::Agy("gemini-pro-orchestrator-g1-pro".into()), Step::Subscription]),
-        excluded: Some(none),
-        source: |_| "subscription",
-        no_room: true,
-        ..world(&[answered(READY)])
-    };
-    let end = run(&mut no_wait, "Do it.", "build");
-    assert_eq!((end.result.as_str(), bins(&no_wait)), ("READY abc1234 build", vec!["claude"]));
-    assert!(no_wait.slept.is_empty() && no_wait.room_waits.is_empty());
+fn a_claude_or_orchestrator_step_of_an_old_file_never_starts_agy() {
+    for model in ["claude", "claude-opus-5-5", "gpt-oss-120b-medium", "gemini-pro-orchestrator-g1-pro"] {
+        let mut w = Fake { pick: Some(Source::Order), order: Some(vec![Step::Agy(model.into()), Step::Subscription]), source: both, no_room: true, ..world(&[answered(READY)]) };
+        let end = run(&mut w, "Do it.", "build");
+        assert_eq!((end.result.as_str(), bins(&w)), ("READY abc1234 build", vec!["claude"]), "{model}");
+        assert!(w.slept.is_empty() && w.room_waits.is_empty(), "{model}");
+    }
 }
 
 /// Quota lines by pool: the Gemini week at 9 %, Claude's at 50 %, and Argon's `argon` percent
@@ -921,14 +885,14 @@ fn credit_running_out_with_excluded_subscription_waits_for_antigravity_when_no_r
 
 #[test]
 fn equal_levels_and_listed_agy_efforts_reach_agy() {
-    // Sonnet high falls from Antigravity Claude to Neon low
+    // Sonnet high runs Neon low
     let mut sonnet = Fake {
         source: both,
         settings: "sonnet high off",
-        ..world(&[failed(QUOTA, ""), Run { answer: READY, tokens: 4, ..Run::default() }])
+        ..world(&[Run { answer: READY, tokens: 4, ..Run::default() }])
     };
     run(&mut sonnet, "Do it.", "build");
-    assert_eq!([agy_ran(&sonnet.calls[0]), agy_ran(&sonnet.calls[1])], ["claude-sonnet-5-5 high", "gemini-4-neon low"]);
+    assert_eq!(agy_ran(&sonnet.calls[0]), "gemini-4-neon low");
     assert_eq!(file(&sonnet, &format!("{ANSWER}.source")), r#"{"source":"antigravity","model":"gemini-4-neon","effort":"low","out_till":0}"#);
     assert!(sonnet.said.last().unwrap().ends_with("gemini-4-neon · low · workflows off"), "{:?}", sonnet.said);
 
@@ -936,10 +900,10 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
     let mut opus = Fake {
         source: both,
         settings: "opus xhigh off",
-        ..world(&[failed(QUOTA, ""), Run { answer: READY, tokens: 4, ..Run::default() }])
+        ..world(&[Run { answer: READY, tokens: 4, ..Run::default() }])
     };
     run(&mut opus, "Do it.", "build");
-    assert_eq!([agy_ran(&opus.calls[0]), agy_ran(&opus.calls[1])], ["claude-opus-5-5 high", "gemini-4-neon high"]);
+    assert_eq!(agy_ran(&opus.calls[0]), "gemini-4-neon high");
     assert!(opus.said.last().unwrap().ends_with("gemini-4-neon · high · workflows off"), "{:?}", opus.said);
 
     // Unmapped Opus low runs Neon low
@@ -984,7 +948,7 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
 
 #[test]
 fn a_gemini_base_never_falls_to_fable() {
-    // triage on gemini-4-neon xhigh: a row pairs it with fable high, but the plan's own Claude model is opus, so Antigravity Claude runs opus
+    // triage on gemini-4-neon xhigh: a row pairs it with fable high, but the plan's own Claude model is opus, so the subscription runs opus
     let mut w = Fake {
         pick: Some(Source::Order),
         source: both,
@@ -993,8 +957,8 @@ fn a_gemini_base_never_falls_to_fable() {
     };
     let end = run(&mut w, "Triage.", "triage");
     assert_eq!(end.result, "READY triage");
-    assert_eq!(bins(&w), ["agy", "agy"]);
-    assert!(agy_ran(&w.calls[1]).starts_with("claude-opus-5-5"), "{}", agy_ran(&w.calls[1]));
+    assert_eq!(bins(&w), ["agy", "claude"]);
+    assert_eq!(after(&w.calls[1], "--model"), Some("opus"));
 }
 
 #[test]
@@ -1016,41 +980,23 @@ fn equal_mapped_claude_model_respects_exclusions() {
         assert!(w.said.iter().any(|l| l.contains("skipped Subscription opus, it is excluded")), "{:?}", w.said);
     }
 
-    // excluding claude-opus-5-5 on Antigravity drops Antigravity Claude and falls through to Subscription opus xhigh
-    let agy_ex = std::collections::BTreeMap::from([("antigravity".to_string(), vec!["claude-opus-5-5".to_string()])]);
-    let mut agy_skip = Fake {
-        pick: Some(Source::Order),
-        order: Some(vec![Step::claude(), Step::Subscription]),
-        source: both,
-        settings: "gemini-4-neon high off",
-        excluded: Some(agy_ex),
-        ..world(&[failed(QUOTA, ""), answered("READY x\n")])
-    };
-    let end = run(&mut agy_skip, "Sweep.", "triage");
-    assert_eq!(end.result, "READY x");
-    assert_eq!(bins(&agy_skip), ["agy", "claude"], "Antigravity Claude must be skipped when claude-opus-5-5 is excluded");
-    assert_eq!((after(&agy_skip.calls[1], "--model"), after(&agy_skip.calls[1], "--effort")), (Some("opus"), Some("xhigh")));
-    assert!(agy_skip.said.iter().any(|l| l.contains("skipped Antigravity claude-opus-5-5, it is excluded")), "{:?}", agy_skip.said);
-
     // excluding sonnet must NOT drop triage on gemini-4-neon high (which maps to opus, not sonnet)
     let sonnet_ex = std::collections::BTreeMap::from([
         ("api".to_string(), vec!["sonnet".to_string()]),
-        ("antigravity".to_string(), vec!["claude-sonnet-5-5".to_string()]),
         ("subscription".to_string(), vec!["sonnet".to_string()]),
     ]);
     let mut kept = Fake {
         pick: Some(Source::Order),
-        order: Some(vec![Step::claude(), Step::Subscription]),
+        order: Some(vec![Step::Subscription]),
         source: both,
         settings: "gemini-4-neon high off",
         excluded: Some(sonnet_ex),
-        ..world(&[failed(QUOTA, ""), failed(QUOTA, ""), answered("READY x\n")])
+        ..world(&[failed(QUOTA, ""), answered("READY x\n")])
     };
     let end = run(&mut kept, "Sweep.", "triage");
     assert_eq!(end.result, "READY x");
-    assert_eq!(bins(&kept), ["agy", "agy", "claude"]);
-    assert_eq!(agy_ran(&kept.calls[1]), "claude-opus-5-5 high");
-    assert_eq!((after(&kept.calls[2], "--model"), after(&kept.calls[2], "--effort")), (Some("opus"), Some("xhigh")));
+    assert_eq!(bins(&kept), ["agy", "claude"]);
+    assert_eq!((after(&kept.calls[1], "--model"), after(&kept.calls[1], "--effort")), (Some("opus"), Some("xhigh")));
     assert!(kept.said.iter().all(|l| !l.contains("is excluded")), "{:?}", kept.said);
 }
 

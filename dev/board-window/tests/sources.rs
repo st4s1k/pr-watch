@@ -11,11 +11,8 @@ use std::collections::BTreeMap;
 fn a_missing_file_gives_the_defaults() {
     let t = Tools::new("src-missing");
     assert_eq!(Orders::read(&t.path().join("state")), (Orders::defaults(), None));
-    assert_eq!(Orders::defaults().plan, [Step::Api, Step::claude(), Step::Subscription]);
-    assert_eq!(
-        Orders::defaults().build,
-        [Step::Api, Step::claude(), Step::Agy("gemini-4-neon".into()), Step::Agy("gemini-4-argon".into()), Step::Subscription]
-    );
+    assert_eq!(Orders::defaults().plan, [Step::Api, Step::Subscription]);
+    assert_eq!(Orders::defaults().build, [Step::Api, Step::Agy("gemini-4-neon".into()), Step::Subscription]);
     assert_eq!(Orders::defaults().excluded_of("antigravity"), ["gemini-4-hydrogen"]);
     assert!(!Orders::defaults().is_excluded("antigravity", "gemini-4-argon"));
     assert!(Orders::defaults().is_excluded("antigravity", "gemini-4-hydrogen"));
@@ -87,7 +84,7 @@ fn written_orders_read_back() {
     let equal = vec![EqualRow { from: EqualSide::new("sonnet", "high"), to: EqualSide::new("gemini-4-neon", "low") }];
     let own = Orders {
         plan: vec![Step::Subscription],
-        build: vec![Step::claude(), Step::Agy("gemini-3.8-flash".into()), Step::Api],
+        build: vec![Step::Agy("gemini-4-neon".into()), Step::Agy("gemini-3.8-flash".into()), Step::Api],
         excluded,
         equal,
     };
@@ -97,7 +94,7 @@ fn written_orders_read_back() {
         text,
         json!({
             "plan": ["subscription"],
-            "build": ["antigravity claude", "antigravity gemini-3.8-flash", "api"],
+            "build": ["antigravity gemini-4-neon", "antigravity gemini-3.8-flash", "api"],
             "excluded": {"antigravity": ["gemini-4-argon"], "api": ["haiku"]},
             "equal": [{"from": {"model": "sonnet", "effort": "high"}, "to": {"model": "gemini-4-neon", "effort": "low"}}]
         })
@@ -117,21 +114,35 @@ fn written_orders_read_back() {
 }
 
 #[test]
-fn step_pool_maps_three_quota_groups_and_none_for_the_rest() {
+fn step_pool_maps_the_gemini_quota_groups_and_none_for_the_rest() {
     let agy = |m: &str| Step::Agy(m.into());
-    for model in ["claude", "claude-opus-5-5", "claude-sonnet-5-5", "gpt-oss-120b-medium"] {
-        assert_eq!(agy(model).pool(), Some(Pool::Claude), "{model}");
-    }
     for model in ["gemini-4-neon", "gemini-4-hydrogen", "gemini-3.8-flash"] {
         assert_eq!(agy(model).pool(), Some(Pool::Gemini), "{model}");
     }
     assert_eq!(agy("gemini-4-argon").pool(), Some(Pool::Argon));
-    for step in [agy("gemini-pro-orchestrator-g1-pro"), Step::Api, Step::Subscription] {
+    for step in [agy("gemini-pro-orchestrator-g1-pro"), agy("claude"), agy("claude-opus-5-5"), agy("gpt-oss-120b-medium"), Step::Api, Step::Subscription] {
         assert_eq!(step.pool(), None, "{step:?}");
     }
     assert_eq!(Pool::ALL, [Pool::Claude, Pool::Gemini, Pool::Argon]);
     assert_eq!((Pool::Gemini.family(), Pool::Gemini.name()), ("Gemini Models", "Antigravity's Gemini models"));
     assert_eq!((Pool::Argon.family(), Pool::Argon.name()), ("Gemini 4 Argon", "Antigravity's Gemini 4 Argon"));
+}
+
+#[test]
+fn an_old_file_keeps_its_steps_but_the_claude_and_orchestrator_ones_are_unlisted() {
+    let t = Tools::new("src-old");
+    let state = t.path().join("state");
+    t.file("state/sources.json", r#"{"plan":["api","antigravity claude","subscription"],"build":["antigravity claude-opus-5-5","antigravity gemini-pro-orchestrator-g1-pro","antigravity gpt-oss-120b-medium","antigravity gemini-4-neon","subscription"]}"#);
+    let (orders, why) = Orders::read(&state);
+    assert_eq!(why, None);
+    let agy = |m: &str| Step::Agy(m.into());
+    assert_eq!(orders.plan, [Step::Api, agy("claude"), Step::Subscription]);
+    let read = prw_dev::reader::agy::cached(Some(r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":[]}]}"#));
+    let fallback = prw_dev::reader::agy::AgyCatalog::fallback("test");
+    for cat in [&read, &fallback] {
+        let listed: Vec<&Step> = orders.plan.iter().chain(&orders.build).filter(|step| step.listed(cat)).collect();
+        assert_eq!(listed, [&Step::Api, &Step::Subscription, &agy("gemini-4-neon"), &Step::Subscription]);
+    }
 }
 
 #[test]

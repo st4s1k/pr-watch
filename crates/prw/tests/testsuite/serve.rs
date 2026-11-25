@@ -3126,6 +3126,7 @@ mod json_answers {
         "/api/refs/fetch",
         "/api/repos/add",
         "/api/rules/check",
+        "/api/sessions/size",
         "/api/settings/claude/reveal",
         "/api/settings/claude/rules",
         "/api/settings/claude/switch",

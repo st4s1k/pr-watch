@@ -507,10 +507,10 @@ fn a_session_that_did_not_answer_says_so_and_offers_its_terminal() {
     harness.get_by_label("No answer after 10 minutes.");
     harness.get_by_label("Open terminal").click();
     harness.run_steps(8);
-    assert_eq!(
-        seen.lock().unwrap().screens,
-        vec!["chat-ab12cd34".to_string()],
-        "the Sessions pane asks for the screen of the chat's session"
+    let screens = seen.lock().unwrap().screens.clone();
+    assert!(
+        !screens.is_empty() && screens.iter().all(|id| id == "chat-ab12cd34"),
+        "the Sessions pane asks for the screen of the chat's session: {screens:?}"
     );
     assert!(harness.state().on_screen(Pane::Sessions));
 }

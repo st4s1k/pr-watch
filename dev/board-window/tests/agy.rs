@@ -155,3 +155,23 @@ read a; echo "$a" >> asked; exec sleep 600"#;
     let none = AcpConfig::start(&words(&["no-such-agy-program"]), &t, Duration::from_secs(3));
     assert!(none.is_err(), "a program that is not there is an error, not a hang");
 }
+
+#[test]
+fn the_live_list_starts_agy_only_with_the_key_and_gives_it_the_key() {
+    let t = tools("live-nokey");
+    let bin = t.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let put = |name: &str, text: String| {
+        fs::write(bin.join(name), text).unwrap();
+        fs::set_permissions(bin.join(name), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    };
+    put("security", "#!/bin/sh\n[ -f \"$HOME/key\" ] || exit 44\ncat \"$HOME/key\"\n".into());
+    put("agy", format!("#!/bin/sh\necho \"key=${{GEMINI_API_KEY-none}}\" >> '{}/got'\n", t.display()));
+    std::env::set_var("HOME", &t);
+    std::env::set_var("PATH", format!("{}:/usr/bin:/bin", bin.display()));
+    assert!(agy::read_live(&t).is_err());
+    assert!(!t.join("got").exists(), "no key: agy never started");
+    fs::write(t.join("key"), "gem-made-up\n").unwrap();
+    assert!(agy::read_live(&t).is_err(), "the stand-in gives no reply");
+    assert_eq!(fs::read_to_string(t.join("got")).unwrap(), "key=gem-made-up\n");
+}

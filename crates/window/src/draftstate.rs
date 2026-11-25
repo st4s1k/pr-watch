@@ -31,7 +31,7 @@ pub struct DraftState {
     /// What `prw` said to the last press: created, refused, a possible duplicate, or changed meanwhile.
     pub said: Option<Said>,
     /// The folds of the diff you opened, by their key.
-    pub folds: HashSet<String>,
+    pub folds: HashSet<u64>,
     /// The number of the newest change when the view opened: what was changed before is not news.
     pub noted: i64,
     /// The title as you type it, until it is kept.

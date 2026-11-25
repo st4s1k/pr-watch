@@ -99,7 +99,8 @@ All screens together, by total self time per frame (the sum of each screen's cos
   would save next to nothing. Part 4 took the lists of My tickets, the Search popup, Logs, Activity and Errors out of the
   frame. They are kept between frames, or borrowed and not copied (see "Part 4"). Part 5 took the strings of those five
   screens (see "Part 5"). Part 7 took the strings of My PRs, PR reviews, Review queue and Stages, and the fold keys (see
-"Part 7"). Part 8 took the strings of Settings (see "Part 8"). Parts 9 and 10 take the strings of the other screens. Part 6
+"Part 7"). Part 8 took the strings of Settings (see "Part 8"). Part 9 took Chat and New ticket (see "Part 9"). Part 10 takes
+  the strings of the other screens. Part 6
   took the repaint: a thread that has an answer wakes the window, and the window no longer polls for it (see "Part 6"). It
   found no read to move onto a thread.
 - Sampling the budget test (`sample`, 1 ms steps) put 4 % of `RulesSection::row` in building strings and 96 % in egui
@@ -513,6 +514,80 @@ Left for part 9, Chat and New ticket:
 
 Found, a bug, read in the code and not run: `ReposState::pressed` (`repostool.rs`) drops every draft whose key starts with the key
 of the kept rule. A kept press on rule 1 also drops what is typed on rules 10 to 19.
+
+### Part 9
+
+Strings borrowed for Chat and New ticket. Measured on 2026-11-25 in one sitting. The old code ran the budget test 3 times at a
+load average of 13 to 22. The new code ran it 3 times at 31 to 124. The Mac was much busier for the new runs, so their times
+are not compared with the old ones. The allocations do not depend on the load, and the count is the same in every run. The
+medians are the middle of 3 runs.
+
+| Screen | Allocations before | after | Median before (range) | Median after (range) | Limit |
+|---|---|---|---|---|---|
+| My PRs | 3103 | 2888 | 3.89 ms (3.87 to 3.96) | 4.66 ms (4.60 to 5.48) | 8 ms |
+| PR reviews | 4064 | 3924 | 5.68 ms (5.51 to 6.06) | 6.88 ms (6.55 to 7.22) | 8 ms |
+| My tickets | 3947 | 3854 | 5.56 ms (5.20 to 5.72) | 6.16 ms (6.02 to 7.03) | 12.5 ms |
+| Stages | 1969 | 1862 | 2.50 ms (2.44 to 2.73) | 3.16 ms (3.11 to 3.60) | 8 ms |
+| New ticket | 3038 | 2652 | 4.55 ms (4.10 to 4.72) | 5.03 ms (4.91 to 5.48) | 8 ms |
+| Sessions | 2472 | 2379 | 3.60 ms (3.54 to 3.82) | 4.76 ms (4.44 to 5.02) | 8 ms |
+| Review queue | 3857 | 3760 | 5.44 ms (5.42 to 5.91) | 6.65 ms (6.64 to 7.11) | 11.5 ms |
+| Usage | 3310 | 3271 | 5.49 ms (5.47 to 6.24) | 6.43 ms (6.32 to 6.63) | 13.5 ms |
+| Errors | 5719 | 5413 | 9.32 ms (8.65 to 9.85) | 10.80 ms (10.28 to 10.81) | 20.5 ms |
+| Health | 2675 | 2570 | 4.26 ms (4.14 to 4.29) | 5.54 ms (5.12 to 5.85) | 8 ms |
+| Activity | 2641 | 2545 | 2.72 ms (2.64 to 3.03) | 3.37 ms (3.09 to 3.53) | 8 ms |
+| Logs | 2877 | 2749 | 3.35 ms (3.25 to 3.96) | 4.09 ms (4.05 to 4.17) | 8 ms |
+| Settings | 13806 | 13701 | 21.12 ms (19.36 to 22.33) | 25.60 ms (23.29 to 27.79) | 45 ms |
+| Welcome | 2103 | 2011 | 3.08 ms (2.84 to 3.30) | 3.95 ms (3.86 to 4.39) | 8 ms |
+| Search popup | 3202 | 2996 | 4.50 ms (4.17 to 5.05) | 5.44 ms (5.01 to 5.69) | 13 ms |
+| Chat | 4724 | 3977 | 7.35 ms (6.75 to 7.89) | 8.40 ms (7.33 to 8.42) | 15 ms |
+| Menu-bar panel | 1319 | 1251 | 1.34 ms (1.34 to 1.50) | 1.50 ms (1.45 to 1.54) | 8 ms |
+
+Chat drops 747 allocations of 4724, 16 %. New ticket drops 386 of 3038, 13 %. No screen allocates more. Chat keeps its `allowed`:
+its highest median after is 8.42 ms, over the 7 ms this part sets for dropping a limit. This part fixes row 4 of "The first
+ten costs" (`MessageView::show`) and `DraftPane::ui`, which the page had named as a single scope.
+
+- The markdown of a message is read once, as the thread is read. `Message::read` (`chat.rs`), the reader of `Thread::messages`,
+  sets `blocks` (`ChatText::blocks`) and `time` for each message. `ChatView` draws `&[Block]` and reads no text. A frame builds
+  no line and no span of a message. The time of day is no longer worked out in the frame either, and `Message::clock` is gone.
+- `ChatView::lines` builds no words for the screen reader. Its label is `galley.text()`, the words it already holds. A link's
+  address is a `&str` in the span, not a copy. The job reserves its text and its sections once, from the spans.
+- `MessageView::bubble` copies a message's text only on a click of its menu.
+- The working line (`ChatPane::tail`) builds its words in one `format!`, and `ChatState::poll` borrows the chat's id.
+- `theme::semibold` is called about 150 times in the window. Each call built the family's `Arc<str>`. It now clones one
+  `LazyLock<FontFamily>`. The other 15 screens fall by 39 to 306 allocations each. This is the only change in them.
+- The draft's words (`DraftWords`, `draftwords.rs`) are built once, as the draft is read (`Draft::parse`). They are the line
+  under the heading, the place, the button's word, what Jira still needs, the "Updated" note and the name of each ×.
+  A new ticket's body is read into `blocks` there too. An edit has none, as its diff draws. `DraftPane` and `DraftRow` build no
+  string for them, and `DraftPane::head`, `fields`, `links` and `read` are scopes of the profile.
+- `Line` of the diff body (`draftbody.rs`) borrows its words (`Words::Whole` or `Words::Pieces`). No row is copied into a
+  `Piece` and no `Vec` is made for a line. A fold's key is a hash of its count and its first line, as the dropdown keeps its
+  words. `DraftState::folds` is a `HashSet<u64>`, changed only when a fold opens or closes.
+
+The two tests `a_new_tickets_draft_is_read_with_its_words_and_its_body` and `an_edits_draft_is_read_with_its_words_and_no_blocks`,
+and `a_thread_is_read_with_each_messages_blocks_and_time`, failed first only by not compiling, because their fields are new.
+`a_run_of_text_is_named_by_its_plain_words` pins words that exist, so it cannot fail first.
+
+What stays, and why:
+
+- The box's attachment rows and its Add a text panel. They are built only while one is open.
+- `MessageView::attached`, "Was:", the "Copied" and "Left empty" lists, "· what ·" and a list's markers. Each is the one `String`
+  its label takes.
+- The `LayoutJob` of each run of text. Its width is the pane's.
+
+Counted with `grep -o` over `crates/window/src`. `.clone()` went from 374 to 367. `format!` plus `to_string()` went from 529 to 523.
+
+The 64 pictures of `chatpictures.rs`, `look.rs` and `appearance.rs` are the same, file by file with `cmp`, before and after. The test
+`settings_keys_conflict_picture` fails on the base commit too when `PRW_PICTURES` is set, and draws no file.
+
+Left for part 10:
+
+- `Look::tool_slot` (`look.rs`) copies each tool pane's title in every frame, and `ChatState::title` clones.
+- The bars and tiles, Sessions, Usage, Health, Welcome and the menu-bar panel.
+
+Found, read in egui's code and not measured: `ui.spacing_mut()` in a new child `Ui` copies the whole `Style`, because `style_mut` is
+clone-on-write. Most rows of the window do it.
+
+Found: only tests draw `DraftBody::whole`. The Draft pane draws a new ticket's body with `ChatView`.
 
 ## In a dev build
 

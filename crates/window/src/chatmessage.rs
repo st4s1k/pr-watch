@@ -95,7 +95,7 @@ impl MessageView<'_> {
             } else if message.can_undo() && widgets::link(ui, "Undo", false).clicked() {
                 go = Some(MessageGo::Undo(message.n));
             }
-            ui.label(RichText::new(message.clock()).color(t.faint));
+            ui.label(RichText::new(&message.time).color(t.faint));
         });
         go
     }
@@ -138,16 +138,15 @@ impl MessageView<'_> {
                         ui.with_layout(Layout::top_down(Align::Min), |ui| self.inside(ui, &mut go));
                     })
             });
-            let menu_text = message.text.clone();
             let says = matches!(message.form(), Form::Says | Form::Asks);
             if says {
                 shown.response.context_menu(|ui| {
                     if ui.button("Copy message").clicked() {
-                        ui.ctx().copy_text(menu_text.clone());
+                        ui.ctx().copy_text(message.text.clone());
                         ui.close();
                     }
                     if message.is_the_sessions() && ui.button("Quote message").clicked() {
-                        go = Some(MessageGo::Quote(menu_text.clone()));
+                        go = Some(MessageGo::Quote(message.text.clone()));
                         ui.close();
                     }
                 });
@@ -180,7 +179,7 @@ impl MessageView<'_> {
         }
         if !message.text.is_empty() {
             ChatView {
-                text: &message.text,
+                blocks: &message.blocks,
             }
             .show(ui);
         }
@@ -252,7 +251,7 @@ impl MessageView<'_> {
                 }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(RichText::new(message.clock()).color(t.faint).small());
+                ui.label(RichText::new(&message.time).color(t.faint).small());
                 if waits {
                     ui.label(
                         RichText::new("Waits for you")

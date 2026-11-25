@@ -311,7 +311,7 @@ impl Ink {
 
 /// A message's blocks drawn over the free width.
 pub struct ChatView<'a> {
-    pub text: &'a str,
+    pub blocks: &'a [Block],
 }
 
 impl ChatView<'_> {
@@ -319,11 +319,11 @@ impl ChatView<'_> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
-        for block in ChatText::blocks(self.text) {
+        for block in self.blocks {
             match block {
                 Block::Heading(level, line) => {
                     let ink = Ink {
-                        size: if level <= 2 {
+                        size: if *level <= 2 {
                             theme::HEADING
                         } else {
                             theme::BODY
@@ -331,16 +331,17 @@ impl ChatView<'_> {
                         bold: true,
                         ..Ink::plain(t)
                     };
-                    Self::lines(ui, &[line], ink);
+                    Self::lines(ui, std::slice::from_ref(line), ink);
                 }
-                Block::Paragraph(lines) => Self::lines(ui, &lines, Ink::plain(t)),
+                Block::Paragraph(lines) => Self::lines(ui, lines, Ink::plain(t)),
                 Block::Bullets(items) => Self::items(ui, items, |_| "\u{2022}".to_string()),
                 Block::Numbered(start, items) => {
-                    Self::items(ui, items, |at| format!("{}.", start.max(1) + at));
+                    let first = (*start).max(1);
+                    Self::items(ui, items, |at| format!("{}.", first + at));
                 }
-                Block::Quote(lines) => Self::quote(ui, &lines),
-                Block::Code(lines) => Self::code(ui, &lines),
-                Block::Table(head, rows) => Self::table(ui, &head, &rows),
+                Block::Quote(lines) => Self::quote(ui, lines),
+                Block::Code(lines) => Self::code(ui, lines),
+                Block::Table(head, rows) => Self::table(ui, head, rows),
             }
         }
     }
@@ -350,8 +351,19 @@ impl ChatView<'_> {
         let t = theme::tokens(ui.ctx());
         let mut job = LayoutJob::default();
         job.wrap.max_width = ui.available_width();
+        let breaks = lines.len().saturating_sub(1);
+        job.sections
+            .reserve(lines.iter().map(Vec::len).sum::<usize>() + breaks);
+        job.text.reserve(
+            lines
+                .iter()
+                .flatten()
+                .map(|span| span.text.len())
+                .sum::<usize>()
+                + breaks,
+        );
         // each link's range, in characters of the whole run
-        let mut links: Vec<(usize, usize, String)> = Vec::new();
+        let mut links: Vec<(usize, usize, &str)> = Vec::new();
         let mut chars = 0;
         for (at, line) in lines.iter().enumerate() {
             if at > 0 {
@@ -381,16 +393,11 @@ impl ChatView<'_> {
                 job.append(&span.text, 0.0, format);
                 let length = span.text.chars().count();
                 if let Some(address) = &span.link {
-                    links.push((chars, chars + length, address.clone()));
+                    links.push((chars, chars + length, address.as_str()));
                 }
                 chars += length;
             }
         }
-        let words: String = lines
-            .iter()
-            .map(|line| ChatText::plain(line))
-            .collect::<Vec<_>>()
-            .join("\n");
         let galley = ui.painter().layout_job(job);
         let sense = if links.is_empty() {
             Sense::hover()
@@ -398,13 +405,13 @@ impl ChatView<'_> {
             Sense::click()
         };
         let (rect, response) = ui.allocate_exact_size(galley.size(), sense);
-        response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &words));
+        response.widget_info(|| WidgetInfo::labeled(Role::Label, true, galley.text()));
         let at_link = |pos: Pos2| {
             let index = galley.cursor_from_pos(pos - rect.min).index.0;
             links
                 .iter()
                 .find(|(from, to, _)| (*from..*to).contains(&index))
-                .map(|(_, _, address)| address.clone())
+                .map(|(_, _, address)| *address)
         };
         ui.painter().galley(rect.min, galley.clone(), ink.text);
         if let Some(pos) = response.hover_pos() {
@@ -420,9 +427,9 @@ impl ChatView<'_> {
     }
 
     /// A list: each item in a column beside its marker.
-    fn items(ui: &mut Ui, items: Vec<Vec<Span>>, marker: impl Fn(usize) -> String) {
+    fn items(ui: &mut Ui, items: &[Vec<Span>], marker: impl Fn(usize) -> String) {
         let t = theme::tokens(ui.ctx());
-        for (at, item) in items.into_iter().enumerate() {
+        for (at, item) in items.iter().enumerate() {
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
                 let marker = marker(at);
@@ -434,7 +441,7 @@ impl ChatView<'_> {
                         ui.colored_label(t.muted, marker);
                     },
                 );
-                ui.vertical(|ui| Self::lines(ui, &[item], Ink::plain(t)));
+                ui.vertical(|ui| Self::lines(ui, std::slice::from_ref(item), Ink::plain(t)));
             });
         }
     }
@@ -469,10 +476,9 @@ impl ChatView<'_> {
             ))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                let text = lines.join("\n");
                 ui.add(
                     eframe::egui::Label::new(
-                        eframe::egui::RichText::new(&text)
+                        eframe::egui::RichText::new(lines.join("\n"))
                             .monospace()
                             .size(theme::CODE_SIZE)
                             .color(t.text),

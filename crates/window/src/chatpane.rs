@@ -204,13 +204,20 @@ impl ChatPane<'_> {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
                 prw_ui::spin::Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
-                let mut words = thread.working.clone();
-                if let Some(began) = clock::parse(&thread.now_since).filter(|_| !words.is_empty()) {
-                    words.push_str(&format!(" \u{b7} {}", clock::held(clock::now() - began)));
-                    ui.ctx()
-                        .request_repaint_after(std::time::Duration::from_secs(1));
-                }
-                ui.label(RichText::new(words).color(t.muted));
+                let began = clock::parse(&thread.now_since).filter(|_| !thread.working.is_empty());
+                let words = match began {
+                    Some(began) => {
+                        ui.ctx()
+                            .request_repaint_after(std::time::Duration::from_secs(1));
+                        RichText::new(format!(
+                            "{} \u{b7} {}",
+                            thread.working,
+                            clock::held(clock::now() - began)
+                        ))
+                    }
+                    None => RichText::new(&thread.working),
+                };
+                ui.label(words.color(t.muted));
                 if !thread.chat.borrowed && widgets::stop_link(ui, "Stop").clicked() {
                     *go = Some(ChatGo::Stop);
                 }

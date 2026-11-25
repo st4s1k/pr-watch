@@ -2,9 +2,10 @@
 // works out what the window would otherwise compare: for each message whether it follows the same sender's closely (`run`),
 // whether its card's wait is over (`settled`) and the buttons it still shows, and the working line's words. The window draws
 // them and keeps what you have seen.
+use crate::chattext::{Block, ChatText};
 use crate::myprs::null_default;
 use crate::sessions::Watch;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use std::collections::BTreeMap;
 
 /// The spec of the chat that drafts a Jira ticket, as `prw` names it.
@@ -131,6 +132,10 @@ pub struct Message {
     /// The buttons its card shows while it waits.
     #[serde(deserialize_with = "null_default")]
     pub buttons: Vec<String>,
+    #[serde(skip)]
+    pub blocks: Vec<Block>,
+    #[serde(skip)]
+    pub time: String,
 }
 
 /// How a message is drawn.
@@ -162,6 +167,16 @@ impl Form {
 }
 
 impl Message {
+    fn read<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<Self>, D::Error> {
+        let mut messages: Vec<Self> = null_default(from)?;
+        for message in &mut messages {
+            message.blocks = ChatText::blocks(&message.text);
+            message.time = prw_core::clock::parse(&message.at)
+                .map_or_else(String::new, prw_core::clock::local_time);
+        }
+        Ok(messages)
+    }
+
     pub fn form(&self) -> Form {
         Form::ALL
             .iter()
@@ -177,11 +192,6 @@ impl Message {
         self.who == "session"
     }
 
-    /// The time of day it was said, local.
-    pub fn clock(&self) -> String {
-        prw_core::clock::parse(&self.at).map_or_else(String::new, prw_core::clock::local_time)
-    }
-
     pub fn can_undo(&self) -> bool {
         self.fields
             .undo
@@ -195,7 +205,7 @@ impl Message {
 #[serde(default, rename_all = "camelCase")]
 pub struct Thread {
     pub chat: ChatRecord,
-    #[serde(deserialize_with = "null_default")]
+    #[serde(deserialize_with = "Message::read")]
     pub messages: Vec<Message>,
     /// The session is working.
     #[serde(deserialize_with = "null_default")]

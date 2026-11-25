@@ -422,9 +422,9 @@ impl ChatState {
             self.again = false;
             self.read(prw);
         }
-        let id = self.id.clone().filter(|_| self.drafts());
-        self.draft
-            .poll(prw, id.as_deref(), now, shown || draft_shown);
+        let drafts = self.drafts();
+        let id = self.id.as_deref().filter(|_| drafts);
+        self.draft.poll(prw, id, now, shown || draft_shown);
         event
     }
 

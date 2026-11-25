@@ -437,7 +437,7 @@ fn one_builder_greys_remove_and_tools_draws_its_pair_greyed() {
 fn a_button_at_rest_has_no_fill_and_no_edge() {
     let ctx = eframe::egui::Context::default();
     prw_dev::theme::style(&ctx);
-    let rest = ctx.global_style().visuals.widgets.inactive.clone();
+    let rest = ctx.global_style().visuals.widgets.inactive;
     assert_eq!(
         (rest.weak_bg_fill, rest.bg_stroke.color),
         (

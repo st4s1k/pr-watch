@@ -98,7 +98,7 @@ impl Progress {
         let mut board = json!({});
         at.overlay(&mut kept, &mut board);
         let seen =
-            std::fs::read_to_string(DevHome::of(&tools).join("state").join(".progress-seen")).ok();
+            std::fs::read_to_string(DevHome::of(tools).join("state").join(".progress-seen")).ok();
         let look = Look::of(
             seen.as_deref(),
             opts.all,

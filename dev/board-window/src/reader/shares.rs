@@ -311,8 +311,8 @@ pub fn read(
             "the week's start is not known: no usage calibration".into(),
         ));
     };
-    let file = DevHome::of(&tools).join("state/.board-shares.json");
-    let answers = DevHome::of(&tools).join("sessions");
+    let file = DevHome::of(tools).join("state/.board-shares.json");
+    let answers = DevHome::of(tools).join("sessions");
     let mut store = store_of(kept, &file, start);
     let before = kept.read(&file); // what the file holds: a new week's store is written even when empty
     let names = names_of(&answers, store.start, tz);

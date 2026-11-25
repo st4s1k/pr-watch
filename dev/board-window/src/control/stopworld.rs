@@ -71,7 +71,7 @@ impl Ends for RealEnds<'_> {
         files::alive(pid)
     }
     fn sessions(&self) -> Vec<i32> {
-        let mut files: Vec<PathBuf> = std::fs::read_dir(DevHome::of(&self.tools).join("sessions"))
+        let mut files: Vec<PathBuf> = std::fs::read_dir(DevHome::of(self.tools).join("sessions"))
             .map(|d| d.flatten().map(|e| e.path()).collect())
             .unwrap_or_default();
         files.retain(|f| f.extension().is_some_and(|e| e == "pid"));

@@ -30,8 +30,8 @@ pub fn lifted(kept: &mut Kept, tools: &Path) -> Vec<String> {
 /// The same, each with the marked item that lifts it
 pub fn lift(kept: &mut Kept, tools: &Path) -> Vec<Lift> {
     let (queue, state) = (
-        DevHome::of(&tools).join("queue"),
-        DevHome::of(&tools).join("state"),
+        DevHome::of(tools).join("queue"),
+        DevHome::of(tools).join("state"),
     );
     let moved = kept.read(&state.join(".lane-ids")).is_some();
     let mut needs: HashMap<String, (Vec<String>, String)> = HashMap::new();

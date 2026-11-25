@@ -70,7 +70,7 @@ fn parts_row(t: &Tools, log: &[&str]) -> Option<String> {
 
 fn item_of(t: &Tools) -> Flight {
     match flight_of(t, &Sessions::default(), &[]) {
-        Ok(InFlight::Item(f)) => f,
+        Ok(InFlight::Item(f)) => *f,
         other => panic!("no item in flight: {other:?}"),
     }
 }
@@ -101,7 +101,7 @@ fn queue_of(t: &Tools) -> Vec<(String, bool)> {
         &runners,
         &record,
         &prices,
-        at("2026-10-30 10:30").into(),
+        at("2026-10-30 10:30"),
     );
     let tools = all.into_iter().find(|(k, _)| *k == "tools").unwrap().1;
     tools
@@ -224,7 +224,7 @@ fn hand_since(t: &Tools, stage: &str) -> String {
         &json!({"item": "The tool.", "stage": stage, "since": "2026-10-30T10:04:00"}).to_string(),
     );
     t.file("queue/items/the-tool.md", "Built in 3 parts: (1) the ash; (2) the elm; (3) the oak.\nPart 1 built 2026-10-29: the ash.\n");
-    parts_of(&t)
+    parts_of(t)
 }
 
 fn parts_of(t: &Tools) -> String {
@@ -460,7 +460,7 @@ fn by_hand_says_by_hand_and_has_no_cost() {
         ..Built::default()
     }];
     let hand = match flight_of(&t, &Sessions::default(), &built) {
-        Ok(InFlight::Item(f)) => f,
+        Ok(InFlight::Item(f)) => *f,
         other => panic!("{other:?}"),
     };
     assert_eq!(
@@ -475,8 +475,10 @@ fn what_the_build_cost_is_its_session_while_it_builds_then_the_finished_build_th
         "cost",
         json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": "build", "since": "2026-10-30T10:00:00"}),
     );
-    let mut running = Sessions::default();
-    running.runner = vec![session("tools", "build", "401", 9, "")];
+    let running = Sessions {
+        runner: vec![session("tools", "build", "401", 9, "")],
+        ..Sessions::default()
+    };
     let units = |sessions: &Sessions, built: &[Built]| match flight_of(&t, sessions, built) {
         Ok(InFlight::Item(f)) => (f.units, f.usual),
         other => panic!("{other:?}"),
@@ -496,7 +498,10 @@ fn what_the_build_cost_is_its_session_while_it_builds_then_the_finished_build_th
         ..Built::default()
     };
     // building: its session's cost so far, and a build like it usually costs the middle of those that finished
-    assert_eq!(units(&running, &[named.clone()]), (Some(0.59), Some(2.0)));
+    assert_eq!(
+        units(&running, std::slice::from_ref(&named)),
+        (Some(0.59), Some(2.0))
+    );
     // building with no session of its own (paused, between sessions): not known, never an earlier item's cost
     assert_eq!(
         units(&Sessions::default(), &[named.clone(), other.clone()]).0,

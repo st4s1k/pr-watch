@@ -216,7 +216,7 @@ pub fn own_failed(tools: &Path, test_dir: &Path, table: &[Proc]) -> Vec<(String,
     };
     let sha = sha.trim();
     failed_in(
-        &DevHome::of(&tools)
+        &DevHome::of(tools)
             .join("sessions")
             .join(format!("suite-{}.log", &sha[..sha.len().min(7)])),
     )

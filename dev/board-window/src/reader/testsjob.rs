@@ -443,7 +443,7 @@ pub fn live(
         "git rev-parse of the test checkout",
     )?;
     let text = std::fs::read_to_string(
-        DevHome::of(&tools)
+        DevHome::of(tools)
             .join("sessions")
             .join(format!("suite-{}.log", sha.trim())),
     )

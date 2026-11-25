@@ -82,8 +82,7 @@ pub fn failure_line(why: &str) -> String {
     let last = why
         .lines()
         .map(str::trim)
-        .filter(|l| !l.is_empty())
-        .next_back()
+        .rfind(|l| !l.is_empty())
         .unwrap_or("");
     if last.chars().count() > 140 {
         let cut: String = last.chars().take(139).collect();
@@ -124,6 +123,12 @@ impl Recorder {
     pub fn calls(&self) -> Vec<String> {
         let all = self.calls.lock().unwrap();
         all.iter().map(|c| c.join(" ")).collect()
+    }
+}
+
+impl Default for Recorder {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

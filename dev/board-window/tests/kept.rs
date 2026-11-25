@@ -70,7 +70,7 @@ fn bad_kept_data_leaves_the_board_as_at_first() {
     s.set_string("chart", "Month".into());
     let mut b = Board::new(saved());
     b.restore(&s);
-    assert!(b.folded.contains("SETTINGS") && b.rows.is_empty() && b.picks.get("chart").is_none());
+    assert!(b.folded.contains("SETTINGS") && b.rows.is_empty() && !b.picks.contains_key("chart"));
 }
 
 #[test]

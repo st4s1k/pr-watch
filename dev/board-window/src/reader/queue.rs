@@ -408,8 +408,8 @@ fn lane(
     now: Timestamp,
 ) -> Listed<QueueRow> {
     let (queue, state) = (
-        DevHome::of(&tools).join("queue"),
-        DevHome::of(&tools).join("state"),
+        DevHome::of(tools).join("queue"),
+        DevHome::of(tools).join("state"),
     );
     let mut listed = items::folder(kept, &queue, ids.0);
     let found: Vec<(Item, String)> = std::mem::take(&mut listed.rows)

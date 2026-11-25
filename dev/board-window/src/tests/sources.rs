@@ -98,9 +98,8 @@ fn a_low_argon_pool_is_skipped_but_antigravity_still_runs() {
         !Sources::off_subscription(&s, "tools"),
         "its Argon pool is skipped, so the session runs on the subscription"
     );
-    assert_eq!(
-        Sources::hover(&s, "tools").is_some(),
-        false,
+    assert!(
+        !Sources::hover(&s, "tools").is_some(),
         "no wait of Antigravity is ahead: no hover"
     );
     assert_eq!(

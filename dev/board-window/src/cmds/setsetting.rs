@@ -119,13 +119,13 @@ impl SetSetting {
         tools: &Path,
         change: impl FnOnce(&mut Map<String, Value>) -> Option<(String, String, String)>,
     ) -> Result<Option<(String, String, String)>, Error> {
-        let file = DevHome::of(&tools).join("state/sessions.json");
-        let lock = DevHome::of(&tools).join("state/sessions.json.lock");
-        Ok(with_lock(&lock, || {
+        let file = DevHome::of(tools).join("state/sessions.json");
+        let lock = DevHome::of(tools).join("state/sessions.json.lock");
+        with_lock(&lock, || {
             let mut all = object(&file);
             let said = change(&mut all);
             put_beside(&file, &(pretty(&Value::Object(all)) + "\n")).map(|_| said)
-        })??)
+        })?
     }
 
     /// queue.log: the setting's name, what it was and is, and who changed it
@@ -325,7 +325,7 @@ impl SetSetting {
             return Err(Self::wrong());
         }
         if (part, value) == ("source", "antigravity") {
-            crate::reader::agy::mark_stale(&DevHome::of(&tools).join("state")); // its pickers list agy's models: the list is read again now
+            crate::reader::agy::mark_stale(&DevHome::of(tools).join("state")); // its pickers list agy's models: the list is read again now
         }
         Self::edit(tools, |all| {
             let mut without = all.clone();

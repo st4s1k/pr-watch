@@ -181,7 +181,7 @@ impl Real {
     }
 
     fn state(&self) -> PathBuf {
-        DevHome::of(&self.tools()).join("state")
+        DevHome::of(self.tools()).join("state")
     }
 
     /// The settings tool's words for a job's own key, or this lane's, then `more`
@@ -441,7 +441,7 @@ impl World for Real {
 
     fn answer_file(&mut self, label: &str) -> String {
         Self::end_with_parent(); // before a start leaves its first file
-        let sessions = DevHome::of(&self.tools()).join("sessions");
+        let sessions = DevHome::of(self.tools()).join("sessions");
         let _ = fs::create_dir_all(&sessions);
         sessions
             .join(format!(

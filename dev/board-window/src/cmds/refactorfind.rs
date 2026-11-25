@@ -19,6 +19,7 @@ use crate::session::{End, Opts};
 use crate::ship::world::Real as Ship;
 use crate::ship::World;
 use serde_json::Value;
+use std::cmp::Reverse;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -329,7 +330,7 @@ pub fn lints_of(printed: &str) -> Vec<Measure> {
             None => count.push((code.to_string(), 1)),
         }
     }
-    count.sort_by(|a, b| b.1.cmp(&a.1)); // the same count: the one seen first
+    count.sort_by_key(|c| Reverse(c.1)); // the same count: the one seen first
     count
         .into_iter()
         .take(TOP)
@@ -344,7 +345,7 @@ pub fn lints_of(printed: &str) -> Vec<Measure> {
 /// The worst `TOP` of `all`, most first (the same number: the first read); a number of 0 is dropped
 fn worst(mut all: Vec<Measure>) -> Vec<Measure> {
     all.retain(|m| m.number > 0);
-    all.sort_by(|a, b| b.number.cmp(&a.number));
+    all.sort_by_key(|m| Reverse(m.number));
     all.truncate(TOP);
     all
 }
@@ -557,7 +558,7 @@ impl Real {
             })
             .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
             .collect();
-        logs.sort_by(|a, b| b.0.cmp(&a.0)); // the newest first
+        logs.sort_by_key(|l| Reverse(l.0)); // the newest first
         logs.iter()
             .find_map(|(_, path)| {
                 Some(slow_of(&fs::read_to_string(path).ok()?)).filter(|m| !m.is_empty())
@@ -581,7 +582,7 @@ impl Real {
                 number: lines_of(what),
             })
             .collect();
-        sizes.sort_by(|a, b| b.number.cmp(&a.number));
+        sizes.sort_by_key(|m| Reverse(m.number));
         sizes.truncate(TOP);
         sizes
     }

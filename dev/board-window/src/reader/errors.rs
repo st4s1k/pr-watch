@@ -286,7 +286,7 @@ fn records_of(entries: &[Entry]) -> BTreeMap<String, Vec<String>> {
 
 /// Every title the triage queued in state/errors.json, for the slow thread's look at main (landed.rs)
 pub(crate) fn open_in_store(kept: &mut Kept, tools: &Path) -> BTreeMap<String, Open> {
-    let Some(text) = kept.read(&DevHome::of(&tools).join("state/errors.json")) else {
+    let Some(text) = kept.read(&DevHome::of(tools).join("state/errors.json")) else {
         return BTreeMap::new();
     };
     let Ok(Value::Array(list)) = serde_json::from_str::<Value>(&text) else {
@@ -367,7 +367,7 @@ pub fn read(
     log_there: bool,
     now: &Zoned,
 ) -> Result<Errors, Error> {
-    let path = DevHome::of(&tools).join("state/errors.json");
+    let path = DevHome::of(tools).join("state/errors.json");
     let Some(file) = kept.read(&path) else {
         return if path.exists() {
             Err(Error::Unread("state/errors.json cannot be read".into()))

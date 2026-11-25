@@ -140,7 +140,7 @@ impl Lanes {
 /// The In flight of a lane as an item; a panic with the reason for any other
 pub fn item_of(flights: &Flights, key: &str) -> Flight {
     match flights.iter().find(|(k, _)| *k == key).map(|(_, f)| f) {
-        Some(Ok(InFlight::Item(f))) => f.clone(),
+        Some(Ok(InFlight::Item(f))) => (**f).clone(),
         other => panic!("{key} has no item in flight: {other:?}"),
     }
 }

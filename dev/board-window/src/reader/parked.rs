@@ -69,7 +69,7 @@ fn parked_or_cut(item: &Item) -> Option<(&str, String)> {
 /// Each lane's parked rows, keyed as the read keys its lanes. A row whose title is queued again in app, bugs, tests or
 /// rust is a half-done Unpark: left out (Tools keeps all)
 pub fn read(kept: &mut Kept, tools: &Path) -> Vec<(&'static str, Listed<ParkedRow>)> {
-    let queue = DevHome::of(&tools).join("queue");
+    let queue = DevHome::of(tools).join("queue");
     let back: Vec<String> = lanes()
         .filter(|(_, key)| *key != "tools")
         .flat_map(|(dir, _)| titles(kept, &queue, dir))

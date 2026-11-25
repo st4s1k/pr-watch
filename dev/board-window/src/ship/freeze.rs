@@ -12,6 +12,8 @@ const THREE_HOURS: i64 = 3 * 3600;
 /// The queues a release waits for
 pub const LISTS: [&str; 2] = ["bugs", "refactor"];
 
+pub type NeedLook<'a> = dyn FnMut(&str) -> Option<(String, Vec<String>)> + 'a;
+
 /// The lists a release waits for
 pub struct Freeze;
 
@@ -96,10 +98,7 @@ impl Freeze {
     /// Whether a bug's needs, all the way down, hold an item of the app lane (the feature runner's) that is not done: `look` gives a
     /// not-done item's lane and needs, none for a done or unknown one. A need seen twice ends the walk (a cycle). Such a bug does not
     /// hold the feature runner: it waits for the runner to build that item (2026-11-10: a bug and its app need waited for each other)
-    pub fn needs_app_item(
-        needs: &[String],
-        look: &mut dyn FnMut(&str) -> Option<(String, Vec<String>)>,
-    ) -> bool {
+    pub fn needs_app_item(needs: &[String], look: &mut NeedLook<'_>) -> bool {
         let id_of = |n: &String| crate::reader::parts::need_of(n).0.to_string();
         let mut seen: Vec<String> = vec![];
         let mut todo: Vec<String> = needs.iter().map(id_of).collect();

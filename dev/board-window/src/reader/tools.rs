@@ -337,7 +337,7 @@ fn build_session<'a>(r: &Record, built: &'a [Built]) -> &'a str {
 
 /// The Tools item of this title in dev/queue/tools: its id and its text
 fn queued(kept: &mut Kept, tools: &Path, title: &str) -> Option<(String, String)> {
-    let found = items::folder(kept, &DevHome::of(&tools).join("queue"), "tools")
+    let found = items::folder(kept, &DevHome::of(tools).join("queue"), "tools")
         .rows
         .into_iter()
         .find(|(i, _, _)| same_title(&i.title, title));
@@ -372,7 +372,7 @@ pub fn read(
     let Some(r) = record.as_ref().map_err(Error::again)? else {
         return Ok(InFlight::Nothing);
     };
-    let paused = tools_paused_at(kept, &DevHome::of(&tools).join("state"));
+    let paused = tools_paused_at(kept, &DevHome::of(tools).join("state"));
     let mut all = stages(r, paused, now);
     all[0].session = build_session(r, built).into();
     let stop = paused.unwrap_or(now);
@@ -404,7 +404,7 @@ pub fn read(
     let file = queued(kept, tools, &r.item);
     let where_at = partsrow::Where {
         repo: &tools.join(".."),
-        plans: &DevHome::of(&tools).join("state/plans"),
+        plans: &DevHome::of(tools).join("state/plans"),
         lane: "tools",
     };
     // pushed (Merge on): the text calls the part built, and the next one is not in hand until its build starts
@@ -416,7 +416,7 @@ pub fn read(
     let parts = file
         .as_ref()
         .and_then(|(id, md)| partsrow::read(kept, &where_at, id, md, &r.item, lines, in_hand, now));
-    Ok(InFlight::Item(Flight {
+    Ok(InFlight::Item(Box::new(Flight {
         item: r.item.clone(),
         commit: String::new(),
         pushed: None,
@@ -438,5 +438,5 @@ pub fn read(
             .collect(),
         parts,
         step: last_step(r, sessions, stop),
-    }))
+    })))
 }

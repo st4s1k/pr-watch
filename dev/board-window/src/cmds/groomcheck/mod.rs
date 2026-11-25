@@ -48,7 +48,7 @@ fn up_now() -> HashSet<String> {
 }
 
 fn state_file(tools: &Path) -> std::path::PathBuf {
-    DevHome::of(&tools).join("state/groom-check.json")
+    DevHome::of(tools).join("state/groom-check.json")
 }
 
 fn set_of(o: &Map<String, Value>, k: &str) -> HashSet<String> {
@@ -93,7 +93,7 @@ fn fingerprint(tools: &Path) -> String {
             format!("parked/{folder}"),
             format!("later/{folder}"),
         ] {
-            let Ok(names) = fs::read_dir(DevHome::of(&tools).join("queue").join(&sub)) else {
+            let Ok(names) = fs::read_dir(DevHome::of(tools).join("queue").join(&sub)) else {
                 continue;
             };
             for e in names.filter_map(Result::ok) {

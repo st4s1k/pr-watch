@@ -197,7 +197,7 @@ fn work(claude: &Path, t: &Target, send: &impl Fn(Msg) -> bool) {
         };
         let step = &mut |line: &[u8]| {
             let line = String::from_utf8_lossy(line);
-            parse_step(&line).map_or(true, |(at, word, head)| {
+            parse_step(&line).is_none_or(|(at, word, head)| {
                 send(Msg::Step(Step {
                     at: at.into(),
                     word: word.into(),
@@ -266,7 +266,7 @@ pub fn follow(
         serde_json::from_slice::<Value>(bytes)
             .ok()
             .filter(Value::is_object)
-            .map_or(true, &mut *got)
+            .is_none_or(&mut *got)
     };
     follow_lines(path, alive, &mut line, wait, idle)
 }
@@ -397,10 +397,8 @@ impl View {
                 let mut last = "";
                 for (i, step) in self.steps.iter().enumerate() {
                     let open = self.open.contains(&i);
-                    if row(ui, i, step, open, step.at != last) {
-                        if !self.open.remove(&i) {
-                            self.open.insert(i);
-                        }
+                    if row(ui, i, step, open, step.at != last) && !self.open.remove(&i) {
+                        self.open.insert(i);
                     }
                     last = &step.at;
                     ui.add_space(4.0);

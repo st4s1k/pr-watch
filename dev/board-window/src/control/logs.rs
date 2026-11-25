@@ -39,7 +39,7 @@ pub struct LogDay<'a> {
 impl LogDay<'_> {
     /// The days the archive keeps: state/sessions.json's keepLogsDays when it is a whole number from 7 to 365, else 7
     fn keep_days(&self) -> i64 {
-        let got = files::object(&DevHome::of(&self.tools).join("state/sessions.json"))
+        let got = files::object(&DevHome::of(self.tools).join("state/sessions.json"))
             .get("keepLogsDays")
             .and_then(|v| v.as_i64());
         got.filter(|n| (KEEP_DAYS..=MAX_DAYS).contains(n))
@@ -156,8 +156,8 @@ impl LogDay<'_> {
     pub fn rotate(&self) -> Result<(), Error> {
         let LogDay { tools, now } = *self;
         let (state, archive) = (
-            DevHome::of(&tools).join("state"),
-            DevHome::of(&tools).join("state/archive"),
+            DevHome::of(tools).join("state"),
+            DevHome::of(tools).join("state/archive"),
         );
         let (marker, today) = (
             state.join(".logs-day"),
@@ -220,7 +220,7 @@ impl LogDay<'_> {
                 Ok(old.len())
             });
             clean(&|| {
-                let sessions = DevHome::of(&tools).join("sessions");
+                let sessions = DevHome::of(tools).join("sessions");
                 let old: Vec<PathBuf> = Self::walk(&sessions)
                     .into_iter()
                     .filter(|(path, at)| {

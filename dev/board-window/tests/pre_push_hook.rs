@@ -32,9 +32,9 @@ fn hook(lock: &PathBuf, reference: &str) -> Child {
         .spawn()
         .unwrap();
     use std::io::Write;
-    write!(
+    writeln!(
         child.stdin.take().unwrap(),
-        "refs/heads/x abc {reference} def\n"
+        "refs/heads/x abc {reference} def"
     )
     .unwrap();
     child
@@ -70,6 +70,7 @@ fn a_push_to_main_waits_for_a_live_holder_and_says_what_for_once() {
     );
     let (code, said) = code_within(hook(&lock, "refs/heads/main"), 1.5);
     other.kill().unwrap();
+    other.wait().unwrap();
     assert_eq!(code, None, "still waiting when the test stopped it");
     assert_eq!(
         said,
@@ -93,6 +94,7 @@ fn the_holders_own_push_passes_at_once_so_does_a_push_to_another_branch() {
         Some(0)
     );
     other.kill().unwrap();
+    other.wait().unwrap();
 }
 
 #[test]

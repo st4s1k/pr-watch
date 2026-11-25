@@ -25,7 +25,7 @@ impl Switches {
     pub fn api_credit(tools: &Path, args: &[String]) -> Result<String, Error> {
         let on =
             Self::on_off(args).ok_or_else(|| Error::Usage("usage: api-credit on|off".into()))?;
-        let state = DevHome::of(&tools).join("state");
+        let state = DevHome::of(tools).join("state");
         let flag = state.join("api-key.on");
         if !on {
             let _ = fs::remove_file(&flag);
@@ -122,7 +122,7 @@ impl Switches {
     pub fn antigravity(tools: &Path, args: &[String]) -> Result<String, Error> {
         let on =
             Self::on_off(args).ok_or_else(|| Error::Usage("usage: antigravity on|off".into()))?;
-        let state = DevHome::of(&tools).join("state");
+        let state = DevHome::of(tools).join("state");
         if !on {
             let _ = fs::remove_file(state.join("antigravity.on"));
             return Ok(String::new());

@@ -162,7 +162,7 @@ pub(crate) fn ran_keyed(
 
 /// Keeps `text` whole in state/`name` (another process may read it): a temp file, then moved into place
 pub(crate) fn keep(tools: &Path, name: &str, text: &str) {
-    let state = DevHome::of(&tools).join("state");
+    let state = DevHome::of(tools).join("state");
     let temp = state.join(format!("{name}.{}.tmp", std::process::id()));
     if std::fs::write(&temp, text).is_ok() {
         let _ = std::fs::rename(&temp, state.join(name));
@@ -179,7 +179,7 @@ fn quiet_build(tools: &Path, window_newer: bool, built: &mut Option<String>) {
         let log = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
-            .open(DevHome::of(&tools).join("state/prw-dev.log"));
+            .open(DevHome::of(tools).join("state/prw-dev.log"));
         let _ = log.and_then(|mut f| {
             std::io::Write::write_all(&mut f, format!("quiet build failed: {said}\n").as_bytes())
         });

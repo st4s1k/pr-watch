@@ -98,7 +98,7 @@ impl Restarts<'_> {
             RESTART,
             &LoopSessions::retried(&format!(
                 "LANE= {} restart-wait",
-                Program::run_line(&w.tools)
+                Program::run_line(w.tools)
             )),
         ); // the new build may be half written
     }

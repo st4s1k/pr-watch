@@ -158,7 +158,7 @@ pub fn read(tools: &Path, tag: &str) -> Result<SuiteLog, Error> {
     if sha.is_empty() {
         return Err(Error::Unread(format!("No suite log for {tag}.")));
     }
-    let path = DevHome::of(&tools)
+    let path = DevHome::of(tools)
         .join("sessions")
         .join(format!("suite-{}.log", &sha[..sha.len().min(7)]));
     let shown = format!(

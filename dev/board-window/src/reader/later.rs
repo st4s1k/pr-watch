@@ -22,7 +22,7 @@ pub struct LaterRow {
 
 /// Each lane's later rows, keyed as the read keys its lanes
 pub fn read(kept: &mut Kept, tools: &Path) -> Vec<(&'static str, Listed<LaterRow>)> {
-    let queue = DevHome::of(&tools).join("queue");
+    let queue = DevHome::of(tools).join("queue");
     lanes()
         .map(|(dir, key)| {
             let made = folder(kept, &queue, &format!("later/{dir}"));

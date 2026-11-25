@@ -5,6 +5,7 @@ use super::builds::Builds;
 use super::lines::{Track, DAY_SECS};
 use super::logs::Row;
 use super::pause::Pause;
+use super::week::WeekAt;
 use super::World;
 use crate::reader::gaterule::{Gate, Mode};
 
@@ -50,14 +51,12 @@ impl Pace {
     fn fields(
         w: &World,
         g: &Gate,
-        used: f64,
-        week_reset: i64,
-        now: i64,
+        WeekAt { used, reset, now }: WeekAt,
         points: f64,
         builds: Option<&Builds>,
         drop: f64,
     ) -> Pace {
-        let gt = Pause::of(g, used, week_reset, now, points, drop, 0.0);
+        let gt = Pause::of(g, used, reset, now, points, drop, 0.0);
         let mut p = Pace {
             calendar: Pace::r1(gt.calendar),
             pace: Pace::side(used, gt.calendar),
@@ -68,12 +67,12 @@ impl Pace {
         };
         let Some(b) = builds else { return p };
         let autos = b.mode.is_auto();
-        let top = Builds::top(b.mode, b.g, now, week_reset, b.work, &w.tz);
+        let top = Builds::top(b.mode, b.g, now, reset, b.work, &w.tz);
         let bg = b.track.gate(
             b.own,
             used,
             now,
-            if autos { week_reset } else { gt.opens },
+            if autos { reset } else { gt.opens },
             0.0,
             top,
         );
@@ -113,26 +112,22 @@ impl Pace {
     /// budget, rate, auto and auto (daily) look at the builds' own line; whole, workdays and share hold nothing here
     pub fn look(w: &World, g: &Gate, rows: &[Row], used: f64, week_reset: i64, now: i64) -> Pace {
         let points = g.points;
+        let at = WeekAt {
+            used,
+            reset: week_reset,
+            now,
+        };
         match g.mode {
             Mode::Calendar => {
                 let (p, drop) = Pause::watch(w, g, rows, used, week_reset, now, points);
-                Pace::fields(w, g, used, week_reset, now, p, None, drop)
+                Pace::fields(w, g, at, p, None, drop)
             }
             Mode::Budget | Mode::Rate | Mode::Auto | Mode::AutoDaily => {
                 let b = Builds::watch(w, g, rows, used, week_reset, now);
-                Pace::fields(
-                    w,
-                    &Gate::default(),
-                    used,
-                    week_reset,
-                    now,
-                    points,
-                    Some(&b),
-                    0.0,
-                )
+                Pace::fields(w, &Gate::default(), at, points, Some(&b), 0.0)
             }
             Mode::Whole | Mode::Workdays | Mode::Share | Mode::Line => {
-                Pace::fields(w, &Gate::default(), used, week_reset, now, 0.0, None, 0.0)
+                Pace::fields(w, &Gate::default(), at, 0.0, None, 0.0)
             }
         }
     }

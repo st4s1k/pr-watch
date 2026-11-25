@@ -174,10 +174,10 @@ fn the_cut_is_due_on_a_feature_or_a_fix_24_h_old_once_the_tag_is_1_h_old() {
 
 #[test]
 fn the_oldest_fix_is_the_first_commit_after_the_tag_that_changed_a_shipped_file() {
-    let log = "\0100\n\ndev/x.rs\n\0200\n\ncrates/a.rs\n\0300\n\nREADME.md\n";
+    let log = "\x00100\n\ndev/x.rs\n\x00200\n\ncrates/a.rs\n\x00300\n\nREADME.md\n";
     assert_eq!(Daily::oldest_fix(log), Some(200));
     assert_eq!(
-        Daily::oldest_fix("\0100\n\ndev/x.rs\n\0200\n\ndev/y.rs\n"),
+        Daily::oldest_fix("\x00100\n\ndev/x.rs\n\x00200\n\ndev/y.rs\n"),
         None
     );
 }

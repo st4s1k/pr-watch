@@ -13,6 +13,7 @@ use crate::room::plain;
 use crate::Error;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::cmp::Reverse;
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -123,7 +124,7 @@ fn item_of(
     id: &str,
     c: &Commit,
 ) -> (String, String, bool) {
-    let queue = DevHome::of(&tools).join("queue");
+    let queue = DevHome::of(tools).join("queue");
     let base = c.file.rsplit('/').next().unwrap_or(&c.file);
     let done = format!("done/{id}/{base}");
     let json = kept
@@ -187,7 +188,7 @@ fn row(at: jiff::Timestamp, sha: String, c: &Commit) -> DoneRow {
 
 /// Each lane's Done: the five lanes, keyed queue, bugs, testfix, tools, refactor
 pub fn read(kept: &mut Kept, tools: &Path) -> Read {
-    let (state, repo) = (DevHome::of(&tools).join("state"), tools.join(".."));
+    let (state, repo) = (DevHome::of(tools).join("state"), tools.join(".."));
     let moved = kept.read(&state.join(".lane-ids")).is_some();
     let all = queue_commits(kept, &repo);
     let oldest_app = all.as_ref().ok().and_then(|cs| {
@@ -228,7 +229,7 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Read {
                     rows.push((at, sha, c));
                 }
             }
-            rows.sort_by(|a, b| b.0.cmp(&a.0)); // newest first, equal times as git gave them
+            rows.sort_by_key(|r| Reverse(r.0)); // newest first, equal times as git gave them
                                                 // one push of one item is one row: the newest commit that names it (its done mark). A part that names no
                                                 // commit finds main's commit by the item's title, the same one the done mark names by its sha
             let mut pushed = HashSet::new();

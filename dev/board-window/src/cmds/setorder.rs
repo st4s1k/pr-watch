@@ -190,7 +190,7 @@ impl SetOrder {
 
     pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, Error> {
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
-        let state = DevHome::of(&tools).join("state");
+        let state = DevHome::of(tools).join("state");
         if let ["exclude", rest @ ..] = words.as_slice() {
             let [source, action, model] = rest else {
                 return Err(Error::Usage(USAGE.into()));

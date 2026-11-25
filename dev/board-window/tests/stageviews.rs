@@ -143,7 +143,7 @@ fn read(push: StageState, release: StageState) -> Value {
         ));
     });
     common::flight(&mut r, "refactor", |x| {
-        *x = InFlight::Item(flight(push, release))
+        *x = InFlight::Item(Box::new(flight(push, release)))
     });
     r["sessions"]["runner"] = json!([]);
     r

@@ -220,6 +220,21 @@ fn a_field_that_is_null_on_one_side_and_absent_on_the_other_is_a_difference() {
 }
 
 #[test]
+fn the_board_says_the_sessions_names() {
+    let got = answer(&Fake::new(), CWD, &ask());
+    let names = &got["names"];
+    assert_eq!(names["own"], "INV-7-invoices");
+    assert_eq!(names["due"], "");
+    assert_eq!(names["repo"], "invoices");
+    assert_eq!(
+        names["keys"],
+        json!({"ABC-100": "INV-7-invoices", "ABC-101": "INV-7-invoices", "ABC-102": "INV-7-invoices",
+            "ABC-103": "INV-7-invoices", "ABC-110": "INV-8-invoices", "ABC-130": "ABC-130-invoices",
+            "ABC-140": "INV-9-invoices"})
+    );
+}
+
+#[test]
 fn no_seen_gives_no_jira_card() {
     for seen in [json!(null), json!(0)] {
         let got = answer(&Fake::new(), CWD, &json!({"key": "", "seen": seen}));
@@ -258,7 +273,9 @@ fn a_key_with_no_story_gives_the_repos_stories_to_pick_from() {
     }
     assert_eq!(got["no_story"], json!(["feature/ABC-99", "feature/ABC-98"]));
     assert_eq!(got["me"], json!({"name": "ABC-100", "sessionId": "s-own"}));
-    assert_eq!(got.as_object().map(|o| o.len()), Some(8));
+    assert_eq!(got.as_object().map(|o| o.len()), Some(9));
+    assert_eq!(got["names"]["own"], "");
+    assert_eq!(got["names"]["keys"]["ABC-110"], "INV-8-invoices");
     // checked out on main: none of the stories is this branch's either
     let on_main = Fake::new().with(
         json!({"head": "main", "local": ["main", "feature/ABC-111", "feature/ABC-98"]}),
@@ -320,11 +337,14 @@ fn a_key_read_outside_a_service_repo_gives_the_board_its_own_repo_gives_marked_a
         (&away["away"], &away["repo"]),
         (&json!(true), &json!("architecture"))
     ); // for the session's name
+    assert_eq!(away["names"]["own"], "INV-7-architecture");
+    assert_eq!(home["names"]["own"], "INV-7-invoices");
     away["repo"] = home["repo"].clone();
     let mut home = home;
     for board in [&mut away, &mut home] {
         let fields = board.as_object_mut().expect("a board");
         fields.remove("away");
+        fields.remove("names");
         fields.remove("sig");
     }
     assert_eq!(away, home);

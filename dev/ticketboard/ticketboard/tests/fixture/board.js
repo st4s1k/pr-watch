@@ -214,6 +214,20 @@ export default {
   "name": "ABC-100",
   "sessionId": "s-own"
  },
+ "names": {
+  "due": "",
+  "keys": {
+   "ABC-100": "INV-7-invoices",
+   "ABC-101": "INV-7-invoices",
+   "ABC-102": "INV-7-invoices",
+   "ABC-103": "INV-7-invoices",
+   "ABC-110": "INV-8-invoices",
+   "ABC-130": "ABC-130-invoices",
+   "ABC-140": "INV-9-invoices"
+  },
+  "own": "INV-7-invoices",
+  "repo": "invoices"
+ },
  "news": {
   "ci": null,
   "comments": [],
@@ -306,7 +320,7 @@ export default {
    "story": false
   }
  ],
- "sig": "b40154be0cd18104c3a9683f655b962ccda75809a242b026a88d85da50844dd0",
+ "sig": "768ec538826aaa900144da97f32966d70b172821bfd793f3a1c290d21ea772be",
  "slack": [],
  "stack": [
   {

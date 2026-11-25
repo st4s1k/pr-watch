@@ -10,7 +10,7 @@ import { registerNotices } from './notices.ts'
 import { registerPause } from './pause.ts'
 import { registerPlanning } from './planning.ts'
 import { registerProgram } from './program.ts'
-import { registerRename, sessionName, wantName } from './rename.ts'
+import { registerRename, wantName } from './rename.ts'
 import { registerScroll } from './scroll.ts'
 import { registerStart, unstarted } from './start.ts'
 import { Pane } from './components/Pane.tsx'
@@ -119,7 +119,7 @@ async function spinFrame($: EngineInterface) {
 
 // The pick: kept in $.store under pick:<session id> ('' follows the branch) for a reload or a resume; names the session
 async function keepPick($: EngineInterface) {
-  const name = board.data && board.data.ok ? sessionName(board.data.story.code || board.data.story.key, board.data) : ''
+  const name = (board.data && board.data.ok && board.data.names?.own) || ''
   wantName(name)
   if (sessionOf()) await $.store.set('pick:' + sessionOf(), board.pinned).catch(() => {})   // else kept until the next reload
 }

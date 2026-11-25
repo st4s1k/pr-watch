@@ -9,6 +9,7 @@ import { wire } from './state.ts'
 const LIMIT_MS: Record<string, number> = {
   board: 60000, jira: 60000, probe: 30000,
   'jira-probe': 120000,                  // the save of the story's exports is in this call, and had 120 s on its own
+  name: 5000,                             // a prompt never waits longer for its name
 }
 
 export function registerProgram(on: On) {

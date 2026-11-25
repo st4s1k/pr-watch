@@ -66,6 +66,10 @@ export type SlackLink = { url: string; file: string; what: string }
 // A check WORK.md declares: what it gates ("AC 5"), the HTTP code it waits on, the URLs that must all answer it
 export type UrlCheck = { what: string; want: string; urls: string[] }
 
+// What the program says the session is called (names.rs): `own` for the story shown, `due` for a session still named the old
+// way (the bare number), none from an older program
+export type Names = { own: string; due: string }
+
 export type BoardData = {
   ok: true; now: string; service: string; repo: string; branch: string; pinned: boolean
   sig: string                                  // what the board shows but the time and the sessions, as the program hashes it: the same twice, nothing changed (pace.rs)
@@ -90,10 +94,11 @@ export type BoardData = {
   checks?: UrlCheck[]
   buttons: { work: string }
   status: string
+  names?: Names
 }
 
 // No story to draw: why, and the repo's stories to pick one from
-export type NoBoard = { ok: false; sig: string; why: string; service?: string; repo?: string; stories?: StoryRow[]; no_story?: string[]; me?: BoardData['me'] }
+export type NoBoard = { ok: false; sig: string; why: string; service?: string; repo?: string; stories?: StoryRow[]; no_story?: string[]; me?: BoardData['me']; names?: Names }
 
 export type Data = BoardData | NoBoard
 

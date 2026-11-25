@@ -88,6 +88,19 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -181,7 +194,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "67a36e0deda4cf4d1e178821900f3a4bb1852c4c477f93535d582ab5b255acde",
+   "sig": "884e7aecfb437b68e3aa086ac13740c68cc10f0551f45ecbc823a3e4e284534a",
    "slack": [],
    "stack": [
     {
@@ -695,6 +708,16 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "",
+    "repo": "invoices"
+   },
    "no_story": [
     "feature/ABC-99",
     "feature/ABC-98",
@@ -703,7 +726,7 @@ export default {
    "ok": false,
    "repo": "invoices",
    "service": "acme-invoices",
-   "sig": "f54680c1a3dc4e2693efa715b76c376bd65f9a607c318b6cfc3e75666e5b4fcc",
+   "sig": "386206eddc1c69351da93779a1f42b2815a01f0650f8b5060e55590797b46946",
    "stories": [
     {
      "branches": [
@@ -851,6 +874,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -943,7 +980,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "0b512bf141f475d7359945c0b6d2a3a98a5da8f632761156c7a422f823dd041c",
+   "sig": "3ab927d04f8d3b012ec831d1b397a60efe1020364f9fe685347beaca0a8368a4",
    "slack": [],
    "stack": [
     {
@@ -1533,6 +1570,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -1625,7 +1676,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "972a19033e62eda86a4e10acd0e835bae250184234517e0ee2e42baa631d1af8",
+   "sig": "e779e2e834dd3ee9ea6da2ee2541d660cc833a20b2327103d62895065184743c",
    "slack": [],
    "stack": [
     {
@@ -2209,6 +2260,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -2305,7 +2370,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "67de0083cc373141b3c58970c4947134d32069a3238216997692ca61851a6da3",
+   "sig": "43b847e21127c73b12e7bedccc1f54d3f9776f76dcfd12d6019cc7c144b706e1",
    "slack": [],
    "stack": [
     {
@@ -2915,6 +2980,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": [
      {
@@ -3013,7 +3092,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "868c29722949f32ac503bb3597af7d731145b1dccad53ea6827f06a9ab4377b2",
+   "sig": "aeaad7e406dd2d4b4676a2c191761c2cf10df7833622b4a3e209b3e42c7d4b1d",
    "slack": [],
    "stack": [
     {
@@ -3541,11 +3620,22 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "",
+    "repo": "invoices"
+   },
    "no_story": [],
    "ok": false,
    "repo": "invoices",
    "service": "acme-invoices",
-   "sig": "a9dccac39c8d4c3bbd21cab7a178f65f975e561a41d38cefb3e0eee51780f02d",
+   "sig": "642cf3b3d68dc20a0bcdd81016c0b2dc18737eb9f6d87d81f02eb589a470d9f3",
    "stories": [
     {
      "branches": [],
@@ -3702,6 +3792,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -3794,7 +3898,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "87776adca4a07e958c0f76242e722349962ca92b78e27878dd6f678ac28f9546",
+   "sig": "3e84de81e3e19d004012ad36ba0de4d1699af50ada905c710aaa623c0e63dcdb",
    "slack": [],
    "stack": [
     {
@@ -4350,6 +4454,19 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-111": "INV-8-invoices",
+     "ABC-112": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-8-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -4439,7 +4556,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "8c6ce79bfe2f18512194bc737a1510daae3d3827518efaefd76a2c0209d2e26d",
+   "sig": "82d2886c508625053eb9544c4a6a0c8f7a702ba5e182d48c28b0501bbe27cd81",
    "slack": [],
    "stack": [],
    "status": "ABC-110 · 0/12",
@@ -4736,6 +4853,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -4829,7 +4960,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "710def9be6851b23206f2db09154ad5ce8d5dd89a16cef1863cb7696fefb7636",
+   "sig": "d111df55bdd07d396264ac7996bd3aaf7f94481246a46d1ef3cbd0b9ef643dec",
    "slack": [],
    "stack": [
     {
@@ -5456,6 +5587,17 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "",
+    "repo": "invoices"
+   },
    "no_story": [
     "feature/ABC-99",
     "feature/ABC-98"
@@ -5463,7 +5605,7 @@ export default {
    "ok": false,
    "repo": "invoices",
    "service": "acme-invoices",
-   "sig": "392ab7f6e899e4f25fd53a87291fadc756a0d5477dc1382597d40f56f1966332",
+   "sig": "0b1290fc964880cb2b5144b7335b5ceeb165cc4cb908f41b9e053ef2aec953c3",
    "stories": [
     {
      "branches": [
@@ -5625,6 +5767,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -5717,7 +5873,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "0b512bf141f475d7359945c0b6d2a3a98a5da8f632761156c7a422f823dd041c",
+   "sig": "3ab927d04f8d3b012ec831d1b397a60efe1020364f9fe685347beaca0a8368a4",
    "slack": [],
    "stack": [
     {
@@ -6327,6 +6483,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -6419,7 +6589,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "972a19033e62eda86a4e10acd0e835bae250184234517e0ee2e42baa631d1af8",
+   "sig": "e779e2e834dd3ee9ea6da2ee2541d660cc833a20b2327103d62895065184743c",
    "slack": [],
    "stack": [
     {
@@ -7032,6 +7202,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -7124,7 +7308,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "0b512bf141f475d7359945c0b6d2a3a98a5da8f632761156c7a422f823dd041c",
+   "sig": "3ab927d04f8d3b012ec831d1b397a60efe1020364f9fe685347beaca0a8368a4",
    "slack": [],
    "stack": [
     {
@@ -7742,6 +7926,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -7834,7 +8032,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "972a19033e62eda86a4e10acd0e835bae250184234517e0ee2e42baa631d1af8",
+   "sig": "e779e2e834dd3ee9ea6da2ee2541d660cc833a20b2327103d62895065184743c",
    "slack": [],
    "stack": [
     {
@@ -8373,11 +8571,22 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "",
+    "repo": "invoices"
+   },
    "no_story": [],
    "ok": false,
    "repo": "invoices",
    "service": "acme-invoices",
-   "sig": "a9dccac39c8d4c3bbd21cab7a178f65f975e561a41d38cefb3e0eee51780f02d",
+   "sig": "642cf3b3d68dc20a0bcdd81016c0b2dc18737eb9f6d87d81f02eb589a470d9f3",
    "stories": [
     {
      "branches": [],
@@ -8478,6 +8687,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -8564,7 +8787,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "c72decd470fed5805343b17e9ad6f8951956215f27bb2e31fdf8e665b296ad54",
+   "sig": "dc26d91c59b0f1796d8f1d07f422508caea206bd84ef3452def880d64cbd7255",
    "slack": [],
    "stack": [],
    "status": "ABC-100 · 0/18",
@@ -8985,6 +9208,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -9071,7 +9308,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "2caed25443bb0884a9e4414367190f41afdb3a0213f01946001a212c37a9c818",
+   "sig": "eb52df84886548062efe598198bf80dce0c4302e15f3e8abb41a253ab198e4c6",
    "slack": [],
    "stack": [],
    "status": "ABC-100 · 0/18",
@@ -9492,6 +9729,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -9578,7 +9829,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "2caed25443bb0884a9e4414367190f41afdb3a0213f01946001a212c37a9c818",
+   "sig": "eb52df84886548062efe598198bf80dce0c4302e15f3e8abb41a253ab198e4c6",
    "slack": [],
    "stack": [],
    "status": "ABC-100 · 0/18",
@@ -10039,6 +10290,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -10130,7 +10395,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "79148edec5e069e118b2fdb21d43e08c76f844d2783c549a98fa70eceb3431e8",
+   "sig": "87b1f37c6114342d01b0c8d7b64e9f493bd94bf9e8152668b6387e7d7aa0827f",
    "slack": [],
    "stack": [
     {
@@ -10684,6 +10949,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -10775,7 +11054,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "038399b7ddc817f0c2b9b7e7acd7f6e4e1c3763eb9e266b9ad1a01d74b622784",
+   "sig": "814b880541d3a35d995e765f2a1be6ef567f1f9f1c90f531b3abb6754e121641",
    "slack": [],
    "stack": [
     {
@@ -11330,6 +11609,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -11421,7 +11714,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "038399b7ddc817f0c2b9b7e7acd7f6e4e1c3763eb9e266b9ad1a01d74b622784",
+   "sig": "814b880541d3a35d995e765f2a1be6ef567f1f9f1c90f531b3abb6754e121641",
    "slack": [],
    "stack": [
     {
@@ -11936,6 +12229,19 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-111": "INV-8-invoices",
+     "ABC-112": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-8-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -12025,7 +12331,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "54e288deb36a01f6fbd9dc548720ba86e2059734dedbb8afcc5df5ca32efb82c",
+   "sig": "6b7f1beeaa80b6cca60b28f50e45ff8b5058c0b6a8ae9db39562c8aceb4cfb30",
    "slack": [],
    "stack": [],
    "status": "ABC-110 · 0/12",
@@ -12304,6 +12610,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "ABC-100-invoices",
+    "keys": {
+     "ABC-100": "ABC-100-invoices",
+     "ABC-101": "ABC-100-invoices",
+     "ABC-102": "ABC-100-invoices",
+     "ABC-103": "ABC-100-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "ABC-100-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -12395,7 +12715,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "cdf4f11d1625374d7c0ebaf540338867ac751b811bfc4211e4bef281b106345a",
+   "sig": "92502a8e29926417bfd5075c3a515e8d3b6ba7075b28a2cbda5ba40e6ae540cb",
    "slack": [],
    "stack": [
     {
@@ -12949,6 +13269,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "ABC-100-invoices",
+    "keys": {
+     "ABC-100": "ABC-100-invoices",
+     "ABC-101": "ABC-100-invoices",
+     "ABC-102": "ABC-100-invoices",
+     "ABC-103": "ABC-100-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "ABC-100-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -13040,7 +13374,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "30c467cdc9c349253f6fdef5b30b671bdc5aa96579072909e6ab85bdbe323722",
+   "sig": "62a59266306554420082fdfa82408aa528e784f656330aec957a8d6f60f4e65a",
    "slack": [],
    "stack": [
     {
@@ -13611,6 +13945,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": [
      {
@@ -13714,7 +14062,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "302e53d27f465445abf903c7644021e03a8dd72e66e505447f52115611d64966",
+   "sig": "6e5eb01573fcea188a6462a34f389bc48aa275d5b55c83ed20e5139a294c341a",
    "slack": [],
    "stack": [
     {
@@ -14331,6 +14679,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": [
      {
@@ -14433,7 +14795,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "088a980fb196765a84ce7f5bf3c41c8878eeb1db33b001beaa62faa0dd2b7a5a",
+   "sig": "82137d2e39fe89eb78e4ccc1259abc9342b672602cc7f6c83c78233c50400c82",
    "slack": [],
    "stack": [
     {
@@ -15045,6 +15407,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": [
      {
@@ -15151,7 +15527,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "18e943ee395ff3e5b62fb152127e09eb76615169c5a72b9a3dbc7a71c75d6d0b",
+   "sig": "6d9f11ae1fee4d6fdf1434223c362cc06bc8c6f0a7e641661591e0c6f88035c7",
    "slack": [],
    "stack": [
     {
@@ -15770,6 +16146,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-cleared"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [
@@ -15879,7 +16269,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "8749095c634a53188657330c05419b026a1f3a9d2f18c06412b7ea5f35121be8",
+   "sig": "d002575591a49dcf69974823daa370880b9beefacb06a937ed312e8597337da4",
    "slack": [],
    "stack": [
     {
@@ -16497,6 +16887,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-cleared"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [
@@ -16606,7 +17010,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "efb9b7a24bcc64b704ec440112aba7e22f84c984fccf0a1ae4d4becf955467f4",
+   "sig": "ac1f92aa0c9e18d5684644ba892d5a83c5fad417864a2fffdd100a2f8bc3d4e1",
    "slack": [],
    "stack": [
     {
@@ -17202,6 +17606,20 @@ export default {
     "name": "INV-8-invoices",
     "sessionId": "s-cleared"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -17305,7 +17723,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "3f1ac07b907ed8b9fdb2a3a3e219597697c62d9abd49d35cc71d9e7d19a60b57",
+   "sig": "0b07c5e6a20b6fa44b490587514d494147d5d73bef79168cf324c04fd1439585",
    "slack": [],
    "stack": [
     {
@@ -17820,6 +18238,19 @@ export default {
     "name": "INV-8-invoices",
     "sessionId": "s-cleared"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-111": "INV-8-invoices",
+     "ABC-112": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-8-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -17921,7 +18352,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "19884626510572901e71a3fed945fe778e02993886c1f572f53557e726824929",
+   "sig": "396fe3d716f11a37e26d18788c21b51aa0dea6966572d59dd5625c970129ef20",
    "slack": [],
    "stack": [],
    "status": "ABC-110 · 0/12",
@@ -18224,6 +18655,20 @@ export default {
     "name": "INV-7-invoices",
     "sessionId": "s-cleared"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [
@@ -18333,7 +18778,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "827b489f90fc3ac9a69fe7b90c3ba18dd3ccb32d1a4552ed84f7e7495272c159",
+   "sig": "6c6ceb151178ee8e2f30e2f09d3671876941ded6e65c0f3c588358ce7d2dc7ca",
    "slack": [],
    "stack": [
     {
@@ -18928,6 +19373,20 @@ export default {
     "name": "ABC-130",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "ABC-130-invoices",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -19019,7 +19478,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "1b5c1477ce748cc7a231d339fe91b5fb361c3fadd8c3de602ed33f3dee746a3a",
+   "sig": "a2d2cd6ae96bd39f513c5f99e40ef1a1a7d503493abef6f7df1624709ab9fb9e",
    "slack": [],
    "stack": [
     {
@@ -19573,6 +20032,20 @@ export default {
     "name": "INV-7",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "INV-7-invoices",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -19664,7 +20137,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "3987060b54f5a891ad24062901ffa04df046a3480f1c46534223b00f4e641919",
+   "sig": "02d3cfe5f8abc2c49b24af2a574a60ec668306fa5fd87f054410f42b6b505169",
    "slack": [],
    "stack": [
     {
@@ -20152,11 +20625,22 @@ export default {
     "name": "INV-8",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "INV-8-invoices",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "",
+    "repo": "invoices"
+   },
    "no_story": [],
    "ok": false,
    "repo": "invoices",
    "service": "acme-invoices",
-   "sig": "99188cc3fc87c880bdf6ae6a7567079b09314d851afc24e4828e4d6b225f2550",
+   "sig": "833edc316c10d86d992355ca6a0fa9cc63dba6bb9fa6ba89deda3cd4c3d15920",
    "stories": [
     {
      "branches": [],
@@ -20320,6 +20804,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [
@@ -20417,7 +20915,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "4ca00e4773d2510ef7f5f7bf26d1d203df872cfbed364a0665bba8b8d5da4fa1",
+   "sig": "c1466dddce707c55b9029a7eb7fd51065cdc5c2ecf22b61c4186b330512d869d",
    "slack": [],
    "stack": [
     {
@@ -21034,6 +21532,20 @@ export default {
     "name": "plan-ABC-100-invoices",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": null,
@@ -21126,7 +21638,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "3bd3e60dca19112fdc7b713a61bb67401208bf279c38a8de61248ffad9eb5ca5",
+   "sig": "a2b06f09d189c2a35f88f689e3e0158cf775c92ddd3be4d03618bddc85365fdf",
    "slack": [],
    "stack": [
     {
@@ -21753,6 +22265,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -21845,7 +22371,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "a3f3c8b99e42c00b4224f26667d4e71b8ddfdfedaa1e05f0e22eee003b2bb55c",
+   "sig": "548e6ac97e7fd3609dda05aae93933a7641f97ff590df9f7a29d22a1e0736d7b",
    "slack": [],
    "stack": [
     {
@@ -22455,6 +22981,21 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices",
+     "ABC-500": "ABC-500-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -22547,7 +23088,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "11f8bc1171ef0706fb1b97540e326557578ce3f5e42fee4b7d4004057784a55f",
+   "sig": "c60c37dfae5129303371faa747b3c141f3b46a66cf9da7ec4d629fc12b4d471c",
    "slack": [],
    "stack": [
     {
@@ -23113,6 +23654,18 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices",
+     "ABC-500": "ABC-500-invoices"
+    },
+    "own": "ABC-500-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -23202,7 +23755,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "37501bf5dbc7143abaa066876ef2d2f82adc34b3cf7a35464c5252a589f51748",
+   "sig": "6973d7c7f4067bdca89770873216a8791ddd098a63ffab8a4ab5874f92adb1e2",
    "slack": [],
    "stack": [],
    "status": "ABC-500 · 0/6",
@@ -23474,6 +24027,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-architecture",
+     "ABC-101": "INV-7-architecture",
+     "ABC-102": "INV-7-architecture",
+     "ABC-103": "INV-7-architecture",
+     "ABC-110": "INV-8-architecture",
+     "ABC-130": "ABC-130-architecture",
+     "ABC-140": "INV-9-architecture"
+    },
+    "own": "INV-7-architecture",
+    "repo": "architecture"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -23566,7 +24133,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "e349035a3948a289b13471f7182a9ed5e4d66a070c61e6461ddd8788c3a4338c",
+   "sig": "f37b465027c862e5e11fc2f30f63761c4692190664b950070e880a81e62a2699",
    "slack": [],
    "stack": [
     {
@@ -24121,6 +24688,19 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-architecture",
+     "ABC-110": "INV-8-architecture",
+     "ABC-111": "INV-8-architecture",
+     "ABC-112": "INV-8-architecture",
+     "ABC-130": "ABC-130-architecture",
+     "ABC-140": "INV-9-architecture"
+    },
+    "own": "INV-8-architecture",
+    "repo": "architecture"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -24210,7 +24790,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "c8463d2c45d32999aacffe481a0b9b9f917a06493ce87aefe422fdf0d863984d",
+   "sig": "f12af521088589f64739a7aadd7264e0d0682528c3e21c9895cd6e8a07d03273",
    "slack": [],
    "stack": [],
    "status": "ABC-110 · 0/12",
@@ -24449,6 +25029,17 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-architecture",
+     "ABC-110": "INV-8-architecture",
+     "ABC-130": "ABC-130-architecture",
+     "ABC-140": "INV-9-architecture"
+    },
+    "own": "INV-9-architecture",
+    "repo": "architecture"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -24538,7 +25129,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "e341039aeb0f776557065cdc7a5e68a88b1b499f5f1c790e7eff8ebf06a27cc7",
+   "sig": "96ec010a53cb63ffd81815c3de2ec6fbb97427dd21a9d8293cf800f1b4705598",
    "slack": [],
    "stack": [],
    "status": "ABC-140 · 0/6",
@@ -24814,6 +25405,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-architecture",
+     "ABC-101": "INV-7-architecture",
+     "ABC-102": "INV-7-architecture",
+     "ABC-103": "INV-7-architecture",
+     "ABC-110": "INV-8-architecture",
+     "ABC-130": "ABC-130-architecture",
+     "ABC-140": "INV-9-architecture"
+    },
+    "own": "INV-7-architecture",
+    "repo": "architecture"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -24910,7 +25515,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "a4b05da482a8d508d4d3d9ed0bee116a8b1c8666b5a0c7e3b1c367b808cc1cd6",
+   "sig": "4883a98a4afccc40fd60696e4c852abddb6581766cdad97b5dcb50ad10599ae6",
    "slack": [],
    "stack": [
     {
@@ -25551,6 +26156,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-architecture",
+     "ABC-101": "INV-7-architecture",
+     "ABC-102": "INV-7-architecture",
+     "ABC-103": "INV-7-architecture",
+     "ABC-110": "INV-8-architecture",
+     "ABC-130": "ABC-130-architecture",
+     "ABC-140": "INV-9-architecture"
+    },
+    "own": "INV-7-architecture",
+    "repo": "architecture"
+   },
    "news": {
     "ci": null,
     "comments": [
@@ -25648,7 +26267,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "fd47bd096981875d3063edc0fcd1535c006eafc43d51b058fba2525fa67145c6",
+   "sig": "f67ab8bf9b02ac3db4d956eb6c156a31abaeb0e5af13719dd2327f32b2963470",
    "slack": [],
    "stack": [
     {
@@ -26273,6 +26892,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": [
      {
@@ -26375,7 +27008,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "b7c4c210e9acb083fcff459da72898fd7c2ea3ad3753994c6582f5f66d05a020",
+   "sig": "f143c61c84fa9a903be3fe057dcd358881b6c5f05309cd99efff7df0f3e35ad4",
    "slack": [],
    "stack": [
     {
@@ -26987,6 +27620,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -27079,7 +27726,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "0b512bf141f475d7359945c0b6d2a3a98a5da8f632761156c7a422f823dd041c",
+   "sig": "3ab927d04f8d3b012ec831d1b397a60efe1020364f9fe685347beaca0a8368a4",
    "slack": [],
    "stack": [
     {
@@ -27689,6 +28336,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -27781,7 +28442,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "972a19033e62eda86a4e10acd0e835bae250184234517e0ee2e42baa631d1af8",
+   "sig": "e779e2e834dd3ee9ea6da2ee2541d660cc833a20b2327103d62895065184743c",
    "slack": [],
    "stack": [
     {
@@ -28392,6 +29053,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -28484,7 +29159,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "972a19033e62eda86a4e10acd0e835bae250184234517e0ee2e42baa631d1af8",
+   "sig": "e779e2e834dd3ee9ea6da2ee2541d660cc833a20b2327103d62895065184743c",
    "slack": [],
    "stack": [
     {
@@ -29039,6 +29714,19 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-111": "INV-8-invoices",
+     "ABC-112": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-8-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -29128,7 +29816,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "54e288deb36a01f6fbd9dc548720ba86e2059734dedbb8afcc5df5ca32efb82c",
+   "sig": "6b7f1beeaa80b6cca60b28f50e45ff8b5058c0b6a8ae9db39562c8aceb4cfb30",
    "slack": [],
    "stack": [],
    "status": "ABC-110 · 0/12",
@@ -29367,6 +30055,17 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-9-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -29456,7 +30155,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "280d470a25c2e46cb5d294c33b4afd5ada23fb3dd2aba2b25c5754d78a9b9ab9",
+   "sig": "8dea47f97f004d36d569ed727ecb75fc9c6c96f6ec5e233ca8f0b3191b798878",
    "slack": [],
    "stack": [],
    "status": "ABC-140 · 0/6",
@@ -29610,6 +30309,17 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "",
+    "repo": "invoices"
+   },
    "no_story": [
     "feature/ABC-99",
     "feature/ABC-98"
@@ -29617,7 +30327,7 @@ export default {
    "ok": false,
    "repo": "invoices",
    "service": "acme-invoices",
-   "sig": "8062cdae804318e3c69688cd14bc7c5493ad9cdf5ce0f43dbce2f3594fd79def",
+   "sig": "333375c3c9cc653f393d9bcb6fef96a4eef3da9a955d15488e3963a141a8843d",
    "stories": [
     {
      "branches": [
@@ -29770,6 +30480,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -29862,7 +30586,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "3ae56980d74d3f81ea7fbf68c9b5528308fce2c5850e2b981961255cc65437ba",
+   "sig": "9e327e1a11d1998297b5d44c9ec26257f084caad85bc051ab5940cf7fc608c27",
    "slack": [],
    "stack": [
     {
@@ -30472,6 +31196,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -30564,7 +31302,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "0b512bf141f475d7359945c0b6d2a3a98a5da8f632761156c7a422f823dd041c",
+   "sig": "3ab927d04f8d3b012ec831d1b397a60efe1020364f9fe685347beaca0a8368a4",
    "slack": [],
    "stack": [
     {
@@ -30964,13 +31702,24 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "",
+    "repo": "invoices"
+   },
    "no_story": [
     "feature/ABC-98"
    ],
    "ok": false,
    "repo": "invoices",
    "service": "acme-invoices",
-   "sig": "83af6acace98bcaaf93440cbe253216406430e5f21a1b95c321c9f0a117960d4",
+   "sig": "ffa6bbd1052e0cd90ff994dadf2fdfd43182cef10f28e8dd29e96d01dd3a726b",
    "stories": [
     {
      "branches": [],
@@ -31147,6 +31896,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -31251,7 +32014,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "9e9e7439d119a1f18cc83b6b62fa799a1b63dfdfbc57358c8e7293ab4ee9df0e",
+   "sig": "7f40a73c9831f506694d091175107cc94e70e4d7740df34447e9e35a806a1dde",
    "slack": [],
    "stack": [
     {
@@ -31862,6 +32625,20 @@ export default {
     "name": "ABC-100",
     "sessionId": "s-own"
    },
+   "names": {
+    "due": "",
+    "keys": {
+     "ABC-100": "INV-7-invoices",
+     "ABC-101": "INV-7-invoices",
+     "ABC-102": "INV-7-invoices",
+     "ABC-103": "INV-7-invoices",
+     "ABC-110": "INV-8-invoices",
+     "ABC-130": "ABC-130-invoices",
+     "ABC-140": "INV-9-invoices"
+    },
+    "own": "INV-7-invoices",
+    "repo": "invoices"
+   },
    "news": {
     "ci": null,
     "comments": [],
@@ -32074,7 +32851,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "88db1a95548d2c1172991644f504a86bd158fd787e6599e2fb26de460bf25fa8",
+   "sig": "d27cec345b79f653373af242a3441715f487984774422555edfc86a9a48db90f",
    "slack": [],
    "stack": [
     {

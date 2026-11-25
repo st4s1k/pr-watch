@@ -44,7 +44,6 @@ impl SessionRowView<'_> {
         let lines: Vec<_> = self
             .row
             .under_name()
-            .into_iter()
             .map(|line| {
                 ui.painter().layout(
                     line.to_string(),

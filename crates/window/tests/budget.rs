@@ -11,6 +11,7 @@ mod screen;
 
 use allocs::Counting;
 use prw_window::folds::Folds;
+use prw_window::layout::Layout;
 use screen::Screen;
 
 #[global_allocator]
@@ -72,4 +73,16 @@ fn a_fold_is_read_with_no_allocation() {
         "a kept fold reads as kept, an unkept one as its start"
     );
     assert_eq!(allocated, 0, "a fold is read with no allocation");
+}
+
+#[test]
+fn a_layout_that_did_not_change_is_kept_with_no_allocation() {
+    let (mut layout, frame, mut folds) = Layout::open(screen::layout("kept"));
+    folds.keep(&Folds::ticket("API-31"), true);
+    layout.keep(&frame, &folds);
+    let allocated = Counting::during(|| layout.keep(&frame, &folds));
+    assert_eq!(
+        allocated, 0,
+        "a layout that did not change is kept with no allocation"
+    );
 }

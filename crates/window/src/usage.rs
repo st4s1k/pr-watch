@@ -21,6 +21,9 @@ pub struct UsageKind {
     pub share: String,
 }
 
+pub const NO_LIMIT: &str = "No limit";
+pub const STOP_OFF: &str = "Off";
+
 /// The limits of Settings as set, and what `prw` offers for each.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default)]
@@ -41,6 +44,18 @@ pub struct UsageLimits {
     pub shares: Vec<u32>,
     #[serde(deserialize_with = "null_default")]
     pub stops: Vec<u32>,
+    #[serde(skip)]
+    pub share_words: Vec<String>,
+    #[serde(skip)]
+    pub stop_words: Vec<String>,
+}
+
+impl UsageLimits {
+    fn words(none: &str, choices: &[u32]) -> Vec<String> {
+        std::iter::once(none.to_string())
+            .chain(choices.iter().map(|n| format!("{n} %")))
+            .collect()
+    }
 }
 
 /// A time or a number on the chart's axis: where it stands across the view, 0 to 100, and its words.
@@ -148,7 +163,11 @@ pub struct UsageAnswer {
 
 impl UsageAnswer {
     pub fn parse(body: &str) -> Result<UsageAnswer, serde_json::Error> {
-        serde_json::from_str(body)
+        let mut answer: UsageAnswer = serde_json::from_str(body)?;
+        let limits = &mut answer.limits;
+        limits.share_words = UsageLimits::words(NO_LIMIT, &limits.shares);
+        limits.stop_words = UsageLimits::words(STOP_OFF, &limits.stops);
+        Ok(answer)
     }
 }
 

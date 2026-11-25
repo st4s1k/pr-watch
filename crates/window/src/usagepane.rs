@@ -15,10 +15,7 @@ use prw_ui::controls::{self, Barred};
 use prw_ui::tables::TableParts;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
-
-/// What a limit list says for none: the budget lists and the stop lists.
-const NO_LIMIT: &str = "No limit";
-const STOP_OFF: &str = "Off";
+use std::borrow::Cow;
 
 /// What the Usage pane asks of the window in a frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -179,6 +176,7 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
     /// Your plan's numbers: why the plan cannot be read, the lines `prw` words (the first the lead while the plan is read),
     /// PR Watch's use against its limits, what holds a pass, and the sessions' table with its note.
     fn numbers(ui: &mut Ui, answer: &UsageAnswer, read: bool, go: &mut Option<UsageGo>) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         Self::name(ui, "Your plan's usage");
         if let Some(why) = &answer.failed {
@@ -250,6 +248,7 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
 
     /// The chart: its view dropdown (Week or Day), the legend, the picture and the words under it.
     fn chart(&self, ui: &mut Ui, chart: &crate::usage::UsageChart, go: &mut Option<UsageGo>) {
+        crate::profile_fn!();
         let chevron = |ui: &Ui, rect: eframe::egui::Rect, open: bool| {
             widgets::caret(ui, rect.center(), open);
         };
@@ -297,13 +296,14 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
 
     /// "PR Watch may use": its budget of the 5-hour window and of the week.
     fn budget(&self, ui: &mut Ui, limits: &UsageLimits, go: &mut Option<UsageGo>) {
+        crate::profile_fn!();
         Self::name(ui, "PR Watch may use");
         let list = |name, key, saved| LimitList {
             name,
             key,
             saved,
             choices: &limits.shares,
-            none: NO_LIMIT,
+            words: &limits.share_words,
         };
         self.lists(
             ui,
@@ -323,13 +323,14 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
 
     /// "Stop PR Watch when I'm at": where it stops itself, in the 5-hour window and in the week.
     fn stops(&self, ui: &mut Ui, limits: &UsageLimits, go: &mut Option<UsageGo>) {
+        crate::profile_fn!();
         Self::name(ui, "Stop PR Watch when I'm at");
         let stop = |name, key, saved| LimitList {
             name,
             key,
             saved,
             choices: &limits.stops,
-            none: STOP_OFF,
+            words: &limits.stop_words,
         };
         self.lists(
             ui,
@@ -410,33 +411,43 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
     }
 }
 
-/// One list of a limit: the choices in %, `none` first, and the saved value it shows.
 struct LimitList<'a> {
     name: &'a str,
     key: UsageKey,
     saved: Option<f64>,
     choices: &'a [u32],
-    none: &'a str,
+    words: &'a [String],
 }
 
-impl LimitList<'_> {
-    /// The list; a pick asks to save its number (empty for `none`).
+impl<'a> LimitList<'a> {
+    fn none(&self) -> &'a str {
+        self.words.first().map_or("", String::as_str)
+    }
+
+    fn word_of(&self, saved: f64) -> Option<&'a str> {
+        let at = self.choices.iter().position(|&n| f64::from(n) == saved)?;
+        self.words.get(at + 1).map(String::as_str)
+    }
+
+    fn shown(&self, state: &UsageState) -> Cow<'a, str> {
+        match (state.shown(self.key), self.saved) {
+            (Some(""), _) | (None, None) => Cow::Borrowed(self.none()),
+            (Some(value), _) => Cow::Owned(format!("{value} %")),
+            (None, Some(saved)) => self
+                .word_of(saved)
+                .map_or_else(|| Cow::Owned(format!("{saved} %")), Cow::Borrowed),
+        }
+    }
+
     fn show(&self, state: &UsageState, ui: &mut Ui, go: &mut Option<UsageGo>) {
         let chevron = |ui: &Ui, rect: eframe::egui::Rect, open: bool| {
             widgets::caret(ui, rect.center(), open);
         };
-        let options: Vec<String> = std::iter::once(self.none.to_string())
-            .chain(self.choices.iter().map(|n| format!("{n} %")))
-            .collect();
-        let shown = match (state.shown(self.key), self.saved) {
-            (Some(""), _) | (None, None) => self.none.to_string(),
-            (Some(value), _) => format!("{value} %"),
-            (None, Some(saved)) => format!("{saved} %"),
-        };
+        let shown = self.shown(state);
         let barred = Barred::default();
         let name = self.name;
         if let Some(picked) =
-            controls::dropdown_with(ui, name, &shown, &options, &[], None, &barred, chevron)
+            controls::dropdown_with(ui, name, &shown, self.words, &[], None, &barred, chevron)
         {
             let number = picked.strip_suffix(" %").unwrap_or_default();
             *go = Some(UsageGo::Save(self.key, number.to_string()));

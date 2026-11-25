@@ -25,6 +25,7 @@ use crate::usagepane::{UsageGo, UsagePane};
 use crate::welcome::{Go, WelcomePane};
 use eframe::egui::{containers::Sides, Frame, Margin, Rect, RichText, Stroke, Ui};
 use prw_ui::theme;
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 pub struct Look<'a> {
@@ -49,9 +50,10 @@ pub struct Look<'a> {
 
 impl Look<'_> {
     pub fn tool_slot(&mut self, ui: &mut Ui, tool: Tool) {
+        crate::profile_fn!();
         let pane = tool.pane();
         let title = match tool {
-            Tool::Chat => self.state.chat.title(),
+            Tool::Chat => Cow::Owned(self.state.chat.title()),
             Tool::Repos
             | Tool::Detail
             | Tool::ReviewQueue
@@ -59,7 +61,7 @@ impl Look<'_> {
             | Tool::Logs
             | Tool::Activity
             | Tool::Errors
-            | Tool::Recent => pane.title().to_string(),
+            | Tool::Recent => Cow::Borrowed(pane.title()),
         };
         Self::panel_title(ui, &title, |ui| self.title_controls(ui, tool));
         self.draw(ui, pane);

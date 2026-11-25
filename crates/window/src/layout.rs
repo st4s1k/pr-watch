@@ -13,7 +13,7 @@ struct Kept {
 
 pub struct Layout {
     file: PathBuf,
-    kept: Value,
+    kept: Option<(FrameLayout, Folds)>,
 }
 
 impl Layout {
@@ -39,16 +39,13 @@ impl Layout {
         let read_frame = raw
             .as_ref()
             .and_then(|_| text.as_deref().and_then(Self::frame_of));
-        let mut layout = Layout {
-            file,
-            kept: Value::Null,
-        };
+        let mut layout = Layout { file, kept: None };
         let frame = match read_frame {
             Some(mut frame) => {
                 frame.normalize();
                 let now = Self::value(&frame, &folds);
                 if raw.as_ref() == Some(&now) {
-                    layout.kept = now;
+                    layout.kept = Some((frame.clone(), folds.clone()));
                 } else {
                     layout.keep(&frame, &folds);
                 }
@@ -75,12 +72,18 @@ impl Layout {
     }
 
     pub fn keep(&mut self, frame: &FrameLayout, folds: &Folds) {
-        let now = Self::value(frame, folds);
-        if now == self.kept {
+        if self
+            .kept
+            .as_ref()
+            .is_some_and(|(kept, held)| kept == frame && held == folds)
+        {
             return;
         }
-        if self.replace_file(&now.to_string()).is_ok() {
-            self.kept = now;
+        if self
+            .replace_file(&Self::value(frame, folds).to_string())
+            .is_ok()
+        {
+            self.kept = Some((frame.clone(), folds.clone()));
         }
     }
 

@@ -263,7 +263,9 @@ impl App {
             self.presence.show(ui.ctx());
         }
         self.schedule_repaint(ui.ctx());
-        self.keep_layout();
+        if !ui.input(|i| i.pointer.any_down()) {
+            self.keep_layout();
+        }
         #[cfg(feature = "dev")]
         self.profiler.show(ui.ctx());
     }
@@ -501,6 +503,7 @@ impl App {
     }
 
     fn poll_panel(&mut self, ctx: &Context, now: f64) {
+        crate::profile_fn!();
         self.state.panel.poll(&*self.prw, now);
         let mut chosen = Vec::new();
         if let Some(tray) = &mut self.tray {
@@ -553,6 +556,7 @@ impl App {
     }
 
     fn sync_app_menu(&mut self, ctx: &Context) {
+        crate::profile_fn!();
         let menu = AppMenu::build(&self.frame, self.state.jira_signed_in, self.main_shown(ctx));
         if let Some(tray) = &mut self.tray {
             tray.set_app_menu(menu);
@@ -1160,6 +1164,7 @@ impl App {
     }
 
     pub fn keep_layout(&mut self) {
+        crate::profile_fn!();
         self.layout.keep(&self.frame, &self.state.folds);
     }
 

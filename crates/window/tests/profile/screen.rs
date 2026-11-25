@@ -90,8 +90,7 @@ impl Screen {
             ),
             Screen::pane("My tickets", &[("RowView::show", ROWS)], tickets, |app| {
                 only(app, Pane::Tickets)
-            })
-            .allowed(12.5),
+            }),
             Screen::pane("Stages", &[("List::entry", ROWS)], stages, |app| {
                 only(app, Pane::Tickets);
                 app.state.folds.keep(&Folds::ticket("API-212"), true);
@@ -113,9 +112,8 @@ impl Screen {
                 &[("QueueRowView::show", ROWS)],
                 queue,
                 |app| only(app, Pane::Queue),
-            )
-            .allowed(11.5),
-            Screen::pane("Usage", &[], usage, |app| only(app, Pane::Usage)).allowed(13.5),
+            ),
+            Screen::pane("Usage", &[], usage, |app| only(app, Pane::Usage)),
             Screen::pane("Errors", &[("ErrorsPane::row", ROWS)], errors, |app| {
                 only(app, Pane::Errors)
             })
@@ -151,8 +149,7 @@ impl Screen {
                 let mut search = Search::new(Scope::All);
                 search.query = "a".into();
                 app.state.search = Some(search);
-            })
-            .allowed(13.0),
+            }),
             Screen::pane("Chat", &[("MessageView::show", ROWS)], chat, |app| {
                 only(app, Pane::Chat);
                 app.open_chat(ChatUse::new_ticket());

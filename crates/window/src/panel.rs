@@ -6,6 +6,7 @@ use crate::menuicon::IconLook;
 use crate::myprs::null_default;
 use prw_ui::theme::Tone;
 use serde::Deserialize;
+use std::borrow::Cow;
 use std::time::Duration;
 
 /// The colour `prw` gives a word of the panel: a state, a row's right-hand words.
@@ -127,6 +128,12 @@ pub struct PanelPreset {
     pub seconds: i64,
     #[serde(deserialize_with = "null_default")]
     pub text: String,
+}
+
+impl AsRef<str> for PanelPreset {
+    fn as_ref(&self) -> &str {
+        &self.text
+    }
 }
 
 /// The open errors the menu's Errors row counts.
@@ -297,12 +304,18 @@ impl PanelAnswer {
         }
     }
 
-    /// The words of the interval in force: its preset's, else the seconds.
-    pub fn every(&self) -> String {
+    pub fn every(&self) -> Cow<'_, str> {
         match self.presets.iter().find(|p| p.seconds == self.interval) {
-            Some(preset) => preset.text.clone(),
-            None => format!("{} s", self.interval),
+            Some(preset) => Cow::Borrowed(&preset.text),
+            None => Cow::Owned(format!("{} s", self.interval)),
         }
+    }
+
+    pub fn seconds_of(&self, words: &str) -> Option<i64> {
+        self.presets
+            .iter()
+            .find(|preset| preset.text == words)
+            .map(|preset| preset.seconds)
     }
 }
 

@@ -13,6 +13,7 @@ use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};
 use prw_ui::widgets;
+use std::borrow::Cow;
 
 /// The panel's picture.
 pub struct PanelView;
@@ -119,23 +120,18 @@ impl PanelView {
 
     /// The check interval's dropdown: the one in force, then the presets.
     fn interval(ui: &mut Ui, answer: &PanelAnswer) -> Option<i64> {
-        let options: Vec<String> = answer.presets.iter().map(|p| p.text.clone()).collect();
         let chevron = |ui: &Ui, rect: Rect, open: bool| widgets::caret(ui, rect.center(), open);
         let picked = controls::dropdown_with(
             ui,
             "Check every",
             &answer.every(),
-            &options,
+            &answer.presets,
             &[],
             Some("How often PR Watch checks GitHub"),
             &Barred::default(),
             chevron,
         )?;
-        answer
-            .presets
-            .iter()
-            .find(|preset| preset.text == picked)
-            .map(|preset| preset.seconds)
+        answer.seconds_of(&picked)
     }
 
     /// Line two: the state in full under a line, a dot in its colour, and what waits for you under it.
@@ -192,9 +188,9 @@ impl PanelView {
                         Vec2::new(width, theme::HEAD_ROW + theme::ROW),
                         Sense::click(),
                     );
-                    let name = format!("{}, {}", tile.name, tile.count);
                     response.widget_info(|| {
-                        WidgetInfo::selected(Role::Tab, true, picked, name.as_str())
+                        let name = format!("{}, {}", tile.name, tile.count);
+                        WidgetInfo::selected(Role::Tab, true, picked, name)
                     });
                     let fill = if picked {
                         t.selected
@@ -281,8 +277,10 @@ impl PanelView {
                 Pane::Queue
             };
             let (rect, response) = Self::row(ui, theme::ROW);
-            let name = format!("{} more, in the window", tile.more);
-            response.widget_info(|| WidgetInfo::labeled(Role::Link, true, name.as_str()));
+            response.widget_info(|| {
+                let name = format!("{} more, in the window", tile.more);
+                WidgetInfo::labeled(Role::Link, true, name)
+            });
             ui.painter().text(
                 rect.left_center() + Vec2::new(theme::DETAIL_PAD_X.into(), theme::NO_GAP),
                 Align2::LEFT_CENTER,
@@ -302,11 +300,13 @@ impl PanelView {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let (rect, response) = Self::row(ui, theme::ROW);
-        let name = format!(
-            "{} #{} {}, {}",
-            row.repo, row.number, row.title, row.right.text
-        );
-        response.widget_info(|| WidgetInfo::labeled(Role::Link, true, name.as_str()));
+        response.widget_info(|| {
+            let name = format!(
+                "{} #{} {}, {}",
+                row.repo, row.number, row.title, row.right.text
+            );
+            WidgetInfo::labeled(Role::Link, true, name)
+        });
         if response.hovered() {
             ui.painter().rect_filled(rect, 0.0, t.hover);
         }
@@ -396,16 +396,16 @@ impl PanelView {
             ui.separator();
         }
         let errors = answer.errors.open;
-        let errors_name = if errors > 0 {
-            format!("Errors, {errors} open")
+        let errors_name: Cow<'static, str> = if errors > 0 {
+            Cow::Owned(format!("Errors, {errors} open"))
         } else {
-            "Errors".to_string()
+            Cow::Borrowed("Errors")
         };
         let rows = [
             ("Open PR Watch", None, Some(PanelGo::Pane(Pane::List))),
             ("Logs", None, Some(PanelGo::Pane(Pane::Logs))),
             (
-                errors_name.as_str(),
+                &*errors_name,
                 (errors > 0).then(|| errors.to_string()),
                 Some(PanelGo::Pane(Pane::Errors)),
             ),

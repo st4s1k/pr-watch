@@ -70,14 +70,7 @@ impl UsageChartView<'_> {
     fn plot(&self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let view = self.view;
-        let marks: Vec<(f64, String)> = view
-            .xticks
-            .iter()
-            .map(|tick| (tick.x, tick.label.clone()))
-            .collect();
-        let x_marks = marks.clone();
-        let ticks = view.yticks.clone();
-        let y_ticks = view.yticks.clone();
+        let (xticks, yticks) = (&view.xticks, &view.yticks);
         let held = Cell::new(None::<f64>);
         let pointer = &held;
         let span = (view.ymax - view.ymin).max(1.0);
@@ -103,16 +96,16 @@ impl UsageChartView<'_> {
         .default_y_bounds(view.ymin, view.ymax)
         .reset()
         .x_grid_spacer(move |_| {
-            marks
+            xticks
                 .iter()
-                .map(|(x, _)| GridMark {
-                    value: *x,
+                .map(|tick| GridMark {
+                    value: tick.x,
                     step_size: 100.0,
                 })
                 .collect()
         })
         .y_grid_spacer(move |_| {
-            ticks
+            yticks
                 .iter()
                 .map(|y| GridMark {
                     value: *y,
@@ -121,15 +114,15 @@ impl UsageChartView<'_> {
                 .collect()
         })
         .x_axis_formatter(move |mark, _| {
-            x_marks
+            xticks
                 .iter()
-                .find(|(x, _)| (x - mark.value).abs() < 0.01)
-                .map(|(_, label)| label.clone())
+                .find(|tick| (tick.x - mark.value).abs() < 0.01)
+                .map(|tick| tick.label.clone())
                 .unwrap_or_default()
         })
         .y_axis_formatter(move |mark, _| match pointer.get() {
             Some(y) if (y - mark.value).abs() < NEAR * span => String::new(),
-            _ if y_ticks.iter().any(|y| (y - mark.value).abs() < 0.01) => {
+            _ if yticks.iter().any(|y| (y - mark.value).abs() < 0.01) => {
                 format!("{:.0} %", mark.value)
             }
             _ => String::new(),

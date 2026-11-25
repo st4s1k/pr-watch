@@ -35,3 +35,14 @@ Also a claimed ticket ran a whole plan session before it said there was nothing 
 coding requirements and manual requirements, soon will be tasks that could have no coding requirements at all, and we
 need to be able to handle that", then "ok" to the three parts (topic egui-ships). Built by the item
 `item-a-ticket-is-sorted-as`; part 1 waits for a mockup the maintainer accepts.
+
+Then (2026-11-26 about 01:55, generic-kinds): the sort has four generic kinds, named by who does the work. Code changes code and
+opens a PR, and a session builds it. Check verifies or rehearses in a live environment, you run the steps and a session
+writes the record. Write is a document, register, runbook or definition, a session drafts it and you review it. Decide is
+a choice between options, a session gathers the facts and you decide. A ticket can have several kinds. API-5964 is Code
+and Check. So "code, manual or both" above reads as these kinds, and a ticket with no Code kind starts no plan session.
+The code holds no project word. By default the sort reads any ticket's text. A user may keep a word map in their own config, one per project. Examples are "Type: Verify" for Check, "Define" for Write and "Implement" for Code. Nothing ships
+for any company. A ticket the sort cannot place shows "Not sorted", and one press picks its kind and is kept for that
+ticket. Why: one project's sprint has 46 of 100 tickets of readiness work with no code, and PR Watch is not used only
+in that project. The maintainer, 01:55: "PR watch is a universal tool, so it should have some generic categories for
+types of tickets", "it will not be used only in this project", then "yes" (topic egui-ships).

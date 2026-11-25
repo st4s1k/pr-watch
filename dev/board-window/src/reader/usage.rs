@@ -259,7 +259,7 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
         keep,
         pieces: pace.filter(|_| daily || gate.from_now()).map_or(vec![], |line| pieces(kept, tools, line)),
         series: series::read(kept, tools).map_err(|why| why.to_string()),
-        credit: credit::read(kept, &DevHome::of(&tools).join("state"), pace.map_or(now.timestamp().as_second() - WEEK, |(from, _)| from)),
+        credit: credit::read(kept, &DevHome::of(&tools).join("state"), pace.map_or(now.timestamp().as_second() - WEEK, |(from, _)| from)).map_err(|why| why.to_string()),
         chart: Value::Null,
         gate,
     }

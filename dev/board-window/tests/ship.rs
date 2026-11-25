@@ -423,8 +423,8 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
     let (mut flakes, mut locked) = (vec![], 0);
     let bad = Cargo { root: &dir, log: &log, program: &cargo }.all(
         &mut |run| {
-            locked += 1; // fmt and clippy ran before the lock
-            assert_eq!(fs::read_to_string(&calls).unwrap().lines().count(), 2);
+            locked += 1; // every build is inside the cargo slot: nothing has run yet
+            assert!(!calls.exists(), "cargo ran before the slot was held");
             run()
         },
         &mut |tests| flakes.extend_from_slice(tests),

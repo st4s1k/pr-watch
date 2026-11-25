@@ -585,7 +585,7 @@ impl World for Real {
         if record.get("finished") != Some(&Value::Bool(true)) {
             return Err(Error::Failed("the session did not end READY".into()));
         }
-        let ids = Docs::app_ids(&record, self.queued_now("app").unwrap_or_default()).map_err(Error::Failed)?;
+        let ids = Docs::app_ids(&record, self.queued_now("app").unwrap_or_default())?;
         if !ids.is_empty() {
             let _ = fs::write(self.state(".docswait"), ""); // the 3 hours count from now
         }

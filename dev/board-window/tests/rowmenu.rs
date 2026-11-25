@@ -200,9 +200,10 @@ fn the_pause_mark_of_an_open_row_with_parts_shows_only_its_own_text() {
 fn the_size_cell_shows_the_row_tip() {
     let r = read();
     let mut h = board(WIDE);
-    let row = h.get_by_label_contains(&first(&next(&r, "queue", 0))).rect().center().y;
+    let first_row = next(&r, "queue", 0);
+    let row = h.get_by_label_contains(&first(&first_row)).rect().center().y;
     let size = h
-        .query_all(By::new().label("M").role(Role::Label))
+        .query_all(By::new().label(first_row["size"].as_str().expect("a sized first row")).role(Role::Label))
         .find(|n| (n.rect().center().y - row).abs() < 3.0)
         .expect("the row's size")
         .rect()

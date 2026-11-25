@@ -4,6 +4,7 @@
 // release: a sweep begun after the newest tag (a Run now) counts as this release's.
 use super::World;
 use crate::cmds::docsweep::item::lane_of;
+use crate::error::Error;
 use serde_json::{Map, Value};
 
 const THREE_HOURS: i64 = 3 * 3600;
@@ -53,13 +54,13 @@ impl Docs {
 impl Docs {
     /// The ids of the app docs items the release waits for, from the sweep's record (`queued` and `waiting` pages) and the app queue
     /// now. A waiting page has its item queued already. An app page whose item did not queue is an error, not "no drift"
-    pub fn app_ids(record: &Map<String, Value>, now: Vec<String>) -> Result<Vec<String>, String> {
+    pub fn app_ids(record: &Map<String, Value>, now: Vec<String>) -> Result<Vec<String>, Error> {
         let on_app = |key: &str, page_of: fn(&Value) -> Option<&str>| record.get(key).and_then(Value::as_array).is_some_and(|l| l.iter().filter_map(page_of).any(|p| lane_of(p) == "app"));
         if on_app("queued", Value::as_str) || on_app("waiting", Value::as_str) {
             return Ok(now.into_iter().filter(|id| id.starts_with("docs-sweep")).collect());
         }
         if on_app("failed", |e| e.get("page")?.as_str()) {
-            return Err("the docs item of an app page did not queue".into());
+            return Err(Error::Failed("the docs item of an app page did not queue".into()));
         }
         Ok(vec![])
     }

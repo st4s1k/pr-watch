@@ -156,8 +156,8 @@ fn the_credit_counts_this_weeks_sessions_only() {
 #[test]
 fn a_credit_file_with_a_bad_session_says_why() {
     let why = crate::reader::credit::Credit::of(&credit_json("x"), week_from()).unwrap_err();
-    assert!(why.contains("state/api-credit.json"), "{why}");
-    let rows = UsageCard::source_rows(&Usage { credit: Err(why), ..Usage::default() }, false);
+    assert!(why.to_string().contains("state/api-credit.json"), "{why}");
+    let rows = UsageCard::source_rows(&Usage { credit: Err(why.to_string()), ..Usage::default() }, false);
     assert_eq!((rows[0].name.as_str(), rows[0].colour), ("API credit", RED));
 }
 
@@ -187,7 +187,7 @@ fn a_credit_file_that_cannot_be_read_is_red_not_missing() {
     std::fs::create_dir_all(dir.join("api-credit.json")).unwrap(); // exists, but is no file
     let got = crate::reader::credit::read(&mut crate::reader::Kept::default(), &dir, 0);
     std::fs::remove_dir_all(&dir).unwrap();
-    assert!(got.unwrap_err().contains("cannot be read"));
+    assert!(got.unwrap_err().to_string().contains("cannot be read"));
 }
 
 #[test]

@@ -35,11 +35,15 @@ impl QuotaRead {
 
     /// Reads the quota with `call` (run in `dir`) unless the kept read is fresh at `now`; true when it ran
     pub fn read(tools: &Path, call: &[String], dir: &Path, now: i64) -> bool {
+        Self::read_keyed(tools, call, dir, now, "")
+    }
+
+    fn read_keyed(tools: &Path, call: &[String], dir: &Path, now: i64, key: &str) -> bool {
         let state = DevHome::of(&tools).join("state");
         if Self::fresh(&std::fs::read_to_string(state.join(".progress-quota.json")).unwrap_or_default(), now) {
             return false;
         }
-        let answer = crate::slow::ran(call, dir, LIMIT);
+        let answer = crate::slow::ran_keyed(call, dir, LIMIT, key);
         crate::slow::keep(tools, ".progress-quota.json", &Self::kept_json(&answer, now));
         if let Ok(out) = &answer {
             StaleWait::clear(&state, &Quota { at: now, limits: quota::parse(out) });
@@ -48,8 +52,11 @@ impl QuotaRead {
     }
 
     /// The real call: agy's /usage, run in the home folder (a folder of no repo)
-    pub fn read_live(tools: &Path) -> bool {
+    pub fn read_live(tools: &Path, key: &str) -> bool {
+        if key.is_empty() {
+            return false;
+        }
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-        Self::read(tools, &[agy::agy_program(), "-p".into(), "/usage".into()], &home, jiff::Timestamp::now().as_second())
+        Self::read_keyed(tools, &[agy::agy_program(), "-p".into(), "/usage".into()], &home, jiff::Timestamp::now().as_second(), key)
     }
 }

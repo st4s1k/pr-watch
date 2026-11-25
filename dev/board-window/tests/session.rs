@@ -1104,3 +1104,13 @@ fn a_parked_item_ends_without_resume_or_fallback() {
     assert!(!agy.said.iter().any(|l| l.contains("as a Claude Code session")), "{:?}", agy.said);
     assert_eq!(file(&agy, &format!("{ANSWER}.item")), "app\nMy item.\n");
 }
+
+#[test]
+fn antigravity_never_starts_when_the_key_is_gone_and_the_chain_goes_on() {
+    let mut w = Fake { source: both, keys: [true, false].into(), ..world(&[answered("READY x\n")]) };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!(bins(&w), ["claude"], "agy never started");
+    assert_eq!(end.result, "READY x");
+    let line = "  Antigravity: no Gemini key read from the keychain, agy not started";
+    assert_eq!(w.said.iter().filter(|said| said.as_str() == line).count(), 1, "{:?}", w.said);
+}

@@ -7,6 +7,9 @@
 // Antigravity refusing rests each pool, tells the dev chat and goes on as Claude. Never the live folder, a real claude, a real
 // agy or the keychain. What a session left running in its folder is ended. Ported from runner/ts/tests/sessionreal.test.mjs,
 // apikey.test.mjs and leftovers.test.mjs.
+use prw_dev::errors::world::Real as ErrorsWorld;
+use prw_dev::session::world::Real as SessionWorld;
+use prw_dev::session::World as _;
 use serde_json::Value;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -400,4 +403,15 @@ fn what_a_session_left_running_in_its_folder_is_ended_and_said_once() {
     assert_eq!(Leftovers::end(&h.tools, "tools session", &h.tools), ""); // never the live tools folder, where the runners themselves run
     stays.kill().unwrap();
     let _ = stays.wait();
+}
+
+#[test]
+fn an_empty_key_read_is_not_kept_the_next_look_asks_the_keychain_again() {
+    let h = home("agy-reread");
+    program(&h.top.join("bin/security"), "#!/bin/sh\nif [ -f \"$OUT/asked\" ]; then echo gem-made-up; else touch \"$OUT/asked\"; exit 44; fi\n");
+    std::env::set_var("PATH", format!("{}:/usr/bin:/bin", h.top.join("bin").display()));
+    std::env::set_var("OUT", &h.out);
+    let mut world = SessionWorld::at(&h.tools, &h.repo, ErrorsWorld::flags());
+    assert!(!world.agy_key(), "the first read gave none");
+    assert!(world.agy_key(), "the next look asks again, and the key is there");
 }

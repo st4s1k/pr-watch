@@ -61,6 +61,7 @@ pub struct Fake {
     pub commit: fn(&str) -> String,
     pub came: fn(&str, usize) -> bool, // the stop, and how many sleeps so far
     pub misses: u32,
+    pub keys: VecDeque<bool>, // whether the keychain holds the Gemini key at each look, then it does
     pub login: String,
     pub files: HashMap<String, String>,
     pub said: Vec<String>,
@@ -103,6 +104,7 @@ pub fn world(runs: &[Run]) -> Fake {
         commit: |sha| sha.to_string(),
         came: |_, _| false,
         misses: 0,
+        keys: VecDeque::new(),
         login: String::new(),
         files: HashMap::new(),
         said: vec![],
@@ -301,6 +303,9 @@ impl World for Fake {
     }
     fn agy_skipped(&mut self, pool: Pool, q: &Quota) {
         self.skipped.push((pool, q.percent));
+    }
+    fn agy_key(&mut self) -> bool {
+        self.keys.pop_front().unwrap_or(true)
     }
     fn agy_missed(&mut self, _: Pool) -> u32 {
         self.misses += 1;

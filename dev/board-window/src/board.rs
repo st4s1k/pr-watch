@@ -398,7 +398,7 @@ impl Board {
         let (Some(tools), Some(live)) = (self.tools.clone(), &self.live) else { return };
         let wake = live.wake.clone();
         std::thread::spawn(move || {
-            crate::quota_read::QuotaRead::read_live(&tools);
+            crate::quota_read::QuotaRead::read_live(&tools, &crate::reader::agy::key().unwrap_or_default());
             let _ = wake.send(());
         });
     }

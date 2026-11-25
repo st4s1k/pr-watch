@@ -78,16 +78,19 @@ fn run(call: &[String], dir: &Path, limit: Duration) -> String {
 /// What `call` prints when it succeeds; else why not: "agy: exit 1: <its last line of errors>", or that it did not start
 /// or did not answer in time
 pub(crate) fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String, Error> {
+    ran_keyed(call, dir, limit, "")
+}
+
+/// The same, with `key` (when there is one) in the call's environment as GEMINI_API_KEY
+pub(crate) fn ran_keyed(call: &[String], dir: &Path, limit: Duration, key: &str) -> Result<String, Error> {
     let (program, args) = call.split_first().ok_or_else(|| Error::Failed("no command".into()))?;
     let name = Path::new(program).file_name().map_or(program.clone(), |n| n.to_string_lossy().into_owned());
-    let mut child = Command::new(program)
-        .args(args)
-        .current_dir(dir)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .at(&name)?;
+    let mut run = Command::new(program);
+    run.args(args).current_dir(dir).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    if !key.is_empty() {
+        run.env("GEMINI_API_KEY", key);
+    }
+    let mut child = run.spawn().at(&name)?;
     let all = |pipe: Option<Box<dyn Read + Send>>| {
         std::thread::spawn(move || {
             let mut text = String::new();

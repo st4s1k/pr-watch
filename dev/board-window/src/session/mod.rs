@@ -318,8 +318,12 @@ impl Session {
                 w.write(&format!("{answer}.item"), &format!("{folder}\n{}\n", opts.item));
             }
             if let Step::Agy(model) = &step {
-                let told = if sid.is_empty() { format!("{prompt}\n\n{}", w.agy_note()) } else { prompt.clone() };
-                w.claude(&answer, label, &Agy::args(&told, &sid, model, &step_s, &listed), "agy");
+                if w.agy_key() {
+                    let told = if sid.is_empty() { format!("{prompt}\n\n{}", w.agy_note()) } else { prompt.clone() };
+                    w.claude(&answer, label, &Agy::args(&told, &sid, model, &step_s, &listed), "agy");
+                } else {
+                    w.say("  Antigravity: no Gemini key read from the keychain, agy not started");
+                }
             } else {
                 let (guard, mcp) = (w.guard(), w.mcp());
                 w.claude(&answer, label, &Self::claude_args(&prompt, &sid, &step_s, &guard, &Self::name(&lane, label), &mcp), if step == Step::Api { "api" } else { "claude" });

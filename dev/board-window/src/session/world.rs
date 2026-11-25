@@ -82,9 +82,12 @@ impl Real {
         LANES.iter().find(|l| l.1 == state).map_or("".to_string(), |l| LaneBuilder::tmux(l.4, lane.builder))
     }
 
-    /// The Gemini API key, asked from the keychain once for this session; "" when it gave none
+    /// The Gemini API key, asked from the keychain until it gives one, then kept for this session; "" when it gave none
     fn gemini_key(&mut self) -> &str {
-        self.gemini.get_or_insert_with(|| Keychain::read(Keychain::GEMINI_KEY))
+        if self.gemini.is_none() {
+            self.gemini = Some(Keychain::read(Keychain::GEMINI_KEY)).filter(|key| !key.is_empty());
+        }
+        self.gemini.as_deref().unwrap_or("")
     }
 
     /// The loop that started this session is gone, or this process has no parent left: it ends too, and starts no claude.
@@ -469,7 +472,8 @@ impl World for Real {
     }
 
     fn agy_quota(&mut self, pool: Pool) -> Option<Quota> {
-        crate::quota_read::QuotaRead::read_live(self.tools());
+        let key = self.gemini_key().to_string();
+        crate::quota_read::QuotaRead::read_live(self.tools(), &key);
         Quota::of(&fs::read_to_string(self.state().join(".progress-quota.json")).unwrap_or_default(), pool, Timestamp::now())
     }
 

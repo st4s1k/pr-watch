@@ -20,18 +20,18 @@ pub mod sweep;
 mod tend;
 pub mod world;
 
-use crate::cmds::devhome::DevHome;
 use self::checks::Flag;
 use self::sweep::{due, key, Seen, Sweep};
-use crate::reader::jobclock;
 pub use self::tend::tend_at;
 use self::world::{load, Place, World};
 use super::files::{object, say, update_record};
 use super::overlap::files;
+use crate::cmds::devhome::DevHome;
 use crate::program::Program;
-use crate::Error;
 use crate::reader::items::{dots_off, Kind, Size};
+use crate::reader::jobclock;
 use crate::reader::procs;
+use crate::Error;
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::fs;
@@ -52,26 +52,62 @@ fn state_file(tools: &Path) -> std::path::PathBuf {
 }
 
 fn set_of(o: &Map<String, Value>, k: &str) -> HashSet<String> {
-    o.get(k).and_then(Value::as_array).into_iter().flatten().filter_map(|v| v.as_str().map(str::to_string)).collect()
+    o.get(k)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|v| v.as_str().map(str::to_string))
+        .collect()
 }
 
 fn seen_of(o: &Map<String, Value>) -> Seen {
     let n = |k: &str| o.get(k).and_then(Value::as_i64).unwrap_or(0);
-    let refills = o.get("refills").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_i64).collect();
-    let refill_key = o.get("refill_key").and_then(Value::as_str).unwrap_or("").to_string();
-    Seen { daily: n("daily"), full: n("full"), decisions: set_of(o, "decisions"), flagged: set_of(o, "flagged"), refills, refill_key }
+    let refills = o
+        .get("refills")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_i64)
+        .collect();
+    let refill_key = o
+        .get("refill_key")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    Seen {
+        daily: n("daily"),
+        full: n("full"),
+        decisions: set_of(o, "decisions"),
+        flagged: set_of(o, "flagged"),
+        refills,
+        refill_key,
+    }
 }
 
 /// The queue's files by name, size and time, as one word: it changes when an item is added, moved, changed or cut
 fn fingerprint(tools: &Path) -> String {
     let mut parts = vec![];
     for (folder, _) in crate::reader::items::lanes() {
-        for sub in [folder.to_string(), format!("parked/{folder}"), format!("later/{folder}")] {
-            let Ok(names) = fs::read_dir(DevHome::of(&tools).join("queue").join(&sub)) else { continue };
+        for sub in [
+            folder.to_string(),
+            format!("parked/{folder}"),
+            format!("later/{folder}"),
+        ] {
+            let Ok(names) = fs::read_dir(DevHome::of(&tools).join("queue").join(&sub)) else {
+                continue;
+            };
             for e in names.filter_map(Result::ok) {
                 let m = e.metadata().ok();
-                let at = m.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
-                parts.push(format!("{sub}/{}:{}:{at}", e.file_name().to_string_lossy(), m.map_or(0, |m| m.len())));
+                let at = m
+                    .as_ref()
+                    .and_then(|m| m.modified().ok())
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map_or(0, |d| d.as_secs());
+                parts.push(format!(
+                    "{sub}/{}:{}:{at}",
+                    e.file_name().to_string_lossy(),
+                    m.map_or(0, |m| m.len())
+                ));
             }
         }
     }
@@ -88,22 +124,43 @@ fn check(tools: &Path, w: &World, now: i64) -> Result<(Vec<Flag>, String), Error
     update_record(&state_file(tools), |s| {
         s.insert("at".into(), json!(now));
         s.insert("queue".into(), json!(fp));
-        s.insert("flagged".into(), json!(keys.iter().collect::<std::collections::BTreeSet<_>>()));
+        s.insert(
+            "flagged".into(),
+            json!(keys.iter().collect::<std::collections::BTreeSet<_>>()),
+        );
     })?;
     if keys != before {
-        say(tools, &format!("groom: code check, {} flagged", flags.len()));
+        say(
+            tools,
+            &format!("groom: code check, {} flagged", flags.len()),
+        );
     }
-    let mut lines: Vec<String> = flags.iter().map(|f| format!("{} · {}: {}", f.state, f.title, f.why)).collect();
+    let mut lines: Vec<String> = flags
+        .iter()
+        .map(|f| format!("{} · {}: {}", f.state, f.title, f.why))
+        .collect();
     lines.extend(w.notes.iter().cloned());
     lines.extend(stuck::lines(&stuck::looks(w, now)));
-    lines.push(format!("{} flagged, {} other notes", flags.len(), w.notes.len()));
+    lines.push(format!(
+        "{} flagged, {} other notes",
+        flags.len(),
+        w.notes.len()
+    ));
     Ok((flags, lines.join("\n")))
 }
 
 /// The DECISIONS titles the last sweep did not see, and the flags new since it
 fn news<'a>(w: &'a World, flags: &[Flag], seen: &Seen) -> (Vec<&'a String>, HashSet<String>) {
-    let gained = w.decisions.iter().filter(|t| !seen.decisions.contains(&sweep::hash(t))).collect();
-    let fresh = flags.iter().filter(|f| !seen.flagged.contains(&key(f))).map(|f| f.title.clone()).collect();
+    let gained = w
+        .decisions
+        .iter()
+        .filter(|t| !seen.decisions.contains(&sweep::hash(t)))
+        .collect();
+    let fresh = flags
+        .iter()
+        .filter(|f| !seen.flagged.contains(&key(f)))
+        .map(|f| f.title.clone())
+        .collect();
     (gained, fresh)
 }
 
@@ -112,9 +169,17 @@ fn news<'a>(w: &'a World, flags: &[Flag], seen: &Seen) -> (Vec<&'a String>, Hash
 /// while the queue is the same, so a stuck move is not said at every look.
 pub fn tick_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, Error> {
     let state = object(&state_file(tools));
-    let failed = state.get("tend_failed").and_then(Value::as_i64).unwrap_or(0);
-    let stuck = now - failed < HOUR && state.get("tend_failed_queue").and_then(Value::as_str) == Some(&fingerprint(tools));
-    let tended = if stuck { String::new() } else { tend_at(tools, up, now)? };
+    let failed = state
+        .get("tend_failed")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    let stuck = now - failed < HOUR
+        && state.get("tend_failed_queue").and_then(Value::as_str) == Some(&fingerprint(tools));
+    let tended = if stuck {
+        String::new()
+    } else {
+        tend_at(tools, up, now)?
+    };
     let fp = fingerprint(tools);
     if tended.contains("groom could not: ") {
         update_record(&state_file(tools), |s| {
@@ -128,13 +193,25 @@ pub fn tick_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, E
     }
     let w = load(tools);
     let (flags, report) = check(tools, &w, now)?;
-    let report = if tended.is_empty() { report } else { format!("{tended}\n{report}") };
+    let report = if tended.is_empty() {
+        report
+    } else {
+        format!("{tended}\n{report}")
+    };
     let seen = seen_of(&state);
     let (gained, fresh) = news(&w, &flags, &seen);
-    Ok(match due(now, &seen, gained.len(), fresh.len(), sweep::short_key(&w).as_deref()) {
-        Some(kind) => format!("{report}\nsweep due: {}", kind.word()),
-        None => report,
-    })
+    Ok(
+        match due(
+            now,
+            &seen,
+            gained.len(),
+            fresh.len(),
+            sweep::short_key(&w).as_deref(),
+        ) {
+            Some(kind) => format!("{report}\nsweep due: {}", kind.word()),
+            None => report,
+        },
+    )
 }
 
 fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, Error> {
@@ -150,19 +227,29 @@ fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, Error> {
     };
     let mut list = match kind {
         Sweep::Weekly => sweep::all_live(&w),
-        Sweep::Daily => sweep::short(&w, seen.daily, &fresh, &gained, |e| e.item.queued_at().unwrap_or(0)),
+        Sweep::Daily => sweep::short(&w, seen.daily, &fresh, &gained, |e| {
+            e.item.queued_at().unwrap_or(0)
+        }),
         Sweep::Refill => vec![],
     };
     if kind != Sweep::Weekly {
         let read: HashSet<&str> = list.iter().map(|e| e.item.id.as_str()).collect();
-        let more: Vec<_> = sweep::parked_later(&w).into_iter().filter(|e| !read.contains(e.item.id.as_str())).collect();
+        let more: Vec<_> = sweep::parked_later(&w)
+            .into_iter()
+            .filter(|e| !read.contains(e.item.id.as_str()))
+            .collect();
         list.extend(more); // every later and parked item, each once
     }
     let titles: Vec<String> = w.decisions.iter().map(|t| sweep::hash(t)).collect();
     let keys: Vec<String> = flags.iter().map(key).collect();
     update_record(&state_file(tools), |s| {
         if kind == Sweep::Refill {
-            let mut refills: Vec<i64> = seen.refills.iter().copied().filter(|&at| now - at < jobclock::DAY).collect();
+            let mut refills: Vec<i64> = seen
+                .refills
+                .iter()
+                .copied()
+                .filter(|&at| now - at < jobclock::DAY)
+                .collect();
             refills.push(now); // a refill leaves the daily time, the decisions and the flags alone
             s.insert("refills".into(), json!(refills));
         } else {
@@ -179,8 +266,19 @@ fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, Error> {
         return Ok(String::new()); // a day with nothing to read: marked, no session
     }
     let new: Vec<&String> = if kind == Sweep::Daily { gained } else { vec![] };
-    let prompt = sweep::prompt(tools, &w, now, kind, &list, &new, &sweep::actionable(&flags));
-    say(tools, &format!("groom: {} sweep of {} items", kind.word(), list.len()));
+    let prompt = sweep::prompt(
+        tools,
+        &w,
+        now,
+        kind,
+        &list,
+        &new,
+        &sweep::actionable(&flags),
+    );
+    say(
+        tools,
+        &format!("groom: {} sweep of {} items", kind.word(), list.len()),
+    );
     Ok(json!({"kind": kind.word(), "count": list.len(), "prompt": prompt}).to_string())
 }
 
@@ -188,15 +286,26 @@ fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, Error> {
 fn unclean(w: &World, flags: &[Flag], titles: &[String]) -> Vec<String> {
     let mut why = vec![];
     for t in titles {
-        let Some(e) = w.live.iter().find(|e| e.place != Place::Later && dots_off(&e.item.title) == dots_off(t)) else {
+        let Some(e) = w
+            .live
+            .iter()
+            .find(|e| e.place != Place::Later && dots_off(&e.item.title) == dots_off(t))
+        else {
             why.push(format!("{t}: not in a queue folder"));
             continue;
         };
-        if flags.iter().any(|f| f.state == e.state && f.title == dots_off(&e.item.title)) {
+        if flags
+            .iter()
+            .any(|f| f.state == e.state && f.title == dots_off(&e.item.title))
+        {
             why.push(format!("{t}: the code check flags it"));
         }
         let mine = files(&e.text, e.folder, &w.tracked);
-        if let Some(o) = w.live.iter().find(|o| o.item.id != e.item.id && o.place != Place::Later && !mine.is_disjoint(&files(&o.text, o.folder, &w.tracked))) {
+        if let Some(o) = w.live.iter().find(|o| {
+            o.item.id != e.item.id
+                && o.place != Place::Later
+                && !mine.is_disjoint(&files(&o.text, o.folder, &w.tracked))
+        }) {
             why.push(format!("{t}: shares a file with {}", o.item.title));
         }
         let rule = match (&e.item.kind, e.item.size) {
@@ -214,7 +323,12 @@ fn unclean(w: &World, flags: &[Flag], titles: &[String]) -> Vec<String> {
 }
 
 pub fn run_at(tools: &Path, args: &[String], now: i64) -> Result<String, Error> {
-    match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+    match args
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
         [] => check(tools, &load(tools), now).map(|(_, report)| report),
         ["tick"] => tick_at(tools, &up_now(), now),
         ["tend"] => tend_at(tools, &up_now(), now),
@@ -226,7 +340,11 @@ pub fn run_at(tools: &Path, args: &[String], now: i64) -> Result<String, Error> 
             let flags = checks::all(&w, tools, now);
             let titles: Vec<String> = titles.iter().map(|t| t.to_string()).collect();
             let why = unclean(&w, &flags, &titles);
-            Ok(if why.is_empty() { "clean".into() } else { format!("not clean: {}", why.join("; ")) })
+            Ok(if why.is_empty() {
+                "clean".into()
+            } else {
+                format!("not clean: {}", why.join("; "))
+            })
         }
         _ => Err(Error::Usage(USAGE.to_string())),
     }
@@ -234,20 +352,34 @@ pub fn run_at(tools: &Path, args: &[String], now: i64) -> Result<String, Error> 
 
 /// Starts the sweep session unless one lives: `has` says whether a tmux session of that name runs, `spawn` starts one
 /// detached with its command. The sweep is asked for now (PRW_GROOM_NOW), as the Run button means it
-pub fn start_with(tools: &Path, has: impl Fn(&str) -> bool, spawn: impl FnOnce(&str, &str) -> Result<(), Error>) -> Result<String, Error> {
+pub fn start_with(
+    tools: &Path,
+    has: impl Fn(&str) -> bool,
+    spawn: impl FnOnce(&str, &str) -> Result<(), Error>,
+) -> Result<String, Error> {
     if has(SWEEP) {
         return Ok("a sweep already runs".into());
     }
-    spawn(SWEEP, &format!("PRW_GROOM_NOW=1 {} groom sweep", Program::run_line(tools)))?;
+    spawn(
+        SWEEP,
+        &format!("PRW_GROOM_NOW=1 {} groom sweep", Program::run_line(tools)),
+    )?;
     Ok(format!("sweep started: tmux attach -t {SWEEP}"))
 }
 
 fn start(tools: &Path) -> Result<String, Error> {
     use crate::control::{RealTmux, Tmux};
-    start_with(tools, |name| RealTmux.has(name), |name, command| {
-        RealTmux.start(name, command);
-        RealTmux.has(name).then_some(()).ok_or_else(|| Error::Failed("tmux did not start the sweep".to_string()))
-    })
+    start_with(
+        tools,
+        |name| RealTmux.has(name),
+        |name, command| {
+            RealTmux.start(name, command);
+            RealTmux
+                .has(name)
+                .then_some(())
+                .ok_or_else(|| Error::Failed("tmux did not start the sweep".to_string()))
+        },
+    )
 }
 
 pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {

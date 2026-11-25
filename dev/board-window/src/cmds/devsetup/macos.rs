@@ -17,13 +17,21 @@ pub struct FirstStart;
 impl FirstStart {
     /// A made-up time from the environment, in ms; none when the variable is not set
     fn from_env(name: &str) -> Option<u64> {
-        std::env::var(name).ok().filter(|v| !v.is_empty()).map(|v| v.parse().unwrap_or(0))
+        std::env::var(name)
+            .ok()
+            .filter(|v| !v.is_empty())
+            .map(|v| v.parse().unwrap_or(0))
     }
 
     /// How long `cmd` takes to run, in ms, 5 s at most
     fn timed(mut cmd: Command) -> Option<u64> {
         let start = Instant::now();
-        let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok()?;
+        let mut child = cmd
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .ok()?;
         loop {
             if child.try_wait().ok()?.is_some() {
                 return Some(start.elapsed().as_millis() as u64);
@@ -59,7 +67,8 @@ impl FirstStart {
                     s.say("no compiler: not timed");
                     return;
                 }
-                let Some(ms) = Self::with_new_program(|program| Self::timed(Command::new(program))) else {
+                let Some(ms) = Self::with_new_program(|program| Self::timed(Command::new(program)))
+                else {
                     s.say("not timed");
                     return;
                 };
@@ -81,21 +90,27 @@ impl FirstStart {
         let ms = match Self::from_env("PRW_FIRST_START_TMUX_MS") {
             Some(ms) => ms,
             None => {
-                if Which::on_path("cc").is_none() || !Setup::quiet(Command::new("tmux").arg("has-session")) {
+                if Which::on_path("cc").is_none()
+                    || !Setup::quiet(Command::new("tmux").arg("has-session"))
+                {
                     return;
                 }
                 let Some(ms) = Self::with_new_program(|program| {
                     let mut cmd = Command::new("tmux");
                     cmd.arg("run-shell").arg(program);
                     Self::timed(cmd)
-                }) else { return };
+                }) else {
+                    return;
+                };
                 ms
             }
         };
         if ms > 1000 {
             s.say(format!("the runners' tmux waits {} s for a new program: list /bin/bash and the tmux program under System Settings › Privacy & Security › Developer Tools (your choice)", ms / 1000));
         } else {
-            s.say(format!("new programs start at once in the runners' tmux ({ms} ms)"));
+            s.say(format!(
+                "new programs start at once in the runners' tmux ({ms} ms)"
+            ));
         }
     }
 }

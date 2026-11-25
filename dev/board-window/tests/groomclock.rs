@@ -24,24 +24,36 @@ const RULE: &str = "after an add · DECISIONS news · weekly";
 
 #[test]
 fn next_run_is_the_rule_with_no_clock_time() {
-    let s = state("2026-11-06T02:32:00", "2026-11-06T02:32:00", "2026-11-02T08:00:00");
+    let s = state(
+        "2026-11-06T02:32:00",
+        "2026-11-06T02:32:00",
+        "2026-11-02T08:00:00",
+    );
     let (last, next, _) = JobClock::groom_words(&s, &local("2026-11-06T14:00:00").unwrap());
     assert_eq!((last.as_str(), next.as_str()), ("02:32", RULE));
 }
 
 #[test]
 fn no_sweep_yet_says_so() {
-    let (last, next, tip) = JobClock::groom_words(&json!({}), &local("2026-11-06T14:00:00").unwrap());
+    let (last, next, tip) =
+        JobClock::groom_words(&json!({}), &local("2026-11-06T14:00:00").unwrap());
     assert_eq!((last.as_str(), next.as_str()), ("not yet", RULE));
     assert!(tip.contains("Last weekly sweep: none yet"), "{tip}");
 }
 
 #[test]
 fn the_hover_has_the_rule_the_code_check_and_the_last_weekly_sweep() {
-    let s = state("2026-11-06T02:32:00", "2026-11-05T21:05:00", "2026-11-02T08:00:00");
+    let s = state(
+        "2026-11-06T02:32:00",
+        "2026-11-05T21:05:00",
+        "2026-11-02T08:00:00",
+    );
     let (_, _, tip) = JobClock::groom_words(&s, &local("2026-11-06T14:00:00").unwrap());
     assert_eq!(tip.lines().next(), Some(RULE), "{tip}");
-    assert!(tip.contains("Code check: every hour, and at once when the queue changes."), "{tip}");
+    assert!(
+        tip.contains("Code check: every hour, and at once when the queue changes."),
+        "{tip}"
+    );
     assert!(tip.contains("Last code check: 02:32."), "{tip}");
     assert!(tip.contains("Last weekly sweep: Mon 08:00."), "{tip}");
 }
@@ -49,10 +61,21 @@ fn the_hover_has_the_rule_the_code_check_and_the_last_weekly_sweep() {
 #[test]
 fn a_sweep_session_in_tmux_makes_it_running() {
     let t = Tools::new("clock-running");
-    t.file("state/groom-check.json", &state("2026-11-06T02:32:00", "2026-11-06T02:32:00", "2026-11-02T08:00:00").to_string());
+    t.file(
+        "state/groom-check.json",
+        &state(
+            "2026-11-06T02:32:00",
+            "2026-11-06T02:32:00",
+            "2026-11-02T08:00:00",
+        )
+        .to_string(),
+    );
     let read = |panes: Vec<(String, String)>| {
         let mut r = json!({});
-        let at = Moment { panes, ..Moment::made_up(t.path(), t.path()) };
+        let at = Moment {
+            panes,
+            ..Moment::made_up(t.path(), t.path())
+        };
         at.overlay(&mut Kept::default(), &mut r);
         let jobs: Vec<Job> = serde_json::from_value(r["jobs"].clone()).unwrap();
         jobs.into_iter().find(|j| j.key == "groom").unwrap()
@@ -61,8 +84,16 @@ fn a_sweep_session_in_tmux_makes_it_running() {
     let on = read(vec![("pr-watch-groom-sweep".into(), "7".into())]);
     assert!(on.running);
     assert!(!on.last.is_empty(), "{}", on.last);
-    let clock = JobClock::groom(&mut Kept::default(), t.path(), &local("2026-11-06T02:50:00").unwrap(), &[("pr-watch-groom-sweep".into(), "7".into())]);
-    assert_eq!((clock.last.as_str(), clock.running, clock.why.clone()), ("02:32", true, None));
+    let clock = JobClock::groom(
+        &mut Kept::default(),
+        t.path(),
+        &local("2026-11-06T02:50:00").unwrap(),
+        &[("pr-watch-groom-sweep".into(), "7".into())],
+    );
+    assert_eq!(
+        (clock.last.as_str(), clock.running, clock.why.clone()),
+        ("02:32", true, None)
+    );
     assert_eq!(clock.next, RULE);
 }
 
@@ -74,7 +105,11 @@ fn with_clock(running: bool) -> Value {
         j.next = "≤03:32".into();
         j.tip = "the hover".into();
         j.running = running;
-        j.state = if running { "Running".into() } else { "Idle".into() };
+        j.state = if running {
+            "Running".into()
+        } else {
+            "Idle".into()
+        };
     }
     r["jobs"] = json!(jobs);
     r
@@ -92,15 +127,23 @@ fn the_row_shows_the_clock_and_a_run_button_that_starts_the_sweep() {
 }
 
 /// The Groom row's Run now: the board's first
-fn groom_run_now<'a>(h: &'a egui_kittest::Harness<'static, prw_dev::Board>) -> egui_kittest::Node<'a> {
-    h.query_all(By::new().label("Run now").role(Role::Button)).next().expect("no Run now")
+fn groom_run_now<'a>(
+    h: &'a egui_kittest::Harness<'static, prw_dev::Board>,
+) -> egui_kittest::Node<'a> {
+    h.query_all(By::new().label("Run now").role(Role::Button))
+        .next()
+        .expect("no Run now")
 }
 
 #[test]
 fn while_a_sweep_runs_the_button_is_greyed_says_running_and_starts_nothing() {
     let rec = Recorder::new();
     let mut h = running(with_clock(true), &rec, WIDE);
-    assert_eq!(h.query_all_by_label("Run now").count(), 8, "Run now stays on every row");
+    assert_eq!(
+        h.query_all_by_label("Run now").count(),
+        8,
+        "Run now stays on every row"
+    );
     assert!(groom_run_now(&h).accesskit_node().is_disabled());
     let at = groom_run_now(&h).rect().center();
     h.hover_at(at);
@@ -126,9 +169,13 @@ fn log_with(sweep: &str) -> String {
 
 #[test]
 fn the_last_run_is_the_last_sweep() {
-    let log = log_with("2026-11-08 12:32 [tools] groom: 0 to later · 0 deleted · 2 folded: a (x); b (y)");
+    let log =
+        log_with("2026-11-08 12:32 [tools] groom: 0 to later · 0 deleted · 2 folded: a (x); b (y)");
     let got = JobClock::last_sweep(&log, &local("2026-11-08T13:00:00").unwrap());
-    assert_eq!(got.as_deref(), Some("12:32 sweep · moved 0 · folded 2 · 2.42 M units"));
+    assert_eq!(
+        got.as_deref(),
+        Some("12:32 sweep · moved 0 · folded 2 · 2.42 M units")
+    );
 }
 
 #[test]
@@ -140,9 +187,28 @@ fn moved_adds_later_queued_deleted_cut() {
 
 #[test]
 fn no_sweep_line_keeps_the_last_sweep_time() {
-    assert_eq!(JobClock::last_sweep("2026-11-08 12:32 [tools] groom: 2 added to the tools' queue", &local("2026-11-08T13:00:00").unwrap()), None);
+    assert_eq!(
+        JobClock::last_sweep(
+            "2026-11-08 12:32 [tools] groom: 2 added to the tools' queue",
+            &local("2026-11-08T13:00:00").unwrap()
+        ),
+        None
+    );
     let t = Tools::new("clock-nosweep");
-    t.file("state/groom-check.json", &state("2026-11-08T02:32:00", "2026-11-08T02:32:00", "2026-11-02T08:00:00").to_string());
-    let clock = JobClock::groom(&mut Kept::default(), t.path(), &local("2026-11-08T02:50:00").unwrap(), &[]);
+    t.file(
+        "state/groom-check.json",
+        &state(
+            "2026-11-08T02:32:00",
+            "2026-11-08T02:32:00",
+            "2026-11-02T08:00:00",
+        )
+        .to_string(),
+    );
+    let clock = JobClock::groom(
+        &mut Kept::default(),
+        t.path(),
+        &local("2026-11-08T02:50:00").unwrap(),
+        &[],
+    );
     assert_eq!(clock.last, "02:32");
 }

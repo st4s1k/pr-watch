@@ -29,8 +29,24 @@ fn in_check() -> Flight {
         units: Some(1.1),
         usual: Some(1.0),
         stages: vec![
-            Stage::new(StageName::Build, StageState::Done, "38", "min", "09:52 – 10:30 · ready", 38.0),
-            Stage::new(StageName::Check, StageState::Running, "46", "min", "cargo runs · since 10:31", 1.0).fraction(0.5).step("cargo"),
+            Stage::new(
+                StageName::Build,
+                StageState::Done,
+                "38",
+                "min",
+                "09:52 – 10:30 · ready",
+                38.0,
+            ),
+            Stage::new(
+                StageName::Check,
+                StageState::Running,
+                "46",
+                "min",
+                "cargo runs · since 10:31",
+                1.0,
+            )
+            .fraction(0.5)
+            .step("cargo"),
             Stage::waits(StageName::Push, "after the check", 1.0),
             Stage::waits(StageName::Release, "next patch", 1.0),
         ],
@@ -84,7 +100,8 @@ fn says(h: &Harness<'static, prw_dev::Board>, words: &str) -> bool {
 
 fn is_button(h: &Harness<'static, prw_dev::Board>, name: &str) -> bool {
     let frame = card(h, "REFACTOR IN FLIGHT").frame;
-    h.query_all(By::new().label(name).role(Role::Button)).any(|n| frame.contains(n.rect().center()))
+    h.query_all(By::new().label(name).role(Role::Button))
+        .any(|n| frame.contains(n.rect().center()))
 }
 
 #[test]
@@ -118,7 +135,10 @@ fn a_press_on_check_opens_its_log_and_close_log_shuts_it() {
     assert!(says(&h, "Check log"));
     assert!(says(&h, "log removed"), "no tools folder: its file is gone");
     assert!(rec.calls().is_empty(), "opening a log runs no command");
-    h.query_all(By::new().label("Close log").role(Role::Button)).next().expect("Close log").click();
+    h.query_all(By::new().label("Close log").role(Role::Button))
+        .next()
+        .expect("Close log")
+        .click();
     settle(&mut h);
     assert!(!says(&h, "Check log"));
 }
@@ -130,7 +150,12 @@ fn push_and_live_say_on_hover_that_they_open_nothing() {
     let mut h = running(read_in_check(f), &Recorder::new(), WIDE);
     for (name, words) in [("Push", PUSH_HOVER), ("Live", LIVE_HOVER)] {
         let frame = card(&h, "REFACTOR IN FLIGHT").frame;
-        let at = h.query_all_by_label(name).map(|n| n.rect()).find(|r| frame.contains(r.center())).expect(name).center();
+        let at = h
+            .query_all_by_label(name)
+            .map(|n| n.rect())
+            .find(|r| frame.contains(r.center()))
+            .expect(name)
+            .center();
         h.hover_at(at);
         settle(&mut h);
         settle(&mut h);

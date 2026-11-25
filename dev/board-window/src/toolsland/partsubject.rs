@@ -22,7 +22,11 @@ impl PartSubject {
             Some(m) => format!("{said}{}", &body[m.end()..]),
             None => format!("{said}\n\n{body}"),
         };
-        let new = format!("{}\n\n{}", part_title(&head, n, None, &words), body.trim_end());
+        let new = format!(
+            "{}\n\n{}",
+            part_title(&head, n, None, &words),
+            body.trim_end()
+        );
         (new != msg.trim_end()).then_some(new)
     }
 }

@@ -51,7 +51,10 @@ impl JobFile<'_> {
         }
         for key in ["failed", "queued"] {
             if let Some(list) = raw[key].as_array() {
-                out.insert(key.to_string(), list.iter().filter(|v| v.is_string()).cloned().collect());
+                out.insert(
+                    key.to_string(),
+                    list.iter().filter(|v| v.is_string()).cloned().collect(),
+                );
             }
         }
         if raw["pages"].as_bool() == Some(true) {
@@ -77,12 +80,22 @@ impl JobFile<'_> {
         let old = Self::kept(old);
         let at = now.strftime("%Y-%m-%dT%H:%M:%S").to_string();
         let mut file = old.clone();
-        file.insert("state".to_string(), json!(if matches!(step, Step::Queued | Step::Pages) { "failed" } else { step.as_str() }));
+        file.insert(
+            "state".to_string(),
+            json!(if matches!(step, Step::Queued | Step::Pages) {
+                "failed"
+            } else {
+                step.as_str()
+            }),
+        );
         file.insert("at".to_string(), json!(at));
         if !tag.is_empty() {
             file.insert("tag".to_string(), json!(tag));
         }
-        let last_tag = old.get("lastDone").and_then(|done| done["tag"].as_str()).filter(|tag| !tag.is_empty());
+        let last_tag = old
+            .get("lastDone")
+            .and_then(|done| done["tag"].as_str())
+            .filter(|tag| !tag.is_empty());
         if let (Step::Idle, Some(last)) = (step, last_tag) {
             file.insert("tag".to_string(), json!(last)); // idle shows the last suite that ended, not one cut off mid-run
         }
@@ -97,8 +110,16 @@ impl JobFile<'_> {
             }
         } else if !detail.is_empty() {
             if matches!(step, Step::Failed | Step::Queued | Step::Pages) {
-                let key = if step == Step::Queued { "queued" } else { "failed" };
-                let mut list = old.get(key).and_then(Value::as_array).cloned().unwrap_or_default();
+                let key = if step == Step::Queued {
+                    "queued"
+                } else {
+                    "failed"
+                };
+                let mut list = old
+                    .get(key)
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
                 list.push(json!(detail));
                 file.insert(key.to_string(), Value::Array(list));
                 if step == Step::Pages {
@@ -111,8 +132,12 @@ impl JobFile<'_> {
         let since = old.get("since").and_then(Value::as_str).and_then(iso);
         if let (Step::Passed | Step::Failed, Some(since)) = (step, since) {
             // a suite ended: its minutes, and it is the last one done
-            let minutes = (now.timestamp().as_millisecond() - since.as_millisecond()) as f64 / 60000.0;
-            file.insert("minutes".to_string(), json!(minutes.round_ties_even() as i64));
+            let minutes =
+                (now.timestamp().as_millisecond() - since.as_millisecond()) as f64 / 60000.0;
+            file.insert(
+                "minutes".to_string(),
+                json!(minutes.round_ties_even() as i64),
+            );
             let mut done = json!({ "tag": file.get("tag"), "state": step.as_str(), "at": at });
             if let Some(kind) = file.get("kind") {
                 done["kind"] = kind.clone();
@@ -123,7 +148,10 @@ impl JobFile<'_> {
     }
 
     fn read(&self) -> Value {
-        std::fs::read_to_string(self.path).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or(Value::Null)
+        std::fs::read_to_string(self.path)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or(Value::Null)
     }
 
     /// Never half a file: the devboard may read it any moment

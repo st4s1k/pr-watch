@@ -6,17 +6,17 @@ use crate::cards::split;
 use crate::cmds::usage::gate::GateRun;
 use crate::controls::Controls;
 use crate::gatewords::GateWords;
+use crate::quota;
 use crate::read::{next_build, usage as usage_of};
 use crate::reader::gaterule::{Mode, MODES};
 use crate::reader::quota::{Limit, Quota, Span};
 use crate::reader::usage::Usage;
-use crate::Error;
 use crate::run::cmd;
 use crate::theme::{Tone, RED, TEXT2, TEXT3, VIOLET};
-use crate::quota;
 use crate::week::WeekAxis;
 use crate::weekchart::WeekChart;
 use crate::Board;
+use crate::Error;
 use eframe::egui::{RichText, Ui};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -63,7 +63,12 @@ impl UsageCard {
                 let s = crate::read::settings(&b.read);
                 let mut rows = Self::source_rows(&u, s.api_credit);
                 let now = Timestamp::now().as_second();
-                rows.extend(Self::agy_rows(&crate::read::quota(&b.read), s.antigravity_on, now, &TimeZone::system()));
+                rows.extend(Self::agy_rows(
+                    &crate::read::quota(&b.read),
+                    s.antigravity_on,
+                    now,
+                    &TimeZone::system(),
+                ));
                 Self::sources(ui, &rows);
                 split(ui);
                 Self::gate(ui, b, &u);
@@ -77,10 +82,20 @@ impl UsageCard {
         if let Some(line) = u.line() {
             if let Some(used) = line.extra_used {
                 let words = match line.extra_limit.filter(|c| *c > 0.0) {
-                    Some(cap) => format!("{} of {} this month · {:.0} %", money(used), money(cap), used / cap * 100.0),
+                    Some(cap) => format!(
+                        "{} of {} this month · {:.0} %",
+                        money(used),
+                        money(cap),
+                        used / cap * 100.0
+                    ),
                     None => format!("{} this month", money(used)),
                 };
-                rows.push(SourceRow { name: "Extra usage".into(), words, colour: VIOLET, note: None });
+                rows.push(SourceRow {
+                    name: "Extra usage".into(),
+                    words,
+                    colour: VIOLET,
+                    note: None,
+                });
             }
         }
         match &u.credit {
@@ -90,7 +105,12 @@ impl UsageCard {
                 colour: TEXT2,
                 note: None,
             }),
-            Err(why) => rows.push(SourceRow { name: "API credit".into(), words: why.clone(), colour: RED, note: None }),
+            Err(why) => rows.push(SourceRow {
+                name: "API credit".into(),
+                words: why.clone(),
+                colour: RED,
+                note: None,
+            }),
             _ => {}
         }
         rows
@@ -99,8 +119,18 @@ impl UsageCard {
     /// The Antigravity rows from the last read of agy's quota, while its switch is on
     /// A row for each family in the order agy gave them ("week 9 % left · refills Sat 28 Nov · 5 h 100 %"), then a red row
     /// for each line it could not read; "read HH:MM" in grey beside the first. Not read yet, or agy failed, is one row too
-    pub fn agy_rows(quota: &Option<Result<Quota, Error>>, on: bool, now: i64, zone: &TimeZone) -> Vec<SourceRow> {
-        let row = |words: String, colour| SourceRow { name: "Antigravity".into(), words, colour, note: None };
+    pub fn agy_rows(
+        quota: &Option<Result<Quota, Error>>,
+        on: bool,
+        now: i64,
+        zone: &TimeZone,
+    ) -> Vec<SourceRow> {
+        let row = |words: String, colour| SourceRow {
+            name: "Antigravity".into(),
+            words,
+            colour,
+            note: None,
+        };
         let q = match quota {
             _ if !on => return vec![],
             None => return vec![row("not read yet".into(), TEXT3)],
@@ -116,25 +146,57 @@ impl UsageCard {
         let mut rows: Vec<SourceRow> = families
             .iter()
             .map(|family| {
-                let of = |span| q.limits.iter().flatten().find(|l| l.family == *family && l.span == span);
+                let of = |span| {
+                    q.limits
+                        .iter()
+                        .flatten()
+                        .find(|l| l.family == *family && l.span == span)
+                };
                 let left = |l: &Limit| l.left.map_or("off".into(), |n| format!("{n} % left"));
                 let mut parts = vec![];
                 if let Some(week) = of(Span::Week) {
                     parts.push(format!("week {}", left(week)));
-                    if let Some(refill) = week.refill.filter(|r| *r > now).and_then(|r| Timestamp::from_second(r).ok()) {
-                        parts.push(format!("refills {}", refill.to_zoned(zone.clone()).strftime("%a %-d %b")));
+                    if let Some(refill) = week
+                        .refill
+                        .filter(|r| *r > now)
+                        .and_then(|r| Timestamp::from_second(r).ok())
+                    {
+                        parts.push(format!(
+                            "refills {}",
+                            refill.to_zoned(zone.clone()).strftime("%a %-d %b")
+                        ));
                     }
                 }
                 if let Some(five) = of(Span::FiveHours) {
-                    parts.push(format!("5 h {}", five.left.map_or("off".into(), |n| format!("{n} %"))));
+                    parts.push(format!(
+                        "5 h {}",
+                        five.left.map_or("off".into(), |n| format!("{n} %"))
+                    ));
                 }
-                let tone = quota::tone_of(q.limits.iter().flatten().filter(|l| l.family == *family));
-                let colour = if tone == Tone::Plain { TEXT2 } else { tone.colour() };
-                let name = family.trim_end_matches(" models").trim_end_matches(" Models");
-                SourceRow { name: name.into(), words: parts.join(" · "), colour, note: None }
+                let tone =
+                    quota::tone_of(q.limits.iter().flatten().filter(|l| l.family == *family));
+                let colour = if tone == Tone::Plain {
+                    TEXT2
+                } else {
+                    tone.colour()
+                };
+                let name = family
+                    .trim_end_matches(" models")
+                    .trim_end_matches(" Models");
+                SourceRow {
+                    name: name.into(),
+                    words: parts.join(" · "),
+                    colour,
+                    note: None,
+                }
             })
             .collect();
-        rows.extend(q.limits.iter().filter_map(|l| l.as_ref().err()).map(|why| row(why.clone(), RED)));
+        rows.extend(
+            q.limits
+                .iter()
+                .filter_map(|l| l.as_ref().err())
+                .map(|why| row(why.clone(), RED)),
+        );
         if let Some(first) = rows.first_mut() {
             first.note = Some(format!("read {}", quota::hm(q.at, zone)));
         }
@@ -161,9 +223,16 @@ impl UsageCard {
 
     /// "Week" or "Day": which chart the card shows
     pub fn chart_pick(ui: &mut Ui, b: &mut Board) {
-        Controls::pick(ui, b, "chart", "Week", &["Week", "Day"], &[], None, |_| {
-            vec![]
-        }); // the view only
+        Controls::pick(
+            ui,
+            b,
+            "chart",
+            "Week",
+            &["Week", "Day"],
+            &[],
+            None,
+            |_| vec![],
+        ); // the view only
         if b.picks.get("chart").is_some_and(|p| p == "Week") {
             b.day = None;
         }
@@ -357,7 +426,11 @@ impl UsageCard {
 
 /// Dollars as shown: a whole number "$50", else two decimals "$12.40"
 pub fn money(usd: f64) -> String {
-    if usd.fract() == 0.0 { format!("${usd:.0}") } else { format!("${usd:.2}") }
+    if usd.fract() == 0.0 {
+        format!("${usd:.0}")
+    } else {
+        format!("${usd:.2}")
+    }
 }
 
 #[cfg(test)]

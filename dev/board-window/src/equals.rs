@@ -47,12 +47,16 @@ impl EqualTable {
 
     /// Display label for a stored model id or Claude alias
     fn model_face(s: &Settings, model_id: &str) -> String {
-        s.agy.name_of(model_id).map_or_else(|| model(s, model_id), String::from)
+        s.agy
+            .name_of(model_id)
+            .map_or_else(|| model(s, model_id), String::from)
     }
 
     /// Stored value for a picked model label
     fn model_value(s: &Settings, label: &str) -> String {
-        s.agy.value_of(label).map_or_else(|| model_key(s, label), String::from)
+        s.agy
+            .value_of(label)
+            .map_or_else(|| model_key(s, label), String::from)
     }
 
     /// Effort options for `model_id`: agy's listed efforts when non-empty, else `SIZE_EFFORTS`
@@ -67,17 +71,36 @@ impl EqualTable {
     fn widths(ui: &Ui, s: &Settings, models: &[String]) -> EqualCols {
         let pad = ui.spacing().button_padding.x * 2.0 + CHEVRON_WIDE;
         let text = |w: &str| Widths::text(ui.ctx(), w, regular(BODY)) + pad;
-        let stored_models = s
+        let stored_models = s.orders.equal.iter().flat_map(|r| {
+            [
+                Self::model_face(s, &r.from.model),
+                Self::model_face(s, &r.to.model),
+            ]
+        });
+        let head = Widths::text(ui.ctx(), "Equal levels", semibold(BODY)).max(text("Model"));
+        let model_wide = models
+            .iter()
+            .cloned()
+            .chain(stored_models)
+            .map(|n| text(&n))
+            .fold(head, f32::max);
+        let stored_efforts = s
             .orders
             .equal
             .iter()
-            .flat_map(|r| [Self::model_face(s, &r.from.model), Self::model_face(s, &r.to.model)]);
-        let head = Widths::text(ui.ctx(), "Equal levels", semibold(BODY)).max(text("Model"));
-        let model_wide = models.iter().cloned().chain(stored_models).map(|n| text(&n)).fold(head, f32::max);
-        let stored_efforts = s.orders.equal.iter().flat_map(|r| [r.from.effort.as_str(), r.to.effort.as_str()]);
-        let effort_wide = SIZE_EFFORTS.into_iter().chain(stored_efforts).map(text).fold(text("Effort"), f32::max);
-        let min_wide = model_wide * 2.0 + effort_wide * 2.0 + EQ_WIDE + REMOVE_WIDE + theme::GAP.x * GAP_COUNT;
-        EqualCols { model: model_wide, effort: effort_wide, min_wide }
+            .flat_map(|r| [r.from.effort.as_str(), r.to.effort.as_str()]);
+        let effort_wide = SIZE_EFFORTS
+            .into_iter()
+            .chain(stored_efforts)
+            .map(text)
+            .fold(text("Effort"), f32::max);
+        let min_wide =
+            model_wide * 2.0 + effort_wide * 2.0 + EQ_WIDE + REMOVE_WIDE + theme::GAP.x * GAP_COUNT;
+        EqualCols {
+            model: model_wide,
+            effort: effort_wide,
+            min_wide,
+        }
     }
 
     /// Draws the Equal levels striped table inside a horizontal scroll area, with Add level under it
@@ -100,7 +123,15 @@ impl EqualTable {
             "Add level",
             "",
             Kind::Plain,
-            cmd(&["set-order", "equal", "add", &from.model, &from.effort, DEFAULT_TO_MODEL, DEFAULT_TO_EFFORT]),
+            cmd(&[
+                "set-order",
+                "equal",
+                "add",
+                &from.model,
+                &from.effort,
+                DEFAULT_TO_MODEL,
+                DEFAULT_TO_EFFORT,
+            ]),
         );
     }
 
@@ -117,7 +148,11 @@ impl EqualTable {
             .header(HEAD_HIGH, |mut h| {
                 h.col(|ui| {
                     head_cell(ui);
-                    ui.label(RichText::new("Equal levels").font(semibold(BODY)).color(TEXT2));
+                    ui.label(
+                        RichText::new("Equal levels")
+                            .font(semibold(BODY))
+                            .color(TEXT2),
+                    );
                 });
                 h.col(|ui| head_name(ui, "Effort", true));
                 h.col(|ui| head_cell(ui));
@@ -136,14 +171,31 @@ impl EqualTable {
                     body.row(CONTROL_HIGH, |mut r| {
                         r.col(|ui| {
                             let name = format!("Equal level {n} from model");
-                            if let Some(o) = sized(ui, cols.model, |ui| Controls::dropdown(ui, &name, &from_face, models, &[])) {
-                                b.press(format!("{name}: {o}"), cmd(&["set-order", "equal", "set", &n, "from-model", &Self::model_value(s, &o)]));
+                            if let Some(o) = sized(ui, cols.model, |ui| {
+                                Controls::dropdown(ui, &name, &from_face, models, &[])
+                            }) {
+                                b.press(
+                                    format!("{name}: {o}"),
+                                    cmd(&[
+                                        "set-order",
+                                        "equal",
+                                        "set",
+                                        &n,
+                                        "from-model",
+                                        &Self::model_value(s, &o),
+                                    ]),
+                                );
                             }
                         });
                         r.col(|ui| {
                             let name = format!("Equal level {n} from effort");
-                            if let Some(o) = sized(ui, cols.effort, |ui| Controls::dropdown(ui, &name, &row.from.effort, &from_efforts, &[])) {
-                                b.press(format!("{name}: {o}"), cmd(&["set-order", "equal", "set", &n, "from-effort", &o]));
+                            if let Some(o) = sized(ui, cols.effort, |ui| {
+                                Controls::dropdown(ui, &name, &row.from.effort, &from_efforts, &[])
+                            }) {
+                                b.press(
+                                    format!("{name}: {o}"),
+                                    cmd(&["set-order", "equal", "set", &n, "from-effort", &o]),
+                                );
                             }
                         });
                         r.col(|ui| {
@@ -151,18 +203,43 @@ impl EqualTable {
                         });
                         r.col(|ui| {
                             let name = format!("Equal level {n} to model");
-                            if let Some(o) = sized(ui, cols.model, |ui| Controls::dropdown(ui, &name, &to_face, models, &[])) {
-                                b.press(format!("{name}: {o}"), cmd(&["set-order", "equal", "set", &n, "to-model", &Self::model_value(s, &o)]));
+                            if let Some(o) = sized(ui, cols.model, |ui| {
+                                Controls::dropdown(ui, &name, &to_face, models, &[])
+                            }) {
+                                b.press(
+                                    format!("{name}: {o}"),
+                                    cmd(&[
+                                        "set-order",
+                                        "equal",
+                                        "set",
+                                        &n,
+                                        "to-model",
+                                        &Self::model_value(s, &o),
+                                    ]),
+                                );
                             }
                         });
                         r.col(|ui| {
                             let name = format!("Equal level {n} to effort");
-                            if let Some(o) = sized(ui, cols.effort, |ui| Controls::dropdown(ui, &name, &row.to.effort, &to_efforts, &[])) {
-                                b.press(format!("{name}: {o}"), cmd(&["set-order", "equal", "set", &n, "to-effort", &o]));
+                            if let Some(o) = sized(ui, cols.effort, |ui| {
+                                Controls::dropdown(ui, &name, &row.to.effort, &to_efforts, &[])
+                            }) {
+                                b.press(
+                                    format!("{name}: {o}"),
+                                    cmd(&["set-order", "equal", "set", &n, "to-effort", &o]),
+                                );
                             }
                         });
                         r.col(|ui| {
-                            Controls::quiet(ui, b, Icon::Close, "Remove equal level", &n, true, cmd(&["set-order", "equal", "remove", &n]));
+                            Controls::quiet(
+                                ui,
+                                b,
+                                Icon::Close,
+                                "Remove equal level",
+                                &n,
+                                true,
+                                cmd(&["set-order", "equal", "remove", &n]),
+                            );
                         });
                         r.col(|_| {});
                     });

@@ -12,9 +12,21 @@ pub const BUILT_FROM: [&str; 5] = ["src", "assets", "fixtures", "Cargo.toml", "C
 /// The program files only a command runs, never the window: the dev guard and its rules, the hooks, away, the
 /// moved commands that the window's own code does not import (cmds/mod.rs, files, usage and restart stay window code)
 pub const COMMAND_ONLY: [&str; 15] = [
-    "src/bin", "src/guard.rs", "src/away.rs", "src/held.rs", "src/livestate.rs",
-    "src/topics.rs", "src/settle.rs", "src/cmds/endsession.rs", "src/cmds/gateset.rs", "src/cmds/lanemark.rs",
-    "src/cmds/overlap.rs", "src/cmds/setsetting.rs", "src/cmds/switches.rs", "src/cmds/groomcheck", "src/cmds/devsetup",
+    "src/bin",
+    "src/guard.rs",
+    "src/away.rs",
+    "src/held.rs",
+    "src/livestate.rs",
+    "src/topics.rs",
+    "src/settle.rs",
+    "src/cmds/endsession.rs",
+    "src/cmds/gateset.rs",
+    "src/cmds/lanemark.rs",
+    "src/cmds/overlap.rs",
+    "src/cmds/setsetting.rs",
+    "src/cmds/switches.rs",
+    "src/cmds/groomcheck",
+    "src/cmds/devsetup",
 ];
 
 /// Which commit the program is built from, as git tells it
@@ -24,7 +36,11 @@ impl Stamp {
     /// The pathspec of the window's code: the program files without the command-only ones
     pub fn window_from() -> Vec<String> {
         let skipped = COMMAND_ONLY.iter().map(|p| format!(":(exclude){p}"));
-        BUILT_FROM.iter().map(|p| p.to_string()).chain(skipped).collect()
+        BUILT_FROM
+            .iter()
+            .map(|p| p.to_string())
+            .chain(skipped)
+            .collect()
     }
 
     /// The newest commit of `rev` that changed a window file, run in `crate_dir`; none when git cannot say

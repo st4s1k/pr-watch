@@ -2,11 +2,11 @@
 // for each of its check, push and release whether it waits, runs, is done or failed; its version and the commit pushed.
 // Git gives the title, the tag that holds the pushed commit, and whether a build changed only BUILDING.md. It was shipping()
 // in devboard/hooks/reader/shipping.ts.
-use crate::Error;
 use super::donegit::git;
 use super::lanes::stamp_at;
 use super::runners::Releasing;
 use super::ship::ShipTimes;
+use crate::Error;
 use jiff::Timestamp;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -65,15 +65,31 @@ pub struct Ship {
 impl Ship {
     /// Whether it is on its way: not parked, and not all three steps done
     pub fn shipping(&self) -> bool {
-        !self.parked && !(self.check == StageState::Done && self.push == StageState::Done && self.release == StageState::Done)
+        !self.parked
+            && !(self.check == StageState::Done
+                && self.push == StageState::Done
+                && self.release == StageState::Done)
     }
 
     /// A ship with its check in `check` and the rest waiting
     pub(crate) fn begun(commit: String, title: String, check: StageState) -> Ship {
         let waits = StageState::Waits;
         Ship {
-            commit, title, check, push: waits, release: waits, version: String::new(), pushed: None, nothing: false,
-            shipped_in: None, later: false, parked: false, checked: String::new(), step: String::new(), secs: None, cut: None,
+            commit,
+            title,
+            check,
+            push: waits,
+            release: waits,
+            version: String::new(),
+            pushed: None,
+            nothing: false,
+            shipped_in: None,
+            later: false,
+            parked: false,
+            checked: String::new(),
+            step: String::new(),
+            secs: None,
+            cut: None,
         }
     }
 }
@@ -83,11 +99,15 @@ fn re(pattern: &str) -> Regex {
 }
 
 pub(crate) static CHECKED: LazyLock<Regex> = LazyLock::new(|| {
-    re(r"  (\w{7}) (?:parses|does not parse|(?:passes|fails) test_docs)|  (?:suite|quick checks) (\w{7})")
+    re(
+        r"  (\w{7}) (?:parses|does not parse|(?:passes|fails) test_docs)|  (?:suite|quick checks) (\w{7})",
+    )
 });
 static PUSH_AGAIN: LazyLock<Regex> = LazyLock::new(|| re(r"  push failed \(GitHub"));
-static PUSH_FAILED: LazyLock<Regex> = LazyLock::new(|| re(r"main moved under|  park: the push failed"));
-static RELEASED: LazyLock<Regex> = LazyLock::new(|| re(r"  released (v\S+)|  release (v\S+) failed"));
+static PUSH_FAILED: LazyLock<Regex> =
+    LazyLock::new(|| re(r"main moved under|  park: the push failed"));
+static RELEASED: LazyLock<Regex> =
+    LazyLock::new(|| re(r"  released (v\S+)|  release (v\S+) failed"));
 static NOTHING: LazyLock<Regex> = LazyLock::new(|| re(r"  nothing to release"));
 static PARKED: LazyLock<Regex> = LazyLock::new(|| re(r#"  parked ""#));
 static ALREADY: LazyLock<Regex> = LazyLock::new(|| re(r"already shipped in (v\d+\.\d+\.\d+)"));
@@ -95,7 +115,13 @@ pub(crate) static RELEASE: LazyLock<Regex> = LazyLock::new(|| re(r"^v\d+\.\d+\.\
 
 /// A commit's title: its subject before the first ". ", closing full stops off
 pub(crate) fn title(subject: &str) -> String {
-    subject.trim().split(". ").next().unwrap_or("").trim_end_matches('.').to_string()
+    subject
+        .trim()
+        .split(". ")
+        .next()
+        .unwrap_or("")
+        .trim_end_matches('.')
+        .to_string()
 }
 
 /// A ship that runs (prw-dev run ship <sha>): its commit, for how long, its pid
@@ -103,15 +129,28 @@ pub type ShipRun = (String, u64, String);
 
 /// A ship that runs and wrote no line yet: its check runs since it started
 fn checking(repo: &Path, run: &ShipRun) -> Result<Ship, Error> {
-    let subject = git(repo, &["log", "-1", "--format=%s", &run.0], "git log of the commit being shipped")?;
+    let subject = git(
+        repo,
+        &["log", "-1", "--format=%s", &run.0],
+        "git log of the commit being shipped",
+    )?;
     let commit = run.0.chars().take(7).collect();
-    Ok(Ship { step: "scripts".into(), secs: Some(run.1), ..Ship::begun(commit, title(&subject), StageState::Running) })
+    Ok(Ship {
+        step: "scripts".into(),
+        secs: Some(run.1),
+        ..Ship::begun(commit, title(&subject), StageState::Running)
+    })
 }
 
 /// The step a running check is on, from the last of its step lines: cargo, the cargo lock wait, the changed files' tests, or between steps ("")
 fn step_of(rest: &[String], sha: &str) -> String {
-    let step = re(&format!("  {} (?:runs|passes|fails|parses|waits)", regex::escape(sha)));
-    let Some(line) = rest.iter().rev().find(|l| step.is_match(l)) else { return String::new() };
+    let step = re(&format!(
+        "  {} (?:runs|passes|fails|parses|waits)",
+        regex::escape(sha)
+    ));
+    let Some(line) = rest.iter().rev().find(|l| step.is_match(l)) else {
+        return String::new();
+    };
     if line.contains(" waits for the cargo lock") {
         "lock".into()
     } else if line.contains(" runs cargo") {
@@ -125,8 +164,16 @@ fn step_of(rest: &[String], sha: &str) -> String {
 
 /// Whether the commit changed BUILDING.md (WORK.md, as it was called) and nothing else (nothing the app ships)
 fn only_building_md(repo: &Path, sha: &str) -> Result<bool, Error> {
-    let said = git(repo, &["show", "--name-only", "--format=", sha], "git show of the pushed commit")?;
-    let files: Vec<&str> = said.lines().map(str::trim).filter(|f| !f.is_empty()).collect();
+    let said = git(
+        repo,
+        &["show", "--name-only", "--format=", sha],
+        "git show of the pushed commit",
+    )?;
+    let files: Vec<&str> = said
+        .lines()
+        .map(str::trim)
+        .filter(|f| !f.is_empty())
+        .collect();
     Ok(!files.is_empty() && files.iter().all(|f| *f == "BUILDING.md" || *f == "WORK.md"))
 }
 
@@ -141,13 +188,19 @@ fn check_of(rest: &[String], sha: &str, running: bool) -> StageState {
     let passed = format!(
         r"  ({sha} (?:{docs}passes its changed files' tests)|suite {sha}: ALL CHECKS PASSED|quick checks {sha}: ALL CHECKS PASSED|quick checks {sha} \(text)|  flaky: |  rerun passed"
     );
-    let failed = format!(r"  ({sha} (?:does not parse|fails test_docs|fails cargo|fails its changed files' tests)|suite {sha}|quick checks {sha})");
+    let failed = format!(
+        r"  ({sha} (?:does not parse|fails test_docs|fails cargo|fails its changed files' tests)|suite {sha}|quick checks {sha})"
+    );
     if has(passed) {
         StageState::Done
     } else if has(failed) {
         StageState::Failed
     } else if has(format!(r"  {sha} (?:parses|passes test_docs)")) {
-        if running { StageState::Running } else { StageState::Done } // no ship runs: it stopped short of a push
+        if running {
+            StageState::Running
+        } else {
+            StageState::Done
+        } // no ship runs: it stopped short of a push
     } else {
         StageState::Waits
     }
@@ -157,27 +210,50 @@ fn check_of(rest: &[String], sha: &str, running: bool) -> StageState {
 /// `release_now`: the release being cut now; `run`: the ship that runs now, if one does; `releases`: false for
 /// the tests runner, whose push goes out with the next release; none when no item reached its check. A git call that fails
 /// is an error: the commit it names is not there to read
-pub fn read(repo: &Path, lines: &[String], release_now: Option<&Releasing>, run: Option<&ShipRun>, releases: bool, now: Timestamp) -> Result<Option<Ship>, Error> {
+pub fn read(
+    repo: &Path,
+    lines: &[String],
+    release_now: Option<&Releasing>,
+    run: Option<&ShipRun>,
+    releases: bool,
+    now: Timestamp,
+) -> Result<Option<Ship>, Error> {
     let checked = lines.iter().rposition(|l| CHECKED.is_match(l));
     if let Some(run) = run {
         let began = now.as_millisecond() - i64::try_from(run.1).unwrap_or(0) * 1000;
-        let older = |i: usize| stamp_at(&lines[i]).map_or(0, |t| t.as_millisecond()) < began.div_euclid(60_000) * 60_000;
+        let older = |i: usize| {
+            stamp_at(&lines[i]).map_or(0, |t| t.as_millisecond())
+                < began.div_euclid(60_000) * 60_000
+        };
         if checked.is_none_or(older) {
             return checking(repo, run).map(Some); // the last check in the log is an older one's
         }
     }
     let Some(at) = checked else { return Ok(None) };
-    let found = CHECKED.captures(&lines[at]).and_then(|c| c.get(1).or(c.get(2)));
+    let found = CHECKED
+        .captures(&lines[at])
+        .and_then(|c| c.get(1).or(c.get(2)));
     let sha = found.map_or("", |m| m.as_str()).to_string();
     let rest = &lines[at..];
     let has = |re: &Regex| rest.iter().any(|l| re.is_match(l));
-    let subject = git(repo, &["log", "-1", "--format=%s", &sha], "git log of the shipped commit")?;
+    let subject = git(
+        repo,
+        &["log", "-1", "--format=%s", &sha],
+        "git log of the shipped commit",
+    )?;
     let check = check_of(rest, &sha, run.is_some());
-    let mut ship = Ship { checked: lines[at].trim_end().to_string(), secs: run.map(|r| r.1), ..Ship::begun(sha.clone(), title(&subject), check) };
+    let mut ship = Ship {
+        checked: lines[at].trim_end().to_string(),
+        secs: run.map(|r| r.1),
+        ..Ship::begun(sha.clone(), title(&subject), check)
+    };
     if check == StageState::Running {
         ship.step = step_of(rest, &sha);
     }
-    let pushed = rest.iter().find_map(|l| ShipTimes::pushed_sha(l)).map(String::from);
+    let pushed = rest
+        .iter()
+        .find_map(|l| ShipTimes::pushed_sha(l))
+        .map(String::from);
     if pushed.is_some() {
         (ship.push, ship.check) = (StageState::Done, StageState::Done);
     } else if has(&PUSH_AGAIN) {
@@ -186,25 +262,38 @@ pub fn read(repo: &Path, lines: &[String], release_now: Option<&Releasing>, run:
         ship.push = StageState::Failed;
     }
     match rest.iter().find_map(|l| RELEASED.captures(l)) {
-        Some(c) => (ship.release, ship.version) = match c.get(1) {
-            Some(v) => (StageState::Done, v.as_str().to_string()),
-            None => (StageState::Failed, c[2].to_string()),
-        },
+        Some(c) => {
+            (ship.release, ship.version) = match c.get(1) {
+                Some(v) => (StageState::Done, v.as_str().to_string()),
+                None => (StageState::Failed, c[2].to_string()),
+            }
+        }
         None => {
             if let (StageState::Done, Some(cut)) = (ship.push, release_now) {
-                (ship.release, ship.version, ship.cut) = (StageState::Running, cut.version.clone(), Some(cut.clone()));
+                (ship.release, ship.version, ship.cut) =
+                    (StageState::Running, cut.version.clone(), Some(cut.clone()));
             }
         }
     }
     ship.pushed.clone_from(&pushed); // on GitHub now: the board links its commit page
-    if let Some(p) = pushed.filter(|_| matches!(ship.release, StageState::Failed | StageState::Waits)) {
+    if let Some(p) =
+        pushed.filter(|_| matches!(ship.release, StageState::Failed | StageState::Waits))
+    {
         // the other runner's release took it, or there is nothing to release (a test-only fix writes no changelog section)
-        let tags = git(repo, &["tag", "--contains", &p, "--sort=v:refname"], "git tag of the pushed commit")?;
+        let tags = git(
+            repo,
+            &["tag", "--contains", &p, "--sort=v:refname"],
+            "git tag of the pushed commit",
+        )?;
         if let Some(tag) = tags.split_whitespace().find(|t| RELEASE.is_match(t)) {
             (ship.release, ship.version) = (StageState::Done, tag.to_string());
         } else if has(&NOTHING) && only_building_md(repo, &p)? {
             (ship.release, ship.nothing) = (StageState::Done, true);
-            let said = git(repo, &["log", "-1", "--format=%s", &p], "git log of the pushed commit")?;
+            let said = git(
+                repo,
+                &["log", "-1", "--format=%s", &p],
+                "git log of the pushed commit",
+            )?;
             ship.shipped_in = ALREADY.captures(&said).map(|c| c[1].to_string());
         } else if !releases || has(&NOTHING) {
             (ship.release, ship.later) = (StageState::Waits, true);

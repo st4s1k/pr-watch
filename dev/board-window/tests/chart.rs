@@ -2,11 +2,11 @@
 // budget.ts, dayview.ts): nine saved reads, within a billionth. A golden test on fixtures/agree.json, which stays as the
 // terminal board's model made it (the TypeScript and fixtures/agree.mjs that made it are gone, the read in Rust, part 12): each
 // case is the typed usage of fixtures/usage.json with the case's gate settings set.
-use prw_dev::chart::Chart;
-use prw_dev::reader::gaterule::Mode;
-use prw_dev::reader::gateheld::GatePause;
-use prw_dev::reader::usage::Usage;
 use jiff::tz::TimeZone;
+use prw_dev::chart::Chart;
+use prw_dev::reader::gateheld::GatePause;
+use prw_dev::reader::gaterule::Mode;
+use prw_dev::reader::usage::Usage;
 use serde_json::{json, Value};
 
 /// Where `got` and `want` differ, with the path to it; none when they agree
@@ -70,7 +70,12 @@ fn the_chart_s_numbers_agree_with_the_typescript_model() {
         }
         // A day's use now counts its climbs, so "who" differs from the terminal board's saved reads; src/daywho.rs's own tests check it
         let mut want = case.clone();
-        for day in chart["days"].as_array_mut().into_iter().flatten().chain(want["days"].as_array_mut().into_iter().flatten()) {
+        for day in chart["days"]
+            .as_array_mut()
+            .into_iter()
+            .flatten()
+            .chain(want["days"].as_array_mut().into_iter().flatten())
+        {
             day.as_object_mut().map(|d| d.remove("who"));
         }
         for key in ["room", "steps", "plan", "days"] {

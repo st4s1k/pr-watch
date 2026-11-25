@@ -7,7 +7,8 @@ use super::shipping::{Ship, StageState};
 use regex::Regex;
 use std::sync::LazyLock;
 
-static BUILT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"  part (\d+) of \d+ built: ").expect("a fixed pattern"));
+static BUILT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"  part (\d+) of \d+ built: ").expect("a fixed pattern"));
 const CUT: usize = 60;
 
 /// An item whose JSON names `parts` (their files' texts), titled `title`
@@ -20,9 +21,15 @@ impl Fold<'_> {
     /// A part file's words for the row: its "What you'll see:" line, else its first line (a leading "Why:" off), on one line and
     /// cut at 60 characters on a word with "…"
     pub fn part_words(md: &str) -> String {
-        let line = md.lines().find_map(|l| l.trim().strip_prefix("What you'll see:")).or_else(|| {
-            md.lines().map(str::trim).find(|l| !l.is_empty()).map(|l| l.strip_prefix("Why:").unwrap_or(l))
-        });
+        let line = md
+            .lines()
+            .find_map(|l| l.trim().strip_prefix("What you'll see:"))
+            .or_else(|| {
+                md.lines()
+                    .map(str::trim)
+                    .find(|l| !l.is_empty())
+                    .map(|l| l.strip_prefix("Why:").unwrap_or(l))
+            });
         let words = parts::words_of(line.unwrap_or(""));
         if words.chars().count() <= CUT {
             return words;
@@ -39,19 +46,37 @@ impl Fold<'_> {
         if parts.len() < 2 {
             return None;
         }
-        let from = lines.iter().rposition(|l| l.contains(" start: ")).map_or(0, |i| i + 1);
-        let built = lines[from..].iter().filter_map(|l| BUILT.captures(l)?[1].parse::<usize>().ok()).max()?;
+        let from = lines
+            .iter()
+            .rposition(|l| l.contains(" start: "))
+            .map_or(0, |i| i + 1);
+        let built = lines[from..]
+            .iter()
+            .filter_map(|l| BUILT.captures(l)?[1].parse::<usize>().ok())
+            .max()?;
         let next = (built + 1).min(parts.len());
         let total = u32::try_from(parts.len()).ok()?;
-        Some(parts::part_title(&parts::head_of(self.title), u32::try_from(next).ok()?, Some(total), &Self::part_words(&parts[next - 1])))
+        Some(parts::part_title(
+            &parts::head_of(self.title),
+            u32::try_from(next).ok()?,
+            Some(total),
+            &Self::part_words(&parts[next - 1]),
+        ))
     }
 
     /// The test paths the commit's "fails cargo: test <binary> <path> <binary> <path> ..." line names (the last such line of the
     /// runner's lines from its check on; the Ship's own `checked` is the check's first line)
     fn failed_paths(lines: &[String], commit: &str) -> Vec<String> {
         let says = format!("{commit} fails cargo: test ");
-        let Some((_, names)) = lines.iter().rev().find_map(|l| l.split_once(says.as_str())) else { return vec![] };
-        names.split_whitespace().skip(1).step_by(2).map(String::from).collect()
+        let Some((_, names)) = lines.iter().rev().find_map(|l| l.split_once(says.as_str())) else {
+            return vec![];
+        };
+        names
+            .split_whitespace()
+            .skip(1)
+            .step_by(2)
+            .map(String::from)
+            .collect()
     }
 
     /// The row of a fold after its check: "<head>, 2 of 3 pass · part 2 fails: <test>" (one such for each part that fails, then
@@ -75,7 +100,8 @@ impl Fold<'_> {
         }
         let named = |md: &str, path: &str| {
             let name = path.rsplit("::").next().unwrap_or(path);
-            md.split(|c: char| !(c.is_alphanumeric() || c == '_')).any(|w| w == name)
+            md.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .any(|w| w == name)
         };
         let mut failing: Vec<(usize, Vec<&str>)> = vec![];
         let mut outside: Vec<&str> = vec![];
@@ -90,7 +116,11 @@ impl Fold<'_> {
         }
         failing.sort_by_key(|(k, _)| *k);
         let mut said = vec![format!("{head}, {} of {all} pass", all - failing.len())];
-        said.extend(failing.iter().map(|(k, p)| format!("part {} fails: {}", k + 1, p.join(", "))));
+        said.extend(
+            failing
+                .iter()
+                .map(|(k, p)| format!("part {} fails: {}", k + 1, p.join(", "))),
+        );
         if !outside.is_empty() {
             said.push(format!("fails outside the parts: {}", outside.join(", ")));
         }

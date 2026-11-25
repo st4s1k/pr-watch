@@ -15,24 +15,24 @@ pub mod checkfailed;
 pub mod checkparts;
 pub mod livewait;
 pub mod noteedit;
-pub mod partsubject;
 pub mod notes;
+pub mod partsubject;
 pub mod taken;
 pub mod versionclash;
 pub mod world;
 
 use crate::cmds::devhome::DevHome;
-use checkfailed::CheckFailed;
+use crate::reader::parts::Parts;
 use crate::session::End;
 use crate::ship::push::Push;
 use crate::ship::short;
-use crate::reader::parts::Parts;
+use checkfailed::CheckFailed;
 use regex::Regex;
+use std::path::Path;
 use std::sync::LazyLock;
 use taken::Taken;
 use versionclash::VersionClash;
 use world::Real;
-use std::path::Path;
 
 pub const CUT_WAIT: u64 = 1800; // seconds before the check again after the network cut a fix session
 pub const NAMED: usize = 5; // the files a reason names, at most
@@ -46,7 +46,10 @@ pub static RUNNER_FILES: LazyLock<Regex> =
 /// Words only, never code: main gaining only these after a passed check lands with no new check (the pr-watch-dev session,
 /// 2026-10-08: one item checked five times in 14 min, each time a queue or spec commit landed on main). The world names only
 /// the tools' own files, so pr-watch's own commits never ask for a new check
-pub static NOTES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(work\.md$|specs/|mockups/|memory/|runner/charter\.md$)").expect("a fixed pattern"));
+pub static NOTES: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(work\.md$|specs/|mockups/|memory/|runner/charter\.md$)")
+        .expect("a fixed pattern")
+});
 
 /// What a landing needs of the world: the item's worktree and its git, the check, the two locks, the queue folder, one fix
 /// session, the clone, the dev chat and the restart (twin of `LandWorld` and `ClashWorld` in node)
@@ -206,18 +209,31 @@ impl ToolsLand {
 
     /// The first files a reason names, a space between them
     fn named(files: &[String]) -> String {
-        files.iter().take(NAMED).map(String::as_str).collect::<Vec<_>>().join(" ")
+        files
+            .iter()
+            .take(NAMED)
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 
     /// The branch, rebased on main when main moved, passes the check in its worktree. `passed`: the commit that passed the check
     /// before, "" when none: only words changed since then, no new check (git failed: checked)
-    pub fn verify(w: &mut dyn LandWorld, branch: &str, log: &str, passed: &str) -> Result<(), CheckFailed> {
+    pub fn verify(
+        w: &mut dyn LandWorld,
+        branch: &str,
+        log: &str,
+        passed: &str,
+    ) -> Result<(), CheckFailed> {
         if w.branch_now() != branch {
             w.checkout_branch(branch); // the session's top commit
         }
         let dirty = w.dirty();
         if !dirty.is_empty() {
-            return CheckFailed::because(format!("uncommitted changes in the worktree: {}", Self::named(&dirty)));
+            return CheckFailed::because(format!(
+                "uncommitted changes in the worktree: {}",
+                Self::named(&dirty)
+            ));
         }
         if w.ahead(branch) == 0 {
             return CheckFailed::because(format!("nothing was committed on {branch}"));
@@ -226,7 +242,11 @@ impl ToolsLand {
         let mut settled = false; // a clash settled by a session: only the check catches a wrong merge
         if !w.on_main() {
             if let Some(clash) = VersionClash::rebase_settled(w) {
-                w.flight(&["check", "--note", "a short session settles a clash with main"]);
+                w.flight(&[
+                    "check",
+                    "--note",
+                    "a short session settles a clash with main",
+                ]);
                 while let Err(end) = w.settle_clash(branch) {
                     if !(end.limited || end.credit) {
                         let reason = if end.result.is_empty() {
@@ -238,8 +258,19 @@ impl ToolsLand {
                         };
                         return Err(CheckFailed { why: format!("it clashes with main ({}) and the short session did not settle it: {reason}", Self::named(&clash)), clash: true });
                     }
-                    w.say(&if end.limited { format!("  the usage limit stopped the short session: again {}", end.limit_wait.again) } else { "  the API credit ran out in the short session: again in 30 min".to_string() });
-                    w.sleep(if end.limited { end.limit_wait.seconds } else { CUT_WAIT }); // a cut waits, as the fix session does
+                    w.say(&if end.limited {
+                        format!(
+                            "  the usage limit stopped the short session: again {}",
+                            end.limit_wait.again
+                        )
+                    } else {
+                        "  the API credit ran out in the short session: again in 30 min".to_string()
+                    });
+                    w.sleep(if end.limited {
+                        end.limit_wait.seconds
+                    } else {
+                        CUT_WAIT
+                    }); // a cut waits, as the fix session does
                 }
                 settled = true;
             }
@@ -249,10 +280,19 @@ impl ToolsLand {
         }
         let pages = w.page_tests();
         if !pages.is_empty() {
-            return CheckFailed::because(format!("a page test in a bug or tools commit: {}", Self::named(&pages)));
+            return CheckFailed::because(format!(
+                "a page test in a bug or tools commit: {}",
+                Self::named(&pages)
+            ));
         }
-        if !settled && !passed.is_empty() && w.changed_since(passed).is_some_and(|since| Self::notes_only(&since)) {
-            w.say("  no new check: since it passed, main gained only words or pr-watch's own files");
+        if !settled
+            && !passed.is_empty()
+            && w.changed_since(passed)
+                .is_some_and(|since| Self::notes_only(&since))
+        {
+            w.say(
+                "  no new check: since it passed, main gained only words or pr-watch's own files",
+            );
             return Ok(());
         }
         if w.check(log) {
@@ -281,7 +321,10 @@ impl ToolsLand {
             }
             let wait = Push::wait(tries);
             if tries == 1 || tries % 6 == 0 {
-                w.say(&format!("  push failed (GitHub not reachable?): trying again every {} min", wait / 60));
+                w.say(&format!(
+                    "  push failed (GitHub not reachable?): trying again every {} min",
+                    wait / 60
+                ));
             }
             w.sleep(wait);
             tries += 1;
@@ -294,7 +337,11 @@ impl ToolsLand {
     pub fn land_main(w: &mut dyn LandWorld) -> String {
         let wt = w.wt();
         let sha = short(&w.head(&wt));
-        if Self::push_tools(w) { sha } else { String::new() }
+        if Self::push_tools(w) {
+            sha
+        } else {
+            String::new()
+        }
     }
 
     /// A part built: the last commit's subject and body set from the build's new item text (partsubject.rs); a rerun changes nothing
@@ -313,13 +360,21 @@ impl ToolsLand {
         let part = w.part_path(item);
         let replaced = !w.read(&part).is_empty();
         if !replaced && Parts::not_last(&w.item_text(item)) {
-            w.say(&format!("  \"{item}\" has parts left and its build wrote no part text: it stays queued")); // not the last part
+            w.say(&format!(
+                "  \"{item}\" has parts left and its build wrote no part text: it stays queued"
+            )); // not the last part
             return w.drop_part(item);
         }
-        let took = if replaced { w.queue_part(item, &part, sha) } else { w.queue_done(item, sha) };
+        let took = if replaced {
+            w.queue_part(item, &part, sha)
+        } else {
+            w.queue_done(item, sha)
+        };
         w.drop_part(item);
         if !took {
-            w.say(&format!("  the queue folder did not take \"{item}\" (see queue.log): it stays queued"));
+            w.say(&format!(
+                "  the queue folder did not take \"{item}\" (see queue.log): it stays queued"
+            ));
         }
     }
 
@@ -329,17 +384,46 @@ impl ToolsLand {
     /// Claude Code reloads it when its files change). `flight`: the words that say done
     pub fn after_live(w: &mut dyn LandWorld, changed: &[String], flight: &[&str]) {
         let board = changed.iter().any(|file| file.starts_with("devboard/"));
-        let noted = |w: &mut dyn LandWorld, words: &[&str], note: &str| w.flight(&[words, &["--note", note]].concat());
+        let noted = |w: &mut dyn LandWorld, words: &[&str], note: &str| {
+            w.flight(&[words, &["--note", note]].concat())
+        };
         if !changed.iter().any(|file| RUNNER_FILES.is_match(file)) {
-            return noted(w, flight, if board { "the board reloads by itself" } else { "live in the clone" });
+            return noted(
+                w,
+                flight,
+                if board {
+                    "the board reloads by itself"
+                } else {
+                    "live in the clone"
+                },
+            );
         }
         let said = w.restart();
-        w.say(&format!("  restart on the new files{}", if said.is_empty() { String::new() } else { format!(" ({said})") }));
-        let also = if board { "; the board reloads by itself" } else { "" };
+        w.say(&format!(
+            "  restart on the new files{}",
+            if said.is_empty() {
+                String::new()
+            } else {
+                format!(" ({said})")
+            }
+        ));
+        let also = if board {
+            "; the board reloads by itself"
+        } else {
+            ""
+        };
         if !w.restarting() {
-            return noted(w, flight, &format!("no runner to restart: each starts on the new files{also}"));
+            return noted(
+                w,
+                flight,
+                &format!("no runner to restart: each starts on the new files{also}"),
+            );
         }
-        noted(w, &[&["live"], &flight[1..]].concat(), &format!("waits for the runners' restart, each after its item{also}"));
+        noted(
+            w,
+            &[&["live"], &flight[1..]].concat(),
+            &format!("waits for the runners' restart, each after its item{also}"),
+        );
     }
 
     /// The live folder takes main, and state/live-wait.json says why when it cannot ("Clone waits: <why> · N behind · since
@@ -351,7 +435,12 @@ impl ToolsLand {
             return live;
         }
         let (since, told) = w.clone_waits(&live.waits, live.behind);
-        if !told && w.tell_dev(&format!("Clone waits: {} · {} behind · since {since}", live.waits, live.behind)) {
+        if !told
+            && w.tell_dev(&format!(
+                "Clone waits: {} · {} behind · since {since}",
+                live.waits, live.behind
+            ))
+        {
             w.clone_told();
         }
         live
@@ -379,7 +468,13 @@ impl ToolsLand {
             return Self::after_live(w, &live.moved, &["done", "--if", "live"]);
         }
         if !w.restarting() {
-            w.flight(&["done", "--if", "live", "--note", "the runners restarted on it"]);
+            w.flight(&[
+                "done",
+                "--if",
+                "live",
+                "--note",
+                "the runners restarted on it",
+            ]);
         }
     }
 
@@ -393,12 +488,31 @@ impl ToolsLand {
         if !kept {
             w.delete_branch(branch); // nothing on it to look at
         }
-        w.say(&format!("  parked \"{item}\": {why}{}", if kept { format!(" (its branch: {branch})") } else { String::new() }));
+        w.say(&format!(
+            "  parked \"{item}\": {why}{}",
+            if kept {
+                format!(" (its branch: {branch})")
+            } else {
+                String::new()
+            }
+        ));
         w.flight(&["clear"]);
         if w.item_path(item).is_empty() {
             w.say(&format!("  park: no item \"{item}\" in the queue folder"));
-        } else if !w.queue_parked(item, &format!("{why}{}", if kept { format!("; its branch: {branch}") } else { String::new() })) {
-            w.say(&format!("  the queue folder did not park \"{item}\" (see queue.log): it stays queued"));
+        } else if !w.queue_parked(
+            item,
+            &format!(
+                "{why}{}",
+                if kept {
+                    format!("; its branch: {branch}")
+                } else {
+                    String::new()
+                }
+            ),
+        ) {
+            w.say(&format!(
+                "  the queue folder did not park \"{item}\" (see queue.log): it stays queued"
+            ));
         }
         w.drop_part(item);
         w.drop_tree("");
@@ -408,7 +522,11 @@ impl ToolsLand {
     /// high, unless it ran on Opus), then the landing; else parked
     pub fn land(w: &mut dyn LandWorld, item: &str, branch: &str) {
         let (t, wt) = (w.t(), w.wt());
-        let log = format!("{}/sessions/tools-check-{}.log", DevHome::of(&t).display(), branch.strip_prefix("tools/").unwrap_or(branch));
+        let log = format!(
+            "{}/sessions/tools-check-{}.log",
+            DevHome::of(&t).display(),
+            branch.strip_prefix("tools/").unwrap_or(branch)
+        );
         let (mut fixes, mut last, mut passed) = (0, false, String::new()); // last: the fix session that ran was the last to try (an Opus one)
         loop {
             w.flight(&["check", "--note", "the runner's own check"]);
@@ -433,7 +551,12 @@ impl ToolsLand {
                 return Self::park_item(w, item, branch, &why);
             }
             if fixes >= 1 && last {
-                return Self::park_item(w, item, branch, &format!("{why} after a fix session (log: {log})"));
+                return Self::park_item(
+                    w,
+                    item,
+                    branch,
+                    &format!("{why} after a fix session (log: {log})"),
+                );
             }
             let retry = fixes >= 1; // the first fix did not make it pass
             if retry {
@@ -441,13 +564,32 @@ impl ToolsLand {
             }
             fixes = 1;
             let what = CheckFailed::what(&why);
-            w.flight(&["check", "--note", &format!("{}: {why}", if retry { "one more fix session, on Opus" } else { "a fix session" }), "--failed", &what]);
+            w.flight(&[
+                "check",
+                "--note",
+                &format!(
+                    "{}: {why}",
+                    if retry {
+                        "one more fix session, on Opus"
+                    } else {
+                        "a fix session"
+                    }
+                ),
+                "--failed",
+                &what,
+            ]);
             let task = Self::fix_prompt(&t, &wt, item, branch, &why, &log);
             let mut end = w.session(&task, "fix", item, retry);
             last = retry || end.model.to_lowercase().contains("opus");
             if !last && !end.stopped && !end.cut_off() && !end.result.starts_with("READY") {
                 w.say("  the fix session did not finish: one more, on Opus, high");
-                w.flight(&["check", "--note", &format!("one more fix session, on Opus: {why}"), "--failed", &what]);
+                w.flight(&[
+                    "check",
+                    "--note",
+                    &format!("one more fix session, on Opus: {why}"),
+                    "--failed",
+                    &what,
+                ]);
                 w.clean_tree();
                 end = w.session(&task, "fix", item, true);
                 last = true;
@@ -467,22 +609,40 @@ impl ToolsLand {
                 return;
             }
             if !end.result.is_empty() {
-                return Self::park_item(w, item, branch, &format!("the fix session says: {}", Self::said(&end.result)));
+                return Self::park_item(
+                    w,
+                    item,
+                    branch,
+                    &format!("the fix session says: {}", Self::said(&end.result)),
+                );
             }
             if !end.cut_off() {
-                return Self::park_item(w, item, branch, "the fix session did not finish (no result line)");
+                return Self::park_item(
+                    w,
+                    item,
+                    branch,
+                    "the fix session did not finish (no result line)",
+                );
             }
             w.say(&if end.limited {
-                format!("  the usage limit stopped the fix session: the check {}", end.limit_wait.again)
+                format!(
+                    "  the usage limit stopped the fix session: the check {}",
+                    end.limit_wait.again
+                )
             } else if end.credit {
                 "  the API credit ran out in the fix session: the check again in 30 min".to_string()
             } else if end.login {
-                "  the fix session was cut off (the login): the check again once it works".to_string() // the login wait holds its start
+                "  the fix session was cut off (the login): the check again once it works"
+                    .to_string() // the login wait holds its start
             } else {
                 "  the fix session was cut off (the network): the check again in 30 min".to_string()
             });
             if !end.login {
-                w.sleep(if end.limited { end.limit_wait.seconds } else { CUT_WAIT });
+                w.sleep(if end.limited {
+                    end.limit_wait.seconds
+                } else {
+                    CUT_WAIT
+                });
             }
             (fixes, last) = (0, false);
         }

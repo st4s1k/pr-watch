@@ -1,15 +1,15 @@
 // Stop's world, for real (the twin of runner/ts/stopworld.mjs): the processes alive, the runners' Claude sessions (ps), git in the
 // build folders and the lock on origin (originlock.rs). Git runs through the queue's own runner (a 60 s limit, PR_WATCH_REPO).
 // `Branch::keep_work` (queue/branch.rs) is the build loop's too, before each build (loops/buildworld.rs), and the fix folder's (ship/world.rs).
-use crate::cmds::devhome::DevHome;
-use crate::error::Error;
-use crate::cmds::devmove::DevMove;
-use crate::cmds::devsetup::exclude::Exclude;
-use crate::cmds::devsetup::agent::LaunchAgent;
-use crate::githooks::GitHooks;
-use super::RealTmux;
 use super::originlock::Origin;
+use super::RealTmux;
+use crate::cmds::devhome::DevHome;
+use crate::cmds::devmove::DevMove;
+use crate::cmds::devsetup::agent::LaunchAgent;
+use crate::cmds::devsetup::exclude::Exclude;
 use crate::cmds::files;
+use crate::error::Error;
+use crate::githooks::GitHooks;
 use crate::queue::Queue;
 use crate::reader::procs::run_of;
 use crate::reader::sessions::work_of;
@@ -44,14 +44,24 @@ impl RealEnds<'_> {
     /// Whether the command is a runner's session ("claude -p " or "agy -p " at its start or after a "/"), and its pid ran at least as
     /// long as its file is old (less 2 s): a pid used again later is someone else's
     pub fn ours(command: &str, ran_secs: u64, file_age_secs: u64) -> bool {
-        let session = ["claude -p ", "agy -p "].iter().any(|word| command.match_indices(word).any(|(at, _)| at == 0 || command[..at].ends_with('/')));
+        let session = ["claude -p ", "agy -p "].iter().any(|word| {
+            command
+                .match_indices(word)
+                .any(|(at, _)| at == 0 || command[..at].ends_with('/'))
+        });
         session && ran_secs + 2 >= file_age_secs
     }
 
     /// `file`'s pid still is the runner's session
     pub(crate) fn still_ours(file: &Path, pid: i32) -> bool {
-        let Some((ran, command)) = run_of(&pid.to_string()) else { return false };
-        let age = std::fs::metadata(file).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).map_or(0, |d| d.as_secs());
+        let Some((ran, command)) = run_of(&pid.to_string()) else {
+            return false;
+        };
+        let age = std::fs::metadata(file)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .map_or(0, |d| d.as_secs());
         Self::ours(&command, ran, age)
     }
 }
@@ -61,12 +71,16 @@ impl Ends for RealEnds<'_> {
         files::alive(pid)
     }
     fn sessions(&self) -> Vec<i32> {
-        let mut files: Vec<PathBuf> = std::fs::read_dir(DevHome::of(&self.tools).join("sessions")).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
+        let mut files: Vec<PathBuf> = std::fs::read_dir(DevHome::of(&self.tools).join("sessions"))
+            .map(|d| d.flatten().map(|e| e.path()).collect())
+            .unwrap_or_default();
         files.retain(|f| f.extension().is_some_and(|e| e == "pid"));
         files.sort();
         let mut left = vec![];
         for file in files {
-            let pid = std::fs::read_to_string(&file).ok().and_then(|t| t.trim().parse::<i32>().ok());
+            let pid = std::fs::read_to_string(&file)
+                .ok()
+                .and_then(|t| t.trim().parse::<i32>().ok());
             if let Some(pid) = pid.filter(|pid| Self::still_ours(&file, *pid)) {
                 left.push(pid);
             }
@@ -87,7 +101,10 @@ impl Ends for RealEnds<'_> {
         Zoned::now()
     }
     fn move_home(&self) -> Result<Vec<String>, Error> {
-        let Some(mv) = DevMove::of(self.tools).filter(|_| DevMove::may_run(self.tools, &RealTmux)) else { return Ok(vec![]) };
+        let Some(mv) = DevMove::of(self.tools).filter(|_| DevMove::may_run(self.tools, &RealTmux))
+        else {
+            return Ok(vec![]);
+        };
         let mut lines = mv.run()?;
         Exclude::waiting(&mv.repo, mv.pending());
         if !lines.is_empty() {

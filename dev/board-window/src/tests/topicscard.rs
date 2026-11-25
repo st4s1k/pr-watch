@@ -1,7 +1,12 @@
 use super::*;
 
 fn topic(state: &str) -> Topic {
-    Topic { stem: "t".into(), name: "t".into(), line: String::new(), state: state.into() }
+    Topic {
+        stem: "t".into(),
+        name: "t".into(),
+        line: String::new(),
+        state: state.into(),
+    }
 }
 
 #[test]
@@ -14,8 +19,10 @@ fn heading_counts_each_state_word_in_order() {
         topic("waiting (for a yes)"),
         topic("follow-up (dug)"),
     ];
-    let got: Vec<(String, String, Tone)> =
-        TopicsCard::heading_facts(&all).into_iter().map(|f| (f.value, f.what, f.tone)).collect();
+    let got: Vec<(String, String, Tone)> = TopicsCard::heading_facts(&all)
+        .into_iter()
+        .map(|f| (f.value, f.what, f.tone))
+        .collect();
     let want = vec![
         ("1".to_string(), "digging".to_string(), Tone::Plain),
         ("2".to_string(), "waiting".to_string(), Tone::Warn),
@@ -29,8 +36,10 @@ fn heading_counts_each_state_word_in_order() {
 #[test]
 fn heading_counts_vip_first() {
     let all = vec![topic("waiting, VIP (a red main)"), topic("digging")];
-    let got: Vec<(String, String, Tone)> =
-        TopicsCard::heading_facts(&all).into_iter().map(|f| (f.value, f.what, f.tone)).collect();
+    let got: Vec<(String, String, Tone)> = TopicsCard::heading_facts(&all)
+        .into_iter()
+        .map(|f| (f.value, f.what, f.tone))
+        .collect();
     assert_eq!(got[0], ("1".to_string(), "VIP".to_string(), Tone::Vip));
     assert_eq!(got.len(), 3);
 }

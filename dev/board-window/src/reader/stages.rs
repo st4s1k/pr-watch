@@ -2,10 +2,10 @@
 // its state one of waits, running, done, failed or held. The runners' lanes have Build, Check, Push and Release; the Tools lane
 // Build, Check, Merge and Live. A state the window has no word for is an error, shown red: never a guess. It was the stage
 // words in devboard/hooks/reader/flight.ts and stages.ts.
-use crate::Error;
 use super::hang::{hours_minutes, usually};
 use super::shipping::{Ship, StageState};
 use super::stagelog::Opens;
+use crate::Error;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
@@ -60,8 +60,27 @@ pub struct Stage {
 }
 
 impl Stage {
-    pub fn new(name: StageName, state: StageState, value: impl Into<String>, unit: impl Into<String>, detail: impl Into<String>, weight: f64) -> Stage {
-        Stage { name, state, value: value.into(), unit: unit.into(), detail: detail.into(), weight, fraction: None, step: String::new(), stuck: false, session: String::new(), opens: Opens::default() }
+    pub fn new(
+        name: StageName,
+        state: StageState,
+        value: impl Into<String>,
+        unit: impl Into<String>,
+        detail: impl Into<String>,
+        weight: f64,
+    ) -> Stage {
+        Stage {
+            name,
+            state,
+            value: value.into(),
+            unit: unit.into(),
+            detail: detail.into(),
+            weight,
+            fraction: None,
+            step: String::new(),
+            stuck: false,
+            session: String::new(),
+            opens: Opens::default(),
+        }
     }
 
     pub fn opens(self, opens: Opens) -> Stage {
@@ -70,7 +89,10 @@ impl Stage {
 
     /// A finished Build whose session `sid` left steps to read
     pub fn session(self, sid: &str) -> Stage {
-        Stage { session: sid.into(), ..self }
+        Stage {
+            session: sid.into(),
+            ..self
+        }
     }
 
     /// A stage before its turn: a dim mark, no number, what it waits for
@@ -79,42 +101,81 @@ impl Stage {
     }
 
     pub fn fraction(self, fraction: f64) -> Stage {
-        Stage { fraction: Some(fraction), ..self }
+        Stage {
+            fraction: Some(fraction),
+            ..self
+        }
     }
 
     pub fn step(self, step: &str) -> Stage {
-        Stage { step: step.into(), ..self }
+        Stage {
+            step: step.into(),
+            ..self
+        }
     }
 
     /// Stuck: amber, how long it ran awake, its usual time and what the watchdog does about it
     pub fn stuck(self, ran: f64, usual: f64, watchdog: &str) -> Stage {
         let detail = format!("({}) · {watchdog}", usually(usual));
-        Stage { state: StageState::Running, stuck: true, value: "stuck".into(), unit: hours_minutes(ran), detail, ..self }
+        Stage {
+            state: StageState::Running,
+            stuck: true,
+            value: "stuck".into(),
+            unit: hours_minutes(ran),
+            detail,
+            ..self
+        }
     }
 }
 
 /// The error for a state a stage has no word for
 fn no_word(name: StageName, state: StageState) -> Error {
-    Error::Unread(format!("{}: no word for {}", name.word(), format!("{state:?}").to_lowercase()))
+    Error::Unread(format!(
+        "{}: no word for {}",
+        name.word(),
+        format!("{state:?}").to_lowercase()
+    ))
 }
 
 /// The Build of an item in the middle of shipping: done, with its minutes and times when its build is found
 pub fn built(minutes: Option<f64>, times: Option<(&str, &str)>) -> Stage {
     let (value, unit) = minutes.map_or(("✓".to_string(), ""), |m| (format!("{m}"), "min"));
     let span = times.map_or(String::new(), |(from, to)| format!("{from} – {to} · "));
-    Stage::new(StageName::Build, StageState::Done, value, unit, format!("{span}ready"), minutes.filter(|m| *m != 0.0).unwrap_or(30.0))
+    Stage::new(
+        StageName::Build,
+        StageState::Done,
+        value,
+        unit,
+        format!("{span}ready"),
+        minutes.filter(|m| *m != 0.0).unwrap_or(30.0),
+    )
 }
 
 /// The Build of an item being built: running, its minutes against its expected, when it is ready
 pub fn building(minutes: u64, seconds: u64, expected: f64, ready: &str) -> Stage {
     let fraction = (seconds as f64 / (expected * 60.0)).min(0.95);
-    Stage::new(StageName::Build, StageState::Running, minutes.to_string(), format!("of ~{expected} min"), format!("ready ~{ready}"), expected.max(minutes as f64))
-        .fraction(fraction)
+    Stage::new(
+        StageName::Build,
+        StageState::Running,
+        minutes.to_string(),
+        format!("of ~{expected} min"),
+        format!("ready ~{ready}"),
+        expected.max(minutes as f64),
+    )
+    .fraction(fraction)
 }
 
 /// The Build of an item whose plan session runs: no expected time, a plan's length is not a build's
 pub fn planning(minutes: u64, since: &str) -> Stage {
-    Stage::new(StageName::Build, StageState::Running, minutes.to_string(), "min", format!("planning · since {since}"), 30.0).fraction(0.5)
+    Stage::new(
+        StageName::Build,
+        StageState::Running,
+        minutes.to_string(),
+        "min",
+        format!("planning · since {since}"),
+        30.0,
+    )
+    .fraction(0.5)
 }
 
 /// The three stages after a Build that has not finished
@@ -126,8 +187,11 @@ pub fn to_come(push: f64, release: f64) -> Vec<Stage> {
     ]
 }
 
-static SUITE_MIN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"suite \w{7}: ALL CHECKS PASSED.*· (\d+) min$").expect("a fixed pattern"));
-static NOT_PARSED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"does not parse: ?(.*)").expect("a fixed pattern"));
+static SUITE_MIN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"suite \w{7}: ALL CHECKS PASSED.*· (\d+) min$").expect("a fixed pattern")
+});
+static NOT_PARSED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"does not parse: ?(.*)").expect("a fixed pattern"));
 
 /// What a running Check says of its step
 fn step_words(step: &str) -> &'static str {
@@ -160,23 +224,60 @@ pub fn check(s: &Ship, since: &str, fixing: bool) -> Result<Stage, Error> {
         StageState::Running => {
             let secs = s.secs.unwrap_or(0);
             let detail = format!("{} · since {since}", step_words(&s.step));
-            Ok(Stage::new(c, StageState::Running, (secs / 60).to_string(), "min", detail, 1.0).fraction(0.5).step(&s.step))
+            Ok(Stage::new(
+                c,
+                StageState::Running,
+                (secs / 60).to_string(),
+                "min",
+                detail,
+                1.0,
+            )
+            .fraction(0.5)
+            .step(&s.step))
         }
         StageState::Done => Ok(match SUITE_MIN.captures(&s.checked) {
-            Some(m) => Stage::new(c, StageState::Done, &m[1], "min", format!("suite passed {at}"), m[1].parse().unwrap_or(1.0)),
-            None => Stage::new(c, StageState::Done, if at.is_empty() { "✓" } else { at }, "", checked_words(&s.checked), 1.0),
+            Some(m) => Stage::new(
+                c,
+                StageState::Done,
+                &m[1],
+                "min",
+                format!("suite passed {at}"),
+                m[1].parse().unwrap_or(1.0),
+            ),
+            None => Stage::new(
+                c,
+                StageState::Done,
+                if at.is_empty() { "✓" } else { at },
+                "",
+                checked_words(&s.checked),
+                1.0,
+            ),
         }),
         StageState::Failed => {
             let why = match NOT_PARSED.captures(&s.checked) {
                 Some(m) => {
-                    let files: Vec<&str> = m[1].split_whitespace().map(|f| f.rsplit('/').next().unwrap_or(f)).collect();
+                    let files: Vec<&str> = m[1]
+                        .split_whitespace()
+                        .map(|f| f.rsplit('/').next().unwrap_or(f))
+                        .collect();
                     format!("does not parse: {}", files.join(" "))
                 }
                 None if s.checked.contains("fails test_docs") => "fails test_docs".to_string(),
                 None => "failed".to_string(),
             };
-            let fix = if fixing { " · a fix session works on it" } else { "" };
-            Ok(Stage::new(c, StageState::Failed, "✕", "", format!("{why}{fix}"), 1.0))
+            let fix = if fixing {
+                " · a fix session works on it"
+            } else {
+                ""
+            };
+            Ok(Stage::new(
+                c,
+                StageState::Failed,
+                "✕",
+                "",
+                format!("{why}{fix}"),
+                1.0,
+            ))
         }
         StageState::Waits => Ok(Stage::waits(c, "seconds after the build", 1.0)),
         StageState::Held => Err(no_word(c, StageState::Held)),
@@ -203,9 +304,16 @@ pub fn release(s: &Ship, next: Option<&str>, expected: f64) -> Result<Stage, Err
     if let (StageState::Running, Some(cut)) = (s.release, &s.cut) {
         let fraction = (cut.seconds as f64 / (expected * 60.0)).min(0.95);
         let unit = format!("of ~{expected} min");
-        return Ok(Stage::new(r, StageState::Running, cut.minutes.to_string(), unit, format!("{} · being cut", cut.version), expected.max(cut.minutes as f64))
-            .fraction(fraction)
-            .step(&cut.version));
+        return Ok(Stage::new(
+            r,
+            StageState::Running,
+            cut.minutes.to_string(),
+            unit,
+            format!("{} · being cut", cut.version),
+            expected.max(cut.minutes as f64),
+        )
+        .fraction(fraction)
+        .step(&cut.version));
     }
     let words = match s.release {
         StageState::Waits => next.map_or("after the push".to_string(), |n| format!("next {n}")),
@@ -214,8 +322,25 @@ pub fn release(s: &Ship, next: Option<&str>, expected: f64) -> Result<Stage, Err
         StageState::Failed => "see the release log".into(),
         StageState::Held => return Err(no_word(r, StageState::Held)),
     };
-    let nothing = s.nothing.then(|| format!("nothing to release{}", s.shipped_in.as_ref().map_or(String::new(), |v| format!(" · already shipped in {v}"))));
-    let detail = nothing.unwrap_or_else(|| if s.later { "with the next release".into() } else { words });
-    let value = if s.version.is_empty() { "–" } else { &s.version };
+    let nothing = s.nothing.then(|| {
+        format!(
+            "nothing to release{}",
+            s.shipped_in
+                .as_ref()
+                .map_or(String::new(), |v| format!(" · already shipped in {v}"))
+        )
+    });
+    let detail = nothing.unwrap_or_else(|| {
+        if s.later {
+            "with the next release".into()
+        } else {
+            words
+        }
+    });
+    let value = if s.version.is_empty() {
+        "–"
+    } else {
+        &s.version
+    };
     Ok(Stage::new(r, s.release, value, "", detail, expected))
 }

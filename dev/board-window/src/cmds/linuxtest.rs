@@ -40,7 +40,10 @@ pub trait LinuxWorld {
 
 pub fn container_name(lane: &str) -> String {
     let lane = dashes(lane);
-    format!("prw-linux-test-{}", if lane.is_empty() { "dev" } else { &lane })
+    format!(
+        "prw-linux-test-{}",
+        if lane.is_empty() { "dev" } else { &lane }
+    )
 }
 
 /// The test: says the log's tail and returns the last line
@@ -49,7 +52,12 @@ pub fn linux_test(w: &mut dyn LinuxWorld, lane: &str) -> String {
         return said(w, "Linux: skipped, Docker not running".into());
     }
     let name = container_name(lane);
-    let last = ran(w, &name).unwrap_or_else(|why| format!("Linux: skipped, {}", why.to_string().lines().next().unwrap_or("")));
+    let last = ran(w, &name).unwrap_or_else(|why| {
+        format!(
+            "Linux: skipped, {}",
+            why.to_string().lines().next().unwrap_or("")
+        )
+    });
     let last = said(w, last);
     w.remove(&name); // --rm took it already, or a run that never ended well left it
     last
@@ -71,7 +79,14 @@ fn ran(w: &mut dyn LinuxWorld, name: &str) -> Result<String, Error> {
     for line in &lines[lines.len().saturating_sub(TAIL_LINES)..] {
         w.say(line);
     }
-    Ok(if ended.timed_out { "Linux: timed out" } else if ended.status == 0 { "Linux: green" } else { "Linux: fails" }.into())
+    Ok(if ended.timed_out {
+        "Linux: timed out"
+    } else if ended.status == 0 {
+        "Linux: green"
+    } else {
+        "Linux: fails"
+    }
+    .into())
 }
 
 fn dockerfile() -> String {
@@ -85,7 +100,7 @@ fn dockerfile() -> String {
 struct Real {
     docker: PathBuf, // by its path, never through PATH; a test names its stand-in (PRW_DOCKER)
     rust: PathBuf,
-    name: String, // the container a stop removes
+    name: String,  // the container a stop removes
     lock: PathBuf, // the cargo lock a stop lets go
 }
 
@@ -110,7 +125,12 @@ impl Real {
 
     /// `docker rm -f`, which no stop signal ends: the stop itself runs it
     fn rm(&self, name: &str) {
-        limited::run(&mut self.docker(&["rm", "-f", name]), ASK, &|| false, &mut kill);
+        limited::run(
+            &mut self.docker(&["rm", "-f", name]),
+            ASK,
+            &|| false,
+            &mut kill,
+        );
     }
 
     /// After a stop signal: the container and the cargo lock go, and the program ends with 128 plus the signal's number
@@ -136,13 +156,21 @@ impl LinuxWorld for Real {
         self.ask(&["image", "inspect", IMAGE])
     }
     fn build_image(&mut self) -> Result<(), Error> {
-        let path = std::env::temp_dir().join(format!("prw-linux-test-{}.dockerfile", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("prw-linux-test-{}.dockerfile", std::process::id()));
         let file = fs::write(&path, dockerfile()).and_then(|()| File::open(&path));
         let _ = fs::remove_file(&path); // the open file is all the build reads
         let mut cmd = self.docker(&["build", "-t", IMAGE, "-"]);
         cmd.stdin(file.at("image build failed")?);
         let ended = self.limited(cmd, BUILD, &mut kill);
-        if ended.status == 0 { Ok(()) } else { Err(Error::Failed(format!("image build failed: {}", ended.log.trim().lines().last().unwrap_or("")))) }
+        if ended.status == 0 {
+            Ok(())
+        } else {
+            Err(Error::Failed(format!(
+                "image build failed: {}",
+                ended.log.trim().lines().last().unwrap_or("")
+            )))
+        }
     }
     fn remove(&mut self, name: &str) {
         self.rm(name);
@@ -150,11 +178,30 @@ impl LinuxWorld for Real {
     }
     fn run(&mut self, name: &str, limit_minutes: u64) -> Ended {
         let mount = format!("{}:/src:ro", self.rust.display());
-        let run = ["run", "--rm", "--name", name, "-v", &mount, "-e", "CARGO_TARGET_DIR=/target", "-w", "/src", IMAGE, "sh", "-c", "cargo nextest run && cargo test --doc"];
-        self.limited(self.docker(&run), Duration::from_secs(limit_minutes * 60), &mut |client| {
-            self.rm(name); // the container ends, and with it the docker run client
-            kill(client);
-        })
+        let run = [
+            "run",
+            "--rm",
+            "--name",
+            name,
+            "-v",
+            &mount,
+            "-e",
+            "CARGO_TARGET_DIR=/target",
+            "-w",
+            "/src",
+            IMAGE,
+            "sh",
+            "-c",
+            "cargo nextest run && cargo test --doc",
+        ];
+        self.limited(
+            self.docker(&run),
+            Duration::from_secs(limit_minutes * 60),
+            &mut |client| {
+                self.rm(name); // the container ends, and with it the docker run client
+                kill(client);
+            },
+        )
     }
     fn say(&mut self, line: &str) {
         println!("{line}");
@@ -170,14 +217,36 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     };
     let lane = std::env::var("LANE").unwrap_or_default();
     let folder = std::path::absolute(folder).unwrap_or_else(|_| PathBuf::from(folder));
-    let docker = std::env::var_os("PRW_DOCKER").map_or_else(|| PathBuf::from("/usr/local/bin/docker"), PathBuf::from);
-    let what = format!("Linux tests of {}", folder.file_name().unwrap_or(folder.as_os_str()).to_string_lossy());
-    let slot = crate::ship::world::Real::at(tools, "").take_slot(&Cargo::slots_in(&Cargo::home())[0], &what, &format!("runs {what}"), None);
+    let docker = std::env::var_os("PRW_DOCKER")
+        .map_or_else(|| PathBuf::from("/usr/local/bin/docker"), PathBuf::from);
+    let what = format!(
+        "Linux tests of {}",
+        folder
+            .file_name()
+            .unwrap_or(folder.as_os_str())
+            .to_string_lossy()
+    );
+    let slot = crate::ship::world::Real::at(tools, "").take_slot(
+        &Cargo::slots_in(&Cargo::home())[0],
+        &what,
+        &format!("runs {what}"),
+        None,
+    );
     for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
         // SAFETY: the handler only stores the signal's number in an atomic
-        unsafe { libc::signal(signal, signalled as extern "C" fn(libc::c_int) as libc::sighandler_t) };
+        unsafe {
+            libc::signal(
+                signal,
+                signalled as extern "C" fn(libc::c_int) as libc::sighandler_t,
+            )
+        };
     }
-    let mut world = Real { docker, rust: Cargo::rust_root(&folder), name: container_name(&lane), lock: slot.0.clone() };
+    let mut world = Real {
+        docker,
+        rust: Cargo::rust_root(&folder),
+        name: container_name(&lane),
+        lock: slot.0.clone(),
+    };
     let last = linux_test(&mut world, &lane);
     match SIGNAL.load(Ordering::SeqCst) {
         0 if last == "Linux: green" => 0,

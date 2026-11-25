@@ -1,11 +1,11 @@
 // The notifications marked seen (Mark all seen, Dismiss) are kept in state/.board-seen.json: a new window shows none of them
 // again, a later event with the same words shows again, and the file keeps the newest 1,000.
 mod common;
+use common::{click, drawn_from, fold, quiet, released, tests_job, World, H, WIDE};
+use egui_kittest::kittest::Queryable;
 use prw_dev::reader::releases::{Made, Release};
 use prw_dev::reader::testsjob::Outcome;
 use prw_dev::Board;
-use common::{click, drawn_from, fold, quiet, released, tests_job, World, H, WIDE};
-use egui_kittest::kittest::Queryable;
 use serde_json::Value;
 
 /// An app release made that many minutes ago (a release is noted for 15 min)
@@ -13,7 +13,14 @@ fn release(tag: &str, minutes: i64, when: &str) -> Release {
     // one start time for every call, so a later window makes the same keys
     static START: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
     let at = START.get_or_init(|| jiff::Timestamp::now().as_second()) - minutes * 60;
-    Release { made: Made::PrWatch, tag: tag.into(), at, when: when.into(), titles: vec![], sha: String::new() }
+    Release {
+        made: Made::PrWatch,
+        tag: tag.into(),
+        at,
+        when: when.into(),
+        titles: vec![],
+        sha: String::new(),
+    }
 }
 
 /// Nothing to tell but a failed tests job, a costly tools build and two releases (their `when` as said)
@@ -29,7 +36,9 @@ fn four(when: &str) -> Value {
         f.units = Some(9.0);
         f.usual = Some(3.0);
     });
-    released(&mut r, |x| x.rows = vec![release("v1.0.0", 2, when), release("v0.9.0", 3, when)]);
+    released(&mut r, |x| {
+        x.rows = vec![release("v1.0.0", 2, when), release("v0.9.0", 3, when)]
+    });
     r
 }
 
@@ -47,7 +56,10 @@ fn marks_seen_survive_a_new_board() {
     click(&mut h, "Mark all seen", 0);
     assert!(h.query_by_label("fold Notifications").is_none());
     let h = window(&w, four("yesterday 05:47"));
-    assert!(h.query_by_label("fold Notifications").is_none(), "a restart brought the seen notes back");
+    assert!(
+        h.query_by_label("fold Notifications").is_none(),
+        "a restart brought the seen notes back"
+    );
 }
 
 #[test]
@@ -62,8 +74,15 @@ fn a_press_failing_again_shows_again() {
     assert!(h.query_by_label("fold Notifications").is_none());
     h.state_mut().fail("Pause all failed: it broke", 4_000);
     common::settle(&mut h);
-    assert_eq!(h.query_all_by_label("Pause all failed: it broke").count(), 1);
-    assert_eq!(h.query_all_by_label("Dismiss").count(), 1, "the head says 1 new");
+    assert_eq!(
+        h.query_all_by_label("Pause all failed: it broke").count(),
+        1
+    );
+    assert_eq!(
+        h.query_all_by_label("Dismiss").count(),
+        1,
+        "the head says 1 new"
+    );
 }
 
 #[test]
@@ -74,8 +93,14 @@ fn a_dismissed_note_stays_hidden_after_a_restart() {
     click(&mut h, "Dismiss", 0);
     let mut h = window(&w, four("today 05:47"));
     fold(&mut h, "Notifications");
-    assert_eq!(h.query_all_by_label("Dismiss").count(), 3, "the head says 3 new");
-    assert!(h.query_by_label("The tests job failed on v1.0.0: 0 tests").is_none());
+    assert_eq!(
+        h.query_all_by_label("Dismiss").count(),
+        3,
+        "the head says 3 new"
+    );
+    assert!(h
+        .query_by_label("The tests job failed on v1.0.0: 0 tests")
+        .is_none());
 }
 
 #[test]
@@ -85,7 +110,11 @@ fn the_file_keeps_the_newest_1000() {
     let key = format!("release:v1.0.0:{}", shipped.at);
     let mut keys: Vec<String> = vec![key.clone()];
     keys.extend((1..1000).map(|i| format!("filler:{i}")));
-    std::fs::write(w.path().join("state/.board-seen.json"), serde_json::json!(keys).to_string()).unwrap();
+    std::fs::write(
+        w.path().join("state/.board-seen.json"),
+        serde_json::json!(keys).to_string(),
+    )
+    .unwrap();
     let mut r = quiet();
     released(&mut r, |x| x.rows = vec![shipped]);
     let mut b = Board::new(r);
@@ -93,9 +122,15 @@ fn the_file_keeps_the_newest_1000() {
     b.fail("Pause all failed: it broke", 1_000);
     let mut h = drawn_from(b, WIDE);
     fold(&mut h, "Notifications");
-    assert!(h.query_by_label("Released v1.0.0 at today 05:47").is_none(), "kept, so hidden");
+    assert!(
+        h.query_by_label("Released v1.0.0 at today 05:47").is_none(),
+        "kept, so hidden"
+    );
     click(&mut h, "Dismiss", 0);
-    let kept: Vec<String> = serde_json::from_str(&std::fs::read_to_string(w.path().join("state/.board-seen.json")).unwrap()).unwrap();
+    let kept: Vec<String> = serde_json::from_str(
+        &std::fs::read_to_string(w.path().join("state/.board-seen.json")).unwrap(),
+    )
+    .unwrap();
     assert_eq!(kept.len(), 1000);
     assert!(!kept.contains(&key));
     h.state_mut().read = std::sync::Arc::new(h.state().read.as_ref().clone());

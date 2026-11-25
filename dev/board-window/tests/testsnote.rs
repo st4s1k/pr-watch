@@ -14,14 +14,27 @@ fn failed(tests: &[&str], pages: bool) -> serde_json::Value {
         j.tag = "main 16df480".into();
         j.ended = Some(1_000);
         j.pages = pages;
-        j.failed = tests.iter().map(|t| FailedTest { test: t.to_string(), error: String::new(), queued: Queued::No }).collect();
+        j.failed = tests
+            .iter()
+            .map(|t| FailedTest {
+                test: t.to_string(),
+                error: String::new(),
+                queued: Queued::No,
+            })
+            .collect();
     });
     r
 }
 
 #[test]
 fn a_run_with_only_page_tests_red_says_parked_and_the_release_went() {
-    let mut h = drawn_from(Board::new(failed(&["prw::testsuite::chrome::ui_kit::the_ui_kit_x"], true)), WIDE);
+    let mut h = drawn_from(
+        Board::new(failed(
+            &["prw::testsuite::chrome::ui_kit::the_ui_kit_x"],
+            true,
+        )),
+        WIDE,
+    );
     fold(&mut h, "Notifications");
     h.get_by_label("The tests job on main 16df480: 1 page test failed, parked; the release went");
     assert!(h.query_by_label_contains("The tests job failed").is_none());
@@ -29,14 +42,20 @@ fn a_run_with_only_page_tests_red_says_parked_and_the_release_went() {
 
 #[test]
 fn page_tests_are_plural_by_their_number() {
-    let mut h = drawn_from(Board::new(failed(&["test_pages.A.a", "test_pages.A.b"], true)), WIDE);
+    let mut h = drawn_from(
+        Board::new(failed(&["test_pages.A.a", "test_pages.A.b"], true)),
+        WIDE,
+    );
     fold(&mut h, "Notifications");
     h.get_by_label("The tests job on main 16df480: 2 page tests failed, parked; the release went");
 }
 
 #[test]
 fn a_real_failure_stays_red_with_its_real_count() {
-    let mut h = drawn_from(Board::new(failed(&["prw::a::x", "prw::a::y", "prw::a::z"], false)), WIDE);
+    let mut h = drawn_from(
+        Board::new(failed(&["prw::a::x", "prw::a::y", "prw::a::z"], false)),
+        WIDE,
+    );
     fold(&mut h, "Notifications");
     h.get_by_label("The tests job failed on main 16df480: 3 tests");
 }

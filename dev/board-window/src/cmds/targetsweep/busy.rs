@@ -13,10 +13,22 @@ pub struct Busy(Option<(Vec<String>, Vec<PathBuf>)>);
 impl Busy {
     /// What runs now, read once
     pub fn of(w: &dyn World) -> Busy {
-        let (Ok(table), Ok(cwds)) = (w.procs(), w.cwds()) else { return Busy(None) };
+        let (Ok(table), Ok(cwds)) = (w.procs(), w.cwds()) else {
+            return Busy(None);
+        };
         let mine = Self::mine(&table);
-        let commands = table.into_iter().filter(|p| !mine.contains(&p.pid)).map(|p| p.command).collect();
-        Busy(Some((commands, cwds.into_iter().filter(|(pid, _)| !mine.contains(pid)).map(|(_, cwd)| cwd).collect())))
+        let commands = table
+            .into_iter()
+            .filter(|p| !mine.contains(&p.pid))
+            .map(|p| p.command)
+            .collect();
+        Busy(Some((
+            commands,
+            cwds.into_iter()
+                .filter(|(pid, _)| !mine.contains(pid))
+                .map(|(_, cwd)| cwd)
+                .collect(),
+        )))
     }
 
     /// Whether a process works in <folder> now (reads the processes afresh)
@@ -29,7 +41,9 @@ impl Busy {
         let mut found = HashSet::new();
         let mut pid = std::process::id().to_string();
         while found.insert(pid.clone()) {
-            let Some(parent) = table.iter().find(|p| p.pid == pid).map(|p| p.ppid.clone()) else { break };
+            let Some(parent) = table.iter().find(|p| p.pid == pid).map(|p| p.ppid.clone()) else {
+                break;
+            };
             pid = parent;
         }
         found
@@ -37,11 +51,18 @@ impl Busy {
 
     /// Whether a process works in <folder> or names it in its command; true on any error
     pub fn holds(&self, folder: &Path) -> bool {
-        let (Some((commands, cwds)), Ok(real)) = (&self.0, folder.canonicalize()) else { return true };
+        let (Some((commands, cwds)), Ok(real)) = (&self.0, folder.canonicalize()) else {
+            return true;
+        };
         if fs::read_dir(&real).is_err() {
             return true;
         }
         let names = [folder.display().to_string(), real.display().to_string()];
-        commands.iter().any(|c| names.iter().any(|n| c.contains(n.as_str()))) || cwds.iter().any(|cwd| cwd.starts_with(&real) || cwd.starts_with(folder))
+        commands
+            .iter()
+            .any(|c| names.iter().any(|n| c.contains(n.as_str())))
+            || cwds
+                .iter()
+                .any(|cwd| cwd.starts_with(&real) || cwd.starts_with(folder))
     }
 }

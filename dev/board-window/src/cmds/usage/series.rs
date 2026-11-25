@@ -24,7 +24,11 @@ impl Series {
     /// The week's course: [moment, % of the week used], 15 minutes apart from `begin`, the last one `now` at `used`: the
     /// replies' units since `begin` added up, scaled so they end at `used`
     pub(super) fn course(rows: &[&Row], used: f64, begin: i64, now: i64) -> Vec<(i64, f64)> {
-        let mut rs: Vec<(i64, f64)> = rows.iter().filter(|r| begin <= r.at && r.at <= now).map(|r| (r.at, r.units)).collect();
+        let mut rs: Vec<(i64, f64)> = rows
+            .iter()
+            .filter(|r| begin <= r.at && r.at <= now)
+            .map(|r| (r.at, r.units))
+            .collect();
         rs.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
         let total: f64 = rs.iter().map(|r| r.1).sum();
         let scale = if total != 0.0 { used / total } else { 0.0 };
@@ -44,7 +48,14 @@ impl Series {
     /// The week's course over its `spans`: in each, the replies' climb from the level it starts at to the one it ends at. At a
     /// fall there are two points, the level before, then the level after
     pub(super) fn week_walk(all: &[&Row], spans: &[Span]) -> Vec<(i64, f64)> {
-        spans.iter().flat_map(|s| Series::course(all, s.top - s.base, s.from, s.to).into_iter().map(move |(at, y)| (at, y + s.base))).collect()
+        spans
+            .iter()
+            .flat_map(|s| {
+                Series::course(all, s.top - s.base, s.from, s.to)
+                    .into_iter()
+                    .map(move |(at, y)| (at, y + s.base))
+            })
+            .collect()
     }
 
     /// The course of `part` (the builds, PR Watch) over the week's `spans`: in each, its share of the week's climb there, on
@@ -54,7 +65,11 @@ impl Series {
         for s in spans {
             level *= s.keep;
             let rise = Series::share(part, all, s.top - s.base, s.from, s.to);
-            walk.extend(Series::course(part, rise, s.from, s.to).into_iter().map(|(at, y)| (at, y + level)));
+            walk.extend(
+                Series::course(part, rise, s.from, s.to)
+                    .into_iter()
+                    .map(|(at, y)| (at, y + level)),
+            );
             level += rise;
         }
         walk
@@ -62,9 +77,18 @@ impl Series {
 
     /// What `part` used of the week from `begin` to `now`, in %: its units' share of all of `rows`' there, of `used`
     pub(super) fn share(part: &[&Row], rows: &[Row], used: f64, begin: i64, now: i64) -> f64 {
-        let units = |rs: &mut dyn Iterator<Item = &Row>| rs.filter(|r| begin <= r.at && r.at <= now).map(|r| r.units).sum::<f64>() + 0.0; // the sum of none is -0.0
+        let units = |rs: &mut dyn Iterator<Item = &Row>| {
+            rs.filter(|r| begin <= r.at && r.at <= now)
+                .map(|r| r.units)
+                .sum::<f64>()
+                + 0.0
+        }; // the sum of none is -0.0
         let total = units(&mut rows.iter());
-        if total != 0.0 { used * units(&mut part.iter().copied()) / total } else { 0.0 }
+        if total != 0.0 {
+            used * units(&mut part.iter().copied()) / total
+        } else {
+            0.0
+        }
     }
 
     fn round2(v: f64) -> f64 {
@@ -77,10 +101,12 @@ impl Series {
         let live = w.json(&w.usage("usage-live.json"))?;
         let reset = w.moment(live["week_reset"].as_str()?)?;
         let rose = &live["rose"];
-        if !Reading::same_reset(Some(reset), Some(week_reset)) || rose["to"].as_f64() != Some(100.0) {
+        if !Reading::same_reset(Some(reset), Some(week_reset)) || rose["to"].as_f64() != Some(100.0)
+        {
             return None;
         }
-        w.moment(rose["at"].as_str()?).filter(|at| begin < *at && *at < now)
+        w.moment(rose["at"].as_str()?)
+            .filter(|at| begin < *at && *at < now)
     }
 
     /// The week past 100 %: the replies' units after `full` against those before it, added to 100, every 15 minutes to `now`.
@@ -93,7 +119,14 @@ impl Series {
         let mut at = vec![full];
         at.extend((1..).map(|k| full + k * STEP).take_while(|t| *t < now));
         at.push(now);
-        at.into_iter().map(|t| (t, 100.0 + Row::sum(rows, |r| full < r.at && r.at <= t) / before * points)).collect()
+        at.into_iter()
+            .map(|t| {
+                (
+                    t,
+                    100.0 + Row::sum(rows, |r| full < r.at && r.at <= t) / before * points,
+                )
+            })
+            .collect()
     }
 
     /// The series, or none with no numbers to draw
@@ -103,16 +136,39 @@ impl Series {
         let start = week_reset - WEEK;
         let falls = Falls::read(w, week_reset);
         let x = |at: i64| Series::round2((at - start) as f64 / WEEK as f64 * 100.0);
-        let drawn = |walk: Vec<(i64, f64)>| -> Vec<Value> { walk.into_iter().map(|(at, y)| json!([x(at), Series::round2(y)])).collect() };
+        let drawn = |walk: Vec<(i64, f64)>| -> Vec<Value> {
+            walk.into_iter()
+                .map(|(at, y)| json!([x(at), Series::round2(y)]))
+                .collect()
+        };
         let (mine, theirs) = Runners::of(w, start).split(&rows);
         let spans = falls.spans(used, start, now);
         let all: Vec<&Row> = rows.iter().collect();
         let full = Series::full_at(w, week_reset, start, now);
-        let days: Vec<String> = (0..7).map(|d| Timestamp::from_millisecond(start + d * DAY).map(|t| t.to_zoned(w.tz.clone()).strftime("%a").to_string()).unwrap_or_default()).collect();
-        let mut points = Series::week_walk(&all, &falls.spans(if full.is_some() { 100.0 } else { used }, start, full.unwrap_or(now)));
+        let days: Vec<String> = (0..7)
+            .map(|d| {
+                Timestamp::from_millisecond(start + d * DAY)
+                    .map(|t| t.to_zoned(w.tz.clone()).strftime("%a").to_string())
+                    .unwrap_or_default()
+            })
+            .collect();
+        let mut points = Series::week_walk(
+            &all,
+            &falls.spans(
+                if full.is_some() { 100.0 } else { used },
+                start,
+                full.unwrap_or(now),
+            ),
+        );
         let (mut extra, mut cap_of) = (vec![], None);
         if let Some(full) = full {
-            points.extend((1..).map(|k| full + k * STEP).take_while(|t| *t < now).chain([now]).map(|t| (t, 100.0)));
+            points.extend(
+                (1..)
+                    .map(|k| full + k * STEP)
+                    .take_while(|t| *t < now)
+                    .chain([now])
+                    .map(|t| (t, 100.0)),
+            );
             extra = Series::past_full(&rows, start, full, now, 100.0 + falls.back());
             if let Some((line, cap)) = Extra::course(&Extra::readings(w), full, now) {
                 (extra, cap_of) = (line, Some(cap)); // read from the account
@@ -127,7 +183,8 @@ impl Series {
             "days": days,
             "start": World::iso(start),
         });
-        if extra.iter().any(|p| p.1 > 100.0) { // flat at 100 is no week past it; a month's fall still draws
+        if extra.iter().any(|p| p.1 > 100.0) {
+            // flat at 100 is no week past it; a month's fall still draws
             series["extra"] = json!(drawn(extra));
             if let Some(cap) = cap_of {
                 series["extra_cap"] = json!(cap);

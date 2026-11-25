@@ -1,9 +1,9 @@
 // Pause and Resume, and "pause here" (twins of runner/ts/control.ts's pause, pauseTests, resume, endForRestart, pauseOthers and
 // pauseAt, and of runner/ts/heldflight.ts: what a pause costs the tools build in flight).
-use crate::cmds::devhome::DevHome;
 use super::holds::{Holds, Kind, ALL};
 use super::runners::{LoopSessions, MARK, TESTS};
 use super::{id_of, lane_named, lines, refused, tag_of, World};
+use crate::cmds::devhome::DevHome;
 use crate::cmds::files::{pretty, put_beside, update_record};
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::told::Told;
@@ -30,7 +30,9 @@ impl Pauses<'_> {
     fn job_named(id: &str) -> Option<&'static str> {
         let (_, key) = JOB_PAUSES.iter().find(|(hold, _)| *hold == id)?;
         let jobs = JOBS.iter().map(|(k, name, _)| (*k, *name));
-        jobs.chain(TIMERS).find(|(k, _)| k == key).map(|(_, name)| name)
+        jobs.chain(TIMERS)
+            .find(|(k, _)| k == key)
+            .map(|(_, name)| name)
     }
 
     /// The hold ids of the jobs
@@ -49,21 +51,31 @@ impl Pauses<'_> {
             return None;
         }
         let jobs = Self::job_ids().collect::<Vec<_>>().join(", ");
-        Some(refused(format!("nothing called {lane} pauses: {} or {}, or a job: {jobs}", PAUSE_LANES[..5].join(", "), PAUSE_LANES[5])))
+        Some(refused(format!(
+            "nothing called {lane} pauses: {} or {}, or a job: {jobs}",
+            PAUSE_LANES[..5].join(", "),
+            PAUSE_LANES[5]
+        )))
     }
 
     /// The pids the runners' sessions wrote (sessions/*.pid); with `lane`, only that runner's: the sessions its own Pause holds,
     /// named on the third line of the session's .how
     fn pids(&self, lane: &str) -> Vec<i32> {
         let dir = DevHome::of(&self.w.tools).join("sessions");
-        let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
+        let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
+            .map(|d| d.flatten().map(|e| e.path()).collect())
+            .unwrap_or_default();
         files.retain(|f| f.extension().is_some_and(|e| e == "pid"));
         files.sort();
         let own = |pid_file: &PathBuf| {
             let how = std::fs::read_to_string(pid_file.with_extension("how")).unwrap_or_default();
             how.lines().nth(2).unwrap_or("").trim() == lane
         };
-        files.iter().filter(|f| lane.is_empty() || own(f)).filter_map(|f| std::fs::read_to_string(f).ok()?.trim().parse().ok()).collect()
+        files
+            .iter()
+            .filter(|f| lane.is_empty() || own(f))
+            .filter_map(|f| std::fs::read_to_string(f).ok()?.trim().parse().ok())
+            .collect()
     }
 
     /// pause [lane]: the Claude sessions stop now, kept; suites and pushes go on. With a lane that runner's only, the others go on
@@ -76,22 +88,42 @@ impl Pauses<'_> {
         if let Some(no) = Self::unknown(lane) {
             return no;
         }
-        Holds::set_text(&w.dir(), Kind::Paused, &if lane.is_empty() { ALL.into() } else { id_of(lane) }, &w.stamp());
+        Holds::set_text(
+            &w.dir(),
+            Kind::Paused,
+            &if lane.is_empty() {
+                ALL.into()
+            } else {
+                id_of(lane)
+            },
+            &w.stamp(),
+        );
         if lane == "tests" {
             return self.pause_tests();
         }
         if let Some(name) = Self::job_named(lane) {
-            w.say(&format!("paused {}, {name} starts no new session until Resume, one that runs finishes", w.who()));
+            w.say(&format!(
+                "paused {}, {name} starts no new session until Resume, one that runs finishes",
+                w.who()
+            ));
             return lines(&[format!("{name} paused")]);
         }
         for pid in self.pids(lane) {
             (w.end)(pid);
         }
         if lane.is_empty() {
-            w.say(&format!("paused {}: the Claude sessions stop now and go on at Resume", w.who()));
+            w.say(&format!(
+                "paused {}: the Claude sessions stop now and go on at Resume",
+                w.who()
+            ));
             lines(&["paused".into()])
         } else {
-            w.say(&format!("{}paused {}: {}'s Claude session stops now and goes on at Resume", tag_of(lane), w.who(), Self::runner_of(lane)));
+            w.say(&format!(
+                "{}paused {}: {}'s Claude session stops now and goes on at Resume",
+                tag_of(lane),
+                w.who(),
+                Self::runner_of(lane)
+            ));
             lines(&[format!("{} paused", Self::runner_of(lane))])
         }
     }
@@ -100,11 +132,20 @@ impl Pauses<'_> {
     /// until Resume); a job that runs no suite naps on, held at its next look; one that does not run stays so
     fn pause_tests(&self) -> Told {
         let w = self.w;
-        w.say(&format!("tests: paused {}: the suite running now ends; at Resume the newest release is tested", w.who()));
-        let running = serde_json::from_str::<Value>(&w.read("tests-job.json")).ok().and_then(|j| j.get("state")?.as_str().map(|s| s == "running")).unwrap_or(false);
+        w.say(&format!(
+            "tests: paused {}: the suite running now ends; at Resume the newest release is tested",
+            w.who()
+        ));
+        let running = serde_json::from_str::<Value>(&w.read("tests-job.json"))
+            .ok()
+            .and_then(|j| j.get("state")?.as_str().map(|s| s == "running"))
+            .unwrap_or(false);
         if running && w.tmux.has(TESTS) {
             w.tmux.kill(TESTS);
-            LoopSessions { w }.start_loop(TESTS, &LoopSessions::tests_command(&w.tools.display().to_string()));
+            LoopSessions { w }.start_loop(
+                TESTS,
+                &LoopSessions::tests_command(&w.tools.display().to_string()),
+            );
         }
         lines(&["the tests job paused".into()])
     }
@@ -112,7 +153,10 @@ impl Pauses<'_> {
     /// When the tools build was held: the earlier of the two Pauses, else none. Read before Resume takes one away
     fn held_start(&self) -> Option<jiff::Timestamp> {
         let paused = Holds::read(&self.w.dir()).paused;
-        TOOLS_HOLDS.iter().filter_map(|n| iso(paused.get(*n)?)).min()
+        TOOLS_HOLDS
+            .iter()
+            .filter_map(|n| iso(paused.get(*n)?))
+            .min()
     }
 
     /// Called after Resume took its Pause away: when no Pause holds the tools any more, the time since `start` is added to
@@ -121,15 +165,42 @@ impl Pauses<'_> {
     fn add_held(&self, start: Option<jiff::Timestamp>) {
         let w = self.w;
         let paused = Holds::read(&w.dir()).paused;
-        let Some(start) = start.filter(|_| TOOLS_HOLDS.iter().all(|n| !paused.contains_key(*n))) else { return };
+        let Some(start) = start.filter(|_| TOOLS_HOLDS.iter().all(|n| !paused.contains_key(*n)))
+        else {
+            return;
+        };
         let path = w.state("tools-flight.json");
-        let Ok(Value::Object(mut record)) = serde_json::from_str(&w.read("tools-flight.json")) else { return }; // no flight record: nothing to count
-        let Some(stage) = record.get("stage").and_then(Value::as_str).filter(|s| !s.is_empty()).map(String::from) else { return };
-        let mut held: Map<String, Value> = record.get("held").and_then(Value::as_object).cloned().unwrap_or_default();
+        let Ok(Value::Object(mut record)) = serde_json::from_str(&w.read("tools-flight.json"))
+        else {
+            return;
+        }; // no flight record: nothing to count
+        let Some(stage) = record
+            .get("stage")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .map(String::from)
+        else {
+            return;
+        };
+        let mut held: Map<String, Value> = record
+            .get("held")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
         let before = held.get(&stage).and_then(Value::as_f64).unwrap_or(0.0);
-        let seconds = ((w.now.timestamp().as_millisecond() - start.as_millisecond()) as f64 / 1000.0).round().max(0.0);
+        let seconds = ((w.now.timestamp().as_millisecond() - start.as_millisecond()) as f64
+            / 1000.0)
+            .round()
+            .max(0.0);
         let total = before + seconds;
-        held.insert(stage, if total.fract() == 0.0 { json!(total as i64) } else { json!(total) }); // whole seconds as node writes them
+        held.insert(
+            stage,
+            if total.fract() == 0.0 {
+                json!(total as i64)
+            } else {
+                json!(total)
+            },
+        ); // whole seconds as node writes them
         record.insert("held".into(), Value::Object(held));
         let _ = put_beside(&path, &(pretty(&Value::Object(record)) + "\n"));
     }
@@ -145,16 +216,26 @@ impl Pauses<'_> {
         }
         let state = w.dir();
         let since = self.held_start(); // the tools build's clock stops at a pause: its time is kept
-        let under_top = !lane.is_empty() && lane != "tests" && Holds::read(&state).paused.contains_key(ALL);
+        let under_top =
+            !lane.is_empty() && lane != "tests" && Holds::read(&state).paused.contains_key(ALL);
         if under_top {
             self.pause_others(lane);
         }
-        let key = if lane.is_empty() { ALL.to_string() } else { id_of(lane) };
+        let key = if lane.is_empty() {
+            ALL.to_string()
+        } else {
+            id_of(lane)
+        };
         Holds::set_text(&state, Kind::Paused, &key, "");
         if under_top {
             Holds::set_text(&state, Kind::Paused, ALL, "");
         }
-        if !lane.is_empty() && Holds::read(&state).waiting.get(&id_of(lane)).is_some_and(|why| why.starts_with(REACHED)) {
+        if !lane.is_empty()
+            && Holds::read(&state)
+                .waiting
+                .get(&id_of(lane))
+                .is_some_and(|why| why.starts_with(REACHED))
+        {
             self.clear_here(lane); // a runner at its Pause here goes on: the line is taken away
             Holds::set_wait(&state, &id_of(lane), "");
         }
@@ -166,20 +247,47 @@ impl Pauses<'_> {
         }
         if lane == "tests" {
             w.say(&format!("tests: resumed {}", w.who()));
-            return lines(&["the tests job resumed: it tests the newest release within 2 min".into()]);
+            return lines(&[
+                "the tests job resumed: it tests the newest release within 2 min".into(),
+            ]);
         }
-        let who = if lane.is_empty() { "every runner" } else { Self::runner_of(lane) };
+        let who = if lane.is_empty() {
+            "every runner"
+        } else {
+            Self::runner_of(lane)
+        };
         w.say(&format!("{}resumed {who}, {}", tag_of(lane), w.who()));
         let paused = Holds::read(&state).paused;
         let holders = PAUSE_LANES.iter().copied().chain(Self::job_ids());
-        let still: Vec<&str> = if under_top { vec![] } else { holders.filter(|l| *l != lane && paused.contains_key(&id_of(l))).map(Self::runner_of).collect() };
-        let top = if under_top { "; the top line's Pause is over, the other runners and jobs are paused on their own" } else { "" };
-        let still = if still.is_empty() { String::new() } else { format!("; still paused on its own: {}", still.join(", ")) };
+        let still: Vec<&str> = if under_top {
+            vec![]
+        } else {
+            holders
+                .filter(|l| *l != lane && paused.contains_key(&id_of(l)))
+                .map(Self::runner_of)
+                .collect()
+        };
+        let top = if under_top {
+            "; the top line's Pause is over, the other runners and jobs are paused on their own"
+        } else {
+            ""
+        };
+        let still = if still.is_empty() {
+            String::new()
+        } else {
+            format!("; still paused on its own: {}", still.join(", "))
+        };
         if Self::job_named(lane).is_some() {
             return lines(&[format!("{who} resumed, its next start goes on{top}{still}")]);
         }
-        let goes = if lane.is_empty() { "resumed (each runner goes".to_string() } else { format!("{} resumed (it goes", Self::runner_of(lane)) };
-        lines(&[format!("{goes} on once the health check is green{top}{still})")])
+        let goes = if lane.is_empty() {
+            "resumed (each runner goes".to_string()
+        } else {
+            format!("{} resumed (it goes", Self::runner_of(lane))
+        };
+        lines(&[format!(
+            "{goes} on once the health check is green{top}{still})"
+        )])
     }
 
     /// A runner resumed whose restart waits (its mark) ends its old loop, so the restart wait starts it on the new code at once: a
@@ -202,7 +310,12 @@ impl Pauses<'_> {
     fn pause_others(&self, lane: &str) {
         let w = self.w;
         let paused = Holds::read(&w.dir()).paused;
-        for l in RUNNER_PAUSES.iter().copied().chain(Self::job_ids()).filter(|l| *l != lane && !paused.contains_key(&id_of(l))) {
+        for l in RUNNER_PAUSES
+            .iter()
+            .copied()
+            .chain(Self::job_ids())
+            .filter(|l| *l != lane && !paused.contains_key(&id_of(l)))
+        {
             Holds::set_text(&w.dir(), Kind::Paused, &id_of(l), &w.stamp());
         }
     }
@@ -225,7 +338,9 @@ impl Pauses<'_> {
     /// the mark away (its line's ×). The mark is the lane's own, in its marks file. Exit 2 for a lane that is none
     pub(crate) fn at(&self, lane: &str, title: &str) -> Told {
         if !RUNNER_PAUSES.contains(&lane) {
-            return refused(format!("no runner {lane}: queue, bugs, testfix, tools or refactor"));
+            return refused(format!(
+                "no runner {lane}: queue, bugs, testfix, tools or refactor"
+            ));
         }
         let title = title.trim();
         if title.is_empty() {
@@ -234,8 +349,17 @@ impl Pauses<'_> {
             self.mark_here(lane, title);
         }
         let who = Self::runner_of(lane);
-        let did = if title.is_empty() { format!("pause here taken away for {who}") } else { format!("pause here set: {who} waits before \"{title}\"") };
-        self.w.say(&format!("{}{did}, {}", tag_of(lane), self.w.who()));
-        lines(&[if title.is_empty() { format!("{who}: no pause here") } else { format!("{who} waits before \"{title}\"") }])
+        let did = if title.is_empty() {
+            format!("pause here taken away for {who}")
+        } else {
+            format!("pause here set: {who} waits before \"{title}\"")
+        };
+        self.w
+            .say(&format!("{}{did}, {}", tag_of(lane), self.w.who()));
+        lines(&[if title.is_empty() {
+            format!("{who}: no pause here")
+        } else {
+            format!("{who} waits before \"{title}\"")
+        }])
     }
 }

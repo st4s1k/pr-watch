@@ -30,20 +30,38 @@ impl Settings {
 
     /// The settings of a retry: Opus, high (the maintainer, 2026-10-15: "choose apropriate efforts plz")
     pub fn retry() -> Settings {
-        Settings { model: "opus".into(), effort: "high".into(), flows: String::new() }
+        Settings {
+            model: "opus".into(),
+            effort: "high".into(),
+            flows: String::new(),
+        }
     }
 
     /// The lane's settings as the settings tool says them: "default" is Claude Code's own, so not passed
     pub fn of(said: &str) -> Settings {
         let mut words = said.split_whitespace();
-        let mut own = || words.next().filter(|word| *word != "default").unwrap_or("").to_string();
+        let mut own = || {
+            words
+                .next()
+                .filter(|word| *word != "default")
+                .unwrap_or("")
+                .to_string()
+        };
         let (model, effort) = (own(), own());
-        Settings { model, effort, flows: words.collect::<Vec<_>>().join(" ") }
+        Settings {
+            model,
+            effort,
+            flows: words.collect::<Vec<_>>().join(" "),
+        }
     }
 
     /// "default" for a setting that is not said
     pub fn shown(value: &str) -> &str {
-        if value.is_empty() { "default" } else { value }
+        if value.is_empty() {
+            "default"
+        } else {
+            value
+        }
     }
 
     /// The words a build, fix or retry prompt ends with ("" for none), from the model and effort it runs on (the maintainer,

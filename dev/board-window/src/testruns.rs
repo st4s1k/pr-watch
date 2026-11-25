@@ -45,15 +45,23 @@ impl TestRuns {
     /// The last run: its release, then how it ended: the tests that failed and how many of them it queued as bug items, or none
     fn last_run(ui: &mut Ui, job: &TestsJob) {
         let (icon, tone, words) = match job.result {
-            Some(Outcome::Failed) => (Icon::Failed, Tone::Warn, format!("{} failing, {} queued", job.failed.len(), job.queued())),
+            Some(Outcome::Failed) => (
+                Icon::Failed,
+                Tone::Warn,
+                format!("{} failing, {} queued", job.failed.len(), job.queued()),
+            ),
             Some(Outcome::Passed) => (Icon::Check, Tone::Good, "0 failing".to_string()),
-            None => (Icon::Pending, Tone::Plain, match job.state {
-                JobState::Running => "running",
-                JobState::Off => "not running",
-                JobState::Paused => "paused",
-                _ => "no run yet",
-            }
-            .to_string()),
+            None => (
+                Icon::Pending,
+                Tone::Plain,
+                match job.state {
+                    JobState::Running => "running",
+                    JobState::Off => "not running",
+                    JobState::Paused => "paused",
+                    _ => "no run yet",
+                }
+                .to_string(),
+            ),
         };
         if !job.tag.is_empty() {
             ui.label(RichText::new(&job.tag).font(semibold(BODY)).color(TEXT));

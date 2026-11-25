@@ -9,8 +9,8 @@ use jiff::tz::TimeZone;
 use jiff::Zoned;
 use prw_dev::loops::build::{BuildLoop, BuildWorld};
 use prw_dev::loops::passworld::{LoopEnd, PassWorld, GATE_WAIT, IDLE_WAIT};
-use prw_dev::loops::plan::Ask;
 use prw_dev::loops::pick::Pick;
+use prw_dev::loops::plan::Ask;
 use prw_dev::reader::parts::Parts;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
@@ -27,40 +27,40 @@ struct Kit {
     steps: Vec<String>,
     said: Vec<String>,
     tasks: Vec<String>,
-    asks: Vec<(String, Ask)>,         // each session's item size and what its caller said of it
-    titles: Vec<String>,              // the title each ship, park and retry was handed
-    pasts: Vec<bool>,                 // each ship's "past Bugs" word
-    marks: Vec<usize>,                // what the board is told of Bugs at each look
-    pictures: Vec<bool>,              // whether each picked item's picture is there; none left: true
-    pictured: Vec<String>,            // the titles asked about
+    asks: Vec<(String, Ask)>, // each session's item size and what its caller said of it
+    titles: Vec<String>,      // the title each ship, park and retry was handed
+    pasts: Vec<bool>,         // each ship's "past Bugs" word
+    marks: Vec<usize>,        // what the board is told of Bugs at each look
+    pictures: Vec<bool>,      // whether each picked item's picture is there; none left: true
+    pictured: Vec<String>,    // the titles asked about
     slept: u64,
-    drops: usize,                     // how often the part file was dropped
-    items: Vec<(String, String)>,     // the first item at each look, its title and body ("": an empty queue); none left: its stop comes
-    raw_work: Option<Vec<Pick>>,      // a fixed list at every look
-    sessions: Vec<End>,               // each session's end; none left: no result line, on Opus
-    stop_after: usize,                // its stop comes during this session (0: never)
-    ships: Vec<String>,               // each ship's answer; none left: shipped
-    flying: Option<String>,           // the answer of the ship in flight
-    behind: bool, // a held commit waits behind the ship in flight
+    drops: usize,                           // how often the part file was dropped
+    items: Vec<(String, String)>, // the first item at each look, its title and body ("": an empty queue); none left: its stop comes
+    raw_work: Option<Vec<Pick>>,  // a fixed list at every look
+    sessions: Vec<End>,           // each session's end; none left: no result line, on Opus
+    stop_after: usize,            // its stop comes during this session (0: never)
+    ships: Vec<String>,           // each ship's answer; none left: shipped
+    flying: Option<String>,       // the answer of the ship in flight
+    behind: bool,                 // a held commit waits behind the ship in flight
     record: Option<(String, String)>, // the shipping record of a held commit: its sha and first title
     no_follow: bool,                  // follow finds no way to put the commit on the held one
     first_title: String,              // the item of the commit shipped first, by its record
     shipped: String,                  // the lane's shipped mark
     mark_after: Option<fn(&str) -> String>, // what the shipped mark reads after a ship of that sha (none: the sha)
-    replays: Vec<String>,             // each replay's new sha; none left: <sha>'
+    replays: Vec<String>,                   // each replay's new sha; none left: <sha>'
     no_park: bool,
-    gates: Vec<bool>,                 // the usage gate at each look; none left: open
-    bug_counts: Vec<usize>,           // the Bugs queue's size at each look (the last one stays)
-    vips: Vec<Pick>,                  // the VIP marks' items, in mark order
-    hide_shipping: bool,              // the VIP ask skips the item whose ship is in flight (as the real one does)
-    on_main: Vec<String>,             // the commits already on origin/main
-    head: String,                     // origin/main ("": main0)
-    rechecks: Vec<Vec<String>>,       // the tests still failing at each recheck; none left: all of them
+    gates: Vec<bool>,           // the usage gate at each look; none left: open
+    bug_counts: Vec<usize>,     // the Bugs queue's size at each look (the last one stays)
+    vips: Vec<Pick>,            // the VIP marks' items, in mark order
+    hide_shipping: bool, // the VIP ask skips the item whose ship is in flight (as the real one does)
+    on_main: Vec<String>, // the commits already on origin/main
+    head: String,        // origin/main ("": main0)
+    rechecks: Vec<Vec<String>>, // the tests still failing at each recheck; none left: all of them
     commit_subjects: Vec<String>,
-    refused: String,                  // the title the other builder holds
+    refused: String, // the title the other builder holds
     stopping: bool,
-    new_code: bool,                   // the program was rebuilt: its stamp reads another
-    over: Option<u32>,                // the lane's builders when this one is over them
+    new_code: bool,    // the program was rebuilt: its stamp reads another
+    over: Option<u32>, // the lane's builders when this one is over them
     idling: bool,
     wait: String,
     asked: bool,
@@ -74,8 +74,22 @@ struct Kit {
 }
 
 fn ended(result: &str, model: &str) -> End {
-    let none = LimitWait { seconds: HALF_HOUR, again: "again in 30 min".into() };
-    End { result: result.into(), answer: "/t/sessions/a.txt".into(), limited: false, fable_limit: false, offline: false, login: false, credit: false, limit_wait: none, model: model.into(), stopped: false }
+    let none = LimitWait {
+        seconds: HALF_HOUR,
+        again: "again in 30 min".into(),
+    };
+    End {
+        result: result.into(),
+        answer: "/t/sessions/a.txt".into(),
+        limited: false,
+        fable_limit: false,
+        offline: false,
+        login: false,
+        credit: false,
+        limit_wait: none,
+        model: model.into(),
+        stopped: false,
+    }
 }
 
 fn ready(sha: &str, title: &str) -> End {
@@ -88,7 +102,12 @@ fn next<T>(looks: &mut Vec<T>) -> Option<T> {
 
 /// An S item as the queue folder gives it
 fn pick(title: &str, body: &str) -> Pick {
-    Pick { name: title.into(), title: title.into(), text: format!("**{title}** *(S · bug)* {body}"), size: "S".into() }
+    Pick {
+        name: title.into(),
+        title: title.into(),
+        text: format!("**{title}** *(S · bug)* {body}"),
+        size: "S".into(),
+    }
 }
 
 /// A tests item with one failing test, t::a::test_<n>
@@ -98,13 +117,25 @@ fn tested(n: u32, extra: &str) -> Pick {
 
 /// A runner of `lane` whose queue reads `items` look after look, its sessions ending as `sessions`
 fn kit(lane: &str, items: &[&str], sessions: Vec<End>) -> Kit {
-    Kit { lane: lane.into(), items: items.iter().map(|title| (title.to_string(), "x".to_string())).collect(), sessions, ..Kit::default() }
+    Kit {
+        lane: lane.into(),
+        items: items
+            .iter()
+            .map(|title| (title.to_string(), "x".to_string()))
+            .collect(),
+        sessions,
+        ..Kit::default()
+    }
 }
 
 impl Kit {
     fn step(&mut self, step: String) {
         self.steps.push(step);
-        assert!(self.steps.len() < 5000, "a step taken over and over: {:?}", &self.steps[self.steps.len() - 6..]);
+        assert!(
+            self.steps.len() < 5000,
+            "a step taken over and over: {:?}",
+            &self.steps[self.steps.len() - 6..]
+        );
     }
 
     fn has(&self, step: &str) -> bool {
@@ -116,7 +147,11 @@ impl Kit {
     }
 
     fn starting(&self, start: &str) -> Vec<&str> {
-        self.steps.iter().filter(|s| s.starts_with(start)).map(String::as_str).collect()
+        self.steps
+            .iter()
+            .filter(|s| s.starts_with(start))
+            .map(String::as_str)
+            .collect()
     }
 
     fn says(&self, line: &str) -> bool {
@@ -124,7 +159,11 @@ impl Kit {
     }
 
     fn said_like(&self, starts: &[&str]) -> Vec<&str> {
-        self.said.iter().filter(|line| starts.iter().any(|start| line.starts_with(start))).map(String::as_str).collect()
+        self.said
+            .iter()
+            .filter(|line| starts.iter().any(|start| line.starts_with(start)))
+            .map(String::as_str)
+            .collect()
     }
 
     fn parts_left(&self, pick: &Pick) -> bool {
@@ -139,7 +178,17 @@ impl Kit {
 
     /// The title each task names as its item
     fn built(&self) -> Vec<&str> {
-        self.tasks.iter().map(|task| task.split("Your item: ").nth(1).unwrap_or("").lines().next().unwrap_or("")).collect()
+        self.tasks
+            .iter()
+            .map(|task| {
+                task.split("Your item: ")
+                    .nth(1)
+                    .unwrap_or("")
+                    .lines()
+                    .next()
+                    .unwrap_or("")
+            })
+            .collect()
     }
 }
 
@@ -163,7 +212,10 @@ impl PassWorld for Kit {
         String::new()
     }
     fn now(&mut self) -> Zoned {
-        date(2026, 10, 20).at(11, 10, 0, 0).to_zoned(TimeZone::system()).unwrap()
+        date(2026, 10, 20)
+            .at(11, 10, 0, 0)
+            .to_zoned(TimeZone::system())
+            .unwrap()
     }
     fn gate_file(&mut self) -> String {
         String::new()
@@ -216,7 +268,11 @@ impl BuildWorld for Kit {
     }
     fn fetch(&mut self) {}
     fn main_head(&mut self) -> String {
-        if self.head.is_empty() { "main0".into() } else { self.head.clone() }
+        if self.head.is_empty() {
+            "main0".into()
+        } else {
+            self.head.clone()
+        }
     }
     fn new_items(&mut self) -> Vec<String> {
         vec![]
@@ -231,14 +287,27 @@ impl BuildWorld for Kit {
     fn work_at(&mut self, sha: &str) -> Vec<Pick> {
         self.step(format!("base {sha}")); // the list is read at that base
         if let Some(work) = &self.raw_work {
-            let shipping = self.flying.is_some().then(|| self.titles.last().cloned()).flatten().filter(|_| self.hide_shipping);
-            return work.iter().filter(|p| Some(&p.title) != shipping.as_ref() || self.parts_left(p)).cloned().collect();
+            let shipping = self
+                .flying
+                .is_some()
+                .then(|| self.titles.last().cloned())
+                .flatten()
+                .filter(|_| self.hide_shipping);
+            return work
+                .iter()
+                .filter(|p| Some(&p.title) != shipping.as_ref() || self.parts_left(p))
+                .cloned()
+                .collect();
         }
         let (title, body) = next(&mut self.items).unwrap_or_else(|| {
             self.stopping = true;
             Default::default()
         });
-        if title.is_empty() { vec![] } else { [vec![pick(&title, &body)], self.vips.clone()].concat() } // the VIP items are in the list too
+        if title.is_empty() {
+            vec![]
+        } else {
+            [vec![pick(&title, &body)], self.vips.clone()].concat()
+        } // the VIP items are in the list too
     }
     fn pull(&mut self) {}
     fn prompt(&mut self) -> String {
@@ -255,7 +324,12 @@ impl BuildWorld for Kit {
         self.pasts.push(past);
         self.titles.push(title.into());
         let answer = next(&mut self.ships).unwrap_or_else(|| "shipped".into());
-        if answer == "shipped" && self.vips.iter().any(|vip| vip.title == title && !Parts::not_last(&vip.text)) {
+        if answer == "shipped"
+            && self
+                .vips
+                .iter()
+                .any(|vip| vip.title == title && !Parts::not_last(&vip.text))
+        {
             self.step("vip done".into()); // the queue's done drops the shipped item's mark; a held ship keeps it
             self.vips.retain(|vip| vip.title != title);
         }
@@ -278,9 +352,23 @@ impl BuildWorld for Kit {
     fn item_text(&mut self, title: &str) -> String {
         self.raw_work
             .as_ref()
-            .and_then(|work| work.iter().find(|p| p.title == title).map(|p| p.text.clone()))
-            .or_else(|| self.items.iter().find(|(t, _)| t == title).map(|(t, b)| pick(t, b).text))
-            .or_else(|| self.vips.iter().find(|p| p.title == title).map(|p| p.text.clone()))
+            .and_then(|work| {
+                work.iter()
+                    .find(|p| p.title == title)
+                    .map(|p| p.text.clone())
+            })
+            .or_else(|| {
+                self.items
+                    .iter()
+                    .find(|(t, _)| t == title)
+                    .map(|(t, b)| pick(t, b).text)
+            })
+            .or_else(|| {
+                self.vips
+                    .iter()
+                    .find(|p| p.title == title)
+                    .map(|p| p.text.clone())
+            })
             .unwrap_or_default()
     }
     fn first_item(&mut self, _sha: &str) -> String {
@@ -294,7 +382,10 @@ impl BuildWorld for Kit {
         if self.no_follow {
             return String::new();
         }
-        self.record = self.record.take().map(|(_, first)| (sha.to_string(), first));
+        self.record = self
+            .record
+            .take()
+            .map(|(_, first)| (sha.to_string(), first));
         sha.to_string()
     }
     fn shipped(&mut self) -> String {
@@ -351,8 +442,16 @@ impl BuildWorld for Kit {
         item != self.refused
     }
     fn vip_item(&mut self) -> Option<Pick> {
-        let shipping = self.flying.is_some().then(|| self.titles.last().cloned()).flatten().filter(|_| self.hide_shipping);
-        self.vips.iter().find(|vip| Some(&vip.title) != shipping.as_ref() || self.parts_left(vip)).cloned()
+        let shipping = self
+            .flying
+            .is_some()
+            .then(|| self.titles.last().cloned())
+            .flatten()
+            .filter(|_| self.hide_shipping);
+        self.vips
+            .iter()
+            .find(|vip| Some(&vip.title) != shipping.as_ref() || self.parts_left(vip))
+            .cloned()
     }
     fn picture_ready(&mut self, pick: &Pick) -> bool {
         self.pictured.push(pick.title.clone());
@@ -377,15 +476,26 @@ impl BuildWorld for Kit {
         (self.raw_work, self.stopping) = (Some(vec![]), true); // the queue is empty now
     }
     fn bugs_queued(&mut self) -> usize {
-        if self.bug_counts.len() > 1 { self.bug_counts.remove(0) } else { self.bug_counts.first().copied().unwrap_or(0) }
+        if self.bug_counts.len() > 1 {
+            self.bug_counts.remove(0)
+        } else {
+            self.bug_counts.first().copied().unwrap_or(0)
+        }
     }
     fn mark_bugs(&mut self, n: usize) {
         self.marks.push(n);
     }
     fn read(&mut self, path: &str) -> String {
-        let named = path.strip_prefix("/t/state/items/").and_then(|s| s.strip_suffix(".item")).and_then(|s| s.rsplit_once(".part-"));
+        let named = path
+            .strip_prefix("/t/state/items/")
+            .and_then(|s| s.strip_suffix(".item"))
+            .and_then(|s| s.rsplit_once(".part-"));
         if let Some((title, n)) = named {
-            return self.part_files.iter().find(|(t, part, _)| t == title && n.parse() == Ok(*part)).map_or(String::new(), |(.., text)| text.clone());
+            return self
+                .part_files
+                .iter()
+                .find(|(t, part, _)| t == title && n.parse() == Ok(*part))
+                .map_or(String::new(), |(.., text)| text.clone());
         }
         "THE PLAN".into()
     }
@@ -396,7 +506,12 @@ impl BuildWorld for Kit {
         "REVIEW".into()
     }
     fn review_on(&mut self, size: &str) -> String {
-        (if size == "M" { "opus high off" } else { "fable high off" }).into()
+        (if size == "M" {
+            "opus high off"
+        } else {
+            "fable high off"
+        })
+        .into()
     }
     fn session(&mut self, task: &str, label: &str, size: &str, _item: &str, ask: &Ask) -> End {
         self.step(format!("session {label}"));
@@ -424,8 +539,33 @@ fn run(w: &mut Kit) -> LoopEnd {
 fn an_item_is_built_on_main_and_shipped_beside_the_next_pass() {
     let mut w = kit("", &["First.", ""], vec![ready("sha1", "First.")]);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert_eq!(w.steps, ["dev tree", "groom", "base main0", "keep", "sweep stamp", "session build", "sweep used", "ship sha1", "groom", "base sha1", "groom", "base main0", "unstop"]);
-    assert_eq!(w.said, ["start: First.", "no features queued: waiting for one", "STOP file: the wait ends", "stopped (STOP file)"]);
+    assert_eq!(
+        w.steps,
+        [
+            "dev tree",
+            "groom",
+            "base main0",
+            "keep",
+            "sweep stamp",
+            "session build",
+            "sweep used",
+            "ship sha1",
+            "groom",
+            "base sha1",
+            "groom",
+            "base main0",
+            "unstop"
+        ]
+    );
+    assert_eq!(
+        w.said,
+        [
+            "start: First.",
+            "no features queued: waiting for one",
+            "STOP file: the wait ends",
+            "stopped (STOP file)"
+        ]
+    );
     assert!(w.tasks[0].starts_with("PROMPT\n\nRUNNER NOTE, overrides step 1's base: build on commit main0, not origin/main: `git -C ../pr-watch-work/dev checkout -B <branch> main0`."), "{}", w.tasks[0]);
     assert!(w.tasks[0].ends_with("\n\nTESTS, BUILDING.md's Rules for building, word for word:\nRULES@main0\n\nYour item: First.\n\n**First.** *(S · bug)* x"), "{}", w.tasks[0]);
 }
@@ -433,7 +573,11 @@ fn an_item_is_built_on_main_and_shipped_beside_the_next_pass() {
 // :155
 #[test]
 fn the_next_item_builds_on_the_one_being_shipped() {
-    let mut w = kit("", &["First.", "Second.", ""], vec![ready("sha1", "x"), ready("sha2", "x")]);
+    let mut w = kit(
+        "",
+        &["First.", "Second.", ""],
+        vec![ready("sha1", "x"), ready("sha2", "x")],
+    );
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert!(w.says("start: Second. (while the item before is tested)"));
     assert!(w.tasks[1].contains("build on commit sha1, not origin/main: `git -C ../pr-watch-work/dev checkout -B <branch> sha1`"));
@@ -443,7 +587,11 @@ fn the_next_item_builds_on_the_one_being_shipped() {
 // :163
 #[test]
 fn a_builder_skips_the_item_the_other_one_builds() {
-    let mut w = kit("", &["First.", "Second.", ""], vec![ready("sha1", "Second.")]);
+    let mut w = kit(
+        "",
+        &["First.", "Second.", ""],
+        vec![ready("sha1", "Second.")],
+    );
     w.refused = "First.".into();
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.built(), ["Second."]);
@@ -455,8 +603,15 @@ fn a_builder_over_the_count_ends_after_its_item() {
     let mut w = kit("", &["First.", "Second."], vec![ready("sha1", "First.")]);
     w.on_session = Some(|k| k.over = Some(1)); // the count goes down while it builds
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert!(w.has("ship sha1") && w.has("leave") && !w.has("unstop"), "{:?}", w.steps);
-    assert_eq!(w.said.last().unwrap(), "stopped: the lane's builders went down to 1; this one ends");
+    assert!(
+        w.has("ship sha1") && w.has("leave") && !w.has("unstop"),
+        "{:?}",
+        w.steps
+    );
+    assert_eq!(
+        w.said.last().unwrap(),
+        "stopped: the lane's builders went down to 1; this one ends"
+    );
     assert!(!w.says("start: Second."));
 }
 
@@ -466,7 +621,10 @@ fn a_busy_queue_ends_after_its_item_when_the_program_is_new() {
     w.on_session = Some(|k| k.new_code = true); // rebuilt while it builds; the queue never empties
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert!(w.has("ship sha1"), "{:?}", w.steps);
-    assert_eq!(w.said.last().unwrap(), "its code changed: it starts again on the new files");
+    assert_eq!(
+        w.said.last().unwrap(),
+        "its code changed: it starts again on the new files"
+    );
     assert!(!w.says("start: Second."));
 }
 
@@ -487,7 +645,10 @@ fn two_items_parked_in_a_row_stop_it_and_a_ship_between_counts_from_none() {
     let mut w = kit("", &["A.", "B.", "C."], built());
     w.ships = vec!["parked".into(), "parked".into()];
     assert_eq!(run(&mut w), LoopEnd::Stopping);
-    assert_eq!(w.said.last().unwrap(), "stopping: two items parked in a row");
+    assert_eq!(
+        w.said.last().unwrap(),
+        "stopping: two items parked in a row"
+    );
     assert!(w.has("replay b onto main-after-park from a")); // the item before parked: moved onto main
     let mut again = kit("", &["A.", "B.", "C.", ""], built());
     again.ships = vec!["parked".into(), "shipped".into(), "parked".into()];
@@ -497,7 +658,10 @@ fn two_items_parked_in_a_row_stop_it_and_a_ship_between_counts_from_none() {
 // :205 and :212
 #[test]
 fn a_ship_that_failed_stops_the_runner_once_the_next_build_ended() {
-    for (answer, why) in [("stopping", "the item being tested failed"), ("unpushed", "the push could not land")] {
+    for (answer, why) in [
+        ("stopping", "the item being tested failed"),
+        ("unpushed", "the push could not land"),
+    ] {
         let mut w = kit("", &["A.", "B."], vec![ready("a", "x"), ready("b", "x")]);
         w.ships = vec![answer.into()];
         assert_eq!(run(&mut w), LoopEnd::Stopping);
@@ -509,18 +673,39 @@ fn a_ship_that_failed_stops_the_runner_once_the_next_build_ended() {
 // :218
 #[test]
 fn an_item_that_does_not_move_is_built_twice_then_it_stops() {
-    let mut w = kit("", &["A.", "A.", "A."], vec![ready("a1", "x"), ready("a2", "x")]);
+    let mut w = kit(
+        "",
+        &["A.", "A.", "A."],
+        vec![ready("a1", "x"), ready("a2", "x")],
+    );
     assert_eq!(run(&mut w), LoopEnd::Stopping);
-    assert_eq!(w.said.last().unwrap(), "no progress on \"A.\" twice: stopping");
+    assert_eq!(
+        w.said.last().unwrap(),
+        "no progress on \"A.\" twice: stopping"
+    );
     assert_eq!(w.count("session build"), 2);
 }
 
 // :225
 #[test]
 fn an_item_built_in_parts_moves_by_its_text() {
-    let bodies = ["Five parts.", "Five parts. Part 1 built.", "Five parts. Part 1 built. Part 2 built.", "Five parts. Part 1 built. Part 2 built. Part 3 built.", "Five parts. Part 1 built. Part 2 built. Part 3 built. Part 4 built."];
-    let mut w = kit("", &[], (0..5).map(|n| ready(&format!("a{n}"), "x")).collect());
-    w.items = bodies.iter().map(|body| ("A.".to_string(), body.to_string())).chain([Default::default()]).collect();
+    let bodies = [
+        "Five parts.",
+        "Five parts. Part 1 built.",
+        "Five parts. Part 1 built. Part 2 built.",
+        "Five parts. Part 1 built. Part 2 built. Part 3 built.",
+        "Five parts. Part 1 built. Part 2 built. Part 3 built. Part 4 built.",
+    ];
+    let mut w = kit(
+        "",
+        &[],
+        (0..5).map(|n| ready(&format!("a{n}"), "x")).collect(),
+    );
+    w.items = bodies
+        .iter()
+        .map(|body| ("A.".to_string(), body.to_string()))
+        .chain([Default::default()])
+        .collect();
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.count("session build"), 5);
     assert!(w.said_like(&["no progress"]).is_empty());
@@ -529,19 +714,29 @@ fn an_item_built_in_parts_moves_by_its_text() {
 // :243
 #[test]
 fn an_item_is_replayed_onto_a_fixed_item_before_and_parked_when_it_does_not_replay() {
-    let mut w = kit("", &["A.", "B.", "C.", ""], vec![ready("a", "x"), ready("b", "x"), ready("c", "x")]);
+    let mut w = kit(
+        "",
+        &["A.", "B.", "C.", ""],
+        vec![ready("a", "x"), ready("b", "x"), ready("c", "x")],
+    );
     w.mark_after = Some(|sha| if sha == "a" { "a2".into() } else { sha.into() }); // a's fix session amended it: a2 went to main
     w.replays = vec![String::new(), "c2".into()];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert!(w.has("replay b onto a2 from a"));
-    assert!(w.has("park b: it does not rebase onto main after the item before it was fixed or parked"));
+    assert!(
+        w.has("park b: it does not rebase onto main after the item before it was fixed or parked")
+    );
     assert!(w.has("base main0") && w.has("ship c")); // after the park: from main again
 }
 
 // :258
 #[test]
 fn the_ship_and_the_park_get_the_title_the_build_started_with() {
-    let mut w = kit("", &["A.", "B.", ""], vec![ready("a", "A, renamed."), ready("b", "B, renamed.")]);
+    let mut w = kit(
+        "",
+        &["A.", "B.", ""],
+        vec![ready("a", "A, renamed."), ready("b", "B, renamed.")],
+    );
     w.mark_after = Some(|_| "fixed".into());
     w.replays = vec![String::new()];
     assert_eq!(BuildLoop::run(&mut w, "first0"), LoopEnd::Stopped);
@@ -551,20 +746,38 @@ fn the_ship_and_the_park_get_the_title_the_build_started_with() {
 // :266
 #[test]
 fn an_item_that_does_not_replay_and_cannot_be_parked_stops_it() {
-    let mut w = kit("", &["A.", "B."], vec![ready("a1234567", "x"), ready("b1234567", "x")]);
+    let mut w = kit(
+        "",
+        &["A.", "B."],
+        vec![ready("a1234567", "x"), ready("b1234567", "x")],
+    );
     w.mark_after = Some(|_| "fixed".into());
     w.replays = vec![String::new()];
     w.no_park = true;
     assert_eq!(run(&mut w), LoopEnd::Stopping);
-    assert_eq!(w.said.last().unwrap(), "stopping: b123456 does not rebase onto the fixed item before");
+    assert_eq!(
+        w.said.last().unwrap(),
+        "stopping: b123456 does not rebase onto the fixed item before"
+    );
 }
 
 // :281
 #[test]
 fn waiting_parks_the_item_with_its_question_and_counts_no_park() {
-    let mut w = kit("", &["A.", "B.", "C.", ""], vec![ended("WAITING A. · q1", "opus"), ended("WAITING B. · q2", "opus"), ready("c", "x")]);
+    let mut w = kit(
+        "",
+        &["A.", "B.", "C.", ""],
+        vec![
+            ended("WAITING A. · q1", "opus"),
+            ended("WAITING B. · q2", "opus"),
+            ready("c", "x"),
+        ],
+    );
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert!(w.has("park -: waits for the maintainer: q1") && w.has("park -: waits for the maintainer: q2"));
+    assert!(
+        w.has("park -: waits for the maintainer: q1")
+            && w.has("park -: waits for the maintainer: q2")
+    );
     assert_eq!(w.titles[..2], ["A.", "B."]);
 }
 
@@ -586,14 +799,36 @@ fn a_build_cut_off_is_the_same_item_again_later_set_aside_each_time() {
         how(&mut end);
         end
     };
-    let resets = cut(|end| (end.limited, end.limit_wait) = (true, LimitWait { seconds: 1500, again: "again at 20:51 (the limit resets 20:50)".into() }));
-    let sessions = vec![resets, cut(|end| end.limited = true), cut(|end| end.offline = true), cut(|end| end.offline = true), ready("a", "x")];
+    let resets = cut(|end| {
+        (end.limited, end.limit_wait) = (
+            true,
+            LimitWait {
+                seconds: 1500,
+                again: "again at 20:51 (the limit resets 20:50)".into(),
+            },
+        )
+    });
+    let sessions = vec![
+        resets,
+        cut(|end| end.limited = true),
+        cut(|end| end.offline = true),
+        cut(|end| end.offline = true),
+        ready("a", "x"),
+    ];
     let mut w = kit("", &["A.", "A.", "A.", "A.", "A.", ""], sessions);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    let said = ["  the account's usage limit: the same item again at 20:51 (the limit resets 20:50)", "  the account's usage limit: the same item again in 30 min", "  the network or the API is down: the same item again in 5 min", "  the network or the API is down: the same item again in 10 min"];
+    let said = [
+        "  the account's usage limit: the same item again at 20:51 (the limit resets 20:50)",
+        "  the account's usage limit: the same item again in 30 min",
+        "  the network or the API is down: the same item again in 5 min",
+        "  the network or the API is down: the same item again in 10 min",
+    ];
     assert_eq!(w.said_like(&["  the"]), said);
     assert_eq!(w.count("set aside main0"), 4);
-    assert_eq!(w.slept, 1500 + HALF_HOUR + NET_WAIT + 2 * NET_WAIT + BETWEEN + IDLE_WAIT); // and 30 s after the item that shipped
+    assert_eq!(
+        w.slept,
+        1500 + HALF_HOUR + NET_WAIT + 2 * NET_WAIT + BETWEEN + IDLE_WAIT
+    ); // and 30 s after the item that shipped
 }
 
 // :313
@@ -603,7 +838,10 @@ fn cut_off_by_the_login_it_builds_again_with_no_wait() {
     login.login = true;
     let mut w = kit("", &["A.", "A.", ""], vec![login, ready("a", "x")]);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert_eq!(w.said_like(&["  the"]), ["  the login failed: the same item again once it works"]);
+    assert_eq!(
+        w.said_like(&["  the"]),
+        ["  the login failed: the same item again once it works"]
+    );
     assert_eq!(w.count("set aside main0"), 1);
     assert!(w.said_like(&["stopping"]).is_empty());
     assert_eq!(w.slept, BETWEEN + IDLE_WAIT); // only the 30 s after the item that shipped
@@ -615,7 +853,10 @@ fn the_usage_gate_holds_the_next_build() {
     let mut w = kit("", &[""], vec![]);
     w.gates = vec![false];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert_eq!(w.said[0], "paused by the usage gate; looking again in 30 min, or as soon as the gate changes");
+    assert_eq!(
+        w.said[0],
+        "paused by the usage gate; looking again in 30 min, or as soon as the gate changes"
+    );
     assert_eq!(w.slept, GATE_WAIT + IDLE_WAIT);
 }
 
@@ -624,8 +865,17 @@ fn the_usage_gate_holds_the_next_build() {
 fn a_commit_to_ship_first_is_said_and_the_first_item_builds_on_it() {
     let mut w = kit("", &["A.", ""], vec![ready("a", "x")]);
     assert_eq!(BuildLoop::run(&mut w, "first00aaa"), LoopEnd::Stopped);
-    assert_eq!(w.steps[..4], ["dev tree", "ship first00aaa", "groom", "base first00aaa"]);
-    assert_eq!(w.said[..2], ["shipping first00 first (the next item builds on it meanwhile)", "start: A. (while the item before is tested)"]);
+    assert_eq!(
+        w.steps[..4],
+        ["dev tree", "ship first00aaa", "groom", "base first00aaa"]
+    );
+    assert_eq!(
+        w.said[..2],
+        [
+            "shipping first00 first (the next item builds on it meanwhile)",
+            "start: A. (while the item before is tested)"
+        ]
+    );
 }
 
 // :446
@@ -635,27 +885,57 @@ fn cut_off_by_the_usage_limit_the_next_try_builds_on_the_same_base() {
     limited.limited = true;
     let mut w = kit("", &["A.", "A.", ""], vec![limited, ready("a", "x")]);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert_eq!(w.starting("base"), ["base main0", "base main0", "base a", "base main0"]);
+    assert_eq!(
+        w.starting("base"),
+        ["base main0", "base main0", "base a", "base main0"]
+    );
     assert!(w.tasks[1].contains("build on commit main0, not origin/main"));
 }
 
 // :488
 #[test]
 fn what_the_build_folder_has_uncommitted_is_kept_before_each_build() {
-    let mut w = kit("", &["First.", "Second.", ""], vec![ended("FAILED First. · red", "sonnet"), ready("sha1", "x"), ready("sha2", "x")]);
+    let mut w = kit(
+        "",
+        &["First.", "Second.", ""],
+        vec![
+            ended("FAILED First. · red", "sonnet"),
+            ready("sha1", "x"),
+            ready("sha2", "x"),
+        ],
+    );
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.starting("keep").len(), 3); // before each item, and before the one more build on Opus
-    assert_eq!(w.steps[3..9], ["keep", "sweep stamp", "session build", "keep", "session build", "sweep used"]);
+    assert_eq!(
+        w.steps[3..9],
+        [
+            "keep",
+            "sweep stamp",
+            "session build",
+            "keep",
+            "session build",
+            "sweep used"
+        ]
+    );
 }
 
 // :544 and :553
 #[test]
 fn a_base_already_on_main_gives_way_to_mains_head_and_one_still_shipping_stays() {
-    let world = || kit("", &["First.", "Second.", ""], vec![ready("sha1", "x"), ready("sha2", "x")]);
+    let world = || {
+        kit(
+            "",
+            &["First.", "Second.", ""],
+            vec![ready("sha1", "x"), ready("sha2", "x")],
+        )
+    };
     let mut landed = world();
     (landed.on_main, landed.head) = (vec!["sha1".into()], "main3".into()); // sha1 shipped and main moved on
     assert_eq!(run(&mut landed), LoopEnd::Stopped);
-    assert!(landed.tasks[1].contains("build on commit main3, not origin/main") && landed.has("base main3"));
+    assert!(
+        landed.tasks[1].contains("build on commit main3, not origin/main")
+            && landed.has("base main3")
+    );
     let mut shipping = world();
     shipping.head = "main3".into();
     assert_eq!(run(&mut shipping), LoopEnd::Stopped);
@@ -665,20 +945,49 @@ fn a_base_already_on_main_gives_way_to_mains_head_and_one_still_shipping_stays()
 // :630 and :640
 #[test]
 fn a_build_that_cannot_check_here_parks_and_one_already_in_the_base_goes_on() {
-    let mut w = kit("", &["First.", "Second.", ""], vec![ended("FAILED First. · cannot check here: needs WebKit", "sonnet"), ready("sha2", "Second.")]);
+    let mut w = kit(
+        "",
+        &["First.", "Second.", ""],
+        vec![
+            ended("FAILED First. · cannot check here: needs WebKit", "sonnet"),
+            ready("sha2", "Second."),
+        ],
+    );
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert!(w.asks.iter().all(|(_, ask)| !ask.retry));
     assert!(w.has("park -: needs WebKit") && w.has("ship sha2"));
     assert_eq!(w.titles[0], "First.");
-    let built = || ended("FAILED First. · already fixed at base abc1234, nothing left", "sonnet");
+    let built = || {
+        ended(
+            "FAILED First. · already fixed at base abc1234, nothing left",
+            "sonnet",
+        )
+    };
     let mut there = kit("", &["First.", ""], vec![built()]);
     assert_eq!(BuildLoop::run(&mut there, "first0"), LoopEnd::Stopped); // its ship runs: no failure, nothing parked
-    assert!(there.says("  \"First.\" is already in the base: not a failure") && there.count("park") == 0);
-    let mut alone = kit("", &["First.", "Second.", ""], vec![built(), ready("sha2", "Second.")]);
+    assert!(
+        there.says("  \"First.\" is already in the base: not a failure")
+            && there.count("park") == 0
+    );
+    let mut alone = kit(
+        "",
+        &["First.", "Second.", ""],
+        vec![built(), ready("sha2", "Second.")],
+    );
     assert_eq!(run(&mut alone), LoopEnd::Stopped); // no ship of it: parked with the build's words, the next item starts
-    assert!(alone.has("park -: FAILED First. · already fixed at base abc1234, nothing left") && alone.has("ship sha2"));
+    assert!(
+        alone.has("park -: FAILED First. · already fixed at base abc1234, nothing left")
+            && alone.has("ship sha2")
+    );
     assert_eq!(alone.titles[0], "First.");
-    assert_eq!(alone.titles.iter().filter(|title| *title == "First.").count(), 1);
+    assert_eq!(
+        alone
+            .titles
+            .iter()
+            .filter(|title| *title == "First.")
+            .count(),
+        1
+    );
 }
 
 #[test]
@@ -692,12 +1001,31 @@ fn a_refactor_build_that_ends_on_a_crate_cycle_parks_with_no_second_session() {
 
 #[test]
 fn a_tests_build_that_finds_no_flake_moves_its_run_to_later_and_is_no_park() {
-    let flaky = |title: &str, run: &str| pick(title, &format!("Flaky: it failed in the run of {run} on 2026-11-14 03:00 and passed in the rerun."));
-    let end = || ended("FAILED a. · no flake: the run was killed by a pkill", "sonnet");
+    let flaky = |title: &str, run: &str| {
+        pick(
+            title,
+            &format!(
+                "Flaky: it failed in the run of {run} on 2026-11-14 03:00 and passed in the rerun."
+            ),
+        )
+    };
+    let end = || {
+        ended(
+            "FAILED a. · no flake: the run was killed by a pkill",
+            "sonnet",
+        )
+    };
     let mut w = kit("testfix", &[], vec![end(), end()]); // a plan session, then the build
-    w.raw_work = Some(vec![flaky("a.", "1310211"), flaky("b.", "1310211"), flaky("c.", "9999999")]);
+    w.raw_work = Some(vec![
+        flaky("a.", "1310211"),
+        flaky("b.", "1310211"),
+        flaky("c.", "9999999"),
+    ]);
     assert_ne!(run(&mut w), LoopEnd::Stopping);
-    assert!(w.has("later a.: no flake: the run was killed by a pkill") && w.has("later b.: no flake: the run was killed by a pkill"));
+    assert!(
+        w.has("later a.: no flake: the run was killed by a pkill")
+            && w.has("later b.: no flake: the run was killed by a pkill")
+    );
     assert!(!w.has("later c.") && !w.has("park") && !w.says("stopping: two items parked in a row"));
 }
 
@@ -705,27 +1033,62 @@ fn a_tests_build_that_finds_no_flake_moves_its_run_to_later_and_is_no_park() {
 #[test]
 fn a_tests_item_that_passes_on_main_is_dropped_with_no_session() {
     let mut w = kit("testfix", &[], vec![]);
-    w.items = vec![("A test.".into(), "Alone: `cargo nextest run -E 'package(=t) & (test(=a::test_b) | test(=test_b))'`.".into()), Default::default()];
+    w.items = vec![
+        (
+            "A test.".into(),
+            "Alone: `cargo nextest run -E 'package(=t) & (test(=a::test_b) | test(=test_b))'`."
+                .into(),
+        ),
+        Default::default(),
+    ];
     w.rechecks = vec![vec![]];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert!(w.tasks.is_empty());
-    assert!(w.has("recheck main0 t::a::test_b") && w.has("drop A test.: passes on main main0: done, no session"));
-    assert!(w.says("  passes on main main0: done, no session (A test.)") && w.says("no tests queued: waiting for one"));
+    assert!(
+        w.has("recheck main0 t::a::test_b")
+            && w.has("drop A test.: passes on main main0: done, no session")
+    );
+    assert!(
+        w.says("  passes on main main0: done, no session (A test.)")
+            && w.says("no tests queued: waiting for one")
+    );
 }
 
 // :660
 #[test]
 fn three_small_tests_items_go_to_one_plan_and_one_build() {
-    let mut w = kit("testfix", &[], vec![ended("READY /t/plan.md", "opus"), ready("sha1", "x")]);
+    let mut w = kit(
+        "testfix",
+        &[],
+        vec![ended("READY /t/plan.md", "opus"), ready("sha1", "x")],
+    );
     w.raw_work = Some(vec![tested(1, ""), tested(2, ""), tested(3, "")]);
-    w.commit_subjects = vec!["WORK.md: queued x".into(), "Item 1.".into(), "Item 3.".into()];
+    w.commit_subjects = vec![
+        "WORK.md: queued x".into(),
+        "Item 1.".into(),
+        "Item 3.".into(),
+    ];
     w.stop_after = 2;
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert!(w.tasks[0].contains("Plan these 3 items as one; name each item's cause with file:line"));
     assert!(w.tasks[1].contains("Your items, in this order: 1. Item 1. (still failing on main main0: t::a::test_1) 2. Item 2."), "{}", w.tasks[1]);
     assert_eq!(w.asks[0].0, "M");
-    let moves: Vec<&String> = w.steps.iter().filter(|s| ["park", "retry", "ship"].iter().any(|start| s.starts_with(start))).collect();
-    assert_eq!(moves, ["retry Item 2.: its batch build made no commit for it", "ship sha1"]); // no commit for it: back at the top, built alone
+    let moves: Vec<&String> = w
+        .steps
+        .iter()
+        .filter(|s| {
+            ["park", "retry", "ship"]
+                .iter()
+                .any(|start| s.starts_with(start))
+        })
+        .collect();
+    assert_eq!(
+        moves,
+        [
+            "retry Item 2.: its batch build made no commit for it",
+            "ship sha1"
+        ]
+    ); // no commit for it: back at the top, built alone
     assert_eq!(w.titles, ["Item 2.", "Item 1."]);
 }
 
@@ -737,20 +1100,40 @@ fn a_retry_alone_item_and_a_refactor_item_park_when_the_build_does_not_finish() 
     alone.raw_work = Some(vec![tested(1, "Retry alone: no commit. ")]);
     alone.on_park = Some(left);
     assert_ne!(run(&mut alone), LoopEnd::Stopping);
-    assert!(alone.has("park -: built alone too, its build did not finish: FAILED x; log /t/sessions/a.txt"), "{:?}", alone.steps);
+    assert!(
+        alone.has(
+            "park -: built alone too, its build did not finish: FAILED x; log /t/sessions/a.txt"
+        ),
+        "{:?}",
+        alone.steps
+    );
     let mut refactor = kit("refactor", &["Item."], vec![ended("FAILED x", "opus")]);
     refactor.on_park = Some(left);
     assert_ne!(run(&mut refactor), LoopEnd::Stopping);
-    assert!(refactor.has("park -: the build did not finish: FAILED x"), "{:?}", refactor.steps);
-    assert!(!alone.says("stopping: the build session did not finish") && !refactor.says("stopping: the build session did not finish"));
+    assert!(
+        refactor.has("park -: the build did not finish: FAILED x"),
+        "{:?}",
+        refactor.steps
+    );
+    assert!(
+        !alone.says("stopping: the build session did not finish")
+            && !refactor.says("stopping: the build session did not finish")
+    );
 }
 
 // The Refactor lane plans its M and L items like the others, and not its S items
 #[test]
 fn a_refactor_m_and_l_item_get_a_plan_session_and_an_s_item_does_not() {
     for (size, plans) in [("M", 1), ("L", 1), ("S", 0)] {
-        let mut w = kit("refactor", &[], vec![ended("READY /t/plan.md", "opus"), ended("FAILED x", "opus")]);
-        w.raw_work = Some(vec![Pick { size: size.into(), ..pick("Item.", "x") }]);
+        let mut w = kit(
+            "refactor",
+            &[],
+            vec![ended("READY /t/plan.md", "opus"), ended("FAILED x", "opus")],
+        );
+        w.raw_work = Some(vec![Pick {
+            size: size.into(),
+            ..pick("Item.", "x")
+        }]);
         w.on_park = Some(|w| (w.raw_work, w.stopping) = (Some(vec![]), true));
         run(&mut w);
         assert_eq!(w.count("session plan"), plans, "{size}: {:?}", w.steps);
@@ -761,7 +1144,14 @@ fn a_refactor_m_and_l_item_get_a_plan_session_and_an_s_item_does_not() {
 #[test]
 fn passes_that_drop_tests_items_are_no_build_tries() {
     let mut w = kit("testfix", &[], vec![ready("t1", "x")]);
-    w.items = vec![("A.".to_string(), "Alone: `cargo nextest run -E 'package(=t) & (test(=a::test_b) | test(=test_b))'`.".to_string()); 4];
+    w.items = vec![
+        (
+            "A.".to_string(),
+            "Alone: `cargo nextest run -E 'package(=t) & (test(=a::test_b) | test(=test_b))'`."
+                .to_string()
+        );
+        4
+    ];
     (w.rechecks, w.stop_after) = (vec![vec![]; 3], 1);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.count("drop "), 3);
@@ -774,13 +1164,23 @@ fn the_feature_runner_starts_nothing_while_bugs_are_queued() {
     let mut w = kit("", &["First.", ""], vec![ready("sha1", "x")]);
     w.bug_counts = vec![3, 3, 0];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert_eq!(w.said_like(&["waits: ", "goes on: ", "start"]), ["waits: 3 bugs queued", "goes on: no bugs queued", "start: First."]);
+    assert_eq!(
+        w.said_like(&["waits: ", "goes on: ", "start"]),
+        [
+            "waits: 3 bugs queued",
+            "goes on: no bugs queued",
+            "start: First."
+        ]
+    );
     assert_eq!(w.marks, [3, 3, 0, 0, 0]); // the board is told the count at each look
     assert!(w.slept >= 2 * IDLE_WAIT);
     let mut fewer = kit("", &["First.", ""], vec![ready("sha1", "x")]);
     fewer.bug_counts = vec![2, 1, 0];
     run(&mut fewer);
-    assert_eq!(fewer.said_like(&["waits: ", "goes on: "]), ["waits: 2 bugs queued", "goes on: no bugs queued"]);
+    assert_eq!(
+        fewer.said_like(&["waits: ", "goes on: "]),
+        ["waits: 2 bugs queued", "goes on: no bugs queued"]
+    );
 }
 
 // :728
@@ -790,20 +1190,32 @@ fn the_bug_runner_does_not_look_at_the_bugs_queue() {
     w.bug_counts = vec![5];
     run(&mut w);
     assert!(w.has("session build") && w.marks.is_empty());
-    assert!(w.said_like(&["waits: ", "goes on: "]).is_empty() && w.says("no bugs queued: waiting for one"));
-    assert!(w.tasks[0].contains(" You are the BUG runner: your build folder is ../pr-watch-work/bugs "));
+    assert!(
+        w.said_like(&["waits: ", "goes on: "]).is_empty()
+            && w.says("no bugs queued: waiting for one")
+    );
+    assert!(
+        w.tasks[0].contains(" You are the BUG runner: your build folder is ../pr-watch-work/bugs ")
+    );
 }
 
 // :737 and :752
 #[test]
 fn a_ship_held_for_bugs_is_shipped_again_not_built_again() {
-    for (items, bugs) in [(vec!["First.", ""], vec![0, 2, 0]), (vec!["First.", "", ""], vec![])] {
+    for (items, bugs) in [
+        (vec!["First.", ""], vec![0, 2, 0]),
+        (vec!["First.", "", ""], vec![]),
+    ] {
         let mut w = kit("", &items, vec![ready("sha1", "x")]);
         (w.ships, w.bug_counts) = (vec!["held".into(), "shipped".into()], bugs);
         assert_eq!(run(&mut w), LoopEnd::Stopped);
         assert_eq!(w.starting("ship"), ["ship sha1", "ship sha1"]);
         assert_eq!(w.count("session build"), 1, "{:?}", w.steps);
-        assert!(!w.said.iter().any(|line| line.contains("stopping")), "{:?}", w.said);
+        assert!(
+            !w.said.iter().any(|line| line.contains("stopping")),
+            "{:?}",
+            w.said
+        );
     }
 }
 
@@ -819,14 +1231,22 @@ fn a_restart_with_a_checked_unpushed_commit_ships_it_and_starts_no_session() {
     assert_eq!(w.drops, 0);
     assert_eq!(
         w.said_like(&["waits: ", "goes on: ", "shipping "]),
-        ["waits: 1 bugs queued", "goes on: no bugs queued", "shipping sha9 again, checked and waiting for its push"]
+        [
+            "waits: 1 bugs queued",
+            "goes on: no bugs queued",
+            "shipping sha9 again, checked and waiting for its push"
+        ]
     );
 }
 
 // :745
 #[test]
 fn an_item_built_on_a_held_one_is_kept_too() {
-    let mut w = kit("", &["First.", "Second.", ""], vec![ready("sha1", "x"), ready("sha2", "x")]);
+    let mut w = kit(
+        "",
+        &["First.", "Second.", ""],
+        vec![ready("sha1", "x"), ready("sha2", "x")],
+    );
     w.ships = vec!["held".into()];
     run(&mut w);
     assert_eq!(w.starting("ship"), ["ship sha1", "ship sha2"]); // sha2 carries both items: shipped once, from the record
@@ -836,10 +1256,18 @@ fn an_item_built_on_a_held_one_is_kept_too() {
 
 #[test]
 fn an_item_that_does_not_replay_onto_a_held_one_is_said_and_built_again() {
-    let mut w = kit("", &["First.", "Second.", "Second.", ""], vec![ready("sha1", "x"), ready("sha2", "x"), ready("sha3", "x")]);
+    let mut w = kit(
+        "",
+        &["First.", "Second.", "Second.", ""],
+        vec![ready("sha1", "x"), ready("sha2", "x"), ready("sha3", "x")],
+    );
     (w.ships, w.no_follow) = (vec!["held".into()], true);
     run(&mut w);
-    assert!(w.says("  sha2 dropped: it does not rebase onto the held item, built again"), "{:?}", w.steps);
+    assert!(
+        w.says("  sha2 dropped: it does not rebase onto the held item, built again"),
+        "{:?}",
+        w.steps
+    );
     assert!(!w.says("  sha2 kept, not shipped: the item before it waits for the Bugs queue"));
 }
 
@@ -850,7 +1278,15 @@ fn mark(title: &str) -> Pick {
 // :788
 #[test]
 fn vip_marks_build_in_mark_order_past_the_bugs() {
-    let mut w = kit("", &["First.", "First.", "First.", ""], vec![ready("sha1", "C."), ready("sha2", "A."), ready("sha3", "B.")]);
+    let mut w = kit(
+        "",
+        &["First.", "First.", "First.", ""],
+        vec![
+            ready("sha1", "C."),
+            ready("sha2", "A."),
+            ready("sha3", "B."),
+        ],
+    );
     w.vips = vec![mark("C."), mark("A."), mark("B.")];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.built(), ["C.", "A.", "B."]);
@@ -882,7 +1318,15 @@ fn marked_once(w: &mut Kit) {
 // :847
 #[test]
 fn a_vip_built_on_a_held_item_keeps_its_mark_and_builds_again() {
-    let mut w = kit("", &["First.", "First.", "First.", ""], vec![ready("sha1", "x"), ready("sha2", "Second."), ready("sha3", "Second.")]);
+    let mut w = kit(
+        "",
+        &["First.", "First.", "First.", ""],
+        vec![
+            ready("sha1", "x"),
+            ready("sha2", "Second."),
+            ready("sha3", "Second."),
+        ],
+    );
     w.ships = vec!["held".into()];
     w.on_session = Some(marked_once); // marked while the first item builds
     assert_eq!(run(&mut w), LoopEnd::Stopped);
@@ -896,18 +1340,36 @@ fn a_vip_built_on_a_held_item_keeps_its_mark_and_builds_again() {
 #[test]
 fn a_vip_build_cut_off_keeps_its_mark() {
     let mut limited = ended("", "opus");
-    (limited.limited, limited.limit_wait) = (true, LimitWait { seconds: 60, again: "at 12:00".into() });
-    let mut w = kit("", &["First.", "First.", ""], vec![limited, ready("sha1", "Second.")]);
+    (limited.limited, limited.limit_wait) = (
+        true,
+        LimitWait {
+            seconds: 60,
+            again: "at 12:00".into(),
+        },
+    );
+    let mut w = kit(
+        "",
+        &["First.", "First.", ""],
+        vec![limited, ready("sha1", "Second.")],
+    );
     w.vips = vec![mark("Second.")];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    let steps: Vec<&String> = w.steps.iter().filter(|s| *s == "vip done" || s.starts_with("session")).collect();
+    let steps: Vec<&String> = w
+        .steps
+        .iter()
+        .filter(|s| *s == "vip done" || s.starts_with("session"))
+        .collect();
     assert_eq!(steps, ["session build", "session build", "vip done"]);
 }
 
 // :870, new here: the world's wait is one call
 #[test]
 fn a_vip_marked_during_the_wait_before_a_session_goes_first() {
-    let mut w = kit("", &["First.", "First.", ""], vec![ready("sha1", "Second."), ready("sha2", "First.")]);
+    let mut w = kit(
+        "",
+        &["First.", "First.", ""],
+        vec![ready("sha1", "Second."), ready("sha2", "First.")],
+    );
     w.on_ready = Some(|w| {
         marked_once(w);
         true
@@ -918,17 +1380,35 @@ fn a_vip_marked_during_the_wait_before_a_session_goes_first() {
 
 /// An M item as the queue folder gives it
 fn medium() -> Pick {
-    Pick { size: "M".into(), ..pick("Item.", "x") }
+    Pick {
+        size: "M".into(),
+        ..pick("Item.", "x")
+    }
 }
 
 // The runner's review after an M, L or XL build, on the Review row's model; an S build has none
 #[test]
 fn an_m_build_is_reviewed_once_and_an_s_build_is_not() {
-    let mut w = kit("", &[], vec![ended("READY /t/plan.md", "opus"), ready("sha1", "Item."), ended("READY 0 finds", "opus")]);
+    let mut w = kit(
+        "",
+        &[],
+        vec![
+            ended("READY /t/plan.md", "opus"),
+            ready("sha1", "Item."),
+            ended("READY 0 finds", "opus"),
+        ],
+    );
     (w.raw_work, w.stop_after) = (Some(vec![medium()]), 3);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert_eq!(w.starting("session"), ["session plan", "session build", "session review"]);
-    assert!(w.says("review: M, opus high, 0 finds, 0 fixed"), "{:?}", w.said);
+    assert_eq!(
+        w.starting("session"),
+        ["session plan", "session build", "session review"]
+    );
+    assert!(
+        w.says("review: M, opus high, 0 finds, 0 fixed"),
+        "{:?}",
+        w.said
+    );
     assert!(w.tasks[2].contains("RUNNER NOTE: review `git -C ../pr-watch-work/dev show sha1`; edit and commit nothing; write the finds to /t/state/plans/x-item-review.md."), "{}", w.tasks[2]);
     assert!(w.has("ship sha1"), "{:?}", w.steps);
     let mut small = kit("", &[], vec![ready("sha1", "Item.")]);
@@ -951,33 +1431,97 @@ fn review_finds_get_a_fix_and_a_second_review_and_no_third() {
     let mut w = kit("", &[], sessions);
     (w.raw_work, w.stop_after) = (Some(vec![medium()]), 6);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert_eq!(w.starting("session"), ["session plan", "session build", "session review", "session build", "session review", "session build"]);
-    assert_eq!(w.said_like(&["review"]), ["review: M, opus high, 2 finds, 2 fixed", "review: M, opus high, 1 finds, 1 fixed"]);
+    assert_eq!(
+        w.starting("session"),
+        [
+            "session plan",
+            "session build",
+            "session review",
+            "session build",
+            "session review",
+            "session build"
+        ]
+    );
+    assert_eq!(
+        w.said_like(&["review"]),
+        [
+            "review: M, opus high, 2 finds, 2 fixed",
+            "review: M, opus high, 1 finds, 1 fixed"
+        ]
+    );
     assert_eq!(w.drops, 1); // one drop, before the first build; // a fix session keeps the part text the build wrote
     assert!(w.tasks[3].contains("your commit sha1 is built in this folder; check out nothing. A review found these 2 things.") && w.tasks[3].ends_with("THE PLAN"), "{}", w.tasks[3]);
-    assert!(w.tasks[5].contains("your commit sha2 is built in this folder"), "{}", w.tasks[5]);
+    assert!(
+        w.tasks[5].contains("your commit sha2 is built in this folder"),
+        "{}",
+        w.tasks[5]
+    );
     assert!(w.has("ship sha3") && w.count("ship") == 1, "{:?}", w.steps);
 }
 
 #[test]
 fn a_review_with_no_answer_lets_the_build_go_on() {
-    let mut w = kit("", &[], vec![ended("READY /t/plan.md", "opus"), ready("sha1", "Item."), ended("", "opus")]);
+    let mut w = kit(
+        "",
+        &[],
+        vec![
+            ended("READY /t/plan.md", "opus"),
+            ready("sha1", "Item."),
+            ended("", "opus"),
+        ],
+    );
     (w.raw_work, w.stop_after) = (Some(vec![medium()]), 3);
     run(&mut w);
-    assert!(w.says("review: M, opus high, no answer (cut off)") && w.has("ship sha1"), "{:?} {:?}", w.said, w.steps);
+    assert!(
+        w.says("review: M, opus high, no answer (cut off)") && w.has("ship sha1"),
+        "{:?} {:?}",
+        w.said,
+        w.steps
+    );
 }
 
 #[test]
 fn a_fix_that_does_not_finish_goes_to_the_lane_as_it_is_and_a_big_review_says_its_model() {
-    let mut w = kit("", &[], vec![ended("READY /t/plan.md", "opus"), ready("sha1", "Item."), ended("READY 1 find", "opus"), ended("FAILED Item. · no way", "opus")]);
+    let mut w = kit(
+        "",
+        &[],
+        vec![
+            ended("READY /t/plan.md", "opus"),
+            ready("sha1", "Item."),
+            ended("READY 1 find", "opus"),
+            ended("FAILED Item. · no way", "opus"),
+        ],
+    );
     (w.raw_work, w.stop_after) = (Some(vec![medium()]), 4);
     run(&mut w);
     assert_eq!(w.count("session"), 4); // no second review
-    assert!(w.says("review: M, opus high, 1 finds, fixed not said") && !w.has("ship sha1"), "{:?}", w.steps);
-    let mut l = kit("", &[], vec![ended("READY /t/plan.md", "opus"), ready("sha1", "Item."), ended("READY 0 finds", "opus")]);
-    (l.raw_work, l.stop_after) = (Some(vec![Pick { size: "L".into(), ..pick("Item.", "x") }]), 3);
+    assert!(
+        w.says("review: M, opus high, 1 finds, fixed not said") && !w.has("ship sha1"),
+        "{:?}",
+        w.steps
+    );
+    let mut l = kit(
+        "",
+        &[],
+        vec![
+            ended("READY /t/plan.md", "opus"),
+            ready("sha1", "Item."),
+            ended("READY 0 finds", "opus"),
+        ],
+    );
+    (l.raw_work, l.stop_after) = (
+        Some(vec![Pick {
+            size: "L".into(),
+            ..pick("Item.", "x")
+        }]),
+        3,
+    );
     run(&mut l);
-    assert!(l.says("review: L, opus high, 0 finds, 0 fixed"), "{:?}", l.said); // the row says Fable, the session ran on Opus
+    assert!(
+        l.says("review: L, opus high, 0 finds, 0 fixed"),
+        "{:?}",
+        l.said
+    ); // the row says Fable, the session ran on Opus
 }
 
 // the gate holds a new start, a VIP item's too: it waits while the gate is shut and starts when it opens
@@ -986,29 +1530,59 @@ fn a_vip_item_waits_at_a_shut_gate_and_starts_when_it_opens() {
     let mut w = kit("", &["First.", ""], vec![ready("sha1", "C.")]);
     (w.vips, w.gates) = (vec![mark("C.")], vec![false]);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    let at = |line: &str| w.said.iter().position(|said| said.starts_with(line)).unwrap_or_else(|| panic!("not said: {line}: {:?}", w.said));
-    assert!(at("paused by the usage gate") < at("gate open: going on") && at("gate open: going on") < at("start: C."), "{:?}", w.said);
+    let at = |line: &str| {
+        w.said
+            .iter()
+            .position(|said| said.starts_with(line))
+            .unwrap_or_else(|| panic!("not said: {line}: {:?}", w.said))
+    };
+    assert!(
+        at("paused by the usage gate") < at("gate open: going on")
+            && at("gate open: going on") < at("start: C."),
+        "{:?}",
+        w.said
+    );
     assert_eq!(w.built(), ["C."]);
     assert!(w.slept >= GATE_WAIT);
-    assert!(!w.said.iter().any(|l| l.contains("past the shut usage gate")));
+    assert!(!w
+        .said
+        .iter()
+        .any(|l| l.contains("past the shut usage gate")));
 }
 
 // the gate holds a new start (the maintainer, 2026-11-15, [refactor-stuck-1], [inflight-stale-3]): a VIP part waits behind it too
 #[test]
 fn a_vip_part_starts_after_the_last_one_is_pushed_when_the_gate_opens() {
-    let mut w = kit("", &["First.", "First.", ""], vec![ready("sha1", "C."), ready("sha2", "C.")]);
+    let mut w = kit(
+        "",
+        &["First.", "First.", ""],
+        vec![ready("sha1", "C."), ready("sha2", "C.")],
+    );
     (w.vips, w.gates, w.hide_shipping) = (vec![mark("C.")], vec![true, false], true);
     w.ships = vec!["shipped".into(); 2];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.count("session build"), 2, "{:?}", w.steps);
-    let at = |line: &str| w.said.iter().rposition(|said| said.starts_with(line)).unwrap_or_else(|| panic!("not said: {line}: {:?}", w.said));
-    assert!(at("paused by the usage gate") < at("start: "), "the second part waits for the gate: {:?}", w.said);
+    let at = |line: &str| {
+        w.said
+            .iter()
+            .rposition(|said| said.starts_with(line))
+            .unwrap_or_else(|| panic!("not said: {line}: {:?}", w.said))
+    };
+    assert!(
+        at("paused by the usage gate") < at("start: "),
+        "the second part waits for the gate: {:?}",
+        w.said
+    );
 }
 
 #[test]
 fn a_held_commit_ships_with_the_gate_shut_once_bugs_are_empty() {
     let mut w = kit("", &[""], vec![]);
-    (w.record, w.gates, w.bug_counts) = (Some(("sha9".into(), "First.".into())), vec![false; 4], vec![0]);
+    (w.record, w.gates, w.bug_counts) = (
+        Some(("sha9".into(), "First.".into())),
+        vec![false; 4],
+        vec![0],
+    );
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.starting("ship"), ["ship sha9"]);
     assert_eq!(w.count("session"), 0);
@@ -1035,38 +1609,88 @@ fn an_item_whose_picture_is_missing_is_not_built_and_the_next_one_is() {
 #[test]
 fn a_tests_build_already_green_at_base_drops_the_item_and_parks_nothing() {
     let end = "FAILED First. · already fixed at base abc1234: the test passes";
-    let mut w = kit("tests", &["First.", "Second.", ""], vec![ended(end, "sonnet"), ready("sha2", "Second.")]);
+    let mut w = kit(
+        "tests",
+        &["First.", "Second.", ""],
+        vec![ended(end, "sonnet"), ready("sha2", "Second.")],
+    );
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert!(w.has(&format!("drop First.: already green at base: {end}")) && w.count("park") == 0 && w.has("ship sha2"));
+    assert!(
+        w.has(&format!("drop First.: already green at base: {end}"))
+            && w.count("park") == 0
+            && w.has("ship sha2")
+    );
 }
 
 #[test]
 fn a_part_whose_build_wrote_no_text_waits_for_its_push() {
-    let mut w = kit("", &[], vec![ready("p1", "Parts."), ready("p2", "Parts."), ready("p3", "Parts."), ready("n1", "Next.")]);
-    w.raw_work = Some(vec![pick("Parts.", "Built in 3 parts: (1) one; (2) two; (3) three."), pick("Next.", "plain")]);
+    let mut w = kit(
+        "",
+        &[],
+        vec![
+            ready("p1", "Parts."),
+            ready("p2", "Parts."),
+            ready("p3", "Parts."),
+            ready("n1", "Next."),
+        ],
+    );
+    w.raw_work = Some(vec![
+        pick("Parts.", "Built in 3 parts: (1) one; (2) two; (3) three."),
+        pick("Next.", "plain"),
+    ]);
     w.hide_shipping = true;
     w.stop_after = 4;
     w.on_shipped = Some(|k| {
         k.raw_work = Some(match k.shipped_count {
-            1 => vec![pick("Next.", "plain"), pick("Parts.", "Built in 3 parts: (1) one; (2) two; (3) three.\nPart 1 built 2026-11-24: one.")],
-            2 => vec![pick("Next.", "plain"), pick("Parts.", "Built in 3 parts: (1) one; (2) two; (3) three.\nPart 2 built 2026-11-24: two.")],
+            1 => vec![
+                pick("Next.", "plain"),
+                pick(
+                    "Parts.",
+                    "Built in 3 parts: (1) one; (2) two; (3) three.\nPart 1 built 2026-11-24: one.",
+                ),
+            ],
+            2 => vec![
+                pick("Next.", "plain"),
+                pick(
+                    "Parts.",
+                    "Built in 3 parts: (1) one; (2) two; (3) three.\nPart 2 built 2026-11-24: two.",
+                ),
+            ],
             _ => vec![pick("Next.", "plain")],
         });
     });
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.built(), ["Parts.", "Parts.", "Parts.", "Next."]);
-    assert_eq!(w.said_like(&["start: "]), ["start: Parts.", "start: Parts.", "start: Parts.", "start: Next. (while the item before is tested)"]);
+    assert_eq!(
+        w.said_like(&["start: "]),
+        [
+            "start: Parts.",
+            "start: Parts.",
+            "start: Parts.",
+            "start: Next. (while the item before is tested)"
+        ]
+    );
 }
 
 #[test]
 fn an_item_with_no_parts_left_lets_the_next_item_start_during_its_check() {
     let mut w = kit("", &[], vec![ready("p2", "Last."), ready("n1", "Next.")]);
-    w.raw_work = Some(vec![pick("Last.", "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one."), pick("Next.", "plain")]);
+    w.raw_work = Some(vec![
+        pick(
+            "Last.",
+            "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.",
+        ),
+        pick("Next.", "plain"),
+    ]);
     w.hide_shipping = true;
     w.stop_after = 2;
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.built(), ["Last.", "Next."]);
-    assert!(w.says("start: Next. (while the item before is tested)"), "{:?}", w.said);
+    assert!(
+        w.says("start: Next. (while the item before is tested)"),
+        "{:?}",
+        w.said
+    );
     assert!(w.tasks[1].contains("build on commit p2"), "{}", w.tasks[1]);
 
     let mut plain = kit("", &[], vec![ready("s1", "Plain."), ready("n1", "Next.")]);
@@ -1075,15 +1699,34 @@ fn an_item_with_no_parts_left_lets_the_next_item_start_during_its_check() {
     plain.stop_after = 2;
     assert_eq!(run(&mut plain), LoopEnd::Stopped);
     assert_eq!(plain.built(), ["Plain.", "Next."]);
-    assert!(plain.says("start: Next. (while the item before is tested)"), "{:?}", plain.said);
-    assert!(plain.tasks[1].contains("build on commit s1"), "{}", plain.tasks[1]);
+    assert!(
+        plain.says("start: Next. (while the item before is tested)"),
+        "{:?}",
+        plain.said
+    );
+    assert!(
+        plain.tasks[1].contains("build on commit s1"),
+        "{}",
+        plain.tasks[1]
+    );
 }
 
 #[test]
 fn a_vip_item_with_parts_left_holds_a_free_builder_over_a_plain_item() {
-    let mut w = kit("", &[], vec![ready("v1", "VIP."), ready("v2", "VIP."), ready("p1", "Plain.")]);
+    let mut w = kit(
+        "",
+        &[],
+        vec![
+            ready("v1", "VIP."),
+            ready("v2", "VIP."),
+            ready("p1", "Plain."),
+        ],
+    );
     w.vips = vec![pick("VIP.", "Built in 2 parts: (1) one; (2) two.")];
-    w.raw_work = Some(vec![pick("VIP.", "Built in 2 parts: (1) one; (2) two."), pick("Plain.", "plain")]);
+    w.raw_work = Some(vec![
+        pick("VIP.", "Built in 2 parts: (1) one; (2) two."),
+        pick("Plain.", "plain"),
+    ]);
     w.hide_shipping = true;
     w.stop_after = 3;
     w.on_session = Some(|k| {
@@ -1095,7 +1738,10 @@ fn a_vip_item_with_parts_left_holds_a_free_builder_over_a_plain_item() {
     w.on_shipped = Some(|k| {
         k.part_files.clear();
         if k.shipped_count == 1 {
-            let next = pick("VIP.", "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.");
+            let next = pick(
+                "VIP.",
+                "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.",
+            );
             k.vips = vec![next.clone()];
             k.raw_work = Some(vec![pick("Plain.", "plain"), next]);
         } else {
@@ -1105,28 +1751,70 @@ fn a_vip_item_with_parts_left_holds_a_free_builder_over_a_plain_item() {
     });
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.built(), ["VIP.", "VIP.", "Plain."]);
-    assert_eq!(w.said_like(&["start: "]), ["start: VIP.", "start: VIP. (while the item before is tested)", "start: Plain. (while the item before is tested)"]);
+    assert_eq!(
+        w.said_like(&["start: "]),
+        [
+            "start: VIP.",
+            "start: VIP. (while the item before is tested)",
+            "start: Plain. (while the item before is tested)"
+        ]
+    );
 
-    let mut last = kit("", &[], vec![ready("v2", "VIP last."), ready("p1", "Plain.")]);
-    last.vips = vec![pick("VIP last.", "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.")];
-    last.raw_work = Some(vec![pick("VIP last.", "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one."), pick("Plain.", "plain")]);
+    let mut last = kit(
+        "",
+        &[],
+        vec![ready("v2", "VIP last."), ready("p1", "Plain.")],
+    );
+    last.vips = vec![pick(
+        "VIP last.",
+        "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.",
+    )];
+    last.raw_work = Some(vec![
+        pick(
+            "VIP last.",
+            "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.",
+        ),
+        pick("Plain.", "plain"),
+    ]);
     last.hide_shipping = true;
     last.stop_after = 2;
     assert_eq!(run(&mut last), LoopEnd::Stopped);
     assert_eq!(last.built(), ["VIP last.", "Plain."]);
-    assert!(last.says("start: Plain. (while the item before is tested)"), "{:?}", last.said);
+    assert!(
+        last.says("start: Plain. (while the item before is tested)"),
+        "{:?}",
+        last.said
+    );
 }
 
 #[test]
 fn a_tests_batch_with_an_unbuilt_item_still_replays_onto_a_fixed_prior_ship() {
-    let mut w = kit("testfix", &[], vec![ended("READY /t/plan.md", "opus"), ready("b1", "Item 1.")]);
+    let mut w = kit(
+        "testfix",
+        &[],
+        vec![ended("READY /t/plan.md", "opus"), ready("b1", "Item 1.")],
+    );
     w.raw_work = Some(vec![tested(1, ""), tested(2, "")]);
     w.commit_subjects = vec!["Item 1.".into()];
-    w.mark_after = Some(|sha| if sha == "first0" { "first0-fixed".into() } else { sha.into() });
+    w.mark_after = Some(|sha| {
+        if sha == "first0" {
+            "first0-fixed".into()
+        } else {
+            sha.into()
+        }
+    });
     w.stop_after = 2;
     assert_eq!(BuildLoop::run(&mut w, "first0"), LoopEnd::Stopped);
-    assert!(w.has("retry Item 2.: its batch build made no commit for it"), "{:?}", w.steps);
-    assert!(w.has("replay b1 onto first0-fixed from first0"), "{:?}", w.steps);
+    assert!(
+        w.has("retry Item 2.: its batch build made no commit for it"),
+        "{:?}",
+        w.steps
+    );
+    assert!(
+        w.has("replay b1 onto first0-fixed from first0"),
+        "{:?}",
+        w.steps
+    );
     assert!(w.has("ship b1'"), "{:?}", w.steps);
 }
 
@@ -1134,12 +1822,18 @@ fn a_tests_batch_with_an_unbuilt_item_still_replays_onto_a_fixed_prior_ship() {
 fn a_first_commit_for_a_vip_item_with_parts_left_waits_for_its_ship() {
     let mut w = kit("", &[], vec![ready("v2", "VIP.")]);
     w.vips = vec![pick("VIP.", "Built in 2 parts: (1) one; (2) two.")];
-    w.raw_work = Some(vec![pick("VIP.", "Built in 2 parts: (1) one; (2) two."), pick("Plain.", "plain")]);
+    w.raw_work = Some(vec![
+        pick("VIP.", "Built in 2 parts: (1) one; (2) two."),
+        pick("Plain.", "plain"),
+    ]);
     w.hide_shipping = true;
     w.stop_after = 1;
     w.on_shipped = Some(|k| {
         if k.shipped_count == 1 {
-            let next = pick("VIP.", "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.");
+            let next = pick(
+                "VIP.",
+                "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.",
+            );
             k.vips = vec![next.clone()];
             k.raw_work = Some(vec![pick("Plain.", "plain"), next]);
         }
@@ -1147,58 +1841,106 @@ fn a_first_commit_for_a_vip_item_with_parts_left_waits_for_its_ship() {
     assert_eq!(BuildLoop::run(&mut w, "v1"), LoopEnd::Stopped);
     assert_eq!(w.built(), ["VIP."]);
     assert_eq!(w.said_like(&["start: "]), ["start: VIP."]);
-    assert!(w.tasks[0].contains("Part 1 built 2026-11-24") && w.tasks[0].contains("build on commit main0"), "{}", w.tasks[0]);
+    assert!(
+        w.tasks[0].contains("Part 1 built 2026-11-24")
+            && w.tasks[0].contains("build on commit main0"),
+        "{}",
+        w.tasks[0]
+    );
 }
 
 #[test]
 fn a_resumed_held_item_with_parts_left_waits_for_its_ship_and_keeps_its_lane() {
     let mut w = kit("", &[], vec![ready("p2", "Parts."), ready("n1", "Next.")]);
     w.record = Some(("p1".into(), "Parts.".into()));
-    w.raw_work = Some(vec![pick("Parts.", "Built in 2 parts: (1) one; (2) two."), pick("Next.", "plain")]);
+    w.raw_work = Some(vec![
+        pick("Parts.", "Built in 2 parts: (1) one; (2) two."),
+        pick("Next.", "plain"),
+    ]);
     w.hide_shipping = true;
     w.stop_after = 2;
     w.on_shipped = Some(|k| {
         k.raw_work = Some(if k.shipped_count == 1 {
-            vec![pick("Next.", "plain"), pick("Parts.", "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.")]
+            vec![
+                pick("Next.", "plain"),
+                pick(
+                    "Parts.",
+                    "Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.",
+                ),
+            ]
         } else {
             vec![pick("Next.", "plain")]
         });
     });
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.built(), ["Parts.", "Next."]);
-    assert_eq!(w.said_like(&["start: "]), ["start: Parts.", "start: Next. (while the item before is tested)"]);
+    assert_eq!(
+        w.said_like(&["start: "]),
+        [
+            "start: Parts.",
+            "start: Next. (while the item before is tested)"
+        ]
+    );
     assert_eq!(w.starting("ship"), ["ship p1", "ship p2", "ship n1"]);
 }
 
 #[test]
 fn has_parts_left_reads_the_part_file_before_the_queue_text() {
     let mut done = kit("", &[], vec![ready("p1", "Done."), ready("n1", "Next.")]);
-    done.raw_work = Some(vec![pick("Done.", "Built in 2 parts: (1) one; (2) two."), pick("Next.", "plain")]);
-    done.on_session = Some(|k| k.part_files.push(("Done.".into(), 1, "**Done.** *(S · bug)* Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.\nPart 2 built 2026-11-24: two.".into())));
+    done.raw_work = Some(vec![
+        pick("Done.", "Built in 2 parts: (1) one; (2) two."),
+        pick("Next.", "plain"),
+    ]);
+    done.on_session = Some(|k| {
+        k.part_files.push(("Done.".into(), 1, "**Done.** *(S · bug)* Built in 2 parts: (1) one; (2) two.\nPart 1 built 2026-11-24: one.\nPart 2 built 2026-11-24: two.".into()))
+    });
     done.hide_shipping = true;
     done.stop_after = 2;
     assert_eq!(run(&mut done), LoopEnd::Stopped);
     assert_eq!(done.built(), ["Done.", "Next."]);
-    assert!(done.says("start: Next. (while the item before is tested)"), "{:?}", done.said);
+    assert!(
+        done.says("start: Next. (while the item before is tested)"),
+        "{:?}",
+        done.said
+    );
 }
 
 #[test]
 fn a_held_part_in_the_bugs_lane_does_not_hold_the_next_build() {
-    let mut w = kit("bugs", &[], vec![ready("p1", "Parts."), ready("p2", "Parts.")]);
-    w.raw_work = Some(vec![pick("Parts.", "Built in 3 parts: (1) one; (2) two; (3) three.")]);
+    let mut w = kit(
+        "bugs",
+        &[],
+        vec![ready("p1", "Parts."), ready("p2", "Parts.")],
+    );
+    w.raw_work = Some(vec![pick(
+        "Parts.",
+        "Built in 3 parts: (1) one; (2) two; (3) three.",
+    )]);
     w.hide_shipping = true;
     w.ships = vec!["held".into()];
     w.no_follow = true;
     w.stop_after = 2;
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert!(!w.said.iter().any(|s| s.contains("kept, not shipped") || s.contains("dropped")), "{:?}", w.said);
+    assert!(
+        !w.said
+            .iter()
+            .any(|s| s.contains("kept, not shipped") || s.contains("dropped")),
+        "{:?}",
+        w.said
+    );
     assert!(w.has("ship p2"), "{:?}", w.steps);
 }
 
 #[test]
 fn a_restart_keeps_the_half_built_item_before_the_turn() {
     let mut w = kit("", &[], vec![ready("p2", "Parts.")]);
-    w.raw_work = Some(vec![pick("Other.", "plain"), pick("Parts.", "Built in 3 parts: (1) one; (2) two; (3) three.\nPart 1 built 2026-11-24: one.")]);
+    w.raw_work = Some(vec![
+        pick("Other.", "plain"),
+        pick(
+            "Parts.",
+            "Built in 3 parts: (1) one; (2) two; (3) three.\nPart 1 built 2026-11-24: one.",
+        ),
+    ]);
     w.stop_after = 1;
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.built(), ["Parts."]);
@@ -1208,23 +1950,48 @@ fn a_restart_keeps_the_half_built_item_before_the_turn() {
 fn a_first_commit_of_a_plain_item_with_parts_left_waits_for_its_ship() {
     let mut w = kit("", &[], vec![ready("n1", "Next.")]);
     w.first_title = "Parts.".into();
-    w.raw_work = Some(vec![pick("Parts.", "Built in 2 parts: (1) one; (2) two."), pick("Next.", "plain")]);
+    w.raw_work = Some(vec![
+        pick("Parts.", "Built in 2 parts: (1) one; (2) two."),
+        pick("Next.", "plain"),
+    ]);
     w.hide_shipping = true;
     w.stop_after = 1;
     assert_eq!(BuildLoop::run(&mut w, "f1"), LoopEnd::Stopped);
-    assert!(!w.says("start: Next. (while the item before is tested)"), "{:?}", w.said);
+    assert!(
+        !w.says("start: Next. (while the item before is tested)"),
+        "{:?}",
+        w.said
+    );
 }
 
 #[test]
 fn a_vip_with_no_parts_built_between_keeps_the_half_built_item() {
-    let mut w = kit("", &[], vec![ready("p1", "Parts."), ready("v1", "VIP."), ready("p2", "Parts.")]);
-    w.raw_work = Some(vec![pick("Parts.", "Built in 3 parts: (1) one; (2) two; (3) three."), pick("Other.", "plain")]);
+    let mut w = kit(
+        "",
+        &[],
+        vec![
+            ready("p1", "Parts."),
+            ready("v1", "VIP."),
+            ready("p2", "Parts."),
+        ],
+    );
+    w.raw_work = Some(vec![
+        pick("Parts.", "Built in 3 parts: (1) one; (2) two; (3) three."),
+        pick("Other.", "plain"),
+    ]);
     w.hide_shipping = true;
     w.stop_after = 3;
     w.on_shipped = Some(|k| {
         if k.shipped_count == 1 {
             k.vips = vec![pick("VIP.", "plain")];
-            k.raw_work = Some(vec![pick("Other.", "plain"), pick("Parts.", "Built in 3 parts: (1) one; (2) two; (3) three.\nPart 1 built 2026-11-24: one."), pick("VIP.", "plain")]);
+            k.raw_work = Some(vec![
+                pick("Other.", "plain"),
+                pick(
+                    "Parts.",
+                    "Built in 3 parts: (1) one; (2) two; (3) three.\nPart 1 built 2026-11-24: one.",
+                ),
+                pick("VIP.", "plain"),
+            ]);
         } else {
             k.vips.clear();
         }
@@ -1482,20 +2249,30 @@ fn a_cut_off_next_part_is_built_again_on_the_same_base() {
 fn a_held_answer_for_an_item_parked_by_hand_does_not_hold_the_next_item() {
     let mut stopped = ended("", "opus");
     stopped.stopped = true;
-    let mut w = two_part_kit(vec![ready("p1", "Parts."), stopped, ready("n1", "Next.")], &["held"]);
+    let mut w = two_part_kit(
+        vec![ready("p1", "Parts."), stopped, ready("n1", "Next.")],
+        &["held"],
+    );
     w.lane = "bugs".into();
     w.on_shipped = Some(|k| {
         k.part_files.clear();
         k.raw_work = Some(vec![pick("Next.", "plain")]);
     });
     w.on_session = Some(|k| match k.tasks.len() {
-        1 => k.part_files.push(("Parts.".into(), 1, pick("Parts.", &two_parts(1)).text)),
+        1 => k
+            .part_files
+            .push(("Parts.".into(), 1, pick("Parts.", &two_parts(1)).text)),
         2 => k.raw_work = Some(vec![pick("Next.", "plain")]),
         _ => {}
     });
     w.stop_after = 3;
     assert_eq!(run(&mut w), LoopEnd::Stopped);
-    assert!(w.has("ship n1") && !w.says("  n1 kept, not shipped"), "{:?} {:?}", w.steps, w.said);
+    assert!(
+        w.has("ship n1") && !w.says("  n1 kept, not shipped"),
+        "{:?} {:?}",
+        w.steps,
+        w.said
+    );
 }
 
 #[test]
@@ -1511,5 +2288,9 @@ fn a_held_part_stays_when_its_next_part_cannot_check_here() {
     w.stop_after = 3;
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.count("park"), 0, "{:?}", w.steps);
-    assert!(w.dropped.contains(&("Parts.".to_string(), 2)), "{:?}", w.dropped);
+    assert!(
+        w.dropped.contains(&("Parts.".to_string(), 2)),
+        "{:?}",
+        w.dropped
+    );
 }

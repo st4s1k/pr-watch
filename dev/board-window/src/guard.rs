@@ -2,8 +2,8 @@
 // refused with the reason and the way out. `refusal` reads the hook's JSON and decides; RULES is the list `dev-guard
 // --list` prints. Anything it cannot read is allowed. Hooks only stop damage: style rules are no hook (dev chat,
 // 2026-11-19 01:09; decisions/hooks-only-stop-damage-style-rules-are-no-hook.md, which reverses "mechanical rules become checks" of 2026-11-02 for style).
-use regex::Regex;
 use jiff::civil::{Date, DateTime};
+use regex::Regex;
 use serde_json::Value;
 use std::sync::OnceLock;
 
@@ -94,7 +94,8 @@ fn rm_glob(cmd: &str) -> bool {
 fn pipe_exit(cmd: &str) -> bool {
     static RE: OnceLock<Regex> = OnceLock::new();
     let re = RE.get_or_init(|| {
-        Regex::new(r"\|\s*(?:tail|head)\b(?:[^;&|\n]|\d?>&\d)*(?:&&|\|\||[\s\S]*\$\?)").expect("regex")
+        Regex::new(r"\|\s*(?:tail|head)\b(?:[^;&|\n]|\d?>&\d)*(?:&&|\|\||[\s\S]*\$\?)")
+            .expect("regex")
     });
     re.is_match(cmd)
 }
@@ -114,12 +115,18 @@ fn glob(path: &str, pattern: &str) -> Option<String> {
 
 fn agent(input: &Value) -> Option<String> {
     let kind = input.get("subagent_type").and_then(Value::as_str);
-    let model = input.get("model").and_then(Value::as_str).unwrap_or_default();
+    let model = input
+        .get("model")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     let max = input.get("effort").and_then(Value::as_str) == Some("max");
     if max && kind != Some("fork") && model != "fable" {
         return Some("agent-max: no agent runs at max on Sonnet or Opus. A plan or a decision that would need max runs on Fable at high. Research that would need max (a dig, a search, a review) runs on Opus at xhigh. So does any work while Fable is at its limit (DECISIONS \"The dev chat's agents run on Sonnet; a plan that needs max runs on Fable at high, and research on Opus at xhigh\").".into());
     }
-    let no_model = input.get("model").and_then(Value::as_str).is_none_or(str::is_empty);
+    let no_model = input
+        .get("model")
+        .and_then(Value::as_str)
+        .is_none_or(str::is_empty);
     (no_model && matches!(kind, None | Some("general-purpose") | Some("Plan"))).then(|| {
         "agent-model: name a model. sonnet for work, opus only for a design debate or a hard bug (dev/specs/model-effort-tree.md).".into()
     })
@@ -129,13 +136,20 @@ fn agent(input: &Value) -> Option<String> {
 fn stash(words: &[String]) -> Option<String> {
     let mut i = 1;
     while i < words.len() && words[i].starts_with('-') {
-        i += if matches!(words[i].as_str(), "-C" | "-c") { 2 } else { 1 };
+        i += if matches!(words[i].as_str(), "-C" | "-c") {
+            2
+        } else {
+            1
+        };
     }
     if words.get(i)? != "stash" {
         return None;
     }
     let rest = &words[i + 1..];
-    let has_message = |w: &[String]| w.iter().any(|a| a == "-m" || a == "--message" || a.starts_with("--message="));
+    let has_message = |w: &[String]| {
+        w.iter()
+            .any(|a| a == "-m" || a == "--message" || a.starts_with("--message="))
+    };
     let bad = match rest.first().map(String::as_str) {
         None => true,
         Some("pop") => true,
@@ -152,7 +166,11 @@ fn stash(words: &[String]) -> Option<String> {
 fn worktree_force(words: &[String]) -> Option<String> {
     let mut i = 1;
     while i < words.len() && words[i].starts_with('-') {
-        i += if matches!(words[i].as_str(), "-C" | "-c") { 2 } else { 1 };
+        i += if matches!(words[i].as_str(), "-C" | "-c") {
+            2
+        } else {
+            1
+        };
     }
     if words.get(i)? != "worktree" || words.get(i + 1)? != "remove" {
         return None;
@@ -164,7 +182,10 @@ fn worktree_force(words: &[String]) -> Option<String> {
 
 // `pkill -f <pattern>`: refused when the pattern, as a regex, matches the whole command text
 fn pkill_self(words: &[String], cmd: &str) -> Option<String> {
-    let has_f = words.iter().skip(1).any(|w| w.starts_with('-') && !w.starts_with("--") && w.contains('f'));
+    let has_f = words
+        .iter()
+        .skip(1)
+        .any(|w| w.starts_with('-') && !w.starts_with("--") && w.contains('f'));
     if !has_f {
         return None;
     }
@@ -180,13 +201,23 @@ fn pkill_self(words: &[String], cmd: &str) -> Option<String> {
 
 // `pkill -f <pattern>`: refused when the pattern names no absolute folder (it ends other sessions' and the runners' processes)
 fn pkill_wide(words: &[String]) -> Option<String> {
-    let has_f = words.iter().skip(1).any(|w| w.starts_with('-') && !w.starts_with("--") && w.contains('f'));
+    let has_f = words
+        .iter()
+        .skip(1)
+        .any(|w| w.starts_with('-') && !w.starts_with("--") && w.contains('f'));
     if !has_f {
         return None;
     }
-    let pattern: String = words.iter().skip(1).find(|w| !w.starts_with('-'))?.chars().filter(|c| !matches!(c, '[' | ']')).collect();
+    let pattern: String = words
+        .iter()
+        .skip(1)
+        .find(|w| !w.starts_with('-'))?
+        .chars()
+        .filter(|c| !matches!(c, '[' | ']'))
+        .collect();
     let home = std::env::var("HOME").unwrap_or_default();
-    let named = pattern.starts_with('/') || (!home.is_empty() && pattern.contains(&format!("{home}/")));
+    let named =
+        pattern.starts_with('/') || (!home.is_empty() && pattern.contains(&format!("{home}/")));
     (!named).then(|| {
         "pkill-wide: the pattern can end other sessions' and the runners' processes (2026-11-14 it stopped a full suite). Name your own folder in it, `pkill -f '<your folder>/[t]arget'`, or `kill <pid>` of what you started.".into()
     })
@@ -238,7 +269,7 @@ fn stdin_script(cmd: &str) -> bool {
 /// How far ahead of the clock a note's time may run (hooks only stop damage, 2026-11-19)
 const SLACK_MINUTES: i32 = 5;
 const SLACK: jiff::SignedDuration = jiff::SignedDuration::from_mins(SLACK_MINUTES as i64);
-const DATE: &str =r"(?P<d>\d{4}-\d{2}-\d{2})";
+const DATE: &str = r"(?P<d>\d{4}-\d{2}-\d{2})";
 const TIME: &str = r"(?P<h>\d{2}):(?P<m>\d{2})";
 
 /// The four note-head shapes; each names the time h:m and, when it has one, the date d
@@ -266,10 +297,15 @@ fn note_time(tool: &str, input: &Value, now: DateTime) -> Option<String> {
         "Edit" => (text("file_path")?, text("new_string")?),
         _ => return None,
     };
-    if !["dev/topics/", "dev/memory/", ".pr-watch-dev/topics/"].iter().any(|d| target.contains(d)) {
+    if !["dev/topics/", "dev/memory/", ".pr-watch-dev/topics/"]
+        .iter()
+        .any(|d| target.contains(d))
+    {
         return None;
     }
-    body.lines().filter(|l| !l.trim_start().starts_with('>')).find_map(|line| later_than(line, now))
+    body.lines()
+        .filter(|l| !l.trim_start().starts_with('>'))
+        .find_map(|line| later_than(line, now))
 }
 
 fn later_than(line: &str, now: DateTime) -> Option<String> {

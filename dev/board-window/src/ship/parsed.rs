@@ -27,7 +27,15 @@ impl Parsed {
             Process::give_up(&format!("{}: {why}", dir.display())); // nothing parsed: no syntax error to mend
         }
         let outs = fs::File::create(&said).and_then(|out| Ok((out.try_clone()?, out)));
-        let child = outs.and_then(|(out, err)| Command::new("bash").arg("-n").arg(&file).stdin(Stdio::null()).stdout(out).stderr(err).spawn());
+        let child = outs.and_then(|(out, err)| {
+            Command::new("bash")
+                .arg("-n")
+                .arg(&file)
+                .stdin(Stdio::null())
+                .stdout(out)
+                .stderr(err)
+                .spawn()
+        });
         let ended = child.ok().map(|mut child| {
             let ended = Process::ended_within(&mut child, limit);
             if ended.is_none() {
@@ -36,8 +44,17 @@ impl Parsed {
             }
             ended
         });
-        let words = fs::read_to_string(&said).unwrap_or_default().replace(&file.display().to_string(), path);
+        let words = fs::read_to_string(&said)
+            .unwrap_or_default()
+            .replace(&file.display().to_string(), path);
         let _ = fs::remove_dir_all(&dir);
-        Parsed { ok: ended.flatten().flatten().is_some_and(|status| status.success()), said: words, timed_out: ended == Some(None) }
+        Parsed {
+            ok: ended
+                .flatten()
+                .flatten()
+                .is_some_and(|status| status.success()),
+            said: words,
+            timed_out: ended == Some(None),
+        }
     }
 }

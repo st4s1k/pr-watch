@@ -46,7 +46,8 @@ impl LaterPart {
                 ..Row::default()
             })
             .collect();
-        let head = Head::new(&key, "Later").facts(Lanes::count_facts(items.len(), bad.len(), Tone::Plain));
+        let head =
+            Head::new(&key, "Later").facts(Lanes::count_facts(items.len(), bad.len(), Tone::Plain));
         part(
             ui,
             b,
@@ -54,7 +55,12 @@ impl LaterPart {
             head,
             |_, _| {},
             |ui, b| {
-                let id_of = |title: &str| items.iter().find(|x| x.title == title).map(|x| x.id.clone());
+                let id_of = |title: &str| {
+                    items
+                        .iter()
+                        .find(|x| x.title == title)
+                        .map(|x| x.id.clone())
+                };
                 let t = Table {
                     key: &key,
                     columns: &LATER,

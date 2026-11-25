@@ -42,7 +42,10 @@ impl Bundle {
             ("CFBundlePackageType", "APPL"),
             ("CFBundleVersion", "1"),
         ];
-        let body: String = pairs.iter().map(|(k, v)| format!("<key>{k}</key><string>{v}</string>\n")).collect();
+        let body: String = pairs
+            .iter()
+            .map(|(k, v)| format!("<key>{k}</key><string>{v}</string>\n"))
+            .collect();
         format!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n{body}<key>NSHighResolutionCapable</key><true/>\n</dict>\n</plist>\n"
         )
@@ -53,7 +56,9 @@ impl Bundle {
         if let Some(bytes) = CACHED.get() {
             return Ok(bytes.clone());
         }
-        let base = image::load_from_memory(ICON).map_err(|e| Error::Failed(e.to_string()))?.to_rgba8();
+        let base = image::load_from_memory(ICON)
+            .map_err(|e| Error::Failed(e.to_string()))?
+            .to_rgba8();
         let mut family = IconFamily::new();
         for &(kind, px) in TYPES {
             let scaled = resize(&base, px, px, FilterType::Lanczos3);
@@ -80,9 +85,13 @@ impl Bundle {
     pub fn make(tools: &Path, apps: &Path) -> Result<PathBuf, Error> {
         let app = apps.join(format!("{NAME}.app"));
         if app.exists() {
-            let own = fs::read_to_string(app.join("Contents/Info.plist")).is_ok_and(|p| p.contains(ID));
+            let own =
+                fs::read_to_string(app.join("Contents/Info.plist")).is_ok_and(|p| p.contains(ID));
             if !own {
-                return Err(Error::Refused(format!("{} is not the devboard's: left as it is.", app.display())));
+                return Err(Error::Refused(format!(
+                    "{} is not the devboard's: left as it is.",
+                    app.display()
+                )));
             }
             fs::remove_dir_all(&app)?;
         }
@@ -128,7 +137,10 @@ impl Bundle {
 
     fn make_dmg(tools: &Path) -> Result<(PathBuf, PathBuf), Error> {
         let home = std::env::var("HOME").unwrap_or_default();
-        Self::remove_old(&[&Path::new(&home).join("Applications"), Path::new("/Applications")]);
+        Self::remove_old(&[
+            &Path::new(&home).join("Applications"),
+            Path::new("/Applications"),
+        ]);
         let app = Self::make(tools, Path::new("/Applications"))?;
         let stage_dir = DevHome::of(&tools).join("state/devboard-dmg");
         if stage_dir.exists() {
@@ -162,24 +174,37 @@ impl Bundle {
     pub fn open(tools: &Path) -> Result<String, Error> {
         let apps = Path::new("/Applications");
         let made = Self::open_app(tools, apps, |app| {
-            let ok = Command::new("/usr/bin/open").arg(app).status().is_ok_and(|s| s.success());
-            ok.then_some(()).ok_or_else(|| Error::Failed(format!("could not open {}.", app.display())))
+            let ok = Command::new("/usr/bin/open")
+                .arg(app)
+                .status()
+                .is_ok_and(|s| s.success());
+            ok.then_some(())
+                .ok_or_else(|| Error::Failed(format!("could not open {}.", app.display())))
         })?;
         let app = apps.join(format!("{NAME}.app"));
-        let verb = if made { "Installed and opened" } else { "Opened" };
+        let verb = if made {
+            "Installed and opened"
+        } else {
+            "Opened"
+        };
         Ok(format!("{verb} {} ({}).", app.display(), tools.display()))
     }
 
     pub fn main(args: &[String]) -> i32 {
         let word = args.first().map(String::as_str).unwrap_or("app");
-        let Some(tools) = std::env::current_exe().ok().and_then(|e| Program::tools_of(&e)) else {
+        let Some(tools) = std::env::current_exe()
+            .ok()
+            .and_then(|e| Program::tools_of(&e))
+        else {
             eprintln!("prw-dev {word}: run it from the clone's target/release.");
             return 1;
         };
         let done = if word == "open" {
             Self::open(&tools)
         } else {
-            Self::make_dmg(&tools).map(|(app, dmg)| format!("Installed {} and wrote {}.", app.display(), dmg.display()))
+            Self::make_dmg(&tools).map(|(app, dmg)| {
+                format!("Installed {} and wrote {}.", app.display(), dmg.display())
+            })
         };
         match done {
             Ok(line) => {

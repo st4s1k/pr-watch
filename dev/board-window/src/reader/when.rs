@@ -3,7 +3,9 @@
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
 
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec"];
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec",
+];
 
 /// The words for a time, as the cards say it
 pub struct When;
@@ -12,7 +14,10 @@ impl When {
     /// `at` as the words for a time seen at `now`, in `now`'s time zone (this Mac's)
     pub fn said(at: Timestamp, now: &Zoned) -> String {
         let at = at.to_zoned(now.time_zone().clone());
-        let days = now.date().since(at.date()).map_or(0, |span| span.get_days());
+        let days = now
+            .date()
+            .since(at.date())
+            .map_or(0, |span| span.get_days());
         let hm = at.strftime("%H:%M");
         match days {
             0 => hm.to_string(),
@@ -29,7 +34,12 @@ impl When {
         if until <= now.as_second() {
             return None;
         }
-        Some(Self::ends(Timestamp::from_second(until).ok()?, now, zone, at))
+        Some(Self::ends(
+            Timestamp::from_second(until).ok()?,
+            now,
+            zone,
+            at,
+        ))
     }
 
     /// The same words for the moment `end`, gone or not (a runner's log line names a wait's end either way)

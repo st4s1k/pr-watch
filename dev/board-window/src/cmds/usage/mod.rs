@@ -28,13 +28,13 @@ mod sessions;
 mod week;
 mod workday;
 
-use crate::cmds::devhome::DevHome;
 use self::falls::Falls;
 use self::figures::Figures;
 use self::gate::GateRun;
 use self::logs::{Logs, Row};
 use self::report::Report;
 use self::series::Series;
+use crate::cmds::devhome::DevHome;
 use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -63,14 +63,29 @@ impl World {
     /// stands in for the clock: no file there means no login
     pub fn real(tools: &Path) -> World {
         let fetch: Box<dyn Fn() -> Result<Value, Error>> = match std::env::var_os("PRW_PLAN") {
-            Some(file) => Box::new(move || Ok(std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null))),
+            Some(file) => Box::new(move || {
+                Ok(std::fs::read_to_string(&file)
+                    .ok()
+                    .and_then(|t| serde_json::from_str(&t).ok())
+                    .unwrap_or(Value::Null))
+            }),
             None => Box::new(plan::Login::fetch),
         };
         let kind: Box<dyn Fn() -> Option<String>> = match std::env::var_os("PRW_PLAN") {
-            Some(_) => Box::new(|| std::env::var("PRW_PLAN_TYPE").ok().filter(|k| !k.is_empty())),
+            Some(_) => Box::new(|| {
+                std::env::var("PRW_PLAN_TYPE")
+                    .ok()
+                    .filter(|k| !k.is_empty())
+            }),
             None => Box::new(plan::Login::kind),
         };
-        World { tools: tools.to_path_buf(), claude: crate::cmds::files::claude_dir(), tz: TimeZone::system(), fetch, kind }
+        World {
+            tools: tools.to_path_buf(),
+            claude: crate::cmds::files::claude_dir(),
+            tz: TimeZone::system(),
+            fetch,
+            kind,
+        }
     }
 
     /// A file of usage/
@@ -109,22 +124,31 @@ impl World {
     pub fn iso(ms: i64) -> String {
         let at = Timestamp::from_millisecond(ms).unwrap_or(Timestamp::UNIX_EPOCH);
         let whole = at.strftime("%Y-%m-%dT%H:%M:%S");
-        if ms.rem_euclid(1000) == 0 { format!("{whole}+00:00") } else { format!("{whole}.{:03}000+00:00", ms.rem_euclid(1000)) }
+        if ms.rem_euclid(1000) == 0 {
+            format!("{whole}+00:00")
+        } else {
+            format!("{whole}.{:03}000+00:00", ms.rem_euclid(1000))
+        }
     }
 
     /// A time as the pace words say it, this Mac's time: "Thu 14:20"
     pub fn said(&self, at: i64, pattern: &str) -> String {
-        Timestamp::from_millisecond(at).map(|t| t.to_zoned(self.tz.clone()).strftime(pattern).to_string()).unwrap_or_default()
+        Timestamp::from_millisecond(at)
+            .map(|t| t.to_zoned(self.tz.clone()).strftime(pattern).to_string())
+            .unwrap_or_default()
     }
 
     /// `usage --series` as the text it prints: the JSON, or `{}` with no figure to draw
     pub fn series_text(&self, now: i64) -> String {
-        Series::read(self, now).unwrap_or_else(|| json!({})).to_string()
+        Series::read(self, now)
+            .unwrap_or_else(|| json!({}))
+            .to_string()
     }
 
     /// `usage --figures` as the text it prints: the JSON of the figures, `{"Ok": ...}`, or why not, `{"Err": "..."}`
     pub fn figures_text(&self, now: i64) -> String {
-        serde_json::to_string(&Figures::read(self, now)).unwrap_or_else(|e| json!({"Err": e.to_string()}).to_string())
+        serde_json::to_string(&Figures::read(self, now))
+            .unwrap_or_else(|e| json!({"Err": e.to_string()}).to_string())
     }
 
     /// `usage` with no arguments as the text it prints: the units, the week in words, per day, the biggest sessions, the builds' share
@@ -135,22 +159,44 @@ impl World {
     /// `usage --session SID..`: the units of those sessions alone (queue.log's cost per session)
     fn session(&self, sids: &[String]) -> String {
         let rows = Logs::new(self).sessions(sids);
-        format!("{:.2} M units ({} replies)", Row::sum(&rows, |_| true) / 1e6, rows.len())
+        format!(
+            "{:.2} M units ({} replies)",
+            Row::sum(&rows, |_| true) / 1e6,
+            rows.len()
+        )
     }
 
     /// `usage --since ISO`: all use on this Mac since a moment, every session
     fn since(&self, at: Option<&String>) -> Result<String, Error> {
-        let (text, at) = at.and_then(|t| self.moment(t).map(|at| (t, at))).ok_or_else(|| Error::Usage("usage: prw-dev run usage --since ISO".into()))?;
+        let (text, at) = at
+            .and_then(|t| self.moment(t).map(|at| (t, at)))
+            .ok_or_else(|| Error::Usage("usage: prw-dev run usage --since ISO".into()))?;
         let rows = Logs::new(self).since(at);
-        Ok(format!("{:.2} M units since {text} ({} replies)", Row::sum(&rows, |_| true) / 1e6, rows.len()))
+        Ok(format!(
+            "{:.2} M units since {text} ({} replies)",
+            Row::sum(&rows, |_| true) / 1e6,
+            rows.len()
+        ))
     }
 
     /// `usage --calibrate W F WEEK_RESET WINDOW_RESET`: what /usage says now, W % of the week and F % of the 5 h window, and when
     /// each resets; later runs estimate both from it
     fn calibrate(&self, rest: &[String], now: i64) -> Result<String, Error> {
-        let wrong = || Error::Usage("usage: prw-dev run usage --calibrate W F WEEK_RESET WINDOW_RESET (ISO times)".into());
-        let [week, window, week_reset, window_reset] = rest else { return Err(wrong()) };
-        let (Ok(week), Ok(window), Some(week_reset), Some(window_reset)) = (week.parse::<f64>(), window.parse::<f64>(), self.moment(week_reset), self.moment(window_reset)) else {
+        let wrong = || {
+            Error::Usage(
+                "usage: prw-dev run usage --calibrate W F WEEK_RESET WINDOW_RESET (ISO times)"
+                    .into(),
+            )
+        };
+        let [week, window, week_reset, window_reset] = rest else {
+            return Err(wrong());
+        };
+        let (Ok(week), Ok(window), Some(week_reset), Some(window_reset)) = (
+            week.parse::<f64>(),
+            window.parse::<f64>(),
+            self.moment(week_reset),
+            self.moment(window_reset),
+        ) else {
             return Err(wrong());
         };
         if week == 0.0 || window == 0.0 {
@@ -162,12 +208,18 @@ impl World {
         let window_units = Row::sum(&rows, |r| r.at >= window_reset - 5 * HOUR);
         let (week_per, window_per) = (week_units / (week + back), window_units / window);
         self.put(&self.usage("usage-calibration.json"), &json!({"at": World::iso(now), "week_reset": World::iso(week_reset), "window_reset": World::iso(window_reset), "week_per_pct": week_per, "window_per_pct": window_per}));
-        Ok(format!("calibrated: 1 % of the week = {:.2} M units, 1 % of a 5 h window = {:.2} M units", week_per / 1e6, window_per / 1e6))
+        Ok(format!(
+            "calibrated: 1 % of the week = {:.2} M units, 1 % of a 5 h window = {:.2} M units",
+            week_per / 1e6,
+            window_per / 1e6
+        ))
     }
 
     /// `usage <args>` as the text it prints, by its form; a wait of `--gate` is `Error::Waits` (its words start with `gate::WAITS`)
     pub fn text(&self, args: &[String], now: i64) -> Result<String, Error> {
-        let Some((form, rest)) = args.split_first() else { return Ok(self.report_text(now)) };
+        let Some((form, rest)) = args.split_first() else {
+            return Ok(self.report_text(now));
+        };
         match form.as_str() {
             "--series" => Ok(self.series_text(now)),
             "--figures" => Ok(self.figures_text(now)),

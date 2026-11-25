@@ -2,14 +2,14 @@
 // (state/errors.json, written by src/errors/store.rs), what it decided and where that stands now, and the counts. A file
 // it cannot read, a kind it does not know and a git or log read that fails are a reason in red, never a calm card.
 // The follow rule was follow() and status() in devboard/hooks/reader/errors.ts. landed.rs was landed.ts (main's own commits and the dropped).
-use crate::cmds::devhome::DevHome;
-use crate::Error;
 use super::holds::iso;
 use super::items::dots_off;
-use super::lanes::{stamp_at, text as after_stamp};
 use super::landed::{self, Open};
+use super::lanes::{stamp_at, text as after_stamp};
 use super::when::When;
 use super::Kept;
+use crate::cmds::devhome::DevHome;
+use crate::Error;
 use jiff::Zoned;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -100,7 +100,10 @@ impl Status {
 
     /// Whether it is over, so Clear may take it off the list
     pub fn finished(&self) -> bool {
-        matches!(self, Status::Done | Status::Fixed(_) | Status::Unreleased | Status::Parked | Status::Dropped)
+        matches!(
+            self,
+            Status::Done | Status::Fixed(_) | Status::Unreleased | Status::Parked | Status::Dropped
+        )
     }
 }
 
@@ -176,7 +179,9 @@ struct Followed {
 fn want_of(entries: &[Entry]) -> BTreeMap<String, i64> {
     let mut want: BTreeMap<String, i64> = BTreeMap::new();
     for e in entries {
-        let Some(taken) = e.get("taken").and_then(Value::as_str).and_then(iso) else { continue };
+        let Some(taken) = e.get("taken").and_then(Value::as_str).and_then(iso) else {
+            continue;
+        };
         let minute = taken.as_second().div_euclid(60) * 60;
         let Some(o) = outcome_of(e) else { continue };
         let queued = Kind::of(&text_of(o, "kind")).is_some_and(Kind::queued);
@@ -192,7 +197,8 @@ fn want_of(entries: &[Entry]) -> BTreeMap<String, i64> {
 /// parked; only the bug runner's lines after the record was taken count (errors.ts follow(), line for line)
 fn follow(entries: &[Entry], log: &[String]) -> Followed {
     let want = want_of(entries);
-    let mut state: BTreeMap<String, Status> = want.keys().map(|t| (t.clone(), Status::Queued)).collect();
+    let mut state: BTreeMap<String, Status> =
+        want.keys().map(|t| (t.clone(), Status::Queued)).collect();
     if want.is_empty() {
         return Followed { state, want };
     }
@@ -204,7 +210,9 @@ fn follow(entries: &[Entry], log: &[String]) -> Followed {
     let mut cur: Option<String> = None;
     let (mut shipping, mut unreleased): (BTreeSet<String>, BTreeSet<String>) = Default::default();
     for l in log {
-        let Some(at) = stamp_at(l).map(|t| t.as_second()) else { continue };
+        let Some(at) = stamp_at(l).map(|t| t.as_second()) else {
+            continue;
+        };
         let line = after_stamp(l);
         let Some(text) = line.strip_prefix("[bugs] ") else {
             if let Some(c) = RELEASED.captures(line) {
@@ -227,10 +235,16 @@ fn follow(entries: &[Entry], log: &[String]) -> Followed {
             let title = cur.clone().unwrap_or_default();
             state.insert(title.clone(), Status::Shipping);
             shipping.insert(title);
-        } else if (text.starts_with("stopping") || text.starts_with("no progress on")) && now == Some(Status::Building) {
+        } else if (text.starts_with("stopping") || text.starts_with("no progress on"))
+            && now == Some(Status::Building)
+        {
             state.insert(cur.clone().unwrap_or_default(), Status::Queued); // it is built again from the list
         } else if let Some(tag) = released {
-            fixed(&mut state, &shipping.union(&unreleased).cloned().collect(), &tag);
+            fixed(
+                &mut state,
+                &shipping.union(&unreleased).cloned().collect(),
+                &tag,
+            );
             shipping.clear();
             unreleased.clear();
         } else if PUSHED.is_match(text) {
@@ -241,7 +255,10 @@ fn follow(entries: &[Entry], log: &[String]) -> Followed {
         } else if let Some(c) = PARKED.captures(text) {
             let name = key(&c[1]);
             for (t, taken) in &want {
-                if !name.is_empty() && (name.starts_with(t.as_str()) || t.starts_with(&name)) && at >= *taken {
+                if !name.is_empty()
+                    && (name.starts_with(t.as_str()) || t.starts_with(&name))
+                    && at >= *taken
+                {
                     state.insert(t.clone(), Status::Parked);
                     shipping.remove(t);
                 }
@@ -257,7 +274,10 @@ fn records_of(entries: &[Entry]) -> BTreeMap<String, Vec<String>> {
     for e in entries {
         let Some(o) = outcome_of(e) else { continue };
         let (title, id) = (text_of(o, "title"), text_of(e, "id"));
-        if Kind::of(&text_of(o, "kind")).is_some_and(Kind::queued) && !title.is_empty() && !id.is_empty() {
+        if Kind::of(&text_of(o, "kind")).is_some_and(Kind::queued)
+            && !title.is_empty()
+            && !id.is_empty()
+        {
             ids.entry(key(&title)).or_default().push(id);
         }
     }
@@ -266,22 +286,38 @@ fn records_of(entries: &[Entry]) -> BTreeMap<String, Vec<String>> {
 
 /// Every title the triage queued in state/errors.json, for the slow thread's look at main (landed.rs)
 pub(crate) fn open_in_store(kept: &mut Kept, tools: &Path) -> BTreeMap<String, Open> {
-    let Some(text) = kept.read(&DevHome::of(&tools).join("state/errors.json")) else { return BTreeMap::new() };
-    let Ok(Value::Array(list)) = serde_json::from_str::<Value>(&text) else { return BTreeMap::new() };
+    let Some(text) = kept.read(&DevHome::of(&tools).join("state/errors.json")) else {
+        return BTreeMap::new();
+    };
+    let Ok(Value::Array(list)) = serde_json::from_str::<Value>(&text) else {
+        return BTreeMap::new();
+    };
     let entries: Vec<Entry> = list.iter().filter_map(|e| e.as_object().cloned()).collect();
     let ids = records_of(&entries);
     want_of(&entries)
         .into_iter()
         .map(|(t, taken)| {
             let ids = ids.get(&t).cloned().unwrap_or_default();
-            (t, Open { taken, ids, queued: true })
+            (
+                t,
+                Open {
+                    taken,
+                    ids,
+                    queued: true,
+                },
+            )
         })
         .collect()
 }
 
 /// Where a record stands: what main's commits and the item files say (`ended`), else the bug runner's lines (errors.ts
 /// status()); `unsure` when queue.log is gone and nothing else says
-fn status_of(e: &Entry, followed: &Followed, ended: &BTreeMap<String, Status>, unsure: bool) -> Status {
+fn status_of(
+    e: &Entry,
+    followed: &Followed,
+    ended: &BTreeMap<String, Status>,
+    unsure: bool,
+) -> Status {
     let Some(o) = outcome_of(e) else {
         let again = matches!(e.get("untaken"), Some(Value::String(s)) if !s.is_empty());
         return if again { Status::Again } else { Status::Looked };
@@ -294,7 +330,11 @@ fn status_of(e: &Entry, followed: &Followed, ended: &BTreeMap<String, Status>, u
             match (ended.get(&title), unsure) {
                 (Some(end), _) => end.clone(),
                 (None, true) => Status::Unknown,
-                (None, false) => followed.state.get(&title).cloned().unwrap_or(Status::Queued),
+                (None, false) => followed
+                    .state
+                    .get(&title)
+                    .cloned()
+                    .unwrap_or(Status::Queued),
             }
         }
     }
@@ -320,17 +360,36 @@ fn local(at: &str, now: &Zoned) -> String {
 
 /// The error records of state/errors.json, newest first, with where each stands and the counts. `log` is queue.log's lines
 /// (`log_there`: whether the file is there). No file is no errors yet; one that is no JSON or no list is an error
-pub fn read(kept: &mut Kept, tools: &Path, log: &[String], log_there: bool, now: &Zoned) -> Result<Errors, Error> {
+pub fn read(
+    kept: &mut Kept,
+    tools: &Path,
+    log: &[String],
+    log_there: bool,
+    now: &Zoned,
+) -> Result<Errors, Error> {
     let path = DevHome::of(&tools).join("state/errors.json");
     let Some(file) = kept.read(&path) else {
-        return if path.exists() { Err(Error::Unread("state/errors.json cannot be read".into())) } else { Ok(Errors { none_yet: true, ..Errors::default() }) };
+        return if path.exists() {
+            Err(Error::Unread("state/errors.json cannot be read".into()))
+        } else {
+            Ok(Errors {
+                none_yet: true,
+                ..Errors::default()
+            })
+        };
     };
-    let found: Value = serde_json::from_str(&file).map_err(|e| Error::Unread(format!("state/errors.json is not JSON: {e}")))?;
-    let list = found.as_array().ok_or_else(|| Error::Unread("state/errors.json is not a list".into()))?;
+    let found: Value = serde_json::from_str(&file)
+        .map_err(|e| Error::Unread(format!("state/errors.json is not JSON: {e}")))?;
+    let list = found
+        .as_array()
+        .ok_or_else(|| Error::Unread("state/errors.json is not a list".into()))?;
     let entries: Vec<Entry> = list.iter().filter_map(|e| e.as_object().cloned()).collect();
     let mut bad = vec![];
     if entries.len() < list.len() {
-        bad.push(format!("Errors: {} of state/errors.json's entries are no records", list.len() - entries.len()));
+        bad.push(format!(
+            "Errors: {} of state/errors.json's entries are no records",
+            list.len() - entries.len()
+        ));
     }
     let followed = follow(&entries, log);
     let unsure = !log_there && !followed.want.is_empty();
@@ -348,7 +407,14 @@ pub fn read(kept: &mut Kept, tools: &Path, log: &[String], log_there: bool, now:
                 Status::Building => false,
                 _ => return None,
             };
-            Some((t.clone(), Open { taken: *taken, ids: ids.get(t).cloned().unwrap_or_default(), queued }))
+            Some((
+                t.clone(),
+                Open {
+                    taken: *taken,
+                    ids: ids.get(t).cloned().unwrap_or_default(),
+                    queued,
+                },
+            ))
         })
         .collect();
     let ended = match landed::landed(kept, tools, &open) {
@@ -361,8 +427,11 @@ pub fn read(kept: &mut Kept, tools: &Path, log: &[String], log_there: bool, now:
             BTreeMap::new()
         }
     };
-    let mut order: Vec<(String, String, usize)> =
-        entries.iter().enumerate().map(|(i, e)| (text_of(e, "taken"), text_of(e, "failingSince"), i)).collect();
+    let mut order: Vec<(String, String, usize)> = entries
+        .iter()
+        .enumerate()
+        .map(|(i, e)| (text_of(e, "taken"), text_of(e, "failingSince"), i))
+        .collect();
     order.sort_by(|a, b| (&b.0, &b.1).cmp(&(&a.0, &a.1))); // newest first; a tie keeps the file's order
     let rows: Vec<ErrorRow> = order
         .iter()
@@ -371,10 +440,14 @@ pub fn read(kept: &mut Kept, tools: &Path, log: &[String], log_there: bool, now:
             let outcome = outcome_of(e).map(outcome_row);
             let id = text_of(e, "id");
             if let Some(Err(word)) = outcome.as_ref().map(|o| &o.kind) {
-                bad.push(format!("Error {id}: kind \"{word}\" is not one the triage gives"));
+                bad.push(format!(
+                    "Error {id}: kind \"{word}\" is not one the triage gives"
+                ));
             }
             ErrorRow {
-                when: Some(local(&text_of(e, "failingSince"), now)).filter(|w| !w.is_empty()).unwrap_or_else(|| local(&text_of(e, "taken"), now)),
+                when: Some(local(&text_of(e, "failingSince"), now))
+                    .filter(|w| !w.is_empty())
+                    .unwrap_or_else(|| local(&text_of(e, "taken"), now)),
                 severity: text_of(e, "severity"),
                 source: text_of(e, "source"),
                 message: text_of(e, "message"),
@@ -386,19 +459,29 @@ pub fn read(kept: &mut Kept, tools: &Path, log: &[String], log_there: bool, now:
             }
         })
         .collect();
-    Ok(Errors { none_yet: rows.is_empty(), counts: counts_of(&rows, now), rows, bad })
+    Ok(Errors {
+        none_yet: rows.is_empty(),
+        counts: counts_of(&rows, now),
+        rows,
+        bad,
+    })
 }
 
 /// How many were decided today, are still going, are over, and came back in the last 7 days
 fn counts_of(rows: &[ErrorRow], now: &Zoned) -> Counts {
     let today = now.strftime("%Y-%m-%d").to_string();
     let at_of = |r: &ErrorRow| r.outcome.as_ref().map(|o| o.at.clone()).unwrap_or_default();
-    let week = |r: &ErrorRow| iso(&at_of(r)).is_some_and(|at| now.timestamp().as_second() - at.as_second() < WEEK_SECONDS);
+    let week = |r: &ErrorRow| {
+        iso(&at_of(r)).is_some_and(|at| now.timestamp().as_second() - at.as_second() < WEEK_SECONDS)
+    };
     Counts {
         handled_today: rows.iter().filter(|r| at_of(r).starts_with(&today)).count(),
         in_progress: rows.iter().filter(|r| !r.status.finished()).count(),
         done: rows.iter().filter(|r| r.status.finished()).count(),
-        came_back: rows.iter().filter(|r| r.outcome.as_ref().is_some_and(|o| o.kind == Ok(Kind::Back)) && week(r)).count(),
+        came_back: rows
+            .iter()
+            .filter(|r| r.outcome.as_ref().is_some_and(|o| o.kind == Ok(Kind::Back)) && week(r))
+            .count(),
     }
 }
 
@@ -412,9 +495,18 @@ impl Errors {
     /// The ids of the finished rows: what Clear done takes off the list. The store clears every entry of an id, so an id that
     /// failed again and goes on (a newer entry, not finished) is left whole
     pub fn finished(&self) -> Vec<String> {
-        let going: Vec<&str> = self.rows.iter().filter(|r| !r.status.finished()).map(|r| r.id.as_str()).collect();
+        let going: Vec<&str> = self
+            .rows
+            .iter()
+            .filter(|r| !r.status.finished())
+            .map(|r| r.id.as_str())
+            .collect();
         let mut ids: Vec<String> = vec![];
-        for r in self.rows.iter().filter(|r| r.status.finished() && !going.contains(&r.id.as_str())) {
+        for r in self
+            .rows
+            .iter()
+            .filter(|r| r.status.finished() && !going.contains(&r.id.as_str()))
+        {
             if !ids.contains(&r.id) {
                 ids.push(r.id.clone());
             }

@@ -4,11 +4,19 @@ use serde_json::Value;
 use std::collections::HashMap;
 
 fn strings(v: &Value) -> Vec<String> {
-    v.as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect()
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_str().unwrap().to_string())
+        .collect()
 }
 
 fn texts(v: &Value) -> HashMap<String, String> {
-    v.as_object().unwrap().iter().map(|(k, t)| (k.clone(), t.as_str().unwrap().to_string())).collect()
+    v.as_object()
+        .unwrap()
+        .iter()
+        .map(|(k, t)| (k.clone(), t.as_str().unwrap().to_string()))
+        .collect()
 }
 
 #[test]
@@ -17,15 +25,28 @@ fn the_shared_need_cases() {
     let all: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     for c in all["unmet"].as_array().unwrap() {
         let (done, texts) = (strings(&c["done"]), texts(&c["texts"]));
-        let got = unmet(&strings(&c["needs"]), |id| done.iter().any(|d| d == id), |id| texts.get(id).cloned());
+        let got = unmet(
+            &strings(&c["needs"]),
+            |id| done.iter().any(|d| d == id),
+            |id| texts.get(id).cloned(),
+        );
         assert_eq!(got, strings(&c["unmet"]), "{}", c["name"]);
     }
     for c in all["lifted"].as_array().unwrap() {
         let items = texts(&c["texts"]).into_iter().map(|(id, md)| {
-            let needs = md.lines().filter_map(|l| l.strip_prefix("Needs: item ")?.strip_suffix(" done")).map(String::from).collect();
+            let needs = md
+                .lines()
+                .filter_map(|l| l.strip_prefix("Needs: item ")?.strip_suffix(" done"))
+                .map(String::from)
+                .collect();
             (id, (needs, md))
         });
-        assert_eq!(lifted_of(&strings(&c["marked"]), &items.collect()), strings(&c["lifted"]), "{}", c["name"]);
+        assert_eq!(
+            lifted_of(&strings(&c["marked"]), &items.collect()),
+            strings(&c["lifted"]),
+            "{}",
+            c["name"]
+        );
     }
 }
 
@@ -34,15 +55,30 @@ fn the_part_in_hand_follows_the_highest_built_part() {
     let md = "Built in 8 parts: (1) the oak; (2) the elm.\nPart 1 built 2026-10-27: the oak.\nPart 2 built 2026-10-28: the elm.\n\
         Part 4, first slice built 2026-10-30. c.\n";
     let p = parts_of(md).unwrap();
-    assert_eq!((p.total, p.built, p.next.as_ref().map(|n| n.n)), (Some(8), 2, Some(3)));
-    assert_eq!(in_flight("The tools move: all of them", md, None), "The tools move, part 3 of 8");
+    assert_eq!(
+        (p.total, p.built, p.next.as_ref().map(|n| n.n)),
+        (Some(8), 2, Some(3))
+    );
+    assert_eq!(
+        in_flight("The tools move: all of them", md, None),
+        "The tools move, part 3 of 8"
+    );
     // an item's file may hold its lines twice: the same answer
     assert_eq!(parts_of(&format!("{md}{md}")), parts_of(md));
     // the item's own "Next, part N:" counts only from the part in hand on
     let p = parts_of(&format!("{md}Next, part 2: the ash.\n")).unwrap();
-    assert_eq!(p.next, Some(Part { n: 3, words: String::new() }));
+    assert_eq!(
+        p.next,
+        Some(Part {
+            n: 3,
+            words: String::new()
+        })
+    );
     // a quoted "Built in 3 parts" is talk about parts, not the item's own line
-    assert_eq!(parts_of("Tests: an item \"Built in 3 parts\" with two lines is done."), None);
+    assert_eq!(
+        parts_of("Tests: an item \"Built in 3 parts\" with two lines is done."),
+        None
+    );
     assert_eq!(parts_left("Built in five parts.\nPart 1 built.\n"), 4);
 }
 
@@ -50,7 +86,14 @@ fn the_part_in_hand_follows_the_highest_built_part() {
 fn a_need_reads_as_an_id_and_a_part() {
     assert_eq!(need_of("x#5"), ("x", Some(5)));
     assert_eq!(need_of("x"), ("x", None));
-    assert!(is_need("x#5") && is_need("x-1") && !is_need("x#05") && !is_need("x#0") && !is_need("x#") && !is_need("#5"));
+    assert!(
+        is_need("x#5")
+            && is_need("x-1")
+            && !is_need("x#05")
+            && !is_need("x#0")
+            && !is_need("x#")
+            && !is_need("#5")
+    );
 }
 
 #[test]
@@ -61,9 +104,27 @@ fn the_lines_read_done_hand_and_to_come() {
     assert_eq!(
         lines_of(md),
         vec![
-            PartLine { n: 1, mark: PartMark::Done, when: "10-27".into(), commit: String::new(), words: "the oak legs".into() },
-            PartLine { n: 2, mark: PartMark::Hand, when: String::new(), commit: String::new(), words: "the elm".into() },
-            PartLine { n: 3, mark: PartMark::ToCome, when: String::new(), commit: String::new(), words: "the ash".into() },
+            PartLine {
+                n: 1,
+                mark: PartMark::Done,
+                when: "10-27".into(),
+                commit: String::new(),
+                words: "the oak legs".into()
+            },
+            PartLine {
+                n: 2,
+                mark: PartMark::Hand,
+                when: String::new(),
+                commit: String::new(),
+                words: "the elm".into()
+            },
+            PartLine {
+                n: 3,
+                mark: PartMark::ToCome,
+                when: String::new(),
+                commit: String::new(),
+                words: "the ash".into()
+            },
         ]
     );
     assert!(lines_of("Why: a plain item with no parts.\n").is_empty());
@@ -71,24 +132,62 @@ fn the_lines_read_done_hand_and_to_come() {
 
 #[test]
 fn a_part_with_no_title_has_empty_words() {
-    let md = "Built in 4 parts:\n(1) the oak; (2) the elm.\nWhy: the rest has no numbered titles.\n";
+    let md =
+        "Built in 4 parts:\n(1) the oak; (2) the elm.\nWhy: the rest has no numbered titles.\n";
     assert_eq!(
         lines_of(md),
         vec![
-            PartLine { n: 1, mark: PartMark::Hand, when: String::new(), commit: String::new(), words: "the oak".into() },
-            PartLine { n: 2, mark: PartMark::ToCome, when: String::new(), commit: String::new(), words: "the elm".into() },
-            PartLine { n: 3, mark: PartMark::ToCome, when: String::new(), commit: String::new(), words: String::new() },
-            PartLine { n: 4, mark: PartMark::ToCome, when: String::new(), commit: String::new(), words: String::new() },
+            PartLine {
+                n: 1,
+                mark: PartMark::Hand,
+                when: String::new(),
+                commit: String::new(),
+                words: "the oak".into()
+            },
+            PartLine {
+                n: 2,
+                mark: PartMark::ToCome,
+                when: String::new(),
+                commit: String::new(),
+                words: "the elm".into()
+            },
+            PartLine {
+                n: 3,
+                mark: PartMark::ToCome,
+                when: String::new(),
+                commit: String::new(),
+                words: String::new()
+            },
+            PartLine {
+                n: 4,
+                mark: PartMark::ToCome,
+                when: String::new(),
+                commit: String::new(),
+                words: String::new()
+            },
         ]
     );
 }
 
 #[test]
 fn a_title_reads_from_a_plain_number_list_or_a_part_line() {
-    let words = |md: &str| lines_of(md).into_iter().map(|l| l.words).collect::<Vec<_>>();
+    let words = |md: &str| {
+        lines_of(md)
+            .into_iter()
+            .map(|l| l.words)
+            .collect::<Vec<_>>()
+    };
     let md = "Built in 4 parts: 1 the oak (leaves, bark); 2 the elm; 3 the ash; 4 the fir. Why: 2 more reasons.\n\
         Part 1 built 2026-10-27.\nPart 2 built 2026-10-28: the elm legs.\n";
-    assert_eq!(words(md), ["the oak (leaves, bark)", "the elm legs", "the ash", "the fir"]);
+    assert_eq!(
+        words(md),
+        [
+            "the oak (leaves, bark)",
+            "the elm legs",
+            "the ash",
+            "the fir"
+        ]
+    );
     let md = "Built in 3 parts.\nPart 1 built 2026-10-27.\nPart 2: the elm\nPart 3: the ash.\n";
     assert_eq!(words(md), ["", "the elm", "the ash"]);
 }

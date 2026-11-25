@@ -3,12 +3,12 @@
 // read once. The view is shown under the Sessions card, which is drawn open or folded alike.
 mod common;
 use common::{drawn_from, picture, saved, settle, texts_and_dots, H, WIDE};
-use prw_dev::Error;
+use eframe::egui::{self, vec2};
+use egui_kittest::kittest::Queryable;
 use prw_dev::sessionview::{follow, Target, View};
 use prw_dev::theme::RED;
 use prw_dev::Board;
-use eframe::egui::{self, vec2};
-use egui_kittest::kittest::Queryable;
+use prw_dev::Error;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
@@ -44,7 +44,8 @@ fn until(h: &mut H, done: impl Fn(&H) -> bool) {
 }
 
 fn temp(name: &str) -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", std::process::id()));
+    let dir =
+        PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     dir
@@ -53,31 +54,54 @@ fn temp(name: &str) -> PathBuf {
 #[test]
 fn a_long_command_row_is_one_line() {
     let command = format!("cd /w && {}", "x".repeat(1000));
-    let h = showing(View::from_entries("SESSIONS", "build", &[call("t1", "Bash", json!({"command": command}))]));
+    let h = showing(View::from_entries(
+        "SESSIONS",
+        "build",
+        &[call("t1", "Bash", json!({"command": command}))],
+    ));
     let head = h.get_by_label_contains("xxxxxxxxxx");
     assert!(head.rect().height() <= 22.0, "{:?}", head.rect());
-    assert!(h.query_by_label_contains("cd /w").is_none(), "the folder is dropped from the headline");
+    assert!(
+        h.query_by_label_contains("cd /w").is_none(),
+        "the folder is dropped from the headline"
+    );
 }
 
 #[test]
 fn a_cut_result_opens_whole_on_a_click() {
     let text: Vec<String> = (1..=400).map(|i| format!("out {i}")).collect();
-    let steps = [call("t1", "Bash", json!({"command": "make", "description": "Build it"})), answer("t1", &text.join("\n"), false)];
+    let steps = [
+        call(
+            "t1",
+            "Bash",
+            json!({"command": "make", "description": "Build it"}),
+        ),
+        answer("t1", &text.join("\n"), false),
+    ];
     let mut h = showing(View::from_entries("SESSIONS", "build", &steps));
     assert!(h.query_by_label("out 3").is_some());
     assert!(h.query_by_label("out 4").is_none(), "three lines show");
     // by accesskit, not the pointer: the board scrolls this step up under its sticky header (y 9.5), which takes a click there
     h.get_by_label("fold step 1").click_accesskit();
     settle(&mut h);
-    assert!(h.query_by_label("out 400").is_some(), "the whole result shows");
+    assert!(
+        h.query_by_label("out 400").is_some(),
+        "the whole result shows"
+    );
 }
 
 #[test]
 fn an_error_row_is_red() {
-    let steps = [call("t1", "Bash", json!({"command": "false"})), answer("t1", "boom happened", true)];
+    let steps = [
+        call("t1", "Bash", json!({"command": "false"})),
+        answer("t1", "boom happened", true),
+    ];
     let h = showing(View::from_entries("SESSIONS", "build", &steps));
     let (texts, _) = texts_and_dots(&h);
-    let line = texts.iter().find(|t| t.words == "boom happened").expect("the result line is drawn");
+    let line = texts
+        .iter()
+        .find(|t| t.words == "boom happened")
+        .expect("the result line is drawn");
     assert_eq!(line.colour, RED);
 }
 
@@ -85,10 +109,22 @@ fn an_error_row_is_red() {
 fn an_ended_session_opens_by_its_sid() {
     let claude = temp("ended");
     fs::create_dir_all(claude.join("projects/x")).unwrap();
-    fs::write(claude.join("projects/x/sid-1.jsonl"), format!("{}\n", words("hello from claude"))).unwrap();
-    let target = Target { pid: String::new(), sid: "sid-1".into(), label: "build".into(), agy: false, live: PathBuf::new() };
+    fs::write(
+        claude.join("projects/x/sid-1.jsonl"),
+        format!("{}\n", words("hello from claude")),
+    )
+    .unwrap();
+    let target = Target {
+        pid: String::new(),
+        sid: "sid-1".into(),
+        label: "build".into(),
+        agy: false,
+        live: PathBuf::new(),
+    };
     let mut h = showing(View::open(&claude, "SESSIONS", target, Arc::default()));
-    until(&mut h, |h| h.query_by_label("Session · build · ended").is_some());
+    until(&mut h, |h| {
+        h.query_by_label("Session · build · ended").is_some()
+    });
     assert!(h.query_by_label("hello from claude").is_some());
     assert!(h.query_by_label("Session · build · ended").is_some());
 }
@@ -96,16 +132,29 @@ fn an_ended_session_opens_by_its_sid() {
 #[test]
 fn a_session_with_no_transcript_says_so() {
     let claude = temp("none");
-    let target = Target { pid: "2147483000".into(), sid: String::new(), label: "build".into(), agy: false, live: PathBuf::new() };
+    let target = Target {
+        pid: "2147483000".into(),
+        sid: String::new(),
+        label: "build".into(),
+        agy: false,
+        live: PathBuf::new(),
+    };
     let mut h = showing(View::open(&claude, "SESSIONS", target, Arc::default()));
-    until(&mut h, |h| h.query_by_label_contains("No transcript").is_some());
-    assert!(h.query_by_label_contains("No transcript for this session").is_some());
+    until(&mut h, |h| {
+        h.query_by_label_contains("No transcript").is_some()
+    });
+    assert!(h
+        .query_by_label_contains("No transcript for this session")
+        .is_some());
 }
 
 #[test]
 fn a_line_cut_mid_write_is_read_once() {
     let path = temp("follow").join("log.jsonl");
-    let (first, second) = (words("first words").to_string(), words("second words").to_string());
+    let (first, second) = (
+        words("first words").to_string(),
+        words("second words").to_string(),
+    );
     let cut = second.len() / 2;
     fs::write(&path, format!("{first}\n{}", &second[..cut])).unwrap();
     let (mut waits, mut got) = (0, Vec::<String>::new());
@@ -113,7 +162,12 @@ fn a_line_cut_mid_write_is_read_once() {
         &path,
         || false,
         &mut |e: Value| {
-            got.push(e["message"]["content"][0]["text"].as_str().unwrap().to_string());
+            got.push(
+                e["message"]["content"][0]["text"]
+                    .as_str()
+                    .unwrap()
+                    .to_string(),
+            );
             true
         },
         &mut || {
@@ -140,12 +194,23 @@ fn a_stop_from_the_card_ends_the_follow() {
     };
     assert!(!follow(&path, || true, &mut once, &mut || true, 3.0));
     assert_eq!(seen, 1, "it stops at the first entry");
-    assert!(!follow(&path, || true, &mut |_| true, &mut || false, 3.0), "a wait that fails ends it too");
+    assert!(
+        !follow(&path, || true, &mut |_| true, &mut || false, 3.0),
+        "a wait that fails ends it too"
+    );
 }
 
 /// 40 steps in a window 700 tall: the view's steps area is as high as the window lets it be, its grip is at its foot
 fn long_session() -> H {
-    let steps: Vec<Value> = (1..=40).map(|i| call(&format!("t{i}"), "Bash", json!({"command": format!("echo {i}")}))).collect();
+    let steps: Vec<Value> = (1..=40)
+        .map(|i| {
+            call(
+                &format!("t{i}"),
+                "Bash",
+                json!({"command": format!("echo {i}")}),
+            )
+        })
+        .collect();
     let mut h = showing(View::from_entries("SESSIONS", "build", &steps));
     h.set_size(vec2(WIDE, 700.0));
     settle(&mut h);
@@ -180,16 +245,31 @@ fn the_steps_area_is_55_percent_of_the_window_high_at_first() {
     settle(&mut h);
     picture(&mut h, "session-view-open", None); // the whole window, as its height is the view's share
     let high = steps_high(&h);
-    assert!(high >= 0.55 * 700.0 && high <= 0.55 * 700.0 + 40.0, "the steps area is {high} high, not 385");
-    assert_eq!(h.state().session_high, None, "an untouched height is not kept");
+    assert!(
+        high >= 0.55 * 700.0 && high <= 0.55 * 700.0 + 40.0,
+        "the steps area is {high} high, not 385"
+    );
+    assert_eq!(
+        h.state().session_high,
+        None,
+        "an untouched height is not kept"
+    );
 }
 
 #[test]
 fn a_short_session_stays_short() {
-    let h = showing(View::from_entries("SESSIONS", "build", &[words("only this")]));
+    let h = showing(View::from_entries(
+        "SESSIONS",
+        "build",
+        &[words("only this")],
+    ));
     let title = h.get_by_value("Session · build · running").rect();
     let grip = h.get_by_label("Session height").rect();
-    assert!(grip.min.y - title.max.y < 100.0, "one step makes an area {} high", grip.min.y - title.max.y);
+    assert!(
+        grip.min.y - title.max.y < 100.0,
+        "one step makes an area {} high",
+        grip.min.y - title.max.y
+    );
 }
 
 #[test]
@@ -197,10 +277,22 @@ fn dragging_the_grip_changes_the_height_and_stops_at_both_ends() {
     let mut h = long_session();
     let before = steps_high(&h);
     drag_grip(&mut h, 100.0);
-    assert!((steps_high(&h) - before - 100.0).abs() <= 1.0, "{} after a drag of 100, was {before}", steps_high(&h));
-    assert_eq!(h.state().session_high.map(f32::round), Some(485.0), "385 and the drag");
+    assert!(
+        (steps_high(&h) - before - 100.0).abs() <= 1.0,
+        "{} after a drag of 100, was {before}",
+        steps_high(&h)
+    );
+    assert_eq!(
+        h.state().session_high.map(f32::round),
+        Some(485.0),
+        "385 and the drag"
+    );
     drag_grip(&mut h, 600.0);
-    assert_eq!(h.state().session_high, Some(580.0), "the window high less 120 is the most");
+    assert_eq!(
+        h.state().session_high,
+        Some(580.0),
+        "the window high less 120 is the most"
+    );
     drag_grip(&mut h, -900.0);
     assert_eq!(h.state().session_high, Some(96.0), "96 is the least");
 }
@@ -210,7 +302,10 @@ fn the_grip_has_the_resize_cursor_while_the_pointer_is_on_it() {
     let mut h = long_session();
     h.hover_at(h.get_by_label("Session height").rect().center());
     settle(&mut h);
-    assert_eq!(h.output().platform_output.cursor_icon, egui::CursorIcon::ResizeRow);
+    assert_eq!(
+        h.output().platform_output.cursor_icon,
+        egui::CursorIcon::ResizeRow
+    );
 }
 
 #[test]
@@ -221,11 +316,19 @@ fn both_close_buttons_are_bare_22_squares() {
     let mut h = drawn_from(board, WIDE);
     for name in ["Close", "Close log"] {
         let r = h.get_by_label(name).rect();
-        assert!((r.width() - 22.0).abs() <= 0.5 && (r.height() - 22.0).abs() <= 0.5, "{name} is {:?}", r.size());
+        assert!(
+            (r.width() - 22.0).abs() <= 0.5 && (r.height() - 22.0).abs() <= 0.5,
+            "{name} is {:?}",
+            r.size()
+        );
     }
     h.get_by_label("Close").click_accesskit(); // the board scrolls the view under its sticky header, which takes a click there
     settle(&mut h);
-    assert!(h.state().session.is_none() && h.state().presses.iter().any(|p| p == "Close session"), "{:?}", h.state().presses);
+    assert!(
+        h.state().session.is_none() && h.state().presses.iter().any(|p| p == "Close session"),
+        "{:?}",
+        h.state().presses
+    );
     assert!(h.query_by_label("Session height").is_none());
 }
 
@@ -238,7 +341,10 @@ fn board_at(h: &H) -> f32 {
 }
 
 fn steps_at(h: &H) -> f32 {
-    h.get_all_by_value("echo 40").next().map(|n| n.rect().min.y).unwrap_or(f32::MAX)
+    h.get_all_by_value("echo 40")
+        .next()
+        .map(|n| n.rect().min.y)
+        .unwrap_or(f32::MAX)
 }
 
 fn pointer_in_steps(h: &mut H) -> egui::Pos2 {
@@ -265,8 +371,18 @@ fn wheel(h: &mut H, by: f32) {
 
 fn click_steps(h: &mut H) {
     let at = pointer_in_steps(h);
-    h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE });
-    h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
+    h.event(egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.event(egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::NONE,
+    });
     settle(h);
 }
 
@@ -285,7 +401,12 @@ fn selected_the_wheel_moves_the_steps_and_not_the_devboard() {
     click_steps(&mut h);
     let (steps, board) = (steps_at(&h), board_at(&h));
     wheel(&mut h, 60.0); // up: the steps are at their end
-    assert!(steps_at(&h) > steps + 40.0, "the steps moved {} to {}", steps, steps_at(&h));
+    assert!(
+        steps_at(&h) > steps + 40.0,
+        "the steps moved {} to {}",
+        steps,
+        steps_at(&h)
+    );
     assert_eq!(board_at(&h), board, "the devboard moved");
 }
 
@@ -308,7 +429,10 @@ fn not_selected_the_wheel_moves_the_devboard_and_not_the_steps() {
     let (steps, board) = (steps_at(&h), board_at(&h));
     wheel(&mut h, 60.0);
     assert_eq!(h.state().selected, None);
-    assert!(steps_at(&h) - steps == board_at(&h) - board, "the steps moved inside their area");
+    assert!(
+        steps_at(&h) - steps == board_at(&h) - board,
+        "the steps moved inside their area"
+    );
     assert_ne!(board_at(&h), board, "the devboard stayed");
 }
 
@@ -317,8 +441,18 @@ fn a_click_outside_and_esc_deselect() {
     let mut h = long_session();
     click_steps(&mut h);
     h.hover_at(egui::pos2(5.0, 5.0));
-    h.event(egui::Event::PointerButton { pos: egui::pos2(5.0, 5.0), button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE });
-    h.event(egui::Event::PointerButton { pos: egui::pos2(5.0, 5.0), button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
+    h.event(egui::Event::PointerButton {
+        pos: egui::pos2(5.0, 5.0),
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.event(egui::Event::PointerButton {
+        pos: egui::pos2(5.0, 5.0),
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::NONE,
+    });
     settle(&mut h);
     assert_eq!(h.state().selected, None, "a click outside");
     click_steps(&mut h);
@@ -329,40 +463,83 @@ fn a_click_outside_and_esc_deselect() {
 
 /// An Antigravity session's target, whose steps are the lines of `live` while `pid` runs
 fn agy_target(pid: u32, live: &std::path::Path) -> Target {
-    Target { pid: pid.to_string(), sid: String::new(), label: "build".into(), agy: true, live: live.to_path_buf() }
+    Target {
+        pid: pid.to_string(),
+        sid: String::new(),
+        label: "build".into(),
+        agy: true,
+        live: live.to_path_buf(),
+    }
 }
 
 #[test]
 fn an_antigravity_sessions_live_lines_show_as_rows() {
     let live = temp("agy-rows").join("answer.txt.live");
     fs::write(&live, "17:14 start  build session\n17:16 run    git status --porcelain\n17:16 read   pr-watch/BUILDING.md\n").unwrap();
-    let mut h = showing(View::open(&temp("agy-rows-claude"), "SESSIONS", agy_target(std::process::id(), &live), Arc::default()));
-    until(&mut h, |h| h.query_by_label("pr-watch/BUILDING.md").is_some());
-    assert!(h.query_by_label("build session").is_some(), "the start line");
-    assert!(h.query_by_label("git status --porcelain").is_some(), "the run line");
-    assert!(h.query_by_label("pr-watch/BUILDING.md").is_some(), "the read line");
-    assert!(h.query_by_label("Session · build · running").is_some(), "the process lives");
-    assert!(h.query_by_label_contains("fold step").is_none(), "a line has no whole command or result to open");
+    let mut h = showing(View::open(
+        &temp("agy-rows-claude"),
+        "SESSIONS",
+        agy_target(std::process::id(), &live),
+        Arc::default(),
+    ));
+    until(&mut h, |h| {
+        h.query_by_label("pr-watch/BUILDING.md").is_some()
+    });
+    assert!(
+        h.query_by_label("build session").is_some(),
+        "the start line"
+    );
+    assert!(
+        h.query_by_label("git status --porcelain").is_some(),
+        "the run line"
+    );
+    assert!(
+        h.query_by_label("pr-watch/BUILDING.md").is_some(),
+        "the read line"
+    );
+    assert!(
+        h.query_by_label("Session · build · running").is_some(),
+        "the process lives"
+    );
+    assert!(
+        h.query_by_label_contains("fold step").is_none(),
+        "a line has no whole command or result to open"
+    );
 }
 
 #[test]
 fn an_antigravity_sessions_new_lines_appear_while_it_runs_and_it_ends_with_its_process() {
     let live = temp("agy-follow").join("answer.txt.live");
     fs::write(&live, "17:14 start  build session\n").unwrap();
-    let mut h = showing(View::open(&temp("agy-follow-claude"), "SESSIONS", agy_target(std::process::id(), &live), Arc::default()));
+    let mut h = showing(View::open(
+        &temp("agy-follow-claude"),
+        "SESSIONS",
+        agy_target(std::process::id(), &live),
+        Arc::default(),
+    ));
     until(&mut h, |h| h.query_by_label("build session").is_some());
     assert!(h.query_by_label("cargo build").is_none());
     let mut file = fs::OpenOptions::new().append(true).open(&live).unwrap();
     std::io::Write::write_all(&mut file, b"17:20 run    cargo build\n").unwrap();
     until(&mut h, |h| h.query_by_label("cargo build").is_some());
-    assert!(h.query_by_label("cargo build").is_some(), "the new line shows while it runs");
+    assert!(
+        h.query_by_label("cargo build").is_some(),
+        "the new line shows while it runs"
+    );
 }
 
 #[test]
 fn an_antigravity_session_whose_process_is_gone_is_read_once_and_ended() {
     let live = temp("agy-ended").join("answer.txt.live");
     fs::write(&live, "17:14 start  build session\n").unwrap();
-    let mut h = showing(View::open(&temp("agy-ended-claude"), "SESSIONS", agy_target(2147483000, &live), Arc::default()));
-    until(&mut h, |h| h.query_by_label("Session · build · ended").is_some());
+    let mut h = showing(View::open(
+        &temp("agy-ended-claude"),
+        "SESSIONS",
+        agy_target(2147483000, &live),
+        Arc::default(),
+    ));
+    until(&mut h, |h| {
+        h.query_by_label("Session · build · ended").is_some()
+    });
     assert!(h.query_by_label("build session").is_some());
 }

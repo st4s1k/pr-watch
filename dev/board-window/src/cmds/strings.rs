@@ -22,7 +22,14 @@ pub struct Strings {
 impl Strings {
     /// The words file of this Mac: PRW_STRINGS_FILE, else ~/.pr-watch-dev/strings.txt
     pub fn here() -> Strings {
-        Strings { file: std::env::var_os("PRW_STRINGS_FILE").filter(|f| !f.is_empty()).map_or_else(|| crate::cmds::devhome::DevHome::mac().join("strings.txt"), PathBuf::from) }
+        Strings {
+            file: std::env::var_os("PRW_STRINGS_FILE")
+                .filter(|f| !f.is_empty())
+                .map_or_else(
+                    || crate::cmds::devhome::DevHome::mac().join("strings.txt"),
+                    PathBuf::from,
+                ),
+        }
     }
 
     pub fn file(&self) -> &Path {
@@ -30,19 +37,30 @@ impl Strings {
     }
 
     pub fn at(file: &Path) -> Strings {
-        Strings { file: file.to_path_buf() }
+        Strings {
+            file: file.to_path_buf(),
+        }
     }
 
     /// The regexes of a words text: a line each, blank lines and lines starting with # left out
     pub fn lines(text: &str) -> Vec<&str> {
-        text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).collect()
+        text.lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .collect()
     }
 
     /// One regex of all the words, for the queue-add scrub; none when the file is missing or holds none
     pub fn pattern(&self) -> Option<String> {
         let text = std::fs::read_to_string(&self.file).ok()?;
         let lines = Self::lines(&text);
-        (!lines.is_empty()).then(|| lines.iter().map(|l| format!("(?:{l})")).collect::<Vec<_>>().join("|"))
+        (!lines.is_empty()).then(|| {
+            lines
+                .iter()
+                .map(|l| format!("(?:{l})"))
+                .collect::<Vec<_>>()
+                .join("|")
+        })
     }
 
     /// The words, or why there are none: the file's path to make
@@ -50,7 +68,10 @@ impl Strings {
         let text = std::fs::read_to_string(&self.file).map_err(|_| Error::Failed(format!("strings: no words file; make {} (one regex per line, copied by hand from another Mac)", self.file.display())))?;
         let words: Vec<String> = Self::lines(&text).into_iter().map(String::from).collect();
         if words.is_empty() {
-            return Err(Error::Failed(format!("strings: {} holds no word (one regex per line)", self.file.display())));
+            return Err(Error::Failed(format!(
+                "strings: {} holds no word (one regex per line)",
+                self.file.display()
+            )));
         }
         Ok(words)
     }
@@ -72,8 +93,16 @@ impl Strings {
         grep.args(["--", "."]).args(EXEMPT);
         match grep.output() {
             Ok(out) if out.status.code() == Some(1) => (true, String::new()),
-            Ok(out) if out.status.success() => (false, String::from_utf8_lossy(&out.stdout).into_owned()),
-            Ok(out) => (false, format!("strings: git grep failed: {}\n", String::from_utf8_lossy(&out.stderr).trim())),
+            Ok(out) if out.status.success() => {
+                (false, String::from_utf8_lossy(&out.stdout).into_owned())
+            }
+            Ok(out) => (
+                false,
+                format!(
+                    "strings: git grep failed: {}\n",
+                    String::from_utf8_lossy(&out.stderr).trim()
+                ),
+            ),
             Err(e) => (false, format!("strings: git grep did not start: {e}\n")),
         }
     }

@@ -19,15 +19,26 @@ impl Look {
         let start = if all {
             ago(12)
         } else {
-            since.and_then(iso).or_else(|| seen.and_then(iso)).unwrap_or_else(|| ago(2))
+            since
+                .and_then(iso)
+                .or_else(|| seen.and_then(iso))
+                .unwrap_or_else(|| ago(2))
         };
         let today = !(json || since.is_some() || all);
-        let from = if today { now.start_of_day().map_or(start, |d| d.timestamp()) } else { start };
+        let from = if today {
+            now.start_of_day().map_or(start, |d| d.timestamp())
+        } else {
+            start
+        };
         Look { start, today, from }
     }
 
     /// What /progress says of where Released is told from: "today", "since 08:00", "since yesterday 22:00"
     pub fn said(&self, now: &Zoned) -> String {
-        if self.today { "today".into() } else { format!("since {}", crate::reader::when::When::said(self.from, now)) }
+        if self.today {
+            "today".into()
+        } else {
+            format!("since {}", crate::reader::when::When::said(self.from, now))
+        }
     }
 }

@@ -7,12 +7,12 @@
 mod queueworld;
 #[path = "common/shipkit.rs"]
 mod shipkit;
-use prw_dev::ship::macwait::{MacWait, POLL};
-use prw_dev::ship::release::{ReleaseCut, RECUTS};
-use prw_dev::ship::world::Real;
 use prw_dev::ship::docs::Docs;
 use prw_dev::ship::lane::Lane;
+use prw_dev::ship::macwait::{MacWait, POLL};
+use prw_dev::ship::release::{ReleaseCut, RECUTS};
 use prw_dev::ship::suite::Suite;
+use prw_dev::ship::world::Real;
 use shipkit::{kit, log, Kit};
 use std::fs;
 use std::path::Path;
@@ -21,19 +21,43 @@ const FAILED: &str = "  release v1.3.0 failed (see /t/sessions/release-v1.3.0-fa
 
 #[test]
 fn next_version_is_the_minor_for_an_added_else_the_patch_and_the_kind_wins() {
-    assert_eq!(ReleaseCut::next_version("v1.2.3", &log("**Added**\n\n- New.\n"), ""), "v1.3.0");
-    assert_eq!(ReleaseCut::next_version("v1.2.3", &log("**Fixed**\n\n- A bug.\n"), ""), "v1.2.4"); // an older section's Added counts not
-    assert_eq!(ReleaseCut::next_version("v1.9.10", &log("**Fixed**\n"), ""), "v1.9.11");
-    assert_eq!(ReleaseCut::next_version("v1.2.3", &log("**Added**\n"), "patch"), "v1.2.4");
-    assert_eq!(ReleaseCut::next_version("v1.2.3", &log("**Fixed**\n"), "minor"), "v1.3.0");
+    assert_eq!(
+        ReleaseCut::next_version("v1.2.3", &log("**Added**\n\n- New.\n"), ""),
+        "v1.3.0"
+    );
+    assert_eq!(
+        ReleaseCut::next_version("v1.2.3", &log("**Fixed**\n\n- A bug.\n"), ""),
+        "v1.2.4"
+    ); // an older section's Added counts not
+    assert_eq!(
+        ReleaseCut::next_version("v1.9.10", &log("**Fixed**\n"), ""),
+        "v1.9.11"
+    );
+    assert_eq!(
+        ReleaseCut::next_version("v1.2.3", &log("**Added**\n"), "patch"),
+        "v1.2.4"
+    );
+    assert_eq!(
+        ReleaseCut::next_version("v1.2.3", &log("**Fixed**\n"), "minor"),
+        "v1.3.0"
+    );
 }
 
 #[test]
 fn next_version_is_nothing_with_no_unreleased_section_and_counts_from_zero_with_no_tag() {
-    assert_eq!(ReleaseCut::next_version("v1.2.3", "# Changelog\n\n## v1.2.3\n\n**Added**\n", ""), "");
+    assert_eq!(
+        ReleaseCut::next_version("v1.2.3", "# Changelog\n\n## v1.2.3\n\n**Added**\n", ""),
+        ""
+    );
     assert_eq!(ReleaseCut::next_version("v1.2.3", "", ""), "");
-    assert_eq!(ReleaseCut::next_version("v1.2.3", "## v1.2.3\n", "minor"), "");
-    assert_eq!(ReleaseCut::next_version("", &log("**Added**\n"), ""), "v0.1.0");
+    assert_eq!(
+        ReleaseCut::next_version("v1.2.3", "## v1.2.3\n", "minor"),
+        ""
+    );
+    assert_eq!(
+        ReleaseCut::next_version("", &log("**Added**\n"), ""),
+        "v0.1.0"
+    );
 }
 
 #[test]
@@ -49,7 +73,16 @@ fn a_failed_cut_with_main_in_place_is_not_cut_again_and_names_the_kept_log() {
     let mut w = kit();
     w.cuts = vec![false];
     ReleaseCut::cut(&mut w);
-    assert_eq!(w.steps, ["fetch", "suite at main0", "cut v1.3.0 at main0", "keep the log of v1.3.0", "fetch"]);
+    assert_eq!(
+        w.steps,
+        [
+            "fetch",
+            "suite at main0",
+            "cut v1.3.0 at main0",
+            "keep the log of v1.3.0",
+            "fetch"
+        ]
+    );
     assert_eq!(told(&w), [FAILED]);
 
     let mut none = kit();
@@ -66,7 +99,10 @@ fn only_dev_and_tests_changed_so_nothing_is_cut_and_the_kind_is_dropped() {
     w.shipped_files = vec![];
     ReleaseCut::cut(&mut w);
     assert_eq!(w.steps, ["fetch"]);
-    assert_eq!(told(&w), ["  nothing to release: no file the app ships changed"]);
+    assert_eq!(
+        told(&w),
+        ["  nothing to release: no file the app ships changed"]
+    );
     assert_eq!(w.kind, "");
 }
 
@@ -104,53 +140,138 @@ fn main_moved_once_so_the_cut_runs_again_at_the_new_head() {
     w.changelog = log("**Added**\n");
     w.changelogs = vec![("main0".into(), log("**Fixed**\n"))];
     ReleaseCut::cut(&mut w);
-    assert_eq!(w.steps, ["fetch", "suite at main0", "cut v1.2.4 at main0", "keep the log of v1.2.4", "fetch", "suite at main1abcdef", "cut v1.3.0 at main1abcdef"]); // its version read there
-    assert_eq!(told(&w), ["  main moved during the cut: cut again at main1ab", "  released v1.3.0"]);
+    assert_eq!(
+        w.steps,
+        [
+            "fetch",
+            "suite at main0",
+            "cut v1.2.4 at main0",
+            "keep the log of v1.2.4",
+            "fetch",
+            "suite at main1abcdef",
+            "cut v1.3.0 at main1abcdef"
+        ]
+    ); // its version read there
+    assert_eq!(
+        told(&w),
+        [
+            "  main moved during the cut: cut again at main1ab",
+            "  released v1.3.0"
+        ]
+    );
 }
 
 #[test]
 fn main_moves_every_time_so_the_cut_runs_again_three_times_at_most() {
     let mut w = kit();
-    w.heads = ["main0", "main1", "main2", "main3", "main4"].map(String::from).to_vec();
+    w.heads = ["main0", "main1", "main2", "main3", "main4"]
+        .map(String::from)
+        .to_vec();
     w.cuts = vec![false; 4];
     ReleaseCut::cut(&mut w);
     assert_eq!(w.steps_of("cut ").len(), RECUTS + 1);
     let again = |sha: &str| format!("  main moved during the cut: cut again at {sha}");
-    assert_eq!(told(&w), [again("main1"), again("main2"), again("main3"), FAILED.to_string()]);
+    assert_eq!(
+        told(&w),
+        [
+            again("main1"),
+            again("main2"),
+            again("main3"),
+            FAILED.to_string()
+        ]
+    );
 }
 
 #[test]
 fn a_ticket_session_waits_for_the_mac_so_no_cut_starts_and_the_hold_is_said_once() {
-    let since = jiff::civil::date(2026, 10, 21).at(13, 17, 0, 0).to_zoned(jiff::tz::TimeZone::system()).unwrap().timestamp().as_second();
-    let waits = MacWait { pid: 4242, since: Some(since as f64), folder: "/w/ABC-101".into(), key: Some("ABC-101".into()) };
+    let since = jiff::civil::date(2026, 10, 21)
+        .at(13, 17, 0, 0)
+        .to_zoned(jiff::tz::TimeZone::system())
+        .unwrap()
+        .timestamp()
+        .as_second();
+    let waits = MacWait {
+        pid: 4242,
+        since: Some(since as f64),
+        folder: "/w/ABC-101".into(),
+        key: Some("ABC-101".into()),
+    };
     let mut w = kit();
     w.macs = vec![Ok(vec![waits.clone()]), Ok(vec![waits]), Ok(vec![])];
     ReleaseCut::cut(&mut w);
     assert_eq!(w.steps, ["fetch", "suite at main0", "cut v1.3.0 at main0"]);
     assert_eq!(w.slept, [POLL, POLL]);
-    assert_eq!(told(&w), ["  holds: ABC-101 waits for the Mac since 13:17", "  goes on: no ticket waits", "  released v1.3.0"]);
+    assert_eq!(
+        told(&w),
+        [
+            "  holds: ABC-101 waits for the Mac since 13:17",
+            "  goes on: no ticket waits",
+            "  released v1.3.0"
+        ]
+    );
 
     // a read that fails counts as no wait, its reason said once
     let mut failed = kit();
     failed.macs = vec![Err("prw is not found".into())];
     ReleaseCut::cut(&mut failed);
-    assert_eq!(told(&failed), ["  mac-waits: prw is not found: the runners go on as before", "  released v1.3.0"]);
+    assert_eq!(
+        told(&failed),
+        [
+            "  mac-waits: prw is not found: the runners go on as before",
+            "  released v1.3.0"
+        ]
+    );
 }
 
 #[test]
 fn release_again_holds_the_lock_as_release_again_and_lets_go() {
     let mut w = kit();
     ReleaseCut::again(&mut w);
-    assert_eq!(w.steps, ["hold", "fetch", "suite at main0", "cut v1.3.0 at main0", "let go"]);
-    assert_eq!(w.holds, [("release again".to_string(), "releases main again".to_string())]);
+    assert_eq!(
+        w.steps,
+        [
+            "hold",
+            "fetch",
+            "suite at main0",
+            "cut v1.3.0 at main0",
+            "let go"
+        ]
+    );
+    assert_eq!(
+        w.holds,
+        [(
+            "release again".to_string(),
+            "releases main again".to_string()
+        )]
+    );
 }
 
 #[test]
 fn ships_is_false_for_tests_dev_and_plugins_and_true_for_crates_bin_and_skills() {
-    for path in ["tests/looks/a.png", "dev/b.ts", "plugins/x/y.md", "docs/development/architecture.md", "docs/development/dev-tools.md", "ARCHITECTURE.md", "WORK.md", "BUILDING.md", "DECISIONS.md", ".github/workflows/ci.yml", "unknown.txt"] {
+    for path in [
+        "tests/looks/a.png",
+        "dev/b.ts",
+        "plugins/x/y.md",
+        "docs/development/architecture.md",
+        "docs/development/dev-tools.md",
+        "ARCHITECTURE.md",
+        "WORK.md",
+        "BUILDING.md",
+        "DECISIONS.md",
+        ".github/workflows/ci.yml",
+        "unknown.txt",
+    ] {
         assert!(!ReleaseCut::ships(path), "{path}");
     }
-    for path in ["crates/prw/src/main.rs", "bin/release.sh", "skills-prw/pr-fix/SKILL.md", "README.md", "Cargo.toml", "dashboard/a.js", "changelog/v1.2.3.md"] {
+    for path in [
+        "crates/prw/src/main.rs",
+        "bin/release.sh",
+        "skills-prw/pr-fix/SKILL.md",
+        "README.md",
+        "Cargo.toml",
+        "dashboard/a.js",
+        "changelog/v1.2.3.md",
+    ] {
         assert!(ReleaseCut::ships(path), "{path}");
     }
     assert!(!ReleaseCut::ships("Cargo.toml.bak")); // a file's name is the whole path, a folder's ends in "/"
@@ -158,17 +279,26 @@ fn ships_is_false_for_tests_dev_and_plugins_and_true_for_crates_bin_and_skills()
 
 #[test]
 fn keep_failed_keeps_two_failed_logs_of_one_minute_under_two_names() {
-    let sessions = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("releaselog-{}", std::process::id())).join("sessions");
+    let sessions = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("releaselog-{}", std::process::id()))
+        .join("sessions");
     let _ = fs::remove_dir_all(&sessions);
     fs::create_dir_all(&sessions).unwrap();
     let log = sessions.join("release-v1.3.0.log");
-    let at = jiff::civil::date(2026, 10, 9).at(11, 46, 0, 0).to_zoned(jiff::tz::TimeZone::system()).unwrap().timestamp();
+    let at = jiff::civil::date(2026, 10, 9)
+        .at(11, 46, 0, 0)
+        .to_zoned(jiff::tz::TimeZone::system())
+        .unwrap()
+        .timestamp();
     fs::write(&log, "main moved\n").unwrap();
     let kept = ReleaseCut::keep_failed(&log, at);
     assert_eq!(kept, sessions.join("release-v1.3.0-failed-1146.log"));
     fs::write(&log, "released\n").unwrap(); // the next cut of the same version writes its log afresh
     assert_eq!(fs::read_to_string(&kept).unwrap(), "main moved\n");
-    assert_eq!(ReleaseCut::keep_failed(&log, at), sessions.join("release-v1.3.0-failed-1146-2.log"));
+    assert_eq!(
+        ReleaseCut::keep_failed(&log, at),
+        sessions.join("release-v1.3.0-failed-1146-2.log")
+    );
     assert_eq!(ReleaseCut::keep_failed(&log, at), log); // no log written: its own path
 }
 
@@ -179,10 +309,19 @@ const SCRIPT: &str = "#!/bin/sh\necho \"cut $1 on $(git rev-parse --abbrev-ref H
 fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
     use prw_dev::ship::World;
     use std::os::unix::fs::PermissionsExt;
-    let queueworld::World { tmp, origin: _origin, clone, q } = queueworld::world("release-cut");
+    let queueworld::World {
+        tmp,
+        origin: _origin,
+        clone,
+        q,
+    } = queueworld::world("release-cut");
     fs::create_dir_all(clone.join("bin")).unwrap();
     fs::write(clone.join("bin/release.sh"), SCRIPT).unwrap();
-    fs::set_permissions(clone.join("bin/release.sh"), fs::Permissions::from_mode(0o755)).unwrap();
+    fs::set_permissions(
+        clone.join("bin/release.sh"),
+        fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
     queueworld::git(&clone, &["add", "-A"]);
     queueworld::git(&clone, &["commit", "-q", "-m", "the release script"]);
     queueworld::git(&clone, &["push", "-q", "origin", "main"]);
@@ -197,21 +336,34 @@ fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
 
     w.hold("release again", "releases main again");
     assert!(w.cut("v1.3.0", &sha));
-    assert_eq!(fs::read_to_string(tools.join("state/.ship.lock/for")).unwrap(), "the bug runner: release v1.3.0\n"); // its step now
+    assert_eq!(
+        fs::read_to_string(tools.join("state/.ship.lock/for")).unwrap(),
+        "the bug runner: release v1.3.0\n"
+    ); // its step now
     w.let_go();
     assert!(!tools.join("state/.ship.lock").exists());
     let said = fs::read_to_string(tools.join("sessions/release-v1.3.0.log")).unwrap();
     assert_eq!(said, format!("cut v1.3.0 on release-cut\ntests: test \"$(git rev-parse HEAD)\" = {sha}\nincremental: 0 lane: none tools: none\n"));
-    assert_eq!(queueworld::git(&w.work.join("release"), &["rev-parse", "HEAD"]), sha);
+    assert_eq!(
+        queueworld::git(&w.work.join("release"), &["rev-parse", "HEAD"]),
+        sha
+    );
 
     assert!(!w.cut("v9.9.9", &sha)); // the script failed
     let kept = w.keep_failed("v9.9.9");
-    assert!(kept.contains("/sessions/release-v9.9.9-failed-") && Path::new(&kept).exists(), "{kept}");
+    assert!(
+        kept.contains("/sessions/release-v9.9.9-failed-") && Path::new(&kept).exists(),
+        "{kept}"
+    );
 }
 
 /// What a cut said, but for the suite's own two lines (a test of the suite reads them)
 fn told(w: &Kit) -> Vec<&str> {
-    w.said.iter().map(String::as_str).filter(|line| !line.starts_with("  release suite") && !line.starts_with("  suite passed")).collect()
+    w.said
+        .iter()
+        .map(String::as_str)
+        .filter(|line| !line.starts_with("  release suite") && !line.starts_with("  suite passed"))
+        .collect()
 }
 
 fn ids(list: &[&str]) -> Option<Vec<String>> {
@@ -228,7 +380,10 @@ fn a_cut_waits_for_the_bugs_listed_at_the_last_release() {
     w.lists("bugs", Some(&["a", "b"]), Some(&["a", "c"]));
     ReleaseCut::cut(&mut w);
     assert_eq!(w.steps, ["fetch"]);
-    assert_eq!(told(&w), ["  release waits for 1 bug queued at the last release"]);
+    assert_eq!(
+        told(&w),
+        ["  release waits for 1 bug queued at the last release"]
+    );
     w.kind = "patch".into();
     ReleaseCut::cut(&mut w);
     assert_eq!(w.kind, "patch", "the kind stays kept while it waits");
@@ -267,7 +422,10 @@ fn a_cut_waits_for_the_refactor_items_listed_at_the_last_release() {
     w.lists("refactor", Some(&["a"]), Some(&["a", "b"]));
     ReleaseCut::cut(&mut w);
     assert_eq!(w.steps, ["fetch"]);
-    assert_eq!(told(&w), ["  release waits for 1 refactor item queued at the last release"]);
+    assert_eq!(
+        told(&w),
+        ["  release waits for 1 refactor item queued at the last release"]
+    );
 }
 
 #[test]
@@ -287,7 +445,10 @@ fn the_wait_names_bugs_and_refactor_items_in_one_line() {
     w.lists("bugs", Some(&["a"]), Some(&["a"]));
     w.lists("refactor", Some(&["r", "s"]), Some(&["r", "s"]));
     ReleaseCut::cut(&mut w);
-    assert_eq!(told(&w), ["  release waits for 1 bug and 2 refactor items queued at the last release"]);
+    assert_eq!(
+        told(&w),
+        ["  release waits for 1 bug and 2 refactor items queued at the last release"]
+    );
 }
 
 #[test]
@@ -310,12 +471,21 @@ fn a_gate_wait_over_3_hours_releases_at_once() {
     let mut long = waiting();
     long.gate = Some(H3 + 60);
     ReleaseCut::cut(&mut long);
-    assert_eq!(told(&long), ["  release goes out: the usage gate holds the builds for over 3 hours", "  released v1.3.0"]);
+    assert_eq!(
+        told(&long),
+        [
+            "  release goes out: the usage gate holds the builds for over 3 hours",
+            "  released v1.3.0"
+        ]
+    );
 
     let mut short = waiting();
     (short.gate, short.seconds, short.tag_at) = (Some(600), 10 * H3, 10 * H3 - 2 * 3600);
     ReleaseCut::cut(&mut short);
-    assert_eq!(told(&short), ["  release waits for 1 bug queued at the last release"]);
+    assert_eq!(
+        told(&short),
+        ["  release waits for 1 bug queued at the last release"]
+    );
 
     let mut old = waiting();
     (old.gate, old.seconds, old.tag_at) = (Some(600), 10 * H3, 10 * H3 - H3);
@@ -329,17 +499,34 @@ fn the_gate_wait_is_read_from_the_gates_file() {
     use jiff::tz::TimeZone;
     use prw_dev::ship::freeze::Freeze;
     use serde_json::json;
-    let now = date(2026, 11, 13).at(11, 0, 0, 0).to_zoned(TimeZone::system()).unwrap();
+    let now = date(2026, 11, 13)
+        .at(11, 0, 0, 0)
+        .to_zoned(TimeZone::system())
+        .unwrap();
     let file = |goes_on: &str| json!({"since": "2026-11-13T09:50:00", "week_reset": "2026-11-16T07:00:00", "goes_on": goes_on, "next_look": "2026-11-13T11:01:00"});
-    assert_eq!(Freeze::gate_wait_in(Some(&file("2026-11-13T14:01:00")), &now), Some(3 * 3600 + 60));
-    assert_eq!(Freeze::gate_wait_in(Some(&file("")), &now), Some(0), "no time: 0");
+    assert_eq!(
+        Freeze::gate_wait_in(Some(&file("2026-11-13T14:01:00")), &now),
+        Some(3 * 3600 + 60)
+    );
+    assert_eq!(
+        Freeze::gate_wait_in(Some(&file("")), &now),
+        Some(0),
+        "no time: 0"
+    );
     assert_eq!(Freeze::gate_wait_in(None, &now), None, "no file, no hold");
     let stale = json!({"week_reset": "2026-11-16T07:00:00", "goes_on": "", "next_look": "2026-11-13T10:50:00"});
-    assert_eq!(Freeze::gate_wait_in(Some(&stale), &now), None, "nobody looked again: not known to hold");
+    assert_eq!(
+        Freeze::gate_wait_in(Some(&stale), &now),
+        None,
+        "nobody looked again: not known to hold"
+    );
 }
 
 fn red(test: &str) -> Suite {
-    Suite::Red { log: "/t/sessions/suite-main0.log".into(), failed: vec![format!("FAIL {test}: assertion failed")] }
+    Suite::Red {
+        log: "/t/sessions/suite-main0.log".into(),
+        failed: vec![format!("FAIL {test}: assertion failed")],
+    }
 }
 
 #[test]
@@ -384,33 +571,59 @@ fn a_red_suite_cuts_nothing_queues_its_failures_and_the_suite_runs_again_once_th
     assert_eq!(w.steps_of("queue "), ["queue 1 failures of main0 in tests"]);
     assert!(w.steps_of("cut ").is_empty());
     assert_eq!(listed(&w, "tests"), ids(&["bug-x"]));
-    assert_eq!(w.said.last().unwrap(), "  release waits: the suite on main0 is red: 1 failure, queued in the tests lane");
+    assert_eq!(
+        w.said.last().unwrap(),
+        "  release waits: the suite on main0 is red: 1 failure, queued in the tests lane"
+    );
 
     ReleaseCut::cut(&mut w); // its item is still queued: the cut waits for it
     assert_eq!(w.steps_of("suite").len(), 1);
-    assert_eq!(w.said.last().unwrap(), "  release waits for 1 tests-lane item of the red suite");
+    assert_eq!(
+        w.said.last().unwrap(),
+        "  release waits for 1 tests-lane item of the red suite"
+    );
 
     w.bugs_now.insert("tests".into(), vec![]); // fixed and shipped
     ReleaseCut::cut(&mut w);
     assert_eq!(w.steps_of("suite").len(), 2);
-    assert!(w.said.contains(&"  release suite again on main0: the full suite on main's head".to_string()), "{:?}", w.said);
+    assert!(
+        w.said
+            .contains(&"  release suite again on main0: the full suite on main's head".to_string()),
+        "{:?}",
+        w.said
+    );
     assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
     assert_eq!(listed(&w, "tests"), ids(&[]));
 }
 
 #[test]
-fn a_test_parked_after_two_fixes_holds_the_release_names_the_maintainer_and_writes_its_topic_once() {
+fn a_test_parked_after_two_fixes_holds_the_release_names_the_maintainer_and_writes_its_topic_once()
+{
     let mut w = kit();
     w.freeze.insert("tests".into(), vec!["bug-x".into()]);
     w.bugs_now.insert("tests".into(), vec![]);
     let text = "**prw::a::b fails on main abc1234.** *(S · bug)*\nRetry alone: the fix made no commit; log /t/sessions/a.txt\nParked: 2026-11-13 04:00 · built alone too, its build did not finish: no result line; log /t/sessions/b.txt; the maintainer decides\n";
-    w.parked.insert("bug-x".into(), ("prw::a::b fails on main abc1234.".into(), text.into()));
+    w.parked.insert(
+        "bug-x".into(),
+        ("prw::a::b fails on main abc1234.".into(), text.into()),
+    );
     ReleaseCut::cut(&mut w);
-    assert!(w.steps_of("suite").is_empty() && w.steps_of("cut ").is_empty(), "{:?}", w.steps);
+    assert!(
+        w.steps_of("suite").is_empty() && w.steps_of("cut ").is_empty(),
+        "{:?}",
+        w.steps
+    );
     assert_eq!(w.said, ["  release waits on \"prw::a::b fails on main abc1234.\", parked: the maintainer decides (dev/topics/red-prw-a-b.md)"]);
     let (name, topic) = &w.topics[0];
     assert_eq!(name, "red-prw-a-b");
-    for part in ["State: waiting, VIP (prw::a::b red after two fixes). Opened: ", "Test: `prw::a::b`", "- Retry alone: the fix made no commit", "- Parked: 2026-11-13 04:00", "/t/sessions/a.txt", "/t/sessions/b.txt"] {
+    for part in [
+        "State: waiting, VIP (prw::a::b red after two fixes). Opened: ",
+        "Test: `prw::a::b`",
+        "- Retry alone: the fix made no commit",
+        "- Parked: 2026-11-13 04:00",
+        "/t/sessions/a.txt",
+        "/t/sessions/b.txt",
+    ] {
         assert!(topic.contains(part), "{part}: {topic}");
     }
     let first = topic.clone();
@@ -444,7 +657,9 @@ fn a_red_suite_of_page_tests_only_releases() {
     assert_eq!(pages.steps_of("cut "), ["cut v1.3.0 at main0"]);
 
     let mut gallery = kit();
-    gallery.suites = vec![red("prw::testsuite::chrome::ui_kit::the_ui_kit_renders_clean_in_every_theme")];
+    gallery.suites = vec![red(
+        "prw::testsuite::chrome::ui_kit::the_ui_kit_renders_clean_in_every_theme",
+    )];
     ReleaseCut::cut(&mut gallery);
     assert!(gallery.steps_of("queue ").is_empty());
     assert_eq!(gallery.steps_of("cut "), ["cut v1.3.0 at main0"]);
@@ -456,7 +671,11 @@ fn two_lanes_pushed_since_the_last_release_get_one_suite() {
     let mut w = kit();
     Push::and_note(&mut w, "", "item", None);
     Push::and_note(&mut w, "bugs", "item2", None);
-    assert!(w.steps_of("suite").is_empty() && w.steps_of("cut ").is_empty(), "{:?}", w.steps);
+    assert!(
+        w.steps_of("suite").is_empty() && w.steps_of("cut ").is_empty(),
+        "{:?}",
+        w.steps
+    );
     ReleaseCut::cut(&mut w);
     assert_eq!(w.steps_of("suite"), ["suite at main0"]);
     assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
@@ -465,17 +684,36 @@ fn two_lanes_pushed_since_the_last_release_get_one_suite() {
 #[test]
 fn the_real_world_reads_a_parked_item_and_never_overwrites_a_topic() {
     use prw_dev::ship::World;
-    let queueworld::World { tmp: _tmp, origin: _origin, clone: _clone, q } = queueworld::ready("release-topic");
-    queueworld::put(&q, "parked", "tests", "bug-x", "prw::a::b fails on main abc1234.", serde_json::json!({"parked": {"at": "2026-11-13 04:00", "why": "the build did not finish; log /t/s.txt"}}), false);
+    let queueworld::World {
+        tmp: _tmp,
+        origin: _origin,
+        clone: _clone,
+        q,
+    } = queueworld::ready("release-topic");
+    queueworld::put(
+        &q,
+        "parked",
+        "tests",
+        "bug-x",
+        "prw::a::b fails on main abc1234.",
+        serde_json::json!({"parked": {"at": "2026-11-13 04:00", "why": "the build did not finish; log /t/s.txt"}}),
+        false,
+    );
     let tools = q.tools.clone();
     let mut w = Real::on(q, Lane::of("testfix", "", "", ""));
     let (title, text) = w.parked_text("tests", "bug-x").unwrap();
     assert_eq!(title, "prw::a::b fails on main abc1234.");
-    assert!(text.contains("Parked: 2026-11-13 04:00 · the build did not finish; log /t/s.txt"), "{text}");
+    assert!(
+        text.contains("Parked: 2026-11-13 04:00 · the build did not finish; log /t/s.txt"),
+        "{text}"
+    );
     assert_eq!(w.parked_text("tests", "no-such"), None);
     assert!(w.write_topic("red-prw-a-b", "first\n"));
     assert!(!w.write_topic("red-prw-a-b", "second\n"));
-    assert_eq!(fs::read_to_string(tools.join("topics/red-prw-a-b.md")).unwrap(), "first\n");
+    assert_eq!(
+        fs::read_to_string(tools.join("topics/red-prw-a-b.md")).unwrap(),
+        "first\n"
+    );
 }
 
 #[test]
@@ -483,9 +721,17 @@ fn a_red_suite_marks_its_new_fixes_vip_by_the_release() {
     let mut w = kit();
     w.bugs_now.insert("tests".into(), vec!["old".into()]);
     w.adds = vec!["bug-new".into()];
-    w.suites = vec![Suite::Red { log: "/t/s.log".into(), failed: vec!["prw::a::b".into()] }];
+    w.suites = vec![Suite::Red {
+        log: "/t/s.log".into(),
+        failed: vec!["prw::a::b".into()],
+    }];
     ReleaseCut::cut(&mut w);
-    assert_eq!(w.steps_of("vip "), ["vip tests bug-new (the release)"], "{:?}", w.steps);
+    assert_eq!(
+        w.steps_of("vip "),
+        ["vip tests bug-new (the release)"],
+        "{:?}",
+        w.steps
+    );
 }
 
 #[test]
@@ -493,7 +739,10 @@ fn a_red_suite_marks_none_vip_when_the_lane_could_not_be_read_before() {
     let mut w = kit();
     w.bugs_now.remove("tests"); // the look fails before the queueing
     w.adds = vec!["bug-new".into()];
-    w.suites = vec![Suite::Red { log: "/t/s.log".into(), failed: vec!["prw::a::b".into()] }];
+    w.suites = vec![Suite::Red {
+        log: "/t/s.log".into(),
+        failed: vec!["prw::a::b".into()],
+    }];
     ReleaseCut::cut(&mut w);
     assert!(w.steps_of("vip ").is_empty(), "{:?}", w.steps);
 }
@@ -514,7 +763,10 @@ fn the_watchdogs_look_at_the_chain_writes_no_list_and_says_nothing() {
     let mut parked = kit();
     parked.freeze.insert("tests".into(), vec!["bug-x".into()]);
     parked.bugs_now.insert("tests".into(), vec![]);
-    parked.parked.insert("bug-x".into(), ("prw::a::b fails".into(), "Parked: 2026-11-13\n".into()));
+    parked.parked.insert(
+        "bug-x".into(),
+        ("prw::a::b fails".into(), "Parked: 2026-11-13\n".into()),
+    );
     assert_eq!(
         ReleaseCut::waits(&mut parked, true).as_deref(),
         Some("  release waits on \"prw::a::b fails\", parked: the maintainer decides (dev/topics/red-prw-a-b.md)")
@@ -541,8 +793,19 @@ fn unswept() -> Kit {
 fn a_green_suite_and_a_clean_docs_sweep_cut_the_tag() {
     let mut w = unswept();
     ReleaseCut::cut(&mut w);
-    assert_eq!(w.steps, ["fetch", "suite at main0", "docs sweep at main0", "cut v1.3.0 at main0"]);
-    assert_eq!(w.said[w.said.len() - 2..], ["  docs sweep: no drift in an app page", "  released v1.3.0"]);
+    assert_eq!(
+        w.steps,
+        [
+            "fetch",
+            "suite at main0",
+            "docs sweep at main0",
+            "cut v1.3.0 at main0"
+        ]
+    );
+    assert_eq!(
+        w.said[w.said.len() - 2..],
+        ["  docs sweep: no drift in an app page", "  released v1.3.0"]
+    );
 }
 
 #[test]
@@ -551,7 +814,10 @@ fn docs_drift_in_an_app_page_cuts_nothing_and_says_it_waits() {
     w.docs = vec![Ok(vec!["docs-sweep".into()])];
     ReleaseCut::cut(&mut w);
     assert!(w.steps_of("cut ").is_empty(), "{:?}", w.steps);
-    assert_eq!(w.said.last().unwrap(), "  release waits for the docs item the sweep queued");
+    assert_eq!(
+        w.said.last().unwrap(),
+        "  release waits for the docs item the sweep queued"
+    );
     assert_eq!(listed(&w, "app"), ids(&["docs-sweep"]));
 }
 
@@ -566,12 +832,24 @@ fn the_next_cut_waits_2_h_for_the_docs_item_and_goes_at_3_h() {
     w.seconds = began + 2 * 3600;
     ReleaseCut::cut(&mut w);
     assert_eq!(w.steps_of("suite"), Vec::<&str>::new());
-    assert_eq!(w.said.last().unwrap(), "  release waits for the docs item of the release's sweep");
+    assert_eq!(
+        w.said.last().unwrap(),
+        "  release waits for the docs item of the release's sweep"
+    );
     w.seconds = began + 3 * 3600;
     ReleaseCut::cut(&mut w);
-    assert!(w.said.contains(&"  release goes out: the docs item waited 3 hours".to_string()), "{:?}", w.said);
+    assert!(
+        w.said
+            .contains(&"  release goes out: the docs item waited 3 hours".to_string()),
+        "{:?}",
+        w.said
+    );
     assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
-    assert!(w.steps_of("docs sweep").is_empty(), "no second sweep: {:?}", w.steps);
+    assert!(
+        w.steps_of("docs sweep").is_empty(),
+        "no second sweep: {:?}",
+        w.steps
+    );
 }
 
 #[test]
@@ -591,7 +869,13 @@ fn a_failed_docs_sweep_cuts_the_tag() {
     let mut w = unswept();
     w.docs = vec![Err("the session did not end READY".into())];
     ReleaseCut::cut(&mut w);
-    assert!(w.said.contains(&"  docs sweep failed (the session did not end READY): release goes".to_string()), "{:?}", w.said);
+    assert!(
+        w.said.contains(
+            &"  docs sweep failed (the session did not end READY): release goes".to_string()
+        ),
+        "{:?}",
+        w.said
+    );
     assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
 }
 
@@ -601,7 +885,12 @@ fn a_paused_docs_sweep_cuts_the_tag_and_runs_no_sweep() {
     w.docs_stop = Some("its Pause is on".into());
     ReleaseCut::cut(&mut w);
     assert!(w.steps_of("docs sweep").is_empty());
-    assert!(w.said.contains(&"  docs sweep not run (its Pause is on): release goes".to_string()), "{:?}", w.said);
+    assert!(
+        w.said
+            .contains(&"  docs sweep not run (its Pause is on): release goes".to_string()),
+        "{:?}",
+        w.said
+    );
     assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
 }
 
@@ -637,7 +926,11 @@ fn a_run_now_during_the_wait_does_not_move_the_3_hours() {
 }
 
 fn record(json: &str) -> serde_json::Map<String, serde_json::Value> {
-    serde_json::from_str::<serde_json::Value>(json).unwrap().as_object().cloned().unwrap()
+    serde_json::from_str::<serde_json::Value>(json)
+        .unwrap()
+        .as_object()
+        .cloned()
+        .unwrap()
 }
 
 #[test]
@@ -649,12 +942,15 @@ fn a_waiting_app_page_makes_the_cut_wait_for_its_docs_item() {
 
 #[test]
 fn an_app_page_that_did_not_queue_is_a_failed_sweep_not_no_drift() {
-    let r = record(r#"{"queued": [], "waiting": [], "failed": [{"page": "README.md", "why": "x"}]}"#);
+    let r =
+        record(r#"{"queued": [], "waiting": [], "failed": [{"page": "README.md", "why": "x"}]}"#);
     assert!(Docs::app_ids(&r, vec![]).is_err());
 }
 
 #[test]
 fn no_app_page_is_no_ids_and_no_error() {
     let r = record(r#"{"queued": ["docs/development/dev-tools.md"], "waiting": [], "failed": []}"#);
-    assert!(Docs::app_ids(&r, vec!["docs-sweep".to_string()]).unwrap().is_empty());
+    assert!(Docs::app_ids(&r, vec!["docs-sweep".to_string()])
+        .unwrap()
+        .is_empty());
 }

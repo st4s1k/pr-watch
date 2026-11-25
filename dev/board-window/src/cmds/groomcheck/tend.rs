@@ -2,18 +2,18 @@
 // all done goes back to its lane while the lane holds under 5 items, bug first, then in the runner's order. A runner that is
 // down while its lane holds an item starts again, unless you stopped, paused or switched it off. The head of a lane that
 // cannot build (every queued item waits on needs) is marked VIP in its own lane, once.
-use crate::cmds::devhome::DevHome;
 use super::stuck;
 use super::world::{load, Entry, Place, World};
-use crate::program::Program;
-use crate::Error;
+use crate::cmds::devhome::DevHome;
 use crate::cmds::files::say;
+use crate::program::Program;
 use crate::reader::hang::hours_minutes;
 use crate::reader::holds::{self, Holds};
 use crate::reader::items::{self, dots_off, Item, Kind};
 use crate::reader::order::Order;
 use crate::reader::vipneeds;
 use crate::reader::{runner, runners, Kept};
+use crate::Error;
 use jiff::Timestamp;
 use std::collections::HashSet;
 use std::path::Path;
@@ -49,13 +49,33 @@ fn freed(w: &World, e: &Entry) -> bool {
         && w.unmet(&e.item.needs).is_empty()
 }
 
-fn plan(w: &World, holds: &Holds, up: &HashSet<String>, planned: impl Fn(&str) -> bool, now: Timestamp, vip: &[String]) -> Vec<Move> {
+fn plan(
+    w: &World,
+    holds: &Holds,
+    up: &HashSet<String>,
+    planned: impl Fn(&str) -> bool,
+    now: Timestamp,
+    vip: &[String],
+) -> Vec<Move> {
     let mut out = Vec::new();
     for (folder, state) in items::lanes() {
-        let mut count = w.live.iter().filter(|e| e.folder == folder && e.place == Place::Queued).count();
-        let free: Vec<&Entry> = w.live.iter().filter(|e| e.folder == folder && freed(w, e)).collect();
+        let mut count = w
+            .live
+            .iter()
+            .filter(|e| e.folder == folder && e.place == Place::Queued)
+            .count();
+        let free: Vec<&Entry> = w
+            .live
+            .iter()
+            .filter(|e| e.folder == folder && freed(w, e))
+            .collect();
         let items: Vec<Item> = free.iter().map(|e| e.item.clone()).collect();
-        let mut order = Order { items: &items, turn: 0, now }.picks();
+        let mut order = Order {
+            items: &items,
+            turn: 0,
+            now,
+        }
+        .picks();
         order.sort_by_key(|&i| items[i].kind != Kind::Bug);
         for i in order {
             if count >= CAP {
@@ -91,18 +111,35 @@ fn plan(w: &World, holds: &Holds, up: &HashSet<String>, planned: impl Fn(&str) -
 fn vips(w: &World, now: i64, vip: &[String]) -> Vec<Move> {
     let (mut out, mut seen) = (vec![], HashSet::new());
     for l in stuck::looks(w, now) {
-        let Some((h, _)) = l.head.filter(|(h, _)| h.place == Place::Queued && !vip.contains(&h.item.id)) else { continue };
+        let Some((h, _)) = l
+            .head
+            .filter(|(h, _)| h.place == Place::Queued && !vip.contains(&h.item.id))
+        else {
+            continue;
+        };
         if !seen.insert(h.item.id.as_str()) {
             continue; // two stuck lanes with one head: one mark
         }
-        let alone = w.live.iter().filter(|e| e.folder == h.folder && e.place == Place::Queued).count() == 1;
+        let alone = w
+            .live
+            .iter()
+            .filter(|e| e.folder == h.folder && e.place == Place::Queued)
+            .count()
+            == 1;
         let title = dots_off(&h.item.title);
         let building = stuck::started(&w.log, h.state).is_some_and(|(t, _)| dots_off(&t) == title);
         if alone || building {
             continue;
         }
-        let idle = l.idle.map_or("idle unknown".into(), |i| format!("{} idle", hours_minutes(i as f64 / 60.0)));
-        out.push(Move::Vip { folder: h.folder, id: h.item.id.clone(), title, why: format!("{}: {} queued, none can build, {idle}", l.folder, l.queued) });
+        let idle = l.idle.map_or("idle unknown".into(), |i| {
+            format!("{} idle", hours_minutes(i as f64 / 60.0))
+        });
+        out.push(Move::Vip {
+            folder: h.folder,
+            id: h.item.id.clone(),
+            title,
+            why: format!("{}: {} queued, none can build, {idle}", l.folder, l.queued),
+        });
     }
     out
 }
@@ -114,25 +151,48 @@ fn failed(tools: &Path, what: &str, why: &str) -> String {
     line
 }
 
-fn apply(tools: &Path, moves: Vec<Move>, mut run: impl FnMut(&[&str]) -> Result<(), Error>) -> Vec<String> {
+fn apply(
+    tools: &Path,
+    moves: Vec<Move>,
+    mut run: impl FnMut(&[&str]) -> Result<(), Error>,
+) -> Vec<String> {
     let mut lines = Vec::new();
     for m in moves {
         match m {
-            Move::Back { folder, id, title, from } => {
-                let verb = if from == Place::Parked { "unpark" } else { "queue-it" };
+            Move::Back {
+                folder,
+                id,
+                title,
+                from,
+            } => {
+                let verb = if from == Place::Parked {
+                    "unpark"
+                } else {
+                    "queue-it"
+                };
                 match run(&["queuedir", verb, folder, &id]) {
-                    Ok(()) => lines.push(format!("groom moved: {title}: {} → queued, its needs are all done", from.word())),
+                    Ok(()) => lines.push(format!(
+                        "groom moved: {title}: {} → queued, its needs are all done",
+                        from.word()
+                    )),
                     Err(why) => lines.push(failed(tools, &title, &why.to_string())),
                 }
             }
-            Move::Vip { folder, id, title, why } => match run(&["vip", folder, &id]) {
+            Move::Vip {
+                folder,
+                id,
+                title,
+                why,
+            } => match run(&["vip", folder, &id]) {
                 Ok(()) => lines.push(format!("groom moved: {title}: VIP; {why}")),
                 Err(e) => lines.push(failed(tools, &title, &e.to_string())),
             },
             Move::Start { state, tmux, count } => {
                 let cmd = format!("start-{state}");
                 match run(&[&cmd]) {
-                    Ok(()) => lines.push(format!("groom started: {tmux}: its lane holds {count} items")),
+                    Ok(()) => lines.push(format!(
+                        "groom started: {tmux}: its lane holds {count} items"
+                    )),
                     Err(why) => lines.push(failed(tools, &cmd, &why.to_string())),
                 }
             }
@@ -150,7 +210,11 @@ fn run_queue(tools: &Path, args: &[&str]) -> Result<(), Error> {
         return Ok(());
     }
     let stderr = String::from_utf8_lossy(&out.stderr);
-    let first = stderr.lines().find(|l| !l.trim().is_empty()).unwrap_or("failed").trim();
+    let first = stderr
+        .lines()
+        .find(|l| !l.trim().is_empty())
+        .unwrap_or("failed")
+        .trim();
     Err(Error::Failed(first.to_string()))
 }
 
@@ -160,6 +224,13 @@ pub fn tend_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, E
     let holds = holds::read(&mut Kept::default(), &state);
     let ts = Timestamp::from_second(now).unwrap_or_else(|_| Timestamp::now());
     let vip = vipneeds::lifted(&mut Kept::default(), tools);
-    let moves = plan(&w, &holds, up, |tmux| runners::planned(&state, tmux, SystemTime::now()), ts, &vip);
+    let moves = plan(
+        &w,
+        &holds,
+        up,
+        |tmux| runners::planned(&state, tmux, SystemTime::now()),
+        ts,
+        &vip,
+    );
     Ok(apply(tools, moves, |args| run_queue(tools, args)).join("\n"))
 }

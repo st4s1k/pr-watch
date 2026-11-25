@@ -3,18 +3,21 @@
 // on a cut line or on a chart point shows it whole; a click folds a card and sorts a table; the hovered queue row shows
 // Park and VIP. Every control is egui's own, one look per kind: no text glyph stands in for one.
 // With BOARD_PICTURES=<folder> each test also saves its picture there, at 144 dpi.
-use prw_dev::reader::errors::Status;
-use prw_dev::reader::gaterule::Mode;
-use prw_dev::reader::testsjob::JobState;
-use prw_dev::{drawn, Board, Drawn};
 use eframe::egui::accesskit::Role;
 use eframe::egui::{self, Rect};
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;
+use prw_dev::reader::errors::Status;
+use prw_dev::reader::gaterule::Mode;
+use prw_dev::reader::testsjob::JobState;
+use prw_dev::{drawn, Board, Drawn};
 
 mod common;
+use common::{
+    board, card, click, click_in, fold, hover, painted, picture, running, settle, tall, wait_for,
+    WIDE,
+};
 use common::{next, saved};
-use common::{board, card, click, click_in, painted, fold, hover, picture, running, settle, tall, wait_for, WIDE};
 use prw_dev::Recorder;
 use std::time::Duration;
 
@@ -119,7 +122,14 @@ fn reading(h: &Harness<'static, Board>) -> Vec<Drawn> {
 const LANES: [&str; 5] = ["Features", "Bugs", "Tests", "Tools", "Refactor"];
 
 /// The cards folded at first (board.rs's FOLDED), by their titles
-const FOLDED: [&str; 6] = ["Settings", "Jobs settings", "Notifications", "Errors", "Sessions", "Tools"];
+const FOLDED: [&str; 6] = [
+    "Settings",
+    "Jobs settings",
+    "Notifications",
+    "Errors",
+    "Sessions",
+    "Tools",
+];
 
 /// The text marks the terminal board drew for its controls and rules; the window draws egui's own instead
 const GLYPHS: [&str; 19] = [
@@ -127,12 +137,23 @@ const GLYPHS: [&str; 19] = [
 ];
 
 /// The gate's eight choices, each with its own boxes under "Builds may use"
-const MODES: [&str; 8] = ["auto", "auto-daily", "whole", "workdays", "share", "calendar", "budget", "rate"];
+const MODES: [&str; 8] = [
+    "auto",
+    "auto-daily",
+    "whole",
+    "workdays",
+    "share",
+    "calendar",
+    "budget",
+    "rate",
+];
 
 /// The board with every folded card open, the gate on `mode`
 fn all_open(mode: &str) -> Harness<'static, Board> {
     let mut read = saved();
-    common::usage(&mut read, |u| u.gate.mode = Mode::of(mode).expect("a choice of the gate"));
+    common::usage(&mut read, |u| {
+        u.gate.mode = Mode::of(mode).expect("a choice of the gate")
+    });
     let mut h = common::drawn_from(Board::new(read), WIDE);
     for title in FOLDED {
         fold(&mut h, title);
@@ -144,7 +165,10 @@ fn all_open(mode: &str) -> Harness<'static, Board> {
 /// The title of the other-sessions fold in the saved read
 fn away_title() -> String {
     let n = saved()["sessions"]["away"].as_array().unwrap().len();
-    format!("{n} other Claude session{} on this Mac", if n == 1 { "" } else { "s" })
+    format!(
+        "{n} other Claude session{} on this Mac",
+        if n == 1 { "" } else { "s" }
+    )
 }
 
 #[test]
@@ -158,7 +182,10 @@ fn every_folds_line_sits_under_its_chevrons_centre() {
     for title in ["Lanes", "Tests", away.as_str()] {
         let gx = h.get_by_label(&format!("fold {title}")).rect().center().x;
         assert!(
-            lines.iter().any(|(p, w)| *w == 1.0 && p[0].x == p[1].x && (p[0].x - gx).abs() < 0.5 && p[0].y < p[1].y),
+            lines.iter().any(|(p, w)| *w == 1.0
+                && p[0].x == p[1].x
+                && (p[0].x - gx).abs() < 0.5
+                && p[0].y < p[1].y),
             "no guide line under {title}'s chevron centre at {gx}"
         );
     }
@@ -190,7 +217,9 @@ fn no_line_inside_a_tree_touches_its_guide_line() {
         let gx = h.get_by_label(&format!("fold {title}")).rect().center().x;
         let guide = lines
             .iter()
-            .find(|(p, w)| *w == 1.0 && p[0].x == p[1].x && (p[0].x - gx).abs() < 0.5 && p[0].y < p[1].y)
+            .find(|(p, w)| {
+                *w == 1.0 && p[0].x == p[1].x && (p[0].x - gx).abs() < 0.5 && p[0].y < p[1].y
+            })
             .unwrap_or_else(|| panic!("no guide line under {title}"))
             .0;
         let inside: Vec<_> = lines
@@ -200,7 +229,11 @@ fn no_line_inside_a_tree_touches_its_guide_line() {
         assert!(!inside.is_empty(), "no line inside {title}");
         for (p, _) in inside {
             let left = p[0].x.min(p[1].x);
-            assert!(left > gx + 0.5, "a line at y {} starts at {left}, on {title}'s guide line at {gx}", p[0].y);
+            assert!(
+                left > gx + 0.5,
+                "a line at y {} starts at {left}, on {title}'s guide line at {gx}",
+                p[0].y
+            );
         }
     }
     let tests = card(&h, "TESTS").frame;
@@ -210,7 +243,10 @@ fn no_line_inside_a_tree_touches_its_guide_line() {
         .find(|(p, _)| p[0].y == p[1].y && p[0].y < tests.min.y && p[0].y > tests.min.y - 4.0)
         .expect("no line above Tests")
         .0;
-    assert!(above[0].x.min(above[1].x) >= chevron - 0.5, "the line above Tests starts left of its chevron at {chevron}");
+    assert!(
+        above[0].x.min(above[1].x) >= chevron - 0.5,
+        "the line above Tests starts left of its chevron at {chevron}"
+    );
 }
 
 #[test]
@@ -241,7 +277,10 @@ fn every_card_is_drawn_in_reading_order() {
     let group = h.get_by_label("fold Lanes").rect();
     for lane in LANES {
         let x = h.get_by_label(&format!("fold {lane}")).rect().min.x;
-        assert!((x - (group.min.x + group.width() / 2.0 + 4.0)).abs() < 0.5, "{lane} is not half a column in under Lanes: {x} vs {group:?}");
+        assert!(
+            (x - (group.min.x + group.width() / 2.0 + 4.0)).abs() < 0.5,
+            "{lane} is not half a column in under Lanes: {x} vs {group:?}"
+        );
     }
     assert!(
         h.query_all_by_label("Waits for room · 17:35").count() > 0,
@@ -432,17 +471,26 @@ fn a_queue_goes_back_to_queue_order() {
     let click = |h: &mut _, label: &str| {
         let h: &mut egui_kittest::Harness<'_, Board> = h;
         // Size is also Done's column, above the queue: the queue's is the second
-        h.get_all_by_label(label).nth(usize::from(label == "Size")).unwrap().click();
+        h.get_all_by_label(label)
+            .nth(usize::from(label == "Size"))
+            .unwrap()
+            .click();
         settle(h);
     };
     click(&mut h, "Size");
     assert!(h.state().sorts.contains_key("FEATURES QUEUE"));
     click(&mut h, "#"); // the first table's: Features' queue
-    assert!(h.state().sorts.is_empty(), "a click on # does not give queue order");
+    assert!(
+        h.state().sorts.is_empty(),
+        "a click on # does not give queue order"
+    );
     for _ in 0..3 {
         click(&mut h, "Size");
     }
-    assert!(h.state().sorts.is_empty(), "the third click does not give queue order");
+    assert!(
+        h.state().sorts.is_empty(),
+        "the third click does not give queue order"
+    );
 }
 
 #[test]
@@ -586,12 +634,19 @@ fn a_vip_row_offers_un_vip() {
     // the maintainer, 2026-10-29: "VIP item has a VIP button?"; the terminal board's VIP row says un-VIP (2026-10-27)
     let read = saved();
     let queue = common::queue_of(&read, "tools");
-    let vip = queue.rows.iter().find(|x| x.vip).expect("a VIP item in the read's Tools queue");
+    let vip = queue
+        .rows
+        .iter()
+        .find(|x| x.vip)
+        .expect("a VIP item in the read's Tools queue");
     let title: String = vip.title.chars().take(30).collect();
     let mut h = board(WIDE);
     fold(&mut h, "Tools");
     tall(&mut h);
-    h.get_all_by_label_contains(&title).next().unwrap().click_secondary();
+    h.get_all_by_label_contains(&title)
+        .next()
+        .unwrap()
+        .click_secondary();
     settle(&mut h);
     settle(&mut h);
     let buttons = |h: &Harness<'static, Board>, name: &str| {
@@ -623,7 +678,10 @@ fn no_glyph_stands_in_for_a_control() {
         {
             // the read's own words (an item's title) may hold any mark; the board's own words may not
             for g in GLYPHS {
-                assert!(!w.contains(g), "{g} stands in for a control in {w:?} ({mode})");
+                assert!(
+                    !w.contains(g),
+                    "{g} stands in for a control in {w:?} ({mode})"
+                );
             }
         }
     }
@@ -644,8 +702,19 @@ fn one_look_per_kind() {
                 "{name} is {} tall, not 22 ({mode})",
                 r.height()
             );
-            if ["Previous page", "Next page", "Dismiss", "Close", "Close log"].contains(&name.as_str()) {
-                assert!((r.width() - 22.0).abs() <= 0.5, "{name} is not 22 wide ({mode})");
+            if [
+                "Previous page",
+                "Next page",
+                "Dismiss",
+                "Close",
+                "Close log",
+            ]
+            .contains(&name.as_str())
+            {
+                assert!(
+                    (r.width() - 22.0).abs() <= 0.5,
+                    "{name} is not 22 wide ({mode})"
+                );
             }
         }
     }
@@ -674,7 +743,10 @@ fn settings_show_the_read_s_source() {
         .click();
     settle(&mut h);
     assert!(
-        h.state().presses.iter().any(|p| p == "source tools: Subscription"),
+        h.state()
+            .presses
+            .iter()
+            .any(|p| p == "source tools: Subscription"),
         "the pick was not recorded: {:?}",
         h.state().presses
     );
@@ -756,17 +828,24 @@ fn each_runner_s_pause_and_session_are_icons_at_its_row_s_start() {
     // of the row, with some disabled depending on the case"
     let mut h = board(WIDE);
     let runners = card(&h, "RUNNERS").frame;
-    let name = h.query_all_by_label("Bugs").map(|n| n.rect()).find(|r| runners.contains(r.center())).unwrap(); // the lane titles say Bugs too
+    let name = h
+        .query_all_by_label("Bugs")
+        .map(|n| n.rect())
+        .find(|r| runners.contains(r.center()))
+        .unwrap(); // the lane titles say Bugs too
     let jobs_top = ["Groom", "Docs sweep", "Doctors", "Errors triage"]
         .iter()
-        .flat_map(|n| h.query_all(By::new().label(n).role(Role::Label)).map(|x| x.rect().center().y))
+        .flat_map(|n| {
+            h.query_all(By::new().label(n).role(Role::Label))
+                .map(|x| x.rect().center().y)
+        })
         .fold(f32::MAX, f32::min)
         - 11.0; // the Jobs table below has its own Session icons
     let in_rows = |h: &Harness<'static, Board>, label: &str| -> Vec<(Rect, bool)> {
         h.query_all(By::new().label(label).role(Role::Button))
             .filter(|n| {
-                n.rect().max.y <= jobs_top &&
-                (n.rect().center().y - name.center().y).abs() < 200.0
+                n.rect().max.y <= jobs_top
+                    && (n.rect().center().y - name.center().y).abs() < 200.0
                     && n.rect().max.x <= name.min.x
             })
             .map(|n| (n.rect(), !n.accesskit_node().is_disabled()))
@@ -812,28 +891,60 @@ fn every_state_the_read_can_be_in_draws_without_a_panic() {
         f(&mut r);
         r
     };
-    states.push(("everything paused by you", with(&|r| {
-        common::set_top_pause(r, "09:00");
-        common::set_lane_pauses(r, &[("queue", "09:00"), ("bugs", "09:00"), ("testfix", "09:00"), ("tools", "09:00"), ("refactor", "09:00"), ("tests", "09:00")]);
-    })));
-    states.push(("stopped", with(&|r| common::set_stop(r, prw_dev::reader::holds::How::After))));
-    states.push(("no runner runs", with(&|r| {
-        for k in ["queue", "bugs", "testfix", "tools", "refactor"] {
-            common::runner(r, k, |x| x.running = false);
-        }
-    })));
-    states.push(("the tests job off", with(&|r| common::tests_job(r, |j| j.state = JobState::Off))));
+    states.push((
+        "everything paused by you",
+        with(&|r| {
+            common::set_top_pause(r, "09:00");
+            common::set_lane_pauses(
+                r,
+                &[
+                    ("queue", "09:00"),
+                    ("bugs", "09:00"),
+                    ("testfix", "09:00"),
+                    ("tools", "09:00"),
+                    ("refactor", "09:00"),
+                    ("tests", "09:00"),
+                ],
+            );
+        }),
+    ));
+    states.push((
+        "stopped",
+        with(&|r| common::set_stop(r, prw_dev::reader::holds::How::After)),
+    ));
+    states.push((
+        "no runner runs",
+        with(&|r| {
+            for k in ["queue", "bugs", "testfix", "tools", "refactor"] {
+                common::runner(r, k, |x| x.running = false);
+            }
+        }),
+    ));
+    states.push((
+        "the tests job off",
+        with(&|r| common::tests_job(r, |j| j.state = JobState::Off)),
+    ));
     states.push(("later items in every lane", with(&|r| {
         let one = json!({"rows": [{"title": "A later item", "day": "10-22 23:24", "valuable": "kept", "id": "later-item"}]});
         r["later"] = json!({"queue": one, "bugs": one, "testfix": one, "tools": one, "refactor": one});
     })));
-    states.push(("no session, no cleanup, no chart", with(&|r| {
-        r["sessions"] = json!({});
-        common::usage(r, |u| u.chart = json!(null));
-    })));
+    states.push((
+        "no session, no cleanup, no chart",
+        with(&|r| {
+            r["sessions"] = json!({});
+            common::usage(r, |u| u.chart = json!(null));
+        }),
+    ));
     for (name, read) in states {
         let mut h = common::running(read, &prw_dev::Recorder::new(), WIDE);
-        for title in ["Settings", "Jobs settings", "Notifications", "Errors", "Sessions", "Tools"] {
+        for title in [
+            "Settings",
+            "Jobs settings",
+            "Notifications",
+            "Errors",
+            "Sessions",
+            "Tools",
+        ] {
             if h.query_by_label(&format!("fold {title}")).is_some() {
                 fold(&mut h, title);
             }
@@ -883,7 +994,10 @@ fn an_open_rows_markdown_draws_formatted() {
         h.get_by_label_contains("Why: first").rect(),
         h.get_by_label_contains("Expected: second").rect(),
     );
-    assert!(expected.min.y > why.min.y + 4.0, "single line breaks run together");
+    assert!(
+        expected.min.y > why.min.y + 4.0,
+        "single line breaks run together"
+    );
     assert!(
         two.min.y > one.min.y && two.min.x == one.min.x,
         "the list items are not one under the other"
@@ -898,9 +1012,13 @@ fn an_open_rows_markdown_draws_formatted() {
 /// The width a text takes on one line, in the time column's font
 fn whole_width(h: &Harness<'static, Board>, words: &str) -> f32 {
     h.ctx.fonts_mut(|f| {
-        f.layout_no_wrap(words.into(), egui::FontId::proportional(13.0), egui::Color32::WHITE)
-            .size()
-            .x
+        f.layout_no_wrap(
+            words.into(),
+            egui::FontId::proportional(13.0),
+            egui::Color32::WHITE,
+        )
+        .size()
+        .x
     })
 }
 
@@ -916,7 +1034,11 @@ fn a_column_is_as_wide_as_its_widest_cell() {
     let row = h.get_by_label("yesterday 23:52").rect().center().y;
     let what = h // the nearest words to its right on the same row: the title
         .query_all(By::new().label_contains(""))
-        .filter(|n| egui_kittest::kittest::NodeT::accesskit_node(n).bounding_box().is_some()) // a node with no box (a hover-only cell) has no place
+        .filter(|n| {
+            egui_kittest::kittest::NodeT::accesskit_node(n)
+                .bounding_box()
+                .is_some()
+        }) // a node with no box (a hover-only cell) has no place
         .map(|n| n.rect())
         .filter(|r| (r.center().y - row).abs() < 4.0 && r.min.x > when + 5.0)
         .map(|r| r.min.x)
@@ -941,11 +1063,22 @@ fn an_opened_done_row_shows_its_items_text_or_says_none_is_kept() {
     h.state_mut().selected = Some("FEATURES DONE".into()); // a click in an unselected table only selects it
     h.get_by_label_contains("Bump the zip crate").click();
     settle(&mut h);
-    assert_eq!(h.query_all_by_label_contains("Why: the old zip is slow.").count(), 1);
-    assert_eq!(h.query_all_by_label_contains("text is in the item").count(), 0);
+    assert_eq!(
+        h.query_all_by_label_contains("Why: the old zip is slow.")
+            .count(),
+        1
+    );
+    assert_eq!(
+        h.query_all_by_label_contains("text is in the item").count(),
+        0
+    );
     h.get_by_label_contains("Gone item").click();
     settle(&mut h);
-    assert_eq!(h.query_all_by_label_contains("No text kept for this item.").count(), 1);
+    assert_eq!(
+        h.query_all_by_label_contains("No text kept for this item.")
+            .count(),
+        1
+    );
 }
 
 #[test]
@@ -954,18 +1087,28 @@ fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
     common::errors(&mut read, |e| e.rows[0].status = Status::Done);
     let errors = common::errors_of(&read).unwrap().rows.len();
     let row = common::first(&next(&read, "queue", 2));
-    let id = common::errors_of(&read).unwrap().rows[0].message.chars().take(30).collect::<String>();
+    let id = common::errors_of(&read).unwrap().rows[0]
+        .message
+        .chars()
+        .take(30)
+        .collect::<String>();
     let rec = Recorder::new();
     rec.takes(Duration::from_secs(2));
     let mut h = running(read.clone(), &rec, WIDE);
     common::right_click(&mut h, &row);
     click(&mut h, "Pause here", 0);
-    assert!(common::holds_of(&h.state().read).here.contains_key("queue"), "the mark shows before the answer");
+    assert!(
+        common::holds_of(&h.state().read).here.contains_key("queue"),
+        "the mark shows before the answer"
+    );
     fold(&mut h, "Errors");
     tall(&mut h);
     hover(&mut h, &id);
     click_in(&mut h, "ERRORS", "Clear");
-    assert_eq!(common::errors_of(&h.state().read).unwrap().rows.len(), errors - 1);
+    assert_eq!(
+        common::errors_of(&h.state().read).unwrap().rows.len(),
+        errors - 1
+    );
 
     let rec = Recorder::new();
     rec.answers(Err("it broke"));
@@ -974,8 +1117,18 @@ fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
     common::right_click(&mut h, &row);
     click(&mut h, "Pause here", 0);
     wait_for(&mut h, &rec, 1);
-    assert!(!common::holds_of(&h.state().read).here.contains_key("queue"), "the row is back");
-    assert!(h.state().failed.iter().any(|f| f.words.starts_with("Pause here") && f.words.ends_with("failed: it broke")), "{:?}", h.state().failed);
+    assert!(
+        !common::holds_of(&h.state().read).here.contains_key("queue"),
+        "the row is back"
+    );
+    assert!(
+        h.state()
+            .failed
+            .iter()
+            .any(|f| f.words.starts_with("Pause here") && f.words.ends_with("failed: it broke")),
+        "{:?}",
+        h.state().failed
+    );
 }
 
 #[test]
@@ -989,9 +1142,18 @@ fn each_running_builder_has_its_own_in_flight_card_and_an_off_one_none() {
     let mut h = common::running(r, &Recorder::new(), WIDE);
     tall(&mut h);
     let keys: Vec<String> = drawn(&h.ctx).into_iter().map(|d| d.key).collect();
-    assert!(keys.contains(&"BUGS 2 IN FLIGHT".to_string()), "no card for the running builder 2: {keys:?}");
-    assert!(!keys.contains(&"BUGS 3 IN FLIGHT".to_string()), "a card for builder 3 that is off");
-    assert!(h.query_by_label("In flight, builder 2").is_some(), "no head naming builder 2");
+    assert!(
+        keys.contains(&"BUGS 2 IN FLIGHT".to_string()),
+        "no card for the running builder 2: {keys:?}"
+    );
+    assert!(
+        !keys.contains(&"BUGS 3 IN FLIGHT".to_string()),
+        "a card for builder 3 that is off"
+    );
+    assert!(
+        h.query_by_label("In flight, builder 2").is_some(),
+        "no head naming builder 2"
+    );
 }
 
 #[test]

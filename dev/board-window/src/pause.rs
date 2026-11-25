@@ -28,7 +28,8 @@ impl PauseLine {
             return Some(pause_cal(&sh, u.line()?.calendar?, Self::drop_of(u)));
         };
         let at = l.now as f64 + minutes * 60000.0;
-        (at < l.to as f64 - FREE_MS).then(|| pause_y(&sh, l.x(l.from as f64), l.x(at), Self::drop_of(u)))
+        (at < l.to as f64 - FREE_MS)
+            .then(|| pause_y(&sh, l.x(l.from as f64), l.x(at), Self::drop_of(u)))
     }
 
     /// The pause line where the calendar is at `cal` %, the line a build must fit under (the resume line's while a wait holds)
@@ -44,7 +45,11 @@ impl PauseLine {
     /// When the resume line (the pause curve less the gap: a wait ends there) climbs to `used`, in ms, not rounded; none when
     /// it does not before the reset
     fn climbs(u: &Usage, l: &Pace, used: f64) -> Option<f64> {
-        let (sh, from, drop) = (shape_of(&u.gate), l.x(l.from as f64), points_of(u) - resume_of(u));
+        let (sh, from, drop) = (
+            shape_of(&u.gate),
+            l.x(l.from as f64),
+            points_of(u) - resume_of(u),
+        );
         let x = first_x(|t| pause_y(&sh, from, t, drop) >= used, from, 100.0)?;
         Some(l.to as f64 - WEEK_MS + x / 100.0 * WEEK_MS)
     }

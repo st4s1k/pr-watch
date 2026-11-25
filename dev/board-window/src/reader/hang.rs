@@ -26,21 +26,33 @@ fn re(pattern: &str) -> Regex {
 }
 
 static NOT_A_LANE: LazyLock<Regex> = LazyLock::new(|| re(r"^.{17}(watchdog|groom|docs sweep): "));
-static CHECK_FAILED: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} (?:does not parse|fails test_docs|fails cargo|fails on \w|fails its changed files' tests)"));
-static ONE_MORE: LazyLock<Regex> = LazyLock::new(|| re(r"  the fix session did not finish: one more"));
+static CHECK_FAILED: LazyLock<Regex> = LazyLock::new(|| {
+    re(
+        r"  \w{7} (?:does not parse|fails test_docs|fails cargo|fails on \w|fails its changed files' tests)",
+    )
+});
+static ONE_MORE: LazyLock<Regex> =
+    LazyLock::new(|| re(r"  the fix session did not finish: one more"));
 static CLASHES: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} clashes with main"));
 static TESTS_RUN: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} runs its changed files' tests"));
 static SYSTEMS: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} runs on the three systems"));
 static CARGO_RUN: LazyLock<Regex> = LazyLock::new(|| re(r"  \w{7} runs cargo"));
-static CARGO_WAIT: LazyLock<Regex> = LazyLock::new(|| re(r"  waits for the (?:\w+ )?runner's (?:cargo tests|devboard window tests|release suite)"));
-static JOB_WAIT: LazyLock<Regex> = LazyLock::new(|| re(r"  waits for the runner's tests job run of")); // the tests job runs the suite: it ends by itself
-static CHECKED_ON: LazyLock<Regex> = LazyLock::new(|| {
-    re(r"  \w{7} parses|  \w{7} passes cargo|  \w{7} on windows, linux, macos: green|  \w{7} passes its changed files' tests|  \w{7} replayed over main")
+static CARGO_WAIT: LazyLock<Regex> = LazyLock::new(|| {
+    re(r"  waits for the (?:\w+ )?runner's (?:cargo tests|devboard window tests|release suite)")
 });
-static PUSH_WAIT: LazyLock<Regex> = LazyLock::new(|| re(r"  push failed \(GitHub|the usage limit stopped the fix session"));
+static JOB_WAIT: LazyLock<Regex> =
+    LazyLock::new(|| re(r"  waits for the runner's tests job run of")); // the tests job runs the suite: it ends by itself
+static CHECKED_ON: LazyLock<Regex> = LazyLock::new(|| {
+    re(
+        r"  \w{7} parses|  \w{7} passes cargo|  \w{7} on windows, linux, macos: green|  \w{7} passes its changed files' tests|  \w{7} replayed over main",
+    )
+});
+static PUSH_WAIT: LazyLock<Regex> =
+    LazyLock::new(|| re(r"  push failed \(GitHub|the usage limit stopped the fix session"));
 static READY: LazyLock<Regex> = LazyLock::new(|| re(r"build session: READY (\w{7})"));
 static PARSED: LazyLock<Regex> = LazyLock::new(|| re(r"  (\w{7}) (?:parses|does not parse)"));
-static TESTED: LazyLock<Regex> = LazyLock::new(|| re(r"  (\w{7}) (runs|passes|fails) its changed files' tests"));
+static TESTED: LazyLock<Regex> =
+    LazyLock::new(|| re(r"  (\w{7}) (runs|passes|fails) its changed files' tests"));
 
 fn seconds(a: Timestamp, b: Timestamp) -> f64 {
     (b.as_millisecond() - a.as_millisecond()) as f64 / 1000.0
@@ -59,7 +71,10 @@ pub struct Note {
 pub fn notes(text: &str) -> Vec<Note> {
     let note = |l: &str| {
         let (at, slept) = l.trim().split_once(' ')?;
-        Some(Note { at: at.parse().ok()?, slept: slept.parse().ok()? })
+        Some(Note {
+            at: at.parse().ok()?,
+            slept: slept.parse().ok()?,
+        })
     };
     text.lines().filter_map(note).collect()
 }
@@ -67,7 +82,9 @@ pub fn notes(text: &str) -> Vec<Note> {
 /// The seconds slept since the Mac started, at time `t` (seconds since 1970): spread evenly between the two notes around it;
 /// the first note's before them all, the last one's after them
 fn slept_at(list: &[Note], t: f64) -> f64 {
-    let Some(after) = list.iter().position(|n| n.at as f64 >= t) else { return list.last().map_or(0.0, |n| n.slept as f64) };
+    let Some(after) = list.iter().position(|n| n.at as f64 >= t) else {
+        return list.last().map_or(0.0, |n| n.slept as f64);
+    };
     if after == 0 {
         return list[0].slept as f64;
     }
@@ -99,7 +116,11 @@ pub fn hours_minutes(minutes: f64) -> String {
 
 /// What a stage usually takes, in words: "usually under 1 min", "usually 4 min"
 pub fn usually(usual: f64) -> String {
-    if usual < 1.0 { "usually under 1 min".into() } else { format!("usually {}", hours_minutes(usual)) }
+    if usual < 1.0 {
+        "usually under 1 min".into()
+    } else {
+        format!("usually {}", hours_minutes(usual))
+    }
 }
 
 // ---- signs of life
@@ -107,7 +128,11 @@ pub fn usually(usual: f64) -> String {
 /// The time of a lane's newest line, none when it has none (the watchdog's, the groom's and the docs sweep's lines are no
 /// lane's)
 pub fn last_at(lines: &[String]) -> Option<Timestamp> {
-    lines.iter().rev().filter(|l| !NOT_A_LANE.is_match(l)).find_map(|l| stamp_at(l))
+    lines
+        .iter()
+        .rev()
+        .filter(|l| !NOT_A_LANE.is_match(l))
+        .find_map(|l| stamp_at(l))
 }
 
 /// The newer of two signs of life
@@ -122,9 +147,18 @@ pub fn last_step(step: &str, now: Timestamp) -> Option<Timestamp> {
     let time = jiff::civil::Time::new(h.parse().ok()?, m.parse().ok()?, 0, 0).ok()?; // "75:10" is no time: no sign of life
     let zone = TimeZone::system();
     let day = now.to_zoned(zone.clone()).date();
-    let at = |date: jiff::civil::Date| date.to_datetime(time).to_zoned(zone.clone()).ok().map(|z| z.timestamp());
+    let at = |date: jiff::civil::Date| {
+        date.to_datetime(time)
+            .to_zoned(zone.clone())
+            .ok()
+            .map(|z| z.timestamp())
+    };
     let today = at(day)?;
-    if today.as_second() > now.as_second() + AHEAD { at(day.yesterday().ok()?) } else { Some(today) }
+    if today.as_second() > now.as_second() + AHEAD {
+        at(day.yesterday().ok()?)
+    } else {
+        Some(today)
+    }
 }
 
 /// The minutes from `since` to `now` the Mac was awake (`asleep`: the watchdog's notes of its sleep)
@@ -139,7 +173,13 @@ pub fn stuck_after(usual: f64) -> f64 {
 
 /// Stuck: running since `since` past its usual time, quiet as long: no new line from its lane, no new step from its session
 /// (its newest sign of life at `last`). The Mac's sleep in that time does not count
-pub fn stuck(now: Timestamp, since: Timestamp, last: Option<Timestamp>, usual: f64, asleep: &[Note]) -> bool {
+pub fn stuck(
+    now: Timestamp,
+    since: Timestamp,
+    last: Option<Timestamp>,
+    usual: f64,
+    asleep: &[Note],
+) -> bool {
     awake(last.filter(|l| *l > since).unwrap_or(since), now, asleep) >= stuck_after(usual)
 }
 
@@ -147,13 +187,19 @@ pub fn stuck(now: Timestamp, since: Timestamp, last: Option<Timestamp>, usual: f
 
 /// The middle of the last 10, to a tenth; `none` for no value
 fn middle(xs: &[f64], none: f64) -> f64 {
-    if xs.is_empty() { none } else { round(ShipTimes::median(&xs[xs.len().saturating_sub(10)..]), 1) }
+    if xs.is_empty() {
+        none
+    } else {
+        round(ShipTimes::median(&xs[xs.len().saturating_sub(10)..]), 1)
+    }
 }
 
 /// The usual minutes of one kind of session (build, fix, triage) in a lane's lines: its start ("since ...Z" in its line) to
 /// its end line; `none` when it never ran
 pub(crate) fn session_minutes(lines: &[String], label: &str, none: f64) -> f64 {
-    let said = re(&format!(r"  {label} session: .* since (\d{{4}}-\d\d-\d\dT[\d:]+Z)"));
+    let said = re(&format!(
+        r"  {label} session: .* since (\d{{4}}-\d\d-\d\dT[\d:]+Z)"
+    ));
     let took: Vec<f64> = lines
         .iter()
         .filter_map(|l| {
@@ -184,7 +230,10 @@ fn check_minutes(lines: &[String]) -> f64 {
 /// The usual minutes of a ship's cargo tests: their "runs cargo" line to their "passes cargo" or "fails cargo" line (25 min
 /// when none ran)
 fn cargo_minutes(lines: &[String]) -> f64 {
-    let (runs, ends) = (re(r"  (\w{7}) runs cargo"), re(r"  (\w{7}) (?:passes|fails) cargo"));
+    let (runs, ends) = (
+        re(r"  (\w{7}) runs cargo"),
+        re(r"  (\w{7}) (?:passes|fails) cargo"),
+    );
     let mut began: Vec<(String, Timestamp)> = vec![];
     let mut took = vec![];
     for l in lines {
@@ -205,7 +254,9 @@ fn tests_minutes(lines: &[String]) -> f64 {
     let mut began: Vec<(String, Timestamp)> = vec![];
     let mut took = vec![];
     for l in lines {
-        let (Some(at), Some(m)) = (stamp_at(l), TESTED.captures(l)) else { continue };
+        let (Some(at), Some(m)) = (stamp_at(l), TESTED.captures(l)) else {
+            continue;
+        };
         if &m[2] == "runs" {
             began.push((m[1].to_string(), at));
         } else if let Some((_, was)) = began.iter().rev().find(|(sha, _)| *sha == m[1]) {
@@ -230,7 +281,10 @@ pub struct Usual {
 pub fn usuals(lines: &[String], all: &[String]) -> Usual {
     let (push, release) = ShipTimes(lines).medians(all);
     Usual {
-        build: ShipTimes(lines).build_minutes().filter(|m| *m != 0.0).unwrap_or(30.0),
+        build: ShipTimes(lines)
+            .build_minutes()
+            .filter(|m| *m != 0.0)
+            .unwrap_or(30.0),
         check: check_minutes(lines),
         cargo: cargo_minutes(lines),
         tests: tests_minutes(lines),
@@ -272,10 +326,30 @@ pub struct Running {
 /// release; none while it waits on purpose (GitHub not reachable, the usage limit)
 pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Running> {
     let from = start.as_millisecond().div_euclid(60_000) * 60_000; // the log's times are whole minutes
-    let mut r = Some(Running { step: Step::Check, since: start, usual: u.check, session: None, queued: false, job: false, first: true });
+    let mut r = Some(Running {
+        step: Step::Check,
+        since: start,
+        usual: u.check,
+        session: None,
+        queued: false,
+        job: false,
+        first: true,
+    });
     for l in lines {
-        let Some(at) = stamp_at(l).filter(|t| t.as_millisecond() >= from) else { continue };
-        let now = |step, usual, session| Some(Running { step, since: at, usual, session, queued: false, job: false, first: false });
+        let Some(at) = stamp_at(l).filter(|t| t.as_millisecond() >= from) else {
+            continue;
+        };
+        let now = |step, usual, session| {
+            Some(Running {
+                step,
+                since: at,
+                usual,
+                session,
+                queued: false,
+                job: false,
+                first: false,
+            })
+        };
         if CHECK_FAILED.is_match(l) || ONE_MORE.is_match(l) {
             r = now(Step::Check, u.fix, Some("fix")); // a check that failed, or the next fix session
         } else if l.contains("  fix session: ") {
@@ -307,14 +381,23 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
 /// a push or a release while another process holds the ship lock (`theirs`), a line for the cargo tests lock while the other
 /// runner holds it (`cargo`)
 pub fn waits(r: &Running, held: bool, theirs: bool, cargo: bool) -> bool {
-    (r.session.is_some() && held) || (theirs && r.step != Step::Check) || (r.queued && cargo) || r.job
+    (r.session.is_some() && held)
+        || (theirs && r.step != Step::Check)
+        || (r.queued && cargo)
+        || r.job
 }
 
 /// The watchdog gave up on that lane's stuck stage: its newest stuck line says "left for the maintainer". `name`: the lane as
 /// the watchdog names it ("the bug runner")
 pub fn gave_up(log: &[String], name: &str) -> bool {
-    let said = re(&format!(r"watchdog: {} \w+ (un)?stuck", regex::escape(name)));
-    log.iter().rev().find(|l| said.is_match(text(l)) || said.is_match(l)).is_some_and(|l| l.contains("left for the maintainer"))
+    let said = re(&format!(
+        r"watchdog: {} \w+ (un)?stuck",
+        regex::escape(name)
+    ));
+    log.iter()
+        .rev()
+        .find(|l| said.is_match(text(l)) || said.is_match(l))
+        .is_some_and(|l| l.contains("left for the maintainer"))
 }
 
 /// A duration as the sums of this file take it: whole seconds

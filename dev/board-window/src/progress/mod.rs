@@ -72,11 +72,18 @@ impl Progress {
         for why in &seen.more.bad {
             eprintln!("released: {why}");
         }
-        let said = if opts.json { seen.json().to_string() } else { seen.text().join("\n") };
+        let said = if opts.json {
+            seen.json().to_string()
+        } else {
+            seen.text().join("\n")
+        };
         let _ = writeln!(std::io::stdout(), "{said}"); // a reader that went away is no panic
         if !opts.peek {
             let _ = std::fs::create_dir_all(&state);
-            let _ = std::fs::write(state.join(".progress-seen"), seen.at.zoned.strftime("%Y-%m-%dT%H:%M").to_string());
+            let _ = std::fs::write(
+                state.join(".progress-seen"),
+                seen.at.zoned.strftime("%Y-%m-%dT%H:%M").to_string(),
+            );
         }
         0
     }
@@ -90,16 +97,33 @@ impl Progress {
         let mut kept = Kept::default();
         let mut board = json!({});
         at.overlay(&mut kept, &mut board);
-        let seen = std::fs::read_to_string(DevHome::of(&tools).join("state").join(".progress-seen")).ok();
-        let look = Look::of(seen.as_deref(), opts.all, opts.since.as_deref(), opts.json, &at.zoned);
-        let log = crate::reader::log::PastLog { path: &at.log }.lines(&mut kept, &at.zoned.strftime("%Y-%m-%d").to_string());
+        let seen =
+            std::fs::read_to_string(DevHome::of(&tools).join("state").join(".progress-seen")).ok();
+        let look = Look::of(
+            seen.as_deref(),
+            opts.all,
+            opts.since.as_deref(),
+            opts.json,
+            &at.zoned,
+        );
+        let log = crate::reader::log::PastLog { path: &at.log }
+            .lines(&mut kept, &at.zoned.strftime("%Y-%m-%d").to_string());
         let more = Extra::read(&mut kept, tools, &at, &log, &look, &board);
-        Progress { at, board, more, look }
+        Progress {
+            at,
+            board,
+            more,
+            look,
+        }
     }
 
     /// One look as `--json --peek` takes it: the usage figures the window kept, the look left as it was
     fn peek(tools: &Path) -> Progress {
-        let opts = Options { json: true, peek: true, ..Options::default() };
+        let opts = Options {
+            json: true,
+            peek: true,
+            ..Options::default()
+        };
         Progress::of(tools, &opts, Moment::now(tools))
     }
 
@@ -121,11 +145,17 @@ impl Progress {
             Err(why) => vec![format!("  unknown needs: {why}")],
         };
         Lines::text(vec![
-            vec![format!("PR Watch dev · {}", self.board["now"].as_str().unwrap_or(""))],
+            vec![format!(
+                "PR Watch dev · {}",
+                self.board["now"].as_str().unwrap_or("")
+            )],
             Lines::released(&self.more.released, &self.look.said(&self.at.zoned)),
             Lines::section("Running now", RunningNow::lines(&self.board, &self.more)),
             Lines::section("Needs your answer", needs),
-            Lines::section("Usage", UsageWords::lines(&usage, self.at.zoned.time_zone())),
+            Lines::section(
+                "Usage",
+                UsageWords::lines(&usage, self.at.zoned.time_zone()),
+            ),
         ])
     }
 
@@ -146,7 +176,10 @@ impl Progress {
     }
 
     fn stopped(s: &Option<Stopped>) -> Value {
-        s.as_ref().map_or(Value::Null, |s| json!({"time": s.time, "item": s.item, "why": s.why, "said": s.said}))
+        s.as_ref().map_or(
+            Value::Null,
+            |s| json!({"time": s.time, "item": s.item, "why": s.why, "said": s.said}),
+        )
     }
 
     /// A lane's list: how many items it holds
@@ -157,7 +190,12 @@ impl Progress {
     /// A runner's block: whether it runs, why it stopped, what it builds; null for a runner that could not be read
     fn block(&self, key: &str) -> Value {
         match read::runner(&self.board, key) {
-            Ok(Runner { running, stopped: s, building, .. }) => json!({
+            Ok(Runner {
+                running,
+                stopped: s,
+                building,
+                ..
+            }) => json!({
                 "runner": {"running": running, "stopped": Progress::stopped(&s)},
                 "building": building.map(|b| json!({"item": b.item})),
                 "queue": self.queue(key),
@@ -168,7 +206,12 @@ impl Progress {
 
     /// The tools runner's block: its queue, its runner (running, state, the item it builds) and its item in flight (its stage)
     fn tools(&self) -> Value {
-        let record = self.more.tools_record.as_ref().ok().and_then(Option::as_ref);
+        let record = self
+            .more
+            .tools_record
+            .as_ref()
+            .ok()
+            .and_then(Option::as_ref);
         let runner = read::runner(&self.board, "tools").ok().map(|run| {
             let state = format!("{:?}", run.state).to_lowercase();
             let item = if run.state == State::Building { record.map_or(String::new(), |f| f.item.clone()) } else { String::new() };
@@ -187,7 +230,8 @@ impl Progress {
         let r = &self.board;
         let mut rows = r["stuck"].as_array().cloned().unwrap_or_default();
         let off = matches!(read::watchdog(r).running, Ok(false));
-        if off && read::runner(r, "queue").is_ok_and(|x| x.running) && read::holds(r).stop.is_none() {
+        if off && read::runner(r, "queue").is_ok_and(|x| x.running) && read::holds(r).stop.is_none()
+        {
             rows.push(json!({"key": "watchdog-off", "tone": "warning", "what": "the watchdog is not running", "since": ""}));
         }
         Value::Array(rows)

@@ -2,35 +2,35 @@
 // lane's build folder; the queue folder with the groom and the park, all in this process; the ship beside
 // the next build (shipbeside.rs); the replay onto a fixed item (ship/world.rs). A pass's own world is
 // pass.rs, the lane's queue lanequeue.rs, its sessions starts.rs; what this builder holds (its build, its ship) is builders.rs.
-use crate::cmds::devhome::DevHome;
 use super::batch::BatchItem;
 use super::build::BuildWorld;
 use super::builders::Builder;
-use super::pass::{HasPass, Pass};
 use super::lanequeue::LaneQueue;
-use super::plan::Ask;
+use super::pass::{HasPass, Pass};
 use super::pick::Pick;
+use super::plan::Ask;
 use super::prompts::On;
 use super::shipbeside::How;
 use super::starts::LaneStart;
+use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::{files, groom, queuedir};
 use crate::control::builder::{LaneBuilder, BUILD_LANES};
-use crate::queue::ran::Ran;
 use crate::queue::pairs::Pairs;
 use crate::queue::partfiles::PartFiles;
+use crate::queue::ran::Ran;
 use crate::reader::doctors::LANES;
 use crate::reader::items::same_title;
 use crate::reader::parts::Parts;
 use crate::reader::Kept;
 use crate::session::End;
 use crate::ship::cargo::Cargo;
-use crate::ship::queueby::QueueBy;
-use crate::ship::world::Real as Ship;
 use crate::ship::flight::Flight;
 use crate::ship::lane::Lane;
 use crate::ship::park::Park;
+use crate::ship::queueby::QueueBy;
+use crate::ship::world::Real as Ship;
 use crate::ship::{ShipWorld, World as _, MAIN};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -52,8 +52,20 @@ impl HasPass for Real {
 
 impl Real {
     /// The lanes table's row of a build lane's ship, none for the tools runner
-    fn build_lane(ship: &Ship) -> Option<&'static (&'static str, &'static str, &'static str, &'static str, &'static str, &'static str)> {
-        LANES.iter().find(|l| l.1 == Lane::state_of(&ship.lane.env)).filter(|l| BUILD_LANES.contains(&l.0))
+    fn build_lane(
+        ship: &Ship,
+    ) -> Option<&'static (
+        &'static str,
+        &'static str,
+        &'static str,
+        &'static str,
+        &'static str,
+        &'static str,
+    )> {
+        LANES
+            .iter()
+            .find(|l| l.1 == Lane::state_of(&ship.lane.env))
+            .filter(|l| BUILD_LANES.contains(&l.0))
     }
 
     /// The world of this tools folder; LANE (and BUILDER) say the runner
@@ -66,11 +78,30 @@ impl Real {
     /// The world of that shipping's world (its lane, its work folders), its ships run as `how` says
     pub fn on(ship: Ship, how: How) -> Real {
         let mut pass = Pass::at(&ship.q.tools);
-        (pass.waits.ship.lane, pass.waits.ship.work, pass.waits.ship.loud) = (ship.lane.clone(), ship.work.clone(), ship.loud);
+        (
+            pass.waits.ship.lane,
+            pass.waits.ship.work,
+            pass.waits.ship.loud,
+        ) = (ship.lane.clone(), ship.work.clone(), ship.loud);
         let lane = Self::build_lane(&ship);
-        let claims = lane.map(|l| (ship.state(&format!("builders-{}.json", l.1)), ship.lane.builder.to_string()));
-        let count = lane.map_or(1, |l| LaneBuilder::builders_of(&fs::read_to_string(ship.state("sessions.json")).unwrap_or_default(), l.0));
-        Real { pass, builder: Builder::new(claims, count), ship, how }
+        let claims = lane.map(|l| {
+            (
+                ship.state(&format!("builders-{}.json", l.1)),
+                ship.lane.builder.to_string(),
+            )
+        });
+        let count = lane.map_or(1, |l| {
+            LaneBuilder::builders_of(
+                &fs::read_to_string(ship.state("sessions.json")).unwrap_or_default(),
+                l.0,
+            )
+        });
+        Real {
+            pass,
+            builder: Builder::new(claims, count),
+            ship,
+            how,
+        }
     }
 
     fn folder(&self) -> String {
@@ -96,7 +127,10 @@ impl Real {
 
     /// What that git printed in the clone, trimmed
     fn out(&self, args: &[&str]) -> String {
-        self.git(&self.ship.q.branch.repo, args).stdout.trim().to_string()
+        self.git(&self.ship.q.branch.repo, args)
+            .stdout
+            .trim()
+            .to_string()
     }
 
     /// What a command of the queue refused, as a queue.log line
@@ -129,12 +163,19 @@ impl BuildWorld for Real {
     }
 
     fn on_main(&mut self, sha: &str) -> bool {
-        self.git(&self.ship.q.branch.repo, &["merge-base", "--is-ancestor", sha, MAIN]).ok()
+        self.git(
+            &self.ship.q.branch.repo,
+            &["merge-base", "--is-ancestor", sha, MAIN],
+        )
+        .ok()
     }
 
     fn dev_tree(&mut self) {
         if !self.dev_dir().is_dir() {
-            self.git(&self.ship.q.branch.repo, &["worktree", "add", "-q", "--detach", &self.dev(), MAIN]);
+            self.git(
+                &self.ship.q.branch.repo,
+                &["worktree", "add", "-q", "--detach", &self.dev(), MAIN],
+            );
         }
     }
 
@@ -155,12 +196,30 @@ impl BuildWorld for Real {
     fn groom(&mut self, added: &[String]) {
         let (scope, list) = ("queues".to_string(), self.list().to_string());
         if self.ship.lane.env != "testfix" {
-            groom::main(&self.ship.q.tools, &if added.is_empty() { vec![scope] } else { [&[scope, list], added].concat() });
+            groom::main(
+                &self.ship.q.tools,
+                &if added.is_empty() {
+                    vec![scope]
+                } else {
+                    [&[scope, list], added].concat()
+                },
+            );
         }
     }
 
     fn turn(&mut self, item: &str) {
-        let words = ["turn".to_string(), self.ship.q.pairs.root.join(self.folder()).display().to_string(), self.list().to_lowercase(), item.to_string()];
+        let words = [
+            "turn".to_string(),
+            self.ship
+                .q
+                .pairs
+                .root
+                .join(self.folder())
+                .display()
+                .to_string(),
+            self.list().to_lowercase(),
+            item.to_string(),
+        ];
         let errors = QueueBy::as_runner(|| groom::run_on(&self.ship.q, &words)).err;
         if !errors.trim().is_empty() {
             files::say(&self.ship.q.tools, errors.trim_end());
@@ -168,20 +227,31 @@ impl BuildWorld for Real {
     }
 
     fn subjects(&mut self, from: &str, to: &str) -> Vec<String> {
-        self.out(&["log", "--reverse", "--format=%s", &format!("{from}..{to}")]).lines().map(String::from).collect()
+        self.out(&["log", "--reverse", "--format=%s", &format!("{from}..{to}")])
+            .lines()
+            .map(String::from)
+            .collect()
     }
 
     fn work_at(&mut self, sha: &str) -> Vec<Pick> {
-        let in_flight: Vec<String> = if sha == self.out(&["rev-parse", MAIN]) { vec![] } else { self.subjects(MAIN, sha) };
+        let in_flight: Vec<String> = if sha == self.out(&["rev-parse", MAIN]) {
+            vec![]
+        } else {
+            self.subjects(MAIN, sha)
+        };
         let shipping = self.builder.ship_title();
         let mut kept = Kept::default();
         let mut free = LaneQueue(&self.ship).buildable(&mut kept);
-        let ships = |title: &str| in_flight.iter().any(|subject| same_title(title, subject)) || (!shipping.is_empty() && same_title(&shipping, title));
+        let ships = |title: &str| {
+            in_flight.iter().any(|subject| same_title(title, subject))
+                || (!shipping.is_empty() && same_title(&shipping, title))
+        };
         free.retain(|item| {
             if self.builder.taken_by_other(&item.title) {
                 return false;
             }
-            !ships(&item.title) || self.has_parts_left(&item.title, &LaneQueue(&self.ship).pick_of(item).text)
+            !ships(&item.title)
+                || self.has_parts_left(&item.title, &LaneQueue(&self.ship).pick_of(item).text)
         });
         LaneQueue(&self.ship).ordered(&mut kept, &free)
     }
@@ -191,7 +261,15 @@ impl BuildWorld for Real {
     }
 
     fn prompt(&mut self) -> String {
-        self.read(&self.ship.q.tools.join("runner/prompt.md").display().to_string())
+        self.read(
+            &self
+                .ship
+                .q
+                .tools
+                .join("runner/prompt.md")
+                .display()
+                .to_string(),
+        )
     }
 
     fn plan_prompt(&mut self) -> String {
@@ -200,11 +278,19 @@ impl BuildWorld for Real {
 
     fn test_rules(&mut self, base: &str) -> String {
         let repo = self.ship.q.branch.repo.clone();
-        On::tests_rules(&mut |file| Some(self.git(&repo, &["show", &format!("{base}:{file}")])).filter(Ran::ok).map(|shown| shown.stdout))
+        On::tests_rules(&mut |file| {
+            Some(self.git(&repo, &["show", &format!("{base}:{file}")]))
+                .filter(Ran::ok)
+                .map(|shown| shown.stdout)
+        })
     }
 
     fn ship(&mut self, sha: &str, title: &str, past: bool) {
-        let title = if title.is_empty() { self.ship.subject(sha) } else { title.to_string() }; // the first one has no title given: its subject
+        let title = if title.is_empty() {
+            self.ship.subject(sha)
+        } else {
+            title.to_string()
+        }; // the first one has no title given: its subject
         let ship = self.how.start(&self.ship, sha, &title, past);
         self.builder.ship(title, ship);
     }
@@ -222,7 +308,9 @@ impl BuildWorld for Real {
     fn first_item(&mut self, sha: &str) -> String {
         let folder = self.folder();
         let record = self.ship.flight(&folder).filter(|record| record.sha == sha);
-        record.and_then(|record| record.titles.into_iter().next()).unwrap_or_default()
+        record
+            .and_then(|record| record.titles.into_iter().next())
+            .unwrap_or_default()
     }
 
     fn held_behind(&mut self) -> bool {
@@ -232,8 +320,14 @@ impl BuildWorld for Real {
 
     fn follow(&mut self, sha: &str, from: &str, title: &str) -> String {
         let folder = self.folder();
-        let Some(record) = self.ship.flight(&folder).filter(|record| !record.pushed) else { return sha.to_string() };
-        let kept = if self.ship.is_ancestor(&record.sha, sha) { sha.to_string() } else { self.replay(sha, &record.sha, from) };
+        let Some(record) = self.ship.flight(&folder).filter(|record| !record.pushed) else {
+            return sha.to_string();
+        };
+        let kept = if self.ship.is_ancestor(&record.sha, sha) {
+            sha.to_string()
+        } else {
+            self.replay(sha, &record.sha, from)
+        };
         if !kept.is_empty() {
             Flight::follow(&mut self.ship, &folder, &kept, title);
         }
@@ -247,11 +341,18 @@ impl BuildWorld for Real {
     fn last_shipped(&mut self) -> String {
         let state = DevHome::of(&self.ship.q.tools).join("state");
         let marks = files::object(&state.join(LaneMark::file_name(&state, &self.ship.lane.marks)));
-        marks.get("shipped").and_then(|sha| sha.as_str()).unwrap_or("").trim().to_string()
+        marks
+            .get("shipped")
+            .and_then(|sha| sha.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string()
     }
 
     fn replay(&mut self, sha: &str, onto: &str, from: &str) -> String {
-        self.ship.replay_in(&self.dev_dir(), sha, onto, from, false).sha()
+        self.ship
+            .replay_in(&self.dev_dir(), sha, onto, from, false)
+            .sha()
     }
 
     fn park(&mut self, sha: &str, why: &str, title: &str) -> bool {
@@ -280,16 +381,27 @@ impl BuildWorld for Real {
     fn keep(&mut self) {
         let dev = self.dev();
         let name = On::name_of(&dev);
-        match self.ship.q.branch.keep_work(Path::new(&dev), name, "Left by an earlier build") {
-            Some((branch, true)) => self.ship.say(&format!("kept what {name} had uncommitted: branch {branch}")),
-            Some(_) => self.ship.say(&format!("could not keep what {name} had uncommitted (git -C {dev} status)")),
+        match self
+            .ship
+            .q
+            .branch
+            .keep_work(Path::new(&dev), name, "Left by an earlier build")
+        {
+            Some((branch, true)) => self.ship.say(&format!(
+                "kept what {name} had uncommitted: branch {branch}"
+            )),
+            Some(_) => self.ship.say(&format!(
+                "could not keep what {name} had uncommitted (git -C {dev} status)"
+            )),
             None => {}
         }
     }
 
     fn parts(&mut self, item: &str) -> usize {
         let (q, folder) = (&self.ship.q, self.folder());
-        let read = q.find(&folder, item, "queued", false).and_then(|name| q.pairs.read(&Pairs::rel_of("queued", &folder, &name)).ok());
+        let read = q
+            .find(&folder, item, "queued", false)
+            .and_then(|name| q.pairs.read(&Pairs::rel_of("queued", &folder, &name)).ok());
         read.map_or(0, |item| item.content.len())
     }
 
@@ -301,7 +413,9 @@ impl BuildWorld for Real {
         let shipping = self.builder.ship_title();
         LaneQueue(&self.ship).vip_item(&|pick| {
             self.builder.taken_by_other(&pick.title)
-                || (!shipping.is_empty() && same_title(&shipping, &pick.title) && !self.has_parts_left(&pick.title, &pick.text))
+                || (!shipping.is_empty()
+                    && same_title(&shipping, &pick.title)
+                    && !self.has_parts_left(&pick.title, &pick.text))
         })
     }
 
@@ -314,42 +428,74 @@ impl BuildWorld for Real {
     }
 
     fn sweep(&mut self, verb: &str) {
-        let swept = TargetSweep::run(&self.ship.q.tools, &[verb.to_string(), self.dev()]).map_err(|why| format!("target-sweep: {why}"));
+        let swept = TargetSweep::run(&self.ship.q.tools, &[verb.to_string(), self.dev()])
+            .map_err(|why| format!("target-sweep: {why}"));
         self.refused(swept);
     }
 
     /// The item's tests alone (cargo nextest) in the build folder at `sha`; a folder with leftovers is not touched
     fn recheck(&mut self, sha: &str, tests: &[String]) -> Option<Vec<String>> {
         let dev = self.dev_dir();
-        if !self.git(&dev, &["status", "--porcelain"]).stdout.trim().is_empty() || !self.git(&dev, &["checkout", "-q", "--detach", sha]).ok() {
+        if !self
+            .git(&dev, &["status", "--porcelain"])
+            .stdout
+            .trim()
+            .is_empty()
+            || !self.git(&dev, &["checkout", "-q", "--detach", sha]).ok()
+        {
             return None;
         }
-        let log = DevHome::of(&self.ship.q.tools).join("sessions").join(format!("recheck-{}.log", crate::ship::short(sha)));
+        let log = DevHome::of(&self.ship.q.tools)
+            .join("sessions")
+            .join(format!("recheck-{}.log", crate::ship::short(sha)));
         let _ = fs::create_dir_all(DevHome::of(&self.ship.q.tools).join("sessions"));
-        let _slot = self.ship.take_slot(&Cargo::slots_in(&Cargo::home())[0], "recheck of the item's tests", "runs the recheck", Some(&log));
+        let _slot = self.ship.take_slot(
+            &Cargo::slots_in(&Cargo::home())[0],
+            "recheck of the item's tests",
+            "runs the recheck",
+            Some(&log),
+        );
         let passed = Cargo::alone(&dev, &log, tests);
         BatchItem::failing_of(tests, &fs::read_to_string(&log).unwrap_or_default(), passed)
     }
 
     fn drop_item(&mut self, title: &str, why: &str) {
-        let words = ["drop".to_string(), self.folder(), title.to_string(), why.to_string()];
+        let words = [
+            "drop".to_string(),
+            self.folder(),
+            title.to_string(),
+            why.to_string(),
+        ];
         let dropped = QueueBy::as_runner(|| queuedir::run_on(&self.ship.q, &words)); // the queue's own line says the runner did it
         self.refused(dropped);
     }
 
     fn later_item(&mut self, title: &str, why: &str) {
-        let words = ["later".to_string(), self.folder(), title.to_string(), why.to_string()];
+        let words = [
+            "later".to_string(),
+            self.folder(),
+            title.to_string(),
+            why.to_string(),
+        ];
         let moved = QueueBy::as_runner(|| queuedir::run_on(&self.ship.q, &words));
         self.refused(moved);
     }
 
     fn bugs_queued(&mut self) -> usize {
-        if self.ship.lane.env.is_empty() { ShipWorld::bugs_queued(&mut self.ship) } else { 0 }
+        if self.ship.lane.env.is_empty() {
+            ShipWorld::bugs_queued(&mut self.ship)
+        } else {
+            0
+        }
     }
 
     fn mark_bugs(&mut self, n: usize) {
         let mark = self.ship.state(".queue-bugs-wait");
-        let _ = if n > 0 { fs::write(mark, format!("{n}\n")) } else { fs::remove_file(mark) };
+        let _ = if n > 0 {
+            fs::write(mark, format!("{n}\n"))
+        } else {
+            fs::remove_file(mark)
+        };
     }
 
     fn read(&mut self, path: &str) -> String {
@@ -378,7 +524,10 @@ impl BuildWorld for Real {
 
     fn over(&mut self) -> Option<u32> {
         let lane = Self::build_lane(&self.ship)?;
-        let count = LaneBuilder::builders_of(&fs::read_to_string(self.ship.state("sessions.json")).unwrap_or_default(), lane.0);
+        let count = LaneBuilder::builders_of(
+            &fs::read_to_string(self.ship.state("sessions.json")).unwrap_or_default(),
+            lane.0,
+        );
         (self.ship.lane.builder > count).then_some(count)
     }
 

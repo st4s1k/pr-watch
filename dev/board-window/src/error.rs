@@ -40,7 +40,11 @@ pub enum Error {
     Item { rel: String, why: String },
     /// A queue file whose lane is not the folder it lies in: `<rel>: lane "<lane>" but its folder is <folder>`. The lane repair acts on it.
     #[error("{rel}: lane \"{lane}\" but its folder is {folder}")]
-    WrongLane { rel: String, lane: String, folder: String },
+    WrongLane {
+        rel: String,
+        lane: String,
+        folder: String,
+    },
     /// The words of a `Told` command (its code, its out and its err), which `cmds/told.rs` turns into an error.
     #[error("{0}")]
     Part(String),
@@ -56,7 +60,10 @@ impl Error {
         match self {
             Error::Usage(w) => Error::Usage(w.clone()),
             Error::Waits(w) => Error::Waits(w.clone()),
-            Error::IoAt { at, source } => Error::IoAt { at: at.clone(), source: io(source) },
+            Error::IoAt { at, source } => Error::IoAt {
+                at: at.clone(),
+                source: io(source),
+            },
             Error::Io(e) => Error::Io(io(e)),
             Error::Json(e) => Error::Json(serde_json::Error::custom(e)),
             Error::Http(e) => Error::Failed(e.to_string()),
@@ -64,8 +71,15 @@ impl Error {
             Error::Failed(w) => Error::Failed(w.clone()),
             Error::Unread(w) => Error::Unread(w.clone()),
             Error::Time(e) => Error::Time(e.clone()),
-            Error::Item { rel, why } => Error::Item { rel: rel.clone(), why: why.clone() },
-            Error::WrongLane { rel, lane, folder } => Error::WrongLane { rel: rel.clone(), lane: lane.clone(), folder: folder.clone() },
+            Error::Item { rel, why } => Error::Item {
+                rel: rel.clone(),
+                why: why.clone(),
+            },
+            Error::WrongLane { rel, lane, folder } => Error::WrongLane {
+                rel: rel.clone(),
+                lane: lane.clone(),
+                folder: folder.clone(),
+            },
             Error::Part(w) => Error::Part(w.clone()),
         }
     }
@@ -95,6 +109,9 @@ pub trait IoAt<T> {
 
 impl<T> IoAt<T> for std::io::Result<T> {
     fn at(self, at: impl Into<String>) -> Result<T, Error> {
-        self.map_err(|source| Error::IoAt { at: at.into(), source })
+        self.map_err(|source| Error::IoAt {
+            at: at.into(),
+            source,
+        })
     }
 }

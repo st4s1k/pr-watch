@@ -40,10 +40,29 @@ impl Kind {
     pub fn old_names(self, key: &str, moved: bool) -> Vec<String> {
         match self {
             Kind::Paused if key == ALL => vec!["PAUSED".into()],
-            Kind::Paused => LANES.iter().filter(|l| l.0 == key).map(|l| format!("PAUSED-{}", if moved { l.0 } else { l.1 })).collect(),
-            Kind::Stopped => LANES.iter().take(RUNNERS).filter(|l| l.0 == key).map(|l| if l.0 == "app" { "STOP".to_string() } else { format!("STOP-{}", l.1) }).collect(),
+            Kind::Paused => LANES
+                .iter()
+                .filter(|l| l.0 == key)
+                .map(|l| format!("PAUSED-{}", if moved { l.0 } else { l.1 }))
+                .collect(),
+            Kind::Stopped => LANES
+                .iter()
+                .take(RUNNERS)
+                .filter(|l| l.0 == key)
+                .map(|l| {
+                    if l.0 == "app" {
+                        "STOP".to_string()
+                    } else {
+                        format!("STOP-{}", l.1)
+                    }
+                })
+                .collect(),
             Kind::Waiting if key == WATCHDOG_KEY => vec![format!(".off-{WATCHDOG_TMUX}")],
-            Kind::Waiting => LANES.iter().filter(|l| l.0 == key).map(|l| format!(".off-{}", l.4)).collect(),
+            Kind::Waiting => LANES
+                .iter()
+                .filter(|l| l.0 == key)
+                .map(|l| format!(".off-{}", l.4))
+                .collect(),
         }
     }
 }
@@ -65,8 +84,12 @@ pub struct Stop {
 
 impl Holds {
     fn texts(value: Option<&Value>) -> BTreeMap<String, String> {
-        let Some(Value::Object(map)) = value else { return BTreeMap::new() };
-        map.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()
+        let Some(Value::Object(map)) = value else {
+            return BTreeMap::new();
+        };
+        map.iter()
+            .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())))
+            .collect()
     }
 
     /// holds.json's text as holds
@@ -76,13 +99,24 @@ impl Holds {
             Some(Value::Object(map)) => map
                 .iter()
                 .map(|(k, v)| {
-                    let text = |key: &str| v.get(key).and_then(Value::as_str).unwrap_or("").to_string();
-                    (k.clone(), Stop { at: text("at"), why: text("why") })
+                    let text =
+                        |key: &str| v.get(key).and_then(Value::as_str).unwrap_or("").to_string();
+                    (
+                        k.clone(),
+                        Stop {
+                            at: text("at"),
+                            why: text("why"),
+                        },
+                    )
                 })
                 .collect(),
             _ => BTreeMap::new(),
         };
-        Holds { paused: Self::texts(json.get("paused")), stopped, waiting: Self::texts(json.get("waiting")) }
+        Holds {
+            paused: Self::texts(json.get("paused")),
+            stopped,
+            waiting: Self::texts(json.get("waiting")),
+        }
     }
 
     /// The holds now, from state/holds.json
@@ -94,7 +128,11 @@ impl Holds {
     /// lane's own stop, a Pause (the top one holds the runners; the tests job only its own), a wait, else running
     pub fn held(&self, stopped: bool, lane: &str) -> Held {
         let is_runner = LANES.iter().take(RUNNERS).any(|l| l.0 == lane);
-        let held = |held, by_you, why: &str| Held { held, by_you, why: why.to_string() };
+        let held = |held, by_you, why: &str| Held {
+            held,
+            by_you,
+            why: why.to_string(),
+        };
         if stopped {
             return held("stopped", true, "");
         }
@@ -117,7 +155,10 @@ impl Holds {
         let now: Option<Value> = match kind {
             Kind::Paused => Self::read(state).paused.get(key).map(|v| json!(v)),
             Kind::Waiting => Self::read(state).waiting.get(key).map(|v| json!(v)),
-            Kind::Stopped => Self::read(state).stopped.get(key).map(|s| json!({"at": s.at, "why": s.why})),
+            Kind::Stopped => Self::read(state)
+                .stopped
+                .get(key)
+                .map(|s| json!({"at": s.at, "why": s.why})),
         };
         let away = value.is_null();
         let drop_old = || {
@@ -132,7 +173,9 @@ impl Holds {
             return;
         }
         let _ = update_record(&state.join("holds.json"), |record| {
-            let part = record.entry(kind.name()).or_insert_with(|| Value::Object(Map::new()));
+            let part = record
+                .entry(kind.name())
+                .or_insert_with(|| Value::Object(Map::new()));
             if !part.is_object() {
                 *part = Value::Object(Map::new());
             }
@@ -150,7 +193,16 @@ impl Holds {
 
     /// A hold written as text: "" takes it away
     pub fn set_text(state: &Path, kind: Kind, key: &str, text: &str) {
-        Self::set(state, kind, key, &if text.is_empty() { Value::Null } else { json!(text) });
+        Self::set(
+            state,
+            kind,
+            key,
+            &if text.is_empty() {
+                Value::Null
+            } else {
+                json!(text)
+            },
+        );
     }
 
     /// A runner's wait by a rule, with its words ("" ends it)

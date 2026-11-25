@@ -3,7 +3,10 @@
 // for the three: a read under a minute old is used again. It runs `agy -p "/usage"`, keeps the answer whole in
 // state/.progress-quota.json as {at, ok, out, err}, and ends the refusal wait of a pool the answer shows free (stalewait.rs).
 use crate::cmds::devhome::DevHome;
-use crate::reader::{agy, quota::{self, Quota}};
+use crate::reader::{
+    agy,
+    quota::{self, Quota},
+};
 use crate::stalewait::StaleWait;
 use crate::Error;
 use std::path::{Path, PathBuf};
@@ -20,7 +23,9 @@ pub struct QuotaRead;
 impl QuotaRead {
     /// Whether the kept read (the text of state/.progress-quota.json) is under a minute old at `now` (seconds since 1970)
     pub fn fresh(kept: &str, now: i64) -> bool {
-        let at = serde_json::from_str::<serde_json::Value>(kept).ok().and_then(|v| v["at"].as_f64());
+        let at = serde_json::from_str::<serde_json::Value>(kept)
+            .ok()
+            .and_then(|v| v["at"].as_f64());
         at.is_some_and(|at| (0.0..FRESH as f64).contains(&(now as f64 - at)))
     }
 
@@ -40,13 +45,26 @@ impl QuotaRead {
 
     fn read_keyed(tools: &Path, call: &[String], dir: &Path, now: i64, key: &str) -> bool {
         let state = DevHome::of(&tools).join("state");
-        if Self::fresh(&std::fs::read_to_string(state.join(".progress-quota.json")).unwrap_or_default(), now) {
+        if Self::fresh(
+            &std::fs::read_to_string(state.join(".progress-quota.json")).unwrap_or_default(),
+            now,
+        ) {
             return false;
         }
         let answer = crate::slow::ran_keyed(call, dir, LIMIT, key);
-        crate::slow::keep(tools, ".progress-quota.json", &Self::kept_json(&answer, now));
+        crate::slow::keep(
+            tools,
+            ".progress-quota.json",
+            &Self::kept_json(&answer, now),
+        );
         if let Ok(out) = &answer {
-            StaleWait::clear(&state, &Quota { at: now, limits: quota::parse(out) });
+            StaleWait::clear(
+                &state,
+                &Quota {
+                    at: now,
+                    limits: quota::parse(out),
+                },
+            );
         }
         true
     }
@@ -56,7 +74,21 @@ impl QuotaRead {
         if key.is_empty() {
             return false;
         }
-        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-        Self::read_keyed(tools, &[agy::agy_program(), "-p".into(), "/usage".into(), "--settings".into(), crate::session::agy::SETTINGS.into()], &home, jiff::Timestamp::now().as_second(), key)
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_default();
+        Self::read_keyed(
+            tools,
+            &[
+                agy::agy_program(),
+                "-p".into(),
+                "/usage".into(),
+                "--settings".into(),
+                crate::session::agy::SETTINGS.into(),
+            ],
+            &home,
+            jiff::Timestamp::now().as_second(),
+            key,
+        )
     }
 }

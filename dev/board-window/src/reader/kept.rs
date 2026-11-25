@@ -33,7 +33,11 @@ impl Kept {
     }
 
     /// The text `get` makes of the file, kept as `read` keeps a file (a zipped day is unzipped once)
-    pub fn load(&mut self, path: &Path, get: impl FnOnce(&Path) -> Option<String>) -> Option<String> {
+    pub fn load(
+        &mut self,
+        path: &Path,
+        get: impl FnOnce(&Path) -> Option<String>,
+    ) -> Option<String> {
         let mark = mark(path);
         if let Some((was, text)) = self.files.get(path) {
             if *was == mark {
@@ -54,12 +58,16 @@ impl Kept {
 
 /// A file's size and time, None when it is missing
 pub(crate) fn mark(path: &Path) -> Mark {
-    fs::metadata(path).ok().map(|m| (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len()))
+    fs::metadata(path)
+        .ok()
+        .map(|m| (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len()))
 }
 
 /// Writes `text` whole to `file` (another process may read it): a temp file, then moved into place; whether it worked
 pub(crate) fn save(file: &Path, text: &str) -> bool {
-    let name = file.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned());
+    let name = file
+        .file_name()
+        .map_or(String::new(), |n| n.to_string_lossy().into_owned());
     let temp = file.with_file_name(format!("{name}.{}.tmp", std::process::id()));
     fs::write(&temp, text).is_ok() && fs::rename(&temp, file).is_ok()
 }

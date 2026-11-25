@@ -80,9 +80,28 @@ fn is_path(point: &str, repo: &Path) -> bool {
     if file.is_empty() || point.contains(char::is_whitespace) {
         return false;
     }
-    let local = ["dev/topics/", "dev/queue/", "dev/sessions/", "dev/state/", "~/.pr-watch-dev/"].iter().find_map(|d| file.strip_prefix(d).map(|rest| (d.trim_start_matches("dev/").trim_start_matches("~/.pr-watch-dev/"), rest)));
+    let local = [
+        "dev/topics/",
+        "dev/queue/",
+        "dev/sessions/",
+        "dev/state/",
+        "~/.pr-watch-dev/",
+    ]
+    .iter()
+    .find_map(|d| {
+        file.strip_prefix(d).map(|rest| {
+            (
+                d.trim_start_matches("dev/")
+                    .trim_start_matches("~/.pr-watch-dev/"),
+                rest,
+            )
+        })
+    });
     match local {
-        Some((folder, rest)) => DevHome::of(repo.join("dev")).join(folder).join(rest).exists(),
+        Some((folder, rest)) => DevHome::of(repo.join("dev"))
+            .join(folder)
+            .join(rest)
+            .exists(),
         None => repo.join(file).exists(),
     }
 }
@@ -91,7 +110,10 @@ fn is_path(point: &str, repo: &Path) -> bool {
 pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
     let mut said = Vec::new();
     if s.topic.is_empty() || s.topic.contains(['/', '\\']) || s.topic.starts_with('.') {
-        said.push(format!("{:?}: not a topic name; one word for ~/.pr-watch-dev/topics/<name>.md", s.topic));
+        said.push(format!(
+            "{:?}: not a topic name; one word for ~/.pr-watch-dev/topics/<name>.md",
+            s.topic
+        ));
     }
     if s.points.is_empty() {
         said.push("no points: name the decisions/<name>.md file and the queued items".to_string());
@@ -104,31 +126,53 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
             ));
         }
     }
-    for other in topics::open(&repo.join("dev")).iter().filter(|t| t.name != s.topic && t.state.starts_with("open")) {
-        said.push(format!("{}: still \"State: open\"; set it settled, follow-up or waiting (after {})", other.name, s.topic));
+    for other in topics::open(&repo.join("dev"))
+        .iter()
+        .filter(|t| t.name != s.topic && t.state.starts_with("open"))
+    {
+        said.push(format!(
+            "{}: still \"State: open\"; set it settled, follow-up or waiting (after {})",
+            other.name, s.topic
+        ));
     }
     for p in s.points.iter().filter(|p| !is_path(p, repo)) {
         said.push(format!("{p}: not a path; point at the file, never copy it"));
     }
     let own = format!("topics/{}.md", s.topic);
-    for p in s.points.iter().filter(|p| s.done && p.split([':', '#']).next().unwrap_or("").ends_with(&own)) {
+    for p in s
+        .points
+        .iter()
+        .filter(|p| s.done && p.split([':', '#']).next().unwrap_or("").ends_with(&own))
+    {
         said.push(format!("{p}: moves to topics/done/ as the topic is done; point at its decisions/<name>.md file and items"));
     }
     let owner = if s.from.is_empty() { &s.topic } else { &s.from }; // a carried picture belongs to the topic whose message it is
     if !s.from.is_empty() {
         let file = DevHome::of(repo.join("dev")).join(format!("topics/{}.md", s.from));
         match fs::read_to_string(&file) {
-            Err(_) => said.push(format!("from {}: no ~/.pr-watch-dev/topics/{}.md", s.from, s.from)),
-            Ok(t) if !t.contains("State: waiting") => said.push(format!("from {}: not \"State: waiting\"", s.from)),
+            Err(_) => said.push(format!(
+                "from {}: no ~/.pr-watch-dev/topics/{}.md",
+                s.from, s.from
+            )),
+            Ok(t) if !t.contains("State: waiting") => {
+                said.push(format!("from {}: not \"State: waiting\"", s.from))
+            }
             Ok(_) => {}
         }
         if s.carried.trim().is_empty() {
-            said.push(format!("from {}: carried is empty; carry that topic's message", s.from));
+            said.push(format!(
+                "from {}: carried is empty; carry that topic's message",
+                s.from
+            ));
         }
     }
     for n in image_numbers(&s.carried) {
         let copy = format!("topics/images/{owner}-{n}.png");
-        if !s.points.iter().any(|p| p.ends_with(&copy) && is_path(p, repo)) {
+        if !s
+            .points
+            .iter()
+            .any(|p| p.ends_with(&copy) && is_path(p, repo))
+        {
             said.push(format!("[Image #{n}]: no saved copy; copy it to ~/.pr-watch-dev/{copy} and put that path in points"));
         }
     }
@@ -186,7 +230,8 @@ fn save(tools: &Path) -> Result<(), Error> {
     let tools = &tools.canonicalize().at(tools.display().to_string())?; // the repo is its parent
     let mut input = String::new();
     std::io::stdin().read_to_string(&mut input)?;
-    let s: Settle = serde_json::from_str(&input).map_err(|e| Error::Unread(format!("not the topic's JSON: {e}")))?;
+    let s: Settle = serde_json::from_str(&input)
+        .map_err(|e| Error::Unread(format!("not the topic's JSON: {e}")))?;
     let said = refusals(&s, tools.parent().unwrap_or(tools));
     if !said.is_empty() {
         return Err(Error::Refused(said.join("\n")));
@@ -195,16 +240,26 @@ fn save(tools: &Path) -> Result<(), Error> {
         fs::create_dir_all(path.parent().unwrap_or(tools))?;
         fs::write(path, text).at(path.display().to_string())
     };
-    write(&DevHome::of(&tools).join("state/settle-handover.md"), &handover(&s))?;
+    write(
+        &DevHome::of(&tools).join("state/settle-handover.md"),
+        &handover(&s),
+    )?;
     if !s.lessons.is_empty() {
         let table = tools.join("memory/checks.md");
         let mut text = fs::read_to_string(&table).unwrap_or_else(|_| TABLE.to_string());
         for l in &s.lessons {
-            text += &format!("| {} | {} | {} |\n", cell(&l.rule), cell(&l.by), cell(&l.mistake));
+            text += &format!(
+                "| {} | {} | {} |\n",
+                cell(&l.rule),
+                cell(&l.by),
+                cell(&l.mistake)
+            );
         }
         write(&table, &text)?;
     }
-    let topic = DevHome::of(&tools).join("topics").join(format!("{}.md", s.topic));
+    let topic = DevHome::of(&tools)
+        .join("topics")
+        .join(format!("{}.md", s.topic));
     if s.done && topic.exists() {
         let done = DevHome::of(&tools).join("topics/done");
         fs::create_dir_all(&done)?;
@@ -216,7 +271,10 @@ fn save(tools: &Path) -> Result<(), Error> {
 /// Run at each reply's end: the flag, set by `save`, is taken once and clear is printed; else a settled topic, once
 fn stop(tools: &Path, hook: &Value) -> Option<&'static str> {
     let flag = DevHome::of(&tools).join(FLAG);
-    let age = fs::metadata(&flag).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+    let age = fs::metadata(&flag)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok());
     if fs::remove_file(&flag).is_ok() && age.is_some_and(|a| a.as_secs() <= STALE_SECS) {
         return Some("clear");
     }
@@ -226,13 +284,23 @@ fn stop(tools: &Path, hook: &Value) -> Option<&'static str> {
 /// settle for the first settled topic not yet asked, in the dev chat only; the asked list drops topics that are no
 /// longer settled, so a reopened one is asked again
 fn ask(tools: &Path, hook: &Value) -> Option<&'static str> {
-    let mut settled: Vec<String> =
-        topics::open(tools).into_iter().filter(|t| topics::state_word(&t.state) == "settled").map(|t| t.stem).collect();
+    let mut settled: Vec<String> = topics::open(tools)
+        .into_iter()
+        .filter(|t| topics::state_word(&t.state) == "settled")
+        .map(|t| t.stem)
+        .collect();
     settled.sort(); // `open` puts a VIP topic first
     let file = DevHome::of(&tools).join(ASKED);
     let before = fs::read_to_string(&file).unwrap_or_default();
-    let mut asked: Vec<&str> = before.lines().filter(|l| settled.iter().any(|s| s == l)).collect();
-    let next = if DevChat::is(hook) { settled.iter().find(|s| !asked.contains(&s.as_str())) } else { None };
+    let mut asked: Vec<&str> = before
+        .lines()
+        .filter(|l| settled.iter().any(|s| s == l))
+        .collect();
+    let next = if DevChat::is(hook) {
+        settled.iter().find(|s| !asked.contains(&s.as_str()))
+    } else {
+        None
+    };
     if let Some(next) = next {
         asked.push(next);
     }
@@ -245,16 +313,30 @@ fn ask(tools: &Path, hook: &Value) -> Option<&'static str> {
 
 /// The grant's file of a session id; the id's letters, digits and dashes only, as it names a file
 fn grant_file(tools: &Path, session: &str) -> std::path::PathBuf {
-    let name: String = session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
-    DevHome::of(&tools).join(GRANTS).join(if name.is_empty() { "unknown".to_string() } else { name })
+    let name: String = session
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
+        .collect();
+    DevHome::of(&tools).join(GRANTS).join(if name.is_empty() {
+        "unknown".to_string()
+    } else {
+        name
+    })
 }
 
 /// One line of the resume log: the time, the session id, what happened; a log that cannot be written stops nothing
 fn log(tools: &Path, session: &str, what: &str) {
     use std::io::Write;
-    let line = format!("{} {session} {what}
-", jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S"));
-    if let Ok(mut file) = fs::OpenOptions::new().append(true).create(true).open(DevHome::of(&tools).join(LOG)) {
+    let line = format!(
+        "{} {session} {what}
+",
+        jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S")
+    );
+    if let Ok(mut file) = fs::OpenOptions::new()
+        .append(true)
+        .create(true)
+        .open(DevHome::of(&tools).join(LOG))
+    {
         let _ = file.write_all(line.as_bytes());
     }
 }
@@ -262,8 +344,17 @@ fn log(tools: &Path, session: &str, what: &str) {
 /// Left by the start hook (`topics start`) after a clear in the dev chat: that session id may have one resume
 pub fn grant(tools: &Path, session: &str) {
     let file = grant_file(tools, session);
-    let made = fs::create_dir_all(DevHome::of(&tools).join(GRANTS)).and_then(|()| fs::write(&file, ""));
-    log(tools, session, if made.is_ok() { "grant left by the start hook" } else { "grant not written" });
+    let made =
+        fs::create_dir_all(DevHome::of(&tools).join(GRANTS)).and_then(|()| fs::write(&file, ""));
+    log(
+        tools,
+        session,
+        if made.is_ok() {
+            "grant left by the start hook"
+        } else {
+            "grant not written"
+        },
+    );
 }
 
 /// Run by the mod at each start after a clear: true when it takes the session's grant, waiting a moment for the hook
@@ -280,7 +371,15 @@ fn resume(tools: &Path, session: &str) -> bool {
         }
         std::thread::sleep(Duration::from_millis(GRANT_STEP_MS));
     };
-    log(tools, session, if took { "asked: resume" } else { "asked: no resume, no grant waiting" });
+    log(
+        tools,
+        session,
+        if took {
+            "asked: resume"
+        } else {
+            "asked: no resume, no grant waiting"
+        },
+    );
     took
 }
 

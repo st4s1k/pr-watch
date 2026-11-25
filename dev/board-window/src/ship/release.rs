@@ -25,41 +25,95 @@ pub const RECUTS: usize = 3; // a cut that main moved under is cut again at most
 // The files a release gives users: a path of the app's or the jobs' lists that is not in NOT_SHIPPED. A folder ends in "/".
 const JOB_PATHS: [&str; 2] = ["bin/", "skills-prw/"];
 const APP_PATHS: [&str; 20] = [
-    "dashboard/", "presets/", "app/", "crates/", "Cargo.toml", "Cargo.lock", ".config/", "docs/", ".github/", ".claude-plugin/", ".gitignore",
-    "AGENTS.md", "CHANGELOG.md", "changelog/", "CLAUDE.md", "DECISIONS.md", "README.md", "BUILDING.md", "config.example.json", "support.json",
+    "dashboard/",
+    "presets/",
+    "app/",
+    "crates/",
+    "Cargo.toml",
+    "Cargo.lock",
+    ".config/",
+    "docs/",
+    ".github/",
+    ".claude-plugin/",
+    ".gitignore",
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "changelog/",
+    "CLAUDE.md",
+    "DECISIONS.md",
+    "README.md",
+    "BUILDING.md",
+    "config.example.json",
+    "support.json",
 ];
-const NOT_SHIPPED: [&str; 9] = ["tests/", "dev/", "plugins/", ".github/", "AGENTS.md", "CLAUDE.md", "DECISIONS.md", "BUILDING.md", "docs/development/"];
+const NOT_SHIPPED: [&str; 9] = [
+    "tests/",
+    "dev/",
+    "plugins/",
+    ".github/",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "DECISIONS.md",
+    "BUILDING.md",
+    "docs/development/",
+];
 
 /// The release cut of main's head
 pub struct ReleaseCut;
 
 impl ReleaseCut {
     fn named(path: &str, paths: &[&str]) -> bool {
-        paths.iter().any(|known| path == *known || (known.ends_with('/') && path.starts_with(known)))
+        paths
+            .iter()
+            .any(|known| path == *known || (known.ends_with('/') && path.starts_with(known)))
     }
 
     /// Whether a release gives users this file
     pub fn ships(path: &str) -> bool {
-        (Self::named(path, &JOB_PATHS) || Self::named(path, &APP_PATHS)) && !Self::named(path, &NOT_SHIPPED)
+        (Self::named(path, &JOB_PATHS) || Self::named(path, &APP_PATHS))
+            && !Self::named(path, &NOT_SHIPPED)
     }
 
     /// The version after `last` (vX.Y.Z; "" as v0.0.0) for this changelog and kind; "" when it has no Unreleased section on top.
     /// No kind (a cut by hand): minor when the section has an **Added**
     pub fn next_version(last: &str, changelog: &str, kind: &str) -> String {
         let mut sections = changelog.lines().skip_while(|l| !l.starts_with("## "));
-        if !sections.next().is_some_and(|top| top.starts_with("## Unreleased")) {
+        if !sections
+            .next()
+            .is_some_and(|top| top.starts_with("## Unreleased"))
+        {
             return String::new();
         }
-        let added = if kind.is_empty() { sections.take_while(|l| !l.starts_with("## ")).any(|l| l.contains("**Added**")) } else { kind == "minor" };
-        let mut numbers = last.strip_prefix('v').unwrap_or(last).split('.').map(|n| n.parse::<u64>().unwrap_or(0));
-        let (major, minor, patch) = (numbers.next().unwrap_or(0), numbers.next().unwrap_or(0), numbers.next().unwrap_or(0));
-        if added { format!("v{major}.{}.0", minor + 1) } else { format!("v{major}.{minor}.{}", patch + 1) }
+        let added = if kind.is_empty() {
+            sections
+                .take_while(|l| !l.starts_with("## "))
+                .any(|l| l.contains("**Added**"))
+        } else {
+            kind == "minor"
+        };
+        let mut numbers = last
+            .strip_prefix('v')
+            .unwrap_or(last)
+            .split('.')
+            .map(|n| n.parse::<u64>().unwrap_or(0));
+        let (major, minor, patch) = (
+            numbers.next().unwrap_or(0),
+            numbers.next().unwrap_or(0),
+            numbers.next().unwrap_or(0),
+        );
+        if added {
+            format!("v{major}.{}.0", minor + 1)
+        } else {
+            format!("v{major}.{minor}.{}", patch + 1)
+        }
     }
 
     /// Why the release chain would wait (none: it can go). With `look`, no freeze list is kept and no 3-hour line is said; a parked
     /// red test still writes its topic once
     pub fn waits(w: &mut dyn World, look: bool) -> Option<String> {
-        Freeze::hold(w, look).or_else(|| Suite::waits(w)).or_else(|| Docs::waits(w, look))
+        Freeze::hold(w, look)
+            .or_else(|| Suite::waits(w))
+            .or_else(|| Docs::waits(w, look))
     }
 
     /// main's head released as the next version, once the bugs queued at the last release are done; said in queue.log either way (a
@@ -88,7 +142,11 @@ impl ReleaseCut {
                 return w.say("  nothing to release: CHANGELOG.md has no Unreleased section (it ships with the next release)");
             }
             if again == 0 {
-                let held = if waits { Self::waits(w, false) } else { Suite::waits(w) }; // a doctor's cut again: no wait for the bugs
+                let held = if waits {
+                    Self::waits(w, false)
+                } else {
+                    Suite::waits(w)
+                }; // a doctor's cut again: no wait for the bugs
                 if let Some(why) = held {
                     return w.say(&why); // the kind stays kept
                 }
@@ -116,7 +174,10 @@ impl ReleaseCut {
             if moved == head || out || again == RECUTS {
                 return w.say(&format!("  release {next} failed (see {log})"));
             }
-            w.say(&format!("  main moved during the cut: cut again at {}", short(&moved)));
+            w.say(&format!(
+                "  main moved during the cut: cut again at {}",
+                short(&moved)
+            ));
             head = moved;
         }
     }
@@ -140,7 +201,11 @@ impl ReleaseCut {
             return log.to_path_buf();
         }
         let shown = log.display().to_string();
-        let base = format!("{}-failed-{}", shown.strip_suffix(".log").unwrap_or(&shown), Lines::hm(now).replace(':', ""));
+        let base = format!(
+            "{}-failed-{}",
+            shown.strip_suffix(".log").unwrap_or(&shown),
+            Lines::hm(now).replace(':', "")
+        );
         let mut kept = PathBuf::from(format!("{base}.log"));
         let mut n = 2;
         while kept.exists() {

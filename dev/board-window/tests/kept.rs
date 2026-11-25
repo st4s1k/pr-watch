@@ -2,9 +2,9 @@
 // pick, and the Week or Day pick with its day. A card never touched is as at first. Tests use a stand-in storage.
 mod common;
 use common::saved;
-use prw_dev::Board;
 use common::{fold, settle, tall, WIDE};
 use eframe::Storage;
+use prw_dev::Board;
 use std::collections::HashMap;
 
 #[derive(Default)]
@@ -27,7 +27,10 @@ impl eframe::Storage for Kept {
 fn a_restored_board_shows_its_kept_folds_rows_and_chart() {
     let mut s = Kept::default();
     s.set_string("folds", r#"{"ERRORS": false, "RELEASED": true}"#.into());
-    s.set_string("rows", r#"{"ERRORS": 10, "RELEASED": 18446744073709551615}"#.into());
+    s.set_string(
+        "rows",
+        r#"{"ERRORS": 10, "RELEASED": 18446744073709551615}"#.into(),
+    );
     s.set_string("chart", "Day".into());
     s.set_string("day", "1793232000000".into());
     let mut b = Board::new(saved());
@@ -75,7 +78,10 @@ fn the_session_view_s_height_is_kept_when_dragged_and_not_otherwise() {
     let mut b = Board::new(saved());
     let mut s = Kept::default();
     eframe::App::save(&mut b, &mut s);
-    assert!(s.get_string("session high").is_none(), "an untouched height is written");
+    assert!(
+        s.get_string("session high").is_none(),
+        "an untouched height is written"
+    );
     b.session_high = Some(300.0);
     eframe::App::save(&mut b, &mut s);
     let mut next = Board::new(saved());

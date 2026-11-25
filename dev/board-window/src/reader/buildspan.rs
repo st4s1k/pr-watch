@@ -40,8 +40,18 @@ fn own_ready(repo: &Path, lines: &[String], sha: &str, at: usize, title: &str) -
         return own;
     }
     let last = last_index(lines, at + 1, |l| l.contains(READY))?;
-    let commit = lines[last].split_once(READY).map_or("", |(_, rest)| rest).split(' ').next().unwrap_or("");
+    let commit = lines[last]
+        .split_once(READY)
+        .map_or("", |(_, rest)| rest)
+        .split(' ')
+        .next()
+        .unwrap_or("");
     // a commit git no longer has names no build: the card then shows no times, as for an item shipped by hand
-    let subject = git(repo, &["log", "-1", "--format=%s", commit], "git log of the built commit").unwrap_or_default();
+    let subject = git(
+        repo,
+        &["log", "-1", "--format=%s", commit],
+        "git log of the built commit",
+    )
+    .unwrap_or_default();
     (super::shipping::title(&subject) == title).then_some(last)
 }

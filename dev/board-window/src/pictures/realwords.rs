@@ -15,7 +15,8 @@ pub const CAPTION: &str = r"(?<![A-Za-z])Mockup\s*[·•∙]"; // side-by-side's
 pub const BUILT: &str = "the built half";
 pub const MOCKUP: &str = "the mockup half";
 pub const WHOLE: &str = "the picture";
-const UNREAD: &str = r#"its name line "Mockup · …" did not read, so its other words may not have either"#;
+const UNREAD: &str =
+    r#"its name line "Mockup · …" did not read, so its other words may not have either"#;
 pub const ROUNDS: usize = 3; // a blur can make the word beside it read as another (API-12 as APT-12)
 
 /// A Swift tool run (swifttool.rs): its output; the last is what goes to its input; an error when it could not
@@ -30,8 +31,16 @@ pub struct RealWords;
 impl RealWords {
     /// One regular expression for the real words and the mockup's name line, read alike by Rust and Swift (ICU)
     pub fn pattern(pairs: &[Pair]) -> String {
-        let kept = KEPT.iter().copied().collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>().join("|");
-        let mut found = vec![format!(r"(?<![\w-])(?!(?:{kept})-)[A-Z][A-Z0-9]{{1,9}}-\d+(?!\w)")]; // a key Neutral::swap swaps
+        let kept = KEPT
+            .iter()
+            .copied()
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>()
+            .join("|");
+        let mut found = vec![format!(
+            r"(?<![\w-])(?!(?:{kept})-)[A-Z][A-Z0-9]{{1,9}}-\d+(?!\w)"
+        )]; // a key Neutral::swap swaps
         let mut reals: Vec<String> = pairs
             .iter()
             .filter(|(real, made)| real.to_lowercase() != made.to_lowercase())
@@ -39,7 +48,12 @@ impl RealWords {
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect();
-        reals.sort_by(|a, b| b.chars().count().cmp(&a.chars().count()).then_with(|| a.cmp(b)));
+        reals.sort_by(|a, b| {
+            b.chars()
+                .count()
+                .cmp(&a.chars().count())
+                .then_with(|| a.cmp(b))
+        });
         if !reals.is_empty() {
             found.push(Neutral::named(&reals)); // a word Neutral::swap swaps: whole, or one part of a CamelCase name
         }
@@ -49,11 +63,22 @@ impl RealWords {
 
     /// The real words the picture shows, from the top, and the edge: the one given, which needs the mockup's name line to read (else
     /// an error), or that line's left, the top one; None when the picture has none
-    fn read(swift: Swift, png: &Path, pairs: &[Pair], edge: Option<f64>) -> Result<(Vec<Word>, Option<f64>), Error> {
-        let out = swift("readwords", &[png.to_string_lossy().to_string()], &Self::pattern(pairs))?;
+    fn read(
+        swift: Swift,
+        png: &Path,
+        pairs: &[Pair],
+        edge: Option<f64>,
+    ) -> Result<(Vec<Word>, Option<f64>), Error> {
+        let out = swift(
+            "readwords",
+            &[png.to_string_lossy().to_string()],
+            &Self::pattern(pairs),
+        )?;
         let mut found: Vec<Word> = Vec::new();
         for line in out.split(['\r', '\n']).filter(|l| !l.trim().is_empty()) {
-            found.push(serde_json::from_str(line).map_err(|e| Error::Unread(format!("readwords: {e}")))?);
+            found.push(
+                serde_json::from_str(line).map_err(|e| Error::Unread(format!("readwords: {e}")))?,
+            );
         }
         let mut captions: Vec<&Word> = found.iter().filter(|w| w.is_caption()).collect();
         captions.sort_by(|a, b| a.by_place(b));
@@ -70,22 +95,39 @@ impl RealWords {
     /// for a picture side-by-side has just drawn: its name line ("Mockup · …") must read, else the reading failed (an error). With no
     /// edge, the name line's left; a picture with none is one part (a shot from before the build) and is read whole. `blur`: the
     /// built half's words are blurred, and the picture read again, until none is left, at most ROUNDS times
-    pub fn check(swift: Swift, png: &Path, pairs: &[Pair], edge: Option<f64>, blur: bool) -> Result<Vec<Shown>, Error> {
+    pub fn check(
+        swift: Swift,
+        png: &Path,
+        pairs: &[Pair],
+        edge: Option<f64>,
+        blur: bool,
+    ) -> Result<Vec<Shown>, Error> {
         let (mut words, mut at) = Self::read(swift, png, pairs, edge)?;
         for _ in 0..(if blur && at.is_some() { ROUNDS } else { 0 }) {
             let here = at.unwrap_or(0.0);
-            let built: Vec<String> = words.iter().filter(|w| w.half(at) == BUILT).map(|w| w.box_of(here)).collect();
+            let built: Vec<String> = words
+                .iter()
+                .filter(|w| w.half(at) == BUILT)
+                .map(|w| w.box_of(here))
+                .collect();
             if built.is_empty() {
                 break;
             }
-            swift("blurboxes", &[vec![png.to_string_lossy().to_string()], built].concat(), "")?;
+            swift(
+                "blurboxes",
+                &[vec![png.to_string_lossy().to_string()], built].concat(),
+                "",
+            )?;
             (words, at) = Self::read(swift, png, pairs, at)?;
         }
         let mut shown: Vec<Shown> = Vec::new();
         for w in &words {
             // a word read in two tiles is named once
             let entry = (w.word.clone(), w.half(at).to_string());
-            if !shown.iter().any(|(s, h)| s.to_lowercase() == entry.0.to_lowercase() && *h == entry.1) {
+            if !shown
+                .iter()
+                .any(|(s, h)| s.to_lowercase() == entry.0.to_lowercase() && *h == entry.1)
+            {
                 shown.push(entry);
             }
         }
@@ -94,7 +136,13 @@ impl RealWords {
 
     /// What a refusal says: the picture, then each real word and its half
     pub fn said(shown: &[Shown], picture: &str) -> String {
-        let lines: Vec<String> = shown.iter().map(|(word, half)| format!("  {word}, in {half}")).collect();
-        format!("{picture} still shows real words, and PR Watch's tracked files keep none:\n{}", lines.join("\n"))
+        let lines: Vec<String> = shown
+            .iter()
+            .map(|(word, half)| format!("  {word}, in {half}"))
+            .collect();
+        format!(
+            "{picture} still shows real words, and PR Watch's tracked files keep none:\n{}",
+            lines.join("\n")
+        )
     }
 }

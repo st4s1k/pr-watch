@@ -10,8 +10,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-static PATH: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"~/\.pr-watch-dev/mockups/[^\s`'"()\[\],;]+?\.png"#).expect("a fixed pattern"));
+static PATH: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"~/\.pr-watch-dev/mockups/[^\s`'"()\[\],;]+?\.png"#).expect("a fixed pattern")
+});
 
 /// One item that waits for its picture to be drawn again and confirmed
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -44,10 +45,7 @@ pub fn named(text: &str, home: &Path) -> Vec<(String, PathBuf)> {
 
 /// Whether every path the wait record lists is a file again under `home`
 pub fn drawn(w: &Wait, home: &Path) -> bool {
-    !w.missing.is_empty()
-        && w.missing
-            .iter()
-            .all(|p| placed(p, home).is_file())
+    !w.missing.is_empty() && w.missing.iter().all(|p| placed(p, home).is_file())
 }
 
 /// The `state/picture-waits.json` table: `{ "<id>": Wait }`

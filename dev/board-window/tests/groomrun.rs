@@ -5,9 +5,11 @@
 // runner/ts/tests/groom.test.mjs and groomworld.test.mjs. Dropped with their node: a session that throws (a lock holds its pid, so one
 // whose process died is taken over). Last, a runner's call (`groom <scope> <list> <title>...`) through the command itself.
 use prw_dev::cmds::groom;
-use prw_dev::cmds::groomrun::{acted, groom_on, groom_prompt, real, started_by, sweep_on, sweep_then, GroomWorld};
-use prw_dev::session::limitwait::LimitWait;
+use prw_dev::cmds::groomrun::{
+    acted, groom_on, groom_prompt, real, started_by, sweep_on, sweep_then, GroomWorld,
+};
 use prw_dev::reader::procs::run_of;
+use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use regex::Regex;
 use std::fs;
@@ -123,7 +125,10 @@ impl GroomWorld for Fake {
             offline: self.offline,
             login: false,
             credit: false,
-            limit_wait: LimitWait { seconds: 1800, again: "again in 30 min".into() },
+            limit_wait: LimitWait {
+                seconds: 1800,
+                again: "again in 30 min".into(),
+            },
             model: "sonnet".into(),
             stopped: false,
         }
@@ -149,14 +154,28 @@ fn has(text: &str, pattern: &str) -> bool {
 fn one_add_runs_one_session_and_says_what_it_did() {
     let mut w = world("queues");
     assert_eq!(groom_on(&mut w, "Bugs", &titles(&["A bug."])), 1);
-    assert_eq!(w.steps, ["groomed", "begin", "say groom: 1 added to Bugs", "session groom", &format!("say groom: {DID}")]);
-    assert_eq!(w.tasks[0], groom_prompt("/t", "/r", "queues", &titles(&["A bug."])));
+    assert_eq!(
+        w.steps,
+        [
+            "groomed",
+            "begin",
+            "say groom: 1 added to Bugs",
+            "session groom",
+            &format!("say groom: {DID}")
+        ]
+    );
+    assert_eq!(
+        w.tasks[0],
+        groom_prompt("/t", "/r", "queues", &titles(&["A bug."]))
+    );
     assert!(w.wants.is_empty() && !w.locked);
 
     // two adds in one call: one session naming both
     let mut two = world("queues");
     assert_eq!(groom_on(&mut two, "Queue", &titles(&["One.", "Two."])), 1);
-    assert!(two.steps.contains(&"say groom: 2 added to the Queue".to_string()));
+    assert!(two
+        .steps
+        .contains(&"say groom: 2 added to the Queue".to_string()));
     assert!(two.tasks[0].contains(r#"New: "One."; "Two."."#));
 
     // nothing added and nothing wanted: no session; something wanted before runs
@@ -165,11 +184,22 @@ fn one_add_runs_one_session_and_says_what_it_did() {
     assert!(none.steps.is_empty() && !none.locked);
     none.wants.push("Queue\tLeft by the other runner.".into());
     assert_eq!(groom_on(&mut none, "Bugs", &[]), 1);
-    assert!(none.steps.contains(&"say groom: 1 added to the Queue".to_string()));
+    assert!(none
+        .steps
+        .contains(&"say groom: 1 added to the Queue".to_string()));
 
-    assert_eq!(started_by(&titles(&["Bugs\ta", "Bugs\tb"])), "2 added to Bugs");
-    assert_eq!(started_by(&titles(&["Queue\ta", "Bugs\tb", "Bugs\tc"])), "1 added to the Queue, 2 to Bugs");
-    assert_eq!(started_by(&titles(&["tools\ta"])), "1 added to the tools' queue");
+    assert_eq!(
+        started_by(&titles(&["Bugs\ta", "Bugs\tb"])),
+        "2 added to Bugs"
+    );
+    assert_eq!(
+        started_by(&titles(&["Queue\ta", "Bugs\tb", "Bugs\tc"])),
+        "1 added to the Queue, 2 to Bugs"
+    );
+    assert_eq!(
+        started_by(&titles(&["tools\ta"])),
+        "1 added to the tools' queue"
+    );
 }
 
 #[test]
@@ -200,7 +230,11 @@ fn a_session_cut_by_the_limit_wants_its_lines_again_and_ends() {
         (w.limited, w.offline) = (limited, offline);
         assert_eq!(groom_on(&mut w, "Bugs", &titles(&["A bug."])), 0);
         assert_eq!(sessions(&w), 1);
-        assert_eq!(w.steps.last().unwrap(), &format!("say groom: {DID}"), "what it did is still said");
+        assert_eq!(
+            w.steps.last().unwrap(),
+            &format!("say groom: {DID}"),
+            "what it did is still said"
+        );
         assert_eq!(w.wants, ["Bugs\tA bug."]);
         assert!(!w.locked);
     }
@@ -210,13 +244,22 @@ fn a_session_cut_by_the_limit_wants_its_lines_again_and_ends() {
 fn a_clean_add_runs_no_session() {
     let mut w = world("queues");
     w.clean = true;
-    assert_eq!(groom_on(&mut w, "Refactor", &titles(&["A clean one.", "Another."])), 0);
+    assert_eq!(
+        groom_on(&mut w, "Refactor", &titles(&["A clean one.", "Another."])),
+        0
+    );
     assert_eq!(w.asked, ["A clean one.", "Another."]);
-    assert_eq!(w.steps, ["say groom: 2 added to the Refactor lane: the code check found nothing, no session"]);
+    assert_eq!(
+        w.steps,
+        ["say groom: 2 added to the Refactor lane: the code check found nothing, no session"]
+    );
     assert!(w.wants.is_empty() && !w.locked);
 
     let mut flagged = world("queues");
-    assert_eq!(groom_on(&mut flagged, "Refactor", &titles(&["A flagged one."])), 1);
+    assert_eq!(
+        groom_on(&mut flagged, "Refactor", &titles(&["A flagged one."])),
+        1
+    );
     assert_eq!(sessions(&flagged), 1);
 }
 
@@ -225,7 +268,16 @@ fn a_sweep_runs_the_task_and_none_due_runs_none() {
     let mut w = world("all");
     w.sweep = Some("Sweep these.".into());
     assert!(sweep_on(&mut w));
-    assert_eq!(w.steps, ["sweepTask", "groomed", "begin", "session groom", &format!("say groom: {DID}")]);
+    assert_eq!(
+        w.steps,
+        [
+            "sweepTask",
+            "groomed",
+            "begin",
+            "session groom",
+            &format!("say groom: {DID}")
+        ]
+    );
     assert_eq!(w.tasks, ["Sweep these."]);
     assert!(!w.locked);
 
@@ -233,7 +285,6 @@ fn a_sweep_runs_the_task_and_none_due_runs_none() {
     assert!(!sweep_on(&mut none));
     assert_eq!(none.steps, ["sweepTask"]);
     assert!(!none.locked);
-
 }
 
 #[test]
@@ -243,7 +294,16 @@ fn a_sweep_that_meets_a_held_lock_waits_then_runs() {
     assert!(sweep_on(&mut w));
     assert_eq!(
         w.steps,
-        ["say groom: the sweep waits for the groom that runs", "wait", "wait", "sweepTask", "groomed", "begin", "session groom", &format!("say groom: {DID}")]
+        [
+            "say groom: the sweep waits for the groom that runs",
+            "wait",
+            "wait",
+            "sweepTask",
+            "groomed",
+            "begin",
+            "session groom",
+            &format!("say groom: {DID}")
+        ]
     );
 }
 
@@ -264,26 +324,49 @@ fn a_summary_with_a_count_is_told_once_and_a_chat_not_reached_is_one_line() {
     let mut w = world("queues");
     w.summary = "1 to later: A (tools: x) · 1 to queued: B (tools: y) · 0 deleted";
     groom_on(&mut w, "Bugs", &titles(&["A bug."]));
-    assert_eq!(w.told, ["groom: 1 to later: A (tools: x) · 1 to queued: B (tools: y) · 0 deleted"]);
+    assert_eq!(
+        w.told,
+        ["groom: 1 to later: A (tools: x) · 1 to queued: B (tools: y) · 0 deleted"]
+    );
 
     let mut folded = world("all");
-    (folded.sweep, folded.summary) = (Some("Refill.".into()), "0 to later · 0 deleted · 1 folded: C (refactor: z)");
+    (folded.sweep, folded.summary) = (
+        Some("Refill.".into()),
+        "0 to later · 0 deleted · 1 folded: C (refactor: z)",
+    );
     sweep_on(&mut folded);
-    assert_eq!(folded.told.len(), 1, "a sweep that folded did something too");
+    assert_eq!(
+        folded.told.len(),
+        1,
+        "a sweep that folded did something too"
+    );
 
     let mut idle = world("queues");
     idle.summary = "0 to later · 0 deleted";
     groom_on(&mut idle, "Bugs", &titles(&["A bug."]));
     assert!(idle.told.is_empty());
-    assert!(idle.steps.contains(&"say groom: 0 to later · 0 deleted".to_string()));
+    assert!(idle
+        .steps
+        .contains(&"say groom: 0 to later · 0 deleted".to_string()));
 
     let mut far = world("queues");
     far.unreached = Some("no live session named pr-watch-dev");
     groom_on(&mut far, "Bugs", &titles(&["A bug."]));
-    let lines: Vec<&String> = far.steps.iter().filter(|s| s.starts_with("say groom: pr-watch-dev not reached")).collect();
-    assert_eq!(lines, ["say groom: pr-watch-dev not reached (no live session named pr-watch-dev)"]);
+    let lines: Vec<&String> = far
+        .steps
+        .iter()
+        .filter(|s| s.starts_with("say groom: pr-watch-dev not reached"))
+        .collect();
+    assert_eq!(
+        lines,
+        ["say groom: pr-watch-dev not reached (no live session named pr-watch-dev)"]
+    );
 
-    assert!(acted("0 to later · 12 deleted") && !acted("0 to later · 0 deleted") && !acted("01 deleted"));
+    assert!(
+        acted("0 to later · 12 deleted")
+            && !acted("0 to later · 0 deleted")
+            && !acted("01 deleted")
+    );
 }
 
 #[test]
@@ -291,14 +374,35 @@ fn the_prompts_name_their_lists_and_never_ask() {
     use prw_dev::cmds::groomcheck::{sweep, world as gw};
     let no_list = Regex::new(r"BUILDING\.md").unwrap(); // BUILDING.md is named only for the Kinds line of its rules, never as a list
     let old = Regex::new(r###"one place down|tests-work\.md|\(in order\)|WORK\.md's (Queue|Bugs|Done|"##)|under "?Waiting for the maintainer|In progress, Waiting for the maintainer|work\.md \(its intro\)"###).unwrap();
-    let sw = sweep::prompt(Path::new("/t"), &gw::World { repo: PathBuf::from("/r"), ..Default::default() }, 0, sweep::Sweep::Weekly, &[], &[], &[]);
+    let sw = sweep::prompt(
+        Path::new("/t"),
+        &gw::World {
+            repo: PathBuf::from("/r"),
+            ..Default::default()
+        },
+        0,
+        sweep::Sweep::Weekly,
+        &[],
+        &[],
+        &[],
+    );
     for (scope, list, task) in [
-        ("queues", "<queue|bugs|refactor>", groom_prompt("/t", "/r", "queues", &titles(&["New."]))),
-        ("tools", "tools", groom_prompt("/t", "/r", "tools", &titles(&["New."]))),
+        (
+            "queues",
+            "<queue|bugs|refactor>",
+            groom_prompt("/t", "/r", "queues", &titles(&["New."])),
+        ),
+        (
+            "tools",
+            "tools",
+            groom_prompt("/t", "/r", "tools", &titles(&["New."])),
+        ),
         ("sweep", "<list>", sw.clone()),
     ] {
         let mv = format!("/t/board-window/target/release/prw-dev run groom move {list} \"<title start>\" <to> \"<why>\"");
-        let cut = format!("/t/board-window/target/release/prw-dev run groom cut {list} \"<title start>\" <file>");
+        let cut = format!(
+            "/t/board-window/target/release/prw-dev run groom cut {list} \"<title start>\" <file>"
+        );
         for words in [
             mv.as_str(),
             cut.as_str(),
@@ -323,12 +427,32 @@ fn the_prompts_name_their_lists_and_never_ask() {
         ] {
             assert!(task.contains(words), "{scope}: {words}");
         }
-        assert!(!task.contains("Items linked by Needs stay apart") && !task.contains("for the same goal"), "{scope}: the same-code rule is widened (DECISIONS, 2026-11-14)");
-        assert!(!task.contains("never change an item's words") && !task.contains("Leave everything else as it is"), "{scope}");
-        assert!(!has(&task, "(?i)groom ask|asks? about|ask the maintainer"), "{scope}: the groom never asks (the maintainer, 2026-11-08)");
-        assert!(!task.contains("remove-<name>") && !task.contains("Once a day"), "{scope}");
-        assert!(!has(&task, "(?i)\\bpin(s|ned)?\\b"), "{scope}: one mark puts an item first, VIP");
-        assert!(task.ends_with("End with exactly one last line: READY groom, or FAILED groom · <why>."), "{scope}");
+        assert!(
+            !task.contains("Items linked by Needs stay apart")
+                && !task.contains("for the same goal"),
+            "{scope}: the same-code rule is widened (DECISIONS, 2026-11-14)"
+        );
+        assert!(
+            !task.contains("never change an item's words")
+                && !task.contains("Leave everything else as it is"),
+            "{scope}"
+        );
+        assert!(
+            !has(&task, "(?i)groom ask|asks? about|ask the maintainer"),
+            "{scope}: the groom never asks (the maintainer, 2026-11-08)"
+        );
+        assert!(
+            !task.contains("remove-<name>") && !task.contains("Once a day"),
+            "{scope}"
+        );
+        assert!(
+            !has(&task, "(?i)\\bpin(s|ned)?\\b"),
+            "{scope}: one mark puts an item first, VIP"
+        );
+        assert!(
+            task.ends_with("End with exactly one last line: READY groom, or FAILED groom · <why>."),
+            "{scope}"
+        );
     }
     for scope in ["queues", "tools"] {
         let task = groom_prompt("/t", "/r", scope, &titles(&["New."]));
@@ -350,11 +474,18 @@ fn the_prompts_name_their_lists_and_never_ask() {
         ] {
             assert!(task.contains(words), "{scope}: {words}");
         }
-        assert_eq!(no_list.find_iter(&task).count(), task.matches("BUILDING.md's Rules for building").count(), "{scope}");
+        assert_eq!(
+            no_list.find_iter(&task).count(),
+            task.matches("BUILDING.md's Rules for building").count(),
+            "{scope}"
+        );
         assert!(!old.is_match(&task), "{scope}");
     }
     let q = groom_prompt("/t", "/r", "queues", &titles(&["New bug."]));
-    assert!(has(&q, r"\(/t/queue/app/\), the Bugs \(/t/queue/bugs/\), the Refactor lane \(/t/queue/refactor/\), the parked ones .* one file per item\. Read the new items first"));
+    assert!(has(
+        &q,
+        r"\(/t/queue/app/\), the Bugs \(/t/queue/bugs/\), the Refactor lane \(/t/queue/refactor/\), the parked ones .* one file per item\. Read the new items first"
+    ));
     for words in [
         "against DECISIONS.md (git -C /r show origin/main:DECISIONS.md",
         "git -C /r log -5 -p origin/main -- DECISIONS.md decisions/",
@@ -377,7 +508,9 @@ fn the_prompts_name_their_lists_and_never_ask() {
 
     let mut w = world("tools");
     groom_on(&mut w, "tools", &titles(&["A tool."]));
-    assert!(w.steps.contains(&"say groom: 1 added to the tools' queue".to_string()));
+    assert!(w
+        .steps
+        .contains(&"say groom: 1 added to the tools' queue".to_string()));
     assert_eq!(w.tasks[0], tools);
 }
 
@@ -398,7 +531,8 @@ struct Temp(PathBuf);
 
 impl Temp {
     fn new(name: &str) -> Temp {
-        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("groomrun-{name}-{}", std::process::id()));
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("groomrun-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("state")).unwrap();
         Temp(dir)
@@ -418,7 +552,8 @@ impl Drop for Temp {
 /// The file last changed that many seconds ago
 fn ago(path: &Path, seconds: u64) {
     let file = fs::File::options().write(true).open(path).unwrap();
-    file.set_modified(SystemTime::now() - Duration::from_secs(seconds)).unwrap();
+    file.set_modified(SystemTime::now() - Duration::from_secs(seconds))
+        .unwrap();
 }
 
 fn me() -> String {
@@ -442,7 +577,10 @@ fn wants_are_taken_in_one_step() {
     tools.want(&titles(&["tools\tA tool."]));
     assert!(t.state(".groom-wanted-tools").exists());
     assert!(tools.lock());
-    assert_eq!(fs::read_to_string(t.state(".groom-tools.lock")).unwrap(), me());
+    assert_eq!(
+        fs::read_to_string(t.state(".groom-tools.lock")).unwrap(),
+        me()
+    );
 }
 
 #[test]
@@ -462,12 +600,18 @@ fn a_dead_holders_lock_is_taken_over_and_a_live_ones_is_not() {
     assert!(!t.state(".groom.lock.takeover").exists());
 
     ago(&lock, 3 * 3600);
-    assert!(w.lock(), "a live pid younger than its lock: a pid a reboot gave away");
+    assert!(
+        w.lock(),
+        "a live pid younger than its lock: a pid a reboot gave away"
+    );
     w.unlock();
     fs::write(&lock, "1").unwrap(); // launchd, up since boot
     let (up, _) = run_of("1").unwrap();
     ago(&lock, up.saturating_sub(60));
-    assert!(!w.lock(), "an older live holder keeps its lock however long it waited");
+    assert!(
+        !w.lock(),
+        "an older live holder keeps its lock however long it waited"
+    );
     w.unlock();
     fs::write(&lock, "").unwrap();
     assert!(!w.lock(), "no pid yet: its holder is still writing");
@@ -489,7 +633,10 @@ fn the_sweep_takes_both_locks_or_none() {
     let (mut all, mut tools) = (real(&t.0, "all"), real(&t.0, "tools"));
     fs::write(t.state(".groom-tools.lock"), me()).unwrap(); // a tools groom holds its lock
     assert!(!all.lock());
-    assert!(!t.state(".groom.lock").exists(), "the first lock is let go when the second is not taken");
+    assert!(
+        !t.state(".groom.lock").exists(),
+        "the first lock is let go when the second is not taken"
+    );
     fs::remove_file(t.state(".groom-tools.lock")).unwrap();
     assert!(all.lock());
     assert!(t.state(".groom.lock").exists() && t.state(".groom-tools.lock").exists());
@@ -504,15 +651,38 @@ fn a_runners_call_wants_its_titles_and_a_wrong_call_exits_2() {
     let call = |words: &[&str]| groom::main(&t.0, &titles(words));
     fs::write(t.state(".groom.lock"), me()).unwrap(); // a live holder: the titles are wanted, no session runs
     assert_eq!(call(&["queues", "Queue", "A.", "-B."]), 0);
-    assert_eq!(fs::read_to_string(t.state(".groom-wanted")).unwrap(), "Queue\tA.\nQueue\t-B.\n");
-    assert_eq!(call(&["queues"]), 0, "nothing added: only what is wanted already");
+    assert_eq!(
+        fs::read_to_string(t.state(".groom-wanted")).unwrap(),
+        "Queue\tA.\nQueue\t-B.\n"
+    );
+    assert_eq!(
+        call(&["queues"]),
+        0,
+        "nothing added: only what is wanted already"
+    );
     fs::write(t.state(".groom-tools.lock"), me()).unwrap();
     assert_eq!(call(&["tools", "tools", "A tool."]), 0);
-    assert_eq!(fs::read_to_string(t.state(".groom-wanted-tools")).unwrap(), "tools\tA tool.\n");
+    assert_eq!(
+        fs::read_to_string(t.state(".groom-wanted-tools")).unwrap(),
+        "tools\tA tool.\n"
+    );
 
-    for wrong in [&["queues", "Queue"][..], &["queues", "Bogus", "A."], &["tools", "--help"], &["all"], &["sweep", "now"]] {
+    for wrong in [
+        &["queues", "Queue"][..],
+        &["queues", "Bogus", "A."],
+        &["tools", "--help"],
+        &["all"],
+        &["sweep", "now"],
+    ] {
         assert_eq!(call(wrong), 2, "{wrong:?}");
     }
-    assert_eq!(fs::read_to_string(t.state(".groom-wanted")).unwrap(), "Queue\tA.\nQueue\t-B.\n", "a wrong call wants nothing");
-    assert!(!t.state(".groomed").exists() && !t.state("groom.json").exists(), "no session began");
+    assert_eq!(
+        fs::read_to_string(t.state(".groom-wanted")).unwrap(),
+        "Queue\tA.\nQueue\t-B.\n",
+        "a wrong call wants nothing"
+    );
+    assert!(
+        !t.state(".groomed").exists() && !t.state("groom.json").exists(),
+        "no session began"
+    );
 }

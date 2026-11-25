@@ -36,9 +36,13 @@ this list, in the same commit, and the old wording stays in the body as `Was: �
 A check (`prw-dev run check`) fails on a line with no file, a file with no line, or two titles that differ.";
 
 static DATE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\d{4}-\d\d-\d\d").expect("a regex"));
-static TITLE_DATE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\((\d{4}-\d\d-\d\d)\)").expect("a regex"));
-static NAME_DATE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\((?:Retired )?\d{4}-\d\d-\d\d\)").expect("a regex"));
-static LINE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^- \*\*\[(.+)\]\(decisions/([^/)]+)\.md\)\*\*").expect("a regex"));
+static TITLE_DATE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\((\d{4}-\d\d-\d\d)\)").expect("a regex"));
+static NAME_DATE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\((?:Retired )?\d{4}-\d\d-\d\d\)").expect("a regex"));
+static LINE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^- \*\*\[(.+)\]\(decisions/([^/)]+)\.md\)\*\*").expect("a regex")
+});
 
 /// One decision: its title, its body lines and where it stood
 pub struct Entry {
@@ -56,22 +60,36 @@ impl Entry {
     /// The file: a small header, the title, the body as it was
     pub fn file(&self) -> String {
         let state = if self.retired { "retired" } else { "in force" };
-        format!("---\nname: {}\ndate: {}\nsection: {}\nstate: {state}\n---\n\n# {}\n\n{}\n", self.slug, self.date, self.section, self.title, self.body)
+        format!(
+            "---\nname: {}\ndate: {}\nsection: {}\nstate: {state}\n---\n\n# {}\n\n{}\n",
+            self.slug, self.date, self.section, self.title, self.body
+        )
     }
 
     /// Its line in the index
     pub fn line(&self) -> String {
-        format!("- **[{}](decisions/{}.md)** — {}", self.title, self.slug, self.date)
+        format!(
+            "- **[{}](decisions/{}.md)** — {}",
+            self.title, self.slug, self.date
+        )
     }
 
     /// The name: the title's first words in kebab case, at most 50 characters, without a "(Retired <date>)" or a "(<date>)"
     fn slug_of(title: &str) -> String {
         let plain = title.replace(['\'', '’'], "");
         let plain = NAME_DATE.replace_all(&plain, "").to_lowercase();
-        let words: Vec<String> = plain.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| !w.is_empty()).map(String::from).collect();
+        let words: Vec<String> = plain
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(String::from)
+            .collect();
         let mut slug = String::new();
         for w in words {
-            let joined = if slug.is_empty() { w.clone() } else { format!("{slug}-{w}") };
+            let joined = if slug.is_empty() {
+                w.clone()
+            } else {
+                format!("{slug}-{w}")
+            };
             if joined.len() > 50 && !slug.is_empty() {
                 break;
             }
@@ -131,8 +149,14 @@ impl Split {
                 unsplit.extend(lines.iter().map(|l| l.to_string()));
                 continue;
             };
-            let title = joined[4..end].split_whitespace().collect::<Vec<_>>().join(" ");
-            let mut rest = joined[end + 2..].split('\n').map(|l| l.strip_prefix("  ").unwrap_or(l)).collect::<Vec<_>>();
+            let title = joined[4..end]
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            let mut rest = joined[end + 2..]
+                .split('\n')
+                .map(|l| l.strip_prefix("  ").unwrap_or(l))
+                .collect::<Vec<_>>();
             rest[0] = rest[0].trim_start();
             if rest[0].is_empty() {
                 rest.remove(0);
@@ -147,25 +171,58 @@ impl Split {
                 n += 1;
             }
             let retired = title.starts_with("(Retired ");
-            entries.push(Entry { title, body: rest.join("\n"), section, retired, slug, date, key, raw: joined });
+            entries.push(Entry {
+                title,
+                body: rest.join("\n"),
+                section,
+                retired,
+                slug,
+                date,
+                key,
+                raw: joined,
+            });
         }
         Split { entries, unsplit }
     }
 
     /// The date of each entry that names none: the day of the oldest commit that added a line starting as its line does (one pass of git log)
     pub fn dated(&mut self, repo: &Path) -> Result<(), Error> {
-        let mut want: HashMap<String, String> = self.entries.iter().filter(|e| e.date.is_empty()).map(|e| (e.key.clone(), String::new())).collect();
+        let mut want: HashMap<String, String> = self
+            .entries
+            .iter()
+            .filter(|e| e.date.is_empty())
+            .map(|e| (e.key.clone(), String::new()))
+            .collect();
         if want.is_empty() {
             return Ok(());
         }
-        let mut log = Command::new("git").arg("-C").arg(repo).args(["log", "--reverse", "-U0", "--format=DAY %as", "-p", "--", "DECISIONS.md"]).stdout(Stdio::piped()).spawn()?;
-        let (mut day, out) = (String::new(), BufReader::new(log.stdout.take().expect("a piped stdout")));
+        let mut log = Command::new("git")
+            .arg("-C")
+            .arg(repo)
+            .args([
+                "log",
+                "--reverse",
+                "-U0",
+                "--format=DAY %as",
+                "-p",
+                "--",
+                "DECISIONS.md",
+            ])
+            .stdout(Stdio::piped())
+            .spawn()?;
+        let (mut day, out) = (
+            String::new(),
+            BufReader::new(log.stdout.take().expect("a piped stdout")),
+        );
         for l in out.split(b'\n') {
             let l = String::from_utf8_lossy(&l?).into_owned();
             if let Some(d) = l.strip_prefix("DAY ") {
                 day = d.to_string();
             } else if let Some(added) = l.strip_prefix("+") {
-                if let Some(slot) = want.get_mut(&added.chars().take(44).collect::<String>()).filter(|d| d.is_empty()) {
+                if let Some(slot) = want
+                    .get_mut(&added.chars().take(44).collect::<String>())
+                    .filter(|d| d.is_empty())
+                {
                     *slot = day.clone();
                 }
             }
@@ -174,33 +231,53 @@ impl Split {
         for e in self.entries.iter_mut().filter(|e| e.date.is_empty()) {
             e.date = want[&e.key].clone();
         }
-        let (dated, undated): (Vec<Entry>, Vec<Entry>) = std::mem::take(&mut self.entries).into_iter().partition(|e| !e.date.is_empty());
+        let (dated, undated): (Vec<Entry>, Vec<Entry>) = std::mem::take(&mut self.entries)
+            .into_iter()
+            .partition(|e| !e.date.is_empty());
         self.entries = dated;
-        self.unsplit.extend(undated.into_iter().flat_map(|e| e.raw.lines().map(String::from).collect::<Vec<_>>()));
+        self.unsplit.extend(
+            undated
+                .into_iter()
+                .flat_map(|e| e.raw.lines().map(String::from).collect::<Vec<_>>()),
+        );
         Ok(())
     }
 
     /// The new DECISIONS.md: its top text, then each section's lines, the retired ones last
     pub fn index(&self) -> String {
         let part = |name: &str, show: &dyn Fn(&Entry) -> bool| {
-            let lines: Vec<String> = self.entries.iter().filter(|e| show(e)).map(Entry::line).collect();
+            let lines: Vec<String> = self
+                .entries
+                .iter()
+                .filter(|e| show(e))
+                .map(Entry::line)
+                .collect();
             format!("## {name}\n\n{}\n", lines.join("\n"))
         };
         let parts = [
             part("Product", &|e| !e.retired && e.section == "product"),
-            part("How we build", &|e| !e.retired && e.section == "how-we-build"),
+            part("How we build", &|e| {
+                !e.retired && e.section == "how-we-build"
+            }),
             part("Retired", &|e| e.retired),
         ];
-        let left = if self.unsplit.is_empty() { String::new() } else { format!("\n## Unsplit\n\n{}\n", self.unsplit.join("\n")) };
+        let left = if self.unsplit.is_empty() {
+            String::new()
+        } else {
+            format!("\n## Unsplit\n\n{}\n", self.unsplit.join("\n"))
+        };
         format!("{TOP}\n\n{}{left}", parts.join("\n"))
     }
 
     /// The split of the repo's DECISIONS.md, done once: the files written, then the index
     pub fn run(tools: &Path, _args: &[String]) -> Result<String, Error> {
-        let repo = crate::cmds::groomcheck::world::repo_of(tools).ok_or_else(|| Error::Failed("no repo around the tools folder".into()))?;
+        let repo = crate::cmds::groomcheck::world::repo_of(tools)
+            .ok_or_else(|| Error::Failed("no repo around the tools folder".into()))?;
         let folder = repo.join("decisions");
         if fs::read_dir(&folder).is_ok_and(|mut d| d.next().is_some()) {
-            return Err(Error::Refused("decisions/ already holds files: the split is done".into()));
+            return Err(Error::Refused(
+                "decisions/ already holds files: the split is done".into(),
+            ));
         }
         let mut split = Split::of(&fs::read_to_string(repo.join("DECISIONS.md"))?);
         split.dated(&repo)?;
@@ -209,8 +286,18 @@ impl Split {
             fs::write(folder.join(format!("{}.md", e.slug)), e.file())?;
         }
         fs::write(repo.join("DECISIONS.md"), split.index())?;
-        let left = if split.unsplit.is_empty() { String::new() } else { format!("; {} lines could not be split and stay in DECISIONS.md under ## Unsplit", split.unsplit.len()) };
-        Ok(format!("{} decisions written to decisions/{left}", split.entries.len()))
+        let left = if split.unsplit.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "; {} lines could not be split and stay in DECISIONS.md under ## Unsplit",
+                split.unsplit.len()
+            )
+        };
+        Ok(format!(
+            "{} decisions written to decisions/{left}",
+            split.entries.len()
+        ))
     }
 
     /// The index check: what is wrong between DECISIONS.md's lines and the files of decisions/, one line each
@@ -219,7 +306,10 @@ impl Split {
         let (mut out, mut listed) = (vec![], HashSet::new());
         for l in index.lines().filter(|l| l.starts_with("- **")) {
             let Some(c) = LINE.captures(l) else {
-                out.push(format!("DECISIONS.md: a line that links to no decisions/ file: {}", l.chars().take(80).collect::<String>()));
+                out.push(format!(
+                    "DECISIONS.md: a line that links to no decisions/ file: {}",
+                    l.chars().take(80).collect::<String>()
+                ));
                 continue;
             };
             let (title, name) = (c[1].to_string(), c[2].to_string());
@@ -227,9 +317,16 @@ impl Split {
             match fs::read_to_string(repo.join("decisions").join(format!("{name}.md"))) {
                 Err(_) => out.push(format!("DECISIONS.md: {name}: no file decisions/{name}.md")),
                 Ok(file) => {
-                    let heading = file.lines().find_map(|l| l.strip_prefix("# ")).unwrap_or_default();
-                    if heading.split_whitespace().collect::<Vec<_>>() != title.split_whitespace().collect::<Vec<_>>() {
-                        out.push(format!("decisions/{name}.md: its title differs from the line in DECISIONS.md"));
+                    let heading = file
+                        .lines()
+                        .find_map(|l| l.strip_prefix("# "))
+                        .unwrap_or_default();
+                    if heading.split_whitespace().collect::<Vec<_>>()
+                        != title.split_whitespace().collect::<Vec<_>>()
+                    {
+                        out.push(format!(
+                            "decisions/{name}.md: its title differs from the line in DECISIONS.md"
+                        ));
                     }
                 }
             }
@@ -241,7 +338,12 @@ impl Split {
             .filter_map(|n| n.strip_suffix(".md").map(String::from))
             .collect();
         files.sort();
-        out.extend(files.into_iter().filter(|n| !listed.contains(n)).map(|n| format!("decisions/{n}.md: no line in DECISIONS.md")));
+        out.extend(
+            files
+                .into_iter()
+                .filter(|n| !listed.contains(n))
+                .map(|n| format!("decisions/{n}.md: no line in DECISIONS.md")),
+        );
         out
     }
 }

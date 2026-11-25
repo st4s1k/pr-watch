@@ -4,9 +4,9 @@
 // quiet for a moment, and never twice within MIN_GAP, nor within twice the time a read took (a changed file shows in 0.5 s).
 // Every 30 s it reads anyway, for the clock's words. A read that breaks is told as a failure; the board keeps the last good one.
 use crate::cmds::devhome::DevHome;
-use eframe::egui::Context;
 use crate::error::Error;
 use crate::reader::{Kept, Moment};
+use eframe::egui::Context;
 use notify::{Config, PollWatcher, RecursiveMode, Watcher};
 use serde_json::{json, Value};
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -39,7 +39,7 @@ fn same(a: &Reading, b: &Reading) -> bool {
 /// A running reader: its readings arrive on `rx`; it stops when this is dropped
 pub struct Live {
     pub rx: Receiver<Reading>,
-    pub wake: Sender<()>,                 // asks for a read; the slow calls (slow.rs) ask with it
+    pub wake: Sender<()>, // asks for a read; the slow calls (slow.rs) ask with it
     pub slow: Option<crate::slow::Slow>, // the slow calls, once main starts them
 }
 
@@ -49,8 +49,13 @@ pub struct Live {
 /// shows their news
 pub fn its_own(path: &Path) -> bool {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    let own = name.starts_with(".progress") || name.starts_with(".board-") || name.ends_with(".tmp");
-    own || matches!(name, "prw-dev.front" | "prw-dev.lock" | "prw-dev-tray.lock" | "prw-dev.ask" | "live.log") || name.ends_with(".live") || name.starts_with("suite-")
+    let own =
+        name.starts_with(".progress") || name.starts_with(".board-") || name.ends_with(".tmp");
+    own || matches!(
+        name,
+        "prw-dev.front" | "prw-dev.lock" | "prw-dev-tray.lock" | "prw-dev.ask" | "live.log"
+    ) || name.ends_with(".live")
+        || name.starts_with("suite-")
 }
 
 /// One read now: the board's data made from the files, here
@@ -65,7 +70,11 @@ pub fn read(tools: &Path, kept: &mut Kept) -> Reading {
 /// A read that panics is a failed read, said as one, not a thread that stops and a window that never changes again
 pub fn guarded(read: impl FnOnce() -> Value) -> Reading {
     catch_unwind(AssertUnwindSafe(read)).map_err(|e| {
-        let why = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| (*s).to_string())).unwrap_or_default();
+        let why = e
+            .downcast_ref::<String>()
+            .cloned()
+            .or_else(|| e.downcast_ref::<&str>().map(|s| (*s).to_string()))
+            .unwrap_or_default();
         Error::Failed(format!("the read broke: {why}"))
     })
 }
@@ -90,10 +99,16 @@ fn watching(tools: &Path, poll: bool, wake: Sender<()>) -> Option<Box<dyn Watche
         }
     };
     if poll {
-        let cfg = Config::default().with_poll_interval(POLL_EVERY).with_compare_contents(true);
-        PollWatcher::new(on_event, cfg).ok().map(|w| watch_all(w, tools))
+        let cfg = Config::default()
+            .with_poll_interval(POLL_EVERY)
+            .with_compare_contents(true);
+        PollWatcher::new(on_event, cfg)
+            .ok()
+            .map(|w| watch_all(w, tools))
     } else {
-        notify::recommended_watcher(on_event).ok().map(|w| watch_all(w, tools))
+        notify::recommended_watcher(on_event)
+            .ok()
+            .map(|w| watch_all(w, tools))
     }
 }
 
@@ -103,11 +118,20 @@ pub fn start(tools: &Path, ctx: Option<Context>) -> Live {
 }
 
 /// The same with the read given: a test's counts its runs or fails on demand
-pub fn start_with(tools: &Path, ctx: Option<Context>, read: impl Fn(&Path, &mut Kept) -> Reading + Send + 'static) -> Live {
+pub fn start_with(
+    tools: &Path,
+    ctx: Option<Context>,
+    read: impl Fn(&Path, &mut Kept) -> Reading + Send + 'static,
+) -> Live {
     run(tools, ctx, true, read)
 }
 
-fn run(tools: &Path, ctx: Option<Context>, poll: bool, read: impl Fn(&Path, &mut Kept) -> Reading + Send + 'static) -> Live {
+fn run(
+    tools: &Path,
+    ctx: Option<Context>,
+    poll: bool,
+    read: impl Fn(&Path, &mut Kept) -> Reading + Send + 'static,
+) -> Live {
     let (wake, woken) = channel::<()>();
     let keep = wake.clone();
     let (send, rx) = channel::<Reading>();

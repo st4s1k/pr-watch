@@ -10,8 +10,8 @@
 use super::trouble::CUT;
 use super::WatchWorld;
 pub use crate::cmds::groomcheck::SWEEP;
-use crate::program::Program;
 use crate::devchat::NAME as DEV;
+use crate::program::Program;
 use crate::reader::holds::pause_id;
 use crate::reader::jobclock::DAY;
 use crate::ship::release::ReleaseCut;
@@ -34,7 +34,8 @@ impl Daily {
     /// Whether main at `sha` has a release to cut: a file the app ships changed since the newest tag and CHANGELOG.md has an
     /// Unreleased section on top
     pub fn app_unreleased(w: &mut dyn Ship, sha: &str) -> bool {
-        !w.shipped_since(sha).is_empty() && !ReleaseCut::next_version(&w.newest_tag(), &w.changelog_at(sha), "").is_empty()
+        !w.shipped_since(sha).is_empty()
+            && !ReleaseCut::next_version(&w.newest_tag(), &w.changelog_at(sha), "").is_empty()
     }
 
     /// Whether a release cut is due: the newest tag is 1 h old, and either a feature waits (`feature`) or the oldest unreleased
@@ -48,8 +49,17 @@ impl Daily {
     pub fn oldest_fix(log: &str) -> Option<i64> {
         for commit in log.split('\0').filter(|chunk| !chunk.is_empty()) {
             let mut lines = commit.lines();
-            let Some(at) = lines.next().and_then(|line| line.trim().parse::<i64>().ok()) else { continue };
-            if lines.map(str::trim).filter(|path| !path.is_empty()).any(ReleaseCut::ships) {
+            let Some(at) = lines
+                .next()
+                .and_then(|line| line.trim().parse::<i64>().ok())
+            else {
+                continue;
+            };
+            if lines
+                .map(str::trim)
+                .filter(|path| !path.is_empty())
+                .any(ReleaseCut::ships)
+            {
                 return Some(at);
             }
         }
@@ -73,11 +83,20 @@ impl Daily {
             return;
         }
         let feature = w.read(KIND).trim() == "minor";
-        if !Daily::cut_due(now, w.tag_at(), feature, (!feature).then(|| w.fix_at()).flatten()) || w.cut_waits().is_some() {
+        if !Daily::cut_due(
+            now,
+            w.tag_at(),
+            feature,
+            (!feature).then(|| w.fix_at()).flatten(),
+        ) || w.cut_waits().is_some()
+        {
             return;
         }
         w.write(CUT_TRIED, &format!("{now}\n"));
-        w.start(CUT, &format!("LANE= {} release", Program::run_line(Path::new(&w.tools()))));
+        w.start(
+            CUT,
+            &format!("LANE= {} release", Program::run_line(Path::new(&w.tools()))),
+        );
         w.say("watchdog: unreleased commits on main: release cut");
     }
 
@@ -85,13 +104,22 @@ impl Daily {
     fn start_refactor(w: &mut dyn WatchWorld, session: &str, file: &str, command: &str) {
         let now = w.seconds();
         w.write(file, &format!("{now}\n"));
-        w.start(session, &format!("LANE=refactor {} {command}", Program::run_line(Path::new(&w.tools()))));
+        w.start(
+            session,
+            &format!(
+                "LANE=refactor {} {command}",
+                Program::run_line(Path::new(&w.tools()))
+            ),
+        );
     }
 
     /// The three systems' run, with the Refactor lane's tag in queue.log, after each release (a tag newer than its last start)
     /// unless you paused it. The copy's run takes up to an hour when a machine is off
     pub fn systems_due(w: &mut dyn WatchWorld) {
-        if w.has(SYSTEMS) || Daily::paused(w, "systems") || w.tag_at() <= Daily::tried(w, SYSTEMS_TRIED) {
+        if w.has(SYSTEMS)
+            || Daily::paused(w, "systems")
+            || w.tag_at() <= Daily::tried(w, SYSTEMS_TRIED)
+        {
             return;
         }
         Daily::start_refactor(w, SYSTEMS, SYSTEMS_TRIED, "systems-day");
@@ -100,7 +128,11 @@ impl Daily {
     /// The Refactor lane's finder pass, once a day: it does nothing while the Refactor queue has 3 items. Not while the sessions are
     /// held or you paused it
     pub fn finder_due(w: &mut dyn WatchWorld) {
-        if w.has(FINDER) || Daily::paused(w, "finder") || w.held() || Daily::tried(w, FINDER_TRIED) + DAY > w.seconds() {
+        if w.has(FINDER)
+            || Daily::paused(w, "finder")
+            || w.held()
+            || Daily::tried(w, FINDER_TRIED) + DAY > w.seconds()
+        {
             return; // once a day
         }
         Daily::start_refactor(w, FINDER, FINDER_TRIED, "refactor-find");
@@ -122,12 +154,23 @@ impl Daily {
         let said = w.groom_tick();
         let moved = Regex::new(r"^groom (moved|started|could not): ").expect("a fixed pattern");
         let moves: Vec<&str> = said.lines().filter(|line| moved.is_match(line)).collect();
-        if let Some(why) = Some(moves.join("\n")).filter(|told| !told.is_empty()).and_then(|told| w.tell(&told)) {
+        if let Some(why) = Some(moves.join("\n"))
+            .filter(|told| !told.is_empty())
+            .and_then(|told| w.tell(&told))
+        {
             w.say(&format!("watchdog: groom: {DEV} not reached ({why})"));
         }
-        let due = said.lines().find_map(|line| line.strip_prefix("sweep due: ").filter(|kind| matches!(*kind, "daily" | "weekly" | "refill")));
-        let Some(kind) = due.filter(|_| !w.has(SWEEP) && !w.held()) else { return };
-        w.start(SWEEP, &format!("{} groom sweep", Program::run_line(Path::new(&w.tools()))));
+        let due = said.lines().find_map(|line| {
+            line.strip_prefix("sweep due: ")
+                .filter(|kind| matches!(*kind, "daily" | "weekly" | "refill"))
+        });
+        let Some(kind) = due.filter(|_| !w.has(SWEEP) && !w.held()) else {
+            return;
+        };
+        w.start(
+            SWEEP,
+            &format!("{} groom sweep", Program::run_line(Path::new(&w.tools()))),
+        );
         w.say(&format!("watchdog: groom: a {kind} sweep is due, started"));
     }
 }

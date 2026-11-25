@@ -12,8 +12,8 @@ use prw_dev::reader::flight::{Flight, InFlight};
 use prw_dev::reader::items::{Kind, Size};
 use prw_dev::reader::runner::State;
 use prw_dev::reader::shipping::{Ship, StageState};
-use prw_dev::reader::stages::{Stage, StageName};
 use prw_dev::reader::stagelog::Want;
+use prw_dev::reader::stages::{Stage, StageName};
 use prw_dev::reader::suitelog::Failure;
 use prw_dev::{Board, Recorder};
 use serde_json::{json, Value};
@@ -31,8 +31,24 @@ fn in_check() -> Flight {
         units: Some(1.1),
         usual: Some(1.0),
         stages: vec![
-            Stage::new(StageName::Build, StageState::Done, "38", "min", "09:52 – 10:30 · ready", 38.0),
-            Stage::new(StageName::Check, StageState::Running, "46", "min", "cargo runs · since 10:31", 1.0).fraction(0.5).step("cargo"),
+            Stage::new(
+                StageName::Build,
+                StageState::Done,
+                "38",
+                "min",
+                "09:52 – 10:30 · ready",
+                38.0,
+            ),
+            Stage::new(
+                StageName::Check,
+                StageState::Running,
+                "46",
+                "min",
+                "cargo runs · since 10:31",
+                1.0,
+            )
+            .fraction(0.5)
+            .step("cargo"),
             Stage::waits(StageName::Push, "after the check", 1.0),
             Stage::waits(StageName::Release, "next patch", 1.0),
         ],
@@ -82,14 +98,29 @@ fn read_in_check() -> Value {
 
 /// A log of 3 failures of 6 lines each and the last 30 lines, as the reader gives the most
 fn long_log() -> CheckLog {
-    let failed = (1..=3).map(|n| Failure { name: format!("prw::tests::the_{n}"), lines: (1..=6).map(|i| format!("fail {n} line {i}")).collect() }).collect();
-    CheckLog { steps: vec!["cargo tests".into()], step: "cargo tests".into(), failed, log: (1..=30).map(|i| format!("log line {i}")).collect(), cut: 382 }
+    let failed = (1..=3)
+        .map(|n| Failure {
+            name: format!("prw::tests::the_{n}"),
+            lines: (1..=6).map(|i| format!("fail {n} line {i}")).collect(),
+        })
+        .collect();
+    CheckLog {
+        steps: vec!["cargo tests".into()],
+        step: "cargo tests".into(),
+        failed,
+        log: (1..=30).map(|i| format!("log line {i}")).collect(),
+        cut: 382,
+    }
 }
 
 /// The board in its Check with `log` opened under it
 fn showing(log: CheckLog) -> Harness<'static, Board> {
     let mut board = Board::running(read_in_check(), std::sync::Arc::new(Recorder::new()));
-    board.check = Some(Open::shown("refactor", Want::of(&in_check(), StageName::Check).expect("the check's logs"), log));
+    board.check = Some(Open::shown(
+        "refactor",
+        Want::of(&in_check(), StageName::Check).expect("the check's logs"),
+        log,
+    ));
     drawn_from(board, WIDE)
 }
 
@@ -101,7 +132,11 @@ fn at_line(h: &Harness<'static, Board>, line: &str) -> egui::Rect {
 fn a_long_log_stays_in_an_area_of_a_bounded_height() {
     let mut h = showing(long_log());
     let frame = card(&h, CARD).frame;
-    assert!(frame.height() < 420.0, "the part took {} high", frame.height());
+    assert!(
+        frame.height() < 420.0,
+        "the part took {} high",
+        frame.height()
+    );
     picture(&mut h, "check-log-bounded", Some(frame));
 }
 
@@ -145,7 +180,10 @@ fn selected_the_wheel_scrolls_the_log() {
     click(&mut h, inside);
     let first = at_line(&h, "fail 1 line 1").min.y;
     wheel(&mut h, inside, -120.0); // down
-    assert!(at_line(&h, "fail 1 line 1").min.y < first - 40.0, "the log did not move");
+    assert!(
+        at_line(&h, "fail 1 line 1").min.y < first - 40.0,
+        "the log did not move"
+    );
 }
 
 #[test]
@@ -162,9 +200,14 @@ fn its_text_is_selected_by_a_drag_and_copied() {
     settle(&mut h);
     h.event(egui::Event::Copy);
     h.step(); // the copy is in the output of the frame that took the event, and no later one
-    let copied = h.output().platform_output.commands.iter().find_map(|c| match c {
-        OutputCommand::CopyText(t) => Some(t.clone()),
-        _ => None,
-    });
+    let copied = h
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .find_map(|c| match c {
+            OutputCommand::CopyText(t) => Some(t.clone()),
+            _ => None,
+        });
     assert_eq!(copied.as_deref(), Some("fail 1 line 2"));
 }

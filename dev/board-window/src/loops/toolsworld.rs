@@ -3,8 +3,8 @@
 // pass's (pass.rs: the usage gate, the lock on origin, the waits; the lane's queue with its VIP marks is lanequeue.rs). On
 // top of them: the groom, the plan files. The landing, the groom and the flight run in this
 // process.
-use super::pass::{HasPass, Pass};
 use super::lanequeue::LaneQueue;
+use super::pass::{HasPass, Pass};
 use super::pick::Pick;
 use super::plan::Ask;
 use super::starts::LaneStart;
@@ -30,7 +30,10 @@ pub struct Real {
 impl Real {
     /// The world of this tools folder; LANE says the runner (cmd.rs sets tools)
     pub fn at(tools: &Path) -> Real {
-        Real { land: Land::at(tools), pass: Pass::at(tools) }
+        Real {
+            land: Land::at(tools),
+            pass: Pass::at(tools),
+        }
     }
 
     fn ship(&self) -> &Ship {
@@ -103,13 +106,22 @@ impl ToolsWorld for Real {
     }
 
     fn groom(&mut self, added: &[String]) {
-        let words = if added.is_empty() { vec![LANE.to_string()] } else { [&[LANE.to_string(), LANE.to_string()], added].concat() };
+        let words = if added.is_empty() {
+            vec![LANE.to_string()]
+        } else {
+            [&[LANE.to_string(), LANE.to_string()], added].concat()
+        };
         groom::main(self.tools(), &words);
     }
 
     fn turn(&mut self, item: &str) {
         let folder = self.ship().q.pairs.root.join(LANE).display().to_string();
-        let words = ["turn".to_string(), folder, "queue".to_string(), item.to_string()];
+        let words = [
+            "turn".to_string(),
+            folder,
+            "queue".to_string(),
+            item.to_string(),
+        ];
         let errors = QueueBy::as_runner(|| groom::run_on(&self.ship().q, &words)).err;
         self.land.errors(&errors);
     }

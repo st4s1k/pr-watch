@@ -41,8 +41,16 @@ fn the_day_chart_grows_with_the_day() {
             }
         });
     h.run_ok();
-    assert!(top.get() >= 1.9, "the first draw shows the day: top {}", top.get());
+    assert!(
+        top.get() >= 1.9,
+        "the first draw shows the day: top {}",
+        top.get()
+    );
     *d.borrow_mut() = day(3.5);
     h.run_ok();
-    assert!(top.get() >= 3.5, "the day grew to 3.5 % and the top stayed at {}", top.get());
+    assert!(
+        top.get() >= 3.5,
+        "the day grew to 3.5 % and the top stayed at {}",
+        top.get()
+    );
 }

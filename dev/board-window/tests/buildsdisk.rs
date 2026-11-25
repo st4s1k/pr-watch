@@ -24,22 +24,48 @@ fn each_crate_of_a_work_folder_builds_in_its_twin_on_the_builds_disk() {
     let dev = tree(dir.join("work/dev"));
     assert_eq!(disk.mount(), mount.as_path());
     assert_eq!(disk.target_for(&dev), Some(mount.join("dev/target")));
-    assert_eq!(disk.target_for(&dev.join("dev/board-window")), Some(mount.join("dev/dev/board-window/target")));
-    assert_eq!(disk.target_for(&dev.join("dev/../dev/board-window")), Some(mount.join("dev/dev/board-window/target")), "a path with .. names the same crate");
+    assert_eq!(
+        disk.target_for(&dev.join("dev/board-window")),
+        Some(mount.join("dev/dev/board-window/target"))
+    );
+    assert_eq!(
+        disk.target_for(&dev.join("dev/../dev/board-window")),
+        Some(mount.join("dev/dev/board-window/target")),
+        "a path with .. names the same crate"
+    );
     assert_eq!(disk.twin(&dev), mount.join("dev"));
     fs::create_dir_all(dir.join("loose")).unwrap();
-    assert_eq!(disk.target_for(&dir.join("loose")), None, "no git folder above it: it builds where it did");
+    assert_eq!(
+        disk.target_for(&dir.join("loose")),
+        None,
+        "no git folder above it: it builds where it did"
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn the_crate_is_the_manifests_folder_else_the_commands_folder() {
     let mut named = Command::new("cargo");
-    named.args(["nextest", "run", "--manifest-path", "/w/dev/board-window/Cargo.toml"]).current_dir("/w");
-    assert_eq!(BuildsDisk::root_of(&named), Some(PathBuf::from("/w/dev/board-window")));
+    named
+        .args([
+            "nextest",
+            "run",
+            "--manifest-path",
+            "/w/dev/board-window/Cargo.toml",
+        ])
+        .current_dir("/w");
+    assert_eq!(
+        BuildsDisk::root_of(&named),
+        Some(PathBuf::from("/w/dev/board-window"))
+    );
     let mut joined = Command::new("cargo");
-    joined.args(["run", "--manifest-path=board-window/Cargo.toml"]).current_dir("/w/dev");
-    assert_eq!(BuildsDisk::root_of(&joined), Some(PathBuf::from("/w/dev/board-window")));
+    joined
+        .args(["run", "--manifest-path=board-window/Cargo.toml"])
+        .current_dir("/w/dev");
+    assert_eq!(
+        BuildsDisk::root_of(&joined),
+        Some(PathBuf::from("/w/dev/board-window"))
+    );
     let mut plain = Command::new("cargo");
     plain.args(["test", "--doc"]).current_dir("/w");
     assert_eq!(BuildsDisk::root_of(&plain), Some(PathBuf::from("/w")));

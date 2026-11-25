@@ -26,7 +26,12 @@ impl Default for Waiting {
 impl Waiting {
     /// The lines for the header's "N not read": each row that failed
     pub fn unread(&self) -> Vec<String> {
-        self.needs.as_ref().err().map(|why| format!("Waiting's Needs: {why}")).into_iter().collect()
+        self.needs
+            .as_ref()
+            .err()
+            .map(|why| format!("Waiting's Needs: {why}"))
+            .into_iter()
+            .collect()
     }
 }
 
@@ -35,8 +40,16 @@ impl Waiting {
 fn needs(parked: &[(&str, Listed<ParkedRow>)]) -> Vec<Need> {
     let mut out = vec![];
     for (lane, listed) in parked {
-        for row in listed.rows.iter().filter(|r| !r.why.starts_with("cut:") && waits_on_you(&r.why)) {
-            out.push(Need { lane: (*lane).to_string(), title: row.title.clone(), why: row.why.clone() });
+        for row in listed
+            .rows
+            .iter()
+            .filter(|r| !r.why.starts_with("cut:") && waits_on_you(&r.why))
+        {
+            out.push(Need {
+                lane: (*lane).to_string(),
+                title: row.title.clone(),
+                why: row.why.clone(),
+            });
         }
     }
     out
@@ -44,5 +57,7 @@ fn needs(parked: &[(&str, Listed<ParkedRow>)]) -> Vec<Need> {
 
 /// The rows of what needs the maintainer's answer; `parked` is every lane's Parked rows (parked::read)
 pub fn read(parked: &[(&str, Listed<ParkedRow>)]) -> Waiting {
-    Waiting { needs: Ok(needs(parked)) }
+    Waiting {
+        needs: Ok(needs(parked)),
+    }
 }

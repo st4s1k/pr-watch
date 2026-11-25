@@ -36,14 +36,26 @@ pub struct Memory {
 
 impl Memory {
     pub fn parse(vm_stat: &str, sysctl: &str) -> Option<Memory> {
-        let page = vm_stat.split("page size of ").nth(1)?.split(' ').next()?.parse::<u64>().ok()?;
-        let pages = |key: &str| Self::value(vm_stat, key)?.trim_end_matches('.').parse::<u64>().ok();
+        let page = vm_stat
+            .split("page size of ")
+            .nth(1)?
+            .split(' ')
+            .next()?
+            .parse::<u64>()
+            .ok()?;
+        let pages = |key: &str| {
+            Self::value(vm_stat, key)?
+                .trim_end_matches('.')
+                .parse::<u64>()
+                .ok()
+        };
         let used = pages("Anonymous pages")?.saturating_sub(pages("Pages purgeable")?)
             + pages("Pages wired down")?
             + pages("Pages occupied by compressor")?;
         let total = Self::value(sysctl, "hw.memsize")?.parse().ok()?;
         let swap = Self::value(sysctl, "vm.swapusage").unwrap_or_default();
-        let level = Self::value(sysctl, "kern.memorystatus_vm_pressure_level").and_then(|v| v.parse().ok());
+        let level =
+            Self::value(sysctl, "kern.memorystatus_vm_pressure_level").and_then(|v| v.parse().ok());
         Some(Memory {
             total,
             used: used * page,
@@ -58,11 +70,15 @@ impl Memory {
     }
 
     fn value<'a>(text: &'a str, key: &str) -> Option<&'a str> {
-        text.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix(':')).map(str::trim)
+        text.lines()
+            .find_map(|l| l.strip_prefix(key)?.strip_prefix(':'))
+            .map(str::trim)
     }
 
     fn megabytes(swap: &str, key: &str) -> u64 {
-        let from = swap.find(&format!("{key} = ")).map_or("", |i| &swap[i + key.len() + 3..]);
+        let from = swap
+            .find(&format!("{key} = "))
+            .map_or("", |i| &swap[i + key.len() + 3..]);
         let number = from.split('M').next().unwrap_or_default();
         (number.trim().parse::<f64>().unwrap_or(0.0) * MB) as u64
     }

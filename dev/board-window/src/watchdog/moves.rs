@@ -25,7 +25,16 @@ impl Move {
         let text = |v: &Value| v.as_str().unwrap_or("").to_string();
         let one = |m: &Value| {
             let at = iso(m["at"].as_str()?)?;
-            Some(Move { at, table: text(&m["tbl"]), key: text(&m["key"]), from: text(&m["from"]), to: text(&m["to"]), by: text(&m["by"]), refused: m["refused"] == true, why: text(&m["why"]) })
+            Some(Move {
+                at,
+                table: text(&m["tbl"]),
+                key: text(&m["key"]),
+                from: text(&m["from"]),
+                to: text(&m["to"]),
+                by: text(&m["by"]),
+                refused: m["refused"] == true,
+                why: text(&m["why"]),
+            })
         };
         Some(json["moves"].as_array()?.iter().filter_map(one).collect())
     }
@@ -37,6 +46,9 @@ impl Move {
 
     /// Its time as the runner writes one: this Mac's, to the second
     pub fn stamp(&self) -> String {
-        self.at.to_zoned(TimeZone::system()).strftime("%Y-%m-%dT%H:%M:%S").to_string()
+        self.at
+            .to_zoned(TimeZone::system())
+            .strftime("%Y-%m-%dT%H:%M:%S")
+            .to_string()
     }
 }

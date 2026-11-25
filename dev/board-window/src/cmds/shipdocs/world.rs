@@ -25,13 +25,18 @@ pub struct Real {
 impl Real {
     /// The build folder `wt`, for the tools folder `tools`
     pub fn at(tools: &Path, wt: &str) -> Real {
-        Real { tools: tools.to_path_buf(), wt: PathBuf::from(wt), pairs: None }
+        Real {
+            tools: tools.to_path_buf(),
+            wt: PathBuf::from(wt),
+            pairs: None,
+        }
     }
 
     /// Whether the file starts as a PNG does; not one the build deleted
     fn is_png(path: &Path) -> bool {
         let mut head = [0u8; 8];
-        std::fs::File::open(path).is_ok_and(|mut file| file.read_exact(&mut head).is_ok() && head == PNG)
+        std::fs::File::open(path)
+            .is_ok_and(|mut file| file.read_exact(&mut head).is_ok() && head == PNG)
     }
 }
 
@@ -42,7 +47,10 @@ impl World for Real {
 
     fn folder(&self) -> String {
         let mut whole = PathBuf::new();
-        for part in std::path::absolute(&self.wt).unwrap_or_else(|_| self.wt.clone()).components() {
+        for part in std::path::absolute(&self.wt)
+            .unwrap_or_else(|_| self.wt.clone())
+            .components()
+        {
             if part == Component::ParentDir {
                 whole.pop(); // "..": the folder above, so its last name is a folder's own
             } else {
@@ -66,7 +74,10 @@ impl World for Real {
     }
 
     fn pictures(&mut self) -> Vec<String> {
-        Diff::looks(&self.wt).into_iter().filter(|name| Real::is_png(&self.wt.join(name))).collect() // sorted: a set
+        Diff::looks(&self.wt)
+            .into_iter()
+            .filter(|name| Real::is_png(&self.wt.join(name)))
+            .collect() // sorted: a set
     }
 
     fn shows(&mut self, picture: &str) -> Result<Vec<Shown>, Error> {
@@ -74,18 +85,40 @@ impl World for Real {
         if self.pairs.is_none() {
             self.pairs = Some(Neutral::pairs(&tools, &Neutral::config(&tools))?);
         }
-        let swift = |name: &str, args: &[String], given: &str| SwiftTool::run(&tools, name, args, given);
-        RealWords::check(&swift, &self.wt.join(picture), self.pairs.as_deref().unwrap_or_default(), None, false)
+        let swift =
+            |name: &str, args: &[String], given: &str| SwiftTool::run(&tools, name, args, given);
+        RealWords::check(
+            &swift,
+            &self.wt.join(picture),
+            self.pairs.as_deref().unwrap_or_default(),
+            None,
+            false,
+        )
     }
 
     fn writing(&mut self, section: &str) -> Option<Ran> {
         let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
-        match Command::new("prw").args(["writing", "check", section]).output() {
+        match Command::new("prw")
+            .args(["writing", "check", section])
+            .output()
+        {
             Err(e) if e.kind() == ErrorKind::NotFound => None, // no prw on the PATH
-            Err(e) => Some(Ran { status: 1, out: String::new(), err: e.to_string() }),
+            Err(e) => Some(Ran {
+                status: 1,
+                out: String::new(),
+                err: e.to_string(),
+            }),
             Ok(ran) => {
-                let status = ran.status.code().or(ran.status.signal().map(|signal| -signal)).unwrap_or(1);
-                Some(Ran { status, out: text(&ran.stdout), err: text(&ran.stderr) })
+                let status = ran
+                    .status
+                    .code()
+                    .or(ran.status.signal().map(|signal| -signal))
+                    .unwrap_or(1);
+                Some(Ran {
+                    status,
+                    out: text(&ran.stdout),
+                    err: text(&ran.stderr),
+                })
             }
         }
     }

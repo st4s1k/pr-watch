@@ -2,21 +2,21 @@
 // their command to a recorder in place of the shell. One test per card. The words after `prw-dev run` are what the
 // recorder keeps, joined by a space.
 mod common;
-use common::{next, saved};
-use prw_dev::reader::errors::Status;
-use prw_dev::reader::holds::How;
-use prw_dev::reader::releases::Made;
-use prw_dev::reader::systems::RedSystem;
-use prw_dev::reader::usage::Usage;
-use prw_dev::reader::gaterule::Mode;
-use prw_dev::reader::settings::Source;
-use prw_dev::Recorder;
 use common::{
-    choose, click, click_in, first, fold, hover, right_click, running, set, set_here, set_lane_pauses, set_stop, set_top_pause,
-    settle, tall, texts_and_dots, title, wait_for, WIDE,
+    choose, click, click_in, first, fold, hover, right_click, running, set, set_here,
+    set_lane_pauses, set_stop, set_top_pause, settle, tall, texts_and_dots, title, wait_for, WIDE,
 };
+use common::{next, saved};
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
+use prw_dev::reader::errors::Status;
+use prw_dev::reader::gaterule::Mode;
+use prw_dev::reader::holds::How;
+use prw_dev::reader::releases::Made;
+use prw_dev::reader::settings::Source;
+use prw_dev::reader::systems::RedSystem;
+use prw_dev::reader::usage::Usage;
+use prw_dev::Recorder;
 use serde_json::{json, Value};
 use std::time::Duration;
 
@@ -53,7 +53,12 @@ fn stop_now_asks_first_naming_the_sessions_it_ends() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|x| prw_dev::runners::session_name(x["lane"].as_str().unwrap(), x["label"].as_str().unwrap()))
+        .map(|x| {
+            prw_dev::runners::session_name(
+                x["lane"].as_str().unwrap(),
+                x["label"].as_str().unwrap(),
+            )
+        })
         .collect();
     assert!(!names.is_empty(), "the saved read has runner sessions");
     let mut h = running(r, &rec, WIDE);
@@ -67,14 +72,28 @@ fn stop_now_asks_first_naming_the_sessions_it_ends() {
     }
     assert!(has(&h, "again from scratch"), "it says what is lost");
     assert!(has(&h, "Start all"), "it says how to go on");
-    assert!(h.get_by_label("Cancel").accesskit_node().is_focused(), "Cancel is focused");
+    assert!(
+        h.get_by_label("Cancel").accesskit_node().is_focused(),
+        "Cancel is focused"
+    );
     std::thread::sleep(Duration::from_millis(150));
-    assert!(rec.calls().is_empty(), "nothing ran before the yes: {:?}", rec.calls());
+    assert!(
+        rec.calls().is_empty(),
+        "nothing ran before the yes: {:?}",
+        rec.calls()
+    );
     h.get_by_label("Cancel").click();
     settle(&mut h);
-    assert!(h.query_by_label("Stop all runners now?").is_none(), "Cancel closes it");
+    assert!(
+        h.query_by_label("Stop all runners now?").is_none(),
+        "Cancel closes it"
+    );
     std::thread::sleep(Duration::from_millis(150));
-    assert!(rec.calls().is_empty(), "Cancel runs nothing: {:?}", rec.calls());
+    assert!(
+        rec.calls().is_empty(),
+        "Cancel runs nothing: {:?}",
+        rec.calls()
+    );
     click(&mut h, "Stop all", 0);
     h.get_by_label("Stop now").click();
     settle(&mut h);
@@ -82,7 +101,10 @@ fn stop_now_asks_first_naming_the_sessions_it_ends() {
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["stop-all now"]);
-    assert!(h.query_by_label("Stop all runners now?").is_none(), "the yes closes it");
+    assert!(
+        h.query_by_label("Stop all runners now?").is_none(),
+        "the yes closes it"
+    );
 }
 
 #[test]
@@ -110,11 +132,24 @@ fn a_runners_row_pauses_resumes_starts_and_opens_its_session() {
     click(&mut h, "Start", 0); // the bug runner does not run
     click(&mut h, "Session", 3); // the tools runner's: its session runs
     wait_for(&mut h, &rec, 2);
-    assert_eq!(rec.calls(), ["pause testfix", "start-bugs"], "Session runs no command");
-    assert_eq!(session_of(&h), Some(("tools".to_string(), "build".to_string())), "its steps open under the lane's card");
+    assert_eq!(
+        rec.calls(),
+        ["pause testfix", "start-bugs"],
+        "Session runs no command"
+    );
+    assert_eq!(
+        session_of(&h),
+        Some(("tools".to_string(), "build".to_string())),
+        "its steps open under the lane's card"
+    );
     settle(&mut h);
     settle(&mut h);
-    assert!(h.query_all_by_label_contains("Session · build").next().is_some(), "the folded Tools card opened to show it");
+    assert!(
+        h.query_all_by_label_contains("Session · build")
+            .next()
+            .is_some(),
+        "the folded Tools card opened to show it"
+    );
 }
 
 #[test]
@@ -126,7 +161,10 @@ fn a_lanes_in_flight_card_pauses_and_its_build_stage_opens_the_session() {
     click_in(&mut h, "TOOLS IN FLIGHT", "Pause runner");
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["pause tools"], "Build runs no command");
-    assert_eq!(session_of(&h), Some(("tools".to_string(), "build".to_string())));
+    assert_eq!(
+        session_of(&h),
+        Some(("tools".to_string(), "build".to_string()))
+    );
 }
 
 #[test]
@@ -151,14 +189,24 @@ fn a_queue_row_parks_and_marks_vip_and_a_parked_row_comes_back() {
     right_click(&mut h, &queued);
     click(&mut h, "Park", 0);
     wait_for(&mut h, &rec, 2);
-    assert_eq!(rec.calls(), [format!("vip queue {full}"), format!("park - parked by you {full} app")]);
+    assert_eq!(
+        rec.calls(),
+        [
+            format!("vip queue {full}"),
+            format!("park - parked by you {full} app")
+        ]
+    );
     let parked = &r["parked"]["queue"]["rows"][0];
     hover(&mut h, &first(parked));
     click(&mut h, "Unpark", 0);
     wait_for(&mut h, &rec, 3);
     assert_eq!(
         rec.calls()[2],
-        format!("unpark app {} {}", title(&parked["title"]), title(&parked["file"]))
+        format!(
+            "unpark app {} {}",
+            title(&parked["title"]),
+            title(&parked["file"])
+        )
     );
 }
 
@@ -175,7 +223,10 @@ fn the_tools_lane_parks_and_unparks_by_queuedir_and_title() {
     wait_for(&mut h, &rec, 1);
     assert_eq!(
         rec.calls(),
-        [format!("queuedir park tools {} parked by you", title(&queued["title"]))]
+        [format!(
+            "queuedir park tools {} parked by you",
+            title(&queued["title"])
+        )]
     );
 }
 
@@ -194,7 +245,12 @@ fn a_lanes_done_card_keeps_the_time_it_was_marked_seen() {
 fn clear_done_clears_the_errors_that_are_done() {
     let rec = Recorder::new();
     let mut r = read();
-    common::errors(&mut r, |e| e.rows.iter_mut().enumerate().for_each(|(i, x)| x.status = if i == 0 { Status::Done } else { Status::Queued }));
+    common::errors(&mut r, |e| {
+        e.rows
+            .iter_mut()
+            .enumerate()
+            .for_each(|(i, x)| x.status = if i == 0 { Status::Done } else { Status::Queued })
+    });
     let id = common::errors_of(&r).unwrap().rows[0].id.clone();
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Errors");
@@ -207,12 +263,21 @@ fn clear_done_clears_the_errors_that_are_done() {
 fn clear_done_is_greyed_while_no_error_is_done() {
     let rec = Recorder::new();
     let mut r = read();
-    common::errors(&mut r, |e| e.rows.iter_mut().for_each(|row| row.status = Status::Queued));
+    common::errors(&mut r, |e| {
+        e.rows
+            .iter_mut()
+            .for_each(|row| row.status = Status::Queued)
+    });
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Errors");
     let n = h.get_by_label("Clear done");
     assert!(n.accesskit_node().is_disabled());
-    says(&mut h, Some("ERRORS"), "Clear done", "No finished error to clear.");
+    says(
+        &mut h,
+        Some("ERRORS"),
+        "Clear done",
+        "No finished error to clear.",
+    );
     h.get_by_label("Clear done").click();
     h.run_steps(8);
     assert!(rec.calls().is_empty());
@@ -235,7 +300,10 @@ fn the_sessions_card_ends_a_runners_session_and_cleans_up_idle_ones() {
     h.get_by_label_contains("End 2:").click();
     settle(&mut h);
     wait_for(&mut h, &rec, 2);
-    assert_eq!(rec.calls(), ["endsession 403 runner", "endsession 14245 dd289773 2 x"]);
+    assert_eq!(
+        rec.calls(),
+        ["endsession 403 runner", "endsession 14245 dd289773 2 x"]
+    );
 }
 
 #[test]
@@ -247,11 +315,18 @@ fn each_session_row_has_session_and_the_pr_watch_ones_no_end() {
     let others = list_names(&read()["sessions"]["other"]).len();
     let runners = read()["sessions"]["runner"].as_array().unwrap().len();
     assert_eq!(sessions, runners + others, "one Session per row");
-    assert_eq!(in_sessions(&h, "End").len(), 0, "a runner's End is its right-click menu, the other sessions' have none here");
+    assert_eq!(
+        in_sessions(&h, "End").len(),
+        0,
+        "a runner's End is its right-click menu, the other sessions' have none here"
+    );
     in_sessions(&h, "Session")[0].click();
     settle(&mut h);
     assert!(rec.calls().is_empty(), "Session runs no command");
-    assert_eq!(session_of(&h), Some(("SESSIONS".to_string(), "build".to_string())));
+    assert_eq!(
+        session_of(&h),
+        Some(("SESSIONS".to_string(), "build".to_string()))
+    );
 }
 
 #[test]
@@ -270,7 +345,10 @@ fn the_settings_pickers_and_switches_run_set_setting_api_credit_and_antigravity(
         .click();
     settle(&mut h);
     for name in ["API credit", "antigravity", "antigravity"] {
-        h.query_all(By::new().label(name).role(Role::Switch)).next().unwrap().click();
+        h.query_all(By::new().label(name).role(Role::Switch))
+            .next()
+            .unwrap()
+            .click();
         settle(&mut h);
     }
     wait_for(&mut h, &rec, 9);
@@ -299,12 +377,23 @@ fn the_source_list_offers_three_and_the_foot_has_no_cloud() {
     settle(&mut h);
     for source in ["Subscription", "API credit", "Antigravity"] {
         assert!(
-            h.query_all(By::new().label(source)).any(|n| n.accesskit_node().role() != Role::Label),
+            h.query_all(By::new().label(source))
+                .any(|n| n.accesskit_node().role() != Role::Label),
             "no {source} in the Source list"
         );
     }
-    assert!(h.query_all(By::new().label_contains("Cloud")).next().is_none(), "Cloud is still offered");
-    assert!(h.query_all(By::new().label("cloud").role(Role::Switch)).next().is_none(), "the cloud switch is still there");
+    assert!(
+        h.query_all(By::new().label_contains("Cloud"))
+            .next()
+            .is_none(),
+        "Cloud is still offered"
+    );
+    assert!(
+        h.query_all(By::new().label("cloud").role(Role::Switch))
+            .next()
+            .is_none(),
+        "the cloud switch is still there"
+    );
 }
 
 /// The moment `ahead` seconds from now, and how the foot and the hover word it (sources.rs `back`): "at 18:41" and
@@ -312,7 +401,9 @@ fn the_source_list_offers_three_and_the_foot_has_no_cloud() {
 fn when_in(ahead: i64) -> (i64, String, String) {
     let now = jiff::Zoned::now();
     let at = now.timestamp().as_second() + ahead;
-    let end = jiff::Timestamp::from_second(at).unwrap().to_zoned(jiff::tz::TimeZone::system());
+    let end = jiff::Timestamp::from_second(at)
+        .unwrap()
+        .to_zoned(jiff::tz::TimeZone::system());
     let time = end.strftime("%H:%M").to_string();
     if end.date() == now.date() {
         (at, format!("at {time}"), time)
@@ -329,13 +420,19 @@ fn on_antigravity(on: bool, until: i64) -> Value {
         s.antigravity_on = on;
         s.antigravity_until = Ok(Some(until).filter(|u| *u != 0));
         // a wait ahead rests every pool; otherwise each pool is open, as the session reads it with the switch on and no wait
-        s.pools_open = if until > jiff::Timestamp::now().as_second() { vec![] } else { prw_dev::session::pool::Pool::ALL.to_vec() };
+        s.pools_open = if until > jiff::Timestamp::now().as_second() {
+            vec![]
+        } else {
+            prw_dev::session::pool::Pool::ALL.to_vec()
+        };
     });
     r
 }
 
 fn has(h: &common::H, words: &str) -> bool {
-    h.query_all(By::new().label_contains(words)).next().is_some()
+    h.query_all(By::new().label_contains(words))
+        .next()
+        .is_some()
 }
 
 /// What a runner's Source says on hover (its accessible description), None when it says nothing
@@ -349,24 +446,43 @@ fn the_antigravity_note_shows_a_time_ahead_only() {
     let mut h = running(on_antigravity(true, ahead), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
     h.get_by_label(&format!("Out of quota, back {foot}"));
-    assert_eq!(h.get_by_label("source tools").value().as_deref(), Some("Subscription"));
+    assert_eq!(
+        h.get_by_label("source tools").value().as_deref(),
+        Some("Subscription")
+    );
     // the Source says why on hover, and no line under its row makes the row taller than the one before it
     assert_eq!(
         hover_of(&h, "source tools"),
         Some(format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {until}."))
     );
     let y = |name: &str| h.get_by_label(name).rect().min.y;
-    let (before, after) = (y("source tools") - y("source testfix"), y("source refactor") - y("source tools"));
-    assert!((before - after).abs() < 0.5, "the Tools row is {after} high, the one before it {before}");
+    let (before, after) = (
+        y("source tools") - y("source testfix"),
+        y("source refactor") - y("source tools"),
+    );
+    assert!(
+        (before - after).abs() < 0.5,
+        "the Tools row is {after} high, the one before it {before}"
+    );
     let (past, ..) = when_in(-3600);
     let mut h = running(on_antigravity(true, past), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
     assert!(!has(&h, "Out of quota"), "a time gone shows no note");
-    assert_eq!(h.get_by_label("source tools").value().as_deref(), Some("Antigravity"));
-    assert_eq!(hover_of(&h, "source tools"), None, "it runs as picked: nothing to say");
+    assert_eq!(
+        h.get_by_label("source tools").value().as_deref(),
+        Some("Antigravity")
+    );
+    assert_eq!(
+        hover_of(&h, "source tools"),
+        None,
+        "it runs as picked: nothing to say"
+    );
     let mut h = running(on_antigravity(false, 0), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
-    assert_eq!(h.get_by_label("source tools").value().as_deref(), Some("Subscription"));
+    assert_eq!(
+        h.get_by_label("source tools").value().as_deref(),
+        Some("Subscription")
+    );
     assert_eq!(
         hover_of(&h, "source tools").as_deref(),
         Some("Your pick is Antigravity. It is off for all, so this runner runs on the subscription until you turn it on.")
@@ -377,7 +493,10 @@ fn the_antigravity_note_shows_a_time_ahead_only() {
 fn the_antigravity_note_names_the_day_when_the_wait_ends_on_another() {
     // a week's wait (the quota's) is never today's: its date is said, in the foot and on the hover
     let week = jiff::Timestamp::now().as_second() + 6 * 86_400;
-    let date = jiff::Timestamp::from_second(week).unwrap().to_zoned(jiff::tz::TimeZone::system()).strftime("%a %-d %b %H:%M");
+    let date = jiff::Timestamp::from_second(week)
+        .unwrap()
+        .to_zoned(jiff::tz::TimeZone::system())
+        .strftime("%a %-d %b %H:%M");
     let mut h = running(on_antigravity(true, week), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
     h.get_by_label(&format!("Out of quota, back {date}"));
@@ -413,7 +532,11 @@ fn the_tests_job_logs_pauses_resumes_and_starts() {
         std::thread::sleep(Duration::from_millis(20));
         settle(&mut h);
     }
-    assert!(rec.calls().is_empty(), "the window reads the log itself: {:?}", rec.calls());
+    assert!(
+        rec.calls().is_empty(),
+        "the window reads the log itself: {:?}",
+        rec.calls()
+    );
     h.get_by_label("one"); // the log's lines open in place under the card
     h.get_by_label("two");
     click_in(&mut h, "TESTS", "Pause job");
@@ -423,7 +546,9 @@ fn the_tests_job_logs_pauses_resumes_and_starts() {
     set_lane_pauses(&mut r, &[("tests", "09:00")]);
     let mut h = running(r.clone(), &rec, WIDE);
     click_in(&mut h, "TESTS", "Resume job");
-    common::tests_job(&mut r, |j| j.state = prw_dev::reader::testsjob::JobState::Off);
+    common::tests_job(&mut r, |j| {
+        j.state = prw_dev::reader::testsjob::JobState::Off
+    });
     let mut h = running(r, &rec, WIDE);
     click_in(&mut h, "TESTS", "Start job");
     wait_for(&mut h, &rec, 3);
@@ -438,7 +563,10 @@ fn a_later_row_is_queued_again_by_its_id() {
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Tools");
     tall(&mut h);
-    assert!(h.query_by_label_contains("A later card").is_none(), "Later is folded at first");
+    assert!(
+        h.query_by_label_contains("A later card").is_none(),
+        "Later is folded at first"
+    );
     fold(&mut h, "Later");
     tall(&mut h);
     hover(&mut h, "A later card");
@@ -465,7 +593,11 @@ fn a_red_system_is_one_amber_notification_per_system_and_sha() {
     // 9cce3aaf8 (the maintainer, 2026-10-29): told on the board, no fix item queued
     let rec = Recorder::new();
     let mut r = read();
-    let red = |system: &str| RedSystem { system: system.into(), sha: "a1b2c3d".into(), at: None };
+    let red = |system: &str| RedSystem {
+        system: system.into(),
+        sha: "a1b2c3d".into(),
+        at: None,
+    };
     r["systems"] = json!([red("windows"), red("linux")]);
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Notifications"); // starts folded
@@ -495,10 +627,19 @@ fn the_other_sessions_line_folds_open_and_scrolls_past_six() {
     let names: Vec<String> = list_names(&r["sessions"]["away"]);
     let mut h = running(r.clone(), &rec, WIDE);
     fold(&mut h, "Sessions"); // folded at first
-    assert!(h.query_by_label(names[0].as_str()).is_none(), "folded until pressed");
-    fold(&mut h, &format!("{} other Claude sessions on this Mac", names.len()));
+    assert!(
+        h.query_by_label(names[0].as_str()).is_none(),
+        "folded until pressed"
+    );
+    fold(
+        &mut h,
+        &format!("{} other Claude sessions on this Mac", names.len()),
+    );
     for n in &names {
-        assert!(h.query_by_label(n.as_str()).is_some(), "{n} shows once pressed");
+        assert!(
+            h.query_by_label(n.as_str()).is_some(),
+            "{n} shows once pressed"
+        );
     }
     // each row has Session (opens it) then End (asks first)
     in_sessions(&h, "Session").last().unwrap().click();
@@ -507,11 +648,15 @@ fn the_other_sessions_line_folds_open_and_scrolls_past_six() {
     assert_eq!(session_of(&h).map(|s| s.0), Some("SESSIONS".to_string()));
     // with ten, the list scrolls: the rows are 22 px, six show
     let one = r["sessions"]["away"][0].clone();
-    r["sessions"]["away"] = serde_json::Value::Array((0..10).map(|i| {
-        let mut x = one.clone();
-        x["name"] = json!(format!("away-{i}"));
-        x
-    }).collect());
+    r["sessions"]["away"] = serde_json::Value::Array(
+        (0..10)
+            .map(|i| {
+                let mut x = one.clone();
+                x["name"] = json!(format!("away-{i}"));
+                x
+            })
+            .collect(),
+    );
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Sessions");
     fold(&mut h, "10 other Claude sessions on this Mac");
@@ -537,27 +682,43 @@ fn in_sessions<'a>(h: &'a common::H, name: &'a str) -> Vec<egui_kittest::Node<'a
 
 /// The card the session shows under, and its name; none while none shows
 fn session_of(h: &common::H) -> Option<(String, String)> {
-    h.state().session.as_ref().map(|s| (s.at.clone(), s.label.clone()))
+    h.state()
+        .session
+        .as_ref()
+        .map(|s| (s.at.clone(), s.label.clone()))
 }
 
 fn list_names(v: &Value) -> Vec<String> {
-    v.as_array().unwrap().iter().map(|x| x["name"].as_str().unwrap().to_string()).collect()
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x["name"].as_str().unwrap().to_string())
+        .collect()
 }
 
 #[test]
 fn billing_opens_its_page() {
     let mut h = common::board(WIDE);
     fold(&mut h, "Settings");
-    h.query_all(By::new().label("Billing").role(Role::Link)).next().expect("a Billing link").click();
+    h.query_all(By::new().label("Billing").role(Role::Link))
+        .next()
+        .expect("a Billing link")
+        .click();
     h.step();
-    assert_eq!(opened_urls(&h), ["https://platform.claude.com/settings/billing"]);
+    assert_eq!(
+        opened_urls(&h),
+        ["https://platform.claude.com/settings/billing"]
+    );
 }
 
 #[test]
 fn no_control_only_records_a_press() {
     for f in ["controls", "side", "settings"] {
         let s = std::fs::read_to_string(format!("src/{f}.rs")).unwrap();
-        assert!(!s.contains("fn link(") && !s.contains(" link("), "{f} still has link");
+        assert!(
+            !s.contains("fn link(") && !s.contains(" link("),
+            "{f} still has link"
+        );
     }
 }
 
@@ -569,7 +730,10 @@ fn a_press_shows_at_once_and_a_failed_one_brings_the_rows_back() {
     let rows = read()["done"]["queue"]["Ok"].as_array().unwrap().len();
     assert!(rows > 0);
     click_in(&mut h, "FEATURES DONE", "Mark all seen");
-    assert!(h.state().read["done"]["queue"]["Ok"].as_array().unwrap().is_empty()); // the call is still running
+    assert!(h.state().read["done"]["queue"]["Ok"]
+        .as_array()
+        .unwrap()
+        .is_empty()); // the call is still running
     assert!(rec.calls().len() <= 1);
 
     let rec = Recorder::new();
@@ -578,7 +742,13 @@ fn a_press_shows_at_once_and_a_failed_one_brings_the_rows_back() {
     fold(&mut h, "Notifications");
     click_in(&mut h, "FEATURES DONE", "Mark all seen");
     wait_for(&mut h, &rec, 1);
-    assert_eq!(h.state().read["done"]["queue"]["Ok"].as_array().unwrap().len(), rows);
+    assert_eq!(
+        h.state().read["done"]["queue"]["Ok"]
+            .as_array()
+            .unwrap()
+            .len(),
+        rows
+    );
     h.get_by_label("Mark all seen failed: it broke");
 }
 
@@ -605,19 +775,29 @@ fn restart_to_update_runs_once_says_building_and_closes_on_ok() {
     rec.takes(Duration::from_millis(1500)); // slower than a loaded machine's few frames, or the build ends mid-press
     let mut h = offered(&rec);
     press_update(&mut h);
-    assert!(h.query_by_label("Building…").is_some(), "the button does not say it builds");
+    assert!(
+        h.query_by_label("Building…").is_some(),
+        "the button does not say it builds"
+    );
     assert!(h.query_by_label("Update").is_none());
     h.get_by_label("Building…").click(); // a second press runs nothing
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls().len(), 1);
-    assert!(rec.calls()[0].starts_with("prw-dev restart"), "{:?}", rec.calls());
+    assert!(
+        rec.calls()[0].starts_with("prw-dev restart"),
+        "{:?}",
+        rec.calls()
+    );
     let end = std::time::Instant::now() + Duration::from_secs(3);
     while !h.state().restart.closed && std::time::Instant::now() < end {
         std::thread::sleep(Duration::from_millis(50)); // the slow answer comes
         settle(&mut h);
     }
-    assert!(h.state().restart.closed, "the old window stays open after a good build");
+    assert!(
+        h.state().restart.closed,
+        "the old window stays open after a good build"
+    );
 }
 
 #[test]
@@ -627,8 +807,15 @@ fn a_failed_restart_is_a_notification_and_the_button_shows_again() {
     let mut h = offered(&rec);
     press_update(&mut h);
     wait_for(&mut h, &rec, 1);
-    assert!(h.state().failed.iter().any(|f| f.words == "Restart to update failed: error: could not compile"));
-    assert!(h.query_by_label("Update").is_some(), "the button does not come back");
+    assert!(h
+        .state()
+        .failed
+        .iter()
+        .any(|f| f.words == "Restart to update failed: error: could not compile"));
+    assert!(
+        h.query_by_label("Update").is_some(),
+        "the button does not come back"
+    );
     assert!(!h.state().restart.closed);
 }
 
@@ -675,8 +862,16 @@ fn type_in(h: &mut common::H, text: &str, then: eframe::egui::Key) {
 #[test]
 fn a_step_writes_its_one_key() {
     let cases: [(&str, &str, &str); 4] = [
-        ("workdays", "Kept for each work day left up", r#"gate-set {"keep_day":9}"#),
-        ("share", "Kept for your own work up", r#"gate-set {"keep":2}"#),
+        (
+            "workdays",
+            "Kept for each work day left up",
+            r#"gate-set {"keep_day":9}"#,
+        ),
+        (
+            "share",
+            "Kept for your own work up",
+            r#"gate-set {"keep":2}"#,
+        ),
         ("budget", "Budget up", r#"gate-set {"budget":41}"#),
         ("rate", "A day down", r#"gate-set {"rate":9}"#),
     ];
@@ -694,14 +889,22 @@ fn a_step_stops_at_the_end_of_its_range() {
     type Change = fn(&mut Usage);
     let cases: [(&str, Change, &str); 2] = [
         ("calendar", |u| u.gate.gap = 5.0, "Lower to go on up"),
-        ("workdays", |u| u.gate.keep_day = 20.0, "Kept for each work day left up"),
+        (
+            "workdays",
+            |u| u.gate.keep_day = 20.0,
+            "Kept for each work day left up",
+        ),
     ];
     for (mode, change, button) in cases {
         let rec = Recorder::new();
         let mut h = running(gate_read(mode, change), &rec, WIDE);
         step(&mut h, button, 0);
         std::thread::sleep(Duration::from_millis(100));
-        assert!(rec.calls().is_empty(), "{mode} {button} went past its end: {:?}", rec.calls());
+        assert!(
+            rec.calls().is_empty(),
+            "{mode} {button} went past its end: {:?}",
+            rec.calls()
+        );
     }
 }
 
@@ -720,13 +923,24 @@ fn a_drag_writes_once_when_let_go() {
         + eframe::egui::vec2(12.0, 0.0);
     h.hover_at(at);
     settle(&mut h);
-    let button = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    let button = |pos, pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
     h.event(button(at, true));
     h.step();
     for i in 1..=5 {
-        h.event(Event::PointerMoved(at + eframe::egui::vec2(6.0 * i as f32, 0.0)));
+        h.event(Event::PointerMoved(
+            at + eframe::egui::vec2(6.0 * i as f32, 0.0),
+        ));
         h.step();
-        assert!(rec.calls().is_empty(), "the drag wrote before it was let go: {:?}", rec.calls());
+        assert!(
+            rec.calls().is_empty(),
+            "the drag wrote before it was let go: {:?}",
+            rec.calls()
+        );
     }
     h.event(button(at + eframe::egui::vec2(30.0, 0.0), false));
     h.step();
@@ -735,7 +949,12 @@ fn a_drag_writes_once_when_let_go() {
     std::thread::sleep(Duration::from_millis(100));
     let calls = rec.calls();
     assert_eq!(calls.len(), 1, "{calls:?}");
-    let n: i64 = calls[0].strip_prefix(r#"gate-set {"keep_day":"#).and_then(|t| t.strip_suffix('}')).expect("keep_day").parse().unwrap();
+    let n: i64 = calls[0]
+        .strip_prefix(r#"gate-set {"keep_day":"#)
+        .and_then(|t| t.strip_suffix('}'))
+        .expect("keep_day")
+        .parse()
+        .unwrap();
     assert!(n > 8 && n <= 20, "the drag gave {n}");
 }
 
@@ -772,9 +991,18 @@ fn the_corner_slider_writes_once_when_slid_and_let_go() {
     let rec = Recorder::new();
     let mut h = running(gate_read("auto", |u| u.gate.corner = 1.0), &rec, WIDE);
     let frame = common::card(&h, "USAGE").frame;
-    let r = h.query_all(By::new().role(Role::Slider)).find(|n| frame.contains(n.rect().center())).expect("slider").rect();
+    let r = h
+        .query_all(By::new().role(Role::Slider))
+        .find(|n| frame.contains(n.rect().center()))
+        .expect("slider")
+        .rect();
     let at = |f: f32| pos2(r.left() + r.width() * f, r.center().y);
-    let button = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Default::default() };
+    let button = |pos, pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
     h.hover_at(at(0.9));
     settle(&mut h);
     h.event(button(at(0.9), true));
@@ -782,7 +1010,11 @@ fn the_corner_slider_writes_once_when_slid_and_let_go() {
     for f in [0.8, 0.7, 0.6, 0.5, 0.4] {
         h.event(Event::PointerMoved(at(f)));
         h.step();
-        assert!(rec.calls().is_empty(), "the slide wrote before it was let go: {:?}", rec.calls());
+        assert!(
+            rec.calls().is_empty(),
+            "the slide wrote before it was let go: {:?}",
+            rec.calls()
+        );
     }
     h.event(Event::PointerMoved(at(0.3)));
     h.event(button(at(0.3), false));
@@ -802,8 +1034,16 @@ fn a_day_click_lights_that_day_only() {
     assert_eq!(rec.calls(), [r#"gate-set {"free_day":3}"#]);
     let lit: Vec<_> = h
         .query_all(By::new().role(Role::Button))
-        .filter(|n| n.accesskit_node().label().is_some_and(|l| l.starts_with("Free from ")))
-        .filter(|n| n.accesskit_node().toggled().is_some_and(|t| t != eframe::egui::accesskit::Toggled::False))
+        .filter(|n| {
+            n.accesskit_node()
+                .label()
+                .is_some_and(|l| l.starts_with("Free from "))
+        })
+        .filter(|n| {
+            n.accesskit_node()
+                .toggled()
+                .is_some_and(|t| t != eframe::egui::accesskit::Toggled::False)
+        })
         .map(|n| n.accesskit_node().label().unwrap_or_default().to_string())
         .collect();
     assert_eq!(lit, ["Free from Wed"]);
@@ -831,7 +1071,11 @@ fn a_typed_number_is_kept_with_enter_and_dropped_with_escape() {
     assert_eq!(rec.calls(), [r#"gate-set {"keep_day":12}"#]);
     type_in(&mut h, "99", Key::Enter);
     wait_for(&mut h, &rec, 2);
-    assert_eq!(rec.calls()[1], r#"gate-set {"keep_day":20}"#, "a number over the top");
+    assert_eq!(
+        rec.calls()[1],
+        r#"gate-set {"keep_day":20}"#,
+        "a number over the top"
+    );
 }
 
 #[test]
@@ -841,17 +1085,26 @@ fn a_box_press_shows_at_once_and_a_failed_one_puts_the_number_back() {
     rec.answers(Err("it broke"));
     let mut h = running(gate_read("workdays", |_| {}), &rec, WIDE);
     step(&mut h, "Kept for each work day left up", 0);
-    assert_eq!(common::usage_of(&h.state().read).gate.keep_day, 9.0, "the press is not shown at once");
+    assert_eq!(
+        common::usage_of(&h.state().read).gate.keep_day,
+        9.0,
+        "the press is not shown at once"
+    );
     wait_for(&mut h, &rec, 1);
     let end = std::time::Instant::now() + Duration::from_secs(30); // the failed answer comes when the 4 s call ends
     loop {
         settle(&mut h);
-        if common::usage_of(&h.state().read).gate.keep_day == 8.0 || std::time::Instant::now() > end {
+        if common::usage_of(&h.state().read).gate.keep_day == 8.0 || std::time::Instant::now() > end
+        {
             break;
         }
         std::thread::sleep(Duration::from_millis(20));
     }
-    assert_eq!(common::usage_of(&h.state().read).gate.keep_day, 8.0, "the old number did not come back");
+    assert_eq!(
+        common::usage_of(&h.state().read).gate.keep_day,
+        8.0,
+        "the old number did not come back"
+    );
     fold(&mut h, "Notifications");
     h.get_by_label("keep_day: 9 failed: it broke");
 }
@@ -863,14 +1116,22 @@ fn a_read_within_the_hold_does_not_move_the_box_back() {
     step(&mut h, "Kept for each work day left up", 0);
     h.state_mut().reading(Ok(read())); // a read that began before the press
     settle(&mut h);
-    assert_eq!(common::usage_of(&h.state().read).gate.keep_day, 9.0, "the read moved the box back");
+    assert_eq!(
+        common::usage_of(&h.state().read).gate.keep_day,
+        9.0,
+        "the read moved the box back"
+    );
 }
 
 #[test]
 fn drawing_the_boxes_writes_nothing_even_for_a_number_outside_its_range() {
     // the gap may not pass the points: a read with gap 5 and points 3 is drawn as it is, with no call
     let rec = Recorder::new();
-    let h = running(gate_read("calendar", |u| (u.gate.points, u.gate.gap) = (3.0, 5.0)), &rec, WIDE);
+    let h = running(
+        gate_read("calendar", |u| (u.gate.points, u.gate.gap) = (3.0, 5.0)),
+        &rec,
+        WIDE,
+    );
     std::thread::sleep(Duration::from_millis(200));
     assert!(rec.calls().is_empty(), "drawing wrote: {:?}", rec.calls());
     drop(h);
@@ -885,7 +1146,11 @@ fn a_read_after_a_slow_command_still_keeps_the_pressed_number() {
     std::thread::sleep(Duration::from_millis(1700)); // longer than the hold, the command still runs
     h.state_mut().reading(Ok(read()));
     settle(&mut h);
-    assert_eq!(common::usage_of(&h.state().read).gate.keep_day, 9.0, "a read moved the box back while its command ran");
+    assert_eq!(
+        common::usage_of(&h.state().read).gate.keep_day,
+        9.0,
+        "a read moved the box back while its command ran"
+    );
 }
 
 #[test]
@@ -897,14 +1162,25 @@ fn pause_here_on_a_tools_row_marks_it_and_remove_pause_takes_it_away() {
     fold(&mut h, "Tools");
     tall(&mut h);
     // the title is in the In flight card too: the queue's row is the last
-    h.query_all(By::new().label_contains(&first(&next(&r, "tools", 0)))).last().unwrap().click_secondary();
+    h.query_all(By::new().label_contains(&first(&next(&r, "tools", 0))))
+        .last()
+        .unwrap()
+        .click_secondary();
     settle(&mut h);
     settle(&mut h);
-    assert!(h.query_all(By::new().label("Pause here").role(Role::Button)).next().is_none(), "the building row opens no menu");
+    assert!(
+        h.query_all(By::new().label("Pause here").role(Role::Button))
+            .next()
+            .is_none(),
+        "the building row opens no menu"
+    );
     right_click(&mut h, &first(queued));
     click(&mut h, "Pause here", 0);
     wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), [format!("pause-at tools {}", title(&queued["title"]))]);
+    assert_eq!(
+        rec.calls(),
+        [format!("pause-at tools {}", title(&queued["title"]))]
+    );
 
     let mut r = read();
     set_here(&mut r, "tools", &title(&queued["title"]));
@@ -922,9 +1198,18 @@ fn pause_here_on_a_tools_row_marks_it_and_remove_pause_takes_it_away() {
 fn clear_on_a_finished_error_and_none_on_an_unfinished_one() {
     let rec = Recorder::new();
     let mut r = read();
-    common::errors(&mut r, |e| e.rows.iter_mut().enumerate().for_each(|(i, x)| x.status = if i == 0 { Status::Done } else { Status::Queued }));
+    common::errors(&mut r, |e| {
+        e.rows
+            .iter_mut()
+            .enumerate()
+            .for_each(|(i, x)| x.status = if i == 0 { Status::Done } else { Status::Queued })
+    });
     let rows = common::errors_of(&r).unwrap().rows;
-    let (id, shown, open) = (rows[0].id.clone(), rows[0].message.clone(), rows[1].message.clone());
+    let (id, shown, open) = (
+        rows[0].id.clone(),
+        rows[0].message.clone(),
+        rows[1].message.clone(),
+    );
     let mut h = running(r.clone(), &rec, WIDE);
     fold(&mut h, "Errors");
     tall(&mut h);
@@ -933,18 +1218,29 @@ fn clear_on_a_finished_error_and_none_on_an_unfinished_one() {
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), [format!("errorwatch --clear-shown {id}")]);
     hover(&mut h, &first(&json!({"title": open})));
-    assert!(h.query_all(By::new().label("Clear").role(Role::Button)).next().is_none(), "an unfinished error has none");
+    assert!(
+        h.query_all(By::new().label("Clear").role(Role::Button))
+            .next()
+            .is_none(),
+        "an unfinished error has none"
+    );
 }
 
 /// Opens the row with `row` in its words and presses its link called `link`
 fn open_link(h: &mut common::H, row: &str, link: &str) {
     h.get_by_label_contains(row).click();
     settle(h);
-    if h.query_all(By::new().label(link).role(Role::Link)).next().is_none() {
+    if h.query_all(By::new().label(link).role(Role::Link))
+        .next()
+        .is_none()
+    {
         h.get_by_label_contains(row).click(); // the first click only selected its table
         settle(h);
     }
-    h.query_all(By::new().label(link).role(Role::Link)).next().unwrap_or_else(|| panic!("no {link} link")).click();
+    h.query_all(By::new().label(link).role(Role::Link))
+        .next()
+        .unwrap_or_else(|| panic!("no {link} link"))
+        .click();
     h.step();
 }
 
@@ -954,8 +1250,12 @@ fn each_link_opens_its_page() {
     let web = "https://github.example.com/You/pr-watch".to_string();
     let shipped = common::released_of(&r).rows;
     let sha = shipped[0].sha.clone();
-    common::item(&mut r, "tools", |f| (f.pushed, f.commit) = (Some("abc1234".into()), "abc1234".into()));
-    common::queue(&mut r, "tools", |q| q.rows[1].spec = "/x/specs/a b.md".into());
+    common::item(&mut r, "tools", |f| {
+        (f.pushed, f.commit) = (Some("abc1234".into()), "abc1234".into())
+    });
+    common::queue(&mut r, "tools", |q| {
+        q.rows[1].spec = "/x/specs/a b.md".into()
+    });
     let queued = first(&next(&r, "tools", 1));
     let mut board = prw_dev::Board::new(r.clone());
     board.web = web.clone();
@@ -963,15 +1263,30 @@ fn each_link_opens_its_page() {
     fold(&mut h, "Tools");
     fold(&mut h, "Errors");
     tall(&mut h);
-    open_link(&mut h, &first(&json!({"title": shipped[0].titles[0]})), "Its commit page");
+    open_link(
+        &mut h,
+        &first(&json!({"title": shipped[0].titles[0]})),
+        "Its commit page",
+    );
     assert_eq!(opened_urls(&h), [format!("{web}/commit/{sha}")]);
-    let app = shipped.iter().find(|x| x.made == Made::PrWatch).expect("a release of PR Watch");
-    open_link(&mut h, &first(&json!({"title": app.titles[0]})), "Its release page");
+    let app = shipped
+        .iter()
+        .find(|x| x.made == Made::PrWatch)
+        .expect("a release of PR Watch");
+    open_link(
+        &mut h,
+        &first(&json!({"title": app.titles[0]})),
+        "Its release page",
+    );
     assert_eq!(opened_urls(&h), [format!("{web}/releases/tag/{}", app.tag)]);
     open_link(&mut h, &queued, "Its spec");
     assert_eq!(opened_urls(&h), ["file:///x/specs/a%20b.md"]);
     let error = common::errors_of(&r).unwrap().rows.remove(0);
-    open_link(&mut h, &first(&json!({"title": error.message})), "Its record");
+    open_link(
+        &mut h,
+        &first(&json!({"title": error.message})),
+        "Its record",
+    );
     assert_eq!(opened_urls(&h), [error.link]);
     h.get_by_label("abc1234").click();
     h.step();
@@ -992,14 +1307,21 @@ fn both_by_size_rows_show_and_a_pick_writes_one_cell() {
 #[test]
 fn the_by_size_hover_says_the_saved_values() {
     let mut r = read();
-    set(&mut r, |s| s.lanes.get_mut("tools").unwrap().build.effort = Ok("by-size".into()));
+    set(&mut r, |s| {
+        s.lanes.get_mut("tools").unwrap().build.effort = Ok("by-size".into())
+    });
     let mut h = running(r.clone(), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
     assert_eq!(
         hover_of(&h, "tools build effort").as_deref(),
         Some("By size: medium effort for S and M items, high for L, xhigh for XL. Set it under the table.")
     );
-    set(&mut r, |s| s.by_size.build.values_mut().for_each(|e| *e = Ok("high".into())));
+    set(&mut r, |s| {
+        s.by_size
+            .build
+            .values_mut()
+            .for_each(|e| *e = Ok("high".into()))
+    });
     let mut h = running(r, &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
     let said = hover_of(&h, "tools build effort").unwrap();
@@ -1017,7 +1339,11 @@ fn says(h: &mut common::H, key: Option<&str>, name: &str, text: &str) {
         .center();
     h.hover_at(at);
     h.run_steps(8);
-    let shown = texts_and_dots(h).0.iter().filter(|t| t.words == text).count();
+    let shown = texts_and_dots(h)
+        .0
+        .iter()
+        .filter(|t| t.words == text)
+        .count();
     assert_eq!(shown, 1, "{name} on hover shows {text:?}");
 }
 
@@ -1029,26 +1355,71 @@ fn vague_buttons_say_what_they_do() {
     common::errors(&mut r, |e| e.rows[0].status = Status::Done);
     r["sessions"]["cleanup"] = json!([{"pid": "14245", "sid": "dd289773", "name": "a"}]); // its tip shows only while it is on
     let mut h = running(r.clone(), &Recorder::new(), WIDE);
-    says(&mut h, None, "Stop all", "Ends every runner: now, or after the items they are on. Pause keeps their place instead.");
+    says(
+        &mut h,
+        None,
+        "Stop all",
+        "Ends every runner: now, or after the items they are on. Pause keeps their place instead.",
+    );
     says(&mut h, None, "Clean up", "Ends your pr-watch sessions that sit idle and were not named by hand. It asks first, naming them; never a busy one, one you named, or pr-watch-dev.");
-    says(&mut h, Some("TESTS"), "Log", "Shows the tests job's log of this release.");
-    says(&mut h, Some("FEATURES DONE"), "Mark all seen", "Empties this lane's Done. What finishes after this shows again.");
+    says(
+        &mut h,
+        Some("TESTS"),
+        "Log",
+        "Shows the tests job's log of this release.",
+    );
+    says(
+        &mut h,
+        Some("FEATURES DONE"),
+        "Mark all seen",
+        "Empties this lane's Done. What finishes after this shows again.",
+    );
     fold(&mut h, "Sessions");
     tall(&mut h);
-    says(&mut h, Some("SESSIONS"), "Log", "Shows the runners' last log lines under this card.");
+    says(
+        &mut h,
+        Some("SESSIONS"),
+        "Log",
+        "Shows the runners' last log lines under this card.",
+    );
     fold(&mut h, "Tools");
     tall(&mut h);
-    says(&mut h, Some("TOOLS IN FLIGHT"), "Build","Shows the session's steps under this card.");
+    says(
+        &mut h,
+        Some("TOOLS IN FLIGHT"),
+        "Build",
+        "Shows the session's steps under this card.",
+    );
     fold(&mut h, "Later");
     tall(&mut h);
     hover(&mut h, "A later card");
-    says(&mut h, Some("TOOLS LATER"), "Queue it", "Back into its lane's queue, as newly queued.");
+    says(
+        &mut h,
+        Some("TOOLS LATER"),
+        "Queue it",
+        "Back into its lane's queue, as newly queued.",
+    );
     fold(&mut h, "Errors");
     tall(&mut h);
-    says(&mut h, Some("ERRORS"), "Clear done", "Takes the errors marked done off this list.");
+    says(
+        &mut h,
+        Some("ERRORS"),
+        "Clear done",
+        "Takes the errors marked done off this list.",
+    );
     right_click(&mut h, &first(&next(&r, "queue", 0)));
-    says(&mut h, None, "VIP", "Builds first in its lane, past the Bugs wait. The usage gate and a pause still hold it.");
-    says(&mut h, None, "Pause here", "The runner stops before this item; the items above it still build.");
+    says(
+        &mut h,
+        None,
+        "VIP",
+        "Builds first in its lane, past the Bugs wait. The usage gate and a pause still hold it.",
+    );
+    says(
+        &mut h,
+        None,
+        "Pause here",
+        "The runner stops before this item; the items above it still build.",
+    );
     set_stop(&mut r, How::Now);
     let mut h = running(r, &Recorder::new(), WIDE);
     says(&mut h, None, "Start all", "Starts every loop that does not run: the five runners, the tests job, the watchdog, and the health and errors loops.");

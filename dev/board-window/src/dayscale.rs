@@ -21,8 +21,9 @@ impl DayScale {
     /// A path cut to the day's height, from `floor` to `high`, in runs: a line never runs into the hours' strip under the
     /// floor (the calendar starts under it on a day the week was ahead of it), as the terminal board's clipPath
     pub fn runs(path: &[[f64; 2]], floor: f64, high: f64) -> Vec<Vec<[f64; 2]>> {
-        let cross =
-            |a: [f64; 2], b: [f64; 2], y: f64| [a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]), y];
+        let cross = |a: [f64; 2], b: [f64; 2], y: f64| {
+            [a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]), y]
+        };
         let mut all: Vec<Vec<[f64; 2]>> = vec![];
         for w in path.windows(2) {
             let (mut a, mut b) = (w[0], w[1]);

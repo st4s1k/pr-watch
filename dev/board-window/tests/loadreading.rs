@@ -32,7 +32,13 @@ fn ps(fseventsd_kb: u64) -> String {
 }
 
 fn texts(fseventsd_kb: u64) -> Texts {
-    Texts { ps: ps(fseventsd_kb), vm_stat: VM_STAT.into(), sysctl: SYSCTL.into(), df_main: DF.into(), df_builds: None }
+    Texts {
+        ps: ps(fseventsd_kb),
+        vm_stat: VM_STAT.into(),
+        sysctl: SYSCTL.into(),
+        df_main: DF.into(),
+        df_builds: None,
+    }
 }
 
 #[test]
@@ -40,7 +46,10 @@ fn memory_is_what_activity_monitor_calls_used() {
     let m = Memory::parse(VM_STAT, SYSCTL).unwrap();
     let page = 16384u64;
     let used = (916239 - 7865 + 296144 + 525283) * page;
-    assert_eq!((m.total, m.used, m.free()), (34359738368, used, 34359738368 - used));
+    assert_eq!(
+        (m.total, m.used, m.free()),
+        (34359738368, used, 34359738368 - used)
+    );
 }
 
 #[test]
@@ -62,7 +71,14 @@ fn memory_that_cannot_be_read_is_none() {
 #[test]
 fn a_disk_has_total_free_and_used_from_df() {
     let s = Space::parse(DF).unwrap();
-    assert_eq!((s.total, s.free, s.used()), (482797652 * 1024, 86815616 * 1024, (482797652 - 86815616) * 1024));
+    assert_eq!(
+        (s.total, s.free, s.used()),
+        (
+            482797652 * 1024,
+            86815616 * 1024,
+            (482797652 - 86815616) * 1024
+        )
+    );
     assert!(Space::parse("").is_none());
 }
 

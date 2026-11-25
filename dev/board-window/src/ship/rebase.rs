@@ -75,10 +75,17 @@ impl Rebase {
                 return w.head(&fix);
             }
             let clash = w.conflicts(&fix).join(" ");
-            w.say(&format!("  {} clashes with main ({clash}): a short session settles it", short(sha)));
+            w.say(&format!(
+                "  {} clashes with main ({clash}): a short session settles it",
+                short(sha)
+            ));
             let task = Self::prompt(sha, onto, from, &w.fix_name());
             let end = w.session(&task, "rebase");
-            let moved = if end.result.starts_with("READY") { end.result.split_whitespace().nth(1).unwrap_or("") } else { "" };
+            let moved = if end.result.starts_with("READY") {
+                end.result.split_whitespace().nth(1).unwrap_or("")
+            } else {
+                ""
+            };
             if !moved.is_empty() && w.is_ancestor(&target, moved) {
                 return moved.to_string();
             }
@@ -89,7 +96,10 @@ impl Rebase {
             if end.login {
                 w.say("  the login failed: the rebase again once it works"); // the login wait holds the next session
             } else {
-                w.say(&format!("  the network or the API is down: the rebase again in {} min", wait / 60));
+                w.say(&format!(
+                    "  the network or the API is down: the rebase again in {} min",
+                    wait / 60
+                ));
                 w.sleep(wait);
             }
             w.fetch();
@@ -99,13 +109,27 @@ impl Rebase {
 
     /// `sha`'s commits after `from` ("": those not on `onto`) replayed onto `onto` in `dir`, checked out there: git's rebase, else
     /// `Rebase::fix`'s session. The new sha, "" when it could not
-    pub fn replay(w: &mut dyn RebaseWorld, dir: &Path, sha: &str, onto: &str, from: &str) -> String {
+    pub fn replay(
+        w: &mut dyn RebaseWorld,
+        dir: &Path,
+        sha: &str,
+        onto: &str,
+        from: &str,
+    ) -> String {
         if w.rebase(dir, sha, onto, from) {
             return w.head(dir);
         }
         w.abort(dir);
-        let fork = if from.is_empty() { w.merge_base(onto, sha) } else { from.to_string() };
+        let fork = if from.is_empty() {
+            w.merge_base(onto, sha)
+        } else {
+            from.to_string()
+        };
         let moved = Self::fix(w, sha, onto, &fork);
-        if !moved.is_empty() && w.checkout(dir, &moved) { w.head(dir) } else { String::new() }
+        if !moved.is_empty() && w.checkout(dir, &moved) {
+            w.head(dir)
+        } else {
+            String::new()
+        }
     }
 }

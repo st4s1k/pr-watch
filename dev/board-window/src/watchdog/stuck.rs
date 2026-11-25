@@ -16,7 +16,19 @@ pub struct Stuck {
 
 impl Stuck {
     /// One that runs since a line's time; a session's with its newest step
-    pub(crate) fn from_line(stage: &'static str, since: Timestamp, usual: f64, step: Option<Timestamp>) -> Stuck {
-        Stuck { stage, since, usual, sha: String::new(), id: since.as_millisecond().to_string(), step }
+    pub(crate) fn from_line(
+        stage: &'static str,
+        since: Timestamp,
+        usual: f64,
+        step: Option<Timestamp>,
+    ) -> Stuck {
+        Stuck {
+            stage,
+            since,
+            usual,
+            sha: String::new(),
+            id: since.as_millisecond().to_string(),
+            step,
+        }
     }
 }

@@ -6,8 +6,8 @@
 // real one is world.rs. Twin of runner/ts/sonar.ts, which is gone; tests/sonarlook.rs.
 use super::item::Item;
 use super::JobWorld;
-use crate::Error;
 use crate::cmds::sonarcheck::Issue;
+use crate::Error;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -60,16 +60,33 @@ pub struct FalsePositive {
 impl FalsePositive {
     /// The false positives in those commit messages: "Sonar false positive: <rule> <file>:<line>, <why>"
     pub fn all(messages: &[String]) -> Vec<FalsePositive> {
-        static NAMED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"Sonar false positive: (\S+) (\S+):(\d+), ([^\n]+)").expect("a fixed pattern"));
-        let one = |x: regex::Captures| FalsePositive { rule: x[1].to_string(), file: x[2].to_string(), line: x[3].parse().unwrap_or(0), why: x[4].trim().to_string() };
-        messages.iter().flat_map(|message| NAMED.captures_iter(message).map(one)).collect()
+        static NAMED: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(r"Sonar false positive: (\S+) (\S+):(\d+), ([^\n]+)")
+                .expect("a fixed pattern")
+        });
+        let one = |x: regex::Captures| FalsePositive {
+            rule: x[1].to_string(),
+            file: x[2].to_string(),
+            line: x[3].parse().unwrap_or(0),
+            why: x[4].trim().to_string(),
+        };
+        messages
+            .iter()
+            .flat_map(|message| NAMED.captures_iter(message).map(one))
+            .collect()
     }
 
     /// The open issue a false positive means: the same rule, file and line; else the one issue of that rule in that file (a later
     /// item may have moved the line)
     pub fn match_of<'a>(&self, issues: &'a [Issue]) -> Option<&'a Issue> {
-        let same: Vec<&Issue> = issues.iter().filter(|i| i.rule == self.rule && i.file == self.file).collect();
-        same.iter().find(|i| i.line == self.line).or(same.first().filter(|_| same.len() == 1)).copied()
+        let same: Vec<&Issue> = issues
+            .iter()
+            .filter(|i| i.rule == self.rule && i.file == self.file)
+            .collect();
+        same.iter()
+            .find(|i| i.line == self.line)
+            .or(same.first().filter(|_| same.len() == 1))
+            .copied()
     }
 }
 
@@ -94,56 +111,100 @@ impl SonarLook {
         }
         if let Some(why) = &ran.skipped {
             w.say(&format!("sonar: skipped, {why}"));
-            return w.sonar_line(if why.contains("Docker") { "skipped, Docker down" } else { "skipped, SonarQube down" });
+            return w.sonar_line(if why.contains("Docker") {
+                "skipped, Docker down"
+            } else {
+                "skipped, SonarQube down"
+            });
         }
         let asked = w.issues().and_then(|all| Ok((all, w.maintainability()?)));
         let (all, maintain) = match asked {
             Ok(found) => found,
             Err(why) => {
-                w.say(&format!("sonar: failed, {}", Self::first_line(&why.to_string()))); // a server that does not answer: a line, not a stop
+                w.say(&format!(
+                    "sonar: failed, {}",
+                    Self::first_line(&why.to_string())
+                )); // a server that does not answer: a line, not a stop
                 return w.sonar_line("scan failed");
             }
         };
         let at = w.now().strftime("%Y-%m-%d %H:%M").to_string();
         let Some(seen) = seen else {
-            w.save_seen(&Seen { keys: all.iter().map(|i| i.key.clone()).collect(), commit: head, at }); // what is open now is never queued
+            w.save_seen(&Seen {
+                keys: all.iter().map(|i| i.key.clone()).collect(),
+                commit: head,
+                at,
+            }); // what is open now is never queued
             w.say(&format!("sonar: baseline set, {} issues", all.len()));
             return w.sonar_line(&format!("baseline set, {maintain} maintainability"));
         };
         let mut keys = seen.keys.clone();
         for fp in FalsePositive::all(&w.messages(&seen.commit, &head)) {
-            let open: Vec<Issue> = all.iter().filter(|i| !keys.contains(&i.key)).cloned().collect();
-            let Some(i) = fp.match_of(&open) else { continue };
+            let open: Vec<Issue> = all
+                .iter()
+                .filter(|i| !keys.contains(&i.key))
+                .cloned()
+                .collect();
+            let Some(i) = fp.match_of(&open) else {
+                continue;
+            };
             match w.mark_false(&i.key, &fp.why) {
                 Ok(()) => {
                     keys.push(i.key.clone()); // marked: the queue below skips it
-                    w.say(&format!("  sonar {tag}: {}: false positive, {}", i.key, fp.why));
+                    w.say(&format!(
+                        "  sonar {tag}: {}: false positive, {}",
+                        i.key, fp.why
+                    ));
                 }
-                Err(why) => w.say(&format!("  sonar {tag}: {}: not marked, {}", i.key, Self::first_line(&why.to_string()))), // refused: queued below as before
+                Err(why) => w.say(&format!(
+                    "  sonar {tag}: {}: not marked, {}",
+                    i.key,
+                    Self::first_line(&why.to_string())
+                )), // refused: queued below as before
             }
         }
         let fresh: Vec<&Issue> = all.iter().filter(|i| !keys.contains(&i.key)).collect();
-        keys.extend(fresh.iter().filter(|i| Self::skipped(&i.file)).map(|i| i.key.clone())); // never queued, never asked again
+        keys.extend(
+            fresh
+                .iter()
+                .filter(|i| Self::skipped(&i.file))
+                .map(|i| i.key.clone()),
+        ); // never queued, never asked again
         let mut queued = 0;
         for lane in ["bugs", "tools"] {
-            let list: Vec<Issue> = fresh.iter().filter(|i| !Self::skipped(&i.file) && Self::lane_of(&i.file) == lane).map(|i| (*i).clone()).collect();
+            let list: Vec<Issue> = fresh
+                .iter()
+                .filter(|i| !Self::skipped(&i.file) && Self::lane_of(&i.file) == lane)
+                .map(|i| (*i).clone())
+                .collect();
             if list.is_empty() {
                 continue;
             }
             let (ok, said) = w.add(&Self::item(&list, tag, &at, lane), lane);
-            w.say(&format!("  sonar {tag}: {lane}: {} findings: {said}", list.len()));
+            w.say(&format!(
+                "  sonar {tag}: {lane}: {} findings: {said}",
+                list.len()
+            ));
             if ok {
                 keys.extend(list.iter().map(|i| i.key.clone())); // a refused one is tried at the next scan
                 queued += list.len();
             }
         }
-        w.save_seen(&Seen { keys, commit: head, at });
+        w.save_seen(&Seen {
+            keys,
+            commit: head,
+            at,
+        });
         w.sonar_line(&format!("{queued} new queued, {maintain} maintainability"));
     }
 
     /// The tools have their own queue: an issue in dev/ goes there, the rest to the bugs
     pub fn lane_of(file: &str) -> &'static str {
-        if file.starts_with("dev/") { "tools" } else { "bugs" }
+        if file.starts_with("dev/") {
+            "tools"
+        } else {
+            "bugs"
+        }
     }
 
     /// What the scan never queues: the accepted pages and mockups never ship (the maintainer, 2026-10-27)
@@ -154,12 +215,28 @@ impl SonarLook {
     /// The one item of a scan's new issues `list` in one lane, found by the scan of release `tag` at `at` ("2026-10-25 10:05"): a
     /// line per issue under its file, with its rule, line and message
     pub fn item(list: &[Issue], tag: &str, at: &str, lane: &str) -> Item {
-        let title = format!("SonarQube: {} new finding{} on {tag}.", list.len(), if list.len() == 1 { "" } else { "s" });
+        let title = format!(
+            "SonarQube: {} new finding{} on {tag}.",
+            list.len(),
+            if list.len() == 1 { "" } else { "s" }
+        );
         let mut files: Vec<&str> = list.iter().map(|i| i.file.as_str()).collect();
         files.sort();
         files.dedup();
         let group = |file: &&str| {
-            let lines: Vec<String> = list.iter().filter(|i| i.file == *file).map(|i| format!("- {}, line {}, {}: {}", i.rule, i.line, i.quality.to_lowercase(), i.message)).collect();
+            let lines: Vec<String> = list
+                .iter()
+                .filter(|i| i.file == *file)
+                .map(|i| {
+                    format!(
+                        "- {}, line {}, {}: {}",
+                        i.rule,
+                        i.line,
+                        i.quality.to_lowercase(),
+                        i.message
+                    )
+                })
+                .collect();
             format!("\n**{file}**\n{}", lines.join("\n"))
         };
         let groups: Vec<String> = files.iter().map(group).collect();
@@ -168,9 +245,12 @@ impl SonarLook {
              reason; never a NOSONAR or a won't-fix.\n{}\n",
             groups.join("\n")
         );
-        Item { name: format!("{}-{lane}", Item::name_of("sonar", tag)), title, text }
+        Item {
+            name: format!("{}-{lane}", Item::name_of("sonar", tag)),
+            title,
+            text,
+        }
     }
-
 
     fn first_line(text: &str) -> &str {
         text.lines().next().unwrap_or("")

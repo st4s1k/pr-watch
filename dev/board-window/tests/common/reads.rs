@@ -33,17 +33,35 @@ pub fn set(r: &mut Value, change: impl FnOnce(&mut Settings)) {
 
 /// The top Pause, by you since `since`
 pub fn set_top_pause(r: &mut Value, since: &str) {
-    hold(r, |h| h.pause = Some(Pause { by: PausedBy::You, since: Ok(since.into()), waiting_for: vec![] }));
+    hold(r, |h| {
+        h.pause = Some(Pause {
+            by: PausedBy::You,
+            since: Ok(since.into()),
+            waiting_for: vec![],
+        })
+    });
 }
 
 /// Each runner (its state name) paused on its own since its time
 pub fn set_lane_pauses(r: &mut Value, held: &[(&str, &str)]) {
-    hold(r, |h| h.lanes = held.iter().map(|(lane, since)| (lane.to_string(), Ok(since.to_string()))).collect());
+    hold(r, |h| {
+        h.lanes = held
+            .iter()
+            .map(|(lane, since)| (lane.to_string(), Ok(since.to_string())))
+            .collect()
+    });
 }
 
 /// The board's Stop, begun at 09:00
 pub fn set_stop(r: &mut Value, how: How) {
-    hold(r, |h| h.stop = Some(Stop { how, since: "09:00".into(), waits: String::new(), ended: String::new() }));
+    hold(r, |h| {
+        h.stop = Some(Stop {
+            how,
+            since: "09:00".into(),
+            waits: String::new(),
+            ended: String::new(),
+        })
+    });
 }
 
 /// The runner of a lane (queue, bugs, testfix, tools or refactor) as the read made it, or why it could not be read
@@ -147,7 +165,9 @@ pub fn usage(r: &mut Value, change: impl FnOnce(&mut Usage)) {
 
 /// Changes the usage line of a read (it must have been read)
 pub fn line(r: &mut Value, change: impl FnOnce(&mut prw_dev::cmds::usage::figures::Figures)) {
-    usage(r, |u| change(u.line.as_mut().expect("a usage line that was read")));
+    usage(r, |u| {
+        change(u.line.as_mut().expect("a usage line that was read"))
+    });
 }
 
 /// The watchdog of a read as the reader made it (not read before it is made)

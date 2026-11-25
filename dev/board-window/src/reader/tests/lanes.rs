@@ -2,29 +2,57 @@ use super::{split, watched};
 
 #[test]
 fn watched_keys_every_builder_by_its_mark() {
-    let log = ["2026-11-04 10:00 [bugs 2] start: X.", "2026-11-04 10:01 [queue 3] start: Y.", "2026-11-04 10:02 [refactor 2] start: Z."].map(String::from);
+    let log = [
+        "2026-11-04 10:00 [bugs 2] start: X.",
+        "2026-11-04 10:01 [queue 3] start: Y.",
+        "2026-11-04 10:02 [refactor 2] start: Z.",
+    ]
+    .map(String::from);
     let all = watched(&log);
-    let of = |key: &str| all.iter().filter(|(k, _)| *k == key).map(|(_, l)| l.clone()).collect::<Vec<_>>();
+    let of = |key: &str| {
+        all.iter()
+            .filter(|(k, _)| *k == key)
+            .map(|(_, l)| l.clone())
+            .collect::<Vec<_>>()
+    };
     assert_eq!(of("bugs2"), [["2026-11-04 10:00 start: X."]]);
     assert_eq!(of("queue3"), [["2026-11-04 10:01 start: Y."]]);
-    assert_eq!(of("refactor2"), [["2026-11-04 10:02 start: Z."]], "once, from the generic key");
+    assert_eq!(
+        of("refactor2"),
+        [["2026-11-04 10:02 start: Z."]],
+        "once, from the generic key"
+    );
     assert!(of("queue")[0].is_empty() && of("bugs")[0].is_empty());
 }
 
 #[test]
 fn split_gives_each_builder_its_own_lines() {
-    let log = ["2026-11-04 10:00 [refactor 2] start: an item", "2026-11-04 10:01 [refactor] start: another", "2026-11-04 10:02 [bugs 2] start: a bug"].map(String::from);
+    let log = [
+        "2026-11-04 10:00 [refactor 2] start: an item",
+        "2026-11-04 10:01 [refactor] start: another",
+        "2026-11-04 10:02 [bugs 2] start: a bug",
+    ]
+    .map(String::from);
     let lanes = split(&log);
     let of = |key: &str| lanes.iter().find(|(k, _)| *k == key).unwrap().1.clone();
     assert!(of("queue").is_empty(), "not in the feature runner's lines");
-    assert_eq!(of("refactor"), ["2026-11-04 10:01 start: another"], "nor in the Refactor runner's");
-    assert_eq!(of("refactor2"), ["2026-11-04 10:00 start: an item"], "its own lines are its lane's");
+    assert_eq!(
+        of("refactor"),
+        ["2026-11-04 10:01 start: another"],
+        "nor in the Refactor runner's"
+    );
+    assert_eq!(
+        of("refactor2"),
+        ["2026-11-04 10:00 start: an item"],
+        "its own lines are its lane's"
+    );
     assert_eq!(of("bugs2"), ["2026-11-04 10:02 start: a bug"]);
     assert!(of("bugs").is_empty());
 }
 
 #[test]
-fn watched_gives_each_lane_its_lines_the_feature_runner_without_the_watchdogs_and_the_jobs_and_errors_too() {
+fn watched_gives_each_lane_its_lines_the_feature_runner_without_the_watchdogs_and_the_jobs_and_errors_too(
+) {
     let log = [
         "2026-11-04 10:00 start: a feature",
         "2026-11-04 10:01 watchdog: looked",
@@ -36,7 +64,11 @@ fn watched_gives_each_lane_its_lines_the_feature_runner_without_the_watchdogs_an
     .map(String::from);
     let lanes = watched(&log);
     let of = |key: &str| lanes.iter().find(|(k, _)| *k == key).unwrap().1.clone();
-    assert_eq!(of("queue"), ["2026-11-04 10:00 start: a feature"], "no watchdog, groom or sweep line");
+    assert_eq!(
+        of("queue"),
+        ["2026-11-04 10:00 start: a feature"],
+        "no watchdog, groom or sweep line"
+    );
     assert_eq!(of("tools"), ["2026-11-04 10:04 start: a tool"]);
     assert_eq!(of("errors"), ["2026-11-04 10:05 triaged 2"]);
     assert!(of("tests").is_empty() && of("bugs").is_empty());

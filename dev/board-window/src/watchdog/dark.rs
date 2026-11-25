@@ -18,16 +18,32 @@ pub struct Dark {
 impl Dark {
     /// The Mac in dark wake: pmset's capabilities line has no Graphics; no such line (pmset failed) is awake
     pub fn in_pmset(systemstate: &str) -> bool {
-        let line = systemstate.lines().find(|l| l.contains("Capabilities are:"));
-        line.is_some_and(|l| !l.split(|c: char| !c.is_alphanumeric() && c != '_').any(|word| word == "Graphics"))
+        let line = systemstate
+            .lines()
+            .find(|l| l.contains("Capabilities are:"));
+        line.is_some_and(|l| {
+            !l.split(|c: char| !c.is_alphanumeric() && c != '_')
+                .any(|word| word == "Graphics")
+        })
     }
 
     /// The note in the file's text; none when it is no note
     pub fn of(text: &str) -> Option<Dark> {
         let words: Vec<&str> = text.trim().split(' ').collect();
-        let [at, slept, dark] = words[..] else { return None };
-        let whole = |word: &str| word.bytes().all(|b| b.is_ascii_digit()).then(|| word.parse::<i64>().ok()).flatten();
-        Some(Dark { at: whole(at)?, slept: whole(slept)?, dark: whole(dark)? })
+        let [at, slept, dark] = words[..] else {
+            return None;
+        };
+        let whole = |word: &str| {
+            word.bytes()
+                .all(|b| b.is_ascii_digit())
+                .then(|| word.parse::<i64>().ok())
+                .flatten()
+        };
+        Some(Dark {
+            at: whole(at)?,
+            slept: whole(slept)?,
+            dark: whole(dark)?,
+        })
     }
 
     pub fn text(&self) -> String {
@@ -37,9 +53,15 @@ impl Dark {
     /// The note after a look at `at`, the clocks' sleep then `slept`; `dark`: the look found the Mac in dark wake. The time since
     /// the last look that the clocks did not sleep is added when dark. A note of another start of the Mac starts at none
     pub fn next(old: Option<Dark>, at: i64, slept: i64, dark: bool) -> Dark {
-        let Some(old) = old.filter(|old| old.slept <= slept + DRIFT) else { return Dark { at, slept, dark: 0 } };
+        let Some(old) = old.filter(|old| old.slept <= slept + DRIFT) else {
+            return Dark { at, slept, dark: 0 };
+        };
         let awake = at - old.at - (slept - old.slept).max(0);
-        Dark { at, slept: slept.max(old.slept), dark: old.dark + if dark { awake.clamp(0, MOST) } else { 0 } }
+        Dark {
+            at,
+            slept: slept.max(old.slept),
+            dark: old.dark + if dark { awake.clamp(0, MOST) } else { 0 },
+        }
     }
 }
 

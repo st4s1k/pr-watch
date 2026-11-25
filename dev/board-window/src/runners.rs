@@ -6,26 +6,27 @@
 use crate::cards::{part, section, Head};
 use crate::confirm::{self, Ask};
 use crate::controls::{dot, Controls, Kind};
-use crate::icons::Icon;
 use crate::gatewords::GateWords;
+use crate::icons::Icon;
 use crate::nosession::NoSession;
-use crate::rowstate::RowState;
 use crate::parts::callout;
-use crate::read::{holds, lanes, runner as runner_of, runner_session, sessions, shares as shares_of, usage as usage_of};
+use crate::read::{
+    holds, lanes, runner as runner_of, runner_session, sessions, shares as shares_of,
+    usage as usage_of,
+};
 use crate::reader::runner::State;
-use jiff::tz::TimeZone;
-use serde_json::Value;
 use crate::reader::shares::Shares;
+use crate::rowstate::RowState;
 use crate::run::{cmd, Cmd};
 use crate::sessionview::Target;
 use crate::settings::settings;
 use crate::tables::{head_cell, inset, HEAD_HIGH};
-use crate::theme::{
-    regular, Tone, BODY, CONTROL_HIGH, TEXT, TEXT2, TEXT3,
-};
+use crate::theme::{regular, Tone, BODY, CONTROL_HIGH, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{self, Align, Layout, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
+use jiff::tz::TimeZone;
+use serde_json::Value;
 
 /// The runners in Now's and Settings' order: their key in the read, their name on the board (the lane's, as Settings names them)
 pub const RUNNERS: [(&str, &str); 5] = [
@@ -39,11 +40,27 @@ pub const RUNNERS: [(&str, &str); 5] = [
 /// A runner session's name on every row and question: a job's own name ("Errors triage"), else its lane's and its label
 /// ("Features build"); a builder 2 or more is its lane
 pub fn session_name(lane: &str, label: &str) -> String {
-    if let Some((_, name, _)) = crate::reader::settings::JOBS.iter().find(|(key, ..)| *key == label) {
-        return if lane == crate::reader::sessions::SWEEP_LANE { format!("{name} sweep") } else { name.to_string() };
+    if let Some((_, name, _)) = crate::reader::settings::JOBS
+        .iter()
+        .find(|(key, ..)| *key == label)
+    {
+        return if lane == crate::reader::sessions::SWEEP_LANE {
+            format!("{name} sweep")
+        } else {
+            name.to_string()
+        };
     }
-    let lane = crate::control::builder::LaneBuilder::of_key(lane).map_or(lane, |b| if b.row.1 == "queue" { "" } else { b.row.1 }); // Features is the empty key
-    let lane = RUNNERS.iter().find(|(key, _)| *key == lane).map_or("", |(_, name)| *name);
+    let lane = crate::control::builder::LaneBuilder::of_key(lane).map_or(lane, |b| {
+        if b.row.1 == "queue" {
+            ""
+        } else {
+            b.row.1
+        }
+    }); // Features is the empty key
+    let lane = RUNNERS
+        .iter()
+        .find(|(key, _)| *key == lane)
+        .map_or("", |(_, name)| *name);
     format!("{lane} {label}").trim().to_string()
 }
 
@@ -63,17 +80,43 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
                 ];
                 match Controls::pick_way(ui, Icon::Stop, "Stop all", Kind::Danger, ways) {
                     // Stop now cuts the builds off and they start again from scratch: it asks first (confirm.rs)
-                    Some((way, cmd)) if way == "Stop now" => confirm::ask(ui.ctx(), stop_now(b, cmd)),
+                    Some((way, cmd)) if way == "Stop now" => {
+                        confirm::ask(ui.ctx(), stop_now(b, cmd))
+                    }
                     Some((way, cmd)) => b.press(way, cmd),
                     None => {}
                 }
             } else {
-                Controls::action(ui, b, Icon::Play, "Start all", "", Kind::Plain, cmd(&["start"]));
+                Controls::action(
+                    ui,
+                    b,
+                    Icon::Play,
+                    "Start all",
+                    "",
+                    Kind::Plain,
+                    cmd(&["start"]),
+                );
             }
             if !RowState::all_paused(&b.read) {
-                Controls::action(ui, b, Icon::Pause, "Pause all", "", Kind::Plain, cmd(&["pause"]));
+                Controls::action(
+                    ui,
+                    b,
+                    Icon::Pause,
+                    "Pause all",
+                    "",
+                    Kind::Plain,
+                    cmd(&["pause"]),
+                );
             } else {
-                Controls::action(ui, b, Icon::Play, "Resume all", "", Kind::Plain, resume_calls(&b.read));
+                Controls::action(
+                    ui,
+                    b,
+                    Icon::Play,
+                    "Resume all",
+                    "",
+                    Kind::Plain,
+                    resume_calls(&b.read),
+                );
             }
         },
         |ui, b| {
@@ -95,7 +138,10 @@ pub fn resume_calls(r: &Value) -> Cmd {
     if RowState::top_paused(r) {
         cmd(&["resume"])
     } else {
-        crate::rowstate::LANES.iter().map(|lane| vec!["resume".to_string(), lane.to_string()]).collect()
+        crate::rowstate::LANES
+            .iter()
+            .map(|lane| vec!["resume".to_string(), lane.to_string()])
+            .collect()
     }
 }
 
@@ -107,12 +153,23 @@ pub(crate) fn stop_now(b: &Board, cmd: Cmd) -> Ask {
 
 /// The question's title and lines (the window's and the menu bar icon's)
 pub fn stop_now_words(r: &Value) -> (String, Vec<String>) {
-    let ending: Vec<String> =
-        sessions(r).runner.iter().map(|x| session_name(&x.lane, &x.label)).collect();
+    let ending: Vec<String> = sessions(r)
+        .runner
+        .iter()
+        .map(|x| session_name(&x.lane, &x.label))
+        .collect();
     let ends = if ending.is_empty() {
         "No runner session runs now.".to_string()
     } else {
-        format!("It ends {}: {}.", if ending.len() == 1 { "this runner session" } else { "these runner sessions" }, ending.join(", "))
+        format!(
+            "It ends {}: {}.",
+            if ending.len() == 1 {
+                "this runner session"
+            } else {
+                "these runner sessions"
+            },
+            ending.join(", ")
+        )
     };
     let lost = "Each item being built starts again from scratch; the time it took is lost. Work already saved is kept. Start all brings the runners back.";
     ("Stop all runners now?".into(), vec![ends, lost.into()])
@@ -138,13 +195,27 @@ pub(crate) fn most_share(shares: &Shares) -> f32 {
 }
 
 /// A runner's row: its key, its name, its state, its share of the week, and whether it runs
-type NowRow<'a> = (&'a str, &'a str, (String, Tone, Option<String>), Share, bool, Option<String>);
+type NowRow<'a> = (
+    &'a str,
+    &'a str,
+    (String, Tone, Option<String>),
+    Share,
+    bool,
+    Option<String>,
+);
 
 /// Why a runner that waits has nothing to build (its lane's words), then the usage gate's line
 fn idle_hover(r: &Value, lane: &str) -> String {
     let u = usage_of(r);
-    let gate = GateWords::now_line(u.gate.mode, &u, &TimeZone::system()).into_iter().map(|(w, _)| w).collect::<Vec<_>>().join(" ");
-    let why = crate::read::lanes(r).iter().find(|l| l.key == lane).and_then(crate::lanehead::LaneHead::idle_words);
+    let gate = GateWords::now_line(u.gate.mode, &u, &TimeZone::system())
+        .into_iter()
+        .map(|(w, _)| w)
+        .collect::<Vec<_>>()
+        .join(" ");
+    let why = crate::read::lanes(r)
+        .iter()
+        .find(|l| l.key == lane)
+        .and_then(crate::lanehead::LaneHead::idle_words);
     why.into_iter().chain([gate]).collect::<Vec<_>>().join("\n")
 }
 
@@ -158,9 +229,14 @@ fn now(ui: &mut Ui, b: &mut Board) {
             let share = share(&shares, id);
             let runner = runner_of(&b.read, lane);
             let (words, tone, building) = RowState::of(&b.read, lane, &runner);
-            let waits = runner.as_ref().is_ok_and(|r| r.state == State::Waiting) && words.starts_with("Waiting"); // not while paused
+            let waits = runner.as_ref().is_ok_and(|r| r.state == State::Waiting)
+                && words.starts_with("Waiting"); // not while paused
             let idle = waits.then(|| idle_hover(&b.read, lane));
-            let state = (words, tone, NoSession::row_why(&b.read, lane, &runner, building));
+            let state = (
+                words,
+                tone,
+                NoSession::row_why(&b.read, lane, &runner, building),
+            );
             let running = runner.as_ref().is_ok_and(|r| r.running);
             (*key, *name, state, share, running, idle)
         })
@@ -185,55 +261,58 @@ fn now(ui: &mut Ui, b: &mut Board) {
         .show(ui, |ui| {
             ui.set_max_width(room);
             // inside the scroll area, so the stripes' half-gap past the cells is not cut off by its edge
-            inset(ui, |ui| TableBuilder::new(ui)
-                .id_salt("now")
-                .vscroll(false)
-                .striped(true)
-                .cell_layout(Layout::left_to_right(Align::Center))
-                .column(Column::exact(2.0 * CONTROL_HIGH + 4.0))
-                .column(Column::auto().at_least(100.0))
-                .column(Column::auto().at_least(110.0))
-                .column(Column::remainder().at_least(100.0).clip(true)) // clipped: its bar must not widen it
-                .header(HEAD_HIGH, |mut h| {
-                    for name in ["", "Runner", "State", "Share of use"] {
-                        h.col(|ui| {
-                            head_cell(ui);
-                            ui.label(RichText::new(name).color(TEXT3));
-                        });
-                    }
-                })
-                .body(|mut body| {
-                    for (key, name, (words, tone, why), share, running, idle) in rows {
+            inset(ui, |ui| {
+                TableBuilder::new(ui)
+                    .id_salt("now")
+                    .vscroll(false)
+                    .striped(true)
+                    .cell_layout(Layout::left_to_right(Align::Center))
+                    .column(Column::exact(2.0 * CONTROL_HIGH + 4.0))
+                    .column(Column::auto().at_least(100.0))
+                    .column(Column::auto().at_least(110.0))
+                    .column(Column::remainder().at_least(100.0).clip(true)) // clipped: its bar must not widen it
+                    .header(HEAD_HIGH, |mut h| {
+                        for name in ["", "Runner", "State", "Share of use"] {
+                            h.col(|ui| {
+                                head_cell(ui);
+                                ui.label(RichText::new(name).color(TEXT3));
+                            });
+                        }
+                    })
+                    .body(|mut body| {
+                        for (key, name, (words, tone, why), share, running, idle) in rows {
+                            body.row(CONTROL_HIGH, |mut row| {
+                                row.col(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 4.0;
+                                    let owner = if key.is_empty() { "runner" } else { key };
+                                    let lane = if key.is_empty() { "queue" } else { key };
+                                    row_buttons(ui, b, owner, lane, why.as_deref(), running);
+                                });
+                                row.col(|ui| {
+                                    dot(ui, tone.colour(), true);
+                                    ui.label(RichText::new(name).color(TEXT));
+                                });
+                                row.col(|ui| {
+                                    let label =
+                                        ui.label(RichText::new(&words).color(tone.colour()));
+                                    if let Some(tip) = idle {
+                                        label.on_hover_text(tip);
+                                    }
+                                });
+                                row.col(|ui| share_bar(ui, share.bar / most, &share, label_w));
+                            });
+                        }
                         body.row(CONTROL_HIGH, |mut row| {
+                            row.col(|_| {});
                             row.col(|ui| {
-                                ui.spacing_mut().item_spacing.x = 4.0;
-                                let owner = if key.is_empty() { "runner" } else { key };
-                                let lane = if key.is_empty() { "queue" } else { key };
-                                row_buttons(ui, b, owner, lane, why.as_deref(), running);
+                                ui.add_space(14.0); // a dot and the gap after it
+                                ui.label(RichText::new("Other").color(TEXT2));
                             });
-                            row.col(|ui| {
-                                dot(ui, tone.colour(), true);
-                                ui.label(RichText::new(name).color(TEXT));
-                            });
-                            row.col(|ui| {
-                                let label = ui.label(RichText::new(&words).color(tone.colour()));
-                                if let Some(tip) = idle {
-                                    label.on_hover_text(tip);
-                                }
-                            });
-                            row.col(|ui| share_bar(ui, share.bar / most, &share, label_w));
+                            row.col(|_| {});
+                            row.col(|ui| share_bar(ui, others.bar / most, &others, label_w));
                         });
-                    }
-                    body.row(CONTROL_HIGH, |mut row| {
-                        row.col(|_| {});
-                        row.col(|ui| {
-                            ui.add_space(14.0); // a dot and the gap after it
-                            ui.label(RichText::new("Other").color(TEXT2));
-                        });
-                        row.col(|_| {});
-                        row.col(|ui| share_bar(ui, others.bar / most, &others, label_w));
-                    });
-                }));
+                    })
+            });
         });
 }
 
@@ -277,14 +356,30 @@ pub(crate) fn share_words(ui: &mut Ui, share: &Share) {
 /// A runner's part of the use the week counted (its units over all counted units, so every row and Others add to 100 %); "reading" until every
 /// session of the week was read once, and "unknown" in red, with the reason, when the shares cannot be said
 pub(crate) fn share(shares: &Shares, lane: &str) -> Share {
-    let unknown = |why: String| Share { words: "unknown".into(), bar: 0.0, why: Some(why) };
+    let unknown = |why: String| Share {
+        words: "unknown".into(),
+        bar: 0.0,
+        why: Some(why),
+    };
     match shares {
         Err(why) => unknown(why.clone()),
-        Ok(None) => Share { words: "reading".into(), bar: 0.0, why: None },
+        Ok(None) => Share {
+            words: "reading".into(),
+            bar: 0.0,
+            why: None,
+        },
         Ok(Some(by)) => {
             let x = by.part(lane);
-            let words = if x < 0.5 { "< 1 %".to_string() } else { format!("{x:.0} %") };
-            Share { words, bar: x as f32, why: None }
+            let words = if x < 0.5 {
+                "< 1 %".to_string()
+            } else {
+                format!("{x:.0} %")
+            };
+            Share {
+                words,
+                bar: x as f32,
+                why: None,
+            }
         }
     }
 }
@@ -298,14 +393,45 @@ pub fn band(ui: &mut Ui, b: &mut Board) {
 }
 
 /// A runner's icons at its row's start: Start while it does not run, else Pause (Resume once paused by you), and Session
-fn row_buttons(ui: &mut Ui, b: &mut Board, owner: &str, lane: &str, why: Option<&str>, running: bool) {
+fn row_buttons(
+    ui: &mut Ui,
+    b: &mut Board,
+    owner: &str,
+    lane: &str,
+    why: Option<&str>,
+    running: bool,
+) {
     let held = RowState::paused_by_you(&b.read, lane).is_some();
     if !running {
-        Controls::quiet(ui, b, Icon::Play, "Start", owner, true, cmd(&[&format!("start-{lane}")]));
+        Controls::quiet(
+            ui,
+            b,
+            Icon::Play,
+            "Start",
+            owner,
+            true,
+            cmd(&[&format!("start-{lane}")]),
+        );
     } else if held {
-        Controls::quiet(ui, b, Icon::Play, "Resume", owner, true, cmd(&["resume", lane]));
+        Controls::quiet(
+            ui,
+            b,
+            Icon::Play,
+            "Resume",
+            owner,
+            true,
+            cmd(&["resume", lane]),
+        );
     } else {
-        Controls::quiet(ui, b, Icon::Pause, "Pause", owner, true, cmd(&["pause", lane]));
+        Controls::quiet(
+            ui,
+            b,
+            Icon::Pause,
+            "Pause",
+            owner,
+            true,
+            cmd(&["pause", lane]),
+        );
     }
     if Controls::quiet_why(ui, b, Icon::Session, "Session", owner, why, vec![]) {
         if let Some(s) = runner_session(&b.read, lane) {

@@ -1,5 +1,5 @@
-use crate::cmds::devhome::DevHome;
 use super::text::slug_of;
+use crate::cmds::devhome::DevHome;
 use crate::reader::parts::Parts;
 use std::fs;
 use std::path::PathBuf;

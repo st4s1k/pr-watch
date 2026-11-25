@@ -4,20 +4,31 @@
 use regex::Regex;
 use std::sync::LazyLock;
 
-static LIMITED: LazyLock<Regex> = LazyLock::new(|| Ends::pattern(r"(?i)usage limit|hit your .*limit|reached your .*limit|limit reached|rate limit"));
+static LIMITED: LazyLock<Regex> = LazyLock::new(|| {
+    Ends::pattern(r"(?i)usage limit|hit your .*limit|reached your .*limit|limit reached|rate limit")
+});
 /// The limit is Fable's own ("You've reached your Fable limit"), not the plan's
-static FABLE_LIMIT: LazyLock<Regex> = LazyLock::new(|| Ends::pattern(r"(?i)reached your fable limit"));
+static FABLE_LIMIT: LazyLock<Regex> =
+    LazyLock::new(|| Ends::pattern(r"(?i)reached your fable limit"));
 /// No network, VPN off, an outage
-static OFFLINE: LazyLock<Regex> = LazyLock::new(|| Ends::pattern(r"(?i)can't reach the api|ENOTFOUND|ECONNRESET|ETIMEDOUT|overloaded|network"));
+static OFFLINE: LazyLock<Regex> = LazyLock::new(|| {
+    Ends::pattern(r"(?i)can't reach the api|ENOTFOUND|ECONNRESET|ETIMEDOUT|overloaded|network")
+});
 /// The login is gone: "Not logged in" after the VPN dropped (2026-10-06: the maintainer "retry on it too"), "Failed to
 /// authenticate" for one that expired (2026-10-15 02:35), access taken away partway (2026-10-22 17:32: "disabled Claude
 /// subscription access"), "Please run /login", "Invalid API key", "OAuth token". The runners wait for the login (waits.rs)
-static LOGIN: LazyLock<Regex> =
-    LazyLock::new(|| Ends::pattern(r"(?i)not logged in|failed to authenticate|disabled claude subscription access|please run /login|invalid api key|oauth token"));
+static LOGIN: LazyLock<Regex> = LazyLock::new(|| {
+    Ends::pattern(
+        r"(?i)not logged in|failed to authenticate|disabled claude subscription access|please run /login|invalid api key|oauth token",
+    )
+});
 /// The API credit is gone ("Your credit balance is too low ...", billing_error; the maintainer, 2026-10-22: "yes, queue the fallback")
-static CREDIT: LazyLock<Regex> = LazyLock::new(|| Ends::pattern(r"(?i)credit balance (is )?too low|billing_error"));
-static BACKGROUND: LazyLock<Regex> = LazyLock::new(|| Ends::pattern(r"(?i)^Background tasks still running\b"));
-static NAMES_RESET: LazyLock<Regex> = LazyLock::new(|| Ends::pattern(r"(?i)\bresets?\b|\|[0-9]{10}\b"));
+static CREDIT: LazyLock<Regex> =
+    LazyLock::new(|| Ends::pattern(r"(?i)credit balance (is )?too low|billing_error"));
+static BACKGROUND: LazyLock<Regex> =
+    LazyLock::new(|| Ends::pattern(r"(?i)^Background tasks still running\b"));
+static NAMES_RESET: LazyLock<Regex> =
+    LazyLock::new(|| Ends::pattern(r"(?i)\bresets?\b|\|[0-9]{10}\b"));
 
 /// How a session's end reads, from the last lines of its answer and its stderr
 pub struct Ends;
@@ -29,7 +40,11 @@ impl Ends {
 
     /// A text's lines; the empty one after its last line end is none
     pub fn split_lines(text: &str) -> Vec<&str> {
-        let mut lines: Vec<&str> = text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).flat_map(|l| l.split('\r')).collect();
+        let mut lines: Vec<&str> = text
+            .split('\n')
+            .map(|l| l.strip_suffix('\r').unwrap_or(l))
+            .flat_map(|l| l.split('\r'))
+            .collect();
         if lines.last().is_some_and(|l| l.is_empty()) {
             lines.pop();
         }
@@ -38,7 +53,17 @@ impl Ends {
 
     /// The last `n` lines of each text, as tail -n
     fn last_lines<'a>(texts: &[&'a str], n: usize) -> Vec<&'a str> {
-        texts.iter().flat_map(|t| Self::split_lines(t).into_iter().rev().take(n).rev().collect::<Vec<_>>()).collect()
+        texts
+            .iter()
+            .flat_map(|t| {
+                Self::split_lines(t)
+                    .into_iter()
+                    .rev()
+                    .take(n)
+                    .rev()
+                    .collect::<Vec<_>>()
+            })
+            .collect()
     }
 
     fn any_line(texts: &[&str], n: usize, said: &Regex) -> bool {
@@ -57,8 +82,15 @@ impl Ends {
 
     /// That limit's line, the one that names when it resets when one does ("" when none)
     pub fn limit_line(answer: &str, err: &str) -> String {
-        let said: Vec<&str> = Self::last_lines(&[answer, err], 5).into_iter().filter(|l| LIMITED.is_match(l)).collect();
-        said.iter().find(|l| NAMES_RESET.is_match(l)).or(said.first()).unwrap_or(&"").to_string()
+        let said: Vec<&str> = Self::last_lines(&[answer, err], 5)
+            .into_iter()
+            .filter(|l| LIMITED.is_match(l))
+            .collect();
+        said.iter()
+            .find(|l| NAMES_RESET.is_match(l))
+            .or(said.first())
+            .unwrap_or(&"")
+            .to_string()
     }
 
     /// The session died on the network or the API: the last 3 lines of its answer and of its stderr

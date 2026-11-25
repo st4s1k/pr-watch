@@ -2,7 +2,14 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-const WAITING: [&str; 6] = ["/dev/queue/", "/dev/sessions/", "/dev/topics/", "/dev/shots/", "/dev/usage/*.json", "/dev/pictures/neutral-words.local.txt"];
+const WAITING: [&str; 6] = [
+    "/dev/queue/",
+    "/dev/sessions/",
+    "/dev/topics/",
+    "/dev/shots/",
+    "/dev/usage/*.json",
+    "/dev/pictures/neutral-words.local.txt",
+];
 
 pub struct Exclude;
 
@@ -15,15 +22,25 @@ impl Exclude {
         let _ = fs::create_dir_all(repo.join(".git/info"));
         let file = Self::file(repo);
         if !fs::read_to_string(&file).is_ok_and(|text| text.lines().any(|l| l == line)) {
-            let _ = fs::OpenOptions::new().create(true).append(true).open(&file).and_then(|mut f| writeln!(f, "{line}"));
+            let _ = fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&file)
+                .and_then(|mut f| writeln!(f, "{line}"));
         }
     }
 
     pub fn remove(repo: &Path, line: &str) {
         let file = Self::file(repo);
-        let Ok(text) = fs::read_to_string(&file) else { return };
+        let Ok(text) = fs::read_to_string(&file) else {
+            return;
+        };
         if text.lines().any(|l| l == line) {
-            let kept: String = text.lines().filter(|l| *l != line).map(|l| format!("{l}\n")).collect();
+            let kept: String = text
+                .lines()
+                .filter(|l| *l != line)
+                .map(|l| format!("{l}\n"))
+                .collect();
             let _ = fs::write(&file, kept);
         }
     }

@@ -29,7 +29,16 @@ impl Watch {
             w.nap(NAP);
             w.stopped()
         };
-        UntilStop { failed: "watchdog: it failed in prw-dev", bye: "" }.run(|| Real::at(tools), |w| Watch::run(w), |w, line| w.say(line), rest)
+        UntilStop {
+            failed: "watchdog: it failed in prw-dev",
+            bye: "",
+        }
+        .run(
+            || Real::at(tools),
+            |w| Watch::run(w),
+            |w, line| w.say(line),
+            rest,
+        )
     }
 
     /// `prw-dev run watch`: until the devboard's Stop, or until its code changed (it starts again on the new program)
@@ -65,7 +74,12 @@ impl Watch {
     /// saw running are kept in state/.watchdog-up, so one gone since is seen after its own restart too
     pub fn look_once(w: &mut dyn WatchWorld) -> bool {
         let now = Seen::now(w);
-        let mut up: Vec<String> = w.read(UP).lines().filter(|name| !name.is_empty()).map(String::from).collect();
+        let mut up: Vec<String> = w
+            .read(UP)
+            .lines()
+            .filter(|name| !name.is_empty())
+            .map(String::from)
+            .collect();
         for l in Watch::watched(w, &now.panes) {
             if w.stopped() {
                 return false;
@@ -84,8 +98,15 @@ impl Watch {
             if running && !was_up {
                 up.push(l.tmux.to_string());
             }
-            w.write(UP, &up.iter().map(|name| format!("{name}\n")).collect::<String>());
-            let acted = (l.runner && l.key != "tools" && Trouble::release(w, &l, &k)) || (!running && Trouble::down(w, &l, &k, was_up)) || (running && Trouble::stuck(w, &l, &k));
+            w.write(
+                UP,
+                &up.iter()
+                    .map(|name| format!("{name}\n"))
+                    .collect::<String>(),
+            );
+            let acted = (l.runner && l.key != "tools" && Trouble::release(w, &l, &k))
+                || (!running && Trouble::down(w, &l, &k, was_up))
+                || (running && Trouble::stuck(w, &l, &k));
             if acted {
                 return true;
             }
@@ -103,7 +124,11 @@ impl Watch {
             let saved = w.lane_mark(l.key, "seen");
             let body = saved.strip_suffix('\n').unwrap_or(&saved);
             if saved.is_empty() || (!body.is_empty() && body.bytes().all(|b| b.is_ascii_digit())) {
-                let upto = if saved.is_empty() { mine.len() } else { l.seen(w, mine) };
+                let upto = if saved.is_empty() {
+                    mine.len()
+                } else {
+                    l.seen(w, mine)
+                };
                 l.mark(w, mine, upto);
             }
         }
@@ -120,7 +145,10 @@ impl Watch {
     /// One look of the loop that must never end the watchdog: its failing is one line
     fn guarded(w: &mut dyn WatchWorld, what: &str, look: impl FnOnce(&mut dyn WatchWorld)) {
         if let Err(panic) = catch_unwind(AssertUnwindSafe(|| look(&mut *w))) {
-            w.say(&format!("watchdog: {what} failed ({})", LoopCmd::panic_line(panic.as_ref())));
+            w.say(&format!(
+                "watchdog: {what} failed ({})",
+                LoopCmd::panic_line(panic.as_ref())
+            ));
         }
     }
 }

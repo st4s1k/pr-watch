@@ -27,13 +27,29 @@ impl How {
     /// This program and its `run`, as every part of its own starts
     pub fn own(ship: &Ship) -> How {
         let part = ship.own_part(&[]);
-        How { program: part.get_program().into(), words: part.get_args().map(|word| word.to_string_lossy().to_string()).collect(), again: AGAIN }
+        How {
+            program: part.get_program().into(),
+            words: part
+                .get_args()
+                .map(|word| word.to_string_lossy().to_string())
+                .collect(),
+            again: AGAIN,
+        }
     }
 
     /// A part's first error line in what it said on stderr, 200 characters at most
     fn first_error(text: &str) -> String {
-        let named = |line: &&str| line.starts_with("usage") || line.split_once("Error").is_some_and(|(before, _)| before.chars().all(|c| c.is_ascii_alphabetic()));
-        let line = text.lines().find(named).or_else(|| text.lines().find(|line| !line.trim().is_empty())).unwrap_or("");
+        let named = |line: &&str| {
+            line.starts_with("usage")
+                || line
+                    .split_once("Error")
+                    .is_some_and(|(before, _)| before.chars().all(|c| c.is_ascii_alphabetic()))
+        };
+        let line = text
+            .lines()
+            .find(named)
+            .or_else(|| text.lines().find(|line| !line.trim().is_empty()))
+            .unwrap_or("");
         line.chars().take(200).collect()
     }
 
@@ -45,7 +61,11 @@ impl How {
         let mut said = String::new();
         let answer = loop {
             let mut part = Command::new(&self.program);
-            part.args(&self.words).args(["ship", sha]).arg(&end).arg(title).stdin(Stdio::inherit());
+            part.args(&self.words)
+                .args(["ship", sha])
+                .arg(&end)
+                .arg(title)
+                .stdin(Stdio::inherit());
             if let Ok(err) = fs::File::create(&errs) {
                 part.stderr(err); // a file, not a pipe: the loop may sleep while it runs
             }
@@ -54,13 +74,23 @@ impl How {
             }
             let ran = part.status();
             let code = ran.as_ref().ok().map(|status| status.code().unwrap_or(1));
-            let answer = fs::read_to_string(&end).unwrap_or_default().lines().next().unwrap_or("").to_string();
+            let answer = fs::read_to_string(&end)
+                .unwrap_or_default()
+                .lines()
+                .next()
+                .unwrap_or("")
+                .to_string();
             if matches!(code, Some(0 | 2)) || !answer.is_empty() {
                 break answer;
             }
             let trouble = match code {
-                None | Some(127) => format!("ship: no program at {} any more", self.program.display()),
-                Some(code) => format!("ship failed ({code}): {}", Self::first_error(&fs::read_to_string(&errs).unwrap_or_default())),
+                None | Some(127) => {
+                    format!("ship: no program at {} any more", self.program.display())
+                }
+                Some(code) => format!(
+                    "ship failed ({code}): {}",
+                    Self::first_error(&fs::read_to_string(&errs).unwrap_or_default())
+                ),
             };
             if trouble != said {
                 say(&format!("  {trouble}"));

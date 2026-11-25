@@ -13,7 +13,8 @@ struct Tools(PathBuf);
 
 impl Tools {
     fn new(name: &str) -> Tools {
-        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("workertab-{name}-{}", std::process::id()));
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("workertab-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         Tools(dir)
@@ -31,9 +32,17 @@ impl Tools {
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
-        child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
         let out = child.wait_with_output().unwrap();
-        (out.status.code(), String::from_utf8_lossy(&out.stdout).into_owned())
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).into_owned(),
+        )
     }
 }
 
@@ -57,9 +66,18 @@ fn a_worker_line_makes_a_task_that_names_its_sender() {
 #[test]
 fn every_level_is_taken_and_no_other_word() {
     for level in ["low", "medium", "high", "xhigh", "max"] {
-        assert_eq!(task(&format!("worker: effort={level}\nDo it.")).map(|t| t.effort), Some(level.to_string()));
+        assert_eq!(
+            task(&format!("worker: effort={level}\nDo it.")).map(|t| t.effort),
+            Some(level.to_string())
+        );
     }
-    for line in ["worker: effort=ultra", "worker: effort=", "worker: effort=high now", "Worker: effort=high", "effort=high"] {
+    for line in [
+        "worker: effort=ultra",
+        "worker: effort=",
+        "worker: effort=high now",
+        "Worker: effort=high",
+        "effort=high",
+    ] {
         assert_eq!(task(&format!("{line}\nDo it.")), None, "{line}");
     }
 }
@@ -77,7 +95,10 @@ fn take_keeps_the_task_and_next_hands_it_over_once() {
     let (code, name) = tools.run(&["take"], WRAPPED);
     let name = name.trim();
     assert_eq!(code, Some(0));
-    assert!(tools.0.join("state/worker-tabs").join(name).is_file(), "{name}");
+    assert!(
+        tools.0.join("state/worker-tabs").join(name).is_file(),
+        "{name}"
+    );
     let (_, first) = tools.run(&["next", name], "");
     let got: Task = serde_json::from_str(&first).unwrap();
     assert_eq!(got, task(WRAPPED).unwrap());
@@ -87,7 +108,10 @@ fn take_keeps_the_task_and_next_hands_it_over_once() {
 #[test]
 fn take_of_a_plain_message_prints_and_keeps_nothing() {
     let tools = Tools::new("plain");
-    assert_eq!(tools.run(&["take"], "Build the row."), (Some(0), String::new()));
+    assert_eq!(
+        tools.run(&["take"], "Build the row."),
+        (Some(0), String::new())
+    );
     assert!(!tools.0.join("state/worker-tabs").exists());
 }
 
@@ -103,6 +127,9 @@ fn two_takes_get_two_names() {
 fn next_takes_no_path_for_a_name() {
     let tools = Tools::new("path");
     fs::write(tools.0.join("secret"), "{}").unwrap();
-    assert_eq!(tools.run(&["next", "../../secret"], ""), (Some(0), String::new()));
+    assert_eq!(
+        tools.run(&["next", "../../secret"], ""),
+        (Some(0), String::new())
+    );
     assert!(tools.0.join("secret").exists());
 }

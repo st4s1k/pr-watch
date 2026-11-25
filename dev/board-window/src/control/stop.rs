@@ -10,16 +10,19 @@
 // Start, the end of the stop, is start.rs.
 use super::builder::{LaneBuilder, BUILD_LANES};
 use super::holds::{Holds, Kind};
-use super::runners::{LoopSessions, BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, RESTART, STOP, TESTFIX, TESTS, TOOLS, WATCHDOG};
-use crate::reader::doctors::{LANES, RUNNERS};
-use crate::ship::lane::Lane;
+use super::runners::{
+    LoopSessions, BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, RESTART, STOP, TESTFIX, TESTS, TOOLS,
+    WATCHDOG,
+};
 use super::start::STOPPED;
 use super::{lines, refused, World};
 use crate::cmds::docsweep::sweep::DOCS_SWEEP;
-use crate::cmds::groomcheck::SWEEP;
-use crate::program::Program;
 use crate::cmds::files;
+use crate::cmds::groomcheck::SWEEP;
 use crate::cmds::told::Told;
+use crate::program::Program;
+use crate::reader::doctors::{LANES, RUNNERS};
+use crate::ship::lane::Lane;
 use jiff::Zoned;
 use serde_json::{json, Value};
 use std::io::Write;
@@ -43,9 +46,21 @@ const LOOPS: [(&str, &str); 8] = [
     (ERRORS, "the errors loop"),
     (WATCHDOG, "the watchdog"),
 ];
-const LOCKS: [(&str, &str); 2] = [(".ship.lock", "a push or release"), (".tools-land.lock", "a tools merge")];
+const LOCKS: [(&str, &str); 2] = [
+    (".ship.lock", "a push or release"),
+    (".tools-land.lock", "a tools merge"),
+];
 /// The work folders of the builds; the tools runner's `tools` is one too
-const BUILDS: [&str; 8] = ["dev", "bugs", "testfix", "refactor", "fix", "bugfix", "testfix-fix", "refactor-fix"];
+const BUILDS: [&str; 8] = [
+    "dev",
+    "bugs",
+    "testfix",
+    "refactor",
+    "fix",
+    "bugfix",
+    "testfix-fix",
+    "refactor-fix",
+];
 
 /// The Stop in one world
 pub(crate) struct StopAll<'a> {
@@ -56,7 +71,10 @@ impl StopAll<'_> {
     /// Whether state/STOPPED's text asks Stop now: its first line is "<time> now" (after the current items: "<time> after"). The Stop
     /// reads it (stop_wait), and so does the ship lock, which none takes while stopping now (ship/hold.rs)
     pub(crate) fn stops_now(text: &str) -> bool {
-        text.lines().next().and_then(|l| l.strip_suffix(" now")).is_some_and(|time| !time.contains(' '))
+        text.lines()
+            .next()
+            .and_then(|l| l.strip_suffix(" now"))
+            .is_some_and(|time| !time.contains(' '))
     }
 
     /// The builders from 2 up that run, by their tmux session and the words the board says for them
@@ -64,7 +82,11 @@ impl StopAll<'_> {
         let mut found: Vec<_> = LoopSessions { w: self.w }
             .running()
             .into_iter()
-            .filter_map(|(name, _)| LaneBuilder::of_tmux(&name).filter(|b| b.n >= 2).map(|b| (name, format!("{}'s builder {}", b.row.3, b.n))))
+            .filter_map(|(name, _)| {
+                LaneBuilder::of_tmux(&name)
+                    .filter(|b| b.n >= 2)
+                    .map(|b| (name, format!("{}'s builder {}", b.row.3, b.n)))
+            })
             .collect();
         found.sort();
         found
@@ -74,10 +96,22 @@ impl StopAll<'_> {
     fn more_folders(&self) -> Vec<String> {
         let sessions = self.w.read("sessions.json");
         let mut all = vec![];
-        for row in LANES.iter().take(RUNNERS).filter(|l| BUILD_LANES.contains(&l.0)) {
+        for row in LANES
+            .iter()
+            .take(RUNNERS)
+            .filter(|l| BUILD_LANES.contains(&l.0))
+        {
             let own = Lane::of(row.1, "", "", "").dev;
-            let ran = LoopSessions { w: self.w }.running().into_iter().filter_map(|(name, _)| LaneBuilder::of_tmux(&name).filter(|b| b.row.0 == row.0).map(|b| b.n));
-            for n in (2..=LaneBuilder::builders_of(&sessions, row.0)).chain(ran.filter(|n| *n >= 2)) {
+            let ran = LoopSessions { w: self.w }
+                .running()
+                .into_iter()
+                .filter_map(|(name, _)| {
+                    LaneBuilder::of_tmux(&name)
+                        .filter(|b| b.row.0 == row.0)
+                        .map(|b| b.n)
+                });
+            for n in (2..=LaneBuilder::builders_of(&sessions, row.0)).chain(ran.filter(|n| *n >= 2))
+            {
                 let (dev, fix) = LaneBuilder::folders(&own, n);
                 all.extend([dev, fix]);
             }
@@ -94,7 +128,11 @@ impl StopAll<'_> {
 
     /// A line at the end of state/<name>
     fn append(&self, name: &str, line: &str) {
-        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(self.w.state(name)) {
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(self.w.state(name))
+        {
             let _ = writeln!(file, "{line}");
         }
     }
@@ -118,14 +156,26 @@ impl StopAll<'_> {
             self.say("Stop pressed (now): a push, a release or a tools merge under way finishes, then everything ends");
         } else {
             for id in LANES.iter().take(RUNNERS).map(|l| l.0) {
-                Holds::set(&w.dir(), Kind::Stopped, id, &json!({"at": w.stamp(), "why": ""})); // each runner ends after its item
+                Holds::set(
+                    &w.dir(),
+                    Kind::Stopped,
+                    id,
+                    &json!({"at": w.stamp(), "why": ""}),
+                ); // each runner ends after its item
             }
             self.say("Stop pressed (after the current items): each loop finishes its item, then everything ends");
         }
         if !w.tmux.has(STOP) {
-            w.tmux.start(STOP, &format!("LANE= {} stop-wait", Program::run_line(&w.tools)));
+            w.tmux.start(
+                STOP,
+                &format!("LANE= {} stop-wait", Program::run_line(&w.tools)),
+            );
         }
-        let way = if how == "now" { "now" } else { "after the current items" };
+        let way = if how == "now" {
+            "now"
+        } else {
+            "after the current items"
+        };
         lines(&[format!("stopping {way} (state/STOPPED)")])
     }
 
@@ -134,17 +184,34 @@ impl StopAll<'_> {
         let w = self.w;
         let on: Vec<&str> = LOCKS
             .iter()
-            .filter(|(lock, _)| w.read(&format!("{lock}/pid")).trim().parse::<i32>().is_ok_and(|pid| w.ends.alive(pid)))
+            .filter(|(lock, _)| {
+                w.read(&format!("{lock}/pid"))
+                    .trim()
+                    .parse::<i32>()
+                    .is_ok_and(|pid| w.ends.alive(pid))
+            })
             .map(|(_, what)| *what)
             .collect();
-        if on.is_empty() { String::new() } else { format!("{} under way", on.join(", ")) }
+        if on.is_empty() {
+            String::new()
+        } else {
+            format!("{} under way", on.join(", "))
+        }
     }
 
     /// What After the current items waits for: each loop that has not ended yet
     fn still_on(&self) -> String {
-        let mut on: Vec<String> = LOOPS.iter().filter(|(name, _)| self.w.tmux.has(name)).map(|(_, what)| what.to_string()).collect();
+        let mut on: Vec<String> = LOOPS
+            .iter()
+            .filter(|(name, _)| self.w.tmux.has(name))
+            .map(|(_, what)| what.to_string())
+            .collect();
         on.extend(self.more_builders().into_iter().map(|(_, what)| what));
-        if on.is_empty() { String::new() } else { format!("{}, on their items", on.join(", ")) }
+        if on.is_empty() {
+            String::new()
+        } else {
+            format!("{}, on their items", on.join(", "))
+        }
     }
 
     /// stop-wait, the end (tmux pr-watch-stop): a restart under way starts no runner again; each wait is said once, in STOPPED and
@@ -158,7 +225,11 @@ impl StopAll<'_> {
         w.remove(".restarting");
         let mut said = String::new();
         while w.there(STOPPED) {
-            let what = if Self::stops_now(&w.read(STOPPED)) { self.under_way() } else { self.still_on() };
+            let what = if Self::stops_now(&w.read(STOPPED)) {
+                self.under_way()
+            } else {
+                self.still_on()
+            };
             if what.is_empty() {
                 self.end_all();
                 break;
@@ -191,10 +262,18 @@ impl StopAll<'_> {
 
     /// What <dir> had uncommitted goes on a branch (queue/branch.rs), said
     fn keep(&self, dir: &Path, name: &str, why: &str) {
-        let last = dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let last = dir
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
         match self.w.ends.keep_work(dir, name, why) {
-            Some((branch, true)) => self.say(&format!("kept what {last} had uncommitted: branch {branch}")),
-            Some((_, false)) => self.say(&format!("could not keep what {last} had uncommitted (git -C {} status)", dir.display())),
+            Some((branch, true)) => self.say(&format!(
+                "kept what {last} had uncommitted: branch {branch}"
+            )),
+            Some((_, false)) => self.say(&format!(
+                "could not keep what {last} had uncommitted (git -C {} status)",
+                dir.display()
+            )),
             None => {}
         }
     }
@@ -225,15 +304,24 @@ impl StopAll<'_> {
         }
         self.end_sessions();
         w.ends.free_origin();
-        for name in BUILDS.iter().map(|n| n.to_string()).chain(["tools".to_string()]).chain(self.more_folders()) {
+        for name in BUILDS
+            .iter()
+            .map(|n| n.to_string())
+            .chain(["tools".to_string()])
+            .chain(self.more_folders())
+        {
             self.keep(&w.ends.work(&name), &name, STOPPED_BY_YOU);
         }
         self.tests_off(&Self::stamp_of(&w.ends.now()));
         let flight = w.read("tools-flight.json");
-        if flight.contains("\"by\": \"runner\"") && (flight.contains("\"stage\": \"build\"") || flight.contains("\"stage\": \"check\"")) {
+        if flight.contains("\"by\": \"runner\"")
+            && (flight.contains("\"stage\": \"build\"") || flight.contains("\"stage\": \"check\""))
+        {
             w.remove("tools-flight.json"); // the tools' In flight: nothing builds now
         }
         self.append(STOPPED, &format!("ended {}", Self::stamp_of(&w.ends.now()))); // the wait can take minutes: the time now
-        self.say("everything ended (stopped by you); Start (prw-dev run start) starts it all again");
+        self.say(
+            "everything ended (stopped by you); Start (prw-dev run start) starts it all again",
+        );
     }
 }

@@ -3,6 +3,10 @@
 mod common;
 use common::saved;
 
+use common::*;
+use eframe::egui::{accesskit::Role, Rect};
+use egui_kittest::kittest::{By, NodeT, Queryable};
+use egui_kittest::Harness;
 use prw_dev::reader::building::{Building, Session};
 use prw_dev::reader::flight::{Flight, InFlight};
 use prw_dev::reader::items::{Kind, Size};
@@ -10,16 +14,13 @@ use prw_dev::reader::runner::State;
 use prw_dev::reader::sessions::{Cost, On, RunnerSession, RunsOn, Sessions};
 use prw_dev::reader::shipping::{Ship, StageState};
 use prw_dev::reader::stages::{self, Stage, StageName};
-use prw_dev::{Recorder};
-use common::*;
-use eframe::egui::{accesskit::Role, Rect};
-use egui_kittest::kittest::{By, NodeT, Queryable};
-use egui_kittest::Harness;
 use prw_dev::Board;
-use serde_json::{json, Value, from_value};
+use prw_dev::Recorder;
+use serde_json::{from_value, json, Value};
 use std::result::Result;
 
-const RUST_ITEM: &str = "Rust parity: the pull request list sorts its rows the way the old app does";
+const RUST_ITEM: &str =
+    "Rust parity: the pull request list sorts its rows the way the old app does";
 /// The Tools lane's item
 const TOOLS_ITEM: &str = "The queue runner writes each step to its log with the time it began";
 
@@ -30,7 +31,13 @@ fn rust_session(minutes: u64) -> RunnerSession {
         minutes,
         lane: "refactor".into(),
         cost: Ok(Cost::Units(0.4)),
-        runs_on: Ok(RunsOn { on: On::Claude, model: "Opus 5.5".into(), effort: "high".into(), out_till: None, review: None }),
+        runs_on: Ok(RunsOn {
+            on: On::Claude,
+            model: "Opus 5.5".into(),
+            effort: "high".into(),
+            out_till: None,
+            review: None,
+        }),
         step: String::new(),
         step_words: String::new(),
         step_at: None,
@@ -49,8 +56,24 @@ fn rust_in_check() -> Flight {
         units: Some(1.1),
         usual: Some(1.0),
         stages: vec![
-            Stage::new(StageName::Build, StageState::Done, "38", "min", "09:52 – 10:30 · ready", 38.0),
-            Stage::new(StageName::Check, StageState::Running, "46", "min", "cargo runs · since 10:31", 1.0).fraction(0.5).step("cargo"),
+            Stage::new(
+                StageName::Build,
+                StageState::Done,
+                "38",
+                "min",
+                "09:52 – 10:30 · ready",
+                38.0,
+            ),
+            Stage::new(
+                StageName::Check,
+                StageState::Running,
+                "46",
+                "min",
+                "cargo runs · since 10:31",
+                1.0,
+            )
+            .fraction(0.5)
+            .step("cargo"),
             Stage::waits(StageName::Push, "after the check", 1.0),
             Stage::waits(StageName::Release, "after the push", 8.0),
         ],
@@ -147,7 +170,6 @@ fn read_rust_in_build() -> Value {
     r
 }
 
-
 /// The pointer on `at`, until its tooltip is open
 fn point_at(h: &mut Harness<'static, Board>, at: eframe::egui::Pos2) {
     h.hover_at(at);
@@ -161,7 +183,8 @@ fn says(h: &Harness<'static, Board>, words: &str) -> bool {
 
 /// Whether the card has a button named `name`
 fn has_in(h: &Harness<'static, Board>, frame: Rect, name: &str) -> bool {
-    h.query_all(By::new().label(name).role(Role::Button)).any(|n| frame.contains(n.rect().center()))
+    h.query_all(By::new().label(name).role(Role::Button))
+        .any(|n| frame.contains(n.rect().center()))
 }
 
 #[test]
@@ -169,8 +192,14 @@ fn in_check_the_build_stage_is_a_plain_label() {
     let rec = Recorder::new();
     let h = running(read_rust_in_check(), &rec, WIDE);
     let frame = card(&h, "REFACTOR IN FLIGHT").frame;
-    assert!(!has_in(&h, frame, "Build"), "no session runs in Check: nothing to open");
-    assert!(!has_in(&h, frame, "Session"), "the title has no Session button: the Build stage is it");
+    assert!(
+        !has_in(&h, frame, "Build"),
+        "no session runs in Check: nothing to open"
+    );
+    assert!(
+        !has_in(&h, frame, "Session"),
+        "the title has no Session button: the Build stage is it"
+    );
     assert!(has_in(&h, frame, "Pause runner"));
 }
 
@@ -193,18 +222,29 @@ fn in_check_a_finished_build_that_names_its_session_opens_its_steps() {
     assert!(has_in(&h, frame, "Build"), "the build left steps to read");
     click_in(&mut h, "REFACTOR IN FLIGHT", "Build");
     assert!(rec.calls().is_empty(), "Build runs no command");
-    let session = h.state().session.as_ref().map(|s| (s.at.clone(), s.label.clone()));
+    let session = h
+        .state()
+        .session
+        .as_ref()
+        .map(|s| (s.at.clone(), s.label.clone()));
     assert_eq!(session, Some(("refactor".to_string(), "build".to_string())));
 }
 
 #[test]
 fn in_check_the_review_session_that_runs_is_not_what_build_opens() {
     let mut r = read_rust_in_check_with_build_session();
-    r["sessions"]["runner"] = json!([RunnerSession { label: "review".into(), ..rust_session(3) }]);
+    r["sessions"]["runner"] = json!([RunnerSession {
+        label: "review".into(),
+        ..rust_session(3)
+    }]);
     let mut h = running(r, &Recorder::new(), WIDE);
     click_in(&mut h, "REFACTOR IN FLIGHT", "Build");
     let session = h.state().session.as_ref().map(|s| s.label.clone());
-    assert_eq!(session, Some("build".to_string()), "the finished build's steps, not the review's");
+    assert_eq!(
+        session,
+        Some("build".to_string()),
+        "the finished build's steps, not the review's"
+    );
 }
 
 #[test]
@@ -212,10 +252,17 @@ fn in_build_the_build_stage_opens_the_session_steps() {
     let rec = Recorder::new();
     let mut h = running(read_rust_in_build(), &rec, WIDE);
     let frame = card(&h, "REFACTOR IN FLIGHT").frame;
-    assert!(!has_in(&h, frame, "Session"), "the title has no Session button: the Build stage is it");
+    assert!(
+        !has_in(&h, frame, "Session"),
+        "the title has no Session button: the Build stage is it"
+    );
     click_in(&mut h, "REFACTOR IN FLIGHT", "Build");
     assert!(rec.calls().is_empty(), "Build runs no command");
-    let session = h.state().session.as_ref().map(|s| (s.at.clone(), s.label.clone()));
+    let session = h
+        .state()
+        .session
+        .as_ref()
+        .map(|s| (s.at.clone(), s.label.clone()));
     assert_eq!(session, Some(("refactor".to_string(), "build".to_string())));
 }
 
@@ -224,8 +271,23 @@ fn tools_row_in_check_is_greyed() {
     let mut r = saved();
     common::item(&mut r, "tools", |f| {
         f.stages = vec![
-            Stage::new(StageName::Build, StageState::Done, "14", "min", "built", 6.0),
-            Stage::new(StageName::Check, StageState::Running, "9", "min", "tests", 2.0).fraction(0.5),
+            Stage::new(
+                StageName::Build,
+                StageState::Done,
+                "14",
+                "min",
+                "built",
+                6.0,
+            ),
+            Stage::new(
+                StageName::Check,
+                StageState::Running,
+                "9",
+                "min",
+                "tests",
+                2.0,
+            )
+            .fraction(0.5),
             Stage::waits(StageName::Merge, "onto main", 1.0),
             Stage::waits(StageName::Live, "after the restart", 1.0),
         ];
@@ -268,9 +330,15 @@ fn clean_up_is_greyed_while_nothing_is_idle() {
 #[test]
 fn a_failed_ps_says_its_error() {
     let mut r = saved();
-    r["sessions"] = json!(Sessions { ps: Some("ps: exit 1".into()), bad: vec!["Sessions: ps: exit 1".into()], ..Sessions::default() });
+    r["sessions"] = json!(Sessions {
+        ps: Some("ps: exit 1".into()),
+        bad: vec!["Sessions: ps: exit 1".into()],
+        ..Sessions::default()
+    });
     for lane in ["queue", "bugs", "testfix", "tools", "refactor"] {
-        r["runners"][lane] = json!(Err::<prw_dev::reader::runner::Runner, String>("ps: exit 1".into()));
+        r["runners"][lane] = json!(Err::<prw_dev::reader::runner::Runner, String>(
+            "ps: exit 1".into()
+        ));
     }
     let mut h = running(r, &Recorder::new(), WIDE);
     let runners = card(&h, "RUNNERS").frame;
@@ -283,14 +351,23 @@ fn a_failed_ps_says_its_error() {
     assert!(row.1);
     point_at(&mut h, row.0.center());
     assert!(says(&h, "ps: exit 1"));
-    assert!(!h.query_all_by_label_contains("No session runs").next().is_some());
+    assert!(!h
+        .query_all_by_label_contains("No session runs")
+        .next()
+        .is_some());
 }
 
 /// The Refactor runner's build session runs on Antigravity
 fn read_rust_in_build_on_antigravity() -> Value {
     let mut r = read_rust_in_build();
     let mut agy = rust_session(12);
-    agy.runs_on = Ok(RunsOn { on: On::Antigravity, model: "Gemini 4 Neon".into(), effort: String::new(), out_till: None, review: None });
+    agy.runs_on = Ok(RunsOn {
+        on: On::Antigravity,
+        model: "Gemini 4 Neon".into(),
+        effort: String::new(),
+        out_till: None,
+        review: None,
+    });
     r["sessions"]["runner"] = json!([agy]);
     r
 }
@@ -300,10 +377,17 @@ fn an_antigravity_build_opens_its_steps_from_the_build_stage() {
     let rec = Recorder::new();
     let mut h = running(read_rust_in_build_on_antigravity(), &rec, WIDE);
     let frame = card(&h, "REFACTOR IN FLIGHT").frame;
-    assert!(has_in(&h, frame, "Build"), "the Build stage is a button while an Antigravity session builds");
+    assert!(
+        has_in(&h, frame, "Build"),
+        "the Build stage is a button while an Antigravity session builds"
+    );
     click_in(&mut h, "REFACTOR IN FLIGHT", "Build");
     assert!(rec.calls().is_empty(), "Build runs no command");
-    let session = h.state().session.as_ref().map(|s| (s.at.clone(), s.label.clone()));
+    let session = h
+        .state()
+        .session
+        .as_ref()
+        .map(|s| (s.at.clone(), s.label.clone()));
     assert_eq!(session, Some(("refactor".to_string(), "build".to_string())));
 }
 

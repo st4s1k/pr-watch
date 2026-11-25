@@ -52,12 +52,25 @@ impl ShipTimes<'_> {
     /// What each runner's builds usually take, minutes (the middle of its last 10), by lane key: the bug, tests and Refactor runners'
     /// own, else the feature runner's; the tools runner's own alone
     pub fn usual(apart: &[(&'static str, Vec<String>)]) -> Vec<(&'static str, Option<f64>)> {
-        let of = |key: &str| apart.iter().find(|(k, _)| *k == key).and_then(|(_, l)| ShipTimes(l).build_minutes()).filter(|m| *m != 0.0);
+        let of = |key: &str| {
+            apart
+                .iter()
+                .find(|(k, _)| *k == key)
+                .and_then(|(_, l)| ShipTimes(l).build_minutes())
+                .filter(|m| *m != 0.0)
+        };
         let own = |key: &'static str| (key, of(key).or_else(|| of("queue")));
-        let mut all = vec![("queue", of("queue")), own("bugs"), own("testfix"), ("tools", of("tools")), own("refactor")];
+        let mut all = vec![
+            ("queue", of("queue")),
+            own("bugs"),
+            own("testfix"),
+            ("tools", of("tools")),
+            own("refactor"),
+        ];
         for (key, _) in apart {
             if let Some(b) = crate::control::builder::LaneBuilder::of_key(key) {
-                all.push((key, of(key).or_else(|| of(b.row.1)).or_else(|| of("queue")))); // its own, else its lane's, else the queue's
+                all.push((key, of(key).or_else(|| of(b.row.1)).or_else(|| of("queue"))));
+                // its own, else its lane's, else the queue's
             }
         }
         all
@@ -81,7 +94,9 @@ impl ShipTimes<'_> {
                 r[6 + Self::word_len(&r[6..])..].starts_with(": ALL CHECKS PASSED")
             }) || (r.starts_with("quick checks ") && Self::word_len(&r[13..]) > 0)
                 || r.starts_with("flaky: ")
-                || (w == 7 && (after.starts_with(" parses") || after.starts_with(" passes its changed files' tests")))
+                || (w == 7
+                    && (after.starts_with(" parses")
+                        || after.starts_with(" passes its changed files' tests")))
         })
     }
 
@@ -90,7 +105,8 @@ impl ShipTimes<'_> {
         l.match_indices("  pushed ").find_map(|(i, m)| {
             let r = &l[i + m.len()..];
             let w = Self::word_len(r);
-            (!r.starts_with("the queue") && w > 0 && r[w..].starts_with(" to main")).then(|| &r[..w])
+            (!r.starts_with("the queue") && w > 0 && r[w..].starts_with(" to main"))
+                .then(|| &r[..w])
         })
     }
 
@@ -101,7 +117,10 @@ impl ShipTimes<'_> {
 
     /// The lane tag of a log line ("[bugs]" in "2026-11-06 12:03 [bugs]  ..."), "" when it has none
     fn lane_tag(l: &str) -> &str {
-        l.get(17..).and_then(|r| r.split_whitespace().next()).filter(|w| w.starts_with('[')).unwrap_or("")
+        l.get(17..)
+            .and_then(|r| r.split_whitespace().next())
+            .filter(|w| w.starts_with('['))
+            .unwrap_or("")
     }
 
     /// Each Release's length in minutes: a push to its "released v", or to a "main moved" recut, which ends one cut and starts

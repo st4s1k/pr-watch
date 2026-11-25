@@ -11,7 +11,10 @@ impl Space {
         let mut cols = df.lines().nth(1)?.split_whitespace().skip(1);
         let total: u64 = cols.next()?.parse().ok()?;
         let free: u64 = cols.nth(1)?.parse().ok()?;
-        Some(Space { total: total * KB, free: free * KB })
+        Some(Space {
+            total: total * KB,
+            free: free * KB,
+        })
     }
 
     pub fn used(&self) -> u64 {

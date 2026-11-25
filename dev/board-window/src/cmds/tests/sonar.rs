@@ -15,7 +15,17 @@ struct Made {
 }
 
 fn made() -> Made {
-    Made { docker: true, oom: false, container: Some(false), starts: true, up_at_start: false, after: Some(0), started: Cell::new(false), waits: Cell::new(0), calls: RefCell::new(vec![]) }
+    Made {
+        docker: true,
+        oom: false,
+        container: Some(false),
+        starts: true,
+        up_at_start: false,
+        after: Some(0),
+        started: Cell::new(false),
+        waits: Cell::new(0),
+        calls: RefCell::new(vec![]),
+    }
 }
 
 impl Up for Made {
@@ -23,7 +33,9 @@ impl Up for Made {
         self.docker
     }
     fn status_up(&self) -> bool {
-        self.up_at_start || ((self.container == Some(true) || self.started.get()) && self.after.is_some_and(|a| self.waits.get() >= a))
+        self.up_at_start
+            || ((self.container == Some(true) || self.started.get())
+                && self.after.is_some_and(|a| self.waits.get() >= a))
     }
     fn running(&self) -> Option<bool> {
         self.container
@@ -46,7 +58,10 @@ impl Up for Made {
 
 #[test]
 fn a_stopped_container_is_started_and_waited_for() {
-    let w = Made { after: Some(1), ..made() };
+    let w = Made {
+        after: Some(1),
+        ..made()
+    };
     assert!(up(&w, 2, 1).unwrap());
     assert_eq!(*w.calls.borrow(), ["clear", "start"]); // the leftovers go first
     assert_eq!(w.waits.get(), 1);
@@ -54,28 +69,90 @@ fn a_stopped_container_is_started_and_waited_for() {
 
 #[test]
 fn a_killed_container_that_never_comes_up_says_docker_memory() {
-    let w = Made { after: None, oom: true, ..made() };
-    assert_eq!(up(&w, 2, 1).unwrap_err().to_string(), "Docker memory: SonarQube was killed for lack of memory");
+    let w = Made {
+        after: None,
+        oom: true,
+        ..made()
+    };
+    assert_eq!(
+        up(&w, 2, 1).unwrap_err().to_string(),
+        "Docker memory: SonarQube was killed for lack of memory"
+    );
 }
 
 #[test]
 fn a_server_already_up_gets_no_start() {
-    let w = Made { up_at_start: true, ..made() };
+    let w = Made {
+        up_at_start: true,
+        ..made()
+    };
     assert!(!up(&w, 2, 1).unwrap());
     assert!(w.calls.borrow().is_empty());
 }
 
 #[test]
 fn a_running_container_that_is_not_up_yet_is_waited_for_not_started() {
-    let w = Made { container: Some(true), after: Some(1), ..made() };
+    let w = Made {
+        container: Some(true),
+        after: Some(1),
+        ..made()
+    };
     assert!(!up(&w, 2, 1).unwrap());
     assert!(w.calls.borrow().is_empty());
 }
 
 #[test]
 fn no_container_a_failed_start_docker_down_and_never_up_each_say_their_line() {
-    assert_eq!(up(&Made { container: None, ..made() }, 2, 1).unwrap_err().to_string(), "no SonarQube container");
-    assert_eq!(up(&Made { starts: false, ..made() }, 2, 1).unwrap_err().to_string(), "SonarQube container did not start");
-    assert_eq!(up(&Made { docker: false, ..made() }, 2, 1).unwrap_err().to_string(), "Docker not running");
-    assert_eq!(up(&Made { after: None, ..made() }, 180, 60).unwrap_err().to_string(), "SonarQube not up after 3 min");
+    assert_eq!(
+        up(
+            &Made {
+                container: None,
+                ..made()
+            },
+            2,
+            1
+        )
+        .unwrap_err()
+        .to_string(),
+        "no SonarQube container"
+    );
+    assert_eq!(
+        up(
+            &Made {
+                starts: false,
+                ..made()
+            },
+            2,
+            1
+        )
+        .unwrap_err()
+        .to_string(),
+        "SonarQube container did not start"
+    );
+    assert_eq!(
+        up(
+            &Made {
+                docker: false,
+                ..made()
+            },
+            2,
+            1
+        )
+        .unwrap_err()
+        .to_string(),
+        "Docker not running"
+    );
+    assert_eq!(
+        up(
+            &Made {
+                after: None,
+                ..made()
+            },
+            180,
+            60
+        )
+        .unwrap_err()
+        .to_string(),
+        "SonarQube not up after 3 min"
+    );
 }

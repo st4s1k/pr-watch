@@ -7,7 +7,9 @@ use std::sync::LazyLock;
 
 pub const QUEUE: &str = "state/queue.log";
 
-static SUITE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"  release suite (?:again )?on (\w{7})").expect("a fixed pattern"));
+static SUITE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"  release suite (?:again )?on (\w{7})").expect("a fixed pattern")
+});
 
 const RELEASE_WORDS: [&str; 9] = [
     "release suite",
@@ -30,7 +32,9 @@ pub struct Keep {
 impl Keep {
     pub fn lines<'a>(&self, text: &'a str) -> Vec<&'a str> {
         let stamp = |l: &str| l.get(..16).map(str::to_string).unwrap_or_default();
-        text.lines().filter(|l| stamp(l) >= self.since && self.words.iter().any(|w| l.contains(w.as_str()))).collect()
+        text.lines()
+            .filter(|l| stamp(l) >= self.since && self.words.iter().any(|w| l.contains(w.as_str())))
+            .collect()
     }
 }
 
@@ -42,13 +46,27 @@ pub struct Opens {
 
 impl Opens {
     pub fn files(logs: &[(String, String)]) -> Opens {
-        Opens { logs: logs.to_vec(), keep: Keep::default() }
+        Opens {
+            logs: logs.to_vec(),
+            keep: Keep::default(),
+        }
     }
 
     pub fn push(ship: &Ship) -> Opens {
-        let mut words = vec![format!("{} replayed over main", ship.commit), format!("push of {}", ship.commit), "push failed (GitHub".to_string(), "main moved under".to_string()];
+        let mut words = vec![
+            format!("{} replayed over main", ship.commit),
+            format!("push of {}", ship.commit),
+            "push failed (GitHub".to_string(),
+            "main moved under".to_string(),
+        ];
         words.extend(ship.pushed.iter().map(|p| format!("pushed {p} to main")));
-        Opens { logs: vec![("push".into(), QUEUE.into())], keep: Keep { words, since: Self::since(ship) } }
+        Opens {
+            logs: vec![("push".into(), QUEUE.into())],
+            keep: Keep {
+                words,
+                since: Self::since(ship),
+            },
+        }
     }
 
     pub fn release(ship: &Ship, queue: &[String]) -> Opens {
@@ -56,12 +74,24 @@ impl Opens {
         words.extend(Some(ship.version.clone()).filter(|v| !v.is_empty()));
         let mut logs = vec![("queue".to_string(), QUEUE.to_string())];
         if let Some(sha) = queue.iter().rev().find_map(|l| SUITE.captures(l)) {
-            logs.push(("release suite".into(), format!("sessions/suite-{}.log", &sha[1])));
+            logs.push((
+                "release suite".into(),
+                format!("sessions/suite-{}.log", &sha[1]),
+            ));
         }
         if !ship.version.is_empty() {
-            logs.push(("release cut".into(), format!("sessions/release-{}.log", ship.version)));
+            logs.push((
+                "release cut".into(),
+                format!("sessions/release-{}.log", ship.version),
+            ));
         }
-        Opens { logs, keep: Keep { words, since: Self::since(ship) } }
+        Opens {
+            logs,
+            keep: Keep {
+                words,
+                since: Self::since(ship),
+            },
+        }
     }
 
     fn since(ship: &Ship) -> String {
@@ -85,6 +115,11 @@ impl Want {
             StageName::Push | StageName::Release => stage.opens.clone(),
             _ => return None,
         };
-        (!opens.logs.is_empty()).then(|| Want { stage: name, commit: f.commit.clone(), opens, live: stage.state == StageState::Running })
+        (!opens.logs.is_empty()).then(|| Want {
+            stage: name,
+            commit: f.commit.clone(),
+            opens,
+            live: stage.state == StageState::Running,
+        })
     }
 }

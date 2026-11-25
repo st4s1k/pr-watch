@@ -35,15 +35,44 @@ impl Seen {
     pub(crate) fn now(w: &mut dyn WatchWorld) -> Seen {
         let (log, table) = (w.lines(), w.table());
         let pid = w.read(".ship.lock/pid").trim().to_string();
-        let holder = table.iter().find(|p| p.pid == pid).map_or("a process that is gone".to_string(), |p| p.command.lines().next().unwrap_or("").chars().take(160).collect());
+        let holder =
+            table
+                .iter()
+                .find(|p| p.pid == pid)
+                .map_or("a process that is gone".to_string(), |p| {
+                    p.command
+                        .lines()
+                        .next()
+                        .unwrap_or("")
+                        .chars()
+                        .take(160)
+                        .collect()
+                });
         let note = w.read(".ship.lock/for").trim().to_string(); // who and what for: "the bug runner: release v1.154.3"
         let seconds = w.seconds();
         let held = w.held();
         if held {
             w.write(HELD_FILE, &format!("{seconds}\n")); // when the hold ends, the sessions' quiet time starts
         }
-        let held_at = w.read(HELD_FILE).trim().parse::<i64>().ok().filter(|at| *at != 0).and_then(|at| Timestamp::from_second(at).ok());
-        let lock = if pid.is_empty() { String::new() } else { format!("{pid} · {holder}{}", if note.is_empty() { String::new() } else { format!(" ({note})") }) };
+        let held_at = w
+            .read(HELD_FILE)
+            .trim()
+            .parse::<i64>()
+            .ok()
+            .filter(|at| *at != 0)
+            .and_then(|at| Timestamp::from_second(at).ok());
+        let lock = if pid.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "{pid} · {holder}{}",
+                if note.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({note})")
+                }
+            )
+        };
         let pids: Vec<String> = table.iter().map(|p| p.pid.clone()).collect();
         Seen {
             own: Lane::lines_by_key(&log),
@@ -66,10 +95,22 @@ impl Seen {
     /// none new
     pub fn first_seen(w: &mut dyn WatchWorld, pids: &[String]) -> HashMap<String, i64> {
         let text = w.read(PIDS_FILE);
-        let old: HashMap<&str, i64> = text.lines().filter_map(|l| l.split_once(' ')).filter_map(|(pid, at)| Some((pid, at.parse().ok()?))).collect();
+        let old: HashMap<&str, i64> = text
+            .lines()
+            .filter_map(|l| l.split_once(' '))
+            .filter_map(|(pid, at)| Some((pid, at.parse().ok()?)))
+            .collect();
         let first = if old.is_empty() { 0 } else { w.seconds() };
-        let now: BTreeMap<&String, i64> = pids.iter().map(|pid| (pid, old.get(pid.as_str()).copied().unwrap_or(first))).collect();
-        w.write(PIDS_FILE, &now.iter().map(|(pid, at)| format!("{pid} {at}\n")).collect::<String>());
+        let now: BTreeMap<&String, i64> = pids
+            .iter()
+            .map(|pid| (pid, old.get(pid.as_str()).copied().unwrap_or(first)))
+            .collect();
+        w.write(
+            PIDS_FILE,
+            &now.iter()
+                .map(|(pid, at)| format!("{pid} {at}\n"))
+                .collect::<String>(),
+        );
         now.into_iter().map(|(pid, at)| (pid.clone(), at)).collect()
     }
 }

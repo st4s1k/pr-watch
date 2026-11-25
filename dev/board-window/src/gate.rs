@@ -19,7 +19,10 @@ pub fn keep_line(u: &Usage) -> Option<f64> {
 
 /// The builds' own use so far, % of the week: the hours' last builds point, else the line's words; none when neither said it
 pub fn builds_of(u: &Usage) -> Option<f64> {
-    u.series().and_then(|s| s.builds.last()).map(|p| p[1]).or_else(|| u.builds())
+    u.series()
+        .and_then(|s| s.builds.last())
+        .map(|p| p[1])
+        .or_else(|| u.builds())
 }
 
 /// Your usual end of day, hours: the learned one, else 18:00
@@ -37,7 +40,11 @@ pub struct Pace {
 /// The pace line; none when not read
 pub fn pace_ms(u: &Usage, tz: &TimeZone) -> Option<Pace> {
     let line = u.pace_line.as_ref()?;
-    let (from, to, now) = (Clock::iso(&line.from, tz)?, Clock::iso(&line.to, tz)?, Clock::iso(&line.now, tz)?);
+    let (from, to, now) = (
+        Clock::iso(&line.from, tz)?,
+        Clock::iso(&line.to, tz)?,
+        Clock::iso(&line.now, tz)?,
+    );
     (to > from).then_some(Pace { from, to, now })
 }
 
@@ -117,12 +124,21 @@ pub fn own_line(u: &Usage, tz: &TimeZone) -> Option<OwnLine> {
         return Some(line(x0, piece.y0, piece.per_day * 7.0 / 100.0, None));
     }
     if mode == Mode::Rate {
-        return Some(line(0.0, u.gate.rate_start, u.gate.rate * 7.0 / 100.0, None));
+        return Some(line(
+            0.0,
+            u.gate.rate_start,
+            u.gate.rate * 7.0 / 100.0,
+            None,
+        ));
     }
     if mode == Mode::Auto {
         let shape = shape_of(&u.gate);
         let free = pace.as_ref().and_then(|p| free_x(&shape, p.to, tz));
-        let curve = Curve { shape, from: 0.0, free };
+        let curve = Curve {
+            shape,
+            from: 0.0,
+            free,
+        };
         return Some(OwnLine {
             curve: Some(curve),
             ..line(0.0, 0.0, 0.0, None)
@@ -131,7 +147,9 @@ pub fn own_line(u: &Usage, tz: &TimeZone) -> Option<OwnLine> {
     let reset = pace.as_ref()?.to;
     if mode == Mode::AutoDaily {
         if let Some(piece) = u.pieces.last() {
-            if let Some(x0) = Clock::iso(&piece.at, tz).and_then(|at| week_x(&pace, at).map(|x| (x, at))) {
+            if let Some(x0) =
+                Clock::iso(&piece.at, tz).and_then(|at| week_x(&pace, at).map(|x| (x, at)))
+            {
                 let (x0, at) = x0;
                 let end = week_x(
                     &pace,
@@ -171,14 +189,22 @@ fn week_line(u: &Usage, tz: &TimeZone) -> Option<Line> {
 
 /// The week's line's slope in % a day; none with no usage or pace line read, or past the reset
 pub fn week_rate(u: &Usage, tz: &TimeZone) -> Option<f64> {
-    week_line(u, tz).map(|l| l.per_day()).filter(|per_day| *per_day > 0.0)
+    week_line(u, tz)
+        .map(|l| l.per_day())
+        .filter(|per_day| *per_day > 0.0)
 }
 
 /// The week's line as the chart draws it, from its start to its end; none outside the line mode
 pub fn week_line_path(u: &Usage, tz: &TimeZone) -> Option<Vec<At>> {
-    let (pace, l) = (pace_ms(u, tz)?, week_line(u, tz).filter(|_| u.gate.mode == Mode::Line)?);
+    let (pace, l) = (
+        pace_ms(u, tz)?,
+        week_line(u, tz).filter(|_| u.gate.mode == Mode::Line)?,
+    );
     let end = l.end?;
-    Some(vec![[pace.x(l.at0 as f64), l.y0], [pace.x(end as f64), l.at(end)]])
+    Some(vec![
+        [pace.x(l.at0 as f64), l.y0],
+        [pace.x(end as f64), l.at(end)],
+    ])
 }
 
 /// Whether the builds have a line of their own: the budget's, the rate's, auto's or auto (daily)'s

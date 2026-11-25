@@ -24,7 +24,14 @@ pub struct Ask {
 
 impl Ask {
     pub fn new(title: &str, lines: Vec<String>, words: &str, icon: Icon, cmd: Cmd) -> Self {
-        Self { title: title.into(), lines, words: words.into(), icon, cmd, fresh: true }
+        Self {
+            title: title.into(),
+            lines,
+            words: words.into(),
+            icon,
+            cmd,
+            fresh: true,
+        }
     }
 }
 
@@ -44,7 +51,8 @@ pub fn want_stop_now(ctx: &egui::Context) {
 
 /// Whether the Stop now question was wanted; takes the mark
 pub fn take_stop_now(ctx: &egui::Context) -> bool {
-    ctx.data_mut(|d| d.remove_temp::<bool>(want_slot())).unwrap_or(false)
+    ctx.data_mut(|d| d.remove_temp::<bool>(want_slot()))
+        .unwrap_or(false)
 }
 
 /// Puts the question up; the next frame draws it
@@ -56,9 +64,16 @@ pub fn ask(ctx: &egui::Context, question: Ask) {
 /// Draws the question while one waits: the red button runs its press, anything else drops it
 pub fn show(ui: &mut Ui, b: &mut Board) {
     let ctx = ui.ctx().clone();
-    let Some(mut asked) = ctx.data(|d| d.get_temp::<Ask>(slot())) else { return };
+    let Some(mut asked) = ctx.data(|d| d.get_temp::<Ask>(slot())) else {
+        return;
+    };
     let icon = asked.icon.image(ICON_BOX, Kind::Danger.colour(&DEVBOARD));
-    let question = Question { title: &asked.title, lines: &asked.lines, words: &asked.words, icon };
+    let question = Question {
+        title: &asked.title,
+        lines: &asked.lines,
+        words: &asked.words,
+        icon,
+    };
     let answer = question::show(&ctx, question, asked.fresh);
     if answer == Answer::Yes {
         b.press(asked.words.clone(), asked.cmd.clone());

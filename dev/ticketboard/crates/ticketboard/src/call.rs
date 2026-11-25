@@ -11,16 +11,33 @@ pub enum Call {
     /// `probe <folder>`: which service repo a folder is, and which story its branch is on.
     Probe(String),
     /// `jira <folder> <ask>`: the Jira card of the folder's story.
-    Jira { folder: String, ask: String },
+    Jira {
+        folder: String,
+        ask: String,
+    },
     /// `jira-probe <folder> <ask>`: what Jira says changed, and a save when one is due.
-    JiraProbe { folder: String, ask: String },
+    JiraProbe {
+        folder: String,
+        ask: String,
+    },
     /// `board <folder> <ask>`: the whole board of the folder's story.
-    Board { folder: String, ask: String },
+    Board {
+        folder: String,
+        ask: String,
+    },
     /// `moves <folder> <ask>`: the Jira news of a card, from what was known (the folder is not read).
-    Moves { ask: String },
-    Pace { ask: String },
-    Name { ask: String },
-    Peer { ask: String },
+    Moves {
+        ask: String,
+    },
+    Pace {
+        ask: String,
+    },
+    Name {
+        ask: String,
+    },
+    Peer {
+        ask: String,
+    },
 }
 
 impl Call {

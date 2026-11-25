@@ -8,16 +8,16 @@
 // last one began), state/.docswept-all (the last that read every page). The twin of what runner/ts/docsweep.ts's `docsDay` and
 // docsweepworld.mjs were. `docs_day` takes the world as a `SweepWorld`; the real
 // one is below.
-use crate::cmds::devhome::DevHome;
 use super::item::DEV_PAGES;
-use crate::program::{Program, PROGRAM};
+use crate::cmds::devhome::DevHome;
 use crate::cmds::files::age_of;
 use crate::control::Tmux;
+use crate::program::{Program, PROGRAM};
 use crate::queue::Queue;
 use crate::reader::jobclock;
+use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
 use crate::session::world::Real as SessionWorld;
-use crate::session::cmd::SessionCmd;
 use crate::session::{Opts, World as _};
 use serde_json::Value;
 use std::fs;
@@ -105,7 +105,14 @@ pub fn docs_day(w: &mut dyn SweepWorld, upto: &str) -> bool {
         w.queue(true); // the record is closed: this one is finished
         return true;
     }
-    w.say(&if all { "docs sweep: the weekly read of every page".to_string() } else { format!("docs sweep: the pages the releases after {} touched", r.from) });
+    w.say(&if all {
+        "docs sweep: the weekly read of every page".to_string()
+    } else {
+        format!(
+            "docs sweep: the pages the releases after {} touched",
+            r.from
+        )
+    });
     let task = sweep_prompt(&w.tools(), &w.repo(), all, &r);
     let result = w.session(&task, "docsweep");
     let ready = result.starts_with("READY");
@@ -121,7 +128,9 @@ pub struct Real {
 
 /// The sweep's real world for the queue `q`
 pub fn real(q: &Queue) -> Real {
-    Real { session: SessionWorld::at(&q.tools, &q.branch.repo, Flags::default()) }
+    Real {
+        session: SessionWorld::at(&q.tools, &q.branch.repo, Flags::default()),
+    }
 }
 
 impl Real {
@@ -135,7 +144,11 @@ impl Real {
 
     /// One of the record's verbs (mod.rs): what it printed
     fn record(&self, words: &[&str]) -> String {
-        super::run_on(self.q(), &words.iter().map(|w| w.to_string()).collect::<Vec<_>>()).printed()
+        super::run_on(
+            self.q(),
+            &words.iter().map(|w| w.to_string()).collect::<Vec<_>>(),
+        )
+        .printed()
     }
 }
 
@@ -161,18 +174,37 @@ impl SweepWorld for Real {
 
     /// What it printed was no record: every page
     fn begin(&mut self, upto: &str) -> Releases {
-        let record: Value = serde_json::from_str(&self.record(&["begin", upto])).unwrap_or_default();
+        let record: Value =
+            serde_json::from_str(&self.record(&["begin", upto])).unwrap_or_default();
         let word = |key: &str| record[key].as_str().unwrap_or("").to_string();
-        Releases { from: word("from"), upto: word("upto") }
+        Releases {
+            from: word("from"),
+            upto: word("upto"),
+        }
     }
 
     fn queue(&mut self, finished: bool) -> String {
-        let said = self.record(if finished { &["queue"] } else { &["queue", "--unfinished"] });
-        if said.is_empty() { "docsweep queue said nothing".to_string() } else { said }
+        let said = self.record(if finished {
+            &["queue"]
+        } else {
+            &["queue", "--unfinished"]
+        });
+        if said.is_empty() {
+            "docsweep queue said nothing".to_string()
+        } else {
+            said
+        }
     }
 
     fn session(&mut self, task: &str, label: &str) -> String {
-        SessionCmd::start(&self.q().tools, &self.q().branch.repo, task, label, Opts::default()).result
+        SessionCmd::start(
+            &self.q().tools,
+            &self.q().branch.repo,
+            task,
+            label,
+            Opts::default(),
+        )
+        .result
     }
 
     fn say(&mut self, line: &str) {
@@ -190,7 +222,10 @@ pub fn start(tools: &Path, tmux: &dyn Tmux, say: &mut dyn FnMut(&str)) -> String
     if tmux.has(DOCS_SWEEP) {
         return format!("{DOCS_SWEEP} is already running");
     }
-    tmux.start(DOCS_SWEEP, &format!("{} docsweep run", Program::run_line(tools)));
+    tmux.start(
+        DOCS_SWEEP,
+        &format!("{} docsweep run", Program::run_line(tools)),
+    );
     say(&format!("watchdog: started {DOCS_SWEEP}"));
     format!("started {DOCS_SWEEP}")
 }

@@ -25,7 +25,11 @@ impl Nap {
 
     /// A wait of `seconds` that its stop ends within LOOK seconds, saying so (the lock's and the empty list's wait); `stir` ends
     /// it too, asked of the world at each look (a VIP mark)
-    pub fn stop<W: PassWorld + ?Sized>(w: &mut W, seconds: u64, stir: &mut dyn FnMut(&mut W) -> bool) {
+    pub fn stop<W: PassWorld + ?Sized>(
+        w: &mut W,
+        seconds: u64,
+        stir: &mut dyn FnMut(&mut W) -> bool,
+    ) {
         Self::until(w, seconds, stir);
         if w.came() {
             w.say(STOP_WAIT);

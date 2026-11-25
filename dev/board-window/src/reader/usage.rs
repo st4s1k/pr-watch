@@ -5,15 +5,15 @@
 // inside the week never moves them), your learned work day (usage/usage-workday.json), auto (daily)'s pieces
 // (gate-pieces.json) and the week hour by hour (series.rs). What cannot be read is a reason in red where the figure would
 // be, and counted in the header; a number it cannot read is never 0. The chart's own numbers (usage.chart) are made by the window from these (chart.rs).
-use crate::cmds::devhome::DevHome;
 use super::credit::{self, Credit};
-use super::gaterule::{Gate, Mode};
 use super::gateheld::{GateHeld, GatePause};
+use super::gaterule::{Gate, Mode};
 use super::holds::iso;
 use super::series::{self, WeekSeries};
-use crate::cmds::usage::figures::Figures as Line;
 use super::Kept;
 use crate::clock::Clock;
+use crate::cmds::devhome::DevHome;
+use crate::cmds::usage::figures::Figures as Line;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
 use serde::{Deserialize, Serialize};
@@ -109,7 +109,11 @@ impl Usage {
     /// The builds' own use so far, % of the week: a day's line says it from the day's start on, so the start is added
     pub fn builds(&self) -> Option<f64> {
         let line = self.line()?;
-        let day = if self.gate.mode.day_line() { line.from.unwrap_or(0.0) } else { 0.0 };
+        let day = if self.gate.mode.day_line() {
+            line.from.unwrap_or(0.0)
+        } else {
+            0.0
+        };
         line.builds.map(|b| b + day)
     }
 
@@ -125,7 +129,9 @@ impl Usage {
 
     /// Auto (daily): the builds' rate now, % a day
     pub fn day_rate(&self) -> Option<f64> {
-        self.line()?.day_rate.filter(|_| self.gate.mode == Mode::AutoDaily)
+        self.line()?
+            .day_rate
+            .filter(|_| self.gate.mode == Mode::AutoDaily)
     }
 
     /// The budget the gate holds, while budget is the choice
@@ -149,13 +155,21 @@ impl Usage {
         let gate = self.gate.bad.values();
         let series = self.series.as_ref().err().into_iter();
         let credit = self.credit.as_ref().err().into_iter();
-        line.chain(gate).chain(series).chain(credit).map(|why| format!("Usage: {why}")).collect()
+        line.chain(gate)
+            .chain(series)
+            .chain(credit)
+            .map(|why| format!("Usage: {why}"))
+            .collect()
     }
 }
 
 /// A time as the runners write it, in `tz`: "2026-10-26T07:00:00"
 fn written(at: i64, tz: &TimeZone) -> String {
-    Timestamp::from_second(at).map_or(String::new(), |t| t.to_zoned(tz.clone()).strftime("%Y-%m-%dT%H:%M:%S").to_string())
+    Timestamp::from_second(at).map_or(String::new(), |t| {
+        t.to_zoned(tz.clone())
+            .strftime("%Y-%m-%dT%H:%M:%S")
+            .to_string()
+    })
 }
 
 /// A time a file says, in seconds since 1970
@@ -179,7 +193,9 @@ fn pace_line(cal: &Value, now: &Zoned) -> Option<(i64, i64)> {
 
 /// Auto (daily)'s pieces of this week (state/gate-pieces.json, usage/pieces.ts), each slope in % a day; none of another week
 fn pieces(kept: &mut Kept, tools: &Path, line: (i64, i64)) -> Vec<Piece> {
-    let Some(file) = kept.json(&DevHome::of(&tools).join("state/gate-pieces.json")) else { return vec![] };
+    let Some(file) = kept.json(&DevHome::of(&tools).join("state/gate-pieces.json")) else {
+        return vec![];
+    };
     let (Some(week), Some(list)) = (moment(&file["week_reset"]), file["pieces"].as_array()) else {
         return vec![];
     };
@@ -187,7 +203,16 @@ fn pieces(kept: &mut Kept, tools: &Path, line: (i64, i64)) -> Vec<Piece> {
         return vec![];
     }
     list.iter()
-        .filter_map(|p| Some(Piece { at: p["at"].as_str().filter(|_| moment(&p["at"]).is_some())?.to_string(), y0: p["y0"].as_f64()?, per_day: p["per_sec"].as_f64()? * 86400.0 }))
+        .filter_map(|p| {
+            Some(Piece {
+                at: p["at"]
+                    .as_str()
+                    .filter(|_| moment(&p["at"]).is_some())?
+                    .to_string(),
+                y0: p["y0"].as_f64()?,
+                per_day: p["per_sec"].as_f64()? * 86400.0,
+            })
+        })
         .collect()
 }
 
@@ -201,7 +226,8 @@ fn gate(kept: &mut Kept, path: &Path) -> Gate {
     let Some(text) = kept.read(path) else {
         let mut gate = Gate::default();
         if path.exists() {
-            gate.bad.insert("gate.json".into(), "state/gate.json cannot be read".into());
+            gate.bad
+                .insert("gate.json".into(), "state/gate.json cannot be read".into());
         }
         return gate;
     };
@@ -209,7 +235,10 @@ fn gate(kept: &mut Kept, path: &Path) -> Gate {
         Ok(rule) => Gate::read(Some(&rule)),
         Err(e) => {
             let mut gate = Gate::default();
-            gate.bad.insert("gate.json".into(), format!("state/gate.json is not JSON: {e}"));
+            gate.bad.insert(
+                "gate.json".into(),
+                format!("state/gate.json is not JSON: {e}"),
+            );
             gate
         }
     }
@@ -217,7 +246,12 @@ fn gate(kept: &mut Kept, path: &Path) -> Gate {
 
 /// The usage of the files in `tools`/state and `tools`/usage, at `now`
 pub fn read(kept: &mut Kept, tools: &Path, now: &Zoned) -> Usage {
-    read_at(kept, tools, now, &DevHome::of(&tools).join("state/gate.json"))
+    read_at(
+        kept,
+        tools,
+        now,
+        &DevHome::of(&tools).join("state/gate.json"),
+    )
 }
 
 /// The same with the gate's rule in the file `gate` (a check of a state)
@@ -229,20 +263,48 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
     };
     let gate = gate(kept, gate_file);
     let tz = now.time_zone();
-    let held = kept.json(&DevHome::of(&tools).join("state/gate-held.json")).and_then(|h| GateHeld::pause(&h, now));
-    let cal = kept.json(&DevHome::of(&tools).join("usage/usage-calibration.json")).unwrap_or(Value::Null);
+    let held = kept
+        .json(&DevHome::of(&tools).join("state/gate-held.json"))
+        .and_then(|h| GateHeld::pause(&h, now));
+    let cal = kept
+        .json(&DevHome::of(&tools).join("usage/usage-calibration.json"))
+        .unwrap_or(Value::Null);
     let pace = pace_line(&cal, now);
-    let work = kept.json(&DevHome::of(&tools).join("usage/usage-workday.json")).unwrap_or(Value::Null);
+    let work = kept
+        .json(&DevHome::of(&tools).join("usage/usage-workday.json"))
+        .unwrap_or(Value::Null);
     let day_end = work["end"].as_f64();
     let daily = gate.mode == Mode::AutoDaily;
-    let auto_day = line.as_ref().ok().and_then(|l| l.day).filter(|_| daily).or(work["day"].as_f64());
+    let auto_day = line
+        .as_ref()
+        .ok()
+        .and_then(|l| l.day)
+        .filter(|_| daily)
+        .or(work["day"].as_f64());
     let auto_weekend = work["weekend"].as_f64();
     let keep = match gate.mode {
         Mode::Share => Some(gate.keep),
         Mode::Workdays | Mode::AutoDaily => {
-            let (day, weekend) = if daily { (auto_day.unwrap_or(KEEP_DAY), Some(auto_weekend.unwrap_or(KEEP_DAY))) } else { (gate.keep_day, None) };
+            let (day, weekend) = if daily {
+                (
+                    auto_day.unwrap_or(KEEP_DAY),
+                    Some(auto_weekend.unwrap_or(KEEP_DAY)),
+                )
+            } else {
+                (gate.keep_day, None)
+            };
             // the days left count from the pace line's end: none without one (not calibrated), and then no share is kept
-            pace.and_then(|(_, to)| Clock::kept_left(now.timestamp().as_millisecond(), to * 1000, day_end.unwrap_or(DAY_END), day, weekend, if daily { 100.0 - gate.floor } else { 100.0 }, tz))
+            pace.and_then(|(_, to)| {
+                Clock::kept_left(
+                    now.timestamp().as_millisecond(),
+                    to * 1000,
+                    day_end.unwrap_or(DAY_END),
+                    day,
+                    weekend,
+                    if daily { 100.0 - gate.floor } else { 100.0 },
+                    tz,
+                )
+            })
         }
         _ => None,
     };
@@ -252,14 +314,25 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
         held,
         week_unit: unit(&cal, "week_per_pct"),
         window_unit: unit(&cal, "window_per_pct").filter(|_| !no_window),
-        pace_line: pace.map(|(from, to)| PaceLine { from: written(from, tz), to: written(to, tz), now: written(now.timestamp().as_second(), tz) }),
+        pace_line: pace.map(|(from, to)| PaceLine {
+            from: written(from, tz),
+            to: written(to, tz),
+            now: written(now.timestamp().as_second(), tz),
+        }),
         day_end,
         auto_day,
         auto_weekend,
         keep,
-        pieces: pace.filter(|_| daily || gate.from_now()).map_or(vec![], |line| pieces(kept, tools, line)),
+        pieces: pace
+            .filter(|_| daily || gate.from_now())
+            .map_or(vec![], |line| pieces(kept, tools, line)),
         series: series::read(kept, tools).map_err(|why| why.to_string()),
-        credit: credit::read(kept, &DevHome::of(&tools).join("state"), pace.map_or(now.timestamp().as_second() - WEEK, |(from, _)| from)).map_err(|why| why.to_string()),
+        credit: credit::read(
+            kept,
+            &DevHome::of(&tools).join("state"),
+            pace.map_or(now.timestamp().as_second() - WEEK, |(from, _)| from),
+        )
+        .map_err(|why| why.to_string()),
         chart: Value::Null,
         gate,
     }

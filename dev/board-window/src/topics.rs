@@ -41,7 +41,12 @@ fn parse(stem: &str, text: &str) -> Topic {
     }
     // a bold title or line reads without its stars, as the hook and the Topics list show it
     let bare = |s: String| s.replace("**", "");
-    Topic { stem: stem.to_string(), name: bare(name), line: bare(line), state }
+    Topic {
+        stem: stem.to_string(),
+        name: bare(name),
+        line: bare(line),
+        state,
+    }
 }
 
 /// The open topics: ~/.pr-watch-dev/topics/*.md, never done/ nor the notes files of the modes, sorted by name, a live VIP topic first
@@ -50,11 +55,20 @@ pub fn open(tools: &Path) -> Vec<Topic> {
         .map(|d| d.flatten().map(|e| e.path()).collect())
         .unwrap_or_default();
     files.retain(|p| p.is_file() && p.extension().is_some_and(|e| e == "md"));
-    files.retain(|p| !p.file_stem().and_then(|s| s.to_str()).is_some_and(|s| MODE_NOTES.contains(&s)));
+    files.retain(|p| {
+        !p.file_stem()
+            .and_then(|s| s.to_str())
+            .is_some_and(|s| MODE_NOTES.contains(&s))
+    });
     files.sort();
     let mut topics: Vec<Topic> = files
         .iter()
-        .filter_map(|p| Some(parse(p.file_stem()?.to_str()?, &fs::read_to_string(p).ok()?)))
+        .filter_map(|p| {
+            Some(parse(
+                p.file_stem()?.to_str()?,
+                &fs::read_to_string(p).ok()?,
+            ))
+        })
         .collect();
     topics.sort_by_key(|t| !(t.vip() && !t.closed())); // stable: a live VIP topic first, name order inside
     topics
@@ -62,15 +76,26 @@ pub fn open(tools: &Path) -> Vec<Topic> {
 
 /// One topic by its file name: ~/.pr-watch-dev/topics/<name>.md, else ~/.pr-watch-dev/topics/done/<name>.md
 pub fn read(tools: &Path, name: &str) -> Option<Topic> {
-    let dirs = [DevHome::of(&tools).join("topics"), DevHome::of(&tools).join("topics/done")];
-    dirs.iter().find_map(|d| Some(parse(name, &fs::read_to_string(d.join(format!("{name}.md"))).ok()?)))
+    let dirs = [
+        DevHome::of(&tools).join("topics"),
+        DevHome::of(&tools).join("topics/done"),
+    ];
+    dirs.iter().find_map(|d| {
+        Some(parse(
+            name,
+            &fs::read_to_string(d.join(format!("{name}.md"))).ok()?,
+        ))
+    })
 }
 
 pub fn list(topics: &[Topic]) -> String {
     if topics.is_empty() {
         return "No open topics.".to_string();
     }
-    let lines: Vec<String> = topics.iter().map(|t| format!("- {}: {} ({})", t.name, t.line, t.state)).collect();
+    let lines: Vec<String> = topics
+        .iter()
+        .map(|t| format!("- {}: {} ({})", t.name, t.line, t.state))
+        .collect();
     lines.join("\n")
 }
 
@@ -84,7 +109,8 @@ impl Topic {
     /// The word VIP after the state's first word ("waiting, VIP (the release is red)"): the topic blocks work and goes first
     pub fn vip(&self) -> bool {
         let rest = &self.state[state_word(&self.state).len()..];
-        rest.strip_prefix(", VIP").is_some_and(|after| !after.starts_with(|c: char| c.is_alphanumeric()))
+        rest.strip_prefix(", VIP")
+            .is_some_and(|after| !after.starts_with(|c: char| c.is_alphanumeric()))
     }
 }
 
@@ -101,7 +127,10 @@ const CUT: usize = 90;
 
 /// The state's first word ("follow-up" of "follow-up (dug; next a picture)")
 pub fn state_word(state: &str) -> &str {
-    state.split(|c: char| !(c.is_alphanumeric() || c == '-')).next().unwrap_or(state)
+    state
+        .split(|c: char| !(c.is_alphanumeric() || c == '-'))
+        .next()
+        .unwrap_or(state)
 }
 
 fn cut(line: &str) -> String {
@@ -124,7 +153,14 @@ pub fn overview(topics: Vec<Topic>, only_open: bool) -> String {
     let mut blocks = Vec::new();
     if !live.is_empty() {
         blocks.push(format!("Open ({})", live.len()));
-        blocks.extend(live.iter().map(|t| format!("{} \u{b7} {}\n{}", t.name, state_word(&t.state), cut(&t.line))));
+        blocks.extend(live.iter().map(|t| {
+            format!(
+                "{} \u{b7} {}\n{}",
+                t.name,
+                state_word(&t.state),
+                cut(&t.line)
+            )
+        }));
     }
     if !closed.is_empty() && !only_open {
         let names: Vec<&str> = closed.iter().map(|t| t.name.as_str()).collect();
@@ -145,17 +181,28 @@ fn mode_line(mode: &str, topics: &Path) -> String {
 }
 
 /// What the hook hands Claude, in order: the /clear words, the dev mode when away, the hand-over, the list, how to pick
-pub fn context(source: &str, mode: Option<&str>, handover: &str, topics: &[Topic], folder: &Path) -> String {
+pub fn context(
+    source: &str,
+    mode: Option<&str>,
+    handover: &str,
+    topics: &[Topic],
+    folder: &Path,
+) -> String {
     let mut parts = Vec::new();
     if source == "clear" {
         parts.push(RESUME_WORDS.to_string());
         parts.extend(mode.map(|m| mode_line(m, folder)));
     }
     if !handover.trim().is_empty() {
-        parts.push(format!("The hand-over of /settle (answer the maintainer's message in it first):\n\n{handover}"));
+        parts.push(format!(
+            "The hand-over of /settle (answer the maintainer's message in it first):\n\n{handover}"
+        ));
     }
     parts.push(format!("Open topics:\n{}", list(topics)));
-    parts.push(format!("Name one: read only {}/<name>.md.", folder.display()));
+    parts.push(format!(
+        "Name one: read only {}/<name>.md.",
+        folder.display()
+    ));
     parts.join("\n\n")
 }
 
@@ -172,10 +219,23 @@ fn start(tools: &Path) -> Option<()> {
         crate::settle::grant(tools, hook["session_id"].as_str().unwrap_or("")); // `settle resume` takes it: one resume
     }
     let handover_file = DevHome::of(&tools).join("state/settle-handover.md");
-    let handover = if dev_chat { fs::read_to_string(&handover_file).unwrap_or_default() } else { String::new() };
+    let handover = if dev_chat {
+        fs::read_to_string(&handover_file).unwrap_or_default()
+    } else {
+        String::new()
+    };
     let mode = crate::away::Away::here().mode();
-    let text = context(source, mode.as_deref(), &handover, &open(tools), &DevHome::of(tools).join("topics"));
-    println!("{}", json!({ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": text } }));
+    let text = context(
+        source,
+        mode.as_deref(),
+        &handover,
+        &open(tools),
+        &DevHome::of(tools).join("topics"),
+    );
+    println!(
+        "{}",
+        json!({ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": text } })
+    );
     if dev_chat {
         let _ = fs::remove_file(&handover_file);
     }
@@ -186,7 +246,13 @@ pub fn main(args: &[String]) -> i32 {
     if let (Some("start"), Some(tools)) = (args.first().map(String::as_str), args.get(1)) {
         let _ = start(Path::new(tools));
     } else if let (Some("list"), Some(tools)) = (args.first().map(String::as_str), args.get(1)) {
-        println!("{}", overview(open(Path::new(tools)), args.get(2).is_some_and(|a| a == "open")));
+        println!(
+            "{}",
+            overview(
+                open(Path::new(tools)),
+                args.get(2).is_some_and(|a| a == "open")
+            )
+        );
     } else {
         eprintln!("usage: prw-dev topics start <tools> | list <tools> [open]");
         return 2;

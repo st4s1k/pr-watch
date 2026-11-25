@@ -15,12 +15,19 @@ pub struct Chrome;
 impl Chrome {
     /// Chrome for Testing's headless shell on this Mac, which has no updater
     fn own() -> PathBuf {
-        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
-        home.join(".cache").join("chrome-headless-shell").join("current")
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_default();
+        home.join(".cache")
+            .join("chrome-headless-shell")
+            .join("current")
     }
 
     fn program() -> PathBuf {
-        std::env::var_os("CHROME").filter(|c| !c.is_empty()).map(PathBuf::from).unwrap_or_else(Self::own)
+        std::env::var_os("CHROME")
+            .filter(|c| !c.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(Self::own)
     }
 
     /// CHROME set to the headless shell when it is there to run, for every command and all it starts: the branded Chrome,
@@ -41,11 +48,19 @@ impl Chrome {
     /// Shoots file `html` at `width` x `height` CSS px into `png`; an error when Chrome wrote nothing
     pub fn shoot(html: &Path, png: &Path, width: u32, height: u32) -> Result<(), Error> {
         let _ = std::fs::remove_file(png);
-        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
-        let profile = std::env::temp_dir().join(format!("mock-chrome-{}-{nanos}", std::process::id()));
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let profile =
+            std::env::temp_dir().join(format!("mock-chrome-{}-{nanos}", std::process::id()));
         let _ = std::fs::create_dir_all(&profile);
         let child = Command::new(Self::program())
-            .args(["--headless=new", "--disable-gpu", "--use-mock-keychain", "--password-store=basic"])
+            .args([
+                "--headless=new",
+                "--disable-gpu",
+                "--use-mock-keychain",
+                "--password-store=basic",
+            ])
             .arg(format!("--user-data-dir={}", profile.display()))
             .args(["--hide-scrollbars", "--force-device-scale-factor=2"])
             .arg(format!("--window-size={width},{height}"))
@@ -67,7 +82,10 @@ impl Chrome {
             let _ = child.kill();
             let _ = child.wait();
         }
-        let _ = Command::new("pkill").arg("-f").arg(format!("user-data-dir={}", profile.display())).status();
+        let _ = Command::new("pkill")
+            .arg("-f")
+            .arg(format!("user-data-dir={}", profile.display()))
+            .status();
         let _ = std::fs::remove_dir_all(&profile);
         let data = std::fs::read(png).map_err(|_| Error::Failed("no screenshot written".into()))?;
         std::fs::write(png, PngDpi::with_dpi(&data, 144)).at(png.display().to_string())

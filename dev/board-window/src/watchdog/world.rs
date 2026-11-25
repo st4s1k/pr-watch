@@ -4,34 +4,34 @@
 // own stamp and the watchdog's start again in its tmux pane, PR Watch's tables, moves and health through prw, the dev health, a word to the dev chat,
 // the release clock (git in the clone), the groom's tick and the build files' net in this process. Twin of
 // runner/ts/watchworld.mjs, flowworld.mjs's reads, releasetime.mjs and codestamp.mjs, which are gone; tests/watchreal.rs.
-use crate::cmds::devhome::DevHome;
 use super::daily::Daily;
 use super::dark::Dark;
 use super::WatchWorld;
+use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
-use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::survived::Survived;
+use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::{files, groomcheck, healthcheck};
 use crate::control::holds::{Holds, Kind, Stop, ALL};
 use crate::control::runners::{LoopSessions, WATCHDOG};
-use crate::loops::cmd::LoopCmd;
 use crate::control::{RealTmux, Tmux, World};
+use crate::loops::cmd::LoopCmd;
 use crate::loops::pass::Pass;
 use crate::reader::log::PastLog;
 use crate::reader::procs::{self, Proc};
 use crate::reader::sessions::work_of;
 use crate::reader::Kept;
-use crate::session::flags::Flags;
 use crate::session::cmd::SessionCmd;
+use crate::session::flags::Flags;
 use crate::session::{End, Opts};
+use crate::ship::cargo::Cargo;
+use crate::ship::leftovers::Leftovers;
 use crate::ship::prw::Prw;
 use crate::ship::release::ReleaseCut;
 use crate::ship::world::Real as Ship;
-use crate::Error;
-use crate::ship::cargo::Cargo;
-use crate::ship::leftovers::Leftovers;
 use crate::ship::World as _;
 use crate::testsjob::slept::Slept;
+use crate::Error;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -53,16 +53,31 @@ pub struct Real {
 impl Real {
     fn ms_of(path: &Path) -> Option<i64> {
         let changed = fs::metadata(path).and_then(|file| file.modified()).ok()?;
-        changed.duration_since(UNIX_EPOCH).ok().map(|at| at.as_millis() as i64)
+        changed
+            .duration_since(UNIX_EPOCH)
+            .ok()
+            .map(|at| at.as_millis() as i64)
     }
 
     /// When a file was last written to, ms since 1970; a path with one star in its last part (suite-*.log): the newest file that fits
     pub fn file_mtime(path: &str) -> Option<i64> {
         let path = Path::new(path);
         let name = path.file_name()?.to_string_lossy().to_string();
-        let Some((head, tail)) = name.split_once('*') else { return Real::ms_of(path) };
-        let fits = |file: &fs::DirEntry| file.file_name().to_string_lossy().strip_prefix(head).is_some_and(|rest| rest.ends_with(tail));
-        fs::read_dir(path.parent()?).ok()?.flatten().filter(fits).filter_map(|file| Real::ms_of(&file.path())).max()
+        let Some((head, tail)) = name.split_once('*') else {
+            return Real::ms_of(path);
+        };
+        let fits = |file: &fs::DirEntry| {
+            file.file_name()
+                .to_string_lossy()
+                .strip_prefix(head)
+                .is_some_and(|rest| rest.ends_with(tail))
+        };
+        fs::read_dir(path.parent()?)
+            .ok()?
+            .flatten()
+            .filter(fits)
+            .filter_map(|file| Real::ms_of(&file.path()))
+            .max()
     }
 
     /// No runner: no LANE names it, so no runner's own Pause holds it
@@ -73,7 +88,13 @@ impl Real {
     /// The same with that tmux (a test's made-up one)
     pub fn with(tools: &Path, tmux: Box<dyn Tmux>) -> Real {
         let tools: PathBuf = tools.components().collect(); // no trailing slash: the tmux commands name files under it
-        Real { ship: Ship::at(&tools, ""), ps: || procs::ps().unwrap_or_default(), panes: procs::panes, tmux, kept: Kept::default() }
+        Real {
+            ship: Ship::at(&tools, ""),
+            ps: || procs::ps().unwrap_or_default(),
+            panes: procs::panes,
+            tmux,
+            kept: Kept::default(),
+        }
     }
 
     fn state(&self) -> PathBuf {
@@ -97,7 +118,8 @@ impl WatchWorld for Real {
 
     /// A write that fails ends the look, as it ended node's watchdog: nothing is done on a state that was not kept
     fn write(&mut self, name: &str, text: &str) {
-        fs::write(self.ship.state(name), text).unwrap_or_else(|why| panic!("state/{name} was not written: {why}"));
+        fs::write(self.ship.state(name), text)
+            .unwrap_or_else(|why| panic!("state/{name} was not written: {why}"));
     }
 
     fn there(&mut self, name: &str) -> bool {
@@ -106,12 +128,19 @@ impl WatchWorld for Real {
 
     fn lane_mark(&mut self, key: &str, kind: &str) -> String {
         let state = self.state();
-        files::object(&state.join(LaneMark::file_name(&state, key))).get(kind).and_then(Value::as_str).unwrap_or("").to_string()
+        files::object(&state.join(LaneMark::file_name(&state, key)))
+            .get(kind)
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string()
     }
 
     /// A mark that is not kept ends the look: with no tries kept, every look would send a doctor
     fn set_lane_mark(&mut self, key: &str, kind: &str, text: &str) {
-        let kept = LaneMark::run(&self.ship.q.tools, &[key.to_string(), kind.to_string(), text.to_string()]);
+        let kept = LaneMark::run(
+            &self.ship.q.tools,
+            &[key.to_string(), kind.to_string(), text.to_string()],
+        );
         kept.unwrap_or_else(|why| panic!("the {kind} mark of {key} was not kept: {why}"));
     }
 
@@ -121,11 +150,16 @@ impl WatchWorld for Real {
 
     fn lines(&mut self) -> Vec<String> {
         let today = jiff::Zoned::now().strftime("%Y-%m-%d").to_string();
-        PastLog { path: &self.ship.state("queue.log") }.lines(&mut self.kept, &today)
+        PastLog {
+            path: &self.ship.state("queue.log"),
+        }
+        .lines(&mut self.kept, &today)
     }
 
     fn seconds(&mut self) -> i64 {
-        SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |at| at.as_secs() as i64)
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |at| at.as_secs() as i64)
     }
 
     fn sleep(&mut self, seconds: u64) {
@@ -142,8 +176,20 @@ impl WatchWorld for Real {
 
     /// The doctor's lines are the watchdog's, no lane's; no runner's Pause holds it; a lock its push holds says "a doctor"
     fn session(&mut self, task: &str, label: &str) -> End {
-        let flags = Flags { tag: Some("watchdog: ".to_string()), pauses: Some(String::new()), who: Some("a doctor".to_string()), ..Flags::default() };
-        SessionCmd::start_as(&self.ship.q.tools, &self.ship.q.branch.repo, task, label, Opts::default(), flags)
+        let flags = Flags {
+            tag: Some("watchdog: ".to_string()),
+            pauses: Some(String::new()),
+            who: Some("a doctor".to_string()),
+            ..Flags::default()
+        };
+        SessionCmd::start_as(
+            &self.ship.q.tools,
+            &self.ship.q.branch.repo,
+            task,
+            label,
+            Opts::default(),
+            flags,
+        )
     }
 
     fn has(&mut self, name: &str) -> bool {
@@ -173,7 +219,12 @@ impl WatchWorld for Real {
     }
 
     fn keep_stop(&mut self, id: &str, stop: &Stop) {
-        Holds::set(&self.state(), Kind::Stopped, id, &json!({"at": stop.at, "why": stop.why}));
+        Holds::set(
+            &self.state(),
+            Kind::Stopped,
+            id,
+            &json!({"at": stop.at, "why": stop.why}),
+        );
     }
 
     fn running(&mut self, pattern: &str) -> bool {
@@ -191,7 +242,12 @@ impl WatchWorld for Real {
     }
 
     fn tagged(&mut self, version: &str) -> bool {
-        !self.ship.git(&["ls-remote", "--tags", "origin", version]).stdout.trim().is_empty()
+        !self
+            .ship
+            .git(&["ls-remote", "--tags", "origin", version])
+            .stdout
+            .trim()
+            .is_empty()
     }
 
     fn unreleased(&mut self) -> bool {
@@ -200,8 +256,23 @@ impl WatchWorld for Real {
 
     fn fix_at(&mut self) -> Option<i64> {
         let tag = self.ship.newest_tag();
-        let range = if tag.is_empty() { "origin/main".to_string() } else { format!("{tag}..origin/main") };
-        Daily::oldest_fix(&self.ship.git(&["log", "--reverse", "--format=%x00%ct", "--name-only", &range]).stdout)
+        let range = if tag.is_empty() {
+            "origin/main".to_string()
+        } else {
+            format!("{tag}..origin/main")
+        };
+        Daily::oldest_fix(
+            &self
+                .ship
+                .git(&[
+                    "log",
+                    "--reverse",
+                    "--format=%x00%ct",
+                    "--name-only",
+                    &range,
+                ])
+                .stdout,
+        )
     }
 
     fn cut_waits(&mut self) -> Option<String> {
@@ -218,7 +289,8 @@ impl WatchWorld for Real {
 
     /// The top Pause, or the health check red (green when health.json is younger than 90 s, else it checks now)
     fn held(&mut self) -> bool {
-        self.holds().paused.contains_key(ALL) || !healthcheck::look(&self.ship.q.tools, Some(90.0)).green
+        self.holds().paused.contains_key(ALL)
+            || !healthcheck::look(&self.ship.q.tools, Some(90.0)).green
     }
 
     /// A read that fails holds nothing
@@ -246,14 +318,24 @@ impl WatchWorld for Real {
     /// The newest write of any Claude session's transcript (~/.claude/projects/*/*.jsonl)
     fn claude_at(&mut self) -> Option<f64> {
         let projects = fs::read_dir(files::claude_dir().join("projects")).ok()?;
-        let logs = projects.flatten().filter_map(|project| fs::read_dir(project.path()).ok()).flat_map(|logs| logs.flatten());
-        let newest = logs.filter(|log| log.file_name().to_string_lossy().ends_with(".jsonl")).filter_map(|log| Real::ms_of(&log.path())).max()?;
+        let logs = projects
+            .flatten()
+            .filter_map(|project| fs::read_dir(project.path()).ok())
+            .flat_map(|logs| logs.flatten());
+        let newest = logs
+            .filter(|log| log.file_name().to_string_lossy().ends_with(".jsonl"))
+            .filter_map(|log| Real::ms_of(&log.path()))
+            .max()?;
         Some(newest as f64 / 1000.0)
     }
 
     /// `pmset -g systemstate` with no Graphics: the lid closed, no screen, slow; false when pmset failed
     fn dark(&mut self) -> bool {
-        let said = Command::new("/usr/bin/pmset").args(["-g", "systemstate"]).stdin(Stdio::null()).stderr(Stdio::null()).output();
+        let said = Command::new("/usr/bin/pmset")
+            .args(["-g", "systemstate"])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output();
         said.is_ok_and(|out| Dark::in_pmset(&String::from_utf8_lossy(&out.stdout)))
     }
 
@@ -265,12 +347,20 @@ impl WatchWorld for Real {
     /// Its pane's process ended and the watchdog started in it afresh
     fn again(&mut self) {
         let command = LoopSessions::retried(&LoopSessions::watchdog_command(&self.tools())); // the new build may be half written
-        let _ = Command::new("tmux").args(["respawn-pane", "-k", "-t", WATCHDOG, &command]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+        let _ = Command::new("tmux")
+            .args(["respawn-pane", "-k", "-t", WATCHDOG, &command])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
     }
 
     fn manual_checks(&mut self) -> bool {
         let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
-        let config: Option<Value> = fs::read_to_string(home.join("Library/Application Support/PR Watch/config.json")).ok().and_then(|text| serde_json::from_str(&text).ok());
+        let config: Option<Value> =
+            fs::read_to_string(home.join("Library/Application Support/PR Watch/config.json"))
+                .ok()
+                .and_then(|text| serde_json::from_str(&text).ok());
         config.is_some_and(|config| config["check_interval"] == 0)
     }
 
@@ -279,7 +369,11 @@ impl WatchWorld for Real {
     }
 
     fn moves(&mut self, since: &str) -> Result<Value, Error> {
-        Prw::ask(&Prw::path(), &["state", "moves", "--since", since, "--json"], PRW_LIMIT)
+        Prw::ask(
+            &Prw::path(),
+            &["state", "moves", "--since", since, "--json"],
+            PRW_LIMIT,
+        )
     }
 
     fn dev_problems(&mut self) -> Vec<crate::control::health::Problem> {
@@ -296,7 +390,9 @@ impl WatchWorld for Real {
 
     /// In this process; a tick that failed or panicked printed nothing
     fn groom_tick(&mut self) -> String {
-        Survived::of(|| groomcheck::run(&self.ship.q.tools, &["tick".to_string()])).and_then(Result::ok).unwrap_or_default()
+        Survived::of(|| groomcheck::run(&self.ship.q.tools, &["tick".to_string()]))
+            .and_then(Result::ok)
+            .unwrap_or_default()
     }
 
     /// In this process; its lines are in queue.log

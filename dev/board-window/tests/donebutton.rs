@@ -7,7 +7,15 @@ use prw_dev::reader::done::{DoneRow, LaneDone};
 use serde_json::{json, Value};
 
 fn row() -> DoneRow {
-    DoneRow { day: "11-19 10:00".into(), title: "T".into(), sha: String::new(), sonar: String::new(), md: String::new(), size: String::new(), vip: false }
+    DoneRow {
+        day: "11-19 10:00".into(),
+        title: "T".into(),
+        sha: String::new(),
+        sonar: String::new(),
+        md: String::new(),
+        size: String::new(),
+        vip: false,
+    }
 }
 
 fn done(n: usize) -> Value {
@@ -36,7 +44,10 @@ fn one_lane_not_read_makes_it_unknown() {
 #[test]
 fn rows_are_in_lane_order_with_marks_in_words() {
     let got = rows(&world(), &lanes(&world()), "2026-11-19");
-    let said: Vec<_> = got.iter().map(|r| (r.lane, r.done, r.since.as_str())).collect();
+    let said: Vec<_> = got
+        .iter()
+        .map(|r| (r.lane, r.done, r.since.as_str()))
+        .collect();
     assert_eq!(
         said,
         [

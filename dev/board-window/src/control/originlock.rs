@@ -18,7 +18,12 @@ const REF: &str = "refs/runner/lock";
 const RENEW: i64 = 300; // seconds between two renewals
 const FREE: i64 = 1800; // seconds after which a lock not renewed is free
 const TRIES: u32 = 3; // reads and pushes when another runner's push came first
-const WHO: [&str; 4] = ["-c", "user.name=pr-watch runner", "-c", "user.email=runner@localhost"]; // whatever the clone's identity
+const WHO: [&str; 4] = [
+    "-c",
+    "user.name=pr-watch runner",
+    "-c",
+    "user.email=runner@localhost",
+]; // whatever the clone's identity
 
 /// What the lock needs of the world: the clone (git runs there, with a time limit), this Mac's name and the time
 pub struct Origin {
@@ -30,11 +35,17 @@ pub struct Origin {
 impl Origin {
     /// This tools folder's clone, this Mac's name and the time now
     pub fn real(tools: &Path) -> Origin {
-        Origin { q: Queue::at(tools), host: Self::this_host(), now: Timestamp::now().as_second() }
+        Origin {
+            q: Queue::at(tools),
+            host: Self::this_host(),
+            now: Timestamp::now().as_second(),
+        }
     }
 
     fn zoned(&self) -> Zoned {
-        Timestamp::from_second(self.now).unwrap_or_default().to_zoned(TimeZone::system())
+        Timestamp::from_second(self.now)
+            .unwrap_or_default()
+            .to_zoned(TimeZone::system())
     }
 
     fn state_file(&self) -> std::path::PathBuf {
@@ -44,15 +55,27 @@ impl Origin {
     /// This Mac's name: scutil's LocalHostName; when scutil gives nothing, hostname without .local
     fn this_host() -> String {
         let ask = |program: &str, args: &[&str]| {
-            Command::new(program).args(args).output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
+            Command::new(program)
+                .args(args)
+                .output()
+                .ok()
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+                .unwrap_or_default()
         };
         let local = ask("scutil", &["--get", "LocalHostName"]);
-        if local.is_empty() { ask("hostname", &[]).trim_end_matches(".local").to_string() } else { local }
+        if local.is_empty() {
+            ask("hostname", &[]).trim_end_matches(".local").to_string()
+        } else {
+            local
+        }
     }
 
     /// A time as the lock's message says it: 2026-10-13T08:00:00Z
     fn utc(seconds: i64) -> String {
-        Timestamp::from_second(seconds).unwrap_or_default().strftime("%Y-%m-%dT%H:%M:%SZ").to_string()
+        Timestamp::from_second(seconds)
+            .unwrap_or_default()
+            .strftime("%Y-%m-%dT%H:%M:%SZ")
+            .to_string()
     }
 
     /// Origin's lock: its commit is fetched when it is not here (no local ref, no FETCH_HEAD: three runners ask at once)
@@ -62,9 +85,18 @@ impl Origin {
         if !ls.ok() {
             return Seen::Unreached;
         }
-        let Some(sha) = ls.stdout.split_whitespace().next().map(str::to_string) else { return Seen::NoLock };
+        let Some(sha) = ls.stdout.split_whitespace().next().map(str::to_string) else {
+            return Seen::NoLock;
+        };
         if !git(&["cat-file", "-e", &sha]).ok() {
-            git(&["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "origin", REF]);
+            git(&[
+                "fetch",
+                "--quiet",
+                "--no-tags",
+                "--no-write-fetch-head",
+                "origin",
+                REF,
+            ]);
         }
         if !git(&["cat-file", "-e", &sha]).ok() {
             return Seen::Unreached; // not reached, or it moved meanwhile: read again at the next look
@@ -73,8 +105,17 @@ impl Origin {
         let mut words = log.trim().split(' ');
         let at = words.next().and_then(|t| t.parse().ok()).unwrap_or(0);
         let words: Vec<&str> = words.collect();
-        let cut = if words.len() > 1 { words.len() - 1 } else { words.len() };
-        Seen::Lock { sha, host: words[..cut].join(" "), since: words[cut..].join(" "), at }
+        let cut = if words.len() > 1 {
+            words.len() - 1
+        } else {
+            words.len()
+        };
+        Seen::Lock {
+            sha,
+            host: words[..cut].join(" "),
+            since: words[cut..].join(" "),
+            at,
+        }
     }
 
     /// A new lock commit of time `at` (the empty tree: the lock holds no files) pushed, with a lease on `old` ("": none there)
@@ -83,8 +124,30 @@ impl Origin {
         let tree = b.run(&b.repo, &["mktree"], "").stdout.trim().to_string();
         let time = format!("{at} +0000");
         let args = [&WHO[..], &["commit-tree", &tree, "-m", message]].concat();
-        let commit = b.run_env(&b.repo, &args, "", &[("GIT_COMMITTER_DATE", &time), ("GIT_AUTHOR_DATE", &time)]).stdout.trim().to_string();
-        !tree.is_empty() && !commit.is_empty() && b.run(&b.repo, &["push", "--quiet", &format!("--force-with-lease={REF}:{old}"), "origin", &format!("{commit}:{REF}")], "").ok()
+        let commit = b
+            .run_env(
+                &b.repo,
+                &args,
+                "",
+                &[("GIT_COMMITTER_DATE", &time), ("GIT_AUTHOR_DATE", &time)],
+            )
+            .stdout
+            .trim()
+            .to_string();
+        !tree.is_empty()
+            && !commit.is_empty()
+            && b.run(
+                &b.repo,
+                &[
+                    "push",
+                    "--quiet",
+                    &format!("--force-with-lease={REF}:{old}"),
+                    "origin",
+                    &format!("{commit}:{REF}"),
+                ],
+                "",
+            )
+            .ok()
     }
 
     /// state/origin-lock.json as it is; none when it is not there or holds no lock
@@ -107,8 +170,17 @@ impl Origin {
     /// Origin not reached: the lock this Mac holds is kept, marked; its words
     fn offline(&self) -> String {
         let s = match self.state() {
-            Some(was) if was.mine => LockFile { offline: true, ..was },
-            _ => LockFile { host: String::new(), since: String::new(), mine: false, renewed: 0, offline: true },
+            Some(was) if was.mine => LockFile {
+                offline: true,
+                ..was
+            },
+            _ => LockFile {
+                host: String::new(),
+                since: String::new(),
+                mine: false,
+                renewed: 0,
+                offline: true,
+            },
         };
         self.save(Some(&s));
         LockFile::words(Some(&s), &self.zoned())
@@ -121,11 +193,22 @@ impl Origin {
             let (sha, host, since, at) = match self.read() {
                 Seen::Unreached => return self.offline(),
                 Seen::NoLock => (String::new(), String::new(), String::new(), 0),
-                Seen::Lock { sha, host, since, at } => (sha, host, since, at),
+                Seen::Lock {
+                    sha,
+                    host,
+                    since,
+                    at,
+                } => (sha, host, since, at),
             };
             let held = !sha.is_empty();
             let mine = held && host == self.host;
-            let mac = |since: &str, mine: bool, host: &str, renewed: i64| LockFile { host: host.into(), since: since.into(), mine, renewed, offline: false };
+            let mac = |since: &str, mine: bool, host: &str, renewed: i64| LockFile {
+                host: host.into(),
+                since: since.into(),
+                mine,
+                renewed,
+                offline: false,
+            };
             if held && !mine && self.now - at < FREE {
                 let s = mac(&since, false, &host, at);
                 self.save(Some(&s));
@@ -161,7 +244,17 @@ impl Origin {
     pub fn let_go(&self) {
         if let Seen::Lock { sha, host, .. } = self.read() {
             if host == self.host {
-                self.q.branch.run(&self.q.branch.repo, &["push", "--quiet", &format!("--force-with-lease={REF}:{sha}"), "origin", &format!(":{REF}")], "");
+                self.q.branch.run(
+                    &self.q.branch.repo,
+                    &[
+                        "push",
+                        "--quiet",
+                        &format!("--force-with-lease={REF}:{sha}"),
+                        "origin",
+                        &format!(":{REF}"),
+                    ],
+                    "",
+                );
             }
         }
         self.save(None);
@@ -174,7 +267,12 @@ pub enum Seen {
     Unreached,
     NoLock,
     /// The lock's commit, who took it, since when (its message) and when it was last renewed (the commit's time)
-    Lock { sha: String, host: String, since: String, at: i64 },
+    Lock {
+        sha: String,
+        host: String,
+        since: String,
+        at: i64,
+    },
 }
 
 const USAGE: &str = "usage: prw-dev run origin-lock take";

@@ -1,7 +1,14 @@
 use super::*;
 
 fn row(made: Made, minutes: i64) -> Release {
-    Release { made, tag: "v1".into(), at: 10_000 - minutes * 60, when: "x".into(), titles: vec!["A title".into()], sha: String::new() }
+    Release {
+        made,
+        tag: "v1".into(),
+        at: 10_000 - minutes * 60,
+        when: "x".into(),
+        titles: vec!["A title".into()],
+        sha: String::new(),
+    }
 }
 
 #[test]

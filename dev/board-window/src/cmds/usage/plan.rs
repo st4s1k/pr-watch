@@ -16,22 +16,38 @@ pub struct Login;
 impl Login {
     /// Claude Code's login as `security` prints it: a bare token, or json with `claudeAiOauth`; none with no login
     fn raw() -> Result<Option<String>, Error> {
-        let out = Command::new("/usr/bin/security").args(["find-generic-password", "-s", "Claude Code-credentials", "-w"]).output()?;
+        let out = Command::new("/usr/bin/security")
+            .args([
+                "find-generic-password",
+                "-s",
+                "Claude Code-credentials",
+                "-w",
+            ])
+            .output()?;
         let raw = String::from_utf8_lossy(&out.stdout).trim().to_string();
         Ok((!raw.is_empty()).then_some(raw))
     }
 
     /// The login's json, when it is json (a bare token is not)
     fn oauth(raw: &str) -> Option<Value> {
-        raw.starts_with('{').then(|| serde_json::from_str::<Value>(raw).ok()).flatten()
+        raw.starts_with('{')
+            .then(|| serde_json::from_str::<Value>(raw).ok())
+            .flatten()
     }
 
     /// The token of Claude Code's login: a bare token, or the json's `claudeAiOauth.accessToken`; none with no login
     fn token() -> Result<Option<String>, Error> {
-        let Some(raw) = Login::raw()? else { return Ok(None) };
+        let Some(raw) = Login::raw()? else {
+            return Ok(None);
+        };
         let token = match Login::oauth(&raw) {
-            Some(json) => json["claudeAiOauth"]["accessToken"].as_str().unwrap_or("").to_string(),
-            None if raw.starts_with('{') => return Err(Error::Failed("the login is not json".into())),
+            Some(json) => json["claudeAiOauth"]["accessToken"]
+                .as_str()
+                .unwrap_or("")
+                .to_string(),
+            None if raw.starts_with('{') => {
+                return Err(Error::Failed("the login is not json".into()))
+            }
             None => raw,
         };
         Ok((!token.is_empty()).then_some(token))
@@ -46,10 +62,16 @@ impl Login {
     /// The subscription type, then the tier's multiplier when it has one ("pro" and "default_claude_pro_2x" give "pro 2x"); a
     /// max plan reads by Anthropic's names since 2026-10-30: 20x is "ultra", 5x is "max"
     fn word(oauth: &Value) -> Option<String> {
-        let kind = oauth["subscriptionType"].as_str().filter(|kind| !kind.is_empty())?;
-        let times = oauth["rateLimitTier"].as_str().and_then(|tier| tier.rsplit('_').next()).filter(|last| {
-            last.strip_suffix('x').is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
-        });
+        let kind = oauth["subscriptionType"]
+            .as_str()
+            .filter(|kind| !kind.is_empty())?;
+        let times = oauth["rateLimitTier"]
+            .as_str()
+            .and_then(|tier| tier.rsplit('_').next())
+            .filter(|last| {
+                last.strip_suffix('x')
+                    .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+            });
         Some(match (kind, times) {
             ("max", Some("20x")) => "ultra".to_string(),
             ("max", Some("5x")) => "max".to_string(),
@@ -61,9 +83,17 @@ impl Login {
     /// The numbers as Anthropic gives them ({five_hour: {utilization, resets_at}, seven_day: {...}}); null with no login; an
     /// error when the login or the address does not answer
     pub fn fetch() -> Result<Value, Error> {
-        let Some(token) = Login::token()? else { return Ok(Value::Null) };
-        let client = reqwest::blocking::Client::builder().timeout(TIMEOUT).build()?;
-        let answer = client.get(ADDRESS).bearer_auth(token).header("anthropic-beta", "oauth-2025-04-20").send()?;
+        let Some(token) = Login::token()? else {
+            return Ok(Value::Null);
+        };
+        let client = reqwest::blocking::Client::builder()
+            .timeout(TIMEOUT)
+            .build()?;
+        let answer = client
+            .get(ADDRESS)
+            .bearer_auth(token)
+            .header("anthropic-beta", "oauth-2025-04-20")
+            .send()?;
         if !answer.status().is_success() {
             return Err(Error::Failed(format!("HTTP {}", answer.status().as_u16())));
         }

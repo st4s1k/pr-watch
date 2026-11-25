@@ -12,17 +12,39 @@ use std::path::Path;
 fn read(t: &Tools, md: &str, title: &str) -> PartsRow {
     let repo = t.path().parent().unwrap();
     let plans = t.path().join("state/plans");
-    let w = Where { repo, plans: &plans, lane: "tools" };
-    partsrow::read(&mut Kept::default(), &w, "oak-table", md, title, &[], "14:26", at("2026-10-30 14:30")).expect("an item in parts")
+    let w = Where {
+        repo,
+        plans: &plans,
+        lane: "tools",
+    };
+    partsrow::read(
+        &mut Kept::default(),
+        &w,
+        "oak-table",
+        md,
+        title,
+        &[],
+        "14:26",
+        at("2026-10-30 14:30"),
+    )
+    .expect("an item in parts")
 }
 
 fn on_main(t: &Tools) {
     let repo = t.path().parent().unwrap();
-    git(repo, &ago(0), &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    git(
+        repo,
+        &ago(0),
+        &["update-ref", "refs/remotes/origin/main", "HEAD"],
+    );
 }
 
 fn stamp(iso: &str) -> String {
-    iso.parse::<jiff::Timestamp>().unwrap().to_zoned(TimeZone::system()).strftime("%m-%d %H:%M").to_string()
+    iso.parse::<jiff::Timestamp>()
+        .unwrap()
+        .to_zoned(TimeZone::system())
+        .strftime("%m-%d %H:%M")
+        .to_string()
 }
 
 #[test]
@@ -30,8 +52,18 @@ fn a_done_part_finds_its_commit_by_number() {
     let t = Tools::new("part-commits");
     let (t1, t2) = (ago(30), ago(10));
     let first = commit_at(&t, &t1, "The oak table, part 1: legs", &[("a.txt", "1")]);
-    let second = commit_at(&t, &t2, "Sand the top\n\nThe oak table, part 2: top", &[("b.txt", "2")]);
-    let _other = commit_at(&t, &ago(5), "The birch bench, part 1: seat", &[("c.txt", "3")]);
+    let second = commit_at(
+        &t,
+        &t2,
+        "Sand the top\n\nThe oak table, part 2: top",
+        &[("b.txt", "2")],
+    );
+    let _other = commit_at(
+        &t,
+        &ago(5),
+        "The birch bench, part 1: seat",
+        &[("c.txt", "3")],
+    );
     on_main(&t);
     let md = "Built in 3 parts: (1) the legs; (2) the top; (3) the drawer.\n\
         Part 1 built 2026-10-27: the legs.\n\
@@ -41,9 +73,27 @@ fn a_done_part_finds_its_commit_by_number() {
     assert_eq!(
         p.list,
         vec![
-            PartLine { n: 1, mark: PartMark::Done, when: stamp(&t1), commit: first[..7].into(), words: "the legs".into() },
-            PartLine { n: 2, mark: PartMark::Done, when: stamp(&t2), commit: second[..7].into(), words: "the top".into() },
-            PartLine { n: 3, mark: PartMark::Hand, when: String::new(), commit: String::new(), words: "the drawer".into() },
+            PartLine {
+                n: 1,
+                mark: PartMark::Done,
+                when: stamp(&t1),
+                commit: first[..7].into(),
+                words: "the legs".into()
+            },
+            PartLine {
+                n: 2,
+                mark: PartMark::Done,
+                when: stamp(&t2),
+                commit: second[..7].into(),
+                words: "the top".into()
+            },
+            PartLine {
+                n: 3,
+                mark: PartMark::Hand,
+                when: String::new(),
+                commit: String::new(),
+                words: "the drawer".into()
+            },
         ]
     );
 }
@@ -51,9 +101,17 @@ fn a_done_part_finds_its_commit_by_number() {
 #[test]
 fn the_plan_goal_names_the_part_in_hand() {
     let t = Tools::new("plan-goal");
-    commit_at(&t, &ago(10), "The oak table, part 1: legs", &[("a.txt", "1")]);
+    commit_at(
+        &t,
+        &ago(10),
+        "The oak table, part 1: legs",
+        &[("a.txt", "1")],
+    );
     on_main(&t);
-    t.file("state/plans/tools-the-oak-table-legs-and-top.md", "# Plan\n\n- **Goal:** sand the elm top.\n");
+    t.file(
+        "state/plans/tools-the-oak-table-legs-and-top.md",
+        "# Plan\n\n- **Goal:** sand the elm top.\n",
+    );
     let md = "Built in 2 parts: (1) the legs; (2) the top.\nPart 1 built 2026-10-27: the legs.\n";
     let p = read(&t, md, "The oak table: legs and top");
     assert_eq!(p.list[1].words, "Goal: sand the elm top.");
@@ -62,15 +120,31 @@ fn the_plan_goal_names_the_part_in_hand() {
 #[test]
 fn an_older_plan_is_not_used() {
     let t = Tools::new("old-plan");
-    t.file("state/plans/tools-the-oak-table-legs-and-top.md", "Goal: the legs from the part before.\n");
-    commit_at(&t, &ago(-5), "The oak table, part 1: legs", &[("a.txt", "1")]);
+    t.file(
+        "state/plans/tools-the-oak-table-legs-and-top.md",
+        "Goal: the legs from the part before.\n",
+    );
+    commit_at(
+        &t,
+        &ago(-5),
+        "The oak table, part 1: legs",
+        &[("a.txt", "1")],
+    );
     on_main(&t);
     let md = "Built in 2 parts: (1) the legs; (2) the top.\nPart 1 built 2026-10-27: the legs.\n";
     let p = read(&t, md, "The oak table: legs and top");
     assert_eq!(p.list[1].words, "the top");
-    commit_at(&t, &ago(10), "The birch bench, part 1: seat", &[("b.txt", "2")]);
+    commit_at(
+        &t,
+        &ago(10),
+        "The birch bench, part 1: seat",
+        &[("b.txt", "2")],
+    );
     on_main(&t);
-    t.file("state/plans/tools-the-birch-bench-seat-and-back.md", "Goal: shape the birch back.\n");
+    t.file(
+        "state/plans/tools-the-birch-bench-seat-and-back.md",
+        "Goal: shape the birch back.\n",
+    );
     let p2 = read(&t, md, "The birch bench: seat and back");
     assert_eq!(p2.list[1].words, "Goal: shape the birch back.");
 }
@@ -79,10 +153,30 @@ fn an_older_plan_is_not_used() {
 fn a_failed_git_read_is_a_red_line() {
     let t = Tools::new("bad-git");
     let plans = t.path().join("state/plans");
-    let w = Where { repo: Path::new("/nonexistent/repo"), plans: &plans, lane: "tools" };
+    let w = Where {
+        repo: Path::new("/nonexistent/repo"),
+        plans: &plans,
+        lane: "tools",
+    };
     let md = "Built in 2 parts: (1) the legs; (2) the top.\nPart 1 built 2026-10-27: the legs.\n";
-    let p = partsrow::read(&mut Kept::default(), &w, "oak-table", md, "The oak table", &[], "14:26", at("2026-10-30 14:30")).unwrap();
-    assert!(p.unread.as_deref().is_some_and(|u| u.contains("git log of the item's parts failed")), "{:?}", p.unread);
+    let p = partsrow::read(
+        &mut Kept::default(),
+        &w,
+        "oak-table",
+        md,
+        "The oak table",
+        &[],
+        "14:26",
+        at("2026-10-30 14:30"),
+    )
+    .unwrap();
+    assert!(
+        p.unread
+            .as_deref()
+            .is_some_and(|u| u.contains("git log of the item's parts failed")),
+        "{:?}",
+        p.unread
+    );
     assert_eq!(p.list[0].when, "10-27");
     assert_eq!(p.list[0].words, "the legs");
 }
@@ -90,20 +184,38 @@ fn a_failed_git_read_is_a_red_line() {
 #[test]
 fn a_commit_that_shortens_a_long_title_is_found() {
     let t = Tools::new("short-head");
-    let first = commit_at(&t, &ago(30), "The oak table, part 1: legs", &[("a.txt", "1")]);
+    let first = commit_at(
+        &t,
+        &ago(30),
+        "The oak table, part 1: legs",
+        &[("a.txt", "1")],
+    );
     on_main(&t);
     let md = "Built in 2 parts: (1) the legs; (2) the top.\nPart 1 built 2026-10-27: the legs.\n";
     let p = read(&t, md, "The oak table, with legs and a top for the hall");
     assert_eq!(p.list[0].commit, first[..7]);
     let other = read(&t, md, "The oak tables of the hall");
-    assert_eq!(other.list[0].commit, "", "a title that only starts with the same letters is not the item");
+    assert_eq!(
+        other.list[0].commit, "",
+        "a title that only starts with the same letters is not the item"
+    );
 }
 
 #[test]
 fn a_commit_with_the_whole_title_wins_over_a_shortened_one() {
     let t = Tools::new("whole-head");
-    let own = commit_at(&t, &ago(30), "The oak table errors, part 1: legs", &[("a.txt", "1")]);
-    commit_at(&t, &ago(10), "The oak table, part 1: seat", &[("b.txt", "2")]); // a shorter item's, and newer
+    let own = commit_at(
+        &t,
+        &ago(30),
+        "The oak table errors, part 1: legs",
+        &[("a.txt", "1")],
+    );
+    commit_at(
+        &t,
+        &ago(10),
+        "The oak table, part 1: seat",
+        &[("b.txt", "2")],
+    ); // a shorter item's, and newer
     on_main(&t);
     let md = "Built in 2 parts: (1) the legs; (2) the top.\nPart 1 built 2026-10-27: the legs.\n";
     let p = read(&t, md, "The oak table errors");
@@ -113,8 +225,16 @@ fn a_commit_with_the_whole_title_wins_over_a_shortened_one() {
 #[test]
 fn a_plan_is_not_used_when_a_done_part_has_no_commit() {
     let t = Tools::new("no-commit");
-    t.file("state/plans/tools-the-oak-table-legs-and-top.md", "Goal: the legs from the part before.\n");
-    commit_at(&t, &ago(10), "The birch bench, part 1: seat", &[("b.txt", "2")]); // another item's: the oak part 1 has no commit
+    t.file(
+        "state/plans/tools-the-oak-table-legs-and-top.md",
+        "Goal: the legs from the part before.\n",
+    );
+    commit_at(
+        &t,
+        &ago(10),
+        "The birch bench, part 1: seat",
+        &[("b.txt", "2")],
+    ); // another item's: the oak part 1 has no commit
     on_main(&t);
     let md = "Built in 2 parts: (1) the legs; (2) the top.\nPart 1 built 2026-10-27: the legs.\n";
     let p = read(&t, md, "The oak table: legs and top");
@@ -124,15 +244,40 @@ fn a_plan_is_not_used_when_a_done_part_has_no_commit() {
 #[test]
 fn no_build_in_hand_reads_no_goal() {
     let t = Tools::new("no-hand");
-    commit_at(&t, &ago(10), "The oak table, part 1: legs", &[("a.txt", "1")]);
+    commit_at(
+        &t,
+        &ago(10),
+        "The oak table, part 1: legs",
+        &[("a.txt", "1")],
+    );
     on_main(&t);
-    t.file("state/plans/tools-the-oak-table-legs-and-top.md", "- **Goal:** sand the elm top.\n");
+    t.file(
+        "state/plans/tools-the-oak-table-legs-and-top.md",
+        "- **Goal:** sand the elm top.\n",
+    );
     let md = "Built in 2 parts: (1) the legs; (2) the top.\nPart 1 built 2026-10-27: the legs.\n";
     let repo = t.path().parent().unwrap();
     let plans = t.path().join("state/plans");
-    let w = Where { repo, plans: &plans, lane: "tools" };
-    let p = partsrow::read(&mut Kept::default(), &w, "oak-table", md, "The oak table: legs and top", &[], "", at("2026-10-30 14:30")).unwrap();
-    assert_eq!(p.list[1].words, "the top", "a part not in hand read a plan's Goal");
+    let w = Where {
+        repo,
+        plans: &plans,
+        lane: "tools",
+    };
+    let p = partsrow::read(
+        &mut Kept::default(),
+        &w,
+        "oak-table",
+        md,
+        "The oak table: legs and top",
+        &[],
+        "",
+        at("2026-10-30 14:30"),
+    )
+    .unwrap();
+    assert_eq!(
+        p.list[1].words, "the top",
+        "a part not in hand read a plan's Goal"
+    );
 }
 
 #[test]
@@ -151,9 +296,27 @@ fn another_item_s_push_between_two_parts_is_not_counted() {
     ];
     let repo = t.path().parent().unwrap();
     let plans = t.path().join("state/plans");
-    let w = Where { repo, plans: &plans, lane: "tools" };
+    let w = Where {
+        repo,
+        plans: &plans,
+        lane: "tools",
+    };
     let md = "Built in 3 parts: (1) the legs; (2) the top; (3) the drawer.\nPart 1 built 2026-10-27: the legs.\nPart 2 built 2026-10-28: the top.\n";
-    let p = partsrow::read(&mut Kept::default(), &w, "oak-table", md, "The oak table: legs, top and drawer", &lines, "14:26", at("2026-10-30 14:30")).unwrap();
+    let p = partsrow::read(
+        &mut Kept::default(),
+        &w,
+        "oak-table",
+        md,
+        "The oak table: legs, top and drawer",
+        &lines,
+        "14:26",
+        at("2026-10-30 14:30"),
+    )
+    .unwrap();
     assert_eq!(p.pushes, 2);
-    assert_eq!(p.last_push, Some((stamp(&t2)[6..].to_string(), second[..7].to_string())), "the last push is part 2's commit time");
+    assert_eq!(
+        p.last_push,
+        Some((stamp(&t2)[6..].to_string(), second[..7].to_string())),
+        "the last push is part 2's commit time"
+    );
 }

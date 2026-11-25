@@ -8,7 +8,13 @@ fn clone_with_agents(tag: &str, names: &[&str]) -> Setup {
     for name in names {
         fs::write(repo.join("dev/agents").join(name), "agent").unwrap();
     }
-    Setup { t: repo.join("dev"), work: repo.join("work"), repo, ran_before: false, missing: Vec::new() }
+    Setup {
+        t: repo.join("dev"),
+        work: repo.join("work"),
+        repo,
+        ran_before: false,
+        missing: Vec::new(),
+    }
 }
 
 #[test]
@@ -29,7 +35,10 @@ fn a_second_run_changes_nothing() {
     let first = fs::symlink_metadata(&link).unwrap().modified().unwrap();
     BoardTools::link_agents(&s);
     assert_eq!(fs::read_link(&link).unwrap(), s.t.join("agents/a.md"));
-    assert_eq!(fs::symlink_metadata(&link).unwrap().modified().unwrap(), first);
+    assert_eq!(
+        fs::symlink_metadata(&link).unwrap().modified().unwrap(),
+        first
+    );
     let _ = fs::remove_dir_all(&s.repo);
 }
 
@@ -42,7 +51,10 @@ fn a_plain_file_in_claude_agents_is_left_alone() {
     let plain = s.repo.join(".claude/agents/a.md");
     assert!(!plain.is_symlink());
     assert_eq!(fs::read_to_string(&plain).unwrap(), "mine");
-    assert!(s.repo.join(".claude/agents/b.md").is_symlink(), "the other agent is still linked");
+    assert!(
+        s.repo.join(".claude/agents/b.md").is_symlink(),
+        "the other agent is still linked"
+    );
     let _ = fs::remove_dir_all(&s.repo);
 }
 
@@ -52,6 +64,10 @@ fn the_agent_links_go_into_the_clones_git_exclude_once() {
     BoardTools::link_agents(&s);
     BoardTools::link_agents(&s);
     let text = fs::read_to_string(s.repo.join(".git/info/exclude")).unwrap();
-    assert_eq!(text.lines().filter(|l| *l == "/.claude/agents/").count(), 1, "{text}");
+    assert_eq!(
+        text.lines().filter(|l| *l == "/.claude/agents/").count(),
+        1,
+        "{text}"
+    );
     let _ = fs::remove_dir_all(&s.repo);
 }

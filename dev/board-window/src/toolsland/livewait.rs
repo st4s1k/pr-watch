@@ -28,17 +28,36 @@ impl LiveWait {
     /// The wait written: its since (HH:MM, this Mac's time) and whether pr-watch-dev heard this why already
     pub fn waits(file: &Path, why: &str, behind: u64) -> (String, bool) {
         let (was, now) = (Self::read(file), jiff::Timestamp::now());
-        let since = was.as_ref().map_or_else(|| now.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string(), |row| row.since.clone());
-        let heard = was.filter(|row| row.why == why).map(|row| row.told).unwrap_or_default();
-        LiveWait { why: why.to_string(), behind, since: since.clone(), told: heard.clone() }.write(file);
-        let at = since.parse::<jiff::Timestamp>().unwrap_or(now).to_zoned(jiff::tz::TimeZone::system());
+        let since = was.as_ref().map_or_else(
+            || now.strftime("%Y-%m-%dT%H:%M:%S%.3fZ").to_string(),
+            |row| row.since.clone(),
+        );
+        let heard = was
+            .filter(|row| row.why == why)
+            .map(|row| row.told)
+            .unwrap_or_default();
+        LiveWait {
+            why: why.to_string(),
+            behind,
+            since: since.clone(),
+            told: heard.clone(),
+        }
+        .write(file);
+        let at = since
+            .parse::<jiff::Timestamp>()
+            .unwrap_or(now)
+            .to_zoned(jiff::tz::TimeZone::system());
         (at.strftime("%H:%M").to_string(), heard == why)
     }
 
     /// This why heard by pr-watch-dev
     pub fn told(file: &Path) {
         if let Some(row) = Self::read(file) {
-            LiveWait { told: row.why.clone(), ..row }.write(file);
+            LiveWait {
+                told: row.why.clone(),
+                ..row
+            }
+            .write(file);
         }
     }
 

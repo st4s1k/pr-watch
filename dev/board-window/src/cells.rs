@@ -8,12 +8,14 @@ use crate::parts::{cut, pill};
 use crate::reader::parts::PartMark;
 use crate::rowmenu::{RowMenu, STOPS};
 use crate::tables::{jump_to, Cell, PauseMark, Row};
-use crate::theme::{regular, Tone, ACCENT, AMBER, BODY, GAP, GREEN, MARK_BOX, PRWATCH, SMALL, TEXT, TEXT2, TEXT3};
+use crate::theme::{
+    regular, Tone, ACCENT, AMBER, BODY, GAP, GREEN, MARK_BOX, PRWATCH, SMALL, TEXT, TEXT2, TEXT3,
+};
 use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{
-    self, accesskit::Role, vec2, Align, Color32, CursorIcon, FontId, Label, Layout, Rect, RichText, Sense, Ui, UiBuilder,
-    WidgetInfo,
+    self, accesskit::Role, vec2, Align, Color32, CursorIcon, FontId, Label, Layout, Rect, RichText,
+    Sense, Ui, UiBuilder, WidgetInfo,
 };
 use egui_commonmark::CommonMarkViewer;
 
@@ -60,13 +62,17 @@ impl<'a> Cells<'a> {
                 PauseMark::Builds => (r.hold.clone(), TEXT2),
                 _ => (STOPS.to_string(), AMBER),
             };
-            let mark = ui.add(Icon::Pause.image(14.0, colour)).on_hover_text(&hover);
+            let mark = ui
+                .add(Icon::Pause.image(14.0, colour))
+                .on_hover_text(&hover);
             mark.widget_info(|| WidgetInfo::labeled(Role::Image, true, &hover));
             RowMenu::own_tip(&mark);
         }
         if r.release {
             let hover = "Not in the next release";
-            let mark = ui.add(Icon::Release.image(14.0, PRWATCH)).on_hover_text(hover);
+            let mark = ui
+                .add(Icon::Release.image(14.0, PRWATCH))
+                .on_hover_text(hover);
             mark.widget_info(|| WidgetInfo::labeled(Role::Image, true, hover));
             RowMenu::own_tip(&mark);
         }
@@ -84,10 +90,16 @@ impl<'a> Cells<'a> {
     fn note(&self, ui: &mut Ui) {
         let r = self.row;
         let ink = if r.warn { Tone::Warn.colour() } else { TEXT3 };
-        let words = RichText::new(&r.note).font(regular(SMALL)).color(Self::fade(ink, self.faded));
+        let words = RichText::new(&r.note)
+            .font(regular(SMALL))
+            .color(Self::fade(ink, self.faded));
         if r.after.is_empty() {
             ui.label(words);
-        } else if ui.add(Label::new(words).sense(Sense::click())).on_hover_cursor(CursorIcon::PointingHand).clicked() {
+        } else if ui
+            .add(Label::new(words).sense(Sense::click()))
+            .on_hover_cursor(CursorIcon::PointingHand)
+            .clicked()
+        {
             jump_to(ui.ctx(), &r.after); // "after <item>" is a link to the row it names (tables.rs scrolls to it)
         }
     }
@@ -116,9 +128,18 @@ impl<'a> Cells<'a> {
         let faded = self.faded;
         let (box_, _) = ui.allocate_exact_size(vec2(MARK_BOX, MARK_BOX), Sense::hover());
         match self.row.mark {
-            Some(PartMark::Done) => drop(ui.put(box_, Icon::Check.image(MARK_BOX, Self::fade(GREEN, faded)))),
-            Some(PartMark::Hand) => crate::spin::Spin::paint(ui, Rect::from_center_size(box_.center(), vec2(Self::SPINNER, Self::SPINNER)), Tone::Accent.colour()),
-            _ => drop(ui.put(box_, Icon::Pending.image(MARK_BOX, Self::fade(TEXT3, faded)))),
+            Some(PartMark::Done) => {
+                drop(ui.put(box_, Icon::Check.image(MARK_BOX, Self::fade(GREEN, faded))))
+            }
+            Some(PartMark::Hand) => crate::spin::Spin::paint(
+                ui,
+                Rect::from_center_size(box_.center(), vec2(Self::SPINNER, Self::SPINNER)),
+                Tone::Accent.colour(),
+            ),
+            _ => drop(ui.put(
+                box_,
+                Icon::Pending.image(MARK_BOX, Self::fade(TEXT3, faded)),
+            )),
         }
         ui.add_space(GAP.x - ui.spacing().item_spacing.x);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -151,7 +172,12 @@ impl<'a> Cells<'a> {
         ui.add_space(pad);
         ui.horizontal_wrapped(|ui| {
             self.marks(ui);
-            let job = crate::parts::code_job(words, regular(BODY), Self::fade(self.title_ink(), self.faded), ui);
+            let job = crate::parts::code_job(
+                words,
+                regular(BODY),
+                Self::fade(self.title_ink(), self.faded),
+                ui,
+            );
             ui.add(Label::new(job).wrap());
             if !self.row.note.is_empty() {
                 self.note(ui);
@@ -171,9 +197,18 @@ impl<'a> Cells<'a> {
                 });
             }
             Cell::Mark => self.part_mark(ui, words),
-            Cell::Commit if !r.url.is_empty() && !words.is_empty() => crate::controls::web_link(ui, words, &r.url),
+            Cell::Commit if !r.url.is_empty() && !words.is_empty() => {
+                crate::controls::web_link(ui, words, &r.url)
+            }
             Cell::Commit => {
-                ui.add(Label::new(RichText::new(words).monospace().color(Self::fade(TEXT3, faded))).truncate());
+                ui.add(
+                    Label::new(
+                        RichText::new(words)
+                            .monospace()
+                            .color(Self::fade(TEXT3, faded)),
+                    )
+                    .truncate(),
+                );
             }
             Cell::Title => {
                 self.marks(ui);
@@ -186,11 +221,15 @@ impl<'a> Cells<'a> {
                     .ctx()
                     .fonts_mut(|f| f.row_height(&top) + f.row_height(&low))
                     + 2.0;
-                ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), high), Layout::top_down(Align::Min), |ui| {
-                    ui.spacing_mut().item_spacing.y = 2.0;
-                    Self::cut_here(ui, words, top, Self::fade(TEXT, faded));
-                    Self::cut_here(ui, &r.under, low, Self::fade(TEXT3, faded));
-                });
+                ui.allocate_ui_with_layout(
+                    egui::vec2(ui.available_width(), high),
+                    Layout::top_down(Align::Min),
+                    |ui| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        Self::cut_here(ui, words, top, Self::fade(TEXT, faded));
+                        Self::cut_here(ui, &r.under, low, Self::fade(TEXT3, faded));
+                    },
+                );
             }
             Cell::Pill if !words.is_empty() => {
                 pill(ui, words, Self::pill_tone(words), false);
@@ -208,14 +247,22 @@ impl<'a> Cells<'a> {
                 Self::cut_here(ui, words, regular(BODY), Self::fade(TEXT2, faded));
             }
             Cell::Time => {
-                ui.add(Label::new(RichText::new(words).color(Self::fade(self.time_ink(), faded))).truncate());
+                ui.add(
+                    Label::new(RichText::new(words).color(Self::fade(self.time_ink(), faded)))
+                        .truncate(),
+                );
             }
             Cell::Name => {
                 Self::cut_here(ui, words, FontId::monospace(12.0), Self::fade(TEXT3, faded));
             }
             Cell::Hash => {
                 ui.add(
-                    Label::new(RichText::new(words).monospace().color(Self::fade(TEXT3, faded))).truncate(),
+                    Label::new(
+                        RichText::new(words)
+                            .monospace()
+                            .color(Self::fade(TEXT3, faded)),
+                    )
+                    .truncate(),
                 );
             }
         }
@@ -239,7 +286,11 @@ impl<'a> Cells<'a> {
         for line in md.lines() {
             code ^= line.trim_start().starts_with("```");
             out.push_str(line);
-            out.push_str(if code || line.trim().is_empty() { "\n" } else { "  \n" });
+            out.push_str(if code || line.trim().is_empty() {
+                "\n"
+            } else {
+                "  \n"
+            });
         }
         out
     }
@@ -251,13 +302,25 @@ impl<'a> Cells<'a> {
         let (r, faded) = (self.row, self.faded);
         let pad = ((ROW_HIGH - ui.spacing().interact_size.y) / 2.0).max(0.0);
         let all = ui.scope_builder(
-            UiBuilder::new().max_rect(area).layout(Layout::top_down(Align::Min)),
+            UiBuilder::new()
+                .max_rect(area)
+                .layout(Layout::top_down(Align::Min)),
             |ui| {
                 // wider than the cell, so far as the table goes, and no higher than the row
-                ui.set_clip_rect(Rect::from_x_y_ranges(area.x_range(), ui.clip_rect().y_range()));
+                ui.set_clip_rect(Rect::from_x_y_ranges(
+                    area.x_range(),
+                    ui.clip_rect().y_range(),
+                ));
                 ui.spacing_mut().item_spacing.y = 4.0;
                 if !r.under.is_empty() {
-                    ui.add(Label::new(RichText::new(&r.under).font(regular(SMALL)).color(Self::fade(TEXT3, faded))).wrap());
+                    ui.add(
+                        Label::new(
+                            RichText::new(&r.under)
+                                .font(regular(SMALL))
+                                .color(Self::fade(TEXT3, faded)),
+                        )
+                        .wrap(),
+                    );
                 }
                 for line in &r.more {
                     ui.add(Label::new(RichText::new(line).color(Self::fade(TEXT2, faded))).wrap());

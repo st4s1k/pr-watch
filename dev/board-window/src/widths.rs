@@ -39,11 +39,19 @@ impl<'a> Widths<'a> {
 
     /// The widest Size cell of column `i`: its pill, and on a VIP row the VIP pill after it
     fn widest_size(&self, i: usize) -> f32 {
-        let pill = |words: &str| if words.is_empty() { 0.0 } else { Self::text(self.ctx, words, semibold(SMALL)) + PILL };
+        let pill = |words: &str| {
+            if words.is_empty() {
+                0.0
+            } else {
+                Self::text(self.ctx, words, semibold(SMALL)) + PILL
+            }
+        };
         let vip = GAP.x + pill("VIP");
         self.rows
             .iter()
-            .map(|r| pill(r.cells.get(i).map_or("", String::as_str)) + if r.vip { vip } else { 0.0 })
+            .map(|r| {
+                pill(r.cells.get(i).map_or("", String::as_str)) + if r.vip { vip } else { 0.0 }
+            })
             .fold(0.0, f32::max)
     }
 
@@ -57,7 +65,13 @@ impl<'a> Widths<'a> {
         let cells = match c.cell {
             Cell::Size => self.widest_size(i),
             // the mark, the gap, then the widest number (two digits at least)
-            Cell::Mark => MARK_BOX + GAP.x + self.widest(i, font.clone(), 0.0).max(Self::text(self.ctx, "00", font)),
+            Cell::Mark => {
+                MARK_BOX
+                    + GAP.x
+                    + self
+                        .widest(i, font.clone(), 0.0)
+                        .max(Self::text(self.ctx, "00", font))
+            }
             _ => self.widest(i, font, extra),
         };
         let name = Self::text(self.ctx, c.name, semibold(SMALL)) + SORT;
@@ -77,7 +91,10 @@ impl<'a> Widths<'a> {
                 _ => self.fit(c, i),
             })
             .collect();
-        if let Some(l) = w.last_mut().filter(|_| cols.last().is_some_and(|c| c.cell != Cell::Title)) {
+        if let Some(l) = w
+            .last_mut()
+            .filter(|_| cols.last().is_some_and(|c| c.cell != Cell::Title))
+        {
             *l += slot;
         }
         let spare = (room - TITLE - w.iter().sum::<f32>()).min(0.0);

@@ -20,13 +20,26 @@ impl Relaunch {
     pub fn program(krate: &Path, apps: &Path) -> PathBuf {
         let own = krate.join("target/release/prw-dev");
         let app = apps.join("PR Watch (Devboard).app/Contents/MacOS/prw-dev");
-        if fs::read_link(&app).is_ok_and(|to| to == own) { app } else { own }
+        if fs::read_link(&app).is_ok_and(|to| to == own) {
+            app
+        } else {
+            own
+        }
     }
 
     /// The last error line of cargo's words: the last one that starts "error", else the last that says anything
     pub fn last_error(said: &str) -> String {
-        let lines: Vec<&str> = said.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-        lines.iter().rev().find(|l| l.starts_with("error")).or(lines.last()).map_or("the build failed".into(), |l| (*l).to_string())
+        let lines: Vec<&str> = said
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .collect();
+        lines
+            .iter()
+            .rev()
+            .find(|l| l.starts_with("error"))
+            .or(lines.last())
+            .map_or("the build failed".into(), |l| (*l).to_string())
     }
 
     /// Builds with `build` (its error is cargo's words), then starts the program with `start` (given the program and its
@@ -41,23 +54,50 @@ impl Relaunch {
         build().map_err(|said| Error::Failed(Self::last_error(&said.to_string())))?;
         fs::create_dir_all(DevHome::of(&tools).join("state"))?;
         let program = Self::program(&tools.join("board-window"), Path::new("/Applications"));
-        start(&program, &[tools.display().to_string(), place.unwrap_or("restart").to_string()])?;
+        start(
+            &program,
+            &[
+                tools.display().to_string(),
+                place.unwrap_or("restart").to_string(),
+            ],
+        )?;
         Ok("restarted".into())
     }
 
     /// cargo builds the crate; its words when it fails
     pub fn build(tools: &Path) -> Result<(), Error> {
         let manifest = tools.join("board-window/Cargo.toml");
-        let out = Command::new(crate::program::Program::cargo()).args(["build", "--release", "--manifest-path"]).arg(manifest).current_dir(tools).output()?;
-        if out.status.success() { Ok(()) } else { Err(Error::Failed(String::from_utf8_lossy(&out.stderr).to_string())) }
+        let out = Command::new(crate::program::Program::cargo())
+            .args(["build", "--release", "--manifest-path"])
+            .arg(manifest)
+            .current_dir(tools)
+            .output()?;
+        if out.status.success() {
+            Ok(())
+        } else {
+            Err(Error::Failed(
+                String::from_utf8_lossy(&out.stderr).to_string(),
+            ))
+        }
     }
 
     /// Starts the program apart from this one (its own process group), what it says going to state/prw-dev.log
     fn start(tools: &Path, program: &Path, argv: &[String]) -> Result<(), Error> {
-        let log = OpenOptions::new().create(true).append(true).open(DevHome::of(&tools).join("state/prw-dev.log"))?;
+        let log = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(DevHome::of(&tools).join("state/prw-dev.log"))?;
         let err = log.try_clone()?;
-        Command::new(program).args(argv).current_dir(tools).stdin(Stdio::null()).stdout(log).stderr(err).process_group(0)
-            .spawn().map(|_| ()).at(program.display().to_string())
+        Command::new(program)
+            .args(argv)
+            .current_dir(tools)
+            .stdin(Stdio::null())
+            .stdout(log)
+            .stderr(err)
+            .process_group(0)
+            .spawn()
+            .map(|_| ())
+            .at(program.display().to_string())
     }
 
     pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
@@ -67,6 +107,11 @@ impl Relaunch {
                 _ => Err(Error::Failed("could not open the devboard".into())),
             };
         }
-        Self::restart_with(tools, args.get(1).map(String::as_str), || Self::build(tools), |program, argv| Self::start(tools, program, argv))
+        Self::restart_with(
+            tools,
+            args.get(1).map(String::as_str),
+            || Self::build(tools),
+            |program, argv| Self::start(tools, program, argv),
+        )
     }
 }

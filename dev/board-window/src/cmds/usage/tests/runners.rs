@@ -3,12 +3,19 @@ use super::*;
 const ROOT: &str = "/h/.claude/projects";
 
 fn row(folder: &str, file: &str) -> Row {
-    Row { at: 0, units: 1.0, path: format!("{ROOT}/{folder}/{file}.jsonl") }
+    Row {
+        at: 0,
+        units: 1.0,
+        path: format!("{ROOT}/{folder}/{file}.jsonl"),
+    }
 }
 
 /// Whether a log in `folder` counts to PR Watch's share; "run1" is a runner's session id
 fn counts(folder: &str, file: &str) -> bool {
-    let runners = Runners { root: ROOT.to_string(), ids: HashSet::from(["run1".to_string()]) };
+    let runners = Runners {
+        root: ROOT.to_string(),
+        ids: HashSet::from(["run1".to_string()]),
+    };
     let rows = [row(folder, file)];
     runners.split(&rows).1.len() == 1
 }

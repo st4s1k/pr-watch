@@ -4,7 +4,6 @@
 // lists. It was runner/ts/tests/watchkit.mjs, controlkit.mjs and flowkit.mjs. Used by watchlook.rs, flowlook.rs and watchdaily.rs.
 #![allow(dead_code)] // each test file uses some of these
 
-use prw_dev::Error;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use prw_dev::control::health::Problem;
@@ -13,6 +12,7 @@ use prw_dev::reader::procs::Proc;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use prw_dev::watchdog::WatchWorld;
+use prw_dev::Error;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -24,7 +24,10 @@ pub fn at(seconds: i64) -> Timestamp {
 }
 
 fn local(seconds: i64, format: &str) -> String {
-    at(seconds).to_zoned(TimeZone::system()).strftime(format).to_string()
+    at(seconds)
+        .to_zoned(TimeZone::system())
+        .strftime(format)
+        .to_string()
 }
 
 /// A queue.log line written `minutes` before now
@@ -44,7 +47,12 @@ pub fn step(minutes: i64, words: &str) -> String {
 
 /// A process: its pid, its parent, how long it runs (minutes), its command
 pub fn proc(pid: &str, ppid: &str, minutes: u64, command: &str) -> Proc {
-    Proc { pid: pid.into(), ppid: ppid.into(), secs: minutes * 60, command: command.into() }
+    Proc {
+        pid: pid.into(),
+        ppid: ppid.into(),
+        secs: minutes * 60,
+        command: command.into(),
+    }
 }
 
 /// Something that happens in the world: while a doctor runs, at the first look
@@ -61,12 +69,21 @@ pub struct Doc {
 
 /// A doctor that ends with that result line
 pub fn doc(result: &str) -> Doc {
-    Doc { result: result.into(), limited: false, login: false, wait: LimitWait::none(), then: None }
+    Doc {
+        result: result.into(),
+        limited: false,
+        login: false,
+        wait: LimitWait::none(),
+        then: None,
+    }
 }
 
 impl Doc {
     pub fn then(self, change: impl Fn(&mut Made) + 'static) -> Doc {
-        Doc { then: Some(Box::new(change)), ..self }
+        Doc {
+            then: Some(Box::new(change)),
+            ..self
+        }
     }
 }
 
@@ -89,10 +106,10 @@ pub struct Made {
     pub log: Vec<String>,
     pub now: i64,
     pub results: VecDeque<Doc>,
-    pub stop_at: usize,                         // Stop at that look; 0: never
+    pub stop_at: usize, // Stop at that look; 0: never
     pub looks: usize,
     pub at_first_look: Option<Change>, // the world changes at its first look
-    pub hand: fn(&Made) -> bool,                // a step by hand runs
+    pub hand: fn(&Made) -> bool,       // a step by hand runs
     pub procs: Vec<Proc>,
     pub panes: Vec<(String, String)>,
     pub held: bool,
@@ -112,12 +129,12 @@ pub struct Made {
     pub manual: bool,
     pub tables: Result<Value, String>,
     pub moves: Result<Value, String>,
-    pub dev: Vec<Problem>,                 // the dev health's problems
-    pub app: Result<Value, String>,        // what prw health --json gave
+    pub dev: Vec<Problem>,               // the dev health's problems
+    pub app: Result<Value, String>,      // what prw health --json gave
     pub tells: VecDeque<Option<String>>, // what the dev chat answers, one a message; none left: sent
     pub groom: String,
-    pub start_fails: bool,  // tmux is gone: a start panics
-    pub tables_fail: bool,  // the tables read panics
+    pub start_fails: bool, // tmux is gone: a start panics
+    pub tables_fail: bool, // the tables read panics
     // what it did
     pub started: Vec<String>,
     pub killed: Vec<String>,
@@ -135,7 +152,11 @@ pub struct Made {
 /// A world where the tests job runs, nothing is held, and the two daily jobs were started just now, so only a test of them sees
 /// them due
 pub fn world() -> Made {
-    let files = [(".watchdog-systems", format!("{NOW}\n")), (".watchdog-finder", format!("{NOW}\n"))].map(|(name, text)| (name.to_string(), text));
+    let files = [
+        (".watchdog-systems", format!("{NOW}\n")),
+        (".watchdog-finder", format!("{NOW}\n")),
+    ]
+    .map(|(name, text)| (name.to_string(), text));
     Made {
         files: files.into(),
         marks: BTreeMap::new(),
@@ -195,7 +216,10 @@ impl Made {
         self.files.insert(name.into(), text.into());
     }
     pub fn mark(&self, key: &str, kind: &str) -> String {
-        self.marks.get(&(key.to_string(), kind.to_string())).cloned().unwrap_or_default()
+        self.marks
+            .get(&(key.to_string(), kind.to_string()))
+            .cloned()
+            .unwrap_or_default()
     }
     pub fn set_mark(&mut self, key: &str, kind: &str, text: &str) {
         self.marks.insert((key.into(), kind.into()), text.into());
@@ -264,7 +288,18 @@ impl WatchWorld for Made {
         if let Some(change) = &next.then {
             change(self);
         }
-        End { result: next.result, answer: "/a".into(), limited: next.limited, fable_limit: false, offline: false, login: next.login, credit: false, limit_wait: next.wait, model: String::new(), stopped: false }
+        End {
+            result: next.result,
+            answer: "/a".into(),
+            limited: next.limited,
+            fable_limit: false,
+            offline: false,
+            login: next.login,
+            credit: false,
+            limit_wait: next.wait,
+            model: String::new(),
+            stopped: false,
+        }
     }
     fn has(&mut self, name: &str) -> bool {
         self.tmux.contains(name)
@@ -379,4 +414,5 @@ impl WatchWorld for Made {
         self.groom.clone()
     }
     fn target_net(&mut self) {}
-    fn orphan_net(&mut self) {}}
+    fn orphan_net(&mut self) {}
+}

@@ -5,21 +5,21 @@
 use crate::cards::{part, section, Column, Head};
 use crate::checklog::Open;
 use crate::controls::{Controls, Kind};
-use crate::run::Then;
-use crate::sessionview::View;
-use crate::lanecmd::LaneCmd;
-use crate::testruns::TestRuns;
-use crate::topicscard::TopicsCard;
-use crate::queuecard::QueueCard;
-use crate::later::LaterPart;
 use crate::flight::FlightPart;
 use crate::icons::Icon;
+use crate::lanecmd::LaneCmd;
 use crate::lanehead::LaneHead;
+use crate::later::LaterPart;
 use crate::parts::{fact, Fact};
+use crate::queuecard::QueueCard;
+use crate::read::{builders, lanes, usage, Lane};
 use crate::reader::flight::InFlight;
-use crate::read::{lanes, builders, usage, Lane};
+use crate::run::Then;
+use crate::sessionview::View;
 use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
+use crate::testruns::TestRuns;
 use crate::theme::{Tone, RED};
+use crate::topicscard::TopicsCard;
 use crate::Board;
 use eframe::egui::{Label, RichText, Ui};
 
@@ -54,15 +54,24 @@ impl Lanes {
     pub fn show(ui: &mut Ui, b: &mut Board) {
         let r = b.read.clone();
         let unit = usage(&r).week_unit; // the week's unit once for the five lanes
-        // one fold for the whole group, open at first and kept like the others; each lane keeps its own inside it
-        section(ui, b, false, Head::new("QUEUES", "Lanes").facts(LaneHead::totals(&lanes(&r))).column(Column::Half), |_, _| {}, |ui, b| {
-            for (i, l) in lanes(&r).iter().enumerate() {
-                if i > 0 {
-                    ui.add_space(LANE_GAP);
+                                        // one fold for the whole group, open at first and kept like the others; each lane keeps its own inside it
+        section(
+            ui,
+            b,
+            false,
+            Head::new("QUEUES", "Lanes")
+                .facts(LaneHead::totals(&lanes(&r)))
+                .column(Column::Half),
+            |_, _| {},
+            |ui, b| {
+                for (i, l) in lanes(&r).iter().enumerate() {
+                    if i > 0 {
+                        ui.add_space(LANE_GAP);
+                    }
+                    Self::lane(ui, b, l, i == 0, unit); // the first lane comes right under the title: no line between them
                 }
-                Self::lane(ui, b, l, i == 0, unit); // the first lane comes right under the title: no line between them
-            }
-        });
+            },
+        );
         TopicsCard::show(ui, b); // a sibling of Lanes, not inside it
     }
 
@@ -80,7 +89,9 @@ impl Lanes {
                 Open::under(ui, b, l.key);
                 for each in builders(&b.read, l.key, l.title, l.name) {
                     // a builder shows while it runs or builds; off, nothing is drawn
-                    if each.runner.as_ref().is_ok_and(|r| r.running) || matches!(each.flight, Ok(InFlight::Item(_))) {
+                    if each.runner.as_ref().is_ok_and(|r| r.running)
+                        || matches!(each.flight, Ok(InFlight::Item(_)))
+                    {
                         FlightPart::show(ui, b, &each, unit);
                     }
                     View::under(ui, b, each.key);
@@ -117,12 +128,26 @@ impl Lanes {
         let rows = all
             .iter()
             .map(|x| Row {
-                cells: vec![x.day.clone(), x.title.clone(), x.size.clone(), x.sonar.clone(), x.sha.clone()],
+                cells: vec![
+                    x.day.clone(),
+                    x.title.clone(),
+                    x.size.clone(),
+                    x.sonar.clone(),
+                    x.sha.clone(),
+                ],
                 title: x.title.clone(),
                 vip: x.vip,
                 more: [
-                    if x.vip { vec!["Built first as VIP: past the Bugs wait.".to_string()] } else { vec![] },
-                    if x.md.is_empty() { vec![NO_TEXT.into()] } else { vec![] },
+                    if x.vip {
+                        vec!["Built first as VIP: past the Bugs wait.".to_string()]
+                    } else {
+                        vec![]
+                    },
+                    if x.md.is_empty() {
+                        vec![NO_TEXT.into()]
+                    } else {
+                        vec![]
+                    },
                 ]
                 .concat(),
                 md: x.md.clone(),
@@ -130,7 +155,11 @@ impl Lanes {
                 ..Row::default()
             })
             .collect();
-        let head = Head::new(&key, "Done").facts(vec![fact(all.len(), "since you last marked", Tone::Good)]);
+        let head = Head::new(&key, "Done").facts(vec![fact(
+            all.len(),
+            "since you last marked",
+            Tone::Good,
+        )]);
         let owner = l.name.to_lowercase();
         part(
             ui,
@@ -139,7 +168,15 @@ impl Lanes {
             head,
             |ui, b| {
                 // its command is made on the press: it asks the clock
-                if Controls::action(ui, b, Icon::AllSeen, "Mark all seen", &owner, Kind::Plain, vec![]) {
+                if Controls::action(
+                    ui,
+                    b,
+                    Icon::AllSeen,
+                    "Mark all seen",
+                    &owner,
+                    Kind::Plain,
+                    vec![],
+                ) {
                     let command = LaneCmd::mark_seen(l);
                     b.run("Mark all seen", command, Then::Nothing);
                 }
@@ -161,7 +198,14 @@ impl Lanes {
     /// A Done that could not be read: its reason in red where the rows would be, and no Mark all seen (honest state)
     fn unread_done(ui: &mut Ui, b: &mut Board, key: &str, why: &str) {
         let head = Head::new(key, "Done").facts(vec![fact("not read", "", Tone::Bad)]);
-        part(ui, b, false, head, |_, _| {}, |ui, _| Self::unread_lines(ui, &[why.to_string()]));
+        part(
+            ui,
+            b,
+            false,
+            head,
+            |_, _| {},
+            |ui, _| Self::unread_lines(ui, &[why.to_string()]),
+        );
     }
 
     /// The item files a card could not read: each reason in red under its rows, and a "not read" fact in its head
@@ -183,7 +227,10 @@ impl Lanes {
     /// A parked item's id: its file's name without the extension
     fn item_name(file: &str) -> String {
         let name = file.rsplit('/').next().unwrap_or_default();
-        name.strip_suffix(".json").or_else(|| name.strip_suffix(".md")).unwrap_or(name).to_string()
+        name.strip_suffix(".json")
+            .or_else(|| name.strip_suffix(".md"))
+            .unwrap_or(name)
+            .to_string()
     }
 
     fn parked(ui: &mut Ui, b: &mut Board, l: &Lane) {
@@ -195,7 +242,12 @@ impl Lanes {
         let rows = all
             .iter()
             .map(|x| Row {
-                cells: vec![x.day.clone(), Self::item_name(&x.file), x.title.clone(), x.why.clone()],
+                cells: vec![
+                    x.day.clone(),
+                    Self::item_name(&x.file),
+                    x.title.clone(),
+                    x.why.clone(),
+                ],
                 title: x.title.clone(),
                 name: Self::item_name(&x.file),
                 more: [vec![x.why.clone()], Self::text_line(&x.md)].concat(),
@@ -204,7 +256,8 @@ impl Lanes {
                 ..Row::default()
             })
             .collect();
-        let head = Head::new(&key, "Parked").facts(Self::count_facts(all.len(), bad.len(), Tone::Warn));
+        let head =
+            Head::new(&key, "Parked").facts(Self::count_facts(all.len(), bad.len(), Tone::Warn));
         part(
             ui,
             b,
@@ -227,5 +280,4 @@ impl Lanes {
             },
         );
     }
-
 }

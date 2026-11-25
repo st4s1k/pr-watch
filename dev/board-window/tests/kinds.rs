@@ -16,7 +16,14 @@ fn an_unknown_kind_is_accepted_and_shows_as_written() {
 
 #[test]
 fn the_six_known_kinds_stay_themselves() {
-    for (w, k) in [("bug", Kind::Bug), ("parity", Kind::Parity), ("behaviour", Kind::Behaviour), ("feature", Kind::Feature), ("docs", Kind::Docs), ("polish", Kind::Polish)] {
+    for (w, k) in [
+        ("bug", Kind::Bug),
+        ("parity", Kind::Parity),
+        ("behaviour", Kind::Behaviour),
+        ("feature", Kind::Feature),
+        ("docs", Kind::Docs),
+        ("polish", Kind::Polish),
+    ] {
         assert_eq!(kind(w).unwrap(), k);
         assert_eq!(k.word(), w);
     }
@@ -24,7 +31,13 @@ fn the_six_known_kinds_stay_themselves() {
 
 #[test]
 fn an_unknown_kind_orders_after_polish() {
-    let mut kinds = vec![kind("zzz").unwrap(), kind("polish").unwrap(), kind("aaa").unwrap(), kind("bug").unwrap(), kind("docs").unwrap()];
+    let mut kinds = vec![
+        kind("zzz").unwrap(),
+        kind("polish").unwrap(),
+        kind("aaa").unwrap(),
+        kind("bug").unwrap(),
+        kind("docs").unwrap(),
+    ];
     kinds.sort();
     let words: Vec<&str> = kinds.iter().map(Kind::word).collect();
     assert_eq!(words, ["bug", "docs", "polish", "aaa", "zzz"]);

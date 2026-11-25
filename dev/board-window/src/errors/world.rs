@@ -3,23 +3,23 @@
 // last batch went), state/errors.json (store.rs), state/health.json, queue-add in this process for an item that came back,
 // queue.log, a Claude session in the clone, one line to the dev chat per decided record. One call at a time: under a lock
 // beside .errors-told.json, the one node's tool took. Twin of runner/ts/tools/errorwatch.mjs and errorsworld.mjs, which are gone.
-use crate::cmds::devhome::DevHome;
 use super::runner::RunnerErrors;
 use super::store::{Entry, Store};
 use super::watch::{ErrorWatch, Told, WatchWorld};
 use super::ErrorsWorld;
-use crate::error::IoAt;
-use crate::Error;
+use crate::cmds::devhome::DevHome;
 use crate::cmds::livestream::py_json;
 use crate::cmds::{files, healthcheck, queueadd};
 use crate::control::holds::{Holds, ALL};
+use crate::error::IoAt;
 use crate::loops::cmd::LoopCmd;
 use crate::reader::holds::pause_id;
-use crate::session::flags::Flags;
 use crate::session::cmd::SessionCmd;
+use crate::session::flags::Flags;
 use crate::session::Opts;
 use crate::ship::process::Process;
 use crate::ship::world::Real as Ship;
+use crate::Error;
 use jiff::Zoned;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -45,7 +45,11 @@ impl Real {
     /// `pauses` stays empty though the triage has its own Pause (`errors`): with it named here, that Pause would end a triage
     /// that runs, and a job's running session finishes
     pub fn flags() -> Flags {
-        Flags { tag: Some(TAG.to_string()), pauses: Some(String::new()), ..Flags::default() }
+        Flags {
+            tag: Some(TAG.to_string()),
+            pauses: Some(String::new()),
+            ..Flags::default()
+        }
     }
 
     /// Whether you hold the triage's next start: the top Pause, or its own (`errors`)
@@ -54,12 +58,19 @@ impl Real {
     }
 
     fn json_in(path: &Path) -> Option<Value> {
-        fs::read_to_string(path).ok().and_then(|text| serde_json::from_str(&text).ok())
+        fs::read_to_string(path)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
     }
 
     /// No runner: no LANE names it, so no runner's own Pause holds it
     pub fn at(tools: &Path) -> Real {
-        Real { ship: Ship::at(tools, ""), unread: None, out: vec![], errs: vec![] }
+        Real {
+            ship: Ship::at(tools, ""),
+            unread: None,
+            out: vec![],
+            errs: vec![],
+        }
     }
 
     /// `f` under the error watch's lock; a lock that cannot be made is a failed call
@@ -68,7 +79,8 @@ impl Real {
         match files::with_lock(&lock, || f(self)) {
             Ok(done) => done,
             Err(why) => {
-                self.errs.push(format!("errorwatch: {}: {why}", lock.display()));
+                self.errs
+                    .push(format!("errorwatch: {}: {why}", lock.display()));
                 T::default()
             }
         }
@@ -93,10 +105,17 @@ impl WatchWorld for Real {
 
     /// ~/.local/bin/prw when it is there (the runner's tmux may lack that folder on its PATH), within 60 s
     fn ctl(&mut self, args: &[String]) -> (i32, String) {
-        let own = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/bin/prw");
-        let prw = if own.exists() { own } else { PathBuf::from("prw") };
+        let own =
+            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/bin/prw");
+        let prw = if own.exists() {
+            own
+        } else {
+            PathBuf::from("prw")
+        };
         match Process::output_within(Command::new(prw).args(args), PRW_LIMIT) {
-            Ok(Some(ran)) => ran.status.code().map_or((2, String::new()), |code| (code, String::from_utf8_lossy(&ran.stdout).to_string())),
+            Ok(Some(ran)) => ran.status.code().map_or((2, String::new()), |code| {
+                (code, String::from_utf8_lossy(&ran.stdout).to_string())
+            }),
             _ => (2, String::new()), // not installed, too slow
         }
     }
@@ -104,14 +123,24 @@ impl WatchWorld for Real {
     fn told(&mut self) -> Option<Told> {
         let found = Self::json_in(&self.ship.state(".errors-told.json"))?;
         let record = found.as_object().filter(|record| !record.is_empty())?;
-        Some(Told { told: record.get("told").and_then(Value::as_object).cloned().unwrap_or_default(), sent: record.get("sent").cloned().unwrap_or(Value::Null) })
+        Some(Told {
+            told: record
+                .get("told")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default(),
+            sent: record.get("sent").cloned().unwrap_or(Value::Null),
+        })
     }
 
     /// As Python's json.dump wrote it: ", " and ": "
     fn save_told(&mut self, told: &Told) {
         let path = self.ship.state(".errors-told.json");
         let _ = path.parent().map(fs::create_dir_all);
-        let _ = files::put_beside(&path, &py_json(&json!({"told": told.told, "sent": told.sent})));
+        let _ = files::put_beside(
+            &path,
+            &py_json(&json!({"told": told.told, "sent": told.sent})),
+        );
     }
 
     fn store(&mut self) -> Vec<Entry> {
@@ -122,9 +151,18 @@ impl WatchWorld for Real {
     fn save_store(&mut self, entries: &[Entry]) {
         let path = self.ship.state("errors.json");
         let _ = path.parent().map(fs::create_dir_all);
-        let ms = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis();
+        let ms = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis();
         let tmp = path.with_file_name(format!(".errors.json.{}.{ms}.tmp", std::process::id()));
-        let list = Value::Array(Store::kept(entries).iter().cloned().map(Value::Object).collect());
+        let list = Value::Array(
+            Store::kept(entries)
+                .iter()
+                .cloned()
+                .map(Value::Object)
+                .collect(),
+        );
         let _ = files::put(&path, &tmp, &files::pretty(&list));
     }
 
@@ -150,14 +188,21 @@ impl WatchWorld for Real {
 
     /// In this process, with no fold question
     fn queue_add(&mut self, name: &str, item: &str) -> (i32, String) {
-        let told = queueadd::add_on(&self.ship.q, &[name.to_string(), item.to_string(), "--force".to_string()]);
-        (told.code, format!("{}{}", told.out, told.err).trim().to_string())
+        let told = queueadd::add_on(
+            &self.ship.q,
+            &[name.to_string(), item.to_string(), "--force".to_string()],
+        );
+        (
+            told.code,
+            format!("{}{}", told.out, told.err).trim().to_string(),
+        )
     }
 
     /// The board read in this process; a read that fails closes nothing
     fn runner_errors(&mut self) -> Option<Vec<Value>> {
         let tools = self.ship.q.tools.clone();
-        let data = catch_unwind(AssertUnwindSafe(|| crate::progress::Progress::data(&tools))).ok()?;
+        let data =
+            catch_unwind(AssertUnwindSafe(|| crate::progress::Progress::data(&tools))).ok()?;
         Some(RunnerErrors::of(&data, &Zoned::now()))
     }
 

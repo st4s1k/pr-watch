@@ -13,7 +13,11 @@ impl Window {
             .expect("the icon picture is a PNG")
             .into_rgba8();
         let (width, height) = pic.dimensions();
-        IconData { rgba: pic.into_raw(), width, height }
+        IconData {
+            rgba: pic.into_raw(),
+            width,
+            height,
+        }
     }
 
     pub fn viewport() -> ViewportBuilder {

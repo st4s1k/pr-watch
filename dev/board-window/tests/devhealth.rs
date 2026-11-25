@@ -10,7 +10,10 @@ const TOOLS: &str = "pr-watch-tools-runner";
 const OFF: &str = "switched off: start turns it on";
 
 fn now() -> Zoned {
-    date(2026, 10, 28).at(14, 0, 0, 0).to_zoned(TimeZone::system()).unwrap()
+    date(2026, 10, 28)
+        .at(14, 0, 0, 0)
+        .to_zoned(TimeZone::system())
+        .unwrap()
 }
 fn ago(minutes: i64) -> Zoned {
     now() - SignedDuration::from_mins(minutes)
@@ -36,12 +39,24 @@ fn board() -> Value {
     b["bugs"] = lane();
     b["testfix"] = lane();
     b["refactor"] = lane();
-    b["tools"] = json!({"queue": {"count": 0}, "runner": {"running": true, "item": ""}, "flight": null});
+    b["tools"] =
+        json!({"queue": {"count": 0}, "runner": {"running": true, "item": ""}, "flight": null});
     b
 }
 
 fn world() -> Facts {
-    let tmux = ["watchdog", "health", "queue", "bugs", "testfix", "tools-runner", "refactor", "tests", "errors", "refactor-2"];
+    let tmux = [
+        "watchdog",
+        "health",
+        "queue",
+        "bugs",
+        "testfix",
+        "tools-runner",
+        "refactor",
+        "tests",
+        "errors",
+        "refactor-2",
+    ];
     Facts {
         now: now(),
         watchdog_look: Some(stamp(1)),
@@ -53,7 +68,10 @@ fn world() -> Facts {
         last_look: Some(stamp(60)),
         health: json!({"green": true, "at": iso_seconds(1), "failing": [], "red_since": null}),
         logs_day: "2026-10-28".into(),
-        folders: ["app", "bugs", "refactor", "tests", "tools"].iter().map(|id| (id.to_string(), 0)).collect::<BTreeMap<_, _>>(),
+        folders: ["app", "bugs", "refactor", "tests", "tools"]
+            .iter()
+            .map(|id| (id.to_string(), 0))
+            .collect::<BTreeMap<_, _>>(),
         sessions: r#"{"refactor":{"builders":2}}"#.into(),
         board: board(),
         builds_mounted: true,
@@ -77,51 +95,101 @@ fn none() -> Vec<String> {
 #[test]
 fn a_fine_world_is_green_and_a_red_one_exits_1() {
     assert_eq!(world().answer(false), ("dev: green".to_string(), 0));
-    assert_eq!(world().answer(true), (r#"{"green":true,"problems":[]}"#.to_string(), 0));
+    assert_eq!(
+        world().answer(true),
+        (r#"{"green":true,"problems":[]}"#.to_string(), 0)
+    );
     let mut red = without(world(), TOOLS);
     red.watchdog_look = Some(stamp(11));
-    assert_eq!(red.problems().len(), 3, "the watchdog, the tools runner gone, and the board showing it running");
+    assert_eq!(
+        red.problems().len(),
+        3,
+        "the watchdog, the tools runner gone, and the board showing it running"
+    );
     let (text, code) = red.answer(false);
     let (json, json_code) = red.answer(true);
     assert_eq!((code, json_code), (1, 1));
     let out: Value = serde_json::from_str(&json).unwrap();
     assert_eq!(out["green"], false);
-    let said: Vec<&str> = out["problems"].as_array().unwrap().iter().map(|p| p["line"].as_str().unwrap()).collect();
+    let said: Vec<&str> = out["problems"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["line"].as_str().unwrap())
+        .collect();
     assert_eq!(said, text.split('\n').collect::<Vec<_>>());
-    let keys: Vec<usize> = ["\"rule\"", "\"what\"", "\"since\"", "\"owner\"", "\"line\""].iter().map(|k| json.find(k).unwrap()).collect();
-    assert!(keys.windows(2).all(|w| w[0] < w[1]), "the keys come in node's order: {json}");
-    assert!(json.starts_with(r#"{"green":false,"problems":[{"rule":"watchdog""#), "{json}");
+    let keys: Vec<usize> = ["\"rule\"", "\"what\"", "\"since\"", "\"owner\"", "\"line\""]
+        .iter()
+        .map(|k| json.find(k).unwrap())
+        .collect();
+    assert!(
+        keys.windows(2).all(|w| w[0] < w[1]),
+        "the keys come in node's order: {json}"
+    );
+    assert!(
+        json.starts_with(r#"{"green":false,"problems":[{"rule":"watchdog""#),
+        "{json}"
+    );
 }
 
 #[test]
 fn the_watchdog_gone_or_no_look_in_10_min() {
     let mut late = world();
     late.watchdog_look = Some(stamp(11));
-    assert_eq!(lines(Facts::watchdog_looks, &late), [format!("watchdog: no look in 10 min since {} · dev session", hm(11))]);
+    assert_eq!(
+        lines(Facts::watchdog_looks, &late),
+        [format!(
+            "watchdog: no look in 10 min since {} · dev session",
+            hm(11)
+        )]
+    );
     late.watchdog_look = Some(stamp(9));
     assert_eq!(lines(Facts::watchdog_looks, &late), none());
-    assert_eq!(lines(Facts::watchdog_looks, &without(world(), "pr-watch-watchdog")), ["watchdog: its tmux session is gone · dev session"]);
+    assert_eq!(
+        lines(
+            Facts::watchdog_looks,
+            &without(world(), "pr-watch-watchdog")
+        ),
+        ["watchdog: its tmux session is gone · dev session"]
+    );
     let mut never = world();
     never.watchdog_look = None;
-    assert_eq!(lines(Facts::watchdog_looks, &never), ["watchdog: no look in 10 min · dev session"]);
+    assert_eq!(
+        lines(Facts::watchdog_looks, &never),
+        ["watchdog: no look in 10 min · dev session"]
+    );
     let mut stopped = without(world(), "pr-watch-watchdog");
     stopped.stopped = true;
     assert_eq!(lines(Facts::watchdog_looks, &stopped), none());
-    let off = holding(without(world(), "pr-watch-watchdog"), &json!({"waiting": {"watchdog": OFF}}).to_string());
-    assert_eq!(lines(Facts::watchdog_looks, &off), none(), "the maintainer's own switch-off: no problem");
+    let off = holding(
+        without(world(), "pr-watch-watchdog"),
+        &json!({"waiting": {"watchdog": OFF}}).to_string(),
+    );
+    assert_eq!(
+        lines(Facts::watchdog_looks, &off),
+        none(),
+        "the maintainer's own switch-off: no problem"
+    );
 }
 
 #[test]
 fn a_lane_gone_is_a_problem_unless_you_stopped_it() {
     let gone = || without(world(), TOOLS);
-    assert_eq!(lines(Facts::lanes_run, &gone()), ["the tools runner is not running · watchdog"]);
+    assert_eq!(
+        lines(Facts::lanes_run, &gone()),
+        ["the tools runner is not running · watchdog"]
+    );
     for holds in [
         r#"{"stopped": {"tools": {"at": "2026-10-28T13:00:00", "why": ""}}}"#,
         r#"{"paused": {"tools": "2026-10-28T13:00:00"}}"#,
         r#"{"paused": {"all": "2026-10-28T13:00:00"}}"#,
         &json!({"waiting": {"tools": OFF}}).to_string(),
     ] {
-        assert_eq!(lines(Facts::lanes_run, &holding(gone(), holds)), none(), "{holds}");
+        assert_eq!(
+            lines(Facts::lanes_run, &holding(gone(), holds)),
+            none(),
+            "{holds}"
+        );
     }
     let mut marked = gone();
     marked.restarts.insert(TOOLS.into());
@@ -129,31 +197,112 @@ fn a_lane_gone_is_a_problem_unless_you_stopped_it() {
     let mut stopped = gone();
     stopped.stopped = true;
     assert_eq!(lines(Facts::lanes_run, &stopped), none(), "STOPPED");
-    let with = |log: Vec<String>| Facts { lines: log, ..gone() };
-    assert_eq!(lines(Facts::lanes_run, &with(vec![at(30, "[tools] the queue is empty")])), none());
-    assert_eq!(lines(Facts::lanes_run, &with(vec![at(30, "[tools] stopped (STOP file)")])), none());
-    let after = vec![at(40, "[tools] stopped (STOP file)"), at(30, "[tools] groomed: 5 → 3"), at(20, "queued: X (by hand)")];
-    assert_eq!(lines(Facts::lanes_run, &with(after.clone())), none(), "lines after the stop");
-    assert_eq!(lines(Facts::lanes_run, &with([after, vec![at(10, "[tools] start: Y.")]].concat())).len(), 1, "started again, then gone");
-    let failed = with(vec![at(30, "[tools] stopping: the loop failed in node (x)")]);
-    assert_eq!(lines(Facts::lanes_run, &failed), [format!("the tools runner is not running since {} · watchdog", hm(30))]);
-    let by_rule = Facts { holds: Holds::parse(r#"{"waiting": {"tools": "paused by the usage gate; looking again in 30 min"}}"#), ..gone() };
-    assert_eq!(lines(Facts::lanes_run, &by_rule), ["the tools runner is not running · watchdog"], "a wait left by a rule is no stop of yours");
-    let errors = holding(without(world(), "pr-watch-errors"), r#"{"paused": {"all": "2026-10-28T13:00:00"}}"#);
-    assert_eq!(lines(Facts::lanes_run, &errors), ["the errors loop is not running · watchdog"], "a Pause never holds a loop");
+    let with = |log: Vec<String>| Facts {
+        lines: log,
+        ..gone()
+    };
+    assert_eq!(
+        lines(
+            Facts::lanes_run,
+            &with(vec![at(30, "[tools] the queue is empty")])
+        ),
+        none()
+    );
+    assert_eq!(
+        lines(
+            Facts::lanes_run,
+            &with(vec![at(30, "[tools] stopped (STOP file)")])
+        ),
+        none()
+    );
+    let after = vec![
+        at(40, "[tools] stopped (STOP file)"),
+        at(30, "[tools] groomed: 5 → 3"),
+        at(20, "queued: X (by hand)"),
+    ];
+    assert_eq!(
+        lines(Facts::lanes_run, &with(after.clone())),
+        none(),
+        "lines after the stop"
+    );
+    assert_eq!(
+        lines(
+            Facts::lanes_run,
+            &with([after, vec![at(10, "[tools] start: Y.")]].concat())
+        )
+        .len(),
+        1,
+        "started again, then gone"
+    );
+    let failed = with(vec![at(
+        30,
+        "[tools] stopping: the loop failed in node (x)",
+    )]);
+    assert_eq!(
+        lines(Facts::lanes_run, &failed),
+        [format!(
+            "the tools runner is not running since {} · watchdog",
+            hm(30)
+        )]
+    );
+    let by_rule = Facts {
+        holds: Holds::parse(
+            r#"{"waiting": {"tools": "paused by the usage gate; looking again in 30 min"}}"#,
+        ),
+        ..gone()
+    };
+    assert_eq!(
+        lines(Facts::lanes_run, &by_rule),
+        ["the tools runner is not running · watchdog"],
+        "a wait left by a rule is no stop of yours"
+    );
+    let errors = holding(
+        without(world(), "pr-watch-errors"),
+        r#"{"paused": {"all": "2026-10-28T13:00:00"}}"#,
+    );
+    assert_eq!(
+        lines(Facts::lanes_run, &errors),
+        ["the errors loop is not running · watchdog"],
+        "a Pause never holds a loop"
+    );
     let second = without(world(), "pr-watch-refactor-2");
-    assert_eq!(lines(Facts::lanes_run, &second), ["builder 2 of the Refactor runner is not running · watchdog"]);
-    assert_eq!(lines(Facts::lanes_run, &Facts { sessions: String::new(), ..second }), none(), "it counts only with 2 builders");
-    let mut third = Facts { sessions: r#"{"bugs":{"builders":3}}"#.into(), ..world() };
+    assert_eq!(
+        lines(Facts::lanes_run, &second),
+        ["builder 2 of the Refactor runner is not running · watchdog"]
+    );
+    assert_eq!(
+        lines(
+            Facts::lanes_run,
+            &Facts {
+                sessions: String::new(),
+                ..second
+            }
+        ),
+        none(),
+        "it counts only with 2 builders"
+    );
+    let mut third = Facts {
+        sessions: r#"{"bugs":{"builders":3}}"#.into(),
+        ..world()
+    };
     third.up.insert("pr-watch-bugs-2".into());
-    assert_eq!(lines(Facts::lanes_run, &third), ["builder 3 of the bug runner is not running · watchdog"]);
+    assert_eq!(
+        lines(Facts::lanes_run, &third),
+        ["builder 3 of the bug runner is not running · watchdog"]
+    );
 }
 
 #[test]
 fn left_for_the_maintainer_after_the_last_look() {
     let left = at(20, "watchdog: the runner Build stuck 1 h (usually 13 min): left for the maintainer (the 4th in 12 h)");
-    let parked = at(10, "queue folder: tools: Some item: queued → parked (plan wrong) by the runner");
-    let with = |log: Vec<String>| Facts { lines: log, ..world() };
+    let parked = at(
+        10,
+        "queue folder: tools: Some item: queued → parked (plan wrong) by the runner",
+    );
+    let with = |log: Vec<String>| Facts {
+        lines: log,
+        ..world()
+    };
     assert_eq!(
         lines(Facts::left_for_you, &with(vec![left.clone(), parked.clone()])),
         [
@@ -161,20 +310,56 @@ fn left_for_the_maintainer_after_the_last_look() {
             format!("queue folder: tools: Some item: queued → parked (plan wrong) by the runner since {} · maintainer", hm(10)),
         ]
     );
-    let seen = Facts { last_look: Some(stamp(5)), ..with(vec![left.clone(), parked.clone()]) };
-    assert_eq!(lines(Facts::left_for_you, &seen), none(), "before the last look");
-    assert_eq!(lines(Facts::left_for_you, &with(vec![left.replace("left for", "fine for"), parked.replace("runner", "hand")])), none());
+    let seen = Facts {
+        last_look: Some(stamp(5)),
+        ..with(vec![left.clone(), parked.clone()])
+    };
+    assert_eq!(
+        lines(Facts::left_for_you, &seen),
+        none(),
+        "before the last look"
+    );
+    assert_eq!(
+        lines(
+            Facts::left_for_you,
+            &with(vec![
+                left.replace("left for", "fine for"),
+                parked.replace("runner", "hand")
+            ])
+        ),
+        none()
+    );
     let long = at(1, &format!("{}left for the maintainer", "x ".repeat(100)));
     assert_eq!(with(vec![long]).left_for_you()[0].what.chars().count(), 120);
-    let unseen = Facts { last_look: None, ..with(vec![left]) };
-    assert_eq!(unseen.left_for_you()[0].since, hm(20), "no look kept: the last 2 h");
-    assert_eq!(lines(Facts::left_for_you, &Facts { last_look: None, ..with(vec![at(130, "left for the maintainer")]) }), none());
+    let unseen = Facts {
+        last_look: None,
+        ..with(vec![left])
+    };
+    assert_eq!(
+        unseen.left_for_you()[0].since,
+        hm(20),
+        "no look kept: the last 2 h"
+    );
+    assert_eq!(
+        lines(
+            Facts::left_for_you,
+            &Facts {
+                last_look: None,
+                ..with(vec![at(130, "left for the maintainer")])
+            }
+        ),
+        none()
+    );
 }
 
 #[test]
 fn a_refactor_park_that_waits_for_the_maintainer_is_left_for_you() {
     let parked = at(10, "queue folder: refactor: Errors: x: queued → parked (waits for the maintainer: a or b?) by the runner");
-    let found = Facts { lines: vec![parked], ..world() }.left_for_you();
+    let found = Facts {
+        lines: vec![parked],
+        ..world()
+    }
+    .left_for_you();
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].owner, "maintainer");
 }
@@ -191,13 +376,19 @@ fn the_board_agrees_with_folders_tmux_and_log() {
     };
     let mut off = tools(json!({"queue": {"count": 31}}));
     off.folders.insert("tools".into(), 32);
-    assert_eq!(lines(Facts::board_agrees, &off), ["board: the tools runner shows 31 waiting, its folder holds 32 · tools"]);
+    assert_eq!(
+        lines(Facts::board_agrees, &off),
+        ["board: the tools runner shows 31 waiting, its folder holds 32 · tools"]
+    );
     assert_eq!(
         lines(Facts::board_agrees, &without(world(), TOOLS)),
         ["board: the tools runner shows running, its tmux session is not running · tools"]
     );
     assert_eq!(
-        lines(Facts::board_agrees, &tools(json!({"runner": {"running": false}}))),
+        lines(
+            Facts::board_agrees,
+            &tools(json!({"runner": {"running": false}}))
+        ),
         ["board: the tools runner shows not running, its tmux session is running · tools"]
     );
     let mut flying = tools(json!({"queue": {"count": 31}, "flight": {}}));
@@ -207,28 +398,54 @@ fn the_board_agrees_with_folders_tmux_and_log() {
     assert_eq!(lines(Facts::board_agrees, &flying).len(), 1);
     let mut restarting = without(world(), TOOLS);
     restarting.restarts.insert(TOOLS.into());
-    assert_eq!(lines(Facts::board_agrees, &restarting), none(), "a restart that waits counts as running");
-    let started = vec![at(50, "[tools] start: First one."), at(40, "[tools] start: Second one.")];
-    let building = |item: &str| Facts { lines: started.clone(), ..tools(json!({"runner": {"running": true, "item": item}})) };
+    assert_eq!(
+        lines(Facts::board_agrees, &restarting),
+        none(),
+        "a restart that waits counts as running"
+    );
+    let started = vec![
+        at(50, "[tools] start: First one."),
+        at(40, "[tools] start: Second one."),
+    ];
+    let building = |item: &str| Facts {
+        lines: started.clone(),
+        ..tools(json!({"runner": {"running": true, "item": item}}))
+    };
     assert_eq!(lines(Facts::board_agrees, &building("Second one")), none());
     assert_eq!(
         lines(Facts::board_agrees, &building("First one")),
         ["board: the tools runner shows building \"First one\", the log's last start is \"Second one\" · tools"]
     );
-    let mut bug = Facts { lines: vec![at(5, "[bugs] start: A bug.")], ..world() };
+    let mut bug = Facts {
+        lines: vec![at(5, "[bugs] start: A bug.")],
+        ..world()
+    };
     bug.board["bugs"]["building"] = json!({"item": "A bug"});
     assert_eq!(lines(Facts::board_agrees, &bug), none());
-    let mut feature = Facts { lines: vec![at(5, "start: An item (while the item before is tested)")], ..world() };
+    let mut feature = Facts {
+        lines: vec![at(5, "start: An item (while the item before is tested)")],
+        ..world()
+    };
     feature.board["building"] = json!({"item": "An item"});
     assert_eq!(lines(Facts::board_agrees, &feature), none());
     feature.lines = vec![at(5, "start: An item")];
-    assert_eq!(lines(Facts::board_agrees, &feature), none(), "without the words after it too");
+    assert_eq!(
+        lines(Facts::board_agrees, &feature),
+        none(),
+        "without the words after it too"
+    );
     let mut missing = world();
     missing.board["bugs"] = Value::Null;
-    assert_eq!(lines(Facts::board_agrees, &missing), ["board: the bug runner is missing · tools"]);
+    assert_eq!(
+        lines(Facts::board_agrees, &missing),
+        ["board: the bug runner is missing · tools"]
+    );
     let mut unknown = world();
     unknown.board["queue"]["count"] = Value::Null;
-    assert_eq!(lines(Facts::board_agrees, &unknown), ["board: the runner shows unknown waiting, its folder holds 0 · tools"]);
+    assert_eq!(
+        lines(Facts::board_agrees, &unknown),
+        ["board: the runner shows unknown waiting, its folder holds 0 · tools"]
+    );
 }
 
 #[test]
@@ -237,22 +454,76 @@ fn the_health_check_red_over_30_min_and_the_log_cleanup() {
         health: json!({"green": false, "at": iso_seconds(1), "failing": ["GitHub", "Claude's login"], "red_since": iso_seconds(minutes)}),
         ..world()
     };
-    assert_eq!(lines(Facts::health_green, &red(31)), [format!("runners' health check red since {}: GitHub, Claude's login · maintainer", hm(31))]);
+    assert_eq!(
+        lines(Facts::health_green, &red(31)),
+        [format!(
+            "runners' health check red since {}: GitHub, Claude's login · maintainer",
+            hm(31)
+        )]
+    );
     assert_eq!(lines(Facts::health_green, &red(29)), none());
-    assert_eq!(lines(Facts::health_green, &Facts { stopped: true, ..red(31) }), none(), "the loop ended with the rest");
-    assert_eq!(lines(Facts::health_green, &Facts { health: json!({}), ..world() }), ["runners' health check: health.json unreadable · watchdog"]);
-    let day = |logs_day: &str| Facts { logs_day: logs_day.into(), ..world() };
-    assert_eq!(lines(Facts::logs_clean, &day("2026-10-27")), none(), "a day old is fine");
-    assert_eq!(lines(Facts::logs_clean, &day("2026-10-26")), ["log cleanup stopped: last ran 2026-10-26 · tools"]);
-    assert_eq!(lines(Facts::logs_clean, &day("")), ["log cleanup never ran: state/.logs-day is missing · tools"]);
-    assert_eq!(lines(Facts::logs_clean, &without(day(""), "pr-watch-health")), none(), "no loop, no cleanup to wait for");
-    assert_eq!(lines(Facts::logs_clean, &Facts { stopped: true, ..day("") }), none());
+    assert_eq!(
+        lines(
+            Facts::health_green,
+            &Facts {
+                stopped: true,
+                ..red(31)
+            }
+        ),
+        none(),
+        "the loop ended with the rest"
+    );
+    assert_eq!(
+        lines(
+            Facts::health_green,
+            &Facts {
+                health: json!({}),
+                ..world()
+            }
+        ),
+        ["runners' health check: health.json unreadable · watchdog"]
+    );
+    let day = |logs_day: &str| Facts {
+        logs_day: logs_day.into(),
+        ..world()
+    };
+    assert_eq!(
+        lines(Facts::logs_clean, &day("2026-10-27")),
+        none(),
+        "a day old is fine"
+    );
+    assert_eq!(
+        lines(Facts::logs_clean, &day("2026-10-26")),
+        ["log cleanup stopped: last ran 2026-10-26 · tools"]
+    );
+    assert_eq!(
+        lines(Facts::logs_clean, &day("")),
+        ["log cleanup never ran: state/.logs-day is missing · tools"]
+    );
+    assert_eq!(
+        lines(Facts::logs_clean, &without(day(""), "pr-watch-health")),
+        none(),
+        "no loop, no cleanup to wait for"
+    );
+    assert_eq!(
+        lines(
+            Facts::logs_clean,
+            &Facts {
+                stopped: true,
+                ..day("")
+            }
+        ),
+        none()
+    );
 }
 
 #[test]
 fn a_builds_disk_not_mounted_is_one_line() {
     assert_eq!(lines(Facts::builds_disk, &world()), none());
-    let off = Facts { builds_mounted: false, ..world() };
+    let off = Facts {
+        builds_mounted: false,
+        ..world()
+    };
     assert_eq!(lines(Facts::builds_disk, &off), ["builds disk not mounted: cargo builds on the main disk (prw-dev run setup builds) · dev session"]);
     assert_eq!(off.problems().len(), 1);
 }

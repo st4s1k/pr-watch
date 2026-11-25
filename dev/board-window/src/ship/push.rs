@@ -51,7 +51,13 @@ impl Push {
 
     /// The bigger of two bumps: minor wins, else the one that is set
     pub fn bigger(a: &str, b: &str) -> String {
-        if a == "minor" || b == "minor" { "minor".to_string() } else if a.is_empty() { b.to_string() } else { a.to_string() }
+        if a == "minor" || b == "minor" {
+            "minor".to_string()
+        } else if a.is_empty() {
+            b.to_string()
+        } else {
+            a.to_string()
+        }
     }
 
     /// Whether the replay of `old` as `new` needs cargo's free steps: main's new commits or the replayed commit touch Rust
@@ -69,14 +75,21 @@ impl Push {
         }
         let (bad, log) = w.free_cargo(new);
         if bad.first().is_some_and(|step| step == CARGO_MISSING) {
-            w.say(&format!("  cargo is not installed for {}: stopping", short(new)));
+            w.say(&format!(
+                "  cargo is not installed for {}: stopping",
+                short(new)
+            ));
             return Err(None);
         }
         if bad.is_empty() {
             return Ok(());
         }
         w.say(&format!("  {} fails cargo: {}", short(new), bad.join(" ")));
-        Err(Some(Broke { sha: new.to_string(), bad, log }))
+        Err(Some(Broke {
+            sha: new.to_string(),
+            bad,
+            log,
+        }))
     }
 
     /// `sha` replayed over main when main moved (all its commits not on main): the sha on top of main, or why not (said in
@@ -86,7 +99,10 @@ impl Push {
         let mut tries = 0;
         while !w.is_ancestor(MAIN, &sha) {
             if tries == REPLAYS {
-                w.say(&format!("  main moved under {} again and again: stopping (rebase by hand)", short(&sha)));
+                w.say(&format!(
+                    "  main moved under {} again and again: stopping (rebase by hand)",
+                    short(&sha)
+                ));
                 return Err(None);
             }
             if tries > 0 {
@@ -107,10 +123,17 @@ impl Push {
                 Replayed::Failed => String::new(),
             };
             if moved.is_empty() {
-                w.say(&format!("  main moved under {}: stopping (rebase by hand)", short(&sha)));
+                w.say(&format!(
+                    "  main moved under {}: stopping (rebase by hand)",
+                    short(&sha)
+                ));
                 return Err(None);
             }
-            w.say(&format!("  {} replayed over main: {}", short(&sha), short(&moved)));
+            w.say(&format!(
+                "  {} replayed over main: {}",
+                short(&sha),
+                short(&moved)
+            ));
             Self::replay_checked(w, &sha, &moved)?;
             sha = moved;
             tries += 1;
@@ -130,7 +153,10 @@ impl Push {
             }
             let wait = Self::wait(tries);
             if tries == 1 || tries % 6 == 0 {
-                w.say(&format!("  push failed (GitHub not reachable?): trying again every {} min", wait / 60));
+                w.say(&format!(
+                    "  push failed (GitHub not reachable?): trying again every {} min",
+                    wait / 60
+                ));
             }
             w.sleep(wait);
             w.fetch();
@@ -153,13 +179,24 @@ impl Push {
 
     /// The bump of this push: a part before the last of an app item keeps a patch, else the lane's own
     fn bump_of(w: &mut dyn World, lane: &str, noted: Option<&str>, pushed: &str) -> &'static str {
-        let Some(folder) = noted.filter(|_| lane.is_empty()) else { return Self::lane_kind(lane) };
-        let titles = Flight::record_of(w, folder, pushed).map(|record| record.titles).unwrap_or_default();
+        let Some(folder) = noted.filter(|_| lane.is_empty()) else {
+            return Self::lane_kind(lane);
+        };
+        let titles = Flight::record_of(w, folder, pushed)
+            .map(|record| record.titles)
+            .unwrap_or_default();
         let not_last = |w: &mut dyn World, at: usize| {
-            let (before, after) = (titles[..at].iter().filter(|t| **t == titles[at]).count(), titles[at + 1..].contains(&titles[at]));
+            let (before, after) = (
+                titles[..at].iter().filter(|t| **t == titles[at]).count(),
+                titles[at + 1..].contains(&titles[at]),
+            );
             after || w.not_last_part(folder, &titles[at], before as u32)
         };
-        if !titles.is_empty() && (0..titles.len()).all(|at| not_last(&mut *w, at)) { "patch" } else { Self::lane_kind(lane) }
+        if !titles.is_empty() && (0..titles.len()).all(|at| not_last(&mut *w, at)) {
+            "patch"
+        } else {
+            Self::lane_kind(lane)
+        }
     }
 
     /// Under the ship lock: `sha` pushed, its lane's bump kept for the next release (a test fix or a tools item keeps none). `noted`: the
@@ -180,14 +217,21 @@ impl Push {
     }
 
     /// [land], for a caller that needs only whether it did
-    pub fn and_note(w: &mut dyn World, lane: &str, sha: &str, noted: Option<&str>) -> Option<String> {
+    pub fn and_note(
+        w: &mut dyn World,
+        lane: &str,
+        sha: &str,
+        noted: Option<&str>,
+    ) -> Option<String> {
         Self::land(w, lane, sha, noted).ok()
     }
 
     /// The doctor's push for that lane's runner: `sha` pushed, then its item out of its queue (the folder `own`, or any
     /// lane's that has it), marked with the sha that landed. False when the push did not land
     pub fn and_mark(w: &mut dyn World, lane: &str, own: &str, sha: &str) -> bool {
-        let Some(pushed) = Self::and_note(w, lane, sha, None) else { return false };
+        let Some(pushed) = Self::and_note(w, lane, sha, None) else {
+            return false;
+        };
         let folders: Vec<&str> = lanes().map(|(folder, _)| folder).collect();
         Flight::mark_pushed_in(w, own, &folders, &pushed);
         true

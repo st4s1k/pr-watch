@@ -8,16 +8,16 @@
 // board). A VIP row has a violet bar at its left edge and a faint violet tint (rowmenu.rs). In flight shows it by a VIP pill and a violet bar (flight.rs). The row where builds pause is amber with a pause mark, and it and the rows
 // under it fade, as the terminal board fades what waits. Under a long list: its footer (pages.rs); the wheel over it moves its rows (wheel.rs).
 use crate::cells::{Cells, ROW_HIGH, TWO_HIGH};
+use crate::icons::Icon;
+use crate::pages::{footer, Page};
 use crate::reader::parts::PartMark;
 use crate::reader::partsrow::PartsRow;
 use crate::reader::vipneeds::Lifter;
 use crate::rowmenu::RowMenu;
 use crate::run::Cmd;
-use crate::icons::Icon;
-use crate::pages::{footer, Page};
+use crate::theme::{self, regular, BODY, SMALL, TEXT2, TEXT3};
 use crate::wheel::Wheel;
 use crate::widths::{self, Widths};
-use crate::theme::{self, regular, BODY, SMALL, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{self, pos2, vec2, Align, Id, Layout, Rect, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
@@ -38,12 +38,12 @@ pub enum Cell {
     Mark,   // a part's mark (done, in hand, to come), then its number
     Title,  // the words that matter, the widest column
     Pill,   // a short mark: Sonar's word
-    Size,   // an item's size as a pill, then a VIP pill on a VIP row (the maintainer, 2026-11-08: a VIP tag everywhere)
-    Quiet,  // what explains the row
-    Time,   // when, faint
-    Hash,   // a sha, in the system's monospace
+    Size, // an item's size as a pill, then a VIP pill on a VIP row (the maintainer, 2026-11-08: a VIP tag everywhere)
+    Quiet, // what explains the row
+    Time, // when, faint
+    Hash, // a sha, in the system's monospace
     Commit, // a sha, a link when the row has a url
-    Name,   // an item's id, grey in the monospace, cut with "…" and whole on hover
+    Name, // an item's id, grey in the monospace, cut with "…" and whole on hover
 }
 
 /// A column: its name and how its cells show
@@ -75,12 +75,12 @@ pub struct Row {
     pub vip: bool,
     pub lifter: Option<Lifter>, // VIP only because this marked item needs it
     pub pause: PauseMark,
-    pub release: bool,  // the first row the next release leaves out: the teal tag mark before its title
+    pub release: bool, // the first row the next release leaves out: the teal tag mark before its title
     pub hold: String, // with PauseMark::Builds: the gate's words ("Waits for room · 07:26"); the mark's hover says it
     pub mark: Option<PartMark>,
     pub url: String,
     pub parts: Option<PartsRow>, // the list an open row draws over its text (partslist.rs)
-    pub fixed: bool, // a press does not open the row
+    pub fixed: bool,             // a press does not open the row
 }
 
 /// Whether builds stop before a row: the runner is paused and they stop before this one, or your Pause here is on it
@@ -136,9 +136,19 @@ fn open_id(key: &str, title: &str) -> Id {
 /// maintainer, 2026-11-10: "make columns resizable")
 fn column(c: &Col, fitted: f32) -> Column {
     match c.cell {
-        Cell::Title => Column::remainder().at_least(60.0).clip(true).resizable(false),
-        Cell::Name | Cell::Quiet => Column::initial(fitted).at_least(30.0).at_most(widths::CAP).clip(true).resizable(true),
-        _ => Column::initial(fitted).at_least(30.0).clip(true).resizable(true),
+        Cell::Title => Column::remainder()
+            .at_least(60.0)
+            .clip(true)
+            .resizable(false),
+        Cell::Name | Cell::Quiet => Column::initial(fitted)
+            .at_least(30.0)
+            .at_most(widths::CAP)
+            .clip(true)
+            .resizable(true),
+        _ => Column::initial(fitted)
+            .at_least(30.0)
+            .clip(true)
+            .resizable(true),
     }
 }
 
@@ -162,7 +172,9 @@ pub fn jump_to(ctx: &egui::Context, name: &str) {
 /// The jump waiting for this table: the place of the row it names in `rows`, which starts the light
 fn take_jump(ctx: &egui::Context, rows: &[Row]) -> Option<usize> {
     let name = ctx.data(|d| d.get_temp::<String>(jump_id()))?;
-    let at = rows.iter().position(|r| !r.name.is_empty() && r.name == name)?;
+    let at = rows
+        .iter()
+        .position(|r| !r.name.is_empty() && r.name == name)?;
     let now = ctx.input(|i| i.time);
     ctx.data_mut(|d| {
         d.remove::<String>(jump_id());
@@ -173,7 +185,9 @@ fn take_jump(ctx: &egui::Context, rows: &[Row]) -> Option<usize> {
 
 /// How lit the row `name` is now, 0 to 1: it fades over `LIT_FOR` seconds
 fn lit(ctx: &egui::Context, name: &str) -> f32 {
-    let Some((lit, since)) = ctx.data(|d| d.get_temp::<(String, f64)>(lit_id())) else { return 0.0 };
+    let Some((lit, since)) = ctx.data(|d| d.get_temp::<(String, f64)>(lit_id())) else {
+        return 0.0;
+    };
     let left = 1.0 - (ctx.input(|i| i.time) - since) / LIT_FOR;
     if lit != name || left <= 0.0 {
         return 0.0;
@@ -184,7 +198,10 @@ fn lit(ctx: &egui::Context, name: &str) -> f32 {
 
 /// The room at the end of the last column for the row actions: each one's words, its icon and its padding
 fn action_slot(ctx: &egui::Context, actions: &[(Icon, &str)]) -> f32 {
-    actions.iter().map(|(_, w)| Widths::text(ctx, w, regular(BODY)) + 40.0).sum()
+    actions
+        .iter()
+        .map(|(_, w)| Widths::text(ctx, w, regular(BODY)) + 40.0)
+        .sum()
 }
 
 /// A table's inset: delegates to the shared toolkit's `TableParts::inset`
@@ -252,7 +269,11 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                         return;
                     }
                     // a part's number column names itself over its right-aligned numbers
-                    let side = if c.cell == Cell::Mark { Layout::right_to_left(Align::Center) } else { Layout::left_to_right(Align::Center) };
+                    let side = if c.cell == Cell::Mark {
+                        Layout::right_to_left(Align::Center)
+                    } else {
+                        Layout::left_to_right(Align::Center)
+                    };
                     ui.with_layout(side, |ui| {
                         let sorted_here = b
                             .sorts
@@ -309,7 +330,8 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                     row.set_hovered(open || was == Some(i));
                     for (c, cell) in r.cells.iter().enumerate() {
                         let kind = t.columns[c].cell;
-                        let acts = c == last && was == Some(i) && RowMenu::has_action(t.actions, t.act, r);
+                        let acts =
+                            c == last && was == Some(i) && RowMenu::has_action(t.actions, t.act, r);
                         let room = if c == last { slot } else { 0.0 }; // the end of the last cell is the actions'
                         row.col(|ui| {
                             RowMenu::tint(ui, r, c == 0);
@@ -323,7 +345,11 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                                 let words = (ui.available_width() - room).max(0.0);
                                 ui.with_layout(Layout::left_to_right(Align::Min), |ui| {
                                     let wrapped = Layout::top_down(Align::Min);
-                                    let own = ui.allocate_ui_with_layout(vec2(words, 0.0), wrapped, |ui| cells.open_title(ui, cell));
+                                    let own = ui.allocate_ui_with_layout(
+                                        vec2(words, 0.0),
+                                        wrapped,
+                                        |ui| cells.open_title(ui, cell),
+                                    );
                                     title_high = title_high.max(own.inner);
                                     if acts {
                                         RowMenu::actions(ui, b, t.actions, t.act, r);
@@ -335,10 +361,15 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                                         return cells.show(ui, kind, cell);
                                     }
                                     let line = Layout::left_to_right(Align::Center);
-                                    let words = vec2((ui.available_width() - room).max(0.0), closed);
-                                    ui.allocate_ui_with_layout(words, line, |ui| cells.show(ui, kind, cell));
+                                    let words =
+                                        vec2((ui.available_width() - room).max(0.0), closed);
+                                    ui.allocate_ui_with_layout(words, line, |ui| {
+                                        cells.show(ui, kind, cell)
+                                    });
                                     if acts {
-                                        ui.with_layout(line, |ui| RowMenu::actions(ui, b, t.actions, t.act, r));
+                                        ui.with_layout(line, |ui| {
+                                            RowMenu::actions(ui, b, t.actions, t.act, r)
+                                        });
                                     }
                                 };
                                 if !open {
@@ -347,7 +378,10 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                                 Cells::first_line(ui, closed, draw);
                             }
                             if open && c == last {
-                                let area = Rect::from_min_max(pos2(title_at.unwrap_or(left), top + title_high), pos2(right, top + 10_000.0));
+                                let area = Rect::from_min_max(
+                                    pos2(title_at.unwrap_or(left), top + title_high),
+                                    pos2(right, top + 10_000.0),
+                                );
                                 took = Some(title_high + cells.open_text(ui, area, b));
                             }
                         });
@@ -359,7 +393,8 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                     let glow = lit(&ctx, &r.name);
                     if glow > 0.0 {
                         let fill = crate::theme::ACCENT.gamma_multiply(0.25 * glow);
-                        ctx.layer_painter(res.layer_id).rect_filled(res.rect, 0.0, fill);
+                        ctx.layer_painter(res.layer_id)
+                            .rect_filled(res.rect, 0.0, fill);
                     }
                     RowMenu::menu(res.clone(), b, &t, r);
                     // the row and the strip under it, so no point of the body is outside every row
@@ -389,9 +424,22 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
 
     TableParts::set_hovered_row(&ctx, t.key, now);
     if total > t.first.min(total) || b.rows.contains_key(t.key) {
-        footer(ui, b, t.key, Page { from, count: rows.len(), total }, armed);
+        footer(
+            ui,
+            b,
+            t.key,
+            Page {
+                from,
+                count: rows.len(),
+                total,
+            },
+            armed,
+        );
     }
-    let area = Rect::from_min_max(pos2(ui.min_rect().left(), top), ui.min_rect().right_bottom());
+    let area = Rect::from_min_max(
+        pos2(ui.min_rect().left(), top),
+        ui.min_rect().right_bottom(),
+    );
     if let Some(first) = Wheel::scroll(ui, b, t.key, area, (from, n, total)) {
         b.pages.insert(t.key.into(), first);
     }

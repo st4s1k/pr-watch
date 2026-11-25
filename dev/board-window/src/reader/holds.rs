@@ -2,8 +2,8 @@
 // devboard/hooks/reader/holds.ts, usage.ts's held, lanePauses and pauseAts, and stop.ts), as one typed `Holds`. The files
 // of before the move to the ids are read too. A time it cannot read is an error, drawn red: never a default (the read in
 // Rust, part 3).
-use crate::Error;
 use super::{hm_of, record, Kept};
+use crate::Error;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -34,7 +34,10 @@ pub(crate) const JOB_PAUSES: [(&str, &str); 7] = [
 
 /// The hold id a job's Pause writes in holds.json, by its job key
 pub(crate) fn pause_id(job_key: &str) -> &'static str {
-    JOB_PAUSES.iter().find(|(_, key)| *key == job_key).map_or("", |(id, _)| *id)
+    JOB_PAUSES
+        .iter()
+        .find(|(_, key)| *key == job_key)
+        .map_or("", |(id, _)| *id)
 }
 
 /// A time as "HH:MM", or why it is none
@@ -110,16 +113,33 @@ impl Holds {
     }
     /// The lines for the header's "N not read": each time it could not read
     pub fn unread(&self) -> Vec<String> {
-        let times = self.pause.iter().map(|p| &p.since).chain(self.lanes.values()).chain(self.jobs.values());
+        let times = self
+            .pause
+            .iter()
+            .map(|p| &p.since)
+            .chain(self.lanes.values())
+            .chain(self.jobs.values());
         let times = times.filter_map(|at| at.as_ref().err());
-        times.chain(&self.bad).map(|why| format!("Runners: {why}")).collect()
+        times
+            .chain(&self.bad)
+            .map(|why| format!("Runners: {why}"))
+            .collect()
     }
 
     /// Since when that job is paused by you: its own Pause, else the top Pause; none when it runs. The tests job's Pause is its
     /// lane's (`tests`), the others' are in `jobs`
     pub fn job_paused(&self, key: &str) -> Option<&At> {
-        let own = if key == "tests" { self.lanes.get(key) } else { self.jobs.get(key) };
-        own.or_else(|| self.pause.as_ref().filter(|p| p.by == By::You).map(|p| &p.since))
+        let own = if key == "tests" {
+            self.lanes.get(key)
+        } else {
+            self.jobs.get(key)
+        };
+        own.or_else(|| {
+            self.pause
+                .as_ref()
+                .filter(|p| p.by == By::You)
+                .map(|p| &p.since)
+        })
     }
 }
 
@@ -145,12 +165,16 @@ fn paused(kept: &mut Kept, state: &Path, moved: bool, bad: &mut Vec<String>) -> 
         }
     }
     if let Some(t) = text("PAUSED") {
-        paused.entry(ALL.into()).or_insert((t.trim().into(), "state/PAUSED".into()));
+        paused
+            .entry(ALL.into())
+            .or_insert((t.trim().into(), "state/PAUSED".into()));
     }
     for (id, name) in PAUSE_ROWS {
         let file = format!("PAUSED-{}", if moved { id } else { name });
         if let Some(t) = text(&file) {
-            paused.entry(id.into()).or_insert((t.trim().into(), format!("state/{file}")));
+            paused
+                .entry(id.into())
+                .or_insert((t.trim().into(), format!("state/{file}")));
         }
     }
     paused
@@ -162,7 +186,10 @@ fn paused(kept: &mut Kept, state: &Path, moved: bool, bad: &mut Vec<String>) -> 
 pub(crate) fn tools_paused_at(kept: &mut Kept, state: &Path) -> Option<jiff::Timestamp> {
     let moved = kept.read(&state.join(".lane-ids")).is_some();
     let held = paused(kept, state, moved, &mut vec![]);
-    [ALL, "tools"].iter().filter_map(|id| iso(&held.get(*id)?.0)).min()
+    [ALL, "tools"]
+        .iter()
+        .filter_map(|id| iso(&held.get(*id)?.0))
+        .min()
 }
 
 /// "HH:MM" of this Mac's time now
@@ -173,7 +200,15 @@ pub(crate) fn now_hm() -> String {
 /// "HH:MM" of a stamp, with its day before it ("11-02 12:30") when that is not the day of `now`
 fn day_and_hm(stamp: &str, now: &jiff::Zoned) -> String {
     let date = stamp.chars().take(10).collect::<String>().replace(' ', "T");
-    if date == now.strftime("%Y-%m-%d").to_string() { hm_of(stamp) } else { format!("{} {}", date.chars().skip(5).collect::<String>(), hm_of(stamp)) }
+    if date == now.strftime("%Y-%m-%d").to_string() {
+        hm_of(stamp)
+    } else {
+        format!(
+            "{} {}",
+            date.chars().skip(5).collect::<String>(),
+            hm_of(stamp)
+        )
+    }
 }
 
 /// Since when a hold written as `value` in `file`: its "HH:MM"; an empty file is now (as node reads it); a time it cannot
@@ -184,7 +219,9 @@ fn since((value, file): &(String, String), now: &jiff::Zoned) -> Result<String, 
     }
     match iso(value) {
         Some(_) => Ok(day_and_hm(value, now)),
-        None => Err(Error::Unread(format!("{file}: paused \"{value}\" is not a time"))),
+        None => Err(Error::Unread(format!(
+            "{file}: paused \"{value}\" is not a time"
+        ))),
     }
 }
 
@@ -223,13 +260,21 @@ fn pause(kept: &mut Kept, state: &Path, paused: &Paused, now: &jiff::Zoned) -> O
         _ => vec![],
     };
     if let Some(at) = paused.get(ALL) {
-        return Some(Pause { by: By::You, since: since(at, now).map_err(|why| why.to_string()), waiting_for: red });
+        return Some(Pause {
+            by: By::You,
+            since: since(at, now).map_err(|why| why.to_string()),
+            waiting_for: red,
+        });
     }
     if red.is_empty() {
         return None;
     }
     let red_since = h.get("red_since").and_then(Value::as_str).unwrap_or("");
-    Some(Pause { by: By::Network, since: Ok(hm_of(red_since)), waiting_for: red })
+    Some(Pause {
+        by: By::Network,
+        since: Ok(hm_of(red_since)),
+        waiting_for: red,
+    })
 }
 
 /// Each runner's "pause here": the title it waits before (its lane file's mark, else the file of before)
@@ -260,9 +305,19 @@ fn stops(kept: &mut Kept, state: &Path) -> BTreeMap<String, String> {
     let json = kept.json(&state.join("holds.json"));
     for (id, name) in &PAUSE_ROWS[..RUNNERS] {
         if let Some(v) = record(json.as_ref().and_then(|j| j.get("stopped"))).get(*id) {
-            out.insert((*name).to_string(), v.get("why").and_then(Value::as_str).unwrap_or("").to_string());
+            out.insert(
+                (*name).to_string(),
+                v.get("why")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
+            );
         }
-        let file = if *name == "queue" { "STOP".to_string() } else { format!("STOP-{name}") };
+        let file = if *name == "queue" {
+            "STOP".to_string()
+        } else {
+            format!("STOP-{name}")
+        };
         if kept.read(&state.join(file)).is_some() {
             out.entry((*name).to_string()).or_default();
         }
@@ -283,7 +338,11 @@ fn stop(kept: &mut Kept, state: &Path) -> Option<Stop> {
         after("waits: ").unwrap_or("")
     };
     Some(Stop {
-        how: if first.last() == Some(&"after") { How::After } else { How::Now },
+        how: if first.last() == Some(&"after") {
+            How::After
+        } else {
+            How::Now
+        },
         since: hm_of(first[0]),
         waits: waits.into(),
         ended: ended.map(hm_of).unwrap_or_default(),
@@ -294,9 +353,18 @@ fn stop(kept: &mut Kept, state: &Path) -> Option<Stop> {
 fn freeze(kept: &mut Kept, state: &Path) -> BTreeMap<String, Vec<String>> {
     let mut lists = BTreeMap::new();
     for lane in crate::ship::freeze::LISTS {
-        let Some(json) = kept.json(&state.join(crate::cmds::lanemark::LaneMark::file_name(state, lane))) else { continue };
+        let Some(json) =
+            kept.json(&state.join(crate::cmds::lanemark::LaneMark::file_name(state, lane)))
+        else {
+            continue;
+        };
         if let Some(ids) = json.get("freeze").and_then(|v| v.as_array()) {
-            lists.insert(lane.to_string(), ids.iter().filter_map(|id| id.as_str().map(String::from)).collect());
+            lists.insert(
+                lane.to_string(),
+                ids.iter()
+                    .filter_map(|id| id.as_str().map(String::from))
+                    .collect(),
+            );
         }
     }
     lists
@@ -321,9 +389,14 @@ const OFF_FILES: [(&str, &str); 9] = [
 /// What you switched off: holds.json's "waiting" with the off words, and the old `.off-` files
 fn off(kept: &mut Kept, state: &Path) -> Vec<String> {
     let json = kept.json(&state.join("holds.json"));
-    let mut out: Vec<String> = record(json.as_ref().and_then(|j| j.get("waiting"))).into_iter().filter(|(_, why)| why.as_str() == Some(OFF_WHY)).map(|(id, _)| id).collect();
+    let mut out: Vec<String> = record(json.as_ref().and_then(|j| j.get("waiting")))
+        .into_iter()
+        .filter(|(_, why)| why.as_str() == Some(OFF_WHY))
+        .map(|(id, _)| id)
+        .collect();
     for (id, tmux) in OFF_FILES {
-        if !out.iter().any(|o| o == id) && kept.read(&state.join(format!(".off-{tmux}"))).is_some() {
+        if !out.iter().any(|o| o == id) && kept.read(&state.join(format!(".off-{tmux}"))).is_some()
+        {
             out.push(id.to_string());
         }
     }
@@ -334,7 +407,14 @@ fn off(kept: &mut Kept, state: &Path) -> Vec<String> {
 /// The lanes whose runner sleeps in the gate's wait (the words loops/pass.rs `gate_wait` marks it with)
 fn gate_wait(kept: &mut Kept, state: &Path) -> Vec<String> {
     let json = kept.json(&state.join("holds.json"));
-    record(json.as_ref().and_then(|j| j.get("waiting"))).into_iter().filter(|(_, why)| why.as_str().is_some_and(|t| t.starts_with("paused by the usage gate"))).map(|(id, _)| id).collect()
+    record(json.as_ref().and_then(|j| j.get("waiting")))
+        .into_iter()
+        .filter(|(_, why)| {
+            why.as_str()
+                .is_some_and(|t| t.starts_with("paused by the usage gate"))
+        })
+        .map(|(id, _)| id)
+        .collect()
 }
 
 /// Every hold, from the files in `state`
@@ -349,8 +429,32 @@ pub fn read_at(kept: &mut Kept, state: &Path, now: &jiff::Zoned) -> Holds {
     let held = paused(kept, state, moved, &mut bad);
     let lanes = PAUSE_ROWS
         .iter()
-        .filter_map(|(id, name)| Some(((*name).to_string(), since(held.get(*id)?, now).map_err(|why| why.to_string()))))
+        .filter_map(|(id, name)| {
+            Some((
+                (*name).to_string(),
+                since(held.get(*id)?, now).map_err(|why| why.to_string()),
+            ))
+        })
         .collect();
-    let jobs = JOB_PAUSES.iter().filter_map(|(id, key)| Some(((*key).to_string(), since(held.get(*id)?, now).map_err(|why| why.to_string())))).collect();
-    Holds { pause: pause(kept, state, &held, now), lanes, jobs, here: here(kept, state, moved), stops: stops(kept, state), stop: stop(kept, state), freeze: freeze(kept, state), bad, off: off(kept, state), gate_wait: gate_wait(kept, state) }
+    let jobs = JOB_PAUSES
+        .iter()
+        .filter_map(|(id, key)| {
+            Some((
+                (*key).to_string(),
+                since(held.get(*id)?, now).map_err(|why| why.to_string()),
+            ))
+        })
+        .collect();
+    Holds {
+        pause: pause(kept, state, &held, now),
+        lanes,
+        jobs,
+        here: here(kept, state, moved),
+        stops: stops(kept, state),
+        stop: stop(kept, state),
+        freeze: freeze(kept, state),
+        bad,
+        off: off(kept, state),
+        gate_wait: gate_wait(kept, state),
+    }
 }

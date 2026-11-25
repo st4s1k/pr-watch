@@ -1,8 +1,8 @@
 pub(crate) mod agent;
 mod board;
 mod builds;
-pub mod exclude;
 mod ci;
+pub mod exclude;
 mod folders;
 mod hooks;
 mod machine;
@@ -61,12 +61,22 @@ impl Setup {
     }
 
     pub fn quiet(cmd: &mut Command) -> bool {
-        cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
+        cmd.stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success())
     }
 
     pub fn output(cmd: &mut Command) -> Option<String> {
-        let out = cmd.stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
-        out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+        let out = cmd
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()?;
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
     }
 
     pub fn git(repo: &Path, args: &[&str]) -> Option<String> {
@@ -79,23 +89,36 @@ impl Setup {
 
     pub fn executable(path: &Path) -> bool {
         use std::os::unix::fs::PermissionsExt;
-        path.metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        path.metadata()
+            .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
     }
 
     pub fn home() -> PathBuf {
-        std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
+        std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_default()
     }
 
     pub fn build_release(&mut self, part: &str, label: &str, name: &str, manifest: &Path) {
         let cargo = Self::home().join(".cargo/bin/cargo");
         if !Self::executable(&cargo) {
             self.say(format!("{label}: no cargo yet"));
-            self.need(format!("prw-dev run setup rust, then prw-dev run setup {part}"));
-        } else if Self::quiet(Command::new(&cargo).args(["build", "--release", "--manifest-path"]).arg(manifest)) {
+            self.need(format!(
+                "prw-dev run setup rust, then prw-dev run setup {part}"
+            ));
+        } else if Self::quiet(
+            Command::new(&cargo)
+                .args(["build", "--release", "--manifest-path"])
+                .arg(manifest),
+        ) {
             self.say(format!("{label}: {name} built"));
         } else {
             self.say(format!("{label}: the build failed"));
-            self.need(format!("{} build --release --manifest-path {}", cargo.display(), manifest.display()));
+            self.need(format!(
+                "{} build --release --manifest-path {}",
+                cargo.display(),
+                manifest.display()
+            ));
         }
     }
 
@@ -116,14 +139,30 @@ impl Setup {
             println!("setup: {} is not a clone's own folder (its .git is no folder): run it in the clone, not a worktree", repo.display());
             return 2;
         }
-        if parts.iter().any(|p| !PARTS.iter().any(|(name, _)| name == p)) {
+        if parts
+            .iter()
+            .any(|p| !PARTS.iter().any(|(name, _)| name == p))
+        {
             Self::usage();
             return 2;
         }
-        let work = std::env::var_os("PR_WATCH_WORK").filter(|w| !w.is_empty()).map(PathBuf::from).unwrap_or_else(|| repo.parent().unwrap_or(&repo).join("pr-watch-work"));
+        let work = std::env::var_os("PR_WATCH_WORK")
+            .filter(|w| !w.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| repo.parent().unwrap_or(&repo).join("pr-watch-work"));
         let ran_before = DevHome::of(&t).join("state/queue.log").exists();
-        let mut s = Setup { t, repo, work, ran_before, missing: Vec::new() };
-        let picked: Vec<&str> = if parts.is_empty() { PARTS.iter().map(|(name, _)| *name).collect() } else { parts.iter().map(String::as_str).collect() };
+        let mut s = Setup {
+            t,
+            repo,
+            work,
+            ran_before,
+            missing: Vec::new(),
+        };
+        let picked: Vec<&str> = if parts.is_empty() {
+            PARTS.iter().map(|(name, _)| *name).collect()
+        } else {
+            parts.iter().map(String::as_str).collect()
+        };
         for part in picked {
             match part {
                 "work" => Folders::work(&mut s),

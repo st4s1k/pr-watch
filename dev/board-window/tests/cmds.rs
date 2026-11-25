@@ -10,7 +10,8 @@ use std::process::Command;
 
 /// A tools folder with its state/, removed at the start of the next run
 fn tools(name: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("cmds-{name}-{}", std::process::id()));
+    let dir =
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("cmds-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join("state")).unwrap();
     dir
@@ -22,7 +23,9 @@ fn words(w: &[&str]) -> Vec<String> {
 
 /// A press from the board: the door's answer
 fn press(tools: &Path, w: &[&str]) -> Result<String, String> {
-    cmds::run(tools, &words(w), true).expect("a moved command").map_err(|why| why.to_string())
+    cmds::run(tools, &words(w), true)
+        .expect("a moved command")
+        .map_err(|why| why.to_string())
 }
 
 fn json_of(path: &Path) -> Value {
@@ -38,7 +41,10 @@ fn gate_set_writes_the_change_over_the_file() {
     let t = tools("gate");
     fs::write(t.join("state/gate.json"), r#"{"mode":"whole","keep":3}"#).unwrap();
     press(&t, &["gate-set", r#"{"mode":"auto"}"#]).unwrap();
-    assert_eq!(json_of(&t.join("state/gate.json")), json!({"mode": "auto", "keep": 3}));
+    assert_eq!(
+        json_of(&t.join("state/gate.json")),
+        json!({"mode": "auto", "keep": 3})
+    );
     assert!(!t.join("state/gate.json.tmp").exists());
 }
 
@@ -61,8 +67,13 @@ fn gate_set_refuses_an_unknown_mode() {
     fs::write(t.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap();
     let why = press(&t, &["gate-set", r#"{"mode":"sometimes"}"#]).unwrap_err();
     assert!(why.starts_with("mode is one of auto, auto-daily"), "{why}");
-    assert_eq!(fs::read_to_string(t.join("state/gate.json")).unwrap(), r#"{"mode":"whole"}"#);
-    assert!(press(&t, &["gate-set", "[1]"]).unwrap_err().starts_with("usage:"));
+    assert_eq!(
+        fs::read_to_string(t.join("state/gate.json")).unwrap(),
+        r#"{"mode":"whole"}"#
+    );
+    assert!(press(&t, &["gate-set", "[1]"])
+        .unwrap_err()
+        .starts_with("usage:"));
 }
 
 #[test]
@@ -71,7 +82,10 @@ fn lane_mark_keeps_the_other_marks_under_the_lanes_id() {
     fs::write(t.join("state/.lane-ids"), "x").unwrap();
     fs::write(t.join("state/lane-app.json"), r#"{"seen":"S\n"}"#).unwrap();
     press(&t, &["lane-mark", "queue", "doneSeen", "T"]).unwrap();
-    assert_eq!(json_of(&t.join("state/lane-app.json")), json!({"seen": "S\n", "doneSeen": "T\n"}));
+    assert_eq!(
+        json_of(&t.join("state/lane-app.json")),
+        json!({"seen": "S\n", "doneSeen": "T\n"})
+    );
     assert!(!t.join("state/lane-app.json.lock.d").exists());
     let why = press(&t, &["lane-mark", "queue", "nope", "T"]).unwrap_err();
     assert!(why.starts_with("usage:"), "{why}");
@@ -84,13 +98,27 @@ fn set_setting_writes_the_lane_by_its_id_and_says_who() {
     press(&t, &["set-setting", "bugs", "workflows", "true"]).unwrap();
     press(&t, &["set-setting", "by-size", "build", "XL", "max"]).unwrap();
     let said = log(&t);
-    assert!(said.contains("setting: bugs build.effort: by-size → high, by you, on the board"), "{said}");
-    assert!(said.contains("setting: bugs workflows: off → on, by you, on the board"), "{said}");
-    assert!(said.contains("setting: by size build XL: xhigh → max, by you, on the board"), "{said}");
-    assert!(press(&t, &["set-setting", "by-size", "S", "high"]).unwrap_err().starts_with("usage:"));
+    assert!(
+        said.contains("setting: bugs build.effort: by-size → high, by you, on the board"),
+        "{said}"
+    );
+    assert!(
+        said.contains("setting: bugs workflows: off → on, by you, on the board"),
+        "{said}"
+    );
+    assert!(
+        said.contains("setting: by size build XL: xhigh → max, by you, on the board"),
+        "{said}"
+    );
+    assert!(press(&t, &["set-setting", "by-size", "S", "high"])
+        .unwrap_err()
+        .starts_with("usage:"));
     // a shell, not the board: the other words
-    cmds::run(&t, &words(&["set-setting", "keep-logs-days", "30"]), false).unwrap().unwrap();
-    assert!(log(&t).contains("setting: days the logs are kept: 7 → 30, by Claude, from the command line"));
+    cmds::run(&t, &words(&["set-setting", "keep-logs-days", "30"]), false)
+        .unwrap()
+        .unwrap();
+    assert!(log(&t)
+        .contains("setting: days the logs are kept: 7 → 30, by Claude, from the command line"));
     // testfix lands under its id, its old key goes, the days stay
     fs::write(
         t.join("state/sessions.json"),
@@ -103,9 +131,15 @@ fn set_setting_writes_the_lane_by_its_id_and_says_who() {
     assert_eq!(file["tests"]["plan"]["model"], "sonnet");
     assert!(file.get("testfix").is_none(), "{file}");
     assert_eq!(file["keepLogsDays"], 30);
-    assert_eq!(file["bugs"], json!({"workflows": true}), "a lane no press changed keeps its shape");
+    assert_eq!(
+        file["bugs"],
+        json!({"workflows": true}),
+        "a lane no press changed keeps its shape"
+    );
     assert!(!t.join("state/sessions.json.lock").exists());
-    assert!(press(&t, &["set-setting", "keep-logs-days", "3"]).unwrap_err().starts_with("usage:"));
+    assert!(press(&t, &["set-setting", "keep-logs-days", "3"])
+        .unwrap_err()
+        .starts_with("usage:"));
 }
 
 #[test]
@@ -117,15 +151,33 @@ fn set_setting_writes_each_job_and_refuses_a_model_or_source_it_does_not_know() 
     press(&t, &["set-setting", "triage", "effort", "max"]).unwrap();
     let file = json_of(&t.join("state/sessions.json"));
     assert_eq!(file["groom"], json!({"model": "sonnet", "effort": "high"})); // Order is no key
-    assert_eq!(file["docsweep"], json!({"model": "sonnet", "effort": "low"}));
-    assert_eq!(file["doctor"], json!({"model": "opus", "effort": "high", "source": "subscription"}));
+    assert_eq!(
+        file["docsweep"],
+        json!({"model": "sonnet", "effort": "low"})
+    );
+    assert_eq!(
+        file["doctor"],
+        json!({"model": "opus", "effort": "high", "source": "subscription"})
+    );
     assert_eq!(file["triage"], json!({"model": "opus", "effort": "max"}));
     let said = log(&t);
-    assert!(said.contains("setting: groom model: fable → sonnet, by you, on the board"), "{said}");
-    assert!(said.contains("setting: docsweep effort: medium → low, by you, on the board"), "{said}");
-    assert!(press(&t, &["set-setting", "groom", "model", "bad model!"]).unwrap_err().starts_with("usage:"));
-    assert!(press(&t, &["set-setting", "docsweep", "source", "cloudy"]).unwrap_err().starts_with("usage:"));
-    assert!(press(&t, &["set-setting", "doctor", "effort", "by-size"]).unwrap_err().starts_with("usage:"));
+    assert!(
+        said.contains("setting: groom model: fable → sonnet, by you, on the board"),
+        "{said}"
+    );
+    assert!(
+        said.contains("setting: docsweep effort: medium → low, by you, on the board"),
+        "{said}"
+    );
+    assert!(press(&t, &["set-setting", "groom", "model", "bad model!"])
+        .unwrap_err()
+        .starts_with("usage:"));
+    assert!(press(&t, &["set-setting", "docsweep", "source", "cloudy"])
+        .unwrap_err()
+        .starts_with("usage:"));
+    assert!(press(&t, &["set-setting", "doctor", "effort", "by-size"])
+        .unwrap_err()
+        .starts_with("usage:"));
 }
 
 #[test]
@@ -133,9 +185,17 @@ fn set_setting_when_is_refused_for_every_job() {
     let t = tools("setting-when");
     for job in ["systems", "release", "docsweep", "tests", "groom", "doctor"] {
         let said = press(&t, &["set-setting", job, "when", "30 19 * * *"]).unwrap_err();
-        assert!(said.starts_with("usage:") && !said.contains("when"), "{job}: {said}");
+        assert!(
+            said.starts_with("usage:") && !said.contains("when"),
+            "{job}: {said}"
+        );
     }
-    assert!(press(&t, &["set-setting", "systems", "model", "opus"]).unwrap_err().starts_with("usage:"), "a timer has no model");
+    assert!(
+        press(&t, &["set-setting", "systems", "model", "opus"])
+            .unwrap_err()
+            .starts_with("usage:"),
+        "a timer has no model"
+    );
 }
 
 #[test]
@@ -143,28 +203,69 @@ fn set_setting_by_size_writes_both_rows() {
     let t = tools("bysize");
     press(&t, &["set-setting", "by-size", "plan", "S", "high"]).unwrap();
     let file = json_of(&t.join("state/sessions.json"));
-    assert_eq!(file["bySize"]["plan"], json!({"S": "high", "M": "high", "L": "high", "XL": "high"}));
-    assert_eq!(file["bySize"]["build"], json!({"S": "medium", "M": "medium", "L": "high", "XL": "xhigh"}));
-    assert_eq!(file["bySize"]["review"]["L"], json!({"model": "opus", "effort": "high"})); // the Review row stays beside them
-    press(&t, &["set-setting", "by-size", "review", "M", "effort", "max"]).unwrap();
+    assert_eq!(
+        file["bySize"]["plan"],
+        json!({"S": "high", "M": "high", "L": "high", "XL": "high"})
+    );
+    assert_eq!(
+        file["bySize"]["build"],
+        json!({"S": "medium", "M": "medium", "L": "high", "XL": "xhigh"})
+    );
+    assert_eq!(
+        file["bySize"]["review"]["L"],
+        json!({"model": "opus", "effort": "high"})
+    ); // the Review row stays beside them
+    press(
+        &t,
+        &["set-setting", "by-size", "review", "M", "effort", "max"],
+    )
+    .unwrap();
     press(&t, &["set-setting", "by-size", "build", "S", "low"]).unwrap();
     let file = json_of(&t.join("state/sessions.json"));
-    assert_eq!(file["bySize"]["review"]["M"], json!({"model": "opus", "effort": "max"})); // and a build cell's write keeps it
+    assert_eq!(
+        file["bySize"]["review"]["M"],
+        json!({"model": "opus", "effort": "max"})
+    ); // and a build cell's write keeps it
     assert_eq!(file["bySize"]["build"]["S"], "low");
 }
 
 #[test]
 fn set_setting_refuses_sonnet_and_haiku_for_the_review_row() {
     let t = tools("review");
-    press(&t, &["set-setting", "by-size", "review", "M", "effort", "low"]).unwrap();
+    press(
+        &t,
+        &["set-setting", "by-size", "review", "M", "effort", "low"],
+    )
+    .unwrap();
     let before = fs::read_to_string(t.join("state/sessions.json")).unwrap();
     for model in ["sonnet", "haiku", "claude-haiku-5-5"] {
-        assert!(press(&t, &["set-setting", "by-size", "review", "L", "model", model]).is_err(), "{model}");
+        assert!(
+            press(
+                &t,
+                &["set-setting", "by-size", "review", "L", "model", model]
+            )
+            .is_err(),
+            "{model}"
+        );
     }
-    assert!(press(&t, &["set-setting", "by-size", "review", "S", "model", "opus"]).is_err()); // an S item has no review
-    assert_eq!(fs::read_to_string(t.join("state/sessions.json")).unwrap(), before); // nothing saved
-    press(&t, &["set-setting", "by-size", "review", "L", "model", "opus"]).unwrap();
-    assert_eq!(json_of(&t.join("state/sessions.json"))["bySize"]["review"]["L"]["model"], "opus");
+    assert!(press(
+        &t,
+        &["set-setting", "by-size", "review", "S", "model", "opus"]
+    )
+    .is_err()); // an S item has no review
+    assert_eq!(
+        fs::read_to_string(t.join("state/sessions.json")).unwrap(),
+        before
+    ); // nothing saved
+    press(
+        &t,
+        &["set-setting", "by-size", "review", "L", "model", "opus"],
+    )
+    .unwrap();
+    assert_eq!(
+        json_of(&t.join("state/sessions.json"))["bySize"]["review"]["L"]["model"],
+        "opus"
+    );
 }
 
 #[test]
@@ -187,7 +288,9 @@ fn api_credit_on_drops_used_up_and_off_keeps_the_record() {
     press(&t, &["api-credit", "off"]).unwrap();
     assert!(!t.join("state/api-key.on").exists());
     assert_eq!(json_of(&t.join("state/api-credit.json"))["spent"], 2.5);
-    assert!(press(&t, &["api-credit", "maybe"]).unwrap_err().starts_with("usage:"));
+    assert!(press(&t, &["api-credit", "maybe"])
+        .unwrap_err()
+        .starts_with("usage:"));
 }
 
 #[test]
@@ -197,7 +300,11 @@ fn the_credit_used_up_keeps_its_switch_and_says_when_once() {
     let now: jiff::Timestamp = "2026-10-24T17:00:00Z".parse().unwrap();
     assert!(!cmds::switches::Switches::used_up(&state, now)); // the switch was off: nothing is written
     assert!(!state.join("api-credit.json").exists());
-    fs::write(state.join("api-credit.json"), r#"{"since":"2026-10-01T00:00:00.000Z","spent":2.5,"sessions":[{"at":"a","usd":1.5}]}"#).unwrap();
+    fs::write(
+        state.join("api-credit.json"),
+        r#"{"since":"2026-10-01T00:00:00.000Z","spent":2.5,"sessions":[{"at":"a","usd":1.5}]}"#,
+    )
+    .unwrap();
     fs::write(state.join("api-key.on"), "x").unwrap();
     assert!(cmds::switches::Switches::used_up(&state, now));
     assert!(state.join("api-key.on").exists());
@@ -205,7 +312,10 @@ fn the_credit_used_up_keeps_its_switch_and_says_when_once() {
     assert_eq!(json_of(&state.join("api-credit.json")), kept);
     let later = now + jiff::SignedDuration::from_hours(2);
     assert!(!cmds::switches::Switches::used_up(&state, later)); // said once
-    assert_eq!(json_of(&state.join("api-credit.json"))["used_up_at"], "2026-10-24T19:00:00.000Z");
+    assert_eq!(
+        json_of(&state.join("api-credit.json"))["used_up_at"],
+        "2026-10-24T19:00:00.000Z"
+    );
 }
 
 #[test]
@@ -217,20 +327,30 @@ fn a_used_up_credit_rests_an_hour_and_a_paid_session_ends_it() {
     fs::write(state.join("api-key.on"), "x").unwrap();
     assert!(!cmds::switches::Switches::credit_rests(&state, now));
     cmds::switches::Switches::used_up(&state, now);
-    assert!(cmds::switches::Switches::credit_rests(&state, after(59 * 60 + 59)));
+    assert!(cmds::switches::Switches::credit_rests(
+        &state,
+        after(59 * 60 + 59)
+    ));
     assert!(!cmds::switches::Switches::credit_rests(&state, after(3601)));
     cmds::switches::Switches::spend(&state, 0.0, after(60));
     assert!(cmds::switches::Switches::credit_rests(&state, after(60)));
     cmds::switches::Switches::spend(&state, 0.5, after(120)); // a session that began before: the rest stays
     assert!(cmds::switches::Switches::credit_rests(&state, after(120)));
     cmds::switches::Switches::spend(&state, 0.5, after(3700));
-    assert!(json_of(&state.join("api-credit.json")).get("used_up_at").is_none());
+    assert!(json_of(&state.join("api-credit.json"))
+        .get("used_up_at")
+        .is_none());
 }
 
 #[test]
 fn antigravity_on_keeps_the_waits() {
     let t = tools("agy");
-    let waits = ["antigravity-until", "antigravity-gemini-until", "antigravity-misses", "antigravity-gemini-misses"];
+    let waits = [
+        "antigravity-until",
+        "antigravity-gemini-until",
+        "antigravity-misses",
+        "antigravity-gemini-misses",
+    ];
     for w in waits {
         fs::write(t.join("state").join(w), "9\n").unwrap();
     }
@@ -245,8 +365,13 @@ fn antigravity_on_keeps_the_waits() {
 fn endsession_says_gone_for_a_pid_that_is_no_claude() {
     let t = tools("end");
     let me = std::process::id().to_string();
-    assert_eq!(press(&t, &["endsession", &me, "runner"]).unwrap(), format!("gone {me}"));
-    assert!(press(&t, &["endsession", &me]).unwrap_err().starts_with("usage:"));
+    assert_eq!(
+        press(&t, &["endsession", &me, "runner"]).unwrap(),
+        format!("gone {me}")
+    );
+    assert!(press(&t, &["endsession", &me])
+        .unwrap_err()
+        .starts_with("usage:"));
 }
 
 #[test]
@@ -256,7 +381,11 @@ fn a_failed_restart_build_starts_nothing_and_says_its_error() {
     let why = cmds::restart::Relaunch::restart_with(
         &t,
         None,
-        || Err(prw_dev::Error::Failed("warning: x\nerror: could not compile `prw-dev`\n\nnote: more\n".into())),
+        || {
+            Err(prw_dev::Error::Failed(
+                "warning: x\nerror: could not compile `prw-dev`\n\nnote: more\n".into(),
+            ))
+        },
         |_, _| {
             started.set(true);
             Ok(())
@@ -273,15 +402,33 @@ fn a_good_restart_starts_the_program_at_the_place() {
     let t = tools("restart-good");
     let got = std::cell::RefCell::new(vec![]);
     let start = |program: &Path, argv: &[String]| {
-        got.borrow_mut().push((program.to_path_buf(), argv.to_vec()));
+        got.borrow_mut()
+            .push((program.to_path_buf(), argv.to_vec()));
         Ok(())
     };
-    assert_eq!(cmds::restart::Relaunch::restart_with(&t, Some("10,20,1100,900"), || Ok(()), start).unwrap(), "restarted");
-    assert_eq!(cmds::restart::Relaunch::restart_with(&t, None, || Ok(()), start).unwrap(), "restarted");
+    assert_eq!(
+        cmds::restart::Relaunch::restart_with(&t, Some("10,20,1100,900"), || Ok(()), start)
+            .unwrap(),
+        "restarted"
+    );
+    assert_eq!(
+        cmds::restart::Relaunch::restart_with(&t, None, || Ok(()), start).unwrap(),
+        "restarted"
+    );
     let got = got.borrow();
-    assert!(got[0].0.ends_with("board-window/target/release/prw-dev"), "{:?}", got[0].0);
-    assert_eq!(got[0].1, [t.display().to_string(), "10,20,1100,900".to_string()]);
-    assert_eq!(got[1].1[1], "restart", "no place: the word restart stands for it");
+    assert!(
+        got[0].0.ends_with("board-window/target/release/prw-dev"),
+        "{:?}",
+        got[0].0
+    );
+    assert_eq!(
+        got[0].1,
+        [t.display().to_string(), "10,20,1100,900".to_string()]
+    );
+    assert_eq!(
+        got[1].1[1], "restart",
+        "no place: the word restart stands for it"
+    );
 }
 
 #[test]
@@ -292,7 +439,11 @@ fn the_program_is_the_apps_when_its_link_points_at_the_own_build() {
     let apps = t.join("Applications");
     let app = apps.join("PR Watch (Devboard).app/Contents/MacOS/prw-dev");
     fs::create_dir_all(app.parent().unwrap()).unwrap();
-    assert_eq!(cmds::restart::Relaunch::program(&krate, &apps), own, "no link: the crate's");
+    assert_eq!(
+        cmds::restart::Relaunch::program(&krate, &apps),
+        own,
+        "no link: the crate's"
+    );
     std::os::unix::fs::symlink(&own, &app).unwrap();
     assert_eq!(cmds::restart::Relaunch::program(&krate, &apps), app);
 }
@@ -301,7 +452,9 @@ fn the_program_is_the_apps_when_its_link_points_at_the_own_build() {
 fn a_press_runs_a_moved_command_with_no_shell() {
     let t = tools("shell");
     let shell = Shell { tools: t.clone() }; // no program at its place here: only this process can answer
-    shell.run(&words(&["gate-set", r#"{"mode":"auto"}"#])).unwrap();
+    shell
+        .run(&words(&["gate-set", r#"{"mode":"auto"}"#]))
+        .unwrap();
     assert_eq!(json_of(&t.join("state/gate.json")), json!({"mode": "auto"}));
 }
 
@@ -330,24 +483,61 @@ fn inbox_take_is_no_command() {
 #[test]
 fn the_door_runs_a_moved_command_and_prints_help() {
     let t = tools("door-gate");
-    let run = |w: &[&str]| Command::new(env!("CARGO_BIN_EXE_prw-dev")).arg("run").args(w).env("PR_WATCH_TOOLS", &t).output().unwrap();
-    assert_eq!(run(&["gate-set", r#"{"mode":"auto"}"#]).status.code(), Some(0));
+    let run = |w: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+            .arg("run")
+            .args(w)
+            .env("PR_WATCH_TOOLS", &t)
+            .output()
+            .unwrap()
+    };
+    assert_eq!(
+        run(&["gate-set", r#"{"mode":"auto"}"#]).status.code(),
+        Some(0)
+    );
     assert_eq!(json_of(&t.join("state/gate.json")), json!({"mode": "auto"}));
-    assert_eq!(run(&["gate-set", "x"]).status.code(), Some(2), "a usage line is exit 2");
+    assert_eq!(
+        run(&["gate-set", "x"]).status.code(),
+        Some(2),
+        "a usage line is exit 2"
+    );
     let help = String::from_utf8_lossy(&run(&["help"]).stdout).to_string();
-    assert!(help.contains("gate-set <json>") && help.contains("endsession <pid>") && help.contains("overlap <"), "{help}");
+    assert!(
+        help.contains("gate-set <json>")
+            && help.contains("endsession <pid>")
+            && help.contains("overlap <"),
+        "{help}"
+    );
 }
 
 #[test]
 fn a_pid_is_ended_only_while_it_is_still_that_session() {
     use cmds::endsession::EndSession;
     let record = json!({"sessionId": "s1", "startedAt": 1_000_000.0}); // ms: 1000 s
-    assert!(EndSession::rule(&record, "s1", Some(100), 1100.0), "started at 1000 s, the record says 1000 s");
-    assert!(!EndSession::rule(&record, "s2", Some(100), 1100.0), "the record names another session");
-    assert!(!EndSession::rule(&record, "", Some(100), 1100.0), "no session id");
-    assert!(!EndSession::rule(&record, "s1", None, 1100.0), "no claude runs by the pid");
-    assert!(!EndSession::rule(&record, "s1", Some(100), 1300.0), "the process started at 1200 s, after the record: the pid was reused");
-    assert!(!EndSession::rule(&json!({"sessionId": "s1"}), "s1", Some(100), 1100.0), "a record with no start time");
+    assert!(
+        EndSession::rule(&record, "s1", Some(100), 1100.0),
+        "started at 1000 s, the record says 1000 s"
+    );
+    assert!(
+        !EndSession::rule(&record, "s2", Some(100), 1100.0),
+        "the record names another session"
+    );
+    assert!(
+        !EndSession::rule(&record, "", Some(100), 1100.0),
+        "no session id"
+    );
+    assert!(
+        !EndSession::rule(&record, "s1", None, 1100.0),
+        "no claude runs by the pid"
+    );
+    assert!(
+        !EndSession::rule(&record, "s1", Some(100), 1300.0),
+        "the process started at 1200 s, after the record: the pid was reused"
+    );
+    assert!(
+        !EndSession::rule(&json!({"sessionId": "s1"}), "s1", Some(100), 1100.0),
+        "a record with no start time"
+    );
 }
 
 #[test]
@@ -369,14 +559,21 @@ fn the_lock_waits_for_a_live_holder_and_takes_over_a_dead_one() {
     });
     let start = std::time::Instant::now();
     cmds::files::with_lock(&lock, || ()).unwrap();
-    assert!(start.elapsed() >= std::time::Duration::from_millis(250), "it did not wait");
+    assert!(
+        start.elapsed() >= std::time::Duration::from_millis(250),
+        "it did not wait"
+    );
     release.join().unwrap();
 }
 
 #[test]
 fn set_setting_keeps_the_keys_of_a_lane_it_does_not_know() {
     let t = tools("builders");
-    fs::write(t.join("state/sessions.json"), r#"{"refactor":{"builders":1,"plan":{"model":"opus"}}}"#).unwrap();
+    fs::write(
+        t.join("state/sessions.json"),
+        r#"{"refactor":{"builders":1,"plan":{"model":"opus"}}}"#,
+    )
+    .unwrap();
     press(&t, &["set-setting", "refactor", "plan.model", "haiku"]).unwrap();
     let file = json_of(&t.join("state/sessions.json"));
     assert_eq!(file["refactor"]["builders"], 1);
@@ -385,14 +582,23 @@ fn set_setting_keeps_the_keys_of_a_lane_it_does_not_know() {
 
 #[test]
 fn overlap_names_the_queued_items_that_share_files() {
-    let repo = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("overlap-{}", std::process::id()));
+    let repo =
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("overlap-{}", std::process::id()));
     let _ = fs::remove_dir_all(&repo);
     let t = repo.join("dev");
     for f in ["bin/a.rs", "bin/b.rs", "dev/runner/x.mjs"] {
         fs::create_dir_all(repo.join(f).parent().unwrap()).unwrap();
         fs::write(repo.join(f), "x").unwrap();
     }
-    let git = |a: &[&str]| assert!(Command::new("git").arg("-C").arg(&repo).args(a).status().unwrap().success());
+    let git = |a: &[&str]| {
+        assert!(Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(a)
+            .status()
+            .unwrap()
+            .success())
+    };
     git(&["init", "-q"]);
     git(&["add", "-A"]);
     let item = |lane: &str, id: &str, names: &str| {
@@ -404,22 +610,59 @@ fn overlap_names_the_queued_items_that_share_files() {
         fs::write(t.join(format!("queue/items/{id}.md")), names).unwrap();
     };
     item("tools", "t1", "Edit runner/x.mjs.");
-    item("app", "a1", "Edit bin/a.rs and ./bin/b.rs, not ../bin/c.rs.");
+    item(
+        "app",
+        "a1",
+        "Edit bin/a.rs and ./bin/b.rs, not ../bin/c.rs.",
+    );
     item("app", "a2", "Edit bin/a.rs and bin/missing.rs.");
     item("bugs", "b1", "Edit README.");
     item("later/tools", "l1", "Edit bin/a.rs.");
     let run = |w: &[&str]| {
-        let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).arg("run").args(w).env("PR_WATCH_TOOLS", &t).env("PR_WATCH_REPO", &repo).output().unwrap();
-        (out.status.code(), String::from_utf8_lossy(&out.stdout).trim().to_string())
+        let out = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+            .arg("run")
+            .args(w)
+            .env("PR_WATCH_TOOLS", &t)
+            .env("PR_WATCH_REPO", &repo)
+            .output()
+            .unwrap();
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).trim().to_string(),
+        )
     };
-    assert_eq!(run(&["overlap", "a1"]), (Some(0), "app/a2 (Title a2): bin/a.rs\ntools/l1 later (Title l1): bin/a.rs".to_string()));
-    assert_eq!(run(&["overlap", "t1"]), (Some(0), "no queued item names the same files".to_string()));
-    assert_eq!(run(&["overlap", "b1"]), (Some(0), "b1 names no file in the repo".to_string()));
-    assert_eq!(run(&["overlap", "Title a2"]).0, Some(0), "a title start names it too");
+    assert_eq!(
+        run(&["overlap", "a1"]),
+        (
+            Some(0),
+            "app/a2 (Title a2): bin/a.rs\ntools/l1 later (Title l1): bin/a.rs".to_string()
+        )
+    );
+    assert_eq!(
+        run(&["overlap", "t1"]),
+        (Some(0), "no queued item names the same files".to_string())
+    );
+    assert_eq!(
+        run(&["overlap", "b1"]),
+        (Some(0), "b1 names no file in the repo".to_string())
+    );
+    assert_eq!(
+        run(&["overlap", "Title a2"]).0,
+        Some(0),
+        "a title start names it too"
+    );
     item("app", "a3", "Edit bin/b.rs.");
     fs::write(t.join("queue/app/a3.json"), json!({"id": "a3", "title": "Title a2 and more", "size": "S", "kind": "feature", "lane": "app", "content": ["items/a3.md"]}).to_string()).unwrap();
-    assert_eq!(run(&["overlap", "Title a2"]).0, Some(0), "a whole title wins over a longer one that starts with it");
-    assert_eq!(run(&["overlap", "Title a"]).0, Some(1), "a start that names several items is refused");
+    assert_eq!(
+        run(&["overlap", "Title a2"]).0,
+        Some(0),
+        "a whole title wins over a longer one that starts with it"
+    );
+    assert_eq!(
+        run(&["overlap", "Title a"]).0,
+        Some(1),
+        "a start that names several items is refused"
+    );
     fs::write(t.join("queue/app/bad.json"), "{").unwrap();
     assert_eq!(run(&["overlap", "nope"]).0, Some(1));
     assert_eq!(run(&["overlap"]).0, Some(2));
@@ -430,13 +673,35 @@ fn gate_set_says_what_changed_and_who() {
     let t = tools("gate-says");
     fs::write(t.join("state/gate.json"), r#"{"mode":"share","keep":10}"#).unwrap();
     press(&t, &["gate-set", r#"{"mode":"auto-daily"}"#]).unwrap();
-    assert!(log(&t).contains("setting: usage gate: mode share → auto-daily, keep 10 → 10, by you, on the board\n"), "{}", log(&t));
+    assert!(
+        log(&t).contains(
+            "setting: usage gate: mode share → auto-daily, keep 10 → 10, by you, on the board\n"
+        ),
+        "{}",
+        log(&t)
+    );
     press(&t, &["gate-set", r#"{"mode":"auto-daily","keep":10}"#]).unwrap();
-    assert_eq!(log(&t).lines().count(), 1, "a call that changes nothing says nothing");
+    assert_eq!(
+        log(&t).lines().count(),
+        1,
+        "a call that changes nothing says nothing"
+    );
     press(&t, &["gate-set", r#"{"keep":8,"budget":5}"#]).unwrap();
-    assert!(log(&t).contains("mode auto-daily → auto-daily, keep 10 → 8, budget unset → 5, by you"), "{}", log(&t));
-    cmds::run(&t, &words(&["gate-set", r#"{"keep":9}"#]), false).unwrap().unwrap();
-    assert!(log(&t).trim_end().ends_with("keep 8 → 9, by Claude, from the command line"), "{}", log(&t));
+    assert!(
+        log(&t).contains("mode auto-daily → auto-daily, keep 10 → 8, budget unset → 5, by you"),
+        "{}",
+        log(&t)
+    );
+    cmds::run(&t, &words(&["gate-set", r#"{"keep":9}"#]), false)
+        .unwrap()
+        .unwrap();
+    assert!(
+        log(&t)
+            .trim_end()
+            .ends_with("keep 8 → 9, by Claude, from the command line"),
+        "{}",
+        log(&t)
+    );
 }
 
 #[test]
@@ -448,21 +713,49 @@ fn source_picks_a_runners_source_runner_is_the_feature_runners_lane_a_wrong_word
     press(&t, &["source", "tools", "antigravity"]).unwrap();
     assert_eq!(source("tools"), "antigravity");
     press(&t, &["source", "tools", "api"]).unwrap();
-    for bad in [vec!["source", "x", "api"], vec!["source", "bugs", "x"], vec!["source", "bugs"], vec!["source"], vec!["source", "runner", "cloud"]] {
-        assert!(press(&t, &bad).unwrap_err().starts_with("usage:"), "{bad:?}");
+    for bad in [
+        vec!["source", "x", "api"],
+        vec!["source", "bugs", "x"],
+        vec!["source", "bugs"],
+        vec!["source"],
+        vec!["source", "runner", "cloud"],
+    ] {
+        assert!(
+            press(&t, &bad).unwrap_err().starts_with("usage:"),
+            "{bad:?}"
+        );
     }
-    assert_eq!(["app", "bugs", "tools"].map(source), [json!("api"), Value::Null, json!("api")], "nothing else written");
+    assert_eq!(
+        ["app", "bugs", "tools"].map(source),
+        [json!("api"), Value::Null, json!("api")],
+        "nothing else written"
+    );
 }
 
 // The error watch (errors/watch.rs): a wrong call says each option and exits 1, as node's tool did; nothing is written
 #[test]
 fn a_wrong_errorwatch_call_exits_1_and_says_its_usage() {
     let t = tools("errorwatch-wrong");
-    for words in [&["run", "errorwatch"][..], &["run", "errorwatch", "--list"], &["run", "errorwatch", "--outcome", "a"]] {
-        let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(words).env("PR_WATCH_TOOLS", &t).env("HOME", &t).output().unwrap();
+    for words in [
+        &["run", "errorwatch"][..],
+        &["run", "errorwatch", "--list"],
+        &["run", "errorwatch", "--outcome", "a"],
+    ] {
+        let out = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+            .args(words)
+            .env("PR_WATCH_TOOLS", &t)
+            .env("HOME", &t)
+            .output()
+            .unwrap();
         assert_eq!(out.status.code(), Some(1), "{words:?}");
         let said = String::from_utf8_lossy(&out.stderr);
-        assert!(said.starts_with("errorwatch: the installed PR Watch's new error records") && said.contains("--take|--outcome|--back|--settle|--lines|--ack|--untake|--clear-shown"), "{said}");
+        assert!(
+            said.starts_with("errorwatch: the installed PR Watch's new error records")
+                && said.contains(
+                    "--take|--outcome|--back|--settle|--lines|--ack|--untake|--clear-shown"
+                ),
+            "{said}"
+        );
         assert!(out.stdout.is_empty());
     }
     assert!(!t.join("state/errors.json").exists());
@@ -474,8 +767,16 @@ fn a_clear_press_takes_the_decided_entries_out_with_no_node() {
     let t = tools("errorwatch-clear");
     fs::create_dir_all(t.join("state")).unwrap();
     fs::write(t.join("state/errors.json"), json!([{"id": "a", "outcome": {"kind": "network"}}, {"id": "b", "outcome": null}, {"id": "c", "outcome": {"kind": "bug"}}]).to_string()).unwrap();
-    assert_eq!(press(&t, &["errorwatch", "--clear-shown", "a", "b"]), Ok("1".to_string()));
-    let left: Vec<Value> = json_of(&t.join("state/errors.json")).as_array().unwrap().iter().map(|e| e["id"].clone()).collect();
+    assert_eq!(
+        press(&t, &["errorwatch", "--clear-shown", "a", "b"]),
+        Ok("1".to_string())
+    );
+    let left: Vec<Value> = json_of(&t.join("state/errors.json"))
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["id"].clone())
+        .collect();
     assert_eq!(left, ["b", "c"]);
     assert!(!t.join("state/.errors-told.json.lock.d").exists()); // the lock is let go
     assert!(press(&t, &["errorwatch", "--nope"]).is_err());
@@ -486,7 +787,8 @@ fn a_clear_press_takes_the_decided_entries_out_with_no_node() {
 fn the_lock_is_let_go_when_its_holder_fails() {
     let t = tools("lock-panic");
     let lock = t.join("state/x.lock.d");
-    let failed = std::panic::catch_unwind(|| cmds::files::with_lock(&lock, || panic!("the read failed")));
+    let failed =
+        std::panic::catch_unwind(|| cmds::files::with_lock(&lock, || panic!("the read failed")));
     assert!(failed.is_err());
     assert!(!lock.exists(), "the lock stayed");
     assert_eq!(cmds::files::with_lock(&lock, || 7).unwrap(), 7);
@@ -496,16 +798,27 @@ fn the_lock_is_let_go_when_its_holder_fails() {
 fn the_board_error_keeps_its_words_and_exit_codes() {
     use prw_dev::error::IoAt;
     use prw_dev::Error;
-    let missing = Err::<(), _>(std::io::Error::from(std::io::ErrorKind::NotFound)).at("a.json").unwrap_err();
+    let missing = Err::<(), _>(std::io::Error::from(std::io::ErrorKind::NotFound))
+        .at("a.json")
+        .unwrap_err();
     assert_eq!(missing.to_string(), "a.json: entity not found");
     assert_eq!(missing.exit_code(), 1);
     let usage = "usage: prw-dev run source <runner> <value>";
     assert_eq!(Error::Usage(usage.into()).to_string(), usage);
-    assert_eq!(Error::Waits("Build waits for room: 98 %".into()).to_string(), "Build waits for room: 98 %");
-    assert_eq!(Error::Refused("no such item".into()).to_string(), "no such item");
+    assert_eq!(
+        Error::Waits("Build waits for room: 98 %".into()).to_string(),
+        "Build waits for room: 98 %"
+    );
+    assert_eq!(
+        Error::Refused("no such item".into()).to_string(),
+        "no such item"
+    );
     assert_eq!(Error::Failed("HTTP 500".into()).to_string(), "HTTP 500");
     assert_eq!(Error::Part("held".into()).to_string(), "held");
-    assert_eq!(serde_json::to_string(&Error::Failed("x".into())).unwrap(), "\"x\"");
+    assert_eq!(
+        serde_json::to_string(&Error::Failed("x".into())).unwrap(),
+        "\"x\""
+    );
     assert_eq!(Error::Usage("u".into()).exit_code(), 2);
     assert_eq!(Error::Waits("w".into()).exit_code(), 2);
     assert_eq!(Error::Refused("r".into()).exit_code(), 1);
@@ -515,14 +828,27 @@ fn the_board_error_keeps_its_words_and_exit_codes() {
     // the reader's own words: a file it cannot read, as the board's JSON rows carry them
     assert_eq!(Error::Unread("x".into()).to_string(), "x");
     assert_eq!(Error::Unread("x".into()).exit_code(), 1);
-    assert_eq!(serde_json::to_value(Err::<u8, Error>(Error::Unread("x".into()))).unwrap(), serde_json::json!({"Err": "x"}));
+    assert_eq!(
+        serde_json::to_value(Err::<u8, Error>(Error::Unread("x".into()))).unwrap(),
+        serde_json::json!({"Err": "x"})
+    );
     // a queue file's fault keeps its path apart from its words
-    let item = Error::Item { rel: "queued/app/a.json".into(), why: "id is null".into() };
+    let item = Error::Item {
+        rel: "queued/app/a.json".into(),
+        why: "id is null".into(),
+    };
     assert_eq!(item.to_string(), "queued/app/a.json: id is null");
     assert_eq!(item.exit_code(), 1);
     // a queue file in the wrong lane folder is its own variant, with the same words
-    let lane = Error::WrongLane { rel: "queued/app/a.json".into(), lane: "bugs".into(), folder: "app".into() };
-    assert_eq!(lane.to_string(), "queued/app/a.json: lane \"bugs\" but its folder is app");
+    let lane = Error::WrongLane {
+        rel: "queued/app/a.json".into(),
+        lane: "bugs".into(),
+        folder: "app".into(),
+    };
+    assert_eq!(
+        lane.to_string(),
+        "queued/app/a.json: lane \"bugs\" but its folder is app"
+    );
     assert_eq!(lane.exit_code(), 1);
 }
 
@@ -530,11 +856,20 @@ fn the_board_error_keeps_its_words_and_exit_codes() {
 fn an_error_read_again_keeps_its_variant_words_and_cause() {
     use prw_dev::error::IoAt;
     use prw_dev::Error;
-    assert!(matches!(Error::Failed("ps: exit 1".into()).again(), Error::Failed(w) if w == "ps: exit 1"));
-    assert!(matches!(Error::Unread("not JSON".into()).again(), Error::Unread(w) if w == "not JSON"));
-    let io = Err::<(), _>(std::io::Error::from(std::io::ErrorKind::NotFound)).at("PRW_PS").unwrap_err();
+    assert!(
+        matches!(Error::Failed("ps: exit 1".into()).again(), Error::Failed(w) if w == "ps: exit 1")
+    );
+    assert!(
+        matches!(Error::Unread("not JSON".into()).again(), Error::Unread(w) if w == "not JSON")
+    );
+    let io = Err::<(), _>(std::io::Error::from(std::io::ErrorKind::NotFound))
+        .at("PRW_PS")
+        .unwrap_err();
     match io.again() {
-        Error::IoAt { at, source } => assert_eq!((at.as_str(), source.kind()), ("PRW_PS", std::io::ErrorKind::NotFound)),
+        Error::IoAt { at, source } => assert_eq!(
+            (at.as_str(), source.kind()),
+            ("PRW_PS", std::io::ErrorKind::NotFound)
+        ),
         other => panic!("the io error lost its variant: {other}"),
     }
     let json = serde_json::from_str::<u8>("{").unwrap_err();
@@ -545,7 +880,9 @@ fn an_error_read_again_keeps_its_variant_words_and_cause() {
 
 /// The door's `Error` of a wrong call: set-setting, side-by-side and source say it with `Usage` (exit 2), a refusal is `Refused` (exit 1)
 fn why(t: &Path, w: &[&str]) -> prw_dev::Error {
-    cmds::run(t, &words(w), false).expect("a moved command").unwrap_err()
+    cmds::run(t, &words(w), false)
+        .expect("a moved command")
+        .unwrap_err()
 }
 
 #[test]
@@ -556,16 +893,27 @@ fn set_setting_side_by_side_and_source_keep_their_exit_codes() {
     assert!(matches!(wrong, Error::Usage(_)), "{wrong:?}");
     assert_eq!(wrong.exit_code(), 2);
     assert!(wrong.to_string().starts_with("usage: set-setting"));
-    let sonnet = why(&t, &["set-setting", "by-size", "review", "L", "model", "sonnet"]);
+    let sonnet = why(
+        &t,
+        &["set-setting", "by-size", "review", "L", "model", "sonnet"],
+    );
     assert!(matches!(sonnet, Error::Refused(_)), "{sonnet:?}");
     assert_eq!(sonnet.exit_code(), 1);
-    assert_eq!(sonnet.to_string(), "by size review L model \"sonnet\": a review never runs on Sonnet or Haiku");
+    assert_eq!(
+        sonnet.to_string(),
+        "by size review L model \"sonnet\": a review never runs on Sonnet or Haiku"
+    );
     let bare = why(&t, &["side-by-side"]);
     assert!(matches!(bare, Error::Usage(_)), "{bare:?}");
     assert_eq!(bare.exit_code(), 2);
     let said = bare.to_string();
     assert!(said.starts_with("usage: side-by-side"), "{said}");
-    assert!(said.contains("side-by-side: error: the following arguments are required: built, mockup, --out"), "{said}");
+    assert!(
+        said.contains(
+            "side-by-side: error: the following arguments are required: built, mockup, --out"
+        ),
+        "{said}"
+    );
     let cloudy = why(&t, &["source", "bugs", "cloudy"]);
     assert!(matches!(cloudy, Error::Usage(_)), "{cloudy:?}");
     assert_eq!(cloudy.exit_code(), 2);
@@ -606,7 +954,9 @@ fn groom_check_and_queuedir_keep_their_exit_codes() {
     let refused = why(&t, &["queuedir", "no-such-verb"]);
     assert!(matches!(refused, Error::Refused(_)), "{refused:?}");
     assert_eq!(refused.exit_code(), 1);
-    assert!(refused.to_string().starts_with("queuedir: the queue as a folder"));
+    assert!(refused
+        .to_string()
+        .starts_with("queuedir: the queue as a folder"));
 }
 
 #[test]
@@ -616,46 +966,88 @@ fn target_sweep_keeps_its_exit_code() {
     let wrong = why(&t, &["target-sweep", "nope"]);
     assert!(matches!(wrong, Error::Usage(_)), "{wrong:?}");
     assert_eq!(wrong.exit_code(), 2);
-    assert!(wrong.to_string().starts_with("usage: prw-dev run target-sweep"));
+    assert!(wrong
+        .to_string()
+        .starts_with("usage: prw-dev run target-sweep"));
 }
 
 #[test]
 fn a_press_that_ends_with_code_2_is_the_part_words_not_a_wrong_call() {
     use prw_dev::cmds::told::Told;
     use prw_dev::Error;
-    let refusal = Told::failed(2, "\"X\" is not VIP".into()).press().unwrap_err();
+    let refusal = Told::failed(2, "\"X\" is not VIP".into())
+        .press()
+        .unwrap_err();
     assert!(matches!(refusal, Error::Part(_)), "{refusal:?}");
     assert_eq!(refusal.to_string(), "\"X\" is not VIP");
-    assert!(matches!(Told::failed(1, "no".into()).press(), Err(Error::Part(_))));
+    assert!(matches!(
+        Told::failed(1, "no".into()).press(),
+        Err(Error::Part(_))
+    ));
 }
 
 #[test]
 fn set_setting_builders_writes_a_number_and_refuses_tools_and_zero() {
     let t = tools("builders-count");
-    fs::write(t.join("state/sessions.json"), r#"{"bugs":{"workflows":true}}"#).unwrap();
+    fs::write(
+        t.join("state/sessions.json"),
+        r#"{"bugs":{"workflows":true}}"#,
+    )
+    .unwrap();
     press(&t, &["set-setting", "bugs", "builders", "3"]).unwrap();
     let file = json_of(&t.join("state/sessions.json"));
     assert_eq!(file["bugs"]["builders"], 3, "a number, not text");
-    assert_eq!(file["bugs"]["workflows"], true, "the lane's other keys stay");
-    assert!(log(&t).contains("setting: bugs builders: 1 → 3"), "{}", log(&t));
+    assert_eq!(
+        file["bugs"]["workflows"], true,
+        "the lane's other keys stay"
+    );
+    assert!(
+        log(&t).contains("setting: bugs builders: 1 → 3"),
+        "{}",
+        log(&t)
+    );
     for bad in ["0", "x"] {
-        assert!(press(&t, &["set-setting", "bugs", "builders", bad]).unwrap_err().starts_with("usage:"), "{bad}");
+        assert!(
+            press(&t, &["set-setting", "bugs", "builders", bad])
+                .unwrap_err()
+                .starts_with("usage:"),
+            "{bad}"
+        );
     }
-    assert!(press(&t, &["set-setting", "tools", "builders", "2"]).unwrap_err().contains("one builder"));
+    assert!(press(&t, &["set-setting", "tools", "builders", "2"])
+        .unwrap_err()
+        .contains("one builder"));
 }
 
 #[test]
 fn set_setting_auto_update_is_kept_and_read_back() {
     let t = tools("autoupdate");
-    let read = |t: &Path| prw_dev::reader::settings::read(&mut prw_dev::reader::Kept::default(), &t.join("state"), &t.join("sessions"), &t.join("home")).auto_update;
+    let read = |t: &Path| {
+        prw_dev::reader::settings::read(
+            &mut prw_dev::reader::Kept::default(),
+            &t.join("state"),
+            &t.join("sessions"),
+            &t.join("home"),
+        )
+        .auto_update
+    };
     assert!(read(&t), "no sessions.json: on");
     press(&t, &["set-setting", "auto-update", "off"]).unwrap();
-    assert_eq!(json_of(&t.join("state/sessions.json"))["autoUpdate"], json!(false));
+    assert_eq!(
+        json_of(&t.join("state/sessions.json"))["autoUpdate"],
+        json!(false)
+    );
     assert!(!read(&t));
-    assert!(log(&t).contains("setting: auto-update: on → off"), "{}", log(&t));
+    assert!(
+        log(&t).contains("setting: auto-update: on → off"),
+        "{}",
+        log(&t)
+    );
     press(&t, &["set-setting", "auto-update", "on"]).unwrap();
     assert!(read(&t));
-    assert!(press(&t, &["set-setting", "auto-update", "maybe"]).unwrap_err().starts_with("usage:"));
+    assert!(press(&t, &["set-setting", "auto-update", "maybe"])
+        .unwrap_err()
+        .starts_with("usage:"));
 }
 
 #[test]
@@ -666,7 +1058,12 @@ fn set_order_adds_moves_changes_and_removes_steps() {
     let t = tools("setorder");
     let state = t.join("state");
     let orders = || Orders::read(&state).0;
-    let lines = || log(&t).lines().filter(|l| l.contains("setting: ") && l.contains(" order: ")).count();
+    let lines = || {
+        log(&t)
+            .lines()
+            .filter(|l| l.contains("setting: ") && l.contains(" order: "))
+            .count()
+    };
     press(&t, &["set-order", "plan", "add", "antigravity"]).unwrap();
     assert_eq!(orders().plan, [Step::Api, Step::Subscription, neon()]); // added last, after the Subscription
     press(&t, &["set-order", "plan", "up", "3"]).unwrap();
@@ -675,16 +1072,43 @@ fn set_order_adds_moves_changes_and_removes_steps() {
     assert_eq!(orders().plan, [neon(), Step::Api, Step::Subscription]);
     press(&t, &["set-order", "plan", "down", "1"]).unwrap();
     assert_eq!(orders().plan, [Step::Api, neon(), Step::Subscription]);
-    press(&t, &["set-order", "build", "model", "2", "gemini-3.8-flash"]).unwrap();
-    assert_eq!(orders().build, [Step::Api, agy("gemini-3.8-flash"), Step::Subscription]);
+    press(
+        &t,
+        &["set-order", "build", "model", "2", "gemini-3.8-flash"],
+    )
+    .unwrap();
+    assert_eq!(
+        orders().build,
+        [Step::Api, agy("gemini-3.8-flash"), Step::Subscription]
+    );
     press(&t, &["set-order", "build", "source", "1", "subscription"]).unwrap();
-    assert_eq!(orders().build, [Step::Subscription, agy("gemini-3.8-flash"), Step::Subscription]);
+    assert_eq!(
+        orders().build,
+        [
+            Step::Subscription,
+            agy("gemini-3.8-flash"),
+            Step::Subscription
+        ]
+    );
     press(&t, &["set-order", "build", "add", "antigravity"]).unwrap();
-    assert_eq!(orders().build, [Step::Subscription, agy("gemini-3.8-flash"), Step::Subscription, neon()]);
+    assert_eq!(
+        orders().build,
+        [
+            Step::Subscription,
+            agy("gemini-3.8-flash"),
+            Step::Subscription,
+            neon()
+        ]
+    );
     press(&t, &["set-order", "build", "source", "2", "antigravity"]).unwrap(); // same source: the step stays
     assert_eq!(orders().build[1], agy("gemini-3.8-flash"));
     assert_eq!(lines(), 8);
-    assert!(log(&t).contains("setting: plan order: added antigravity gemini-4-neon, by you, on the board"), "{}", log(&t));
+    assert!(
+        log(&t)
+            .contains("setting: plan order: added antigravity gemini-4-neon, by you, on the board"),
+        "{}",
+        log(&t)
+    );
     let before = fs::read_to_string(state.join("sources.json")).unwrap();
     for bad in [
         &["set-order", "plan", "up", "1"][..],
@@ -698,7 +1122,10 @@ fn set_order_adds_moves_changes_and_removes_steps() {
     ] {
         assert!(press(&t, bad).is_err(), "{bad:?}");
     }
-    assert_eq!(fs::read_to_string(state.join("sources.json")).unwrap(), before);
+    assert_eq!(
+        fs::read_to_string(state.join("sources.json")).unwrap(),
+        before
+    );
     assert_eq!(lines(), 8, "invalid calls write no log line");
     fs::write(state.join("sources.json"), "not json").unwrap();
     press(&t, &["set-order", "plan", "remove", "2"]).unwrap(); // remove Subscription, then add appends at the end
@@ -717,23 +1144,58 @@ fn set_order_exclude_adds_and_removes_models_idempotently() {
     let t = tools("setorder-exclude");
     let state = t.join("state");
     let orders = || Orders::read(&state).0;
-    let lines = || log(&t).lines().filter(|l| l.contains("setting: excluded ")).count();
+    let lines = || {
+        log(&t)
+            .lines()
+            .filter(|l| l.contains("setting: excluded "))
+            .count()
+    };
     press(&t, &["set-order", "exclude", "api", "add", "haiku"]).unwrap();
     assert_eq!(orders().excluded_of("api"), ["haiku"]);
     assert_eq!(orders().excluded_of("antigravity"), ["gemini-4-hydrogen"]);
     assert_eq!(lines(), 1);
-    assert!(log(&t).contains("setting: excluded api: added haiku, by you, on the board"), "{}", log(&t));
+    assert!(
+        log(&t).contains("setting: excluded api: added haiku, by you, on the board"),
+        "{}",
+        log(&t)
+    );
     // idempotent add: no duplicate, no extra log line
     press(&t, &["set-order", "exclude", "api", "add", "haiku"]).unwrap();
     assert_eq!(orders().excluded_of("api"), ["haiku"]);
     assert_eq!(lines(), 1);
     // remove one seeded model and api model
-    press(&t, &["set-order", "exclude", "antigravity", "remove", "gemini-4-hydrogen"]).unwrap();
+    press(
+        &t,
+        &[
+            "set-order",
+            "exclude",
+            "antigravity",
+            "remove",
+            "gemini-4-hydrogen",
+        ],
+    )
+    .unwrap();
     assert!(orders().excluded_of("antigravity").is_empty());
     assert_eq!(lines(), 2);
-    assert!(log(&t).contains("setting: excluded antigravity: removed gemini-4-hydrogen, by you, on the board"), "{}", log(&t));
+    assert!(
+        log(&t).contains(
+            "setting: excluded antigravity: removed gemini-4-hydrogen, by you, on the board"
+        ),
+        "{}",
+        log(&t)
+    );
     // idempotent remove: already absent, no extra log line
-    press(&t, &["set-order", "exclude", "antigravity", "remove", "gemini-4-hydrogen"]).unwrap();
+    press(
+        &t,
+        &[
+            "set-order",
+            "exclude",
+            "antigravity",
+            "remove",
+            "gemini-4-hydrogen",
+        ],
+    )
+    .unwrap();
     assert_eq!(lines(), 2);
     // bad inputs refused, file and log unchanged
     let before = fs::read_to_string(state.join("sources.json")).unwrap();
@@ -746,7 +1208,10 @@ fn set_order_exclude_adds_and_removes_models_idempotently() {
     ] {
         assert!(press(&t, bad).is_err(), "{bad:?}");
     }
-    assert_eq!(fs::read_to_string(state.join("sources.json")).unwrap(), before);
+    assert_eq!(
+        fs::read_to_string(state.join("sources.json")).unwrap(),
+        before
+    );
     assert_eq!(lines(), 2);
 }
 
@@ -756,28 +1221,96 @@ fn set_order_equal_adds_edits_and_removes_rows() {
     let t = tools("setorder-equal");
     let state = t.join("state");
     let orders = || Orders::read(&state).0;
-    let lines = || log(&t).lines().filter(|l| l.contains("setting: equal levels: ")).count();
+    let lines = || {
+        log(&t)
+            .lines()
+            .filter(|l| l.contains("setting: equal levels: "))
+            .count()
+    };
     let seeded = Orders::default_equal().len();
     assert_eq!(seeded, 10);
 
-    press(&t, &["set-order", "equal", "add", "haiku", "high", "gemini-3.8-flash", "low"]).unwrap();
+    press(
+        &t,
+        &[
+            "set-order",
+            "equal",
+            "add",
+            "haiku",
+            "high",
+            "gemini-3.8-flash",
+            "low",
+        ],
+    )
+    .unwrap();
     assert_eq!(orders().equal.len(), seeded + 1);
-    assert_eq!(orders().equal[seeded], EqualRow { from: EqualSide::new("haiku", "high"), to: EqualSide::new("gemini-3.8-flash", "low") });
+    assert_eq!(
+        orders().equal[seeded],
+        EqualRow {
+            from: EqualSide::new("haiku", "high"),
+            to: EqualSide::new("gemini-3.8-flash", "low")
+        }
+    );
     assert_eq!(lines(), 1);
-    assert!(log(&t).contains("setting: equal levels: added haiku high = gemini-3.8-flash low, by you, on the board"), "{}", log(&t));
+    assert!(
+        log(&t).contains(
+            "setting: equal levels: added haiku high = gemini-3.8-flash low, by you, on the board"
+        ),
+        "{}",
+        log(&t)
+    );
 
     // edit all four fields of the new row
     let last = (seeded + 1).to_string();
-    press(&t, &["set-order", "equal", "set", &last, "from-model", "sonnet"]).unwrap();
-    press(&t, &["set-order", "equal", "set", &last, "from-effort", "medium"]).unwrap();
-    press(&t, &["set-order", "equal", "set", &last, "to-model", "gemini-4-neon"]).unwrap();
-    press(&t, &["set-order", "equal", "set", &last, "to-effort", "xhigh"]).unwrap();
-    assert_eq!(orders().equal[seeded], EqualRow { from: EqualSide::new("sonnet", "medium"), to: EqualSide::new("gemini-4-neon", "xhigh") });
+    press(
+        &t,
+        &["set-order", "equal", "set", &last, "from-model", "sonnet"],
+    )
+    .unwrap();
+    press(
+        &t,
+        &["set-order", "equal", "set", &last, "from-effort", "medium"],
+    )
+    .unwrap();
+    press(
+        &t,
+        &[
+            "set-order",
+            "equal",
+            "set",
+            &last,
+            "to-model",
+            "gemini-4-neon",
+        ],
+    )
+    .unwrap();
+    press(
+        &t,
+        &["set-order", "equal", "set", &last, "to-effort", "xhigh"],
+    )
+    .unwrap();
+    assert_eq!(
+        orders().equal[seeded],
+        EqualRow {
+            from: EqualSide::new("sonnet", "medium"),
+            to: EqualSide::new("gemini-4-neon", "xhigh")
+        }
+    );
     assert_eq!(lines(), 5);
-    assert!(log(&t).contains(&format!("setting: equal levels: row {last} to-effort low → xhigh, by you, on the board")), "{}", log(&t));
+    assert!(
+        log(&t).contains(&format!(
+            "setting: equal levels: row {last} to-effort low → xhigh, by you, on the board"
+        )),
+        "{}",
+        log(&t)
+    );
 
     // idempotent edit: same value writes no extra log line
-    press(&t, &["set-order", "equal", "set", &last, "to-effort", "xhigh"]).unwrap();
+    press(
+        &t,
+        &["set-order", "equal", "set", &last, "to-effort", "xhigh"],
+    )
+    .unwrap();
     assert_eq!(lines(), 5);
 
     // remove the added row
@@ -789,9 +1322,32 @@ fn set_order_equal_adds_edits_and_removes_rows() {
     // invalid calls refused, file and log unchanged
     let before = fs::read_to_string(state.join("sources.json")).unwrap();
     for bad in [
-        &["set-order", "equal", "add", "sonnet", "high", "gemini-4-neon"][..],
-        &["set-order", "equal", "add", "", "high", "gemini-4-neon", "low"],
-        &["set-order", "equal", "add", "sonnet", "high", "bad model", "low"],
+        &[
+            "set-order",
+            "equal",
+            "add",
+            "sonnet",
+            "high",
+            "gemini-4-neon",
+        ][..],
+        &[
+            "set-order",
+            "equal",
+            "add",
+            "",
+            "high",
+            "gemini-4-neon",
+            "low",
+        ],
+        &[
+            "set-order",
+            "equal",
+            "add",
+            "sonnet",
+            "high",
+            "bad model",
+            "low",
+        ],
         &["set-order", "equal", "set", "0", "from-model", "opus"],
         &["set-order", "equal", "set", "99", "from-model", "opus"],
         &["set-order", "equal", "set", "1", "bad-field", "opus"],
@@ -803,6 +1359,9 @@ fn set_order_equal_adds_edits_and_removes_rows() {
     ] {
         assert!(press(&t, bad).is_err(), "{bad:?}");
     }
-    assert_eq!(fs::read_to_string(state.join("sources.json")).unwrap(), before);
+    assert_eq!(
+        fs::read_to_string(state.join("sources.json")).unwrap(),
+        before
+    );
     assert_eq!(lines(), 6);
 }

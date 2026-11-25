@@ -1,7 +1,10 @@
 mod common;
 use common::*;
 
-use eframe::egui::{accesskit::{Role, Toggled}, Rect};
+use eframe::egui::{
+    accesskit::{Role, Toggled},
+    Rect,
+};
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;
 use prw_dev::reader::flight::{Flight, InFlight};
@@ -52,7 +55,11 @@ fn ship(push: StageState, release: StageState, cut: Option<Releasing>) -> Ship {
 }
 
 fn cut() -> Releasing {
-    Releasing { version: "v1.391.0".into(), minutes: 7, seconds: 7 * 60 }
+    Releasing {
+        version: "v1.391.0".into(),
+        minutes: 7,
+        seconds: 7 * 60,
+    }
 }
 
 fn queue_lines() -> Vec<String> {
@@ -63,10 +70,25 @@ fn flight(push: StageState, release: StageState) -> Flight {
     let cutting = (release == StageState::Running).then(cut);
     let ship = ship(push, release, cutting.clone());
     let push_stage = Stage::new(StageName::Push, push, "17:18", "", "to main", 1.0);
-    let release_stage = Stage::new(StageName::Release, release, "7", "of ~76 min", "v1.391.0 · being cut", 76.0);
+    let release_stage = Stage::new(
+        StageName::Release,
+        release,
+        "7",
+        "of ~76 min",
+        "v1.391.0 · being cut",
+        76.0,
+    );
     let (push_stage, release_stage) = (
-        if push == StageState::Waits { Stage::waits(StageName::Push, "after the check", 1.0) } else { push_stage.opens(Opens::push(&ship)) },
-        if release == StageState::Waits { Stage::waits(StageName::Release, "after the push", 76.0) } else { release_stage.opens(Opens::release(&ship, &queue_lines())) },
+        if push == StageState::Waits {
+            Stage::waits(StageName::Push, "after the check", 1.0)
+        } else {
+            push_stage.opens(Opens::push(&ship))
+        },
+        if release == StageState::Waits {
+            Stage::waits(StageName::Release, "after the push", 76.0)
+        } else {
+            release_stage.opens(Opens::release(&ship, &queue_lines()))
+        },
     );
     Flight {
         item: ITEM.into(),
@@ -77,8 +99,23 @@ fn flight(push: StageState, release: StageState) -> Flight {
         units: Some(1.1),
         usual: Some(1.0),
         stages: vec![
-            Stage::new(StageName::Build, StageState::Done, "38", "min", "09:52 – 10:30 · ready", 38.0).session("sid-build-1"),
-            Stage::new(StageName::Check, StageState::Done, "14:20", "", "checks passed", 1.0),
+            Stage::new(
+                StageName::Build,
+                StageState::Done,
+                "38",
+                "min",
+                "09:52 – 10:30 · ready",
+                38.0,
+            )
+            .session("sid-build-1"),
+            Stage::new(
+                StageName::Check,
+                StageState::Done,
+                "14:20",
+                "",
+                "checks passed",
+                1.0,
+            ),
             push_stage,
             release_stage,
         ],
@@ -99,9 +136,15 @@ fn read(push: StageState, release: StageState) -> Value {
         x.state = State::Shipping;
         x.paused = None;
         x.building = None;
-        x.ship = Some(ship(push, release, (release == StageState::Running).then(cut)));
+        x.ship = Some(ship(
+            push,
+            release,
+            (release == StageState::Running).then(cut),
+        ));
     });
-    common::flight(&mut r, "refactor", |x| *x = InFlight::Item(flight(push, release)));
+    common::flight(&mut r, "refactor", |x| {
+        *x = InFlight::Item(flight(push, release))
+    });
     r["sessions"]["runner"] = json!([]);
     r
 }
@@ -109,7 +152,9 @@ fn read(push: StageState, release: StageState) -> Value {
 fn board_over(tools: &Tools, push: StageState, release: StageState) -> Harness<'static, Board> {
     let mut board = Board::running(read(push, release), std::sync::Arc::new(Recorder::new()));
     board.tools = Some(tools.path().to_path_buf());
-    for key in ["RUNNERS", "JOBS", "SOURCES", "USAGE", "RELEASED", "FEATURES", "BUGS", "TESTS", "TOOLS"] {
+    for key in [
+        "RUNNERS", "JOBS", "SOURCES", "USAGE", "RELEASED", "FEATURES", "BUGS", "TESTS", "TOOLS",
+    ] {
         board.folded.insert(key.to_string());
     }
     drawn_from(board, WIDE)
@@ -126,7 +171,8 @@ fn tools() -> Tools {
 
 fn is_button(h: &Harness<'static, Board>, name: &str) -> bool {
     let frame: Rect = card(h, CARD).frame;
-    h.query_all(By::new().label(name).role(Role::Button)).any(|n| frame.contains(n.rect().center()))
+    h.query_all(By::new().label(name).role(Role::Button))
+        .any(|n| frame.contains(n.rect().center()))
 }
 
 fn says(h: &Harness<'static, Board>, words: &str) -> bool {
@@ -146,7 +192,9 @@ fn until(h: &mut Harness<'static, Board>, words: &str, secs: u64) -> bool {
 }
 
 fn shot(h: &mut Harness<'static, Board>, name: &str) {
-    let both = card(h, CARD).frame.union(card(h, "REFACTOR CHECK LOG").frame);
+    let both = card(h, CARD)
+        .frame
+        .union(card(h, "REFACTOR CHECK LOG").frame);
     picture(h, name, Some(both));
 }
 
@@ -160,7 +208,14 @@ fn a_pushed_item_opens_the_lines_that_name_its_commit() {
     let mut h = board_over(&t, StageState::Done, StageState::Waits);
     assert!(is_button(&h, "Push"));
     click_in(&mut h, CARD, "Push");
-    assert!(until(&mut h, "2026-11-24 16:00   3fa91c2 replayed over main: 97a105c", 5), "the replay line");
+    assert!(
+        until(
+            &mut h,
+            "2026-11-24 16:00   3fa91c2 replayed over main: 97a105c",
+            5
+        ),
+        "the replay line"
+    );
     for line in [
         "2026-11-24 16:01   push failed (GitHub not reachable?): trying again every 1 min",
         "2026-11-24 16:39   waits for the runner's push of 3fa91c2 (since 16:00), then cuts main's head as the next release",
@@ -168,9 +223,21 @@ fn a_pushed_item_opens_the_lines_that_name_its_commit() {
     ] {
         assert!(says(&h, line), "{line}");
     }
-    assert!(!says(&h, "2026-11-24 16:45   2bd73ab replayed over main: 54e4549"), "another item's line");
-    assert!(!says(&h, "2026-11-24 09:00   3fa91c2 replayed over main: 0000000"), "a line from before its check");
-    assert!(!says(&h, "2026-11-24 17:24   release suite again on 97a105c: the full suite on main's head"), "a release line");
+    assert!(
+        !says(&h, "2026-11-24 16:45   2bd73ab replayed over main: 54e4549"),
+        "another item's line"
+    );
+    assert!(
+        !says(&h, "2026-11-24 09:00   3fa91c2 replayed over main: 0000000"),
+        "a line from before its check"
+    );
+    assert!(
+        !says(
+            &h,
+            "2026-11-24 17:24   release suite again on 97a105c: the full suite on main's head"
+        ),
+        "a release line"
+    );
     shot(&mut h, "stage-push-log");
 }
 
@@ -184,7 +251,10 @@ fn a_release_being_cut_opens_its_cut_log_and_reads_it_again_while_it_runs() {
     assert!(says(&h, "live"), "a running release says it is read again");
     shot(&mut h, "stage-release-log");
     t.file("sessions/release-v1.391.0.log", "cut line 1\ncut line 2\n");
-    assert!(until(&mut h, "cut line 2", 6), "the next line comes by itself");
+    assert!(
+        until(&mut h, "cut line 2", 6),
+        "the next line comes by itself"
+    );
 }
 
 #[test]
@@ -196,7 +266,11 @@ fn the_release_log_offers_the_suite_and_the_queue_lines() {
     choose(&mut h, "Release log step", "release suite");
     assert!(until(&mut h, "suite line 1", 5), "the suite's own lines");
     choose(&mut h, "Release log step", "queue");
-    assert!(until(&mut h, "2026-11-24 17:24   release suite again on 97a105c: the full suite on main's head", 5));
+    assert!(until(
+        &mut h,
+        "2026-11-24 17:24   release suite again on 97a105c: the full suite on main's head",
+        5
+    ));
     assert!(says(&h, "2026-11-24 17:24   waits for the tests runner's cargo tests of a09bd4f (since 17:16), then runs the release suite of 97a105c"));
 }
 
@@ -221,12 +295,21 @@ fn a_press_on_another_stage_swaps_the_view_and_a_second_press_closes_it() {
     assert!(h.state().check.is_some());
     click_in(&mut h, CARD, "Push");
     assert_eq!(shows(&h), Some(("refactor".to_string(), StageName::Push)));
-    assert!(h.state().session.is_none() && h.state().check.is_some(), "one view at a time");
+    assert!(
+        h.state().session.is_none() && h.state().check.is_some(),
+        "one view at a time"
+    );
     click_in(&mut h, CARD, "Release");
-    assert_eq!(shows(&h), Some(("refactor".to_string(), StageName::Release)));
+    assert_eq!(
+        shows(&h),
+        Some(("refactor".to_string(), StageName::Release))
+    );
     click_in(&mut h, CARD, "Release");
     assert_eq!(shows(&h), None);
-    assert!(h.state().session.is_none() && h.state().check.is_none(), "a second press closes it");
+    assert!(
+        h.state().session.is_none() && h.state().check.is_none(),
+        "a second press closes it"
+    );
 }
 
 #[test]

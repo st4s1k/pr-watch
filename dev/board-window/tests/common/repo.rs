@@ -13,7 +13,12 @@ pub fn git(dir: &Path, when: &str, args: &[&str]) -> String {
     let out = std::process::Command::new("git")
         .arg("-C")
         .arg(dir)
-        .args(["-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"])
+        .args([
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+        ])
         .args(args)
         .env("GIT_AUTHOR_DATE", when)
         .env("GIT_COMMITTER_DATE", when)
@@ -23,7 +28,11 @@ pub fn git(dir: &Path, when: &str, args: &[&str]) -> String {
         .env("GIT_COMMITTER_EMAIL", "t@t")
         .output()
         .unwrap();
-    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
@@ -39,7 +48,9 @@ pub fn tagged_repo(t: &Tools, first: (&str, &str), later: &[(&str, &str)]) -> Ve
     };
     let one = commit(&first);
     git(dir, &ago(0), &["tag", "v1.2.3"]);
-    std::iter::once(one).chain(later.iter().map(commit)).collect()
+    std::iter::once(one)
+        .chain(later.iter().map(commit))
+        .collect()
 }
 
 /// A commit above the tools folder with these files (name, text), dated now; its hash. `subject` is its message

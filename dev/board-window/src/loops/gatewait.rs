@@ -13,7 +13,8 @@ pub struct GateWait;
 impl GateWait {
     /// When the wait a gate note names ("11:31", "Thu 14:20") ends: its minute and one more; none when it names no time or an odd one
     pub fn room_end(room: &str, now: &Zoned) -> Option<Zoned> {
-        static ROOM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:(\w+) )?(\d\d):(\d\d)$").expect("a fixed pattern"));
+        static ROOM: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new(r"^(?:(\w+) )?(\d\d):(\d\d)$").expect("a fixed pattern"));
         const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
         let found = ROOM.captures(room)?;
         let number = |i: usize| found[i].parse::<i8>().unwrap_or(-1);
@@ -25,8 +26,18 @@ impl GateWait {
             None => 0,
         };
         let date = now.date();
-        let at = DateTime::new(date.year(), date.month(), date.day(), number(2), number(3), 0, 0);
-        at.and_then(|at| at.checked_add(Span::new().days(days).minutes(1))).and_then(|at| at.to_zoned(now.time_zone().clone())).ok()
+        let at = DateTime::new(
+            date.year(),
+            date.month(),
+            date.day(),
+            number(2),
+            number(3),
+            0,
+            0,
+        );
+        at.and_then(|at| at.checked_add(Span::new().days(days).minutes(1)))
+            .and_then(|at| at.to_zoned(now.time_zone().clone()))
+            .ok()
     }
 
     /// The wait before the gate is asked again: until a minute after the room time its note gave (the board's reader/lanes.rs reads
@@ -38,7 +49,11 @@ impl GateWait {
         let end = Self::room_end(room, now).map(|end| end.timestamp().as_second());
         let look = Self::look_again(end, at);
         let named = end.is_some_and(|end| end - at <= GATE_WAIT as i64);
-        let ends = Timestamp::from_second(look).map_or(String::new(), |t| t.to_zoned(now.time_zone().clone()).strftime("%H:%M").to_string());
+        let ends = Timestamp::from_second(look).map_or(String::new(), |t| {
+            t.to_zoned(now.time_zone().clone())
+                .strftime("%H:%M")
+                .to_string()
+        });
         ((look - at) as u64, if named { ends } else { String::new() })
     }
 
@@ -57,8 +72,14 @@ impl GateWait {
     pub fn run<W: PassWorld + ?Sized>(w: &mut W) {
         let (room, now) = (w.room(), w.now());
         let (seconds, at) = Self::sleep(&room, &now);
-        let again = if at.is_empty() { "in 30 min".to_string() } else { format!("about {at}") };
-        let why = format!("paused by the usage gate; looking again {again}, or as soon as the gate changes");
+        let again = if at.is_empty() {
+            "in 30 min".to_string()
+        } else {
+            format!("about {at}")
+        };
+        let why = format!(
+            "paused by the usage gate; looking again {again}, or as soon as the gate changes"
+        );
         w.say(&why);
         w.waiting(&why); // a wait by a rule, in the holds
         let was = w.gate_file();

@@ -39,14 +39,24 @@ impl Proc {
         pid.parse::<u32>().ok()?;
         let (cpu, rss) = (cpu.parse().ok()?, rss.parse::<u64>().ok()?);
         let rest = rest.strip_prefix(' ').unwrap_or(rest);
-        let cut = rest.char_indices().nth(NAME_WIDTH).map_or(rest.len(), |(i, _)| i);
+        let cut = rest
+            .char_indices()
+            .nth(NAME_WIDTH)
+            .map_or(rest.len(), |(i, _)| i);
         let (name, args) = rest.split_at(cut);
         let args = args.trim().to_string();
         let name = match name.trim() {
-            n if n.is_empty() || n.starts_with(|c: char| c.is_ascii_digit()) => Self::program(&args),
+            n if n.is_empty() || n.starts_with(|c: char| c.is_ascii_digit()) => {
+                Self::program(&args)
+            }
             n => n.to_string(),
         };
-        Some(Proc { cpu, rss: rss * KB, name, args })
+        Some(Proc {
+            cpu,
+            rss: rss * KB,
+            name,
+            args,
+        })
     }
 
     fn peel(text: &str) -> Option<(&str, &str)> {
@@ -63,13 +73,19 @@ impl Proc {
     fn folder(&self) -> Option<&str> {
         FOLDERS.iter().find_map(|marker| {
             let from = self.args.find(marker)? + marker.len();
-            self.args[from..].split(['/', ' ']).next().filter(|f| !f.is_empty())
+            self.args[from..]
+                .split(['/', ' '])
+                .next()
+                .filter(|f| !f.is_empty())
         })
     }
 
     fn ours(&self) -> Option<String> {
         match self.name.as_str() {
-            "cargo" | "rustc" => Some(self.folder().map_or(self.name.clone(), |f| format!("{} {f}", self.name))),
+            "cargo" | "rustc" => Some(
+                self.folder()
+                    .map_or(self.name.clone(), |f| format!("{} {f}", self.name)),
+            ),
             "claude" | "agy" | "prw-dev" => Some(self.name.clone()),
             _ => None,
         }
@@ -110,14 +126,23 @@ impl Procs {
     }
 
     pub fn rss_of(&self, name: &str) -> u64 {
-        self.0.iter().filter(|p| p.name == name).map(|p| p.rss).sum()
+        self.0
+            .iter()
+            .filter(|p| p.name == name)
+            .map(|p| p.rss)
+            .sum()
     }
 
     fn grouped(&self, key: impl Fn(&Proc) -> Option<String>) -> Vec<Group> {
         let mut by: HashMap<String, Group> = HashMap::new();
         for p in &self.0 {
             let Some(name) = key(p) else { continue };
-            let g = by.entry(name.clone()).or_insert(Group { name, count: 0, cpu: 0.0, rss: 0 });
+            let g = by.entry(name.clone()).or_insert(Group {
+                name,
+                count: 0,
+                cpu: 0.0,
+                rss: 0,
+            });
             g.count += 1;
             g.cpu += p.cpu;
             g.rss += p.rss;

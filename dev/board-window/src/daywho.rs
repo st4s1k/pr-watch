@@ -42,8 +42,18 @@ struct Courses {
 impl Courses {
     /// Each who's level at `x`; `after` reads the level after a fall that sits at `x`
     fn at(&self, x: f64, after: bool) -> Who {
-        let course = |path: &[At]| if path.is_empty() { 0.0 } else { level(path, x, after) };
-        Who::of(course(&self.builds), course(&self.prwatch), level(&self.all, x, after))
+        let course = |path: &[At]| {
+            if path.is_empty() {
+                0.0
+            } else {
+                level(path, x, after)
+            }
+        };
+        Who::of(
+            course(&self.builds),
+            course(&self.prwatch),
+            level(&self.all, x, after),
+        )
     }
 
     /// Each who's use from `a` to `b` by its climbs: a fall's drop is added back, so a reset never takes use away
@@ -115,16 +125,18 @@ pub fn day_who(s: &WeekSeries, from: f64, to: f64, floor: f64) -> Value {
             .enumerate()
             .map(|(i, &x)| {
                 let r = w.at(x, i > 0 && x == xs[i - 1]);
-                let share = if r.all > 0.0 { top(r.builds, r.prwatch, r.all) / r.all } else { 1.0 };
+                let share = if r.all > 0.0 {
+                    top(r.builds, r.prwatch, r.all) / r.all
+                } else {
+                    1.0
+                };
                 [x, floor + (r.all - start - floor) * share]
             })
             .collect()
     };
     let hour = (to - from) / HOURS as f64;
     let rows: Vec<Who> = (0..HOURS)
-        .map(|h| {
-            w.climbs(from + h as f64 * hour, from + (h + 1) as f64 * hour)
-        })
+        .map(|h| w.climbs(from + h as f64 * hour, from + (h + 1) as f64 * hour))
         .collect();
     let sum = |key: fn(&Who) -> f64| rows.iter().map(key).sum::<f64>();
     let most = |key: fn(&Who) -> f64| rows.iter().map(key).fold(f64::NEG_INFINITY, f64::max);

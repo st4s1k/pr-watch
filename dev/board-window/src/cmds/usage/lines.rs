@@ -30,13 +30,23 @@ impl Line {
 
     /// The budget's line: 0 at `start`, `budget` at `reset`
     pub fn budget(budget: f64, start: i64, reset: i64) -> Line {
-        Line { at0: start, y0: 0.0, per_sec: budget / Track::secs(reset - start), end: None }
+        Line {
+            at0: start,
+            y0: 0.0,
+            per_sec: budget / Track::secs(reset - start),
+            end: None,
+        }
     }
 
     /// The rate's line: one line for the week, `rate_start` % at `start` and `rate` % a day on (the maintainer, 2026-11-10: b is
     /// the start of the week, a is in % a day); `Line::at` caps it at 100
     pub fn rate(rate: f64, rate_start: f64, start: i64) -> Line {
-        Line { at0: start, y0: rate_start, per_sec: rate / DAY_SECS, end: None }
+        Line {
+            at0: start,
+            y0: rate_start,
+            per_sec: rate / DAY_SECS,
+            end: None,
+        }
     }
 
     /// What the line climbs from its start to `at`, % of the week; 0 for a week over 100 %
@@ -48,7 +58,16 @@ impl Line {
     /// full or the reset is past
     pub fn week(used: f64, now: i64, reset: i64) -> Line {
         let left = Track::secs(reset - now);
-        Line { at0: now, y0: used, per_sec: if left > 0.0 { (100.0 - used).max(0.0) / left } else { 0.0 }, end: Some(reset) }
+        Line {
+            at0: now,
+            y0: used,
+            per_sec: if left > 0.0 {
+                (100.0 - used).max(0.0) / left
+            } else {
+                0.0
+            },
+            end: Some(reset),
+        }
     }
 
     /// The line's slope in % a day
@@ -68,16 +87,35 @@ impl Line {
 
     /// The builds' own use at `at`, from their course: its last point up to then, 0 before
     pub fn own_at(walk: &Walk, at: i64) -> f64 {
-        walk.iter().take_while(|(moment, _)| *moment <= at).last().map_or(0.0, |p| p.1)
+        walk.iter()
+            .take_while(|(moment, _)| *moment <= at)
+            .last()
+            .map_or(0.0, |p| p.1)
     }
 
     /// Auto (daily)'s line for the day that holds `at`: from the builds' use at the day's start, up by what the week has left
     /// then (`week_walk`) less the share kept for you (`work`'s days left), spread evenly to the reset
-    pub fn auto(g: &Gate, work: Option<Workday>, walk: &Walk, week_walk: &Walk, at: i64, reset: i64, tz: &TimeZone) -> Line {
+    pub fn auto(
+        g: &Gate,
+        work: Option<Workday>,
+        walk: &Walk,
+        week_walk: &Walk,
+        at: i64,
+        reset: i64,
+        tz: &TimeZone,
+    ) -> Line {
         let day0 = Line::day_start(at, reset, tz);
-        let room = (100.0 - Line::own_at(week_walk, day0) - Workday::kept(g, Mode::AutoDaily, day0, reset, work, tz)).max(0.0);
+        let room = (100.0
+            - Line::own_at(week_walk, day0)
+            - Workday::kept(g, Mode::AutoDaily, day0, reset, work, tz))
+        .max(0.0);
         let left = Track::secs(reset - day0); // not over after the reset (a reading kept a few minutes past it)
-        Line { at0: day0, y0: Line::own_at(walk, day0), per_sec: if left > 0.0 { room / left } else { 0.0 }, end: Some(Line::next_day(day0, reset, tz)) }
+        Line {
+            at0: day0,
+            y0: Line::own_at(walk, day0),
+            per_sec: if left > 0.0 { room / left } else { 0.0 },
+            end: Some(Line::next_day(day0, reset, tz)),
+        }
     }
 }
 
@@ -100,7 +138,11 @@ impl Curve {
         if self.free.is_some_and(|f| at >= f) {
             return 100.0;
         }
-        softmax(self.per_sec * Track::secs(at - self.at0), Track::calendar(self.at0, self.reset, at) - self.under, self.corner)
+        softmax(
+            self.per_sec * Track::secs(at - self.at0),
+            Track::calendar(self.at0, self.reset, at) - self.under,
+            self.corner,
+        )
     }
 }
 
@@ -133,18 +175,36 @@ impl Track {
     /// A function from a moment to the builds' line there: the budget's or the rate's one line, auto's curve, or auto
     /// (daily)'s line of that moment's day (`week_walk` the week's course, `work` the learned days and end of day)
     #[allow(clippy::too_many_arguments)]
-    pub fn maker<'a>(mode: Mode, g: &'a Gate, walk: &'a Walk, start: i64, reset: i64, week_walk: &'a Walk, work: Option<Workday>, tz: &'a TimeZone) -> LineFor<'a> {
+    pub fn maker<'a>(
+        mode: Mode,
+        g: &'a Gate,
+        walk: &'a Walk,
+        start: i64,
+        reset: i64,
+        week_walk: &'a Walk,
+        work: Option<Workday>,
+        tz: &'a TimeZone,
+    ) -> LineFor<'a> {
         match mode {
             Mode::Rate => {
                 let line = Line::rate(g.rate, g.rate_start, start);
                 Box::new(move |_| Track::Line(line))
-            },
+            }
             Mode::Auto => {
                 let free = free_ms(&crate::curve::shape_of(g), reset, tz);
-                let curve = Curve { at0: start, reset, per_sec: g.start / DAY_SECS, under: g.under, corner: g.corner, free };
+                let curve = Curve {
+                    at0: start,
+                    reset,
+                    per_sec: g.start / DAY_SECS,
+                    under: g.under,
+                    corner: g.corner,
+                    free,
+                };
                 Box::new(move |_| Track::Curve(curve))
             }
-            Mode::AutoDaily => Box::new(move |at| Track::Line(Line::auto(g, work, walk, week_walk, at, reset, tz))),
+            Mode::AutoDaily => {
+                Box::new(move |at| Track::Line(Line::auto(g, work, walk, week_walk, at, reset, tz)))
+            }
             _ => {
                 let line = Line::budget(g.budget, start, reset);
                 Box::new(move |_| Track::Line(line))
@@ -199,7 +259,15 @@ impl Track {
     /// What the gate does now with the builds' own line: `own`: the builds' own use, `used`: the week's total, `need`: what the
     /// builds running still spend and this one's cost, all in % of the week; `top`: where the week may go (100, auto (daily):
     /// less what is kept)
-    pub fn gate(&self, own: f64, used: f64, now: i64, opens: i64, need: f64, top: f64) -> BudgetGate {
+    pub fn gate(
+        &self,
+        own: f64,
+        used: f64,
+        now: i64,
+        opens: i64,
+        need: f64,
+        top: f64,
+    ) -> BudgetGate {
         let line = self.at(now);
         let free = now >= opens;
         let (over, full) = (own + need > line, used + need > top);
@@ -212,7 +280,15 @@ impl Track {
                 }
             }
         }
-        BudgetGate { line, over, full, waits: (over || full) && !free, free, back: back.filter(|b| *b < opens), opens }
+        BudgetGate {
+            line,
+            over,
+            full,
+            waits: (over || full) && !free,
+            free,
+            back: back.filter(|b| *b < opens),
+            opens,
+        }
     }
 }
 

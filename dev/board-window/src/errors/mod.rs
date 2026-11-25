@@ -14,9 +14,9 @@ pub mod watch;
 pub mod world;
 
 use crate::cmds::devhome::DevHome;
+use crate::cmds::livestream::py_json;
 use crate::loops::cmd::UntilStop;
 use crate::program::PROGRAM;
-use crate::cmds::livestream::py_json;
 use serde_json::Value;
 use std::path::Path;
 use world::Real;
@@ -65,25 +65,48 @@ impl ErrorsLoop {
             w.nap(NAP);
             w.stopped()
         };
-        UntilStop { failed: "  the errors loop failed in prw-dev", bye: "stopped by you" }.run(|| Real::at(tools), |w| Self::run(w), |w, line| w.say(line), rest)
+        UntilStop {
+            failed: "  the errors loop failed in prw-dev",
+            bye: "stopped by you",
+        }
+        .run(
+            || Real::at(tools),
+            |w| Self::run(w),
+            |w, line| w.say(line),
+            rest,
+        )
     }
 
     /// The records taken: their ids, and their messages in one queue.log line. A record with no id is none
     pub fn batch_of(found: &[Value]) -> (Vec<String>, String) {
-        let taken: Vec<(&str, &Value)> = found.iter().filter_map(|r| r["id"].as_str().filter(|id| !id.is_empty()).map(|id| (id, r))).collect();
+        let taken: Vec<(&str, &Value)> = found
+            .iter()
+            .filter_map(|r| {
+                r["id"]
+                    .as_str()
+                    .filter(|id| !id.is_empty())
+                    .map(|id| (id, r))
+            })
+            .collect();
         let message = |r: &Value| match &r["message"] {
             Value::Null => String::new(),
             Value::String(text) => text.split_whitespace().collect::<Vec<_>>().join(" "),
             other => other.to_string(),
         };
-        let said: Vec<String> = taken.iter().map(|(_, r)| message(r).chars().take(SAID).collect()).collect();
-        (taken.iter().map(|(id, _)| id.to_string()).collect(), said.join("; "))
+        let said: Vec<String> = taken
+            .iter()
+            .map(|(_, r)| message(r).chars().take(SAID).collect())
+            .collect();
+        (
+            taken.iter().map(|(id, _)| id.to_string()).collect(),
+            said.join("; "),
+        )
     }
 
     /// The triage session's task: the records under it
     pub fn triage_prompt(t: &str, repo: &str, found: &str) -> String {
-    let home = DevHome::of(t);
-    let home = home.display();
+        let home = DevHome::of(t);
+        let home = home.display();
         [
             "PR Watch (the installed app) wrote new error records, and the pr-watch queue runner's errors loop took them for you to triage. You are a short headless session started by the runner; nobody is watching. For each record below decide what it is, and record it:\n".to_string(),
             format!("- A PR Watch defect: an S · bug item for the Bugs lane. First look whether one is there already: {home}/queue/bugs/*.json, {home}/queue/parked/bugs/*.json and {home}/queue/items/*.md. There already: kind already, with its exact bold title. Else write the item to {home}/sessions/error-<id>.item (its bold title, one sentence saying what is wrong; then *(S · bug)*; then what the record says, its detail and link, and where in PR Watch to look).\n"),
@@ -125,7 +148,14 @@ impl ErrorsLoop {
             }
         } else {
             w.untake(&ids);
-            w.say(&format!("the triage did not finish ({}): again in the next batch", if result.is_empty() { "no result line" } else { &result }));
+            w.say(&format!(
+                "the triage did not finish ({}): again in the next batch",
+                if result.is_empty() {
+                    "no result line"
+                } else {
+                    &result
+                }
+            ));
         }
         true
     }

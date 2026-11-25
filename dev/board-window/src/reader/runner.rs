@@ -3,14 +3,11 @@
 // the hold files and what it builds and ships. It was laneRunner() in devboard/hooks/reader/building.ts, the feature
 // runner's block in progress.ts and runner() in tools.ts. A runner whose
 // state cannot be read is an Err with its reason, shown in red and counted in the header, never "Not running".
-use crate::cmds::devhome::DevHome;
-use crate::control::builder::LaneBuilder;
-use crate::Error;
 use super::building::{self, Building};
-use super::holds::Holds;
-use super::gateheld::GatePause;
-use super::lanes::{self, Stopped};
 use super::flight::By;
+use super::gateheld::GatePause;
+use super::holds::Holds;
+use super::lanes::{self, Stopped};
 use super::procs::{self, Proc};
 use super::runners::{planned, releasing};
 use super::sessions::Sessions;
@@ -18,6 +15,9 @@ use super::shipping::{self, Ship};
 use super::stages::StageName;
 use super::tools;
 use super::Kept;
+use crate::cmds::devhome::DevHome;
+use crate::control::builder::LaneBuilder;
+use crate::Error;
 use jiff::Timestamp;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -71,24 +71,69 @@ struct Row {
 }
 
 const ROWS: [Row; 5] = [
-    Row { key: "queue", tmux: "pr-watch-queue", alive: r"^[^ ]*/target/release/prw-dev run (loop|push|ship|fix)( |$)", idle: None, empty: "", n: 1, stop: "queue" },
-    Row { key: "bugs", tmux: "pr-watch-bugs", alive: r"prw-dev run loop", idle: Some(".bugs-idle"), empty: "no bugs queued", n: 1, stop: "bugs" },
-    Row { key: "testfix", tmux: "pr-watch-testfix", alive: r"prw-dev run loop", idle: Some(".testfix-idle"), empty: "no tests queued", n: 1, stop: "testfix" },
-    Row { key: "tools", tmux: "pr-watch-tools-runner", alive: r"prw-dev run loop", idle: Some(".tools-idle"), empty: "", n: 1, stop: "tools" },
-    Row { key: "refactor", tmux: "pr-watch-refactor", alive: r"prw-dev run loop", idle: Some(".refactor-idle"), empty: "no Refactor items queued", n: 1, stop: "refactor" },
+    Row {
+        key: "queue",
+        tmux: "pr-watch-queue",
+        alive: r"^[^ ]*/target/release/prw-dev run (loop|push|ship|fix)( |$)",
+        idle: None,
+        empty: "",
+        n: 1,
+        stop: "queue",
+    },
+    Row {
+        key: "bugs",
+        tmux: "pr-watch-bugs",
+        alive: r"prw-dev run loop",
+        idle: Some(".bugs-idle"),
+        empty: "no bugs queued",
+        n: 1,
+        stop: "bugs",
+    },
+    Row {
+        key: "testfix",
+        tmux: "pr-watch-testfix",
+        alive: r"prw-dev run loop",
+        idle: Some(".testfix-idle"),
+        empty: "no tests queued",
+        n: 1,
+        stop: "testfix",
+    },
+    Row {
+        key: "tools",
+        tmux: "pr-watch-tools-runner",
+        alive: r"prw-dev run loop",
+        idle: Some(".tools-idle"),
+        empty: "",
+        n: 1,
+        stop: "tools",
+    },
+    Row {
+        key: "refactor",
+        tmux: "pr-watch-refactor",
+        alive: r"prw-dev run loop",
+        idle: Some(".refactor-idle"),
+        empty: "no Refactor items queued",
+        n: 1,
+        stop: "refactor",
+    },
 ];
 
 /// The five runners, then one row per builder 2 or more (its lane's, by its key, its tmux and its stop)
 fn rows(builders: &[LaneBuilder]) -> Vec<Row> {
     let mut all: Vec<Row> = ROWS.into();
-    all.extend(builders.iter().map(|b| Row {
-        key: b.key(),
-        tmux: LaneBuilder::kept(LaneBuilder::tmux(b.row.4, b.n)),
-        alive: r"prw-dev run loop",
-        idle: None,
-        empty: ROWS.iter().find(|r| r.stop == b.row.1).map_or("", |r| r.empty),
-        n: b.n,
-        stop: b.row.1,
+    all.extend(builders.iter().map(|b| {
+        Row {
+            key: b.key(),
+            tmux: LaneBuilder::kept(LaneBuilder::tmux(b.row.4, b.n)),
+            alive: r"prw-dev run loop",
+            idle: None,
+            empty: ROWS
+                .iter()
+                .find(|r| r.stop == b.row.1)
+                .map_or("", |r| r.empty),
+            n: b.n,
+            stop: b.row.1,
+        }
     }));
     all
 }
@@ -127,52 +172,104 @@ fn alive(w: &World, i: usize) -> bool {
         0 => !w.trees[1..].iter().any(|t| t.contains(pid)),
         _ => w.trees[i].contains(pid),
     };
-    w.table.iter().any(|p| found.is_match(&p.command) && mine(&p.pid))
+    w.table
+        .iter()
+        .any(|p| found.is_match(&p.command) && mine(&p.pid))
 }
 
 /// The tools runner builds while its record says a build, check or merge by the runner itself (a record it cannot read says
 /// nothing: its lane shows why)
 fn tools_builds(kept: &mut Kept, state: &Path) -> bool {
-    let Ok(Some(r)) = tools::record(kept, state) else { return false };
-    r.by == By::Runner && matches!(r.stage, StageName::Build | StageName::Check | StageName::Merge)
+    let Ok(Some(r)) = tools::record(kept, state) else {
+        return false;
+    };
+    r.by == By::Runner
+        && matches!(
+            r.stage,
+            StageName::Build | StageName::Check | StageName::Merge
+        )
 }
 
 /// Why the tools runner ended: its stop, else a word of its own (its lines after its last "started:")
 fn tools_stop(kept: &mut Kept, lines: &[String]) -> Option<Stopped> {
     let last = lines.last()?;
-    let began = lines.iter().rposition(|l| lanes::text(l).starts_with("started:")).map_or(0, |i| i + 1);
+    let began = lines
+        .iter()
+        .rposition(|l| lanes::text(l).starts_with("started:"))
+        .map_or(0, |i| i + 1);
     lanes::stopped(kept, &lines[began..]).or_else(|| {
-        Some(Stopped { item: String::new(), why: format!("it ended with no word of its own (last: {})", lanes::text(last)), said: String::new(), time: last.get(11..16).unwrap_or("").to_string() })
+        Some(Stopped {
+            item: String::new(),
+            why: format!(
+                "it ended with no word of its own (last: {})",
+                lanes::text(last)
+            ),
+            said: String::new(),
+            time: last.get(11..16).unwrap_or("").to_string(),
+        })
     })
 }
 
 /// A runner's whole read, or why a part of it failed
-fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], gate: Option<&GatePause>, gated: bool) -> Result<Runner, Error> {
+fn one(
+    kept: &mut Kept,
+    w: &World,
+    i: usize,
+    lines: &[String],
+    gate: Option<&GatePause>,
+    gated: bool,
+) -> Result<Runner, Error> {
     let row = &w.rows[i];
     let (lane, tools) = (if i == 0 { "" } else { row.key }, i == 3);
     let (alive, stop_file) = (alive(w, i), w.held.stops.contains_key(row.stop)); // a builder shares its lane's stop
-    let restarting = planned(w.state, row.tmux, w.now.into()) && (!alive || stop_file || row.n >= 2); // a builder keeps its restart though builder 1 cleared the shared stop
+    let restarting =
+        planned(w.state, row.tmux, w.now.into()) && (!alive || stop_file || row.n >= 2); // a builder keeps its restart though builder 1 cleared the shared stop
     let last = lines.last().map_or("", String::as_str);
     let stopped = match (alive || restarting, tools) {
         (true, _) => None,
         (false, true) => tools_stop(kept, lines),
         (false, false) => lanes::stopped(kept, lines),
     };
-    let building = building::of(lane, &w.sessions.runner, lines, w.table, w.now).or_else(|| if alive && !tools { building::started(lines, w.now) } else { None });
+    let building = building::of(lane, &w.sessions.runner, lines, w.table, w.now).or_else(|| {
+        if alive && !tools {
+            building::started(lines, w.now)
+        } else {
+            None
+        }
+    });
     let ship = if tools { None } else { ship_of(w, i, lines)? };
-    let building_now = if tools { tools_builds(kept, w.state) } else { building.is_some() };
-    let lane_id = match row.stop { "queue" => "app", "testfix" => "tests", other => other };
+    let building_now = if tools {
+        tools_builds(kept, w.state)
+    } else {
+        building.is_some()
+    };
+    let lane_id = match row.stop {
+        "queue" => "app",
+        "testfix" => "tests",
+        other => other,
+    };
     let asleep = gated && w.held.gate_wait.iter().any(|id| id == lane_id);
-    let paused = if asleep { Some(gate.cloned().unwrap_or_default()) } else { gate.cloned().filter(|_| gated && building_now) }; // asleep in the gate's wait, or building on while it is shut
+    let paused = if asleep {
+        Some(gate.cloned().unwrap_or_default())
+    } else {
+        gate.cloned().filter(|_| gated && building_now)
+    }; // asleep in the gate's wait, or building on while it is shut
     let shipping_now = ship.as_ref().is_some_and(Ship::shipping);
     let idle = match row.idle {
         None => true,
-        Some(file) => (!row.empty.is_empty() && last.contains(row.empty)) || (kept.read(&w.state.join(file)).is_some()),
+        Some(file) => {
+            (!row.empty.is_empty() && last.contains(row.empty))
+                || (kept.read(&w.state.join(file)).is_some())
+        }
     };
     let state = if restarting {
         State::Restarting
     } else if !alive {
-        if stopped.is_some() { State::Stopped } else { State::Off }
+        if stopped.is_some() {
+            State::Stopped
+        } else {
+            State::Off
+        }
     } else if stop_file {
         State::Stopping
     } else if building_now {
@@ -186,8 +283,22 @@ fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], gate: Option<&Gat
     } else {
         State::Waiting
     };
-    let bugs_wait = if i == 0 { kept.read(&w.state.join(".queue-bugs-wait")).and_then(|t| t.trim().parse().ok()).unwrap_or(0) } else { 0 };
-    Ok(Runner { running: alive || restarting, state, paused, stopped, bugs_wait, building, ship })
+    let bugs_wait = if i == 0 {
+        kept.read(&w.state.join(".queue-bugs-wait"))
+            .and_then(|t| t.trim().parse().ok())
+            .unwrap_or(0)
+    } else {
+        0
+    };
+    Ok(Runner {
+        running: alive || restarting,
+        state,
+        paused,
+        stopped,
+        bugs_wait,
+        building,
+        ship,
+    })
 }
 
 /// What the runner ships: the release being cut now (the feature runner's: one of no other runner's) and a ship that runs
@@ -195,9 +306,20 @@ fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], gate: Option<&Gat
 fn ship_of(w: &World, i: usize, lines: &[String]) -> Result<Option<Ship>, Error> {
     let none = HashSet::new();
     let others: HashSet<String> = w.trees[1..].iter().flatten().cloned().collect();
-    let rel = if i == 0 { releasing(w.table, &others, false, &none) } else { releasing(w.table, &w.trees[i], true, &none) };
+    let rel = if i == 0 {
+        releasing(w.table, &others, false, &none)
+    } else {
+        releasing(w.table, &w.trees[i], true, &none)
+    };
     let run = procs::ship_run(w.table, &w.trees[i]);
-    shipping::read(w.repo, lines, rel.as_ref(), run.as_ref(), w.rows[i].stop != "testfix", w.now)
+    shipping::read(
+        w.repo,
+        lines,
+        rel.as_ref(),
+        run.as_ref(),
+        w.rows[i].stop != "testfix",
+        w.now,
+    )
 }
 
 /// What the runners are read from, besides their own lines
@@ -217,12 +339,29 @@ pub struct Inputs<'a> {
 
 /// The runners, keyed as the read keys its lanes: the five (queue, bugs, testfix, tools, refactor), then builders 2..n. `lines`: each runner's own lines
 /// (lanes::split). A process table or log that cannot be read is every runner's error
-pub fn read(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)], with: &Inputs) -> Vec<(&'static str, Result<Runner, Error>)> {
-    read_when(kept, tools, lines, with, DevHome::of(&tools).join("state/queue.log").is_file())
+pub fn read(
+    kept: &mut Kept,
+    tools: &Path,
+    lines: &[(&'static str, Vec<String>)],
+    with: &Inputs,
+) -> Vec<(&'static str, Result<Runner, Error>)> {
+    read_when(
+        kept,
+        tools,
+        lines,
+        with,
+        DevHome::of(&tools).join("state/queue.log").is_file(),
+    )
 }
 
 /// The same with whether queue.log is there given (a check of a state may name another)
-pub fn read_when(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)], with: &Inputs, log_there: bool) -> Vec<(&'static str, Result<Runner, Error>)> {
+pub fn read_when(
+    kept: &mut Kept,
+    tools: &Path,
+    lines: &[(&'static str, Vec<String>)],
+    with: &Inputs,
+    log_there: bool,
+) -> Vec<(&'static str, Result<Runner, Error>)> {
     let state = DevHome::of(&tools).join("state");
     let sessions = kept.read(&state.join("sessions.json")).unwrap_or_default();
     let rows = rows(&LaneBuilder::present(&sessions, with.panes));
@@ -234,15 +373,41 @@ pub fn read_when(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<Stri
     if !log_there {
         return failed(Error::Unread("state/queue.log is not there".into()));
     }
-    let trees = trees(table, with.panes, &rows.iter().map(|r| r.key).collect::<Vec<_>>());
+    let trees = trees(
+        table,
+        with.panes,
+        &rows.iter().map(|r| r.key).collect::<Vec<_>>(),
+    );
     let repo = tools.join("..");
-    let w = World { state: &state, repo: &repo, table, rows, trees, sessions: with.sessions, held: with.held, now: with.now };
+    let w = World {
+        state: &state,
+        repo: &repo,
+        table,
+        rows,
+        trees,
+        sessions: with.sessions,
+        held: with.held,
+        now: with.now,
+    };
     w.rows
         .iter()
         .enumerate()
         .map(|(i, row)| {
-            let own = lines.iter().find(|(key, _)| *key == row.key).map_or(&[][..], |(_, l)| l.as_slice());
-            (row.key, one(kept, &w, i, own, with.gate.as_ref(), !with.agy.iter().any(|k| *k == row.stop)))
+            let own = lines
+                .iter()
+                .find(|(key, _)| *key == row.key)
+                .map_or(&[][..], |(_, l)| l.as_slice());
+            (
+                row.key,
+                one(
+                    kept,
+                    &w,
+                    i,
+                    own,
+                    with.gate.as_ref(),
+                    !with.agy.iter().any(|k| *k == row.stop),
+                ),
+            )
         })
         .collect()
 }
@@ -261,5 +426,14 @@ pub fn quiet(runners: &mut [(&'static str, Result<Runner, Error>)]) {
 
 /// The lines for the header's "N not read": each runner that could not be read, with its reason
 pub fn unread(runners: &[(&'static str, Result<Runner, Error>)]) -> Vec<String> {
-    runners.iter().filter_map(|(key, r)| Some(format!("Runners: {}: {}", super::done::name(key), r.as_ref().err()?))).collect()
+    runners
+        .iter()
+        .filter_map(|(key, r)| {
+            Some(format!(
+                "Runners: {}: {}",
+                super::done::name(key),
+                r.as_ref().err()?
+            ))
+        })
+        .collect()
 }

@@ -2,23 +2,23 @@
 // it keeps for the next start (the item, 2026-10-30): the cards you folded or opened (a card never touched is as at first),
 // each list's rows pick, and the Week or Day pick with its day. Eframe saves on a normal close, so Restart to update keeps
 // them too.
-use crate::cmds::devhome::DevHome;
 use crate::cells::ROW_HIGH;
+use crate::cmds::devhome::DevHome;
 use crate::fonts;
+use crate::jobs::Jobs;
 use crate::lane::Lanes;
+use crate::now::Press;
 use crate::reader::flight::Flight;
 use crate::reader::stagelog::Want;
 use crate::reader::stages::StageName;
 use crate::reader::suitelog::{self, SuiteLog};
 use crate::run::{self, Cmd, Done, Recorder, Runner, Then};
-use crate::jobs::Jobs;
-use crate::sources::Sources;
-use crate::now::Press;
 use crate::sessionview::{self, Target};
+use crate::sources::Sources;
 use crate::tablesort::Sorts;
 use crate::{
-    cards, chart, checklog, confirm, header, hold, live, notes, parts, pin, read,
-    restart, runners, seen, side, theme, topics, usage, whatsnew, Error,
+    cards, chart, checklog, confirm, header, hold, live, notes, parts, pin, read, restart, runners,
+    seen, side, theme, topics, usage, whatsnew, Error,
 };
 use eframe::egui::{self, style::ScrollAnimation, Context, Id, Key, Modifiers, Ui};
 use egui_system_font_provider::SystemFontProvider;
@@ -35,7 +35,7 @@ pub struct Board {
     pub read: Arc<Value>,
     pub folded: HashSet<String>,
     pub touched: HashMap<String, bool>, // the parts you folded or opened, and whether each is folded now (kept)
-    pub sorts: Sorts, // each table's column and whether it goes up
+    pub sorts: Sorts,                   // each table's column and whether it goes up
     pub rows: HashMap<String, usize>,
     pub pages: HashMap<String, usize>, // a cut table's first row shown (pages.rs, wheel.rs)
     pub selected: Option<String>, // the one table that takes the wheel, and shows a border (wheel.rs)
@@ -55,8 +55,9 @@ pub struct Board {
     pub suite: Option<Result<SuiteLog, Error>>, // the tests job's log, opened under its card, or why it cannot be
     pub check: Option<checklog::Open>, // the check's log, opened under In flight by a press on Check (checklog.rs)
     pub session: Option<sessionview::View>, // the session whose steps show under a card (sessionview.rs)
-    pub stage: Option<(String, StageName)>,    pub later_seen: HashSet<String>,        // the Later tables met: each starts folded once
-    pub read_failed: bool,                  // the last read failed: the board shows the one before
+    pub stage: Option<(String, StageName)>,
+    pub later_seen: HashSet<String>, // the Later tables met: each starts folded once
+    pub read_failed: bool,           // the last read failed: the board shows the one before
     pub session_high: Option<f32>, // the session view's steps area as high as dragged and kept; None: its share of the window
     pub marks: egui_commonmark::CommonMarkCache, // what the open row's Markdown keeps between frames
     jobs: Sender<Job>, // the commands wait here for the one thread that runs them, in order
@@ -340,9 +341,13 @@ impl Board {
         // the menu bar icon's Stop now: once the first read is in, or "No runner session runs now." would be said wrongly
         if !self.read.is_null() && confirm::take_stop_now(ui.ctx()) {
             if let Some(tools) = &self.tools {
-                let _ = std::fs::remove_file(DevHome::of(&tools).join("state").join(crate::once::ASK));
+                let _ =
+                    std::fs::remove_file(DevHome::of(&tools).join("state").join(crate::once::ASK));
             }
-            confirm::ask(ui.ctx(), runners::stop_now(self, run::cmd(&["stop-all", "now"])));
+            confirm::ask(
+                ui.ctx(),
+                runners::stop_now(self, run::cmd(&["stop-all", "now"])),
+            );
         }
         confirm::show(ui, self); // a question over everything, while one waits
     }
@@ -395,20 +400,31 @@ impl Board {
     /// The Quota popup opened: reads Antigravity's quota on a thread of its own (a read under a minute old is used again), then
     /// asks for a read of the state
     pub fn read_quota(&self) {
-        let (Some(tools), Some(live)) = (self.tools.clone(), &self.live) else { return };
+        let (Some(tools), Some(live)) = (self.tools.clone(), &self.live) else {
+            return;
+        };
         let wake = live.wake.clone();
         std::thread::spawn(move || {
-            crate::quota_read::QuotaRead::read_live(&tools, &crate::reader::agy::key().unwrap_or_default());
+            crate::quota_read::QuotaRead::read_live(
+                &tools,
+                &crate::reader::agy::key().unwrap_or_default(),
+            );
             let _ = wake.send(());
         });
     }
 
     pub fn stage_open(&self, at: &str, name: StageName) -> bool {
-        let named = self.stage.as_ref().is_some_and(|(lane, open)| lane == at && *open == name);
+        let named = self
+            .stage
+            .as_ref()
+            .is_some_and(|(lane, open)| lane == at && *open == name);
         named
             && match name {
                 StageName::Build => self.session.as_ref().is_some_and(|v| v.at == at),
-                _ => self.check.as_ref().is_some_and(|o| o.is_at(at) && o.stage() == name),
+                _ => self
+                    .check
+                    .as_ref()
+                    .is_some_and(|o| o.is_at(at) && o.stage() == name),
             }
     }
 
@@ -428,7 +444,10 @@ impl Board {
         }
         match name {
             StageName::Build => {
-                let over = f.stages.iter().find(|s| s.name == StageName::Build && !s.session.is_empty());
+                let over = f
+                    .stages
+                    .iter()
+                    .find(|s| s.name == StageName::Build && !s.session.is_empty());
                 match (over, read::runner_session(&self.read, at)) {
                     (Some(s), _) => self.open_session(at, Target::of_build(&s.session)),
                     (None, Some(s)) => self.open_session(at, Target::of_runner(&s)),
@@ -437,7 +456,8 @@ impl Board {
             }
             StageName::Check | StageName::Push | StageName::Release => {
                 if let Some(want) = Want::of(f, name) {
-                    self.folded.remove(&format!("{} CHECK LOG", at.to_uppercase()));
+                    self.folded
+                        .remove(&format!("{} CHECK LOG", at.to_uppercase()));
                     self.check = Some(checklog::Open::read(self, at, &want, None));
                 }
             }

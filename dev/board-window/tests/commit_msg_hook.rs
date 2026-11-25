@@ -8,11 +8,16 @@ const BODY: &str = "Export finds a session by its Claude id too\n\nA PR card's c
 const SESSION: &str = "Claude-Session: https://claude.ai/code/session_01XLQTdVZJXnfMCUfvJz29FA\n";
 
 fn through_hook(name: &str, message: &str) -> String {
-    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("commit-msg-hook-{name}-{}", std::process::id()));
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("commit-msg-hook-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("COMMIT_EDITMSG");
     std::fs::write(&file, message).unwrap();
-    let status = Command::new(env!("CARGO_BIN_EXE_dev-git-hook")).arg0("commit-msg").arg(&file).status().unwrap();
+    let status = Command::new(env!("CARGO_BIN_EXE_dev-git-hook"))
+        .arg0("commit-msg")
+        .arg(&file)
+        .status()
+        .unwrap();
     assert!(status.success());
     let out = std::fs::read_to_string(&file).unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
@@ -34,7 +39,10 @@ fn the_claude_session_line_goes_in_any_case() {
 fn the_other_lines_still_go() {
     let trailers = "Co-Authored-By: Claude <noreply@anthropic.com>\n\
         \u{1F916} Generated with [Claude Code](https://claude.com/claude-code)\n";
-    assert_eq!(through_hook("others", &format!("{BODY}\n{trailers}{SESSION}")), BODY);
+    assert_eq!(
+        through_hook("others", &format!("{BODY}\n{trailers}{SESSION}")),
+        BODY
+    );
 }
 
 #[test]

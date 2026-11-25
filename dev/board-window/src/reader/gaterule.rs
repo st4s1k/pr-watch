@@ -25,8 +25,17 @@ pub enum Mode {
 }
 
 /// The choices in the menu's order: auto first
-pub const MODES: [Mode; 9] =
-    [Mode::Auto, Mode::AutoDaily, Mode::Whole, Mode::Workdays, Mode::Share, Mode::Calendar, Mode::Budget, Mode::Rate, Mode::Line];
+pub const MODES: [Mode; 9] = [
+    Mode::Auto,
+    Mode::AutoDaily,
+    Mode::Whole,
+    Mode::Workdays,
+    Mode::Share,
+    Mode::Calendar,
+    Mode::Budget,
+    Mode::Rate,
+    Mode::Line,
+];
 
 impl Mode {
     /// gate.json's word for it
@@ -61,7 +70,10 @@ impl Mode {
     /// Whether the builds have a line of their own: the budget's, the rate's, auto's or auto (daily)'s (not the week's line: it
     /// measures the whole week, not the builds)
     pub fn own_line(self) -> bool {
-        matches!(self, Mode::Budget | Mode::Rate | Mode::Auto | Mode::AutoDaily)
+        matches!(
+            self,
+            Mode::Budget | Mode::Rate | Mode::Auto | Mode::AutoDaily
+        )
     }
 }
 
@@ -163,7 +175,8 @@ impl Gate {
         let mut gate = Gate::default();
         let Some(rule) = rule else { return gate };
         let Some(rule) = rule.as_object() else {
-            gate.bad.insert("gate.json".into(), "state/gate.json is not a record".into());
+            gate.bad
+                .insert("gate.json".into(), "state/gate.json is not a record".into());
             return gate;
         };
         let number = |key: &str| rule.get(key).and_then(Value::as_f64);
@@ -179,13 +192,22 @@ impl Gate {
         gate.mode = match rule.get("mode") {
             None => old,
             Some(v) => v.as_str().and_then(Mode::of).unwrap_or_else(|| {
-                gate.bad.insert("mode".into(), format!("state/gate.json: \"mode\" is {}, not one of the gate's choices", said(v)));
+                gate.bad.insert(
+                    "mode".into(),
+                    format!(
+                        "state/gate.json: \"mode\" is {}, not one of the gate's choices",
+                        said(v)
+                    ),
+                );
                 old
             }),
         };
         for key in NUMBERS.map(|n| n.0).into_iter().chain(["gap"]) {
             if let Some(v) = rule.get(key).filter(|v| gate.set(key, v).is_none()) {
-                gate.bad.insert(key.into(), format!("state/gate.json: \"{key}\" is {}, not a number", said(v)));
+                gate.bad.insert(
+                    key.into(),
+                    format!("state/gate.json: \"{key}\" is {}, not a number", said(v)),
+                );
             }
         }
         gate.resume = rule.get("resume") != Some(&json!(false));
@@ -201,7 +223,10 @@ impl Gate {
             return Some(());
         }
         let n = v.as_f64().filter(|n| !n.is_nan())?;
-        let (low, top) = NUMBERS.iter().find(|(k, _, _)| *k == key).map_or((0.0, f64::INFINITY), |(_, low, top)| (*low, *top));
+        let (low, top) = NUMBERS
+            .iter()
+            .find(|(k, _, _)| *k == key)
+            .map_or((0.0, f64::INFINITY), |(_, low, top)| (*low, *top));
         let n = n.clamp(low, top);
         let field = match key {
             "keep_day" => &mut self.keep_day,
@@ -251,8 +276,24 @@ impl Gate {
 }
 
 /// gate-set's keys, in the order the board lists them
-pub const KEYS: [&str; 16] =
-    ["mode", "keep_day", "floor", "keep", "points", "gap", "pause_start", "corner", "budget", "rate_now", "rate_start", "rate", "start", "under", "free_day", "free_hour"];
+pub const KEYS: [&str; 16] = [
+    "mode",
+    "keep_day",
+    "floor",
+    "keep",
+    "points",
+    "gap",
+    "pause_start",
+    "corner",
+    "budget",
+    "rate_now",
+    "rate_start",
+    "rate",
+    "start",
+    "under",
+    "free_day",
+    "free_hour",
+];
 
 #[cfg(test)]
 #[path = "tests/gaterule.rs"]

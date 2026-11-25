@@ -23,8 +23,8 @@ pub mod mode;
 pub mod overlap;
 pub mod partbuilt;
 pub mod queueadd;
-pub mod queuepropose;
 pub mod queuedir;
+pub mod queuepropose;
 pub mod refactorfind;
 pub mod replycheck;
 pub mod restart;
@@ -51,10 +51,10 @@ pub mod toolsflight;
 pub mod unpark;
 pub mod usage;
 
-use buildcost::BuildCost;
-use check::Check;
 use crate::control;
 use crate::Error;
+use buildcost::BuildCost;
+use check::Check;
 use devsetup::mirror::Mirror;
 use devsetup::Setup;
 use eguiversion::EguiVersion;
@@ -71,8 +71,8 @@ use setorder::SetOrder;
 use setsetting::SetSetting;
 use shipdocs::ShipDocs;
 use sizereminder::SizeReminder;
-use strings::Strings;
 use std::path::{Path, PathBuf};
+use strings::Strings;
 use switches::Switches;
 use targetsweep::TargetSweep;
 use testsweep::TestSweep;
@@ -212,11 +212,19 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
 const SOURCE_USAGE: &str = "usage: prw-dev run source <runner|bugs|testfix|tools|refactor> <order|subscription|api|antigravity>";
 
 fn source(tools: &Path, rest: &[String], board: bool) -> Result<String, Error> {
-    let (Some(runner), Some(value)) = (rest.first(), rest.get(1)) else { return Err(Error::Usage(SOURCE_USAGE.to_string())) };
-    if !setsetting::RUNNERS.contains(&runner.as_str()) || !setsetting::SOURCES.contains(&value.as_str()) {
+    let (Some(runner), Some(value)) = (rest.first(), rest.get(1)) else {
+        return Err(Error::Usage(SOURCE_USAGE.to_string()));
+    };
+    if !setsetting::RUNNERS.contains(&runner.as_str())
+        || !setsetting::SOURCES.contains(&value.as_str())
+    {
         return Err(Error::Usage(SOURCE_USAGE.to_string()));
     }
-    SetSetting::run(tools, &[runner.clone(), "source".to_string(), value.clone()], board)
+    SetSetting::run(
+        tools,
+        &[runner.clone(), "source".to_string(), value.clone()],
+        board,
+    )
 }
 
 fn block((name, args, help): &(&str, &str, &str)) -> String {
@@ -224,12 +232,21 @@ fn block((name, args, help): &(&str, &str, &str)) -> String {
 }
 
 pub fn tools_folder() -> Option<PathBuf> {
-    std::env::var_os("PR_WATCH_TOOLS").map(PathBuf::from).or_else(|| std::env::current_exe().ok().and_then(|e| crate::program::Program::tools_of(&e)))
+    std::env::var_os("PR_WATCH_TOOLS")
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::current_exe()
+                .ok()
+                .and_then(|e| crate::program::Program::tools_of(&e))
+        })
 }
 
 pub fn own_folder(word: &str) -> Option<PathBuf> {
     let tools = tools_folder()?;
-    let (a, b) = (std::fs::canonicalize(word).ok()?, std::fs::canonicalize(&tools).ok()?);
+    let (a, b) = (
+        std::fs::canonicalize(word).ok()?,
+        std::fs::canonicalize(&tools).ok()?,
+    );
     (a == b).then_some(tools)
 }
 
@@ -239,7 +256,11 @@ pub fn main(args: &[String]) -> i32 {
         return 2;
     };
     if name == "help" || args.get(1).is_some_and(|a| a == "--help") {
-        let shown: Vec<String> = HELP.iter().filter(|(n, _, _)| name == "help" || n == name).map(block).collect();
+        let shown: Vec<String> = HELP
+            .iter()
+            .filter(|(n, _, _)| name == "help" || n == name)
+            .map(block)
+            .collect();
         println!("{}", shown.join("\n"));
         return 0;
     }
@@ -254,7 +275,9 @@ pub fn main(args: &[String]) -> i32 {
     let board = std::env::var("PRW_BY").is_ok_and(|v| v == "board");
     crate::pictures::chrome::Chrome::export();
     match name.as_str() {
-        n if control::NAMES.contains(&n) => return control::World::main(&tools, args, board).print(),
+        n if control::NAMES.contains(&n) => {
+            return control::World::main(&tools, args, board).print()
+        }
         "sonar-up" | "sonar-rescan" => return sonar::main(&tools, args),
         "sonar-check" => return sonarcheck::main(&tools, &args[1..]),
         "linux-test" => return linuxtest::main(&tools, &args[1..]),
@@ -272,7 +295,11 @@ pub fn main(args: &[String]) -> i32 {
         "chat-room" => return usage::chatroom::ChatRoom::main(&tools),
         "buildcost" => return BuildCost::main(&tools, &args[1..]),
         "limit-alert" => return LimitAlert::main(&tools),
-        "progress" => return crate::progress::Progress::main(&[&[tools.display().to_string()], &args[1..]].concat()),
+        "progress" => {
+            return crate::progress::Progress::main(
+                &[&[tools.display().to_string()], &args[1..]].concat(),
+            )
+        }
         "health-check" => return healthcheck::main(&tools, &args[1..]),
         "health-loop" => return control::healthloop::main(&tools),
         "origin-lock" => return control::originlock::main(&tools, &args[1..]),

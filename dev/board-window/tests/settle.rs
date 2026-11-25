@@ -13,10 +13,15 @@ struct Repo(PathBuf);
 
 impl Repo {
     fn new(name: &str) -> Repo {
-        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("settle-{name}-{}", std::process::id()));
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("settle-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("dev/state")).unwrap();
-        fs::write(dir.join("DECISIONS.md"), "- **Chats settle by topic, not by size.** ...\n").unwrap();
+        fs::write(
+            dir.join("DECISIONS.md"),
+            "- **Chats settle by topic, not by size.** ...\n",
+        )
+        .unwrap();
         Repo(dir)
     }
 
@@ -40,7 +45,12 @@ impl Repo {
             .stderr(Stdio::piped())
             .spawn()
             .unwrap();
-        child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
         child.wait_with_output().unwrap()
     }
 }
@@ -77,25 +87,47 @@ fn flag_set_prints_clear_once_and_clears_flag() {
     let repo = Repo::new("flag");
     fs::write(repo.flag(), "").unwrap();
     let out = repo.run("stop", "");
-    assert_eq!((out.status.code(), String::from_utf8_lossy(&out.stdout).as_ref()), (Some(0), "clear\n"));
+    assert_eq!(
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).as_ref()
+        ),
+        (Some(0), "clear\n")
+    );
     assert!(!repo.flag().exists());
     let again = repo.run("stop", "");
-    assert_eq!((again.status.code(), again.stdout.as_slice()), (Some(0), &b""[..]));
+    assert_eq!(
+        (again.status.code(), again.stdout.as_slice()),
+        (Some(0), &b""[..])
+    );
 }
 
 #[test]
 fn no_flag_types_nothing() {
     let repo = Repo::new("noflag");
     let out = repo.run("stop", "");
-    assert_eq!((out.status.code(), out.stdout.as_slice()), (Some(0), &b""[..]));
+    assert_eq!(
+        (out.status.code(), out.stdout.as_slice()),
+        (Some(0), &b""[..])
+    );
 }
 
 #[test]
 fn carried_message_in_handover() {
     let repo = Repo::new("carried");
-    let json = serde_json::to_string(&settle(&["DECISIONS.md:1"], "what about the build row numbers?", vec![])).unwrap();
+    let json = serde_json::to_string(&settle(
+        &["DECISIONS.md:1"],
+        "what about the build row numbers?",
+        vec![],
+    ))
+    .unwrap();
     let out = repo.run("save", &json);
-    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stdout));
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
     let hand = fs::read_to_string(repo.tools().join("state/settle-handover.md")).unwrap();
     assert!(hand.contains("what about the build row numbers?"), "{hand}");
     assert!(repo.flag().exists()); // save prints no clear: the next reply's end does
@@ -104,10 +136,17 @@ fn carried_message_in_handover() {
 #[test]
 fn lesson_seen_twice_as_memory_refused() {
     let repo = Repo::new("twice");
-    let s = settle(&["DECISIONS.md:1"], "", vec![lesson(2, Fix::Memory, "memory/queuing.md")]);
+    let s = settle(
+        &["DECISIONS.md:1"],
+        "",
+        vec![lesson(2, Fix::Memory, "memory/queuing.md")],
+    );
     let said = refusals(&s, &repo.0);
     assert_eq!(said.len(), 1, "{said:?}");
-    assert!(said[0].contains("Rows by number") && said[0].contains("needs a check"), "{said:?}");
+    assert!(
+        said[0].contains("Rows by number") && said[0].contains("needs a check"),
+        "{said:?}"
+    );
     let out = repo.run("save", &serde_json::to_string(&s).unwrap());
     assert_eq!(out.status.code(), Some(1));
     assert!(!repo.flag().exists());
@@ -118,14 +157,33 @@ fn lesson_seen_twice_as_memory_refused() {
 #[test]
 fn check_lesson_kept_in_the_table() {
     let repo = Repo::new("check");
-    let named_nothing = settle(&["DECISIONS.md:1"], "", vec![lesson(2, Fix::Check, "a test somewhere")]);
+    let named_nothing = settle(
+        &["DECISIONS.md:1"],
+        "",
+        vec![lesson(2, Fix::Check, "a test somewhere")],
+    );
     assert_eq!(refusals(&named_nothing, &repo.0).len(), 1);
-    let s = settle(&["DECISIONS.md:1"], "", vec![lesson(2, Fix::Check, "DECISIONS.md")]);
+    let s = settle(
+        &["DECISIONS.md:1"],
+        "",
+        vec![lesson(2, Fix::Check, "DECISIONS.md")],
+    );
     assert!(refusals(&s, &repo.0).is_empty());
-    assert_eq!(repo.run("save", &serde_json::to_string(&s).unwrap()).status.code(), Some(0));
+    assert_eq!(
+        repo.run("save", &serde_json::to_string(&s).unwrap())
+            .status
+            .code(),
+        Some(0)
+    );
     let table = fs::read_to_string(repo.tools().join("memory/checks.md")).unwrap();
-    assert!(table.starts_with("| Rule | Enforced by | The past mistake |"), "{table}");
-    assert!(table.contains("| Rows by number | DECISIONS.md | the build row lost its number |"), "{table}");
+    assert!(
+        table.starts_with("| Rule | Enforced by | The past mistake |"),
+        "{table}"
+    );
+    assert!(
+        table.contains("| Rows by number | DECISIONS.md | the build row lost its number |"),
+        "{table}"
+    );
 }
 
 #[test]
@@ -138,7 +196,10 @@ fn handover_holds_paths_only() {
     let said = refusals(&copied, &repo.0);
     assert_eq!(said.len(), 1);
     assert!(said[0].contains("not a path"), "{said:?}");
-    assert_eq!(refusals(&settle(&["dev/topics/none.md"], "", vec![]), &repo.0).len(), 1); // no such file
+    assert_eq!(
+        refusals(&settle(&["dev/topics/none.md"], "", vec![]), &repo.0).len(),
+        1
+    ); // no such file
     let mut done = settle(&["DECISIONS.md:6160"], "and the rows?", vec![]);
     done.done = true;
     let text = handover(&done);
@@ -157,10 +218,19 @@ fn handover_holds_paths_only() {
 
 #[test]
 fn handover_of_an_open_topic_says_still_open() {
-    let text = handover(&settle(&["~/.pr-watch-dev/topics/build-rows.md"], "", vec![]));
+    let text = handover(&settle(
+        &["~/.pr-watch-dev/topics/build-rows.md"],
+        "",
+        vec![],
+    ));
     let lines: Vec<&str> = text.lines().filter(|l| !l.is_empty()).collect();
     assert_eq!(lines[0], "# Handed over: build-rows (still open)");
-    assert!(lines.iter().any(|l| l.contains("~/.pr-watch-dev/topics/build-rows.md") && l.contains("first")), "{lines:?}");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("~/.pr-watch-dev/topics/build-rows.md") && l.contains("first")),
+        "{lines:?}"
+    );
     assert!(!text.contains("Closed"));
 }
 
@@ -171,7 +241,12 @@ fn done_topic_moves_to_done() {
     fs::write(repo.tools().join("topics/build-rows.md"), "# build-rows\n").unwrap();
     let mut s = settle(&["DECISIONS.md:1"], "", vec![]);
     s.done = true;
-    assert_eq!(repo.run("save", &serde_json::to_string(&s).unwrap()).status.code(), Some(0));
+    assert_eq!(
+        repo.run("save", &serde_json::to_string(&s).unwrap())
+            .status
+            .code(),
+        Some(0)
+    );
     assert!(repo.tools().join("topics/done/build-rows.md").exists());
     assert!(!repo.tools().join("topics/build-rows.md").exists());
 }
@@ -180,9 +255,13 @@ fn done_topic_moves_to_done() {
 fn stale_flag_prints_nothing() {
     let repo = Repo::new("stale");
     let flag = fs::File::create(repo.flag()).unwrap();
-    flag.set_modified(std::time::SystemTime::now() - Duration::from_secs(600)).unwrap(); // an Esc'd reply's, 10 min old
+    flag.set_modified(std::time::SystemTime::now() - Duration::from_secs(600))
+        .unwrap(); // an Esc'd reply's, 10 min old
     let out = repo.run("stop", "");
-    assert_eq!((out.status.code(), out.stdout.as_slice()), (Some(0), &b""[..]));
+    assert_eq!(
+        (out.status.code(), out.stdout.as_slice()),
+        (Some(0), &b""[..])
+    );
     assert!(!repo.flag().exists());
 }
 
@@ -196,7 +275,10 @@ fn bad_topic_names_and_a_done_topics_own_file_refused() {
         s.topic = name.into();
         let said = refusals(&s, &repo.0);
         assert_eq!(said.len(), 1, "{name:?}");
-        assert!(said[0].contains("~/.pr-watch-dev/topics/<name>.md"), "{said:?}");
+        assert!(
+            said[0].contains("~/.pr-watch-dev/topics/<name>.md"),
+            "{said:?}"
+        );
     }
     assert_eq!(refusals(&settle(&[], "", vec![]), &repo.0).len(), 1); // no points
     let mut s = settle(&["dev/topics/build-rows.md"], "", vec![]);
@@ -211,9 +293,17 @@ fn a_pipe_or_line_break_keeps_its_table_row() {
     let mut l = lesson(1, Fix::Memory, "DECISIONS.md");
     l.mistake = "a | b\nc".into();
     let s = settle(&["DECISIONS.md:1"], "", vec![l]);
-    assert_eq!(repo.run("save", &serde_json::to_string(&s).unwrap()).status.code(), Some(0));
+    assert_eq!(
+        repo.run("save", &serde_json::to_string(&s).unwrap())
+            .status
+            .code(),
+        Some(0)
+    );
     let table = fs::read_to_string(repo.tools().join("memory/checks.md")).unwrap();
-    assert!(table.contains("| Rows by number | DECISIONS.md | a \\| b c |\n"), "{table}");
+    assert!(
+        table.contains("| Rows by number | DECISIONS.md | a \\| b c |\n"),
+        "{table}"
+    );
 }
 
 #[test]
@@ -232,28 +322,54 @@ fn a_carried_picture_needs_its_saved_copy() {
     let out = repo.run("save", &json);
     assert_eq!(out.status.code(), Some(1));
     let said = String::from_utf8_lossy(&out.stdout);
-    assert!(said.contains("#7") && said.contains("~/.pr-watch-dev/topics/images/build-rows-7.png"), "{said}");
+    assert!(
+        said.contains("#7") && said.contains("~/.pr-watch-dev/topics/images/build-rows-7.png"),
+        "{said}"
+    );
     fs::create_dir_all(repo.tools().join("topics/images")).unwrap();
     fs::write(repo.tools().join("topics/images/build-rows-7.png"), "x").unwrap();
     let json = serde_json::to_string(&settle(&["DECISIONS.md:1"], carried, vec![])).unwrap();
     assert_eq!(repo.run("save", &json).status.code(), Some(1)); // saved, but not in points
     fs::write(repo.tools().join("topics/images/7.png"), "x").unwrap();
-    let bare = serde_json::to_string(&settle(&["DECISIONS.md:1", "dev/topics/images/7.png"], carried, vec![])).unwrap();
+    let bare = serde_json::to_string(&settle(
+        &["DECISIONS.md:1", "dev/topics/images/7.png"],
+        carried,
+        vec![],
+    ))
+    .unwrap();
     assert_eq!(repo.run("save", &bare).status.code(), Some(1)); // a bare 7.png is no copy of this topic's
-    let json = serde_json::to_string(&settle(&["DECISIONS.md:1", "dev/topics/images/build-rows-7.png"], carried, vec![])).unwrap();
+    let json = serde_json::to_string(&settle(
+        &["DECISIONS.md:1", "dev/topics/images/build-rows-7.png"],
+        carried,
+        vec![],
+    ))
+    .unwrap();
     let out = repo.run("save", &json);
-    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stdout));
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
 }
 
 /// The real case, 2026-11-05: review-now-empty settled with no new message, so the oldest waiting topic's message
 /// "[Image #5]" was carried; the picture belongs to sessions-plan-row
 fn carried_from(from: &str, carried: &str) -> Settle {
-    Settle { topic: "review-now-empty".into(), from: from.into(), ..settle(&["DECISIONS.md:1"], carried, vec![]) }
+    Settle {
+        topic: "review-now-empty".into(),
+        from: from.into(),
+        ..settle(&["DECISIONS.md:1"], carried, vec![])
+    }
 }
 
 fn waiting(repo: &Repo, name: &str, state: &str) {
     fs::create_dir_all(repo.tools().join("topics")).unwrap();
-    fs::write(repo.tools().join(format!("topics/{name}.md")), format!("# {name}\nState: {state}\n")).unwrap();
+    fs::write(
+        repo.tools().join(format!("topics/{name}.md")),
+        format!("# {name}\nState: {state}\n"),
+    )
+    .unwrap();
 }
 
 #[test]
@@ -261,13 +377,26 @@ fn a_carried_picture_of_a_waiting_topic_is_checked_under_its_name() {
     let repo = Repo::new("from");
     waiting(&repo, "sessions-plan-row", "waiting");
     fs::create_dir_all(repo.tools().join("topics/images")).unwrap();
-    fs::write(repo.tools().join("topics/images/review-now-empty-5.png"), "x").unwrap();
-    fs::write(repo.tools().join("topics/images/sessions-plan-row-5.png"), "x").unwrap();
+    fs::write(
+        repo.tools().join("topics/images/review-now-empty-5.png"),
+        "x",
+    )
+    .unwrap();
+    fs::write(
+        repo.tools().join("topics/images/sessions-plan-row-5.png"),
+        "x",
+    )
+    .unwrap();
     let mut s = carried_from("sessions-plan-row", "[Image #5]");
-    s.points.push("dev/topics/images/review-now-empty-5.png".into()); // the settling topic's name is no copy
+    s.points
+        .push("dev/topics/images/review-now-empty-5.png".into()); // the settling topic's name is no copy
     let said = refusals(&s, &repo.0);
-    assert!(said.iter().any(|l| l.contains("sessions-plan-row-5.png")), "{said:?}");
-    s.points.push("dev/topics/images/sessions-plan-row-5.png".into());
+    assert!(
+        said.iter().any(|l| l.contains("sessions-plan-row-5.png")),
+        "{said:?}"
+    );
+    s.points
+        .push("dev/topics/images/sessions-plan-row-5.png".into());
     assert_eq!(refusals(&s, &repo.0), Vec::<String>::new());
 }
 
@@ -276,12 +405,26 @@ fn from_needs_a_waiting_topic_and_its_message() {
     let repo = Repo::new("fromwait");
     let s = carried_from("sessions-plan-row", "[Image #5]");
     let said = refusals(&s, &repo.0);
-    assert!(said.iter().any(|l| l.contains("~/.pr-watch-dev/topics/sessions-plan-row.md")), "{said:?}");
+    assert!(
+        said.iter()
+            .any(|l| l.contains("~/.pr-watch-dev/topics/sessions-plan-row.md")),
+        "{said:?}"
+    );
     waiting(&repo, "sessions-plan-row", "open");
-    assert!(refusals(&s, &repo.0).iter().any(|l| l.contains("State: waiting")), "not waiting");
+    assert!(
+        refusals(&s, &repo.0)
+            .iter()
+            .any(|l| l.contains("State: waiting")),
+        "not waiting"
+    );
     waiting(&repo, "sessions-plan-row", "waiting");
     let empty = carried_from("sessions-plan-row", " ");
-    assert!(refusals(&empty, &repo.0).iter().any(|l| l.contains("carried")), "nothing carried");
+    assert!(
+        refusals(&empty, &repo.0)
+            .iter()
+            .any(|l| l.contains("carried")),
+        "nothing carried"
+    );
 }
 
 #[test]
@@ -291,7 +434,11 @@ fn the_handover_names_the_waiting_topic_it_opens() {
     assert!(hand.contains("No new message. The waiting topic sessions-plan-row opens now (~/.pr-watch-dev/topics/sessions-plan-row.md). Its message, answer it first:\n[Image #5]"), "{hand}");
     assert!(!hand.contains("The maintainer's message"), "{hand}");
     let new = handover(&settle(&["DECISIONS.md:1"], "hello", vec![]));
-    assert!(new.contains("The maintainer's message, answer it first:\nhello") && !new.contains("No new message"), "{new}");
+    assert!(
+        new.contains("The maintainer's message, answer it first:\nhello")
+            && !new.contains("No new message"),
+        "{new}"
+    );
 }
 
 /// `prw-dev topics start <tools>` as the start hook runs it after a /clear in a session of that name (none: no name)
@@ -309,13 +456,25 @@ fn cleared(repo: &Repo, sid: &str, name: Option<&str>) {
         .stdout(Stdio::null())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(hook.to_string().as_bytes()).unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(hook.to_string().as_bytes())
+        .unwrap();
     assert_eq!(child.wait().unwrap().code(), Some(0));
 }
 
 /// `prw-dev settle resume <tools> <session id> [more]`: what the mod's start hook asks, printing resume or nothing
 fn resume_with(tools: &Path, sid: &str, more: &[&str]) -> String {
-    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(["settle", "resume"]).env("PR_WATCH_TOOLS", tools).arg(tools).arg(sid).args(more).output().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+        .args(["settle", "resume"])
+        .env("PR_WATCH_TOOLS", tools)
+        .arg(tools)
+        .arg(sid)
+        .args(more)
+        .output()
+        .unwrap();
     assert_eq!(out.status.code(), Some(0));
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
@@ -331,9 +490,15 @@ fn the_dev_chats_clear_gets_resume_once() {
     assert_eq!(resume(&repo.tools(), "s1"), "resume\n"); // no name word: a mod of any age is answered
     assert_eq!(resume(&repo.tools(), "s1"), ""); // the same clear's second handler
     cleared(&repo, "s2", Some("pr-watch-dev")); // the next /clear, typed by the maintainer, has its own
-    assert_eq!(resume_with(&repo.tools(), "s2", &["a word of the old mod"]), "resume\n");
+    assert_eq!(
+        resume_with(&repo.tools(), "s2", &["a word of the old mod"]),
+        "resume\n"
+    );
     let log = fs::read_to_string(repo.tools().join("state/settle-resume.log")).unwrap();
-    let said: Vec<&str> = log.lines().map(|l| l.splitn(3, ' ').nth(2).unwrap()).collect(); // after the date and the time
+    let said: Vec<&str> = log
+        .lines()
+        .map(|l| l.splitn(3, ' ').nth(2).unwrap())
+        .collect(); // after the date and the time
     assert_eq!(
         said,
         [
@@ -380,17 +545,28 @@ fn handlers_asking_at_the_same_moment_get_one_resume() {
         .into_iter()
         .map(|t| t.join().unwrap())
         .collect();
-    assert_eq!(answers.iter().filter(|a| a.as_str() == "resume\n").count(), 1, "{answers:?}");
+    assert_eq!(
+        answers.iter().filter(|a| a.as_str() == "resume\n").count(),
+        1,
+        "{answers:?}"
+    );
 }
 
 /// dev/topics/<name>.md as /settle writes it
 fn topic_file(repo: &Repo, name: &str, state: &str) {
     fs::create_dir_all(repo.tools().join("topics")).unwrap();
-    fs::write(repo.tools().join(format!("topics/{name}.md")), format!("# {name}\n\nA topic.\nState: {state}\n")).unwrap();
+    fs::write(
+        repo.tools().join(format!("topics/{name}.md")),
+        format!("# {name}\n\nA topic.\nState: {state}\n"),
+    )
+    .unwrap();
 }
 
 fn saving(topic: &str) -> Settle {
-    Settle { topic: topic.into(), ..settle(&["DECISIONS.md:1"], "", vec![]) }
+    Settle {
+        topic: topic.into(),
+        ..settle(&["DECISIONS.md:1"], "", vec![])
+    }
 }
 
 #[test]
@@ -401,7 +577,9 @@ fn save_refused_while_another_topic_still_says_open() {
     let s = saving("a");
     assert_eq!(
         refusals(&s, &repo.0),
-        vec![r#"b: still "State: open"; set it settled, follow-up or waiting (after a)"#.to_string()]
+        vec![
+            r#"b: still "State: open"; set it settled, follow-up or waiting (after a)"#.to_string()
+        ]
     );
     let out = repo.run("save", &serde_json::to_string(&s).unwrap());
     assert_eq!(out.status.code(), Some(1));
@@ -416,13 +594,24 @@ fn save_passes_when_the_other_topic_waits_and_mode_notes_are_no_topics() {
     topic_file(&repo, "b", "waiting (after a). Opened: 2026-11-06 10:14.");
     topic_file(&repo, "away", "open. Opened: 2026-11-05 03:45.");
     let s = saving("a");
-    assert!(refusals(&s, &repo.0).is_empty(), "{:?}", refusals(&s, &repo.0));
-    assert_eq!(repo.run("save", &serde_json::to_string(&s).unwrap()).status.code(), Some(0));
+    assert!(
+        refusals(&s, &repo.0).is_empty(),
+        "{:?}",
+        refusals(&s, &repo.0)
+    );
+    assert_eq!(
+        repo.run("save", &serde_json::to_string(&s).unwrap())
+            .status
+            .code(),
+        Some(0)
+    );
 }
 
 /// `settle stop` as the mod runs it, the hook's JSON on stdin (`title` none: no name); what it printed
 fn stop_in(repo: &Repo, title: Option<&str>) -> String {
-    let hook = title.map_or(String::new(), |t| serde_json::json!({ "session_title": t }).to_string());
+    let hook = title.map_or(String::new(), |t| {
+        serde_json::json!({ "session_title": t }).to_string()
+    });
     String::from_utf8_lossy(&repo.run("stop", &hook).stdout).into_owned()
 }
 
@@ -497,8 +686,19 @@ fn a_chat_with_only_a_session_id_is_found_by_its_transcript() {
     topic_file(&repo, "a", "settled");
     let dir = repo.0.join("home/.claude/projects/p");
     fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("sid1.jsonl"), "{\"type\":\"custom-title\",\"customTitle\":\"pr-watch-dev\"}\n").unwrap();
-    let by_id = |id: &str| String::from_utf8_lossy(&repo.run("stop", &serde_json::json!({ "session_id": id }).to_string()).stdout).into_owned();
+    fs::write(
+        dir.join("sid1.jsonl"),
+        "{\"type\":\"custom-title\",\"customTitle\":\"pr-watch-dev\"}\n",
+    )
+    .unwrap();
+    let by_id = |id: &str| {
+        String::from_utf8_lossy(
+            &repo
+                .run("stop", &serde_json::json!({ "session_id": id }).to_string())
+                .stdout,
+        )
+        .into_owned()
+    };
     assert_eq!(by_id("other"), "");
     assert_eq!(by_id("sid1"), "settle\n");
 }
@@ -516,7 +716,13 @@ fn a_point_in_a_local_folder_is_found_in_the_dev_home() {
     fs::create_dir_all(home.join("state")).unwrap();
     fs::remove_dir_all(repo.0.join("dev/state")).unwrap();
     for point in ["dev/topics/t.md", "~/.pr-watch-dev/topics/t.md"] {
-        assert!(refusals(&settle(&[point], "", vec![]), &repo.0).is_empty(), "{point}");
+        assert!(
+            refusals(&settle(&[point], "", vec![]), &repo.0).is_empty(),
+            "{point}"
+        );
     }
-    assert_eq!(refusals(&settle(&["dev/topics/none.md"], "", vec![]), &repo.0).len(), 1);
+    assert_eq!(
+        refusals(&settle(&["dev/topics/none.md"], "", vec![]), &repo.0).len(),
+        1
+    );
 }

@@ -7,8 +7,8 @@
 // A VIP item (its flight says so, by the item's id) has a VIP pill right of its title and a violet bar, not green.
 use crate::cards::{part, Head};
 use crate::controls::{web_link, Controls, Kind};
-use crate::links::Links;
 use crate::icons::Icon;
+use crate::links::Links;
 use crate::parts::{cut, grid, grid_least, pill, quiet, row};
 use crate::read::{holds, runner_session, Lane};
 use crate::reader::flight::{By, Flight, InFlight};
@@ -18,8 +18,10 @@ use crate::reader::shipping::StageState;
 use crate::reader::stagelog::Want;
 use crate::reader::stages::{Stage, StageName};
 use crate::run::cmd;
+use crate::theme::{
+    regular, semibold, Tone, AMBER, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3, VIOLET,
+};
 use crate::widths::Widths;
-use crate::theme::{regular, semibold, Tone, AMBER, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3, VIOLET};
 use crate::Board;
 use eframe::egui::{self, Color32, Label, RichText, Ui};
 
@@ -41,7 +43,9 @@ impl FlightPart {
         let owner = l.name.to_lowercase();
         let builder = crate::control::builder::LaneBuilder::of_key(l.key);
         let lane = builder.map_or(l.key, |b| b.row.1); // a lane's builders share its Pause
-        let head = builder.map_or("In flight".to_string(), |b| format!("In flight, builder {}", b.n));
+        let head = builder.map_or("In flight".to_string(), |b| {
+            format!("In flight, builder {}", b.n)
+        });
         b.sync_stage(l.key, l.flight.as_ref().ok().and_then(InFlight::item));
         part(
             ui,
@@ -60,14 +64,22 @@ impl FlightPart {
             |ui, b| {
                 if l.key == "tools" {
                     let by = match &l.flight {
-                        Ok(InFlight::Item(Flight { by: Some(By::Hand), .. })) => "by hand",
+                        Ok(InFlight::Item(Flight {
+                            by: Some(By::Hand), ..
+                        })) => "by hand",
                         _ => "by the tools runner",
                     };
-                    quiet(ui, format!("From ~/.pr-watch-dev/queue/tools, built {by}"), TEXT3);
+                    quiet(
+                        ui,
+                        format!("From ~/.pr-watch-dev/queue/tools, built {by}"),
+                        TEXT3,
+                    );
                 }
                 let building = l.queue.rows.iter().find(|x| x.building); // under In flight, not in Queue
-                // the queue's building item replaces "Nothing builds or ships now." (honest state)
-                if let (Ok(_), Ok(InFlight::Nothing | InFlight::Released { .. }), Some(x)) = (&l.runner, &l.flight, building) {
+                                                                         // the queue's building item replaces "Nothing builds or ships now." (honest state)
+                if let (Ok(_), Ok(InFlight::Nothing | InFlight::Released { .. }), Some(x)) =
+                    (&l.runner, &l.flight, building)
+                {
                     return Self::building_row(ui, l.key, x, x.vip);
                 }
                 match (&l.runner, &l.flight) {
@@ -78,7 +90,9 @@ impl FlightPart {
                         if let Some(name) = Self::item(ui, b, l.key, f, unit, session, f.vip) {
                             b.press_stage(l.key, name, f);
                         }
-                        if let Some(x) = building.filter(|x| crate::room::plain(&x.title) != crate::room::plain(&f.item)) {
+                        if let Some(x) = building
+                            .filter(|x| crate::room::plain(&x.title) != crate::room::plain(&f.item))
+                        {
                             Self::building_row(ui, l.key, x, x.vip);
                         }
                     }
@@ -106,16 +120,35 @@ impl FlightPart {
                 let ran = x.ran.map(|ran| format!("for {ran}\u{a0}min"));
                 // the title leaves room for how long, so the line ends inside the card
                 let gap = ui.spacing().item_spacing.x;
-                let tag = if vip { Widths::text(ui.ctx(), "VIP", semibold(SMALL)) + 12.0 + gap } else { 0.0 };
-                let room = tag + ran.as_ref().map_or(0.0, |w| Widths::text(ui.ctx(), w, regular(BODY)) + gap);
+                let tag = if vip {
+                    Widths::text(ui.ctx(), "VIP", semibold(SMALL)) + 12.0 + gap
+                } else {
+                    0.0
+                };
+                let room = tag
+                    + ran
+                        .as_ref()
+                        .map_or(0.0, |w| Widths::text(ui.ctx(), w, regular(BODY)) + gap);
                 let line = egui::Layout::left_to_right(egui::Align::Center);
-                ui.allocate_ui_with_layout(egui::vec2((ui.available_width() - room).max(0.0), ui.available_height()), line, |ui| {
-                    ui.label(RichText::new(&x.id).monospace().color(TEXT3)); // its name, as the queue rows show it
-                    cut(ui, if x.part.is_empty() { &x.title } else { &x.part }, regular(BODY), TEXT);
-                    if vip {
-                        pill(ui, "VIP", Tone::Vip, false);
-                    }
-                });
+                ui.allocate_ui_with_layout(
+                    egui::vec2(
+                        (ui.available_width() - room).max(0.0),
+                        ui.available_height(),
+                    ),
+                    line,
+                    |ui| {
+                        ui.label(RichText::new(&x.id).monospace().color(TEXT3)); // its name, as the queue rows show it
+                        cut(
+                            ui,
+                            if x.part.is_empty() { &x.title } else { &x.part },
+                            regular(BODY),
+                            TEXT,
+                        );
+                        if vip {
+                            pill(ui, "VIP", Tone::Vip, false);
+                        }
+                    },
+                );
                 if let Some(ran) = ran {
                     ui.label(RichText::new(ran).color(TEXT3));
                 }
@@ -125,17 +158,24 @@ impl FlightPart {
 
     /// What a build cost in % of the week's room, as the card says it; "not known yet" when it, or the week's unit, is not known
     fn share(units: Option<f64>, unit: Option<f64>) -> String {
-        units.zip(unit.filter(|u| *u > 0.0)).map_or("not known yet".to_string(), |(u, unit)| match u / unit {
-            x if x < 0.1 => "under 0.1 %".to_string(),
-            x => format!("about {x:.1} %"),
-        })
+        units.zip(unit.filter(|u| *u > 0.0)).map_or(
+            "not known yet".to_string(),
+            |(u, unit)| match u / unit {
+                x if x < 0.1 => "under 0.1 %".to_string(),
+                x => format!("about {x:.1} %"),
+            },
+        )
     }
 
     /// The "This build" row: what it cost so far, and what a build like it usually costs
     fn this_build(f: &Flight, unit: Option<f64>) -> String {
         match (f.units, f.usual) {
             (None, None) => Self::share(None, unit),
-            (units, usual) => format!("{}, usually {}", Self::share(units, unit), Self::share(usual, unit)),
+            (units, usual) => format!(
+                "{}, usually {}",
+                Self::share(units, unit),
+                Self::share(usual, unit)
+            ),
         }
     }
 
@@ -148,7 +188,13 @@ impl FlightPart {
     }
 
     /// The rows under Parts: the commit, where the build runs, what it cost
-    fn rest_rows(ui: &mut Ui, f: &Flight, unit: Option<f64>, web: &str, session: Option<RunnerSession>) {
+    fn rest_rows(
+        ui: &mut Ui,
+        f: &Flight,
+        unit: Option<f64>,
+        web: &str,
+        session: Option<RunnerSession>,
+    ) {
         row(ui, "Commit", |ui| {
             ui.add(Icon::Commit.image(16.0, TEXT3));
             match Links::commit(web, f.pushed.as_deref().unwrap_or("")) {
@@ -163,13 +209,17 @@ impl FlightPart {
                 Ok(on) => {
                     let words = on.words(Timestamp::now(), &TimeZone::system()); // cut at the card's edge: the hover says the whole row
                     let hover = match &on.review {
-                        Some((model, effort)) => format!("{words}\nThe review after this build runs on {model} at {effort}."),
+                        Some((model, effort)) => format!(
+                            "{words}\nThe review after this build runs on {model} at {effort}."
+                        ),
                         None => words.clone(),
                     };
-                    ui.add(egui::Label::new(RichText::new(words).color(TEXT3)).truncate()).on_hover_text(hover);
+                    ui.add(egui::Label::new(RichText::new(words).color(TEXT3)).truncate())
+                        .on_hover_text(hover);
                 }
                 Err(why) => {
-                    ui.label(RichText::new("source unknown").color(RED)).on_hover_text(why);
+                    ui.label(RichText::new("source unknown").color(RED))
+                        .on_hover_text(why);
                 }
             });
         }
@@ -181,7 +231,15 @@ impl FlightPart {
     /// The item in flight, straight in its part: its title, its facts in a grid, the progress bar, then its stages side by side;
     /// `session` is the runner's session that builds it, whose row says where it runs and on which model; a `vip` item has a VIP
     /// pill right of its title and a violet bar; gives the stage whose name was pressed (one with a view to open)
-    fn item(ui: &mut Ui, b: &mut Board, key: &str, f: &Flight, unit: Option<f64>, session: Option<RunnerSession>, vip: bool) -> Option<StageName> {
+    fn item(
+        ui: &mut Ui,
+        b: &mut Board,
+        key: &str,
+        f: &Flight,
+        unit: Option<f64>,
+        session: Option<RunnerSession>,
+        vip: bool,
+    ) -> Option<StageName> {
         let web = b.web.clone();
         let web = web.as_str();
         let steps = session.is_some();
@@ -205,16 +263,26 @@ impl FlightPart {
                     // the name stands in the grids' name column, the fold in their value column
                     ui.spacing_mut().item_spacing.x = 0.0;
                     let name = egui::vec2(labels + 12.0, crate::cards::TITLE_HIGH);
-                    ui.allocate_ui_with_layout(name, egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                        ui.set_min_size(name);
-                        ui.label(RichText::new("Parts").color(TEXT2));
-                    });
+                    ui.allocate_ui_with_layout(
+                        name,
+                        egui::Layout::left_to_right(egui::Align::Center),
+                        |ui| {
+                            ui.set_min_size(name);
+                            ui.label(RichText::new("Parts").color(TEXT2));
+                        },
+                    );
                     ui.vertical(|ui| crate::partslist::parts(ui, b, p, web));
                 });
-                grid_least(ui, &format!("{id} more"), 2, labels, |ui| Self::rest_rows(ui, f, unit, web, session));
+                grid_least(ui, &format!("{id} more"), 2, labels, |ui| {
+                    Self::rest_rows(ui, f, unit, web, session)
+                });
             }
         }
-        ui.add(egui::ProgressBar::new(Self::progress(&f.stages)).desired_height(4.0).fill(if vip { VIOLET } else { GREEN }));
+        ui.add(
+            egui::ProgressBar::new(Self::progress(&f.stages))
+                .desired_height(4.0)
+                .fill(if vip { VIOLET } else { GREEN }),
+        );
         let mut pressed = None;
         if f.stages.is_empty() {
             return pressed;
@@ -231,47 +299,65 @@ impl FlightPart {
                 let build = s.name == StageName::Build && (steps || !s.session.is_empty());
                 let linked = opens || build;
                 let cell = ui.scope(|ui| {
-                ui.horizontal(|ui| {
-                    match mark {
-                        Some(icon) => {
-                            ui.add(icon.image(16.0, colour));
+                    ui.horizontal(|ui| {
+                        match mark {
+                            Some(icon) => {
+                                ui.add(icon.image(16.0, colour));
+                            }
+                            None => {
+                                crate::spin::Spin::spinner(ui, 13.0, colour);
+                            }
                         }
-                        None => {
-                            crate::spin::Spin::spinner(ui, 13.0, colour);
+                        let name = RichText::new(s.name.word())
+                            .font(semibold(BODY))
+                            .color(if colour == TEXT3 { TEXT2 } else { TEXT });
+                        if !linked {
+                            ui.label(name);
+                        } else {
+                            let open = b.stage_open(key, s.name);
+                            let button = ui.add(
+                                egui::Button::new(name)
+                                    .selected(open)
+                                    .frame_when_inactive(false)
+                                    .corner_radius(3.0)
+                                    .min_size(egui::vec2(0.0, 22.0)),
+                            );
+                            match s.name {
+                                StageName::Build => button.clone().on_hover_text(BUILD_HOVER),
+                                StageName::Push => button.clone().on_hover_text(PUSH_OPEN_HOVER),
+                                StageName::Release => button.clone().on_hover_text(RELEASE_HOVER),
+                                _ => button.clone(),
+                            };
+                            if button.clicked() {
+                                pressed = Some(s.name);
+                            }
                         }
+                    });
+                    let value = format!("{} {}", s.value, s.unit);
+                    if !value.trim().is_empty() {
+                        ui.label(RichText::new(value.trim()).color(if s.stuck {
+                            AMBER
+                        } else {
+                            TEXT2
+                        }));
                     }
-                    let name = RichText::new(s.name.word()).font(semibold(BODY)).color(if colour == TEXT3 { TEXT2 } else { TEXT });
-                    if !linked {
-                        ui.label(name);
-                    } else {
-                        let open = b.stage_open(key, s.name);
-                        let button = ui.add(egui::Button::new(name).selected(open).frame_when_inactive(false).corner_radius(3.0).min_size(egui::vec2(0.0, 22.0)));
-                        match s.name {
-                            StageName::Build => button.clone().on_hover_text(BUILD_HOVER),
-                            StageName::Push => button.clone().on_hover_text(PUSH_OPEN_HOVER),
-                            StageName::Release => button.clone().on_hover_text(RELEASE_HOVER),
-                            _ => button.clone(),
-                        };
-                        if button.clicked() {
-                            pressed = Some(s.name);
+                    // a running Build says its session's last step, amber once it is quiet
+                    let (detail, silent) = match &f.step {
+                        Some(step)
+                            if s.name == StageName::Build
+                                && s.state == StageState::Running
+                                && !s.stuck =>
+                        {
+                            step.line()
                         }
-                    }
-                });
-                let value = format!("{} {}", s.value, s.unit);
-                if !value.trim().is_empty() {
-                    ui.label(RichText::new(value.trim()).color(if s.stuck { AMBER } else { TEXT2 }));
-                }
-                // a running Build says its session's last step, amber once it is quiet
-                let (detail, silent) = match &f.step {
-                    Some(step) if s.name == StageName::Build && s.state == StageState::Running && !s.stuck => step.line(),
-                    _ => (s.detail.clone(), false),
-                };
-                let say = match s.state {
-                    StageState::Failed => RED,
-                    _ if s.stuck || silent => AMBER,
-                    _ => TEXT3,
-                };
-                cut(ui, &detail, regular(SMALL), say);
+                        _ => (s.detail.clone(), false),
+                    };
+                    let say = match s.state {
+                        StageState::Failed => RED,
+                        _ if s.stuck || silent => AMBER,
+                        _ => TEXT3,
+                    };
+                    cut(ui, &detail, regular(SMALL), say);
                 });
                 if let Some(words) = hover {
                     cell.response.on_hover_text(words);

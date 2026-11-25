@@ -2,8 +2,8 @@
 // calendar only), where the quiet last 12 h start (calendar, budget, rate), where builds are free (auto) and the ring
 // where builds go on. Each mode draws only its own. Also the chart's top, and which line a gate row belongs to (the
 // row under the pointer lights its line). Pure but for the lit line, kept in egui's temp data.
-use crate::curve::{free_x, pause_y, shape_of, WEEK_MS};
 use crate::clock::Clock;
+use crate::curve::{free_x, pause_y, shape_of, WEEK_MS};
 use crate::gate::{points_of, resume_of, At};
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
@@ -46,7 +46,9 @@ impl Limits {
 
     /// The picked mode's limits: {pause, go_on, quiet, free, ring}, each null in a mode that has none
     pub fn limits(u: &Usage, room: &Value, tz: &TimeZone) -> Value {
-        let Some(s) = u.series() else { return json!({}) };
+        let Some(s) = u.series() else {
+            return json!({});
+        };
         let mode = u.gate.mode;
         let calendar = mode == Mode::Calendar && points_of(u) > 0.0;
         let line = |drop: f64| calendar.then(|| Self::curve(u, 0.0, s.opens, drop));
@@ -56,17 +58,31 @@ impl Limits {
         let free = start
             .filter(|_| mode == Mode::Auto)
             .and_then(|st| free_x(&shape_of(&u.gate), st + WEEK_MS as i64, tz));
-        let ring = start.zip(s.points.last()).and_then(|(st, now)| Self::ring(room, st, now[1]));
+        let ring = start
+            .zip(s.points.last())
+            .and_then(|(st, now)| Self::ring(room, st, now[1]));
         json!({ "pause": line(0.0), "go_on": go_on, "quiet": quiet, "free": free, "ring": ring })
     }
 
     /// The chart's top: the monthly cap (200 %, or the highest point when it is past) when the extra line is the account's, else a tenth over the week's highest point when it is past 100 % (the extra line, or an estimate), else 104
     pub fn top(u: &Usage) -> f64 {
-        let high = u.series().map_or(0.0, |s| s.extra.iter().chain(&s.points).map(|p| p[1]).fold(0.0, f64::max));
-        if u.series().is_some_and(|s| s.extra_cap.is_some() && !s.extra.is_empty()) {
+        let high = u.series().map_or(0.0, |s| {
+            s.extra
+                .iter()
+                .chain(&s.points)
+                .map(|p| p[1])
+                .fold(0.0, f64::max)
+        });
+        if u.series()
+            .is_some_and(|s| s.extra_cap.is_some() && !s.extra.is_empty())
+        {
             return CAP_TOP.max(high); // spend over the cap still shows
         }
-        if high > 100.0 { high * HEAD } else { TOP }
+        if high > 100.0 {
+            high * HEAD
+        } else {
+            TOP
+        }
     }
 
     /// The line a gate row of `mode` sets: "pause", "go_on", "steps", "builds" or "free"; none for a row with no line
@@ -76,7 +92,9 @@ impl Limits {
             "corner" if mode == Mode::Calendar => "pause",
             "gap" => "go_on",
             "keep" | "keep_day" | "floor" => "steps",
-            "budget" | "rate_now" | "rate_start" | "rate" | "start" | "under" | "corner" => "builds",
+            "budget" | "rate_now" | "rate_start" | "rate" | "start" | "under" | "corner" => {
+                "builds"
+            }
             "free_day" | "free_hour" => "free",
             _ => return None,
         })

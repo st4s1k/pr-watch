@@ -47,7 +47,14 @@ impl Check {
         for word in args.iter().filter(|word| *word != "--no-update") {
             parts.push(*PARTS.iter().find(|part| **part == word.as_str())?);
         }
-        Some((!args.iter().any(|word| word == "--no-update"), if parts.is_empty() { PARTS.to_vec() } else { parts }))
+        Some((
+            !args.iter().any(|word| word == "--no-update"),
+            if parts.is_empty() {
+                PARTS.to_vec()
+            } else {
+                parts
+            },
+        ))
     }
 
     fn verdict(part: &str, passed: bool, said: &str, typescript: &str) -> String {
@@ -55,8 +62,15 @@ impl Check {
             return format!("ok    {part}");
         }
         let lines: Vec<&str> = said.trim_end_matches('\n').split('\n').collect();
-        let end: Vec<String> = lines[lines.len().saturating_sub(SHOWN)..].iter().map(|line| format!("      {line}")).collect();
-        let by = if part == "types" { format!(" (TypeScript {typescript})") } else { String::new() };
+        let end: Vec<String> = lines[lines.len().saturating_sub(SHOWN)..]
+            .iter()
+            .map(|line| format!("      {line}"))
+            .collect();
+        let by = if part == "types" {
+            format!(" (TypeScript {typescript})")
+        } else {
+            String::new()
+        };
         format!("FAIL  {part}{by}\n{}", end.join("\n"))
     }
 
@@ -66,26 +80,47 @@ impl Check {
         command[from..].chars().take(200).collect()
     }
 
-    fn left_lines(part: &str, commands: &[String], entries: &[(String, Vec<String>)]) -> Vec<String> {
+    fn left_lines(
+        part: &str,
+        commands: &[String],
+        entries: &[(String, Vec<String>)],
+    ) -> Vec<String> {
         if commands.is_empty() && entries.is_empty() {
             return vec![];
         }
-        let process = commands.iter().map(|command| format!("      a process, stopped now: {}", Self::shown(command)));
+        let process = commands
+            .iter()
+            .map(|command| format!("      a process, stopped now: {}", Self::shown(command)));
         let entry = entries.iter().map(|(name, inside)| {
             let first: Vec<&str> = inside.iter().take(6).map(String::as_str).collect();
-            format!("      left in its temp folder: {name}{}", if first.is_empty() { String::new() } else { format!(" ({})", first.join(" ")) })
+            format!(
+                "      left in its temp folder: {name}{}",
+                if first.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({})", first.join(" "))
+                }
+            )
         });
-        std::iter::once(format!("FAIL  {part} left behind")).chain(process).chain(entry).collect()
+        std::iter::once(format!("FAIL  {part} left behind"))
+            .chain(process)
+            .chain(entry)
+            .collect()
     }
 
     fn new_python(listed: &str, kept: &str, there: &dyn Fn(&str) -> bool) -> Vec<String> {
         let kept: Vec<&str> = kept.lines().collect();
-        listed.lines().filter(|path| !path.is_empty() && there(path) && !kept.contains(path)).map(String::from).collect()
+        listed
+            .lines()
+            .filter(|path| !path.is_empty() && there(path) && !kept.contains(path))
+            .map(String::from)
+            .collect()
     }
 
     fn types_version(first_line: &str) -> Option<&str> {
         let (_, version) = first_line.strip_suffix('.')?.rsplit_once("Claude Code ")?;
-        (version.starts_with(|c: char| c.is_ascii_digit()) && !version.contains(' ')).then_some(version)
+        (version.starts_with(|c: char| c.is_ascii_digit()) && !version.contains(' '))
+            .then_some(version)
     }
 
     fn command(cmd: &mut Command, tmp: Option<&Path>) -> (bool, String) {
@@ -96,9 +131,14 @@ impl Check {
             cmd.env("TMPDIR", tmp);
         }
         crate::buildsdisk::BuildsDisk::here().aim(cmd);
-        let ended = limited::run(cmd.stdin(Stdio::null()), Duration::MAX, &Self::stopped, &mut |child| {
-            unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };
-        });
+        let ended = limited::run(
+            cmd.stdin(Stdio::null()),
+            Duration::MAX,
+            &Self::stopped,
+            &mut |child| {
+                unsafe { libc::kill(child.id() as i32, libc::SIGTERM) };
+            },
+        );
         (ended.status == 0, ended.log)
     }
 
@@ -107,16 +147,26 @@ impl Check {
             return None;
         }
         println!("      window waits for the cargo lock");
-        Some(Slot::here(&Cargo::slots_in(&Cargo::home())[0], &Step { who: "a check", what: "window tests", next: "runs the window tests" }))
+        Some(Slot::here(
+            &Cargo::slots_in(&Cargo::home())[0],
+            &Step {
+                who: "a check",
+                what: "window tests",
+                next: "runs the window tests",
+            },
+        ))
     }
 
     fn changed(tools: &Path, wanted: impl Fn(&str) -> bool) -> bool {
-        let listed = Setup::git(tools, &["diff", "--name-only", "origin/main...HEAD"]).unwrap_or_default();
+        let listed =
+            Setup::git(tools, &["diff", "--name-only", "origin/main...HEAD"]).unwrap_or_default();
         listed.lines().any(wanted)
     }
 
     fn tsc_version() -> String {
-        Setup::output(Command::new("tsc").arg("--version")).and_then(|said| said.split_whitespace().last().map(String::from)).unwrap_or_default()
+        Setup::output(Command::new("tsc").arg("--version"))
+            .and_then(|said| said.split_whitespace().last().map(String::from))
+            .unwrap_or_default()
     }
 
     fn update_tsc(tools: &Path) {
@@ -124,34 +174,80 @@ impl Check {
         if age_of(&mark).is_some_and(|age| age < DAY) {
             return;
         }
-        let Some(latest) = Setup::output(Command::new("npm").args(["view", "typescript", "version", "--fetch-timeout=10000", "--fetch-retries=0"])).filter(|v| !v.is_empty()) else { return };
+        let Some(latest) = Setup::output(Command::new("npm").args([
+            "view",
+            "typescript",
+            "version",
+            "--fetch-timeout=10000",
+            "--fetch-retries=0",
+        ]))
+        .filter(|v| !v.is_empty()) else {
+            return;
+        };
         let have = Self::tsc_version();
         if latest != have {
-            if !Setup::quiet(Command::new("npm").args(["install", "-g", &format!("typescript@{latest}"), "--silent"])) {
+            if !Setup::quiet(Command::new("npm").args([
+                "install",
+                "-g",
+                &format!("typescript@{latest}"),
+                "--silent",
+            ])) {
                 println!("tsc: the update to {latest} failed: {have} stays");
                 return;
             }
-            println!("tsc updated: {} -> {}", if have.is_empty() { "none" } else { &have }, Self::tsc_version());
+            println!(
+                "tsc updated: {} -> {}",
+                if have.is_empty() { "none" } else { &have },
+                Self::tsc_version()
+            );
         }
         let _ = mark.parent().map(fs::create_dir_all);
-        let _ = fs::File::options().create(true).append(true).open(&mark).and_then(|file| file.set_modified(SystemTime::now()));
+        let _ = fs::File::options()
+            .create(true)
+            .append(true)
+            .open(&mark)
+            .and_then(|file| file.set_modified(SystemTime::now()));
     }
 
     fn own_types(settle: &Path) {
-        let (types, copy) = (settle.join(".claude-plugin/types"), settle.join("plugin-types"));
+        let (types, copy) = (
+            settle.join(".claude-plugin/types"),
+            settle.join("plugin-types"),
+        );
         if types.join("tsconfig.json").is_file() || !copy.join("tsconfig.json").is_file() {
             return;
         }
-        if super::sonarscan::copy_tree(&copy, &types).and_then(|()| fs::write(types.join(".gitignore"), "*\n")).is_err() {
+        if super::sonarscan::copy_tree(&copy, &types)
+            .and_then(|()| fs::write(types.join(".gitignore"), "*\n"))
+            .is_err()
+        {
             return;
         }
         let head = fs::read_to_string(types.join("claude-code/index.d.ts")).unwrap_or_default();
-        let version = head.lines().next().and_then(Self::types_version).unwrap_or("?");
-        println!("      types: none from Claude Code here; the repo's copy, from Claude Code {version}");
+        let version = head
+            .lines()
+            .next()
+            .and_then(Self::types_version)
+            .unwrap_or("?");
+        println!(
+            "      types: none from Claude Code here; the repo's copy, from Claude Code {version}"
+        );
     }
 
     fn readers(tools: &Path) -> (bool, String) {
-        let listed = Setup::git(tools, &["ls-files", "--cached", "--others", "--exclude-standard", "--full-name", "--", "*.py"]).unwrap_or_default();
+        let listed = Setup::git(
+            tools,
+            &[
+                "ls-files",
+                "--cached",
+                "--others",
+                "--exclude-standard",
+                "--full-name",
+                "--",
+                "*.py",
+            ],
+        )
+        .unwrap_or_default();
         let kept = fs::read_to_string(tools.join("specs/ts-kept.txt")).unwrap_or_default();
         let extra = Self::new_python(&listed, &kept, &|path| tools.join("..").join(path).exists());
         if !extra.is_empty() {
@@ -198,7 +294,11 @@ impl Check {
             let inside = names(&tmp.join(&name));
             (name, inside)
         };
-        let entries: Vec<(String, Vec<String>)> = names(tmp).into_iter().filter(|name| name != NODE_CACHE).map(with_inside).collect();
+        let entries: Vec<(String, Vec<String>)> = names(tmp)
+            .into_iter()
+            .filter(|name| name != NODE_CACHE)
+            .map(with_inside)
+            .collect();
         let lines = Self::left_lines(part, &commands, &entries);
         lines.iter().for_each(|line| println!("{line}"));
         left.iter().for_each(|p| RunFolder::kill(p.pid));
@@ -213,7 +313,9 @@ impl Check {
         if update {
             Self::update_tsc(tools);
         }
-        let temp = Some(std::env::temp_dir()).filter(|dir| dir.is_absolute()).unwrap_or_else(|| PathBuf::from("/tmp"));
+        let temp = Some(std::env::temp_dir())
+            .filter(|dir| dir.is_absolute())
+            .unwrap_or_else(|| PathBuf::from("/tmp"));
         let folder = temp.join(format!("devboard-check.{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         let run = match fs::create_dir_all(&folder).and_then(|()| fs::canonicalize(&folder)) {
@@ -224,8 +326,14 @@ impl Check {
             }
         };
         unsafe {
-            libc::signal(libc::SIGTERM, killed as extern "C" fn(libc::c_int) as libc::sighandler_t);
-            libc::signal(libc::SIGINT, killed as extern "C" fn(libc::c_int) as libc::sighandler_t);
+            libc::signal(
+                libc::SIGTERM,
+                killed as extern "C" fn(libc::c_int) as libc::sighandler_t,
+            );
+            libc::signal(
+                libc::SIGINT,
+                killed as extern "C" fn(libc::c_int) as libc::sighandler_t,
+            );
         }
         let mut failed: Vec<String> = vec![];
         for name in parts {
@@ -235,7 +343,11 @@ impl Check {
             if Self::stopped() {
                 return 130;
             }
-            let typescript = if passed || name != "types" { String::new() } else { Self::tsc_version() };
+            let typescript = if passed || name != "types" {
+                String::new()
+            } else {
+                Self::tsc_version()
+            };
             println!("{}", Self::verdict(name, passed, &said, &typescript));
             if !passed {
                 failed.push(name.to_string());
@@ -248,7 +360,10 @@ impl Check {
             return 130;
         }
         if failed.is_empty() {
-            println!("ALL BOARD CHECKS PASSED (TypeScript {})", Self::tsc_version());
+            println!(
+                "ALL BOARD CHECKS PASSED (TypeScript {})",
+                Self::tsc_version()
+            );
             return 0;
         }
         println!("FAILED: {}", failed.join(" "));
@@ -267,7 +382,10 @@ impl RunFolder {
 impl Drop for RunFolder {
     fn drop(&mut self) {
         let procs = Leftovers::now();
-        procs.inside(&self.0.display().to_string(), std::process::id() as i32).iter().for_each(|p| Self::kill(p.pid));
+        procs
+            .inside(&self.0.display().to_string(), std::process::id() as i32)
+            .iter()
+            .for_each(|p| Self::kill(p.pid));
         let _ = fs::remove_dir_all(&self.0);
     }
 }

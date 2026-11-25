@@ -1,15 +1,19 @@
 // The header's Mac load: the cells and colours for a load, the hover line, the limit from the setting, and that drawing
 // it asks for no frame of its own. The load and cores are fed in, so no real Mac load is needed.
-use prw_dev::loadmeter::{draw, limit_from, top, Meter};
-use prw_dev::theme::{AMBER, RED, TEXT3};
 use eframe::egui::vec2;
 use egui_kittest::Harness;
+use prw_dev::loadmeter::{draw, limit_from, top, Meter};
+use prw_dev::theme::{AMBER, RED, TEXT3};
 use serde_json::json;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 fn on_ten(load: f32) -> Meter {
-    Meter { load, cores: 10, limit: limit_from(&json!({}), 10) }
+    Meter {
+        load,
+        cores: 10,
+        limit: limit_from(&json!({}), 10),
+    }
 }
 
 #[test]
@@ -39,7 +43,9 @@ fn the_hover_says_the_ticket_session_rule_not_a_hold() {
 fn top_now_shows_only_above_the_cores() {
     let ps = "100.0 /bin/rustc\n68.4 /usr/bin/idle\n18 idea";
     let line = top(ps);
-    assert!(on_ten(12.0).tip(Some(&line)).starts_with("Top now:\nrustc 100 %\nidle 68 %\nidea 18 %\n"));
+    assert!(on_ten(12.0)
+        .tip(Some(&line))
+        .starts_with("Top now:\nrustc 100 %\nidle 68 %\nidea 18 %\n"));
     assert!(!on_ten(8.0).tip(Some(&line)).contains("Top now"));
 }
 
@@ -51,7 +57,11 @@ fn top_takes_three_by_basename() {
 
 #[test]
 fn the_limit_follows_the_setting() {
-    let m = Meter { load: 12.0, cores: 10, limit: limit_from(&json!({"testfix": {"load": 30}}), 10) };
+    let m = Meter {
+        load: 12.0,
+        cores: 10,
+        limit: limit_from(&json!({"testfix": {"load": 30}}), 10),
+    };
     assert_eq!(m.cells(), 4);
     assert!(m.tip(None).contains("Above 30 a ticket session waits"));
 }
@@ -60,9 +70,12 @@ fn the_limit_follows_the_setting() {
 fn drawing_it_asks_for_no_frame() {
     let asked = Arc::new(AtomicUsize::new(0));
     let count = asked.clone();
-    let mut h = Harness::builder().allow_missing_glyphs().with_size(vec2(600.0, 40.0)).build_ui(|ui| {
-        draw(ui, Some(on_ten(12.0)), true);
-    });
+    let mut h = Harness::builder()
+        .allow_missing_glyphs()
+        .with_size(vec2(600.0, 40.0))
+        .build_ui(|ui| {
+            draw(ui, Some(on_ten(12.0)), true);
+        });
     h.ctx.set_request_repaint_callback(move |_| {
         count.fetch_add(1, Ordering::Relaxed);
     });

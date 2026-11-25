@@ -15,18 +15,40 @@ impl Scrub {
     /// (text, how many): a home path becomes ~, a match of the pattern "team-repo" (a match with a digit "…"), its edge characters kept.
     /// No pattern: the text as it is. A pattern that does not compile is why not
     pub fn text(text: &str, pattern: Option<&str>) -> Result<(String, usize), Error> {
-        static HOME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"/Users/[^/\s`'"]+"#).expect("a fixed pattern"));
-        let Some(pattern) = pattern else { return Ok((text.to_string(), 0)) };
-        let words = RegexBuilder::new(pattern).case_insensitive(true).multi_line(true).build().map_err(|e| Error::Failed(format!("the strings pattern does not compile: {e}")))?;
+        static HOME: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new(r#"/Users/[^/\s`'"]+"#).expect("a fixed pattern"));
+        let Some(pattern) = pattern else {
+            return Ok((text.to_string(), 0));
+        };
+        let words = RegexBuilder::new(pattern)
+            .case_insensitive(true)
+            .multi_line(true)
+            .build()
+            .map_err(|e| Error::Failed(format!("the strings pattern does not compile: {e}")))?;
         let mut count = HOME.find_iter(text).count();
         let text = HOME.replace_all(text, "~"); // a home path whatever the user, before the words are looked at
         let text = words.replace_all(&text, |m: &regex::Captures| {
             count += 1;
             let word: Vec<char> = m[0].chars().collect();
-            let lead = word.iter().take_while(|c| Scrub::EDGE.contains(**c)).count();
-            let tail = word.iter().rev().take_while(|c| Scrub::EDGE.contains(**c)).count();
-            let middle = if word.iter().any(char::is_ascii_digit) { "…" } else { "team-repo" };
-            format!("{}{middle}{}", word[..lead].iter().collect::<String>(), word[word.len() - tail..].iter().collect::<String>())
+            let lead = word
+                .iter()
+                .take_while(|c| Scrub::EDGE.contains(**c))
+                .count();
+            let tail = word
+                .iter()
+                .rev()
+                .take_while(|c| Scrub::EDGE.contains(**c))
+                .count();
+            let middle = if word.iter().any(char::is_ascii_digit) {
+                "…"
+            } else {
+                "team-repo"
+            };
+            format!(
+                "{}{middle}{}",
+                word[..lead].iter().collect::<String>(),
+                word[word.len() - tail..].iter().collect::<String>()
+            )
         });
         Ok((text.into_owned(), count))
     }
@@ -36,6 +58,9 @@ impl Scrub {
         if count == 0 {
             return String::new();
         }
-        format!("scrubbed {count} personal or company string{} (the strings check)", if count == 1 { "" } else { "s" })
+        format!(
+            "scrubbed {count} personal or company string{} (the strings check)",
+            if count == 1 { "" } else { "s" }
+        )
     }
 }

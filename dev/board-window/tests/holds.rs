@@ -3,9 +3,9 @@
 // lines, and what a pause, a resume and a "pause here" show at once.
 mod common;
 use common::saved;
+use common::Tools;
 use prw_dev::reader::holds::{self, By, Holds, How};
 use prw_dev::reader::Kept;
-use common::Tools;
 use serde_json::json;
 
 fn read_in(t: &Tools) -> Holds {
@@ -19,7 +19,10 @@ fn at(stamp: &str) -> String {
 #[test]
 fn a_paused_entry_that_is_no_time_is_red() {
     let t = Tools::new("holds-bad");
-    t.file("state/holds.json", r#"{"paused": {"bugs": "yesterday-ish", "tools": "2026-10-30T05:30:00"}}"#);
+    t.file(
+        "state/holds.json",
+        r#"{"paused": {"bugs": "yesterday-ish", "tools": "2026-10-30T05:30:00"}}"#,
+    );
     let h = read_in(&t);
     let why = h.lanes["bugs"].clone().unwrap_err();
     assert!(why.starts_with("state/holds.json"), "{why}");
@@ -35,7 +38,11 @@ fn a_holds_json_that_is_no_json_is_red_not_nothing_paused() {
     let t = Tools::new("holds-nojson");
     t.file("state/holds.json", "{ bad");
     let h = read_in(&t);
-    assert!(h.lanes.is_empty() && h.bad[0].starts_with("state/holds.json does not parse"), "{:?}", h.bad);
+    assert!(
+        h.lanes.is_empty() && h.bad[0].starts_with("state/holds.json does not parse"),
+        "{:?}",
+        h.bad
+    );
     assert!(h.unread()[0].starts_with("Runners: state/holds.json"));
     t.file("state/holds.json", r#"{"paused": {"bugs": 5}}"#);
     assert!(read_in(&t).bad[0].contains("bugs 5"));
@@ -46,54 +53,106 @@ fn a_health_json_older_than_5_min_pauses_nothing() {
     let t = Tools::new("holds-health");
     let stamp = |ago: i64| {
         let at = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(ago);
-        at.to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%dT%H:%M:%S").to_string()
+        at.to_zoned(jiff::tz::TimeZone::system())
+            .strftime("%Y-%m-%dT%H:%M:%S")
+            .to_string()
     };
-    let red = |ago| json!({"green": false, "at": stamp(ago), "failing": ["GitHub"], "red_since": "2026-10-30T06:10:00"}).to_string();
+    let red = |ago| {
+        json!({"green": false, "at": stamp(ago), "failing": ["GitHub"], "red_since": "2026-10-30T06:10:00"}).to_string()
+    };
     t.file("state/health.json", &red(900));
     assert_eq!(read_in(&t).pause, None);
     t.file("state/health.json", &red(10));
     let pause = read_in(&t).pause.expect("a red check pauses");
-    assert_eq!((pause.by, pause.since, pause.waiting_for), (By::Network, Ok(at("06:10")), vec!["GitHub".to_string()]));
+    assert_eq!(
+        (pause.by, pause.since, pause.waiting_for),
+        (By::Network, Ok(at("06:10")), vec!["GitHub".to_string()])
+    );
 }
 
 #[test]
 fn a_paused_file_and_holds_json_pause_bugs_once() {
     let t = Tools::new("holds-once");
-    t.file("state/holds.json", r#"{"paused": {"bugs": "2026-10-30T05:30:00"}}"#);
+    t.file(
+        "state/holds.json",
+        r#"{"paused": {"bugs": "2026-10-30T05:30:00"}}"#,
+    );
     t.file("state/PAUSED-bugs", "2026-10-30T05:45:00\n");
     t.file("state/PAUSED-tests", "");
     let h = read_in(&t);
     assert_eq!(h.lanes.keys().collect::<Vec<_>>(), ["bugs", "tests"]);
     assert_eq!(h.lanes["bugs"], Ok(at("10-30 05:30")), "holds.json first");
-    assert!(h.lanes["tests"].as_ref().is_ok_and(|s| s.len() == 5), "an empty file is now");
+    assert!(
+        h.lanes["tests"].as_ref().is_ok_and(|s| s.len() == 5),
+        "an empty file is now"
+    );
 }
 
 #[test]
 fn a_jobs_pause_reads_by_its_job_key() {
     let t = Tools::new("holds-jobs");
-    t.file("state/holds.json", r#"{"paused": {"errors": "2026-10-30T05:30:00", "groom": "soon"}}"#);
+    t.file(
+        "state/holds.json",
+        r#"{"paused": {"errors": "2026-10-30T05:30:00", "groom": "soon"}}"#,
+    );
     let h = read_in(&t);
-    assert_eq!(h.jobs["triage"], Ok(at("10-30 05:30")), "the errors hold is the triage's row");
+    assert_eq!(
+        h.jobs["triage"],
+        Ok(at("10-30 05:30")),
+        "the errors hold is the triage's row"
+    );
     assert!(h.lanes.is_empty(), "a job is no runner: {:?}", h.lanes);
     assert_eq!(h.job_paused("triage"), Some(&Ok(at("10-30 05:30"))));
     assert_eq!(h.job_paused("doctor"), None);
-    assert!(h.unread().iter().any(|why| why.contains("\"soon\"")), "a job's time it cannot read is red: {:?}", h.unread());
-    t.file("state/holds.json", r#"{"paused": {"all": "2026-10-30T06:00:00", "groom": "2026-10-30T05:30:00"}}"#);
+    assert!(
+        h.unread().iter().any(|why| why.contains("\"soon\"")),
+        "a job's time it cannot read is red: {:?}",
+        h.unread()
+    );
+    t.file(
+        "state/holds.json",
+        r#"{"paused": {"all": "2026-10-30T06:00:00", "groom": "2026-10-30T05:30:00"}}"#,
+    );
     let h = read_in(&t);
-    assert_eq!(h.job_paused("doctor"), Some(&Ok(at("10-30 06:00"))), "the top Pause holds every job");
-    assert_eq!(h.job_paused("groom"), Some(&Ok(at("10-30 05:30"))), "its own time first");
+    assert_eq!(
+        h.job_paused("doctor"),
+        Some(&Ok(at("10-30 06:00"))),
+        "the top Pause holds every job"
+    );
+    assert_eq!(
+        h.job_paused("groom"),
+        Some(&Ok(at("10-30 05:30"))),
+        "its own time first"
+    );
 }
 
 #[test]
 fn the_stop_reads_its_first_waits_and_ended_lines() {
     let t = Tools::new("holds-stop");
     assert_eq!(read_in(&t).stop, None);
-    t.file("state/STOPPED", "2026-10-30T06:17 after\nwaits: bugs\nwaits: the tests job\n");
+    t.file(
+        "state/STOPPED",
+        "2026-10-30T06:17 after\nwaits: bugs\nwaits: the tests job\n",
+    );
     let stop = read_in(&t).stop.unwrap();
-    assert_eq!((stop.how, stop.since.as_str(), stop.waits.as_str(), stop.ended.as_str()), (How::After, "06:17", "the tests job", ""));
-    t.file("state/STOPPED", "2026-10-30T06:17 now\nended 2026-10-30T06:30\n");
+    assert_eq!(
+        (
+            stop.how,
+            stop.since.as_str(),
+            stop.waits.as_str(),
+            stop.ended.as_str()
+        ),
+        (How::After, "06:17", "the tests job", "")
+    );
+    t.file(
+        "state/STOPPED",
+        "2026-10-30T06:17 now\nended 2026-10-30T06:30\n",
+    );
     let stop = read_in(&t).stop.unwrap();
-    assert_eq!((stop.how, stop.waits.as_str(), stop.ended.as_str()), (How::Now, "", "06:30"));
+    assert_eq!(
+        (stop.how, stop.waits.as_str(), stop.ended.as_str()),
+        (How::Now, "", "06:30")
+    );
 }
 
 #[test]
@@ -103,7 +162,11 @@ fn pause_resume_and_pause_here_show_at_once() {
     let mut r = saved();
     let mut held = Holds::default();
     held.lanes.insert("tools".into(), Ok(at("08:15")));
-    held.pause = Some(holds::Pause { by: By::You, since: Ok(at("09:00")), waiting_for: vec![] });
+    held.pause = Some(holds::Pause {
+        by: By::You,
+        since: Ok(at("09:00")),
+        waiting_for: vec![],
+    });
     r["holds"] = json!(held);
     let rec = Recorder::new();
     let mut b = Board::running(r, Arc::new(rec.clone()));
@@ -112,7 +175,11 @@ fn pause_resume_and_pause_here_show_at_once() {
     let h = lanes(&b);
     assert!(h.pause.is_none(), "the top Pause ends");
     assert!(!h.lanes.contains_key("tools"), "tools runs again");
-    assert_eq!(h.lanes.keys().collect::<Vec<_>>(), ["bugs", "queue", "refactor", "testfix"], "the other four keep the top Pause's time");
+    assert_eq!(
+        h.lanes.keys().collect::<Vec<_>>(),
+        ["bugs", "queue", "refactor", "testfix"],
+        "the other four keep the top Pause's time"
+    );
     b.press("pause-at", cmd(&["pause-at", "bugs", "A title"]));
     assert_eq!(lanes(&b).here["bugs"], "A title");
     b.press("unpause-at", cmd(&["pause-at", "bugs"]));
@@ -124,7 +191,11 @@ fn a_lane_or_the_watchdog_you_switched_off_is_in_off_by_holds_json_or_the_old_ma
     let t = Tools::new("holds-off");
     t.file("state/holds.json", r#"{"waiting": {"suite": "switched off: start turns it on", "bugs": "Build waits for room", "watchdog": "switched off: start turns it on"}}"#);
     t.file("state/.off-pr-watch-errors", "");
-    assert_eq!(read_in(&t).off, ["errors", "suite", "watchdog"], "another wait is no switch");
+    assert_eq!(
+        read_in(&t).off,
+        ["errors", "suite", "watchdog"],
+        "another wait is no switch"
+    );
     let none = Tools::new("holds-off-none");
     assert!(read_in(&none).off.is_empty());
 }

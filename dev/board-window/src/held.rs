@@ -19,8 +19,15 @@ pub struct World {
 
 impl World {
     pub fn live() -> World {
-        let sessions = Command::new("prw").args(["sessions", "--json"]).output().map(|o| o.stdout).unwrap_or_default();
-        World { held_dir: std::env::temp_dir().join("dev-guard-held"), sessions: String::from_utf8_lossy(&sessions).into() }
+        let sessions = Command::new("prw")
+            .args(["sessions", "--json"])
+            .output()
+            .map(|o| o.stdout)
+            .unwrap_or_default();
+        World {
+            held_dir: std::env::temp_dir().join("dev-guard-held"),
+            sessions: String::from_utf8_lossy(&sessions).into(),
+        }
     }
 
     /// The hold's text for this call, or None to let it pass (a call already held once passes)
@@ -35,7 +42,10 @@ impl World {
         if lines.is_empty() || already_held(hook, &self.held_dir) {
             return None;
         }
-        Some(format!("held once: check these, then send the same call again.\n{}", lines.join("\n")))
+        Some(format!(
+            "held once: check these, then send the same call again.\n{}",
+            lines.join("\n")
+        ))
     }
 }
 
@@ -43,14 +53,35 @@ impl World {
 // None: no such session. Some(None): a session with no guard hook
 fn session_guard(sessions: &str, id: &str) -> Option<Option<String>> {
     let all: Value = serde_json::from_str(sessions).ok()?;
-    let session = all.get("sessions")?.as_array()?.iter().find(|s| s["id"] == id)?;
+    let session = all
+        .get("sessions")?
+        .as_array()?
+        .iter()
+        .find(|s| s["id"] == id)?;
     let args = session["command"].as_array().cloned().unwrap_or_default();
-    let settings = args.iter().position(|a| a == "--settings").and_then(|i| args.get(i + 1)).and_then(Value::as_str);
-    let settings: Value = settings.and_then(|s| serde_json::from_str(s).ok()).unwrap_or(Value::Null);
-    let hooks = settings["hooks"]["PreToolUse"].as_array().cloned().unwrap_or_default();
-    Some(hooks.iter().flat_map(|e| e["hooks"].as_array().into_iter().flatten()).find_map(|h| {
-        h["command"].as_str().filter(|c| c.contains(" guard ")).map(String::from)
-    }))
+    let settings = args
+        .iter()
+        .position(|a| a == "--settings")
+        .and_then(|i| args.get(i + 1))
+        .and_then(Value::as_str);
+    let settings: Value = settings
+        .and_then(|s| serde_json::from_str(s).ok())
+        .unwrap_or(Value::Null);
+    let hooks = settings["hooks"]["PreToolUse"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    Some(
+        hooks
+            .iter()
+            .flat_map(|e| e["hooks"].as_array().into_iter().flatten())
+            .find_map(|h| {
+                h["command"]
+                    .as_str()
+                    .filter(|c| c.contains(" guard "))
+                    .map(String::from)
+            }),
+    )
 }
 
 // A `command` in backticks is tried as a Bash call, a path as a Write; the guard's reason for each refusal
@@ -62,34 +93,66 @@ fn session_refusals(message: &str, guard: &str) -> Vec<String> {
         .filter(|c| !c.contains('\n') && !has_placeholder(c))
         .map(|c| json!({"tool_name": "Bash", "tool_input": {"command": c}}))
         .collect();
-    let paths = message.split(|c: char| c.is_whitespace() || "`'\",;()".contains(c)).filter(|w| w.contains('/') && w.starts_with(['/', '~', '$']));
+    let paths = message
+        .split(|c: char| c.is_whitespace() || "`'\",;()".contains(c))
+        .filter(|w| w.contains('/') && w.starts_with(['/', '~', '$']));
     calls.extend(paths.map(|p| json!({"tool_name": "Write", "tool_input": {"file_path": p}})));
-    calls.iter().filter_map(|call| try_guard(guard, call)).collect()
+    calls
+        .iter()
+        .filter_map(|call| try_guard(guard, call))
+        .collect()
 }
 
 // A `<word>` is a blank for the reader to fill in, not a redirect: such a text is not a command to try
 fn has_placeholder(text: &str) -> bool {
-    Regex::new(r"<[A-Za-z][\w .-]*>").expect("pattern").is_match(text)
+    Regex::new(r"<[A-Za-z][\w .-]*>")
+        .expect("pattern")
+        .is_match(text)
 }
 
 // The trial runs on a state folder of its own, so the guard's refusal record never reaches the installed PR Watch.
 // The one file the guard reads for its answer (`lent.json`, the handed changes) is copied in.
 fn try_guard(guard: &str, call: &Value) -> Option<String> {
-    let trial = std::env::temp_dir().join(format!("dev-guard-trial-{}-{:?}", std::process::id(), std::thread::current().id()).replace(['(', ')'], ""));
+    let trial = std::env::temp_dir().join(
+        format!(
+            "dev-guard-trial-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        )
+        .replace(['(', ')'], ""),
+    );
     std::fs::create_dir_all(&trial).ok()?;
-    let real = std::env::var_os("PRW_STATE_DIR").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".pr-watch")));
+    let real = std::env::var_os("PRW_STATE_DIR")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".pr-watch")));
     if let Some(real) = real {
         let _ = std::fs::copy(real.join("lent.json"), trial.join("lent.json"));
     }
     let out = run_guard(guard, call, &trial);
     let _ = std::fs::remove_dir_all(&trial);
     let out = out?;
-    (out.status.code() == Some(2)).then(|| format!("session guard: {}", String::from_utf8_lossy(&out.stderr).trim()))
+    (out.status.code() == Some(2)).then(|| {
+        format!(
+            "session guard: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        )
+    })
 }
 
 fn run_guard(guard: &str, call: &Value, state: &Path) -> Option<std::process::Output> {
-    let mut child = Command::new("sh").args(["-c", guard]).env("PRW_STATE_DIR", state).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().ok()?;
-    child.stdin.take()?.write_all(call.to_string().as_bytes()).ok()?;
+    let mut child = Command::new("sh")
+        .args(["-c", guard])
+        .env("PRW_STATE_DIR", state)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .ok()?;
+    child
+        .stdin
+        .take()?
+        .write_all(call.to_string().as_bytes())
+        .ok()?;
     child.wait_with_output().ok()
 }
 

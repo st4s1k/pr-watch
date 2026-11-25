@@ -10,10 +10,19 @@ fn the_ratchet_adds_both_sides_and_a_key_one_side_added_or_removed_follows_that_
     let ours = json!({ "files": { "a.py": 110, "b.py": 50, "gone": 5, "new": 7 }, "loose": 196 });
     let theirs = json!({ "files": { "a.py": 90, "b.py": 40 }, "loose": 195 });
     let merged = MergeDriver::ratchet_merge(Some(&base), Some(&ours), Some(&theirs));
-    assert_eq!(merged, Some(json!({ "files": { "a.py": 100, "b.py": 40, "new": 7 }, "loose": 194 })));
-    assert_eq!(MergeDriver::ratchet_merge(None, Some(&json!(3)), Some(&json!(5))), Some(json!(5))); // no base: the larger
+    assert_eq!(
+        merged,
+        Some(json!({ "files": { "a.py": 100, "b.py": 40, "new": 7 }, "loose": 194 }))
+    );
+    assert_eq!(
+        MergeDriver::ratchet_merge(None, Some(&json!(3)), Some(&json!(5))),
+        Some(json!(5))
+    ); // no base: the larger
     let (x, y) = (Value::from("x"), Value::from("y"));
-    assert_eq!(MergeDriver::ratchet_merge(Some(&x), Some(&y), Some(&x)), Some(y)); // not a count: the side that changed it
+    assert_eq!(
+        MergeDriver::ratchet_merge(Some(&x), Some(&y), Some(&x)),
+        Some(y)
+    ); // not a count: the side that changed it
 }
 
 #[test]
@@ -39,16 +48,28 @@ fn changelog_keeps_mains_file_with_the_items_new_unreleased_sections_on_top() {
         MergeDriver::changelog_merge(base, main_open, item).unwrap(),
         "# Changelog\n\n## Unreleased\n\n### New thing\n\nN.\n\n### Mine\n\nM.\n\n## v1.0.0\n\n- one\n"
     );
-    assert_eq!(MergeDriver::changelog_merge(item, main, item).unwrap(), main); // nothing new on the item's side
-    // the section is already in a release of main's file: it lands once, not twice
+    assert_eq!(
+        MergeDriver::changelog_merge(item, main, item).unwrap(),
+        main
+    ); // nothing new on the item's side
+       // the section is already in a release of main's file: it lands once, not twice
     let held = "# Changelog\n\n## v1.1.0\n\n### New thing\n\nN.\n\n## v1.0.0\n\n- one\n";
-    assert_eq!(MergeDriver::changelog_merge(base, held, item).unwrap(), held);
+    assert_eq!(
+        MergeDriver::changelog_merge(base, held, item).unwrap(),
+        held
+    );
     let twice = MergeDriver::changelog_merge(base, main, item).unwrap();
-    assert_eq!(MergeDriver::changelog_merge(base, &twice, item).unwrap(), twice);
+    assert_eq!(
+        MergeDriver::changelog_merge(base, &twice, item).unwrap(),
+        twice
+    );
 }
 
 #[test]
 fn a_driver_called_without_its_three_files_exits_1_which_git_reads_as_a_conflict() {
     assert_eq!(MergeDriver::main("ratchet-merge", &[]), 1);
-    assert_eq!(MergeDriver::main("changelog-merge", &["only-one".to_string()]), 1);
+    assert_eq!(
+        MergeDriver::main("changelog-merge", &["only-one".to_string()]),
+        1
+    );
 }

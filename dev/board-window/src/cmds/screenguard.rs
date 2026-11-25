@@ -18,15 +18,32 @@ const PLACE: &str = r"(?:^|[;&|(){}`\n!]|\$\()"; // where a command starts
 const LEAD: &str = r"(?:\s*(?:then|do|else|if|while|until|time|nohup|sudo|command|exec|env|xargs|\w+=\S*|-\S+|\d+)(?=\s))*";
 
 static NAMED: LazyLock<Regex> = LazyLock::new(|| ScreenGuard::rx("NSWindow|NSApplication")); // anywhere, a heredoc's text too: a probe written by cat
-static HEREDOC: LazyLock<Regex> = LazyLock::new(|| ScreenGuard::rx(r#"(?m)((?<!<)<<-?\s*(['"]?)(\w+)\2[^\n]*\n)[\s\S]*?(?:^\t*\3[ \t]*$|\z)"#)); // its text
-static INNER: LazyLock<Regex> = LazyLock::new(|| ScreenGuard::rx(r#"(?:\b(?:ba|z)?sh(?:\s+-\w+)*\s+-\w*c|\beval)\s+(?:'([^']*)'|"((?:\\.|[^"\\])*)")"#)); // runs it
+static HEREDOC: LazyLock<Regex> = LazyLock::new(|| {
+    ScreenGuard::rx(r#"(?m)((?<!<)<<-?\s*(['"]?)(\w+)\2[^\n]*\n)[\s\S]*?(?:^\t*\3[ \t]*$|\z)"#)
+}); // its text
+static INNER: LazyLock<Regex> = LazyLock::new(|| {
+    ScreenGuard::rx(
+        r#"(?:\b(?:ba|z)?sh(?:\s+-\w+)*\s+-\w*c|\beval)\s+(?:'([^']*)'|"((?:\\.|[^"\\])*)")"#,
+    )
+}); // runs it
 static QUOTED: LazyLock<Regex> = LazyLock::new(|| ScreenGuard::rx(r#""(?:\\.|[^"\\])*"|'[^']*'"#)); // "..." or '...': words, not commands
 static COMMENT: LazyLock<Regex> = LazyLock::new(|| ScreenGuard::rx(r"(?m)(^|\s)#.*$"));
-static RUNS: LazyLock<Regex> = LazyLock::new(|| ScreenGuard::rx(&format!(r"{PLACE}{LEAD}\s*(?:\S*/)?(open|osascript)(?=\s|$)"))); // not "--state open", not a fake's path
-static DOCKER: LazyLock<Regex> = LazyLock::new(|| ScreenGuard::rx(&format!(r"{PLACE}{LEAD}\s*(?:\S*/)?docker\s+(?:-\S+\s+)*(run|create)(?=\s|$)"))); // a container of its own
-static WINDOW: LazyLock<Regex> = LazyLock::new(|| { // the program with no no-window word after it
+static RUNS: LazyLock<Regex> = LazyLock::new(|| {
+    ScreenGuard::rx(&format!(
+        r"{PLACE}{LEAD}\s*(?:\S*/)?(open|osascript)(?=\s|$)"
+    ))
+}); // not "--state open", not a fake's path
+static DOCKER: LazyLock<Regex> = LazyLock::new(|| {
+    ScreenGuard::rx(&format!(
+        r"{PLACE}{LEAD}\s*(?:\S*/)?docker\s+(?:-\S+\s+)*(run|create)(?=\s|$)"
+    ))
+}); // a container of its own
+static WINDOW: LazyLock<Regex> = LazyLock::new(|| {
+    // the program with no no-window word after it
     let words = NoWindow::WORDS.join("|").replace("-", "\\-");
-    ScreenGuard::rx(&format!(r"{PLACE}{LEAD}\s*(?:\S*/)?prw-dev(?=\s|$)(?!\s+(?:{words})(?=\s|$))"))
+    ScreenGuard::rx(&format!(
+        r"{PLACE}{LEAD}\s*(?:\S*/)?prw-dev(?=\s|$)(?!\s+(?:{words})(?=\s|$))"
+    ))
 });
 
 /// The guard against a window on the maintainer's screen, as one type
@@ -35,7 +52,10 @@ pub struct ScreenGuard;
 impl ScreenGuard {
     /// A fixed pattern with no backtrack limit, as JavaScript's had none: a long command is read whole, never let through unread
     fn rx(pattern: &str) -> Regex {
-        RegexBuilder::new(pattern).backtrack_limit(usize::MAX).build().expect("a fixed pattern")
+        RegexBuilder::new(pattern)
+            .backtrack_limit(usize::MAX)
+            .build()
+            .expect("a fixed pattern")
     }
 
     /// What `command` runs, as the words that start a command: a commit message or a heredoc's text runs nothing, the text
@@ -53,7 +73,9 @@ impl ScreenGuard {
     fn runs(command: &str) -> String {
         let words = Self::commands(command);
         let found = RUNS.captures(&words).ok().flatten();
-        found.and_then(|c| c.get(1)).map_or(String::new(), |m| m.as_str().to_string())
+        found
+            .and_then(|c| c.get(1))
+            .map_or(String::new(), |m| m.as_str().to_string())
     }
 
     /// Why `command` is refused, or "" when it may run
@@ -83,13 +105,19 @@ impl ScreenGuard {
 
     /// The hook's answer to its JSON: the refusal, "" to let it run
     pub fn guard(hook: &Value) -> String {
-        let Some(hook) = hook.as_object() else { return String::new() };
+        let Some(hook) = hook.as_object() else {
+            return String::new();
+        };
         let empty = Value::Object(Default::default());
         let input = hook.get("tool_input").unwrap_or(&empty);
-        let Some(input) = input.as_object() else { return String::new() };
+        let Some(input) = input.as_object() else {
+            return String::new();
+        };
         let tool = hook.get("tool_name").map_or(Some("Bash"), Value::as_str);
         match (input.get("command").and_then(Value::as_str), tool) {
-            (Some(command), Some(tool)) if !command.is_empty() && TOOLS.contains(&tool) => Self::refusal(command),
+            (Some(command), Some(tool)) if !command.is_empty() && TOOLS.contains(&tool) => {
+                Self::refusal(command)
+            }
             _ => String::new(),
         }
     }
@@ -97,7 +125,10 @@ impl ScreenGuard {
     /// The hook: its JSON on stdin; refused: the reason on stderr, exit 2; else, or input it cannot read: exit 0
     pub fn main() -> i32 {
         let mut text = String::new();
-        let hook = std::io::stdin().read_to_string(&mut text).ok().and_then(|_| serde_json::from_str::<Value>(&text).ok());
+        let hook = std::io::stdin()
+            .read_to_string(&mut text)
+            .ok()
+            .and_then(|_| serde_json::from_str::<Value>(&text).ok());
         let why = hook.map_or(String::new(), |h| Self::guard(&h));
         if why.is_empty() {
             return 0;

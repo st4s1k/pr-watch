@@ -10,7 +10,8 @@ use serde_json::Value;
 
 const SLACK: f64 = 60.0; // seconds: the process starts a little before it writes its record
 const RUNNER: &str = "runner"; // in place of a session id: the devboard's End on a runner's session
-pub const USAGE: &str = "usage: endsession <pid> <session id|runner> [<pid> <session id|runner> ...]";
+pub const USAGE: &str =
+    "usage: endsession <pid> <session id|runner> [<pid> <session id|runner> ...]";
 
 /// The end of a session, as one type
 pub struct EndSession;
@@ -20,7 +21,11 @@ impl EndSession {
     fn is_claude(command: &str) -> bool {
         let command = command.trim();
         let command = command.strip_prefix('/').unwrap_or(command);
-        ["claude", "agy"].iter().any(|name| command.strip_prefix(name).is_some_and(|rest| rest.is_empty() || rest.starts_with(' ')))
+        ["claude", "agy"].iter().any(|name| {
+            command
+                .strip_prefix(name)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+        })
     }
 
     /// For how many seconds the claude process `pid` has run; none when no claude runs by that pid
@@ -31,16 +36,26 @@ impl EndSession {
 
     /// The session record of `pid`; an empty one when none or half written
     fn record(pid: &str) -> Value {
-        std::fs::read_to_string(super::files::claude_dir().join("sessions").join(format!("{pid}.json"))).ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or(Value::Null)
+        std::fs::read_to_string(
+            super::files::claude_dir()
+                .join("sessions")
+                .join(format!("{pid}.json")),
+        )
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or(Value::Null)
     }
 
     /// The rule: the `record` names `sid`, a claude runs by the pid (`ran`: for how many seconds; none when none), and it
     /// started no later than the record says (`now` in seconds)
     pub fn rule(record: &Value, sid: &str, ran: Option<u64>, now: f64) -> bool {
-        let (Some(ran), Some(started)) = (ran, record.get("startedAt").and_then(Value::as_f64)) else { return false };
-        !sid.is_empty() && record.get("sessionId").and_then(Value::as_str) == Some(sid) && now - ran as f64 <= started / 1000.0 + SLACK
+        let (Some(ran), Some(started)) = (ran, record.get("startedAt").and_then(Value::as_f64))
+        else {
+            return false;
+        };
+        !sid.is_empty()
+            && record.get("sessionId").and_then(Value::as_str) == Some(sid)
+            && now - ran as f64 <= started / 1000.0 + SLACK
     }
 
     /// Whether `pid` is still the session `sid`
@@ -49,7 +64,10 @@ impl EndSession {
         if sid == RUNNER {
             return ran.is_some();
         }
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs_f64();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs_f64();
         Self::rule(&Self::record(pid), sid, ran, now)
     }
 
@@ -58,7 +76,9 @@ impl EndSession {
         if !Self::still(pid, sid) {
             return format!("gone {pid}");
         }
-        let Ok(number) = pid.trim().parse::<i32>() else { return format!("failed {pid}: invalid pid") };
+        let Ok(number) = pid.trim().parse::<i32>() else {
+            return format!("failed {pid}: invalid pid");
+        };
         // SAFETY: a plain SIGTERM to a pid that was just checked to be a session
         if unsafe { libc::kill(number, libc::SIGTERM) } != 0 {
             return format!("failed {pid}: {}", std::io::Error::last_os_error());
@@ -70,8 +90,15 @@ impl EndSession {
         if args.is_empty() || args.len() % 2 == 1 {
             return Err(Error::Usage(USAGE.into()));
         }
-        let lines: Vec<String> = args.chunks(2).map(|pair| Self::end(&pair[0], &pair[1])).collect();
+        let lines: Vec<String> = args
+            .chunks(2)
+            .map(|pair| Self::end(&pair[0], &pair[1]))
+            .collect();
         let said = lines.join("\n");
-        if lines.iter().any(|l| l.starts_with("failed ")) { Err(Error::Failed(said)) } else { Ok(said) }
+        if lines.iter().any(|l| l.starts_with("failed ")) {
+            Err(Error::Failed(said))
+        } else {
+            Ok(said)
+        }
     }
 }

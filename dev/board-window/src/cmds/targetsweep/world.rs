@@ -27,7 +27,10 @@ impl World for Real {
     }
 
     fn cwds(&self) -> Result<Vec<(String, PathBuf)>, Error> {
-        let out = Command::new("lsof").args(["-a", "-d", "cwd", "-Fpn"]).output().at("lsof")?;
+        let out = Command::new("lsof")
+            .args(["-a", "-d", "cwd", "-Fpn"])
+            .output()
+            .at("lsof")?;
         if !out.status.success() {
             return Err(Error::Failed(format!("lsof: {}", out.status)));
         }
@@ -44,7 +47,9 @@ impl World for Real {
     }
 
     fn free_gb(&self, at: &Path) -> f64 {
-        let Ok(path) = CString::new(at.as_os_str().as_bytes()) else { return 100.0 };
+        let Ok(path) = CString::new(at.as_os_str().as_bytes()) else {
+            return 100.0;
+        };
         let mut disk: libc::statvfs = unsafe { std::mem::zeroed() };
         if unsafe { libc::statvfs(path.as_ptr(), &mut disk) } != 0 {
             return 100.0;

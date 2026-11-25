@@ -50,17 +50,28 @@ impl Press {
                 }
             }
             "pause" if args.len() == 1 => Self::hold(read, |h| {
-                h.pause = Some(Pause { by: By::You, since: Ok(now_hm()), waiting_for: vec![] })
+                h.pause = Some(Pause {
+                    by: By::You,
+                    since: Ok(now_hm()),
+                    waiting_for: vec![],
+                })
             }),
             "resume" if args.len() == 1 => Self::hold(read, |h| h.pause = None),
             "pause" if LANES.contains(&lane) => Self::hold(read, |h| {
                 h.lanes.insert(lane.to_string(), Ok(now_hm()));
             }),
             "resume" if LANES.contains(&lane) => Self::hold(read, |h| {
-                if let Some(since) = h.pause.as_ref().filter(|p| p.by == By::You).map(|p| p.since.clone()) {
+                if let Some(since) = h
+                    .pause
+                    .as_ref()
+                    .filter(|p| p.by == By::You)
+                    .map(|p| p.since.clone())
+                {
                     h.pause = None;
                     for other in LANES.iter().filter(|l| **l != lane) {
-                        h.lanes.entry(other.to_string()).or_insert_with(|| since.clone());
+                        h.lanes
+                            .entry(other.to_string())
+                            .or_insert_with(|| since.clone());
                     }
                 }
                 h.lanes.remove(lane);
@@ -75,12 +86,29 @@ impl Press {
             }),
             "vip" | "unvip" if LANES.contains(&lane) => {
                 let on = word(0) == "vip";
-                Self::rows(read, lane, |q| q.rows.iter_mut().filter(|x| x.title == word(2)).for_each(|x| x.vip = on));
+                Self::rows(read, lane, |q| {
+                    q.rows
+                        .iter_mut()
+                        .filter(|x| x.title == word(2))
+                        .for_each(|x| x.vip = on)
+                });
             }
             "vip-move" if LANES.contains(&lane) => Self::rows(read, lane, |q| {
-                let marked: Vec<usize> = (0..q.rows.len()).filter(|&i| q.rows[i].vip && q.rows[i].lifted_by.is_none() && !q.rows[i].building).collect();
+                let marked: Vec<usize> = (0..q.rows.len())
+                    .filter(|&i| {
+                        q.rows[i].vip && q.rows[i].lifted_by.is_none() && !q.rows[i].building
+                    })
+                    .collect();
                 let at = marked.iter().position(|&i| q.rows[i].title == word(2));
-                let other = at.and_then(|at| if word(3) == "up" { at.checked_sub(1) } else { Some(at + 1) }).and_then(|n| marked.get(n));
+                let other = at
+                    .and_then(|at| {
+                        if word(3) == "up" {
+                            at.checked_sub(1)
+                        } else {
+                            Some(at + 1)
+                        }
+                    })
+                    .and_then(|n| marked.get(n));
                 if let (Some(at), Some(&other)) = (at, other) {
                     q.rows.swap(marked[at], other);
                 }
@@ -98,7 +126,9 @@ impl Press {
             }
             "unpark" => {
                 for l in LANES {
-                    Self::drop_rows(read, &format!("/parked/{l}/rows"), |x| x["title"] == word(2));
+                    Self::drop_rows(read, &format!("/parked/{l}/rows"), |x| {
+                        x["title"] == word(2)
+                    });
                 }
             }
             "queuedir" if word(1) == "queue-it" => {
@@ -115,7 +145,11 @@ impl Press {
                 });
             }
             "groom-check" | "docsweep" if word(1) == "start" => {
-                let key = if word(0) == "groom-check" { "groom" } else { "docsweep" };
+                let key = if word(0) == "groom-check" {
+                    "groom"
+                } else {
+                    "docsweep"
+                };
                 let mut jobs = crate::read::jobs(read);
                 if let Some(j) = jobs.iter_mut().find(|j| j.key == key) {
                     j.running = true;

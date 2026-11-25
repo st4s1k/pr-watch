@@ -21,8 +21,10 @@ const FIND: u64 = 120; // seconds to find the run after the push
 const EVERY: u64 = 30; // seconds between two looks at the run
 
 static STAMP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\S+Z\s+").expect("a fixed pattern")); // the time gh puts before each log line
-static ERROR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^error(\[\w+\])?:\s*").expect("a fixed pattern"));
-static COLUMN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(:\d+):\d+$").expect("a fixed pattern"));
+static ERROR: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^error(\[\w+\])?:\s*").expect("a fixed pattern"));
+static COLUMN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(:\d+):\d+$").expect("a fixed pattern"));
 
 /// One step of a job, as gh names it
 pub struct Step {
@@ -33,18 +35,42 @@ pub struct Step {
 /// What a failed job's log says, for the queue.log line: the failed step's name, the first `error` line without "error: ", and
 /// the file and line of the `-->` line that follows it. No `error` line: the `##[error]` line
 pub fn first_error(steps: &[Step], log: &str) -> String {
-    let step = steps.iter().find(|s| s.conclusion == "failure").map_or("", |s| s.name.as_str());
-    let lines: Vec<String> = log.split('\n').map(|l| STAMP.replace(l, "").trim_end().to_string()).collect();
+    let step = steps
+        .iter()
+        .find(|s| s.conclusion == "failure")
+        .map_or("", |s| s.name.as_str());
+    let lines: Vec<String> = log
+        .split('\n')
+        .map(|l| STAMP.replace(l, "").trim_end().to_string())
+        .collect();
     let what = match lines.iter().position(|l| l.starts_with("error")) {
         Some(at) => {
-            let place = lines.iter().skip(at + 1).take(5).find(|l| l.trim_start().starts_with("-->"));
-            let file = place.map(|l| COLUMN.replace(l.trim_start().trim_start_matches("-->").trim_start(), "$1").to_string()); // the column is dropped
+            let place = lines
+                .iter()
+                .skip(at + 1)
+                .take(5)
+                .find(|l| l.trim_start().starts_with("-->"));
+            let file = place.map(|l| {
+                COLUMN
+                    .replace(l.trim_start().trim_start_matches("-->").trim_start(), "$1")
+                    .to_string()
+            }); // the column is dropped
             let error = ERROR.replace(&lines[at], "").to_string();
-            file.filter(|f| !f.is_empty()).map_or(error.clone(), |f| format!("{error}, {f}"))
+            file.filter(|f| !f.is_empty())
+                .map_or(error.clone(), |f| format!("{error}, {f}"))
         }
-        None => lines.iter().find_map(|l| l.strip_prefix("##[error]")).unwrap_or("").to_string(),
+        None => lines
+            .iter()
+            .find_map(|l| l.strip_prefix("##[error]"))
+            .unwrap_or("")
+            .to_string(),
     };
-    [step, what.as_str()].iter().filter(|w| !w.is_empty()).copied().collect::<Vec<_>>().join(": ")
+    [step, what.as_str()]
+        .iter()
+        .filter(|w| !w.is_empty())
+        .copied()
+        .collect::<Vec<_>>()
+        .join(": ")
 }
 
 /// What a run's watch needs of the world: gh, the clock and the run's log
@@ -67,7 +93,10 @@ fn jobs_of(w: &mut dyn RunWorld, id: &str) -> Vec<Value> {
 
 /// No system has answered yet
 fn silent() -> BTreeMap<String, String> {
-    SYSTEMS.iter().map(|s| (s.to_string(), String::new())).collect()
+    SYSTEMS
+        .iter()
+        .map(|s| (s.to_string(), String::new()))
+        .collect()
 }
 
 /// The log of the failed job is saved the moment its job ends (gh run view --log-failed refuses while the run is still in
@@ -76,27 +105,60 @@ fn silent() -> BTreeMap<String, String> {
 fn save_failed(w: &mut dyn RunWorld, job: &Value, say: &mut dyn FnMut(&str, &str)) {
     let name = job["name"].as_str().unwrap_or("");
     w.log(&format!("== {name} ==\n"));
-    let text = w.gh(120, &["api", &format!("repos/{COPY}/actions/jobs/{}/logs", job["databaseId"]), "--allow-escape-sequences"]);
+    let text = w.gh(
+        120,
+        &[
+            "api",
+            &format!("repos/{COPY}/actions/jobs/{}/logs", job["databaseId"]),
+            "--allow-escape-sequences",
+        ],
+    );
     if text.is_empty() {
         return say(name, &format!("no log for {name}"));
     }
     w.log(&format!("{text}\n"));
     let word = |step: &Value, key: &str| step[key].as_str().unwrap_or("").to_string();
-    let steps: Vec<Step> = job["steps"].as_array().map(|all| all.iter().map(|s| Step { name: word(s, "name"), conclusion: word(s, "conclusion") }).collect()).unwrap_or_default();
+    let steps: Vec<Step> = job["steps"]
+        .as_array()
+        .map(|all| {
+            all.iter()
+                .map(|s| Step {
+                    name: word(s, "name"),
+                    conclusion: word(s, "conclusion"),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let error = first_error(&steps, &text);
-    say(name, if error.is_empty() { "no error line in its log" } else { &error });
+    say(
+        name,
+        if error.is_empty() {
+            "no error line in its log"
+        } else {
+            &error
+        },
+    );
 }
 
 /// Looks at run `id` every `every` seconds until the three jobs are done or `wait` seconds have passed; a job that failed has
 /// its log saved at once. Each system's conclusion ("" when its job did not finish)
-pub fn watch_run(w: &mut dyn RunWorld, id: &str, say: &mut dyn FnMut(&str, &str), wait: u64, every: u64) -> BTreeMap<String, String> {
+pub fn watch_run(
+    w: &mut dyn RunWorld,
+    id: &str,
+    say: &mut dyn FnMut(&str, &str),
+    wait: u64,
+    every: u64,
+) -> BTreeMap<String, String> {
     let mut seen: Vec<String> = vec![];
     let until = w.now() + wait;
     loop {
         let jobs = jobs_of(w, id);
         let mut answer = silent();
         for job in jobs.iter().filter(|j| j["status"] == "completed") {
-            let (name, conclusion) = (job["name"].as_str().unwrap_or(""), job["conclusion"].as_str().unwrap_or(""));
+            let (name, conclusion) = (
+                job["name"].as_str().unwrap_or(""),
+                job["conclusion"].as_str().unwrap_or(""),
+            );
             if conclusion == "failure" && !seen.iter().any(|s| s == name) {
                 seen.push(name.to_string());
                 save_failed(w, job, say);
@@ -113,7 +175,11 @@ pub fn watch_run(w: &mut dyn RunWorld, id: &str, say: &mut dyn FnMut(&str, &str)
 }
 
 /// A run that is not done is stopped (a cancelled run keeps no log, which is why the failed ones were saved first)
-pub fn after_run(w: &mut dyn RunWorld, id: &str, answer: BTreeMap<String, String>) -> BTreeMap<String, String> {
+pub fn after_run(
+    w: &mut dyn RunWorld,
+    id: &str,
+    answer: BTreeMap<String, String>,
+) -> BTreeMap<String, String> {
     if answer.values().any(String::is_empty) {
         w.gh(60, &["run", "cancel", id, "--repo", COPY]);
     }
@@ -122,9 +188,27 @@ pub fn after_run(w: &mut dyn RunWorld, id: &str, answer: BTreeMap<String, String
 
 /// The ids of the runs of the workflow for `sha` (newest first)
 fn runs_of(w: &mut dyn RunWorld, sha: &str) -> Vec<String> {
-    let printed = w.gh(60, &["run", "list", "--repo", COPY, "--workflow", "rust.yml", "--commit", sha, "--json", "databaseId", "--limit", "20"]);
+    let printed = w.gh(
+        60,
+        &[
+            "run",
+            "list",
+            "--repo",
+            COPY,
+            "--workflow",
+            "rust.yml",
+            "--commit",
+            sha,
+            "--json",
+            "databaseId",
+            "--limit",
+            "20",
+        ],
+    );
     let json: Value = serde_json::from_str(&printed).unwrap_or_default(); // not json: gh said why in the log
-    json.as_array().map(|runs| runs.iter().map(|r| r["databaseId"].to_string()).collect()).unwrap_or_default()
+    json.as_array()
+        .map(|runs| runs.iter().map(|r| r["databaseId"].to_string()).collect())
+        .unwrap_or_default()
 }
 
 /// The newest run for `sha` that was not there before the push (`old`: the ones that were, an earlier try of the same commit);
@@ -147,7 +231,11 @@ struct Real {
 
 impl RunWorld for Real {
     fn gh(&mut self, seconds: u64, args: &[&str]) -> String {
-        let call: Vec<String> = ["/usr/bin/env", "GH_HOST=github.com", "gh"].iter().chain(args).map(|a| a.to_string()).collect();
+        let call: Vec<String> = ["/usr/bin/env", "GH_HOST=github.com", "gh"]
+            .iter()
+            .chain(args)
+            .map(|a| a.to_string())
+            .collect();
         let ran = crate::slow::ran(&call, &self.repo, Duration::from_secs(seconds));
         let back = match &ran {
             Ok(printed) => printed.clone(),
@@ -162,11 +250,17 @@ impl RunWorld for Real {
     }
 
     fn now(&mut self) -> u64 {
-        SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs())
     }
 
     fn log(&mut self, text: &str) {
-        if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(&self.log) {
+        if let Ok(mut file) = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.log)
+        {
             let _ = file.write_all(text.as_bytes());
         }
     }
@@ -174,15 +268,26 @@ impl RunWorld for Real {
 
 /// Pushes `sha` to ci/<sha7> from the clone (it has the commit), watches the run, reads the three conclusions and deletes the
 /// branch, on every way out; `say`(system, text) is a queue.log word for a system. A push that fails, or no run found: no answer
-pub fn run_systems(q: &Queue, sha: &str, log: &Path, say: &mut dyn FnMut(&str, &str)) -> BTreeMap<String, String> {
+pub fn run_systems(
+    q: &Queue,
+    sha: &str,
+    log: &Path,
+    say: &mut dyn FnMut(&str, &str),
+) -> BTreeMap<String, String> {
     let _ = log.parent().map(fs::create_dir_all);
     let _ = fs::write(log, "");
-    let mut w = Real { repo: q.branch.repo.clone(), log: log.to_path_buf() };
+    let mut w = Real {
+        repo: q.branch.repo.clone(),
+        log: log.to_path_buf(),
+    };
     let url = format!("https://github.com/{COPY}.git"); // by its URL, not origin
     let branch = format!("ci/{}", crate::ship::short(sha));
     let git = |w: &mut Real, args: &[&str], shown: &str| {
         let ran = q.branch.run(&q.branch.repo, args, "");
-        w.log(&format!("$ git push {url} {shown}\n{}{}", ran.stdout, ran.stderr));
+        w.log(&format!(
+            "$ git push {url} {shown}\n{}{}",
+            ran.stdout, ran.stderr
+        ));
         ran.ok()
     };
     let old = runs_of(&mut w, sha);
@@ -196,6 +301,10 @@ pub fn run_systems(q: &Queue, sha: &str, log: &Path, say: &mut dyn FnMut(&str, &
             answer = after_run(&mut w, &id, watched);
         }
     }
-    git(&mut w, &["push", &url, "--delete", &branch], &format!("--delete {branch}"));
+    git(
+        &mut w,
+        &["push", &url, "--delete", &branch],
+        &format!("--delete {branch}"),
+    );
     answer
 }

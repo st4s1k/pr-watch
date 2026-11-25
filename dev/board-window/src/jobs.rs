@@ -11,10 +11,12 @@ use crate::cards::{part, section, Head};
 use crate::controls::{dot, Controls};
 use crate::icons::Icon;
 use crate::parts::Fact;
-use crate::rowstate::RowState;
+use crate::read::{
+    job_session, jobs as jobs_of, sessions as sessions_of, shares as shares_of, tests_job,
+};
 use crate::reader::holds::pause_id;
 use crate::reader::jobrows::Job;
-use crate::read::{job_session, jobs as jobs_of, sessions as sessions_of, shares as shares_of, tests_job};
+use crate::rowstate::RowState;
 use crate::run::{cmd, Cmd};
 use crate::runners::{share, share_words, Share};
 use crate::sessionview::{Target, View};
@@ -41,7 +43,14 @@ impl Jobs {
             |ui, b| {
                 Self::table(ui, b);
                 // named apart: the runners' Settings part has the same title, and a fold's name must tell them
-                part(ui, b, false, Head::new("JOBSET", "Settings").named("Jobs settings"), |_, _| {}, crate::jobset::settings);
+                part(
+                    ui,
+                    b,
+                    false,
+                    Head::new("JOBSET", "Settings").named("Jobs settings"),
+                    |_, _| {},
+                    crate::jobset::settings,
+                );
             },
         );
     }
@@ -49,12 +58,24 @@ impl Jobs {
     /// The Jobs title's counts: "N running" always, then "N paused" in amber above 0 (the maintainer, 2026-11-14)
     pub fn counts(rows: &[Job]) -> Vec<Fact> {
         let running = rows.iter().filter(|j| j.running).count();
-        RowState::tally((running, "running"), rows.iter().filter(|j| j.paused).count(), 0)
+        RowState::tally(
+            (running, "running"),
+            rows.iter().filter(|j| j.paused).count(),
+            0,
+        )
     }
 
-    fn col_width(ctx: &egui::Context, head: &str, cells: impl Iterator<Item = String>, extra: f32) -> f32 {
+    fn col_width(
+        ctx: &egui::Context,
+        head: &str,
+        cells: impl Iterator<Item = String>,
+        extra: f32,
+    ) -> f32 {
         let h = Widths::text(ctx, head, regular(BODY));
-        cells.map(|c| Widths::text(ctx, &c, regular(BODY)) + extra).fold(h, f32::max) + 2.0
+        cells
+            .map(|c| Widths::text(ctx, &c, regular(BODY)) + extra)
+            .fold(h, f32::max)
+            + 2.0
     }
 
     /// What Run now does on a job's row: its command, or why it cannot act. Groom and the docs sweep start by hand (not while
@@ -64,7 +85,9 @@ impl Jobs {
             "groom" | "docsweep" if running => Err(Tips::tip("Running", key)),
             "groom" => Ok(cmd(&["groom-check", "start"])),
             "docsweep" => Ok(cmd(&["docsweep", "start"])),
-            "finder" => Err("The finder starts once a day when the Refactor lane holds under 3 items."),
+            "finder" => {
+                Err("The finder starts once a day when the Refactor lane holds under 3 items.")
+            }
             "doctor" => Err("Doctors start on trouble, never by hand."),
             "release" => Err("The cut starts by itself on a feature, or a fix 24 h old."),
             "tests" => Err("The full suite runs in each release cut, before the tag."),
@@ -83,7 +106,9 @@ impl Jobs {
             "release" | "systems" => Some("This job runs no session of its own.".to_string()),
             _ => match &live {
                 Some(_) => None,
-                None => sessions_of(&b.read).ps.or_else(|| Some("No session runs now.".into())),
+                None => sessions_of(&b.read)
+                    .ps
+                    .or_else(|| Some("No session runs now.".into())),
             },
         };
         if Controls::quiet_why(ui, b, Icon::Session, "Session", key, why.as_deref(), vec![]) {
@@ -114,12 +139,19 @@ impl Jobs {
         let job_w = Self::col_width(ctx, "Job", rows.iter().map(|(j, _)| j.name.clone()), 12.0);
         let state_w = Self::col_width(ctx, "State", rows.iter().map(|(j, _)| j.state.clone()), 0.0);
         let last_min = Widths::text(ctx, "Last run", regular(BODY)) + 2.0;
-        let share_w = Self::col_width(ctx, "Share of use", rows.iter().map(|(_, s)| s.words.clone()), 4.0);
+        let share_w = Self::col_width(
+            ctx,
+            "Share of use",
+            rows.iter().map(|(_, s)| s.words.clone()),
+            4.0,
+        );
         let room = ui.available_width();
         let next_w = Self::col_width(
             ctx,
             "Next run",
-            rows.iter().filter(|(j, _)| j.why.is_none()).map(|(j, _)| j.next.clone()),
+            rows.iter()
+                .filter(|(j, _)| j.why.is_none())
+                .map(|(j, _)| j.next.clone()),
             0.0,
         )
         .min(Self::next_room(room, [job_w, state_w, last_min, share_w])); // a time, its line in words and its rule are long: cut, the whole on hover
@@ -143,13 +175,26 @@ impl Jobs {
                         .column(Column::exact(CONTROL_HIGH)) // Run now
                         .column(Column::exact(share_w))
                         .header(HEAD_HIGH, |mut h| {
-                            for name in ["", "", "Job", "State", "Last run", "Next run", "", "Share of use"] {
+                            for name in [
+                                "",
+                                "",
+                                "Job",
+                                "State",
+                                "Last run",
+                                "Next run",
+                                "",
+                                "Share of use",
+                            ] {
                                 h.col(|ui| {
                                     head_cell(ui);
                                     if name == "Job" {
-                                        ui.add_space(8.0 + ui.spacing().item_spacing.x); // the name starts after its dot
+                                        ui.add_space(8.0 + ui.spacing().item_spacing.x);
+                                        // the name starts after its dot
                                     }
-                                    ui.add(egui::Label::new(RichText::new(name).color(TEXT3)).truncate());
+                                    ui.add(
+                                        egui::Label::new(RichText::new(name).color(TEXT3))
+                                            .truncate(),
+                                    );
                                 });
                             }
                         })
@@ -162,9 +207,25 @@ impl Jobs {
                                 };
                                 body.row(CONTROL_HIGH, |mut row| {
                                     row.col(|ui| {
-                                        let (icon, name, verb) = if j.paused { (Icon::Play, "Resume job", "resume") } else { (Icon::Pause, "Pause job", "pause") };
-                                        let lane = if j.key == "tests" { "tests" } else { pause_id(&j.key) }; // the tests job's Pause is its lane's
-                                        Controls::quiet(ui, b, icon, name, &j.key, true, cmd(&[verb, lane]));
+                                        let (icon, name, verb) = if j.paused {
+                                            (Icon::Play, "Resume job", "resume")
+                                        } else {
+                                            (Icon::Pause, "Pause job", "pause")
+                                        };
+                                        let lane = if j.key == "tests" {
+                                            "tests"
+                                        } else {
+                                            pause_id(&j.key)
+                                        }; // the tests job's Pause is its lane's
+                                        Controls::quiet(
+                                            ui,
+                                            b,
+                                            icon,
+                                            name,
+                                            &j.key,
+                                            true,
+                                            cmd(&[verb, lane]),
+                                        );
                                     });
                                     row.col(|ui| Self::session_cell(ui, b, &j.key));
                                     row.col(|ui| {
@@ -172,18 +233,31 @@ impl Jobs {
                                         ui.label(RichText::new(&j.name).color(TEXT));
                                     });
                                     row.col(|ui| {
-                                        let res = ui.label(RichText::new(&j.state).color(tone.colour()));
+                                        let res =
+                                            ui.label(RichText::new(&j.state).color(tone.colour()));
                                         if !j.tip.is_empty() {
                                             res.on_hover_text(&j.tip);
                                         }
                                     });
                                     row.col(|ui| match &j.why {
                                         Some(why) => {
-                                            ui.add(egui::Label::new(RichText::new(why).color(Tone::Bad.colour())).truncate().show_tooltip_when_elided(false))
-                                                .on_hover_text(why);
+                                            ui.add(
+                                                egui::Label::new(
+                                                    RichText::new(why).color(Tone::Bad.colour()),
+                                                )
+                                                .truncate()
+                                                .show_tooltip_when_elided(false),
+                                            )
+                                            .on_hover_text(why);
                                         }
                                         None => {
-                                            let res = ui.add(egui::Label::new(RichText::new(&j.last).color(TEXT2)).truncate().show_tooltip_when_elided(false));
+                                            let res = ui.add(
+                                                egui::Label::new(
+                                                    RichText::new(&j.last).color(TEXT2),
+                                                )
+                                                .truncate()
+                                                .show_tooltip_when_elided(false),
+                                            );
                                             if j.tip.is_empty() {
                                                 res.on_hover_text(&j.last);
                                             } else {
@@ -193,18 +267,45 @@ impl Jobs {
                                     });
                                     row.col(|ui| {
                                         if j.why.is_none() {
-                                            let res = ui.add(egui::Label::new(RichText::new(&j.next).color(TEXT2)).truncate().show_tooltip_when_elided(false));
-                                            res.on_hover_text(if j.tip.is_empty() { j.next.clone() } else { format!("{}\n{}", j.next, j.tip) });
+                                            let res = ui.add(
+                                                egui::Label::new(
+                                                    RichText::new(&j.next).color(TEXT2),
+                                                )
+                                                .truncate()
+                                                .show_tooltip_when_elided(false),
+                                            );
+                                            res.on_hover_text(if j.tip.is_empty() {
+                                                j.next.clone()
+                                            } else {
+                                                format!("{}\n{}", j.next, j.tip)
+                                            });
                                         }
                                     });
                                     row.col(|ui| {
-                                        let (hover, why, calls) = match Self::run_now(&j.key, j.running) {
-                                            Ok(calls) => (Tips::tip("Run now", &j.key), None, calls),
-                                            Err(why) => ("Run now", Some(why), vec![]),
-                                        };
-                                        Controls::quiet_tip(ui, b, Icon::Restart, "Run now", &j.key, hover, why, calls);
+                                        let (hover, why, calls) =
+                                            match Self::run_now(&j.key, j.running) {
+                                                Ok(calls) => {
+                                                    (Tips::tip("Run now", &j.key), None, calls)
+                                                }
+                                                Err(why) => ("Run now", Some(why), vec![]),
+                                            };
+                                        Controls::quiet_tip(
+                                            ui,
+                                            b,
+                                            Icon::Restart,
+                                            "Run now",
+                                            &j.key,
+                                            hover,
+                                            why,
+                                            calls,
+                                        );
                                     });
-                                    row.col(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| share_words(ui, &s)).inner);
+                                    row.col(|ui| {
+                                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                            share_words(ui, &s)
+                                        })
+                                        .inner
+                                    });
                                 });
                             }
                         })

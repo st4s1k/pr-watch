@@ -9,7 +9,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 fn folder(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("livestream-{name}-{}", std::process::id()));
+    let d = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("livestream-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
     d
@@ -21,12 +22,30 @@ fn run(d: &Path, lines: Vec<String>, parent: &str, label: &str) -> (Vec<String>,
 }
 
 /// The same for a session that runs on the ant sign-in's token (`by_token`)
-fn run_on(d: &Path, lines: Vec<String>, parent: &str, label: &str, by_token: bool) -> (Vec<String>, Vec<f64>) {
+fn run_on(
+    d: &Path,
+    lines: Vec<String>,
+    parent: &str,
+    label: &str,
+    by_token: bool,
+) -> (Vec<String>, Vec<f64>) {
     let (mut screen, mut spent) = (Vec::new(), Vec::new());
     let at = || "00:31".to_string();
     let mut print = |l: &str| screen.push(l.to_string());
     let mut spend = |usd: f64| spent.push(usd);
-    follow(lines.into_iter(), &d.join("answer.txt"), label, To { live: &d.join("live.log"), parent, at: &at, by_token, print: &mut print, spend: &mut spend });
+    follow(
+        lines.into_iter(),
+        &d.join("answer.txt"),
+        label,
+        To {
+            live: &d.join("live.log"),
+            parent,
+            at: &at,
+            by_token,
+            print: &mut print,
+            spend: &mut spend,
+        },
+    );
     (screen, spent)
 }
 
@@ -39,8 +58,14 @@ fn read(d: &Path, name: &str) -> String {
 }
 
 fn fixture(name: &str) -> Vec<String> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures").join(name);
-    fs::read_to_string(path).unwrap().split('\n').map(str::to_string).collect()
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("fixtures")
+        .join(name);
+    fs::read_to_string(path)
+        .unwrap()
+        .split('\n')
+        .map(str::to_string)
+        .collect()
 }
 
 #[test]
@@ -59,15 +84,35 @@ fn each_step_is_one_line_and_the_answer_sid_model_and_effort_are_kept() {
         json!({"type": "result", "result": "Done.\n\nREADY abc build\n", "session_id": "s1"}).to_string(),
     ];
     let (screen, _) = run(&d, stream, "/w", "build");
-    let steps = vec!["00:31 start  build session".to_string(), "00:31 note   I will fix the read.".into(), "00:31 read   pr-watch/dev/a.py".into(),
-        "00:31 run    List files".into(), "00:31 search foo /x".into(), "00:31 notebo {\"a\": 1}".into(),
-        format!("00:31 note   {}…", "x".repeat(149)), "00:31 end    READY abc build".into()];
+    let steps = vec![
+        "00:31 start  build session".to_string(),
+        "00:31 note   I will fix the read.".into(),
+        "00:31 read   pr-watch/dev/a.py".into(),
+        "00:31 run    List files".into(),
+        "00:31 search foo /x".into(),
+        "00:31 notebo {\"a\": 1}".into(),
+        format!("00:31 note   {}…", "x".repeat(149)),
+        "00:31 end    READY abc build".into(),
+    ];
     assert_eq!(screen, steps);
     let lines = steps.join("\n") + "\n";
     assert_eq!(read(&d, "answer.txt.live"), lines);
     assert_eq!(read(&d, "live.log"), lines);
-    assert_eq!(["answer.txt.sid", "answer.txt.model", "answer.txt.effort", "answer.txt"].map(|f| read(&d, f)),
-        ["s1\n", "claude-opus-5-5\n", "xhigh\n", "Done.\n\nREADY abc build\n\n"]);
+    assert_eq!(
+        [
+            "answer.txt.sid",
+            "answer.txt.model",
+            "answer.txt.effort",
+            "answer.txt"
+        ]
+        .map(|f| read(&d, f)),
+        [
+            "s1\n",
+            "claude-opus-5-5\n",
+            "xhigh\n",
+            "Done.\n\nREADY abc build\n\n"
+        ]
+    );
 }
 
 #[test]
@@ -76,9 +121,16 @@ fn a_stream_with_no_result_gives_an_empty_answer() {
     let (screen, _) = run(&d, vec![], "/w", "fix");
     assert_eq!(read(&d, "answer.txt"), "\n");
     let last = screen.last().unwrap();
-    assert!(last.starts_with("00:31 end") && last.ends_with(" no answer"), "{last}");
+    assert!(
+        last.starts_with("00:31 end") && last.ends_with(" no answer"),
+        "{last}"
+    );
     assert_eq!(last, "00:31 end    no answer");
-    assert_eq!(livestream::main(&d, &[]), 1, "no answer file is a wrong call");
+    assert_eq!(
+        livestream::main(&d, &[]),
+        1,
+        "no answer file is a wrong call"
+    );
 }
 
 #[test]
@@ -89,11 +141,29 @@ fn an_antigravity_stream_gives_steps_its_id_its_answer_and_its_tokens() {
     let cwd = first["init"]["cwd"].as_str().unwrap();
     let parent = Path::new(cwd).parent().unwrap().display().to_string();
     let (screen, _) = run(&d, lines.clone(), &parent, "build");
-    assert_eq!(screen, ["00:31 start  build session", "00:31 run    echo hi", "00:31 read   dev/README.md", "00:31 end    ready"]);
-    assert_eq!(read(&d, "answer.txt.sid"), format!("{}\n", first["conversation_id"].as_str().unwrap()));
-    let result: Value = serde_json::from_str(lines.iter().rfind(|l| !l.is_empty()).unwrap()).unwrap();
-    assert_eq!(read(&d, "answer.txt"), format!("{}\n", result["result"]["response"].as_str().unwrap()));
-    assert_eq!(read(&d, "answer.txt.tokens"), format!("{}\n", result["result"]["usage"]["total_tokens"]));
+    assert_eq!(
+        screen,
+        [
+            "00:31 start  build session",
+            "00:31 run    echo hi",
+            "00:31 read   dev/README.md",
+            "00:31 end    ready"
+        ]
+    );
+    assert_eq!(
+        read(&d, "answer.txt.sid"),
+        format!("{}\n", first["conversation_id"].as_str().unwrap())
+    );
+    let result: Value =
+        serde_json::from_str(lines.iter().rfind(|l| !l.is_empty()).unwrap()).unwrap();
+    assert_eq!(
+        read(&d, "answer.txt"),
+        format!("{}\n", result["result"]["response"].as_str().unwrap())
+    );
+    assert_eq!(
+        read(&d, "answer.txt.tokens"),
+        format!("{}\n", result["result"]["usage"]["total_tokens"])
+    );
 }
 
 #[test]
@@ -103,7 +173,10 @@ fn an_antigravity_refusal_gives_an_empty_answer_and_its_id() {
     let first: Value = serde_json::from_str(&lines[0]).unwrap();
     run(&d, lines, "/w", "build");
     assert_eq!(read(&d, "answer.txt"), "\n");
-    assert_eq!(read(&d, "answer.txt.sid"), format!("{}\n", first["conversation_id"].as_str().unwrap()));
+    assert_eq!(
+        read(&d, "answer.txt.sid"),
+        format!("{}\n", first["conversation_id"].as_str().unwrap())
+    );
 }
 
 #[test]
@@ -111,7 +184,9 @@ fn only_a_session_on_the_key_counts_its_cost() {
     let mut spent = Vec::new();
     for (i, source) in ["ANTHROPIC_API_KEY", "none"].iter().enumerate() {
         let d = folder(&format!("keyed{i}"));
-        let init = json!({"type": "system", "subtype": "init", "session_id": "s", "apiKeySource": source}).to_string();
+        let init =
+            json!({"type": "system", "subtype": "init", "session_id": "s", "apiKeySource": source})
+                .to_string();
         let result = json!({"type": "result", "result": "x", "total_cost_usd": 0.1}).to_string();
         spent.extend(run(&d, vec![init, result], "/w", "build").1);
     }
@@ -122,7 +197,9 @@ fn only_a_session_on_the_key_counts_its_cost() {
 fn a_session_on_the_ant_sign_in_counts_its_cost_though_claude_says_no_key() {
     let d = folder("token");
     // claude names no key source for a bearer token (apiKeySource "none"), so the runner says which session is on it
-    let init = json!({"type": "system", "subtype": "init", "session_id": "s", "apiKeySource": "none"}).to_string();
+    let init =
+        json!({"type": "system", "subtype": "init", "session_id": "s", "apiKeySource": "none"})
+            .to_string();
     let result = json!({"type": "result", "result": "x", "total_cost_usd": 0.2}).to_string();
     assert_eq!(run_on(&d, vec![init, result], "/w", "build", true).1, [0.2]);
 }
@@ -132,18 +209,28 @@ fn spend_adds_while_the_switch_is_on_and_keeps_8_days() {
     let state = folder("spend");
     let now: jiff::Timestamp = "2026-10-24T14:00:00Z".parse().unwrap();
     Switches::spend(&state, 0.1, now);
-    assert!(!state.join("api-credit.json").exists(), "nothing is written with the switch off");
+    assert!(
+        !state.join("api-credit.json").exists(),
+        "nothing is written with the switch off"
+    );
     fs::write(state.join("api-key.on"), "x").unwrap();
     for _ in 0..3 {
         Switches::spend(&state, 0.1, now);
     }
-    let r: Value = serde_json::from_str(&fs::read_to_string(state.join("api-credit.json")).unwrap()).unwrap();
+    let r: Value =
+        serde_json::from_str(&fs::read_to_string(state.join("api-credit.json")).unwrap()).unwrap();
     assert_eq!(r["spent"], 0.3);
     let nine_days: jiff::Timestamp = "2026-10-15T10:00:00Z".parse().unwrap();
     Switches::spend(&state, 0.7, nine_days); // an old session: counted, then dropped by the next one
     Switches::spend(&state, 0.5, now);
-    let r: Value = serde_json::from_str(&fs::read_to_string(state.join("api-credit.json")).unwrap()).unwrap();
-    let times: Vec<&str> = r["sessions"].as_array().unwrap().iter().map(|s| s["at"].as_str().unwrap()).collect();
+    let r: Value =
+        serde_json::from_str(&fs::read_to_string(state.join("api-credit.json")).unwrap()).unwrap();
+    let times: Vec<&str> = r["sessions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["at"].as_str().unwrap())
+        .collect();
     assert_eq!(times, ["2026-10-24T14:00:00.000Z"; 4]);
     assert_eq!(r["spent"], 1.5);
 }
@@ -151,16 +238,37 @@ fn spend_adds_while_the_switch_is_on_and_keeps_8_days() {
 #[test]
 fn a_thinking_block_is_a_think_line() {
     let d = folder("think");
-    let (screen, _) = run(&d, vec![said(json!([{"type": "thinking", "thinking": "Which file  holds it?"}, {"type": "thinking", "thinking": " "}]))], "/w", "item");
+    let (screen, _) = run(
+        &d,
+        vec![said(
+            json!([{"type": "thinking", "thinking": "Which file  holds it?"}, {"type": "thinking", "thinking": " "}]),
+        )],
+        "/w",
+        "item",
+    );
     assert_eq!(screen[1], "00:31 think  Which file holds it?");
-    assert_eq!(screen.len(), 3, "start, one think, end: an empty block gives no line");
+    assert_eq!(
+        screen.len(),
+        3,
+        "start, one think, end: an empty block gives no line"
+    );
 }
 
 #[test]
 fn a_step_line_reads_back_as_its_time_word_and_headline() {
-    assert_eq!(livestream::parse_step("17:16 run    git -C a status --porcelain && b"), Some(("17:16", "run", "git -C a status --porcelain && b")));
-    assert_eq!(livestream::parse_step("17:14 start  build session"), Some(("17:14", "start", "build session")));
-    assert_eq!(livestream::parse_step("17:14 think"), Some(("17:14", "think", "")), "a word with no headline");
+    assert_eq!(
+        livestream::parse_step("17:16 run    git -C a status --porcelain && b"),
+        Some(("17:16", "run", "git -C a status --porcelain && b"))
+    );
+    assert_eq!(
+        livestream::parse_step("17:14 start  build session"),
+        Some(("17:14", "start", "build session"))
+    );
+    assert_eq!(
+        livestream::parse_step("17:14 think"),
+        Some(("17:14", "think", "")),
+        "a word with no headline"
+    );
     assert_eq!(livestream::parse_step("no time here"), None);
     assert_eq!(livestream::parse_step(""), None);
 }

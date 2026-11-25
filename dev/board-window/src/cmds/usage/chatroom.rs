@@ -29,7 +29,11 @@ impl ChatRoom {
         } else {
             w.said(until, "%A %H:%M")
         };
-        let rule = if room < 0.05 { "Start no agent the maintainer did not ask for." } else { "Start agents only within it." };
+        let rule = if room < 0.05 {
+            "Start no agent the maintainer did not ask for."
+        } else {
+            "Start agents only within it."
+        };
         Some(format!(
             "Week used {used:.1} %, line {:.1} % now and {:.1} % a day to {}, room {room:.1} % until {when} for everything. {rule}",
             l.y0,
@@ -51,7 +55,10 @@ impl ChatRoom {
         if !crate::devchat::DevChat::is(&hook) {
             return None; // a worker tab plans nothing
         }
-        Some(Self::output(&Self::words(&World::real(tools), Timestamp::now().as_millisecond())?))
+        Some(Self::output(&Self::words(
+            &World::real(tools),
+            Timestamp::now().as_millisecond(),
+        )?))
     }
 
     /// The hook never blocks: exit 0

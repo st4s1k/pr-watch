@@ -15,8 +15,8 @@ pub mod chain;
 pub mod cmd;
 pub mod company;
 mod end;
-pub mod flags;
 pub mod ends;
+pub mod flags;
 mod goeson;
 pub mod keychain;
 pub mod limitwait;
@@ -41,16 +41,16 @@ pub use texts::{Texts, BACKGROUND_PROMPT, NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOT
 
 use crate::reader::agy::AgyCatalog;
 use crate::reader::settings::Source;
-use crate::reader::sources::{EqualRow, Orders, Step};
 use crate::reader::settings::JOBS;
+use crate::reader::sources::{EqualRow, Orders, Step};
 use crate::ship::macwait::Hold;
 use agy::{Agy, AGY_GOES_ON, TOO_LOW};
 use chain::{Chain, ChainSources};
-use masters::Masters;
 use ends::Ends;
 use goeson::GoesOn;
 use jiff::Timestamp;
 use limitwait::LimitWait;
+use masters::Masters;
 use pool::Pool;
 use quota::Quota;
 use serde_json::Value;
@@ -183,33 +183,60 @@ pub trait World {
 /// What Claude Code's `fable` alias must mean (it needs Claude Code 2.1.321 or later; before that it is 5.1)
 pub const FABLE_ID: &str = "claude-fable-5-2";
 
-
 /// One headless Claude session, its words and its arguments
 pub struct Session;
 
 impl Session {
     /// One session of `task` named `label` (plan, build, fix, rebase, doctor, triage, groom), until it answers or stops for good
     pub fn run(w: &mut dyn World, task: &str, label: &str, mut opts: Opts) -> End {
-        let stage = if opts.retry { "retry" } else { Self::stage_of(label) };
+        let stage = if opts.retry {
+            "retry"
+        } else {
+            Self::stage_of(label)
+        };
         let s = match (opts.retry, opts.settings.take()) {
             (true, _) => Settings::retry(),
             (false, Some(own)) => own,
             (false, None) => w.settings(stage, &opts.size),
         };
-        let ran_of = |model: &str, effort: &str| format!("{} · {} · workflows {}", Settings::shown(model), Settings::shown(effort), if s.flows.is_empty() { "off" } else { s.flows.as_str() });
-        let review = (label == "build" && Self::reviewed(&opts.size)).then(|| w.settings("review", &opts.size)); // what the review after this build runs on, for the board's row
+        let ran_of = |model: &str, effort: &str| {
+            format!(
+                "{} · {} · workflows {}",
+                Settings::shown(model),
+                Settings::shown(effort),
+                if s.flows.is_empty() {
+                    "off"
+                } else {
+                    s.flows.as_str()
+                }
+            )
+        };
+        let review = (label == "build" && Self::reviewed(&opts.size))
+            .then(|| w.settings("review", &opts.size)); // what the review after this build runs on, for the board's row
         let listed = w.agy_catalog(); // Antigravity's models and efforts
         let mut base_set = s.clone(); // the row's own settings (updated on a Fable limit retry); each step maps from this via equal
         let how = format!("{stage} · {}", ran_of(&s.model, &s.effort)); // the .how file; queue.log's line has the stage when label is not it
-        let costs = if opts.plans.is_empty() && opts.before.is_empty() { String::new() } else { format!("{}\n{}\n", opts.plans.join(" "), opts.before.join(" ")) }; // the dev board adds these sessions to this one's cost
-        let mut parts = vec![w.charter().trim().to_string(), task.to_string(), SCREEN_RULE.to_string()];
+        let costs = if opts.plans.is_empty() && opts.before.is_empty() {
+            String::new()
+        } else {
+            format!("{}\n{}\n", opts.plans.join(" "), opts.before.join(" "))
+        }; // the dev board adds these sessions to this one's cost
+        let mut parts = vec![
+            w.charter().trim().to_string(),
+            task.to_string(),
+            SCREEN_RULE.to_string(),
+        ];
         if s.flows == "on" && label == "build" {
             parts.push(WORKFLOWS_NOTE.to_string());
         }
         if label == "build" || label == "fix" {
             parts.push(s.model_note());
         }
-        let base = parts.into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join("\n\n");
+        let base = parts
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n\n");
         let mut never = || false;
         let over: &mut dyn FnMut() -> bool = match opts.over.take() {
             Some(over) => over,
@@ -226,31 +253,69 @@ impl Session {
         let mut cuts = 0;
         let mut on_agy;
         let mut out_till = 0; // when Antigravity's refusal ends, once it has refused here
-        let (order, pick, masters, excluded, equal) = (w.order(stage), w.pick(stage), w.masters(), w.excluded(), w.equal());
-        let mut src = ChainSources { order: &order, cat: &listed, excluded: &excluded, equal: &equal, company: w.company(task), keyed: true };
-        if masters.agy && Chain::of(&src, pick, masters, &base_set, label).iter().any(|step| matches!(step, Step::Agy(_))) && !w.agy_key() {
+        let (order, pick, masters, excluded, equal) = (
+            w.order(stage),
+            w.pick(stage),
+            w.masters(),
+            w.excluded(),
+            w.equal(),
+        );
+        let mut src = ChainSources {
+            order: &order,
+            cat: &listed,
+            excluded: &excluded,
+            equal: &equal,
+            company: w.company(task),
+            keyed: true,
+        };
+        if masters.agy
+            && Chain::of(&src, pick, masters, &base_set, label)
+                .iter()
+                .any(|step| matches!(step, Step::Agy(_)))
+            && !w.agy_key()
+        {
             w.say(&format!("  {label} session: Antigravity is on but the keychain holds no {}, so it is skipped", keychain::Keychain::GEMINI_KEY));
             src.keyed = false;
         }
         for skipped in Chain::skipped_excluded(&src, pick, masters, &base_set, label) {
             let mapped = Chain::step_level(&skipped, &base_set, stage, &equal);
             let what = match &skipped {
-                Step::Api => if mapped.model.is_empty() { "API credit".to_string() } else { format!("API credit {}", mapped.model) },
+                Step::Api => {
+                    if mapped.model.is_empty() {
+                        "API credit".to_string()
+                    } else {
+                        format!("API credit {}", mapped.model)
+                    }
+                }
                 Step::Agy(m) => format!("Antigravity {m}"),
-                Step::Subscription => if mapped.model.is_empty() { "Subscription".to_string() } else { format!("Subscription {}", mapped.model) },
+                Step::Subscription => {
+                    if mapped.model.is_empty() {
+                        "Subscription".to_string()
+                    } else {
+                        format!("Subscription {}", mapped.model)
+                    }
+                }
             };
-            w.say(&format!("  {label} session: skipped {what}, it is excluded"));
+            w.say(&format!(
+                "  {label} session: skipped {what}, it is excluded"
+            ));
         }
         let steps = Chain::of(&src, pick, masters, &base_set, label); // the steps to try in turn, the subscription last unless excluded
         if steps.is_empty() {
-            w.say(&format!("  {label} session: no step left to run, every step is excluded"));
-            return End { result: format!("FAILED {label} · no step left to run, every step is excluded"), limit_wait: LimitWait::none(), ..End::default() };
+            w.say(&format!(
+                "  {label} session: no step left to run, every step is excluded"
+            ));
+            return End {
+                result: format!("FAILED {label} · no step left to run, every step is excluded"),
+                limit_wait: LimitWait::none(),
+                ..End::default()
+            };
         }
         let mut at = 0; // the step tried now
         let mut tried = vec![false; steps.len()]; // the steps that ran and stopped partway: the walk from the top passes them over
         let mut told = false; // the wait for room said (once for each wait)
-        // the runners and the doctors keep the queue moving; the other jobs wait while the Claude week is at 100 % (the maintainer,
-        // 2026-11-22: "all other jobs should pause at usage 100%", automatically, and back when the usage resets)
+                              // the runners and the doctors keep the queue moving; the other jobs wait while the Claude week is at 100 % (the maintainer,
+                              // 2026-11-22: "all other jobs should pause at usage 100%", automatically, and back when the usage resets)
         let job_waits = label != "doctor" && JOBS.iter().any(|(key, ..)| *key == label);
         let mut step;
         let mut step_s;
@@ -271,7 +336,9 @@ impl Session {
             if job_waits && w.week_full() {
                 // a job the queue can do without spends nothing while the Claude week is used up: it waits here, and goes on after the reset
                 if !told {
-                    w.say(&format!("  {label} session: the Claude week is at 100 %: it waits for the reset"));
+                    w.say(&format!(
+                        "  {label} session: the Claude week is at 100 %: it waits for the reset"
+                    ));
                     told = true;
                 }
                 w.sleep(ROOM_LOOK);
@@ -287,7 +354,9 @@ impl Session {
             }
             if at >= steps.len() && Self::held_for_room(w, &steps) {
                 if !held.is_empty() {
-                    w.say(&format!("  {label} session: no source has room, the lock's holder waits for one"));
+                    w.say(&format!(
+                        "  {label} session: no source has room, the lock's holder waits for one"
+                    ));
                     return End::waits_for_source();
                 }
                 // no step is ready and the Claude week has no room for the subscription: wait for the credit or a pool, then walk the chain again
@@ -302,35 +371,87 @@ impl Session {
             }
             if at >= steps.len() {
                 w.say(&format!("  {label} session: no step ready to run"));
-                return End { result: format!("FAILED {label} · no step ready to run"), limit_wait: LimitWait::none(), ..End::default() };
+                return End {
+                    result: format!("FAILED {label} · no step ready to run"),
+                    limit_wait: LimitWait::none(),
+                    ..End::default()
+                };
             }
             told = false;
             step = steps[at].clone();
             step_s = Chain::step_level(&step, &base_set, stage, &equal);
             pool = step.pool();
             on_agy = matches!(step, Step::Agy(_));
-            agy_model = if let Step::Agy(model) = &step { model.clone() } else { String::new() };
+            agy_model = if let Step::Agy(model) = &step {
+                model.clone()
+            } else {
+                String::new()
+            };
             if !sid.is_empty() && sid_agy != on_agy {
                 sid.clear(); // the other source cannot go on in that one: the task again
                 prompt = format!("{AGY_GOES_ON}\n\n{base}");
             }
             answer = w.answer_file(label);
-            w.write(&format!("{answer}.how"), &format!("{how}\n{}\n{pauses}\n{costs}", if lane.is_empty() { "runner" } else { lane.as_str() })); // the dev board's Watch names it; a runner's own Pause finds its sessions by the third line
+            w.write(
+                &format!("{answer}.how"),
+                &format!(
+                    "{how}\n{}\n{pauses}\n{costs}",
+                    if lane.is_empty() {
+                        "runner"
+                    } else {
+                        lane.as_str()
+                    }
+                ),
+            ); // the dev board's Watch names it; a runner's own Pause finds its sessions by the third line
             w.started(&answer);
-            w.write(&format!("{answer}.source"), &SourceFile::of(on_agy, &step_s, &agy_model, out_till, review.as_ref(), &listed)); // where it runs, for the board's row
+            w.write(
+                &format!("{answer}.source"),
+                &SourceFile::of(
+                    on_agy,
+                    &step_s,
+                    &agy_model,
+                    out_till,
+                    review.as_ref(),
+                    &listed,
+                ),
+            ); // where it runs, for the board's row
             if !opts.item.is_empty() {
-                w.write(&format!("{answer}.item"), &format!("{folder}\n{}\n", opts.item));
+                w.write(
+                    &format!("{answer}.item"),
+                    &format!("{folder}\n{}\n", opts.item),
+                );
             }
             if let Step::Agy(model) = &step {
                 if w.agy_key() {
-                    let told = if sid.is_empty() { format!("{prompt}\n\n{}", w.agy_note()) } else { prompt.clone() };
-                    w.claude(&answer, label, &Agy::args(&told, &sid, model, &step_s, &listed), "agy");
+                    let told = if sid.is_empty() {
+                        format!("{prompt}\n\n{}", w.agy_note())
+                    } else {
+                        prompt.clone()
+                    };
+                    w.claude(
+                        &answer,
+                        label,
+                        &Agy::args(&told, &sid, model, &step_s, &listed),
+                        "agy",
+                    );
                 } else {
                     w.say("  Antigravity: no Gemini key read from the keychain, agy not started");
                 }
             } else {
                 let (guard, mcp) = (w.guard(), w.mcp());
-                w.claude(&answer, label, &Self::claude_args(&prompt, &sid, &step_s, &guard, &Self::name(&lane, label), &mcp), if step == Step::Api { "api" } else { "claude" });
+                w.claude(
+                    &answer,
+                    label,
+                    &Self::claude_args(
+                        &prompt,
+                        &sid,
+                        &step_s,
+                        &guard,
+                        &Self::name(&lane, label),
+                        &mcp,
+                    ),
+                    if step == Step::Api { "api" } else { "claude" },
+                );
             }
             let sid_text = w.read(&format!("{answer}.sid"));
             let own = sid_text.split('\n').next().unwrap_or("").to_string();
@@ -366,13 +487,17 @@ impl Session {
                 }
                 let Some(next_at) = next_at else {
                     w.credit_used_up("nowhere (no step left)");
-                    w.say(&format!("  {label} session: the API credit ran out: no step left to run"));
+                    w.say(&format!(
+                        "  {label} session: the API credit ran out: no step left to run"
+                    ));
                     break;
                 };
                 at = next_at;
                 let next = Self::where_next(&steps[next_at]); // the step that runs, a resting pool skipped
                 w.credit_used_up(&next);
-                w.say(&format!("  {label} session: the API credit ran out: it goes on at once {next}"));
+                w.say(&format!(
+                    "  {label} session: the API credit ran out: it goes on at once {next}"
+                ));
                 if !sid_text.is_empty() {
                     prompt = Texts::cut_off(false);
                     sid = own;
@@ -380,7 +505,10 @@ impl Session {
                 sid_agy = false;
                 continue;
             }
-            if step == Step::Subscription && Ends::limited(&text, &err) && !Settings::is_fable(&step_s.model) {
+            if step == Step::Subscription
+                && Ends::limited(&text, &err)
+                && !Settings::is_fable(&step_s.model)
+            {
                 // the Claude week's limit: a later step that can run (the API credit) takes over at once, no wait
                 tried[at] = true;
                 if let Some(next_at) = Self::next_ready(w, &steps, &tried) {
@@ -396,7 +524,11 @@ impl Session {
             }
             if !on_agy && Settings::is_fable(&step_s.model) && Ends::fable_limited(&text, &err) {
                 // Fable's own limit: the session starts again at once on Opus at the effort the size had before (no wait, no holding)
-                base_set = Settings { model: "opus".into(), effort: Self::before_fable(label, &opts.size).into(), flows: base_set.flows.clone() };
+                base_set = Settings {
+                    model: "opus".into(),
+                    effort: Self::before_fable(label, &opts.size).into(),
+                    flows: base_set.flows.clone(),
+                };
                 w.say(&format!("  {label} session: Fable's limit ({FABLE_ID}) is reached: it starts again at once on Opus at {}", base_set.effort));
                 (prompt, sid, sid_agy) = (base.clone(), String::new(), false);
                 continue;
@@ -405,10 +537,15 @@ impl Session {
                 Waits::login_failed(w); // the login is gone: the lanes wait for it, nothing is resumed
                 break;
             }
-            if let Some(on) = GoesOn::of(w, &text, &err, on_agy).filter(|_| cuts < MOST_CUTS && !sid_text.is_empty()) {
+            if let Some(on) = GoesOn::of(w, &text, &err, on_agy)
+                .filter(|_| cuts < MOST_CUTS && !sid_text.is_empty())
+            {
                 (sid, sid_agy) = (own, on_agy);
                 cuts += 1;
-                w.say(&format!("  {label} session {}: it goes on in the same session when it is green", on.said));
+                w.say(&format!(
+                    "  {label} session {}: it goes on in the same session when it is green",
+                    on.said
+                ));
                 prompt = on.prompt;
                 if on.wait > 0 {
                     w.sleep(on.wait); // the API dropped with the network up: not at once
@@ -421,7 +558,11 @@ impl Session {
             // Antigravity ended with no result: Claude takes the task at once
             if let Some(p) = pool {
                 if Agy::refused(&err) || w.agy_missed(p) >= 2 {
-                    let line = Some(Agy::refusal_line(&err)).filter(|line| !line.is_empty()).unwrap_or_else(|| "two sessions in a row ended with no result".to_string());
+                    let line = Some(Agy::refusal_line(&err))
+                        .filter(|line| !line.is_empty())
+                        .unwrap_or_else(|| {
+                            "two sessions in a row ended with no result".to_string()
+                        });
                     out_till = Agy::refusal_until(&line, w.now()); // a refusal, or two ends in a row with none: it rests
                     let left = w.agy_quota(p).map(|q| q.percent);
                     w.agy_refused(&line, out_till, p, left);
@@ -437,25 +578,54 @@ impl Session {
                     at = steps.len();
                     continue;
                 }
-                w.say(&format!("  {label} session: Antigravity stopped partway: no step left to run"));
+                w.say(&format!(
+                    "  {label} session: Antigravity stopped partway: no step left to run"
+                ));
                 break;
             };
             at = next_at;
-            w.say(&format!("  {label} session: Antigravity stopped partway: it goes on at once {}", Self::goes(&steps[next_at])));
+            w.say(&format!(
+                "  {label} session: Antigravity stopped partway: it goes on at once {}",
+                Self::goes(&steps[next_at])
+            ));
             prompt = format!("{AGY_GOES_ON}\n\n{base}");
             sid.clear();
             sid_agy = false;
             cuts = 0; // Claude's cut-offs are counted from none
         }
-        let used = if on_agy { Agy::tokens_line(w.read(&format!("{answer}.tokens")).trim().parse().unwrap_or(0)) } else { w.usage(&sids) };
+        let used = if on_agy {
+            Agy::tokens_line(
+                w.read(&format!("{answer}.tokens"))
+                    .trim()
+                    .parse()
+                    .unwrap_or(0),
+            )
+        } else {
+            w.usage(&sids)
+        };
         let shown = match &step {
             Step::Agy(_) => ran_of(&agy_model, &step_s.effort), // the log names the model and mapped effort that ran
             _ => ran_of(&step_s.model, &step_s.effort),
         };
-        let said = if result.is_empty() { format!("no result line (see {answer})") } else { result.clone() };
-        w.say(&format!("  {label} session: {said} · {used} · {}", if stage == label { shown } else { format!("{stage} · {shown}") }));
+        let said = if result.is_empty() {
+            format!("no result line (see {answer})")
+        } else {
+            result.clone()
+        };
+        w.say(&format!(
+            "  {label} session: {said} · {used} · {}",
+            if stage == label {
+                shown
+            } else {
+                format!("{stage} · {shown}")
+            }
+        ));
         let (text, err) = (w.read(&answer), w.read(&format!("{answer}.err")));
-        let model = if step_s.model.is_empty() { w.read(&format!("{answer}.model")).trim().to_string() } else { step_s.model.clone() };
+        let model = if step_s.model.is_empty() {
+            w.read(&format!("{answer}.model")).trim().to_string()
+        } else {
+            step_s.model.clone()
+        };
         End {
             limited: Ends::limited(&text, &err),
             fable_limit: Ends::fable_limited(&text, &err),
@@ -494,8 +664,16 @@ impl Session {
             }
             l.to_string()
         };
-        let is_result = |l: &String| ["READY ", "WAITING ", "FAILED ", "PARKED "].iter().any(|word| l.starts_with(word));
-        answer.split('\n').map(bare).rfind(is_result).unwrap_or_default()
+        let is_result = |l: &String| {
+            ["READY ", "WAITING ", "FAILED ", "PARKED "]
+                .iter()
+                .any(|word| l.starts_with(word))
+        };
+        answer
+            .split('\n')
+            .map(bare)
+            .rfind(is_result)
+            .unwrap_or_default()
     }
 
     /// Its READY with the sha made sure of (2026-10-25: a build answered a sha with its first 9 characters right and the rest
@@ -503,7 +681,11 @@ impl Session {
     /// FAILED answer. Not a sha ("-", a word, a path) and the words after the sha stay
     pub fn sure_of(w: &mut dyn World, result: &str, label: &str) -> String {
         let mut words = result.splitn(3, ' ');
-        let (word, sha, rest) = (words.next().unwrap_or(""), words.next().unwrap_or(""), words.next());
+        let (word, sha, rest) = (
+            words.next().unwrap_or(""),
+            words.next().unwrap_or(""),
+            words.next(),
+        );
         let is_sha = (7..=40).contains(&sha.len()) && sha.bytes().all(|b| b.is_ascii_hexdigit());
         if word != "READY" || !is_sha {
             return result.to_string(); // a word or a path is no sha
@@ -516,7 +698,11 @@ impl Session {
             return format!("FAILED {label} · the READY sha {sha} is not a commit");
         }
         w.say(&format!("  {label} session: the READY sha {sha} is not a commit, its folder's HEAD {real} starts the same: used"));
-        [Some(word), Some(real.as_str()), rest].into_iter().flatten().collect::<Vec<_>>().join(" ")
+        [Some(word), Some(real.as_str()), rest]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 
     /// The session's name by its job, so the dev board's Sessions card and /resume say what each one is (the maintainer,
@@ -534,8 +720,21 @@ impl Session {
 
     /// claude's arguments: the prompt, the session to go on in, its name, the lane's model and effort, no wakeups, the screen
     /// guard's settings, the MCP servers
-    pub fn claude_args(prompt: &str, sid: &str, s: &Settings, guard: &str, name: &str, mcp: &str) -> Vec<String> {
-        let pair = |flag: &str, value: &str| if value.is_empty() { vec![] } else { vec![flag.to_string(), value.to_string()] };
+    pub fn claude_args(
+        prompt: &str,
+        sid: &str,
+        s: &Settings,
+        guard: &str,
+        name: &str,
+        mcp: &str,
+    ) -> Vec<String> {
+        let pair = |flag: &str, value: &str| {
+            if value.is_empty() {
+                vec![]
+            } else {
+                vec![flag.to_string(), value.to_string()]
+            }
+        };
         let words = |list: &[&str]| list.iter().map(|word| word.to_string()).collect::<Vec<_>>();
         [
             words(&["-p", prompt]),
@@ -544,7 +743,18 @@ impl Session {
             pair("--model", &s.model),
             words(&["--permission-mode", "auto"]),
             pair("--effort", &s.effort),
-            words(&["--output-format", "stream-json", "--verbose", "--disallowedTools", NO_WAKEUPS, "--settings", guard, "--strict-mcp-config", "--mcp-config", mcp]),
+            words(&[
+                "--output-format",
+                "stream-json",
+                "--verbose",
+                "--disallowedTools",
+                NO_WAKEUPS,
+                "--settings",
+                guard,
+                "--strict-mcp-config",
+                "--mcp-config",
+                mcp,
+            ]),
         ]
         .concat()
     }
@@ -552,8 +762,13 @@ impl Session {
     /// The MCP servers a runner session starts: the user's own (`servers`: ~/.claude.json's), never the SonarQube one (it pulls a
     /// docker image per session and makes macOS ask "node would like to access data from other apps"; the maintainer, 2026-10-24)
     pub fn mcp_without(servers: Option<&Value>) -> String {
-        let kept: serde_json::Map<String, Value> =
-            servers.and_then(Value::as_object).into_iter().flatten().filter(|(name, _)| !name.to_lowercase().contains("sonar")).map(|(name, server)| (name.clone(), server.clone())).collect();
+        let kept: serde_json::Map<String, Value> = servers
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .filter(|(name, _)| !name.to_lowercase().contains("sonar"))
+            .map(|(name, server)| (name.clone(), server.clone()))
+            .collect();
         serde_json::json!({ "mcpServers": kept }).to_string()
     }
 
@@ -582,7 +797,10 @@ impl Session {
     /// The chain has a step that waits for a refill (the credit or a pooled Antigravity step) and the usage gate has no room in the
     /// Claude week: the subscription is not taken (a chain with no such step never waits for a refill that cannot happen)
     fn held_for_room(w: &mut dyn World, steps: &[Step]) -> bool {
-        steps.iter().any(|step| *step == Step::Api || step.pool().is_some()) && w.no_room()
+        steps
+            .iter()
+            .any(|step| *step == Step::Api || step.pool().is_some())
+            && w.no_room()
     }
 
     /// The earliest refill among the chain's Antigravity pools that do not run now: a pool's rest or its low quota's refill, the later
@@ -591,7 +809,10 @@ impl Session {
         let mut pools: Vec<Pool> = steps.iter().filter_map(Step::pool).collect();
         pools.dedup();
         let back = |w: &mut dyn World, pool: Pool| {
-            let low = w.agy_quota(pool).filter(|q| q.percent < TOO_LOW).map(|q| q.until);
+            let low = w
+                .agy_quota(pool)
+                .filter(|q| q.percent < TOO_LOW)
+                .map(|q| q.until);
             [w.agy_until(pool), low].into_iter().flatten().max()
         };
         pools.into_iter().filter_map(|pool| back(w, pool)).min()
@@ -601,14 +822,21 @@ impl Session {
     fn goes(step: &Step) -> String {
         match step {
             Step::Api => "on the API credit".to_string(),
-            Step::Agy(model) => step.pool().map_or_else(|| format!("on Antigravity {model}"), |pool| format!("on {}", pool.name())),
+            Step::Agy(model) => step.pool().map_or_else(
+                || format!("on Antigravity {model}"),
+                |pool| format!("on {}", pool.name()),
+            ),
             Step::Subscription => "as a Claude Code session".to_string(),
         }
     }
 
     /// Where the next session runs, for the log and the dev chat
     fn where_next(step: &Step) -> String {
-        if *step == Step::Subscription { "on the subscription".to_string() } else { Self::goes(step) }
+        if *step == Step::Subscription {
+            "on the subscription".to_string()
+        } else {
+            Self::goes(step)
+        }
     }
 
     /// A pool with under TOO_LOW % left rests (the next look finds it resting)

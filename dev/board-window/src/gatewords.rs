@@ -59,12 +59,17 @@ impl GateWords {
     /// "Fri 17:00": where the builds are free from
     fn free_words(u: &Usage) -> String {
         let sh = shape_of(&u.gate);
-        format!("{}\u{a0}{:02}:00", day_name(sh.free_day), sh.free_hour as i64)
+        format!(
+            "{}\u{a0}{:02}:00",
+            day_name(sh.free_day),
+            sh.free_hour as i64
+        )
     }
 
     /// The reset, "Mon 07:00"; "unknown" with no usage line
     fn reset_of(u: &Usage) -> String {
-        u.line().map_or("unknown".to_string(), |l| l.reset().replace(' ', "\u{a0}"))
+        u.line()
+            .map_or("unknown".to_string(), |l| l.reset().replace(' ', "\u{a0}"))
     }
 
     /// The week's line's slope, "10.4 %"; "unknown" with no week read
@@ -91,22 +96,44 @@ impl GateWords {
     /// ": pause at 47.2 %" where the pause line is now, nothing when nothing pauses (the week's last 12 h, no calendar)
     pub fn paused(u: &Usage, tz: &TimeZone) -> String {
         match (PauseLine::at(u, 0.0, tz), calendar_of(u, tz)) {
-            (Some(_), Some(cal)) => format!(": pause at\u{a0}{}", Self::pct(PauseLine::mark(u, cal))),
+            (Some(_), Some(cal)) => {
+                format!(": pause at\u{a0}{}", Self::pct(PauseLine::mark(u, cal)))
+            }
             _ => String::new(),
         }
     }
 
     /// The choice's effect now, a menu row's note ("8 % a work day: stop at 84 % now"), from the live week whatever is picked
     pub fn note(mode: Mode, u: &Usage, tz: &TimeZone) -> String {
-        let stop = |kept: Option<f64>| kept.map_or(String::new(), |k| format!(": stop at\u{a0}{} now", Self::pct(100.0 - k)));
+        let stop = |kept: Option<f64>| {
+            kept.map_or(String::new(), |k| {
+                format!(": stop at\u{a0}{} now", Self::pct(100.0 - k))
+            })
+        };
         match mode {
             Mode::Whole => "they never wait".into(),
-            Mode::Workdays => format!("{} a work day{}", Self::pct(u.gate.keep_day), stop(Self::kept(mode, u, tz))),
-            Mode::Share => format!("{} kept{}", Self::pct(u.gate.keep), stop(Self::kept(mode, u, tz))),
-            Mode::Calendar => format!("{} ahead at most{}", Self::pct(points_of(u)), Self::paused(u, tz)),
+            Mode::Workdays => format!(
+                "{} a work day{}",
+                Self::pct(u.gate.keep_day),
+                stop(Self::kept(mode, u, tz))
+            ),
+            Mode::Share => format!(
+                "{} kept{}",
+                Self::pct(u.gate.keep),
+                stop(Self::kept(mode, u, tz))
+            ),
+            Mode::Calendar => format!(
+                "{} ahead at most{}",
+                Self::pct(points_of(u)),
+                Self::paused(u, tz)
+            ),
             Mode::Budget => format!("{} of the week, spread evenly", Self::pct(u.gate.budget)),
             Mode::Rate if u.gate.from_now() => Self::from_now_note(u, tz),
-            Mode::Rate => format!("starts at {}, then {} a day", Self::pct(u.gate.rate_start), Self::pct(u.gate.rate)),
+            Mode::Rate => format!(
+                "starts at {}, then {} a day",
+                Self::pct(u.gate.rate_start),
+                Self::pct(u.gate.rate)
+            ),
             Mode::Auto => {
                 let sh = shape_of(&u.gate);
                 format!(
@@ -116,9 +143,17 @@ impl GateWords {
                     Self::free_words(u)
                 )
             }
-            Mode::Line => format!("{} a day to 100\u{a0}% at {}", Self::rate_of(u, tz), Self::reset_of(u)),
+            Mode::Line => format!(
+                "{} a day to 100\u{a0}% at {}",
+                Self::rate_of(u, tz),
+                Self::reset_of(u)
+            ),
             Mode::AutoDaily => match u.auto_day {
-                Some(day) => format!("keeps your {} a work day and {} a weekend day, the rest evenly", Self::pct(day), Self::pct(u.auto_weekend.unwrap_or(KEEP_DAY))),
+                Some(day) => format!(
+                    "keeps your {} a work day and {} a weekend day, the rest evenly",
+                    Self::pct(day),
+                    Self::pct(u.auto_weekend.unwrap_or(KEEP_DAY))
+                ),
                 None => "learns your work day, the rest evenly".into(),
             },
         }
@@ -127,8 +162,16 @@ impl GateWords {
     /// How far the builds are from their line: "24 % over it" in red, "1 % under it" in green
     fn side(own: f64, allowed: f64) -> (String, Tone) {
         let n = (own.round() - allowed.round()).abs();
-        let (word, tone) = if own > allowed { ("over", Tone::Bad) } else { ("under", Tone::Good) };
-        let how = if n == 0.0 { "just".to_string() } else { Self::whole(n) };
+        let (word, tone) = if own > allowed {
+            ("over", Tone::Bad)
+        } else {
+            ("under", Tone::Good)
+        };
+        let how = if n == 0.0 {
+            "just".to_string()
+        } else {
+            Self::whole(n)
+        };
         (format!("{how} {word} it."), tone)
     }
 
@@ -151,32 +194,52 @@ impl GateWords {
                         Self::whole(100.0 - Self::kept(mode, u, tz).unwrap_or(0.0))
                     ),
                 }));
-                line.extend(wait(Self::kept(mode, u, tz).zip(used_of(u)).is_some_and(|(k, used)| used > 100.0 - k)));
+                line.extend(wait(
+                    Self::kept(mode, u, tz)
+                        .zip(used_of(u))
+                        .is_some_and(|(k, used)| used > 100.0 - k),
+                ));
             }
             Mode::Share => {
                 let keep = u.gate.keep;
-                line.push(plain(format!("Builds stop at {} of the week.", Self::pct(100.0 - keep))));
+                line.push(plain(format!(
+                    "Builds stop at {} of the week.",
+                    Self::pct(100.0 - keep)
+                )));
                 line.extend(wait(used_of(u).is_some_and(|used| used > 100.0 - keep)));
             }
             Mode::Calendar => {
                 let on = !Self::paused(u, tz).is_empty();
-                let cal = calendar_of(u, tz).filter(|_| on).map(|c| Self::pct(PauseLine::mark(u, c)));
-                line.push(plain(cal.map_or("On pace.".to_string(), |at| format!("Pause at\u{a0}{at}."))));
+                let cal = calendar_of(u, tz)
+                    .filter(|_| on)
+                    .map(|c| Self::pct(PauseLine::mark(u, c)));
+                line.push(plain(cal.map_or("On pace.".to_string(), |at| {
+                    format!("Pause at\u{a0}{at}.")
+                })));
             }
             Mode::Budget | Mode::Rate => line.extend(Self::own_line_words(mode, u, tz)),
             Mode::Auto => {
                 let allowed = allowed_of(u, tz);
                 line.push(plain(match allowed {
                     Some(a) if a >= 100.0 => format!("No limit until {}.", Self::reset_of(u)),
-                    Some(a) => format!("Builds' line {} now; no limit from {}.", Self::pct(a), Self::free_words(u)),
+                    Some(a) => format!(
+                        "Builds' line {} now; no limit from {}.",
+                        Self::pct(a),
+                        Self::free_words(u)
+                    ),
                     None => format!("No limit from {}.", Self::free_words(u)),
                 }));
-                let over = u.held.is_some() || allowed.zip(builds_of(u)).is_some_and(|(a, own)| own > a);
+                let over =
+                    u.held.is_some() || allowed.zip(builds_of(u)).is_some_and(|(a, own)| own > a);
                 line.extend(wait(over));
             }
             Mode::AutoDaily => line.push(plain(Self::daily(u, tz))),
             Mode::Line => {
-                line.push(plain(format!("The week's line climbs {} a day to 100\u{a0}% at {}.", Self::rate_of(u, tz), Self::reset_of(u))));
+                line.push(plain(format!(
+                    "The week's line climbs {} a day to 100\u{a0}% at {}.",
+                    Self::rate_of(u, tz),
+                    Self::reset_of(u)
+                )));
                 line.extend(wait(u.held.is_some()));
             }
         }
@@ -194,8 +257,15 @@ impl GateWords {
         match allowed {
             None => vec![plain(format!("{used}."))],
             Some(allowed) => {
-                let line = if mode == Mode::Rate { "their line now is" } else { "their share by now is" };
-                vec![plain(format!("{used}; {line} {},", Self::whole(allowed))), Self::side(own, allowed)]
+                let line = if mode == Mode::Rate {
+                    "their line now is"
+                } else {
+                    "their share by now is"
+                };
+                vec![
+                    plain(format!("{used}; {line} {},", Self::whole(allowed))),
+                    Self::side(own, allowed),
+                ]
             }
         }
     }
@@ -204,7 +274,11 @@ impl GateWords {
     pub fn from_now_note(u: &Usage, tz: &TimeZone) -> String {
         let rate = format!("{} a day from now", Self::pct(u.gate.rate));
         match crate::gate::own_line(u, tz) {
-            Some(line) => format!("{rate}, {} by {}", Self::pct(line.at(100.0).min(100.0)), Self::reset_of(u)),
+            Some(line) => format!(
+                "{rate}, {} by {}",
+                Self::pct(line.at(100.0).min(100.0)),
+                Self::reset_of(u)
+            ),
             None => rate,
         }
     }
@@ -220,9 +294,13 @@ impl GateWords {
 
     /// Auto (daily)'s sentence, the maintainer's own words
     fn daily(u: &Usage, tz: &TimeZone) -> String {
-        let Some(day) = u.auto_day else { return "It has not learned your work day yet.".into() };
+        let Some(day) = u.auto_day else {
+            return "It has not learned your work day yet.".into();
+        };
         let weekend = u.auto_weekend.unwrap_or(KEEP_DAY);
-        let (Some(keep), Some(used)) = (u.keep, used_of(u)) else { return "The work days left and the week used are not read.".into() };
+        let (Some(keep), Some(used)) = (u.keep, used_of(u)) else {
+            return "The work days left and the week used are not read.".into();
+        };
         let room = Self::piece_room(u, tz).unwrap_or_else(|| (100.0 - used - keep).max(0.0)); // the line's own room, else what is left now
         format!(
             "You use about {day:.1}\u{a0}% a work day and {weekend:.1}\u{a0}% a weekend day, and {keep:.0}\u{a0}% stays yours. Builds get {room:.0}\u{a0}% until {}, \

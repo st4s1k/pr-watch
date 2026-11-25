@@ -43,7 +43,14 @@ pub fn keep_steps(u: &Usage, tz: &TimeZone) -> Option<Vec<Step>> {
         return whole();
     }
     let daily = mode == Mode::AutoDaily;
-    let (day, weekend) = if daily { (u.auto_day.unwrap_or(KEEP_DAY), Some(u.auto_weekend.unwrap_or(KEEP_DAY))) } else { (u.gate.keep_day, None) };
+    let (day, weekend) = if daily {
+        (
+            u.auto_day.unwrap_or(KEEP_DAY),
+            Some(u.auto_weekend.unwrap_or(KEEP_DAY)),
+        )
+    } else {
+        (u.gate.keep_day, None)
+    };
     let end = day_end_of(u);
     let most = if daily { 100.0 - u.gate.floor } else { 100.0 };
     let first = Clock::date_of(start, tz)?;

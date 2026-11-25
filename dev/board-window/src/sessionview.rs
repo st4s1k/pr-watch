@@ -13,11 +13,14 @@ use crate::icons::Icon;
 use crate::reader::sessions::{On, Own, RunnerSession};
 use crate::reader::transcripts::{logs_of, record_of};
 use crate::steps::{self, Step, Tone};
-use crate::wheel::Wheel;
 use crate::theme::{ACCENT, GREEN, LINE, RED, TEXT, TEXT2, TEXT3};
+use crate::wheel::Wheel;
 use crate::Board;
 use eframe::egui::accesskit::Role;
-use eframe::egui::{self, vec2, scroll_area::ScrollSource, Align, CursorIcon, Label, Layout, RichText, ScrollArea, Sense, Stroke, Ui, WidgetInfo};
+use eframe::egui::{
+    self, scroll_area::ScrollSource, vec2, Align, CursorIcon, Label, Layout, RichText, ScrollArea,
+    Sense, Stroke, Ui, WidgetInfo,
+};
 use serde_json::Value;
 use std::collections::HashSet;
 use std::io::{Read, Seek, SeekFrom};
@@ -53,17 +56,35 @@ impl Target {
     /// A runner's session: its pid, label and live file; Antigravity's when it runs there
     pub fn of_runner(s: &RunnerSession) -> Target {
         let agy = s.runs_on.as_ref().is_ok_and(|on| on.on == On::Antigravity);
-        Target { pid: s.pid.clone(), sid: String::new(), label: s.label.clone(), agy, live: s.live.clone() }
+        Target {
+            pid: s.pid.clone(),
+            sid: String::new(),
+            label: s.label.clone(),
+            agy,
+            live: s.live.clone(),
+        }
     }
 
     /// A build session that is over, by its session id: its transcript is read once
     pub fn of_build(sid: &str) -> Target {
-        Target { pid: String::new(), sid: sid.into(), label: "build".into(), agy: false, live: PathBuf::new() }
+        Target {
+            pid: String::new(),
+            sid: sid.into(),
+            label: "build".into(),
+            agy: false,
+            live: PathBuf::new(),
+        }
     }
 
     /// One of your Claude sessions: its pid and session id; its folder is searched for
     pub fn of_own(x: &Own) -> Target {
-        Target { pid: x.pid.clone(), sid: x.sid.clone(), label: x.name.clone(), agy: false, live: PathBuf::new() }
+        Target {
+            pid: x.pid.clone(),
+            sid: x.sid.clone(),
+            label: x.name.clone(),
+            agy: false,
+            live: PathBuf::new(),
+        }
     }
 }
 
@@ -90,7 +111,16 @@ pub struct View {
 
 impl View {
     fn new(at: &str, label: &str, rx: Receiver<Msg>) -> View {
-        View { at: at.into(), label: label.into(), steps: vec![], open: HashSet::new(), said: None, ended: false, fresh: true, rx }
+        View {
+            at: at.into(),
+            label: label.into(),
+            steps: vec![],
+            open: HashSet::new(),
+            said: None,
+            ended: false,
+            fresh: true,
+            rx,
+        }
     }
 
     /// The steps of these transcript entries, with no thread behind them
@@ -102,7 +132,12 @@ impl View {
 
     /// Follows the session of `t` on a thread of its own, from the transcript under `claude`; `ctx` draws again when
     /// something comes
-    pub fn open(claude: &Path, at: &str, t: Target, ctx: Arc<Mutex<Option<egui::Context>>>) -> View {
+    pub fn open(
+        claude: &Path,
+        at: &str,
+        t: Target,
+        ctx: Arc<Mutex<Option<egui::Context>>>,
+    ) -> View {
         let (tx, rx) = channel();
         let (label, claude) = (t.label.clone(), claude.to_path_buf());
         std::thread::spawn(move || {
@@ -162,7 +197,15 @@ fn work(claude: &Path, t: &Target, send: &impl Fn(Msg) -> bool) {
         };
         let step = &mut |line: &[u8]| {
             let line = String::from_utf8_lossy(line);
-            parse_step(&line).map_or(true, |(at, word, head)| send(Msg::Step(Step { at: at.into(), word: word.into(), head: head.into(), whole: head.into(), ..Step::default() })))
+            parse_step(&line).map_or(true, |(at, word, head)| {
+                send(Msg::Step(Step {
+                    at: at.into(),
+                    word: word.into(),
+                    head: head.into(),
+                    whole: head.into(),
+                    ..Step::default()
+                }))
+            })
         };
         if follow_lines(&t.live, running, step, wait, idle) {
             send(Msg::Ended);
@@ -171,7 +214,9 @@ fn work(claude: &Path, t: &Target, send: &impl Fn(Msg) -> bool) {
     }
     // the pid's record names the session now (a /clear or a resume changes its id); the id given is the fallback
     let find = || {
-        let (sid, cwd) = record_of(claude, &t.pid).ok().or_else(|| (!t.sid.is_empty()).then(|| (t.sid.clone(), String::new())))?;
+        let (sid, cwd) = record_of(claude, &t.pid)
+            .ok()
+            .or_else(|| (!t.sid.is_empty()).then(|| (t.sid.clone(), String::new())))?;
         logs_of(claude, &sid, &cwd).into_iter().next()
     };
     let mut path = find();
@@ -217,7 +262,12 @@ pub fn follow(
     wait: &mut impl FnMut() -> bool,
     idle: f64,
 ) -> bool {
-    let mut line = |bytes: &[u8]| serde_json::from_slice::<Value>(bytes).ok().filter(Value::is_object).map_or(true, &mut *got);
+    let mut line = |bytes: &[u8]| {
+        serde_json::from_slice::<Value>(bytes)
+            .ok()
+            .filter(Value::is_object)
+            .map_or(true, &mut *got)
+    };
     follow_lines(path, alive, &mut line, wait, idle)
 }
 
@@ -254,10 +304,14 @@ fn follow_lines(
 
 /// A box `width` wide and one row high, its content at its left
 fn column(ui: &mut Ui, width: f32, content: impl FnOnce(&mut Ui)) {
-    ui.allocate_ui_with_layout(vec2(width, ROW_HIGH), Layout::left_to_right(Align::Center), |ui| {
-        ui.set_min_size(vec2(width, ROW_HIGH));
-        content(ui);
-    });
+    ui.allocate_ui_with_layout(
+        vec2(width, ROW_HIGH),
+        Layout::left_to_right(Align::Center),
+        |ui| {
+            ui.set_min_size(vec2(width, ROW_HIGH));
+            content(ui);
+        },
+    );
 }
 
 /// A line of a step: selectable, wrapped
@@ -272,7 +326,9 @@ fn line(ui: &mut Ui, words: &str, colour: egui::Color32, mono: bool) {
 impl View {
     /// The session's part, when it is the one opened under the card `at`
     pub fn under(ui: &mut Ui, b: &mut Board, at: &str) {
-        let Some(view) = b.session.as_mut().filter(|v| v.at == at) else { return };
+        let Some(view) = b.session.as_mut().filter(|v| v.at == at) else {
+            return;
+        };
         view.poll();
         let title = view.title();
         let top = ui.cursor().top();
@@ -308,7 +364,10 @@ impl View {
         }
         if let Some(view) = b.session.as_mut().filter(|v| v.fresh) {
             view.fresh = false;
-            let shown = egui::Rect::from_min_max(egui::pos2(ui.max_rect().left(), top), egui::pos2(ui.max_rect().right(), ui.min_rect().bottom()));
+            let shown = egui::Rect::from_min_max(
+                egui::pos2(ui.max_rect().left(), top),
+                egui::pos2(ui.max_rect().right(), ui.min_rect().bottom()),
+            );
             ui.scroll_to_rect(shown, Some(Align::TOP)); // a press from the top finds it
         }
     }
@@ -322,21 +381,31 @@ impl View {
         if self.steps.is_empty() {
             ui.label(RichText::new("No steps yet.").color(TEXT3));
         }
-        let wheel = ScrollSource { mouse_wheel: selected, ..ScrollSource::default() }; // only a selected view takes the wheel
-        let area = ScrollArea::vertical().id_salt("session steps").scroll_source(wheel).max_height(high).min_scrolled_height(high).stick_to_bottom(true).auto_shrink([false, true]).show(ui, |ui| {
-            ui.spacing_mut().item_spacing = vec2(4.0, 0.0);
-            let mut last = "";
-            for (i, step) in self.steps.iter().enumerate() {
-                let open = self.open.contains(&i);
-                if row(ui, i, step, open, step.at != last) {
-                    if !self.open.remove(&i) {
-                        self.open.insert(i);
+        let wheel = ScrollSource {
+            mouse_wheel: selected,
+            ..ScrollSource::default()
+        }; // only a selected view takes the wheel
+        let area = ScrollArea::vertical()
+            .id_salt("session steps")
+            .scroll_source(wheel)
+            .max_height(high)
+            .min_scrolled_height(high)
+            .stick_to_bottom(true)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing = vec2(4.0, 0.0);
+                let mut last = "";
+                for (i, step) in self.steps.iter().enumerate() {
+                    let open = self.open.contains(&i);
+                    if row(ui, i, step, open, step.at != last) {
+                        if !self.open.remove(&i) {
+                            self.open.insert(i);
+                        }
                     }
+                    last = &step.at;
+                    ui.add_space(4.0);
                 }
-                last = &step.at;
-                ui.add_space(4.0);
-            }
-        });
+            });
         (grip(ui), Some(area.inner_rect))
     }
 }
@@ -351,7 +420,8 @@ fn grip(ui: &mut Ui) -> f32 {
         ui.ctx().set_cursor_icon(CursorIcon::ResizeRow);
     }
     let colour = if active { ACCENT } else { LINE };
-    ui.painter().hline(strip.x_range(), strip.center().y, Stroke::new(1.0, colour));
+    ui.painter()
+        .hline(strip.x_range(), strip.center().y, Stroke::new(1.0, colour));
     drag.drag_delta().y
 }
 
@@ -372,7 +442,12 @@ fn row(ui: &mut Ui, i: usize, step: &Step, open: bool, time: bool) -> bool {
         });
         column(ui, MARK, |ui| {
             if more {
-                pressed = chevron(ui, if open { 1.0 } else { 0.0 }, 12.0, &format!("step {}", i + 1));
+                pressed = chevron(
+                    ui,
+                    if open { 1.0 } else { 0.0 },
+                    12.0,
+                    &format!("step {}", i + 1),
+                );
             }
         });
         let loud = matches!(step.word.as_str(), "claude" | "prompt"); // Claude's own words read first
@@ -380,7 +455,8 @@ fn row(ui: &mut Ui, i: usize, step: &Step, open: bool, time: bool) -> bool {
         if words {
             ui.add(Label::new(head).wrap().selectable(true));
         } else {
-            ui.add(Label::new(head).truncate().selectable(true)).on_hover_text(&step.head);
+            ui.add(Label::new(head).truncate().selectable(true))
+                .on_hover_text(&step.head);
         }
     });
     let hang = TIME + WORD + MARK + 3.0 * ui.spacing().item_spacing.x;
@@ -388,7 +464,11 @@ fn row(ui: &mut Ui, i: usize, step: &Step, open: bool, time: bool) -> bool {
         if open && step.whole != step.head {
             line(ui, &step.whole, TEXT3, mono);
         }
-        let shown = if open { step.lines.len() } else { step.lines.len().min(SHOWN) };
+        let shown = if open {
+            step.lines.len()
+        } else {
+            step.lines.len().min(SHOWN)
+        };
         for (tone, words) in &step.lines[..shown] {
             let colour = match (step.error, tone) {
                 (true, _) | (_, Tone::Minus) => RED,

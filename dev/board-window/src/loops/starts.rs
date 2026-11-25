@@ -1,8 +1,8 @@
 // What both loops' real worlds start alike (toolsworld.rs and buildworld.rs): whether the lane runs on Antigravity, the plan
 // session's prompt and a new plan file, and one session. The lane is the ship world's (`ship.lane`).
 use super::plan::Ask;
-use crate::session::settingsline::SettingsLine;
 use crate::session::cmd::SessionCmd;
+use crate::session::settingsline::SettingsLine;
 use crate::session::{End, Opts};
 use crate::ship::world::Real as Ship;
 use std::fs;
@@ -31,7 +31,13 @@ impl LaneStart<'_> {
     /// The Review row for an item of that size, "<model> <effort> <workflows>"
     pub fn review_on(&self, size: &str) -> String {
         let ship = self.0;
-        let args = [ship.lane.env.clone(), "--stage".to_string(), "review".to_string(), "--size".to_string(), size.to_string()];
+        let args = [
+            ship.lane.env.clone(),
+            "--stage".to_string(),
+            "review".to_string(),
+            "--size".to_string(),
+            size.to_string(),
+        ];
         SettingsLine::at(&ship.q.tools, &args)
     }
 
@@ -46,9 +52,25 @@ impl LaneStart<'_> {
     }
 
     /// One Claude session in `dir`, for an item of that size; the lane's stop ends its wait to start
-    pub fn session(&self, dir: &Path, task: &str, label: &str, size: &str, item: &str, ask: &Ask) -> End {
+    pub fn session(
+        &self,
+        dir: &Path,
+        task: &str,
+        label: &str,
+        size: &str,
+        item: &str,
+        ask: &Ask,
+    ) -> End {
         let ship = self.0;
-        let opts = Opts { size: size.to_string(), retry: ask.retry, plans: ask.plans.clone(), before: ask.before.clone(), ends: ship.lane.folder.clone(), item: item.to_string(), ..Opts::default() };
+        let opts = Opts {
+            size: size.to_string(),
+            retry: ask.retry,
+            plans: ask.plans.clone(),
+            before: ask.before.clone(),
+            ends: ship.lane.folder.clone(),
+            item: item.to_string(),
+            ..Opts::default()
+        };
         SessionCmd::start(&ship.q.tools, dir, task, label, opts)
     }
 }

@@ -10,15 +10,16 @@
 //   update. Past sections are not checked.
 // They were runner/ts/handcheck.ts, namecheck.ts and writingcheck.ts.
 use super::diff::Added;
-use crate::Error;
 use super::Ran;
-use crate::program::PROGRAM;
 use crate::pictures::realwords::{RealWords, Shown};
+use crate::program::PROGRAM;
 use crate::reader::log::PastLog;
+use crate::Error;
 use regex::Regex;
 use std::sync::LazyLock;
 
-static HAND: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)cursor\s*:\s*pointer").expect("a fixed pattern")); // what test_the_hand_is_for_links_only looks for
+static HAND: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)cursor\s*:\s*pointer").expect("a fixed pattern")); // what test_the_hand_is_for_links_only looks for
 const VENDOR: &str = "dashboard/vendor/"; // other people's code
 const HAND_RULES: &str = "ship-docs: this build sets the hand cursor (`cursor: pointer`). PR Watch feels like a Mac app: a plain control
 has the arrow (DECISIONS.md), and tests/test_native.py fails on the hand after the release. A link has the hand
@@ -55,7 +56,11 @@ impl Refusal {
 
     /// What ship-docs says when a picture of the build shows a real word, or cannot be read; else none. `shows`: the real words a
     /// picture shows, an error when it cannot read them; `tools`: the tools root
-    pub fn name(pictures: &[String], shows: &mut dyn FnMut(&str) -> Result<Vec<Shown>, Error>, tools: &str) -> Option<String> {
+    pub fn name(
+        pictures: &[String],
+        shows: &mut dyn FnMut(&str) -> Result<Vec<Shown>, Error>,
+        tools: &str,
+    ) -> Option<String> {
         let mut told = Vec::new();
         let mut shown_any = false;
         for name in pictures {
@@ -69,7 +74,11 @@ impl Refusal {
             }
         }
         if shown_any {
-            told.push(AGAIN.replace("{PROGRAM}", PROGRAM).replace("{TOOLS}", tools));
+            told.push(
+                AGAIN
+                    .replace("{PROGRAM}", PROGRAM)
+                    .replace("{TOOLS}", tools),
+            );
         }
         (!told.is_empty()).then(|| told.join("\n\n"))
     }
@@ -77,12 +86,20 @@ impl Refusal {
     /// What ship-docs says when the section breaks the writing check, or none when it passes. `ran`: how the check ran on the
     /// section, none when prw is not found. Exit 1 is long sentences (prw may also write a line to stderr)
     pub fn writing(ran: Option<&Ran>) -> Option<String> {
-        let Some(ran) = ran else { return Some(format!("{WRITING_RULES}{CHECK} did not run: prw is not found, so the section cannot be checked.")) };
+        let Some(ran) = ran else {
+            return Some(format!("{WRITING_RULES}{CHECK} did not run: prw is not found, so the section cannot be checked."));
+        };
         let (told, said) = match ran.status {
             0 => return None,
             1 => ("Split these sentences:".to_string(), ran.out.clone()),
-            status => (format!("{CHECK} failed (exit {status}):"), format!("{}{}", ran.out, ran.err)),
+            status => (
+                format!("{CHECK} failed (exit {status}):"),
+                format!("{}{}", ran.out, ran.err),
+            ),
         };
-        Some(format!("{WRITING_RULES}{told}\n  {}", PastLog::split_lines(said.trim()).join("\n  ")))
+        Some(format!(
+            "{WRITING_RULES}{told}\n  {}",
+            PastLog::split_lines(said.trim()).join("\n  ")
+        ))
     }
 }

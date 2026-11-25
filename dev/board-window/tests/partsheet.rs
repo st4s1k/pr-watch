@@ -103,5 +103,8 @@ impl Controls {
     pub fn action() {}
 }
 "#;
-    assert_eq!(exported_fns(sample), ["action", "checkbox", "dot", "toggle", "pill"]);
+    assert_eq!(
+        exported_fns(sample),
+        ["action", "checkbox", "dot", "toggle", "pill"]
+    );
 }

@@ -13,7 +13,8 @@ const CONFIG: &str = r#"{
 }"#;
 
 fn home(name: &str, config: Option<&str>) -> PathBuf {
-    let home = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("company-{name}-{}", std::process::id()));
+    let home = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("company-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&home);
     fs::create_dir_all(home.join(".pr-watch")).unwrap();
     fs::create_dir_all(home.join("tickets/acme-orders/OTH-7")).unwrap();
@@ -46,7 +47,16 @@ fn a_text_that_names_a_company_ticket_repo_org_or_host_is_company_data() {
 #[test]
 fn a_plain_text_is_not_company_data() {
     let company = Company::read(&home("plain", Some(CONFIG)));
-    for text in ["the orders list", "SHA-256", "the accounts page", "KEYS-12", "a pacman game", "OTH-x", "orders#237", "Rename a helper."] {
+    for text in [
+        "the orders list",
+        "SHA-256",
+        "the accounts page",
+        "KEYS-12",
+        "a pacman game",
+        "OTH-x",
+        "orders#237",
+        "Rename a helper.",
+    ] {
         assert!(!company.names(text), "{text}");
     }
 }

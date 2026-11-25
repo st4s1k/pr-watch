@@ -48,13 +48,24 @@ impl SizeReminder {
         }
         let path = hook["transcript_path"].as_str().unwrap_or("");
         let session = hook["session_id"].as_str().unwrap_or("");
-        let size_mb = if path.is_empty() { 0.0 } else { fs::metadata(path).map_or(0.0, |m| m.len() as f64 / 1e6) }; // no such transcript: 0
+        let size_mb = if path.is_empty() {
+            0.0
+        } else {
+            fs::metadata(path).map_or(0.0, |m| m.len() as f64 / 1e6)
+        }; // no such transcript: 0
         if size_mb < FIRST_MB {
             return None;
         }
         let file = DevHome::of(&tools).join("state/.session-size-reminded.json");
-        let mut state: Map<String, Value> = fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        let note = Self::reminder(size_mb, state.get(session).and_then(Value::as_f64), &DevHome::of(&tools).join("topics").to_string_lossy())?;
+        let mut state: Map<String, Value> = fs::read_to_string(&file)
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default();
+        let note = Self::reminder(
+            size_mb,
+            state.get(session).and_then(Value::as_f64),
+            &DevHome::of(&tools).join("topics").to_string_lossy(),
+        )?;
         state.insert(session.to_string(), json!(size_mb));
         fs::write(&file, Value::Object(state).to_string()).ok()?;
         Some(Self::output(&note))

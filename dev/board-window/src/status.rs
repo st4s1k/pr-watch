@@ -12,7 +12,6 @@
 // "Build as drawn"): only one Mac's runners build at a time. Another Mac building is normal, so that row is plain and
 // not counted. The lock is read in Rust (reader/originlock.rs).
 use crate::clock::Clock;
-use crate::Error;
 use crate::icons::Icon;
 use crate::read::{build_lock, holds, runner as runner_of, stuck, watchdog as watchdog_of};
 use crate::reader::doctors::MOST;
@@ -23,9 +22,10 @@ use crate::reader::when::When;
 use crate::theme::{regular, semibold, Tone, BODY, LINE, RAISED, TEXT, TEXT2};
 use crate::widths::Widths;
 use crate::Board;
+use crate::Error;
 use eframe::egui::{
-    accesskit::Role, text::LayoutJob, Atoms, Button, Frame, Id, Label, Popup, PopupCloseBehavior, RichText, Sense, Stroke,
-    TextFormat, Ui, WidgetInfo,
+    accesskit::Role, text::LayoutJob, Atoms, Button, Frame, Id, Label, Popup, PopupCloseBehavior,
+    RichText, Sense, Stroke, TextFormat, Ui, WidgetInfo,
 };
 use jiff::{Timestamp, Zoned};
 use serde_json::Value;
@@ -59,23 +59,54 @@ pub fn checks(b: &Board) -> Vec<Check> {
     if r.is_null() {
         return reading();
     }
-    vec![stuck_check(r), watchdog_check(r), builds(&build_lock(r), &Zoned::now()), read_check(b)]
+    vec![
+        stuck_check(r),
+        watchdog_check(r),
+        builds(&build_lock(r), &Zoned::now()),
+        read_check(b),
+    ]
 }
 
 /// Before the first read: every row plain, nothing counted
 fn reading() -> Vec<Check> {
-    let plain = |name, help| Check { name, tone: Tone::Plain, state: "Reading".into(), more: String::new(), lines: vec![], things: 0, help };
-    vec![plain("Stuck", ""), plain("Watchdog", WATCHDOG), plain("Builds", BUILDS), plain("Read", "")]
+    let plain = |name, help| Check {
+        name,
+        tone: Tone::Plain,
+        state: "Reading".into(),
+        more: String::new(),
+        lines: vec![],
+        things: 0,
+        help,
+    };
+    vec![
+        plain("Stuck", ""),
+        plain("Watchdog", WATCHDOG),
+        plain("Builds", BUILDS),
+        plain("Read", ""),
+    ]
 }
 
 fn stuck_check(r: &Value) -> Check {
-    let mut check = Check { name: "Stuck", tone: Tone::Good, state: "Nothing stuck".into(), more: String::new(), lines: vec![], things: 0, help: "" };
+    let mut check = Check {
+        name: "Stuck",
+        tone: Tone::Good,
+        state: "Nothing stuck".into(),
+        more: String::new(),
+        lines: vec![],
+        things: 0,
+        help: "",
+    };
     match stuck(r) {
         Err(why) => {
-            (check.tone, check.state, check.lines, check.things) = (Tone::Bad, "Not read".into(), vec![why.to_string()], 1);
+            (check.tone, check.state, check.lines, check.things) =
+                (Tone::Bad, "Not read".into(), vec![why.to_string()], 1);
         }
         Ok(rows) if !rows.is_empty() => {
-            check.tone = if rows.iter().any(|x| x.tone == Weight::Error) { Tone::Bad } else { Tone::Warn };
+            check.tone = if rows.iter().any(|x| x.tone == Weight::Error) {
+                Tone::Bad
+            } else {
+                Tone::Warn
+            };
             check.state = format!("{} stuck", rows.len());
             check.things = rows.len();
             check.lines = rows.into_iter().map(|x| x.what).collect();
@@ -89,7 +120,11 @@ fn stuck_check(r: &Value) -> Check {
 pub fn watchdog_words(w: &Watchdog) -> (Icon, Tone, String) {
     match &w.running {
         Ok(true) => (Icon::Fine, Tone::Good, "On".into()),
-        Ok(false) => (Icon::Alert, Tone::Bad, "Off: nothing finds stuck items".into()),
+        Ok(false) => (
+            Icon::Alert,
+            Tone::Bad,
+            "Off: nothing finds stuck items".into(),
+        ),
         Err(why) => (Icon::Alert, Tone::Bad, why.clone()),
     }
 }
@@ -101,13 +136,30 @@ fn watchdog_check(r: &Value) -> Check {
     let w = watchdog_of(r);
     let (_, mut tone, state) = watchdog_words(&w);
     let held = holds(r);
-    let runs = ["queue", "bugs", "testfix", "tools", "refactor"].iter().any(|lane| runner_of(r, lane).is_ok_and(|x| x.running));
-    let alarm = w.running == Ok(false) && runs && held.stop.is_none() && !held.off.iter().any(|id| id == "watchdog");
+    let runs = ["queue", "bugs", "testfix", "tools", "refactor"]
+        .iter()
+        .any(|lane| runner_of(r, lane).is_ok_and(|x| x.running));
+    let alarm = w.running == Ok(false)
+        && runs
+        && held.stop.is_none()
+        && !held.off.iter().any(|id| id == "watchdog");
     if w.running == Ok(false) && !alarm {
         tone = Tone::Plain;
     }
-    let more = if w.running == Ok(true) { format!(" \u{b7} {} of {MOST} doctors in 12 h", w.doctors) } else { String::new() };
-    Check { name: "Watchdog", tone, state, more, lines: vec![], things: usize::from(alarm), help: WATCHDOG }
+    let more = if w.running == Ok(true) {
+        format!(" \u{b7} {} of {MOST} doctors in 12 h", w.doctors)
+    } else {
+        String::new()
+    };
+    Check {
+        name: "Watchdog",
+        tone,
+        state,
+        more,
+        lines: vec![],
+        things: usize::from(alarm),
+        help: WATCHDOG,
+    }
 }
 
 fn read_check(b: &Board) -> Check {
@@ -116,7 +168,15 @@ fn read_check(b: &Board) -> Check {
         0 => (Tone::Good, "Read whole".to_string()),
         n => (Tone::Warn, plural(n, "read problem", "read problems")),
     };
-    Check { name: "Read", tone, state, more: String::new(), things: problems.len(), lines: problems, help: "" }
+    Check {
+        name: "Read",
+        tone,
+        state,
+        more: String::new(),
+        things: problems.len(),
+        lines: problems,
+        help: "",
+    }
 }
 
 /// When a Mac took the lock, as pr-watch says a time (14:41, yesterday 14:41, Sat 14:41, 26 Sept 14:41); none when the file's
@@ -130,7 +190,15 @@ fn since(iso: &str, now: &Zoned) -> Option<String> {
 /// and no build waits for it), or no network. Another Mac building, and no lock held, are normal: plain and not counted. No
 /// network is not: it keeps builds from starting here, amber and counted
 fn builds(lock: &Result<BuildLock, Error>, now: &Zoned) -> Check {
-    let mut check = Check { name: "Builds", tone: Tone::Plain, state: String::new(), more: String::new(), lines: vec![], things: 0, help: BUILDS };
+    let mut check = Check {
+        name: "Builds",
+        tone: Tone::Plain,
+        state: String::new(),
+        more: String::new(),
+        lines: vec![],
+        things: 0,
+        help: BUILDS,
+    };
     match lock {
         Err(_) => (check.tone, check.state) = (Tone::Bad, "Not read".into()), // the Read row counts it and says why
         Ok(BuildLock::NoneHeld) => check.state = "No lock held".into(),
@@ -138,11 +206,18 @@ fn builds(lock: &Result<BuildLock, Error>, now: &Zoned) -> Check {
         Ok(BuildLock::Other { host, since: at }) => {
             let host = if host.is_empty() { "another Mac" } else { host };
             check.state = format!("On {host}");
-            check.more = since(at, now).map(|t| format!(" since {t}")).unwrap_or_default();
+            check.more = since(at, now)
+                .map(|t| format!(" since {t}"))
+                .unwrap_or_default();
         }
         Ok(BuildLock::NoNetwork { mine }) => {
-            let line = if *mine { "The lock is not renewed, so no new build starts." } else { "The lock cannot be taken, so no build starts." };
-            (check.tone, check.state, check.lines, check.things) = (Tone::Warn, "No network".into(), vec![line.into()], 1);
+            let line = if *mine {
+                "The lock is not renewed, so no new build starts."
+            } else {
+                "The lock cannot be taken, so no build starts."
+            };
+            (check.tone, check.state, check.lines, check.things) =
+                (Tone::Warn, "No network".into(), vec![line.into()], 1);
         }
     }
     check
@@ -173,7 +248,11 @@ fn mark(tone: Tone) -> Icon {
 }
 
 fn words(things: usize) -> String {
-    if things == 0 { "Status".into() } else { format!("Status {things}") }
+    if things == 0 {
+        "Status".into()
+    } else {
+        format!("Status {things}")
+    }
 }
 
 fn popup_id() -> Id {
@@ -184,7 +263,10 @@ fn popup_id() -> Id {
 pub fn width(ui: &Ui, b: &Board) -> f32 {
     let (things, _) = summary(b);
     let s = ui.spacing();
-    let mut w = ICON + s.icon_spacing + Widths::text(ui.ctx(), "Status", regular(BODY)) + 2.0 * s.button_padding.x;
+    let mut w = ICON
+        + s.icon_spacing
+        + Widths::text(ui.ctx(), "Status", regular(BODY))
+        + 2.0 * s.button_padding.x;
     if things > 0 {
         w += s.icon_spacing + Widths::text(ui.ctx(), &things.to_string(), semibold(BODY));
     }
@@ -199,7 +281,11 @@ pub fn show(ui: &mut Ui, b: &Board) {
     let mut atoms = Atoms::new(mark(tone).image(ICON, tone.colour()));
     atoms.push_right(RichText::new("Status").color(colour));
     if things > 0 {
-        atoms.push_right(RichText::new(things.to_string()).font(semibold(BODY)).color(colour));
+        atoms.push_right(
+            RichText::new(things.to_string())
+                .font(semibold(BODY))
+                .color(colour),
+        );
     }
     let r = ui
         .scope(|ui| {
@@ -209,7 +295,11 @@ pub fn show(ui: &mut Ui, b: &Board) {
                 w.weak_bg_fill = RAISED;
                 w.bg_stroke = Stroke::new(1.0, LINE);
             }
-            ui.add(Button::new(atoms).frame_when_inactive(open).image_tint_follows_text_color(true))
+            ui.add(
+                Button::new(atoms)
+                    .frame_when_inactive(open)
+                    .image_tint_follows_text_color(true),
+            )
         })
         .inner;
     r.widget_info(|| WidgetInfo::labeled(Role::Button, true, words(things)));
@@ -222,7 +312,10 @@ pub fn show(ui: &mut Ui, b: &Board) {
         .show(|ui| {
             ui.set_max_width(480.0);
             ui.spacing_mut().item_spacing.y = 2.0;
-            let name_w = NAMES.iter().map(|n| Widths::text(&ctx, n, regular(BODY))).fold(0.0, f32::max);
+            let name_w = NAMES
+                .iter()
+                .map(|n| Widths::text(&ctx, n, regular(BODY)))
+                .fold(0.0, f32::max);
             for c in checks(b) {
                 row(ui, &c, name_w);
             }
@@ -249,7 +342,11 @@ fn row(ui: &mut Ui, c: &Check, name_w: f32) {
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             let mut job = LayoutJob::default();
-            let part = |font, colour| TextFormat { font_id: font, color: colour, ..Default::default() };
+            let part = |font, colour| TextFormat {
+                font_id: font,
+                color: colour,
+                ..Default::default()
+            };
             job.append(&c.state, 0.0, part(semibold(BODY), c.tone.colour()));
             if !c.more.is_empty() {
                 job.append(&c.more, 0.0, part(regular(BODY), TEXT2));
@@ -261,6 +358,11 @@ fn row(ui: &mut Ui, c: &Check, name_w: f32) {
         });
     });
     if !c.help.is_empty() {
-        ui.interact(row.response.rect, row.response.id.with("help"), Sense::hover()).on_hover_text(c.help);
+        ui.interact(
+            row.response.rect,
+            row.response.id.with("help"),
+            Sense::hover(),
+        )
+        .on_hover_text(c.help);
     }
 }

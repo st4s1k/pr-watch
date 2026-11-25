@@ -7,7 +7,10 @@ use prw_dev::cmds::healthcheck::{fresh, health_line, host_of, next_health};
 use serde_json::{json, Map, Value};
 
 fn at(h: u8, m: u8, s: u8) -> jiff::Zoned {
-    date(2026, 10, 7).at(h as i8, m as i8, s as i8, 0).to_zoned(TimeZone::UTC).unwrap()
+    date(2026, 10, 7)
+        .at(h as i8, m as i8, s as i8, 0)
+        .to_zoned(TimeZone::UTC)
+        .unwrap()
 }
 
 fn record(h: &prw_dev::cmds::healthcheck::Health) -> Map<String, Value> {
@@ -20,13 +23,28 @@ fn record(h: &prw_dev::cmds::healthcheck::Health) -> Map<String, Value> {
 #[test]
 fn green_then_red_since_the_first_red_check() {
     let green = next_health(&[], &Map::new(), &at(17, 32, 5));
-    assert_eq!(serde_json::to_string(&green).unwrap(), r#"{"green":true,"at":"2026-10-07T17:32:05","failing":[],"red_since":null}"#);
+    assert_eq!(
+        serde_json::to_string(&green).unwrap(),
+        r#"{"green":true,"at":"2026-10-07T17:32:05","failing":[],"red_since":null}"#
+    );
     let red = next_health(&["GitHub"], &record(&green), &at(17, 32, 5));
-    assert_eq!(serde_json::to_value(&red).unwrap(), json!({"green": false, "at": "2026-10-07T17:32:05", "failing": ["GitHub"], "red_since": "2026-10-07T17:32:05"}));
+    assert_eq!(
+        serde_json::to_value(&red).unwrap(),
+        json!({"green": false, "at": "2026-10-07T17:32:05", "failing": ["GitHub"], "red_since": "2026-10-07T17:32:05"})
+    );
     let still = next_health(&["GitHub", "Claude's login"], &record(&red), &at(17, 40, 0));
-    assert_eq!((still.at.as_str(), still.red_since.as_deref()), ("2026-10-07T17:40:00", Some("2026-10-07T17:32:05")));
-    assert_eq!(next_health(&[], &record(&still), &at(17, 40, 0)).red_since, None);
-    assert_eq!(health_line(&still), "red: GitHub, Claude's login not answering since 17:32");
+    assert_eq!(
+        (still.at.as_str(), still.red_since.as_deref()),
+        ("2026-10-07T17:40:00", Some("2026-10-07T17:32:05"))
+    );
+    assert_eq!(
+        next_health(&[], &record(&still), &at(17, 40, 0)).red_since,
+        None
+    );
+    assert_eq!(
+        health_line(&still),
+        "red: GitHub, Claude's login not answering since 17:32"
+    );
     assert_eq!(health_line(&green), "green");
 }
 
@@ -41,7 +59,10 @@ fn cached_n_uses_a_record_younger_than_n_seconds() {
 
 #[test]
 fn the_github_host_of_the_origin() {
-    assert_eq!(host_of("git@github.example.com:owner/repo.git"), "github.example.com");
+    assert_eq!(
+        host_of("git@github.example.com:owner/repo.git"),
+        "github.example.com"
+    );
     assert_eq!(host_of("https://github.com/owner/repo"), "github.com");
     assert_eq!(host_of("ssh://git@ghe.corp:22/owner/repo"), "ghe.corp");
     assert_eq!(host_of(""), "github.com");

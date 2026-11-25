@@ -11,7 +11,8 @@ struct World(PathBuf);
 
 impl World {
     fn new(name: &str) -> World {
-        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("replycheck-{name}-{}", std::process::id()));
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("replycheck-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("dev/state")).unwrap();
         World(dir)
@@ -19,7 +20,8 @@ impl World {
 
     /// The transcript of a dev chat: each turn is a user line, then its assistant text, one block per line as Claude Code writes them
     fn transcript(&self, title: &str, turns: &[(&str, &str)]) -> String {
-        let mut lines = vec![json!({"type": "custom-title", "customTitle": title, "sessionId": "s1"})];
+        let mut lines =
+            vec![json!({"type": "custom-title", "customTitle": title, "sessionId": "s1"})];
         for (question, reply) in turns {
             lines.push(json!({"type": "user", "message": {"role": "user", "content": question}}));
             lines.push(json!({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {}}]}}));
@@ -27,7 +29,14 @@ impl World {
             lines.push(json!({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": reply}]}}));
         }
         let file = self.0.join("t.jsonl");
-        fs::write(&file, lines.iter().map(|l| l.to_string() + "\n").collect::<String>()).unwrap();
+        fs::write(
+            &file,
+            lines
+                .iter()
+                .map(|l| l.to_string() + "\n")
+                .collect::<String>(),
+        )
+        .unwrap();
         file.to_string_lossy().into_owned()
     }
 
@@ -42,9 +51,17 @@ impl World {
             .stderr(Stdio::piped())
             .spawn()
             .unwrap();
-        child.stdin.take().unwrap().write_all(hook.to_string().as_bytes()).unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(hook.to_string().as_bytes())
+            .unwrap();
         let out = child.wait_with_output().unwrap();
-        (out.status.code().unwrap(), String::from_utf8_lossy(&out.stderr).into_owned())
+        (
+            out.status.code().unwrap(),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )
     }
 
     fn reply(&self, reply: &str) -> (i32, String) {
@@ -56,15 +73,30 @@ impl World {
 fn a_bare_pick_is_refused_with_its_sentence() {
     let (code, said) = World::new("bare").reply("Two ways.\n\nMy pick is yes.");
     assert_eq!(code, 2, "{said}");
-    assert!(said.contains("A pick without its arguments: \"My pick is yes.\"."), "{said}");
-    assert!(said.contains("(because …)") && said.contains("The downside of my pick is that …"), "{said}");
+    assert!(
+        said.contains("A pick without its arguments: \"My pick is yes.\"."),
+        "{said}"
+    );
+    assert!(
+        said.contains("(because …)") && said.contains("The downside of my pick is that …"),
+        "{said}"
+    );
 }
 
 #[test]
 fn a_pick_with_its_reason_and_cost_passes() {
     let w = World::new("full");
-    assert_eq!(w.reply("My pick is yes, because X. The downside of my pick is that Y.").0, 0);
-    assert_eq!(w.reply("My pick is yes, because X.\n\nThe downside of my pick is that Y.").0, 0, "the cost in the next paragraph");
+    assert_eq!(
+        w.reply("My pick is yes, because X. The downside of my pick is that Y.")
+            .0,
+        0
+    );
+    assert_eq!(
+        w.reply("My pick is yes, because X.\n\nThe downside of my pick is that Y.")
+            .0,
+        0,
+        "the cost in the next paragraph"
+    );
 }
 
 #[test]
@@ -90,6 +122,7 @@ fn a_pick_inside_a_code_block_is_skipped() {
 #[test]
 fn another_tab_is_never_refused() {
     let w = World::new("worker");
-    let hook = json!({"transcript_path": w.transcript("temp-worker-1", &[("go", "My pick is yes.")])});
+    let hook =
+        json!({"transcript_path": w.transcript("temp-worker-1", &[("go", "My pick is yes.")])});
     assert_eq!(w.check(&hook).0, 0);
 }

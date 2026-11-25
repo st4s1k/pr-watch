@@ -108,7 +108,9 @@ impl PlanBuild {
             let mut end = b.session(&task, "build", &ask);
             let why = EndWords(&end.result).wrong_plan();
             if !why.is_empty() && !plan.is_empty() && first {
-                b.say(&format!("  the build found the plan wrong ({why}): one more plan"));
+                b.say(&format!(
+                    "  the build found the plan wrong ({why}): one more plan"
+                ));
                 ask.before.push(Self::name_of(&end.answer));
                 (wrong, first) = (why, false);
                 continue;
@@ -123,7 +125,14 @@ impl PlanBuild {
                 }
                 b.stage("building again");
                 let task = b.build_task(if why.is_empty() { &plan } else { "" });
-                end = b.session(&task, "build", &Ask { retry: true, ..ask.clone() });
+                end = b.session(
+                    &task,
+                    "build",
+                    &Ask {
+                        retry: true,
+                        ..ask.clone()
+                    },
+                );
             }
             if end.result.starts_with("READY") && b.reviewed() {
                 let plan = if why.is_empty() { plan.as_str() } else { "" }; // a plan the build found wrong is not told again
@@ -145,14 +154,28 @@ impl PlanBuild {
     /// session ran on another model (Fable's limit made it start again on Opus)
     fn review_words(on: &str, ran: &str) -> String {
         let mut words = on.split_whitespace();
-        let (model, effort) = (words.next().unwrap_or("default"), words.next().unwrap_or("default"));
-        if Settings::is_fable(model) && !ran.is_empty() && !Settings::is_fable(ran) { "opus high".to_string() } else { format!("{model} {effort}") }
+        let (model, effort) = (
+            words.next().unwrap_or("default"),
+            words.next().unwrap_or("default"),
+        );
+        if Settings::is_fable(model) && !ran.is_empty() && !Settings::is_fable(ran) {
+            "opus high".to_string()
+        } else {
+            format!("{model} {effort}")
+        }
     }
 
     /// The review after a build that is READY: at most two rounds, each a review session and, for its finds, a fix session in the
     /// same folder that folds the fix into the one commit. Returns the end the lane takes: the last fix's, the build's when a review
     /// finds nothing or has no answer (the build goes on), a fix that is not READY as it is (the lane parks it, or builds again)
-    fn review_rounds(b: &mut dyn Build, size: &str, plan: &str, mut end: End, ask: &mut Ask, retry: bool) -> End {
+    fn review_rounds(
+        b: &mut dyn Build,
+        size: &str,
+        plan: &str,
+        mut end: End,
+        ask: &mut Ask,
+        retry: bool,
+    ) -> End {
         let on = b.review_on();
         for _ in 0..2 {
             let sha = end.result.split(' ').nth(1).unwrap_or("").to_string();
@@ -163,9 +186,17 @@ impl PlanBuild {
             ask.before.push(Self::name_of(&made.answer));
             let words = Self::review_words(&on, &made.model);
             let finds = EndWords(&made.result).finds();
-            let text = if finds.is_some_and(|n| n > 0) { b.read(&file).trim().to_string() } else { String::new() };
+            let text = if finds.is_some_and(|n| n > 0) {
+                b.read(&file).trim().to_string()
+            } else {
+                String::new()
+            };
             let Some(n) = finds.filter(|n| *n == 0 || !text.is_empty()) else {
-                let said = if made.result.is_empty() { "cut off" } else { made.result.as_str() };
+                let said = if made.result.is_empty() {
+                    "cut off"
+                } else {
+                    made.result.as_str()
+                };
                 b.say(&format!("review: {size}, {words}, no answer ({said})"));
                 return end;
             };
@@ -175,8 +206,17 @@ impl PlanBuild {
             }
             b.stage("fixing the review's finds");
             let task = b.build_task(plan) + &Self::review_note(&text, &sha, n);
-            let fix = b.session(&task, "build", &Ask { retry, ..ask.clone() }); // the retry's commit is fixed on the retry's model
-            let fixed = EndWords(&fix.result).fixed().map_or("fixed not said".to_string(), |m| format!("{m} fixed"));
+            let fix = b.session(
+                &task,
+                "build",
+                &Ask {
+                    retry,
+                    ..ask.clone()
+                },
+            ); // the retry's commit is fixed on the retry's model
+            let fixed = EndWords(&fix.result)
+                .fixed()
+                .map_or("fixed not said".to_string(), |m| format!("{m} fixed"));
             b.say(&format!("review: {size}, {words}, {n} finds, {fixed}"));
             end = fix;
             if !end.result.starts_with("READY") {

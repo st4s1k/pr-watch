@@ -39,14 +39,31 @@ struct Same {
 
 /// The queued items of `lane` that share files with the new item `id`, building ones and later ones out
 fn sharing(w: &mut dyn ProposeWorld, lane: &str, id: &str) -> Vec<Same> {
-    let line = Regex::new(&format!(r"^{}/(\S+) \((.*)\): ", regex::escape(lane))).expect("a lane's name is plain words"); // "<lane>/<id> later (...)" is a later item: no match
-    let named: Vec<Same> = w.overlap(id).iter().filter_map(|l| line.captures(l).map(|m| Same { id: m[1].to_string(), title: m[2].to_string() })).collect();
-    named.into_iter().filter(|same| !w.building(&same.title)).collect()
+    let line = Regex::new(&format!(r"^{}/(\S+) \((.*)\): ", regex::escape(lane)))
+        .expect("a lane's name is plain words"); // "<lane>/<id> later (...)" is a later item: no match
+    let named: Vec<Same> = w
+        .overlap(id)
+        .iter()
+        .filter_map(|l| {
+            line.captures(l).map(|m| Same {
+                id: m[1].to_string(),
+                title: m[2].to_string(),
+            })
+        })
+        .collect();
+    named
+        .into_iter()
+        .filter(|same| !w.building(&same.title))
+        .collect()
 }
 
 /// The session's task; {DEV_HOME} is filled at its start
 fn question(lane: &str, id: &str, text: &str, same: &[Same]) -> String {
-    let named = same.iter().map(|s| format!("{} ({})", s.id, s.title)).collect::<Vec<_>>().join("; ");
+    let named = same
+        .iter()
+        .map(|s| format!("{} ({})", s.id, s.title))
+        .collect::<Vec<_>>()
+        .join("; ");
     format!(
         "The new item {id} was just queued in the {lane} queue:\n\n{text}\n\nThese queued items of the same lane name the same files: \
 {named}. Their files: {{DEV_HOME}}/queue/{lane}/<id>.json and {{DEV_HOME}}/queue/items/<id>.md. \
@@ -60,16 +77,30 @@ folds with) or `ALONE`."
 /// After queue-add saved the new item `id` of `lane` (`text` its words): ask a session whether it folds with the items that share its
 /// files; print the fold command for the maintainer's yes. The item stays queued alone whatever comes back
 pub fn propose(w: &mut dyn ProposeWorld, lane: &str, id: &str, text: &str) {
-    static FOLD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^FOLD (S|M|L|XL) ((?:\S+ )+)· (.+)$").expect("a fixed pattern"));
+    static FOLD: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^FOLD (S|M|L|XL) ((?:\S+ )+)· (.+)$").expect("a fixed pattern")
+    });
     let same = sharing(w, lane, id);
     if same.is_empty() {
         return; // nothing to fold with: no session
     }
     let answer = w.session(&question(lane, id, text, &same));
-    let last = answer.lines().map(|l| l.trim().trim_matches('`')).rfind(|l| l.starts_with("FOLD ") || *l == "ALONE").unwrap_or("");
-    let Some(fold) = FOLD.captures(last) else { return w.print("queued alone") };
+    let last = answer
+        .lines()
+        .map(|l| l.trim().trim_matches('`'))
+        .rfind(|l| l.starts_with("FOLD ") || *l == "ALONE")
+        .unwrap_or("");
+    let Some(fold) = FOLD.captures(last) else {
+        return w.print("queued alone");
+    };
     let ids: Vec<&str> = fold[2].trim().split(' ').collect();
-    let title_of = |i: &&str| if *i == id { Some(Checks::title(text)) } else { same.iter().find(|s| s.id == **i).map(|s| s.title.clone()) };
+    let title_of = |i: &&str| {
+        if *i == id {
+            Some(Checks::title(text))
+        } else {
+            same.iter().find(|s| s.id == **i).map(|s| s.title.clone())
+        }
+    };
     let titles: Option<Vec<String>> = ids.iter().map(title_of).collect();
     match titles.filter(|_| ids.len() >= 2 && ids.contains(&id)) {
         Some(titles) => w.print(&format!(
@@ -94,7 +125,10 @@ impl ProposeWorld for Real<'_> {
     /// An overlap that failed: no lines, so no session
     fn overlap(&mut self, id: &str) -> Vec<String> {
         let said = overlap::run(&self.q.tools, &[id.to_string()]).unwrap_or_default();
-        said.lines().filter(|l| !l.is_empty()).map(String::from).collect()
+        said.lines()
+            .filter(|l| !l.is_empty())
+            .map(String::from)
+            .collect()
     }
 
     fn building(&mut self, title: &str) -> bool {
@@ -104,9 +138,27 @@ impl ProposeWorld for Real<'_> {
     /// A question of a few minutes, not a build: Sonnet, low. A Pause: not started, never waited for (its wait ends at the second look)
     fn session(&mut self, prompt: &str) -> String {
         let mut over = Opts::second_look();
-        let settings = Settings { model: "sonnet".into(), effort: "low".into(), flows: String::new() };
-        let end = SessionCmd::start(&self.q.tools, &self.q.branch.repo, prompt, "queue-add", Opts { settings: Some(settings), over: Some(&mut over), ..Opts::default() });
-        if end.answer.is_empty() { String::new() } else { fs::read_to_string(&end.answer).unwrap_or_default() }
+        let settings = Settings {
+            model: "sonnet".into(),
+            effort: "low".into(),
+            flows: String::new(),
+        };
+        let end = SessionCmd::start(
+            &self.q.tools,
+            &self.q.branch.repo,
+            prompt,
+            "queue-add",
+            Opts {
+                settings: Some(settings),
+                over: Some(&mut over),
+                ..Opts::default()
+            },
+        );
+        if end.answer.is_empty() {
+            String::new()
+        } else {
+            fs::read_to_string(&end.answer).unwrap_or_default()
+        }
     }
 
     fn print(&mut self, line: &str) {
@@ -117,12 +169,25 @@ impl ProposeWorld for Real<'_> {
 /// `queue-propose <lane> <id>`: the question for that item, when it is in the lane's queue or its later/ (a Placed-last item is there).
 /// Exit 0 always
 pub fn main(tools: &Path, args: &[String]) -> i32 {
-    let (Some(lane), Some(id)) = (args.first(), args.get(1)) else { return 0 };
+    let (Some(lane), Some(id)) = (args.first(), args.get(1)) else {
+        return 0;
+    };
     let q = Queue::at(tools);
-    let there = q.pairs.in_dir(lane).into_iter().chain(q.pairs.in_dir(&format!("later/{lane}")));
+    let there = q
+        .pairs
+        .in_dir(lane)
+        .into_iter()
+        .chain(q.pairs.in_dir(&format!("later/{lane}")));
     if let Some(item) = there.into_iter().find(|i| i.id == *id) {
         // a question that broke leaves the add as it is: saved, and queue-add's own exit status
-        let _ = Survived::of(|| propose(&mut Real { q: &q, lane }, lane, id, &text_of(&item, &q.pairs.md(&item))));
+        let _ = Survived::of(|| {
+            propose(
+                &mut Real { q: &q, lane },
+                lane,
+                id,
+                &text_of(&item, &q.pairs.md(&item)),
+            )
+        });
     }
     0
 }

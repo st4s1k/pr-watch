@@ -22,7 +22,11 @@ impl Lane {
     /// doctor's push says so); `folder`: the queue folder a park looks in, "" for the lane's own
     pub fn of(lane: &str, builder: &str, who: &str, folder: &str) -> Lane {
         let state = Self::state_of(lane);
-        let n = if state == "tools" { 1 } else { builder.parse::<u32>().unwrap_or(1).max(1) }; // the tools runner has one builder
+        let n = if state == "tools" {
+            1
+        } else {
+            builder.parse::<u32>().unwrap_or(1).max(1)
+        }; // the tools runner has one builder
         let own = match state {
             "queue" | "tools" => "", // the tools runner shares the feature runner's mark
             own => own,
@@ -33,16 +37,28 @@ impl Lane {
             "testfix" => ("testfix", "testfix-fix"),
             _ => ("refactor", "refactor-fix"),
         };
-        let (dev, fix) = if n >= 2 { LaneBuilder::folders(dev, n) } else { (dev.to_string(), fix.to_string()) };
+        let (dev, fix) = if n >= 2 {
+            LaneBuilder::folders(dev, n)
+        } else {
+            (dev.to_string(), fix.to_string())
+        };
         Lane {
             dev,
             fix,
             builder: n,
             env: lane.to_string(),
-            who: if who.is_empty() { Self::runner(state).to_string() } else { who.to_string() },
+            who: if who.is_empty() {
+                Self::runner(state).to_string()
+            } else {
+                who.to_string()
+            },
             tag: LaneBuilder::tag(state, n),
             marks: LaneBuilder::marks(own, state, n),
-            folder: if folder.is_empty() { crate::read::folder(state).to_string() } else { folder.to_string() },
+            folder: if folder.is_empty() {
+                crate::read::folder(state).to_string()
+            } else {
+                folder.to_string()
+            },
         }
     }
 
@@ -53,11 +69,19 @@ impl Lane {
 
     /// A runner's state name by its lane as LANE names it: its own, and "queue" for the feature runner
     pub(crate) fn state_of(lane: &str) -> &str {
-        if matches!(lane, "bugs" | "testfix" | "tools" | "refactor") { lane } else { "queue" }
+        if matches!(lane, "bugs" | "testfix" | "tools" | "refactor") {
+            lane
+        } else {
+            "queue"
+        }
     }
 
     /// A runner's name in a lock by its lane (twin of `RUNNERS` in hold.ts); a lane that is no runner's is the feature runner
     fn runner(state: &str) -> &'static str {
-        LANES.iter().take(RUNNERS).find(|l| l.1 == state).map_or(LANES[0].3, |l| l.3)
+        LANES
+            .iter()
+            .take(RUNNERS)
+            .find(|l| l.1 == state)
+            .map_or(LANES[0].3, |l| l.3)
     }
 }

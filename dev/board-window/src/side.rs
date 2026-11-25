@@ -2,17 +2,17 @@
 // terminal board's Sessions.tsx, Log.tsx and Released.tsx.
 use crate::cards::{part, section, Column, Head};
 use crate::controls::{Controls, Kind};
-use crate::nosession::NoSession;
-use crate::run::cmd;
-use crate::sessionrow::{session_row, End, SessionRow};
-use crate::sessionview::{Target, View};
 use crate::icons::Icon;
-use crate::parts::{cut, fact};
 use crate::lane::Lanes;
+use crate::links::Links;
+use crate::nosession::NoSession;
+use crate::parts::{cut, fact};
 use crate::read::{log as log_of, released as released_of, sessions as sessions_of};
 use crate::reader::releases::Made;
 use crate::reader::sessions::{runner_words, Own};
-use crate::links::Links;
+use crate::run::cmd;
+use crate::sessionrow::{session_row, End, SessionRow};
+use crate::sessionview::{Target, View};
 use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
 use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT2, TEXT3};
 use crate::Board;
@@ -55,12 +55,28 @@ impl Side {
                     ends.extend([x.pid.as_str(), x.sid.as_str()]);
                 }
                 if s.cleanup.is_empty() {
-                    NoSession::action_why(ui, b, Icon::CleanUp, "Clean up", "", Kind::Plain, Some("No idle session to clean up."), vec![]);
+                    NoSession::action_why(
+                        ui,
+                        b,
+                        Icon::CleanUp,
+                        "Clean up",
+                        "",
+                        Kind::Plain,
+                        Some("No idle session to clean up."),
+                        vec![],
+                    );
                 } else {
                     // it names them first: the card is folded at first, and you have not seen the list (the old board asked)
                     let names: Vec<&str> = s.cleanup.iter().map(|x| x.name.as_str()).collect();
                     let way = format!("End {}: {}", s.cleanup.len(), names.join(", "));
-                    Controls::menu_action(ui, b, Icon::CleanUp, "Clean up", Kind::Plain, vec![(way.as_str(), cmd(&ends))]);
+                    Controls::menu_action(
+                        ui,
+                        b,
+                        Icon::CleanUp,
+                        "Clean up",
+                        Kind::Plain,
+                        vec![(way.as_str(), cmd(&ends))],
+                    );
                 }
             },
             |ui, b| {
@@ -141,7 +157,10 @@ impl Side {
     /// spoiler, plz use a chevron and not white text")
     fn away_sessions(ui: &mut Ui, b: &mut Board, away: &[Own]) {
         let n = away.len();
-        let words = format!("{n} other Claude session{} on this Mac", if n == 1 { "" } else { "s" });
+        let words = format!(
+            "{n} other Claude session{} on this Mac",
+            if n == 1 { "" } else { "s" }
+        );
         ui.add_space(SUBHEAD_GAP);
         part(
             ui,
@@ -203,7 +222,10 @@ impl Side {
                     _ => Links::named("Its commit page", Links::commit(web, &x.sha)),
                 };
                 if link.is_none() && !x.sha.is_empty() {
-                    more.push(format!("Commit {}", x.sha.chars().take(9).collect::<String>()));
+                    more.push(format!(
+                        "Commit {}",
+                        x.sha.chars().take(9).collect::<String>()
+                    ));
                 }
                 Row {
                     cells: vec![x.tag.clone(), x.when.clone(), title.clone()],

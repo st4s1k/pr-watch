@@ -1,5 +1,5 @@
-use prw_dev::cmds::devhome::DevHome;
 use eframe::egui::ViewportCommand;
+use prw_dev::cmds::devhome::DevHome;
 use prw_dev::{dockpath::DockPath, live, once, restart, slow, Board, Shell};
 use std::sync::Arc;
 
@@ -17,14 +17,20 @@ fn main() -> eframe::Result {
     let home = std::env::var("HOME").unwrap_or_default();
     std::env::set_var("PATH", DockPath::fixed(&path, &home));
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let word = args.first().map(String::as_str).filter(|w| prw_dev::nowindow::NoWindow::WORDS.contains(w));
+    let word = args
+        .first()
+        .map(String::as_str)
+        .filter(|w| prw_dev::nowindow::NoWindow::WORDS.contains(w));
     match word {
         Some("help" | "--help" | "-h") => {
             println!("{USAGE}");
             return Ok(());
         }
         Some("progress") => {
-            refuse_other(args.get(1).filter(|w| !matches!(w.as_str(), "--help" | "-h")));
+            refuse_other(
+                args.get(1)
+                    .filter(|w| !matches!(w.as_str(), "--help" | "-h")),
+            );
             std::process::exit(prw_dev::progress::Progress::main(&args[1..]))
         }
         Some("settle") => {
@@ -49,7 +55,11 @@ fn main() -> eframe::Result {
         std::process::exit(prw_dev::bundle::Bundle::main(&args));
     }
     let from_app = args.first().is_none_or(|a| a.starts_with("-psn"));
-    let own = if from_app { prw_dev::cmds::tools_folder() } else { args.first().and_then(|a| prw_dev::cmds::own_folder(a)) };
+    let own = if from_app {
+        prw_dev::cmds::tools_folder()
+    } else {
+        args.first().and_then(|a| prw_dev::cmds::own_folder(a))
+    };
     let Some(tools) = own else {
         if let Some(word) = args.first().filter(|_| !from_app) {
             eprintln!("unknown command {word}");
@@ -83,8 +93,10 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             if let Some((at, size)) = place {
-                cc.egui_ctx.send_viewport_cmd(ViewportCommand::OuterPosition(at));
-                cc.egui_ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
+                cc.egui_ctx
+                    .send_viewport_cmd(ViewportCommand::OuterPosition(at));
+                cc.egui_ctx
+                    .send_viewport_cmd(ViewportCommand::InnerSize(size));
             }
             once::watch_front(&tools, cc.egui_ctx.clone());
             if once::fresh_ask(&tools) {
@@ -98,9 +110,16 @@ fn main() -> eframe::Result {
             board.restart.tried = second.is_some();
             board.web = prw_dev::Links::web(tools.parent().unwrap_or(&tools));
             let mut live = live::start(&tools, Some(cc.egui_ctx.clone()));
-            board.restart.newer = Arc::new(restart::Newer::waking(Arc::new(std::sync::Mutex::new(Some(cc.egui_ctx.clone())))));
+            board.restart.newer = Arc::new(restart::Newer::waking(Arc::new(
+                std::sync::Mutex::new(Some(cc.egui_ctx.clone())),
+            )));
             let newer = board.restart.newer.clone();
-            live.slow = Some(slow::start(&tools, slow::Calls::of(&tools), live.wake.clone(), newer));
+            live.slow = Some(slow::start(
+                &tools,
+                slow::Calls::of(&tools),
+                live.wake.clone(),
+                newer,
+            ));
             board.follow(live);
             if let Some(s) = cc.storage {
                 board.restore(s);

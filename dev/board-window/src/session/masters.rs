@@ -10,6 +10,9 @@ pub struct Masters {
 impl Masters {
     /// The switches in `state`: the flags api-key.on and antigravity.on
     pub fn of(state: &std::path::Path) -> Masters {
-        Masters { api: state.join("api-key.on").exists(), agy: state.join("antigravity.on").exists() }
+        Masters {
+            api: state.join("api-key.on").exists(),
+            agy: state.join("antigravity.on").exists(),
+        }
     }
 }

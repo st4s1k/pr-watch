@@ -29,7 +29,11 @@ pub struct Chain;
 impl Chain {
     /// The Claude family alias for a full Claude model id (`claude-opus-5-5` -> `opus`), or None if not a `claude-*` id
     pub fn claude_alias(model: &str) -> Option<&str> {
-        model.strip_prefix("claude-")?.split('-').next().filter(|w| !w.is_empty())
+        model
+            .strip_prefix("claude-")?
+            .split('-')
+            .next()
+            .filter(|w| !w.is_empty())
     }
 
     /// Normalizes a `claude-*` id to its Claude family alias; leaves other model ids as-is
@@ -44,9 +48,14 @@ impl Chain {
         let base_key = Self::canonical_model(&base.model);
         let find = |want: &dyn Fn(&str) -> bool| -> Option<&EqualSide> {
             equal.iter().find_map(|row| {
-                [(&row.from, &row.to), (&row.to, &row.from)].into_iter().find_map(|(a, b)| {
-                    (Self::canonical_model(&a.model) == base_key && a.effort == base.effort && want(&b.model)).then_some(b)
-                })
+                [(&row.from, &row.to), (&row.to, &row.from)]
+                    .into_iter()
+                    .find_map(|(a, b)| {
+                        (Self::canonical_model(&a.model) == base_key
+                            && a.effort == base.effort
+                            && want(&b.model))
+                        .then_some(b)
+                    })
             })
         };
         match step {
@@ -55,9 +64,14 @@ impl Chain {
                 let effort = if base_key == target_key {
                     base.effort.clone()
                 } else {
-                    find(&|m| Self::canonical_model(m) == target_key).map_or_else(|| base.effort.clone(), |side| side.effort.clone())
+                    find(&|m| Self::canonical_model(m) == target_key)
+                        .map_or_else(|| base.effort.clone(), |side| side.effort.clone())
                 };
-                Settings { model: target.clone(), effort, flows: base.flows.clone() }
+                Settings {
+                    model: target.clone(),
+                    effort,
+                    flows: base.flows.clone(),
+                }
             }
             _ => {
                 if !Agy::is_gemini(&base.model) {
@@ -65,8 +79,13 @@ impl Chain {
                 }
                 // a Gemini base falls back to the stage's own Claude model, never to another one (Fable is the scarce week)
                 let own = Self::claude_model(stage);
-                let effort = find(&|m| Self::canonical_model(m) == own).map_or_else(|| base.effort.clone(), |side| side.effort.clone());
-                Settings { model: own.to_string(), effort, flows: base.flows.clone() }
+                let effort = find(&|m| Self::canonical_model(m) == own)
+                    .map_or_else(|| base.effort.clone(), |side| side.effort.clone());
+                Settings {
+                    model: own.to_string(),
+                    effort,
+                    flows: base.flows.clone(),
+                }
             }
         }
     }
@@ -79,20 +98,36 @@ impl Chain {
                 let claude = mapped.model.as_str();
                 let alias = if claude.is_empty() { "default" } else { claude };
                 let canon = Self::canonical_model(alias);
-                src.excluded
-                    .get(step.source())
-                    .is_some_and(|list| list.iter().any(|m| m == alias || Self::canonical_model(m) == canon))
+                src.excluded.get(step.source()).is_some_and(|list| {
+                    list.iter()
+                        .any(|m| m == alias || Self::canonical_model(m) == canon)
+                })
             }
             Step::Agy(step_model) => Orders::excluded_for(src.excluded, "antigravity", step_model),
         }
     }
 
     /// The chain before excluded models are filtered out: switches, the key, company data and unlisted models are applied, the order as written
-    fn candidates(src: &ChainSources, pick: Source, masters: Masters, base: &Settings, label: &str) -> Vec<Step> {
-        let order: Vec<Step> = src.order.iter().filter(|step| step.listed(src.cat)).cloned().collect();
+    fn candidates(
+        src: &ChainSources,
+        pick: Source,
+        masters: Masters,
+        base: &Settings,
+        label: &str,
+    ) -> Vec<Step> {
+        let order: Vec<Step> = src
+            .order
+            .iter()
+            .filter(|step| step.listed(src.cat))
+            .cloned()
+            .collect();
         let keep = |own: fn(&Step) -> bool, none: Step| {
             let kept: Vec<Step> = order.iter().filter(|step| own(step)).cloned().collect();
-            if kept.is_empty() { vec![none] } else { kept }
+            if kept.is_empty() {
+                vec![none]
+            } else {
+                kept
+            }
         };
         let mut steps = match pick {
             Source::Order => order.clone(),
@@ -100,7 +135,10 @@ impl Chain {
             Source::Antigravity => keep(|s| matches!(s, Step::Agy(_)), Step::Subscription),
             Source::Subscription => vec![],
         };
-        if matches!(label, "docsweep" | "triage") && Agy::is_gemini(&base.model) && matches!(pick, Source::Order | Source::Antigravity) {
+        if matches!(label, "docsweep" | "triage")
+            && Agy::is_gemini(&base.model)
+            && matches!(pick, Source::Order | Source::Antigravity)
+        {
             steps.insert(0, Step::Agy(base.model.clone()));
         }
         steps.retain(|step| match step {
@@ -120,14 +158,26 @@ impl Chain {
     /// first. Steps whose resolved model is in `excluded` for that source are
     /// dropped. The docs sweep and the triage on a Gemini model, on Order or Antigravity, start on that model, and the chain goes
     /// on with the Claude one. The order is kept as written, steps after the Subscription too; an order that does not list the Subscription ends on it unless excluded
-    pub fn of(src: &ChainSources, pick: Source, masters: Masters, base: &Settings, label: &str) -> Vec<Step> {
+    pub fn of(
+        src: &ChainSources,
+        pick: Source,
+        masters: Masters,
+        base: &Settings,
+        label: &str,
+    ) -> Vec<Step> {
         let mut steps = Self::candidates(src, pick, masters, base, label);
         steps.retain(|step| !Self::step_excluded(step, base, label, src));
         steps
     }
 
     /// Steps dropped from the chain only because their resolved model is in `excluded` for their source
-    pub fn skipped_excluded(src: &ChainSources, pick: Source, masters: Masters, base: &Settings, label: &str) -> Vec<Step> {
+    pub fn skipped_excluded(
+        src: &ChainSources,
+        pick: Source,
+        masters: Masters,
+        base: &Settings,
+        label: &str,
+    ) -> Vec<Step> {
         Self::candidates(src, pick, masters, base, label)
             .into_iter()
             .filter(|step| Self::step_excluded(step, base, label, src))
@@ -139,14 +189,20 @@ impl Chain {
     pub fn ready(step: &Step, state: &Path, now: Timestamp) -> bool {
         match step {
             Step::Api => state.join("api-key.on").exists() && !Switches::credit_rests(state, now),
-            Step::Agy(_) => state.join("antigravity.on").exists() && step.pool().is_none_or(|pool| pool.ready(state, now)),
+            Step::Agy(_) => {
+                state.join("antigravity.on").exists()
+                    && step.pool().is_none_or(|pool| pool.ready(state, now))
+            }
             Step::Subscription => true,
         }
     }
 
     /// A step a session would start on: ready, and an Antigravity pool with TOO_LOW % left or more (the session's own skip)
     pub fn can_run(step: &Step, state: &Path, now: Timestamp) -> bool {
-        step.pool().map_or_else(|| Self::ready(step, state, now), |pool| pool.can_run(state, now))
+        step.pool().map_or_else(
+            || Self::ready(step, state, now),
+            |pool| pool.can_run(state, now),
+        )
     }
 
     /// The first step in `steps` that is ready; none when every step is resting, off or excluded
@@ -163,13 +219,22 @@ impl Chain {
     pub fn stage(key: &str) -> &'static str {
         match key {
             "plan" | "review" => "plan",
-            job if JOBS.iter().any(|(k, _, stage)| *k == job && *stage == "plan") => "plan",
+            job if JOBS
+                .iter()
+                .any(|(k, _, stage)| *k == job && *stage == "plan") =>
+            {
+                "plan"
+            }
             _ => "build",
         }
     }
 
     /// The Claude model a Claude step runs on when the setting names a model Claude has not (a Gemini one): Opus for a plan, Sonnet for a build
     pub fn claude_model(key: &str) -> &'static str {
-        if Self::stage(key) == "plan" { "opus" } else { "sonnet" }
+        if Self::stage(key) == "plan" {
+            "opus"
+        } else {
+            "sonnet"
+        }
     }
 }

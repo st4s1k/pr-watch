@@ -28,20 +28,49 @@ impl Yielding {
     /// `command` (a program and its arguments) in `folder` into `log` (afresh; with `append`, added to it). Every `every`, `waits` is
     /// asked, and once it lists a session the run is stopped. The run's status and its log's lines, or the sessions that waited. A
     /// program that did not start is status 127, said in the log
-    pub fn run(log: &Path, folder: &Path, command: &[String], waits: &mut dyn FnMut() -> Vec<MacWait>, every: Duration, append: bool) -> Ran {
+    pub fn run(
+        log: &Path,
+        folder: &Path,
+        command: &[String],
+        waits: &mut dyn FnMut() -> Vec<MacWait>,
+        every: Duration,
+        append: bool,
+    ) -> Ran {
         let _ = log.parent().map(fs::create_dir_all);
-        let opened = fs::OpenOptions::new().create(true).write(true).append(append).truncate(!append).open(log);
+        let opened = fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .append(append)
+            .truncate(!append)
+            .open(log);
         let Ok((mut out, err)) = opened.and_then(|file| Ok((file.try_clone()?, file))) else {
-            return Ran::Done { status: 127, lines: vec![format!("{}: not written", log.display())] };
+            return Ran::Done {
+                status: 127,
+                lines: vec![format!("{}: not written", log.display())],
+            };
         };
-        let Some((program, args)) = command.split_first() else { return Ran::Done { status: 127, lines: vec![] } };
+        let Some((program, args)) = command.split_first() else {
+            return Ran::Done {
+                status: 127,
+                lines: vec![],
+            };
+        };
         let mut run = Command::new(program);
-        run.args(args).current_dir(folder).stdin(Stdio::null()).stderr(err).process_group(0);
+        run.args(args)
+            .current_dir(folder)
+            .stdin(Stdio::null())
+            .stderr(err)
+            .process_group(0);
         Process::own_env(&mut run);
-        let spawned = out.try_clone().and_then(|stdout| run.stdout(stdout).spawn());
+        let spawned = out
+            .try_clone()
+            .and_then(|stdout| run.stdout(stdout).spawn());
         let Ok(mut child) = spawned else {
             let _ = writeln!(out, "{program}: did not start");
-            return Ran::Done { status: 127, lines: Self::lines_of(log) };
+            return Ran::Done {
+                status: 127,
+                lines: Self::lines_of(log),
+            };
         };
         let group = child.id() as i32;
         RUN.store(group, Ordering::SeqCst);
@@ -69,7 +98,14 @@ impl Yielding {
             std::thread::sleep(LOOK.min(every));
         };
         RUN.store(0, Ordering::SeqCst); // it ended by itself: `Yielding` signals nobody
-        if yielded.is_empty() { Ran::Done { status, lines: Self::lines_of(log) } } else { Ran::Yielded(yielded) }
+        if yielded.is_empty() {
+            Ran::Done {
+                status,
+                lines: Self::lines_of(log),
+            }
+        } else {
+            Ran::Yielded(yielded)
+        }
     }
 
     /// The job's end: the run's group first, then the job as it would end
@@ -98,7 +134,10 @@ impl Yielding {
     }
 
     fn lines_of(log: &Path) -> Vec<String> {
-        String::from_utf8_lossy(&fs::read(log).unwrap_or_default()).lines().map(String::from).collect()
+        String::from_utf8_lossy(&fs::read(log).unwrap_or_default())
+            .lines()
+            .map(String::from)
+            .collect()
     }
 }
 

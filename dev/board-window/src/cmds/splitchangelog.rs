@@ -24,10 +24,15 @@ the first release (\"## <date> · <title>\") are in `changelog/<date>.md`, one f
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.";
 
-static RELEASE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^## (v\d+\.\d+\.\d+) · (\d{4}-\d\d-\d\d)$").expect("a regex"));
-static DATED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^## (\d{4}-\d\d-\d\d) · (.*)$").expect("a regex"));
+static RELEASE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^## (v\d+\.\d+\.\d+) · (\d{4}-\d\d-\d\d)$").expect("a regex"));
+static DATED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^## (\d{4}-\d\d-\d\d) · (.*)$").expect("a regex"));
 static SHA: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[0-9a-f]{7,40} · ").expect("a regex"));
-static LINE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^- \[([^\]]+)\]\(changelog/([^)]+)\.md\) · (\d{4}-\d\d-\d\d)(?: · (.*))?$").expect("a regex"));
+static LINE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^- \[([^\]]+)\]\(changelog/([^)]+)\.md\) · (\d{4}-\d\d-\d\d)(?: · (.*))?$")
+        .expect("a regex")
+});
 
 /// One file of changelog/: a release's section, or a day's sections from before the first release
 pub struct Entry {
@@ -48,8 +53,15 @@ impl Entry {
 
     /// Its line in the index
     pub fn line(&self) -> String {
-        let titles = if self.titles.is_empty() { String::new() } else { format!(" · {}", self.titles.join("; ")) };
-        format!("- [{}](changelog/{}.md) · {}{titles}", self.name, self.name, self.date)
+        let titles = if self.titles.is_empty() {
+            String::new()
+        } else {
+            format!(" · {}", self.titles.join("; "))
+        };
+        format!(
+            "- [{}](changelog/{}.md) · {}{titles}",
+            self.name, self.name, self.date
+        )
     }
 }
 
@@ -72,7 +84,8 @@ impl Split {
                 _ => {} // the top text, written again
             }
         }
-        let (mut unreleased, mut entries, mut unsplit, mut taken) = (String::new(), Vec::<Entry>::new(), vec![], HashSet::new());
+        let (mut unreleased, mut entries, mut unsplit, mut taken) =
+            (String::new(), Vec::<Entry>::new(), vec![], HashSet::new());
         for mut part in parts {
             while part.last().is_some_and(|l| l.trim().is_empty()) {
                 part.pop();
@@ -81,9 +94,18 @@ impl Split {
             if part[0].trim_end() == "## Unreleased" && unreleased.is_empty() {
                 unreleased = section;
             } else if let Some(c) = RELEASE.captures(part[0]) {
-                let titles = part.iter().filter_map(|l| l.strip_prefix("### ")).map(|t| t.trim().to_string()).collect();
+                let titles = part
+                    .iter()
+                    .filter_map(|l| l.strip_prefix("### "))
+                    .map(|t| t.trim().to_string())
+                    .collect();
                 if taken.insert(c[1].to_string()) {
-                    entries.push(Entry { name: c[1].to_string(), date: c[2].to_string(), titles, text: section });
+                    entries.push(Entry {
+                        name: c[1].to_string(),
+                        date: c[2].to_string(),
+                        titles,
+                        text: section,
+                    });
                 } else {
                     unsplit.extend(part.iter().map(|l| l.to_string()));
                 }
@@ -94,14 +116,23 @@ impl Split {
                         day.titles.push(title);
                         day.text = format!("{}\n\n{section}", day.text);
                     }
-                    None if taken.insert(c[1].to_string()) => entries.push(Entry { name: c[1].to_string(), date: c[1].to_string(), titles: vec![title], text: section }),
+                    None if taken.insert(c[1].to_string()) => entries.push(Entry {
+                        name: c[1].to_string(),
+                        date: c[1].to_string(),
+                        titles: vec![title],
+                        text: section,
+                    }),
                     None => unsplit.extend(part.iter().map(|l| l.to_string())),
                 }
             } else {
                 unsplit.extend(part.iter().map(|l| l.to_string()));
             }
         }
-        Split { unreleased, entries, unsplit }
+        Split {
+            unreleased,
+            entries,
+            unsplit,
+        }
     }
 
     /// The new CHANGELOG.md: its top text, the Unreleased section, then a heading for each month and a line for each file
@@ -126,10 +157,13 @@ impl Split {
 
     /// The split of the repo's CHANGELOG.md, done once: the files written, then the index
     pub fn run(tools: &Path, _args: &[String]) -> Result<String, Error> {
-        let repo = crate::cmds::groomcheck::world::repo_of(tools).ok_or_else(|| Error::Failed("no repo around the tools folder".into()))?;
+        let repo = crate::cmds::groomcheck::world::repo_of(tools)
+            .ok_or_else(|| Error::Failed("no repo around the tools folder".into()))?;
         let folder = repo.join("changelog");
         if fs::read_dir(&folder).is_ok_and(|mut d| d.next().is_some()) {
-            return Err(Error::Refused("changelog/ already holds files: the split is done".into()));
+            return Err(Error::Refused(
+                "changelog/ already holds files: the split is done".into(),
+            ));
         }
         let split = Split::of(&fs::read_to_string(repo.join("CHANGELOG.md"))?);
         fs::create_dir_all(&folder)?;
@@ -137,8 +171,18 @@ impl Split {
             fs::write(folder.join(format!("{}.md", e.name)), e.file())?;
         }
         fs::write(repo.join("CHANGELOG.md"), split.index())?;
-        let left = if split.unsplit.is_empty() { String::new() } else { format!("; {} lines could not be split and stay in CHANGELOG.md under ## Unsplit", split.unsplit.len()) };
-        Ok(format!("{} files written to changelog/{left}", split.entries.len()))
+        let left = if split.unsplit.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "; {} lines could not be split and stay in CHANGELOG.md under ## Unsplit",
+                split.unsplit.len()
+            )
+        };
+        Ok(format!(
+            "{} files written to changelog/{left}",
+            split.entries.len()
+        ))
     }
 
     /// The index check: what is wrong between CHANGELOG.md's lines and the files of changelog/, one line each
@@ -147,7 +191,10 @@ impl Split {
         let (mut out, mut listed) = (vec![], HashSet::new());
         for l in index.lines().filter(|l| l.starts_with("- [")) {
             let Some(c) = LINE.captures(l) else {
-                out.push(format!("CHANGELOG.md: a line that links to no changelog/ file: {}", l.chars().take(80).collect::<String>()));
+                out.push(format!(
+                    "CHANGELOG.md: a line that links to no changelog/ file: {}",
+                    l.chars().take(80).collect::<String>()
+                ));
                 continue;
             };
             let (name, date) = (c[2].to_string(), c[3].to_string());
@@ -156,7 +203,14 @@ impl Split {
                 Err(_) => out.push(format!("CHANGELOG.md: {name}: no file changelog/{name}.md")),
                 Ok(file) => {
                     let heading = file.lines().next().unwrap_or_default();
-                    let said = RELEASE.captures(heading).map(|h| (h[1].to_string(), h[2].to_string())).or_else(|| DATED.captures(heading).map(|h| (h[1].to_string(), h[1].to_string())));
+                    let said = RELEASE
+                        .captures(heading)
+                        .map(|h| (h[1].to_string(), h[2].to_string()))
+                        .or_else(|| {
+                            DATED
+                                .captures(heading)
+                                .map(|h| (h[1].to_string(), h[1].to_string()))
+                        });
                     if said != Some((name.clone(), date)) {
                         out.push(format!("changelog/{name}.md: its first heading differs from its line in CHANGELOG.md"));
                     }
@@ -170,7 +224,12 @@ impl Split {
             .filter_map(|n| n.strip_suffix(".md").map(String::from))
             .collect();
         files.sort();
-        out.extend(files.into_iter().filter(|n| !listed.contains(n)).map(|n| format!("changelog/{n}.md: no line in CHANGELOG.md")));
+        out.extend(
+            files
+                .into_iter()
+                .filter(|n| !listed.contains(n))
+                .map(|n| format!("changelog/{n}.md: no line in CHANGELOG.md")),
+        );
         out
     }
 }

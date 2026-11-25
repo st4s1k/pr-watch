@@ -51,8 +51,8 @@ pub struct Head<'a> {
     pub facts: Vec<Fact>,
     pub icon: Option<Icon>,     // a mark before the title (a lane's)
     pub column: Option<Column>, // the body sits one column in, a guide line down its chevron's centre
-    pub nested: bool,           // the section sits inside a tree: its line over it stays in the tree's content cell (a lane's)
-    pub pinned: bool,           // this row is the copy kept at the top of the window, not the header itself
+    pub nested: bool, // the section sits inside a tree: its line over it stays in the tree's content cell (a lane's)
+    pub pinned: bool, // this row is the copy kept at the top of the window, not the header itself
 }
 
 impl<'a> Head<'a> {
@@ -160,7 +160,11 @@ pub(crate) fn header(
     let (high, size, font) = (TITLE_HIGH, 12.0, semibold(TITLE));
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), high), Sense::hover());
     // registered before what is drawn on it, so its actions keep their own clicks
-    let row = ui.interact(rect, Id::unique(("header", head.key, head.pinned)), Sense::click());
+    let row = ui.interact(
+        rect,
+        Id::unique(("header", head.key, head.pinned)),
+        Sense::click(),
+    );
     let mut flip = row.clicked();
     let mut inner = ui.new_child(
         UiBuilder::new()
@@ -266,7 +270,11 @@ fn fold(
 
 /// A hairline across the board, out to the window's edge on both sides: it separates two sections
 pub fn line(ui: &mut Ui) {
-    ui.add(egui::Separator::default().spacing(1.0).grow(f32::from(SIDE)));
+    ui.add(
+        egui::Separator::default()
+            .spacing(1.0)
+            .grow(f32::from(SIDE)),
+    );
 }
 
 /// A hairline across its own cell only, for a section inside a tree: it never crosses into the tree's guide column

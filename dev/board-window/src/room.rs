@@ -46,20 +46,35 @@ impl Room {
 
     /// A claim a runner's build does not show yet, M units: under an hour old, its item still listed and not building
     fn waiting(claim: &Value, rows: &[QueueRow], now: Timestamp) -> f64 {
-        let fresh = claim["at"].as_str().and_then(|at| at.parse::<Timestamp>().ok()).is_some_and(|at| now.duration_since(at).as_mins() < CLAIM_MINUTES);
-        let listed = claim["title"].as_str().is_some_and(|title| rows.iter().any(|i| i.title == title && !i.building));
-        if fresh && listed { claim["cost"].as_f64().unwrap_or(0.0) } else { 0.0 }
+        let fresh = claim["at"]
+            .as_str()
+            .and_then(|at| at.parse::<Timestamp>().ok())
+            .is_some_and(|at| now.duration_since(at).as_mins() < CLAIM_MINUTES);
+        let listed = claim["title"]
+            .as_str()
+            .is_some_and(|title| rows.iter().any(|i| i.title == title && !i.building));
+        if fresh && listed {
+            claim["cost"].as_f64().unwrap_or(0.0)
+        } else {
+            0.0
+        }
     }
 
     /// What the builds in flight still spend, M units: each runner's rows being built, and its claim on room (`claims`, by
     /// runner: state/.gate-claims.json) until that item builds. The runner `asks` names is left out (its own build is not in its
     /// way), and one on Antigravity, which spends none of the week
     pub(crate) fn running(read: &Value, asks: Option<&str>, claims: &Value, now: Timestamp) -> f64 {
-        let others = RUNNERS.iter().filter(|key| Some(**key) != asks && !Self::off_subscription(read, key));
+        let others = RUNNERS
+            .iter()
+            .filter(|key| Some(**key) != asks && !Self::off_subscription(read, key));
         others
             .map(|key| {
                 let rows = queue(read, key).rows;
-                rows.iter().filter(|i| i.building).map(Self::still_spends).sum::<f64>() + Self::waiting(&claims[*key], &rows, now)
+                rows.iter()
+                    .filter(|i| i.building)
+                    .map(Self::still_spends)
+                    .sum::<f64>()
+                    + Self::waiting(&claims[*key], &rows, now)
             })
             .sum()
     }
@@ -71,15 +86,25 @@ impl Room {
         let (held, own) = (RowState::top_paused(read), holds(read));
         let turns: Vec<(Option<QueueRow>, bool)> = lanes(read)
             .into_iter()
-            .filter(|l| l.runner.as_ref().is_ok_and(|r| r.running) && !held && !own.lanes.contains_key(l.key) && !Self::off_subscription(read, l.key))
+            .filter(|l| {
+                l.runner.as_ref().is_ok_and(|r| r.running)
+                    && !held
+                    && !own.lanes.contains_key(l.key)
+                    && !Self::off_subscription(read, l.key)
+            })
             .map(|l| {
                 let items = l.queue.rows;
-                let at = own.here.get(l.key)
+                let at = own
+                    .here
+                    .get(l.key)
                     .map(String::as_str)
                     .filter(|t| !t.is_empty())
                     .and_then(|t| items.iter().position(|i| plain(&i.title) == plain(t)));
                 let items = &items[..at.unwrap_or(items.len())];
-                (items.iter().find(|i| !i.building).cloned(), !items.iter().any(|i| i.building))
+                (
+                    items.iter().find(|i| !i.building).cloned(),
+                    !items.iter().any(|i| i.building),
+                )
             })
             .collect();
         let first = |idle: bool| {
@@ -103,7 +128,12 @@ impl Room {
         // no claims here: a claimed item is the next build this view shows, and would count twice
         let flying = Self::running(read, None, &Value::Null, Timestamp::now());
         let (running, cost) = (flying / unit, next.cost.unwrap_or(0.0) / unit);
-        let Some(used) = u.series().and_then(|s| s.points.last()).map(|p| p[1]).or_else(|| used_of(u)) else {
+        let Some(used) = u
+            .series()
+            .and_then(|s| s.points.last())
+            .map(|p| p[1])
+            .or_else(|| used_of(u))
+        else {
             return Value::Null; // what the week used is not known
         };
         let opens = u.line().map_or("", |l| l.opens.as_str());
@@ -118,7 +148,9 @@ impl Room {
         if own_mode(u) {
             // the room under the builds' own line now, and the week under 100 %; none in the week's last 12 h
             let free = u.line().is_some_and(|l| l.free);
-            let (Some(allowed), Some(own)) = (allowed_at(u, 0.0, tz).filter(|_| !free), builds_of(u)) else {
+            let (Some(allowed), Some(own)) =
+                (allowed_at(u, 0.0, tz).filter(|_| !free), builds_of(u))
+            else {
                 return Value::Null;
             };
             let fits = own + running + cost <= allowed && used + running + cost <= 100.0;

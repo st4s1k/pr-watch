@@ -2,12 +2,12 @@
 // control/runners.rs starts it in the runner's tmux session): the feature, bug, tests or Refactor runner's
 // build loop (build.rs; FIRST: a built commit shipped first), or the tools runner's (tools.rs, also `prw-dev run tools-loop`).
 // And `UntilStop`, the one loop until Stop of the tests job, the errors loop and the watchdog.
-use crate::cmds::devhome::DevHome;
 use super::build::{BuildLoop, BuildWorld};
 use super::buildworld;
 use super::passworld::LoopEnd;
 use super::tools::ToolsLoop;
 use super::toolsworld::Real;
+use crate::cmds::devhome::DevHome;
 use crate::ship::world::Real as Ship;
 use crate::ship::World as _;
 use std::any::Any;
@@ -26,11 +26,19 @@ pub(crate) struct UntilStop<'a> {
 impl UntilStop<'_> {
     /// One loop until Stop: `run` on a fresh world from `make`. The program failing in it is said once while it is the same, then
     /// `rest` (a nap of 2 min; true: Stop came meanwhile) and the loop runs again. Always 0
-    pub fn run<W>(&self, make: impl Fn() -> W, run: impl Fn(&mut W), say: impl Fn(&mut W, &str), rest: impl Fn(&mut W) -> bool) -> i32 {
+    pub fn run<W>(
+        &self,
+        make: impl Fn() -> W,
+        run: impl Fn(&mut W),
+        say: impl Fn(&mut W, &str),
+        rest: impl Fn(&mut W) -> bool,
+    ) -> i32 {
         let mut said = String::new();
         loop {
             let mut w = make();
-            let Err(panic) = catch_unwind(AssertUnwindSafe(|| run(&mut w))) else { return 0 };
+            let Err(panic) = catch_unwind(AssertUnwindSafe(|| run(&mut w))) else {
+                return 0;
+            };
             let trouble = format!("{}: {}", self.failed, LoopCmd::panic_line(panic.as_ref()));
             if trouble != said {
                 say(&mut w, &trouble);
@@ -52,13 +60,25 @@ pub struct LoopCmd;
 impl LoopCmd {
     /// A panic in one line, as queue.log says it: its first line, 200 characters at most
     pub(crate) fn panic_line(panic: &(dyn Any + Send)) -> String {
-        let said = panic.downcast_ref::<String>().map(String::as_str).or_else(|| panic.downcast_ref::<&str>().copied());
-        said.unwrap_or("it gave no words").lines().next().unwrap_or("").chars().take(200).collect()
+        let said = panic
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| panic.downcast_ref::<&str>().copied());
+        said.unwrap_or("it gave no words")
+            .lines()
+            .next()
+            .unwrap_or("")
+            .chars()
+            .take(200)
+            .collect()
     }
 
     /// The devboard's Stop is on (state/STOPPED)
     pub(crate) fn stopped(tools: &Path) -> bool {
-        DevHome::of(&tools).join("state").join(crate::control::start::STOPPED).is_file()
+        DevHome::of(&tools)
+            .join("state")
+            .join(crate::control::start::STOPPED)
+            .is_file()
     }
 
     /// A loop's nap, which Stop ends early: 30 s at a time (a shorter nap, as long as it is)
@@ -78,7 +98,10 @@ impl LoopCmd {
             Ok(LoopEnd::Stopped) => 0,
             Err(panic) => {
                 after();
-                Ship::at(tools, "").say(&format!("stopping: the loop failed in prw-dev ({})", Self::panic_line(panic.as_ref())));
+                Ship::at(tools, "").say(&format!(
+                    "stopping: the loop failed in prw-dev ({})",
+                    Self::panic_line(panic.as_ref())
+                ));
                 1
             }
         }
@@ -97,7 +120,11 @@ impl LoopCmd {
         }
         let first = std::env::var("FIRST").unwrap_or_default();
         let world = std::cell::RefCell::new(buildworld::Real::at(tools));
-        Self::exit_of(tools, || BuildLoop::run(&mut *world.borrow_mut(), &first), || drop(world.try_borrow_mut().map(|mut world| world.shipped())))
+        Self::exit_of(
+            tools,
+            || BuildLoop::run(&mut *world.borrow_mut(), &first),
+            || drop(world.try_borrow_mut().map(|mut world| world.shipped())),
+        )
     }
 }
 

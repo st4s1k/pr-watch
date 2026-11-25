@@ -4,15 +4,15 @@ mod common;
 use common::saved;
 use common::{card, painted, settle, texts_and_dots, Text, H};
 
-use prw_dev::reader::flight::{Flight, InFlight};
-use prw_dev::reader::items::{Kind, Size};
-use prw_dev::reader::shipping::StageState;
-use prw_dev::reader::stages::{Stage, StageName};
-use prw_dev::reader::queue::QueueRow;
-use prw_dev::{heads, Board};
 use eframe::egui::{self, vec2, Rect};
 use egui_kittest::kittest::{By, Queryable};
 use egui_kittest::Harness;
+use prw_dev::reader::flight::{Flight, InFlight};
+use prw_dev::reader::items::{Kind, Size};
+use prw_dev::reader::queue::QueueRow;
+use prw_dev::reader::shipping::StageState;
+use prw_dev::reader::stages::{Stage, StageName};
+use prw_dev::{heads, Board};
 use serde_json::{json, Value};
 
 fn item(id: &str, n: usize, after: &[&str]) -> QueueRow {
@@ -57,7 +57,9 @@ fn world(after: bool) -> Value {
 /// The board in a 700 wide window `high` tall, the top cards and the first three lanes folded, Rust's queue whole
 fn board(read: Value, high: f32) -> H {
     let mut b = Board::new(read);
-    for k in ["RUNNERS", "JOBS", "SOURCES", "USAGE", "RELEASED", "FEATURES", "BUGS", "TESTS"] {
+    for k in [
+        "RUNNERS", "JOBS", "SOURCES", "USAGE", "RELEASED", "FEATURES", "BUGS", "TESTS",
+    ] {
         b.folded.insert(k.to_string());
     }
     b.folded.remove("TOOLS");
@@ -93,7 +95,9 @@ fn pictures(h: &H) -> Vec<(Rect, egui::TextureId)> {
     fn walk(shape: &egui::Shape, out: &mut Vec<(Rect, egui::TextureId)>) {
         match shape {
             egui::Shape::Mesh(m) => out.push((m.calc_bounds(), m.texture_id)),
-            egui::Shape::Rect(r) if r.fill_texture_id() != egui::TextureId::default() => out.push((r.rect, r.fill_texture_id())),
+            egui::Shape::Rect(r) if r.fill_texture_id() != egui::TextureId::default() => {
+                out.push((r.rect, r.fill_texture_id()))
+            }
             egui::Shape::Vec(all) => all.iter().for_each(|s| walk(s, out)),
             _ => {}
         }
@@ -107,18 +111,30 @@ fn pictures(h: &H) -> Vec<(Rect, egui::TextureId)> {
 
 /// The place cell of the row titled `title`: the first text on the row's line, left of the title
 fn place(h: &H, title: &str) -> String {
-    let at = words(h, title).into_iter().next().unwrap_or_else(|| panic!("no row {title}")).rect;
+    let at = words(h, title)
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| panic!("no row {title}"))
+        .rect;
     let mut cells: Vec<Text> = texts_and_dots(h)
         .0
         .into_iter()
         .filter(|t| (t.rect.center().y - at.center().y).abs() < 3.0 && t.rect.right() <= at.left())
         .collect();
     cells.sort_by(|a, b| a.rect.left().total_cmp(&b.rect.left()));
-    cells.into_iter().next().map(|t| t.words).unwrap_or_default()
+    cells
+        .into_iter()
+        .next()
+        .map(|t| t.words)
+        .unwrap_or_default()
 }
 
 fn words(h: &H, w: &str) -> Vec<Text> {
-    texts_and_dots(h).0.into_iter().filter(|t| t.words == w).collect()
+    texts_and_dots(h)
+        .0
+        .into_iter()
+        .filter(|t| t.words == w)
+        .collect()
 }
 
 /// The text `w` that is drawn in the top `limit` points of the window
@@ -134,16 +150,31 @@ fn sections_sit_one_step_in_with_a_guide() {
     let h = board(world(true), 1500.0);
     let (lane, queue) = (card(&h, "TOOLS"), card(&h, "TOOLS QUEUE"));
     let chevron = h.get_by_label("fold Tools").rect();
-    assert_eq!(queue.frame.min.x - lane.frame.min.x, chevron.width() + 4.0, "a part sits one step in");
+    assert_eq!(
+        queue.frame.min.x - lane.frame.min.x,
+        chevron.width() + 4.0,
+        "a part sits one step in"
+    );
     // a 1 pt line down from under the fold arrow to the lane's last part
     let guide = painted(&h)
         .1
         .into_iter()
-        .find(|(p, w)| *w == 1.0 && p[0].x == p[1].x && (p[0].x - chevron.center().x).abs() < 0.5 && p[0].y < p[1].y)
+        .find(|(p, w)| {
+            *w == 1.0
+                && p[0].x == p[1].x
+                && (p[0].x - chevron.center().x).abs() < 0.5
+                && p[0].y < p[1].y
+        })
         .expect("no guide line")
         .0;
-    let last = ["TOOLS IN FLIGHT", "TOOLS QUEUE", "TOOLS PARKED"].iter().map(|k| card(&h, k).frame.max.y).fold(0.0, f32::max);
-    assert!(guide[0].y > lane.frame.min.y && guide[0].y < queue.frame.min.y, "it starts under the header");
+    let last = ["TOOLS IN FLIGHT", "TOOLS QUEUE", "TOOLS PARKED"]
+        .iter()
+        .map(|k| card(&h, k).frame.max.y)
+        .fold(0.0, f32::max);
+    assert!(
+        guide[0].y > lane.frame.min.y && guide[0].y < queue.frame.min.y,
+        "it starts under the header"
+    );
     assert!(guide[1].y >= last - 4.0, "it ends at the lane's last part");
     // the gap between two lanes: the tree's 10 pt over today's
     let gap = card(&h, "REFACTOR").frame.min.y - lane.frame.max.y;
@@ -158,13 +189,26 @@ fn each_lane_has_its_own_icon() {
         settle(&mut h);
     }
     let mut seen = vec![];
-    for (key, name) in [("FEATURES", "Features"), ("BUGS", "Bugs"), ("TESTS", "Tests"), ("TOOLS", "Tools"), ("REFACTOR", "Refactor")] {
+    for (key, name) in [
+        ("FEATURES", "Features"),
+        ("BUGS", "Bugs"),
+        ("TESTS", "Tests"),
+        ("TOOLS", "Tools"),
+        ("REFACTOR", "Refactor"),
+    ] {
         let frame = card(&h, key).frame;
-        let title = words(&h, name).into_iter().find(|t| frame.contains(t.rect.center())).expect("the lane's name");
+        let title = words(&h, name)
+            .into_iter()
+            .find(|t| frame.contains(t.rect.center()))
+            .expect("the lane's name");
         // the picture nearest to the name, on its left
         let (rect, id) = pictures(&h)
             .into_iter()
-            .filter(|(r, _)| (r.center().y - title.rect.center().y).abs() < 3.0 && r.right() <= title.rect.left() && frame.contains(r.center()))
+            .filter(|(r, _)| {
+                (r.center().y - title.rect.center().y).abs() < 3.0
+                    && r.right() <= title.rect.left()
+                    && frame.contains(r.center())
+            })
             .max_by(|a, b| a.0.right().total_cmp(&b.0.right()))
             .unwrap_or_else(|| panic!("no icon before {name}"));
         assert_eq!(rect.size(), vec2(16.0, 16.0), "{name}'s icon is 16 pt");
@@ -182,13 +226,33 @@ fn the_stack_pins_lane_section_columns() {
     let top = lane.rect.center().y - 13.0; // the pinned header row is 26 high
     let part = on_top(&h, "Queue", 120.0);
     let column = on_top(&h, "Title", 120.0);
-    assert!(lane.rect.center().y < part.rect.center().y && part.rect.center().y < column.rect.center().y);
-    assert!(column.rect.center().y < top + 26.0 + 26.0 + 20.0, "the stack is lane, part, column row");
-    let name = heads(&h.ctx, "REFACTOR QUEUE").into_iter().find(|(n, _)| n == "Title").expect("the table's Title").1;
-    assert!((column.rect.min.x - name.min.x).abs() <= 0.5, "pinned x {} against {}", column.rect.min.x, name.min.x);
+    assert!(
+        lane.rect.center().y < part.rect.center().y
+            && part.rect.center().y < column.rect.center().y
+    );
+    assert!(
+        column.rect.center().y < top + 26.0 + 26.0 + 20.0,
+        "the stack is lane, part, column row"
+    );
+    let name = heads(&h.ctx, "REFACTOR QUEUE")
+        .into_iter()
+        .find(|(n, _)| n == "Title")
+        .expect("the table's Title")
+        .1;
+    assert!(
+        (column.rect.min.x - name.min.x).abs() <= 0.5,
+        "pinned x {} against {}",
+        column.rect.min.x,
+        name.min.x
+    );
     for (n, at) in heads(&h.ctx, "REFACTOR QUEUE") {
         let pinned = on_top(&h, &n, 120.0);
-        assert!((pinned.rect.min.x - at.min.x).abs() <= 0.5, "{n}: pinned x {} against {}", pinned.rect.min.x, at.min.x);
+        assert!(
+            (pinned.rect.min.x - at.min.x).abs() <= 0.5,
+            "{n}: pinned x {} against {}",
+            pinned.rect.min.x,
+            at.min.x
+        );
     }
 }
 
@@ -201,7 +265,12 @@ fn the_stack_pins_a_parked_table_too() {
     assert!(lane.rect.center().y < part.rect.center().y);
     for (n, at) in heads(&h.ctx, "TOOLS PARKED") {
         let pinned = on_top(&h, &n, 120.0);
-        assert!((pinned.rect.min.x - at.min.x).abs() <= 0.5, "{n}: pinned x {} against {}", pinned.rect.min.x, at.min.x);
+        assert!(
+            (pinned.rect.min.x - at.min.x).abs() <= 0.5,
+            "{n}: pinned x {} against {}",
+            pinned.rect.min.x,
+            at.min.x
+        );
     }
 }
 
@@ -219,7 +288,11 @@ fn the_pinned_header_folds_its_lane() {
         settle(&mut h);
     }
     let refactor = card(&h, "REFACTOR").frame;
-    assert!(refactor.height() < 40.0, "Refactor is folded: {} pt", refactor.height());
+    assert!(
+        refactor.height() < 40.0,
+        "Refactor is folded: {} pt",
+        refactor.height()
+    );
 }
 
 #[test]
@@ -229,7 +302,13 @@ fn places_run_one_to_n() {
     let mut cells: Vec<(f32, String)> = texts_and_dots(&h)
         .0
         .into_iter()
-        .filter(|t| t.rect.center().x < left + 60.0 && t.rect.top() > card(&h, "REFACTOR QUEUE").frame.min.y && t.words.parse::<usize>().is_ok_and(|n| (1..=19).contains(&n)))
+        .filter(|t| {
+            t.rect.center().x < left + 60.0
+                && t.rect.top() > card(&h, "REFACTOR QUEUE").frame.min.y
+                && t.words
+                    .parse::<usize>()
+                    .is_ok_and(|n| (1..=19).contains(&n))
+        })
         .map(|t| (t.rect.center().y, t.words))
         .collect();
     cells.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -241,16 +320,36 @@ fn places_run_one_to_n() {
 fn a_waiting_row_has_a_place_and_a_grey_note() {
     let h = board(world(true), 2200.0);
     let y = |w: &str| h.get_by_label_contains(w).rect().center().y;
-    assert!(y("Title of rust-old-files") > y("Title of rust-switch"), "old-files comes after the switch");
-    assert!(place(&h, "Title of rust-old-files").parse::<usize>().is_ok(), "a waiting row has a number too");
+    assert!(
+        y("Title of rust-old-files") > y("Title of rust-switch"),
+        "old-files comes after the switch"
+    );
+    assert!(
+        place(&h, "Title of rust-old-files")
+            .parse::<usize>()
+            .is_ok(),
+        "a waiting row has a number too"
+    );
     let title = words(&h, "Title of rust-old-files").remove(0).rect;
     let note = words(&h, "after rust-switch").remove(0);
-    assert!((note.rect.center().y - title.center().y).abs() < 3.0, "the note is on the title's line");
-    assert!(note.rect.left() >= title.right(), "the note is right of the title");
+    assert!(
+        (note.rect.center().y - title.center().y).abs() < 3.0,
+        "the note is on the title's line"
+    );
+    assert!(
+        note.rect.left() >= title.right(),
+        "the note is right of the title"
+    );
     let grey = prw_dev::theme::TEXT3;
-    assert!(note.colour == grey || note.colour == grey.gamma_multiply(0.55), "grey, faded like the rest");
+    assert!(
+        note.colour == grey || note.colour == grey.gamma_multiply(0.55),
+        "grey, faded like the rest"
+    );
     let h = board(world(false), 2200.0);
-    assert!(words(&h, "after rust-switch").is_empty(), "no need, no note");
+    assert!(
+        words(&h, "after rust-switch").is_empty(),
+        "no need, no note"
+    );
 }
 
 #[test]
@@ -262,7 +361,10 @@ fn a_need_in_another_lane_does_not_move_the_row() {
     let h = board(r, 2200.0);
     let y = |w: &str| h.get_by_label_contains(w).rect().center().y;
     assert!(y("Title of rust-a") < y("Title of rust-b"));
-    assert_eq!((place(&h, "Title of rust-a"), place(&h, "Title of rust-b")), ("1".into(), "2".into()));
+    assert_eq!(
+        (place(&h, "Title of rust-a"), place(&h, "Title of rust-b")),
+        ("1".into(), "2".into())
+    );
     assert_eq!(words(&h, "after x").len(), 1);
     assert_eq!(words(&h, "after rust-a").len(), 1);
 }
@@ -270,7 +372,19 @@ fn a_need_in_another_lane_does_not_move_the_row() {
 #[test]
 fn the_lane_line_is_below_the_top_bar() {
     let mut r = world(true);
-    let stage = |name, state| Stage { name, state, value: String::new(), unit: String::new(), detail: String::new(), weight: 1.0, fraction: None, step: String::new(), stuck: false, session: String::new(), opens: Default::default() };
+    let stage = |name, state| Stage {
+        name,
+        state,
+        value: String::new(),
+        unit: String::new(),
+        detail: String::new(),
+        weight: 1.0,
+        fraction: None,
+        step: String::new(),
+        stuck: false,
+        session: String::new(),
+        opens: Default::default(),
+    };
     let flight = Flight {
         item: "Running".into(),
         commit: "abc1234".into(),
@@ -279,7 +393,10 @@ fn the_lane_line_is_below_the_top_bar() {
         kind: Some(Kind::Feature),
         units: None,
         usual: None,
-        stages: vec![stage(StageName::Build, StageState::Done), stage(StageName::Check, StageState::Running)],
+        stages: vec![
+            stage(StageName::Build, StageState::Done),
+            stage(StageName::Check, StageState::Running),
+        ],
         since: "10:00".into(),
         by: None,
         release_eta: String::new(),
@@ -291,11 +408,27 @@ fn the_lane_line_is_below_the_top_bar() {
     common::flight(&mut r, "refactor", |f| *f = InFlight::Item(flight));
     let mut h = board(r, 400.0);
     scroll_past(&mut h, "REFACTOR QUEUE", 20.0 + 26.0 + 3.0 * 22.0 - 40.0);
-    let bar = h.query_all_by_label_contains("Status").map(|n| n.rect().bottom()).fold(0.0, f32::max);
-    let (lane, waiting, part) = (on_top(&h, "Refactor", 60.0), on_top(&h, "waiting", 60.0), on_top(&h, "Queue", 120.0));
+    let bar = h
+        .query_all_by_label_contains("Status")
+        .map(|n| n.rect().bottom())
+        .fold(0.0, f32::max);
+    let (lane, waiting, part) = (
+        on_top(&h, "Refactor", 60.0),
+        on_top(&h, "waiting", 60.0),
+        on_top(&h, "Queue", 120.0),
+    );
     for t in [&lane, &waiting] {
-        assert!(t.rect.top() >= bar, "{} at {} is under the top bar ending at {bar}", t.words, t.rect.top());
-        assert!(t.rect.bottom() <= part.rect.top(), "{} is above the pinned Queue", t.words);
+        assert!(
+            t.rect.top() >= bar,
+            "{} at {} is under the top bar ending at {bar}",
+            t.words,
+            t.rect.top()
+        );
+        assert!(
+            t.rect.bottom() <= part.rect.top(),
+            "{} is above the pinned Queue",
+            t.words
+        );
     }
 }
 
@@ -321,34 +454,83 @@ fn fills(h: &H, colour: egui::Color32) -> Vec<Rect> {
 fn a_vip_row_has_a_bar_and_a_tint() {
     use prw_dev::theme::VIOLET;
     let mut r = world(false);
-    common::queue(&mut r, "refactor", |q| q.rows.iter_mut().take(2).for_each(|x| x.vip = true));
+    common::queue(&mut r, "refactor", |q| {
+        q.rows.iter_mut().take(2).for_each(|x| x.vip = true)
+    });
     let mut h = board(r, 2200.0);
     let frame = card(&h, "REFACTOR QUEUE").frame;
     for sorted in [false, true] {
         if sorted {
             common::click_in(&mut h, "REFACTOR QUEUE", "Title");
         }
-        assert!(words(&h, "VIP · 2").is_empty(), "no label row (sorted: {sorted})");
-        let (vip, plain) = (words(&h, "Title of rust-serve").remove(0), words(&h, "Title of rust-chat").remove(0));
-        let bars: Vec<Rect> = fills(&h, VIOLET).into_iter().filter(|r| r.width() < 3.0 && frame.contains_rect(*r)).collect();
+        assert!(
+            words(&h, "VIP · 2").is_empty(),
+            "no label row (sorted: {sorted})"
+        );
+        let (vip, plain) = (
+            words(&h, "Title of rust-serve").remove(0),
+            words(&h, "Title of rust-chat").remove(0),
+        );
+        let bars: Vec<Rect> = fills(&h, VIOLET)
+            .into_iter()
+            .filter(|r| r.width() < 3.0 && frame.contains_rect(*r))
+            .collect();
         assert_eq!(bars.len(), 2, "one bar for each VIP row (sorted: {sorted})");
         let on = |rs: &[Rect], t: &Text| rs.iter().any(|r| r.y_range().contains(t.rect.center().y));
-        assert!(on(&bars, &vip) && !on(&bars, &plain), "the bar is on the VIP row only (sorted: {sorted})");
-        assert!(bars.iter().all(|r| (r.height() - 22.0).abs() < 1.0 && r.left() < vip.rect.left()), "a bar is a row high");
+        assert!(
+            on(&bars, &vip) && !on(&bars, &plain),
+            "the bar is on the VIP row only (sorted: {sorted})"
+        );
+        assert!(
+            bars.iter()
+                .all(|r| (r.height() - 22.0).abs() < 1.0 && r.left() < vip.rect.left()),
+            "a bar is a row high"
+        );
         let tints = fills(&h, VIOLET.gamma_multiply(0.10));
-        assert!(on(&tints, &vip) && !on(&tints, &plain), "the tint is on the VIP row only (sorted: {sorted})");
-        assert_eq!(vip.rect.left(), plain.rect.left(), "a VIP title stands where a plain one does");
+        assert!(
+            on(&tints, &vip) && !on(&tints, &plain),
+            "the tint is on the VIP row only (sorted: {sorted})"
+        );
+        assert_eq!(
+            vip.rect.left(),
+            plain.rect.left(),
+            "a VIP title stands where a plain one does"
+        );
     }
-    let in_queue = |w: &str| words(&h, w).into_iter().filter(|t| frame.contains_rect(t.rect)).collect::<Vec<_>>();
-    assert_eq!(in_queue("VIP").len(), 1, "the head says VIP once, no pill on a row");
-    assert!(in_queue("2").iter().any(|t| t.colour == VIOLET), "its count is violet");
+    let in_queue = |w: &str| {
+        words(&h, w)
+            .into_iter()
+            .filter(|t| frame.contains_rect(t.rect))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        in_queue("VIP").len(),
+        1,
+        "the head says VIP once, no pill on a row"
+    );
+    assert!(
+        in_queue("2").iter().any(|t| t.colour == VIOLET),
+        "its count is violet"
+    );
     common::picture(&mut h, "vip-bar-and-tint", Some(frame));
 }
 
 /// The Refactor lane with "Running" in flight, VIP or not as its flight says (the reader sets that from the item's id: tests/flight.rs)
 fn running(vip: bool) -> H {
     let mut r = world(false);
-    let stage = |name, state| Stage { name, state, value: String::new(), unit: String::new(), detail: String::new(), weight: 1.0, fraction: None, step: String::new(), stuck: false, session: String::new(), opens: Default::default() };
+    let stage = |name, state| Stage {
+        name,
+        state,
+        value: String::new(),
+        unit: String::new(),
+        detail: String::new(),
+        weight: 1.0,
+        fraction: None,
+        step: String::new(),
+        stuck: false,
+        session: String::new(),
+        opens: Default::default(),
+    };
     let flight = Flight {
         item: "Running".into(),
         commit: "abc1234".into(),
@@ -357,7 +539,10 @@ fn running(vip: bool) -> H {
         kind: Some(Kind::Feature),
         units: None,
         usual: None,
-        stages: vec![stage(StageName::Build, StageState::Done), stage(StageName::Check, StageState::Running)],
+        stages: vec![
+            stage(StageName::Build, StageState::Done),
+            stage(StageName::Check, StageState::Running),
+        ],
         since: "10:00".into(),
         by: None,
         release_eta: String::new(),
@@ -379,12 +564,27 @@ fn a_vip_item_in_flight_has_a_tag_and_a_violet_bar() {
     for vip in [true, false] {
         let mut h = running(vip);
         let frame = card(&h, "REFACTOR IN FLIGHT").frame;
-        let bar = |c| fills(&h, c).into_iter().filter(|r| r.height() < 5.0 && r.height() > 3.0 && frame.contains_rect(*r)).count();
-        let tags: Vec<Text> = words(&h, "VIP").into_iter().filter(|t| frame.contains_rect(t.rect)).collect();
-        let title = words(&h, "Running").into_iter().find(|t| frame.contains_rect(t.rect)).expect("the title");
+        let bar = |c| {
+            fills(&h, c)
+                .into_iter()
+                .filter(|r| r.height() < 5.0 && r.height() > 3.0 && frame.contains_rect(*r))
+                .count()
+        };
+        let tags: Vec<Text> = words(&h, "VIP")
+            .into_iter()
+            .filter(|t| frame.contains_rect(t.rect))
+            .collect();
+        let title = words(&h, "Running")
+            .into_iter()
+            .find(|t| frame.contains_rect(t.rect))
+            .expect("the title");
         if vip {
             assert_eq!(tags.len(), 1, "one VIP tag in In flight");
-            assert!(tags[0].rect.left() > title.rect.right() && (tags[0].rect.center().y - title.rect.center().y).abs() < 3.0, "the tag is right of the title");
+            assert!(
+                tags[0].rect.left() > title.rect.right()
+                    && (tags[0].rect.center().y - title.rect.center().y).abs() < 3.0,
+                "the tag is right of the title"
+            );
             assert_eq!((bar(VIOLET), bar(GREEN)), (1, 0), "the bar is violet");
             common::picture(&mut h, "vip-in-flight", Some(frame));
         } else {
@@ -402,23 +602,61 @@ fn a_vip_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_l
     use prw_dev::theme::{GREEN, VIOLET};
     let case = common::Case::new("lanes");
     let title = "My tickets in Rust: Start and the plan as the old app did them";
-    case.tools.item("refactor", "my-tickets", json!({"title": title, "size": "L"}));
+    case.tools.item(
+        "refactor",
+        "my-tickets",
+        json!({"title": title, "size": "L"}),
+    );
     case.tools.file("queue/items/my-tickets.md", "Why: x.\nBuilt in 8 parts. Part 6 built 2026-11-05: the sessions.\nNext, part 7: sessions in other repos named by the plan.\n");
-    case.tools.file("state/vip-refactor.json", &json!([{"title": title}]).to_string());
+    case.tools.file(
+        "state/vip-refactor.json",
+        &json!([{"title": title}]).to_string(),
+    );
     let log = std::fs::read_to_string(case.path().join("state/queue.log")).unwrap();
-    case.tools.file("state/queue.log", &format!("{log}2026-10-31 14:15 [refactor] start: {title}\n"));
+    case.tools.file(
+        "state/queue.log",
+        &format!("{log}2026-10-31 14:15 [refactor] start: {title}\n"),
+    );
     let mut read = json!({});
     let at = prw_dev::reader::Moment::made_up(case.path(), &common::source("lanes"));
     at.overlay(&mut prw_dev::reader::Kept::default(), &mut read);
     let mut h = board(read, 2200.0);
     let frame = card(&h, "REFACTOR IN FLIGHT").frame;
-    let tags: Vec<Text> = words(&h, "VIP").into_iter().filter(|t| frame.contains_rect(t.rect)).collect();
-    let part = texts_and_dots(&h).0.into_iter().find(|t| t.words.starts_with("My tickets in Rust, part 7 of 8") && frame.contains_rect(t.rect)).expect("the part's title");
-    let full = texts_and_dots(&h).0.into_iter().find(|t| t.words == title && frame.contains_rect(t.rect)).expect("the Building line's title");
-    assert_eq!(tags.len(), 2, "a VIP tag on the flight and one on the Building line");
-    let right_of = |tag: &Text, title: &Text| tag.rect.left() > title.rect.right() - 1.0 && (tag.rect.center().y - title.rect.center().y).abs() < 3.0;
-    assert!(tags.iter().any(|t| right_of(t, &part)) && tags.iter().any(|t| right_of(t, &full)), "each tag is right of its title");
-    let bar = |c| fills(&h, c).into_iter().filter(|r| r.height() < 5.0 && r.height() > 3.0 && frame.contains_rect(*r)).count();
+    let tags: Vec<Text> = words(&h, "VIP")
+        .into_iter()
+        .filter(|t| frame.contains_rect(t.rect))
+        .collect();
+    let part = texts_and_dots(&h)
+        .0
+        .into_iter()
+        .find(|t| {
+            t.words.starts_with("My tickets in Rust, part 7 of 8") && frame.contains_rect(t.rect)
+        })
+        .expect("the part's title");
+    let full = texts_and_dots(&h)
+        .0
+        .into_iter()
+        .find(|t| t.words == title && frame.contains_rect(t.rect))
+        .expect("the Building line's title");
+    assert_eq!(
+        tags.len(),
+        2,
+        "a VIP tag on the flight and one on the Building line"
+    );
+    let right_of = |tag: &Text, title: &Text| {
+        tag.rect.left() > title.rect.right() - 1.0
+            && (tag.rect.center().y - title.rect.center().y).abs() < 3.0
+    };
+    assert!(
+        tags.iter().any(|t| right_of(t, &part)) && tags.iter().any(|t| right_of(t, &full)),
+        "each tag is right of its title"
+    );
+    let bar = |c| {
+        fills(&h, c)
+            .into_iter()
+            .filter(|r| r.height() < 5.0 && r.height() > 3.0 && frame.contains_rect(*r))
+            .count()
+    };
     assert_eq!((bar(VIOLET), bar(GREEN)), (1, 0), "the bar is violet");
     common::picture(&mut h, "vip-in-flight-real", Some(frame));
 }
@@ -427,7 +665,9 @@ fn a_vip_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_l
 fn the_head_shows_no_vip_while_no_row_is_vip() {
     let h = board(world(false), 2200.0);
     let frame = card(&h, "REFACTOR QUEUE").frame;
-    assert!(words(&h, "VIP").iter().all(|t| !frame.contains_rect(t.rect)));
+    assert!(words(&h, "VIP")
+        .iter()
+        .all(|t| !frame.contains_rect(t.rect)));
 }
 
 #[test]
@@ -436,11 +676,20 @@ fn the_building_item_is_under_in_flight() {
     common::queue(&mut r, "refactor", |q| q.rows[0].building = true);
     common::flight(&mut r, "refactor", |f| *f = InFlight::Nothing);
     let h = board(r, 2200.0);
-    let (flight, queue) = (card(&h, "REFACTOR IN FLIGHT").frame, card(&h, "REFACTOR QUEUE").frame);
+    let (flight, queue) = (
+        card(&h, "REFACTOR IN FLIGHT").frame,
+        card(&h, "REFACTOR QUEUE").frame,
+    );
     let at = words(&h, "Title of rust-old-files").remove(0).rect.center();
-    assert!(flight.contains(at) && !queue.contains(at), "the building item is under In flight");
+    assert!(
+        flight.contains(at) && !queue.contains(at),
+        "the building item is under In flight"
+    );
     assert!(words(&h, "Nothing builds or ships now.").is_empty());
-    assert!(words(&h, "18").len() >= 1, "the head counts the rows that wait");
+    assert!(
+        words(&h, "18").len() >= 1,
+        "the head counts the rows that wait"
+    );
 }
 
 #[test]
@@ -448,10 +697,17 @@ fn every_kind_shows() {
     let mut r = saved();
     let mut bug = item("rust-bug", 1, &[]);
     bug.kind = Some(Kind::Bug);
-    common::queue(&mut r, "refactor", |q| q.rows = vec![bug, item("rust-feat", 2, &[])]);
+    common::queue(&mut r, "refactor", |q| {
+        q.rows = vec![bug, item("rust-feat", 2, &[])]
+    });
     let h = board(r, 2200.0);
     let frame = card(&h, "REFACTOR QUEUE").frame; // the other lanes' queues have kinds of their own
-    let kind = |word: &str| words(&h, word).into_iter().filter(|t| frame.contains_rect(t.rect)).count();
+    let kind = |word: &str| {
+        words(&h, word)
+            .into_iter()
+            .filter(|t| frame.contains_rect(t.rect))
+            .count()
+    };
     assert_eq!(kind("bug"), 1);
     assert_eq!(kind("feature"), 1);
 }
@@ -461,7 +717,9 @@ fn all_five_lanes_show_the_same_four_headings() {
     // the maintainer, 2026-10-30: "make sure all queues have all sections"
     let mut r = saved();
     for key in ["queue", "bugs", "testfix", "tools", "refactor"] {
-        common::queue(&mut r, key, |q| q.rows = vec![item(&format!("{key}-one"), 1, &[])]);
+        common::queue(&mut r, key, |q| {
+            q.rows = vec![item(&format!("{key}-one"), 1, &[])]
+        });
         r["done"][key] = json!({"Ok": [{"day": "10-30 12:00", "title": format!("{key} done"), "sha": "abc1234"}]});
         r["parked"][key] = json!({"rows": [{"id": "p", "day": "10-30 00:32", "title": format!("{key} parked"), "why": "waits"}]});
         r["later"][key] = json!({"rows": [{"id": "l", "day": "10-30 00:32", "title": format!("{key} later"), "valuable": "kept"}]});
@@ -480,23 +738,46 @@ fn all_five_lanes_show_the_same_four_headings() {
 fn the_tests_lane_has_a_runner_and_a_test_runs_part() {
     let h = common::drawn_from(Board::new(saved()), common::WIDE);
     let lane = card(&h, "TESTS").frame;
-    let (flight, runs, queue) = (card(&h, "TESTS IN FLIGHT").frame, card(&h, "TESTS TEST RUNS").frame, card(&h, "TESTS QUEUE").frame);
-    assert!(flight.max.y <= runs.min.y + 0.5 && runs.max.y <= queue.min.y + 0.5, "In flight, Test runs, Queue, top down");
-    let at = |label: &str| h.query_all_by_label(label).map(|n| n.rect()).filter(|r| lane.contains(r.center())).collect::<Vec<_>>();
+    let (flight, runs, queue) = (
+        card(&h, "TESTS IN FLIGHT").frame,
+        card(&h, "TESTS TEST RUNS").frame,
+        card(&h, "TESTS QUEUE").frame,
+    );
+    assert!(
+        flight.max.y <= runs.min.y + 0.5 && runs.max.y <= queue.min.y + 0.5,
+        "In flight, Test runs, Queue, top down"
+    );
+    let at = |label: &str| {
+        h.query_all_by_label(label)
+            .map(|n| n.rect())
+            .filter(|r| lane.contains(r.center()))
+            .collect::<Vec<_>>()
+    };
     let last = at("Last run");
-    assert!(last.iter().any(|r| runs.contains(r.center())), "Last run is in Test runs");
-    assert!(last.iter().all(|r| !flight.contains(r.center())), "Last run is not in In flight");
+    assert!(
+        last.iter().any(|r| runs.contains(r.center())),
+        "Last run is in Test runs"
+    );
+    assert!(
+        last.iter().all(|r| !flight.contains(r.center())),
+        "Last run is not in In flight"
+    );
     for label in ["Pause", "Pause job", "Pause runner", "Resume", "Start"] {
-        assert!(at(label).iter().all(|r| r.center().y >= flight.min.y), "{label} sits in the Tests lane's title row");
+        assert!(
+            at(label).iter().all(|r| r.center().y >= flight.min.y),
+            "{label} sits in the Tests lane's title row"
+        );
     }
 }
-
 
 #[test]
 fn runner_rows_read_the_lane_header_words() {
     for (key, name) in prw_dev::runners::RUNNERS {
         let lane = if key.is_empty() { "queue" } else { key };
-        let head = prw_dev::read::lanes(&saved()).into_iter().find(|l| l.key == lane).unwrap();
+        let head = prw_dev::read::lanes(&saved())
+            .into_iter()
+            .find(|l| l.key == lane)
+            .unwrap();
         assert_eq!(name, head.name, "the Runners row of {lane}");
     }
 }
@@ -513,6 +794,9 @@ fn a_zero_count_and_its_word_draw_in_the_dim_grey() {
     for word in ["parked", "later"] {
         let found = words(&h, word);
         assert!(!found.is_empty(), "a lane head says {word}");
-        assert!(found.iter().all(|t| t.colour == prw_dev::theme::DIM), "a 0 {word}: its word is dim");
+        assert!(
+            found.iter().all(|t| t.colour == prw_dev::theme::DIM),
+            "a 0 {word}: its word is dim"
+        );
     }
 }

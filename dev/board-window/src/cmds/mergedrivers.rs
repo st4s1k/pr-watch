@@ -31,14 +31,26 @@ impl MergeDriver {
             Some(Value::String(s)) => ascii(s),
             Some(Value::Array(items)) if items.is_empty() => "[]".to_string(),
             Some(Value::Array(items)) => {
-                let parts: Vec<String> = items.iter().map(|x| Self::python_json(Some(x), indent, level + 1)).collect();
+                let parts: Vec<String> = items
+                    .iter()
+                    .map(|x| Self::python_json(Some(x), indent, level + 1))
+                    .collect();
                 format!("[{pad}{}{end}]", parts.join(&format!(",{pad}")))
             }
             Some(Value::Object(map)) if map.is_empty() => "{}".to_string(),
             Some(Value::Object(map)) => {
                 let mut keys: Vec<&String> = map.keys().collect();
                 keys.sort();
-                let parts: Vec<String> = keys.iter().map(|k| format!("{}: {}", ascii(k), Self::python_json(map.get(*k), indent, level + 1))).collect();
+                let parts: Vec<String> = keys
+                    .iter()
+                    .map(|k| {
+                        format!(
+                            "{}: {}",
+                            ascii(k),
+                            Self::python_json(map.get(*k), indent, level + 1)
+                        )
+                    })
+                    .collect();
                 format!("{{{pad}{}{end}}}", parts.join(&format!(",{pad}")))
             }
             Some(other) => other.to_string(),
@@ -52,15 +64,27 @@ impl MergeDriver {
 
     /// A number as a value: whole ones stay whole
     fn number(whole: Option<i64>, float: f64) -> Value {
-        whole.map_or_else(|| Number::from_f64(float).map_or(Value::Null, Value::Number), Value::from)
+        whole.map_or_else(
+            || Number::from_f64(float).map_or(Value::Null, Value::Number),
+            Value::from,
+        )
     }
 
     /// Ours + theirs - base of three counts, or the larger of two when there is no base
     fn counts(o: &Number, t: &Number, b: Option<&Number>) -> Value {
         let (of, tf) = (o.as_f64().unwrap_or(0.0), t.as_f64().unwrap_or(0.0));
         match b {
-            Some(b) => Self::number(o.as_i64().zip(t.as_i64()).zip(b.as_i64()).map(|((x, y), z)| x + y - z), of + tf - b.as_f64().unwrap_or(0.0)),
-            None => Self::number(o.as_i64().zip(t.as_i64()).map(|(x, y)| x.max(y)), of.max(tf)),
+            Some(b) => Self::number(
+                o.as_i64()
+                    .zip(t.as_i64())
+                    .zip(b.as_i64())
+                    .map(|((x, y), z)| x + y - z),
+                of + tf - b.as_f64().unwrap_or(0.0),
+            ),
+            None => Self::number(
+                o.as_i64().zip(t.as_i64()).map(|(x, y)| x.max(y)),
+                of.max(tf),
+            ),
         }
     }
 
@@ -84,7 +108,11 @@ impl MergeDriver {
                 if ours.is_none() && base.is_some() && Self::same(theirs, base) {
                     continue;
                 }
-                let merged = if ours.is_some() && theirs.is_some() { Self::ratchet_merge(base, ours, theirs) } else { ours.or(theirs).cloned() };
+                let merged = if ours.is_some() && theirs.is_some() {
+                    Self::ratchet_merge(base, ours, theirs)
+                } else {
+                    ours.or(theirs).cloned()
+                };
                 out.insert(k.clone(), merged.unwrap_or(Value::Null));
             }
             return Some(Value::Object(out));
@@ -92,12 +120,18 @@ impl MergeDriver {
         if let (Some(Value::Number(x)), Some(Value::Number(y))) = (o, t) {
             return Some(Self::counts(x, y, b.and_then(Value::as_number)));
         }
-        if Self::same(t, b) { o.cloned() } else { t.cloned() }
+        if Self::same(t, b) {
+            o.cloned()
+        } else {
+            t.cloned()
+        }
     }
 
     /// The line starts of a text, as byte places
     fn line_starts(text: &str) -> impl Iterator<Item = usize> + '_ {
-        std::iter::once(0).chain(text.match_indices('\n').map(|(i, _)| i + 1)).filter(move |&i| i < text.len())
+        std::iter::once(0)
+            .chain(text.match_indices('\n').map(|(i, _)| i + 1))
+            .filter(move |&i| i < text.len())
     }
 
     /// Where the line "## Unreleased" starts, when a newline follows it
@@ -107,16 +141,25 @@ impl MergeDriver {
 
     /// The '### ' sections under '## Unreleased', as (title, text) in order
     fn unreleased(text: &str) -> Vec<(String, String)> {
-        let Some(head) = Self::unreleased_head(text) else { return Vec::new() };
+        let Some(head) = Self::unreleased_head(text) else {
+            return Vec::new();
+        };
         let body = &text[head + "## Unreleased\n".len()..];
-        let end = Self::line_starts(body).find(|&i| body[i..].starts_with("## ")).unwrap_or(body.len());
+        let end = Self::line_starts(body)
+            .find(|&i| body[i..].starts_with("## "))
+            .unwrap_or(body.len());
         let body = &body[..end];
-        let mut cuts: Vec<usize> = Self::line_starts(body).filter(|&i| body[i..].starts_with("### ")).collect();
+        let mut cuts: Vec<usize> = Self::line_starts(body)
+            .filter(|&i| body[i..].starts_with("### "))
+            .collect();
         cuts.push(body.len());
         cuts.windows(2)
             .map(|w| {
                 let part = &body[w[0]..w[1]];
-                (part.lines().next().unwrap_or("").to_string(), format!("{}\n\n", part.trim_end_matches('\n')))
+                (
+                    part.lines().next().unwrap_or("").to_string(),
+                    format!("{}\n\n", part.trim_end_matches('\n')),
+                )
             })
             .collect()
     }
@@ -125,7 +168,10 @@ impl MergeDriver {
     /// (written to %A) is the other side's file (%A: main, with the release) plus the "### " sections the item (%B) added
     /// under "## Unreleased" (those not in %O, and whose title is not already anywhere in %A), on top of Unreleased.
     pub fn changelog_merge(base: &str, ours: &str, theirs: &str) -> Result<String, Error> {
-        let known: Vec<String> = Self::unreleased(base).into_iter().map(|(title, _)| title).collect();
+        let known: Vec<String> = Self::unreleased(base)
+            .into_iter()
+            .map(|(title, _)| title)
+            .collect();
         let added: String = Self::unreleased(theirs) // a replay must not add it twice: a title anywhere in ours is skipped
             .into_iter()
             .filter(|(title, _)| !known.contains(title) && !ours.lines().any(|l| l == title))
@@ -141,8 +187,16 @@ impl MergeDriver {
             }
             return Ok(format!("{}{added}{}", &ours[..at], &ours[at..]));
         }
-        let first = Self::line_starts(ours).find(|&i| ours[i..].starts_with("## ")).ok_or_else(|| Error::Refused("no \"## \" heading in the file to put Unreleased above".into()))?;
-        Ok(format!("{}## Unreleased\n\n{added}{}", &ours[..first], &ours[first..]))
+        let first = Self::line_starts(ours)
+            .find(|&i| ours[i..].starts_with("## "))
+            .ok_or_else(|| {
+                Error::Refused("no \"## \" heading in the file to put Unreleased above".into())
+            })?;
+        Ok(format!(
+            "{}## Unreleased\n\n{added}{}",
+            &ours[..first],
+            &ours[first..]
+        ))
     }
 
     /// `prw-dev run ratchet-merge|changelog-merge %O %A %B`: the merged file written to %A. A failure says `<name>: <why>` on
@@ -158,7 +212,9 @@ impl MergeDriver {
     }
 
     fn merge(name: &str, args: &[String]) -> Result<(), Error> {
-        let [base, ours, theirs] = args else { return Err(Error::Refused("needs the three files %O %A %B".to_string())) };
+        let [base, ours, theirs] = args else {
+            return Err(Error::Refused("needs the three files %O %A %B".to_string()));
+        };
         let read = |path: &String| fs::read_to_string(path).at(path.as_str());
         let (b, o, t) = (read(base)?, read(ours)?, read(theirs)?);
         let text = if name == "ratchet-merge" {

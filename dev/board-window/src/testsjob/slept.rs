@@ -14,7 +14,11 @@ impl Slept {
     /// Seconds this Mac has slept since it started: the clocks' sleep plus the dark wake the watchdog noted in `state`
     pub fn mac(state: &Path) -> f64 {
         let slept = Self::clocks();
-        slept + Self::dark_now(Self::dark_of(&fs::read_to_string(state.join(DARK_FILE)).unwrap_or_default()), slept)
+        slept
+            + Self::dark_now(
+                Self::dark_of(&fs::read_to_string(state.join(DARK_FILE)).unwrap_or_default()),
+                slept,
+            )
     }
 
     /// Whole seconds this Mac's clocks slept since it started: the clock that counts sleep less the one that does not. Linux has no
@@ -36,11 +40,15 @@ impl Slept {
 
     /// The dark wake noted, when the note is of this start of the Mac (its clocks slept no more than now); else none
     pub fn dark_now(note: Option<(f64, f64)>, slept: f64) -> f64 {
-        note.filter(|(noted, _)| *noted <= slept + DRIFT).map_or(0.0, |(_, dark)| dark)
+        note.filter(|(noted, _)| *noted <= slept + DRIFT)
+            .map_or(0.0, |(_, dark)| dark)
     }
 
     fn clock(id: libc::clockid_t) -> f64 {
-        let mut at = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+        let mut at = libc::timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
         // SAFETY: the clock's time written into `at`, which lives through the call
         unsafe { libc::clock_gettime(id, &mut at) };
         at.tv_sec as f64 + at.tv_nsec as f64 / 1e9

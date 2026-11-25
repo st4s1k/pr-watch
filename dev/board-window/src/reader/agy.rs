@@ -7,11 +7,11 @@
 // none, and the pickers say so. Types first (the maintainer, 2026-11-08: "how can you TDD without structs and traits?"):
 // `AgyCatalog::read` takes an `AgyConfig`, the real `AcpConfig` or a test's `RecordedConfig`.
 use crate::cmds::devhome::DevHome;
+use crate::cmds::files::put_beside;
 use crate::error::IoAt;
 use crate::session::agy::Agy;
 use crate::session::keychain::Keychain;
 use crate::Error;
-use crate::cmds::files::put_beside;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
@@ -30,7 +30,10 @@ const FRESH: i64 = 24 * 3600;
 const AGAIN: i64 = 300;
 
 /// The list for when agy cannot be asked and nothing is kept: value, name, whether it takes an effort. The only list in code
-const FALLBACK: [(&str, &str, bool); 2] = [("gemini-4-argon", "Gemini 4 Argon", true), ("gemini-3.8-flash", "Gemini 3.8 Flash", true)];
+const FALLBACK: [(&str, &str, bool); 2] = [
+    ("gemini-4-argon", "Gemini 4 Argon", true),
+    ("gemini-3.8-flash", "Gemini 3.8 Flash", true),
+];
 const FALLBACK_EFFORTS: [&str; 3] = ["low", "medium", "high"];
 
 /// One model agy offers: the value it is picked by, the name agy shows, and its efforts as agy names them (text, not an
@@ -59,9 +62,22 @@ impl Default for AgyCatalog {
 impl AgyCatalog {
     /// The list in code, with why agy's own is not here
     pub fn fallback(why: &str) -> AgyCatalog {
-        let efforts = |takes: bool| if takes { FALLBACK_EFFORTS.map(String::from).to_vec() } else { vec![] };
-        let models = FALLBACK.iter().map(|(value, name, takes)| AgyModel { value: (*value).into(), name: (*name).into(), efforts: efforts(*takes) });
-        AgyCatalog { models: models.collect(), why_fallback: Some(why.to_string()) }
+        let efforts = |takes: bool| {
+            if takes {
+                FALLBACK_EFFORTS.map(String::from).to_vec()
+            } else {
+                vec![]
+            }
+        };
+        let models = FALLBACK.iter().map(|(value, name, takes)| AgyModel {
+            value: (*value).into(),
+            name: (*name).into(),
+            efforts: efforts(*takes),
+        });
+        AgyCatalog {
+            models: models.collect(),
+            why_fallback: Some(why.to_string()),
+        }
     }
 
     fn model(&self, value: &str) -> Option<&AgyModel> {
@@ -74,7 +90,8 @@ impl AgyCatalog {
     }
 
     pub fn has_effort(&self, value: &str, effort: &str) -> bool {
-        self.efforts_of(value).is_some_and(|efforts| efforts.iter().any(|e| e == effort))
+        self.efforts_of(value)
+            .is_some_and(|efforts| efforts.iter().any(|e| e == effort))
     }
 
     /// The name agy shows for that value
@@ -84,7 +101,10 @@ impl AgyCatalog {
 
     /// The value a name picks
     pub fn value_of(&self, name: &str) -> Option<&str> {
-        self.models.iter().find(|m| m.name == name).map(|m| m.value.as_str())
+        self.models
+            .iter()
+            .find(|m| m.name == name)
+            .map(|m| m.value.as_str())
     }
 
     /// Every model's name, in agy's order
@@ -109,12 +129,19 @@ impl AgyCatalog {
                 continue;
             }
             let efforts = config.options(Some(&value))?.efforts.unwrap_or_default();
-            models.push(AgyModel { value, name, efforts });
+            models.push(AgyModel {
+                value,
+                name,
+                efforts,
+            });
         }
         if models.is_empty() {
             return Err(Error::Unread("agy lists no model".into()));
         }
-        Ok(AgyCatalog { models, why_fallback: None })
+        Ok(AgyCatalog {
+            models,
+            why_fallback: None,
+        })
     }
 }
 
@@ -129,9 +156,21 @@ pub struct ConfigOptions {
 /// The (value, name) of each option of a select entry; a group's options count as its own
 fn options_of(entry: &Value) -> Vec<(String, String)> {
     let mut out = vec![];
-    for option in entry.get("options").and_then(Value::as_array).into_iter().flatten() {
+    for option in entry
+        .get("options")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
         match option.get("value").and_then(Value::as_str) {
-            Some(value) => out.push((value.to_string(), option.get("name").and_then(Value::as_str).unwrap_or(value).to_string())),
+            Some(value) => out.push((
+                value.to_string(),
+                option
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or(value)
+                    .to_string(),
+            )),
             None => out.extend(options_of(option)),
         }
     }
@@ -143,13 +182,27 @@ impl ConfigOptions {
     /// `thought_level`. A reply with an error, or with no configOptions, is why not
     pub fn from_reply(reply: &Value) -> Result<ConfigOptions, Error> {
         if let Some(error) = reply.get("error") {
-            return Err(Error::Failed(format!("agy acp: {}", error.get("message").and_then(Value::as_str).map_or(error.to_string(), String::from))));
+            return Err(Error::Failed(format!(
+                "agy acp: {}",
+                error
+                    .get("message")
+                    .and_then(Value::as_str)
+                    .map_or(error.to_string(), String::from)
+            )));
         }
-        let entries = reply.pointer("/result/configOptions").and_then(Value::as_array).ok_or_else(|| Error::Failed("agy acp: a reply with no configOptions".into()))?;
-        let entry = |id: &str| entries.iter().find(|e| e.get("id").and_then(Value::as_str) == Some(id));
+        let entries = reply
+            .pointer("/result/configOptions")
+            .and_then(Value::as_array)
+            .ok_or_else(|| Error::Failed("agy acp: a reply with no configOptions".into()))?;
+        let entry = |id: &str| {
+            entries
+                .iter()
+                .find(|e| e.get("id").and_then(Value::as_str) == Some(id))
+        };
         Ok(ConfigOptions {
             models: entry("model").map(options_of).unwrap_or_default(),
-            efforts: entry("thought_level").map(|e| options_of(e).into_iter().map(|(value, _)| value).collect()),
+            efforts: entry("thought_level")
+                .map(|e| options_of(e).into_iter().map(|(value, _)| value).collect()),
         })
     }
 }
@@ -170,14 +223,25 @@ pub struct RecordedConfig {
 
 impl RecordedConfig {
     pub fn new(new: Value, sets: &[(&str, Value)]) -> RecordedConfig {
-        RecordedConfig { new, sets: sets.iter().map(|(model, reply)| ((*model).to_string(), reply.clone())).collect(), asked: vec![] }
+        RecordedConfig {
+            new,
+            sets: sets
+                .iter()
+                .map(|(model, reply)| ((*model).to_string(), reply.clone()))
+                .collect(),
+            asked: vec![],
+        }
     }
 }
 
 impl AgyConfig for RecordedConfig {
     fn options(&mut self, model: Option<&str>) -> Result<ConfigOptions, Error> {
         self.asked.push(model.map(String::from));
-        let saved = self.sets.iter().find(|(m, _)| Some(m.as_str()) == model).map(|(_, reply)| reply);
+        let saved = self
+            .sets
+            .iter()
+            .find(|(m, _)| Some(m.as_str()) == model)
+            .map(|(_, reply)| reply);
         ConfigOptions::from_reply(saved.unwrap_or(&self.new))
     }
 }
@@ -201,10 +265,21 @@ impl AcpConfig {
         Self::start_keyed(call, dir, limit, "")
     }
 
-    pub fn start_keyed(call: &[String], dir: &Path, limit: Duration, key: &str) -> Result<AcpConfig, Error> {
-        let (program, args) = call.split_first().ok_or_else(|| Error::Failed("agy acp: no command".into()))?;
+    pub fn start_keyed(
+        call: &[String],
+        dir: &Path,
+        limit: Duration,
+        key: &str,
+    ) -> Result<AcpConfig, Error> {
+        let (program, args) = call
+            .split_first()
+            .ok_or_else(|| Error::Failed("agy acp: no command".into()))?;
         let mut run = Command::new(program);
-        run.args(args).current_dir(dir).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        run.args(args)
+            .current_dir(dir)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
         if !key.is_empty() {
             run.env("GEMINI_API_KEY", key);
         }
@@ -213,27 +288,51 @@ impl AcpConfig {
         let (tx, lines) = channel();
         std::thread::spawn(move || {
             // its lines go to the channel until it ends or nobody listens
-            for line in stdout.into_iter().flat_map(|out| BufReader::new(out).lines()).map_while(Result::ok) {
+            for line in stdout
+                .into_iter()
+                .flat_map(|out| BufReader::new(out).lines())
+                .map_while(Result::ok)
+            {
                 if tx.send(line).is_err() {
                     return;
                 }
             }
         });
-        let mut config = AcpConfig { child, stdin: stdin.ok_or_else(|| Error::Failed("agy acp: no stdin".into()))?, lines, cwd: dir.display().to_string(), session: String::new(), asked: 0, limit, end: Instant::now() + limit };
-        config.ask("initialize", json!({"protocolVersion": 1, "clientCapabilities": {}}))?;
+        let mut config = AcpConfig {
+            child,
+            stdin: stdin.ok_or_else(|| Error::Failed("agy acp: no stdin".into()))?,
+            lines,
+            cwd: dir.display().to_string(),
+            session: String::new(),
+            asked: 0,
+            limit,
+            end: Instant::now() + limit,
+        };
+        config.ask(
+            "initialize",
+            json!({"protocolVersion": 1, "clientCapabilities": {}}),
+        )?;
         Ok(config)
     }
 
     /// One request and its reply: lines with another id (a note, another answer) are passed over
     fn ask(&mut self, method: &str, params: Value) -> Result<Value, Error> {
         self.asked += 1;
-        let request = json!({"jsonrpc": "2.0", "id": self.asked, "method": method, "params": params});
-        writeln!(self.stdin, "{request}").and_then(|()| self.stdin.flush()).at(format!("agy acp: {method}"))?;
+        let request =
+            json!({"jsonrpc": "2.0", "id": self.asked, "method": method, "params": params});
+        writeln!(self.stdin, "{request}")
+            .and_then(|()| self.stdin.flush())
+            .at(format!("agy acp: {method}"))?;
         loop {
             let left = self.end.saturating_duration_since(Instant::now());
             let line = self.lines.recv_timeout(left).map_err(|why| match why {
-                RecvTimeoutError::Timeout => Error::Failed(format!("agy acp: {method}: no answer in {} s", self.limit.as_secs())),
-                RecvTimeoutError::Disconnected => Error::Failed(format!("agy acp: {method}: it ended with no answer")),
+                RecvTimeoutError::Timeout => Error::Failed(format!(
+                    "agy acp: {method}: no answer in {} s",
+                    self.limit.as_secs()
+                )),
+                RecvTimeoutError::Disconnected => {
+                    Error::Failed(format!("agy acp: {method}: it ended with no answer"))
+                }
             })?;
             let reply = serde_json::from_str::<Value>(&line).unwrap_or(Value::Null);
             if reply.get("id").and_then(Value::as_u64) == Some(self.asked) {
@@ -248,10 +347,17 @@ impl AgyConfig for AcpConfig {
         let reply = match model {
             None => {
                 let reply = self.ask("session/new", json!({"cwd": self.cwd, "mcpServers": []}))?;
-                self.session = reply.pointer("/result/sessionId").and_then(Value::as_str).unwrap_or("").to_string();
+                self.session = reply
+                    .pointer("/result/sessionId")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
                 reply
             }
-            Some(value) => self.ask("session/set_config_option", json!({"sessionId": self.session, "configId": "model", "value": value}))?,
+            Some(value) => self.ask(
+                "session/set_config_option",
+                json!({"sessionId": self.session, "configId": "model", "value": value}),
+            )?,
         };
         ConfigOptions::from_reply(&reply)
     }
@@ -266,14 +372,28 @@ impl Drop for AcpConfig {
 
 /// agy's program: ~/.local/bin/agy when it is there (a tmux session or the app may lack that folder on its PATH)
 pub fn agy_program() -> String {
-    let own = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join(".local/bin/agy");
-    if own.exists() { own.display().to_string() } else { "agy".to_string() }
+    let own = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default()
+        .join(".local/bin/agy");
+    if own.exists() {
+        own.display().to_string()
+    } else {
+        "agy".to_string()
+    }
 }
 
 /// The list read from agy now, run in `dir` (a folder of no repo); agy is ended after it
 pub fn read_live(dir: &Path) -> Result<AgyCatalog, Error> {
-    let key = key().ok_or_else(|| Error::Failed("agy acp: no Gemini key read from the keychain, agy not started".into()))?;
-    AgyCatalog::read(&mut AcpConfig::start_keyed(&[agy_program(), "acp".to_string()], dir, LIMIT, &key)?)
+    let key = key().ok_or_else(|| {
+        Error::Failed("agy acp: no Gemini key read from the keychain, agy not started".into())
+    })?;
+    AgyCatalog::read(&mut AcpConfig::start_keyed(
+        &[agy_program(), "acp".to_string()],
+        dir,
+        LIMIT,
+        &key,
+    )?)
 }
 
 pub fn key() -> Option<String> {
@@ -298,15 +418,28 @@ fn cache_in(state: &Path) -> Option<Cache> {
 
 /// The list from the cache's text; the fallback list, with why, when there is no file, it does not parse or it holds no model
 pub fn cached(text: Option<&str>) -> AgyCatalog {
-    let Some(text) = text else { return AgyCatalog::fallback(&format!("state/{FILE} is not there yet")) };
+    let Some(text) = text else {
+        return AgyCatalog::fallback(&format!("state/{FILE} is not there yet"));
+    };
     match serde_json::from_str::<Cache>(text) {
         Err(e) => AgyCatalog::fallback(&format!("state/{FILE} does not parse: {e}")),
         Ok(cache) => {
-            let models: Vec<AgyModel> = cache.models.into_iter().filter(|m| Agy::offered(&m.value)).collect();
+            let models: Vec<AgyModel> = cache
+                .models
+                .into_iter()
+                .filter(|m| Agy::offered(&m.value))
+                .collect();
             if models.is_empty() {
-                return AgyCatalog::fallback(if cache.err.is_empty() { "agy lists no model" } else { &cache.err });
+                return AgyCatalog::fallback(if cache.err.is_empty() {
+                    "agy lists no model"
+                } else {
+                    &cache.err
+                });
             }
-            AgyCatalog { models, why_fallback: None }
+            AgyCatalog {
+                models,
+                why_fallback: None,
+            }
         }
     }
 }
@@ -322,8 +455,18 @@ pub fn stale(state: &Path, now: i64) -> bool {
 /// A read kept in the cache with its time; one that failed keeps the old models and says why
 pub fn keep_read(tools: &Path, got: Result<AgyCatalog, Error>, now: i64) {
     let cache = match got {
-        Ok(catalog) => Cache { at: now, err: String::new(), models: catalog.models },
-        Err(why) => Cache { at: now, err: why.to_string(), models: cache_in(&DevHome::of(&tools).join("state")).map(|old| old.models).unwrap_or_default() },
+        Ok(catalog) => Cache {
+            at: now,
+            err: String::new(),
+            models: catalog.models,
+        },
+        Err(why) => Cache {
+            at: now,
+            err: why.to_string(),
+            models: cache_in(&DevHome::of(&tools).join("state"))
+                .map(|old| old.models)
+                .unwrap_or_default(),
+        },
     };
     crate::slow::keep(tools, FILE, &json!(cache).to_string());
 }
@@ -331,6 +474,9 @@ pub fn keep_read(tools: &Path, got: Result<AgyCatalog, Error>, now: i64) {
 /// The cache marked old, so the next look reads agy again (a job's Source was set to Antigravity); its models stay till then
 pub fn mark_stale(state: &Path) {
     if let Some(cache) = cache_in(state) {
-        let _ = put_beside(&state.join(FILE), &json!(Cache { at: 0, ..cache }).to_string());
+        let _ = put_beside(
+            &state.join(FILE),
+            &json!(Cache { at: 0, ..cache }).to_string(),
+        );
     }
 }

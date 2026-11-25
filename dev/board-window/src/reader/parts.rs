@@ -26,14 +26,26 @@ pub struct PartLine {
     pub words: String,
 }
 
-const NUMBERS: [&str; 12] = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const NUMBERS: [&str; 12] = [
+    "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+    "twelve",
+];
 
-static TOTAL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?i)(?:^|[^"“])\bBuilt in (\w+) parts\b"#).expect("a fixed pattern"));
-static BUILT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bPart (\d+) built\b").expect("a fixed pattern"));
-static BUILT_WORDS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bPart (\d+) built(?: (\d{4})-(\d{2}-\d{2}))?[^:.]*: (.+)").expect("a fixed pattern"));
-static PART_LINE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^\s*Part (\d+): (.+)").expect("a fixed pattern"));
-static NEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bNext, part (\d+): (.+)").expect("a fixed pattern"));
-static SAID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(.+?), part (\d+): (.+)$").expect("a fixed pattern"));
+static TOTAL: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)(?:^|[^"“])\bBuilt in (\w+) parts\b"#).expect("a fixed pattern")
+});
+static BUILT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\bPart (\d+) built\b").expect("a fixed pattern"));
+static BUILT_WORDS: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\bPart (\d+) built(?: (\d{4})-(\d{2}-\d{2}))?[^:.]*: (.+)")
+        .expect("a fixed pattern")
+});
+static PART_LINE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^\s*Part (\d+): (.+)").expect("a fixed pattern"));
+static NEXT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\bNext, part (\d+): (.+)").expect("a fixed pattern"));
+static SAID: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(.+?), part (\d+): (.+)$").expect("a fixed pattern"));
 
 /// The part that builds next: its number and what it does ("" when the item's text does not say)
 #[derive(Clone, Debug, PartialEq)]
@@ -73,7 +85,11 @@ impl Parts {
 
     /// More parts to build after a build: by the part file it wrote when it wrote one, else by the item's queue text
     pub fn left_by(part: &str, text: &str) -> bool {
-        if part.is_empty() { Self::not_last(text) } else { Self::more(part) }
+        if part.is_empty() {
+            Self::not_last(text)
+        } else {
+            Self::more(part)
+        }
     }
 
     pub fn hand(text: &str) -> u32 {
@@ -104,10 +120,17 @@ const SHORT_HEAD: usize = 40;
 /// word with a '…'
 pub fn short_head(title: &str) -> String {
     let one = title.split_whitespace().collect::<Vec<_>>().join(" ");
-    let stop = one.char_indices().find(|(i, c)| *c == ':' || (*c == '.' && one[i + 1..].chars().next().is_none_or(char::is_whitespace)));
+    let stop = one.char_indices().find(|(i, c)| {
+        *c == ':' || (*c == '.' && one[i + 1..].chars().next().is_none_or(char::is_whitespace))
+    });
     let head = one[..stop.map_or(one.len(), |(i, _)| i)].trim();
-    let Some((cut, _)) = head.char_indices().nth(SHORT_HEAD) else { return head.to_string() };
-    let at = head[..cut].rfind(' ').filter(|at| *at >= SHORT_HEAD / 2).unwrap_or(cut);
+    let Some((cut, _)) = head.char_indices().nth(SHORT_HEAD) else {
+        return head.to_string();
+    };
+    let at = head[..cut]
+        .rfind(' ')
+        .filter(|at| *at >= SHORT_HEAD / 2)
+        .unwrap_or(cut);
     format!("{}…", head[..at].trim_end())
 }
 
@@ -127,7 +150,12 @@ pub(super) fn words_of(s: &str) -> String {
 fn total_of(text: &str) -> Option<u32> {
     let said = TOTAL.captures_iter(text).find_map(|c| {
         let said = c[1].to_lowercase();
-        said.parse().ok().or_else(|| NUMBERS.iter().position(|n| *n == said).map(|i| i as u32 + 1))
+        said.parse().ok().or_else(|| {
+            NUMBERS
+                .iter()
+                .position(|n| *n == said)
+                .map(|i| i as u32 + 1)
+        })
     })?;
     Some(said)
 }
@@ -135,39 +163,71 @@ fn total_of(text: &str) -> Option<u32> {
 /// An item's parts, from its own text; none when the text says it has none
 pub fn parts_of(md: &str) -> Option<Parts> {
     let own = md.split_whitespace().collect::<Vec<_>>().join(" ");
-    let built = BUILT.captures_iter(&own).filter_map(|c| c[1].parse::<u32>().ok()).max().unwrap_or(0);
+    let built = BUILT
+        .captures_iter(&own)
+        .filter_map(|c| c[1].parse::<u32>().ok())
+        .max()
+        .unwrap_or(0);
     let total = total_of(&own);
     if total.is_none() && !BUILT.is_match(&own) {
         return None;
     }
     let hand = built + 1; // the part in hand: the one after the highest built
-    // the item's own "Next, part N:" counts only from the part in hand on (a later part's build may leave it as it was)
-    let said = NEXT.captures(&own).and_then(|c| Some(Part { n: c[1].parse().ok()?, words: words_of(&c[2]) })).filter(|p| p.n > built);
-    let next = said.or_else(|| BUILT.is_match(&own).then(|| Part { n: hand, words: String::new() }));
+                          // the item's own "Next, part N:" counts only from the part in hand on (a later part's build may leave it as it was)
+    let said = NEXT
+        .captures(&own)
+        .and_then(|c| {
+            Some(Part {
+                n: c[1].parse().ok()?,
+                words: words_of(&c[2]),
+            })
+        })
+        .filter(|p| p.n > built);
+    let next = said.or_else(|| {
+        BUILT.is_match(&own).then(|| Part {
+            n: hand,
+            words: String::new(),
+        })
+    });
     Some(Parts { total, built, next })
 }
 
 /// A need's item id and its part: "x#5" is ("x", Some(5)), "x" is ("x", None)
 pub fn need_of(need: &str) -> (&str, Option<u32>) {
-    need.split_once('#').map_or((need, None), |(id, n)| (id, n.parse().ok()))
+    need.split_once('#')
+        .map_or((need, None), |(id, n)| (id, n.parse().ok()))
 }
 
 /// A need is an item id, or an item id, "#" and a part number from 1 (no leading zero)
 pub fn is_need(t: &str) -> bool {
-    t.split_once('#').map_or_else(|| is_id(t), |(id, n)| is_id(id) && !n.starts_with('0') && n.bytes().all(|c| c.is_ascii_digit()) && n.parse::<u32>().is_ok())
+    t.split_once('#').map_or_else(
+        || is_id(t),
+        |(id, n)| {
+            is_id(id)
+                && !n.starts_with('0')
+                && n.bytes().all(|c| c.is_ascii_digit())
+                && n.parse::<u32>().is_ok()
+        },
+    )
 }
 
 /// The needs not met yet (as written): a need is met when its item is `done`, a part need also when the item's text (`text_of`:
 /// queued, later or parked items) says that part is built. A part need beside a need of the whole item is left out: the whole
 /// one waits
-pub fn unmet(needs: &[String], done: impl Fn(&str) -> bool, mut text_of: impl FnMut(&str) -> Option<String>) -> Vec<String> {
+pub fn unmet(
+    needs: &[String],
+    done: impl Fn(&str) -> bool,
+    mut text_of: impl FnMut(&str) -> Option<String>,
+) -> Vec<String> {
     let waits = |need: &&String| {
         let (id, part) = need_of(need);
         match part {
             _ if done(id) => false,
             None => true,
             Some(_) if needs.iter().any(|n| n == id) => false,
-            Some(n) => text_of(id).and_then(|md| parts_of(&md)).is_none_or(|p| p.built < n),
+            Some(n) => text_of(id)
+                .and_then(|md| parts_of(&md))
+                .is_none_or(|p| p.built < n),
         }
     };
     needs.iter().filter(waits).cloned().collect()
@@ -175,13 +235,21 @@ pub fn unmet(needs: &[String], done: impl Fn(&str) -> bool, mut text_of: impl Fn
 
 /// How many parts an item has: its part files when 2 or more, else the "Built in <n> parts" of its text
 pub fn total_of_item(content_len: usize, md: &str) -> Option<u32> {
-    if content_len >= 2 { Some(content_len as u32) } else { parts_of(md).and_then(|p| p.total) }
+    if content_len >= 2 {
+        Some(content_len as u32)
+    } else {
+        parts_of(md).and_then(|p| p.total)
+    }
 }
 
 /// "One look across the app, part 2 of 5: the main page's rows"; without a total "…, part 2: …"
 pub fn part_title(head: &str, n: u32, total: Option<u32>, words: &str) -> String {
     let of = total.map_or(String::new(), |t| format!(" of {t}"));
-    let words = if words.is_empty() { String::new() } else { format!(": {words}") };
+    let words = if words.is_empty() {
+        String::new()
+    } else {
+        format!(": {words}")
+    };
     format!("{head}, part {n}{of}{words}")
 }
 
@@ -199,28 +267,44 @@ pub fn in_flight(item: &str, md: &str, said: Option<&str>) -> String {
     let parts = parts_of(md);
     let Some(subject) = said else {
         let next = parts.and_then(|p| Some((p.next?, p.total)));
-        return next.map_or_else(|| item.to_string(), |(next, total)| part_title(&head_of(item), next.n, total, &next.words));
+        return next.map_or_else(
+            || item.to_string(),
+            |(next, total)| part_title(&head_of(item), next.n, total, &next.words),
+        );
     };
-    let Some((head, n, words)) = part_said(subject) else { return item.to_string() };
-    let total = parts.and_then(|p| p.total).filter(|_| head_of(item) == head); // else `item` is the commit's own title: no total
+    let Some((head, n, words)) = part_said(subject) else {
+        return item.to_string();
+    };
+    let total = parts
+        .and_then(|p| p.total)
+        .filter(|_| head_of(item) == head); // else `item` is the commit's own title: no total
     part_title(&head, n, total, &words)
 }
 
 /// The list after the TOTAL match, "(1) … ; (2) …" or "1 … ; 2 …": each part's title in order (1, 2, 3…), stopping where the
 /// numbers stop
 fn titles_of(own: &str) -> Vec<String> {
-    let Some(m) = TOTAL.find(own) else { return vec![] };
+    let Some(m) = TOTAL.find(own) else {
+        return vec![];
+    };
     let after = &own[m.end()..];
     let mut spans: Vec<(usize, usize)> = vec![];
     loop {
         let k = spans.len() + 1;
         let from = spans.last().map_or(0, |s| s.1);
         let lead = if k == 1 { "[;:]" } else { ";" };
-        let Ok(re) = Regex::new(&format!(r"\({k}\)|{lead}\s*{k}\s+")) else { break };
-        let Some(f) = re.find(&after[from..]) else { break };
+        let Ok(re) = Regex::new(&format!(r"\({k}\)|{lead}\s*{k}\s+")) else {
+            break;
+        };
+        let Some(f) = re.find(&after[from..]) else {
+            break;
+        };
         spans.push((from + f.start(), from + f.end()));
     }
-    let trim = |s: &str| s.trim_matches(|c: char| c.is_whitespace() || c == ';' || c == '.').to_string();
+    let trim = |s: &str| {
+        s.trim_matches(|c: char| c.is_whitespace() || c == ';' || c == '.')
+            .to_string()
+    };
     spans
         .iter()
         .enumerate()
@@ -236,7 +320,10 @@ fn titles_of(own: &str) -> Vec<String> {
 
 /// The titles from "Part N: <title>" lines, by part number
 fn part_lines_of(md: &str) -> HashMap<u32, String> {
-    PART_LINE.captures_iter(md).filter_map(|c| Some((c[1].parse().ok()?, words_of(&c[2])))).collect()
+    PART_LINE
+        .captures_iter(md)
+        .filter_map(|c| Some((c[1].parse().ok()?, words_of(&c[2]))))
+        .collect()
 }
 
 /// The "Part N built <date>: <what>" lines by part number: the date ("MM-DD", "" when none) and the words
@@ -253,28 +340,59 @@ fn built_lines_of(md: &str) -> HashMap<u32, (String, String)> {
 
 /// What part `n` did, from the item's "Part N built" line; none when it has no such line or no words
 pub fn built_words(md: &str, n: u32) -> Option<String> {
-    built_lines_of(md).remove(&n).map(|(_, words)| words).filter(|w| !w.is_empty())
+    built_lines_of(md)
+        .remove(&n)
+        .map(|(_, words)| words)
+        .filter(|w| !w.is_empty())
 }
 
 /// An item's parts as lines for the Parts list; none when the text says it has no parts
 pub fn lines_of(md: &str) -> Vec<PartLine> {
-    let Some(parts) = parts_of(md) else { return vec![] };
+    let Some(parts) = parts_of(md) else {
+        return vec![];
+    };
     let own = md.split_whitespace().collect::<Vec<_>>().join(" ");
     let titles = titles_of(&own);
     let lone = part_lines_of(md);
     let mut built_lines = built_lines_of(md);
-    let count = parts.total.unwrap_or(0).max(parts.built + 1).max(titles.len() as u32);
+    let count = parts
+        .total
+        .unwrap_or(0)
+        .max(parts.built + 1)
+        .max(titles.len() as u32);
     (1..=count)
         .map(|n| {
-            let title = titles.get((n - 1) as usize).cloned().or_else(|| lone.get(&n).cloned()).unwrap_or_default();
+            let title = titles
+                .get((n - 1) as usize)
+                .cloned()
+                .or_else(|| lone.get(&n).cloned())
+                .unwrap_or_default();
             if n <= parts.built {
                 let (when, said) = built_lines.remove(&n).unwrap_or_default();
                 let words = if said.is_empty() { title } else { said };
-                PartLine { n, mark: PartMark::Done, when, commit: String::new(), words }
+                PartLine {
+                    n,
+                    mark: PartMark::Done,
+                    when,
+                    commit: String::new(),
+                    words,
+                }
             } else if n == parts.built + 1 {
-                PartLine { n, mark: PartMark::Hand, when: String::new(), commit: String::new(), words: title }
+                PartLine {
+                    n,
+                    mark: PartMark::Hand,
+                    when: String::new(),
+                    commit: String::new(),
+                    words: title,
+                }
             } else {
-                PartLine { n, mark: PartMark::ToCome, when: String::new(), commit: String::new(), words: title }
+                PartLine {
+                    n,
+                    mark: PartMark::ToCome,
+                    when: String::new(),
+                    commit: String::new(),
+                    words: title,
+                }
             }
         })
         .collect()

@@ -9,9 +9,9 @@ mod queueworld;
 mod shipkit;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
+use prw_dev::ship::lane::Lane;
 use prw_dev::ship::push::Push;
 use prw_dev::ship::world::Real;
-use prw_dev::ship::lane::Lane;
 use serde_json::{json, Value};
 use shipkit::{kit, Kit};
 use std::fs;
@@ -20,17 +20,26 @@ use std::fs;
 fn pushed(lane: &str, change: impl FnOnce(&mut Kit)) -> Kit {
     let mut w = kit();
     change(&mut w);
-    assert_eq!(Push::and_note(&mut w, lane, "item", None).as_deref(), Some("item"));
+    assert_eq!(
+        Push::and_note(&mut w, lane, "item", None).as_deref(),
+        Some("item")
+    );
     w
 }
 
 #[test]
 fn main_did_not_move_pushed_and_its_bump_kept_under_the_lock() {
     let w = pushed("", |_| {});
-    assert_eq!(w.steps, ["hold", "fetch", "push item", "shipped item", "let go"]);
+    assert_eq!(
+        w.steps,
+        ["hold", "fetch", "push item", "shipped item", "let go"]
+    );
     assert_eq!(w.said, ["  pushed item to main"]);
     assert_eq!(w.kind, "minor");
-    assert_eq!(w.holds, [("push of item".to_string(), "pushes item".to_string())]);
+    assert_eq!(
+        w.holds,
+        [("push of item".to_string(), "pushes item".to_string())]
+    );
 }
 
 #[test]
@@ -46,44 +55,83 @@ fn the_lane_decides_the_bump_and_no_push_cuts() {
     }
     for lane in ["", "bugs", "testfix", "tools", "refactor"] {
         let w = pushed(lane, |_| {});
-        assert!(w.steps_of("cut").is_empty() && w.steps_of("suite").is_empty(), "{lane}: {:?}", w.steps);
+        assert!(
+            w.steps_of("cut").is_empty() && w.steps_of("suite").is_empty(),
+            "{lane}: {:?}",
+            w.steps
+        );
     }
 }
 
 #[test]
 fn a_part_before_the_last_keeps_a_patch_and_the_last_part_a_minor() {
     use prw_dev::ship::flight::Flight;
-    let flight = Flight { titles: vec!["T".into()], sha: "item".into(), ..Flight::default() };
+    let flight = Flight {
+        titles: vec!["T".into()],
+        sha: "item".into(),
+        ..Flight::default()
+    };
 
     let mut early = kit();
     early.flights.push(("app".into(), flight.clone()));
     early.not_last.push("T".into());
-    assert_eq!(Push::and_note(&mut early, "", "item", Some("app")).as_deref(), Some("item"));
+    assert_eq!(
+        Push::and_note(&mut early, "", "item", Some("app")).as_deref(),
+        Some("item")
+    );
     assert_eq!(early.kind, "patch");
 
     let mut last = kit();
     last.flights.push(("app".into(), flight));
-    assert_eq!(Push::and_note(&mut last, "", "item", Some("app")).as_deref(), Some("item"));
+    assert_eq!(
+        Push::and_note(&mut last, "", "item", Some("app")).as_deref(),
+        Some("item")
+    );
     assert_eq!(last.kind, "minor");
 
     let mut none = kit();
-    assert_eq!(Push::and_note(&mut none, "", "item", Some("app")).as_deref(), Some("item"));
+    assert_eq!(
+        Push::and_note(&mut none, "", "item", Some("app")).as_deref(),
+        Some("item")
+    );
     assert_eq!(none.kind, "minor");
 
     // another builder's record in the shared flight file is not read for this commit
     let mut other = kit();
-    other.flights.push(("app".into(), Flight { titles: vec!["T".into()], sha: "other".into(), subject: "Other item".into(), ..Flight::default() }));
+    other.flights.push((
+        "app".into(),
+        Flight {
+            titles: vec!["T".into()],
+            sha: "other".into(),
+            subject: "Other item".into(),
+            ..Flight::default()
+        },
+    ));
     other.not_last.push("T".into());
-    assert_eq!(Push::and_note(&mut other, "", "item", Some("app")).as_deref(), Some("item"));
+    assert_eq!(
+        Push::and_note(&mut other, "", "item", Some("app")).as_deref(),
+        Some("item")
+    );
     assert_eq!(other.kind, "minor");
 
     // a replayed commit whose subject matches its record still keeps a patch
     let mut replayed = kit();
     replayed.ancestors = vec![false];
     replayed.subject = "T".into();
-    replayed.flights.push(("app".into(), Flight { titles: vec!["T".into()], sha: "item".into(), subject: "T".into(), ..Flight::default() }));
+    replayed.flights.push((
+        "app".into(),
+        Flight {
+            titles: vec!["T".into()],
+            sha: "item".into(),
+            subject: "T".into(),
+            ..Flight::default()
+        },
+    ));
     replayed.not_last.push("T".into());
-    assert_eq!(Push::and_note(&mut replayed, "", "item", Some("app")).as_deref(), Some("item'"));
+    assert_eq!(
+        Push::and_note(&mut replayed, "", "item", Some("app")).as_deref(),
+        Some("item'")
+    );
     assert_eq!(replayed.kind, "patch");
 }
 
@@ -92,8 +140,14 @@ fn main_moved_replayed_and_that_sha_pushed() {
     let mut w = kit();
     w.ancestors = vec![false];
     assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item'"));
-    assert_eq!(w.steps, ["fetch", "replay item", "push item'", "shipped item'"]);
-    assert_eq!(w.said, ["  item replayed over main: item'", "  pushed item' to main"]);
+    assert_eq!(
+        w.steps,
+        ["fetch", "replay item", "push item'", "shipped item'"]
+    );
+    assert_eq!(
+        w.said,
+        ["  item replayed over main: item'", "  pushed item' to main"]
+    );
 }
 
 #[test]
@@ -102,8 +156,17 @@ fn a_replay_that_cannot_stops_nothing_pushed_lock_let_go() {
     w.ancestors = vec![false];
     w.replays = vec![String::new()];
     assert_eq!(Push::and_note(&mut w, "", "abcdef0123", None), None);
-    assert_eq!(w.said.last().unwrap(), "  main moved under abcdef0: stopping (rebase by hand)");
-    assert!(w.steps_of("push").is_empty() && w.steps_of("cut").is_empty() && w.steps_of("shipped").is_empty(), "{:?}", w.steps);
+    assert_eq!(
+        w.said.last().unwrap(),
+        "  main moved under abcdef0: stopping (rebase by hand)"
+    );
+    assert!(
+        w.steps_of("push").is_empty()
+            && w.steps_of("cut").is_empty()
+            && w.steps_of("shipped").is_empty(),
+        "{:?}",
+        w.steps
+    );
     assert_eq!(w.steps.last().unwrap(), "let go");
 }
 
@@ -112,8 +175,21 @@ fn main_moves_again_and_again_stops_at_the_third_replay() {
     let mut w = kit();
     w.ancestors = vec![false; 4];
     assert_eq!(Push::only(&mut w, "item"), None);
-    assert_eq!(w.steps, ["fetch", "replay item", "fetch", "replay item'", "fetch", "replay item''"]); // fetched again from the second
-    assert_eq!(w.said.last().unwrap(), "  main moved under item''' again and again: stopping (rebase by hand)");
+    assert_eq!(
+        w.steps,
+        [
+            "fetch",
+            "replay item",
+            "fetch",
+            "replay item'",
+            "fetch",
+            "replay item''"
+        ]
+    ); // fetched again from the second
+    assert_eq!(
+        w.said.last().unwrap(),
+        "  main moved under item''' again and again: stopping (rebase by hand)"
+    );
 }
 
 #[test]
@@ -122,9 +198,16 @@ fn a_failed_push_waits_1_2_4_8_then_10_min_said_first_and_every_6th() {
     w.pushes = vec![false; 7];
     assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item"));
     assert_eq!(w.slept, [60, 120, 240, 480, 600, 600, 600]);
-    let failed = |min: u32| format!("  push failed (GitHub not reachable?): trying again every {min} min");
-    assert_eq!(w.said, [failed(1), failed(10), "  pushed item to main".to_string()]);
-    assert_eq!([1, 2, 3, 4, 5, 9].map(Push::wait), [60, 120, 240, 480, 600, 600]);
+    let failed =
+        |min: u32| format!("  push failed (GitHub not reachable?): trying again every {min} min");
+    assert_eq!(
+        w.said,
+        [failed(1), failed(10), "  pushed item to main".to_string()]
+    );
+    assert_eq!(
+        [1, 2, 3, 4, 5, 9].map(Push::wait),
+        [60, 120, 240, 480, 600, 600]
+    );
 }
 
 #[test]
@@ -133,8 +216,21 @@ fn main_moves_while_the_push_waits_replayed_again_then_pushed() {
     w.pushes = vec![false];
     w.ancestors = vec![true, false]; // main moved during the wait
     assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item'"));
-    assert_eq!(w.steps, ["fetch", "push item", "fetch", "replay item", "push item'", "shipped item'"]);
-    assert_eq!(w.said[1..], ["  item replayed over main: item'", "  pushed item' to main"]);
+    assert_eq!(
+        w.steps,
+        [
+            "fetch",
+            "push item",
+            "fetch",
+            "replay item",
+            "push item'",
+            "shipped item'"
+        ]
+    );
+    assert_eq!(
+        w.said[1..],
+        ["  item replayed over main: item'", "  pushed item' to main"]
+    );
 }
 
 /// A kit where main moved (the push replays first), and `files` changed in it
@@ -150,7 +246,10 @@ fn main_moved_with_rust_and_the_replay_fails_clippy_nothing_pushed_and_said() {
     let mut w = moved(&["crates/prw/src/help.rs"]);
     w.cargos = vec![vec!["clippy".into()]];
     assert_eq!(Push::and_note(&mut w, "", "item", None), None);
-    assert_eq!(w.steps, ["hold", "fetch", "replay item", "cargo free item'", "let go"]);
+    assert_eq!(
+        w.steps,
+        ["hold", "fetch", "replay item", "cargo free item'", "let go"]
+    );
     assert_eq!(w.said.last().unwrap(), "  item' fails cargo: clippy");
 }
 
@@ -158,7 +257,16 @@ fn main_moved_with_rust_and_the_replay_fails_clippy_nothing_pushed_and_said() {
 fn main_moved_with_rust_and_clippy_passes_pushed() {
     let mut w = moved(&["Cargo.lock"]);
     assert_eq!(Push::only(&mut w, "item").as_deref(), Some("item'"));
-    assert_eq!(w.steps, ["fetch", "replay item", "cargo free item'", "push item'", "shipped item'"]);
+    assert_eq!(
+        w.steps,
+        [
+            "fetch",
+            "replay item",
+            "cargo free item'",
+            "push item'",
+            "shipped item'"
+        ]
+    );
 }
 
 #[test]
@@ -178,7 +286,8 @@ fn main_did_not_move_pushed_and_cargo_never_called() {
 
 #[test]
 fn a_wrong_call_is_2() {
-    let tools = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("push-wrong-{}", std::process::id()));
+    let tools = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("push-wrong-{}", std::process::id()));
     let words = |n: usize| vec!["abc1234".to_string(); n];
     assert_eq!(prw_dev::ship::push::Push::main(&tools, &words(0)), 2); // one sha, no more
     assert_eq!(prw_dev::ship::push::Push::main(&tools, &words(2)), 2);
@@ -187,8 +296,21 @@ fn a_wrong_call_is_2() {
 
 #[test]
 fn a_real_push_over_a_moved_main() {
-    let queueworld::World { tmp, origin, clone, q } = queueworld::ready("push-real");
-    queueworld::put(&q, "queued", "tests", "fix-the-test", "Fix the test.", json!({}), true);
+    let queueworld::World {
+        tmp,
+        origin,
+        clone,
+        q,
+    } = queueworld::ready("push-real");
+    queueworld::put(
+        &q,
+        "queued",
+        "tests",
+        "fix-the-test",
+        "Fix the test.",
+        json!({}),
+        true,
+    );
     let commit = |file: &str, subject: &str| {
         fs::write(clone.join(file), format!("{subject}\n")).unwrap();
         queueworld::git(&clone, &["add", "-A"]);
@@ -208,29 +330,73 @@ fn a_real_push_over_a_moved_main() {
     assert!(Push::and_mark(&mut w, "testfix", "tests", &sha));
 
     let landed = queueworld::git(&origin, &["rev-parse", "main"]);
-    assert_eq!(queueworld::git(&origin, &["log", "-1", "--format=%P %s", "main"]), format!("{moved} Fix the test")); // on top of the moved main
-    assert_eq!(queueworld::git(&w.work.join("ship"), &["rev-parse", "HEAD"]), landed);
-    let marks: Value = serde_json::from_str(&fs::read_to_string(state.join("lane-testfix.json")).unwrap()).unwrap();
+    assert_eq!(
+        queueworld::git(&origin, &["log", "-1", "--format=%P %s", "main"]),
+        format!("{moved} Fix the test")
+    ); // on top of the moved main
+    assert_eq!(
+        queueworld::git(&w.work.join("ship"), &["rev-parse", "HEAD"]),
+        landed
+    );
+    let marks: Value =
+        serde_json::from_str(&fs::read_to_string(state.join("lane-testfix.json")).unwrap())
+            .unwrap();
     assert_eq!(marks["shipped"], format!("{landed}\n"));
-    assert!(queueworld::files(&w.q, "tests").is_empty(), "the item left its queue");
-    let done: Value = serde_json::from_str(&queueworld::git(&origin, &["show", "queue~1:done/tests/fix-the-test.json"])).unwrap();
+    assert!(
+        queueworld::files(&w.q, "tests").is_empty(),
+        "the item left its queue"
+    );
+    let done: Value = serde_json::from_str(&queueworld::git(
+        &origin,
+        &["show", "queue~1:done/tests/fix-the-test.json"],
+    ))
+    .unwrap();
     assert_eq!(done["done"], json!({"sha": &landed[..7]})); // the sha that landed, not the one given
     assert!(!state.join(".ship.lock").exists());
     let log = queueworld::log(&w.q);
-    assert!(log.contains(&format!("  {} replayed over main: {}\n", &sha[..7], &landed[..7])), "{log}");
-    assert!(log.contains(&format!("  pushed {} to main\n", &landed[..7])), "{log}");
-    assert!(!log.contains("released") && !log.contains("nothing to release"), "a test fix only pushes: {log}");
+    assert!(
+        log.contains(&format!(
+            "  {} replayed over main: {}\n",
+            &sha[..7],
+            &landed[..7]
+        )),
+        "{log}"
+    );
+    assert!(
+        log.contains(&format!("  pushed {} to main\n", &landed[..7])),
+        "{log}"
+    );
+    assert!(
+        !log.contains("released") && !log.contains("nothing to release"),
+        "a test fix only pushes: {log}"
+    );
 }
 
 fn end(result: &str) -> End {
-    End { result: result.into(), answer: String::new(), limited: false, fable_limit: false, offline: false, login: false, credit: false, limit_wait: LimitWait::none(), model: "opus".into(), stopped: false }
+    End {
+        result: result.into(),
+        answer: String::new(),
+        limited: false,
+        fable_limit: false,
+        offline: false,
+        login: false,
+        credit: false,
+        limit_wait: LimitWait::none(),
+        model: "opus".into(),
+        stopped: false,
+    }
 }
 
 /// A real world whose item and main both changed the same files: each file's text at the fork, in the item (none: deleted
 /// there) and on main, main pushed. The world with its work folders in the temp folder and `ship` made there, the item's sha
 /// and the fork's
 fn clashing(name: &str, files: &[(&str, &str, Option<&str>, &str)]) -> (Real, String, String) {
-    let queueworld::World { tmp, origin: _origin, clone, q } = queueworld::world(name);
+    let queueworld::World {
+        tmp,
+        origin: _origin,
+        clone,
+        q,
+    } = queueworld::world(name);
     let commit = |texts: Vec<(&str, Option<&str>)>, subject: &str| {
         for (file, text) in texts {
             let path = clone.join(file);
@@ -248,50 +414,119 @@ fn clashing(name: &str, files: &[(&str, &str, Option<&str>, &str)]) -> (Real, St
     queueworld::git(&clone, &["checkout", "-q", "-b", "item"]);
     let sha = commit(files.iter().map(|f| (f.0, f.2)).collect(), "The item");
     queueworld::git(&clone, &["checkout", "-q", "main"]);
-    commit(files.iter().map(|f| (f.0, Some(f.3))).collect(), "Main changed the same files");
+    commit(
+        files.iter().map(|f| (f.0, Some(f.3))).collect(),
+        "Main changed the same files",
+    );
     queueworld::git(&clone, &["push", "-q", "origin", "main"]);
     let mut w = Real::on(q, Lane::of("", "", "", ""));
     w.work = tmp.join("work"); // never this Mac's work folders
     fs::create_dir_all(&w.work).unwrap();
-    queueworld::git(&clone, &["worktree", "add", "-q", "--detach", &w.work.join("ship").display().to_string(), "origin/main"]);
+    queueworld::git(
+        &clone,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            &w.work.join("ship").display().to_string(),
+            "origin/main",
+        ],
+    );
     (w, sha, fork)
 }
 
 #[test]
 fn a_clash_is_settled_in_the_fix_folder_and_checked_out() {
-    let (mut w, sha, fork) = clashing("push-clash", &[("a.txt", "the fork's\n", Some("the item's\n"), "main's\n")]);
-    let (ship, fix, clone) = (w.work.join("ship"), w.work.join("fix"), w.q.branch.repo.clone());
+    let (mut w, sha, fork) = clashing(
+        "push-clash",
+        &[("a.txt", "the fork's\n", Some("the item's\n"), "main's\n")],
+    );
+    let (ship, fix, clone) = (
+        w.work.join("ship"),
+        w.work.join("fix"),
+        w.q.branch.repo.clone(),
+    );
     let mut tasks = vec![];
     let mut settles = |task: &str, label: &str| {
         tasks.push(format!("{label}: {task}"));
         fs::write(fix.join("a.txt"), "both\n").unwrap();
         queueworld::git(&fix, &["add", "a.txt"]);
         queueworld::git(&fix, &["-c", "core.editor=true", "rebase", "--continue"]);
-        end(&format!("READY {} rebase", queueworld::git(&fix, &["rev-parse", "HEAD"])))
+        end(&format!(
+            "READY {} rebase",
+            queueworld::git(&fix, &["rev-parse", "HEAD"])
+        ))
     };
     let moved = w.replay_with(&ship, &sha, "origin/main", "", &mut settles);
-    assert_eq!((moved.len(), &moved), (40, &queueworld::git(&ship, &["rev-parse", "HEAD"]))); // checked out in the folder
-    queueworld::git(&clone, &["merge-base", "--is-ancestor", "origin/main", &moved]); // on top of main
+    assert_eq!(
+        (moved.len(), &moved),
+        (40, &queueworld::git(&ship, &["rev-parse", "HEAD"]))
+    ); // checked out in the folder
+    queueworld::git(
+        &clone,
+        &["merge-base", "--is-ancestor", "origin/main", &moved],
+    ); // on top of main
     assert_eq!(fs::read_to_string(ship.join("a.txt")).unwrap(), "both\n");
     let log = queueworld::log(&w.q);
-    assert!(log.contains(&format!("  {} clashes with main (a.txt): a short session settles it\n", &sha[..7])), "{log}");
+    assert!(
+        log.contains(&format!(
+            "  {} clashes with main (a.txt): a short session settles it\n",
+            &sha[..7]
+        )),
+        "{log}"
+    );
     let task = format!("rebase: A rebase stopped with conflicts in ../pr-watch-work/fix: the queue item {sha} (commits {fork}..{sha}) is being moved onto origin/main ");
     assert!(tasks.len() == 1 && tasks[0].starts_with(&task), "{tasks:?}"); // one session, from where the item forks
 
     // a session that could not: nothing moved, the rebase given up in the fix folder; what a doctor left there is kept first
     fs::write(fix.join("left.txt"), "a doctor's\n").unwrap();
     let mut fails = |_: &str, _: &str| end("FAILED rebase · x");
-    assert_eq!(w.replay_with(&ship, &sha, "origin/main", "", &mut fails), "");
+    assert_eq!(
+        w.replay_with(&ship, &sha, "origin/main", "", &mut fails),
+        ""
+    );
     let stopped = queueworld::git(&fix, &["rev-parse", "--git-path", "rebase-merge"]);
-    assert!(!fix.join(&stopped).exists(), "no rebase is left there: {stopped}");
-    let kept = queueworld::git(&clone, &["branch", "--list", "stopped/fix-*", "--format=%(refname:short)"]);
-    assert_eq!(queueworld::git(&clone, &["show", &format!("{kept}:left.txt")]), "a doctor's", "{kept}");
-    assert!(queueworld::log(&w.q).contains(&format!("kept what the fix folder had uncommitted: branch {kept}\n")));
+    assert!(
+        !fix.join(&stopped).exists(),
+        "no rebase is left there: {stopped}"
+    );
+    let kept = queueworld::git(
+        &clone,
+        &[
+            "branch",
+            "--list",
+            "stopped/fix-*",
+            "--format=%(refname:short)",
+        ],
+    );
+    assert_eq!(
+        queueworld::git(&clone, &["show", &format!("{kept}:left.txt")]),
+        "a doctor's",
+        "{kept}"
+    );
+    assert!(queueworld::log(&w.q).contains(&format!(
+        "kept what the fix folder had uncommitted: branch {kept}\n"
+    )));
 }
 
 #[test]
 fn a_picture_clash_goes_with_no_session() {
-    let files = [("docs/p.png", "the fork's p\n", Some("the item's p\n"), "main's p\n"), ("docs/q.png", "the fork's q\n", None, "main's q\n"), ("b.txt", "the fork's\n", Some("the item's\n"), "the fork's\n")];
+    let files = [
+        (
+            "docs/p.png",
+            "the fork's p\n",
+            Some("the item's p\n"),
+            "main's p\n",
+        ),
+        ("docs/q.png", "the fork's q\n", None, "main's q\n"),
+        (
+            "b.txt",
+            "the fork's\n",
+            Some("the item's\n"),
+            "the fork's\n",
+        ),
+    ];
     let (mut w, sha, _fork) = clashing("push-pictures", &files);
     let ship = w.work.join("ship");
     let mut sessions = 0;
@@ -300,13 +535,32 @@ fn a_picture_clash_goes_with_no_session() {
         end("")
     };
     let moved = w.replay_with(&ship, &sha, "origin/main", "", &mut never);
-    assert_eq!((moved.len(), &moved), (40, &queueworld::git(&ship, &["rev-parse", "HEAD"])));
+    assert_eq!(
+        (moved.len(), &moved),
+        (40, &queueworld::git(&ship, &["rev-parse", "HEAD"]))
+    );
     assert_eq!(sessions, 0);
-    queueworld::git(&w.q.branch.repo, &["merge-base", "--is-ancestor", "origin/main", &moved]);
-    assert_eq!(fs::read_to_string(ship.join("docs/p.png")).unwrap(), "main's p\n"); // both changed it: main's
-    assert!(!ship.join("docs/q.png").exists(), "the item deleted it: deleted");
-    assert_eq!(fs::read_to_string(ship.join("b.txt")).unwrap(), "the item's\n"); // the rest of the item came along
-    assert!(!queueworld::log(&w.q).contains("clashes"), "{}", queueworld::log(&w.q));
+    queueworld::git(
+        &w.q.branch.repo,
+        &["merge-base", "--is-ancestor", "origin/main", &moved],
+    );
+    assert_eq!(
+        fs::read_to_string(ship.join("docs/p.png")).unwrap(),
+        "main's p\n"
+    ); // both changed it: main's
+    assert!(
+        !ship.join("docs/q.png").exists(),
+        "the item deleted it: deleted"
+    );
+    assert_eq!(
+        fs::read_to_string(ship.join("b.txt")).unwrap(),
+        "the item's\n"
+    ); // the rest of the item came along
+    assert!(
+        !queueworld::log(&w.q).contains("clashes"),
+        "{}",
+        queueworld::log(&w.q)
+    );
 }
 
 #[test]
@@ -314,10 +568,30 @@ fn a_replay_that_waits_for_a_source_lets_go_of_the_lock_and_takes_it_again_befor
     let mut w = kit();
     w.ancestors = vec![false, false];
     w.waits = vec![true];
-    assert_eq!(Push::and_note(&mut w, "tools", "item", None).as_deref(), Some("item'"));
-    let steps = ["hold", "fetch", "replay item", "let go", "wait for source", "hold", "fetch", "replay item", "push item'", "shipped item'", "let go"];
+    assert_eq!(
+        Push::and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item'")
+    );
+    let steps = [
+        "hold",
+        "fetch",
+        "replay item",
+        "let go",
+        "wait for source",
+        "hold",
+        "fetch",
+        "replay item",
+        "push item'",
+        "shipped item'",
+        "let go",
+    ];
     assert_eq!(w.steps, steps);
-    let words = ["  the rebase session waits for a source, the ship lock is free", "  a source has room, the ship lock is taken again", "  item replayed over main: item'", "  pushed item' to main"];
+    let words = [
+        "  the rebase session waits for a source, the ship lock is free",
+        "  a source has room, the ship lock is taken again",
+        "  item replayed over main: item'",
+        "  pushed item' to main",
+    ];
     assert_eq!(w.said, words);
     assert!(!w.locked);
 }
@@ -328,12 +602,26 @@ fn main_moving_during_the_wait_is_replayed_again_and_that_sha_is_pushed() {
     w.ancestors = vec![false, false, false];
     w.waits = vec![true, true];
     w.replays = vec!["item-on-new-main".into()];
-    assert_eq!(Push::and_note(&mut w, "tools", "item", None).as_deref(), Some("item-on-new-main"));
-    assert_eq!(w.steps_of("replay"), ["replay item", "replay item", "replay item"]);
+    assert_eq!(
+        Push::and_note(&mut w, "tools", "item", None).as_deref(),
+        Some("item-on-new-main")
+    );
+    assert_eq!(
+        w.steps_of("replay"),
+        ["replay item", "replay item", "replay item"]
+    );
     assert_eq!(w.steps_of("push"), ["push item-on-new-main"]);
-    assert_eq!(w.steps_of("wait for source").len(), 2, "a wait is no replay: three replays still go after it");
+    assert_eq!(
+        w.steps_of("wait for source").len(),
+        2,
+        "a wait is no replay: three replays still go after it"
+    );
     let at = |step: &str| w.steps.iter().rposition(|s| s == step).unwrap();
-    assert!(at("push item-on-new-main") > at("hold") && at("fetch") < at("replay item"), "{:?}", w.steps);
+    assert!(
+        at("push item-on-new-main") > at("hold") && at("fetch") < at("replay item"),
+        "{:?}",
+        w.steps
+    );
 }
 
 #[test]
@@ -343,9 +631,19 @@ fn a_stop_during_the_wait_ends_the_push_with_no_lock_and_nothing_pushed() {
     w.waits = vec![true];
     w.rooms = vec![false];
     assert_eq!(Push::and_note(&mut w, "tools", "item", None), None);
-    assert_eq!(w.steps, ["hold", "fetch", "replay item", "let go", "wait for source"]);
-    assert!(!w.locked && w.steps_of("push").is_empty() && w.steps_of("shipped").is_empty(), "{:?}", w.steps);
-    assert_eq!(w.said.last().unwrap(), "  stopped while it waited for a source: nothing pushed");
+    assert_eq!(
+        w.steps,
+        ["hold", "fetch", "replay item", "let go", "wait for source"]
+    );
+    assert!(
+        !w.locked && w.steps_of("push").is_empty() && w.steps_of("shipped").is_empty(),
+        "{:?}",
+        w.steps
+    );
+    assert_eq!(
+        w.said.last().unwrap(),
+        "  stopped while it waited for a source: nothing pushed"
+    );
 }
 
 #[test]

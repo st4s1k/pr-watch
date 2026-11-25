@@ -138,7 +138,10 @@ impl BuildLoop {
         let mut run = Run::new(w, first);
         run.w.dev_tree();
         if !first.is_empty() {
-            run.w.say(&format!("shipping {} first (the next item builds on it meanwhile)", short(first)));
+            run.w.say(&format!(
+                "shipping {} first (the next item builds on it meanwhile)",
+                short(first)
+            ));
             run.w.ship(first, "", false);
         }
         loop {

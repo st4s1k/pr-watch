@@ -5,12 +5,12 @@ use crate::gatewords::GateWords;
 use crate::reader::done::LaneDone;
 use crate::reader::errors::Errors;
 use crate::reader::flight::InFlight;
-use crate::reader::holds::Holds;
 use crate::reader::gateheld::GatePause;
-use crate::reader::originlock::BuildLock;
+use crate::reader::holds::Holds;
 use crate::reader::items::Listed;
 use crate::reader::jobrows::{self, Job};
 use crate::reader::later::LaterRow;
+use crate::reader::originlock::BuildLock;
 use crate::reader::parked::ParkedRow;
 use crate::reader::queue::QueueRow;
 use crate::reader::quota::Quota;
@@ -82,7 +82,10 @@ fn done_of(r: &Value, key: &str) -> LaneDone {
 fn listed<T: DeserializeOwned>(r: &Value, what: &str, key: &str) -> Listed<T> {
     match &r[what][key] {
         Value::Null => Listed::default(),
-        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Listed { rows: vec![], bad: vec![format!("{what}: {e}")] }),
+        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Listed {
+            rows: vec![],
+            bad: vec![format!("{what}: {e}")],
+        }),
     }
 }
 
@@ -91,7 +94,9 @@ fn listed<T: DeserializeOwned>(r: &Value, what: &str, key: &str) -> Listed<T> {
 fn made<T: DeserializeOwned>(v: &Value, what: &str) -> Result<T, Error> {
     match v {
         Value::Null => Err(Error::Unread("not read".into())),
-        v => serde_json::from_value::<Result<T, String>>(v.clone()).unwrap_or_else(|e| Err(format!("{what}: {e}"))).map_err(Error::Unread),
+        v => serde_json::from_value::<Result<T, String>>(v.clone())
+            .unwrap_or_else(|e| Err(format!("{what}: {e}")))
+            .map_err(Error::Unread),
     }
 }
 
@@ -125,7 +130,10 @@ pub fn systems(r: &Value) -> Vec<RedSystem> {
 pub fn usage(r: &Value) -> Usage {
     match &r["usage"] {
         Value::Null => Usage::default(),
-        v => Usage::deserialize(v).unwrap_or_else(|e| Usage { line: Err(format!("usage: {e}")), ..Usage::default() }), // no copy of the read first
+        v => Usage::deserialize(v).unwrap_or_else(|e| Usage {
+            line: Err(format!("usage: {e}")),
+            ..Usage::default()
+        }), // no copy of the read first
     }
 }
 
@@ -188,7 +196,10 @@ pub fn settings(r: &Value) -> Settings {
 pub fn watchdog(r: &Value) -> Watchdog {
     match &r["watchdog"] {
         Value::Null => Watchdog::default(),
-        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Watchdog { running: Err(format!("watchdog: {e}")), ..Watchdog::default() }),
+        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Watchdog {
+            running: Err(format!("watchdog: {e}")),
+            ..Watchdog::default()
+        }),
     }
 }
 
@@ -228,9 +239,28 @@ pub fn lanes(r: &Value) -> Vec<Lane> {
 
 /// The builders 2..n of the lane `key` (its title and name given), by number: not lanes of their own, each In flight is a part of the lane's card
 pub fn builders(r: &Value, key: &str, title: &str, name: &str) -> Vec<Lane> {
-    let mut found: Vec<(u32, &str)> = r["runners"].as_object().into_iter().flatten().filter_map(|(k, _)| LaneBuilder::of_key(k).filter(|b| b.row.1 == key).map(|b| (b.n, k.as_str()))).collect();
+    let mut found: Vec<(u32, &str)> = r["runners"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(k, _)| {
+            LaneBuilder::of_key(k)
+                .filter(|b| b.row.1 == key)
+                .map(|b| (b.n, k.as_str()))
+        })
+        .collect();
     found.sort_unstable();
-    found.into_iter().map(|(n, k)| lane_of(r, LaneBuilder::kept(k.to_string()), LaneBuilder::kept(format!("{title} {n}")), LaneBuilder::kept(format!("{name} {n}")))).collect()
+    found
+        .into_iter()
+        .map(|(n, k)| {
+            lane_of(
+                r,
+                LaneBuilder::kept(k.to_string()),
+                LaneBuilder::kept(format!("{title} {n}")),
+                LaneBuilder::kept(format!("{name} {n}")),
+            )
+        })
+        .collect()
 }
 
 /// What is stuck (reader/stuck.rs): none before it is made, and rows that are odd say so
@@ -251,12 +281,20 @@ pub fn build_lock(r: &Value) -> Result<BuildLock, Error> {
 
 /// What the reader could not read, one line each: the reason
 pub fn unread(r: &Value) -> Vec<String> {
-    list(&r["unread"]).iter().filter_map(|x| x.as_str().map(String::from)).collect()
+    list(&r["unread"])
+        .iter()
+        .filter_map(|x| x.as_str().map(String::from))
+        .collect()
 }
 
 /// The usage gate's pause of a lane's runner, when it has one; an empty one (asleep in the wait, the gate's file gone) is none
 fn gate(lane: &Lane) -> Option<GatePause> {
-    lane.runner.as_ref().ok()?.paused.clone().filter(|p| *p != GatePause::default())
+    lane.runner
+        .as_ref()
+        .ok()?
+        .paused
+        .clone()
+        .filter(|p| *p != GatePause::default())
 }
 
 /// What a lane the usage gate pauses says: "Waits for room · 07:26"; none while the gate does not hold it
@@ -268,14 +306,20 @@ pub fn gate_wait(lane: &Lane) -> Option<String> {
 pub fn next_build(r: &Value) -> String {
     let all: Vec<GatePause> = lanes(r).iter().filter_map(gate).collect();
     let at = |time: fn(&GatePause) -> &String| all.iter().map(time).find(|t| !t.is_empty());
-    at(|p| &p.until).or_else(|| at(|p| &p.next_look)).cloned().unwrap_or_default()
+    at(|p| &p.until)
+        .or_else(|| at(|p| &p.next_look))
+        .cloned()
+        .unwrap_or_default()
 }
 
 /// The Sessions card as the reader made it (reader/sessions.rs): not made yet is an empty one, an odd one a red line
 pub fn sessions(r: &Value) -> Sessions {
     match &r["sessions"] {
         Value::Null => Sessions::default(),
-        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Sessions { bad: vec![format!("Sessions: {e}")], ..Sessions::default() }),
+        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Sessions {
+            bad: vec![format!("Sessions: {e}")],
+            ..Sessions::default()
+        }),
     }
 }
 
@@ -287,7 +331,12 @@ pub fn log(r: &Value) -> Result<Vec<String>, Error> {
 /// A runner's session, when one runs: the one whose lane is the runner's (the features runner's has none, and is no job)
 pub fn runner_session(r: &Value, lane: &str) -> Option<RunnerSession> {
     let own = if lane == "queue" { "" } else { lane };
-    sessions(r).runner.into_iter().find(|s| s.lane == own && !crate::reader::settings::JOBS.iter().any(|(k, _, _)| *k == s.label))
+    sessions(r).runner.into_iter().find(|s| {
+        s.lane == own
+            && !crate::reader::settings::JOBS
+                .iter()
+                .any(|(k, _, _)| *k == s.label)
+    })
 }
 
 /// A job's session, when one runs: the one whose label is the job's key

@@ -15,7 +15,10 @@ impl LiveState {
             return None;
         }
         let (last, read) = turn(transcript);
-        let last = hook["last_assistant_message"].as_str().map(String::from).unwrap_or(last);
+        let last = hook["last_assistant_message"]
+            .as_str()
+            .map(String::from)
+            .unwrap_or(last);
         if read || !tells_to_press(&last) {
             return None;
         }
@@ -27,7 +30,8 @@ impl LiveState {
 /// The text asks for a press, a click or a tap
 fn tells_to_press(text: &str) -> bool {
     let low = text.to_lowercase();
-    low.split(|c: char| !c.is_alphanumeric()).any(|w| ["press", "click", "tap"].contains(&w))
+    low.split(|c: char| !c.is_alphanumeric())
+        .any(|w| ["press", "click", "tap"].contains(&w))
 }
 
 /// The first job PR (`orders #195`, `orders#195`) or ticket (`PRJ-2443`) the text names
@@ -40,7 +44,10 @@ fn pr_at(c: &[char], i: usize) -> Option<String> {
     if c[i] != '#' || !c.get(i + 1)?.is_ascii_digit() {
         return None;
     }
-    let digits: String = c[i + 1..].iter().take_while(|d| d.is_ascii_digit()).collect();
+    let digits: String = c[i + 1..]
+        .iter()
+        .take_while(|d| d.is_ascii_digit())
+        .collect();
     let mut start = i;
     if start > 0 && c[start - 1] == ' ' {
         start -= 1;
@@ -60,8 +67,12 @@ fn ticket_at(c: &[char], i: usize) -> Option<String> {
     if letters < 2 || c.get(i + letters) != Some(&'-') {
         return None;
     }
-    let digits: String = c[i + letters + 1..].iter().take_while(|d| d.is_ascii_digit()).collect();
-    (!digits.is_empty()).then(|| format!("{}-{digits}", c[i..i + letters].iter().collect::<String>()))
+    let digits: String = c[i + letters + 1..]
+        .iter()
+        .take_while(|d| d.is_ascii_digit())
+        .collect();
+    (!digits.is_empty())
+        .then(|| format!("{}-{digits}", c[i..i + letters].iter().collect::<String>()))
 }
 
 /// A command that reads a job's live state: its folder, GitHub, the app or its database
@@ -69,20 +80,33 @@ fn reads_live_state(cmd: &str) -> bool {
     cmd.contains(".pr-watch/checkouts/")
         || cmd.contains("gh pr view")
         || cmd.contains("gh pr checks")
-        || cmd.split(|c: char| c == ';' || c == '&' || c == '|' || c == '\n').any(|p| p.trim_start().starts_with("prw ") || p.trim_start().starts_with("prw-dev "))
+        || cmd
+            .split(|c: char| c == ';' || c == '&' || c == '|' || c == '\n')
+            .any(|p| p.trim_start().starts_with("prw ") || p.trim_start().starts_with("prw-dev "))
         || (cmd.contains("sqlite3") && cmd.contains(".pr-watch/pr-watch.db"))
 }
 
 /// The turn's last assistant text, and whether the turn (since the last real user message) read the live state
 fn turn(transcript: &str) -> (String, bool) {
     let (mut last, mut read) = (String::new(), false);
-    for line in transcript.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()) {
-        let blocks = line["message"]["content"].as_array().cloned().unwrap_or_default();
+    for line in transcript
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+    {
+        let blocks = line["message"]["content"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
         match line["type"].as_str() {
-            Some("user") if !blocks.iter().any(|b| b["type"] == "tool_result") => (last, read) = (String::new(), false),
+            Some("user") if !blocks.iter().any(|b| b["type"] == "tool_result") => {
+                (last, read) = (String::new(), false)
+            }
             Some("assistant") => {
                 for b in &blocks {
-                    if b["type"] == "tool_use" && b["name"] == "Bash" && reads_live_state(b["input"]["command"].as_str().unwrap_or("")) {
+                    if b["type"] == "tool_use"
+                        && b["name"] == "Bash"
+                        && reads_live_state(b["input"]["command"].as_str().unwrap_or(""))
+                    {
                         read = true;
                     }
                     if b["type"] == "text" {

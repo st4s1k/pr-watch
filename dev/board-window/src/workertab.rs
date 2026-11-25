@@ -34,22 +34,36 @@ pub fn task(message: &str) -> Option<Task> {
     let (sender, body) = match message.strip_prefix(WRAP_OPEN) {
         Some(rest) => {
             let (head, body) = rest.split_once('\n')?;
-            let name = head.split_once("from-name=\"").and_then(|(_, n)| n.split_once('"')).map(|(n, _)| n);
-            (name, body.trim_end().strip_suffix(WRAP_CLOSE).unwrap_or(body))
+            let name = head
+                .split_once("from-name=\"")
+                .and_then(|(_, n)| n.split_once('"'))
+                .map(|(n, _)| n);
+            (
+                name,
+                body.trim_end().strip_suffix(WRAP_CLOSE).unwrap_or(body),
+            )
         }
         None => (None, message),
     };
     let (first, rest) = body.split_once('\n')?;
-    let effort = first.trim_end().strip_prefix(LINE).filter(|level| LEVELS.contains(level))?;
+    let effort = first
+        .trim_end()
+        .strip_prefix(LINE)
+        .filter(|level| LEVELS.contains(level))?;
     let rest = rest.trim();
     if rest.is_empty() {
         return None;
     }
     let text = match sender {
-        Some(name) => format!("From the session {name}, as a worker task (answer it with SendMessage):\n{rest}"),
+        Some(name) => format!(
+            "From the session {name}, as a worker task (answer it with SendMessage):\n{rest}"
+        ),
         None => rest.to_string(),
     };
-    Some(Task { effort: effort.to_string(), text })
+    Some(Task {
+        effort: effort.to_string(),
+        text,
+    })
 }
 
 /// Keeps the task under a name of its own and returns the name; create-new, so two takes never share a file
@@ -57,11 +71,19 @@ fn take(tools: &Path, message: &str) -> Option<String> {
     let json = serde_json::to_string(&task(message)?).ok()?;
     let dir = DevHome::of(&tools).join(KEPT);
     fs::create_dir_all(&dir).ok()?;
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos();
-    (0..100).map(|n| format!("{}-{stamp}-{n}", std::process::id())).find(|name| {
-        let made = fs::OpenOptions::new().write(true).create_new(true).open(dir.join(name));
-        made.is_ok() && fs::write(dir.join(name), &json).is_ok()
-    })
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_nanos();
+    (0..100)
+        .map(|n| format!("{}-{stamp}-{n}", std::process::id()))
+        .find(|name| {
+            let made = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(dir.join(name));
+            made.is_ok() && fs::write(dir.join(name), &json).is_ok()
+        })
 }
 
 /// The kept task's JSON, dropped as it is read; a name is a file name, never a path

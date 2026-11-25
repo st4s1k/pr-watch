@@ -61,43 +61,52 @@ impl Header {
             Widths::text(&ctx, FOLLOWS, regular(SMALL)),
         ];
         let [time, cores, subtitle, follows] = Self::fit(ui.available_width(), fixed, parts);
-        ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.add_space(4.0);
-            if follows {
-                ui.label(RichText::new(FOLLOWS).font(regular(SMALL)).color(TEXT3));
-            }
-            if time {
-                ui.label(RichText::new(&now).font(semibold(BODY)).color(TEXT2));
-            }
-            // a failed read keeps the last board and says so, with the time of the read it shows (honest state)
-            let (words, colour) = if b.read_failed {
-                ("Read failed", RED)
-            } else if b.read.is_null() {
-                ("Reading", TEXT3)
-            } else {
-                ("Live", GREEN)
-            };
-            ui.label(RichText::new(words).color(colour));
-            dot(ui, colour, true);
-            restart::button(ui, b); // left of Live
-            loadmeter::show(ui, cores); // and left of that: the Mac's load
-            ui.add_space(BETWEEN);
-            Self::week(ui, b); // and left of that: the week's use (the maintainer, 2026-10-31: "weekly usage in the status bar")
-            ui.add_space(BETWEEN);
-            if show_done {
-                crate::donebutton::show(ui, b); // and Done: the lanes' done since Mark all seen
-                ui.add_space(BETWEEN);
-            }
-            status::show(ui, b); // and left of that: Status
-            // the title takes what is left
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+        ui.horizontal(|ui| {
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_space(4.0);
-                ui.add(Label::new(RichText::new("pr-watch dev").font(semibold(TITLE)).color(TEXT)).truncate());
-                if subtitle {
-                    ui.add(Label::new(RichText::new(SUBTITLE).color(TEXT3)).truncate());
+                if follows {
+                    ui.label(RichText::new(FOLLOWS).font(regular(SMALL)).color(TEXT3));
                 }
-            });
-        }));
+                if time {
+                    ui.label(RichText::new(&now).font(semibold(BODY)).color(TEXT2));
+                }
+                // a failed read keeps the last board and says so, with the time of the read it shows (honest state)
+                let (words, colour) = if b.read_failed {
+                    ("Read failed", RED)
+                } else if b.read.is_null() {
+                    ("Reading", TEXT3)
+                } else {
+                    ("Live", GREEN)
+                };
+                ui.label(RichText::new(words).color(colour));
+                dot(ui, colour, true);
+                restart::button(ui, b); // left of Live
+                loadmeter::show(ui, cores); // and left of that: the Mac's load
+                ui.add_space(BETWEEN);
+                Self::week(ui, b); // and left of that: the week's use (the maintainer, 2026-10-31: "weekly usage in the status bar")
+                ui.add_space(BETWEEN);
+                if show_done {
+                    crate::donebutton::show(ui, b); // and Done: the lanes' done since Mark all seen
+                    ui.add_space(BETWEEN);
+                }
+                status::show(ui, b); // and left of that: Status
+                                     // the title takes what is left
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    ui.add_space(4.0);
+                    ui.add(
+                        Label::new(
+                            RichText::new("pr-watch dev")
+                                .font(semibold(TITLE))
+                                .color(TEXT),
+                        )
+                        .truncate(),
+                    );
+                    if subtitle {
+                        ui.add(Label::new(RichText::new(SUBTITLE).color(TEXT3)).truncate());
+                    }
+                });
+            })
+        });
     }
 
     /// "Week 98.6 %" in the week's tone, as the Usage card colours it; "Week -" while it is not read. A click opens the
@@ -106,10 +115,16 @@ impl Header {
     fn week(ui: &mut Ui, b: &Board) {
         let u = crate::read::usage(&b.read);
         let (figure, colour) = match u.used() {
-            Some(used) => (format!("{used:.1} %"), crate::usage::UsageCard::tone(&u).colour()),
+            Some(used) => (
+                format!("{used:.1} %"),
+                crate::usage::UsageCard::tone(&u).colour(),
+            ),
             None => ("-".into(), TEXT3),
         };
-        let name = u.line().filter(|l| !l.plan.is_empty()).map_or("Week".to_string(), |l| format!("{} · Week", l.plan));
+        let name = u
+            .line()
+            .filter(|l| !l.plan.is_empty())
+            .map_or("Week".to_string(), |l| format!("{} · Week", l.plan));
         let mut atoms = egui::Atoms::new(RichText::new(name).font(regular(BODY)).color(TEXT2));
         atoms.push_right(RichText::new(figure).font(semibold(BODY)).color(colour));
         let r = ui.add(egui::Button::new(atoms).frame_when_inactive(false));

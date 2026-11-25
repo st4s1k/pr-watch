@@ -20,7 +20,10 @@ fn the_height_steps_in_round_numbers() {
 }
 
 fn marks(base: f64, high: f64) -> Vec<String> {
-    DayScale::y_marks(base, 0.0, high).into_iter().map(|(_, l)| l).collect()
+    DayScale::y_marks(base, 0.0, high)
+        .into_iter()
+        .map(|(_, l)| l)
+        .collect()
 }
 
 #[test]
@@ -41,7 +44,10 @@ fn a_whole_number_keeps_all_its_digits() {
 #[test]
 fn a_day_from_22_to_45_reads_30_and_40() {
     let m = marks(22.0, 23.0);
-    assert!(m.contains(&"30 %".to_string()) && m.contains(&"40 %".to_string()), "{m:?}");
+    assert!(
+        m.contains(&"30 %".to_string()) && m.contains(&"40 %".to_string()),
+        "{m:?}"
+    );
 }
 
 #[test]
@@ -82,9 +88,7 @@ fn a_day_from_zero_reads_0_1_2() {
 #[test]
 fn the_marks_sit_at_their_heights() {
     let m = DayScale::y_marks(97.58, 0.0, 2.42);
-    assert!(
-        (m[0].0).abs() < 1e-9 && (m[1].0 - 1.42).abs() < 1e-9 && (m[2].0 - 2.42).abs() < 1e-9
-    );
+    assert!((m[0].0).abs() < 1e-9 && (m[1].0 - 1.42).abs() < 1e-9 && (m[2].0 - 2.42).abs() < 1e-9);
 }
 
 #[test]

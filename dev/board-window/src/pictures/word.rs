@@ -17,7 +17,8 @@ pub struct Word {
 impl Word {
     /// Whether it is the mockup's name line ("Mockup ·"), where that half starts
     pub fn is_caption(&self) -> bool {
-        Regex::new(&format!("^(?:{CAPTION})$")).is_ok_and(|re| re.is_match(&self.word).unwrap_or(false))
+        Regex::new(&format!("^(?:{CAPTION})$"))
+            .is_ok_and(|re| re.is_match(&self.word).unwrap_or(false))
     }
 
     /// The half a word is in, by its middle: the built one left of the edge; with no edge, the whole picture
@@ -31,17 +32,34 @@ impl Word {
 
     /// A number as JavaScript writes it: a whole one without a point
     fn number(n: f64) -> String {
-        if n.fract() == 0.0 && n.abs() < 1e15 { format!("{}", n as i64) } else { n.to_string() }
+        if n.fract() == 0.0 && n.abs() < 1e15 {
+            format!("{}", n as i64)
+        } else {
+            n.to_string()
+        }
     }
 
     /// The word's box for blurboxes.swift, cut at the edge: the mockup half stays as drawn
     pub fn box_of(&self, edge: f64) -> String {
         let w = self.w.min((edge - self.x).trunc()).max(1.0);
-        format!("{},{},{},{}", Self::number(self.x), Self::number(self.y), Self::number(w), Self::number(self.h))
+        format!(
+            "{},{},{},{}",
+            Self::number(self.x),
+            Self::number(self.y),
+            Self::number(w),
+            Self::number(self.h)
+        )
     }
 
     /// From the top, then from the left
     pub fn by_place(&self, other: &Word) -> std::cmp::Ordering {
-        self.y.partial_cmp(&other.y).unwrap_or(std::cmp::Ordering::Equal).then(self.x.partial_cmp(&other.x).unwrap_or(std::cmp::Ordering::Equal))
+        self.y
+            .partial_cmp(&other.y)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(
+                self.x
+                    .partial_cmp(&other.x)
+                    .unwrap_or(std::cmp::Ordering::Equal),
+            )
     }
 }

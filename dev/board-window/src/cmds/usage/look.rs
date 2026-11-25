@@ -34,34 +34,73 @@ impl Pace {
     /// decimal each, taken apart (the maintainer, 2026-10-20), so what is said adds up
     pub fn side(used: f64, cal: f64) -> String {
         let gap = Pace::r1(Pace::r1(used) - Pace::r1(cal));
-        if gap.abs() < 0.1 { "on pace".to_string() } else { format!("{:.1} % {}", gap.abs(), if gap > 0.0 { "ahead" } else { "to spare" }) }
+        if gap.abs() < 0.1 {
+            "on pace".to_string()
+        } else {
+            format!(
+                "{:.1} % {}",
+                gap.abs(),
+                if gap > 0.0 { "ahead" } else { "to spare" }
+            )
+        }
     }
 
     /// The week's use against the pace line, then the gate's times (words.ts pace()). `drop`: how far the pause line is dropped
     /// while waiting for the resume line (calendar mode); `builds`: the builds' own use against their line
-    fn fields(w: &World, g: &Gate, used: f64, week_reset: i64, now: i64, points: f64, builds: Option<&Builds>, drop: f64) -> Pace {
+    fn fields(
+        w: &World,
+        g: &Gate,
+        used: f64,
+        week_reset: i64,
+        now: i64,
+        points: f64,
+        builds: Option<&Builds>,
+        drop: f64,
+    ) -> Pace {
         let gt = Pause::of(g, used, week_reset, now, points, drop, 0.0);
-        let mut p = Pace { calendar: Pace::r1(gt.calendar), pace: Pace::side(used, gt.calendar), back: gt.back, opens: Some(gt.opens), free: gt.free, ..Pace::default() };
+        let mut p = Pace {
+            calendar: Pace::r1(gt.calendar),
+            pace: Pace::side(used, gt.calendar),
+            back: gt.back,
+            opens: Some(gt.opens),
+            free: gt.free,
+            ..Pace::default()
+        };
         let Some(b) = builds else { return p };
         let autos = b.mode.is_auto();
         let top = Builds::top(b.mode, b.g, now, week_reset, b.work, &w.tz);
-        let bg = b.track.gate(b.own, used, now, if autos { week_reset } else { gt.opens }, 0.0, top);
+        let bg = b.track.gate(
+            b.own,
+            used,
+            now,
+            if autos { week_reset } else { gt.opens },
+            0.0,
+            top,
+        );
         let (y0, per_sec) = match &b.track {
             Track::Line(l) => (l.y0, l.per_sec),
             Track::Curve(_) => (0.0, 0.0),
         };
         if b.mode == Mode::AutoDaily {
             let from = b.day_from.unwrap_or(y0); // a day's numbers, though pace pieces come each hour
-            (p.builds, p.from, p.allowed) = (Some(Pace::r1(b.own - from)), Some(Pace::r1(from)), Some(Pace::r1(bg.line - from)));
+            (p.builds, p.from, p.allowed) = (
+                Some(Pace::r1(b.own - from)),
+                Some(Pace::r1(from)),
+                Some(Pace::r1(bg.line - from)),
+            );
         } else {
             p.builds = Some(Pace::r1(b.own));
             if matches!(b.mode, Mode::Auto | Mode::Rate) {
                 p.allowed = Some(Pace::r1(bg.line)); // the curve or the rate's line now
-                p.no_limit = b.mode == Mode::Auto && matches!(&b.track, Track::Curve(c) if c.free.is_some_and(|f| now >= f));
+                p.no_limit = b.mode == Mode::Auto
+                    && matches!(&b.track, Track::Curve(c) if c.free.is_some_and(|f| now >= f));
             }
         }
         if b.mode == Mode::AutoDaily {
-            (p.day, p.day_rate) = (b.work.map(|k| Pace::r1(k.day)), Some(Pace::r1(per_sec * DAY_SECS)));
+            (p.day, p.day_rate) = (
+                b.work.map(|k| Pace::r1(k.day)),
+                Some(Pace::r1(per_sec * DAY_SECS)),
+            );
         }
         p.back = bg.back;
         if autos {
@@ -81,7 +120,16 @@ impl Pace {
             }
             Mode::Budget | Mode::Rate | Mode::Auto | Mode::AutoDaily => {
                 let b = Builds::watch(w, g, rows, used, week_reset, now);
-                Pace::fields(w, &Gate::default(), used, week_reset, now, points, Some(&b), 0.0)
+                Pace::fields(
+                    w,
+                    &Gate::default(),
+                    used,
+                    week_reset,
+                    now,
+                    points,
+                    Some(&b),
+                    0.0,
+                )
             }
             Mode::Whole | Mode::Workdays | Mode::Share | Mode::Line => {
                 Pace::fields(w, &Gate::default(), used, week_reset, now, 0.0, None, 0.0)

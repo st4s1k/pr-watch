@@ -23,10 +23,25 @@ pub struct Ended {
 
 /// Runs `cmd` until it ends. Past `limit`, or once `stop()` is true, `end` is called on it (a signal, a `docker rm`) and it
 /// is waited for. The caller sets its stdin
-pub fn run(cmd: &mut Command, limit: Duration, stop: &dyn Fn() -> bool, end: &mut dyn FnMut(&mut Child)) -> Ended {
-    let path = std::env::temp_dir().join(format!("prw-limited-{}-{}.log", std::process::id(), RUNS.fetch_add(1, Ordering::SeqCst)));
-    let mut ended = Ended { status: 1, timed_out: false, stopped: false, log: String::new() };
-    let spawned = File::create(&path).and_then(|out| cmd.stdout(out.try_clone()?).stderr(out).spawn());
+pub fn run(
+    cmd: &mut Command,
+    limit: Duration,
+    stop: &dyn Fn() -> bool,
+    end: &mut dyn FnMut(&mut Child),
+) -> Ended {
+    let path = std::env::temp_dir().join(format!(
+        "prw-limited-{}-{}.log",
+        std::process::id(),
+        RUNS.fetch_add(1, Ordering::SeqCst)
+    ));
+    let mut ended = Ended {
+        status: 1,
+        timed_out: false,
+        stopped: false,
+        log: String::new(),
+    };
+    let spawned =
+        File::create(&path).and_then(|out| cmd.stdout(out.try_clone()?).stderr(out).spawn());
     match spawned {
         Ok(mut child) => {
             ended.status = wait(&mut child, limit, stop, end, &mut ended);
@@ -39,12 +54,22 @@ pub fn run(cmd: &mut Command, limit: Duration, stop: &dyn Fn() -> bool, end: &mu
 }
 
 /// Waits for the child, ending it at the limit or the stop: its status
-fn wait(child: &mut Child, limit: Duration, stop: &dyn Fn() -> bool, end: &mut dyn FnMut(&mut Child), ended: &mut Ended) -> i32 {
+fn wait(
+    child: &mut Child,
+    limit: Duration,
+    stop: &dyn Fn() -> bool,
+    end: &mut dyn FnMut(&mut Child),
+    ended: &mut Ended,
+) -> i32 {
     let started = Instant::now();
     let mut asked: Option<Instant> = None; // when `end` was called
     loop {
         match child.try_wait() {
-            Ok(Some(status)) => return status.code().unwrap_or_else(|| -status.signal().unwrap_or(1)),
+            Ok(Some(status)) => {
+                return status
+                    .code()
+                    .unwrap_or_else(|| -status.signal().unwrap_or(1))
+            }
             Ok(None) => {}
             Err(_) => return 1, // it cannot be asked: no wait without end
         }

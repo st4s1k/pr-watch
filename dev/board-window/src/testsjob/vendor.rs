@@ -4,8 +4,8 @@
 // the real one is world.rs. Twin of runner/ts/vendored.ts, which is gone; tests/sonarlook.rs.
 use super::item::Item;
 use super::JobWorld;
-use crate::Error;
 use crate::cmds::files::pretty;
+use crate::Error;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
@@ -20,12 +20,28 @@ pub struct Vendored {
 impl Vendored {
     /// The bundled files the list does not name (licence files are not code)
     pub fn unlisted(files: &[String], listed: &[Vendored]) -> Vec<String> {
-        files.iter().filter(|f| !f.starts_with("LICENSE") && *f != "VENDORED.json" && !listed.iter().any(|l| l.file == **f)).cloned().collect()
+        files
+            .iter()
+            .filter(|f| {
+                !f.starts_with("LICENSE")
+                    && *f != "VENDORED.json"
+                    && !listed.iter().any(|l| l.file == **f)
+            })
+            .cloned()
+            .collect()
     }
 
     /// The list as an npm lock file: the form OSV-Scanner reads
     pub fn lock_of(listed: &[Vendored]) -> String {
-        let packages: Map<String, Value> = listed.iter().map(|l| (format!("node_modules/{}", l.package), json!({ "version": l.version }))).collect();
+        let packages: Map<String, Value> = listed
+            .iter()
+            .map(|l| {
+                (
+                    format!("node_modules/{}", l.package),
+                    json!({ "version": l.version }),
+                )
+            })
+            .collect();
         pretty(&json!({ "lockfileVersion": 3, "packages": packages }))
     }
 }
@@ -43,16 +59,34 @@ pub struct Hole {
 impl Hole {
     /// The holes in OSV-Scanner's JSON answer: one per package, version and advisory
     pub fn all_of(answer: &str) -> Result<Vec<Hole>, Error> {
-        let json: Value = serde_json::from_str(answer).map_err(|e| Error::Unread(format!("OSV-Scanner's answer is no JSON: {e}")))?;
+        let json: Value = serde_json::from_str(answer)
+            .map_err(|e| Error::Unread(format!("OSV-Scanner's answer is no JSON: {e}")))?;
         let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
         let text = |value: &Value| value.as_str().unwrap_or("").to_string();
         let mut holes = vec![];
-        for package in list(&json["results"]).iter().flat_map(|result| list(&result["packages"])) {
+        for package in list(&json["results"])
+            .iter()
+            .flat_map(|result| list(&result["packages"]))
+        {
             for hole in list(&package["vulnerabilities"]) {
-                let events = list(&hole["affected"]).into_iter().flat_map(|a| list(&a["ranges"])).flat_map(|range| list(&range["events"]));
-                let fixed = events.map(|event| text(&event["fixed"])).find(|fixed| !fixed.is_empty());
-                let (name, version) = (text(&package["package"]["name"]), text(&package["package"]["version"]));
-                holes.push(Hole { package: name, version, fixed: fixed.unwrap_or("none yet".to_string()), id: text(&hole["id"]), summary: text(&hole["summary"]) });
+                let events = list(&hole["affected"])
+                    .into_iter()
+                    .flat_map(|a| list(&a["ranges"]))
+                    .flat_map(|range| list(&range["events"]));
+                let fixed = events
+                    .map(|event| text(&event["fixed"]))
+                    .find(|fixed| !fixed.is_empty());
+                let (name, version) = (
+                    text(&package["package"]["name"]),
+                    text(&package["package"]["version"]),
+                );
+                holes.push(Hole {
+                    package: name,
+                    version,
+                    fixed: fixed.unwrap_or("none yet".to_string()),
+                    id: text(&hole["id"]),
+                    summary: text(&hole["summary"]),
+                });
             }
         }
         Ok(holes)
@@ -60,13 +94,23 @@ impl Hole {
 
     /// The bug item of this hole, found on release `tag`
     pub fn item(&self, tag: &str) -> Item {
-        let title = format!("{} {} has a known security hole ({}).", self.package, self.version, self.id);
+        let title = format!(
+            "{} {} has a known security hole ({}).",
+            self.package, self.version, self.id
+        );
         let text = format!(
             "**{title}** *(S · bug)* Found by the tests job on release {tag}: OSV-Scanner on dashboard/vendor/. {} Fixed in {}. Replace \
              the bundled file and its line in dashboard/vendor/VENDORED.json.\n",
             self.summary, self.fixed
         );
-        Item { name: Item::name_of("osv", &format!("{}-{}-{}", self.package, self.version, self.id)), title, text }
+        Item {
+            name: Item::name_of(
+                "osv",
+                &format!("{}-{}-{}", self.package, self.version, self.id),
+            ),
+            title,
+            text,
+        }
     }
 }
 
@@ -91,7 +135,10 @@ impl VendorLook {
     /// One look after a run on release `tag`. A scanner that cannot run is a line, not a stop
     pub fn run(w: &mut dyn VendorWorld, tag: &str) {
         if let Err(why) = Self::looked(w, tag) {
-            w.say(&format!("osv {tag}: failed, {}", why.to_string().lines().next().unwrap_or("")));
+            w.say(&format!(
+                "osv {tag}: failed, {}",
+                why.to_string().lines().next().unwrap_or("")
+            ));
         }
     }
 
@@ -102,11 +149,16 @@ impl VendorLook {
         }
         let left = Vendored::unlisted(&files, &listed);
         if !left.is_empty() {
-            w.say(&format!("osv {tag}: not in dashboard/vendor/VENDORED.json: {}", left.join(", ")));
+            w.say(&format!(
+                "osv {tag}: not in dashboard/vendor/VENDORED.json: {}",
+                left.join(", ")
+            ));
         }
         let answer = match w.osv(&Vendored::lock_of(&listed)) {
             Osv::Missing => {
-                w.say(&format!("osv {tag}: OSV-Scanner is not installed, vendor files not checked"));
+                w.say(&format!(
+                    "osv {tag}: OSV-Scanner is not installed, vendor files not checked"
+                ));
                 return Ok(());
             }
             Osv::Failed(why) => return Err(Error::Failed(why)),
@@ -114,7 +166,10 @@ impl VendorLook {
         };
         for hole in Hole::all_of(&answer)? {
             let (_, said) = w.add(&hole.item(tag), "bugs");
-            w.say(&format!("  osv {tag}: {} {} {}: {said}", hole.package, hole.version, hole.id));
+            w.say(&format!(
+                "  osv {tag}: {} {} {}: {said}",
+                hole.package, hole.version, hole.id
+            ));
         }
         Ok(())
     }

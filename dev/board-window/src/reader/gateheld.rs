@@ -28,17 +28,23 @@ pub struct GateHeld {
 impl GateHeld {
     /// A time as a card says it: "17:30" today, else "Thu 17:30"; "" for none
     fn said(at: &str, now: &Zoned) -> String {
-        let Some(t) = iso(at) else { return String::new() };
+        let Some(t) = iso(at) else {
+            return String::new();
+        };
         let zoned = t.to_zoned(TimeZone::system());
         let today = zoned.strftime("%Y-%m-%d").to_string() == now.strftime("%Y-%m-%d").to_string();
-        zoned.strftime(if today { "%H:%M" } else { "%a %H:%M" }).to_string()
+        zoned
+            .strftime(if today { "%H:%M" } else { "%a %H:%M" })
+            .to_string()
     }
 
     /// The seconds until room comes, while the file says the gate holds: 0 when it names no time; none when it holds nothing
     pub fn wait(v: &Value, now: &Zoned) -> Option<i64> {
         GateHeld::pause(v, now)?;
         let held: GateHeld = serde_json::from_value(v.clone()).ok()?;
-        Some(iso(&held.goes_on).map_or(0, |at| (at.as_second() - now.timestamp().as_second()).max(0)))
+        Some(iso(&held.goes_on).map_or(0, |at| {
+            (at.as_second() - now.timestamp().as_second()).max(0)
+        }))
     }
 
     /// The pause the file says now: none when the file is not one, its week is over, or nobody looked again within two minutes of
@@ -52,6 +58,9 @@ impl GateHeld {
         if iso(&held.next_look).is_none_or(|look| look.as_second() + STALE <= at) {
             return None;
         }
-        Some(GatePause { until: GateHeld::said(&held.goes_on, now), next_look: GateHeld::said(&held.next_look, now) })
+        Some(GatePause {
+            until: GateHeld::said(&held.goes_on, now),
+            next_look: GateHeld::said(&held.next_look, now),
+        })
     }
 }

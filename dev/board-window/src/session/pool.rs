@@ -48,7 +48,11 @@ impl Pool {
 
     /// `name`'s file in state/; a pool's other than Claude's has its name before its last word (antigravity-gemini-until)
     fn file(self, state: &Path, name: &str) -> PathBuf {
-        if self == Pool::Claude { state.join(name) } else { state.join(name.replace("antigravity-", &format!("antigravity-{}-", self.key()))) }
+        if self == Pool::Claude {
+            state.join(name)
+        } else {
+            state.join(name.replace("antigravity-", &format!("antigravity-{}-", self.key())))
+        }
     }
 
     /// The file that says until when a pool rests after a refusal
@@ -58,18 +62,30 @@ impl Pool {
 
     /// The number a state file holds: 0 when it holds none, nothing when the file is not there
     fn number_in(path: &Path) -> Option<i64> {
-        fs::read_to_string(path).ok().map(|text| text.trim().parse::<f64>().map_or(0, |n| n as i64))
+        fs::read_to_string(path)
+            .ok()
+            .map(|text| text.trim().parse::<f64>().map_or(0, |n| n as i64))
     }
 
     /// A wait of this pool still ahead that the devboard's last quota read (under 15 minutes old, newer than the wait) shows over:
     /// the pool has 1 % or more left. The wait file is removed. The devboard does the same after each read (stalewait.rs), but
     /// only while it is open (2026-11-07: Argon at 100 % stayed off for a day)
     fn stale_wait(self, state: &Path, now: Timestamp) -> bool {
-        let Ok(text) = fs::read_to_string(state.join(".progress-quota.json")) else { return false };
-        let Some(q) = Quota::of(&text, self, now) else { return false };
+        let Ok(text) = fs::read_to_string(state.join(".progress-quota.json")) else {
+            return false;
+        };
+        let Some(q) = Quota::of(&text, self, now) else {
+            return false;
+        };
         let wait = self.wait_file(state);
-        let written = fs::metadata(&wait).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok());
-        let read_at = serde_json::from_str::<Value>(&text).ok().and_then(|v| v["at"].as_f64()).unwrap_or(0.0);
+        let written = fs::metadata(&wait)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok());
+        let read_at = serde_json::from_str::<Value>(&text)
+            .ok()
+            .and_then(|v| v["at"].as_f64())
+            .unwrap_or(0.0);
         if q.percent < super::agy::TOO_LOW || written.is_none_or(|w| w.as_secs_f64() >= read_at) {
             return false;
         }
@@ -78,7 +94,9 @@ impl Pool {
 
     /// The devboard's last quota read (under 15 minutes old) shows this pool under TOO_LOW % left: a session skips it
     pub fn low(self, state: &Path, now: Timestamp) -> bool {
-        let Ok(text) = fs::read_to_string(state.join(".progress-quota.json")) else { return false };
+        let Ok(text) = fs::read_to_string(state.join(".progress-quota.json")) else {
+            return false;
+        };
         Quota::of(&text, self, now).is_some_and(|q| q.percent < super::agy::TOO_LOW)
     }
 

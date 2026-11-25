@@ -31,23 +31,49 @@ impl<'a> Builds<'a> {
 
     /// Where the builds' wait stops: the week's last 12 h, but never in auto or auto (daily) (they keep to the reset)
     pub fn opens(mode: Mode, week_reset: i64) -> i64 {
-        if mode.is_auto() { week_reset } else { week_reset - Pause::FREE_HOURS * HOUR }
+        if mode.is_auto() {
+            week_reset
+        } else {
+            week_reset - Pause::FREE_HOURS * HOUR
+        }
     }
 
     /// Where the week may go for the builds, %: 100, auto (daily) less the share kept for you
-    pub fn top(mode: Mode, g: &Gate, now: i64, reset: i64, work: Option<Workday>, tz: &jiff::tz::TimeZone) -> f64 {
-        if mode == Mode::AutoDaily { 100.0 - Workday::kept(g, mode, now, reset, work, tz) } else { 100.0 }
+    pub fn top(
+        mode: Mode,
+        g: &Gate,
+        now: i64,
+        reset: i64,
+        work: Option<Workday>,
+        tz: &jiff::tz::TimeZone,
+    ) -> f64 {
+        if mode == Mode::AutoDaily {
+            100.0 - Workday::kept(g, mode, now, reset, work, tz)
+        } else {
+            100.0
+        }
     }
 
     /// The gate's look in budget, rate, auto and auto (daily) mode: whether the builds wait, from their own course, the builds' own use now, their line now and, in auto (daily), the work day and end it keeps. Auto (daily)'s
     /// pieces are kept in state/gate-pieces.json when one is new
-    pub fn watch(w: &World, g: &'a Gate, rows: &[Row], used: f64, week_reset: i64, now: i64) -> Builds<'a> {
+    pub fn watch(
+        w: &World,
+        g: &'a Gate,
+        rows: &[Row],
+        used: f64,
+        week_reset: i64,
+        now: i64,
+    ) -> Builds<'a> {
         let mode = g.mode;
         let (own, walk) = Builds::now(w, rows, used, week_reset, now);
         let start = week_reset - WEEK;
         let daily = mode == Mode::AutoDaily;
         let all: Vec<&Row> = rows.iter().collect();
-        let week = if daily { Series::week_walk(&all, &Falls::week_spans(w, used, week_reset, now)) } else { vec![] };
+        let week = if daily {
+            Series::week_walk(&all, &Falls::week_spans(w, used, week_reset, now))
+        } else {
+            vec![]
+        };
         let work = daily.then(|| Workday::now(w, now));
         let now_rate = g.from_now();
         let mut made: Vec<Piece> = vec![];
@@ -64,9 +90,24 @@ impl<'a> Builds<'a> {
         }
         let line_for = if now_rate {
             Piece::rate_line(&made)
-        } else if daily { Piece::line_for(&made, week_reset, &w.tz) } else { Track::maker(mode, g, &walk, start, week_reset, &week, None, &w.tz) };
+        } else if daily {
+            Piece::line_for(&made, week_reset, &w.tz)
+        } else {
+            Track::maker(mode, g, &walk, start, week_reset, &week, None, &w.tz)
+        };
         let today = Line::day_start(now, week_reset, &w.tz);
-        let day_from = made.iter().filter(|_| !now_rate).find(|p| p.at >= today).map(|p| p.y0); // where the day's builds began
-        Builds { mode, own, track: line_for(now), g, work, day_from }
+        let day_from = made
+            .iter()
+            .filter(|_| !now_rate)
+            .find(|p| p.at >= today)
+            .map(|p| p.y0); // where the day's builds began
+        Builds {
+            mode,
+            own,
+            track: line_for(now),
+            g,
+            work,
+            day_from,
+        }
     }
 }

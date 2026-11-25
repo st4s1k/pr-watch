@@ -14,7 +14,13 @@ use prw_dev::Recorder;
 
 /// Part 4 of 8, 5 pushes today
 fn parts() -> PartsRow {
-    PartsRow { part: 4, total: Some(8), pushes: 5, last_push: Some(("15:48".into(), "d4b4406".into())), ..Default::default() }
+    PartsRow {
+        part: 4,
+        total: Some(8),
+        pushes: 5,
+        last_push: Some(("15:48".into(), "d4b4406".into())),
+        ..Default::default()
+    }
 }
 
 /// The board with the Tools lane open, building an item for 26 minutes, its session's last step `age` seconds old
@@ -24,13 +30,24 @@ fn building(age: u64, parts: Option<PartsRow>) -> H {
         f.item = "The oak table is sanded before the elm chairs".into();
         f.since = "15:54".into();
         f.stages = vec![
-            Stage::new(StageName::Build, StageState::Running, "26", "min", "building", 6.0).fraction(0.5),
+            Stage::new(
+                StageName::Build,
+                StageState::Running,
+                "26",
+                "min",
+                "building",
+                6.0,
+            )
+            .fraction(0.5),
             Stage::waits(StageName::Check, "tests and the type check", 2.0),
             Stage::waits(StageName::Merge, "onto main, pushed", 1.0),
             Stage::waits(StageName::Live, "after the runners' restart", 1.0),
         ];
         f.parts = parts;
-        f.step = Some(LastStep { words: "read items.rs".into(), age });
+        f.step = Some(LastStep {
+            words: "read items.rs".into(),
+            age,
+        });
     });
     common::runner(&mut r, "tools", |x| {
         x.running = true;
@@ -50,7 +67,14 @@ fn says(h: &H, words: &str) -> bool {
 #[test]
 fn the_card_says_the_part_in_hand_and_the_last_step_under_build() {
     let mut h = building(20, Some(parts()));
-    for words in ["Parts", "Part 4 of 8", "· last push 15:48", "d4b4406", "· 5 pushes today", "read items.rs · 20 s ago"] {
+    for words in [
+        "Parts",
+        "Part 4 of 8",
+        "· last push 15:48",
+        "d4b4406",
+        "· 5 pushes today",
+        "read items.rs · 20 s ago",
+    ] {
         assert!(says(&h, words), "the card does not say \"{words}\"");
     }
     let frame = card(&h, "TOOLS IN FLIGHT").frame;

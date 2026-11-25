@@ -134,11 +134,7 @@ pub fn neon_order() -> Vec<Step> {
     vec![Step::Agy("gemini-4-neon".into()), Step::Subscription]
 }
 
-/// Antigravity's Claude pool on (a build's Gemini pool off); `both` has the two
-pub fn claude_pool(pool: Pool) -> &'static str {
-    if pool == Pool::Claude { "antigravity" } else { "subscription" }
-}
-
+/// Every Antigravity pool on; `gemini` has Neon's pool alone
 pub fn both(_: Pool) -> &'static str {
     "antigravity"
 }

@@ -1,19 +1,19 @@
 // `set-order`: the Sources card's Plan order, Build order, excluded models, or equal levels changed in state/sources.json
 // (the devboard's presses run it), under the file's lock. Forms: `<plan|build> add <api|antigravity|subscription>`,
-// `<plan|build> remove|up|down <n>`, `<plan|build> source <n> <source>`, `<plan|build> model <n> <claude|agy model value>`,
+// `<plan|build> remove|up|down <n>`, `<plan|build> source <n> <source>`, `<plan|build> model <n> <agy model value>`,
 // `exclude <api|antigravity|subscription> add|remove <model>`,
 // `equal add <from_model> <from_effort> <to_model> <to_effort>`,
 // `equal set <n> <from-model|from-effort|to-model|to-effort> <value>`, `equal remove <n>`; n counts from 1. A new
-// Antigravity step is the row's own Claude, and every new step is added last: the subscription may have steps after it. A file
+// Antigravity step is Neon, and every new step is added last: the subscription may have steps after it. A file
 // that is not right starts from today's orders. One line in queue.log says what changed (the maintainer, 2026-11-06: "I want
 // to be able to configure in settings what I want for plan and for build").
 use crate::cmds::devhome::DevHome;
 use super::files::{say, who, with_lock};
-use crate::reader::sources::{EqualRow, EqualSide, Orders, Step, SOURCE_KEYS};
+use crate::reader::sources::{EqualRow, EqualSide, Orders, Step, NEON, SOURCE_KEYS};
 use crate::Error;
 use std::path::Path;
 
-pub const USAGE: &str = "usage: set-order <plan|build> add <api|antigravity|subscription> | <plan|build> remove|up|down <n> | <plan|build> source <n> <api|antigravity|subscription> | <plan|build> model <n> <claude|agy model> | exclude <api|antigravity|subscription> add|remove <model> | equal add <from_model> <from_effort> <to_model> <to_effort> | equal set <n> <from-model|from-effort|to-model|to-effort> <value> | equal remove <n>";
+pub const USAGE: &str = "usage: set-order <plan|build> add <api|antigravity|subscription> | <plan|build> remove|up|down <n> | <plan|build> source <n> <api|antigravity|subscription> | <plan|build> model <n> <agy model> | exclude <api|antigravity|subscription> add|remove <model> | equal add <from_model> <from_effort> <to_model> <to_effort> | equal set <n> <from-model|from-effort|to-model|to-effort> <value> | equal remove <n>";
 
 /// `prw-dev run set-order`: edits state/sources.json under its lock
 pub struct SetOrder;
@@ -24,12 +24,12 @@ impl SetOrder {
         !word.is_empty() && !word.chars().any(char::is_whitespace)
     }
 
-    /// A new step of that source word; Antigravity starts on the row's Claude
+    /// A new step of that source word; Antigravity starts on Neon
     fn step_of(word: &str) -> Option<Step> {
         match word {
             "api" => Some(Step::Api),
             "subscription" => Some(Step::Subscription),
-            "antigravity" => Some(Step::claude()),
+            "antigravity" => Some(Step::Agy(NEON.into())),
             _ => None,
         }
     }

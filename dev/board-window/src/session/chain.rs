@@ -12,12 +12,15 @@ use jiff::Timestamp;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// The sources configuration for resolving a session's chain: stage order, agy catalog, excluded models, and equal levels
+/// The sources configuration for resolving a session's chain: stage order, agy catalog, excluded models, and equal levels;
+/// `company`: the session's prompt names company data; `keyed`: the keychain holds the Gemini key
 pub struct ChainSources<'a> {
     pub order: &'a [Step],
     pub cat: &'a AgyCatalog,
     pub excluded: &'a BTreeMap<String, Vec<String>>,
     pub equal: &'a [EqualRow],
+    pub company: bool,
+    pub keyed: bool,
 }
 
 /// The chain of one session
@@ -37,7 +40,7 @@ impl Chain {
     /// Maps a step's model and effort from `base` using `equal`; matches both sides of each row and normalizes `claude-*` ids.
     /// A Claude step on a Gemini base runs the stage's own Claude model (Sonnet for a build, Opus for a plan), on the effort of
     /// the first row that pairs it with the base; no row keeps the base effort. Otherwise `base` is kept when no row matches
-    pub fn step_level(step: &Step, base: &Settings, stage: &str, cat: &AgyCatalog, equal: &[EqualRow]) -> Settings {
+    pub fn step_level(step: &Step, base: &Settings, stage: &str, equal: &[EqualRow]) -> Settings {
         let base_key = Self::canonical_model(&base.model);
         let find = |want: &dyn Fn(&str) -> bool| -> Option<&EqualSide> {
             equal.iter().find_map(|row| {
@@ -47,7 +50,7 @@ impl Chain {
             })
         };
         match step {
-            Step::Agy(target) if target != "claude" => {
+            Step::Agy(target) => {
                 let target_key = Self::canonical_model(target);
                 let effort = if base_key == target_key {
                     base.effort.clone()
@@ -57,7 +60,7 @@ impl Chain {
                 Settings { model: target.clone(), effort, flows: base.flows.clone() }
             }
             _ => {
-                if !Agy::not_claudes(&base.model, cat) {
+                if !Agy::is_gemini(&base.model) {
                     return base.clone();
                 }
                 // a Gemini base falls back to the stage's own Claude model, never to another one (Fable is the scarce week)
@@ -72,7 +75,7 @@ impl Chain {
     fn step_excluded(step: &Step, base: &Settings, label: &str, src: &ChainSources) -> bool {
         match step {
             Step::Api | Step::Subscription => {
-                let mapped = Self::step_level(step, base, label, src.cat, src.equal);
+                let mapped = Self::step_level(step, base, label, src.equal);
                 let claude = mapped.model.as_str();
                 let alias = if claude.is_empty() { "default" } else { claude };
                 let canon = Self::canonical_model(alias);
@@ -80,22 +83,11 @@ impl Chain {
                     .get(step.source())
                     .is_some_and(|list| list.iter().any(|m| m == alias || Self::canonical_model(m) == canon))
             }
-            Step::Agy(step_model) if step_model == "claude" => {
-                if Orders::excluded_for(src.excluded, "antigravity", "claude") {
-                    return true;
-                }
-                let mapped = Self::step_level(step, base, label, src.cat, src.equal);
-                let claude = mapped.model.as_str();
-                let agy_id = Agy::name("claude", &mapped);
-                Orders::excluded_for(src.excluded, "antigravity", &agy_id)
-                    || (!claude.is_empty() && Orders::excluded_for(src.excluded, "antigravity", claude))
-                    || Self::claude_alias(claude).is_some_and(|family| Orders::excluded_for(src.excluded, "antigravity", family))
-            }
             Step::Agy(step_model) => Orders::excluded_for(src.excluded, "antigravity", step_model),
         }
     }
 
-    /// The chain before excluded models are filtered out: switches, Fable, unlisted models are applied, the order as written
+    /// The chain before excluded models are filtered out: switches, the key, company data and unlisted models are applied, the order as written
     fn candidates(src: &ChainSources, pick: Source, masters: Masters, base: &Settings, label: &str) -> Vec<Step> {
         let order: Vec<Step> = src.order.iter().filter(|step| step.listed(src.cat)).cloned().collect();
         let keep = |own: fn(&Step) -> bool, none: Step| {
@@ -105,7 +97,7 @@ impl Chain {
         let mut steps = match pick {
             Source::Order => order.clone(),
             Source::Api => keep(|s| *s == Step::Api, Step::Api),
-            Source::Antigravity => keep(|s| matches!(s, Step::Agy(_)), Step::claude()),
+            Source::Antigravity => keep(|s| matches!(s, Step::Agy(_)), Step::Subscription),
             Source::Subscription => vec![],
         };
         if matches!(label, "docsweep" | "triage") && Agy::is_gemini(&base.model) && matches!(pick, Source::Order | Source::Antigravity) {
@@ -113,10 +105,7 @@ impl Chain {
         }
         steps.retain(|step| match step {
             Step::Api => masters.api,
-            Step::Agy(step_model) => {
-                let fable = step_model == "claude" && Settings::is_fable(&Self::step_level(step, base, label, src.cat, src.equal).model);
-                masters.agy && !fable && step.listed(src.cat)
-            }
+            Step::Agy(_) => masters.agy && src.keyed && !src.company && step.listed(src.cat),
             Step::Subscription => true,
         });
         if !steps.contains(&Step::Subscription) {
@@ -126,9 +115,9 @@ impl Chain {
     }
 
     /// The steps of a session of `label` on `base`: Order takes the stage's `order`, Api its Api steps (else the credit alone),
-    /// Antigravity its Antigravity steps (else Antigravity's Claude), Subscription none. A switch that is off drops its steps, and
-    /// Antigravity's Claude step is dropped when its resolved Claude model is Fable (Antigravity has none). An Antigravity model
-    /// `cat` does not list is dropped from the order first. Steps whose resolved model is in `excluded` for that source are
+    /// Antigravity its Antigravity steps (else the subscription), Subscription none. A switch that is off drops its steps, and so
+    /// does a missing key or a prompt that names company data. An Antigravity model `cat` does not list is dropped from the order
+    /// first. Steps whose resolved model is in `excluded` for that source are
     /// dropped. The docs sweep and the triage on a Gemini model, on Order or Antigravity, start on that model, and the chain goes
     /// on with the Claude one. The order is kept as written, steps after the Subscription too; an order that does not list the Subscription ends on it unless excluded
     pub fn of(src: &ChainSources, pick: Source, masters: Masters, base: &Settings, label: &str) -> Vec<Step> {

@@ -1,6 +1,6 @@
 // A runner session on Antigravity (the maintainer, 2026-10-30: "I don't want any approvals blocking work"; they were
-// runner/ts/agy.ts and antigravity.mjs): agy -p, the Claude and Gemini models of the Google AI Pro plan, on a quota of
-// its own that never counts in the Claude week. What it starts with (its model id, its arguments), how a refusal reads, when
+// runner/ts/agy.ts and antigravity.mjs): agy -p, the Gemini models, on a paid Gemini API key (2026-11-25: Google bars a task
+// queue on the Google sign-in), never counted in the Claude week. What it starts with (its model id, its arguments), how a refusal reads, when
 // to try again. Its state files (the master switch antigravity.on, antigravity-until and antigravity-misses) are in pool.rs.
 // The words of a real refusal (2026-10-30): board-window/fixtures/agy-refused-stderr.txt.
 use super::ends::Ends;
@@ -12,6 +12,7 @@ use regex::Regex;
 use std::sync::LazyLock;
 
 const REST: i64 = 5 * 3600; // seconds of rest when the refusal names no time
+pub const SETTINGS: &str = r#"{"modelProvider":"gemini"}"#;
 
 /// A session that stopped partway on Antigravity goes on as a Claude session with these words before its prompt
 pub const AGY_GOES_ON: &str = "A first session stopped partway: look at the folder's state, then go on.";
@@ -32,19 +33,9 @@ impl Agy {
         model.starts_with("gemini-")
     }
 
-    /// A model Claude Code does not have: a Gemini one, or one agy lists under a name that is not a Claude id (GPT-OSS)
-    pub fn not_claudes(model: &str, cat: &AgyCatalog) -> bool {
-        Self::is_gemini(model) || (cat.name_of(model).is_some() && !model.starts_with("claude-"))
-    }
-
-    /// agy's model for a step's `model`: "claude" is the Claude model of `claude`'s settings ("fable" is Fable 5.2, agy has none: a Fable stage never
-    /// goes there, the id stays honest; "opus" Opus 5.5, any other Sonnet 5.5), any other value is agy's own id as it is
-    pub fn name(model: &str, claude: &Settings) -> String {
-        match model {
-            "claude" if claude.model.contains("fable") => "claude-fable-5-2".to_string(),
-            "claude" => format!("claude-{}-5-5", if claude.model.contains("opus") { "opus" } else { "sonnet" }),
-            id => id.to_string(),
-        }
+    /// A model a paid Gemini API key offers: a Gemini one, but never an Orchestrator
+    pub fn offered(model: &str) -> bool {
+        Self::is_gemini(model) && !model.contains("orchestrator")
     }
 
     /// Its effort: the setting's own when `cat` lists it for `agy_model`, else low, medium or high, else high
@@ -56,19 +47,18 @@ impl Agy {
         }
     }
 
-    /// agy's arguments: the prompt, the conversation to go on in, no approvals, no slash commands, the stream, the model by its
-    /// whole name and its effort apart (checked 2026-11-08: `--model gemini-3.8-flash --effort low` ran). No `--effort` for a
-    /// model `cat` lists with no efforts
+    /// agy's arguments: the prompt, the conversation to go on in, no approvals, no slash commands, the stream, the Gemini API
+    /// provider for this call alone, the model by its whole name and its effort apart (checked 2026-11-08: `--model
+    /// gemini-3.8-flash --effort low` ran). No `--effort` for a model `cat` lists with no efforts
     pub fn args(prompt: &str, conversation: &str, model: &str, s: &Settings, cat: &AgyCatalog) -> Vec<String> {
         let mut args = vec!["-p".to_string(), prompt.to_string()];
         if !conversation.is_empty() {
             args.extend(["--conversation".to_string(), conversation.to_string()]);
         }
-        args.extend(["--dangerously-skip-permissions", "--disable-slash-commands", "--output-format", "stream-json", "--model"].map(String::from));
-        let name = Self::name(model, s);
-        let takes_effort = cat.efforts_of(&name).is_none_or(|efforts| !efforts.is_empty());
-        let effort = Self::effort(&name, s, cat);
-        args.push(name);
+        args.extend(["--dangerously-skip-permissions", "--disable-slash-commands", "--output-format", "stream-json", "--settings", SETTINGS, "--model"].map(String::from));
+        let takes_effort = cat.efforts_of(model).is_none_or(|efforts| !efforts.is_empty());
+        let effort = Self::effort(model, s, cat);
+        args.push(model.to_string());
         if takes_effort {
             args.extend(["--effort", effort].map(String::from));
         }

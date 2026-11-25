@@ -91,7 +91,7 @@ impl Sources {
     /// What a runner's or job's pick runs on now: the first ready step of its chain over `orders`
     fn runs_on(s: &Settings, orders: &[Step], pick: Source, row: &crate::session::Settings, label: &str) -> Source {
         let masters = Masters { api: s.api_credit, agy: s.antigravity_on };
-        let src = ChainSources { order: orders, cat: &s.agy, excluded: &s.orders.excluded, equal: &s.orders.equal };
+        let src = ChainSources { order: orders, cat: &s.agy, excluded: &s.orders.excluded, equal: &s.orders.equal, company: false, keyed: true };
         let steps = Chain::of(&src, pick, masters, row, label);
         match Chain::first_ready(&steps, |step| match step {
             Step::Api => Self::api_runs(s),

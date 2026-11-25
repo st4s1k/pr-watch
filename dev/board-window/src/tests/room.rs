@@ -11,6 +11,7 @@ fn runner() -> Result<Runner, String> {
 fn world(features_on_agy: bool, switch: bool) -> Value {
     let item = |t: &str, building: bool| QueueRow { title: t.into(), building, cost: Some(30.0), spent: Some(10.0), ..QueueRow::default() };
     let mut set = Settings { antigravity_on: switch, ..Settings::default() };
+    set.orders.plan = set.orders.build.clone();
     set.lanes.get_mut("").unwrap().source = Ok(if features_on_agy { Source::Antigravity } else { Source::Subscription });
     set.lanes.get_mut("bugs").unwrap().source = Ok(Source::Subscription); // the other lane spends the week
     json!({

@@ -30,7 +30,7 @@ fn add_remove_move_and_model_presses_run_set_order() {
     wait_for(&mut h, &rec, 1);
     choose(&mut h, "Build step 2 source", "Subscription");
     wait_for(&mut h, &rec, 2);
-    choose(&mut h, "Build step 3 model", "Gemini 3.8 Flash");
+    choose(&mut h, "Build step 2 model", "Gemini 3.8 Flash");
     wait_for(&mut h, &rec, 3);
     let frame = card(&h, "SOURCES").frame;
     let press = |h: &mut H, step: &str, name: &str| {
@@ -51,7 +51,7 @@ fn add_remove_move_and_model_presses_run_set_order() {
         [
             "set-order plan add antigravity",
             "set-order build source 2 subscription",
-            "set-order build model 3 gemini-3.8-flash",
+            "set-order build model 2 gemini-3.8-flash",
             "set-order plan down 1",
             "set-order plan up 2",
             "set-order plan remove 2",
@@ -74,7 +74,7 @@ fn a_stored_model_agy_does_not_list_is_shown_as_stored() {
     assert_eq!(model_node.value().as_deref(), Some(long));
     let model_rect = model_node.rect();
     assert_eq!(h.get_by_label("Build step 1 source").value().as_deref(), Some("API credit"));
-    assert_eq!(h.get_by_label("Plan step 2 model").value().as_deref(), Some("Row's Claude"));
+    assert_eq!(h.get_by_label("Plan step 2 source").value().as_deref(), Some("Subscription"));
     let frame = card(&h, "SOURCES").frame;
     let row = h.get_by_label("Build step 2 source").rect();
     let move_up = h
@@ -151,13 +151,13 @@ fn excluded_rows_render_and_add_or_remove_calls_set_order_exclude() {
 }
 
 #[test]
-fn skip_lines_cover_order_rows_and_job_claude_aliases() {
+fn skip_lines_cover_order_rows() {
+    let list = r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high"]}]}"#;
     let mut r = saved();
     set(&mut r, |s| {
+        s.agy = agy::cached(Some(list));
         s.orders.excluded.insert("api".into(), vec!["sonnet".into()]);
-        s.orders.excluded.insert("antigravity".into(), vec!["claude-opus-5-5".into()]);
-        s.jobs.get_mut("doctor").unwrap().source = Ok(prw_dev::reader::settings::Source::Antigravity);
-        s.jobs.get_mut("doctor").unwrap().model = Ok("opus".into());
+        s.orders.excluded.insert("antigravity".into(), vec!["gemini-4-neon".into()]);
     });
     let h = open(r, &Recorder::new());
     let frame = card(&h, "SOURCES").frame;
@@ -168,12 +168,8 @@ fn skip_lines_cover_order_rows_and_job_claude_aliases() {
         "missing Order runner API skip line: {in_card:?}"
     );
     assert!(
-        in_card.iter().any(|w| w == &"Features plan: Antigravity Claude Opus 5.5 is skipped, it is excluded"),
-        "missing Order runner Antigravity Claude skip line: {in_card:?}"
-    );
-    assert!(
-        in_card.iter().any(|w| w == &"Doctors: Antigravity Claude Opus 5.5 is skipped, it is excluded"),
-        "missing Antigravity job Claude alias skip line: {in_card:?}"
+        in_card.iter().any(|w| w == &"Build: Antigravity Gemini 4 Neon is skipped, it is excluded"),
+        "missing Build order Antigravity skip line: {in_card:?}"
     );
 }
 
@@ -229,21 +225,27 @@ fn skip_lines_use_equal_mapped_claude_model_for_non_claude_rows() {
 #[test]
 fn excluded_row_wraps_when_many_models_are_excluded() {
     let rec = Recorder::new();
+    let list = r#"{"at":1,"err":"","models":[
+        {"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high"]},
+        {"value":"gemini-4-argon","name":"Gemini 4 Argon","efforts":["low","medium","high"]},
+        {"value":"gemini-3.8-flash","name":"Gemini 3.8 Flash","efforts":["low","medium","high"]}
+    ]}"#;
     let mut r = saved();
     set(&mut r, |s| {
+        s.agy = agy::cached(Some(list));
         s.orders.excluded.insert(
             "antigravity".into(),
             vec![
                 "gemini-4-argon".into(),
                 "gemini-4-hydrogen".into(),
                 "gemini-3.8-flash".into(),
-                "claude-sonnet-5-5".into(),
+                "gemini-4-helium".into(),
             ],
         );
     });
     let mut h = open(r, &rec);
     let frame = card(&h, "SOURCES").frame;
-    for label in ["Remove Gemini 4 Argon", "Remove gemini-4-hydrogen", "Remove Gemini 3.8 Flash", "Remove Claude Sonnet 5.5"] {
+    for label in ["Remove Gemini 4 Argon", "Remove gemini-4-hydrogen", "Remove Gemini 3.8 Flash", "Remove gemini-4-helium"] {
         let btn = h.get_by_label(label);
         let rect = btn.rect();
         assert!(
@@ -256,15 +258,15 @@ fn excluded_row_wraps_when_many_models_are_excluded() {
         pick.min.x >= frame.min.x && pick.max.x <= frame.max.x && pick.max.y <= frame.max.y,
         "Exclude antigravity clips outside Sources card: {pick:?} vs {frame:?}"
     );
-    h.get_by_label("Remove Claude Sonnet 5.5").click();
+    h.get_by_label("Remove gemini-4-helium").click();
     wait_for(&mut h, &rec, 1);
-    choose(&mut h, "Exclude antigravity", "Claude Opus 5.5");
+    choose(&mut h, "Exclude antigravity", "Gemini 4 Neon");
     wait_for(&mut h, &rec, 2);
     assert_eq!(
         rec.calls(),
         [
-            "set-order exclude antigravity remove claude-sonnet-5-5",
-            "set-order exclude antigravity add claude-opus-5-5",
+            "set-order exclude antigravity remove gemini-4-helium",
+            "set-order exclude antigravity add gemini-4-neon",
         ]
     );
 }

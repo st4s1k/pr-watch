@@ -144,7 +144,7 @@ fn a_source_set_to_antigravity_marks_the_list_stale() {
     set("source", "antigravity");
     assert!(agy::stale(&state, now + 60), "its pickers now list agy's models: read again");
     assert_eq!(read_in(&t).jobs["docsweep"].source, Ok(Source::Antigravity));
-    assert_eq!(read_in(&t).agy.names().len(), 5, "the kept list stays until the new read");
+    assert_eq!(read_in(&t).agy.names().len(), 2, "the kept list stays until the new read");
     set("model", "gemini-3.8-flash");
     assert_eq!(read_in(&t).jobs["docsweep"].model, Ok("gemini-3.8-flash".into()), "agy's value is stored whole");
 }
@@ -359,14 +359,14 @@ fn settings_source_skips_a_pool_at_zero_percent_like_the_session() {
     use prw_dev::session::settingsline::SettingsLine;
     let t = Tools::new("set-order-low");
     t.file("state/antigravity.on", "x");
-    let asked = vec!["tools".to_string(), "--stage".to_string(), "plan".to_string(), "--source".to_string()];
+    let asked = vec!["tools".to_string(), "--stage".to_string(), "build".to_string(), "--source".to_string()];
     assert_eq!(SettingsLine::at(t.path(), &asked), "antigravity");
-    // Claude's pool at 0 % in a fresh read: the session skips it, so the line says subscription (the plan order has no other pool)
-    let out = "Claude and GPT models\tWeekly Limit Remaining\t0%\t2026-11-30T16:41:42Z\n";
+    // Neon's pool at 0 % in a fresh read: the session skips it, so the line says subscription (the build order has no other pool)
+    let out = "Gemini Models\tWeekly Limit Remaining\t0%\t2026-11-30T16:41:42Z\n";
     t.file("state/.progress-quota.json", &json!({"at": jiff::Timestamp::now().as_second(), "ok": true, "out": out}).to_string());
     assert_eq!(SettingsLine::at(t.path(), &asked), "subscription");
     // at 1 % it is still used
-    let out = "Claude and GPT models\tWeekly Limit Remaining\t1%\t2026-11-30T16:41:42Z\n";
+    let out = "Gemini Models\tWeekly Limit Remaining\t1%\t2026-11-30T16:41:42Z\n";
     t.file("state/.progress-quota.json", &json!({"at": jiff::Timestamp::now().as_second(), "ok": true, "out": out}).to_string());
     assert_eq!(SettingsLine::at(t.path(), &asked), "antigravity");
 }
@@ -376,10 +376,10 @@ fn a_loops_lane_is_on_antigravity_when_its_chain_starts_on_a_ready_pool() {
     use prw_dev::session::settingsline::SettingsLine;
     let t = Tools::new("set-lane-neon");
     t.file("state/antigravity.on", "x");
-    let order = json!(["antigravity claude", "antigravity gemini-4-neon", "subscription"]);
+    let order = json!(["antigravity gemini-4-argon", "antigravity gemini-4-neon", "subscription"]);
     t.file("state/sources.json", &json!({"plan": order, "build": order}).to_string());
     let now = jiff::Timestamp::now().as_second();
-    t.file("state/antigravity-until", &format!("{}\n", now + 3600)); // the Claude pool rests
+    t.file("state/antigravity-argon-until", &format!("{}\n", now + 3600)); // Argon's pool rests
     assert!(SettingsLine::lane_off_subscription(t.path(), "tools"), "Neon's pool runs the lane: the gate does not hold it");
     let out = "Gemini Models\tFive Hour Limit Remaining\t0%\t2026-11-30T16:41:42Z\n";
     t.file("state/.progress-quota.json", &json!({"at": now, "ok": true, "out": out}).to_string());

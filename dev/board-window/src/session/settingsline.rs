@@ -68,7 +68,7 @@ impl SettingsLine {
 
     /// What `--source` prints: the first ready step of the chain of that pick, as a source word
     fn first_ready(chains: &Chains, pick: Source, stage: &str, row: &SessionSettings, label: &str) -> String {
-        let src = ChainSources { order: chains.orders.of(stage), cat: chains.cat, excluded: &chains.orders.excluded, equal: &chains.orders.equal };
+        let src = ChainSources { order: chains.orders.of(stage), cat: chains.cat, excluded: &chains.orders.excluded, equal: &chains.orders.equal, company: false, keyed: true };
         let steps = Chain::of(&src, pick, chains.masters, row, label);
         match Chain::first_ready(&steps, chains.ready) {
             Some(Step::Api) => "api",

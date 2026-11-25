@@ -5,6 +5,7 @@ use eframe::egui::{Rect, RichText, Ui};
 use prw_ui::controls::{self, Barred};
 use prw_ui::theme;
 use prw_ui::widgets;
+use std::borrow::Cow;
 
 pub fn pick<S: AsRef<str>>(ui: &mut Ui, name: &str, shown: &str, options: &[S]) -> Option<String> {
     let chevron = |ui: &Ui, rect: Rect, open: bool| {
@@ -23,13 +24,13 @@ pub fn pick<S: AsRef<str>>(ui: &mut Ui, name: &str, shown: &str, options: &[S]) 
 }
 
 /// A line of words in the muted colour.
-pub fn muted(ui: &mut Ui, words: &str) {
+pub fn muted(ui: &mut Ui, words: impl Into<String>) {
     let t = theme::tokens(ui.ctx());
     ui.label(RichText::new(words).color(t.muted));
 }
 
 /// A line of words in red.
-pub fn red(ui: &mut Ui, words: &str) {
+pub fn red(ui: &mut Ui, words: impl Into<String>) {
     let t = theme::tokens(ui.ctx());
     ui.label(RichText::new(words).color(t.red));
 }
@@ -59,10 +60,7 @@ pub fn typed(
     width: f32,
 ) -> Option<String> {
     use eframe::egui::{accesskit::Role, TextEdit, WidgetInfo};
-    let mut text = drafts
-        .get(key)
-        .cloned()
-        .unwrap_or_else(|| saved.to_string());
+    let mut text = Cow::Borrowed(drafts.get(key).map_or(saved, String::as_str));
     let res = ui.add(
         TextEdit::singleline(&mut text)
             .hint_text(hint)
@@ -70,13 +68,18 @@ pub fn typed(
     );
     res.widget_info(|| {
         let mut info = WidgetInfo::labeled(Role::TextInput, true, name);
-        info.current_text_value = Some(text.clone());
+        info.current_text_value = Some(text.to_string());
         info
     });
-    if res.changed() {
+    let (changed, left) = (res.changed(), res.lost_focus());
+    if !changed && !left {
+        return None;
+    }
+    let text = text.into_owned();
+    if changed {
         drafts.insert(key.to_string(), text.clone());
     }
-    if res.lost_focus() {
+    if left {
         let kept = text.trim().to_string();
         if kept != saved.trim() {
             drafts.insert(key.to_string(), kept.clone());

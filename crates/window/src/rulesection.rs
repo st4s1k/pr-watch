@@ -49,6 +49,7 @@ impl RulesSection<'_> {
     }
 
     pub fn rules(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
+        use std::fmt::Write as _;
         let Some(view) = self.state.feed.answer.clone() else {
             self.unread(ui);
             return;
@@ -69,7 +70,7 @@ impl RulesSection<'_> {
                 for line in &view.rules.fixed.repos {
                     Self::fixed(
                         ui,
-                        &format!("In {}, PRs {} {}", line.name, line.verb, line.level),
+                        format!("In {}, PRs {} {}", line.name, line.verb, line.level),
                         &line.source,
                     );
                 }
@@ -83,9 +84,9 @@ impl RulesSection<'_> {
         let all = &view.rules.fixed.everyone;
         let mut sentence = format!("PRs {} {}", all.verb, all.level);
         for switch in &all.switches {
-            sentence.push_str(&format!(" · {} {}", switch.word, switch.value));
+            let _ = write!(sentence, " · {} {}", switch.word, switch.value);
         }
-        Self::fixed(ui, &sentence, &all.source);
+        Self::fixed(ui, sentence, &all.source);
         ui.add_space(theme::KIT_SECTION_GAP);
         if self.state.new_rule.is_none() && ui.button("+ Add rule").clicked() {
             self.state.new_rule = Some(RuleDraft::default());
@@ -96,44 +97,37 @@ impl RulesSection<'_> {
     }
 
     /// A built-in line: what a repo's Auto review switch or the Automation settings give, from where it comes.
-    fn fixed(ui: &mut Ui, sentence: &str, source: &str) {
+    fn fixed(ui: &mut Ui, sentence: String, source: &str) {
         ui.horizontal_wrapped(|ui| {
             toolparts::muted(ui, sentence);
-            toolparts::muted(ui, &format!("· {source}"));
+            toolparts::muted(ui, format!("· {source}"));
         });
     }
 
     fn row(&mut self, ui: &mut Ui, lists: &RuleLists, row: &RuleRow, asks: &mut Vec<ToolAsk>) {
         crate::profile_fn!();
-        let key = format!("rule {}", row.n);
+        let names = &row.names;
         let mut word = None;
         let mut moved = None;
         let mut dropped = false;
         ui.horizontal_wrapped(|ui| {
-            let repos = self.repo_list(ui, lists, &row.repo, &format!("Repo of rule {}", row.n));
-            if let Some(picked) = repos {
+            if let Some(picked) = self.repo_list(ui, lists, &row.repo, &names.repo) {
                 word = Some(Word::Repo(picked));
             }
             toolparts::muted(ui, "PRs by");
-            if let Some(who) = self.who(ui, lists, &row.who, &format!("rule {} who", row.n), row.n)
-            {
+            if let Some(who) = self.who(ui, lists, row) {
                 word = Some(Word::Who(who));
             }
             toolparts::muted(ui, row.verb());
-            if let Some(level) = Self::levels(
-                ui,
-                &row.levels,
-                &format!("How PRs of rule {} are reviewed", row.n),
-            ) {
+            if let Some(level) = Self::levels(ui, &row.levels, &names.level) {
                 word = Some(Word::Level(level));
             }
-            for switch in &row.switches {
+            for (switch, [label, name]) in row.switches.iter().zip(&names.switches) {
                 if !row.uses(&switch.key) {
                     continue;
                 }
-                toolparts::muted(ui, &format!("· {}", switch.label));
-                let name = format!("{} of rule {}", switch.label, row.n);
-                if let Some(value) = Self::levels(ui, &switch.choices, &name) {
+                toolparts::muted(ui, label);
+                if let Some(value) = Self::levels(ui, &switch.choices, name) {
                     word = Some(Word::Switch(switch.key.clone(), value));
                 }
             }
@@ -143,32 +137,33 @@ impl RulesSection<'_> {
             if row.down && widgets::link(ui, "Down", false).clicked() {
                 moved = Some("down");
             }
-            if widgets::icon_button(ui, Icon::Cross, &format!("Remove rule {}", row.n), false)
-                .clicked()
-            {
+            if widgets::icon_button(ui, Icon::Cross, &names.remove, false).clicked() {
                 dropped = true;
             }
         });
         if let Some(word) = word {
             asks.push(ToolAsk::Repos {
-                key: key.clone(),
+                key: names.key.clone(),
                 body: Self::change(row, word),
             });
         }
         if let Some(dir) = moved {
             asks.push(ToolAsk::Repos {
-                key: key.clone(),
+                key: names.key.clone(),
                 body: json!({"do": "rule.move", "n": row.n, "dir": dir}),
             });
         }
         if dropped {
             asks.push(ToolAsk::Repos {
-                key: key.clone(),
+                key: names.key.clone(),
                 body: json!({"do": "rule.drop", "n": row.n}),
             });
         }
         Self::found(ui, row);
-        toolparts::said(ui, self.state.presses.said(&key).filter(|said| !said.ok));
+        toolparts::said(
+            ui,
+            self.state.presses.said(&names.key).filter(|said| !said.ok),
+        );
     }
 
     /// What the check found on a rule: a win is a muted note, anything else a warning.
@@ -221,31 +216,20 @@ impl RulesSection<'_> {
         })
     }
 
-    fn who(
-        &mut self,
-        ui: &mut Ui,
-        lists: &RuleLists,
-        who: &str,
-        key: &str,
-        n: usize,
-    ) -> Option<String> {
+    fn who(&mut self, ui: &mut Ui, lists: &RuleLists, row: &RuleRow) -> Option<String> {
+        let names = &row.names;
         let mut changed = toolparts::typed(
             ui,
             &mut self.state.drafts,
-            key,
-            who,
+            &names.who_key,
+            &row.who,
             "anyone",
-            &format!("Author of rule {n}: a login or a group; empty for anyone"),
+            &names.who,
             theme::KIT_FIELD_WIDTH * 0.8,
         );
         if lists.has_authors() {
-            if let Some(picked) = toolparts::pick(
-                ui,
-                &format!("Pick the author of rule {n}"),
-                "pick",
-                &lists.authors,
-            ) {
-                self.state.drafts.remove(key);
+            if let Some(picked) = toolparts::pick(ui, &names.pick, "pick", &lists.authors) {
+                self.state.drafts.remove(&names.who_key);
                 changed = Some(if picked == "anyone" {
                     String::new()
                 } else {
@@ -318,7 +302,7 @@ impl RulesSection<'_> {
                 {
                     continue;
                 }
-                toolparts::muted(ui, &format!("· {}", switch.label));
+                toolparts::muted(ui, format!("· {}", switch.label));
                 let shown = switch
                     .choices
                     .iter()

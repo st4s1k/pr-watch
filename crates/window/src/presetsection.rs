@@ -192,7 +192,7 @@ impl PresetsSection<'_> {
         });
         repos.on_hover_text("One repo a line: owner/name | short name | host | off | why. The host empty is the preset's; off leaves automatic review off for it.");
         for (key, why) in errors.iter().filter(|(key, _)| key.starts_with("repos")) {
-            toolparts::red(ui, &format!("{key}: {why}"));
+            toolparts::red(ui, format!("{key}: {why}"));
         }
         let mut cancel = false;
         ui.add_space(theme::ROW_GAP);

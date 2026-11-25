@@ -69,8 +69,10 @@ const VALUED: [&str; 56] = [
     "--what",
     "--why",
 ];
-const PLAIN: [&str; 32] = [
+const PLAIN: [&str; 34] = [
     "--app",
+    "--ask",
+    "--always",
     "--none",
     "--drop",
     // parsed only so the old `prw reply --description` and `--no-code` get their one-line refusal

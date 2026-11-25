@@ -1,12 +1,8 @@
-//! The fix session's presses on the page: a card's Send, Auto-fix and Auto-push switches and Tell (`POST /api/action`), and a
-//! teammate's comment Mark and Post. They answer `{"ok", "message"}`; 409 when the press did not do it.
-
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use prw_core::action::FixButton;
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -47,18 +43,6 @@ impl FixPress {
     /// A field of a teammate's comment's request as text; "" when it is left out.
     fn text<'a>(request: &'a Value, field: &str) -> &'a str {
         request[field].as_str().unwrap_or_default()
-    }
-
-    /// A button of the fix session's card (`POST /api/action`): its owner's press, run.
-    pub fn button(app: &App, button: FixButton) -> Response {
-        Self::run(app, |ctx, dir| match button {
-            FixButton::Send { pr, ids } => Press::send(ctx, dir, &pr, &ids),
-            FixButton::AutoFix { pr, on } => Press::switch(ctx, dir, &pr, on),
-            FixButton::AutoPush { pr, on } => Press::push_switch(ctx, dir, &pr, on),
-            FixButton::Tell { pr, how } => Press::tell_row(ctx, dir, &pr, how),
-            FixButton::Push(pr) => Press::push(ctx, dir, &pr),
-            FixButton::MarkReady(pr) => Press::mark_ready(ctx, dir, &pr),
-        })
     }
 
     /// Run one press of the fix crate with the state's context.

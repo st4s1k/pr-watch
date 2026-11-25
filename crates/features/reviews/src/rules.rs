@@ -87,12 +87,15 @@ impl Rules {
         .unwrap_or(1)
     }
 
-    /// What a PR sent to the front of a full queue does: `ask`, `pause`, `add` or `wait`.
     pub(crate) fn when_busy(state_dir: &StateDir) -> String {
         match Settings::of(state_dir).setting("auto_review")["when_busy"].as_str() {
-            Some(how @ ("pause" | "add" | "wait")) => how.into(),
+            Some(how) if Self::is_way(how) => how.into(),
             _ => "ask".into(),
         }
+    }
+
+    pub(crate) fn is_way(how: &str) -> bool {
+        matches!(how, "pause" | "add" | "wait")
     }
 
     /// The queue's name in words, and whether it is one.

@@ -241,20 +241,24 @@ impl Found {
         }))
     }
 
-    /// The item move each mark makes.
-    fn event_of(mark: &str) -> Option<ItemEvent> {
-        match mark {
-            "done" => Some(ItemEvent::MarkDone),
-            "not relevant" => Some(ItemEvent::NotRelevant),
-            "left as is" => Some(ItemEvent::Leave),
-            "" => Some(ItemEvent::Reopen),
-            "pick:review" | "pick:session" => Some(ItemEvent::Pick),
-            _ => None,
-        }
+    const MARKS: [(&'static str, ItemEvent); 6] = [
+        ("done", ItemEvent::MarkDone),
+        ("not relevant", ItemEvent::NotRelevant),
+        ("left as is", ItemEvent::Leave),
+        ("pick:review", ItemEvent::Pick),
+        ("pick:session", ItemEvent::Pick),
+        ("", ItemEvent::Reopen),
+    ];
+
+    fn marks_said() -> String {
+        Self::MARKS
+            .iter()
+            .filter(|(mark, _)| !mark.is_empty())
+            .map(|(mark, _)| format!("{mark:?}"))
+            .collect::<Vec<_>>()
+            .join(", ")
     }
 
-    /// Your mark on finding `id` of `pr`, a PR of yours, and `why` you say so: the card's `POST /api/action mark-finding`.
-    /// An empty mark opens the finding again; a mark with no row in `event_of` is refused with its line and nothing changes.
     pub fn mark(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -272,9 +276,13 @@ impl Found {
         if !yours {
             return Said::no(format!("{toast} is not one of your open PRs"));
         }
-        let Some(event) = Self::event_of(mark) else {
-            return Said::no(format!("{toast}: {mark:?} is not a mark"));
+        let Some((_, event)) = Self::MARKS.iter().find(|(known, _)| *known == mark) else {
+            return Said::no(format!(
+                "{toast}: {mark:?} is not a mark, the marks are {}, or \"\" to open it again",
+                Self::marks_said()
+            ));
         };
+        let event = *event;
         if keep::Keep::on(ctx.conn)
             .note_get(DETAIL, &format!("{key}/{id}"))
             .is_ok_and(|found| found.is_none())

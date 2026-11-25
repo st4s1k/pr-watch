@@ -177,6 +177,58 @@ fn the_controls_built_for_the_switch_work() {
 }
 
 #[test]
+fn the_word_presses_solve_as_the_button_does() {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    remote.main_moves(&w.s, "b.txt", "main's version\n");
+    open_prs(
+        &w.s,
+        &[mine(167, (&remote.head, BRANCH, "main"), "conflict")],
+    );
+    for _ in 0..2 {
+        let run = w.s.prw(&["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+    let id = session_id(Kind::Conflict, "ORD-5", "orders", "167");
+    assert!(w.session(id).is_none());
+    let solve = w.s.prw(&["press", "conflict-solve", "orders", "167"]);
+    assert_eq!(solve.code, 0, "{}", solve.err);
+    assert!(solve.out.contains("orders #167"), "{}", solve.out);
+    assert_eq!(
+        w.session(id).expect("the conflict session")["pr"],
+        "orders#167"
+    );
+    let again = w.s.prw(&["press", "conflict-solve", "orders", "167"]);
+    assert_eq!(again.code, 0, "{}", again.err);
+    assert_eq!(w.sessions().len(), 1, "one conflict session, not two");
+    let none = w.s.prw(&["press", "conflict-solve", "orders", "999"]);
+    assert_eq!(none.code, 1, "{}", none.out);
+    assert!(none.err.contains("orders #999"), "{}", none.err);
+}
+
+#[test]
+fn the_word_refuses_as_send_does() {
+    let (s, server) = started();
+    let button = server
+        .api(
+            "POST",
+            "/api/action",
+            &json!({"action": "thread-send", "repo": "orders", "pr": 999}),
+        )
+        .json();
+    assert_eq!(button["ok"], false, "{button}");
+    let word = s.prw(&["press", "thread-send", "orders", "999"]);
+    assert_eq!(word.code, 1, "{}", word.out);
+    assert_eq!(
+        word.err.trim(),
+        format!("prw: {}", button["message"].as_str().unwrap())
+    );
+    let all = s.prw(&["press"]);
+    assert_eq!(all.code, 2);
+    assert!(all.err.contains("prw press rebase-now"), "{}", all.err);
+}
+
+#[test]
 fn a_failing_check_is_a_row_and_its_rerun_runs_the_failed_jobs_once() {
     let w = World::new(CONFIG);
     let remote = remote(&w.s);

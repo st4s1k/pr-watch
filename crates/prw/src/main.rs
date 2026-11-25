@@ -5,6 +5,7 @@ mod acts;
 mod app;
 mod appshell;
 mod buildwords;
+mod buttonwords;
 mod chatwords;
 mod errorwords;
 mod fixwords;

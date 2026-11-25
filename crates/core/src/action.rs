@@ -14,6 +14,7 @@ mod pass;
 mod pr;
 mod read;
 mod state;
+mod steer;
 mod ticket;
 mod update;
 mod watch;
@@ -30,6 +31,7 @@ pub use pass::{Pass, PassMove, PlanWord};
 pub use pr::{Conflict, Fix, Merge, Parsed, ReviewQueue};
 pub use read::{GrepWords, Read, Refs, REFS_USAGE};
 pub use state::State;
+pub use steer::Steer;
 pub use ticket::Ticket;
 pub use update::Update;
 pub use watch::{Watch, WatchMove};
@@ -113,6 +115,7 @@ pub enum Action<'a> {
         text: &'a [&'a str],
     },
     PrEdit(Parsed<PrKey>),
+    Button(Parsed<Button<'a>>),
     /// A card's switch. Its key stays text: the row is kept under the key as it was typed.
     Switch {
         key: &'a str,
@@ -228,7 +231,6 @@ impl<'a> Action<'a> {
         }
     }
 
-    /// The words of one PR's checkout, reply and switch, and of the sessions.
     fn session_words(word: Word, rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
         match word {
             Word::Event => match rest {
@@ -258,6 +260,7 @@ impl<'a> Action<'a> {
                 [key, name, value] => Some(Action::Switch { key, name, value }),
                 _ => None,
             },
+            Word::Press => Some(Action::Button(Button::said(rest, args))),
             other => Self::fix_words(other, rest, args),
         }
     }

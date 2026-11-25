@@ -64,6 +64,9 @@ new id, and the role follows it.
    resumes the build session, the one conversation with the plan. The merge holds while the change is
    open. "The plan changes": back to Planning. An answer only moves nothing. Rework is the build session's job, never
    the fix session's.
+11. A card's buttons are words of `prw press <button> ...`, each run as you. `Steer` (`crates/core/src/action/steer.rs`)
+   gives each one's call and what it does, once, and lists the buttons a card has no word for with the reason. The chat's
+   first message and `prw press` alone print the same lines. The press is the page's own (`CardButtons` in prw-serve).
 
 ## 5. The check that stops "missing permission" bugs
 

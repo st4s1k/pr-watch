@@ -436,3 +436,186 @@ fn each_button_of_the_header_says_its_own_word() {
         assert_eq!(Button::parse(&request), Some(Button::Loop(button)));
     }
 }
+
+fn flags(raw: &[&str]) -> Args {
+    let raw: Vec<String> = raw.iter().map(|one| one.to_string()).collect();
+    Args::parse(&raw).expect("the flags")
+}
+
+#[test]
+fn a_pressed_word_is_the_same_button_as_the_press() {
+    let pr = |action: &str| json!({"action": action, "repo": "orders", "pr": 7});
+    let with = |action: &str, fields: Value| {
+        let mut request = pr(action);
+        for (name, value) in fields.as_object().into_iter().flatten() {
+            request[name] = value.clone();
+        }
+        request
+    };
+    let presses = [
+        (
+            vec!["rebase-now", "orders#7", "orders#8"],
+            vec![],
+            json!({"action": "rebase-now", "prs": ["orders#7", "orders#8"]}),
+        ),
+        (
+            vec!["rebase-now", "orders#7"],
+            vec!["--ask"],
+            json!({"action": "rebase-now", "prs": ["orders#7"], "ask": true}),
+        ),
+        (
+            vec!["conflict-solve", "orders", "7"],
+            vec![],
+            pr("conflict-solve"),
+        ),
+        (
+            vec!["check-rerun", "orders", "7", "build"],
+            vec![],
+            with("check-rerun", json!({"check": "build"})),
+        ),
+        (
+            vec!["check-again", "orders", "7"],
+            vec![],
+            pr("check-again"),
+        ),
+        (
+            vec!["merge-again", "orders", "7"],
+            vec![],
+            pr("merge-again"),
+        ),
+        (
+            vec!["thread-send", "orders", "7"],
+            vec![],
+            pr("thread-send"),
+        ),
+        (
+            vec!["thread-send", "orders", "7", "F1", "F2"],
+            vec![],
+            with("thread-send", json!({"ids": ["F1", "F2"]})),
+        ),
+        (
+            vec!["thread-autofix", "orders", "7", "on"],
+            vec![],
+            with("thread-autofix", json!({"on": true})),
+        ),
+        (
+            vec!["thread-autofix", "orders", "7", "off"],
+            vec![],
+            with("thread-autofix", json!({"on": false})),
+        ),
+        (
+            vec!["thread-autopush", "orders", "7", "on"],
+            vec![],
+            with("thread-autopush", json!({"on": true})),
+        ),
+        (
+            vec!["thread-autopush", "orders", "7", "off"],
+            vec![],
+            with("thread-autopush", json!({"on": false})),
+        ),
+        (
+            vec!["thread-tell", "orders", "7", "start"],
+            vec![],
+            with("thread-tell", json!({"do": "start"})),
+        ),
+        (
+            vec!["thread-tell", "orders", "7", "stop", "0a1b"],
+            vec![],
+            with("thread-tell", json!({"do": "stop", "session": "0a1b"})),
+        ),
+        (
+            vec!["thread-tell", "orders", "7", "again", "0a1b"],
+            vec![],
+            with("thread-tell", json!({"do": "again", "session": "0a1b"})),
+        ),
+        (
+            vec!["thread-tell", "orders", "7", "keep"],
+            vec![],
+            with("thread-tell", json!({"do": "keep"})),
+        ),
+        (
+            vec!["thread-tell", "orders", "7", "throw"],
+            vec![],
+            with("thread-tell", json!({"do": "throw"})),
+        ),
+        (vec!["pr-push", "orders", "7"], vec![], pr("pr-push")),
+        (vec!["pr-ready", "orders", "7"], vec![], pr("pr-ready")),
+        (vec!["quiet-move", "orders", "7"], vec![], pr("quiet-move")),
+        (vec!["quiet-back", "orders", "7"], vec![], pr("quiet-back")),
+        (
+            vec!["mark-finding", "orders", "7", "F1", "done"],
+            vec![],
+            with("mark-finding", json!({"id": "F1", "mark": "done"})),
+        ),
+        (
+            vec![
+                "mark-finding",
+                "orders",
+                "7",
+                "F1",
+                "not relevant",
+                "it is tested",
+            ],
+            vec![],
+            with(
+                "mark-finding",
+                json!({"id": "F1", "mark": "not relevant", "why": "it is tested"}),
+            ),
+        ),
+        (
+            vec!["review-close", "orders", "7"],
+            vec![],
+            pr("review-close"),
+        ),
+        (
+            vec!["review-pause", "orders", "7"],
+            vec![],
+            pr("review-pause"),
+        ),
+        (
+            vec!["review-resume", "orders", "7"],
+            vec![],
+            pr("review-resume"),
+        ),
+        (
+            vec!["review-busy", "orders", "7", "wait"],
+            vec![],
+            with("review-busy", json!({"how": "wait"})),
+        ),
+        (
+            vec!["review-busy", "orders", "7", "add"],
+            vec!["--always"],
+            with("review-busy", json!({"how": "add", "always": true})),
+        ),
+    ];
+    for (words, raw, request) in &presses {
+        let mut said = vec![words[0]];
+        said.extend(&words[1..]);
+        let args = flags(raw);
+        assert_eq!(
+            Button::said(&said, &args).ok(),
+            Button::parse(request),
+            "prw press {}",
+            words.join(" ")
+        );
+    }
+}
+
+#[test]
+fn a_word_in_a_wrong_shape_says_how_it_is_written() {
+    let said = |words: &[&str]| {
+        Button::said(words, &flags(&[]))
+            .expect_err("a refusal")
+            .line
+    };
+    assert_eq!(
+        said(&["conflict-solve", "orders"]),
+        "usage: prw press conflict-solve <repo> <pr>"
+    );
+    assert!(said(&["review-now", "orders", "7"]).contains("prw review-now"));
+    assert!(said(&["reveal-log"]).contains("it shows a file"));
+    assert!(said(&["thread-autofix", "orders", "7", "maybe"]).contains("on|off"));
+    let all = said(&[]);
+    assert_eq!(all.lines().count(), 23, "{all}");
+    assert_eq!(said(&["no-such-button"]), all);
+}

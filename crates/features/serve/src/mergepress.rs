@@ -1,22 +1,14 @@
-//! What a PR needs to merge, on the page: the wait marks (`POST /api/waits/set`, `/clear`, `/after/clear`), the merged
-//! lines (`POST /api/merged/remove`, `/branch`, `/clear`, `/branches`) and a failing check's Re-run (`POST /api/action
-//! check-rerun`, Try the fix again: `check-again`, Try the merge again: `merge-again`). Each answers `{"ok", "message"}`; the code is the press's own (400 a wrong request, 404 not a merged
-//! PR, 409 GitHub would close a PR, 502 GitHub said no).
-
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use prw_core::config::Settings;
-use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_merge::branch::Branch;
-use prw_merge::checks::{CheckSession, Checks};
-use prw_merge::merge::Merge;
 use prw_merge::waits::Waits;
 use prw_pr::engine::Ctx;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::app::App;
 
@@ -64,44 +56,6 @@ impl MergePress {
                         Self::run(&app, |ctx, dir| press(ctx, dir, &request))
                     },
                 ),
-            )
-        })
-    }
-
-    /// Re-run on the row of the failing `check` of `pr` (`POST /api/action check-rerun`): 400 when it did not run it
-    /// again.
-    pub fn rerun(app: &App, pr: &PrKey, check: &str) -> Response {
-        Self::run(app, |ctx, _| {
-            let (ok, message) = Checks::press(ctx, pr, check);
-            (
-                if ok { 200 } else { 400 },
-                json!({"ok": ok, "message": message}),
-            )
-        })
-    }
-
-    /// Try the fix again on the check session's call of `pr` (`POST /api/action check-again`): 400 when no such call
-    /// waits for you.
-    pub fn again(app: &App, pr: &PrKey) -> Response {
-        Self::run(app, |ctx, _| {
-            let (ok, message) = CheckSession {
-                key: &pr.to_string(),
-            }
-            .again(ctx);
-            (
-                if ok { 200 } else { 400 },
-                json!({"ok": ok, "message": message}),
-            )
-        })
-    }
-
-    /// Try the merge again on `pr`, refused twice (`POST /api/action merge-again`): 400 when no refused merge waits.
-    pub fn merge_again(app: &App, pr: &PrKey) -> Response {
-        Self::run(app, |ctx, _| {
-            let (ok, message) = Merge::again(ctx, &pr.to_string());
-            (
-                if ok { 200 } else { 400 },
-                json!({"ok": ok, "message": message}),
             )
         })
     }

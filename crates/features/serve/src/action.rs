@@ -15,10 +15,8 @@ use prw_core::prkey::PrKey;
 use serde_json::{json, Value};
 
 use crate::app::App;
-use crate::fixpress::FixPress;
+use crate::cardbuttons::CardButtons;
 use crate::logacts::LogActs;
-use crate::mergepress::MergePress;
-use crate::rebasepress::RebasePress;
 use crate::reviewpress::ReviewPress;
 use crate::sessions::SessionRoutes;
 use crate::settingspress::SettingsPress;
@@ -134,25 +132,19 @@ impl Buttons {
         })
     }
 
-    /// The buttons of `off_thread`: each arm is one call on the file that owns it.
     fn held(app: &App, button: Button<'_>) -> Response {
-        match button {
-            Button::RebaseNow { keys, ask } => RebasePress::run(app, &keys, ask),
-            Button::ConflictSolve(pr) => RebasePress::solve(app, &pr),
-            Button::CheckRerun { pr, check } => MergePress::rerun(app, &pr, check),
-            Button::CheckAgain(pr) => MergePress::again(app, &pr),
-            Button::MergeAgain(pr) => MergePress::merge_again(app, &pr),
-            Button::Fix(button) => FixPress::button(app, button),
-            Button::Loop(_)
-            | Button::Quit
-            | Button::RevealLog(_)
-            | Button::RevealLogs
-            | Button::SupportBundle
-            | Button::TakeWatcher
-            | Button::PauseNoteSeen
-            | Button::EndRogue(_)
-            | Button::Review(_)
-            | Button::Settings(_) => Self::retired("not a press that waits"),
+        let fix = matches!(button, Button::Fix(_));
+        match CardButtons::held(app, button) {
+            Some((true, body)) => Json(body).into_response(),
+            Some((false, body)) => {
+                let code = if fix {
+                    StatusCode::CONFLICT
+                } else {
+                    StatusCode::BAD_REQUEST
+                };
+                (code, Json(body)).into_response()
+            }
+            None => Self::retired("not a press that waits"),
         }
     }
 

@@ -450,12 +450,14 @@ impl Press {
         }
     }
 
-    /// The busy question's answer: `how` is pause, add or wait; `always` keeps it for next time.
     pub fn busy(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, how: &str, always: bool) -> Said {
         let on = match Self::target(ctx, state_dir, pr) {
             Ok(on) => on,
             Err(said) => return said,
         };
+        if !Rules::is_way(how) {
+            return Self::failed(&on.toast, format!("{how} is not a way"));
+        }
         if always {
             let saved = Settings::put(state_dir, &["auto_review", "when_busy"], json!(how));
             if let Err(why) = saved {

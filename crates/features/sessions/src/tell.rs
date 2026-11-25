@@ -38,6 +38,11 @@ impl<'a> Tell<'a> {
             .filter(Record::hears)
     }
 
+    pub fn is_yours_to_change(&self, conn: &Connection) -> bool {
+        Self::holder(conn, self.key).is_some_and(|holder| holder.id == self.session)
+            || self.stopped(conn)
+    }
+
     /// Stop telling: nothing more about this PR goes to the session by itself, and Send is refused.
     pub fn stop(&self, conn: &mut Connection) -> Result<(), Failure> {
         keep::Keep::on(conn).note_put(STOPPED, self.key, self.session)

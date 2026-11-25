@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat presses a card's buttons
+
+- **Added** `prw press <button> ...` does what a button of a My PRs card or of a review does, as you. Examples are
+  `prw press rebase-now orders#167`, `prw press review-pause orders 201` and `prw press thread-send orders 167`.
+  `prw press` alone lists the buttons.
+- **Added** A press PR Watch refuses prints the button's own line and exits 1. `--json` prints the whole answer.
+- **Changed** A chat's first message lists these words and the card's other moves, so you can ask for "rebase it now" in
+  the chat.
+
 ### A session's screen fills its dialog and draws Claude Code's symbols
 
 - **Fixed** A session's screen in its dialog is as wide as the dialog. While it is open, the session's terminal is sized

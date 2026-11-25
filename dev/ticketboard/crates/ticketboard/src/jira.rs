@@ -10,10 +10,12 @@ use serde_json::{json, Value};
 
 use crate::clock;
 use crate::config::Config;
+use crate::counts;
 use crate::facts::{text, Facts, JiraEvent, JiraIssue};
 use crate::jirasync;
 use crate::linked::{linked_prs, LinkedPr};
 use crate::locate::Story;
+use crate::model::Tone;
 use crate::news;
 use crate::real::Real;
 use crate::words::CLOSED;
@@ -346,7 +348,9 @@ impl Card {
             })
             .collect();
         let tickets: Vec<Value> = self.tickets.iter().map(Ticket::to_json).collect();
-        let mut said = json!({"ok": self.ok, "why": self.why, "new": self.new, "events": events, "tickets": tickets});
+        let (open, blocked) = counts::jira(&self.tickets);
+        let mut said = json!({"ok": self.ok, "why": self.why, "new": self.new, "events": events, "tickets": tickets,
+            "open": open, "blocked": blocked});
         if !self.story.is_empty() {
             said["story"] = json!(self.story);
         }
@@ -385,10 +389,26 @@ fn read_news(
 }
 
 impl Ticket {
+    pub fn tone(&self) -> Option<Tone> {
+        let status = self.status.to_lowercase();
+        let has = |words: &[&str]| words.iter().any(|w| status.contains(w));
+        if self.closed {
+            Some(Tone::Dim)
+        } else if has(&["block"]) {
+            Some(Tone::Red)
+        } else if has(&["progress", "review", "test", "qa", "develop"]) {
+            Some(Tone::Blue)
+        } else if has(&["pending", "hold", "wait"]) {
+            Some(Tone::Amber)
+        } else {
+            None
+        }
+    }
+
     fn to_json(&self) -> Value {
         let mut said = json!({"key": self.key, "rel": self.rel, "summary": self.summary, "status": self.status,
             "via": self.via, "how": self.how, "assignee": self.assignee, "updated": self.updated,
-            "closed": self.closed, "url": self.url});
+            "closed": self.closed, "url": self.url, "tone": self.tone().map(Tone::word)});
         if let Some(prs) = &self.prs {
             let list: Vec<Value> = prs
                 .iter()

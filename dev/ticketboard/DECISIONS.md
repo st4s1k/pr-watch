@@ -782,3 +782,26 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   `src/tests/peers.rs`. Two hook tests cover a notice that names no session and a program that fails `peer`. Each
   `addMsg` in `talk.ts` takes its time first, so two deliveries at once lose no message. Live after `prw-dev run setup
   ticketboard`. An older program has no `peer`, so the card keeps no message until then. Part 13 takes the counts.
+
+- **0.48.7 The program decides the counts** (part 13 of the item, the last, the maintainer, 2026-11-22: "I wish
+  ticketboard wouldn't rely on prw being installed, I want this to be a separate tool, isolated, independent"). Every
+  number a card's heading says now comes from the program, and the rows only draw it. It is in
+  `crates/ticketboard/src/counts.rs`. The board's answer has a new field `counts`: `{"percent", "subtasks", "planned",
+  "open_prs", "busy"}`. `percent` is the bar's share, rounded half up as `Math.round` did. `subtasks` is 0 when the story
+  is its own only subtask, else the number of different keys. `planned` is the planning steps done. `open_prs` is the
+  number of different PR links in the branches. `busy` is the sessions that are busy. `acceptance` has a new `summary`,
+  the header's words (`5 drafted · 1 waiting`), moved as they were from `accSummary`. The Jira card has `open` and
+  `blocked`, and each ticket has a `tone`, the colour of its status (`statusTone` moved to `Ticket::tone`). The subtasks
+  in each group were already in `legend`, so the folded Subtasks heading draws that and has no new field.
+  The rule: a count is the program's when the rows only make it to say a number. The length of a list the rows draw
+  stays in the rows: the stories open and closed, `N closed`, `N ended`, `N on this Mac`, `N thread links` and `1–6 of
+  14`. So does the count of URL checks on the acceptance card (`1 of 2 answer 200`), and so does `checkNews` in
+  `hooks/checks.ts`. The hooks read those codes themselves, and the program would need a new word for them.
+  `busy` is left out of the `sig`, as the sessions are. Else each busy or idle session would set the pace back to 30 s.
+  An older program gives none of the new fields. Then a heading says no count, never `undefined`, `NaN` or 0, and
+  `model.ts` types each field as optional. The rows lost `accSummary` and `AC_WORDS` (`next.ts`), `statusTone`
+  (`jira.ts`), `GROUPS` (`subtasks.ts`) and the sums in `story.ts`, `stack.ts`, `sessions.ts` and `jira.ts`. The tests
+  have Rust twins in `src/tests/counts.rs`. One hook test, `the rows draw the program's counts and count none
+  themselves`, covers the rows. The recordings (`board.js`, `boards.js`) were made again. Live after `prw-dev run setup
+  ticketboard`. Until then an open pane runs the new rows on the old program. Its headings say no count, and Jira's
+  statuses have no colour.

@@ -178,6 +178,7 @@ fn the_sig_is_the_same_when_only_the_clock_and_the_sessions_differ() {
     let first = at("12:52");
     let mut other = at("23:59");
     other["sessions"] = json!([]);
+    other["counts"]["busy"] = json!(9);
     assert_eq!(sig(&first), sig(&other));
     assert_eq!(sig(&first).len(), 64);
     assert!(sig(&first).chars().all(|c| c.is_ascii_hexdigit()));
@@ -357,4 +358,50 @@ fn now_is_the_clock_when_the_ask_has_none() {
     let want = format!("{:02}:{:02}", minutes / 60, minutes % 60);
     let got = answer(&fake, CWD, &json!({"key": "", "seen": {}}));
     assert_eq!(got["now"], want);
+}
+
+#[test]
+fn the_board_says_its_counts() {
+    let got = answer(&Fake::new(), CWD, &ask());
+    assert_eq!(
+        got["counts"],
+        json!({"percent": 61, "subtasks": 3, "planned": 6, "open_prs": 4, "busy": 2})
+    );
+    assert_eq!(got["acceptance"]["summary"], "5 drafted · 1 waiting");
+    assert_eq!(got["jira"]["open"], 3);
+    assert_eq!(got["jira"]["blocked"], 0);
+    let tickets = got["jira"]["tickets"].as_array().expect("tickets");
+    let closed = tickets
+        .iter()
+        .find(|t| t["rel"] == "subtask" && t["closed"] == true);
+    assert_eq!(closed.map(|t| &t["tone"]), Some(&json!("dim")));
+}
+
+#[test]
+fn the_made_up_worlds_count_as_the_rows_did() {
+    let worlds = answers_in_every_world();
+    let counts = |name: &str| worlds[name]["board"]["counts"].clone();
+    let key_in_two_repos = counts("a key in two repos");
+    assert_eq!(
+        (
+            &key_in_two_repos["percent"],
+            &key_in_two_repos["subtasks"],
+            &key_in_two_repos["open_prs"]
+        ),
+        (&json!(63), &json!(3), &json!(5))
+    );
+    let new_ticket = counts("a new ticket, ABC-100");
+    assert_eq!(
+        (&new_ticket["planned"], &new_ticket["percent"]),
+        (&json!(1), &json!(0))
+    );
+    assert_eq!(counts("an export of ABC-500 saved, ABC-500")["subtasks"], 0);
+    assert_eq!(
+        worlds["an acceptance table"]["board"]["acceptance"]["summary"],
+        "1 CI running · 1 drafted · 1 untested · 1 ignored"
+    );
+    assert_eq!(
+        worlds["a linked ticket moved to Done, ABC-100"]["jira"]["open"],
+        1
+    );
 }

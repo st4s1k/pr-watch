@@ -4,28 +4,10 @@ import type { Acceptance, BoardData, PrRef, Tone, UrlCheck } from '../model.ts'
 import { prBtn } from './prs.ts'
 import { card, fit, heading, mark, pad, spread, T, tone, type CardNode, type Row, type Seg } from './text.ts'
 
-// The acceptance header: "6 of 6 met" when all are, else how many are in each state ("1 met · 5 in review")
-const AC_WORDS: Record<string, string> = { met: 'met', tested: 'tested', running: 'CI running', failing: 'CI failed', missing: 'test not found',
-  review: 'in review', drafted: 'drafted', open: 'to do', waits: 'waiting', untested: 'untested', loose: 'untracked',
-  ignored: 'ignored' }
-export function accSummary(acc: Acceptance): string {
-  const nfr = acc.groups.filter((g) => g.acs.startsWith('NFR'))
-  const nfrText = nfr.length ? ' · NFR ' + nfr.filter((g) => g.state === 'met').length + ' of ' + nfr.length + ' met' : ''
-  if (acc.total && acc.met === acc.total) return `${acc.met} of ${acc.total} met` + nfrText
-  const count: Record<string, number> = {}
-  for (const g of acc.groups.filter((x) => !x.acs.startsWith('NFR'))) {
-    const n = g.acs.replace(/^AC /, '').split(', ').reduce((sum, part) => {
-      const r = part.split('–').map(Number)
-      return sum + (r.length === 2 ? r[1]! - r[0]! + 1 : 1)
-    }, 0)
-    count[g.state] = (count[g.state] || 0) + n
-  }
-  return Object.keys(AC_WORDS).filter((k) => count[k]).map((k) => `${count[k]} ${AC_WORDS[k]}`).join(' · ') + nfrText
-}
-
-// Under the ACs, each check WORK.md declares: what it gates, the code it waits on, how many of its URLs answer it
+// The heading says the program's summary: "6 of 6 met" when all are, else how many are in each state ("1 met · 5 in
+// review"). Under the ACs, each check WORK.md declares: what it gates, the code it waits on, how many of its URLs answer it
 export function acceptanceCard(acc: Acceptance, w: number, open = true, checks: UrlCheck[] = [], codes: Record<string, string> = {}): CardNode {
-  const rows: Row[] = [{ key: 'acc-h', segs: spread(heading('Acceptance', open, 10), [T(accSummary(acc), { d: true })], w) }]
+  const rows: Row[] = [{ key: 'acc-h', segs: spread(heading('Acceptance', open, 10), [T(acc.summary || '', { d: true })], w) }]
   if (!open) return card('acceptance', rows)
   const acsW = Math.max(9, ...acc.groups.map((g) => g.acs.length + 2), ...checks.map((c) => Math.min(16, c.what.length + 2)))
   const whatW = Math.max(...acc.groups.map((g) => g.what.length))

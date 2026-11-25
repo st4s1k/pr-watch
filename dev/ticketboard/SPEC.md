@@ -49,8 +49,10 @@ out), `pace <folder> <ask>` (the waits between reads: `{pace, read, changed}` in
 `name <folder> <ask>` (what a prompt names the session: `{names, prompt, source}` in, `{name, started}` out).
 The word `peer <folder> <ask>` says which session a message, a notice or a send belongs to: `{sessions, talks,
 received, sent}` in, `{key, name, notice, text}` out. The board's answer has a `sig`, a hash of what it shows but the time and the
-sessions. It has `names` too, what the session may be called (`own`, `due`, `repo` and `keys`). Each ask is one JSON
-argument. The program is read only. It never writes to GitHub, Jira,
+sessions. It has `names` too, what the session may be called (`own`, `due`, `repo` and `keys`). It has `counts` too,
+every number a heading says (`percent`, `subtasks`, `planned`, `open_prs` and `busy`), and `acceptance.summary`, the
+acceptance header's words. The Jira card has `open` and `blocked`, and each of its tickets a `tone`, the colour of its
+status. The mod draws them and counts none. Each ask is one JSON argument. The program is read only. It never writes to GitHub, Jira,
 the tickets folder or any repo, except its own gh and Jira cache in the temp folder. One save is the exception.
 `jira-probe` saves the story's Jira exports when the probe sees a ticket of the story or a subtask change, and that
 writes the tickets folder.

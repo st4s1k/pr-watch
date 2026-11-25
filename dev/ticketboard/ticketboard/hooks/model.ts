@@ -29,12 +29,15 @@ export type Subtask = {
 }
 
 export type AccGroup = { state: string; mark: string; tone: Tone; acs: string; what: string; need: string }
-export type Acceptance = { total: number; met: number; groups: AccGroup[]; table?: boolean }
+// summary: the header's words (counts.rs), none from an older program
+export type Acceptance = { total: number; met: number; groups: AccGroup[]; table?: boolean; summary?: string }
 
 export type StackNode = { branch: string; number: number | null; url: string; key: string; id?: string; mine: boolean; title: string }
 export type Chain = { repo: string; base: string; nodes: StackNode[] }
 
 export type BarPart = { tone: Tone; steps: number }
+// How many subtasks are in one group (needs you, running, ... to do), in the program's order, none for an empty group
+export type Legend = { label: string; count: number; tone: Tone }
 export type PrRef = { number: number; url: string; status: string; key: string }
 
 
@@ -51,20 +54,29 @@ export type StoryRow = {
 export type JiraEvent = { key: string; at: string; who: string; kind?: string; what: string; url: string }
 // via: the story's own ticket it hangs under in the tree (a linked ticket: the first that links it); how: Jira's words
 // for that link from the linking side ("implements", "blocked by")
-// prs: a linked ticket's PRs in any repo, absent when GitHub did not answer
+// prs: a linked ticket's PRs in any repo, absent when GitHub did not answer; tone: its status in the board's colours
+// (null: plain), none from an older program
 export type JiraTicket = {
   key: string; rel: string; summary?: string; status: string; assignee: string; updated: string; closed: boolean; url: string
-  via?: string; how?: string; prs?: LinkedPr[]
+  via?: string; how?: string; prs?: LinkedPr[]; tone?: Tone | null
 }
 // A linked ticket's PR. state: open, closed, merged, or a merged one's deploy: deploying, deployed, deploy failed;
 // run: that deploy run's page
 export type LinkedPr = { number: number; url: string; repo: string; title: string; base: string; state: string; run: string }
-// comments: the card's comments of someone else, told once (news.rs), only on the card of a story that was found
-export type Jira = { ok: boolean; why?: string; new: number; events: JiraEvent[]; tickets: JiraTicket[]; story?: string; comments?: NewsItem[] }
+// comments: the card's comments of someone else, told once (news.rs), only on the card of a story that was found; open and
+// blocked: the tickets still open and the blocked ones among them (counts.rs), none from an older program
+export type Jira = {
+  ok: boolean; why?: string; new: number; events: JiraEvent[]; tickets: JiraTicket[]; story?: string; comments?: NewsItem[]
+  open?: number; blocked?: number
+}
 
 export type SlackLink = { url: string; file: string; what: string }
 // A check WORK.md declares: what it gates ("AC 5"), the HTTP code it waits on, the URLs that must all answer it
 export type UrlCheck = { what: string; want: string; urls: string[] }
+
+// The numbers the headings say, counted by the program (counts.rs): the bar's share in %, the story's subtasks (0: its own
+// one), the planning steps done, the open PRs, the busy sessions. The rows only draw them; none from an older program
+export type Counts = { percent: number; subtasks: number; planned: number; open_prs: number; busy: number }
 
 // What the program says the session is called (names.rs): `own` for the story shown, `due` for a session still named the old
 // way (the bare number), none from an older program
@@ -78,7 +90,8 @@ export type BoardData = {
   planning: { done: boolean; steps: Step[] }
   subtasks: Subtask[]
   bar: { done: number; now: number; total: number; segments: BarPart[] }
-  legend: { label: string; count: number; tone: Tone }[]
+  legend: Legend[]
+  counts?: Counts
   acceptance: Acceptance
   stack: Chain[]
   next: string; waits: string

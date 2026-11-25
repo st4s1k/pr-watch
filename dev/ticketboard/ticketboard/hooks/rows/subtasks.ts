@@ -1,6 +1,6 @@
 // The subtasks card: one row per subtask (edge, ▸ key, title, the six-step track, n/6, a dot and a word, the PRs or
 // what it waits on), and under an opened one its steps as a small tree, its PRs, its blocker, what is next. Pure.
-import type { Step, StepState, Subtask, Tone } from '../model.ts'
+import type { Legend, Step, StepState, Subtask, Tone } from '../model.ts'
 import { chipsWidth, detailSegs, prBtn, prDetails, rowId, stateParts } from './prs.ts'
 import { STEP_MARK } from './story.ts'
 import { card, fit, heading, label, mark, pad, spin, spread, T, tone, widthOf, wrap, type CardNode, type Row, type Seg } from './text.ts'
@@ -17,12 +17,11 @@ function trackSegs(steps: Step[], w: number): Seg[] {
   return segs
 }
 
-// Folded, the heading says how many are in each group, in the story legend's order: "2 merged · 1 running · 4 to do"
-const GROUPS = ['needs you', 'running', 'waiting', 'blocked', 'approved', 'merged', 'to do']
-export function subtasksCard(subs: Subtask[], w: number, opened: string[], open = true): CardNode {
+// Folded, the heading says how many are in each group, as the story legend counts them (the program, in its order):
+// "2 merged · 1 running · 4 to do"
+export function subtasksCard(subs: Subtask[], w: number, opened: string[], open = true, legend: Legend[] = []): CardNode {
   if (!open) {
-    const n = (g: string) => subs.filter((s) => s.group === g).length
-    const counts = GROUPS.filter((g) => n(g)).map((g) => `${n(g)} ${g}`).join(' · ')
+    const counts = legend.map((l) => `${l.count} ${l.label}`).join(' · ')
     return card('subtasks', [{ key: 'sub-h', segs: spread([T(' '), ...heading('Subtasks', false)], [T(fit(counts, w - 13), { d: true })], w) }])
   }
   const rows: Row[] = []

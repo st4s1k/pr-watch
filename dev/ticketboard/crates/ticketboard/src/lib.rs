@@ -16,6 +16,7 @@ pub mod checks;
 pub mod ci;
 pub mod clock;
 pub mod config;
+pub mod counts;
 mod error;
 pub mod export;
 pub mod facts;

@@ -762,3 +762,23 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   shown story names the session after the story (SPEC), where the subtask's key named it before. The test engine
   answers `name` as `names.rs`, line for line. Live after `prw-dev run setup ticketboard`. An older program has no
   `names` and no `name`, so no session is named until then. Parts 12 and 13 take the peers and the counts.
+
+- **0.48.6 The program decides which session a message belongs to** (part 12 of the item, the maintainer, 2026-11-22: "I
+  wish ticketboard wouldn't rely on prw being installed, I want this to be a separate tool, isolated, independent"). The
+  program now says which session each message, notice and send belongs to. It is in `crates/ticketboard/src/peers.rs`.
+  The rules are the five `hooks/peers.ts` had: `envelope`, `peerKey`, `noticeKey`, `noticeLine` and `isNotice`. They
+  moved as they were. The new word is `ticketboard peer <folder> <ask>`, and it does not read the folder. The ask has the
+  same four keys every time: `{"sessions": <the board's sessions>, "talks": [{"key", "last"}], "received": {"kind",
+  "text"} | null, "sent": "<address>" | null}`. `talks` has one entry for each kept conversation, in the store's order,
+  and `last` is the way of its last message (`"out"`, `"in"` or `""`). The answer is one JSON line, `{"key", "name",
+  "notice", "text"}`. `key` is the conversation, and `""` means keep nothing. `notice` is null unless the text is a
+  delivery notice. A notice goes to the session it names, else to the conversation last written to. A message of kind
+  `peer` or `peer-send-message` goes to its sender, by address, then by name. A send goes to the session its address
+  names.
+  What stays in `peers.ts`: the conversations (`addMsg`, `closeConvo`, `setNotice`) and the words the board sends
+  (`frame`, `closeNote`). `talk.ts` asks the program once for each delivery and each send of Claude's own. The call
+  waits 5 s at most. A call that fails keeps nothing, and the delivery still goes on to Claude. The test engine answers
+  `peer` as `peers.rs`, line for line, and the five old functions are its parts. The pure tests have Rust twins in
+  `src/tests/peers.rs`. Two hook tests cover a notice that names no session and a program that fails `peer`. Each
+  `addMsg` in `talk.ts` takes its time first, so two deliveries at once lose no message. Live after `prw-dev run setup
+  ticketboard`. An older program has no `peer`, so the card keeps no message until then. Part 13 takes the counts.

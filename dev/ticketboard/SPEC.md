@@ -46,10 +46,11 @@ through one `Facts` trait (git and gh by their commands, the files, Jira over HT
 and the mod only draws it. Its words are `probe <folder>`, `board <folder> <ask>`, `jira <folder> <ask>`,
 `jira-probe <folder> <ask>`, `moves <folder> <ask>` (the Jira news of a card: `{known, card}` in, `{known, said}`
 out), `pace <folder> <ask>` (the waits between reads: `{pace, read, changed}` in, the three waits out) and
-`name <folder> <ask>` (what a prompt names the session: `{names, prompt, source}` in, `{name, started}` out). The board's
-answer has a `sig`, a hash of what it shows but the time and the sessions. It has `names` too, what the session
-may be called (`own`, `due`, `repo` and `keys`). Each ask is one JSON argument. The program
-is read only. It never writes to GitHub, Jira,
+`name <folder> <ask>` (what a prompt names the session: `{names, prompt, source}` in, `{name, started}` out).
+The word `peer <folder> <ask>` says which session a message, a notice or a send belongs to: `{sessions, talks,
+received, sent}` in, `{key, name, notice, text}` out. The board's answer has a `sig`, a hash of what it shows but the time and the
+sessions. It has `names` too, what the session may be called (`own`, `due`, `repo` and `keys`). Each ask is one JSON
+argument. The program is read only. It never writes to GitHub, Jira,
 the tickets folder or any repo, except its own gh and Jira cache in the temp folder. One save is the exception.
 `jira-probe` saves the story's Jira exports when the probe sees a ticket of the story or a subtask change, and that
 writes the tickets folder.
@@ -134,7 +135,8 @@ yet", so a saved export is enough for a story to be listed.
   shuts it, as every card's does. Open, it shows six sessions at a time, with ▲ ▼ and "1–6 of 14" in its title, and folds the ended
   conversations into "▸ N ended". As devboard's lists: a click in it selects it (blue edge), then the wheel over it and
   the arrow and page keys move it; a click anywhere else (another card, a gap, a margin), another button or Escape lets
-  it go.
+  it go. The program decides which session a message, a notice or a send belongs to (`peer`); the hooks keep the
+  conversations.
 - A session is on the card only while it runs (0.31.0, one rule with PR Watch and the dev board): its process is
   there, is not stuck exiting or a zombie, and started when its file says. One row per session id, the one updated
   last. Two live sessions with one name are told apart by their folder ("BIL-013 · billing"), and in one folder by

@@ -1,9 +1,10 @@
 // The talks with other Claude sessions on this Mac, from the Sessions card: a message box per session whose lines go
 // as the person's own words, the replies and delivery notices that come back, and what this session's Claude sends
-// with SendMessage. peers.ts decides; this file holds the hooks. The conversations are kept in $.store, one entry per
-// session, loaded after the board's first read says which session this is.
+// with SendMessage. The program says which session each delivery belongs to (peers.rs); this file holds the hooks. The
+// conversations are kept in $.store, one entry per session, loaded after the board's first read says which session this is.
 import type { EngineInterface, On } from 'claude-code'
-import { addMsg, closeConvo, closeNote, envelope, frame, isNotice, noticeKey, noticeLine, peerKey, setNotice } from './peers.ts'
+import type { PeerSaid } from './model.ts'
+import { addMsg, closeConvo, closeNote, frame, setNotice } from './peers.ts'
 import { board, PANE, talk, wire } from './state.ts'
 import { message } from './text.ts'
 
@@ -38,6 +39,19 @@ async function stamp($: EngineInterface) {
   return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
 }
 
+// Which conversation a delivery belongs to, asked of the program (peers.rs): a message from a session, a notice, or a send.
+// Null when there is no board here, no program to ask (an older one has no `peer`), or the call fails: nothing is kept
+async function whose(event: { received: { kind: string; text: string } | null; sent: string | null }): Promise<PeerSaid | null> {
+  const data = live()
+  if (!board.service || !data || !wire.call) return null
+  const talks = Object.entries(talk.convo).map(([key, c]) => ({ key, last: c.msgs[c.msgs.length - 1]?.dir ?? '' }))
+  try {
+    return await wire.call('peer', board.cwd, { sessions: data.sessions, talks, ...event })
+  } catch {
+    return null
+  }
+}
+
 // Send the box's lines to a session as the person's own words, and keep them in the conversation
 async function sendTo($: EngineInterface, sid: string, lines: string[]) {
   const data = live()
@@ -54,7 +68,8 @@ async function sendTo($: EngineInterface, sid: string, lines: string[]) {
     $.ui.toast(peer.name + ' did not get your message (' + failed + '). Your lines are still in the box.')
     return
   }
-  talk.convo = addMsg(talk.convo, sid, peer.name, { dir: 'out', at: await stamp($), text: lines.join('\n') })
+  const at = await stamp($)
+  talk.convo = addMsg(talk.convo, sid, peer.name, { dir: 'out', at, text: lines.join('\n') })
   talk.composing = ''
   talk.draft = []
   await saveConvo($)
@@ -134,23 +149,15 @@ export function registerTalk(on: On) {
 
   // A message from another session, or a delivery notice about one of ours: into the conversation, then on to Claude
   on('session.receive', async ($, e, next) => {
-    const data = live()
-    const kind = String((e.origin && e.origin.kind) || '')
-    if (board.service && data) {
-      if (isNotice(e.text)) {
-        const k = noticeKey(data.sessions, talk.convo, e.text)
-        if (k) {
-          talk.convo = setNotice(talk.convo, k, noticeLine(e.text))
-          await saveConvo($)
-        }
-      } else if (kind === 'peer' || kind === 'peer-send-message') {
-        const env = envelope(e.text)
-        const k = peerKey(data.sessions, env.from, env.fromName)
-        if (k) {
-          talk.convo = addMsg(talk.convo, k, env.fromName, { dir: 'in', at: await stamp($), text: env.body })
-          await saveConvo($)
-        }
+    const said = await whose({ received: { kind: String((e.origin && e.origin.kind) || ''), text: e.text }, sent: null })
+    if (said && said.key) {
+      if (said.notice === null) {
+        const at = await stamp($)
+        talk.convo = addMsg(talk.convo, said.key, said.name, { dir: 'in', at, text: said.text })
+      } else {
+        talk.convo = setNotice(talk.convo, said.key, said.notice)
       }
+      await saveConvo($)
     }
     return next(e)
   })
@@ -159,12 +166,11 @@ export function registerTalk(on: On) {
   // where they are made)
   on('session.send', async ($, e, next) => {
     const result = await next(e)
-    const data = live()
-    if (board.service && data && e.origin && e.origin.kind === 'model' && result && result.isDelivered) {
-      const k = peerKey(data.sessions, e.to)
-      const peer = (data.sessions || []).find((x) => x.sessionId === k)
-      if (k) {
-        talk.convo = addMsg(talk.convo, k, peer ? peer.name : String(e.to), { dir: 'out', at: await stamp($), text: e.text })
+    if (board.service && live() && e.origin && e.origin.kind === 'model' && result && result.isDelivered) {
+      const said = await whose({ received: null, sent: e.to })
+      if (said && said.key) {
+        const at = await stamp($)
+        talk.convo = addMsg(talk.convo, said.key, said.name, { dir: 'out', at, text: e.text })
         await saveConvo($)
       }
     }

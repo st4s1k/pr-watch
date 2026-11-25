@@ -1,3 +1,4 @@
+use crate::error::{Error, IoAt};
 use std::ffi::OsStr;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
@@ -68,32 +69,32 @@ impl BuildsDisk {
         }
     }
 
-    fn hdiutil(args: &[&OsStr]) -> Result<(), String> {
-        let out = Command::new(HDIUTIL).args(args).stdin(Stdio::null()).output().map_err(|why| format!("hdiutil: {why}"))?;
+    fn hdiutil(args: &[&OsStr]) -> Result<(), Error> {
+        let out = Command::new(HDIUTIL).args(args).stdin(Stdio::null()).output().at("hdiutil")?;
         if out.status.success() {
             return Ok(());
         }
         let said = String::from_utf8_lossy(&out.stderr);
-        Err(format!("hdiutil {}: {}", args[0].to_string_lossy(), said.lines().last().unwrap_or("failed")))
+        Err(Error::Failed(format!("hdiutil {}: {}", args[0].to_string_lossy(), said.lines().last().unwrap_or("failed"))))
     }
 
-    pub fn attach(&self) -> Result<(), String> {
+    pub fn attach(&self) -> Result<(), Error> {
         if self.mounted() {
             return Ok(());
         }
         if !self.image.is_file() {
-            return Err(format!("no {}", self.image.display()));
+            return Err(Error::Refused(format!("no {}", self.image.display())));
         }
-        fs::create_dir_all(&self.mount).map_err(|why| format!("{}: {why}", self.mount.display()))?;
+        fs::create_dir_all(&self.mount).at(self.mount.display().to_string())?;
         let _ = Self::hdiutil(&["compact".as_ref(), self.image.as_os_str()]);
         Self::hdiutil(&["attach".as_ref(), "-nobrowse".as_ref(), "-noautoopen".as_ref(), "-mountpoint".as_ref(), self.mount.as_os_str(), self.image.as_os_str()])
     }
 
-    fn detach(&self) -> Result<(), String> {
+    fn detach(&self) -> Result<(), Error> {
         Self::hdiutil(&["detach".as_ref(), self.mount.as_os_str()])
     }
 
-    pub fn make(&self) -> Result<Vec<String>, String> {
+    pub fn make(&self) -> Result<Vec<String>, Error> {
         let mut did = vec![];
         if !self.image.is_file() {
             let _ = self.image.parent().map(fs::create_dir_all);
@@ -107,7 +108,7 @@ impl BuildsDisk {
         }
         if !self.mount.join(NO_LOG).is_file() {
             let put = |rel: &str| fs::create_dir_all(self.mount.join(rel).parent().unwrap_or(&self.mount)).and_then(|()| fs::write(self.mount.join(rel), ""));
-            put(NO_LOG).and_then(|()| put(NO_INDEX)).map_err(|why| format!("{}: {why}", self.mount.display()))?;
+            put(NO_LOG).and_then(|()| put(NO_INDEX)).at(self.mount.display().to_string())?;
             self.detach()?;
             self.attach()?;
             did.push("its fsevents log off".to_string());

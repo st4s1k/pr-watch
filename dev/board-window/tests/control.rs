@@ -77,8 +77,8 @@ impl Ends for FakeEnds<'_> {
     fn now(&self) -> Zoned {
         at(18, 2)
     }
-    fn move_home(&self) -> Result<Vec<String>, String> {
-        self.0.move_says.borrow().clone()
+    fn move_home(&self) -> Result<Vec<String>, prw_dev::error::Error> {
+        self.0.move_says.borrow().clone().map_err(prw_dev::error::Error::Failed)
     }
     fn tray_again(&self) {
         self.0.tray_again.set(true);

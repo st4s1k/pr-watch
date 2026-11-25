@@ -675,30 +675,37 @@ fn a_release_that_failed_and_is_tagged_on_origin_since_gets_no_doctor_and_no_cut
     assert_eq!(without(&w.said, "is on it"), ["watchdog: the runner release v1.80.0 failed, since released"]);
 }
 
-#[test]
-fn the_three_systems_daily_run_starts_in_a_session_of_its_own_once_a_day() {
-    let mut w = world();
+/// A world with a release newer than the last start of the three systems' run
+fn released_since_the_systems_run() -> Made {
+    let mut w = Made { tag_at: NOW - 3600, ..world() };
     w.set(".watchdog-systems", &format!("{}\n", NOW - 25 * 3600));
+    w
+}
+
+#[test]
+fn the_three_systems_run_starts_in_a_session_of_its_own_once_a_release() {
+    let mut w = released_since_the_systems_run();
     pass(&mut w);
     assert_eq!(w.started, ["pr-watch-systems LANE=refactor /t/board-window/target/release/prw-dev run systems-day"]);
     assert_eq!(w.file(".watchdog-systems"), format!("{NOW}\n"));
     pass(&mut w); // it runs still: no second
     assert_eq!(w.started.len(), 1);
     w.tmux.remove("pr-watch-systems");
-    pass(&mut w); // it ended, and the day has not gone by
-    assert_eq!(w.started.len(), 1);
     w.now = NOW + 24 * 3600;
-    pass(&mut w); // a day later
-    assert_eq!(w.started.iter().filter(|s| s.starts_with("pr-watch-systems")).count(), 2, "the finder starts too");
+    pass(&mut w); // it ended, and a day later there is no new release
+    assert_eq!(w.started.iter().filter(|s| s.starts_with("pr-watch-systems")).count(), 1);
+    w.tag_at = w.now - 60;
+    pass(&mut w); // the next release
+    assert_eq!(w.started.iter().filter(|s| s.starts_with("pr-watch-systems")).count(), 2);
 }
 
 #[test]
-fn with_no_file_yet_the_first_look_starts_the_daily_run_and_after_stop_none_starts() {
-    let mut fresh = world();
+fn with_no_file_yet_the_first_look_starts_the_systems_run_and_after_stop_none_starts() {
+    let mut fresh = Made { tag_at: NOW - 3600, ..world() };
     fresh.files.remove(".watchdog-systems"); // a new Mac
     pass(&mut fresh);
     assert_eq!(fresh.started.len(), 1);
-    let mut stopped = Made { stop_at: 1, ..world() }; // Stop is there at its first sleep
+    let mut stopped = Made { stop_at: 1, tag_at: NOW - 3600, ..world() }; // Stop is there at its first sleep
     stopped.files.clear();
     Watch::run(&mut stopped);
     assert!(stopped.started.is_empty());
@@ -706,8 +713,7 @@ fn with_no_file_yet_the_first_look_starts_the_daily_run_and_after_stop_none_star
 
 #[test]
 fn a_systems_look_that_fails_is_one_line_never_the_watchdogs_end() {
-    let mut w = Made { start_fails: true, ..world() };
-    w.set(".watchdog-systems", &format!("{}\n", NOW - 25 * 3600));
+    let mut w = Made { start_fails: true, ..released_since_the_systems_run() };
     pass(&mut w);
     assert_eq!(w.said, ["watchdog: systems look failed (tmux is gone)"]);
 }

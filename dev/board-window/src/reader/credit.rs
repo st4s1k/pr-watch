@@ -1,6 +1,7 @@
 // The API credit's dollars (state/api-credit.json, kept by Switches::spend): what this week's sessions cost, and what
 // was spent since the credit went on. No file is none; a file that is wrong is a reason in red.
 use super::Kept;
+use crate::error::Error;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -16,8 +17,8 @@ pub struct Credit {
 
 impl Credit {
     /// The credit of the file's JSON; the week starts at `from`, seconds since 1970
-    pub fn of(json: &Value, from: i64) -> Result<Credit, String> {
-        let bad = |what: &str| format!("state/api-credit.json: {what}");
+    pub fn of(json: &Value, from: i64) -> Result<Credit, Error> {
+        let bad = |what: &str| Error::Unread(format!("state/api-credit.json: {what}"));
         // a record that holds only "used_up_at" has no dollars yet: none is 0, as the writer reads it
         let spent = match &json["spent"] {
             Value::Null => 0.0,
@@ -41,11 +42,11 @@ impl Credit {
 }
 
 /// state/api-credit.json in `state`: none when there is no file, a reason when it cannot be read
-pub fn read(kept: &mut Kept, state: &Path, from: i64) -> Result<Option<Credit>, String> {
+pub fn read(kept: &mut Kept, state: &Path, from: i64) -> Result<Option<Credit>, Error> {
     let path = state.join("api-credit.json");
     let Some(text) = kept.read(&path) else {
-        return if path.exists() { Err("state/api-credit.json cannot be read".into()) } else { Ok(None) };
+        return if path.exists() { Err(Error::Unread("state/api-credit.json cannot be read".into())) } else { Ok(None) };
     };
-    let json = serde_json::from_str::<Value>(&text).map_err(|e| format!("state/api-credit.json is not JSON: {e}"))?;
+    let json = serde_json::from_str::<Value>(&text).map_err(|e| Error::Unread(format!("state/api-credit.json is not JSON: {e}")))?;
     Credit::of(&json, from).map(Some)
 }

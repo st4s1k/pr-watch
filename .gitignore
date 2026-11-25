@@ -22,3 +22,6 @@ dist/
 /dev/mockups/*
 # ...except the egui mockup app: it is source code (dev/mockups/egui-app/), the dev chat added this on 2026-11-20
 !/dev/mockups/egui-app/
+
+# Real names for mockups, never in git (named by dev/pictures/neutral-words.txt)
+dev/pictures/neutral-words.local.txt

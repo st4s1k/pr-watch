@@ -1385,7 +1385,7 @@ impl App {
         }
         let answered = Ask::show(ui.ctx(), &mut self.state.asking);
         let waited = WaitForm::show(ui.ctx(), &mut self.state.wait_form);
-        ScreenDialog::show(ui.ctx(), &mut self.state.sessions.screen);
+        ScreenDialog::show(ui.ctx(), &mut self.state.sessions.screen, &*self.prw);
         StagesDialog::show(ui.ctx(), &mut self.state.stages, &*self.prw);
         self.follow_did();
         DidDialog::show(ui.ctx(), &mut self.state.did, &*self.prw);

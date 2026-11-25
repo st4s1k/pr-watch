@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session's screen fills its dialog and draws Claude Code's symbols
+
+- **Fixed** A session's screen in its dialog is as wide as the dialog. While it is open, the session's terminal is sized
+  to the dialog, and gets its own size back when the dialog closes. No key is sent.
+- **Fixed** The spinner and the marks Claude Code draws (✻ ✢ ✳ ∗ ⏺ ⎿ ▸) show as themselves, not as an empty box.
+
 ### A chat on a PR or a ticket starts with the card's whole text
 
 - **Added** `prw read card <KEY|repo#n>` gives a card's whole text. It holds the Jira ticket and each PR as GitHub

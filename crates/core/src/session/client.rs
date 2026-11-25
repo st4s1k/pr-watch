@@ -64,6 +64,16 @@ impl<'a> Client<'a> {
         self.ask(id, Frame::new(Kind::Screen, Vec::new()))
     }
 
+    /// Sizes the session's terminal to `cols` x `rows` and gives the size it had.
+    pub fn resize(&self, id: &str, cols: u16, rows: u16) -> Result<(u16, u16), ClientError> {
+        let was = self.ask(id, Frame::size(Kind::Resize, cols, rows))?;
+        let part = |name: &str| was[name].as_u64().and_then(|n| u16::try_from(n).ok());
+        match (part("cols"), part("rows")) {
+            (Some(cols), Some(rows)) => Ok((cols, rows)),
+            _ => Err(ClientError::NoAnswer(id.to_string())),
+        }
+    }
+
     /// Types `text` into the session as a line.
     pub fn send(&self, id: &str, text: &str) -> Result<(), ClientError> {
         self.ask(id, Frame::new(Kind::Send, text)).map(|_| ())

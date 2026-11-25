@@ -413,10 +413,117 @@ fn a_closed_screen_is_not_read_again() {
     let mut state = SessionsState::default();
     state.open(&prw, "review-api-212".into(), "api #212 · review".into());
     state.poll(&prw, 0.0, false);
-    state.close_screen();
+    state.close_screen(&prw);
     state.poll(&prw, SCREEN_EVERY * 3.0, false);
     assert_eq!(screens(&seen).len(), 1, "a closed screen is not read again");
     assert_eq!(state.next_wait(10.0, false), None);
+}
+
+fn sizes(seen: &Arc<Mutex<Seen>>) -> Vec<(String, u16, u16)> {
+    seen.lock().unwrap().sizes.clone()
+}
+
+fn api_212(cols: u16, rows: u16) -> (String, u16, u16) {
+    ("review-api-212".into(), cols, rows)
+}
+
+#[test]
+fn a_live_screen_is_sized_once_for_each_size_its_dialog_asks_and_gets_its_own_size_back_on_close() {
+    let (prw, seen) = Watching::new();
+    let mut state = SessionsState::default();
+    state.open(&prw, "review-api-212".into(), "api #212 · review".into());
+    state.poll(&prw, 0.0, false);
+    assert!(
+        sizes(&seen).is_empty(),
+        "no size asked before the dialog has one"
+    );
+    state.screen.as_mut().unwrap().fit(130, 40);
+    state.poll(&prw, 0.1, false);
+    state.poll(&prw, 0.2, false);
+    state.poll(&prw, SCREEN_EVERY * 2.0, false);
+    assert_eq!(sizes(&seen), [api_212(130, 40)], "once, not every 2 s");
+    state.screen.as_mut().unwrap().fit(130, 40);
+    state.poll(&prw, SCREEN_EVERY * 3.0, false);
+    assert_eq!(sizes(&seen).len(), 1, "the same size is not asked again");
+    state.screen.as_mut().unwrap().fit(140, 42);
+    state.poll(&prw, SCREEN_EVERY * 4.0, false);
+    assert_eq!(sizes(&seen), [api_212(130, 40), api_212(140, 42)]);
+    state.close_screen(&prw);
+    assert_eq!(
+        sizes(&seen).last(),
+        Some(&api_212(80, 24)),
+        "the size it had before the first sizing, not the one before the last"
+    );
+    assert_eq!(sizes(&seen).len(), 3);
+}
+
+#[test]
+fn a_screen_that_is_not_live_is_not_sized_and_has_no_size_to_give_back() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.screen_answers(vec![Ok(ended_screen_world())]);
+    let mut state = SessionsState::default();
+    state.open(&prw, "review-api-212".into(), "api #212 · review".into());
+    state.screen.as_mut().unwrap().fit(130, 40);
+    state.poll(&prw, 0.0, false);
+    state.poll(&prw, 0.1, false);
+    state.close_screen(&prw);
+    assert!(sizes(&seen).is_empty(), "an ended session has no terminal");
+
+    let (prw, seen) = Watching::new();
+    let mut state = SessionsState::default();
+    state.open(&prw, "review-api-212".into(), "api #212 · review".into());
+    state.close_screen(&prw);
+    assert!(
+        sizes(&seen).is_empty(),
+        "nothing was sized, nothing goes back"
+    );
+}
+
+#[test]
+fn the_dialog_sizes_the_session_to_its_own_columns_and_rows_and_gives_them_back_on_escape() {
+    let (prw, seen) = Watching::new();
+    let mut harness = sessions_window("sessions-size.json", prw);
+    harness.get_by_label_contains("api #212 · review").click();
+    harness.run_steps(8);
+    let asked = sizes(&seen);
+    assert_eq!(asked.len(), 1, "once, however many frames: {asked:?}");
+    let (id, cols, rows) = asked[0].clone();
+    assert_eq!(id, "review-api-212");
+    let font = eframe::egui::FontId::monospace(prw_ui::theme::CODE_SIZE);
+    let (width, height) = harness
+        .ctx
+        .fonts_mut(|fonts| (fonts.glyph_width(&font, 'm'), fonts.row_height(&font)));
+    let dialog = harness.ctx.content_rect().size() * prw_ui::theme::SCREEN_SHARE;
+    let (across, down) = (f32::from(cols) * width, f32::from(rows) * height);
+    assert!(
+        across <= dialog.x && across > dialog.x * 0.8,
+        "{cols} columns of {width} fill the {} px of the dialog",
+        dialog.x
+    );
+    assert!(
+        down <= dialog.y && down > dialog.y * 0.6,
+        "{rows} rows of {height} fill the {} px of the dialog",
+        dialog.y
+    );
+    harness.key_press(eframe::egui::Key::Escape);
+    harness.run_steps(4);
+    assert_eq!(
+        sizes(&seen).last(),
+        Some(&api_212(80, 24)),
+        "Escape gives the session its own size back"
+    );
+    assert_eq!(sizes(&seen).len(), 2);
+}
+
+#[test]
+fn the_close_button_gives_the_session_its_own_size_back() {
+    let (prw, seen) = Watching::new();
+    let mut harness = sessions_window("sessions-size-close.json", prw);
+    harness.get_by_label_contains("api #212 · review").click();
+    harness.run_steps(8);
+    harness.get_by_label("Close the screen").click();
+    harness.run_steps(4);
+    assert_eq!(sizes(&seen).last(), Some(&api_212(80, 24)));
 }
 
 #[test]
@@ -690,4 +797,35 @@ fn a_refused_press_says_why_and_reads_nothing_new_of_the_row() {
     assert!(harness
         .query_by_label_contains("nothing to export")
         .is_some());
+}
+
+#[test]
+fn the_screen_dialog_picture_with_claude_codes_symbols_over_its_whole_width() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let line = |text: &str| serde_json::json!([{"text": text, "fg": "text", "bg": "ground", "bold": false, "dim": false, "italic": false, "under": false}]);
+    let rule = "─".repeat(150);
+    let rows = [
+        "✻ Inferring… (12s · ↓ 1.4k tokens · esc to interrupt)",
+        "✢ ✳ ∗ ✻ the spinner as it turns",
+        "⏺ Read(crates/window/src/screendialog.rs)",
+        "  ⎿  Read 184 lines",
+        "▸ the session is drawn at the dialog's own width",
+        &rule,
+    ];
+    let world = serde_json::json!({"ok": true, "live": true, "ended": "", "rows": rows.iter().map(|text| line(text)).collect::<Vec<_>>()});
+    let (prw, _) = Watching::new();
+    let prw = prw.screen_answers(vec![Ok(prw_window::sessions::Screen::parse(
+        &world.to_string(),
+    )
+    .unwrap())]);
+    let mut harness = sessions_window("sessions-picture.json", prw);
+    harness.get_by_label_contains("api #212 · review").click();
+    harness.run_steps(8);
+    let image = harness.render().expect("draw the window");
+    std::fs::create_dir_all(&folder).unwrap();
+    image
+        .save(std::path::Path::new(&folder).join("screen-symbols.png"))
+        .unwrap();
 }

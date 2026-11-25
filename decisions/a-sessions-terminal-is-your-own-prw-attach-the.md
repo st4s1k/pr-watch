@@ -32,3 +32,6 @@ Then (2026-11-23): in the egui window Open terminal shows the session's screen i
 on a session's name does. It stands on a started ticket's card, on a ticket's row while your own session runs and on a
 running review. The window has no typing terminal: typing stays in your own terminal (`prw attach`). Why: part 23 of the move
 to egui; the window reads state through `prw serve`, and the rule above keeps typing out of anything PR Watch draws.
+Then (2026-11-25, the dev chat added it): viewing may size the session. While the dialog is open, the session's terminal is
+sized to the dialog's columns and rows (`POST /api/sessions/size`), so Claude Code draws at that width, and gets the size it had
+when the dialog closes. Still no key is sent. Why: the screen took the session's own 80 columns, about half of the dialog.

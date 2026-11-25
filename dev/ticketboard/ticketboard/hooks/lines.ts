@@ -12,7 +12,6 @@ import { planningCard, storyCard } from './rows/story.ts'
 import { subtasksCard } from './rows/subtasks.ts'
 import { buttonRow, card, cardWidth, EDGE_X, EDGE_Y, fit, innerWidth, T, wrap, type BoardNode, type Row, type Seg } from './rows/text.ts'
 
-export { accSummary } from './rows/next.ts'
 export { cardWidth, CARD_PAD, EDGE_X, EDGE_Y, innerWidth, rowWidth, segWidth } from './rows/text.ts'
 
 // What the board shows besides the reader's answer: the countdown, a refresh running, the last Jira read, the view
@@ -47,8 +46,8 @@ export function board(data: Data | null, cols: number, opened: string[] = [], pr
   const next = nextCard(data, w, open('next'))
   if (next) nodes.push(next)
   if (!data.planning.done) nodes.push(planningCard(data, w, open('planning')))
-  if (data.subtasks.length) nodes.push(subtasksCard(data.subtasks, w, opened, open('subtasks')))
-  if ((data.stack || []).length) nodes.push(stackCard(data.stack, data.subtasks, w, data.service, open('stack')))
+  if (data.subtasks.length) nodes.push(subtasksCard(data.subtasks, w, opened, open('subtasks'), data.legend))
+  if ((data.stack || []).length) nodes.push(stackCard(data.stack, data.subtasks, w, data.service, open('stack'), data.counts?.open_prs))
   if (data.acceptance.total || (data.checks || []).length) nodes.push(acceptanceCard(data.acceptance, w, open('acceptance'), data.checks, view.checks))
   const more: [string, Row[]][] = [
     ['jira', jiraRows(view.jira || data.jira, w, data.story.key, fold.jira)],   // the story, its subtasks, links, what is new

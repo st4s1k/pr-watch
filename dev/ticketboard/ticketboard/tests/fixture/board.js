@@ -20,6 +20,7 @@ export default {
    }
   ],
   "met": 0,
+  "summary": "5 drafted · 1 waiting",
   "total": 6
  },
  "approved": [
@@ -64,7 +65,15 @@ export default {
    "what": "AC 1"
   }
  ],
+ "counts": {
+  "busy": 2,
+  "open_prs": 4,
+  "percent": 61,
+  "planned": 6,
+  "subtasks": 3
+ },
  "jira": {
+  "blocked": 0,
   "events": [
    {
     "at": "Oct 6",
@@ -109,6 +118,7 @@ export default {
   ],
   "new": 5,
   "ok": true,
+  "open": 3,
   "tickets": [
    {
     "assignee": "dev.one",
@@ -118,6 +128,7 @@ export default {
     "rel": "story",
     "status": "In Progress",
     "summary": "InvoiceIssued Reports the Revision It Reflects",
+    "tone": "blue",
     "updated": "2026-10-06T08:00:00+0000",
     "url": "https://jira.example/browse/ABC-100",
     "via": ""
@@ -130,6 +141,7 @@ export default {
     "rel": "subtask",
     "status": "Done",
     "summary": "Schema dry-run",
+    "tone": "dim",
     "updated": "2026-10-05T12:00:00+0000",
     "url": "https://jira.example/browse/ABC-101",
     "via": "ABC-100"
@@ -142,6 +154,7 @@ export default {
     "rel": "subtask",
     "status": "In Review",
     "summary": "Publish revision",
+    "tone": "blue",
     "updated": "2026-10-06T09:05:00+0000",
     "url": "https://jira.example/browse/ABC-102",
     "via": "ABC-100"
@@ -154,6 +167,7 @@ export default {
     "rel": "subtask",
     "status": "Open",
     "summary": "Tests",
+    "tone": null,
     "updated": "2026-10-06T10:20:00+0000",
     "url": "https://jira.example/browse/ABC-103",
     "via": "ABC-100"
@@ -186,6 +200,7 @@ export default {
     "rel": "linked",
     "status": "In QA",
     "summary": "Consumer of the revision",
+    "tone": "blue",
     "updated": "2026-10-06T09:30:00+0000",
     "url": "https://jira.example/browse/ABC-200",
     "via": "ABC-100"
@@ -320,7 +335,7 @@ export default {
    "story": false
   }
  ],
- "sig": "768ec538826aaa900144da97f32966d70b172821bfd793f3a1c290d21ea772be",
+ "sig": "9b2c2d354e661ce57d53dc72494357cc49c76f214c3e9d2b6b7323006a7ec095",
  "slack": [],
  "stack": [
   {

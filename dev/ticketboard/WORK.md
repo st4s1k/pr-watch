@@ -39,7 +39,7 @@ and the hooks Claude Code must load stay JavaScript. The 57 files of `hooks/`, e
 
 - Pane, 21, stay: `components/{Card,Pane}.tsx`, `ui/{HitLayer,Line,Segment}.tsx`, `ui/context.ts`, `hit.tsx`, `paint.ts`,
   `lines.ts`, `fold.ts`, `scroll.ts`, `rows/{jira,next,prs,sessions,stack,stories,story,subtasks,text}.ts`, `model.ts`
-  (the types of prw's answer).
+  (the types of the program's answer).
 - Hook, 14, stay: `register.tsx`, `program.ts` (was `facts.ts`), `state.ts`, `tool.ts`, `timing.ts`, `text.ts`, `jira.ts`, `checks.ts`,
   `notices.ts`, `pause.ts`, `planning.ts`, `rename.ts`, `start.ts`, `talk.ts`.
 - Logic, 22, move: all 17 of `reader/`, and `jirasync.ts` (gone in part 5), `checknews.ts`, `comments.ts`, `peers.ts`, `backoff.ts`.
@@ -112,7 +112,12 @@ Thirteen parts, one item each. Part 8 was too big for one build, so it is cut in
     word is `ticketboard peer <folder> <ask>`. `envelope`, `peerKey`, `noticeKey`, `noticeLine` and `isNotice` are gone from
     `peers.ts`, which keeps the conversations (`addMsg`, `closeConvo`, `setNotice`) and the words the board sends (`frame`,
     `closeNote`). Live after `prw-dev run setup ticketboard`.
-13. The counts come from the program. They are the counts in `rows/`. To come.
+13. The counts come from the program. Built, the last part. `counts.rs` counts what a card's heading says. Those are the
+    bar's share, the story's subtasks, the planning steps done, the open PRs and the busy sessions. It also gives the
+    acceptance line, Jira's open and blocked tickets and each ticket's colour. The board's answer has `counts`, `acceptance.summary` and
+    the Jira card's `open`, `blocked` and `tone`. The rows only draw them. The one count that stays in the hooks is the
+    URL checks' (`1 of 2 answer 200`, `checkNews`), because the program would need a new word for it. Live after
+    `prw-dev run setup ticketboard`.
 
 Why Rust first. The plugin changes at the merge (the link `~/.claude/skills/ticketboard`), and the program at
 `prw-dev run setup ticketboard`. Part 1 changes no plugin code, and nothing called `probe` until part 5.

@@ -22,6 +22,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -66,6 +67,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -194,7 +202,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "884e7aecfb437b68e3aa086ac13740c68cc10f0551f45ecbc823a3e4e284534a",
+   "sig": "6ccc4c52b681e31c93365c46880eab64eb81f91e6c34b861c385c6dd4eb6bc68",
    "slack": [],
    "stack": [
     {
@@ -560,6 +568,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -610,6 +619,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -620,6 +630,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -632,6 +643,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -644,6 +656,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -656,6 +669,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -688,6 +702,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -772,9 +787,11 @@ export default {
    "why": "ABC-110 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill."
   },
   "jira": {
+   "blocked": 0,
    "events": [],
    "new": 0,
    "ok": false,
+   "open": 0,
    "tickets": [],
    "why": "ABC-110 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill."
   },
@@ -808,6 +825,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -852,6 +870,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -980,7 +1005,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "3ab927d04f8d3b012ec831d1b397a60efe1020364f9fe685347beaca0a8368a4",
+   "sig": "e4f0a3b9f06e7c93f7912953916d36f8c4823d05a6ccf379623ad6f770f7da0b",
    "slack": [],
    "stack": [
     {
@@ -1360,6 +1385,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -1410,6 +1436,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -1420,6 +1447,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -1432,6 +1460,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -1444,6 +1473,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -1456,6 +1486,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -1468,6 +1499,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -1504,6 +1536,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -1548,6 +1581,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -1676,7 +1716,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "e779e2e834dd3ee9ea6da2ee2541d660cc833a20b2327103d62895065184743c",
+   "sig": "acf31b0cb8444e936829d5e0e1d1f7a80ba25a0428044a54b8939e2a9cd0c0a2",
    "slack": [],
    "stack": [
     {
@@ -2056,6 +2096,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -2106,6 +2147,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -2116,6 +2158,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -2128,6 +2171,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -2140,6 +2184,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -2152,6 +2197,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -2164,6 +2210,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -2201,6 +2248,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [],
@@ -2238,6 +2286,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 3,
+    "percent": 67,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -2370,7 +2425,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "43b847e21127c73b12e7bedccc1f54d3f9776f76dcfd12d6019cc7c144b706e1",
+   "sig": "0859c5e469446b6a911b8552f1a92ae38174463aa23801e7def5e1321856d0bb",
    "slack": [],
    "stack": [
     {
@@ -2750,6 +2805,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -2800,6 +2856,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -2810,6 +2867,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -2822,6 +2880,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -2834,6 +2893,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -2846,6 +2906,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -2878,6 +2939,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -2914,6 +2976,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -2958,6 +3021,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -3092,7 +3162,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "aeaad7e406dd2d4b4676a2c191761c2cf10df7833622b4a3e209b3e42c7d4b1d",
+   "sig": "f7dd9871e2280a187fdc9c98f68fee48c55e8eb38812f828b19d92d44b34d0ab",
    "slack": [],
    "stack": [
     {
@@ -3472,6 +3542,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -3522,6 +3593,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -3532,6 +3604,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -3544,6 +3617,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -3556,6 +3630,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -3568,6 +3643,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -3600,6 +3676,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -3691,9 +3768,11 @@ export default {
    "why": "This branch has no ticket key. Check out a ticket's branch, or type /ticketboard with a key."
   },
   "jira": {
+   "blocked": 0,
    "events": [],
    "new": 0,
    "ok": false,
+   "open": 0,
    "tickets": [],
    "why": "This branch has no ticket key. Check out a ticket's branch, or type /ticketboard with a key."
   },
@@ -3726,6 +3805,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -3770,6 +3850,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -3898,7 +3985,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "3e84de81e3e19d004012ad36ba0de4d1699af50ada905c710aaa623c0e63dcdb",
+   "sig": "be9100075e4af326e98bd19eedb54d9e36f7257e4aec4a55ae844bc384ef9bdc",
    "slack": [],
    "stack": [
     {
@@ -4280,6 +4367,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -4330,6 +4418,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -4340,6 +4429,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -4352,6 +4442,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -4364,6 +4455,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -4376,6 +4468,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -4408,6 +4501,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -4427,6 +4521,7 @@ export default {
    "acceptance": {
     "groups": [],
     "met": 0,
+    "summary": "",
     "total": 0
    },
    "approved": [],
@@ -4442,6 +4537,13 @@ export default {
     "work": ""
    },
    "checks": [],
+   "counts": {
+    "busy": 2,
+    "open_prs": 0,
+    "percent": 0,
+    "planned": 1,
+    "subtasks": 2
+   },
    "jira": null,
    "legend": [
     {
@@ -4556,7 +4658,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "82d2886c508625053eb9544c4a6a0c8f7a702ba5e182d48c28b0501bbe27cd81",
+   "sig": "b4d7eb9c3031a011073679ac981d9a577c34e30db8b861af7dff8535c01296c3",
    "slack": [],
    "stack": [],
    "status": "ABC-110 · 0/12",
@@ -4749,10 +4851,12 @@ export default {
    "waits": ""
   },
   "jira": {
+   "blocked": 0,
    "comments": [],
    "events": [],
    "new": 0,
    "ok": true,
+   "open": 0,
    "story": "ABC-110",
    "tickets": [],
    "why": ""
@@ -4787,6 +4891,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -4831,6 +4936,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 5,
+    "percent": 63,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -4960,7 +5072,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "d111df55bdd07d396264ac7996bd3aaf7f94481246a46d1ef3cbd0b9ef643dec",
+   "sig": "b21e00419f1b2b12e102111bcd5fbdc9d70e1cdea0d700229fcec544e935a892",
    "slack": [],
    "stack": [
     {
@@ -5439,6 +5551,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -5489,6 +5602,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -5499,6 +5613,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -5511,6 +5626,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -5523,6 +5639,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -5535,6 +5652,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -5567,6 +5685,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -5665,9 +5784,11 @@ export default {
    "why": "ABC-999 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill."
   },
   "jira": {
+   "blocked": 0,
    "events": [],
    "new": 0,
    "ok": false,
+   "open": 0,
    "tickets": [],
    "why": "ABC-999 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill."
   },
@@ -5701,6 +5822,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -5745,6 +5867,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -5873,7 +6002,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "3ab927d04f8d3b012ec831d1b397a60efe1020364f9fe685347beaca0a8368a4",
+   "sig": "e4f0a3b9f06e7c93f7912953916d36f8c4823d05a6ccf379623ad6f770f7da0b",
    "slack": [],
    "stack": [
     {
@@ -6253,6 +6382,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -6303,6 +6433,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -6313,6 +6444,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -6325,6 +6457,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -6337,6 +6470,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -6349,6 +6483,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -6381,6 +6516,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -6417,6 +6553,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -6461,6 +6598,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -6589,7 +6733,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "e779e2e834dd3ee9ea6da2ee2541d660cc833a20b2327103d62895065184743c",
+   "sig": "acf31b0cb8444e936829d5e0e1d1f7a80ba25a0428044a54b8939e2a9cd0c0a2",
    "slack": [],
    "stack": [
     {
@@ -6969,6 +7113,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -7019,6 +7164,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -7029,6 +7175,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -7041,6 +7188,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -7053,6 +7201,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -7065,6 +7214,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -7097,6 +7247,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -7136,6 +7287,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -7180,6 +7332,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -7308,7 +7467,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "3ab927d04f8d3b012ec831d1b397a60efe1020364f9fe685347beaca0a8368a4",
+   "sig": "e4f0a3b9f06e7c93f7912953916d36f8c4823d05a6ccf379623ad6f770f7da0b",
    "slack": [],
    "stack": [
     {
@@ -7688,6 +7847,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -7746,6 +7906,7 @@ export default {
    ],
    "new": 6,
    "ok": true,
+   "open": 1,
    "story": "ABC-100",
    "tickets": [
     {
@@ -7756,6 +7917,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -7768,6 +7930,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -7780,6 +7943,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Publish revision",
+     "tone": "dim",
      "updated": "2026-10-07T10:00:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -7792,6 +7956,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -7824,6 +7989,7 @@ export default {
      "rel": "linked",
      "status": "Done",
      "summary": "Consumer of the revision",
+     "tone": "dim",
      "updated": "2026-10-07T10:00:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -7860,6 +8026,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -7904,6 +8071,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -8032,7 +8206,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "e779e2e834dd3ee9ea6da2ee2541d660cc833a20b2327103d62895065184743c",
+   "sig": "acf31b0cb8444e936829d5e0e1d1f7a80ba25a0428044a54b8939e2a9cd0c0a2",
    "slack": [],
    "stack": [
     {
@@ -8412,6 +8586,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -8470,6 +8645,7 @@ export default {
    ],
    "new": 6,
    "ok": true,
+   "open": 1,
    "story": "ABC-100",
    "tickets": [
     {
@@ -8480,6 +8656,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -8492,6 +8669,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -8504,6 +8682,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Publish revision",
+     "tone": "dim",
      "updated": "2026-10-07T10:00:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -8516,6 +8695,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -8548,6 +8728,7 @@ export default {
      "rel": "linked",
      "status": "Done",
      "summary": "Consumer of the revision",
+     "tone": "dim",
      "updated": "2026-10-07T10:00:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -8642,9 +8823,11 @@ export default {
    "why": "This branch has no ticket key. Check out a ticket's branch, or type /ticketboard with a key."
   },
   "jira": {
+   "blocked": 0,
    "events": [],
    "new": 0,
    "ok": false,
+   "open": 0,
    "tickets": [],
    "why": "This branch has no ticket key. Check out a ticket's branch, or type /ticketboard with a key."
   },
@@ -8660,6 +8843,7 @@ export default {
    "acceptance": {
     "groups": [],
     "met": 0,
+    "summary": "",
     "total": 0
    },
    "approved": [],
@@ -8675,6 +8859,13 @@ export default {
     "work": ""
    },
    "checks": [],
+   "counts": {
+    "busy": 2,
+    "open_prs": 0,
+    "percent": 0,
+    "planned": 1,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -8787,7 +8978,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "dc26d91c59b0f1796d8f1d07f422508caea206bd84ef3452def880d64cbd7255",
+   "sig": "c0a0700a492f092cbd0131b87ca678c8e15e2ab3f88687fdb8c1a82ae1c60330",
    "slack": [],
    "stack": [],
    "status": "ABC-100 · 0/18",
@@ -9033,6 +9224,7 @@ export default {
    "waits": ""
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -9083,6 +9275,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -9093,6 +9286,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -9105,6 +9299,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -9117,6 +9312,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -9129,6 +9325,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -9161,6 +9358,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -9181,6 +9379,7 @@ export default {
    "acceptance": {
     "groups": [],
     "met": 0,
+    "summary": "",
     "total": 0
    },
    "approved": [],
@@ -9196,6 +9395,13 @@ export default {
     "work": ""
    },
    "checks": [],
+   "counts": {
+    "busy": 2,
+    "open_prs": 0,
+    "percent": 0,
+    "planned": 3,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -9308,7 +9514,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "eb52df84886548062efe598198bf80dce0c4302e15f3e8abb41a253ab198e4c6",
+   "sig": "c6f75636540b5f4170283e71a0ebf4964522e7c0deb2829814cb4e430e735cb1",
    "slack": [],
    "stack": [],
    "status": "ABC-100 · 0/18",
@@ -9554,6 +9760,7 @@ export default {
    "waits": ""
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -9604,6 +9811,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -9614,6 +9822,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -9626,6 +9835,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -9638,6 +9848,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -9650,6 +9861,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -9682,6 +9894,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -9702,6 +9915,7 @@ export default {
    "acceptance": {
     "groups": [],
     "met": 0,
+    "summary": "",
     "total": 0
    },
    "approved": [],
@@ -9717,6 +9931,13 @@ export default {
     "work": ""
    },
    "checks": [],
+   "counts": {
+    "busy": 2,
+    "open_prs": 0,
+    "percent": 0,
+    "planned": 3,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -9829,7 +10050,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "eb52df84886548062efe598198bf80dce0c4302e15f3e8abb41a253ab198e4c6",
+   "sig": "c6f75636540b5f4170283e71a0ebf4964522e7c0deb2829814cb4e430e735cb1",
    "slack": [],
    "stack": [],
    "status": "ABC-100 · 0/18",
@@ -10075,6 +10296,7 @@ export default {
    "waits": ""
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -10125,6 +10347,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -10135,6 +10358,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -10147,6 +10371,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -10159,6 +10384,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -10171,6 +10397,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -10203,6 +10430,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -10240,6 +10468,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [],
@@ -10273,6 +10502,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 3,
+    "percent": 33,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -10395,7 +10631,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "87b1f37c6114342d01b0c8d7b64e9f493bd94bf9e8152668b6387e7d7aa0827f",
+   "sig": "40de2459dffcc6dfbfe895b1bfc4b32d089cf846072ffc154abe72300ac1cd34",
    "slack": [],
    "stack": [
     {
@@ -10735,6 +10971,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -10785,6 +11022,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -10795,6 +11033,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -10807,6 +11046,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -10819,6 +11059,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -10831,6 +11072,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -10863,6 +11105,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -10899,6 +11142,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [],
@@ -10932,6 +11176,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 3,
+    "percent": 33,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -11054,7 +11305,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "814b880541d3a35d995e765f2a1be6ef567f1f9f1c90f531b3abb6754e121641",
+   "sig": "80d98d83718fd7736441f29056c4bdee652f0cf4e0dfc6c1c5c7278ac4e41e3b",
    "slack": [],
    "stack": [
     {
@@ -11394,6 +11645,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -11444,6 +11696,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -11454,6 +11707,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -11466,6 +11720,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -11478,6 +11733,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -11490,6 +11746,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -11522,6 +11779,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -11559,6 +11817,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [],
@@ -11592,6 +11851,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 3,
+    "percent": 33,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -11714,7 +11980,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "814b880541d3a35d995e765f2a1be6ef567f1f9f1c90f531b3abb6754e121641",
+   "sig": "80d98d83718fd7736441f29056c4bdee652f0cf4e0dfc6c1c5c7278ac4e41e3b",
    "slack": [],
    "stack": [
     {
@@ -12054,6 +12320,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -12104,6 +12371,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -12114,6 +12382,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -12126,6 +12395,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -12138,6 +12408,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -12150,6 +12421,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -12182,6 +12454,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -12202,6 +12475,7 @@ export default {
    "acceptance": {
     "groups": [],
     "met": 0,
+    "summary": "",
     "total": 0
    },
    "approved": [],
@@ -12217,6 +12491,13 @@ export default {
     "work": ""
    },
    "checks": [],
+   "counts": {
+    "busy": 2,
+    "open_prs": 0,
+    "percent": 0,
+    "planned": 1,
+    "subtasks": 2
+   },
    "jira": null,
    "legend": [
     {
@@ -12331,7 +12612,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "6b7f1beeaa80b6cca60b28f50e45ff8b5058c0b6a8ae9db39562c8aceb4cfb30",
+   "sig": "d6c8bf4ceb07e26a0aa6124278ac033e5c033f302e4b6a8671243f25eb8009a2",
    "slack": [],
    "stack": [],
    "status": "ABC-110 · 0/12",
@@ -12522,10 +12803,12 @@ export default {
    "waits": ""
   },
   "jira": {
+   "blocked": 0,
    "comments": [],
    "events": [],
    "new": 0,
    "ok": true,
+   "open": 0,
    "story": "ABC-110",
    "tickets": [],
    "why": ""
@@ -12560,6 +12843,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [],
@@ -12593,6 +12877,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 3,
+    "percent": 33,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -12715,7 +13006,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "92502a8e29926417bfd5075c3a515e8d3b6ba7075b28a2cbda5ba40e6ae540cb",
+   "sig": "0f50f4f1daf0e7c4d71df462683cf4997703a122fd954c760f74a50e25f5f8f1",
    "slack": [],
    "stack": [
     {
@@ -13055,6 +13346,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -13105,6 +13397,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -13115,6 +13408,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -13127,6 +13421,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -13139,6 +13434,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -13151,6 +13447,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -13183,6 +13480,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -13219,6 +13517,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [],
@@ -13252,6 +13551,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 3,
+    "percent": 33,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -13374,7 +13680,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "62a59266306554420082fdfa82408aa528e784f656330aec957a8d6f60f4e65a",
+   "sig": "30ab370a5b7fbe03ce4bf4850ab6ffb3a97e54b08e7ed8cbb0270f7d791621c1",
    "slack": [],
    "stack": [
     {
@@ -13714,6 +14020,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -13764,6 +14071,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -13774,6 +14082,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -13786,6 +14095,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -13798,6 +14108,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -13810,6 +14121,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -13842,6 +14154,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -13879,6 +14192,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -13923,6 +14237,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -14062,7 +14383,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "6e5eb01573fcea188a6462a34f389bc48aa275d5b55c83ed20e5139a294c341a",
+   "sig": "62300e15c5049c570caef232127bc7450c1652bf08d514ee43d7a63ee908c4d2",
    "slack": [],
    "stack": [
     {
@@ -14442,6 +14763,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -14492,6 +14814,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -14502,6 +14825,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -14514,6 +14838,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -14526,6 +14851,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -14538,6 +14864,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -14570,6 +14897,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -14606,6 +14934,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -14657,6 +14986,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -14795,7 +15131,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "82137d2e39fe89eb78e4ccc1259abc9342b672602cc7f6c83c78233c50400c82",
+   "sig": "070815b5c59cad9e67532a691e09ccc3c3906fa7fafc6d78380bb5050012b20b",
    "slack": [],
    "stack": [
     {
@@ -15177,6 +15513,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -15227,6 +15564,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -15237,6 +15575,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -15249,6 +15588,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -15261,6 +15601,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -15273,6 +15614,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -15305,6 +15647,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -15341,6 +15684,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [],
@@ -15385,6 +15729,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 3,
+    "percent": 67,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -15527,7 +15878,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "6d9f11ae1fee4d6fdf1434223c362cc06bc8c6f0a7e641661591e0c6f88035c7",
+   "sig": "674650684a769b72c5367449aaf5aa3a4a56de5dde6e403977d3bb0a8da199b7",
    "slack": [],
    "stack": [
     {
@@ -15909,6 +16260,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -15959,6 +16311,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -15969,6 +16322,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -15981,6 +16335,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -15993,6 +16348,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -16005,6 +16361,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -16037,6 +16394,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -16073,6 +16431,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -16124,6 +16483,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -16269,7 +16635,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "d002575591a49dcf69974823daa370880b9beefacb06a937ed312e8597337da4",
+   "sig": "34d675330f625b76edf52dbc18b32d8153f4cbed3b2aa46160e869e659f186fb",
    "slack": [],
    "stack": [
     {
@@ -16650,6 +17016,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -16700,6 +17067,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -16710,6 +17078,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -16722,6 +17091,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -16734,6 +17104,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -16746,6 +17117,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -16778,6 +17150,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -16814,6 +17187,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -16865,6 +17239,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -17010,7 +17391,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "ac1f92aa0c9e18d5684644ba892d5a83c5fad417864a2fffdd100a2f8bc3d4e1",
+   "sig": "acfdb4b711d264c8fa4b92f3acba3e0ae48452e998c2f7a35e3c255fc2b7f324",
    "slack": [],
    "stack": [
     {
@@ -17391,6 +17772,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -17441,6 +17823,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -17451,6 +17834,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -17463,6 +17847,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -17475,6 +17860,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -17487,6 +17873,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -17519,6 +17906,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -17556,6 +17944,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [],
@@ -17589,6 +17978,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 3,
+    "percent": 33,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -17723,7 +18119,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "0b07c5e6a20b6fa44b490587514d494147d5d73bef79168cf324c04fd1439585",
+   "sig": "711ad11516cdcba7889207d1d33926745234e995270bb770abe85981e9167633",
    "slack": [],
    "stack": [
     {
@@ -18064,6 +18460,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -18114,6 +18511,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -18124,6 +18522,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -18136,6 +18535,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -18148,6 +18548,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -18160,6 +18561,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -18192,6 +18594,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -18211,6 +18614,7 @@ export default {
    "acceptance": {
     "groups": [],
     "met": 0,
+    "summary": "",
     "total": 0
    },
    "approved": [],
@@ -18226,6 +18630,13 @@ export default {
     "work": ""
    },
    "checks": [],
+   "counts": {
+    "busy": 2,
+    "open_prs": 0,
+    "percent": 0,
+    "planned": 1,
+    "subtasks": 2
+   },
    "jira": null,
    "legend": [
     {
@@ -18352,7 +18763,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "396fe3d716f11a37e26d18788c21b51aa0dea6966572d59dd5625c970129ef20",
+   "sig": "9524a92a6e43e29de07f5adeaaabaf5af190aaf81460ec9dd0af1890d12d4d7f",
    "slack": [],
    "stack": [],
    "status": "ABC-110 · 0/12",
@@ -18544,10 +18955,12 @@ export default {
    "waits": ""
   },
   "jira": {
+   "blocked": 0,
    "comments": [],
    "events": [],
    "new": 0,
    "ok": true,
+   "open": 0,
    "story": "ABC-110",
    "tickets": [],
    "why": ""
@@ -18582,6 +18995,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -18633,6 +19047,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -18778,7 +19199,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "6c6ceb151178ee8e2f30e2f09d3671876941ded6e65c0f3c588358ce7d2dc7ca",
+   "sig": "2b78103564e10b17bf546e23f5c18a9626c9e7811729b080969e70572b8d824a",
    "slack": [],
    "stack": [
     {
@@ -19159,6 +19580,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -19209,6 +19631,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -19219,6 +19642,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -19231,6 +19655,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -19243,6 +19668,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -19255,6 +19681,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -19287,6 +19714,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -19323,6 +19751,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [],
@@ -19356,6 +19785,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 3,
+    "percent": 33,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -19478,7 +19914,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "a2d2cd6ae96bd39f513c5f99e40ef1a1a7d503493abef6f7df1624709ab9fb9e",
+   "sig": "60a1818a606f9e6f2242431fde534254b96a5c7dd088751e0bcba2e007dd5173",
    "slack": [],
    "stack": [
     {
@@ -19818,6 +20254,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -19868,6 +20305,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -19878,6 +20316,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -19890,6 +20329,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -19902,6 +20342,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -19914,6 +20355,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -19946,6 +20388,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -19982,6 +20425,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [],
@@ -20015,6 +20459,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 3,
+    "percent": 33,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -20137,7 +20588,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "02d3cfe5f8abc2c49b24af2a574a60ec668306fa5fd87f054410f42b6b505169",
+   "sig": "818b46b2645f48d7def7a8ae10850fbebc61e1d64d5746023b3f812d5d75aa25",
    "slack": [],
    "stack": [
     {
@@ -20477,6 +20928,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -20527,6 +20979,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -20537,6 +20990,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -20549,6 +21003,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -20561,6 +21016,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -20573,6 +21029,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -20605,6 +21062,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -20696,9 +21154,11 @@ export default {
    "why": "This branch has no ticket key. Check out a ticket's branch, or type /ticketboard with a key."
   },
   "jira": {
+   "blocked": 0,
    "events": [],
    "new": 0,
    "ok": false,
+   "open": 0,
    "tickets": [],
    "why": "This branch has no ticket key. Check out a ticket's branch, or type /ticketboard with a key."
   },
@@ -20731,6 +21191,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -20782,6 +21243,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -20915,7 +21383,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "c1466dddce707c55b9029a7eb7fd51065cdc5c2ecf22b61c4186b330512d869d",
+   "sig": "50af135ebde4bf085c90857a4785ba0cbc53a36859baebdcffdc262ee9d361df",
    "slack": [],
    "stack": [
     {
@@ -21295,6 +21763,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -21345,6 +21814,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -21355,6 +21825,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -21367,6 +21838,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -21379,6 +21851,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -21391,6 +21864,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -21423,6 +21897,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -21459,6 +21934,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -21510,6 +21986,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -21638,7 +22121,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "a2b06f09d189c2a35f88f689e3e0158cf775c92ddd3be4d03618bddc85365fdf",
+   "sig": "7c86e33da9f4a0d66f5031ac71ac5b859f1a1f3f2bfa40b3780957826300c195",
    "slack": [],
    "stack": [
     {
@@ -22018,6 +22501,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -22068,6 +22552,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -22078,6 +22563,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -22090,6 +22576,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -22102,6 +22589,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -22114,6 +22602,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -22146,6 +22635,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -22198,6 +22688,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "1 CI running · 1 drafted · 1 untested · 1 ignored",
     "table": true,
     "total": 3
    },
@@ -22243,6 +22734,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -22371,7 +22869,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "548e6ac97e7fd3609dda05aae93933a7641f97ff590df9f7a29d22a1e0736d7b",
+   "sig": "eb76964028844fb2931fefa483eac82979697b7ba53f3d1e086d6c0142d1fadb",
    "slack": [],
    "stack": [
     {
@@ -22751,6 +23249,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -22801,6 +23300,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -22811,6 +23311,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -22823,6 +23324,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -22835,6 +23337,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -22847,6 +23350,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -22879,6 +23383,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -22915,6 +23420,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -22959,6 +23465,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -23088,7 +23601,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "c60c37dfae5129303371faa747b3c141f3b46a66cf9da7ec4d629fc12b4d471c",
+   "sig": "611e94c74a515219377b9fb9e70e1b6486a36cbf1900623fd9138f0bef299435",
    "slack": [],
    "stack": [
     {
@@ -23480,6 +23993,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -23530,6 +24044,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -23540,6 +24055,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -23552,6 +24068,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -23564,6 +24081,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -23576,6 +24094,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -23608,6 +24127,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -23627,6 +24147,7 @@ export default {
    "acceptance": {
     "groups": [],
     "met": 0,
+    "summary": "",
     "total": 0
    },
    "approved": [],
@@ -23642,6 +24163,13 @@ export default {
     "work": ""
    },
    "checks": [],
+   "counts": {
+    "busy": 2,
+    "open_prs": 0,
+    "percent": 0,
+    "planned": 1,
+    "subtasks": 0
+   },
    "jira": null,
    "legend": [
     {
@@ -23755,7 +24283,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "6973d7c7f4067bdca89770873216a8791ddd098a63ffab8a4ab5874f92adb1e2",
+   "sig": "5eca3100b5e740ea5829cd494521dd4429d15cdb035257aa985977fadbad3f4e",
    "slack": [],
    "stack": [],
    "status": "ABC-500 · 0/6",
@@ -23899,10 +24427,12 @@ export default {
    "waits": ""
   },
   "jira": {
+   "blocked": 0,
    "comments": [],
    "events": [],
    "new": 0,
    "ok": true,
+   "open": 0,
    "story": "ABC-500",
    "tickets": [],
    "why": ""
@@ -23926,9 +24456,11 @@ export default {
    "why": "acme-architecture has no tickets folder in /fixture/tickets. Type /ticketboard with a ticket key, such as ABC-123."
   },
   "jira": {
+   "blocked": 0,
    "events": [],
    "new": 0,
    "ok": false,
+   "open": 0,
    "tickets": [],
    "why": "acme-architecture has no tickets folder in /fixture/tickets. Type /ticketboard with a ticket key, such as ABC-123."
   },
@@ -23960,6 +24492,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -24005,6 +24538,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -24133,7 +24673,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "f37b465027c862e5e11fc2f30f63761c4692190664b950070e880a81e62a2699",
+   "sig": "c368e38d1255ee824248cd843e863d3e9daa9cd8243f886b4adbd6d041c38d61",
    "slack": [],
    "stack": [
     {
@@ -24513,6 +25053,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -24563,6 +25104,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -24573,6 +25115,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -24585,6 +25128,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -24597,6 +25141,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -24609,6 +25154,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -24641,6 +25187,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -24660,6 +25207,7 @@ export default {
    "acceptance": {
     "groups": [],
     "met": 0,
+    "summary": "",
     "total": 0
    },
    "approved": [],
@@ -24676,6 +25224,13 @@ export default {
     "work": ""
    },
    "checks": [],
+   "counts": {
+    "busy": 2,
+    "open_prs": 0,
+    "percent": 0,
+    "planned": 1,
+    "subtasks": 2
+   },
    "jira": null,
    "legend": [
     {
@@ -24790,7 +25345,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "f12af521088589f64739a7aadd7264e0d0682528c3e21c9895cd6e8a07d03273",
+   "sig": "ca0ae7f96a10238ced50f38ab9d120ae74cdba3400280967fac299f24faf0488",
    "slack": [],
    "stack": [],
    "status": "ABC-110 · 0/12",
@@ -24981,10 +25536,12 @@ export default {
    "waits": ""
   },
   "jira": {
+   "blocked": 0,
    "comments": [],
    "events": [],
    "new": 0,
    "ok": true,
+   "open": 0,
    "story": "ABC-110",
    "tickets": [],
    "why": ""
@@ -25001,6 +25558,7 @@ export default {
    "acceptance": {
     "groups": [],
     "met": 0,
+    "summary": "",
     "total": 0
    },
    "approved": [],
@@ -25017,6 +25575,13 @@ export default {
     "work": ""
    },
    "checks": [],
+   "counts": {
+    "busy": 2,
+    "open_prs": 0,
+    "percent": 0,
+    "planned": 1,
+    "subtasks": 0
+   },
    "jira": null,
    "legend": [
     {
@@ -25129,7 +25694,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "96ec010a53cb63ffd81815c3de2ec6fbb97427dd21a9d8293cf800f1b4705598",
+   "sig": "e71fa590f04c160a179963876bcbdf433446e35b4b8fe2b5df06428575bf4fbb",
    "slack": [],
    "stack": [],
    "status": "ABC-140 · 0/6",
@@ -25261,10 +25826,12 @@ export default {
    "waits": ""
   },
   "jira": {
+   "blocked": 0,
    "comments": [],
    "events": [],
    "new": 0,
    "ok": true,
+   "open": 0,
    "story": "ABC-140",
    "tickets": [],
    "why": ""
@@ -25287,9 +25854,11 @@ export default {
    "why": "ABC-500 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill."
   },
   "jira": {
+   "blocked": 0,
    "events": [],
    "new": 0,
    "ok": false,
+   "open": 0,
    "tickets": [],
    "why": "ABC-500 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill."
   },
@@ -25311,9 +25880,11 @@ export default {
    "why": "acme-architecture has no tickets folder in /fixture/tickets. Type /ticketboard with a ticket key, such as ABC-123."
   },
   "jira": {
+   "blocked": 0,
    "events": [],
    "new": 0,
    "ok": false,
+   "open": 0,
    "tickets": [],
    "why": "acme-architecture has no tickets folder in /fixture/tickets. Type /ticketboard with a ticket key, such as ABC-123."
   },
@@ -25345,6 +25916,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [],
@@ -25383,6 +25955,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 3,
+    "percent": 67,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -25515,7 +26094,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "4883a98a4afccc40fd60696e4c852abddb6581766cdad97b5dcb50ad10599ae6",
+   "sig": "ac7a21ff5656c0bd096b753f2c37e8b5dda1ff5d0e80af6faa632d149702c51d",
    "slack": [],
    "stack": [
     {
@@ -25895,6 +26474,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -25945,6 +26525,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -25955,6 +26536,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -25967,6 +26549,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -25979,6 +26562,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -25991,6 +26575,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -26023,6 +26608,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -26048,9 +26634,11 @@ export default {
    "why": "acme-architecture has no tickets folder in /fixture/tickets. Type /ticketboard with a ticket key, such as ABC-123."
   },
   "jira": {
+   "blocked": 0,
    "events": [],
    "new": 0,
    "ok": false,
+   "open": 0,
    "tickets": [],
    "why": "acme-architecture has no tickets folder in /fixture/tickets. Type /ticketboard with a ticket key, such as ABC-123."
   },
@@ -26082,6 +26670,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -26134,6 +26723,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -26267,7 +26863,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "f67ab8bf9b02ac3db4d956eb6c156a31abaeb0e5af13719dd2327f32b2963470",
+   "sig": "cc58ef358d238d4c30730281e0b56f5923001a1385f093ebf7376b440a3a48ef",
    "slack": [],
    "stack": [
     {
@@ -26647,6 +27243,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -26697,6 +27294,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -26707,6 +27305,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -26719,6 +27318,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -26731,6 +27331,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -26743,6 +27344,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -26775,6 +27377,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -26800,9 +27403,11 @@ export default {
    "why": "ABC-100 belongs to acme-invoices, and no repo of that name is beside acme-architecture."
   },
   "jira": {
+   "blocked": 0,
    "events": [],
    "new": 0,
    "ok": false,
+   "open": 0,
    "tickets": [],
    "why": "ABC-100 belongs to acme-invoices, and no repo of that name is beside acme-architecture."
   },
@@ -26835,6 +27440,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [],
@@ -26875,6 +27481,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -27008,7 +27621,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "f143c61c84fa9a903be3fe057dcd358881b6c5f05309cd99efff7df0f3e35ad4",
+   "sig": "06494dc860a02c984e1b0163f6734702cf7b3e8f32a8691583532972e69345dc",
    "slack": [],
    "stack": [
     {
@@ -27390,6 +28003,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -27440,6 +28054,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -27450,6 +28065,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -27462,6 +28078,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -27474,6 +28091,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -27486,6 +28104,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -27518,6 +28137,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -27554,6 +28174,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -27598,6 +28219,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -27726,7 +28354,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "3ab927d04f8d3b012ec831d1b397a60efe1020364f9fe685347beaca0a8368a4",
+   "sig": "e4f0a3b9f06e7c93f7912953916d36f8c4823d05a6ccf379623ad6f770f7da0b",
    "slack": [],
    "stack": [
     {
@@ -28106,6 +28734,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -28156,6 +28785,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -28166,6 +28796,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -28178,6 +28809,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -28190,6 +28822,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -28202,6 +28835,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -28234,6 +28868,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -28270,6 +28905,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -28314,6 +28950,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -28442,7 +29085,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "e779e2e834dd3ee9ea6da2ee2541d660cc833a20b2327103d62895065184743c",
+   "sig": "acf31b0cb8444e936829d5e0e1d1f7a80ba25a0428044a54b8939e2a9cd0c0a2",
    "slack": [],
    "stack": [
     {
@@ -28822,6 +29465,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -28872,6 +29516,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -28882,6 +29527,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -28894,6 +29540,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -28906,6 +29553,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -28918,6 +29566,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -28950,6 +29599,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -28987,6 +29637,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -29031,6 +29682,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -29159,7 +29817,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "e779e2e834dd3ee9ea6da2ee2541d660cc833a20b2327103d62895065184743c",
+   "sig": "acf31b0cb8444e936829d5e0e1d1f7a80ba25a0428044a54b8939e2a9cd0c0a2",
    "slack": [],
    "stack": [
     {
@@ -29539,6 +30197,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -29589,6 +30248,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -29599,6 +30259,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -29611,6 +30272,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -29623,6 +30285,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -29635,6 +30298,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -29667,6 +30331,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -29687,6 +30352,7 @@ export default {
    "acceptance": {
     "groups": [],
     "met": 0,
+    "summary": "",
     "total": 0
    },
    "approved": [],
@@ -29702,6 +30368,13 @@ export default {
     "work": ""
    },
    "checks": [],
+   "counts": {
+    "busy": 2,
+    "open_prs": 0,
+    "percent": 0,
+    "planned": 1,
+    "subtasks": 2
+   },
    "jira": null,
    "legend": [
     {
@@ -29816,7 +30489,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "6b7f1beeaa80b6cca60b28f50e45ff8b5058c0b6a8ae9db39562c8aceb4cfb30",
+   "sig": "d6c8bf4ceb07e26a0aa6124278ac033e5c033f302e4b6a8671243f25eb8009a2",
    "slack": [],
    "stack": [],
    "status": "ABC-110 · 0/12",
@@ -30007,10 +30680,12 @@ export default {
    "waits": ""
   },
   "jira": {
+   "blocked": 0,
    "comments": [],
    "events": [],
    "new": 0,
    "ok": true,
+   "open": 0,
    "story": "ABC-110",
    "tickets": [],
    "why": ""
@@ -30028,6 +30703,7 @@ export default {
    "acceptance": {
     "groups": [],
     "met": 0,
+    "summary": "",
     "total": 0
    },
    "approved": [],
@@ -30043,6 +30719,13 @@ export default {
     "work": ""
    },
    "checks": [],
+   "counts": {
+    "busy": 2,
+    "open_prs": 0,
+    "percent": 0,
+    "planned": 1,
+    "subtasks": 0
+   },
    "jira": null,
    "legend": [
     {
@@ -30155,7 +30838,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "8dea47f97f004d36d569ed727ecb75fc9c6c96f6ec5e233ca8f0b3191b798878",
+   "sig": "9c9e9bf762f690537a6b43aa6d032fbccc9bbe2779fdb4c6a32ef4ff64fee74c",
    "slack": [],
    "stack": [],
    "status": "ABC-140 · 0/6",
@@ -30287,10 +30970,12 @@ export default {
    "waits": ""
   },
   "jira": {
+   "blocked": 0,
    "comments": [],
    "events": [],
    "new": 0,
    "ok": true,
+   "open": 0,
    "story": "ABC-140",
    "tickets": [],
    "why": ""
@@ -30387,9 +31072,11 @@ export default {
    "why": "ABC-500 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill."
   },
   "jira": {
+   "blocked": 0,
    "events": [],
    "new": 0,
    "ok": false,
+   "open": 0,
    "tickets": [],
    "why": "ABC-500 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill."
   },
@@ -30423,6 +31110,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -30463,6 +31151,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 67,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -30586,7 +31281,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "9e327e1a11d1998297b5d44c9ec26257f084caad85bc051ab5940cf7fc608c27",
+   "sig": "f661d97767fe1f2cf5a2868e7118009bcb842f27b2bfd6cd7f92a200dd346cdc",
    "slack": [],
    "stack": [
     {
@@ -30966,6 +31661,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -31016,6 +31712,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -31026,6 +31723,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -31038,6 +31736,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -31050,6 +31749,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -31062,6 +31762,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -31094,6 +31795,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -31130,6 +31832,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -31174,6 +31877,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -31302,7 +32012,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "3ab927d04f8d3b012ec831d1b397a60efe1020364f9fe685347beaca0a8368a4",
+   "sig": "e4f0a3b9f06e7c93f7912953916d36f8c4823d05a6ccf379623ad6f770f7da0b",
    "slack": [],
    "stack": [
     {
@@ -31682,10 +32392,12 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [],
    "events": [],
    "new": 0,
    "ok": false,
+   "open": 0,
    "tickets": [],
    "why": "No Jira credentials."
   },
@@ -31775,9 +32487,11 @@ export default {
    "why": "ABC-98 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill."
   },
   "jira": {
+   "blocked": 0,
    "events": [],
    "new": 0,
    "ok": false,
+   "open": 0,
    "tickets": [],
    "why": "ABC-98 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill."
   },
@@ -31795,9 +32509,11 @@ export default {
    "why": "/work/loose-folder is not a git repository. Open the board in a service repo."
   },
   "jira": {
+   "blocked": 0,
    "events": [],
    "new": 0,
    "ok": false,
+   "open": 0,
    "tickets": [],
    "why": "/work/loose-folder is not a git repository. Open the board in a service repo."
   },
@@ -31829,6 +32545,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -31874,6 +32591,13 @@ export default {
     }
    ],
    "closed_terminals": 1,
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -32014,7 +32738,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "7f40a73c9831f506694d091175107cc94e70e4d7740df34447e9e35a806a1dde",
+   "sig": "c3964bcbf588048ddfb0d6acfcdd917dde60b0bf166e2a1ea6567f5645e9958d",
    "slack": [],
    "stack": [
     {
@@ -32395,6 +33119,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -32445,6 +33170,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -32455,6 +33181,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -32467,6 +33194,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -32479,6 +33207,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -32491,6 +33220,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -32523,6 +33253,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"
@@ -32559,6 +33290,7 @@ export default {
      }
     ],
     "met": 0,
+    "summary": "5 drafted · 1 waiting",
     "total": 6
    },
    "approved": [
@@ -32603,6 +33335,13 @@ export default {
      "what": "AC 1"
     }
    ],
+   "counts": {
+    "busy": 2,
+    "open_prs": 4,
+    "percent": 61,
+    "planned": 6,
+    "subtasks": 3
+   },
    "jira": null,
    "legend": [
     {
@@ -32851,7 +33590,7 @@ export default {
      "story": false
     }
    ],
-   "sig": "d27cec345b79f653373af242a3441715f487984774422555edfc86a9a48db90f",
+   "sig": "158f7643db78df7c2f6c283c3d7465e39d627d79b0358c09c472869023e178ba",
    "slack": [],
    "stack": [
     {
@@ -33241,6 +33980,7 @@ export default {
    "waits": "ABC-103 waits for #353 to merge, then the 0.1.60 release"
   },
   "jira": {
+   "blocked": 0,
    "comments": [
     {
      "key": "jira:ABC-102:1",
@@ -33291,6 +34031,7 @@ export default {
    ],
    "new": 5,
    "ok": true,
+   "open": 3,
    "story": "ABC-100",
    "tickets": [
     {
@@ -33301,6 +34042,7 @@ export default {
      "rel": "story",
      "status": "In Progress",
      "summary": "InvoiceIssued Reports the Revision It Reflects",
+     "tone": "blue",
      "updated": "2026-10-06T08:00:00+0000",
      "url": "https://jira.example/browse/ABC-100",
      "via": ""
@@ -33313,6 +34055,7 @@ export default {
      "rel": "subtask",
      "status": "Done",
      "summary": "Schema dry-run",
+     "tone": "dim",
      "updated": "2026-10-05T12:00:00+0000",
      "url": "https://jira.example/browse/ABC-101",
      "via": "ABC-100"
@@ -33325,6 +34068,7 @@ export default {
      "rel": "subtask",
      "status": "In Review",
      "summary": "Publish revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:05:00+0000",
      "url": "https://jira.example/browse/ABC-102",
      "via": "ABC-100"
@@ -33337,6 +34081,7 @@ export default {
      "rel": "subtask",
      "status": "Open",
      "summary": "Tests",
+     "tone": null,
      "updated": "2026-10-06T10:20:00+0000",
      "url": "https://jira.example/browse/ABC-103",
      "via": "ABC-100"
@@ -33369,6 +34114,7 @@ export default {
      "rel": "linked",
      "status": "In QA",
      "summary": "Consumer of the revision",
+     "tone": "blue",
      "updated": "2026-10-06T09:30:00+0000",
      "url": "https://jira.example/browse/ABC-200",
      "via": "ABC-100"

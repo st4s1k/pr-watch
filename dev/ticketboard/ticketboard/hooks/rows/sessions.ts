@@ -35,7 +35,7 @@ export function sessionRows(data: BoardData, w: number, talk: Partial<Talk>, ope
   if (!live.length && !ended.length) return []
   const talking = Boolean(talk.composing || talk.selected) || [...live, ...ended].some((x) => !convo[x.sessionId]?.closed && (convo[x.sessionId]?.msgs || []).length)
   if (open === false || (open === undefined && !talking)) {
-    const busy = live.filter((x) => x.status === 'busy').length
+    const busy = data.counts?.busy                       // the program counts them
     return [{ key: 'sess-h', segs: spread(heading('Sessions', false), [T(`${live.length} on this Mac` + (busy ? ` · ${busy} busy` : ''), { d: true })], w) }]
   }
   const top = clampTop(talk.top || 0, all.length)

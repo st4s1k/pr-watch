@@ -12,6 +12,7 @@ use crate::board::{Bar, Board, Legend, PrRef, StoryHead};
 use crate::checks::UrlCheck;
 use crate::clock;
 use crate::config::Config;
+use crate::counts::{self, Counts};
 use crate::facts::{strings, text, Facts};
 use crate::jira::{asked, Card};
 use crate::jirasync;
@@ -87,7 +88,8 @@ fn acc_group(g: &AccGroup) -> Value {
 
 /// The acceptance card: `table` only when it was read from WORK.md's table.
 fn acceptance(a: &Acceptance) -> Value {
-    let mut said = json!({"total": a.total, "met": a.met, "groups": list(&a.groups, acc_group)});
+    let mut said = json!({"total": a.total, "met": a.met, "groups": list(&a.groups, acc_group),
+        "summary": counts::acceptance(a)});
     if a.table {
         said["table"] = json!(true);
     }
@@ -213,7 +215,8 @@ fn found(facts: &dyn Facts, at: &Story, ask: &Value) -> Value {
         "branch": board.branch, "pinned": board.pinned, "repo": repo,
         "story": story_head(&board.story), "planning": planning(&board.planning),
         "subtasks": list(&board.subtasks, subtask), "bar": bar(&board.bar),
-        "legend": list(&board.legend, legend), "acceptance": acceptance(&board.acceptance),
+        "legend": list(&board.legend, legend), "counts": Counts::of(&board, &sessions).to_json(),
+        "acceptance": acceptance(&board.acceptance),
         "stack": list(&board.stack, chain), "next": board.next, "waits": board.waits,
         "attention": list(&board.attention, pr_ref), "approved": list(&board.approved, pr_ref),
         "sessions": list(&sessions, session), "me": me(&who), "news": news::json(&board.subtasks, &who),
@@ -257,6 +260,9 @@ pub fn signature(said: &Value) -> String {
         for left_out in ["now", "sessions", "sig"] {
             fields.remove(left_out);
         }
+    }
+    if let Some(counts) = shown.get_mut("counts").and_then(Value::as_object_mut) {
+        counts.remove("busy");
     }
     Words::hash(&shown.to_string())
 }

@@ -1114,3 +1114,13 @@ fn antigravity_never_starts_when_the_key_is_gone_and_the_chain_goes_on() {
     let line = "  Antigravity: no Gemini key read from the keychain, agy not started";
     assert_eq!(w.said.iter().filter(|said| said.as_str() == line).count(), 1, "{:?}", w.said);
 }
+
+#[test]
+fn a_session_started_with_the_ship_lock_held_ends_at_once_where_it_would_wait_for_a_source() {
+    for order in [sessionkit::neon_order(), vec![Step::Api, Step::Subscription]] {
+        let mut w = Fake { pick: Some(Source::Order), order: Some(order), source: gemini, quota: neon_low, api_ready: false, no_room: true, held: "/state/.ship.lock", ..world(&[answered(READY)]) };
+        let end = run(&mut w, "Do it.", "rebase");
+        assert!(end.waits(), "{}", end.result);
+        assert!(w.calls.is_empty() && w.slept.is_empty() && w.room_waits.is_empty(), "{} calls, {:?}", w.calls.len(), w.slept);
+    }
+}

@@ -10,7 +10,7 @@ use prw_dev::ship::flight::Flight;
 use prw_dev::ship::suite::Suite;
 use prw_dev::ship::parsed::Parsed;
 use prw_dev::ship::sessionend::SessionEnd;
-use prw_dev::ship::{Commit, ShipWorld, World};
+use prw_dev::ship::{Commit, Replayed, ShipWorld, World};
 
 pub struct Kit {
     pub steps: Vec<String>,
@@ -33,6 +33,9 @@ pub struct Kit {
     pub subject: String,                         // every commit's subject
     pub ancestors: Vec<bool>,                    // whether main is under the sha at each look, true when none left
     pub replays: Vec<String>,                    // each replay's new sha ("" it could not), the sha with a ' when none left
+    pub waits: Vec<bool>,
+    pub rooms: Vec<bool>,
+    pub locked: bool,
     pub pushes: Vec<bool>,                       // each push, true when none left
     pub flights: Vec<(String, Flight)>,          // the in-flight record of a queue folder
     pub queued: Vec<(String, String)>,           // a queue folder and the one title queued there
@@ -98,6 +101,9 @@ pub fn kit() -> Kit {
         subject: "First item. What it does.".into(),
         ancestors: vec![],
         replays: vec![],
+        waits: vec![],
+        rooms: vec![],
+        locked: false,
         pushes: vec![],
         flights: vec![],
         queued: vec![],
@@ -163,9 +169,12 @@ impl World for Kit {
     fn hold(&mut self, what: &str, next: &str) {
         self.step("hold".into());
         self.holds.push((what.into(), next.into()));
+        self.locked = true;
     }
     fn let_go(&mut self) {
-        self.step("let go".into());
+        if std::mem::take(&mut self.locked) {
+            self.step("let go".into());
+        }
     }
     fn fetch(&mut self) {
         self.step("fetch".into());
@@ -231,9 +240,25 @@ impl World for Kit {
     fn is_ancestor(&mut self, _a: &str, _b: &str) -> bool {
         if self.ancestors.is_empty() { true } else { self.ancestors.remove(0) }
     }
-    fn replay(&mut self, sha: &str) -> String {
+    fn replay(&mut self, sha: &str) -> Replayed {
         self.step(format!("replay {sha}"));
-        if self.replays.is_empty() { format!("{sha}'") } else { self.replays.remove(0) }
+        if !self.waits.is_empty() && self.waits.remove(0) {
+            return Replayed::WaitsForSource;
+        }
+        match if self.replays.is_empty() { format!("{sha}'") } else { self.replays.remove(0) } {
+            moved if moved.is_empty() => Replayed::Failed,
+            moved => Replayed::On(moved),
+        }
+    }
+    fn wait_for_source(&mut self) -> bool {
+        let (what, next) = self.holds.last().cloned().unwrap_or_default();
+        self.let_go();
+        self.step("wait for source".into());
+        let room = if self.rooms.is_empty() { true } else { self.rooms.remove(0) };
+        if room {
+            self.hold(&what, &next);
+        }
+        room
     }
     fn changed_in(&mut self, _range: &str) -> Vec<String> {
         self.changed.clone()

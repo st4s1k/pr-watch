@@ -286,6 +286,10 @@ impl Session {
                 w.say("  the Claude week has no room: the session goes on to the API credit");
             }
             if at >= steps.len() && Self::held_for_room(w, &steps) {
+                if !held.is_empty() {
+                    w.say(&format!("  {label} session: no source has room, the lock's holder waits for one"));
+                    return End::waits_for_source();
+                }
                 // no step is ready and the Claude week has no room for the subscription: wait for the credit or a pool, then walk the chain again
                 if !told {
                     let back = Self::refill(w, &steps);

@@ -21,6 +21,8 @@ use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};
 use prw_ui::widgets;
+use std::borrow::Cow;
+use std::fmt::Write;
 
 pub struct Bars<'a> {
     pub app: &'a mut App,
@@ -51,6 +53,7 @@ impl Bars<'_> {
     }
 
     fn status_chip(&mut self, ui: &mut Ui) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let panel = &self.app.state.panel;
         let now = clock::now();
@@ -63,16 +66,7 @@ impl Bars<'_> {
         }
         let (text, colour) = match (&panel.answer, &panel.lost) {
             (Some(answer), _) => (
-                format!(
-                    "{}{}{}",
-                    answer.state.words(now),
-                    answer
-                        .state
-                        .since
-                        .as_ref()
-                        .map_or(String::new(), |since| format!(" since {since}")),
-                    Self::step_tail(answer)
-                ),
+                Self::chip_words(answer, now),
                 answer.state.tone.tone().colour(t),
             ),
             (None, Some(why)) => (why.clone(), t.red),
@@ -96,39 +90,41 @@ impl Bars<'_> {
         }
     }
 
-    fn step_tail(answer: &PanelAnswer) -> String {
+    fn chip_words(answer: &PanelAnswer, now: i64) -> String {
+        let mut words = answer.state.words(now);
+        if let Some(since) = &answer.state.since {
+            words.push_str(" since ");
+            words.push_str(since);
+        }
+        Self::step_tail(answer, &mut words);
+        words
+    }
+
+    fn step_tail(answer: &PanelAnswer, words: &mut String) {
         let steps = &answer.check.steps;
-        match steps.iter().position(|step| step.state == "running") {
-            Some(at) if answer.state.text == "Checking" => {
-                format!(" \u{b7} step {} of {}", at + 1, steps.len())
-            }
-            _ => String::new(),
+        let running = steps.iter().position(|step| step.state == "running");
+        if let (Some(at), "Checking") = (running, answer.state.text.as_str()) {
+            let _ = write!(words, " \u{b7} step {} of {}", at + 1, steps.len());
         }
     }
 
     fn interval(&mut self, ui: &mut Ui) {
+        crate::profile_fn!();
         let Some(answer) = self.app.state.panel.answer.as_ref().filter(|a| !a.off) else {
             return;
         };
-        let options: Vec<String> = answer.presets.iter().map(|p| p.text.clone()).collect();
         let chevron = |ui: &Ui, rect: Rect, open: bool| widgets::caret(ui, rect.center(), open);
         let picked = controls::dropdown_with(
             ui,
             "Every",
             &answer.every(),
-            &options,
+            &answer.presets,
             &[],
             Some("How often PR Watch checks GitHub"),
             &Barred::default(),
             chevron,
         );
-        let seconds = picked.and_then(|words| {
-            answer
-                .presets
-                .iter()
-                .find(|preset| preset.text == words)
-                .map(|preset| preset.seconds)
-        });
+        let seconds = picked.and_then(|words| answer.seconds_of(&words));
         if let Some(seconds) = seconds {
             let now = ui.ctx().input(|i| i.time);
             self.app.panel_go(PanelGo::Every(seconds), ui.ctx(), now);
@@ -143,12 +139,12 @@ impl Bars<'_> {
             .panel
             .answer
             .as_ref()
-            .map(|a| a.version.clone())
+            .map(|a| a.version.as_str())
             .filter(|v| !v.is_empty())
         else {
             return;
         };
-        let button = egui::Button::new(RichText::new(&version).color(t.muted).monospace())
+        let button = egui::Button::new(RichText::new(version).color(t.muted).monospace())
             .frame(false)
             .min_size(egui::vec2(theme::NO_GAP, theme::STATUS));
         let response = ui.add(button);
@@ -157,11 +153,13 @@ impl Bars<'_> {
             .on_hover_text(format!("What's new in version {version}"))
             .clicked()
         {
+            let version = version.to_owned();
             self.app.open_whats_new(&version);
         }
     }
 
     fn check_now(&mut self, ui: &mut Ui) -> Response {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let button = egui::Button::new(
             RichText::new("Check now")
@@ -179,6 +177,7 @@ impl Bars<'_> {
     }
 
     fn update_spot(&mut self, ui: &mut Ui) {
+        crate::profile_fn!();
         let state = &mut self.app.state.update;
         if state
             .answer
@@ -190,6 +189,7 @@ impl Bars<'_> {
     }
 
     fn top_icons(&mut self, ui: &mut Ui) {
+        crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let off = self.app.state.panel.answer.as_ref().is_some_and(|a| a.off);
         let power = widgets::icon_button(
@@ -254,9 +254,9 @@ impl Bars<'_> {
 
     fn theme_button(&mut self, ui: &mut Ui) {
         let response = widgets::icon_button(ui, Icon::Moon, "Theme", false);
-        let look = self.app.state.settings.appearance.look.clone();
+        let look = &self.app.state.settings.appearance.look;
         let asked = Popup::menu(&response)
-            .show(|ui| ThemeMenu { look: &look }.ui(ui))
+            .show(|ui| ThemeMenu { look }.ui(ui))
             .and_then(|shown| shown.inner);
         if let Some(next) = asked {
             self.app.keep_look(next);
@@ -294,15 +294,22 @@ impl Bars<'_> {
             ))
     }
 
+    fn tool_at(&self, slot: Slot, at: usize) -> Option<Tool> {
+        self.app.frame.slot(slot).tools.get(at).copied()
+    }
+
     fn tool_groups(&mut self, ui: &mut Ui, top: Slot, bottom: Slot) {
-        let upper = self.app.frame.slot(top).tools.clone();
-        for tool in upper {
-            self.tool_button(ui, top, tool);
+        crate::profile_fn!();
+        for at in 0..self.app.frame.slot(top).tools.len() {
+            if let Some(tool) = self.tool_at(top, at) {
+                self.tool_button(ui, top, tool);
+            }
         }
         ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
-            let lower = self.app.frame.slot(bottom).tools.clone();
-            for tool in lower.into_iter().rev() {
-                self.tool_button(ui, bottom, tool);
+            for at in (0..self.app.frame.slot(bottom).tools.len()).rev() {
+                if let Some(tool) = self.tool_at(bottom, at) {
+                    self.tool_button(ui, bottom, tool);
+                }
             }
         });
     }
@@ -352,7 +359,7 @@ impl Bars<'_> {
         }
     }
 
-    fn view_label_and_badge(&self, view: MainView) -> (String, Option<(String, Tone)>) {
+    fn view_label_and_badge(&self, view: MainView) -> (Cow<'static, str>, Option<(String, Tone)>) {
         let waiting = match view {
             MainView::MyTickets => self
                 .app
@@ -365,11 +372,11 @@ impl Bars<'_> {
         };
         if waiting > 0 {
             (
-                format!("{}: {waiting} waiting", view.pane().title()),
+                Cow::Owned(format!("{}: {waiting} waiting", view.pane().title())),
                 Some((waiting.to_string(), Tone::Amber)),
             )
         } else {
-            (view.pane().title().to_string(), None)
+            (Cow::Borrowed(view.pane().title()), None)
         }
     }
 
@@ -390,22 +397,20 @@ impl Bars<'_> {
         }
     }
 
-    fn tool_label_and_badge(&self, tool: Tool) -> (String, Option<(String, Tone)>) {
+    fn tool_label_and_badge(&self, tool: Tool) -> (Cow<'static, str>, Option<(String, Tone)>) {
+        let plain = Cow::Borrowed(tool.pane().title());
         match tool {
-            Tool::Repos => (
-                tool.pane().title().to_string(),
-                Some(("2".to_string(), Tone::Amber)),
-            ),
+            Tool::Repos => (plain, Some(("2".to_string(), Tone::Amber))),
             Tool::Sessions => match &self.app.state.sessions.answer {
                 Some(answer) if answer.rogue > 0 => (
-                    answer.count_name(),
+                    Cow::Owned(answer.count_name()),
                     Some((answer.rogue.to_string(), Tone::Red)),
                 ),
                 Some(answer) if answer.live > 0 => (
-                    answer.count_name(),
+                    Cow::Owned(answer.count_name()),
                     Some((answer.live.to_string(), Tone::Muted)),
                 ),
-                _ => (tool.pane().title().to_string(), None),
+                _ => (plain, None),
             },
             Tool::Errors => {
                 let open = self.app.state.errors.open();
@@ -417,11 +422,11 @@ impl Bars<'_> {
                     .map_or(Tone::Amber, Severity::tone);
                 if open > 0 {
                     (
-                        format!("Errors: {open} open"),
+                        Cow::Owned(format!("Errors: {open} open")),
                         Some((open.to_string(), worst)),
                     )
                 } else {
-                    (tool.pane().title().to_string(), None)
+                    (plain, None)
                 }
             }
             Tool::Detail
@@ -429,7 +434,7 @@ impl Bars<'_> {
             | Tool::Chat
             | Tool::Logs
             | Tool::Activity
-            | Tool::Recent => (tool.pane().title().to_string(), None),
+            | Tool::Recent => (plain, None),
         }
     }
 

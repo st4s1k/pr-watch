@@ -704,6 +704,37 @@ fn drag_edge(harness: &mut Harness<'static, App>, from: f32, to: f32, y: f32) {
 }
 
 #[test]
+fn a_dragged_panel_edge_is_written_when_it_is_let_go() {
+    let file = fresh("drag-written.json");
+    let (app, _) = app_at(&file);
+    let mut harness = harness(app);
+    harness.run_steps(4);
+    let edge = harness.state().pane_rect(Pane::Detail).unwrap();
+    let (from, to, y) = (edge.left(), edge.left() - 80.0, 300.0);
+    harness.hover_at(eframe::egui::pos2(from, y));
+    harness.step();
+    harness.drag_at(eframe::egui::pos2(from, y));
+    harness.step();
+    harness.hover_at(eframe::egui::pos2((from + to) / 2.0, y));
+    harness.step();
+    harness.hover_at(eframe::egui::pos2(to, y));
+    harness.step();
+    assert_eq!(
+        on_file(&file).sizes,
+        PanelSizes::default(),
+        "the file is not written while the edge is held"
+    );
+
+    harness.drop_at(eframe::egui::pos2(to, y));
+    settle(&mut harness);
+    let written = on_file(&file).sizes.right;
+    assert!(
+        (written - (theme::SIDE_RIGHT + 80.0)).abs() < 3.0,
+        "the file holds the new width once the edge is let go, now {written}"
+    );
+}
+
+#[test]
 fn a_dragged_panel_keeps_its_new_width_and_reset_layout_gives_the_default_back() {
     let (app, _) = app_at(&fresh("drag-reset.json"));
     let mut harness = harness(app);

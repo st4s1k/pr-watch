@@ -106,13 +106,11 @@ impl SessionRow {
         }
     }
 
-    /// The lines under the name: what it is now, what it does and what its watch says. Empty ones are left out.
-    pub fn under_name(&self) -> Vec<&str> {
+    pub fn under_name(&self) -> impl Iterator<Item = &str> {
         [self.facts.as_str(), self.does()]
             .into_iter()
             .chain(self.watchlog.iter().map(String::as_str))
             .filter(|line| !line.is_empty())
-            .collect()
     }
 
     /// What a screen reader says of the row: its name, what it is now and what it does.

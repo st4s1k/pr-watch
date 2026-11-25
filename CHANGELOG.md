@@ -9,6 +9,15 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### `prw jira row` finds a row by its PR link, and `--remove` takes a row off
+
+- **Fixed** `prw jira row` finds a PR's row by the link in its cell too. A cell that reads
+  `#184` is now replaced, not doubled.
+- **Added** `prw jira row <KEY> <repo#number> --remove` takes that PR's row off the Pull requests
+  table. A PR with no row is refused, and nothing is sent.
+
 ## 2026-11
 
 - [v1.391.1](changelog/v1.391.1.md) · 2026-11-26 · A chat presses a card's buttons; A session's screen fills its dialog and draws Claude Code's symbols; A chat on a PR or a ticket starts with the card's whole text; A review reads its checklist right before the verdict; A chat reads any session and every page of the app; The window draws an answer when it comes; Tool buttons can be dragged between the icon bars; Tool buttons can be dragged between the icon bars; Settings, Welcome and Usage open in their own windows; Settings, Welcome and Usage open in their own windows; A press shows at once; Messages send on Return

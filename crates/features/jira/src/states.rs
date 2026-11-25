@@ -24,22 +24,6 @@ impl<'a> StatusTable<'a> {
         format!("{MERGED} (`{}`)", oid.chars().take(7).collect::<String>())
     }
 
-    /// (repo, number) of the PR a cell links: `https://<host>/<owner>/<repo>/pull/<number>`.
-    fn pull_of(cell: &str) -> Option<(Repo, u64)> {
-        let at = cell.find("/pull/")?;
-        let start = cell[..at].rfind("://")? + 3;
-        let mut path = cell[start..at].split('/');
-        let (host, owner, repo) = (path.next()?, path.next()?, path.next()?);
-        let number: String = cell[at + 6..]
-            .chars()
-            .take_while(char::is_ascii_digit)
-            .collect();
-        let number = number.parse().ok()?;
-        path.next()
-            .is_none()
-            .then(|| (Repo::at(host, &format!("{owner}/{repo}")), number))
-    }
-
     /// The State cell's words for a PR's state.
     fn words(state: &PrState) -> String {
         match state {
@@ -95,7 +79,7 @@ impl<'a> StatusTable<'a> {
                 let rule = row
                     .iter()
                     .all(|cell| !cell.is_empty() && cell.chars().all(|c| ":-".contains(c)));
-                let pull = row.get(pulls).and_then(|cell| Self::pull_of(cell));
+                let pull = row.get(pulls).and_then(|cell| Repo::pull_of(cell));
                 if let (false, Some((repo, number))) = (rule, pull) {
                     row.resize(row.len().max(state + 1), String::new());
                     row[state] = match github.get_or_insert_with(Github::find) {

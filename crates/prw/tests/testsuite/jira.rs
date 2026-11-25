@@ -2699,7 +2699,11 @@ mod act_jira_row {
             ("PUT /rest/api/3/issue/PRJ-1/comment/63", r#"{"id": "63"}"#),
         ]);
         let s = Sandbox::new(PRW);
-        s.config(&json!({"jira_site": jira.url}).to_string());
+        let repos = json!([
+            {"repo": "acme/orders", "name": "orders"},
+            {"repo": "acme/billing", "name": "billing"},
+        ]);
+        s.config(&json!({"jira_site": jira.url, "repos": repos}).to_string());
         s.jira_login();
         (jira, s)
     }
@@ -2766,6 +2770,110 @@ mod act_jira_row {
         let none = s.prw(&["jira", "row", "PRJ-1", "orders#207", file.to_str().unwrap()]);
         assert_eq!(none.code, 1, "{}", none.err);
         assert!(none.err.contains("status comment"), "{}", none.err);
+        assert!(jira.writes().is_empty());
+    }
+
+    fn linked(words: &str, url: &str) -> Value {
+        json!([{"type": "text", "text": words, "marks": [{"type": "link", "attrs": {"href": url}}]}])
+    }
+
+    const PR_207: &str = "https://github.com/acme/orders/pull/207";
+
+    fn with_pr_cell(content: Value) -> String {
+        let mut comment = status();
+        comment["body"]["content"][2]["content"][2]["content"][2] = cell("tableCell", content);
+        json!({"comments": [comment], "total": 1}).to_string()
+    }
+
+    fn table(list: &str) -> Vec<Value> {
+        let list: Value = serde_json::from_str(list).unwrap();
+        list["comments"][0]["body"]["content"][2]["content"]
+            .as_array()
+            .unwrap()
+            .clone()
+    }
+
+    fn replaces_the_third_row(content: Value) {
+        let (jira, s) = world(&with_pr_cell(content));
+        let rows = put(
+            &s,
+            &jira,
+            "| PRJ-1 | the change | orders #207 | Merged (abc1234) |\n",
+            "orders#207",
+        );
+        assert_eq!(rows.len(), 4, "no second row");
+        assert!(
+            adf_text(&rows[2]).contains("Merged (abc1234)"),
+            "{}",
+            rows[2]
+        );
+    }
+
+    #[test]
+    fn a_cell_linking_the_pr_is_its_row_whatever_its_text() {
+        replaces_the_third_row(linked("#207", PR_207));
+    }
+
+    #[test]
+    fn a_smart_link_to_the_pr_is_its_row() {
+        replaces_the_third_row(json!([{"type": "inlineCard", "attrs": {"url": PR_207}}]));
+    }
+
+    fn adds_a_row_beside_the_link_to(url: &str) {
+        let list = with_pr_cell(linked("#207", url));
+        let (jira, s) = world(&list);
+        let rows = put(
+            &s,
+            &jira,
+            "| PRJ-1 | x | orders #207 | Open |\n",
+            "orders#207",
+        );
+        assert_eq!(rows.len(), 5, "a new row");
+        assert_eq!(rows[..4], table(&list)[..]);
+    }
+
+    #[test]
+    fn a_link_to_the_same_number_in_another_repo_is_not_the_row() {
+        adds_a_row_beside_the_link_to("https://github.com/acme/billing/pull/207");
+    }
+
+    #[test]
+    fn a_link_to_a_longer_number_is_not_the_row() {
+        adds_a_row_beside_the_link_to("https://github.com/acme/orders/pull/2070");
+    }
+
+    fn remove(s: &Sandbox, pr: &str) -> testkit::Run {
+        s.prw(&["jira", "row", "PRJ-1", pr, "--remove"])
+    }
+
+    fn removes_only_the_third_row(list: &str) {
+        let (jira, s) = world(list);
+        let done = remove(&s, "orders#207");
+        assert_eq!(done.code, 0, "{}", done.err);
+        let writes = jira.writes();
+        assert_eq!(writes.len(), 1, "one edit");
+        let sent: Value = serde_json::from_str(&writes[0].body).unwrap();
+        let mut want = table(list);
+        want.remove(2);
+        assert_eq!(sent["body"]["content"][2]["content"], Value::Array(want));
+    }
+
+    #[test]
+    fn remove_takes_off_the_prs_row_by_its_text() {
+        removes_only_the_third_row(&list());
+    }
+
+    #[test]
+    fn remove_takes_off_the_row_that_links_the_pr() {
+        removes_only_the_third_row(&with_pr_cell(linked("#207", PR_207)));
+    }
+
+    #[test]
+    fn remove_of_a_pr_with_no_row_refuses_and_sends_nothing() {
+        let (jira, s) = world(&list());
+        let done = remove(&s, "web#5");
+        assert_eq!(done.code, 1, "{}", done.err);
+        assert!(done.err.contains("web#5"), "{}", done.err);
         assert!(jira.writes().is_empty());
     }
 

@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat on a PR or a ticket starts with the card's whole text
+
+- **Added** `prw read card <KEY|repo#n>` gives a card's whole text. It holds the Jira ticket and each PR as GitHub
+  has it. It holds PR Watch's own view of the card, why its review waits and the card's sessions.
+- **Changed** The first message of a chat that starts on a PR or a ticket holds that text and the time it was read.
+  It holds no diff and no comment text.
+
 ### A review reads its checklist right before the verdict
 
 - **Changed** At the Verdict step, `prw review heartbeat` prints the review skill's checklist. The session ticks each

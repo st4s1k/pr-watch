@@ -82,34 +82,36 @@ impl<'a> GitHubRead<'a> {
             })
     }
 
-    /// `read pr <repo> <n>`: title, state, author, branch, description, changed files with their line counts, the first
-    /// 400 lines of the diff (the cut names the word for the rest), each comment, review and thread, and the checks failing on it; open or merged.
-    pub fn pr(&self, n: &str) -> Result<String, Failure> {
-        let name = self.name;
-        let (repo, n) = (self.repo()?, number(n)?);
-        let github = Github::find().map_err(|e| usage(e.to_string()))?;
-        let on = github.pr(&repo, n);
-        let fields = "title,state,author,headRefName,baseRefName,body,files,comments,reviews,statusCheckRollup,url";
-        let pr = on.view(fields).map_err(|e| usage(e.to_string()))?;
-        let mut out = format!(
-            "{} #{n} · {}\nstate: {} · author: {} · branch: {} → {}\n\n{}\n",
-            name,
-            text(&pr, "title"),
-            text(&pr, "state"),
-            login(&pr),
-            text(&pr, "headRefName"),
-            text(&pr, "baseRefName"),
-            text(&pr, "body").trim()
-        );
-        out.push_str("\nchanged files:\n");
-        for file in pr["files"].as_array().into_iter().flatten() {
-            out.push_str(&format!(
-                "  {} +{} -{}\n",
-                text(file, "path"),
-                file["additions"].as_i64().unwrap_or(0),
-                file["deletions"].as_i64().unwrap_or(0)
-            ));
-        }
+    fn head(&self, pr: &Value, n: u64) -> String {
+        format!(
+            "{} #{n} · {}\nstate: {} · author: {} · branch: {} → {}\n",
+            self.name,
+            text(pr, "title"),
+            text(pr, "state"),
+            login(pr),
+            text(pr, "headRefName"),
+            text(pr, "baseRefName"),
+        )
+    }
+
+    fn files(pr: &Value) -> String {
+        let lines: String = pr["files"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|file| {
+                format!(
+                    "  {} +{} -{}\n",
+                    text(file, "path"),
+                    file["additions"].as_i64().unwrap_or(0),
+                    file["deletions"].as_i64().unwrap_or(0)
+                )
+            })
+            .collect();
+        format!("\nchanged files:\n{lines}")
+    }
+
+    fn checks(pr: &Value) -> String {
         let failing: Vec<String> = pr["statusCheckRollup"]
             .as_array()
             .into_iter()
@@ -126,24 +128,32 @@ impl<'a> GitHubRead<'a> {
             })
             .map(|check| {
                 format!(
-                    "failing: {} ({})",
+                    "  failing: {} ({})",
                     text(check, "name"),
                     text(check, "conclusion")
                 )
             })
             .collect();
-        out.push_str(&format!(
-            "\nchecks:\n{}\n",
-            if failing.is_empty() {
-                "  none failing".to_string()
-            } else {
-                failing
-                    .iter()
-                    .map(|one| format!("  {one}"))
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            }
-        ));
+        let lines = if failing.is_empty() {
+            "  none failing".to_string()
+        } else {
+            failing.join("\n")
+        };
+        format!("\nchecks:\n{lines}\n")
+    }
+
+    /// `read pr <repo> <n>`: title, state, author, branch, description, changed files with their line counts, the first
+    /// 400 lines of the diff (the cut names the word for the rest), each comment, review and thread, and the checks failing on it; open or merged.
+    pub fn pr(&self, n: &str) -> Result<String, Failure> {
+        let (repo, n) = (self.repo()?, number(n)?);
+        let github = Github::find().map_err(|e| usage(e.to_string()))?;
+        let on = github.pr(&repo, n);
+        let fields = "title,state,author,headRefName,baseRefName,body,files,comments,reviews,statusCheckRollup,url";
+        let pr = on.view(fields).map_err(|e| usage(e.to_string()))?;
+        let mut out = self.head(&pr, n);
+        out.push_str(&format!("\n{}\n", text(&pr, "body").trim()));
+        out.push_str(&Self::files(&pr));
+        out.push_str(&Self::checks(&pr));
         if let Ok(diff) = on.diff() {
             out.push_str("\ndiff:\n");
             out.push_str(&self.page(&diff, 1, n));
@@ -177,6 +187,35 @@ impl<'a> GitHubRead<'a> {
                 line["line"].as_i64().unwrap_or(0),
                 login(&line),
                 text(&line, "body").trim()
+            ));
+        }
+        Ok(out)
+    }
+
+    pub fn facts(&self, n: &str) -> Result<String, Failure> {
+        let (repo, n) = (self.repo()?, number(n)?);
+        let github = Github::find().map_err(|e| usage(e.to_string()))?;
+        let on = github.pr(&repo, n);
+        let fields = "title,state,author,headRefName,baseRefName,files,reviews,statusCheckRollup";
+        let pr = on.view(fields).map_err(|e| usage(e.to_string()))?;
+        let mut out = self.head(&pr, n);
+        out.push_str(&Self::files(&pr));
+        out.push_str(&Self::checks(&pr));
+        out.push_str("\nreviews:\n");
+        for review in pr["reviews"].as_array().into_iter().flatten() {
+            out.push_str(&format!(
+                "  {} ({})\n",
+                login(review),
+                text(review, "state")
+            ));
+        }
+        out.push_str("\nthreads:\n");
+        for line in on.line_comments().unwrap_or_default() {
+            out.push_str(&format!(
+                "  {}:{} {}\n",
+                text(&line, "path"),
+                line["line"].as_i64().unwrap_or(0),
+                login(&line)
             ));
         }
         Ok(out)

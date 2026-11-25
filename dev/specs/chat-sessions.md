@@ -10,9 +10,12 @@ work"; then "own session but we need to determine a robust set of permissions an
 
 A chat's session is your own Claude session: no guard, no word list and no permission prompts (DECISIONS, "A chat has
 its own session", 2026-11-12 and 2026-11-22). It starts on your first message, in the folder of the chat's first
-context: the ticket's folder, your folder of the PR's repo, or the chat's own folder. It is named as every session is,
-with its stage last: `<ticket>-<repo>-ticket-chat`, `<ticket>-<repo>-<number>-pr-chat` or `<id>-chat`. The name is only
-a name: Start, a claim, Auto-fix and the owner's clock never count a chat as a session on the card. A chat that
+context: the ticket's folder, your folder of the PR's repo, or the chat's own folder. Its first message holds the
+card's whole text and the time it was read: the Jira ticket, each PR as GitHub has it, PR Watch's view of the card,
+why its review waits (the Review queue's words, `/api/queue`) and the card's sessions with their state, as facts and
+never a diff or a comment's text (`prw read card <KEY|repo#n>` gives the same text fresh). It is named as every session
+is, with its stage last: `<ticket>-<repo>-ticket-chat`, `<ticket>-<repo>-<number>-pr-chat` or `<id>-chat`. The name is
+only a name: Start, a claim, Auto-fix and the owner's clock never count a chat as a session on the card. A chat that
 stopped takes up its own ended session, by its id, so a chat from before these names goes on under its old name; a new
 session is named by its job. A new chat on the card never takes up an earlier chat's. The app's own first words (a
 ticket is needed) are kept with the chat and heard at every start. Its launch sets
@@ -30,7 +33,8 @@ new id, and the role follows it.
 ## 3. Messaging
 
 1. Read first. The chat answers "how is it going?" from `sessions list` (state, its line, since when) and
-   `sessions read`. `prw read session <id> [--last n]` reads any session, live or ended, not only the card's.
+   `sessions read`. `prw read session <id> [--last n]` reads any session, live or ended, not only the card's, and
+   `prw read card <KEY|repo#n>` gives the card's whole text fresh.
    It sends a message only to ask a session to do or decide something the log cannot answer.
 2. Only through `sessions <id> tell`. PR Watch sends it with its messenger, in the receiving session's own mode, with
    a mark (the chat id and the ask number). Never SendMessage: Claude Code holds a message between sessions in

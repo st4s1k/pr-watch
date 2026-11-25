@@ -212,3 +212,14 @@ fn read_session_takes_an_id_and_an_optional_last() {
     assert_eq!(session(&[], &flags(&[])), None);
     assert_eq!(session(&["s-1", "s-2"], &flags(&[])), None);
 }
+
+#[test]
+fn read_card_takes_a_ticket_key_or_a_pr_key() {
+    assert_eq!(parse(&["card", "API-5110"]), Some(Read::Card("API-5110")));
+    assert_eq!(
+        parse(&["card", "orders#186"]),
+        Some(Read::Card("orders#186"))
+    );
+    assert_eq!(parse(&["card"]), None);
+    assert_eq!(parse(&["card", "API-5110", "more"]), None);
+}

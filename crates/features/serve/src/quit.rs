@@ -27,6 +27,15 @@ impl<'a> Serve<'a> {
         serve.request("GET", path, "")
     }
 
+    pub fn read(&self, path: &str) -> Result<String, wire::Failure> {
+        let (status, body) = self.get(path)?;
+        if status == 200 {
+            Ok(body)
+        } else {
+            Err(refused(format!("{path} answered {status}: {body}")))
+        }
+    }
+
     /// `POST path` with a JSON body to the running prw serve: (the status, the body). Why not, when none runs.
     pub fn post(&self, path: &str, body: &str) -> Result<(u16, String), wire::Failure> {
         let serve = Running::find(self.0)?.ok_or_else(|| {

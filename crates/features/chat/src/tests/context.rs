@@ -16,7 +16,7 @@ fn chat_with(args: Value) -> Chat {
 
 fn first_of(args: Value, messages: &[Value]) -> String {
     let state_dir = StateDir::new("/no/such/state");
-    Context::of(&state_dir, &chat_with(args)).text("", messages)
+    Context::of(&state_dir, &chat_with(args)).text("", "", messages)
 }
 
 #[test]
@@ -186,6 +186,7 @@ fn the_first_prompt_names_the_open_words_as_advice() {
     let first = first_of(serde_json::json!({}), &[]);
     for word in [
         "prw read session <id>",
+        "prw read card <KEY|repo#n>",
         "prw sessions --all",
         "prw state list",
         "prw state moves",
@@ -197,4 +198,20 @@ fn the_first_prompt_names_the_open_words_as_advice() {
     ] {
         assert!(first.contains(word), "{word}: {first}");
     }
+}
+
+#[test]
+fn the_card_text_stands_after_the_basics_and_before_the_thread() {
+    let state_dir = StateDir::new("/no/such/state");
+    let chat = chat_with(serde_json::json!({"key": "API-5110"}));
+    let said = [
+        serde_json::json!({"who": "you", "kind": "say", "text": "why is it stuck?", "fields": {}}),
+    ];
+    let first = Context::of(&state_dir, &chat).text("", "CARD\n", &said);
+    let (basics, card, thread) = (
+        first.find("Jira site:").expect("the basics"),
+        first.find("CARD").expect("the card"),
+        first.find("The chat so far").expect("the thread"),
+    );
+    assert!(basics < card && card < thread, "{first}");
 }

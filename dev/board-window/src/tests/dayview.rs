@@ -35,7 +35,7 @@ fn the_day_chart_grows_with_the_day() {
         .with_context_setup(crate::fonts::Fonts::install)
         .build_ui(move |ui| {
             DayView::chart(ui, &Usage::default(), &seen.borrow());
-            let id = egui::Id::new(("day chart", 1i64));
+            let id = egui::Id::unique(("day chart", 1i64));
             if let Some(m) = egui_plot::PlotMemory::load(ui.ctx(), id) {
                 shown.set(m.bounds().max()[1]);
             }

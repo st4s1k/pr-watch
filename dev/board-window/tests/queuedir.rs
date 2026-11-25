@@ -1612,7 +1612,7 @@ fn from_text_maps_each_line() {
     }
     assert!(from_text("a", "tools", "*(S · bug)* no title\n", &titles()).is_err());
     assert!(from_text("A bad id", "tools", "**T** *(S · bug)*\n", &titles()).is_err());
-    assert_eq!(conv("Pinned: last\nDone: v1.2.3\n").later, false);
+    assert!(!conv("Pinned: last\nDone: v1.2.3\n").later);
     // text_of and from_text give the same item back
     let full = check(r#"{"id":"a-b","title":"A title","size":"S","kind":"bug","lane":"tools","content":["items/a-b.md"],"queued":"2026-10-27 12:00","retry":"no commit","confirmed":["yes"],"waits":["a release"],"needs":["other-one"],"valuable":"saves","parked":{"at":"2026-10-27 13:00","why":"a question"},"done":{"sha":"abc1234","version":"v1.2.3"}}"#, "tools/a-b.json", "tools").unwrap();
     let back = from_text("a-b", "tools", &text_of(&full, "Body.\n"), &titles()).unwrap();
@@ -1722,7 +1722,9 @@ fn the_runner_may_replace_the_item_it_builds() {
         ])
         .env("PR_WATCH_TOOLS", &w.q.tools)
         .env_remove("QUEUE_BY");
-        by.into_iter().for_each(|b| drop(cmd.env("QUEUE_BY", b)));
+        if let Some(b) = by {
+            cmd.env("QUEUE_BY", b);
+        }
         cmd.output().unwrap()
     };
     assert_eq!(

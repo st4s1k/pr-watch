@@ -89,7 +89,7 @@ fn read_in_check(f: Flight) -> Value {
         x.building = None;
         x.ship = Some(ship());
     });
-    common::flight(&mut r, "refactor", |x| *x = InFlight::Item(f));
+    common::flight(&mut r, "refactor", |x| *x = InFlight::Item(Box::new(f)));
     r["sessions"]["runner"] = json!([]);
     r
 }

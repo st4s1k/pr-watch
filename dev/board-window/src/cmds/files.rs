@@ -173,7 +173,7 @@ pub fn say(tools: &Path, line: &str) {
     if let Ok(mut log) = fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(DevHome::of(&tools).join("state/queue.log"))
+        .open(DevHome::of(tools).join("state/queue.log"))
     {
         let _ = writeln!(log, "{at} {line}");
     }

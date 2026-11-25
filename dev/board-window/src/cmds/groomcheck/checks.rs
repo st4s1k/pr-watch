@@ -201,7 +201,7 @@ fn twins(w: &World, out: &mut Vec<Flag>) {
 
 /// Every flag of the live items, sorted and each once
 pub fn all(w: &World, tools: &Path, now: i64) -> Vec<Flag> {
-    let queue = DevHome::of(&tools).join("queue");
+    let queue = DevHome::of(tools).join("queue");
     let mut out = vec![];
     for e in &w.live {
         needs(w, e, &queue, &mut out);

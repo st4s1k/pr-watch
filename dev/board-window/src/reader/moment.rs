@@ -89,7 +89,7 @@ impl Moment {
         let env = |name| std::env::var_os(name).map(PathBuf::from);
         let user = env("HOME").unwrap_or_default();
         let config = env("CLAUDE_CONFIG_DIR");
-        let state = DevHome::of(&tools).join("state");
+        let state = DevHome::of(tools).join("state");
         let table = match env("PRW_PS") {
             Some(file) => std::fs::read_to_string(&file)
                 .at(format!("PRW_PS {}", file.display()))
@@ -120,7 +120,7 @@ impl Moment {
     /// A made-up moment for a test of the window, without a variable (tests run side by side): the clock, the processes and the
     /// panes from `case`'s now.txt, ps.txt and panes.txt, Claude's records under `tools`/home
     pub fn made_up(tools: &Path, case: &Path) -> Moment {
-        let state = DevHome::of(&tools).join("state");
+        let state = DevHome::of(tools).join("state");
         let said = |name: &str| std::fs::read_to_string(case.join(name)).unwrap_or_default();
         let home = tools.join("home");
         Moment {
@@ -164,15 +164,10 @@ impl Moment {
         let Some(read) = read.as_object_mut() else {
             return;
         };
-        let state = DevHome::of(&tools).join("state");
+        let state = DevHome::of(tools).join("state");
         let (zoned, table, panes, claude) = (&at.zoned, &at.table, &at.panes[..], &at.claude);
         let held = holds::read_at(kept, &state, zoned);
-        let set = settings::read(
-            kept,
-            &state,
-            &DevHome::of(&tools).join("sessions"),
-            &at.home,
-        );
+        let set = settings::read(kept, &state, &DevHome::of(tools).join("sessions"), &at.home);
         let log = PastLog { path: &at.log }.lines(kept, &zoned.strftime("%Y-%m-%d").to_string());
         let now = zoned.timestamp();
         let mut dog = watchdog::read(kept, &state, &log, table, now.as_second());

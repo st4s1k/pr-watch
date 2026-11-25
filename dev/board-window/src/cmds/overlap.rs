@@ -47,13 +47,11 @@ pub(super) fn files(text: &str, lane: &str, tracked: &HashSet<String>) -> BTreeS
 
 /// Every queued item of every lane, then every later one (never parked or done), and the lines of the files that could not be read
 fn queued(tools: &Path) -> (Vec<Queued>, Vec<String>) {
-    let (queue, mut kept) = (DevHome::of(&tools).join("queue"), Kept::default());
+    let (queue, mut kept) = (DevHome::of(tools).join("queue"), Kept::default());
     let (mut out, mut bad) = (vec![], vec![]);
-    let queued_first = [false, true].into_iter().flat_map(|later| {
-        items::lanes()
-            .into_iter()
-            .map(move |(lane, _)| (lane, later))
-    });
+    let queued_first = [false, true]
+        .into_iter()
+        .flat_map(|later| items::lanes().map(move |(lane, _)| (lane, later)));
     for (lane, later) in queued_first {
         let sub = if later {
             format!("later/{lane}")

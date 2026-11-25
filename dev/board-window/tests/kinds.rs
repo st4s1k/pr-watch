@@ -31,7 +31,7 @@ fn the_six_known_kinds_stay_themselves() {
 
 #[test]
 fn an_unknown_kind_orders_after_polish() {
-    let mut kinds = vec![
+    let mut kinds = [
         kind("zzz").unwrap(),
         kind("polish").unwrap(),
         kind("aaa").unwrap(),

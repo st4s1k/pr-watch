@@ -44,7 +44,7 @@ impl<'a> Mode<'a> {
         if away.mode().is_none() {
             return "mode: normal".into();
         }
-        let notes = DevHome::of(&self.tools).join("topics/away.md");
+        let notes = DevHome::of(self.tools).join("topics/away.md");
         let lines = std::fs::read_to_string(&notes).map_or(0, |text| text.lines().count());
         format!("mode: away\naway notes: {} ({lines} lines); read the newest section back when the mode goes back to normal", notes.display())
     }

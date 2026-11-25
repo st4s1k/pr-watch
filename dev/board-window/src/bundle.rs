@@ -142,12 +142,12 @@ impl Bundle {
             Path::new("/Applications"),
         ]);
         let app = Self::make(tools, Path::new("/Applications"))?;
-        let stage_dir = DevHome::of(&tools).join("state/devboard-dmg");
+        let stage_dir = DevHome::of(tools).join("state/devboard-dmg");
         if stage_dir.exists() {
             fs::remove_dir_all(&stage_dir)?;
         }
         Self::stage(tools, &stage_dir)?;
-        let dmg = DevHome::of(&tools).join("state/Devboard.dmg");
+        let dmg = DevHome::of(tools).join("state/Devboard.dmg");
         let _ = fs::remove_file(&dmg);
         let created = Command::new("hdiutil")
             .args(["create", "-quiet", "-volname", NAME, "-srcfolder"])

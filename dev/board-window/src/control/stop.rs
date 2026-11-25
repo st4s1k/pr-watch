@@ -168,7 +168,7 @@ impl StopAll<'_> {
         if !w.tmux.has(STOP) {
             w.tmux.start(
                 STOP,
-                &format!("LANE= {} stop-wait", Program::run_line(&w.tools)),
+                &format!("LANE= {} stop-wait", Program::run_line(w.tools)),
             );
         }
         let way = if how == "now" {

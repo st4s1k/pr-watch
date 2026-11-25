@@ -341,7 +341,7 @@ pub struct Real {
 
 /// The groom's real world for `scope` (queues, tools or all). The sweep (all) takes both locks, so no add's groom runs beside it
 pub fn real(tools: &Path, scope: &str) -> Real {
-    let state = DevHome::of(&tools).join("state");
+    let state = DevHome::of(tools).join("state");
     let locks = [
         (scope != "tools", ".groom.lock"),
         (scope != "queues", ".groom-tools.lock"),

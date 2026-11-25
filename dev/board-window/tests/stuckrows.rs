@@ -342,7 +342,11 @@ fn a_stuck_stage_in_the_lanes_flight_makes_it_down() {
         parts: None,
         step: None,
     };
-    let rows = down(&mut g, &said, &[("bugs", Ok(InFlight::Item(item)))]);
+    let rows = down(
+        &mut g,
+        &said,
+        &[("bugs", Ok(InFlight::Item(Box::new(item))))],
+    );
     assert_eq!(
         rows.iter().map(|r| r.tone).collect::<Vec<_>>(),
         vec![Tone::Error]

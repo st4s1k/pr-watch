@@ -8,6 +8,13 @@ use super::real::Real;
 use super::{World, HOUR, WEEK};
 use serde_json::{json, Map, Value};
 
+#[derive(Clone, Copy)]
+pub struct WeekAt {
+    pub used: f64,
+    pub reset: i64,
+    pub now: i64,
+}
+
 const TOP: f64 = 0.9; // held below the next whole %: a live 37 % stays 37.0 to 37.9
 
 /// A reading of the last real numbers plus what was used since: the week and its reset, the 5 h window (its % now and

@@ -146,7 +146,7 @@ fn vips(w: &World, now: i64, vip: &[String]) -> Vec<Move> {
 
 fn failed(tools: &Path, what: &str, why: &str) -> String {
     let line = format!("groom could not: {what}: {why}");
-    let _ = std::fs::create_dir_all(DevHome::of(&tools).join("state"));
+    let _ = std::fs::create_dir_all(DevHome::of(tools).join("state"));
     say(tools, &line);
     line
 }
@@ -219,7 +219,7 @@ fn run_queue(tools: &Path, args: &[&str]) -> Result<(), Error> {
 }
 
 pub fn tend_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, Error> {
-    let state = DevHome::of(&tools).join("state");
+    let state = DevHome::of(tools).join("state");
     let w = load(tools);
     let holds = holds::read(&mut Kept::default(), &state);
     let ts = Timestamp::from_second(now).unwrap_or_else(|_| Timestamp::now());

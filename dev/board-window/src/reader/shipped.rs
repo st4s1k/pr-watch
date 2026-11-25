@@ -287,7 +287,7 @@ pub(super) fn shipped(
     let first = parts.first().map_or("", String::as_str);
     let place = Where {
         repo: &repo,
-        plans: &DevHome::of(&c.with.tools).join("state/plans"),
+        plans: &DevHome::of(c.with.tools).join("state/plans"),
         lane: c.row.folder,
     };
     let next_builds = c

@@ -16,7 +16,7 @@ use super::lines::{BudgetGate, Line, Track, DAY_SECS};
 use super::logs::{Logs, Row};
 use super::look::Pace;
 use super::pause::Pause;
-use super::week::Reading;
+use super::week::{Reading, WeekAt};
 use super::workday::Workday;
 use super::{World, WEEK};
 use crate::reader::gaterule::{Gate, Mode};
@@ -267,8 +267,7 @@ impl GateRun {
         w: &World,
         g: &Gate,
         rows: &[Row],
-        (used, reset): (f64, i64),
-        now: i64,
+        WeekAt { used, reset, now }: WeekAt,
         points: f64,
         need: (f64, f64),
         over: &Path,
@@ -388,7 +387,18 @@ impl GateRun {
                 GateRun::builds_words(w, g, &rows, week, now, need, Some(&over))
             }
             Mode::Line => GateRun::line_words(w, rest, week, now, need),
-            _ => GateRun::calendar_words(w, g, &rows, week, now, points, need, &over),
+            _ => {
+                let (used, reset) = week;
+                GateRun::calendar_words(
+                    w,
+                    g,
+                    &rows,
+                    WeekAt { used, reset, now },
+                    points,
+                    need,
+                    &over,
+                )
+            }
         };
         said.map(|(words, back)| (words, back, week.1))
     }

@@ -91,7 +91,7 @@ impl Extra {
                 .map_or(String::new(), |l| l.get(11..).unwrap_or("").to_string()),
             waiting,
             watchdog_since,
-            tools_record: tools::record(kept, &DevHome::of(&tools).join("state")),
+            tools_record: tools::record(kept, &DevHome::of(tools).join("state")),
             bad,
         }
     }

@@ -68,9 +68,8 @@ pub fn read(tools: &Path, opens: &Opens, pick: Option<&str>) -> Option<CheckLog>
         .logs
         .iter()
         .filter_map(|(step, path)| {
-            let text =
-                String::from_utf8_lossy(&std::fs::read(DevHome::of(&tools).join(path)).ok()?)
-                    .into_owned();
+            let text = String::from_utf8_lossy(&std::fs::read(DevHome::of(tools).join(path)).ok()?)
+                .into_owned();
             Some((
                 step,
                 if path == QUEUE {

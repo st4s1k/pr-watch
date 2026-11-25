@@ -90,7 +90,7 @@ fn a_suite_is_found_by_the_folder_it_works_in() {
     let found = prw_dev::reader::procs::suites_in(&table, &w.test).unwrap();
     assert_eq!(
         found,
-        [mine.1.clone()],
+        std::slice::from_ref(&mine.1),
         "the one that works in the test checkout, not the build session's own run elsewhere"
     );
     assert_eq!(

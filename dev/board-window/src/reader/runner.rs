@@ -350,7 +350,7 @@ pub fn read(
         tools,
         lines,
         with,
-        DevHome::of(&tools).join("state/queue.log").is_file(),
+        DevHome::of(tools).join("state/queue.log").is_file(),
     )
 }
 
@@ -362,7 +362,7 @@ pub fn read_when(
     with: &Inputs,
     log_there: bool,
 ) -> Vec<(&'static str, Result<Runner, Error>)> {
-    let state = DevHome::of(&tools).join("state");
+    let state = DevHome::of(tools).join("state");
     let sessions = kept.read(&state.join("sessions.json")).unwrap_or_default();
     let rows = rows(&LaneBuilder::present(&sessions, with.panes));
     let failed = |why: Error| rows.iter().map(|r| (r.key, Err(why.again()))).collect();

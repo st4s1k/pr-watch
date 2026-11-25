@@ -133,13 +133,14 @@ pub fn dropdown_with<S: AsRef<str>>(
         .ctx()
         .data(|d| d.get_temp::<f32>(min_id()))
         .unwrap_or(0.0);
+    let words = egui::util::hash(shown);
     let known = ui
         .ctx()
-        .data(|d| d.get_temp::<(String, f32)>(face_id(name)))
-        .is_some_and(|(w, _)| w == shown);
+        .data(|d| d.get_temp::<(u64, f32)>(face_id(name)))
+        .is_some_and(|(kept, _)| kept == words);
     let width = if known { min } else { 0.0 };
     let hovered = theme::forced_hover(ui.ctx());
-    let before = ui.style().clone(); // flat for this face alone
+    let before = ui.visuals().widgets.clone();
     flat(ui.style_mut(), hovered);
     let res = egui::ComboBox::from_id_salt(name)
         .selected_text(
@@ -156,11 +157,11 @@ pub fn dropdown_with<S: AsRef<str>>(
                 }
             }
         });
-    ui.set_style(before);
+    ui.visuals_mut().widgets = before;
     if !known {
         let natural = res.response.rect.width();
         ui.ctx()
-            .data_mut(|d| d.insert_temp(face_id(name), (shown.to_string(), natural)));
+            .data_mut(|d| d.insert_temp(face_id(name), (words, natural)));
         ui.ctx().request_repaint();
     }
     res.response.widget_info(|| {
@@ -218,7 +219,7 @@ fn face_id(name: &str) -> Id {
 
 /// How wide the dropdown `name` is by its words and chevron alone (not as widened), None before it was drawn
 pub fn face_width(ctx: &Context, name: &str) -> Option<f32> {
-    ctx.data(|d| d.get_temp::<(String, f32)>(face_id(name)))
+    ctx.data(|d| d.get_temp::<(u64, f32)>(face_id(name)))
         .map(|(_, w)| w)
 }
 

@@ -18,6 +18,7 @@ use prw_ui::controls::{self, Barred};
 use prw_ui::tables::TableParts;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
+use std::borrow::Cow;
 
 /// One section's settings, drawn over the state.
 pub struct FieldsSection<'a> {
@@ -30,18 +31,14 @@ pub struct FieldsSection<'a> {
 impl FieldsSection<'_> {
     pub fn ui(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
         crate::profile_fn!();
-        let Some(all) = self
-            .settings
-            .fields
-            .answer
-            .as_ref()
-            .map(|fields| fields.section(self.key).to_vec())
-        else {
+        let Some(fields) = self.settings.fields.answer.clone() else {
             return;
         };
-        let find = self.settings.find.trim().to_string();
-        if all.is_empty() && !find.is_empty() {
+        let all = fields.section(self.key);
+        let finding = !self.settings.find.trim().is_empty();
+        if all.is_empty() && finding {
             let t = theme::tokens(ui.ctx());
+            let find = self.settings.find.trim();
             ui.label(RichText::new(format!("No setting here matches “{find}”.")).color(t.muted));
             return;
         }
@@ -53,10 +50,10 @@ impl FieldsSection<'_> {
         ui.add_space(theme::KIT_SECTION_GAP);
         let fold = Folds::advanced(self.key);
         // a search that keeps an Advanced setting shows it, whatever the fold was left as
-        let was = self.folds.open(&fold, false) || !find.is_empty();
+        let was = self.folds.open(&fold, false) || finding;
         let mut open = was;
         widgets::fold_header(ui, "Advanced", "", FoldNote::default(), None, &mut open);
-        if open != was && find.is_empty() {
+        if open != was && !finding {
             self.folds.keep(&fold, open);
         }
         if open {
@@ -226,6 +223,13 @@ impl FieldsSection<'_> {
         }
     }
 
+    fn shown<'a>(&'a self, part: &'a FieldPart) -> &'a str {
+        self.settings
+            .drafts
+            .get(&part.key)
+            .map_or(part.value.as_str(), String::as_str)
+    }
+
     /// One part's control and its unit, named by its setting and label, and by `label` for a screen reader.
     fn control(
         &mut self,
@@ -238,19 +242,13 @@ impl FieldsSection<'_> {
         let t = theme::tokens(ui.ctx());
         let several = setting.parts.len() > 1;
         let access = if several && !part.label.is_empty() {
-            format!("{}, {}", setting.name, part.label)
+            Cow::Owned(format!("{}, {}", setting.name, part.label))
         } else {
-            setting.name.clone()
+            Cow::Borrowed(setting.name.as_str())
         };
-        let shown = self
-            .settings
-            .drafts
-            .get(&part.key)
-            .map_or(part.value.as_str(), String::as_str)
-            .to_string();
         ui.add_enabled_ui(part.live, |ui| match part.kind {
             FieldKind::Switch => {
-                let mut on = shown == "true";
+                let mut on = self.shown(part) == "true";
                 if widgets::switch(ui, &mut on, &access)
                     .labelled_by(label)
                     .changed()
@@ -262,6 +260,7 @@ impl FieldsSection<'_> {
                 }
             }
             FieldKind::Pick | FieldKind::Time => {
+                let shown = self.shown(part);
                 let options: Vec<&str> = part
                     .choices
                     .iter()
@@ -273,7 +272,7 @@ impl FieldsSection<'_> {
                 if let Some(picked) = controls::dropdown_with(
                     ui,
                     &access,
-                    part.words(&shown),
+                    part.words(shown),
                     &options,
                     &[],
                     None,
@@ -283,7 +282,7 @@ impl FieldsSection<'_> {
                     if let Some([value, _]) =
                         part.choices.iter().find(|[_, words]| *words == picked)
                     {
-                        if *value != shown {
+                        if value != shown {
                             asks.push(SettingsAsk::Set {
                                 key: part.key.clone(),
                                 value: value.clone(),
@@ -367,14 +366,11 @@ impl FieldsSection<'_> {
                 state: &tools.statuses,
             }
             .ui(ui, &mut tool),
-            ToolKey::Repos => {
-                let adding = tools.add_failed.clone();
-                ReposSection {
-                    state: &mut tools.repos,
-                    folds,
-                }
-                .repos(ui, &adding, &mut tool)
+            ToolKey::Repos => ReposSection {
+                state: &mut tools.repos,
+                folds,
             }
+            .repos(ui, &tools.add_failed, &mut tool),
             ToolKey::Groups => ReposSection {
                 state: &mut tools.repos,
                 folds,

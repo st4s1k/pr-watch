@@ -1003,9 +1003,9 @@ fn update_dialog_picture() {
 fn settings_section_shot(section: Section, height: f32) -> RgbaImage {
     let mut state = prw_window::settings::SettingsState::new();
     state.section = section;
-    state.fields.answer = Some(
+    state.fields.answer = Some(std::sync::Arc::new(
         prw_window::fields::Fields::parse(include_str!("worlds/settings-fields.json")).unwrap(),
-    );
+    ));
     state.accounts = Accounts::parse(include_str!("worlds/settings.json")).ok();
     let mut folds = Folds::default();
     folds.keep(
@@ -1179,9 +1179,9 @@ fn settings_tools_shot(section: Section, height: f32, advanced: bool, undo: bool
     };
     let mut state = prw_window::settings::SettingsState::new();
     state.section = section;
-    state.fields.answer = Some(
+    state.fields.answer = Some(std::sync::Arc::new(
         prw_window::fields::Fields::parse(include_str!("worlds/settings-fields.json")).unwrap(),
-    );
+    ));
     state.accounts = Accounts::parse(include_str!("worlds/settings.json")).ok();
     let tools = &mut state.tools;
     tools

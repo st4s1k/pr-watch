@@ -14,6 +14,7 @@ use egui_kittest::{
 use prw_window::app::App;
 use prw_window::pane::Pane;
 use prw_window::prw::Told;
+use prw_window::repostool::ReposAnswer;
 use prw_window::settings::Section;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
@@ -513,4 +514,34 @@ fn reference_repos_are_kept_when_you_leave_the_box_and_fetch_now_asks_prw_to_fet
         .unwrap()
         .contains("~/work/contracts"));
     assert_eq!(sent[1], json!({"do": "refs.fetch"}));
+}
+
+#[test]
+fn a_rule_row_is_read_with_the_names_of_its_controls() {
+    let answer: ReposAnswer = serde_json::from_str(common::watching::REPOS_WORLD).unwrap();
+    let names = &answer.rules.groups[1].rows[0].names;
+    assert_eq!(names.key, "rule 0");
+    assert_eq!(names.repo, "Repo of rule 0");
+    assert_eq!(names.who_key, "rule 0 who");
+    assert_eq!(
+        names.who,
+        "Author of rule 0: a login or a group; empty for anyone"
+    );
+    assert_eq!(names.pick, "Pick the author of rule 0");
+    assert_eq!(names.level, "How PRs of rule 0 are reviewed");
+    assert_eq!(names.remove, "Remove rule 0");
+    let pairs = [
+        ["· approval", "approval of rule 0"],
+        ["· conflicts", "conflicts of rule 0"],
+        ["· checks", "checks of rule 0"],
+    ];
+    assert_eq!(names.switches, pairs);
+}
+
+#[test]
+fn a_repo_row_is_read_with_its_key_and_the_name_of_its_switch() {
+    let answer: ReposAnswer = serde_json::from_str(common::watching::REPOS_WORLD).unwrap();
+    let names = &answer.repos[0].names;
+    assert_eq!(names.key, "repo acme/api");
+    assert_eq!(names.switch, "Auto review acme/api");
 }

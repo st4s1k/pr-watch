@@ -4,10 +4,10 @@ mod common;
 use common::saved;
 use common::{card, settle, WIDE};
 
-use prw_dev::Board;
 use eframe::egui::{self, accesskit::Role, Rect};
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;
+use prw_dev::Board;
 
 type H = Harness<'static, Board>;
 

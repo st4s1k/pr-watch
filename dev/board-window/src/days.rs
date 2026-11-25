@@ -123,7 +123,11 @@ fn builds_in(w: &Week, from: f64, to: f64, today: bool) -> Value {
 /// mode has none or it is not in the day
 fn line_in(w: &Week, key: &str, a: f64, to: f64, base: f64) -> Value {
     let cut = Paths(&points(&w.limits[key])).cut(a, to);
-    if cut.is_empty() { Value::Null } else { json!(cut.iter().map(lower(base)).collect::<Vec<_>>()) }
+    if cut.is_empty() {
+        Value::Null
+    } else {
+        json!(cut.iter().map(lower(base)).collect::<Vec<_>>())
+    }
 }
 
 /// Where the calendar climbs to the day's base: null when it starts at or above it, "never" when that is past the day's end
@@ -132,7 +136,11 @@ pub fn calendar_up(s_from: f64, a: f64, to: f64, base: f64) -> Value {
         return Value::Null;
     }
     let x = s_from + base * (100.0 - s_from) / 100.0;
-    if x >= to { json!("never") } else { json!(x) }
+    if x >= to {
+        json!("never")
+    } else {
+        json!(x)
+    }
 }
 
 /// A day as the chart draws it, with the gate's room at now when there is one. `pick`: a day's first hour in ms; a day of
@@ -171,7 +179,9 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
     let spend = here.map_or(0.0, |r| {
         r["running"].as_f64().unwrap_or(0.0) + r["cost"].as_f64().unwrap_or(0.0)
     });
-    let ring = here.and_then(|r| Limits::ring(r, w.start, now[1])).filter(|g| g[0] <= to);
+    let ring = here
+        .and_then(|r| Limits::ring(r, w.start, now[1]))
+        .filter(|g| g[0] <= to);
     let base = Paths(&w.pts).height_at(from);
     let down = lower(base);
     let used_down: Vec<At> = used.iter().map(&down).collect();
@@ -186,7 +196,13 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
     let top = used_down.last().map_or(0.0, |p| p[1]) + spend;
     let high = [1.0, top]
         .into_iter()
-        .chain(used_down.iter().chain(&zig).chain(&extra_down).map(|p| p[1]))
+        .chain(
+            used_down
+                .iter()
+                .chain(&zig)
+                .chain(&extra_down)
+                .map(|p| p[1]),
+        )
         .chain(cross.map(|p| p[1]))
         .chain(ring.map(|p| p[1]))
         .fold(f64::NEG_INFINITY, f64::max);
@@ -210,9 +226,13 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
 /// The days of the week the chart offers, each as the Day view draws it (null when it cannot be); none before the series
 /// says when the week started
 pub fn days(u: &Usage, room: &Value, tz: &TimeZone) -> Value {
-    let Some(s) = u.series() else { return json!([]) };
+    let Some(s) = u.series() else {
+        return json!([]);
+    };
     let pts = s.points.clone();
-    let (Some(start), Some(last), Some(first)) = (Clock::iso(&s.start, tz), pts.last(), pts.first()) else {
+    let (Some(start), Some(last), Some(first)) =
+        (Clock::iso(&s.start, tz), pts.last(), pts.first())
+    else {
         return json!([]);
     };
     let (last, first) = (last[0], first[0]);

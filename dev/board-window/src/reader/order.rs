@@ -31,15 +31,31 @@ impl Order<'_> {
     fn laid(&self) -> [Vec<usize>; 2] {
         let items = self.items;
         let free: Vec<usize> = (0..items.len()).collect();
-        let overdue = |i: usize| items[i].queued_at().is_some_and(|at| at < self.now.as_second() - JUMP);
+        let overdue = |i: usize| {
+            items[i]
+                .queued_at()
+                .is_some_and(|at| at < self.now.as_second() - JUMP)
+        };
         let small = |i: usize| items[i].size == Size::S && items[i].kind == Kind::Docs; // words only: first
-        let mut jumped: Vec<usize> = free.iter().copied().filter(|i| small(*i) || overdue(*i)).collect();
+        let mut jumped: Vec<usize> = free
+            .iter()
+            .copied()
+            .filter(|i| small(*i) || overdue(*i))
+            .collect();
         jumped.sort_by_key(|i| (!small(*i), items[*i].queued_at(), *i));
         let mut sizes: [Vec<usize>; 3] = Default::default();
         for i in free.iter().copied().filter(|i| !jumped.contains(i)) {
             sizes[items[i].size.slot()].push(i);
         }
-        let key = |i: &usize| (items[*i].size == Size::XL, items[*i].title.starts_with("Move-out:"), items[*i].kind.clone(), items[*i].queued_at(), *i);
+        let key = |i: &usize| {
+            (
+                items[*i].size == Size::XL,
+                items[*i].title.starts_with("Move-out:"),
+                items[*i].kind.clone(),
+                items[*i].queued_at(),
+                *i,
+            )
+        };
         sizes.iter_mut().for_each(|l| l.sort_by_key(key));
         let mut turned = vec![];
         for slot in self.turn % CYCLE.len().. {
@@ -65,14 +81,19 @@ impl Order<'_> {
     pub fn turn_past(&self, title: &str) -> Option<usize> {
         let want = title.trim_end_matches('.');
         let [_, turned] = self.laid();
-        let k = turned.iter().position(|i| self.items[*i].title.trim_end_matches('.') == want)?;
+        let k = turned
+            .iter()
+            .position(|i| self.items[*i].title.trim_end_matches('.') == want)?;
         Some((self.turn + k + 1) % CYCLE.len())
     }
 
     /// The lane's slot of the six, from state/queue-turns.json: under its id, else under its state name, else 0
     pub fn saved_turn(kept: &mut Kept, state: &Path, id: &str, name: &str) -> usize {
         let turns = record(kept.json(&state.join("queue-turns.json")).as_ref());
-        let said = turns.get(id).filter(|v| !v.is_null()).or_else(|| turns.get(name));
+        let said = turns
+            .get(id)
+            .filter(|v| !v.is_null())
+            .or_else(|| turns.get(name));
         let number = match said {
             Some(Value::Number(n)) => n.as_f64(),
             Some(Value::String(s)) => s.trim().parse().ok(),

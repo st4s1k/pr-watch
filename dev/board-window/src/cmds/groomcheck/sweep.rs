@@ -1,9 +1,9 @@
 // When the model sweeps the queues and what it is told (the queue-groom topic, 2026-11-06): a short list on news, once in
 // 24 h, when DECISIONS gained a title or the code check flagged something new; every live item once a week; a refill when a
 // lane runs short. None of them has a time of day. This builds the list and the prompt; cmds/groomrun.rs starts the session. Pure: time and the facts come in.
-use crate::cmds::devhome::DevHome;
 use super::checks::Flag;
 use super::world::{Entry, Fate, Place, World};
+use crate::cmds::devhome::DevHome;
 use crate::program::PROGRAM;
 use crate::reader::items::{dots_off, lanes};
 use crate::reader::jobclock::{DAY, WEEK};
@@ -62,26 +62,47 @@ pub fn key(f: &Flag) -> String {
 pub fn short_key(w: &World) -> Option<String> {
     let mut parts = vec![];
     for (folder, _) in lanes().filter(|(f, _)| *f != "tests") {
-        let queued = w.live.iter().filter(|e| e.folder == folder && e.place == Place::Queued).count();
-        let mut held: Vec<&str> = w.live.iter().filter(|e| e.folder == folder && e.place != Place::Queued && e.item.cut.is_none()).map(|e| e.item.id.as_str()).collect();
+        let queued = w
+            .live
+            .iter()
+            .filter(|e| e.folder == folder && e.place == Place::Queued)
+            .count();
+        let mut held: Vec<&str> = w
+            .live
+            .iter()
+            .filter(|e| e.folder == folder && e.place != Place::Queued && e.item.cut.is_none())
+            .map(|e| e.item.id.as_str())
+            .collect();
         if queued < LOW && !held.is_empty() {
             held.sort_unstable();
             parts.push(format!("{folder}:{}", held.join(",")));
         }
     }
-    let done = w.fates.values().filter(|(_, fate)| *fate == Fate::Done).count();
+    let done = w
+        .fates
+        .values()
+        .filter(|(_, fate)| *fate == Fate::Done)
+        .count();
     (!parts.is_empty()).then(|| hash(&format!("{}|{done}", parts.join(";"))))
 }
 
 /// The sweep that is due at `now`: a weekly one when none ran for a week (or ever); else a daily one when DECISIONS gained a
 /// title or a flag is new since the last, once in 24 h. Else a refill when a lane is short in a way the last sweep did not
 /// see (`short`, from `short_key`), at most twice in a day. No time of day for any of them
-pub fn due(now: i64, seen: &Seen, gained: usize, fresh: usize, short: Option<&str>) -> Option<Sweep> {
+pub fn due(
+    now: i64,
+    seen: &Seen,
+    gained: usize,
+    fresh: usize,
+    short: Option<&str>,
+) -> Option<Sweep> {
     if seen.full == 0 || now - seen.full >= WEEK {
         Some(Sweep::Weekly)
     } else if gained + fresh > 0 && now - seen.daily >= DAY {
         Some(Sweep::Daily)
-    } else if short.is_some_and(|k| k != seen.refill_key) && seen.refills.iter().filter(|&&at| now - at < DAY).count() < REFILLS {
+    } else if short.is_some_and(|k| k != seen.refill_key)
+        && seen.refills.iter().filter(|&&at| now - at < DAY).count() < REFILLS
+    {
         Some(Sweep::Refill)
     } else {
         None
@@ -89,30 +110,58 @@ pub fn due(now: i64, seen: &Seen, gained: usize, fresh: usize, short: Option<&st
 }
 
 fn long_words(s: &str) -> HashSet<String> {
-    s.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| w.len() >= 7).map(str::to_string).collect()
+    s.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.len() >= 7)
+        .map(str::to_string)
+        .collect()
 }
 
 /// The items a daily sweep reads: added since the last sweep, flagged anew, or sharing two long words with a new title
-pub fn short<'a>(w: &'a World, since: i64, flagged: &HashSet<String>, new_titles: &[&String], queued_at: impl Fn(&Entry) -> i64) -> Vec<&'a Entry> {
+pub fn short<'a>(
+    w: &'a World,
+    since: i64,
+    flagged: &HashSet<String>,
+    new_titles: &[&String],
+    queued_at: impl Fn(&Entry) -> i64,
+) -> Vec<&'a Entry> {
     let words: Vec<HashSet<String>> = new_titles.iter().map(|t| long_words(t)).collect();
-    let mut out: Vec<&Entry> = w.live.iter().filter(|e| e.folder != "tests").filter(|e| {
-        let mine = long_words(&format!("{} {}", e.item.title, e.text));
-        queued_at(e) >= since || flagged.contains(&dots_off(&e.item.title)) || words.iter().any(|t| t.intersection(&mine).count() >= 2)
-    }).collect();
+    let mut out: Vec<&Entry> = w
+        .live
+        .iter()
+        .filter(|e| e.folder != "tests")
+        .filter(|e| {
+            let mine = long_words(&format!("{} {}", e.item.title, e.text));
+            queued_at(e) >= since
+                || flagged.contains(&dots_off(&e.item.title))
+                || words.iter().any(|t| t.intersection(&mine).count() >= 2)
+        })
+        .collect();
     out.truncate(SHORT);
     out
 }
 
 /// One later or parked item as a line: where it stands, size and kind, age in days, its needs with their fates, why it waits
 fn digest(e: &Entry, w: &World, now: i64) -> String {
-    let age = e.item.queued_at().map_or("?".to_string(), |at| format!("{}d", (now - at).max(0) / DAY));
+    let age = e.item.queued_at().map_or("?".to_string(), |at| {
+        format!("{}d", (now - at).max(0) / DAY)
+    });
     let fate = |n: &String| match w.fates.get(n) {
         Some((_, Fate::Done)) => "done",
         Some((_, Fate::Cut)) => "cut",
         Some((_, Fate::Live)) => "live",
         None => "missing",
     };
-    let needs = if e.item.needs.is_empty() { "none".to_string() } else { e.item.needs.iter().map(|n| format!("{n} ({})", fate(n))).collect::<Vec<_>>().join(", ") };
+    let needs = if e.item.needs.is_empty() {
+        "none".to_string()
+    } else {
+        e.item
+            .needs
+            .iter()
+            .map(|n| format!("{n} ({})", fate(n)))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
     let why = match (&e.item.parked, &e.item.valuable) {
         (Some(p), _) => format!("parked: {}", p.why),
         (None, Some(v)) => format!("valuable: {v}"),
@@ -120,21 +169,43 @@ fn digest(e: &Entry, w: &World, now: i64) -> String {
     };
     let line = format!(
         "- {} · {} · {} · {} {} · {age} · needs: {needs} · {why} · {}",
-        e.state, e.place.word(), e.item.title, e.item.size.word(), e.item.kind.word(), e.item.content.first().map_or("", String::as_str)
+        e.state,
+        e.place.word(),
+        e.item.title,
+        e.item.size.word(),
+        e.item.kind.word(),
+        e.item.content.first().map_or("", String::as_str)
     );
     line.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Queued items by lane: "queue 3 · bugs 1 · refactor 5 · tools 0 queued"
 fn lane_counts(w: &World) -> String {
-    let counts: Vec<String> = lanes().filter(|(f, _)| *f != "tests").map(|(folder, state)| {
-        format!("{state} {}", w.live.iter().filter(|e| e.folder == folder && e.place == Place::Queued).count())
-    }).collect();
+    let counts: Vec<String> = lanes()
+        .filter(|(f, _)| *f != "tests")
+        .map(|(folder, state)| {
+            format!(
+                "{state} {}",
+                w.live
+                    .iter()
+                    .filter(|e| e.folder == folder && e.place == Place::Queued)
+                    .count()
+            )
+        })
+        .collect();
     format!("{} queued", counts.join(" · "))
 }
 
 /// The sweep's task for the session: the list, what to check, what it may do itself, how to answer
-pub fn prompt(tools: &Path, w: &World, now: i64, kind: Sweep, list: &[&Entry], new_titles: &[&String], flags: &[Flag]) -> String {
+pub fn prompt(
+    tools: &Path,
+    w: &World,
+    now: i64,
+    kind: Sweep,
+    list: &[&Entry],
+    new_titles: &[&String],
+    flags: &[Flag],
+) -> String {
     let (t, r) = (tools.display(), w.repo.display());
     let home = DevHome::of(tools);
     let home = home.display();
@@ -147,7 +218,14 @@ pub fn prompt(tools: &Path, w: &World, now: i64, kind: Sweep, list: &[&Entry], n
     let _ = writeln!(p, "its lane, place, title, size and kind, age, needs with their fates, why it waits and its file, under {home}/queue/):");
     for e in list {
         if e.place == Place::Queued {
-            let _ = writeln!(p, "- {} · {} · {} · {}", e.state, e.place.word(), e.item.title, e.item.content.first().map_or("", String::as_str));
+            let _ = writeln!(
+                p,
+                "- {} · {} · {} · {}",
+                e.state,
+                e.place.word(),
+                e.item.title,
+                e.item.content.first().map_or("", String::as_str)
+            );
         } else {
             let _ = writeln!(p, "{}", digest(e, w, now));
         }
@@ -160,13 +238,18 @@ pub fn prompt(tools: &Path, w: &World, now: i64, kind: Sweep, list: &[&Entry], n
         }
     }
     if !flags.is_empty() {
-        p.push_str("\nThe code check flagged these (the short list to settle; decide each yourself):\n");
+        p.push_str(
+            "\nThe code check flagged these (the short list to settle; decide each yourself):\n",
+        );
         for f in flags {
             let _ = writeln!(p, "- {} · {}: {}", f.state, f.title, f.why);
         }
     }
     let free = crate::cmds::groomrun::freedom(&t.to_string(), "<list>");
-    let (fold, parts) = (crate::cmds::groomrun::FOLD_BY_FEATURE, crate::cmds::groomrun::FOLD_PARTS);
+    let (fold, parts) = (
+        crate::cmds::groomrun::FOLD_BY_FEATURE,
+        crate::cmds::groomrun::FOLD_PARTS,
+    );
     let _ = write!(
         p,
         "\nCheck each item against DECISIONS.md (git -C {r} show origin/main:DECISIONS.md, its lines starting \"- **\"; a decision is a file in decisions/, open the ones an item touches) and \
@@ -194,11 +277,21 @@ pub fn all_live(w: &World) -> Vec<&Entry> {
 
 /// The flags a sweep can act on: none of the tests lane's, by the same rule as `all_live`
 pub fn actionable(flags: &[Flag]) -> Vec<Flag> {
-    let tests: Vec<&str> = lanes().filter(|(f, _)| *f == "tests").map(|(_, state)| state).collect();
-    flags.iter().filter(|f| !tests.contains(&f.state.as_str())).cloned().collect()
+    let tests: Vec<&str> = lanes()
+        .filter(|(f, _)| *f == "tests")
+        .map(|(_, state)| state)
+        .collect();
+    flags
+        .iter()
+        .filter(|f| !tests.contains(&f.state.as_str()))
+        .cloned()
+        .collect()
 }
 
 /// The later and parked items of every lane but tests: what a refill reads, and what a daily sweep adds to its list
 pub fn parked_later(w: &World) -> Vec<&Entry> {
-    w.live.iter().filter(|e| e.folder != "tests" && e.place != Place::Queued).collect()
+    w.live
+        .iter()
+        .filter(|e| e.folder != "tests" && e.place != Place::Queued)
+        .collect()
 }

@@ -26,7 +26,9 @@ impl Tmux for Fake {
         self.alive.borrow().contains(name)
     }
     fn start(&self, name: &str, command: &str) {
-        self.calls.borrow_mut().push(format!("start {name} {command}"));
+        self.calls
+            .borrow_mut()
+            .push(format!("start {name} {command}"));
         self.alive.borrow_mut().insert(name.to_string());
     }
     fn kill(&self, name: &str) {
@@ -65,11 +67,17 @@ impl Ends for FakeEnds<'_> {
         self.0.sessions.borrow().clone()
     }
     fn keep_work(&self, dir: &Path, name: &str, why: &str) -> Option<(String, bool)> {
-        self.0.kept.borrow_mut().push(format!("{} {name} · {why}", dir.display()));
+        self.0
+            .kept
+            .borrow_mut()
+            .push(format!("{} {name} · {why}", dir.display()));
         (name == "dev").then(|| (format!("stopped/{name}-20261007-180300"), true))
     }
     fn free_origin(&self) {
-        self.0.freed.borrow_mut().push(self.0.tmux.alive.borrow().iter().cloned().collect());
+        self.0
+            .freed
+            .borrow_mut()
+            .push(self.0.tmux.alive.borrow().iter().cloned().collect());
     }
     fn work(&self, name: &str) -> PathBuf {
         PathBuf::from("/home/code/pr-watch-work").join(name)
@@ -78,7 +86,11 @@ impl Ends for FakeEnds<'_> {
         at(18, 2)
     }
     fn move_home(&self) -> Result<Vec<String>, prw_dev::error::Error> {
-        self.0.move_says.borrow().clone().map_err(prw_dev::error::Error::Failed)
+        self.0
+            .move_says
+            .borrow()
+            .clone()
+            .map_err(prw_dev::error::Error::Failed)
     }
     fn tray_again(&self) {
         self.0.tray_again.set(true);
@@ -86,18 +98,38 @@ impl Ends for FakeEnds<'_> {
 }
 
 fn at(h: i8, m: i8) -> Zoned {
-    date(2026, 10, 7).at(h, m, 0, 0).to_zoned(TimeZone::system()).unwrap()
+    date(2026, 10, 7)
+        .at(h, m, 0, 0)
+        .to_zoned(TimeZone::system())
+        .unwrap()
 }
 
 impl Lab {
     fn new(name: &str, alive: &[&str]) -> Lab {
-        let t = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("control-{name}-{}", std::process::id()));
+        let t = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("control-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&t);
         fs::create_dir_all(t.join("state")).unwrap();
         fs::create_dir_all(t.join("sessions")).unwrap();
-        let tmux = Fake { alive: RefCell::new(alive.iter().map(|s| s.to_string()).collect()), calls: RefCell::new(vec![]) };
-        Lab { t, tmux, ended: RefCell::new(vec![]), slept: RefCell::new(vec![]), running: Cell::new(false), looked: RefCell::new(vec![]), on_sleep: RefCell::new(None),
-            living: RefCell::new(BTreeSet::new()), sessions: RefCell::new(vec![]), kept: RefCell::new(vec![]), freed: RefCell::new(vec![]), move_says: RefCell::new(Ok(vec![])), tray_again: Cell::new(false) }
+        let tmux = Fake {
+            alive: RefCell::new(alive.iter().map(|s| s.to_string()).collect()),
+            calls: RefCell::new(vec![]),
+        };
+        Lab {
+            t,
+            tmux,
+            ended: RefCell::new(vec![]),
+            slept: RefCell::new(vec![]),
+            running: Cell::new(false),
+            looked: RefCell::new(vec![]),
+            on_sleep: RefCell::new(None),
+            living: RefCell::new(BTreeSet::new()),
+            sessions: RefCell::new(vec![]),
+            kept: RefCell::new(vec![]),
+            freed: RefCell::new(vec![]),
+            move_says: RefCell::new(Ok(vec![])),
+            tray_again: Cell::new(false),
+        }
     }
     fn state(&self, name: &str) -> PathBuf {
         self.t.join("state").join(name)
@@ -106,7 +138,10 @@ impl Lab {
         fs::write(self.state(name), text).unwrap();
     }
     fn holds(&self) -> Value {
-        serde_json::from_str(&fs::read_to_string(self.state("holds.json")).unwrap_or_else(|_| "{}".into())).unwrap()
+        serde_json::from_str(
+            &fs::read_to_string(self.state("holds.json")).unwrap_or_else(|_| "{}".into()),
+        )
+        .unwrap()
     }
     fn log(&self) -> String {
         fs::read_to_string(self.state("queue.log")).unwrap_or_default()
@@ -129,7 +164,16 @@ impl Lab {
             self.looked.borrow_mut().push(pattern.to_string());
             self.running.get()
         };
-        let w = World { tools: &self.t, tmux: &self.tmux, ends: &FakeEnds(self), end: &end, sleep: &sleep, running: &running, now, board };
+        let w = World {
+            tools: &self.t,
+            tmux: &self.tmux,
+            ends: &FakeEnds(self),
+            end: &end,
+            sleep: &sleep,
+            running: &running,
+            now,
+            board,
+        };
         w.run(&words.iter().map(|s| s.to_string()).collect::<Vec<_>>())
     }
     fn remove(&self, name: &str) {
@@ -140,15 +184,27 @@ impl Lab {
     }
     /// The tmux sessions started, in order
     fn started(&self) -> Vec<String> {
-        self.calls().iter().filter_map(|c| c.strip_prefix("start ")).map(|c| c.split(' ').next().unwrap_or("").to_string()).collect()
+        self.calls()
+            .iter()
+            .filter_map(|c| c.strip_prefix("start "))
+            .map(|c| c.split(' ').next().unwrap_or("").to_string())
+            .collect()
     }
     fn run(&self, words: &[&str]) -> Told {
         self.run_at(at(18, 2), false, words)
     }
     /// A session's pid file, and its .how (the runner whose own Pause holds it on the third line)
     fn session(&self, name: &str, pid: i32, runner: &str) {
-        fs::write(self.t.join(format!("sessions/{name}.pid")), format!("{pid}\n")).unwrap();
-        fs::write(self.t.join(format!("sessions/{name}.how")), format!("plan\nsession\n{runner}\n")).unwrap();
+        fs::write(
+            self.t.join(format!("sessions/{name}.pid")),
+            format!("{pid}\n"),
+        )
+        .unwrap();
+        fs::write(
+            self.t.join(format!("sessions/{name}.how")),
+            format!("plan\nsession\n{runner}\n"),
+        )
+        .unwrap();
     }
 }
 
@@ -161,14 +217,33 @@ fn pause_writes_when_ends_each_session_and_resume_takes_it_away() {
     assert_eq!((code, out.as_str()), (0, "paused\n"));
     assert_eq!(lab.holds()["paused"]["all"], "2026-10-07T18:02:00");
     assert_eq!(*lab.ended.borrow(), vec![111, 222]);
-    assert!(lab.log().contains("paused by you, on the board: the Claude sessions stop now and go on at Resume"), "{}", lab.log());
+    assert!(
+        lab.log().contains(
+            "paused by you, on the board: the Claude sessions stop now and go on at Resume"
+        ),
+        "{}",
+        lab.log()
+    );
     let Told { code, out, .. } = lab.run(&["resume"]);
     assert_eq!(code, 0);
-    assert!(out.contains("resumed (each runner goes on once the health check is green)"), "{out}");
+    assert!(
+        out.contains("resumed (each runner goes on once the health check is green)"),
+        "{out}"
+    );
     assert!(lab.holds()["paused"].get("all").is_none());
-    assert!(lab.log().contains("resumed every runner, by Claude, from the command line"), "{}", lab.log());
+    assert!(
+        lab.log()
+            .contains("resumed every runner, by Claude, from the command line"),
+        "{}",
+        lab.log()
+    );
     lab.run(&["pause"]);
-    assert!(lab.log().contains("paused by Claude, from the command line"), "{}", lab.log());
+    assert!(
+        lab.log()
+            .contains("paused by Claude, from the command line"),
+        "{}",
+        lab.log()
+    );
 }
 
 #[test]
@@ -183,10 +258,19 @@ fn a_runners_pause_ends_only_its_own_session() {
     assert!(lab.log().contains("[bugs] paused by Claude, from the command line: the bug runner's Claude session stops now"), "{}", lab.log());
     lab.run(&["pause", "tools"]);
     let Told { out, .. } = lab.run(&["resume", "bugs"]);
-    assert!(out.starts_with("the bug runner resumed (it goes on once the health check is green"), "{out}");
-    assert!(out.contains("still paused on its own: the tools runner"), "{out}");
+    assert!(
+        out.starts_with("the bug runner resumed (it goes on once the health check is green"),
+        "{out}"
+    );
+    assert!(
+        out.contains("still paused on its own: the tools runner"),
+        "{out}"
+    );
     let paused = &lab.holds()["paused"];
-    assert!(paused.get("bugs").is_none() && paused.get("tools").is_some(), "{paused}");
+    assert!(
+        paused.get("bugs").is_none() && paused.get("tools").is_some(),
+        "{paused}"
+    );
 }
 
 #[test]
@@ -195,10 +279,20 @@ fn a_runners_resume_under_the_top_pause_pauses_the_others_on_their_own() {
     lab.run(&["pause"]);
     let Told { code, out, .. } = lab.run_at(at(18, 30), false, &["resume", "bugs"]);
     assert_eq!(code, 0);
-    assert!(out.contains("the top line's Pause is over, the other runners and jobs are paused on their own"), "{out}");
+    assert!(
+        out.contains(
+            "the top line's Pause is over, the other runners and jobs are paused on their own"
+        ),
+        "{out}"
+    );
     let paused = lab.holds()["paused"].clone();
-    assert!(paused.get("all").is_none() && paused.get("bugs").is_none(), "{paused}");
-    for id in ["app", "tests", "tools", "refactor", "groom", "docsweep", "doctor", "errors"] {
+    assert!(
+        paused.get("all").is_none() && paused.get("bugs").is_none(),
+        "{paused}"
+    );
+    for id in [
+        "app", "tests", "tools", "refactor", "groom", "docsweep", "doctor", "errors",
+    ] {
         assert_eq!(paused[id], "2026-10-07T18:30:00", "{id}");
     }
 }
@@ -210,10 +304,16 @@ fn a_jobs_pause_writes_its_hold_and_ends_no_session() {
     let Told { code, out, .. } = lab.run(&["pause", "groom"]);
     assert_eq!((code, out.as_str()), (0, "Groom paused\n"));
     assert_eq!(lab.holds()["paused"]["groom"], "2026-10-07T18:02:00");
-    assert!(lab.ended.borrow().is_empty() && lab.calls().is_empty(), "a running session finishes");
+    assert!(
+        lab.ended.borrow().is_empty() && lab.calls().is_empty(),
+        "a running session finishes"
+    );
     assert!(lab.log().contains("paused by Claude, from the command line, Groom starts no new session until Resume, one that runs finishes"), "{}", lab.log());
     let Told { code, out, .. } = lab.run(&["resume", "groom"]);
-    assert_eq!((code, out.as_str()), (0, "Groom resumed, its next start goes on\n"));
+    assert_eq!(
+        (code, out.as_str()),
+        (0, "Groom resumed, its next start goes on\n")
+    );
     assert!(lab.holds()["paused"].get("groom").is_none());
     let Told { out, .. } = lab.run(&["pause", "errors"]);
     assert_eq!(out, "Errors triage paused\n");
@@ -229,9 +329,14 @@ fn a_jobs_resume_under_the_top_pause_pauses_every_other_runner_and_job() {
     lab.run(&["pause"]);
     let Told { code, out, .. } = lab.run_at(at(18, 30), false, &["resume", "docsweep"]);
     assert_eq!(code, 0);
-    assert!(out.starts_with("Docs sweep resumed, its next start goes on"), "{out}");
+    assert!(
+        out.starts_with("Docs sweep resumed, its next start goes on"),
+        "{out}"
+    );
     let paused = lab.holds()["paused"].clone();
-    for id in ["app", "bugs", "tests", "tools", "refactor", "groom", "doctor", "errors"] {
+    for id in [
+        "app", "bugs", "tests", "tools", "refactor", "groom", "doctor", "errors",
+    ] {
         assert_eq!(paused[id], "2026-10-07T18:30:00", "{id}");
     }
     for id in ["all", "docsweep", "suite"] {
@@ -256,9 +361,17 @@ fn pause_tests_ends_the_running_suite_and_starts_the_job_again() {
     let Told { code, out, .. } = lab.run(&["pause", "tests"]);
     assert_eq!((code, out.as_str()), (0, "the tests job paused\n"));
     let command = format!("start pr-watch-tests nice -n 10 caffeinate -i {}/board-window/target/release/prw-dev run tests", lab.t.display());
-    assert_eq!(lab.calls(), vec!["kill pr-watch-tests".to_string(), command]);
+    assert_eq!(
+        lab.calls(),
+        vec!["kill pr-watch-tests".to_string(), command]
+    );
     assert_eq!(lab.holds()["paused"]["suite"], "2026-10-07T18:02:00");
-    assert!(lab.log().contains("tests: paused by Claude, from the command line: the suite running now ends"), "{}", lab.log());
+    assert!(
+        lab.log()
+            .contains("tests: paused by Claude, from the command line: the suite running now ends"),
+        "{}",
+        lab.log()
+    );
     let idle = Lab::new("tests-idle", &["pr-watch-tests"]);
     idle.put("tests-job.json", "{\"state\": \"idle\"}\n");
     idle.run(&["pause", "tests"]);
@@ -270,28 +383,55 @@ fn stop_after_writes_the_stop_and_takes_the_restart_mark_away() {
     let lab = Lab::new("stop", &[]);
     lab.put(".restart-pr-watch-bugs", "");
     let Told { code, out, .. } = lab.run(&["stop-bugs"]);
-    assert_eq!((code, out.as_str()), (0, "the bug runner stops after the item it runs now\n"));
-    assert_eq!(lab.holds()["stopped"]["bugs"], json!({"at": "2026-10-07T18:02:00", "why": ""}));
+    assert_eq!(
+        (code, out.as_str()),
+        (0, "the bug runner stops after the item it runs now\n")
+    );
+    assert_eq!(
+        lab.holds()["stopped"]["bugs"],
+        json!({"at": "2026-10-07T18:02:00", "why": ""})
+    );
     assert!(!lab.state(".restart-pr-watch-bugs").exists());
-    assert!(lab.log().contains("stop: the bug runner stops after the item it runs now, by Claude"), "{}", lab.log());
+    assert!(
+        lab.log()
+            .contains("stop: the bug runner stops after the item it runs now, by Claude"),
+        "{}",
+        lab.log()
+    );
 }
 
 #[test]
 fn start_one_starts_that_runner_alone_with_its_stop_gone() {
     let lab = Lab::new("start", &[]);
-    lab.put("holds.json", r#"{"stopped": {"bugs": {"at": "x", "why": ""}}, "waiting": {"bugs": "usage"}}"#);
+    lab.put(
+        "holds.json",
+        r#"{"stopped": {"bugs": {"at": "x", "why": ""}}, "waiting": {"bugs": "usage"}}"#,
+    );
     let Told { code, out, .. } = lab.run(&["start-bugs"]);
-    assert_eq!((code, out.as_str()), (0, "the bug runner runs: tmux attach -t pr-watch-bugs\n"));
+    assert_eq!(
+        (code, out.as_str()),
+        (0, "the bug runner runs: tmux attach -t pr-watch-bugs\n")
+    );
     let t = lab.t.display().to_string();
     assert_eq!(lab.calls(), vec![format!("start pr-watch-bugs LANE=bugs FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop")]);
     let holds = lab.holds();
-    assert!(holds["stopped"].get("bugs").is_none() && holds["waiting"].get("bugs").is_none(), "{holds}");
+    assert!(
+        holds["stopped"].get("bugs").is_none() && holds["waiting"].get("bugs").is_none(),
+        "{holds}"
+    );
     lab.run(&["start-bugs"]);
-    assert_eq!(lab.calls().len(), 1, "a runner that runs is not started twice");
+    assert_eq!(
+        lab.calls().len(),
+        1,
+        "a runner that runs is not started twice"
+    );
     lab.run(&["start-tools"]);
     assert_eq!(lab.calls()[1], format!("start pr-watch-tools-runner LANE=tools FIRST= nice -n 10 caffeinate -i {t}/board-window/target/release/prw-dev run loop"));
     let log = lab.log();
-    assert!(log.contains("[bugs] started: the bug runner runs, by Claude, from the command line"), "{log}");
+    assert!(
+        log.contains("[bugs] started: the bug runner runs, by Claude, from the command line"),
+        "{log}"
+    );
     assert!(!log.contains(" start: "), "{log}");
 }
 
@@ -308,36 +448,78 @@ fn start_starts_builders_one_to_n_of_a_lane() {
     ]);
     let one = Lab::new("refactor1", &[]);
     one.run(&["start-refactor"]);
-    assert_eq!(one.calls().len(), 1, "no sessions.json: one builder, {:?}", one.calls());
+    assert_eq!(
+        one.calls().len(),
+        1,
+        "no sessions.json: one builder, {:?}",
+        one.calls()
+    );
     let tools = Lab::new("tools2", &[]);
     tools.put("sessions.json", r#"{"tools": {"builders": 2}}"#);
     tools.run(&["start-tools"]);
-    assert_eq!(tools.calls().len(), 1, "the tools runner has its own loop, one builder: {:?}", tools.calls());
+    assert_eq!(
+        tools.calls().len(),
+        1,
+        "the tools runner has its own loop, one builder: {:?}",
+        tools.calls()
+    );
     let queue = Lab::new("queue", &[]);
     queue.run(&["start-queue"]);
-    assert!(queue.calls()[0].starts_with("start pr-watch-queue FIRST= nice"), "{:?}", queue.calls());
+    assert!(
+        queue.calls()[0].starts_with("start pr-watch-queue FIRST= nice"),
+        "{:?}",
+        queue.calls()
+    );
     let Told { out, .. } = queue.run(&["start-tests"]);
     assert_eq!(out, "the tests job runs: tmux attach -t pr-watch-tests\n");
-    assert!(queue.log().contains("tests: started: the tests job runs, by Claude"), "{}", queue.log());
+    assert!(
+        queue
+            .log()
+            .contains("tests: started: the tests job runs, by Claude"),
+        "{}",
+        queue.log()
+    );
 }
 
 #[test]
 fn turn_off_marks_the_loop_off_and_ends_it() {
-    let lab = Lab::new("off", &["pr-watch-tests", "pr-watch-errors", "pr-watch-watchdog"]);
+    let lab = Lab::new(
+        "off",
+        &["pr-watch-tests", "pr-watch-errors", "pr-watch-watchdog"],
+    );
     lab.put("lane-bugs.json", r#"{"seen": "12\n", "tries": "7"}"#);
     lab.put("lane-app.json", r#"{"tries": "9"}"#);
     let Told { code, out, .. } = lab.run(&["stop-tests"]);
-    assert_eq!((code, out.as_str()), (0, "the tests job is off (start turns it on)\n"));
+    assert_eq!(
+        (code, out.as_str()),
+        (0, "the tests job is off (start turns it on)\n")
+    );
     lab.run(&["stop-errors"]);
     lab.run(&["unwatch"]);
     let waiting = lab.holds()["waiting"].clone();
     for key in ["suite", "errors", "watchdog"] {
         assert_eq!(waiting[key], "switched off: start turns it on", "{key}");
     }
-    assert_eq!(lab.calls(), vec!["kill pr-watch-tests", "kill pr-watch-errors", "kill pr-watch-watchdog"]);
-    let bugs: Value = serde_json::from_str(&fs::read_to_string(lab.state("lane-bugs.json")).unwrap()).unwrap();
-    assert_eq!(bugs, json!({"tries": "7"}), "the seen mark is gone, the rest stays");
-    assert!(lab.log().contains("stop: the watchdog is off, by Claude"), "{}", lab.log());
+    assert_eq!(
+        lab.calls(),
+        vec![
+            "kill pr-watch-tests",
+            "kill pr-watch-errors",
+            "kill pr-watch-watchdog"
+        ]
+    );
+    let bugs: Value =
+        serde_json::from_str(&fs::read_to_string(lab.state("lane-bugs.json")).unwrap()).unwrap();
+    assert_eq!(
+        bugs,
+        json!({"tries": "7"}),
+        "the seen mark is gone, the rest stays"
+    );
+    assert!(
+        lab.log().contains("stop: the watchdog is off, by Claude"),
+        "{}",
+        lab.log()
+    );
 }
 
 #[test]
@@ -367,29 +549,52 @@ fn pause_at_sets_and_clears_the_mark_and_refuses_an_unknown_lane() {
     let lab = Lab::new("here", &[]);
     lab.put(".lane-ids", "x\n");
     let Told { code, out, .. } = lab.run_at(at(18, 2), true, &["pause-at", "queue", "Some title"]);
-    assert_eq!((code, out.as_str()), (0, "the runner waits before \"Some title\"\n"));
-    let marks: Value = serde_json::from_str(&fs::read_to_string(lab.state("lane-app.json")).unwrap()).unwrap();
+    assert_eq!(
+        (code, out.as_str()),
+        (0, "the runner waits before \"Some title\"\n")
+    );
+    let marks: Value =
+        serde_json::from_str(&fs::read_to_string(lab.state("lane-app.json")).unwrap()).unwrap();
     assert_eq!(marks["pause-here"], "Some title");
-    assert!(lab.log().contains("pause here set: the runner waits before \"Some title\", by you, on the board"), "{}", lab.log());
+    assert!(
+        lab.log().contains(
+            "pause here set: the runner waits before \"Some title\", by you, on the board"
+        ),
+        "{}",
+        lab.log()
+    );
     lab.put("PAUSE-AT-queue", "Some title\n");
     let Told { code, out, .. } = lab.run(&["pause-at", "queue", ""]);
     assert_eq!((code, out.as_str()), (0, "the runner: no pause here\n"));
-    let marks: Value = serde_json::from_str(&fs::read_to_string(lab.state("lane-app.json")).unwrap()).unwrap();
+    let marks: Value =
+        serde_json::from_str(&fs::read_to_string(lab.state("lane-app.json")).unwrap()).unwrap();
     assert_eq!(marks["pause-here"], "");
     assert!(!lab.state("PAUSE-AT-queue").exists());
     let Told { code, out, .. } = lab.run(&["pause-at", "nope", "x"]);
     assert_eq!(code, 2);
-    assert!(out.contains("no runner nope: queue, bugs, testfix, tools or refactor"), "{out}");
+    assert!(
+        out.contains("no runner nope: queue, bugs, testfix, tools or refactor"),
+        "{out}"
+    );
     // a runner that has not reached its line: Resume leaves the mark; one that did: Resume takes the mark and the wait away
     lab.run(&["pause-at", "bugs", "Next one"]);
     lab.run(&["resume", "bugs"]);
-    let marks: Value = serde_json::from_str(&fs::read_to_string(lab.state("lane-bugs.json")).unwrap()).unwrap();
+    let marks: Value =
+        serde_json::from_str(&fs::read_to_string(lab.state("lane-bugs.json")).unwrap()).unwrap();
     assert_eq!(marks["pause-here"], "Next one");
-    lab.put("holds.json", r#"{"waiting": {"bugs": "reached your Pause here before \"Next one\""}}"#);
+    lab.put(
+        "holds.json",
+        r#"{"waiting": {"bugs": "reached your Pause here before \"Next one\""}}"#,
+    );
     lab.run(&["resume", "bugs"]);
-    let marks: Value = serde_json::from_str(&fs::read_to_string(lab.state("lane-bugs.json")).unwrap()).unwrap();
+    let marks: Value =
+        serde_json::from_str(&fs::read_to_string(lab.state("lane-bugs.json")).unwrap()).unwrap();
     assert_eq!(marks["pause-here"], "");
-    assert!(lab.holds()["waiting"].get("bugs").is_none(), "{}", lab.holds());
+    assert!(
+        lab.holds()["waiting"].get("bugs").is_none(),
+        "{}",
+        lab.holds()
+    );
 }
 
 #[test]
@@ -411,22 +616,43 @@ fn status_never_says_running_for_a_held_runner() {
 #[test]
 fn resume_adds_the_held_seconds_to_the_tools_flight() {
     let flight = json!({"item": "x", "stage": "build", "held": {"build": 60}}).to_string();
-    let held = |lab: &Lab| -> Value { serde_json::from_str::<Value>(&fs::read_to_string(lab.state("tools-flight.json")).unwrap()).unwrap()["held"].clone() };
+    let held = |lab: &Lab| -> Value {
+        serde_json::from_str::<Value>(&fs::read_to_string(lab.state("tools-flight.json")).unwrap())
+            .unwrap()["held"]
+            .clone()
+    };
     let own = Lab::new("held-own", &[]);
     own.put("tools-flight.json", &flight);
-    own.put("holds.json", r#"{"paused": {"tools": "2026-10-07T17:32:00"}}"#);
+    own.put(
+        "holds.json",
+        r#"{"paused": {"tools": "2026-10-07T17:32:00"}}"#,
+    );
     own.run(&["resume", "tools"]);
     assert_eq!(held(&own), json!({"build": 1860}));
     let both = Lab::new("held-both", &[]);
     both.put("tools-flight.json", &flight);
-    both.put("holds.json", r#"{"paused": {"all": "2026-10-07T17:32:00", "tools": "2026-10-07T17:40:00"}}"#);
+    both.put(
+        "holds.json",
+        r#"{"paused": {"all": "2026-10-07T17:32:00", "tools": "2026-10-07T17:40:00"}}"#,
+    );
     both.run(&["resume", "tools"]);
-    assert_eq!(held(&both), json!({"build": 1860}), "the time from the earlier Pause");
+    assert_eq!(
+        held(&both),
+        json!({"build": 1860}),
+        "the time from the earlier Pause"
+    );
     let other = Lab::new("held-other", &[]);
     other.put("tools-flight.json", &flight);
-    other.put("holds.json", r#"{"paused": {"all": "2026-10-07T17:32:00"}}"#);
+    other.put(
+        "holds.json",
+        r#"{"paused": {"all": "2026-10-07T17:32:00"}}"#,
+    );
     other.run(&["resume", "bugs"]);
-    assert_eq!(held(&other), json!({"build": 60}), "tools is paused on its own now: none added");
+    assert_eq!(
+        held(&other),
+        json!({"build": 60}),
+        "tools is paused on its own now: none added"
+    );
 }
 
 #[test]
@@ -437,7 +663,14 @@ fn a_wrong_word_count_says_the_usage_and_exits_2() {
     assert_eq!(lab.run(&["pause-at"]).code, 2);
     assert_eq!(lab.run(&["status", "x"]).code, 2);
     assert_eq!(lab.run(&["pause", "nope"]).code, 2);
-    assert_eq!(lab.run(&["health", "x"]), Told { code: 2, out: String::new(), err: "usage: prw-dev run health [--json]\n".to_string() });
+    assert_eq!(
+        lab.run(&["health", "x"]),
+        Told {
+            code: 2,
+            out: String::new(),
+            err: "usage: prw-dev run health [--json]\n".to_string()
+        }
+    );
 }
 
 const NICE: &str = "nice -n 10 caffeinate -i";
@@ -449,13 +682,25 @@ fn stopped_by_you() -> Value {
 #[test]
 fn start_starts_each_loop_that_does_not_run_in_order() {
     let lab = Lab::new("start-all", &["pr-watch-health"]);
-    let all: Value = ["app", "bugs", "tests", "tools", "refactor"].iter().map(|id| (id.to_string(), stopped_by_you())).collect();
-    lab.put("holds.json", &json!({"stopped": all, "waiting": {"bugs": "usage"}}).to_string());
+    let all: Value = ["app", "bugs", "tests", "tools", "refactor"]
+        .iter()
+        .map(|id| (id.to_string(), stopped_by_you()))
+        .collect();
+    lab.put(
+        "holds.json",
+        &json!({"stopped": all, "waiting": {"bugs": "usage"}}).to_string(),
+    );
     lab.put(".restarting", "");
     lab.put("sessions.json", r#"{"refactor": {"builders": 2}}"#);
     let Told { code, out, .. } = lab.run(&["start", "abc1234"]);
     let t = lab.t.display().to_string();
-    assert_eq!((code, out.as_str()), (0, format!("started: tmux attach -t pr-watch-queue (log: {t}/state/queue.log)\n").as_str()));
+    assert_eq!(
+        (code, out.as_str()),
+        (
+            0,
+            format!("started: tmux attach -t pr-watch-queue (log: {t}/state/queue.log)\n").as_str()
+        )
+    );
     assert_eq!(lab.calls(), vec![
         format!("start pr-watch-watchdog {NICE} {t}/board-window/target/release/prw-dev run watch"),
         format!("start pr-watch-errors nice -n 10 {t}/board-window/target/release/prw-dev run errors"),
@@ -468,10 +713,21 @@ fn start_starts_each_loop_that_does_not_run_in_order() {
         format!("start pr-watch-queue FIRST=abc1234 {NICE} {t}/board-window/target/release/prw-dev run loop"),
     ]);
     let holds = lab.holds();
-    assert!(holds["stopped"].as_object().unwrap().is_empty() && holds["waiting"].as_object().unwrap().is_empty(), "{holds}");
-    assert!(!lab.state(".restarting").exists(), "no restart waits: its mark goes");
+    assert!(
+        holds["stopped"].as_object().unwrap().is_empty()
+            && holds["waiting"].as_object().unwrap().is_empty(),
+        "{holds}"
+    );
+    assert!(
+        !lab.state(".restarting").exists(),
+        "no restart waits: its mark goes"
+    );
     lab.run(&["start"]);
-    assert_eq!(lab.calls().len(), 9, "every one runs now: none starts again, no tenth");
+    assert_eq!(
+        lab.calls().len(),
+        9,
+        "every one runs now: none starts again, no tenth"
+    );
     let one = Lab::new("start-one-builder", &[]);
     one.run(&["start"]);
     assert_eq!(one.started().len(), 9);
@@ -484,30 +740,50 @@ fn restart_wait_leaves_a_builder_over_the_count_off() {
     lab.put("sessions.json", r#"{"bugs": {"builders": 2}}"#);
     lab.put(".restart-pr-watch-bugs-3", "");
     lab.run(&["restart-wait"]);
-    assert!(!lab.started().iter().any(|n| n.starts_with("pr-watch-bugs")), "{:?}", lab.calls());
+    assert!(
+        !lab.started().iter().any(|n| n.starts_with("pr-watch-bugs")),
+        "{:?}",
+        lab.calls()
+    );
     assert!(!lab.state(".restart-pr-watch-bugs-3").exists());
 }
 
 #[test]
 fn start_says_a_feature_runner_that_runs_and_keeps_a_waiting_restarts_mark() {
     let lab = Lab::new("start-running", &["pr-watch-queue", "pr-watch-restart"]);
-    lab.put("holds.json", &json!({"stopped": {"app": stopped_by_you()}}).to_string());
+    lab.put(
+        "holds.json",
+        &json!({"stopped": {"app": stopped_by_you()}}).to_string(),
+    );
     lab.put(".restarting", "");
     let Told { code, out, .. } = lab.run(&["start"]);
-    assert_eq!((code, out.as_str()), (0, "already running: tmux attach -t pr-watch-queue\n"));
+    assert_eq!(
+        (code, out.as_str()),
+        (0, "already running: tmux attach -t pr-watch-queue\n")
+    );
     assert!(lab.state(".restarting").exists());
-    assert!(lab.holds()["stopped"].get("app").is_some(), "a runner that runs keeps its stop");
+    assert!(
+        lab.holds()["stopped"].get("app").is_some(),
+        "a runner that runs keeps its stop"
+    );
 }
 
 #[test]
 fn start_ends_a_stop_first_and_keeps_every_pause() {
     let lab = Lab::new("start-stopped", &["pr-watch-stop"]);
     lab.put("STOPPED", "2026-10-07T18:02:00 now\nending\n");
-    lab.put("holds.json", &json!({"stopped": {"app": stopped_by_you(), "bugs": stopped_by_you()},
-        "paused": {"all": "2026-10-07T17:00:00", "bugs": "2026-10-07T17:00:00"}}).to_string());
+    lab.put(
+        "holds.json",
+        &json!({"stopped": {"app": stopped_by_you(), "bugs": stopped_by_you()},
+        "paused": {"all": "2026-10-07T17:00:00", "bugs": "2026-10-07T17:00:00"}})
+        .to_string(),
+    );
     lab.on_sleep(|lab| {
         if lab.slept.borrow().len() == 2 {
-            lab.put("STOPPED", "2026-10-07T18:02:00 now\nending\nended 2026-10-07T18:03:00\n");
+            lab.put(
+                "STOPPED",
+                "2026-10-07T18:02:00 now\nending\nended 2026-10-07T18:03:00\n",
+            );
         }
     });
     let Told { code, .. } = lab.run(&["start"]);
@@ -517,26 +793,53 @@ fn start_ends_a_stop_first_and_keeps_every_pause() {
     assert!(!lab.state("STOPPED").exists());
     let holds = lab.holds();
     assert!(holds["stopped"].as_object().unwrap().is_empty(), "{holds}");
-    assert_eq!(holds["paused"], json!({"all": "2026-10-07T17:00:00", "bugs": "2026-10-07T17:00:00"}));
-    assert!(lab.log().contains("stop: Start pressed: everything starts again"), "{}", lab.log());
+    assert_eq!(
+        holds["paused"],
+        json!({"all": "2026-10-07T17:00:00", "bugs": "2026-10-07T17:00:00"})
+    );
+    assert!(
+        lab.log()
+            .contains("stop: Start pressed: everything starts again"),
+        "{}",
+        lab.log()
+    );
     let old = Lab::new("start-old-stop", &[]);
     old.put("STOP-bugs", "");
-    old.put("STOPPED", "2026-10-07T18:02:00 after\nended 2026-10-07T18:03:00\n");
+    old.put(
+        "STOPPED",
+        "2026-10-07T18:02:00 after\nended 2026-10-07T18:03:00\n",
+    );
     old.run(&["start"]);
-    assert!(!old.state("STOP-bugs").exists(), "an old stop file goes with the Start");
+    assert!(
+        !old.state("STOP-bugs").exists(),
+        "an old stop file goes with the Start"
+    );
 }
 
 #[test]
 fn boot_starts_nothing_while_stopped_by_you() {
     let lab = Lab::new("boot", &[]);
-    lab.put("STOPPED", "2026-10-07T18:02:00 now\nended 2026-10-07T18:03:00\n");
+    lab.put(
+        "STOPPED",
+        "2026-10-07T18:02:00 now\nended 2026-10-07T18:03:00\n",
+    );
     let Told { code, out, .. } = lab.run(&["boot"]);
-    assert_eq!((code, out.as_str()), (0, "stopped by you: nothing started (Start starts it all)\n"));
+    assert_eq!(
+        (code, out.as_str()),
+        (0, "stopped by you: nothing started (Start starts it all)\n")
+    );
     assert!(lab.calls().is_empty() && lab.state("STOPPED").exists());
     let free = Lab::new("boot-free", &[]);
     free.run(&["boot"]);
     assert_eq!(free.started().len(), 9);
-    assert!(free.calls().last().unwrap().starts_with("start pr-watch-queue FIRST= nice"), "{:?}", free.calls());
+    assert!(
+        free.calls()
+            .last()
+            .unwrap()
+            .starts_with("start pr-watch-queue FIRST= nice"),
+        "{:?}",
+        free.calls()
+    );
 }
 
 #[test]
@@ -544,18 +847,41 @@ fn a_state_folder_with_no_marks_gets_both() {
     let lab = Lab::new("marks", &[]);
     lab.put(".lane-refactor", "old\n");
     lab.run(&["start"]);
-    assert_eq!(fs::read_to_string(lab.state(".lane-ids")).unwrap(), "2026-10-07T18:02:00\n");
-    assert_eq!(fs::read_to_string(lab.state(".lane-refactor")).unwrap(), "old\n", "a mark that is there is kept");
+    assert_eq!(
+        fs::read_to_string(lab.state(".lane-ids")).unwrap(),
+        "2026-10-07T18:02:00\n"
+    );
+    assert_eq!(
+        fs::read_to_string(lab.state(".lane-refactor")).unwrap(),
+        "old\n",
+        "a mark that is there is kept"
+    );
     let bare = Lab::new("marks-boot", &[]);
     bare.run(&["boot"]);
-    assert_eq!(fs::read_to_string(bare.state(".lane-refactor")).unwrap(), "2026-10-07T18:02:00\n");
+    assert_eq!(
+        fs::read_to_string(bare.state(".lane-refactor")).unwrap(),
+        "2026-10-07T18:02:00\n"
+    );
 }
 
 #[test]
 fn restart_marks_each_runner_that_runs_and_waits_in_its_own_session() {
-    let lab = Lab::new("restart", &["pr-watch-bugs", "pr-watch-tools-runner", "pr-watch-watchdog"]);
+    let lab = Lab::new(
+        "restart",
+        &[
+            "pr-watch-bugs",
+            "pr-watch-tools-runner",
+            "pr-watch-watchdog",
+        ],
+    );
     let Told { code, out, .. } = lab.run(&["restart"]);
-    assert_eq!((code, out.as_str()), (0, "restarts after its item: pr-watch-bugs pr-watch-tools-runner\n"));
+    assert_eq!(
+        (code, out.as_str()),
+        (
+            0,
+            "restarts after its item: pr-watch-bugs pr-watch-tools-runner\n"
+        )
+    );
     let t = lab.t.display().to_string();
     assert_eq!(lab.calls(), vec![
         "kill pr-watch-watchdog".to_string(),
@@ -563,7 +889,11 @@ fn restart_marks_each_runner_that_runs_and_waits_in_its_own_session() {
         format!("start pr-watch-tests {NICE} {t}/board-window/target/release/prw-dev run tests"),
         format!("start pr-watch-restart n=0; until LANE= {t}/board-window/target/release/prw-dev run restart-wait; do n=$((n+1)); [ $n -ge 12 ] && break; sleep 10; done"),
     ]);
-    for mark in [".restart-pr-watch-bugs", ".restart-pr-watch-tools-runner", ".restarting"] {
+    for mark in [
+        ".restart-pr-watch-bugs",
+        ".restart-pr-watch-tools-runner",
+        ".restarting",
+    ] {
         assert!(lab.state(mark).exists(), "{mark}");
     }
     let stopped = lab.holds()["stopped"].clone();
@@ -571,48 +901,109 @@ fn restart_marks_each_runner_that_runs_and_waits_in_its_own_session() {
     assert_eq!(stopped, json!({"bugs": why, "tools": why}));
     let again = Lab::new("restart-again", &["pr-watch-bugs", "pr-watch-restart"]);
     again.run(&["restart"]);
-    assert!(again.calls().contains(&"kill pr-watch-restart".to_string()), "{:?}", again.calls());
-    assert_eq!(again.started().last().map(String::as_str), Some("pr-watch-restart"), "an earlier wait runs the earlier files: it starts again");
+    assert!(
+        again.calls().contains(&"kill pr-watch-restart".to_string()),
+        "{:?}",
+        again.calls()
+    );
+    assert_eq!(
+        again.started().last().map(String::as_str),
+        Some("pr-watch-restart"),
+        "an earlier wait runs the earlier files: it starts again"
+    );
     let none = Lab::new("restart-none", &[]);
     let Told { out, .. } = none.run(&["restart"]);
     assert_eq!(out, "no runner runs: prw-dev run start starts them\n");
-    assert_eq!(none.started(), vec!["pr-watch-tests"], "the tests job is started again whenever it is gone");
+    assert_eq!(
+        none.started(),
+        vec!["pr-watch-tests"],
+        "the tests job is started again whenever it is gone"
+    );
 }
 
 #[test]
 fn restart_leaves_a_runner_you_stopped_and_keeps_one_an_earlier_restart_marked() {
-    let lab = Lab::new("restart-stays", &["pr-watch-tests", "pr-watch-queue", "pr-watch-bugs"]);
-    lab.put("holds.json", &json!({"stopped": {"bugs": stopped_by_you()}}).to_string());
+    let lab = Lab::new(
+        "restart-stays",
+        &["pr-watch-tests", "pr-watch-queue", "pr-watch-bugs"],
+    );
+    lab.put(
+        "holds.json",
+        &json!({"stopped": {"bugs": stopped_by_you()}}).to_string(),
+    );
     let Told { out, .. } = lab.run(&["restart"]);
-    assert_eq!(out, "restarts after its item: pr-watch-queue · stays stopped: pr-watch-bugs\n");
-    assert!(lab.state(".restart-pr-watch-queue").exists() && !lab.state(".restart-pr-watch-bugs").exists());
-    assert_eq!(lab.holds()["stopped"]["bugs"], stopped_by_you(), "its own stop is not turned into the restart's");
+    assert_eq!(
+        out,
+        "restarts after its item: pr-watch-queue · stays stopped: pr-watch-bugs\n"
+    );
+    assert!(
+        lab.state(".restart-pr-watch-queue").exists()
+            && !lab.state(".restart-pr-watch-bugs").exists()
+    );
+    assert_eq!(
+        lab.holds()["stopped"]["bugs"],
+        stopped_by_you(),
+        "its own stop is not turned into the restart's"
+    );
     let old = Lab::new("restart-old-stop", &["pr-watch-bugs"]);
     old.put("STOP-bugs", ""); // a stop in the old file still counts
     assert_eq!(old.run(&["restart"]).out, "stays stopped: pr-watch-bugs\n");
-    let all = Lab::new("restart-all-stopped", &["pr-watch-tests", "pr-watch-bugs", "pr-watch-tools-runner"]);
-    all.put("holds.json", &json!({"stopped": {"bugs": stopped_by_you(), "tools": stopped_by_you()}}).to_string());
+    let all = Lab::new(
+        "restart-all-stopped",
+        &["pr-watch-tests", "pr-watch-bugs", "pr-watch-tools-runner"],
+    );
+    all.put(
+        "holds.json",
+        &json!({"stopped": {"bugs": stopped_by_you(), "tools": stopped_by_you()}}).to_string(),
+    );
     let Told { out, .. } = all.run(&["restart"]);
     assert_eq!(out, "stays stopped: pr-watch-bugs pr-watch-tools-runner\n");
-    assert!(all.calls().is_empty() && !all.state(".restarting").exists(), "no wait at all: {:?}", all.calls());
-    let twice = Lab::new("restart-twice", &["pr-watch-tests", "pr-watch-bugs", "pr-watch-tools-runner"]);
+    assert!(
+        all.calls().is_empty() && !all.state(".restarting").exists(),
+        "no wait at all: {:?}",
+        all.calls()
+    );
+    let twice = Lab::new(
+        "restart-twice",
+        &["pr-watch-tests", "pr-watch-bugs", "pr-watch-tools-runner"],
+    );
     twice.run(&["restart"]);
     let Told { out, .. } = twice.run(&["restart"]); // the next tools ship, while both are still on their items
-    assert_eq!(out, "restarts after its item: pr-watch-bugs pr-watch-tools-runner\n");
+    assert_eq!(
+        out,
+        "restarts after its item: pr-watch-bugs pr-watch-tools-runner\n"
+    );
 }
 
 #[test]
 fn restart_starts_the_loops_again_never_one_gone_or_turned_off() {
-    let lab = Lab::new("loops", &["pr-watch-bugs", "pr-watch-errors", "pr-watch-health"]);
+    let lab = Lab::new(
+        "loops",
+        &["pr-watch-bugs", "pr-watch-errors", "pr-watch-health"],
+    );
     lab.run(&["restart"]);
     let t = lab.t.display().to_string();
     let calls = lab.calls();
-    for call in ["kill pr-watch-errors", "kill pr-watch-health", &format!("start pr-watch-errors nice -n 10 {t}/board-window/target/release/prw-dev run errors"), &format!("start pr-watch-health {t}/board-window/target/release/prw-dev run health-loop")] {
+    for call in [
+        "kill pr-watch-errors",
+        "kill pr-watch-health",
+        &format!(
+            "start pr-watch-errors nice -n 10 {t}/board-window/target/release/prw-dev run errors"
+        ),
+        &format!("start pr-watch-health {t}/board-window/target/release/prw-dev run health-loop"),
+    ] {
         assert!(calls.contains(&call.to_string()), "{call} in {calls:?}");
     }
     let gone = Lab::new("loops-gone", &["pr-watch-bugs"]);
     gone.run(&["restart"]);
-    assert!(!gone.started().iter().any(|n| n == "pr-watch-errors" || n == "pr-watch-health"), "{:?}", gone.started());
+    assert!(
+        !gone
+            .started()
+            .iter()
+            .any(|n| n == "pr-watch-errors" || n == "pr-watch-health"),
+        "{:?}",
+        gone.started()
+    );
     let off = Lab::new("loops-off", &["pr-watch-bugs", "pr-watch-watchdog"]);
     off.put("holds.json", &json!({"waiting": {"suite": "switched off: start turns it on", "watchdog": "switched off: start turns it on"}}).to_string());
     off.run(&["restart"]);
@@ -620,8 +1011,20 @@ fn restart_starts_the_loops_again_never_one_gone_or_turned_off() {
     let doctor = Lab::new("loops-doctor", &["pr-watch-bugs", "pr-watch-watchdog"]);
     doctor.running.set(true); // its doctor works now: it starts again by itself once it sees its code changed
     doctor.run(&["restart"]);
-    assert!(!doctor.calls().contains(&"kill pr-watch-watchdog".to_string()), "{:?}", doctor.calls());
-    assert_eq!(*doctor.looked.borrow(), vec![format!("{}/board-window/target/release/prw-dev run live [^ ]*-doctor.txt doctor", doctor.t.display())]);
+    assert!(
+        !doctor
+            .calls()
+            .contains(&"kill pr-watch-watchdog".to_string()),
+        "{:?}",
+        doctor.calls()
+    );
+    assert_eq!(
+        *doctor.looked.borrow(),
+        vec![format!(
+            "{}/board-window/target/release/prw-dev run live [^ ]*-doctor.txt doctor",
+            doctor.t.display()
+        )]
+    );
     let old = Lab::new("loops-old-off", &["pr-watch-bugs", "pr-watch-watchdog"]);
     old.put(".off-pr-watch-watchdog", ""); // the old files that said a loop is off still count
     old.put(".off-pr-watch-tests", "");
@@ -634,23 +1037,46 @@ fn restart_does_nothing_while_stopped() {
     let lab = Lab::new("restart-stopped", &["pr-watch-queue"]);
     lab.put("STOPPED", "2026-10-07T18:02:00 now\n");
     let Told { code, out, .. } = lab.run(&["restart"]);
-    assert_eq!((code, out.as_str()), (0, "stopped by you: start starts everything on the new files\n"));
+    assert_eq!(
+        (code, out.as_str()),
+        (
+            0,
+            "stopped by you: start starts everything on the new files\n"
+        )
+    );
     assert!(lab.calls().is_empty() && !lab.state(".restart-pr-watch-queue").exists());
 }
 
 #[test]
 fn restart_wait_starts_each_runner_again_once_it_ended_then_the_watchdog() {
-    let lab = Lab::new("wait", &["pr-watch-tests", "pr-watch-queue", "pr-watch-watchdog"]);
+    let lab = Lab::new(
+        "wait",
+        &["pr-watch-tests", "pr-watch-queue", "pr-watch-watchdog"],
+    );
     lab.put(".restart-pr-watch-queue", "");
     lab.put(".restart-pr-watch-tools-runner", "");
     lab.put(".restarting", "");
-    lab.put("holds.json", &json!({"stopped": {"app": stopped_by_you(), "tools": stopped_by_you()}}).to_string());
+    lab.put(
+        "holds.json",
+        &json!({"stopped": {"app": stopped_by_you(), "tools": stopped_by_you()}}).to_string(),
+    );
     lab.on_sleep(|lab| lab.tmux.kill("pr-watch-queue")); // the feature runner ends at the first wait
     let Told { code, .. } = lab.run(&["restart-wait"]);
     assert_eq!(code, 0);
-    assert_eq!(lab.started(), vec!["pr-watch-tools-runner", "pr-watch-queue", "pr-watch-watchdog"]);
+    assert_eq!(
+        lab.started(),
+        vec![
+            "pr-watch-tools-runner",
+            "pr-watch-queue",
+            "pr-watch-watchdog"
+        ]
+    );
     assert_eq!(*lab.slept.borrow(), vec![3]);
-    for gone in [".restart-pr-watch-queue", ".restart-pr-watch-tools-runner", ".restarting"] {
+    for gone in [
+        ".restart-pr-watch-queue",
+        ".restart-pr-watch-tools-runner",
+        ".restarting",
+    ] {
         assert!(!lab.state(gone).exists(), "{gone}");
     }
     assert!(lab.holds()["stopped"].as_object().unwrap().is_empty());
@@ -658,7 +1084,14 @@ fn restart_wait_starts_each_runner_again_once_it_ended_then_the_watchdog() {
     one.put(".restart-pr-watch-refactor", "");
     one.put(".restart-pr-watch-refactor-2", "");
     one.run(&["restart-wait"]);
-    assert_eq!(one.started().iter().filter(|n| n.starts_with("pr-watch-refactor")).collect::<Vec<_>>(), vec!["pr-watch-refactor"], "the second builder stays off");
+    assert_eq!(
+        one.started()
+            .iter()
+            .filter(|n| n.starts_with("pr-watch-refactor"))
+            .collect::<Vec<_>>(),
+        vec!["pr-watch-refactor"],
+        "the second builder stays off"
+    );
     assert!(!one.state(".restart-pr-watch-refactor-2").exists());
     let taken = Lab::new("wait-taken", &["pr-watch-queue", "pr-watch-tests"]);
     taken.put(".restart-pr-watch-queue", "");
@@ -667,11 +1100,21 @@ fn restart_wait_starts_each_runner_again_once_it_ended_then_the_watchdog() {
         lab.remove("state/.restart-pr-watch-queue");
     });
     taken.run(&["restart-wait"]);
-    assert!(!taken.started().contains(&"pr-watch-queue".to_string()), "{:?}", taken.calls());
+    assert!(
+        !taken.started().contains(&"pr-watch-queue".to_string()),
+        "{:?}",
+        taken.calls()
+    );
 }
 
 const LOOPS: [&str; 8] = [
-    "pr-watch-queue", "pr-watch-bugs", "pr-watch-testfix", "pr-watch-tools-runner", "pr-watch-refactor", "pr-watch-tests", "pr-watch-errors",
+    "pr-watch-queue",
+    "pr-watch-bugs",
+    "pr-watch-testfix",
+    "pr-watch-tools-runner",
+    "pr-watch-refactor",
+    "pr-watch-tests",
+    "pr-watch-errors",
     "pr-watch-watchdog",
 ];
 
@@ -684,10 +1127,25 @@ fn stop_all_now_writes_stopped_and_starts_its_end() {
     let lab = Lab::new("stop-now", &[]);
     let Told { code, out, .. } = lab.run(&["stop-all", "now"]);
     assert_eq!((code, out.as_str()), (0, "stopping now (state/STOPPED)\n"));
-    assert_eq!(fs::read_to_string(lab.state("STOPPED")).unwrap(), "2026-10-07T18:02:00 now\n");
-    assert_eq!(lab.calls(), vec![format!("start pr-watch-stop LANE= {}/board-window/target/release/prw-dev run stop-wait", lab.t.display())]);
+    assert_eq!(
+        fs::read_to_string(lab.state("STOPPED")).unwrap(),
+        "2026-10-07T18:02:00 now\n"
+    );
+    assert_eq!(
+        lab.calls(),
+        vec![format!(
+            "start pr-watch-stop LANE= {}/board-window/target/release/prw-dev run stop-wait",
+            lab.t.display()
+        )]
+    );
     assert!(lab.log().contains("stop: Stop pressed (now): a push, a release or a tools merge under way finishes, then everything ends"), "{}", lab.log());
-    assert!(lab.holds()["stopped"].as_object().is_none_or(|o| o.is_empty()), "no runner is held: {}", lab.holds());
+    assert!(
+        lab.holds()["stopped"]
+            .as_object()
+            .is_none_or(|o| o.is_empty()),
+        "no runner is held: {}",
+        lab.holds()
+    );
 }
 
 #[test]
@@ -695,29 +1153,66 @@ fn stop_is_stop_after_and_holds_every_runner() {
     for words in [&["stop"][..], &["stop-all", "after"][..]] {
         let lab = Lab::new("stop-after", &[]);
         let Told { code, out, .. } = lab.run(words);
-        assert_eq!((code, out.as_str()), (0, "stopping after the current items (state/STOPPED)\n"));
-        let mut held: Vec<String> = lab.holds()["stopped"].as_object().unwrap().keys().cloned().collect();
+        assert_eq!(
+            (code, out.as_str()),
+            (0, "stopping after the current items (state/STOPPED)\n")
+        );
+        let mut held: Vec<String> = lab.holds()["stopped"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect();
         held.sort();
         assert_eq!(held, ["app", "bugs", "refactor", "tests", "tools"]);
-        assert_eq!(lab.holds()["stopped"]["app"], json!({"at": "2026-10-07T18:02:00", "why": ""}));
-        assert!(lab.log().contains("stop: Stop pressed (after the current items)"), "{}", lab.log());
+        assert_eq!(
+            lab.holds()["stopped"]["app"],
+            json!({"at": "2026-10-07T18:02:00", "why": ""})
+        );
+        assert!(
+            lab.log()
+                .contains("stop: Stop pressed (after the current items)"),
+            "{}",
+            lab.log()
+        );
     }
     let lab = Lab::new("stop-soon", &[]);
-    assert_eq!(lab.run(&["stop-all", "soon"]), Told { code: 2, out: "prw-dev run stop-all now|after\n".to_string(), err: String::new() });
+    assert_eq!(
+        lab.run(&["stop-all", "soon"]),
+        Told {
+            code: 2,
+            out: "prw-dev run stop-all now|after\n".to_string(),
+            err: String::new()
+        }
+    );
     assert!(!lab.state("STOPPED").exists() && lab.calls().is_empty());
     let ended = Lab::new("stop-ended", &[]);
-    ended.put("STOPPED", "2026-10-07T18:02:00 now\nending\nended 2026-10-07T18:03:00\n");
+    ended.put(
+        "STOPPED",
+        "2026-10-07T18:02:00 now\nending\nended 2026-10-07T18:03:00\n",
+    );
     let Told { code, out, .. } = ended.run(&["stop-all", "now"]);
-    assert_eq!((code, out.as_str()), (0, "stopped already: prw-dev run start starts everything\n"));
+    assert_eq!(
+        (code, out.as_str()),
+        (0, "stopped already: prw-dev run start starts everything\n")
+    );
     assert!(ended.calls().is_empty());
     let again = Lab::new("stop-runs", &["pr-watch-stop"]);
     again.run(&["stop-all", "now"]);
-    assert!(again.calls().is_empty(), "its end runs already: {:?}", again.calls());
+    assert!(
+        again.calls().is_empty(),
+        "its end runs already: {:?}",
+        again.calls()
+    );
 }
 
 #[test]
 fn stop_wait_now_waits_for_the_push_then_ends_every_loop_and_only_the_sessions() {
-    let alive: Vec<&str> = LOOPS.iter().copied().chain(["pr-watch-health", "pr-watch-refactor-2"]).collect();
+    let alive: Vec<&str> = LOOPS
+        .iter()
+        .copied()
+        .chain(["pr-watch-health", "pr-watch-refactor-2"])
+        .collect();
     let lab = Lab::new("wait-now", &alive);
     lab.put("STOPPED", "2026-10-07T18:02:00 now\n");
     fs::create_dir_all(lab.state(".ship.lock")).unwrap();
@@ -735,21 +1230,39 @@ fn stop_wait_now_waits_for_the_push_then_ends_every_loop_and_only_the_sessions()
     assert_eq!(code, 0);
     let stopped = fs::read_to_string(lab.state("STOPPED")).unwrap();
     let lines: Vec<&str> = stopped.lines().collect();
-    assert_eq!(lines[1..3], ["waits: a push or release under way", "ending"]);
+    assert_eq!(
+        lines[1..3],
+        ["waits: a push or release under way", "ending"]
+    );
     assert_eq!(lines.last(), Some(&"ended 2026-10-07T18:02:00"));
     let mut order = vec!["pr-watch-restart"];
     order.extend(LOOPS);
-    order.extend(["pr-watch-health", "pr-watch-refactor-2", "pr-watch-groom-sweep", "pr-watch-docs-sweep"]); // the loops, the health loop, each builder from 2 up, then the sweeps
+    order.extend([
+        "pr-watch-health",
+        "pr-watch-refactor-2",
+        "pr-watch-groom-sweep",
+        "pr-watch-docs-sweep",
+    ]); // the loops, the health loop, each builder from 2 up, then the sweeps
     assert_eq!(lab.calls(), kills(&order));
     assert!(!lab.state(".restart-pr-watch-bugs").exists() && !lab.state(".restarting").exists());
     assert_eq!(*lab.ended.borrow(), vec![701]);
     assert_eq!(*lab.slept.borrow(), vec![5, 5]);
     let log = lab.log();
-    assert_eq!(log.matches("stop: waits: a push or release under way").count(), 1, "said once: {log}");
+    assert_eq!(
+        log.matches("stop: waits: a push or release under way")
+            .count(),
+        1,
+        "said once: {log}"
+    );
     assert!(log.trim_end().ends_with("stop: everything ended (stopped by you); Start (prw-dev run start) starts it all again"), "{log}");
-    let job: Value = serde_json::from_str(&fs::read_to_string(lab.state("tests-job.json")).unwrap()).unwrap();
+    let job: Value =
+        serde_json::from_str(&fs::read_to_string(lab.state("tests-job.json")).unwrap()).unwrap();
     assert_eq!(job, json!({"state": "off", "at": "2026-10-07T18:02:00"}));
-    assert_eq!(*lab.freed.borrow(), vec![Vec::<String>::new()], "let go once, after every loop ended");
+    assert_eq!(
+        *lab.freed.borrow(),
+        vec![Vec::<String>::new()],
+        "let go once, after every loop ended"
+    );
 }
 
 #[test]
@@ -762,32 +1275,68 @@ fn stop_wait_after_names_each_loop_and_a_start_ends_it() {
     });
     lab.run(&["stop-wait"]);
     let stopped = fs::read_to_string(lab.state("STOPPED")).unwrap();
-    assert_eq!(stopped.lines().nth(1), Some("waits: the tests job, the Refactor runner's builder 2, on their items"));
+    assert_eq!(
+        stopped.lines().nth(1),
+        Some("waits: the tests job, the Refactor runner's builder 2, on their items")
+    );
     assert_eq!(*lab.slept.borrow(), vec![5]);
     let started = Lab::new("wait-start", &["pr-watch-tests"]);
     started.put("STOPPED", "2026-10-07T18:02:00 after\n");
     started.on_sleep(|lab| lab.remove("state/STOPPED"));
     started.run(&["stop-wait"]);
-    assert_eq!(started.calls(), kills(&["pr-watch-restart"]), "a Start meanwhile: nothing ended");
+    assert_eq!(
+        started.calls(),
+        kills(&["pr-watch-restart"]),
+        "a Start meanwhile: nothing ended"
+    );
 }
 
 #[test]
 fn the_end_keeps_each_work_folder_and_clears_the_tools_flight() {
     let lab = Lab::new("keeps", &[]);
     lab.put("STOPPED", "2026-10-07T18:02:00 now\n");
-    lab.put("tools-flight.json", "{\n \"by\": \"runner\",\n \"stage\": \"check\"\n}\n");
+    lab.put(
+        "tools-flight.json",
+        "{\n \"by\": \"runner\",\n \"stage\": \"check\"\n}\n",
+    );
     lab.put("sessions.json", r#"{"refactor": {"builders": 2}}"#);
     lab.run(&["stop-wait"]);
-    let names = ["dev", "bugs", "testfix", "refactor", "fix", "bugfix", "testfix-fix", "refactor-fix", "tools", "refactor-2", "refactor-2-fix"];
-    let want: Vec<String> = names.iter().map(|n| format!("/home/code/pr-watch-work/{n} {n} · Stopped by you")).collect();
+    let names = [
+        "dev",
+        "bugs",
+        "testfix",
+        "refactor",
+        "fix",
+        "bugfix",
+        "testfix-fix",
+        "refactor-fix",
+        "tools",
+        "refactor-2",
+        "refactor-2-fix",
+    ];
+    let want: Vec<String> = names
+        .iter()
+        .map(|n| format!("/home/code/pr-watch-work/{n} {n} · Stopped by you"))
+        .collect();
     assert_eq!(*lab.kept.borrow(), want);
-    assert!(lab.log().contains("stop: kept what dev had uncommitted: branch stopped/dev-20261007-180300"), "{}", lab.log());
+    assert!(
+        lab.log()
+            .contains("stop: kept what dev had uncommitted: branch stopped/dev-20261007-180300"),
+        "{}",
+        lab.log()
+    );
     assert!(!lab.state("tools-flight.json").exists());
     let merged = Lab::new("keeps-live", &[]);
     merged.put("STOPPED", "x now\n");
-    merged.put("tools-flight.json", "{\"by\": \"runner\", \"stage\": \"live\"}");
+    merged.put(
+        "tools-flight.json",
+        "{\"by\": \"runner\", \"stage\": \"live\"}",
+    );
     merged.run(&["stop-wait"]);
-    assert!(merged.state("tools-flight.json").exists(), "merged: it waits for the restart, not built again");
+    assert!(
+        merged.state("tools-flight.json").exists(),
+        "merged: it waits for the restart, not built again"
+    );
 }
 
 #[test]
@@ -798,18 +1347,32 @@ fn only_a_runner_session_is_ended() {
     for command in ["claude", "sleep 60", "sleep-not-a-session", "xclaude -p y"] {
         assert!(!RealEnds::ours(command, 100, 100), "{command}");
     }
-    assert!(!RealEnds::ours("claude -p review", 60, 3660), "a pid file an hour older than its process: the pid is someone else's");
+    assert!(
+        !RealEnds::ours("claude -p review", 60, 3660),
+        "a pid file an hour older than its process: the pid is someone else's"
+    );
 }
 
 fn git(repo: &Path, args: &[&str]) -> String {
-    let out = std::process::Command::new("git").arg("-C").arg(repo).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).output().unwrap();
-    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    let out = std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
 #[test]
 fn free_origin_drops_this_macs_lock_and_leaves_another_macs() {
-    let base = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("control-origin-{}", std::process::id()));
+    let base = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("control-origin-{}", std::process::id()));
     let _ = fs::remove_dir_all(&base);
     fs::create_dir_all(&base).unwrap();
     git(&base, &["init", "-q", "--bare", "origin.git"]);
@@ -818,30 +1381,68 @@ fn free_origin_drops_this_macs_lock_and_leaves_another_macs() {
     let (repo, other) = (base.join("repo"), base.join("other"));
     let tools = repo.join("dev");
     fs::create_dir_all(tools.join("state")).unwrap();
-    let queue = Queue::new(&tools, repo.clone(), PathBuf::from("/usr/bin/git"), std::time::Duration::from_secs(60));
+    let queue = Queue::new(
+        &tools,
+        repo.clone(),
+        PathBuf::from("/usr/bin/git"),
+        std::time::Duration::from_secs(60),
+    );
     let lock = || git(&repo, &["ls-remote", "origin", "refs/runner/lock"]);
     let take = |host: &str| {
         let tree = git(&other, &["mktree"]); // the empty tree
-        let commit = git(&other, &["commit-tree", &tree, "-m", &format!("{host} 2026-10-07T18:00:00Z")]);
-        git(&other, &["push", "-q", "--force", "origin", &format!("{commit}:refs/runner/lock")]);
+        let commit = git(
+            &other,
+            &[
+                "commit-tree",
+                &tree,
+                "-m",
+                &format!("{host} 2026-10-07T18:00:00Z"),
+            ],
+        );
+        git(
+            &other,
+            &[
+                "push",
+                "-q",
+                "--force",
+                "origin",
+                &format!("{commit}:refs/runner/lock"),
+            ],
+        );
         fs::write(tools.join("state/origin-lock.json"), "{}\n").unwrap();
     };
     take("mac-a"); // the commit is not in the clone: it is fetched to be read
     assert!(!lock().is_empty());
-    let mac_a = Origin { q: queue, host: "mac-a".into(), now: 0 };
+    let mac_a = Origin {
+        q: queue,
+        host: "mac-a".into(),
+        now: 0,
+    };
     mac_a.let_go();
     assert_eq!(lock(), "", "this Mac's lock is gone");
     assert!(!tools.join("state/origin-lock.json").exists());
     take("mac-b");
     mac_a.let_go();
-    assert!(lock().contains("refs/runner/lock"), "another Mac's lock stays");
-    assert!(!tools.join("state/origin-lock.json").exists(), "the state file goes both times");
+    assert!(
+        lock().contains("refs/runner/lock"),
+        "another Mac's lock stays"
+    );
+    assert!(
+        !tools.join("state/origin-lock.json").exists(),
+        "the state file goes both times"
+    );
     let _ = fs::remove_dir_all(&base);
 }
 
 #[test]
 fn stop_now_names_a_tools_merge_and_never_a_lock_whose_holder_is_gone() {
-    for (living, said) in [(vec![42], "waits: a tools merge under way"), (vec![41, 42], "waits: a push or release, a tools merge under way")] {
+    for (living, said) in [
+        (vec![42], "waits: a tools merge under way"),
+        (
+            vec![41, 42],
+            "waits: a push or release, a tools merge under way",
+        ),
+    ] {
         let lab = Lab::new("wait-locks", &[]);
         lab.put("STOPPED", "2026-10-07T18:02:00 now\n");
         for (lock, pid) in [(".ship.lock", "41"), (".tools-land.lock", "42")] {
@@ -858,7 +1459,8 @@ fn stop_now_names_a_tools_merge_and_never_a_lock_whose_holder_is_gone() {
 
 #[test]
 fn keep_work_puts_what_is_uncommitted_on_a_branch_and_leaves_the_folder_clean() {
-    let base = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("control-keep-{}", std::process::id()));
+    let base =
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("control-keep-{}", std::process::id()));
     let _ = fs::remove_dir_all(&base);
     fs::create_dir_all(&base).unwrap();
     git(&base, &["init", "-q", "dev"]);
@@ -869,18 +1471,47 @@ fn keep_work_puts_what_is_uncommitted_on_a_branch_and_leaves_the_folder_clean() 
     fs::write(dev.join("a.txt"), "one\n").unwrap();
     git(&dev, &["add", "-A"]);
     git(&dev, &["commit", "-q", "-m", "first"]);
-    let queue = Queue::new(&base, dev.clone(), PathBuf::from("/usr/bin/git"), std::time::Duration::from_secs(60));
-    assert_eq!(queue.branch.keep_work(&dev, "dev", "Stopped by you"), None, "nothing to keep");
-    assert_eq!(queue.branch.keep_work(&base.join("nothing"), "dev", "Stopped by you"), None, "no folder");
+    let queue = Queue::new(
+        &base,
+        dev.clone(),
+        PathBuf::from("/usr/bin/git"),
+        std::time::Duration::from_secs(60),
+    );
+    assert_eq!(
+        queue.branch.keep_work(&dev, "dev", "Stopped by you"),
+        None,
+        "nothing to keep"
+    );
+    assert_eq!(
+        queue
+            .branch
+            .keep_work(&base.join("nothing"), "dev", "Stopped by you"),
+        None,
+        "no folder"
+    );
     fs::write(dev.join("a.txt"), "two\n").unwrap(); // changed
     fs::write(dev.join("b.txt"), "new\n").unwrap(); // and new
-    let (branch, ok) = queue.branch.keep_work(&dev, "dev", "Stopped by you").unwrap();
+    let (branch, ok) = queue
+        .branch
+        .keep_work(&dev, "dev", "Stopped by you")
+        .unwrap();
     assert!(ok && branch.starts_with("stopped/dev-"), "{branch}");
-    assert_eq!(git(&dev, &["status", "--porcelain"]), "", "the folder is clean");
-    assert_eq!(git(&dev, &["rev-parse", "--abbrev-ref", "HEAD"]), "HEAD", "left on a detached head");
+    assert_eq!(
+        git(&dev, &["status", "--porcelain"]),
+        "",
+        "the folder is clean"
+    );
+    assert_eq!(
+        git(&dev, &["rev-parse", "--abbrev-ref", "HEAD"]),
+        "HEAD",
+        "left on a detached head"
+    );
     assert_eq!(git(&dev, &["show", &format!("{branch}:a.txt")]), "two");
     assert_eq!(git(&dev, &["show", &format!("{branch}:b.txt")]), "new");
-    assert_eq!(git(&dev, &["log", "-1", "--format=%s", &branch]), "Stopped by you: what the session left uncommitted");
+    assert_eq!(
+        git(&dev, &["log", "-1", "--format=%s", &branch]),
+        "Stopped by you: what the session left uncommitted"
+    );
     let _ = fs::remove_dir_all(&base);
 }
 
@@ -888,34 +1519,67 @@ fn keep_work_puts_what_is_uncommitted_on_a_branch_and_leaves_the_folder_clean() 
 fn start_adds_a_builder_to_a_running_lane_and_keeps_its_stop_after() {
     let lab = Lab::new("add", &["pr-watch-bugs"]);
     lab.put("sessions.json", r#"{"bugs": {"builders": 2}}"#);
-    lab.put("holds.json", r#"{"stopped": {"bugs": {"at": "x", "why": ""}}}"#);
+    lab.put(
+        "holds.json",
+        r#"{"stopped": {"bugs": {"at": "x", "why": ""}}}"#,
+    );
     lab.run(&["start-bugs"]);
     assert_eq!(lab.calls().len(), 1, "{:?}", lab.calls());
-    assert!(lab.calls()[0].starts_with("start pr-watch-bugs-2 "), "{:?}", lab.calls());
-    assert!(lab.holds()["stopped"].get("bugs").is_some(), "the Stop after stays: {}", lab.holds());
+    assert!(
+        lab.calls()[0].starts_with("start pr-watch-bugs-2 "),
+        "{:?}",
+        lab.calls()
+    );
+    assert!(
+        lab.holds()["stopped"].get("bugs").is_some(),
+        "the Stop after stays: {}",
+        lab.holds()
+    );
 }
 
 #[test]
 fn the_end_ends_the_sweeps() {
-    let lab = Lab::new("wait-sweeps", &["pr-watch-groom-sweep", "pr-watch-docs-sweep"]);
+    let lab = Lab::new(
+        "wait-sweeps",
+        &["pr-watch-groom-sweep", "pr-watch-docs-sweep"],
+    );
     lab.put("STOPPED", "2026-10-07T18:02:00 now\n");
     let Told { code, .. } = lab.run(&["stop-wait"]);
     assert_eq!(code, 0);
-    assert!(lab.tmux.alive.borrow().is_empty(), "left: {:?}", lab.tmux.alive.borrow());
+    assert!(
+        lab.tmux.alive.borrow().is_empty(),
+        "left: {:?}",
+        lab.tmux.alive.borrow()
+    );
 }
 
 #[test]
 fn start_says_a_move_that_failed_and_still_starts() {
     let lab = Lab::new("start-move-fails", &[]);
-    lab.put("STOPPED", "2026-10-07T18:02:00 now\nended 2026-10-07T18:03:00\n");
+    lab.put(
+        "STOPPED",
+        "2026-10-07T18:02:00 now\nended 2026-10-07T18:03:00\n",
+    );
     *lab.move_says.borrow_mut() = Err("/h/topics is there already".to_string());
     let Told { code, .. } = lab.run(&["start"]);
     assert_eq!(code, 0);
-    assert!(lab.log().contains("the local files did not move to ~/.pr-watch-dev: /h/topics is there already"), "{}", lab.log());
-    assert!(!lab.state("STOPPED").exists() && !lab.started().is_empty(), "Start goes on in dev/");
+    assert!(
+        lab.log().contains(
+            "the local files did not move to ~/.pr-watch-dev: /h/topics is there already"
+        ),
+        "{}",
+        lab.log()
+    );
+    assert!(
+        !lab.state("STOPPED").exists() && !lab.started().is_empty(),
+        "Start goes on in dev/"
+    );
     assert!(!lab.tray_again.get(), "nothing moved: the tray stays");
     let moved = Lab::new("start-moved", &[]);
-    moved.put("STOPPED", "2026-10-07T18:02:00 now\nended 2026-10-07T18:03:00\n");
+    moved.put(
+        "STOPPED",
+        "2026-10-07T18:02:00 now\nended 2026-10-07T18:03:00\n",
+    );
     *moved.move_says.borrow_mut() = Ok(vec!["moved dev/topics to /h/topics".to_string()]);
     moved.run(&["start"]);
     assert!(moved.log().contains("moved dev/topics to /h/topics") && moved.tray_again.get());

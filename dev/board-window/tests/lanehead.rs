@@ -3,14 +3,18 @@
 mod common;
 use common::{click, running, saved, settle, wait_for, WIDE};
 use prw_dev::lanehead::LaneHead;
-use prw_dev::Recorder;
 use prw_dev::reader::flight::Flight;
 use prw_dev::reader::shipping::StageState::{self, Done, Held, Running, Waits};
-use prw_dev::reader::stages::{Stage, StageName::{self, Build, Check, Live, Merge, Push, Release}};
+use prw_dev::reader::stages::{
+    Stage,
+    StageName::{self, Build, Check, Live, Merge, Push, Release},
+};
+use prw_dev::Recorder;
 
 /// A flight with these stages, named and in these states; the Build began at `since`
 fn flight(stages: &[(StageName, StageState)], since: &str) -> Flight {
-    let stage = |(name, state): &(StageName, StageState)| Stage::new(*name, *state, "–", "", "", 1.0);
+    let stage =
+        |(name, state): &(StageName, StageState)| Stage::new(*name, *state, "–", "", "", 1.0);
     Flight {
         item: "An item".into(),
         commit: String::new(),
@@ -32,39 +36,84 @@ fn flight(stages: &[(StageName, StageState)], since: &str) -> Flight {
 
 /// The four stages of a runner lane, with the step of the one that runs
 fn runner(states: [StageState; 4], on: &str) -> Flight {
-    let mut f = flight(&[(Build, states[0]), (Check, states[1]), (Push, states[2]), (Release, states[3])], "05:51");
-    f.stages.iter_mut().filter(|s| s.state == Running).for_each(|s| s.step = on.into());
+    let mut f = flight(
+        &[
+            (Build, states[0]),
+            (Check, states[1]),
+            (Push, states[2]),
+            (Release, states[3]),
+        ],
+        "05:51",
+    );
+    f.stages
+        .iter_mut()
+        .filter(|s| s.state == Running)
+        .for_each(|s| s.step = on.into());
     f
 }
 
 #[test]
 fn building_shows_since() {
     let f = runner([Running, Waits, Waits, Waits], "");
-    assert_eq!(LaneHead::step(&f).as_deref(), Some("Building · since 05:51"));
-    assert_eq!(LaneHead::step(&Flight { since: String::new(), ..f }).as_deref(), Some("Building"));
+    assert_eq!(
+        LaneHead::step(&f).as_deref(),
+        Some("Building · since 05:51")
+    );
+    assert_eq!(
+        LaneHead::step(&Flight {
+            since: String::new(),
+            ..f
+        })
+        .as_deref(),
+        Some("Building")
+    );
 }
 
 #[test]
 fn a_check_on_cargo() {
-    assert_eq!(LaneHead::step(&runner([Done, Running, Waits, Waits], "cargo")).as_deref(), Some("Checking · cargo"));
-    assert_eq!(LaneHead::step(&runner([Done, Running, Waits, Waits], "")).as_deref(), Some("Checking"), "between steps");
+    assert_eq!(
+        LaneHead::step(&runner([Done, Running, Waits, Waits], "cargo")).as_deref(),
+        Some("Checking · cargo")
+    );
+    assert_eq!(
+        LaneHead::step(&runner([Done, Running, Waits, Waits], "")).as_deref(),
+        Some("Checking"),
+        "between steps"
+    );
 }
 
 #[test]
 fn a_push() {
-    assert_eq!(LaneHead::step(&runner([Done, Done, Running, Waits], "")).as_deref(), Some("Pushing"));
+    assert_eq!(
+        LaneHead::step(&runner([Done, Done, Running, Waits], "")).as_deref(),
+        Some("Pushing")
+    );
 }
 
 #[test]
 fn a_release() {
-    assert_eq!(LaneHead::step(&runner([Done, Done, Done, Running], "v1.270.0")).as_deref(), Some("Releasing v1.270.0"));
+    assert_eq!(
+        LaneHead::step(&runner([Done, Done, Done, Running], "v1.270.0")).as_deref(),
+        Some("Releasing v1.270.0")
+    );
 }
 
 #[test]
 fn the_tools_lane_names_its_held_stages() {
-    let tools = |merge, live| flight(&[(Build, Done), (Check, Done), (Merge, merge), (Live, live)], "05:51");
-    assert_eq!(LaneHead::step(&tools(Held, Waits)).as_deref(), Some("Merging"));
-    assert_eq!(LaneHead::step(&tools(Done, Held)).as_deref(), Some("Going live"));
+    let tools = |merge, live| {
+        flight(
+            &[(Build, Done), (Check, Done), (Merge, merge), (Live, live)],
+            "05:51",
+        )
+    };
+    assert_eq!(
+        LaneHead::step(&tools(Held, Waits)).as_deref(),
+        Some("Merging")
+    );
+    assert_eq!(
+        LaneHead::step(&tools(Done, Held)).as_deref(),
+        Some("Going live")
+    );
 }
 
 #[test]
@@ -75,19 +124,22 @@ fn nothing_running_names_no_step() {
 mod saved_lanes {
     use super::*;
     use prw_dev::lanehead::LaneHead;
+    use prw_dev::read::Lane;
     use prw_dev::reader::building::Building;
     use prw_dev::reader::gateheld::GatePause;
     use prw_dev::reader::later::LaterRow;
     use prw_dev::reader::queue::QueueRow;
     use prw_dev::reader::runner::State;
-    use prw_dev::read::Lane;
     use prw_dev::reader::sessions::{RunnerSession, Sessions};
     use prw_dev::theme::Tone;
     use serde_json::json;
 
     /// The saved read's Tools lane with nothing in flight, no rows and a runner in this state
     fn lane(state: State) -> Lane {
-        let mut l = prw_dev::read::lanes(&common::saved()).into_iter().find(|l| l.key == "tools").unwrap();
+        let mut l = prw_dev::read::lanes(&common::saved())
+            .into_iter()
+            .find(|l| l.key == "tools")
+            .unwrap();
         l.flight = Ok(prw_dev::reader::flight::InFlight::Nothing);
         l.queue.rows.clear();
         l.later.rows.clear();
@@ -97,7 +149,8 @@ mod saved_lanes {
     }
 
     fn later(title: &str) -> LaterRow {
-        serde_json::from_value(json!({"title": title, "day": "", "valuable": "", "id": title})).unwrap()
+        serde_json::from_value(json!({"title": title, "day": "", "valuable": "", "id": title}))
+            .unwrap()
     }
 
     fn building() -> Building {
@@ -131,13 +184,21 @@ mod saved_lanes {
         let mut l = lane(State::Waiting);
         l.later.rows = (0..13).map(|n| later(&format!("t{n}"))).collect();
         assert_eq!(words(&l), "Idle · 13 in Later");
-        assert_eq!(LaneHead::idle_words(&l).as_deref(), Some("Idle · 13 in Later"));
+        assert_eq!(
+            LaneHead::idle_words(&l).as_deref(),
+            Some("Idle · 13 in Later")
+        );
     }
 
     #[test]
     fn a_lane_whose_one_item_waits_names_the_need() {
         let mut l = lane(State::Waiting);
-        l.queue.rows = vec![QueueRow { id: "a".into(), title: "A".into(), waits: "waits for B".into(), ..QueueRow::default() }];
+        l.queue.rows = vec![QueueRow {
+            id: "a".into(),
+            title: "A".into(),
+            waits: "waits for B".into(),
+            ..QueueRow::default()
+        }];
         assert_eq!(words(&l), "Idle · waits for B");
     }
 
@@ -146,19 +207,35 @@ mod saved_lanes {
         let mut l = lane(State::Waiting);
         let full = "waits for Guard tests hold the code's shape: loose functions, the crate graph · Tickets: the ticket-work functions";
         let short = "waits for Guard tests hold the code's shape (tools) +1 more";
-        l.queue.rows = vec![QueueRow { id: "a".into(), waits: full.into(), waits_short: short.into(), ..QueueRow::default() }];
+        l.queue.rows = vec![QueueRow {
+            id: "a".into(),
+            waits: full.into(),
+            waits_short: short.into(),
+            ..QueueRow::default()
+        }];
         let head = LaneHead::of(&l, &json!({}));
         assert_eq!(head.pill.unwrap().0, format!("Idle · {short}"));
         assert_eq!(head.pill_tip, format!("Idle · {full}"));
-        assert_eq!(LaneHead::idle_words(&l).as_deref(), Some(format!("Idle · {full}").as_str()), "the Runners card still says it in full");
-        assert_eq!(LaneHead::of(&lane(State::Waiting), &json!({})).pill_tip, "", "a pill with nothing cut has no hover of its own");
+        assert_eq!(
+            LaneHead::idle_words(&l).as_deref(),
+            Some(format!("Idle · {full}").as_str()),
+            "the Runners card still says it in full"
+        );
+        assert_eq!(
+            LaneHead::of(&lane(State::Waiting), &json!({})).pill_tip,
+            "",
+            "a pill with nothing cut has no hover of its own"
+        );
     }
 
     #[test]
     fn a_held_lane_says_waits_for_room() {
         let mut l = lane(State::Waiting);
         l.later.rows = vec![later("t")];
-        l.runner.as_mut().unwrap().paused = Some(GatePause { until: "07:26".into(), next_look: String::new() });
+        l.runner.as_mut().unwrap().paused = Some(GatePause {
+            until: "07:26".into(),
+            next_look: String::new(),
+        });
         assert_eq!(words(&l), "Waits for room · 07:26");
     }
 
@@ -175,7 +252,10 @@ mod saved_lanes {
     #[test]
     fn two_done_light_the_word() {
         let mut l = lane(State::Waiting);
-        let row = || serde_json::from_value(json!({"day": "2026-11-08", "title": "t", "sha": "abc"})).unwrap();
+        let row = || {
+            serde_json::from_value(json!({"day": "2026-11-08", "title": "t", "sha": "abc"}))
+                .unwrap()
+        };
         l.done = Ok(vec![row(), row()]);
         let head = LaneHead::of(&l, &json!({}));
         assert!(head.facts[1].lit);
@@ -191,14 +271,23 @@ mod saved_lanes {
     #[test]
     fn a_lane_whose_runner_runs_a_groom_session_says_grooming() {
         let l = lane(State::Waiting);
-        let head = LaneHead::of(&l, &read_with(vec![common::session("tools", "groom", "7", 2, "")]));
-        assert_eq!(head.pill.unwrap(), ("Grooming".to_string(), Tone::Good, true));
+        let head = LaneHead::of(
+            &l,
+            &read_with(vec![common::session("tools", "groom", "7", 2, "")]),
+        );
+        assert_eq!(
+            head.pill.unwrap(),
+            ("Grooming".to_string(), Tone::Good, true)
+        );
     }
 
     #[test]
     fn a_groom_session_of_another_lane_leaves_this_lane_idle() {
         let l = lane(State::Waiting);
-        let r = read_with(vec![common::session("bugs", "groom", "7", 2, ""), common::session("tools", "build", "8", 2, "")]);
+        let r = read_with(vec![
+            common::session("bugs", "groom", "7", 2, ""),
+            common::session("tools", "build", "8", 2, ""),
+        ]);
         assert_eq!(LaneHead::of(&l, &r).pill.unwrap().0, "Idle");
     }
 }
@@ -218,10 +307,19 @@ mod drawn_tag {
     /// The saved read with the Refactor lane idle and its next item waiting for those two needs
     fn read() -> serde_json::Value {
         let mut r = saved();
-        common::runner(&mut r, "refactor", |x| (x.running, x.state, x.building, x.paused, x.bugs_wait) = (true, State::Waiting, None, None, 0));
+        common::runner(&mut r, "refactor", |x| {
+            (x.running, x.state, x.building, x.paused, x.bugs_wait) =
+                (true, State::Waiting, None, None, 0)
+        });
         common::flight(&mut r, "refactor", |f| *f = InFlight::Nothing);
         common::queue(&mut r, "refactor", |q| {
-            q.rows = vec![QueueRow { id: "a".into(), title: "A".into(), waits: FULL.into(), waits_short: SHORT.into(), ..QueueRow::default() }];
+            q.rows = vec![QueueRow {
+                id: "a".into(),
+                title: "A".into(),
+                waits: FULL.into(),
+                waits_short: SHORT.into(),
+                ..QueueRow::default()
+            }];
         });
         r
     }
@@ -235,8 +333,18 @@ mod drawn_tag {
         let mut h = drawn_from(Board::new(read()), WIDE);
         let tag = pill(&h);
         assert!(tag.height() < 22.0, "the tag is one line: {tag:?}");
-        assert!(tag.width() < WIDE * 0.6, "the tag is as wide as the header: {tag:?}");
-        picture(&mut h, "lane-tag-wide", Some(Rect::from_min_max(pos2(0.0, tag.min.y - 20.0), pos2(WIDE, tag.max.y + 20.0))));
+        assert!(
+            tag.width() < WIDE * 0.6,
+            "the tag is as wide as the header: {tag:?}"
+        );
+        picture(
+            &mut h,
+            "lane-tag-wide",
+            Some(Rect::from_min_max(
+                pos2(0.0, tag.min.y - 20.0),
+                pos2(WIDE, tag.max.y + 20.0),
+            )),
+        );
     }
 
     #[test]
@@ -244,17 +352,39 @@ mod drawn_tag {
         let mut h = drawn_from(Board::new(read()), 520.0);
         let tag = pill(&h);
         let natural = pill(&drawn_from(Board::new(read()), WIDE)).width();
-        assert!(tag.width() < natural - 10.0, "the tag was not cut: {} of {natural}", tag.width());
-        assert!(tag.height() < 22.0 && tag.max.x < 520.0 * 0.8, "the tag runs off: {tag:?}");
+        assert!(
+            tag.width() < natural - 10.0,
+            "the tag was not cut: {} of {natural}",
+            tag.width()
+        );
+        assert!(
+            tag.height() < 22.0 && tag.max.x < 520.0 * 0.8,
+            "the tag runs off: {tag:?}"
+        );
         h.get_by_label_contains(&format!("Idle · {SHORT}")).hover();
         h.run_steps(8);
-        assert!(h.query_by_label_contains(&format!("Idle · {FULL}")).is_some(), "no hover with the full words");
-        picture(&mut h, "lane-tag-narrow-hover", Some(Rect::from_min_max(pos2(0.0, tag.min.y - 20.0), pos2(520.0, tag.max.y + 120.0))));
+        assert!(
+            h.query_by_label_contains(&format!("Idle · {FULL}"))
+                .is_some(),
+            "no hover with the full words"
+        );
+        picture(
+            &mut h,
+            "lane-tag-narrow-hover",
+            Some(Rect::from_min_max(
+                pos2(0.0, tag.min.y - 20.0),
+                pos2(520.0, tag.max.y + 120.0),
+            )),
+        );
     }
 }
 
 /// The board with the Bugs lane at `n` builders and its runner `on`
-fn builders_board(n: u32, on: bool, rec: &Recorder) -> egui_kittest::Harness<'static, prw_dev::Board> {
+fn builders_board(
+    n: u32,
+    on: bool,
+    rec: &Recorder,
+) -> egui_kittest::Harness<'static, prw_dev::Board> {
     let mut r = saved();
     r["settings"]["lanes"]["bugs"]["builders"] = n.into();
     r["runners"]["bugs"]["Ok"]["running"] = on.into();
@@ -282,11 +412,25 @@ fn one_builder_greys_remove_and_tools_draws_its_pair_greyed() {
     use egui_kittest::kittest::{NodeT, Queryable};
     let h = builders_board(1, false, &Recorder::new());
     let each = |label: &str| h.query_all_by_label(label).count();
-    assert!(h.query_all_by_label("Remove builder").all(|n| n.accesskit_node().is_disabled()), "Remove builder is on at one builder");
-    assert_eq!((each("Add builder"), each("Remove builder")), (5, 5), "one pair for each build lane, and Tools'");
-    let off = h.query_all_by_label("Add builder").filter(|n| n.accesskit_node().is_disabled()).count();
+    assert!(
+        h.query_all_by_label("Remove builder")
+            .all(|n| n.accesskit_node().is_disabled()),
+        "Remove builder is on at one builder"
+    );
+    assert_eq!(
+        (each("Add builder"), each("Remove builder")),
+        (5, 5),
+        "one pair for each build lane, and Tools'"
+    );
+    let off = h
+        .query_all_by_label("Add builder")
+        .filter(|n| n.accesskit_node().is_disabled())
+        .count();
     assert_eq!(off, 1, "only the Tools pair is greyed");
-    assert!(h.query_all_by_label("1").count() >= 5, "each row shows its count");
+    assert!(
+        h.query_all_by_label("1").count() >= 5,
+        "each row shows its count"
+    );
 }
 
 #[test]
@@ -294,7 +438,13 @@ fn a_button_at_rest_has_no_fill_and_no_edge() {
     let ctx = eframe::egui::Context::default();
     prw_dev::theme::style(&ctx);
     let rest = ctx.global_style().visuals.widgets.inactive.clone();
-    assert_eq!((rest.weak_bg_fill, rest.bg_stroke.color), (eframe::egui::Color32::TRANSPARENT, eframe::egui::Color32::TRANSPARENT));
+    assert_eq!(
+        (rest.weak_bg_fill, rest.bg_stroke.color),
+        (
+            eframe::egui::Color32::TRANSPARENT,
+            eframe::egui::Color32::TRANSPARENT
+        )
+    );
 }
 
 mod grooming {

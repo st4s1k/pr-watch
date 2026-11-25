@@ -13,6 +13,7 @@ fn the_prompts_hold_no_review_subagent() {
             assert!(!text.contains(banned), "{file} still holds {banned:?}");
         }
     }
-    let review = fs::read_to_string(runner.join("prompt-review.md")).expect("runner/prompt-review.md");
+    let review =
+        fs::read_to_string(runner.join("prompt-review.md")).expect("runner/prompt-review.md");
     assert!(review.contains("READY <N> finds") && review.contains("READY 0 finds"));
 }

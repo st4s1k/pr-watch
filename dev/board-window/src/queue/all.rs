@@ -12,7 +12,11 @@ pub struct All {
 impl All {
     /// The file a fault line names: its first word before ": "; "" when it names none
     pub fn file_of(fault: &str) -> &str {
-        fault.split_once(": ").map(|(file, _)| file).filter(|f| !f.is_empty() && !f.contains(char::is_whitespace)).unwrap_or("")
+        fault
+            .split_once(": ")
+            .map(|(file, _)| file)
+            .filter(|f| !f.is_empty() && !f.contains(char::is_whitespace))
+            .unwrap_or("")
     }
 
     /// The lines of what does not fit: a content path with no .md, an id in two folders, an .md under items/ no item names
@@ -33,8 +37,17 @@ impl All {
                 }
             }
         }
-        out.extend(where_is.iter().filter(|(_, rels)| rels.len() > 1).map(|(id, rels)| format!("id \"{id}\" is in {}", rels.join(" and "))));
-        out.extend(mds.iter().filter(|md| !named.contains(md.as_str())).map(|md| format!("{md}: no item names it")));
+        out.extend(
+            where_is
+                .iter()
+                .filter(|(_, rels)| rels.len() > 1)
+                .map(|(id, rels)| format!("id \"{id}\" is in {}", rels.join(" and "))),
+        );
+        out.extend(
+            mds.iter()
+                .filter(|md| !named.contains(md.as_str()))
+                .map(|md| format!("{md}: no item names it")),
+        );
         out
     }
 }

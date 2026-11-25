@@ -19,7 +19,8 @@ pub const MOST_BUGS: usize = 8; // a run queues at most 8 new ones: more is a br
 const LANE: &str = "tests"; // the tests runner's queue
 
 static SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").expect("a fixed pattern"));
-static A_TEST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[\w-]+(::[\w/-]+)+$").expect("a fixed pattern"));
+static A_TEST: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[\w-]+(::[\w/-]+)+$").expect("a fixed pattern"));
 
 /// A failed test and its first error line
 #[derive(Clone, Debug, PartialEq)]
@@ -46,7 +47,10 @@ impl Failed {
     pub fn of(line: &str) -> Failed {
         let test = line.split_whitespace().nth(1).unwrap_or("");
         let error = line.split_once(": ").map_or(line, |(_, error)| error);
-        Failed { test: test.strip_suffix(':').unwrap_or(test).to_string(), error: error.to_string() }
+        Failed {
+            test: test.strip_suffix(':').unwrap_or(test).to_string(),
+            error: error.to_string(),
+        }
     }
 
     /// A test the runner can run alone, by nextest's name, binary::name (not a build error: "cargo")
@@ -64,13 +68,20 @@ impl Failed {
             self.error,
             Self::alone(&self.test)
         );
-        Item { name: Item::name_of("bug", &self.test), title, text }
+        Item {
+            name: Item::name_of("bug", &self.test),
+            title,
+            text,
+        }
     }
 
     /// The bug item of the failures `fs` in one test binary, two or more, found on release `tag` at `at`
     pub fn file_item(file: &str, fs: &[Failed], tag: &str, at: &str) -> Item {
         let title = format!("{file} fails on {tag}: {} tests.", fs.len());
-        let tests: Vec<String> = fs.iter().map(|f| format!("{} ({})", Self::alone(&f.test), f.error)).collect();
+        let tests: Vec<String> = fs
+            .iter()
+            .map(|f| format!("{} ({})", Self::alone(&f.test), f.error))
+            .collect();
         let text = format!(
             "**{title}** *({} · bug)* Found by the tests job on release {tag} ({at}), and each fails in the rerun too. One build for \
              the file (the maintainer, 2026-10-13: \"yes I want fast development\"): run each test alone, find why (the item that \
@@ -79,14 +90,23 @@ impl Failed {
             if fs.len() > 3 { "M" } else { "S" },
             tests.join("; ")
         );
-        Item { name: Item::name_of("bug", file), title, text }
+        Item {
+            name: Item::name_of("bug", file),
+            title,
+            text,
+        }
     }
 
     /// The days flaky.log names `test` on ("2026-10-07 14:41 abc1234 a.B.test_x" a line), each once, oldest first
     pub fn flaky_days(flaky_log: &str, test: &str) -> Vec<String> {
         let mut days: Vec<String> = vec![];
-        for words in flaky_log.lines().map(|line| line.split_whitespace().collect::<Vec<_>>()) {
-            if words.iter().skip(3).any(|word| *word == test) && !days.iter().any(|day| day == words[0]) {
+        for words in flaky_log
+            .lines()
+            .map(|line| line.split_whitespace().collect::<Vec<_>>())
+        {
+            if words.iter().skip(3).any(|word| *word == test)
+                && !days.iter().any(|day| day == words[0])
+            {
                 days.push(words[0].to_string());
             }
         }
@@ -98,7 +118,14 @@ impl Failed {
     pub fn flaky_item(&self, sha: &str, at: &str, before: &[String]) -> Item {
         let name = JobWords::short_test(&self.test); // the test's last part
         let title = format!("{name} passes every time.");
-        let again = if before.is_empty() { String::new() } else { format!(" Flaky before ({}): rewrite it or delete it, never retry around it.", before.join(" ")) };
+        let again = if before.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " Flaky before ({}): rewrite it or delete it, never retry around it.",
+                before.join(" ")
+            )
+        };
         let text = format!(
             "**{title}** *(S · bug)* Flaky: it failed in the run of {} on {at} and passed in the rerun. First error: {}. DECISIONS \"A \
              flaky test is a bug\": find why it fails under load (state shared with another test, a wait on time, a read the test \
@@ -107,7 +134,11 @@ impl Failed {
             self.error,
             Self::alone(&self.test)
         );
-        Item { name: Item::name_of("flaky", name), title, text }
+        Item {
+            name: Item::name_of("flaky", name),
+            title,
+            text,
+        }
     }
 
     /// Each test in `failed_all` (`nextest_failures` of `log`, the rerun's) still fails in the rerun; the new ones become bug items,
@@ -116,10 +147,16 @@ impl Failed {
     /// at MOST_BUGS refused too (a broken queue-add); tests-job.json names each failed, and queued once queue-add took its item. No
     /// bug for a page test (the maintainer, 2026-10-23: "park page tests"). Returns how many failures were new
     pub fn queue_bugs(w: &mut dyn BugWorld, tag: &str, log: &str, failed_all: &[String]) -> usize {
-        let (pages, fs): (Vec<Failed>, Vec<Failed>) = failed_all.iter().map(|line| Failed::of(line)).partition(|f| BatchItem::is_page_test(&f.test));
+        let (pages, fs): (Vec<Failed>, Vec<Failed>) = failed_all
+            .iter()
+            .map(|line| Failed::of(line))
+            .partition(|f| BatchItem::is_page_test(&f.test));
         if !pages.is_empty() {
             let names: Vec<&str> = pages.iter().map(|f| f.test.as_str()).collect();
-            w.say(&format!("  tests {tag}: page tests not queued: {}", names.join(", ")));
+            w.say(&format!(
+                "  tests {tag}: page tests not queued: {}",
+                names.join(", ")
+            ));
         }
         let mut fresh: Vec<(&str, Vec<usize>)> = vec![]; // the new failures by test file, in the order they came
         for (n, f) in fs.iter().enumerate() {
@@ -135,8 +172,16 @@ impl Failed {
         let mut done: Vec<(&str, bool)> = vec![]; // a file's item tried: true when queue-add took it
         for (n, f) in fs.iter().enumerate() {
             let file = BatchItem::file_of(&f.test);
-            let group = fresh.iter().find(|group| group.0 == file).map_or(vec![n], |group| group.1.clone());
-            if let Some(took) = done.iter().find(|tried| tried.0 == file).map(|tried| tried.1).filter(|_| group.contains(&n)) {
+            let group = fresh
+                .iter()
+                .find(|group| group.0 == file)
+                .map_or(vec![n], |group| group.1.clone());
+            if let Some(took) = done
+                .iter()
+                .find(|tried| tried.0 == file)
+                .map(|tried| tried.1)
+                .filter(|_| group.contains(&n))
+            {
                 w.tests_job(Step::Failed, tag, &f.test);
                 if took {
                     w.tests_job(Step::Queued, tag, &f.test);
@@ -145,7 +190,11 @@ impl Failed {
             }
             let queued = Self::queued(w, &f.test);
             if !queued && (added >= MOST_BUGS || refused >= MOST_BUGS) {
-                let why = if added >= MOST_BUGS { format!("more than {MOST_BUGS} new failures") } else { format!("{MOST_BUGS} refused by queue-add") };
+                let why = if added >= MOST_BUGS {
+                    format!("more than {MOST_BUGS} new failures")
+                } else {
+                    format!("{MOST_BUGS} refused by queue-add")
+                };
                 w.say(&format!("  tests {tag}: {why}: the rest are in {log}"));
                 break;
             }
@@ -157,7 +206,10 @@ impl Failed {
             let at = Self::now(w);
             let (item, what) = if group.len() > 1 {
                 let all: Vec<Failed> = group.iter().map(|n| fs[*n].clone()).collect();
-                (Self::file_item(file, &all, tag, &at), format!("{file} ({} tests)", group.len()))
+                (
+                    Self::file_item(file, &all, tag, &at),
+                    format!("{file} ({} tests)", group.len()),
+                )
             } else {
                 (f.bug_item(tag, &at), f.test.clone())
             };
@@ -177,7 +229,11 @@ impl Failed {
     /// Each test in `failed` (`nextest_failures` of the run's log) passed in the rerun: a line in flaky.log, and a bug item unless
     /// one is queued already
     pub fn queue_flakes(w: &mut dyn BugWorld, sha: &str, failed: &[String]) {
-        for f in failed.iter().map(|line| Failed::of(line)).filter(|f| Self::names_a_test(&f.test)) {
+        for f in failed
+            .iter()
+            .map(|line| Failed::of(line))
+            .filter(|f| Self::names_a_test(&f.test))
+        {
             let at = Self::now(w);
             let before = Self::flaky_days(&w.flaky_log(), &f.test);
             w.flaky(&format!("{at} {} {}\n", short(sha), f.test));
@@ -196,7 +252,11 @@ impl Failed {
 
     /// How to run `test` alone: its nextest command; a name that is no test (a build error): the log
     fn alone(test: &str) -> String {
-        if test.contains("::") { format!("`{}`", Cargo::alone_of(test)) } else { "the tests job log".to_string() }
+        if test.contains("::") {
+            format!("`{}`", Cargo::alone_of(test))
+        } else {
+            "the tests job log".to_string()
+        }
     }
 
     /// `needle` in the queue's text, a title wrapped onto its next line too
@@ -207,7 +267,8 @@ impl Failed {
     /// Queued on this release or one before: the test's own item, or a file's item that lists it
     fn queued(w: &mut dyn BugWorld, test: &str) -> bool {
         let queue = w.queue();
-        Self::in_queue(&queue, &format!("**{test} fails on")) || (test.contains("::") && Self::in_queue(&queue, &Self::alone(test)))
+        Self::in_queue(&queue, &format!("**{test} fails on"))
+            || (test.contains("::") && Self::in_queue(&queue, &Self::alone(test)))
     }
 
     fn now(w: &mut dyn BugWorld) -> String {

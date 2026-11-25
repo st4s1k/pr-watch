@@ -14,7 +14,10 @@ pub struct Away {
 impl Away {
     /// `~/.pr-watch/dev-mode.json`, which `prw-dev run mode` writes
     pub fn here() -> Away {
-        Away { file: PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".pr-watch/dev-mode.json") }
+        Away {
+            file: PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+                .join(".pr-watch/dev-mode.json"),
+        }
     }
 
     /// The mode in the file when it is away, or night, remote or backpack from before the one away mode; None for normal
@@ -22,6 +25,8 @@ impl Away {
     pub fn mode(&self) -> Option<String> {
         let v: Value = serde_json::from_str(&std::fs::read_to_string(&self.file).ok()?).ok()?;
         let mode = v.get("mode")?.as_str()?;
-        ["away", "night", "remote", "backpack"].contains(&mode).then(|| mode.to_string())
+        ["away", "night", "remote", "backpack"]
+            .contains(&mode)
+            .then(|| mode.to_string())
     }
 }

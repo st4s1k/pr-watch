@@ -20,7 +20,9 @@ const EVERY: Duration = Duration::from_secs(3);
 
 /// Runs the loop until Quit; the exit status
 pub fn run(tools: PathBuf) -> i32 {
-    let built = EventLoop::<Press>::with_user_event().with_activation_policy(ActivationPolicy::Accessory).build();
+    let built = EventLoop::<Press>::with_user_event()
+        .with_activation_policy(ActivationPolicy::Accessory)
+        .build();
     let Ok(event_loop) = built else {
         eprintln!("the menu bar icon could not start the loop");
         return 1;
@@ -31,7 +33,14 @@ pub fn run(tools: PathBuf) -> i32 {
             let _ = proxy.send_event(press);
         }
     }));
-    let mut app = App { tools, kept: Kept::default(), read: Value::Null, shown: None, tray: None, code: 0 };
+    let mut app = App {
+        tools,
+        kept: Kept::default(),
+        read: Value::Null,
+        shown: None,
+        tray: None,
+        code: 0,
+    };
     let _ = event_loop.run_app(&mut app);
     app.code
 }
@@ -57,7 +66,8 @@ impl App {
         }
         if let Some(tray) = &self.tray {
             tray.set_menu(Some(Box::new(Self::menu(&now))));
-            tray.set_icon_with_as_template(icon::MenuIcon::of(now.look), true).ok(); // the plain set_icon drops the template flag
+            tray.set_icon_with_as_template(icon::MenuIcon::of(now.look), true)
+                .ok(); // the plain set_icon drops the template flag
         }
         self.shown = Some(now);
     }
@@ -75,8 +85,10 @@ impl App {
                 Entry::Separator => menu.append(&PredefinedMenuItem::separator()),
                 Entry::Item(press, words, on) => menu.append(&Self::item(press, words, on)),
                 Entry::Sub(words, items) => {
-                    let made: Vec<MenuItem> = items.iter().map(|(p, w)| Self::item(*p, w, true)).collect();
-                    let refs: Vec<&dyn tray_icon::menu::IsMenuItem> = made.iter().map(|i| i as _).collect();
+                    let made: Vec<MenuItem> =
+                        items.iter().map(|(p, w)| Self::item(*p, w, true)).collect();
+                    let refs: Vec<&dyn tray_icon::menu::IsMenuItem> =
+                        made.iter().map(|i| i as _).collect();
                     match Submenu::with_items(words, true, &refs) {
                         Ok(sub) => menu.append(&sub),
                         Err(e) => Err(e),
@@ -106,7 +118,10 @@ impl App {
             .set_level(rfd::MessageLevel::Warning)
             .set_title(title)
             .set_description(lines.join("\n\n"))
-            .set_buttons(rfd::MessageButtons::OkCancelCustom("Stop all and quit".into(), "Cancel".into()))
+            .set_buttons(rfd::MessageButtons::OkCancelCustom(
+                "Stop all and quit".into(),
+                "Cancel".into(),
+            ))
             .show();
         answer == rfd::MessageDialogResult::Custom("Stop all and quit".into())
     }
@@ -117,7 +132,11 @@ impl App {
                 return;
             }
             // the end runs in its own tmux session, so the call returns at once
-            if let Err(e) = crate::control::World::press(&self.tools, &["stop-all".to_string(), "now".to_string()], true) {
+            if let Err(e) = crate::control::World::press(
+                &self.tools,
+                &["stop-all".to_string(), "now".to_string()],
+                true,
+            ) {
                 eprintln!("stop-all now: {e}");
             }
         }
@@ -138,7 +157,10 @@ impl ApplicationHandler<Press> for App {
                 .ok();
             self.refresh();
         }
-        if matches!(cause, StartCause::Init | StartCause::ResumeTimeReached { .. }) {
+        if matches!(
+            cause,
+            StartCause::Init | StartCause::ResumeTimeReached { .. }
+        ) {
             if cause != StartCause::Init {
                 self.refresh();
             }

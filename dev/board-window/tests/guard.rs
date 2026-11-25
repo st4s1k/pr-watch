@@ -23,21 +23,30 @@ fn pkill_that_matches_itself_is_refused() {
     assert!(Guard::refusal(&bash("pkill -f board-window/target/release/prw-dev")).is_some());
     let home = std::env::var("HOME").unwrap();
     // the old allowed line, `[b]oard-window/...`, names no absolute folder: pkill-wide refuses it now, on purpose
-    assert!(Guard::refusal(&bash(&format!("pkill -f '{home}/Workspace/pr-watch/dev/[b]oard-window/target/release/prw-dev'"))).is_none());
+    assert!(Guard::refusal(&bash(&format!(
+        "pkill -f '{home}/Workspace/pr-watch/dev/[b]oard-window/target/release/prw-dev'"
+    )))
+    .is_none());
 }
 
 #[test]
 fn a_pkill_that_names_no_absolute_folder_is_refused() {
     let home = std::env::var("HOME").unwrap();
     assert!(Guard::refusal(&bash("pkill -f '[n]extest run --no-fail-fast'")).is_some());
-    assert!(Guard::refusal(&bash(&format!("pkill -f '{home}/Workspace/pr-watch-work.noindex/x/[t]arget'"))).is_none());
+    assert!(Guard::refusal(&bash(&format!(
+        "pkill -f '{home}/Workspace/pr-watch-work.noindex/x/[t]arget'"
+    )))
+    .is_none());
     assert!(Guard::refusal(&bash("pgrep -f '[n]extest'")).is_none());
 }
 
 #[test]
 fn the_airport_check_is_refused_and_the_curl_line_allowed() {
     assert!(Guard::refusal(&bash("networksetup -getairportnetwork en0")).is_some());
-    assert!(Guard::refusal(&bash("curl -sS -m 8 -o /dev/null -w \"%{http_code}\" https://h/api/v3/")).is_none());
+    assert!(Guard::refusal(&bash(
+        "curl -sS -m 8 -o /dev/null -w \"%{http_code}\" https://h/api/v3/"
+    ))
+    .is_none());
 }
 
 #[test]
@@ -54,7 +63,12 @@ fn a_wide_glob_over_the_workspace_is_refused() {
 fn an_edit_of_a_queue_file_is_refused() {
     let edit = |p: &str| json!({"tool_name": "Edit", "tool_input": {"file_path": p}});
     let said = Guard::refusal(&edit("/x/pr-watch/dev/queue/tools/a.json")).unwrap();
-    for verb in ["queuedir replace ", "replace-part", "drop-part", "queue-add"] {
+    for verb in [
+        "queuedir replace ",
+        "replace-part",
+        "drop-part",
+        "queue-add",
+    ] {
         assert!(said.contains(verb), "{verb} missing in {said}");
     }
     assert!(Guard::refusal(&edit("/x/pr-watch/dev/README.md")).is_none());
@@ -65,36 +79,77 @@ fn an_agent_without_a_model_is_refused() {
     let agent = |i: Value| json!({"tool_name": "Agent", "tool_input": i});
     assert!(Guard::refusal(&agent(json!({"subagent_type": "general-purpose"}))).is_some());
     assert!(Guard::refusal(&agent(json!({"prompt": "x"}))).is_some());
-    assert!(Guard::refusal(&agent(json!({"subagent_type": "general-purpose", "model": "sonnet"}))).is_none());
+    assert!(Guard::refusal(&agent(
+        json!({"subagent_type": "general-purpose", "model": "sonnet"})
+    ))
+    .is_none());
     assert!(Guard::refusal(&agent(json!({"subagent_type": "fork"}))).is_none());
-    assert!(Guard::refusal(&agent(json!({"subagent_type": "item", "model": "opus", "effort": "high"}))).is_none(), "the item agent runs on the Settings' plan model");
+    assert!(
+        Guard::refusal(&agent(
+            json!({"subagent_type": "item", "model": "opus", "effort": "high"})
+        ))
+        .is_none(),
+        "the item agent runs on the Settings' plan model"
+    );
 }
 
 #[test]
 fn an_agent_at_max_runs_only_on_fable() {
     let agent = |i: Value| json!({"tool_name": "Agent", "tool_input": i});
-    let said = Guard::refusal(&agent(json!({"subagent_type": "dig", "model": "opus", "effort": "max"}))).unwrap();
-    assert!(said.contains("Fable at high") && said.contains("Research that would need max") && said.contains("Opus at xhigh"), "{said}");
+    let said = Guard::refusal(&agent(
+        json!({"subagent_type": "dig", "model": "opus", "effort": "max"}),
+    ))
+    .unwrap();
+    assert!(
+        said.contains("Fable at high")
+            && said.contains("Research that would need max")
+            && said.contains("Opus at xhigh"),
+        "{said}"
+    );
     assert!(said.contains("DECISIONS \"The dev chat's agents run on Sonnet; a plan that needs max runs on Fable at high, and research on Opus at xhigh\""), "{said}");
     assert!(Guard::refusal(&agent(json!({"subagent_type": "mockup", "effort": "max"}))).is_some());
-    assert!(Guard::refusal(&agent(json!({"subagent_type": "dig", "model": "fable", "effort": "max"}))).is_none());
-    assert!(Guard::refusal(&agent(json!({"subagent_type": "dig", "model": "opus", "effort": "high"}))).is_none());
+    assert!(Guard::refusal(&agent(
+        json!({"subagent_type": "dig", "model": "fable", "effort": "max"})
+    ))
+    .is_none());
+    assert!(Guard::refusal(&agent(
+        json!({"subagent_type": "dig", "model": "opus", "effort": "high"})
+    ))
+    .is_none());
     assert!(Guard::refusal(&agent(json!({"subagent_type": "fork", "effort": "max"}))).is_none());
 }
 
 #[test]
 fn the_binary_exits_2_with_the_reason_and_lists_fifteen_rules() {
     let exe = env!("CARGO_BIN_EXE_dev-guard");
-    let mut child = Command::new(exe).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
-    child.stdin.take().unwrap().write_all(bash("git stash pop").to_string().as_bytes()).unwrap();
+    let mut child = Command::new(exe)
+        .stdin(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(bash("git stash pop").to_string().as_bytes())
+        .unwrap();
     let out = child.wait_with_output().unwrap();
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("stash"));
     let list = Command::new(exe).arg("--list").output().unwrap();
     assert_eq!(String::from_utf8_lossy(&list.stdout).lines().count(), 15);
     assert!(!String::from_utf8_lossy(&list.stdout).contains("build-load"));
-    for gone in ["quiz-decisions", "quiz-away", "quiz-png", "quiz-words", "relative-link"] {
-        assert!(!String::from_utf8_lossy(&list.stdout).contains(gone), "{gone} is back");
+    for gone in [
+        "quiz-decisions",
+        "quiz-away",
+        "quiz-png",
+        "quiz-words",
+        "relative-link",
+    ] {
+        assert!(
+            !String::from_utf8_lossy(&list.stdout).contains(gone),
+            "{gone} is back"
+        );
     }
 }
 
@@ -124,8 +179,12 @@ fn an_rm_with_a_glob_needs_nullglob() {
 fn a_pipe_into_tail_or_head_whose_exit_is_used_is_refused() {
     let past_and = "prw writing check /tmp/x.md 2>&1 | tail -3 && cat /tmp/x.md >> decisions/a.md";
     let past_status = r#"dev/board-window/target/release/prw-dev run usage --gate 2>&1 | tail -3; echo "exit $?""#;
-    assert!(Guard::refusal(&bash(past_and)).unwrap().contains("pipe-exit"));
-    assert!(Guard::refusal(&bash(past_status)).unwrap().contains("pipe-exit"));
+    assert!(Guard::refusal(&bash(past_and))
+        .unwrap()
+        .contains("pipe-exit"));
+    assert!(Guard::refusal(&bash(past_status))
+        .unwrap()
+        .contains("pipe-exit"));
     assert!(Guard::refusal(&bash("make test | head -5 || echo failed")).is_some());
     assert!(Guard::refusal(&bash("git log --oneline | head -3; date")).is_none());
     assert!(Guard::refusal(&bash("git fetch -q origin main 2>&1 | tail -2; git status")).is_none());
@@ -139,19 +198,36 @@ fn a_pipe_into_tail_or_head_whose_exit_is_used_is_refused() {
 fn a_forced_worktree_removal_is_refused_and_a_plain_one_allowed() {
     let past = "git worktree remove --force ../pr-watch-work.noindex/pipe-exit";
     let said = Guard::refusal(&bash(past)).unwrap();
-    assert!(said.contains("worktree-force") && said.contains("prw-dev run target-sweep drop <path>") && said.contains("files left"), "{said}");
+    assert!(
+        said.contains("worktree-force")
+            && said.contains("prw-dev run target-sweep drop <path>")
+            && said.contains("files left"),
+        "{said}"
+    );
     assert!(Guard::refusal(&bash("git worktree remove -f ../x")).is_some());
     assert!(Guard::refusal(&bash("git -C /r worktree remove ../x --force")).is_some());
-    assert!(Guard::refusal(&bash("git worktree remove ../pr-watch-work.noindex/pipe-exit")).is_none());
+    assert!(Guard::refusal(&bash(
+        "git worktree remove ../pr-watch-work.noindex/pipe-exit"
+    ))
+    .is_none());
     assert!(Guard::refusal(&bash("git worktree add -f ../x b")).is_none());
-    assert!(Guard::refusal(&bash("git branch -d x && git commit -m 'no git worktree remove --force'")).is_none());
+    assert!(Guard::refusal(&bash(
+        "git branch -d x && git commit -m 'no git worktree remove --force'"
+    ))
+    .is_none());
 }
 
 #[test]
 fn an_edit_in_the_new_queue_place_is_refused() {
     let home = std::env::var("HOME").unwrap();
-    for path in [format!("{home}/.pr-watch-dev/queue/tools/x.json"), "/clone/dev/queue/tools/x.json".to_string()] {
+    for path in [
+        format!("{home}/.pr-watch-dev/queue/tools/x.json"),
+        "/clone/dev/queue/tools/x.json".to_string(),
+    ] {
         let hook = json!({"tool_name": "Edit", "tool_input": {"file_path": path}});
-        assert!(Guard::refusal(&hook).is_some_and(|why| why.starts_with("queue-edit")), "{path}");
+        assert!(
+            Guard::refusal(&hook).is_some_and(|why| why.starts_with("queue-edit")),
+            "{path}"
+        );
     }
 }

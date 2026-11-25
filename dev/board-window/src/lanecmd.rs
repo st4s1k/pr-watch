@@ -21,7 +21,11 @@ pub struct LaneCmd;
 impl LaneCmd {
     pub fn tests_job(ui: &mut Ui, b: &mut Board) {
         let (off, failed, tag) = match job_of(&b.read) {
-            Ok(job) => (job.state == JobState::Off, job.result == Some(Outcome::Failed), job.tag),
+            Ok(job) => (
+                job.state == JobState::Off,
+                job.result == Some(Outcome::Failed),
+                job.tag,
+            ),
             Err(_) => (false, false, String::new()),
         };
         let held = holds(&b.read).lanes.contains_key("tests");
@@ -29,9 +33,33 @@ impl LaneCmd {
             b.read_suite(&tag);
         }
         match (off, held) {
-            (true, _) => Controls::action(ui, b, Icon::Play, "Start job", "tests job", Kind::Plain, cmd(&["start-tests"])),
-            (_, true) => Controls::action(ui, b, Icon::Play, "Resume job", "tests job", Kind::Plain, cmd(&["resume", "tests"])),
-            _ => Controls::action(ui, b, Icon::Pause, "Pause job", "tests job", Kind::Plain, cmd(&["pause", "tests"])),
+            (true, _) => Controls::action(
+                ui,
+                b,
+                Icon::Play,
+                "Start job",
+                "tests job",
+                Kind::Plain,
+                cmd(&["start-tests"]),
+            ),
+            (_, true) => Controls::action(
+                ui,
+                b,
+                Icon::Play,
+                "Resume job",
+                "tests job",
+                Kind::Plain,
+                cmd(&["resume", "tests"]),
+            ),
+            _ => Controls::action(
+                ui,
+                b,
+                Icon::Pause,
+                "Pause job",
+                "tests job",
+                Kind::Plain,
+                cmd(&["pause", "tests"]),
+            ),
         };
     }
 
@@ -57,12 +85,17 @@ impl LaneCmd {
                 Ok(log) => {
                     for failure in &log.failed {
                         cut(ui, &failure.name, semibold(BODY), TEXT);
-                        failure.lines.iter().for_each(|line| drop(cut(ui, line, regular(SMALL), TEXT3)));
+                        failure
+                            .lines
+                            .iter()
+                            .for_each(|line| drop(cut(ui, line, regular(SMALL), TEXT3)));
                     }
                     if log.cut > 0 {
                         quiet(ui, format!("{} earlier lines not shown", log.cut), TEXT3);
                     }
-                    log.log.iter().for_each(|line| drop(cut(ui, line, regular(SMALL), TEXT3)));
+                    log.log
+                        .iter()
+                        .for_each(|line| drop(cut(ui, line, regular(SMALL), TEXT3)));
                 }
             },
         );
@@ -74,7 +107,9 @@ impl LaneCmd {
             "Move up" | "Move down" => {
                 let up = what == "Move up";
                 match marked.iter().position(|id| *id == row.name) {
-                    Some(at) if (up && at > 0) || (!up && at + 1 < marked.len()) => cmd(&["vip-move", lane, title, if up { "up" } else { "down" }]),
+                    Some(at) if (up && at > 0) || (!up && at + 1 < marked.len()) => {
+                        cmd(&["vip-move", lane, title, if up { "up" } else { "down" }])
+                    }
                     _ => vec![],
                 }
             }
@@ -94,14 +129,23 @@ impl LaneCmd {
     pub fn pause_at(l: &Lane, read: &Value, items: &[&QueueRow]) -> Option<usize> {
         let here = holds(read).here;
         let title = here.get(l.key).map_or("", String::as_str);
-        items.iter().position(|x| !title.is_empty() && plain(&x.title) == plain(title))
+        items
+            .iter()
+            .position(|x| !title.is_empty() && plain(&x.title) == plain(title))
     }
 
     pub fn unpark_command(l: &Lane, row: &Row) -> Cmd {
-        let file = l.parked.rows.iter().find(|x| x.title == row.title).map(|x| x.file.as_str());
+        let file = l
+            .parked
+            .rows
+            .iter()
+            .find(|x| x.title == row.title)
+            .map(|x| x.file.as_str());
         match (l.key, file) {
             ("tools", _) => cmd(&["unpark", "tools", &row.title]),
-            (_, Some(file)) if !file.is_empty() => cmd(&["unpark", folder(l.key), &row.title, file]),
+            (_, Some(file)) if !file.is_empty() => {
+                cmd(&["unpark", folder(l.key), &row.title, file])
+            }
             _ => vec![],
         }
     }
@@ -113,7 +157,14 @@ impl LaneCmd {
     pub fn builder_buttons(ui: &mut Ui, b: &mut Board, l: &Lane) {
         let tools = l.key == "tools";
         let own = if l.key == "queue" { "" } else { l.key };
-        let n = if tools { 1 } else { crate::read::settings(&b.read).lanes.get(own).map_or(1, |s| s.builders) };
+        let n = if tools {
+            1
+        } else {
+            crate::read::settings(&b.read)
+                .lanes
+                .get(own)
+                .map_or(1, |s| s.builders)
+        };
         let runner = crate::settings::owner(own);
         let set = |count: u32| cmd(&["set-setting", runner, "builders", &count.to_string()]);
         let mut steps = set(n + 1);
@@ -121,13 +172,29 @@ impl LaneCmd {
             steps.extend(cmd(&[&format!("start-{}", l.key)]));
         }
         if tools {
-            let add = ui.add_enabled(false, Controls::button_face(Icon::Plus, "Add builder", Kind::Plain));
+            let add = ui.add_enabled(
+                false,
+                Controls::button_face(Icon::Plus, "Add builder", Kind::Plain),
+            );
             add.on_disabled_hover_text(ONE_AT_A_TIME);
         } else {
             Controls::action(ui, b, Icon::Plus, "Add builder", l.name, Kind::Plain, steps);
         }
         ui.label(RichText::new(n.to_string()).color(TEXT2));
-        let why = if tools { Some(ONE_AT_A_TIME) } else { (n < 2).then_some("One builder is the least.") };
-        Controls::quiet_tip(ui, b, Icon::Minus, "Remove builder", l.name, "The last builder stops after its item.", why, set(n.saturating_sub(1).max(1)));
+        let why = if tools {
+            Some(ONE_AT_A_TIME)
+        } else {
+            (n < 2).then_some("One builder is the least.")
+        };
+        Controls::quiet_tip(
+            ui,
+            b,
+            Icon::Minus,
+            "Remove builder",
+            l.name,
+            "The last builder stops after its item.",
+            why,
+            set(n.saturating_sub(1).max(1)),
+        );
     }
 }

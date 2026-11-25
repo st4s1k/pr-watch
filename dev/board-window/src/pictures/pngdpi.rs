@@ -29,7 +29,11 @@ impl PngDpi {
             let kind = &data[at + 4..at + 8];
             if kind == b"pHYs" && at + 17 <= data.len() {
                 // unit 1: pixels per metre
-                scale = Some(if data[at + 16] == 1 { Self::round(Self::be(data, at + 8) as f64 * 0.0254 / 72.0).max(1) } else { 1 });
+                scale = Some(if data[at + 16] == 1 {
+                    Self::round(Self::be(data, at + 8) as f64 * 0.0254 / 72.0).max(1)
+                } else {
+                    1
+                });
             }
             if kind == b"pHYs" || kind == b"IDAT" {
                 break; // pHYs comes before the image data, or not at all
@@ -37,7 +41,10 @@ impl PngDpi {
             at += 12 + Self::be(data, at) as usize;
         }
         let scale = scale.unwrap_or(1) as f64;
-        Ok((Self::round(width as f64 / scale), Self::round(height as f64 / scale)))
+        Ok((
+            Self::round(width as f64 / scale),
+            Self::round(height as f64 / scale),
+        ))
     }
 
     /// The PNG with `dpi` in it (one pHYs chunk, after IHDR; an old one dropped)

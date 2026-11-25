@@ -8,9 +8,13 @@ use regex::Regex;
 use serde_json::{json, Value};
 use std::sync::LazyLock;
 
-static OWN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(stopped|bugs-stopped|failed):").expect("a fixed pattern")); // the stops are told by their runner, a failed test is a test result
-static CLOCK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[0-9]{2}:[0-9]{2}$").expect("a fixed pattern"));
-static FULL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2})$").expect("a fixed pattern"));
+static OWN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(stopped|bugs-stopped|failed):").expect("a fixed pattern")); // the stops are told by their runner, a failed test is a test result
+static CLOCK: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[0-9]{2}:[0-9]{2}$").expect("a fixed pattern"));
+static FULL: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2})$").expect("a fixed pattern")
+});
 
 /// The runners' red errors as records: one function reads the board's data
 pub struct RunnerErrors;
@@ -18,18 +22,36 @@ pub struct RunnerErrors;
 impl RunnerErrors {
     /// The runner errors on the board now, in the board's order
     pub fn of(data: &Value, now: &Zoned) -> Vec<Value> {
-        let mut out: Vec<Value> = [Self::stop(&data["runner"], "stopped", "Runner", now), Self::stop(&data["bugs"]["runner"], "bugs-stopped", "Bug runner", now)].into_iter().flatten().collect();
+        let mut out: Vec<Value> = [
+            Self::stop(&data["runner"], "stopped", "Runner", now),
+            Self::stop(&data["bugs"]["runner"], "bugs-stopped", "Bug runner", now),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
         let text = |row: &Value, key: &str| row[key].as_str().unwrap_or("").to_string();
         for n in data["not_applied"].as_array().into_iter().flatten() {
             let (time, words) = (text(n, "time"), text(n, "text"));
-            out.push(Self::record(&format!("not-queued:{time}:{words}"), "error", Self::source_of(&text(n, "lane")), &words, Self::since(&time, now)));
+            out.push(Self::record(
+                &format!("not-queued:{time}:{words}"),
+                "error",
+                Self::source_of(&text(n, "lane")),
+                &words,
+                Self::since(&time, now),
+            ));
         }
         for x in data["stuck"].as_array().into_iter().flatten() {
             let (key, down) = (text(x, "key"), x["tone"] == "error");
             if OWN.is_match(&key) || (key.starts_with("doctors:") && !down) {
                 continue; // a lane out of doctors only when it is down: amber is no alarm
             }
-            out.push(Self::record(&format!("stuck:{key}"), if down { "error" } else { "warning" }, "Stuck", &text(x, "what"), Self::since(&text(x, "since"), now)));
+            out.push(Self::record(
+                &format!("stuck:{key}"),
+                if down { "error" } else { "warning" },
+                "Stuck",
+                &text(x, "what"),
+                Self::since(&text(x, "since"), now),
+            ));
         }
         out
     }
@@ -57,13 +79,25 @@ impl RunnerErrors {
     /// "09:15" as today's date, or yesterday's when it is later than now; "2026-10-26 11:05" as ISO; null when neither
     fn since(time: &str, now: &Zoned) -> Value {
         if CLOCK.is_match(time) {
-            let day = if time <= now.strftime("%H:%M").to_string().as_str() { now.date() } else { now.date().checked_sub(1.day()).unwrap_or(now.date()) };
+            let day = if time <= now.strftime("%H:%M").to_string().as_str() {
+                now.date()
+            } else {
+                now.date().checked_sub(1.day()).unwrap_or(now.date())
+            };
             return json!(format!("{day}T{time}:00"));
         }
-        FULL.captures(time).map_or(Value::Null, |full| json!(format!("{}T{}:00", &full[1], &full[2])))
+        FULL.captures(time).map_or(Value::Null, |full| {
+            json!(format!("{}T{}:00", &full[1], &full[2]))
+        })
     }
 
-    fn record(key: &str, severity: &str, source: &str, message: &str, failing_since: Value) -> Value {
+    fn record(
+        key: &str,
+        severity: &str,
+        source: &str,
+        message: &str,
+        failing_since: Value,
+    ) -> Value {
         let id = format!("runner-{}", Self::hash(key));
         json!({"id": id, "severity": severity, "source": source, "message": message, "detail": null, "link": null, "failingSince": failing_since, "firstSeen": key, "count": 1, "lane": "tools"})
     }
@@ -74,11 +108,24 @@ impl RunnerErrors {
         let s = runner["stopped"].as_object()?;
         let text = |key: &str| s.get(key).and_then(Value::as_str).unwrap_or("");
         let why = text("why");
-        if runner["running"].as_bool() == Some(true) || why.contains("the queue is empty") || why.starts_with("stopped (STOP") {
+        if runner["running"].as_bool() == Some(true)
+            || why.contains("the queue is empty")
+            || why.starts_with("stopped (STOP")
+        {
             return None;
         }
         let key = format!("{tag}:{}:{}", Store::said(s.get("time")), text("item"));
-        let why = if why.is_empty() { "no reason given" } else { why };
-        Some(Self::record(&key, "error", source, &format!("stopped: {why}"), Self::since(text("time"), now)))
+        let why = if why.is_empty() {
+            "no reason given"
+        } else {
+            why
+        };
+        Some(Self::record(
+            &key,
+            "error",
+            source,
+            &format!("stopped: {why}"),
+            Self::since(text("time"), now),
+        ))
     }
 }

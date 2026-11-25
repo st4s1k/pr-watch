@@ -3,17 +3,34 @@
 // sync. One commit on branch `queue`, pushed at once, one lock for the whole call (state/queue-folder.lock.d, the one every writer of the folder takes).
 // Exit 0 when the change is on origin; 1 with one line on stderr for a refusal or a wrong call; 1 with no line when the push failed
 // (queue.log says why).
-use crate::cmds::devhome::DevHome;
 use super::files::with_lock;
+use crate::cmds::devhome::DevHome;
+use crate::error::IoAt;
 use crate::queue::pictures::Waits;
 use crate::queue::specs::Specs;
 use crate::queue::Queue;
-use crate::error::IoAt;
 use crate::Error;
 use std::path::Path;
 
 /// The verbs this runs
-pub const VERBS: [&str; 16] = ["ensure", "sync", "done", "fold", "drop", "remove", "replace", "replace-part", "drop-part", "park", "retry", "unpark", "later", "move", "queue-it", "picture-yes"];
+pub const VERBS: [&str; 16] = [
+    "ensure",
+    "sync",
+    "done",
+    "fold",
+    "drop",
+    "remove",
+    "replace",
+    "replace-part",
+    "drop-part",
+    "park",
+    "retry",
+    "unpark",
+    "later",
+    "move",
+    "queue-it",
+    "picture-yes",
+];
 
 /// The wrong-call text, as queuedir.mjs said it
 pub const USAGE: &str = "queuedir: the queue as a folder of item files (~/.pr-watch-dev/queue/<lane>/<id>.json and ~/.pr-watch-dev/queue/items/<id>.md)
@@ -96,11 +113,20 @@ fn wanted(how: &str, count: usize) -> bool {
 }
 
 fn go(q: &Queue, args: &[String]) -> Went {
-    let Some(how) = args.first().map(String::as_str).filter(|h| VERBS.contains(h)) else { return Went::Refused(USAGE.to_string()) };
+    let Some(how) = args
+        .first()
+        .map(String::as_str)
+        .filter(|h| VERBS.contains(h))
+    else {
+        return Went::Refused(USAGE.to_string());
+    };
     if !q.branch.ensure() {
         return Went::NotPushed;
     }
-    let lane_ok = matches!(how, "ensure" | "sync") || args.get(1).is_some_and(|l| crate::reader::items::lanes().any(|(k, _)| k == l));
+    let lane_ok = matches!(how, "ensure" | "sync")
+        || args
+            .get(1)
+            .is_some_and(|l| crate::reader::items::lanes().any(|(k, _)| k == l));
     if !wanted(how, args.len()) || !lane_ok {
         return Went::Refused(USAGE.to_string());
     }
@@ -128,13 +154,22 @@ fn fold(q: &Queue, lane: &str, size: &str, title: &str, asked: &[String]) -> Wen
         }
     }
     let names: Vec<&str> = ids.iter().map(String::as_str).collect();
-    edited(q, q.fold(lane, size, title, &names).map(|_| ()), &format!("fold: {title} ({} parts)", ids.len()))
+    edited(
+        q,
+        q.fold(lane, size, title, &names).map(|_| ()),
+        &format!("fold: {title} ({} parts)", ids.len()),
+    )
 }
 
 /// One verb with the lock held: find the item, change it, commit and push. `last` and `more` are the words after the item's name
 fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str) -> Went {
-    let seek = |exact_only: bool| states(how).iter().find_map(|s| q.find(lane, start, s, exact_only).map(|n| (*s, n)));
-    let Some((state, name)) = seek(true).or_else(|| seek(false)) else { // a whole name or title in any folder beats a start of one
+    let seek = |exact_only: bool| {
+        states(how)
+            .iter()
+            .find_map(|s| q.find(lane, start, s, exact_only).map(|n| (*s, n)))
+    };
+    let Some((state, name)) = seek(true).or_else(|| seek(false)) else {
+        // a whole name or title in any folder beats a start of one
         return Went::Refused(format!("queuedir {how}: no {lane} item '{start}'"));
     };
     let title = q.title_in(lane, &name, state);
@@ -147,56 +182,130 @@ fn change(q: &Queue, how: &str, lane: &str, start: &str, last: &str, more: &str)
     let base = last.rsplit('/').next().unwrap_or(last);
     let ok = |r: Result<String, Error>| r.map(|_| ());
     match how {
-        "replace" => edited(q, read(last).and_then(|t| q.replace(lane, &name, &t, state)), &format!("part: {title}{}", if more.is_empty() { String::new() } else { format!(" ({more})") })),
-        "replace-part" => edited(q, read(more).and_then(|t| q.replace_part(lane, &name, last, &t, state)), &format!("words: {title} ({base})")),
+        "replace" => edited(
+            q,
+            read(last).and_then(|t| q.replace(lane, &name, &t, state)),
+            &format!(
+                "part: {title}{}",
+                if more.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({more})")
+                }
+            ),
+        ),
+        "replace-part" => edited(
+            q,
+            read(more).and_then(|t| q.replace_part(lane, &name, last, &t, state)),
+            &format!("words: {title} ({base})"),
+        ),
         "drop-part" => {
             let dropped = q.drop_part(lane, &name, last, state);
             if dropped.is_ok() {
-                q.say(&format!("{lane}: {title}: part {base} dropped ({more}) by {}", crate::queue::Queue::by()));
+                q.say(&format!(
+                    "{lane}: {title}: part {base} dropped ({more}) by {}",
+                    crate::queue::Queue::by()
+                ));
             }
-            edited(q, dropped, &format!("part dropped: {title} ({base}: {more})"))
+            edited(
+                q,
+                dropped,
+                &format!("part dropped: {title} ({base}: {more})"),
+            )
         }
-        "unpark" => saved(q, ok(q.unpark(lane, &name, "unparked")), &format!("unparked: {title}")),
+        "unpark" => saved(
+            q,
+            ok(q.unpark(lane, &name, "unparked")),
+            &format!("unparked: {title}"),
+        ),
         "done" => {
-            let first = saved(q, ok(q.done(lane, &name, last)), &format!("done: {title} ({last})")); // two commits: the done file first
+            let first = saved(
+                q,
+                ok(q.done(lane, &name, last)),
+                &format!("done: {title} ({last})"),
+            ); // two commits: the done file first
             if !matches!(first, Went::Pushed) {
                 return first; // a done commit that did not go: the files stay
             }
             let specs = Specs(q).names(&crate::queue::pairs::Pairs::rel_of("done", lane, &name)); // its spec files, named in its text, read before the text leaves
             let back = q.shipped(lane, &name, &title); // then gone from the disk, the waiting freed
-            let freed = if back.is_empty() { String::new() } else { format!(" · {} back in the queue", back.len()) };
+            let freed = if back.is_empty() {
+                String::new()
+            } else {
+                format!(" · {} back in the queue", back.len())
+            };
             let went = q.branch.save(&format!("shipped: {title}{freed}"));
             if went {
                 Specs(q).drop(&specs, &title); // then the spec files no other item and no file names, deleted from main
             }
-            if went { Went::Pushed } else { Went::NotPushed }
+            if went {
+                Went::Pushed
+            } else {
+                Went::NotPushed
+            }
         }
-        "park" => saved(q, ok(q.park(lane, &name, last)), &format!("parked: {title}")),
-        "retry" => saved(q, ok(q.retry(lane, &name, last)), &format!("retry alone: {title}")),
-        "later" => saved(q, ok(q.later(lane, &name, last)), &format!("later: {title}")),
-        "move" => saved(q, ok(q.move_lane(lane, &name, last, state, "")), &format!("moved: {title} ({lane} to {last})")),
-        "queue-it" => saved(q, ok(q.queue_it(lane, &name)), &format!("queued again: {title}")),
+        "park" => saved(
+            q,
+            ok(q.park(lane, &name, last)),
+            &format!("parked: {title}"),
+        ),
+        "retry" => saved(
+            q,
+            ok(q.retry(lane, &name, last)),
+            &format!("retry alone: {title}"),
+        ),
+        "later" => saved(
+            q,
+            ok(q.later(lane, &name, last)),
+            &format!("later: {title}"),
+        ),
+        "move" => saved(
+            q,
+            ok(q.move_lane(lane, &name, last, state, "")),
+            &format!("moved: {title} ({lane} to {last})"),
+        ),
+        "queue-it" => saved(
+            q,
+            ok(q.queue_it(lane, &name)),
+            &format!("queued again: {title}"),
+        ),
         "picture-yes" => {
             let state_dir = DevHome::of(&q.tools).join("state");
-            let missing = Waits::read(&state_dir).remove(&name).map(|w| w.missing).unwrap_or_default();
+            let missing = Waits::read(&state_dir)
+                .remove(&name)
+                .map(|w| w.missing)
+                .unwrap_or_default();
             let now = Queue::now();
-            let done = q.pairs.read(&crate::queue::pairs::Pairs::rel_of(state, lane, &name)).and_then(|item| {
-                let mut md = q.pairs.md(&item);
-                if !md.is_empty() && !md.ends_with('\n') {
-                    md.push('\n');
-                }
-                for path in &missing {
-                    md.push_str(&format!("Picture: the maintainer, {now}, yes to the redrawn {path}.\n"));
-                }
-                q.replace(lane, &name, &md, state)?;
-                let _ = Waits::drop(&state_dir, &name);
-                Ok(())
-            });
+            let done = q
+                .pairs
+                .read(&crate::queue::pairs::Pairs::rel_of(state, lane, &name))
+                .and_then(|item| {
+                    let mut md = q.pairs.md(&item);
+                    if !md.is_empty() && !md.ends_with('\n') {
+                        md.push('\n');
+                    }
+                    for path in &missing {
+                        md.push_str(&format!(
+                            "Picture: the maintainer, {now}, yes to the redrawn {path}.\n"
+                        ));
+                    }
+                    q.replace(lane, &name, &md, state)?;
+                    let _ = Waits::drop(&state_dir, &name);
+                    Ok(())
+                });
             edited(q, done, &format!("picture: {title}"))
         }
-        "drop" => saved(q, q.drop(lane, &name, last).map(|_| ()), &format!("cut: {title}")),
+        "drop" => saved(
+            q,
+            q.drop(lane, &name, last).map(|_| ()),
+            &format!("cut: {title}"),
+        ),
         _ => {
-            let gone = if last == "parked" || state != "queued" { q.remove(lane, &name, "removed") } else { q.drop(lane, &name, last).map(|_| ()) };
+            let gone = if last == "parked" || state != "queued" {
+                q.remove(lane, &name, "removed")
+            } else {
+                q.drop(lane, &name, last).map(|_| ())
+            };
             saved(q, gone, &format!("{last}: {title}"))
         }
     }
@@ -211,7 +320,9 @@ pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
 pub fn run_on(q: &Queue, args: &[String]) -> Result<String, Error> {
     match go(q, args) {
         Went::Pushed => Ok(String::new()),
-        Went::NotPushed => Err(Error::Failed("queuedir: committed here, not on origin: queue.log says why".to_string())),
+        Went::NotPushed => Err(Error::Failed(
+            "queuedir: committed here, not on origin: queue.log says why".to_string(),
+        )),
         Went::Refused(why) => Err(Error::Refused(why)),
     }
 }

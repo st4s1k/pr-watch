@@ -3,14 +3,14 @@
 // grey waits); the header's buttons say "all". Read from the painted words and dots, on the saved read with edits.
 mod common;
 use common::saved;
-use prw_dev::Error;
-use prw_dev::reader::holds::How;
-use prw_dev::reader::runner::{self, State};
-use prw_dev::theme::Tone;
-use prw_dev::{Board, Recorder};
 use common::*;
 use eframe::egui::{accesskit::Role, Color32, Rect};
 use egui_kittest::kittest::{By, Queryable};
+use prw_dev::reader::holds::How;
+use prw_dev::reader::runner::{self, State};
+use prw_dev::theme::Tone;
+use prw_dev::Error;
+use prw_dev::{Board, Recorder};
 use serde_json::{json, Value};
 
 const GREEN: Color32 = Color32::from_rgb(0x5e, 0xc9, 0x86);
@@ -36,7 +36,10 @@ fn row(h: &H, name: &str) -> Row {
     let (texts, dots) = texts_and_dots(h);
     // the lanes' titles and Settings' rows carry the same names: the Runners card's own
     let card = card(h, "RUNNERS").frame;
-    let at = texts.iter().find(|t| t.words == name && card.contains(t.rect.center())).unwrap_or_else(|| panic!("no {name} row"));
+    let at = texts
+        .iter()
+        .find(|t| t.words == name && card.contains(t.rect.center()))
+        .unwrap_or_else(|| panic!("no {name} row"));
     let y = at.rect.center().y;
     let same = |t: &&Text| (t.rect.center().y - y).abs() < 3.0 && t.rect.min.x > at.rect.max.x;
     let state = texts
@@ -49,7 +52,12 @@ fn row(h: &H, name: &str) -> Row {
         .filter(|(c, r, _)| *r == 3.0 && c.x < at.rect.min.x && (c.y - y).abs() < 3.0)
         .max_by(|a, b| a.0.x.total_cmp(&b.0.x))
         .unwrap_or_else(|| panic!("no dot for {name}"));
-    Row { words: state.words.clone(), colour: state.colour, dot: dot.2, state: state.rect }
+    Row {
+        words: state.words.clone(),
+        colour: state.colour,
+        dot: dot.2,
+        state: state.rect,
+    }
 }
 
 fn rows(read: Value, width: f32) -> H {
@@ -66,9 +74,14 @@ fn says(h: &H, name: &str, words: &str, colour: Color32) {
 #[test]
 fn the_maintainers_case_reads_paused_by_you_in_amber() {
     let mut r = read();
-    set_lane_pauses(&mut r, &[("queue", "17:48"), ("bugs", "00:37"), ("testfix", "00:37")]);
+    set_lane_pauses(
+        &mut r,
+        &[("queue", "17:48"), ("bugs", "00:37"), ("testfix", "00:37")],
+    );
     for lane in ["queue", "bugs", "testfix"] {
-        common::runner(&mut r, lane, |x| (x.state, x.paused) = (State::Stopping, None));
+        common::runner(&mut r, lane, |x| {
+            (x.state, x.paused) = (State::Stopping, None)
+        });
     }
     let h = rows(r, WIDE);
     says(&h, "Features", "Paused by you · 17:48", AMBER);
@@ -82,7 +95,9 @@ fn the_maintainers_case_reads_paused_by_you_in_amber() {
 fn without_its_pause_a_stopping_runner_reads_stopping() {
     let mut r = read();
     common::runner(&mut r, "bugs", |x| x.state = State::Stopping);
-    common::runner(&mut r, "queue", |x| (x.state, x.paused) = (State::Stopping, None));
+    common::runner(&mut r, "queue", |x| {
+        (x.state, x.paused) = (State::Stopping, None)
+    });
     let h = rows(r, WIDE);
     says(&h, "Bugs", "Stopping", AMBER);
     says(&h, "Features", "Stopping", AMBER);
@@ -130,11 +145,20 @@ fn each_state_has_one_colour() {
     says(&rows(r, WIDE), "Bugs", "Waits for room · 17:35", TEXT2);
     // the main runner waits for an item, or the gate holds it
     let mut r = read();
-    common::runner(&mut r, "queue", |x| (x.state, x.paused) = (State::Waiting, None));
+    common::runner(&mut r, "queue", |x| {
+        (x.state, x.paused) = (State::Waiting, None)
+    });
     says(&rows(r, WIDE), "Features", "Waiting for an item", TEXT2);
-    says(&rows(read(), WIDE), "Features", "Waits for room · 17:35", TEXT2);
+    says(
+        &rows(read(), WIDE),
+        "Features",
+        "Waits for room · 17:35",
+        TEXT2,
+    );
     let mut r = read();
-    common::runner(&mut r, "queue", |x| (x.state, x.paused) = (State::Restarting, None));
+    common::runner(&mut r, "queue", |x| {
+        (x.state, x.paused) = (State::Restarting, None)
+    });
     says(&rows(r, WIDE), "Features", "Restarting", AMBER);
     // not running, and paused by you
     let mut r = read();
@@ -153,15 +177,21 @@ fn a_runner_that_could_not_be_read_shows_why_in_red_and_the_header_counts_it() {
     for lane in LANES {
         r["runners"][lane] = json!({ "Err": why });
     }
-    let all: Vec<(&'static str, Result<runner::Runner, Error>)> = LANES.iter().map(|l| (*l, Err(Error::Failed(why.to_string())))).collect();
+    let all: Vec<(&'static str, Result<runner::Runner, Error>)> = LANES
+        .iter()
+        .map(|l| (*l, Err(Error::Failed(why.to_string()))))
+        .collect();
     r["unread"] = json!(runner::unread(&all));
     let mut h = rows(r, WIDE);
     for name in NAMES {
         says(&h, name, why, red);
     }
-    assert!(h.query_by_label("Not running").is_none(), "not five 'Not running'");
+    assert!(
+        h.query_by_label("Not running").is_none(),
+        "not five 'Not running'"
+    );
     assert_eq!(common::read_row(&mut h), "5 read problems"); // Status's Read row
-    // one runner unread, the others fine
+                                                             // one runner unread, the others fine
     let mut r = read();
     r["runners"]["refactor"] = json!({ "Err": "state/queue.log is not there" });
     let h = rows(r, WIDE);
@@ -180,17 +210,35 @@ fn the_header_names_what_it_acts_on() {
     let mut r = read();
     set_lane_pauses(&mut r, &[("bugs", "10:00")]);
     let h = rows(r, WIDE);
-    assert!(has(&h, "Pause all") && !has(&h, "Resume all"), "one runner paused still gives Pause all");
+    assert!(
+        has(&h, "Pause all") && !has(&h, "Resume all"),
+        "one runner paused still gives Pause all"
+    );
 
     let mut r = read();
-    set_lane_pauses(&mut r, &[("queue", "1"), ("bugs", "1"), ("testfix", "1"), ("tools", "1"), ("refactor", "1")]);
+    set_lane_pauses(
+        &mut r,
+        &[
+            ("queue", "1"),
+            ("bugs", "1"),
+            ("testfix", "1"),
+            ("tools", "1"),
+            ("refactor", "1"),
+        ],
+    );
     let h = rows(r, WIDE);
-    assert!(has(&h, "Resume all") && !has(&h, "Pause all"), "all five paused on their own");
+    assert!(
+        has(&h, "Resume all") && !has(&h, "Pause all"),
+        "all five paused on their own"
+    );
 
     let mut r = read();
     set_top_pause(&mut r, "09:00");
     let h = rows(r, WIDE);
-    assert!(has(&h, "Resume all") && !has(&h, "Pause all"), "the top pause");
+    assert!(
+        has(&h, "Resume all") && !has(&h, "Pause all"),
+        "the top pause"
+    );
 
     let mut r = read();
     set_stop(&mut r, How::Now);
@@ -214,10 +262,25 @@ fn the_header_runs_its_calls() {
     assert_eq!(press(r, "Resume all", 1), ["resume"]);
 
     let mut r = read();
-    set_lane_pauses(&mut r, &[("queue", "1"), ("bugs", "1"), ("testfix", "1"), ("tools", "1"), ("refactor", "1")]);
+    set_lane_pauses(
+        &mut r,
+        &[
+            ("queue", "1"),
+            ("bugs", "1"),
+            ("testfix", "1"),
+            ("tools", "1"),
+            ("refactor", "1"),
+        ],
+    );
     assert_eq!(
         press(r, "Resume all", 5),
-        ["resume queue", "resume bugs", "resume testfix", "resume tools", "resume refactor"]
+        [
+            "resume queue",
+            "resume bugs",
+            "resume testfix",
+            "resume tools",
+            "resume refactor"
+        ]
     );
 
     let mut r = read();
@@ -237,7 +300,9 @@ fn a_press_shows_its_time() {
     assert_eq!(rec.calls(), ["pause testfix"]);
     let words = row(&h, "Tests").words;
     assert!(
-        [before, after].iter().any(|t| words == format!("Paused by you · {t}")),
+        [before, after]
+            .iter()
+            .any(|t| words == format!("Paused by you · {t}")),
         "the row reads {words}"
     );
 }
@@ -246,12 +311,20 @@ fn a_press_shows_its_time() {
 fn waits_in_lane_headings_are_grey() {
     let colour_of = |h: &H, words: &str| {
         let (texts, _) = texts_and_dots(h);
-        texts.iter().find(|t| t.words == words).unwrap_or_else(|| panic!("no {words}")).colour
+        texts
+            .iter()
+            .find(|t| t.words == words)
+            .unwrap_or_else(|| panic!("no {words}"))
+            .colour
     };
     let mut r = read();
     common::runner(&mut r, "bugs", |x| x.paused = None);
-    common::runner(&mut r, "testfix", |x| (x.bugs_wait, x.state, x.paused) = (3, State::Waiting, None));
-    common::flight(&mut r, "testfix", |f| *f = prw_dev::reader::flight::InFlight::Nothing);
+    common::runner(&mut r, "testfix", |x| {
+        (x.bugs_wait, x.state, x.paused) = (3, State::Waiting, None)
+    });
+    common::flight(&mut r, "testfix", |f| {
+        *f = prw_dev::reader::flight::InFlight::Nothing
+    });
     let h = rows(r, WIDE);
     assert_eq!(colour_of(&h, "Waits for Bugs"), TEXT2);
     // the saved read has a lane that goes on when the gate has room
@@ -271,7 +344,9 @@ fn paused_rows_fit_the_least_width() {
             let s = row(&h, name);
             assert_eq!(s.words, "Paused by you · 23:59");
             assert!(
-                s.state.min.x >= frame.min.x - 0.5 && s.state.max.x <= frame.max.x + 0.5 && frame.max.x <= width,
+                s.state.min.x >= frame.min.x - 0.5
+                    && s.state.max.x <= frame.max.x + 0.5
+                    && frame.max.x <= width,
                 "{name}'s state leaves the card at {width}: {:?} not in {frame:?}",
                 s.state
             );

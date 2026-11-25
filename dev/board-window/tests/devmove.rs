@@ -30,7 +30,11 @@ fn old_world(name: &str) -> (World, PathBuf, DevMove) {
         fs::write(tools.join(rel), text).unwrap();
     }
     let home = w.tmp.join("home");
-    let mv = DevMove { tools: tools.clone(), repo: w.clone.clone(), home: home.clone() };
+    let mv = DevMove {
+        tools: tools.clone(),
+        repo: w.clone.clone(),
+        home: home.clone(),
+    };
     (w, home, mv)
 }
 
@@ -39,15 +43,40 @@ fn every_old_folder_lands_in_the_new_home_once() {
     let (w, home, mv) = old_world("devmove-all");
     let said = mv.run().unwrap();
     assert!(!said.is_empty());
-    for rel in ["sessions/a.pid", "topics/t.md", "shots/s.png", "mockups/m.png", "neutral-words.local.txt", "usage/u.json", "state/gate.json", "queue/.git"] {
+    for rel in [
+        "sessions/a.pid",
+        "topics/t.md",
+        "shots/s.png",
+        "mockups/m.png",
+        "neutral-words.local.txt",
+        "usage/u.json",
+        "state/gate.json",
+        "queue/.git",
+    ] {
         assert!(home.join(rel).exists(), "{rel}");
     }
     let tools = w.clone.join("dev");
-    for rel in ["sessions", "topics", "shots", "mockups/m.png", "queue", "state", "usage/u.json", "pictures/neutral-words.local.txt"] {
+    for rel in [
+        "sessions",
+        "topics",
+        "shots",
+        "mockups/m.png",
+        "queue",
+        "state",
+        "usage/u.json",
+        "pictures/neutral-words.local.txt",
+    ] {
         assert!(!tools.join(rel).exists(), "{rel} is still in dev/");
     }
-    assert!(tools.join("mockups/egui-app/keep.rs").is_file() && tools.join("usage/readme.txt").is_file());
-    assert_eq!(mv.run().unwrap(), Vec::<String>::new(), "a second run moves nothing");
+    assert!(
+        tools.join("mockups/egui-app/keep.rs").is_file()
+            && tools.join("usage/readme.txt").is_file()
+    );
+    assert_eq!(
+        mv.run().unwrap(),
+        Vec::<String>::new(),
+        "a second run moves nothing"
+    );
 }
 
 #[test]
@@ -57,7 +86,11 @@ fn a_folder_already_there_stops_the_move_and_is_named() {
     let why = mv.run().unwrap_err().to_string();
     assert!(why.contains("state"), "{why}");
     let tools = w.clone.join("dev");
-    assert!(tools.join("sessions/a.pid").is_file() && tools.join("state/gate.json").is_file() && tools.join("queue/.git").exists());
+    assert!(
+        tools.join("sessions/a.pid").is_file()
+            && tools.join("state/gate.json").is_file()
+            && tools.join("queue/.git").exists()
+    );
     assert!(!home.join("sessions").exists() && !home.join("topics").exists());
 }
 
@@ -68,11 +101,25 @@ fn the_queue_worktree_moves_and_queue_add_commits_there() {
     mv.run().unwrap();
     assert!(git(&w.clone, &["worktree", "list"]).contains(&format!("{}/queue", home.display())));
     let tools = w.clone.join("dev");
-    let q = Queue::new(&tools, w.clone.clone(), PathBuf::from("/usr/bin/git"), Duration::from_secs(60));
+    let q = Queue::new(
+        &tools,
+        w.clone.clone(),
+        PathBuf::from("/usr/bin/git"),
+        Duration::from_secs(60),
+    );
     assert_eq!(q.pairs.root, home.join("queue"));
     let file = w.tmp.join("item.txt");
     fs::write(&file, "**Moved one.** *(S · bug)* Words of it.\n").unwrap();
-    let said = queueadd::add_with(&q, &["moved".to_string(), file.display().to_string(), "--lane".to_string(), "tools".to_string()], &Strings::at(Path::new("/no/such/words")));
+    let said = queueadd::add_with(
+        &q,
+        &[
+            "moved".to_string(),
+            file.display().to_string(),
+            "--lane".to_string(),
+            "tools".to_string(),
+        ],
+        &Strings::at(Path::new("/no/such/words")),
+    );
     assert_eq!(said.code, 0, "{}{}", said.out, said.err);
     assert!(on_origin(&w).iter().any(|f| f.contains("moved")));
 }
@@ -95,11 +142,25 @@ fn a_running_runner_keeps_the_files_in_dev() {
     let (w, _, _) = old_world("devmove-running");
     let tools = w.clone.join("dev");
     fs::write(tools.join("state/queue.log"), "x").unwrap();
-    fs::write(tools.join("state/STOPPED"), "2026-11-24T10:00:00 after\nending\n").unwrap();
-    assert!(!DevMove::may_run(&tools, &Running(vec![])), "a Stop that has not ended");
-    fs::write(tools.join("state/STOPPED"), "2026-11-24T10:00:00 after\nended 2026-11-24T10:01:00\n").unwrap();
+    fs::write(
+        tools.join("state/STOPPED"),
+        "2026-11-24T10:00:00 after\nending\n",
+    )
+    .unwrap();
+    assert!(
+        !DevMove::may_run(&tools, &Running(vec![])),
+        "a Stop that has not ended"
+    );
+    fs::write(
+        tools.join("state/STOPPED"),
+        "2026-11-24T10:00:00 after\nended 2026-11-24T10:01:00\n",
+    )
+    .unwrap();
     assert!(DevMove::may_run(&tools, &Running(vec![])));
-    assert!(!DevMove::may_run(&tools, &Running(vec!["pr-watch-queue"])), "a builder session still runs");
+    assert!(
+        !DevMove::may_run(&tools, &Running(vec!["pr-watch-queue"])),
+        "a builder session still runs"
+    );
 }
 
 #[test]
@@ -123,7 +184,13 @@ fn a_folder_made_early_in_the_home_merges_and_only_a_file_clash_stops() {
     fs::write(tools.join("mockups/m2/a.png"), "a").unwrap();
     fs::write(home.join("mockups/m2/b.png"), "b").unwrap();
     mv.run().unwrap();
-    for rel in ["topics/early.md", "topics/t.md", "mockups/m2/a.png", "mockups/m2/b.png", "state/gate.json"] {
+    for rel in [
+        "topics/early.md",
+        "topics/t.md",
+        "mockups/m2/a.png",
+        "mockups/m2/b.png",
+        "state/gate.json",
+    ] {
         assert!(home.join(rel).is_file(), "{rel}");
     }
     assert!(!tools.join("topics").exists() && !tools.join("mockups/m2").exists());
@@ -132,7 +199,9 @@ fn a_folder_made_early_in_the_home_merges_and_only_a_file_clash_stops() {
     fs::write(home.join("topics/t.md"), "other").unwrap();
     let why = mv.run().unwrap_err().to_string();
     assert!(why.contains("t.md"), "{why}");
-    assert!(w.clone.join("dev/topics/t.md").is_file() && w.clone.join("dev/state/gate.json").is_file());
+    assert!(
+        w.clone.join("dev/topics/t.md").is_file() && w.clone.join("dev/state/gate.json").is_file()
+    );
 }
 
 #[test]
@@ -143,7 +212,14 @@ fn a_failed_step_puts_the_moved_ones_back() {
     let why = mv.run().unwrap_err().to_string();
     assert!(!why.is_empty());
     let tools = w.clone.join("dev");
-    for rel in ["sessions/a.pid", "topics/t.md", "shots/s.png", "mockups/m.png", "state/gate.json", "queue/.git"] {
+    for rel in [
+        "sessions/a.pid",
+        "topics/t.md",
+        "shots/s.png",
+        "mockups/m.png",
+        "state/gate.json",
+        "queue/.git",
+    ] {
         assert!(tools.join(rel).exists(), "{rel} is not back in dev/");
     }
     for rel in ["sessions", "topics", "shots", "state", "queue"] {
@@ -155,7 +231,12 @@ fn a_failed_step_puts_the_moved_ones_back() {
 fn the_tests_job_session_keeps_the_files_in_dev_too() {
     let (w, _, _) = old_world("devmove-testsjob");
     let tools = w.clone.join("dev");
-    for name in ["pr-watch-tests", "pr-watch-health", "pr-watch-errors", "pr-watch-watchdog"] {
+    for name in [
+        "pr-watch-tests",
+        "pr-watch-health",
+        "pr-watch-errors",
+        "pr-watch-watchdog",
+    ] {
         assert!(!DevMove::may_run(&tools, &Running(vec![name])), "{name}");
     }
 }
@@ -180,7 +261,11 @@ fn the_same_file_in_both_places_does_not_stop_the_move() {
     }
     let why = mv.run().unwrap_err().to_string();
     assert!(why.contains("a.png"), "{why}");
-    assert!(tools.join("mockups/x/a.png").is_file() && tools.join("state/gate.json").is_file() && tools.join("queue/.git").exists());
+    assert!(
+        tools.join("mockups/x/a.png").is_file()
+            && tools.join("state/gate.json").is_file()
+            && tools.join("queue/.git").exists()
+    );
     assert!(!home.join("topics").exists(), "nothing moved");
 }
 
@@ -209,7 +294,11 @@ fn only_same_files_left_is_still_pending_and_the_move_removes_them() {
         fs::create_dir_all(place.join("mockups/x")).unwrap();
         fs::write(place.join("mockups/x/a.png"), "same").unwrap();
     }
-    let mv = DevMove { tools: tools.clone(), repo: w.clone.clone(), home: home.clone() };
+    let mv = DevMove {
+        tools: tools.clone(),
+        repo: w.clone.clone(),
+        home: home.clone(),
+    };
     assert!(mv.pending(), "a copy is left in dev/");
     mv.run().unwrap();
     assert!(!tools.join("mockups/x").exists());
@@ -224,11 +313,22 @@ fn two_unreadable_files_are_not_the_same() {
     for (place, text) in [(&home, "home"), (&tools, "dev")] {
         fs::create_dir_all(place.join("mockups/x")).unwrap();
         fs::write(place.join("mockups/x/a.png"), text).unwrap();
-        fs::set_permissions(place.join("mockups/x/a.png"), fs::Permissions::from_mode(0o000)).unwrap();
+        fs::set_permissions(
+            place.join("mockups/x/a.png"),
+            fs::Permissions::from_mode(0o000),
+        )
+        .unwrap();
     }
     let why = mv.run().unwrap_err().to_string();
-    assert!(why.contains("a.png") && tools.join("mockups/x/a.png").exists(), "{why}");
+    assert!(
+        why.contains("a.png") && tools.join("mockups/x/a.png").exists(),
+        "{why}"
+    );
     for place in [&home, &tools] {
-        fs::set_permissions(place.join("mockups/x/a.png"), fs::Permissions::from_mode(0o644)).unwrap();
+        fs::set_permissions(
+            place.join("mockups/x/a.png"),
+            fs::Permissions::from_mode(0o644),
+        )
+        .unwrap();
     }
 }

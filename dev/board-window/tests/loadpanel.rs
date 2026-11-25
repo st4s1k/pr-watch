@@ -9,7 +9,13 @@ use std::time::{Duration, Instant};
 
 fn sample() -> Reading {
     let ps = "  PID  %CPU    RSS UCOMM            ARGS\n 1  50.0  20880 launchd          /sbin/launchd\n";
-    let texts = Texts { ps: ps.into(), vm_stat: String::new(), sysctl: String::new(), df_main: String::new(), df_builds: None };
+    let texts = Texts {
+        ps: ps.into(),
+        vm_stat: String::new(),
+        sysctl: String::new(),
+        df_main: String::new(),
+        df_builds: None,
+    };
     Reading::parse([12.0, 9.0, 7.0], 10, 20.0, &texts)
 }
 
@@ -36,10 +42,23 @@ fn read_slow() -> Reading {
 
 fn meter_with(read: fn() -> Reading, high: f32) -> Harness<'static> {
     let panel = LoadPanel::new(read);
-    Harness::builder().allow_missing_glyphs().with_context_setup(prw_dev::fonts::Fonts::install).with_size(vec2(700.0, high)).with_pixels_per_point(2.0).build_ui(move |ui| {
-        let at = draw(ui, Some(Meter { load: 12.0, cores: 10, limit: 20.0 }), true);
-        panel.show(&at);
-    })
+    Harness::builder()
+        .allow_missing_glyphs()
+        .with_context_setup(prw_dev::fonts::Fonts::install)
+        .with_size(vec2(700.0, high))
+        .with_pixels_per_point(2.0)
+        .build_ui(move |ui| {
+            let at = draw(
+                ui,
+                Some(Meter {
+                    load: 12.0,
+                    cores: 10,
+                    limit: 20.0,
+                }),
+                true,
+            );
+            panel.show(&at);
+        })
 }
 
 fn press_meter(h: &mut Harness<'static>) {
@@ -50,7 +69,10 @@ fn press_meter(h: &mut Harness<'static>) {
 fn until(h: &mut Harness<'static>, shown: &str) {
     let by = Instant::now();
     while h.query_by_label(shown).is_none() {
-        assert!(by.elapsed() < Duration::from_secs(5), "{shown} never showed");
+        assert!(
+            by.elapsed() < Duration::from_secs(5),
+            "{shown} never showed"
+        );
         std::thread::sleep(Duration::from_millis(10));
         h.run_steps(1);
     }
@@ -124,17 +146,39 @@ fn the_open_panel_lists_each_part_and_a_program_once_in_each_top_list() {
     let mut h = meter_with(read_full, 1400.0);
     press_meter(&mut h);
     until(&mut h, "fseventsd memory");
-    for label in ["Load", "CPU", "Memory", "What we run", "Disks", "Builds disk", "not mounted", "Pressure", "warning", "All of ours", "rustc fix", "\u{d7}3"] {
+    for label in [
+        "Load",
+        "CPU",
+        "Memory",
+        "What we run",
+        "Disks",
+        "Builds disk",
+        "not mounted",
+        "Pressure",
+        "warning",
+        "All of ours",
+        "rustc fix",
+        "\u{d7}3",
+    ] {
         assert!(h.query_all_by_label(label).count() >= 1, "no {label}");
     }
     assert_eq!(h.query_all_by_label("plugin-container").count(), 2);
     if let Ok(folder) = std::env::var("BOARD_PICTURES") {
         h.run_steps(2);
         let at = h.ctx.memory(|m| {
-            m.layer_ids().filter(|l| l.order == Order::Foreground).filter_map(|l| m.area_rect(l.id)).fold(Rect::NOTHING, |all, r| all.union(r))
+            m.layer_ids()
+                .filter(|l| l.order == Order::Foreground)
+                .filter_map(|l| m.area_rect(l.id))
+                .fold(Rect::NOTHING, |all, r| all.union(r))
         });
-        let (w, high) = (((at.max.x + 24.0) * 2.0) as u32, ((at.max.y + 24.0) * 2.0) as u32);
+        let (w, high) = (
+            ((at.max.x + 24.0) * 2.0) as u32,
+            ((at.max.y + 24.0) * 2.0) as u32,
+        );
         let img = h.render().expect("render");
-        image::imageops::crop_imm(&img, 0, 0, w, high).to_image().save(format!("{folder}/load-panel.png")).expect("save");
+        image::imageops::crop_imm(&img, 0, 0, w, high)
+            .to_image()
+            .save(format!("{folder}/load-panel.png"))
+            .expect("save");
     }
 }

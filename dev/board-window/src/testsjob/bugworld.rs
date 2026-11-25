@@ -37,21 +37,34 @@ impl JobWorld for Bugs<'_> {
 impl BugWorld for Bugs<'_> {
     fn queue(&mut self) -> String {
         let q = &self.0.q;
-        let queued = QUEUES.iter().flat_map(|lane| q.pairs.in_dir(lane)).map(|item| text_of(&item, &q.pairs.md(&item)));
+        let queued = QUEUES
+            .iter()
+            .flat_map(|lane| q.pairs.in_dir(lane))
+            .map(|item| text_of(&item, &q.pairs.md(&item)));
         queued.collect::<Vec<_>>().join("\n")
     }
 
     fn tests_job(&mut self, step: Step, tag: &str, test: &str) {
-        JobFile { path: &self.0.state("tests-job.json") }.write_step(step, tag, test, &Zoned::now());
+        JobFile {
+            path: &self.0.state("tests-job.json"),
+        }
+        .write_step(step, tag, test, &Zoned::now());
     }
 
     /// The kept days too: a test's flaky days are counted across them
     fn flaky_log(&mut self) -> String {
-        PastLog { path: &self.0.state("flaky.log") }.lines(&mut Kept::default(), &Zoned::now().date().to_string()).join("\n")
+        PastLog {
+            path: &self.0.state("flaky.log"),
+        }
+        .lines(&mut Kept::default(), &Zoned::now().date().to_string())
+        .join("\n")
     }
 
     fn flaky(&mut self, line: &str) {
-        let log = fs::OpenOptions::new().create(true).append(true).open(self.0.state("flaky.log"));
+        let log = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(self.0.state("flaky.log"));
         let _ = log.and_then(|mut log| log.write_all(line.as_bytes()));
     }
 }

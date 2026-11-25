@@ -40,9 +40,17 @@ impl Press {
     }
 
     pub fn from_id(id: &str) -> Option<Press> {
-        [Press::Open, Press::PauseAll, Press::ResumeAll, Press::StopNow, Press::StopAfter, Press::StartAll, Press::Quit]
-            .into_iter()
-            .find(|p| p.id() == id)
+        [
+            Press::Open,
+            Press::PauseAll,
+            Press::ResumeAll,
+            Press::StopNow,
+            Press::StopAfter,
+            Press::StartAll,
+            Press::Quit,
+        ]
+        .into_iter()
+        .find(|p| p.id() == id)
     }
 
     /// The `prw-dev run` calls of the press: the Runners card's own
@@ -98,7 +106,12 @@ impl Shown {
                 format!("{} · {words}", l.name)
             })
             .collect();
-        Shown { look, rows, runs, all_paused }
+        Shown {
+            look,
+            rows,
+            runs,
+            all_paused,
+        }
     }
 
     /// The menu: the rows, greyed; Open; Pause or Resume all; Stop all or Start all; Quit
@@ -112,12 +125,26 @@ impl Shown {
             Entry::Item(Press::PauseAll, "Pause all", self.runs)
         });
         out.push(if self.runs {
-            Entry::Sub("Stop all", vec![(Press::StopNow, "Stop now"), (Press::StopAfter, "After the current items")])
+            Entry::Sub(
+                "Stop all",
+                vec![
+                    (Press::StopNow, "Stop now"),
+                    (Press::StopAfter, "After the current items"),
+                ],
+            )
         } else {
             Entry::Item(Press::StartAll, "Start all", true)
         });
         out.push(Entry::Separator);
-        out.push(Entry::Item(Press::Quit, if self.runs { "Stop all and quit" } else { "Quit" }, true));
+        out.push(Entry::Item(
+            Press::Quit,
+            if self.runs {
+                "Stop all and quit"
+            } else {
+                "Quit"
+            },
+            true,
+        ));
         out
     }
 }

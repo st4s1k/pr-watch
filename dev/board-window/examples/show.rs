@@ -23,16 +23,31 @@ fn copy(from: &Path, to: &Path) {
 
 fn main() -> eframe::Result {
     let day = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/progress/day");
-    let tools = std::env::temp_dir().join(format!("board-window-show-{}", std::process::id())).join("dev");
+    let tools = std::env::temp_dir()
+        .join(format!("board-window-show-{}", std::process::id()))
+        .join("dev");
     copy(&day, &tools);
     let moment = Moment::made_up(&tools, &day);
-    let (clone, now) = (tools.parent().unwrap().to_path_buf(), moment.zoned.timestamp().as_second());
-    for record in fs::read_dir(tools.join("home/.claude/sessions")).unwrap().flatten() {
-        fs::write(record.path(), fill(&fs::read_to_string(record.path()).unwrap(), &clone, now)).unwrap();
+    let (clone, now) = (
+        tools.parent().unwrap().to_path_buf(),
+        moment.zoned.timestamp().as_second(),
+    );
+    for record in fs::read_dir(tools.join("home/.claude/sessions"))
+        .unwrap()
+        .flatten()
+    {
+        fs::write(
+            record.path(),
+            fill(&fs::read_to_string(record.path()).unwrap(), &clone, now),
+        )
+        .unwrap();
     }
     let mut read = json!({});
     moment.overlay(&mut Kept::default(), &mut read);
-    prw_dev::chart::Chart::fill_in(&mut read, &jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone"));
+    prw_dev::chart::Chart::fill_in(
+        &mut read,
+        &jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone"),
+    );
     let _ = fs::remove_dir_all(tools.parent().unwrap());
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()

@@ -5,12 +5,12 @@
 // An item still queued but gone from every item folder, by title and by record, was dropped. The git calls run on the
 // slow thread beside `git fetch` (slow.rs), kept until a ref moves (donegit.rs), and write state/.progress-landed.json;
 // the reader takes that file and the item files. It was devboard/hooks/reader/landed.ts (the follow rule is in errors.rs).
-use crate::cmds::devhome::DevHome;
-use crate::Error;
 use super::donegit::{kept_git, MAIN};
 use super::errors::{key, Status};
 use super::items::{self, dots_off};
 use super::Kept;
+use crate::cmds::devhome::DevHome;
+use crate::Error;
 use regex::Regex;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -44,8 +44,20 @@ fn first_tag(kept: &mut Kept, repo: &Path, sha: &str) -> Result<Option<String>, 
     if let Some(tag) = kept.tags.get(sha) {
         return Ok(Some(tag.clone()));
     }
-    let tags = kept_git(kept, repo, MAIN, &["tag", "--contains", sha, "--sort=creatordate"], "git tag")?;
-    let first = tags.lines().find(|t| t.strip_prefix('v').is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))).map(String::from);
+    let tags = kept_git(
+        kept,
+        repo,
+        MAIN,
+        &["tag", "--contains", sha, "--sort=creatordate"],
+        "git tag",
+    )?;
+    let first = tags
+        .lines()
+        .find(|t| {
+            t.strip_prefix('v')
+                .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+        })
+        .map(String::from);
     if let Some(tag) = &first {
         kept.tags.insert(sha.to_string(), tag.clone());
     }
@@ -53,22 +65,41 @@ fn first_tag(kept: &mut Kept, repo: &Path, sha: &str) -> Result<Option<String>, 
 }
 
 /// Which of `titles` landed on origin/main, and in which release tag when one holds the commit
-fn on_main(kept: &mut Kept, tools: &Path, titles: &BTreeMap<String, Open>) -> Result<BTreeMap<String, Status>, Error> {
+fn on_main(
+    kept: &mut Kept,
+    tools: &Path,
+    titles: &BTreeMap<String, Open>,
+) -> Result<BTreeMap<String, Status>, Error> {
     let mut found = BTreeMap::new();
-    let Some(first) = titles.values().map(|o| o.taken).min() else { return Ok(found) };
+    let Some(first) = titles.values().map(|o| o.taken).min() else {
+        return Ok(found);
+    };
     let repo = tools.parent().unwrap_or(tools);
     let since = jiff::Timestamp::from_second(first)?;
     let log = kept_git(
         kept,
         repo,
         MAIN,
-        &["log", "origin/main", &format!("--since={since}"), "--format=%H%x1f%ct%x1f%s%x1f%b%x1e"],
+        &[
+            "log",
+            "origin/main",
+            &format!("--since={since}"),
+            "--format=%H%x1f%ct%x1f%s%x1f%b%x1e",
+        ],
         "git log of main",
     )?;
-    let named: Vec<Vec<Regex>> = titles.values().map(|o| o.ids.iter().filter_map(|id| id_regex(id)).collect()).collect();
+    let named: Vec<Vec<Regex>> = titles
+        .values()
+        .map(|o| o.ids.iter().filter_map(|id| id_regex(id)).collect())
+        .collect();
     for commit in log.split('\x1e') {
         let mut part = commit.trim().split('\x1f');
-        let (sha, ct, subject, body) = (part.next().unwrap_or(""), part.next().unwrap_or(""), part.next().unwrap_or(""), part.next().unwrap_or(""));
+        let (sha, ct, subject, body) = (
+            part.next().unwrap_or(""),
+            part.next().unwrap_or(""),
+            part.next().unwrap_or(""),
+            part.next().unwrap_or(""),
+        );
         if sha.is_empty() || subject.is_empty() {
             continue;
         }
@@ -79,7 +110,10 @@ fn on_main(kept: &mut Kept, tools: &Path, titles: &BTreeMap<String, Open>) -> Re
                 continue;
             }
             if key(subject) == *title || ids.iter().any(|re| re.is_match(&message)) {
-                found.insert(title.clone(), first_tag(kept, repo, sha)?.map_or(Status::Unreleased, Status::Fixed));
+                found.insert(
+                    title.clone(),
+                    first_tag(kept, repo, sha)?.map_or(Status::Unreleased, Status::Fixed),
+                );
             }
         }
     }
@@ -100,20 +134,30 @@ pub fn keep(kept: &mut Kept, tools: &Path) {
 
 /// The ends of the followed titles, from state/.progress-landed.json (written by slow.rs) and the item files. A git call that
 /// failed on the slow thread is the reason: with no word of main, an item gone from the folders may be a fix as well as a drop
-pub fn landed(kept: &mut Kept, tools: &Path, titles: &BTreeMap<String, Open>) -> Result<Landed, Error> {
+pub fn landed(
+    kept: &mut Kept,
+    tools: &Path,
+    titles: &BTreeMap<String, Open>,
+) -> Result<Landed, Error> {
     if titles.is_empty() {
-        return Ok(Landed { ended: BTreeMap::new(), bad: vec![] });
+        return Ok(Landed {
+            ended: BTreeMap::new(),
+            bad: vec![],
+        });
     }
     let mut found = match kept.read(&DevHome::of(&tools).join("state").join(FILE)) {
         None => BTreeMap::new(),
         Some(text) => {
-            let got: Result<BTreeMap<String, Status>, String> =
-                serde_json::from_str(&text).map_err(|e| Error::Unread(format!("state/{FILE} is not JSON: {e}")))?;
+            let got: Result<BTreeMap<String, Status>, String> = serde_json::from_str(&text)
+                .map_err(|e| Error::Unread(format!("state/{FILE} is not JSON: {e}")))?;
             got.map_err(Error::Failed)?
         }
     };
     found.retain(|title, _| titles.contains_key(title));
-    let queued: Vec<(&String, &Open)> = titles.iter().filter(|(t, o)| o.queued && !found.contains_key(*t)).collect();
+    let queued: Vec<(&String, &Open)> = titles
+        .iter()
+        .filter(|(t, o)| o.queued && !found.contains_key(*t))
+        .collect();
     let mut bad = vec![];
     match gone(kept, tools, &queued) {
         Ok(titles) => titles.into_iter().for_each(|title| {
@@ -132,9 +176,16 @@ fn item_texts(kept: &mut Kept, tools: &Path) -> Result<String, Error> {
         for sub in [dir.to_string(), format!("parked/{dir}")] {
             let listed = items::folder(kept, &queue, &sub);
             if let Some(why) = listed.bad.first() {
-                return Err(Error::Unread(format!("an item file cannot be read, so a dropped item cannot be told: {why}")));
+                return Err(Error::Unread(format!(
+                    "an item file cannot be read, so a dropped item cannot be told: {why}"
+                )));
             }
-            texts.extend(listed.rows.iter().map(|(item, md, _)| format!("{}\n{md}", item.title)));
+            texts.extend(
+                listed
+                    .rows
+                    .iter()
+                    .map(|(item, md, _)| format!("{}\n{md}", item.title)),
+            );
         }
     }
     Ok(texts.join("\n"))
@@ -142,7 +193,10 @@ fn item_texts(kept: &mut Kept, tools: &Path) -> Result<String, Error> {
 
 /// A title as a pattern: its words with any spaces between them, its closing full stops off
 fn title_pattern(title: &str) -> Option<Regex> {
-    let words: Vec<String> = dots_off(title.trim()).split_whitespace().map(regex::escape).collect();
+    let words: Vec<String> = dots_off(title.trim())
+        .split_whitespace()
+        .map(regex::escape)
+        .collect();
     Regex::new(&words.join(r"\s+")).ok()
 }
 
@@ -153,10 +207,17 @@ fn gone(kept: &mut Kept, tools: &Path, queued: &[(&String, &Open)]) -> Result<Ve
         return Ok(vec![]);
     }
     let all = item_texts(kept, tools)?;
-    let named = |open: &Open| open.ids.iter().filter_map(|id| id_regex(id)).any(|re| re.is_match(&all));
+    let named = |open: &Open| {
+        open.ids
+            .iter()
+            .filter_map(|id| id_regex(id))
+            .any(|re| re.is_match(&all))
+    };
     Ok(queued
         .iter()
-        .filter(|(title, open)| !title_pattern(title).is_some_and(|re| re.is_match(&all)) && !named(open))
+        .filter(|(title, open)| {
+            !title_pattern(title).is_some_and(|re| re.is_match(&all)) && !named(open)
+        })
         .map(|(title, _)| (*title).clone())
         .collect())
 }

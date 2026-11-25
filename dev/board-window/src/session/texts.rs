@@ -35,14 +35,17 @@ go in your session's scratchpad or in your folder (gone before you commit), neve
 command that names NSWindow or NSApplication, or runs open or osascript; to read or change code that names \
 them, use the Read, Grep and Edit tools.";
 
-
 /// The words a runner session is told
 pub struct Texts;
 
 impl Texts {
     /// What a session that was cut off is told when it goes on
     pub fn cut_off(paused: bool) -> String {
-        let why = if paused { "the maintainer paused the runners" } else { "the network or Claude's servers dropped" };
+        let why = if paused {
+            "the maintainer paused the runners"
+        } else {
+            "the network or Claude's servers dropped"
+        };
         format!(
             "You were cut off mid-work ({why}); it is back now. A step of yours may have been stopped \
     halfway (a command, an edit, a commit): look at the state of your folder first, then go on with your task from \
@@ -54,8 +57,11 @@ impl Texts {
     /// cmds/screenguard.rs) sees each command a Bash or a Monitor call runs, before it runs
     pub fn guard_settings(tools: &str) -> String {
         let program = format!("{tools}/{PROGRAM}").replace('\'', "'\\''"); // one word for the shell
-        let command = serde_json::to_string(&format!("'{program}' run screenguard")).unwrap_or_default();
-        format!(r#"{{"hooks":{{"PreToolUse":[{{"matcher":"Bash|Monitor","hooks":[{{"type":"command","command":{command}}}]}}]}}}}"#)
+        let command =
+            serde_json::to_string(&format!("'{program}' run screenguard")).unwrap_or_default();
+        format!(
+            r#"{{"hooks":{{"PreToolUse":[{{"matcher":"Bash|Monitor","hooks":[{{"type":"command","command":{command}}}]}}]}}}}"#
+        )
     }
 
     /// A prompt as its session reads it:
@@ -63,8 +69,14 @@ impl Texts {
     /// their full path when they are somewhere else (PR_WATCH_WORK, setup's link)
     pub fn fill(text: &str, tools: &Path, state_dir: &Path, work: &Path, repo: &Path) -> String {
         const BESIDE: &str = "../pr-watch-work/";
-        let filled = text.replace("{TOOLS}", &tools.display().to_string()).replace("{DEV_HOME}", &DevHome::of(tools).display().to_string()).replace("{STATE_DIR}", &state_dir.display().to_string());
-        if repo.parent().is_some_and(|around| around.join("pr-watch-work") == work) {
+        let filled = text
+            .replace("{TOOLS}", &tools.display().to_string())
+            .replace("{DEV_HOME}", &DevHome::of(tools).display().to_string())
+            .replace("{STATE_DIR}", &state_dir.display().to_string());
+        if repo
+            .parent()
+            .is_some_and(|around| around.join("pr-watch-work") == work)
+        {
             return filled;
         }
         filled.replace(BESIDE, &format!("{}/", work.display()))

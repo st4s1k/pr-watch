@@ -29,7 +29,10 @@ pub fn etime_secs(etime: &str) -> u64 {
 
 /// How long the process `pid` has run and its command (`ps -o etime=,command= -p`); none when no process runs by that pid
 pub fn run_of(pid: &str) -> Option<(u64, String)> {
-    let out = Command::new("/bin/ps").args(["-o", "etime=,command=", "-p", pid]).output().ok()?;
+    let out = Command::new("/bin/ps")
+        .args(["-o", "etime=,command=", "-p", pid])
+        .output()
+        .ok()?;
     let text = String::from_utf8_lossy(&out.stdout);
     let (etime, command) = text.trim().split_once(char::is_whitespace)?;
     Some((etime_secs(etime), command.trim_start().to_string()))
@@ -68,9 +71,16 @@ pub fn ps() -> Result<Vec<Proc>, Error> {
 pub fn ps_by(program: &str) -> Result<Vec<Proc>, Error> {
     let out = Command::new(program).args(PS).output().at("ps")?;
     if !out.status.success() {
-        let code = out.status.code().map_or("a signal".to_string(), |c| c.to_string());
+        let code = out
+            .status
+            .code()
+            .map_or("a signal".to_string(), |c| c.to_string());
         let err = String::from_utf8_lossy(&out.stderr);
-        let last = err.lines().rev().find(|l| !l.trim().is_empty()).map_or(String::new(), |l| format!(": {}", l.trim()));
+        let last = err
+            .lines()
+            .rev()
+            .find(|l| !l.trim().is_empty())
+            .map_or(String::new(), |l| format!(": {}", l.trim()));
         return Err(Error::Failed(format!("ps: exit {code}{last}")));
     }
     Ok(ps_lines(&String::from_utf8_lossy(&out.stdout)))
@@ -83,7 +93,10 @@ pub fn panes() -> Vec<(String, String)> {
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
         .unwrap_or_default();
-    said.lines().filter_map(|l| l.split_once(' ')).map(|(session, pid)| (session.to_string(), pid.to_string())).collect()
+    said.lines()
+        .filter_map(|l| l.split_once(' '))
+        .map(|(session, pid)| (session.to_string(), pid.to_string()))
+        .collect()
 }
 
 /// The processes a runner started: its tmux sessions' panes and all under them, for each of `sessions` in turn (one tmux
@@ -93,10 +106,23 @@ pub fn trees_of(table: &[Proc], sessions: &[&str]) -> Vec<HashSet<String>> {
 }
 
 /// The same with the panes given (`panes()`'s), so a test names its own
-pub fn trees_in(table: &[Proc], panes: &[(String, String)], sessions: &[&str]) -> Vec<HashSet<String>> {
+pub fn trees_in(
+    table: &[Proc],
+    panes: &[(String, String)],
+    sessions: &[&str],
+) -> Vec<HashSet<String>> {
     sessions
         .iter()
-        .map(|name| under(table, panes.iter().filter(|(session, _)| session == name).map(|(_, pid)| pid.clone()).collect()))
+        .map(|name| {
+            under(
+                table,
+                panes
+                    .iter()
+                    .filter(|(session, _)| session == name)
+                    .map(|(_, pid)| pid.clone())
+                    .collect(),
+            )
+        })
         .collect()
 }
 
@@ -134,7 +160,9 @@ pub fn under(table: &[Proc], roots: Vec<String>) -> HashSet<String> {
 pub fn runs(command: &str, name: &str) -> bool {
     let mut words = command.split(' ');
     let program = words.next().unwrap_or_default();
-    (program == "prw-dev" || program.ends_with("/prw-dev")) && words.next() == Some("run") && words.next() == Some(name)
+    (program == "prw-dev" || program.ends_with("/prw-dev"))
+        && words.next() == Some("run")
+        && words.next() == Some(name)
 }
 
 /// Whether `pid` runs under the tests job (`prw-dev run tests`), not under an item's own check
@@ -180,7 +208,9 @@ pub fn labels(table: &[Proc]) -> HashMap<String, String> {
 /// The runner sessions among `pids`: each one's answer file (its steps beside it, in <answer>.live) and its label
 pub fn sessions_in(table: &[Proc], pids: &HashSet<String>) -> Vec<(String, String)> {
     let mine = table.iter().filter(|p| pids.contains(&p.pid));
-    mine.filter_map(|p| live_of(&p.command)).map(|(answer, label)| (answer.to_string(), label.to_string())).collect()
+    mine.filter_map(|p| live_of(&p.command))
+        .map(|(answer, label)| (answer.to_string(), label.to_string()))
+        .collect()
 }
 
 /// A ship that runs (prw-dev run ship <sha>) among `pids`: its commit, how long it runs, its pid
@@ -212,21 +242,43 @@ pub fn job_suites_in(table: &[Proc], dir: &std::path::Path) -> Result<Vec<Proc>,
 }
 
 fn suites_where(table: &[Proc], dir: &std::path::Path, of_job: bool) -> Result<Vec<Proc>, Error> {
-    let mine: Vec<&Proc> = table.iter().filter(|p| p.command.contains("/bin/bash tests/run.sh") && under_job(&p.pid, table) == of_job).collect();
+    let mine: Vec<&Proc> = table
+        .iter()
+        .filter(|p| {
+            p.command.contains("/bin/bash tests/run.sh") && under_job(&p.pid, table) == of_job
+        })
+        .collect();
     let real = dir.canonicalize();
-    let Some(real) = real.ok().filter(|_| !mine.is_empty()) else { return Ok(vec![]) }; // none run, or no test checkout
-    let pids = mine.iter().map(|p| p.pid.as_str()).collect::<Vec<_>>().join(",");
-    let out = Command::new("lsof").args(["-a", "-d", "cwd", "-Fpn", "-p", &pids]).output().at("lsof")?;
+    let Some(real) = real.ok().filter(|_| !mine.is_empty()) else {
+        return Ok(vec![]);
+    }; // none run, or no test checkout
+    let pids = mine
+        .iter()
+        .map(|p| p.pid.as_str())
+        .collect::<Vec<_>>()
+        .join(",");
+    let out = Command::new("lsof")
+        .args(["-a", "-d", "cwd", "-Fpn", "-p", &pids])
+        .output()
+        .at("lsof")?;
     let (mut here, mut pid) = (HashSet::new(), "");
     let said = String::from_utf8_lossy(&out.stdout).into_owned();
     for line in said.lines() {
         match (line.strip_prefix('p'), line.strip_prefix('n')) {
             (Some(p), _) => pid = p,
-            (_, Some(path)) if std::path::Path::new(path).canonicalize().is_ok_and(|c| c == real) => {
+            (_, Some(path))
+                if std::path::Path::new(path)
+                    .canonicalize()
+                    .is_ok_and(|c| c == real) =>
+            {
                 here.insert(pid.to_string());
             }
             _ => {}
         }
     }
-    Ok(mine.into_iter().filter(|p| here.contains(&p.pid)).cloned().collect())
+    Ok(mine
+        .into_iter()
+        .filter(|p| here.contains(&p.pid))
+        .cloned()
+        .collect())
 }

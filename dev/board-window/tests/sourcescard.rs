@@ -2,7 +2,9 @@
 // `set-order`, and a stored model agy does not list shows red as stored. By node labels and recorded commands; BOARD_PICTURES
 // names a folder for the picture.
 mod common;
-use common::{card, choose, fold, picture, running, saved, set, settle, texts_and_dots, wait_for, H, WIDE};
+use common::{
+    card, choose, fold, picture, running, saved, set, settle, texts_and_dots, wait_for, H, WIDE,
+};
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use prw_dev::reader::agy;
@@ -36,7 +38,9 @@ fn add_remove_move_and_model_presses_run_set_order() {
     let press = |h: &mut H, step: &str, name: &str| {
         let row = h.get_by_label(&format!("{step} source")).rect();
         h.query_all(By::new().label(name).role(Role::Button))
-            .find(|n| frame.contains(n.rect().center()) && row.y_range().contains(n.rect().center().y))
+            .find(|n| {
+                frame.contains(n.rect().center()) && row.y_range().contains(n.rect().center().y)
+            })
             .unwrap_or_else(|| panic!("no {name} on {step}"))
             .click();
     };
@@ -73,8 +77,14 @@ fn a_stored_model_agy_does_not_list_is_shown_as_stored() {
     let model_node = h.get_by_label("Build step 2 model");
     assert_eq!(model_node.value().as_deref(), Some(long));
     let model_rect = model_node.rect();
-    assert_eq!(h.get_by_label("Build step 1 source").value().as_deref(), Some("API credit"));
-    assert_eq!(h.get_by_label("Plan step 2 source").value().as_deref(), Some("Subscription"));
+    assert_eq!(
+        h.get_by_label("Build step 1 source").value().as_deref(),
+        Some("API credit")
+    );
+    assert_eq!(
+        h.get_by_label("Plan step 2 source").value().as_deref(),
+        Some("Subscription")
+    );
     let frame = card(&h, "SOURCES").frame;
     let row = h.get_by_label("Build step 2 source").rect();
     let move_up = h
@@ -87,10 +97,21 @@ fn a_stored_model_agy_does_not_list_is_shown_as_stored() {
         "wide unlisted model overflows into Move up: model {model_rect:?}, move_up {move_up:?}"
     );
     let (texts, _) = texts_and_dots(&h);
-    let unlisted = texts.iter().find(|x| x.words == long && frame.contains(x.rect.center())).expect("no unlisted model on the card");
+    let unlisted = texts
+        .iter()
+        .find(|x| x.words == long && frame.contains(x.rect.center()))
+        .expect("no unlisted model on the card");
     assert_eq!(unlisted.colour, prw_dev::theme::RED);
-    assert!(unlisted.rect.max.x <= move_up.min.x, "unlisted text overflows Move up: {:?} vs {:?}", unlisted.rect, move_up);
-    assert!(texts.iter().all(|x| x.words != "Never tried"), "a step after Subscription runs, so no row says it is never tried");
+    assert!(
+        unlisted.rect.max.x <= move_up.min.x,
+        "unlisted text overflows Move up: {:?} vs {:?}",
+        unlisted.rect,
+        move_up
+    );
+    assert!(
+        texts.iter().all(|x| x.words != "Never tried"),
+        "a step after Subscription runs, so no row says it is never tried"
+    );
     picture(&mut h, "sources", Some(frame));
 }
 
@@ -99,7 +120,11 @@ fn excluded_rows_render_and_add_or_remove_calls_set_order_exclude() {
     let rec = Recorder::new();
     let mut r = saved();
     set(&mut r, |s| {
-        s.orders.excluded.entry("antigravity".into()).or_default().insert(0, "gemini-4-argon".into()); // Argon is no longer excluded by default
+        s.orders
+            .excluded
+            .entry("antigravity".into())
+            .or_default()
+            .insert(0, "gemini-4-argon".into()); // Argon is no longer excluded by default
         s.orders.build[2] = Step::Agy("gemini-4-argon".into()); // excluded model still in Build order
     });
     let mut h = open(r, &rec);
@@ -107,19 +132,31 @@ fn excluded_rows_render_and_add_or_remove_calls_set_order_exclude() {
     let (texts, _) = texts_and_dots(&h);
     // skip line names the excluded Build model
     assert!(
-        texts.iter().any(|x| x.words == "Build: Antigravity Gemini 4 Argon is skipped, it is excluded" && frame.contains(x.rect.center())),
+        texts.iter().any(|x| x.words
+            == "Build: Antigravity Gemini 4 Argon is skipped, it is excluded"
+            && frame.contains(x.rect.center())),
         "no skip line for Argon: {:?}",
-        texts.iter().filter(|x| frame.contains(x.rect.center())).map(|x| &x.words).collect::<Vec<_>>()
+        texts
+            .iter()
+            .filter(|x| frame.contains(x.rect.center()))
+            .map(|x| &x.words)
+            .collect::<Vec<_>>()
     );
     // Excluded rows render with Argon and Hydrogen on Antigravity
     let agy_row = texts
         .iter()
-        .find(|x| x.words == "Antigravity" && frame.contains(x.rect.center()) && x.rect.center().y > h.get_by_label("Build add step").rect().max.y)
+        .find(|x| {
+            x.words == "Antigravity"
+                && frame.contains(x.rect.center())
+                && x.rect.center().y > h.get_by_label("Build add step").rect().max.y
+        })
         .expect("no Antigravity row in Excluded")
         .rect;
     for model in ["Gemini 4 Argon", "gemini-4-hydrogen"] {
         assert!(
-            texts.iter().any(|x| x.words == model && frame.contains(x.rect.center()) && agy_row.y_range().contains(x.rect.center().y)),
+            texts.iter().any(|x| x.words == model
+                && frame.contains(x.rect.center())
+                && agy_row.y_range().contains(x.rect.center().y)),
             "missing {model} on Antigravity Excluded row"
         );
     }
@@ -137,7 +174,9 @@ fn excluded_rows_render_and_add_or_remove_calls_set_order_exclude() {
     choose(&mut h, "Exclude antigravity", "Gemini 3.8 Flash");
     wait_for(&mut h, &rec, 1);
     h.query_all(By::new().label("Remove Gemini 4 Argon").role(Role::Button))
-        .find(|n| frame.contains(n.rect().center()) && agy_row.y_range().contains(n.rect().center().y))
+        .find(|n| {
+            frame.contains(n.rect().center()) && agy_row.y_range().contains(n.rect().center().y)
+        })
         .expect("no Remove Gemini 4 Argon button")
         .click();
     wait_for(&mut h, &rec, 2);
@@ -156,19 +195,32 @@ fn skip_lines_cover_order_rows() {
     let mut r = saved();
     set(&mut r, |s| {
         s.agy = agy::cached(Some(list));
-        s.orders.excluded.insert("api".into(), vec!["sonnet".into()]);
-        s.orders.excluded.insert("antigravity".into(), vec!["gemini-4-neon".into()]);
+        s.orders
+            .excluded
+            .insert("api".into(), vec!["sonnet".into()]);
+        s.orders
+            .excluded
+            .insert("antigravity".into(), vec!["gemini-4-neon".into()]);
     });
     let h = open(r, &Recorder::new());
     let frame = card(&h, "SOURCES").frame;
     let (texts, _) = texts_and_dots(&h);
-    let in_card: Vec<&str> = texts.iter().filter(|x| frame.contains(x.rect.center())).map(|x| x.words.as_str()).collect();
+    let in_card: Vec<&str> = texts
+        .iter()
+        .filter(|x| frame.contains(x.rect.center()))
+        .map(|x| x.words.as_str())
+        .collect();
     assert!(
-        in_card.iter().any(|w| w.starts_with("Features build: API credit ") && w.ends_with(" is skipped, it is excluded")),
+        in_card
+            .iter()
+            .any(|w| w.starts_with("Features build: API credit ")
+                && w.ends_with(" is skipped, it is excluded")),
         "missing Order runner API skip line: {in_card:?}"
     );
     assert!(
-        in_card.iter().any(|w| w == &"Build: Antigravity Gemini 4 Neon is skipped, it is excluded"),
+        in_card
+            .iter()
+            .any(|w| w == &"Build: Antigravity Gemini 4 Neon is skipped, it is excluded"),
         "missing Build order Antigravity skip line: {in_card:?}"
     );
 }
@@ -177,9 +229,14 @@ fn skip_lines_cover_order_rows() {
 fn skip_lines_cover_agy_full_claude_ids_when_alias_is_excluded() {
     let mut r = saved();
     set(&mut r, |s| {
-        s.orders.excluded.insert("subscription".into(), vec!["opus".into()]);
-        s.orders.excluded.insert("api".into(), vec!["sonnet".into()]);
-        s.jobs.get_mut("doctor").unwrap().source = Ok(prw_dev::reader::settings::Source::Antigravity);
+        s.orders
+            .excluded
+            .insert("subscription".into(), vec!["opus".into()]);
+        s.orders
+            .excluded
+            .insert("api".into(), vec!["sonnet".into()]);
+        s.jobs.get_mut("doctor").unwrap().source =
+            Ok(prw_dev::reader::settings::Source::Antigravity);
         s.jobs.get_mut("doctor").unwrap().model = Ok("claude-opus-5-5".into());
         s.jobs.get_mut("docsweep").unwrap().source = Ok(prw_dev::reader::settings::Source::Order);
         s.jobs.get_mut("docsweep").unwrap().model = Ok("claude-sonnet-5-5".into());
@@ -187,13 +244,25 @@ fn skip_lines_cover_agy_full_claude_ids_when_alias_is_excluded() {
     let h = open(r, &Recorder::new());
     let frame = card(&h, "SOURCES").frame;
     let (texts, _) = texts_and_dots(&h);
-    let in_card: Vec<&str> = texts.iter().filter(|x| frame.contains(x.rect.center())).map(|x| x.words.as_str()).collect();
+    let in_card: Vec<&str> = texts
+        .iter()
+        .filter(|x| frame.contains(x.rect.center()))
+        .map(|x| x.words.as_str())
+        .collect();
     assert!(
-        in_card.iter().any(|w| w.starts_with("Doctors: Subscription ") && !w.contains("claude-opus-5-5") && w.ends_with(" is skipped, it is excluded")),
+        in_card
+            .iter()
+            .any(|w| w.starts_with("Doctors: Subscription ")
+                && !w.contains("claude-opus-5-5")
+                && w.ends_with(" is skipped, it is excluded")),
         "missing Subscription skip line for job with full Claude id: {in_card:?}"
     );
     assert!(
-        in_card.iter().any(|w| w.starts_with("Docs sweep: API credit ") && !w.contains("claude-sonnet-5-5") && w.ends_with(" is skipped, it is excluded")),
+        in_card
+            .iter()
+            .any(|w| w.starts_with("Docs sweep: API credit ")
+                && !w.contains("claude-sonnet-5-5")
+                && w.ends_with(" is skipped, it is excluded")),
         "missing API skip line for job with full Claude id: {in_card:?}"
     );
 }
@@ -202,8 +271,12 @@ fn skip_lines_cover_agy_full_claude_ids_when_alias_is_excluded() {
 fn skip_lines_use_equal_mapped_claude_model_for_non_claude_rows() {
     let mut r = saved();
     set(&mut r, |s| {
-        s.orders.excluded.insert("subscription".into(), vec!["opus".into()]);
-        s.orders.excluded.insert("api".into(), vec!["sonnet".into()]);
+        s.orders
+            .excluded
+            .insert("subscription".into(), vec!["opus".into()]);
+        s.orders
+            .excluded
+            .insert("api".into(), vec!["sonnet".into()]);
         s.jobs.get_mut("docsweep").unwrap().source = Ok(prw_dev::reader::settings::Source::Order);
         s.jobs.get_mut("docsweep").unwrap().model = Ok("gemini-4-neon".into());
         s.jobs.get_mut("docsweep").unwrap().effort = Ok("high".into());
@@ -211,7 +284,11 @@ fn skip_lines_use_equal_mapped_claude_model_for_non_claude_rows() {
     let h = open(r, &Recorder::new());
     let frame = card(&h, "SOURCES").frame;
     let (texts, _) = texts_and_dots(&h);
-    let in_card: Vec<&str> = texts.iter().filter(|x| frame.contains(x.rect.center())).map(|x| x.words.as_str()).collect();
+    let in_card: Vec<&str> = texts
+        .iter()
+        .filter(|x| frame.contains(x.rect.center()))
+        .map(|x| x.words.as_str())
+        .collect();
     assert!(
         in_card.iter().any(|w| w.starts_with("Docs sweep: API credit Sonnet") && w.ends_with(" is skipped, it is excluded")),
         "missing API credit Sonnet skip line for Neon high docsweep (a build falls to its own Sonnet): {in_card:?}"
@@ -245,7 +322,12 @@ fn excluded_row_wraps_when_many_models_are_excluded() {
     });
     let mut h = open(r, &rec);
     let frame = card(&h, "SOURCES").frame;
-    for label in ["Remove Gemini 4 Argon", "Remove gemini-4-hydrogen", "Remove Gemini 3.8 Flash", "Remove gemini-4-helium"] {
+    for label in [
+        "Remove Gemini 4 Argon",
+        "Remove gemini-4-hydrogen",
+        "Remove Gemini 3.8 Flash",
+        "Remove gemini-4-helium",
+    ] {
         let btn = h.get_by_label(label);
         let rect = btn.rect();
         assert!(
@@ -282,7 +364,11 @@ fn equal_levels_table_renders_and_edits_call_set_order_equal() {
     let mut r = saved();
     set(&mut r, |s| {
         s.agy = agy::cached(Some(list));
-        s.orders.excluded.entry("antigravity".into()).or_default().push("gemini-4-argon".into()); // Argon is no longer excluded by default
+        s.orders
+            .excluded
+            .entry("antigravity".into())
+            .or_default()
+            .push("gemini-4-argon".into()); // Argon is no longer excluded by default
     });
     let mut h = open(r, &rec);
     let frame = card(&h, "SOURCES").frame;
@@ -298,12 +384,38 @@ fn equal_levels_table_renders_and_edits_call_set_order_equal() {
             );
         }
     }
-    assert_eq!(h.get_by_label("Equal level 1 from model").value().as_deref(), Some("Sonnet 5.5"));
-    assert_eq!(h.get_by_label("Equal level 1 from effort").value().as_deref(), Some("low"));
-    assert_eq!(h.get_by_label("Equal level 1 to model").value().as_deref(), Some("Gemini 4 Neon"));
-    assert_eq!(h.get_by_label("Equal level 1 to effort").value().as_deref(), Some("low"));
-    assert_eq!(h.get_by_label("Equal level 10 from model").value().as_deref(), Some("Fable 5.1"));
-    assert_eq!(h.get_by_label("Equal level 10 to effort").value().as_deref(), Some("xhigh"));
+    assert_eq!(
+        h.get_by_label("Equal level 1 from model")
+            .value()
+            .as_deref(),
+        Some("Sonnet 5.5")
+    );
+    assert_eq!(
+        h.get_by_label("Equal level 1 from effort")
+            .value()
+            .as_deref(),
+        Some("low")
+    );
+    assert_eq!(
+        h.get_by_label("Equal level 1 to model").value().as_deref(),
+        Some("Gemini 4 Neon")
+    );
+    assert_eq!(
+        h.get_by_label("Equal level 1 to effort").value().as_deref(),
+        Some("low")
+    );
+    assert_eq!(
+        h.get_by_label("Equal level 10 from model")
+            .value()
+            .as_deref(),
+        Some("Fable 5.1")
+    );
+    assert_eq!(
+        h.get_by_label("Equal level 10 to effort")
+            .value()
+            .as_deref(),
+        Some("xhigh")
+    );
 
     // excluded Antigravity model is hidden from the model dropdown
     h.get_by_label("Equal level 1 to model").click();
@@ -311,7 +423,10 @@ fn equal_levels_table_renders_and_edits_call_set_order_equal() {
     let argon_in_menu = h
         .query_all(By::new().label("Gemini 4 Argon"))
         .any(|n| n.accesskit_node().role() != Role::Label);
-    assert!(!argon_in_menu, "excluded Antigravity model should leave Equal levels dropdown");
+    assert!(
+        !argon_in_menu,
+        "excluded Antigravity model should leave Equal levels dropdown"
+    );
     h.get_by_label("Equal level 1 to model").click();
     settle(&mut h);
 

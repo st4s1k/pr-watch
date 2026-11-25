@@ -3,30 +3,55 @@ use super::*;
 const DEV: &str = "/w/pr-watch-work/dev";
 
 fn built(dev: &str, lane: &str, tests: &str) -> String {
-    On { base: "b", dev, lane }.build_prompt("P", tests, "X.", "")
+    On {
+        base: "b",
+        dev,
+        lane,
+    }
+    .build_prompt("P", tests, "X.", "")
 }
 
 #[test]
 fn the_tests_section_ends_at_the_next_heading() {
     let md = "## Rules\n\n### How to build\n\n- a\n\n### Tests\n\n- first\n- second\n\n### Commit and push\n\n- c\n";
     assert_eq!(On::tests_section(md), "### Tests\n\n- first\n- second");
-    assert_eq!(On::tests_section("## Rules\n\n### How to build\n\n- a\n"), "");
-    assert_eq!(On::tests_section("### Tests\n- last\n"), "### Tests\n- last");
+    assert_eq!(
+        On::tests_section("## Rules\n\n### How to build\n\n- a\n"),
+        ""
+    );
+    assert_eq!(
+        On::tests_section("### Tests\n- last\n"),
+        "### Tests\n- last"
+    );
 }
 
 #[test]
 fn the_build_prompt_is_the_prompt_then_the_runner_note() {
-    let plain = On { base: "base1", dev: DEV, lane: "tools" }.build_prompt("PROMPT\n\n", "", "An item.", "");
+    let plain = On {
+        base: "base1",
+        dev: DEV,
+        lane: "tools",
+    }
+    .build_prompt("PROMPT\n\n", "", "An item.", "");
     assert_eq!(plain, "PROMPT\n\nRUNNER NOTE, overrides step 1's base: build on commit base1, not origin/main: `git -C ../pr-watch-work/dev checkout -B <branch> base1`. It holds the items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. Read WORK.md and DECISIONS.md from ../pr-watch-work/dev after the checkout (this folder's may be one item behind).\n\nYour item: An item.");
     let both = built("/w/pr-watch-work/bugs", "bugs", "RULES");
-    assert!(both.contains("`git -C ../pr-watch-work/bugs checkout -B <branch> b`. You are the BUG runner: "), "{both}");
+    assert!(
+        both.contains(
+            "`git -C ../pr-watch-work/bugs checkout -B <branch> b`. You are the BUG runner: "
+        ),
+        "{both}"
+    );
     assert!(both.ends_with("one item behind).\n\nTESTS, BUILDING.md's Rules for building, word for word:\nRULES\n\nYour item: X."), "{both}");
 }
 
 #[test]
 fn each_lane_has_its_words_on_tests() {
     for lane in ["", "bugs"] {
-        assert!(built(DEV, lane, "SECTION X").contains(&format!("{TESTS_HEAD}SECTION X\n\nYour item: X.")), "{lane}");
+        assert!(
+            built(DEV, lane, "SECTION X")
+                .contains(&format!("{TESTS_HEAD}SECTION X\n\nYour item: X.")),
+            "{lane}"
+        );
     }
     let fix = built(DEV, "testfix", "SECTION X");
     assert!(fix.contains(TESTS_NOTE) && !fix.contains("SECTION X"));
@@ -35,37 +60,86 @@ fn each_lane_has_its_words_on_tests() {
 
 #[test]
 fn the_tests_runner_runs_one_file_never_the_suite() {
-    let p = On { base: "base1", dev: "/w/pr-watch-work/testfix", lane: "testfix" }.build_prompt("PROMPT\n", "RULES", "x.a.A.test_b fails on v1.", "");
+    let p = On {
+        base: "base1",
+        dev: "/w/pr-watch-work/testfix",
+        lane: "testfix",
+    }
+    .build_prompt("PROMPT\n", "RULES", "x.a.A.test_b fails on v1.", "");
     assert!(p.contains("`git -C ../pr-watch-work/testfix checkout -B <branch> base1`. You are the TESTS runner: "), "{p}");
-    assert!(p.contains("first of the tests queue ({DEV_HOME}/queue/tests/)") && p.contains("no `--changelog` in `prw-dev run ship-docs`"));
-    assert!(p.contains("its `cargo nextest run -E '...'` from the item") && p.contains("`cargo nextest run -p <crate>`"));
-    assert!(p.contains("Never the whole workspace and never another crate") && p.ends_with("\n\nYour item: x.a.A.test_b fails on v1."));
-    let plan = On { base: "b", dev: "/w/pr-watch-work/testfix", lane: "testfix" }.plan_prompt("P", "/t/p.md", "", "X.");
-    assert!(plan.contains("You are the TESTS runner: your folder is ../pr-watch-work/testfix ") && plan.contains("like any test. Read WORK.md"), "{plan}");
+    assert!(
+        p.contains("first of the tests queue ({DEV_HOME}/queue/tests/)")
+            && p.contains("no `--changelog` in `prw-dev run ship-docs`")
+    );
+    assert!(
+        p.contains("its `cargo nextest run -E '...'` from the item")
+            && p.contains("`cargo nextest run -p <crate>`")
+    );
+    assert!(
+        p.contains("Never the whole workspace and never another crate")
+            && p.ends_with("\n\nYour item: x.a.A.test_b fails on v1.")
+    );
+    let plan = On {
+        base: "b",
+        dev: "/w/pr-watch-work/testfix",
+        lane: "testfix",
+    }
+    .plan_prompt("P", "/t/p.md", "", "X.");
+    assert!(
+        plan.contains("You are the TESTS runner: your folder is ../pr-watch-work/testfix ")
+            && plan.contains("like any test. Read WORK.md"),
+        "{plan}"
+    );
 }
 
 #[test]
 fn a_fold_is_told_to_say_each_part() {
-    assert!(On::fold_note(3).contains("`{TOOLS}/board-window/target/release/prw-dev run part-built <N>") && On::fold_note(3).contains("fold of 3 parts"));
+    assert!(
+        On::fold_note(3)
+            .contains("`{TOOLS}/board-window/target/release/prw-dev run part-built <N>")
+            && On::fold_note(3).contains("fold of 3 parts")
+    );
     assert_eq!(On::fold_note(1), "");
 }
 
 #[test]
 fn a_fold_builds_its_next_unbuilt_part_only_one_commit_per_part() {
     let note = On::fold_note(3);
-    assert!(note.contains("next unbuilt part only") && note.contains("one commit per part"), "{note}");
-    assert!(!note.contains("ONE commit") && !note.contains("Build them in that order"), "{note}");
+    assert!(
+        note.contains("next unbuilt part only") && note.contains("one commit per part"),
+        "{note}"
+    );
+    assert!(
+        !note.contains("ONE commit") && !note.contains("Build them in that order"),
+        "{note}"
+    );
 }
 
 #[test]
 fn a_builder_from_two_up_is_told_its_own_folders() {
     let first = built("/w/pr-watch-work/refactor", "refactor", "");
-    assert!(first.contains("build folder is ../pr-watch-work/refactor wherever") && !first.contains("You are builder"));
+    assert!(
+        first.contains("build folder is ../pr-watch-work/refactor wherever")
+            && !first.contains("You are builder")
+    );
     let second = built("/w/pr-watch-work/refactor-2", "refactor", "");
-    assert!(second.contains("You are builder 2 of this lane") && second.contains("use ../pr-watch-work/refactor-2 and ../pr-watch-work/refactor-2-fix; never touch"));
+    assert!(
+        second.contains("You are builder 2 of this lane")
+            && second.contains(
+                "use ../pr-watch-work/refactor-2 and ../pr-watch-work/refactor-2-fix; never touch"
+            )
+    );
     let bugs = built("/w/pr-watch-work/bugs-3", "bugs", "");
-    assert!(bugs.contains("You are builder 3 of this lane") && bugs.contains("../pr-watch-work/bugs-3-fix"));
-    let plan = On { base: "b", dev: "/w/pr-watch-work/dev-2", lane: "" }.plan_prompt("PLAN\n", "/f", "", "X.");
+    assert!(
+        bugs.contains("You are builder 3 of this lane")
+            && bugs.contains("../pr-watch-work/bugs-3-fix")
+    );
+    let plan = On {
+        base: "b",
+        dev: "/w/pr-watch-work/dev-2",
+        lane: "",
+    }
+    .plan_prompt("PLAN\n", "/f", "", "X.");
     assert!(plan.contains("You are builder 2 of this lane") && plan.contains("../pr-watch-work/dev-2-fix; never touch the others, other builders work there. Read WORK.md"), "{plan}");
 }
 
@@ -76,22 +150,50 @@ fn the_lanes_that_build_rust_have_the_cargo_words() {
     }
     assert!(!built("/w/pr-watch-work/testfix", "testfix", "").contains(CARGO_NOTE));
     assert!(CARGO_NOTE.contains("by name") && !CARGO_NOTE.contains("`cargo test` must pass")); // only the tests it wrote
-    assert!(CARGO_NOTE.contains("released at once") && CARGO_NOTE.contains("## Unreleased") && CARGO_NOTE.contains("linux-test"));
-    assert!(REFACTOR_OWN.contains("names its gain as a number") && REFACTOR_OWN.contains("changes no behaviour"));
+    assert!(
+        CARGO_NOTE.contains("released at once")
+            && CARGO_NOTE.contains("## Unreleased")
+            && CARGO_NOTE.contains("linux-test")
+    );
+    assert!(
+        REFACTOR_OWN.contains("names its gain as a number")
+            && REFACTOR_OWN.contains("changes no behaviour")
+    );
 }
 
 #[test]
 fn a_review_names_its_commit_its_file_and_for_a_refactor_the_five_questions() {
-    let plain = On::review_prompt("REVIEW\n", "/w/pr-watch-work/dev", "abc1234", "/t/state/plans/x-review.md", "An item.", false);
+    let plain = On::review_prompt(
+        "REVIEW\n",
+        "/w/pr-watch-work/dev",
+        "abc1234",
+        "/t/state/plans/x-review.md",
+        "An item.",
+        false,
+    );
     assert_eq!(plain, "REVIEW\n\nRUNNER NOTE: review `git -C /w/pr-watch-work/dev show abc1234`; edit and commit nothing; write the finds to /t/state/plans/x-review.md.\n\nYour item: An item.");
-    assert!(On::review_prompt("R", "/f", "s", "/x", "I.", true).contains("/x. This is a Refactor item: ask the five questions too.\n\nYour item: I."));
+    assert!(On::review_prompt("R", "/f", "s", "/x", "I.", true)
+        .contains("/x. This is a Refactor item: ask the five questions too.\n\nYour item: I."));
 }
 
 #[test]
 fn a_plan_names_its_base_its_file_and_what_was_wrong() {
-    let plan = On { base: "main0", dev: DEV, lane: "bugs" }.plan_prompt("PLAN\n", "/t/state/plans/bugs-first.md", "no such file", "First.");
+    let plan = On {
+        base: "main0",
+        dev: DEV,
+        lane: "bugs",
+    }
+    .plan_prompt(
+        "PLAN\n",
+        "/t/state/plans/bugs-first.md",
+        "no such file",
+        "First.",
+    );
     assert!(plan.starts_with("PLAN\n\nRUNNER NOTE: read the code at commit main0, not origin/main: `git -C ../pr-watch-work/dev checkout --detach main0` (a checkout"), "{plan}");
-    assert!(plan.contains("there). You are the BUG runner: your folder is ../pr-watch-work/bugs"), "{plan}");
+    assert!(
+        plan.contains("there). You are the BUG runner: your folder is ../pr-watch-work/bugs"),
+        "{plan}"
+    );
     assert!(plan.ends_with("Write the plan to /t/state/plans/bugs-first.md. The build found your last plan wrong: no such file. Correct the plan.\n\nYour item: First."), "{plan}");
 }
 
@@ -100,7 +202,12 @@ fn the_tests_rules_come_from_building_md_and_from_work_md_on_an_older_base() {
     let building = "### Tests\n\n- building's rule\n\n### Release\n";
     let work = "### Tests\n\n- work's rule\n\n### Release\n";
     fn at(files: &[(&str, &str)]) -> String {
-        On::tests_rules(&mut |name| files.iter().find(|(file, _)| *file == name).map(|(_, text)| text.to_string()))
+        On::tests_rules(&mut |name| {
+            files
+                .iter()
+                .find(|(file, _)| *file == name)
+                .map(|(_, text)| text.to_string())
+        })
     }
     let both = [("BUILDING.md", building), ("WORK.md", work)];
     assert_eq!(at(&both), "### Tests\n\n- building's rule");

@@ -17,10 +17,14 @@ impl DevChat {
             return Some(title.to_string());
         }
         let log = std::fs::read_to_string(transcript_of(hook)?).ok()?;
-        log.lines().rev().filter(|l| l.contains("\"custom-title\"")).find_map(|l| {
-            let record: Value = serde_json::from_str(l).ok()?;
-            (record["type"] == "custom-title").then(|| record["customTitle"].as_str().map(String::from))?
-        })
+        log.lines()
+            .rev()
+            .filter(|l| l.contains("\"custom-title\""))
+            .find_map(|l| {
+                let record: Value = serde_json::from_str(l).ok()?;
+                (record["type"] == "custom-title")
+                    .then(|| record["customTitle"].as_str().map(String::from))?
+            })
     }
 
     /// Whether the hook runs in the dev chat
@@ -34,7 +38,13 @@ fn transcript_of(hook: &Value) -> Option<std::path::PathBuf> {
     if let Some(path) = hook["transcript_path"].as_str() {
         return Some(path.into());
     }
-    let id = hook["session_id"].as_str().filter(|i| !i.is_empty() && !i.contains(['/', '.']))?;
+    let id = hook["session_id"]
+        .as_str()
+        .filter(|i| !i.is_empty() && !i.contains(['/', '.']))?;
     let projects = std::path::Path::new(&std::env::var_os("HOME")?).join(".claude/projects");
-    std::fs::read_dir(projects).ok()?.flatten().map(|d| d.path().join(format!("{id}.jsonl"))).find(|p| p.exists())
+    std::fs::read_dir(projects)
+        .ok()?
+        .flatten()
+        .map(|d| d.path().join(format!("{id}.jsonl")))
+        .find(|p| p.exists())
 }

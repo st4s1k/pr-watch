@@ -3,10 +3,12 @@
 // are runners.rs's.
 use super::builder::LaneBuilder;
 use super::holds::{Holds, Kind};
-use super::runners::{LoopSessions, BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, RESTART, STOP, TESTFIX, TESTS, TOOLS};
-use crate::reader::doctors::{LANES, RUNNERS};
+use super::runners::{
+    LoopSessions, BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, RESTART, STOP, TESTFIX, TESTS, TOOLS,
+};
 use super::{lines, World};
 use crate::cmds::told::Told;
+use crate::reader::doctors::{LANES, RUNNERS};
 
 /// The board's Stop: its file in state/
 pub(crate) const STOPPED: &str = "STOPPED";
@@ -58,7 +60,9 @@ impl Starts<'_> {
         let w = self.w;
         for _ in 0..ENDING {
             let stopped = w.read(STOPPED);
-            if !stopped.lines().any(|l| l == "ending") || stopped.lines().any(|l| l.starts_with("ended ")) {
+            if !stopped.lines().any(|l| l == "ending")
+                || stopped.lines().any(|l| l.starts_with("ended "))
+            {
                 break;
             }
             (w.sleep)(1);
@@ -70,7 +74,9 @@ impl Starts<'_> {
                 !lines.is_empty()
             }
             Err(why) => {
-                w.say(&format!("stop: the local files did not move to ~/.pr-watch-dev: {why}"));
+                w.say(&format!(
+                    "stop: the local files did not move to ~/.pr-watch-dev: {why}"
+                ));
                 false
             }
         };
@@ -102,6 +108,9 @@ impl Starts<'_> {
         if !w.tmux.has(RESTART) {
             w.remove(".restarting"); // a restart that waits keeps its mark
         }
-        lines(&[format!("started: tmux attach -t {QUEUE} (log: {})", w.state("queue.log").display())])
+        lines(&[format!(
+            "started: tmux attach -t {QUEUE} (log: {})",
+            w.state("queue.log").display()
+        )])
     }
 }

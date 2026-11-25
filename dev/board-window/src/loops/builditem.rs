@@ -21,7 +21,11 @@ pub(super) struct OneItem<'a> {
 impl OneItem<'_> {
     /// The item as a prompt names it: its title, a blank line, then its own text
     fn spec(&self) -> String {
-        if self.pick.text.is_empty() { self.pick.title.clone() } else { format!("{}\n\n{}", self.pick.title, self.pick.text) }
+        if self.pick.text.is_empty() {
+            self.pick.title.clone()
+        } else {
+            format!("{}\n\n{}", self.pick.title, self.pick.text)
+        }
     }
 }
 
@@ -45,21 +49,46 @@ impl Build for OneItem<'_> {
 
     /// A batch of 2 or more is planned as an M item
     fn size(&self) -> String {
-        if self.batch.len() > 1 { "M".to_string() } else { self.pick.size.clone() }
+        if self.batch.len() > 1 {
+            "M".to_string()
+        } else {
+            self.pick.size.clone()
+        }
     }
 
     fn plan_task(&mut self, file: &str, wrong: &str) -> String {
         let (dev, lane) = (self.w.dev(), self.w.lane());
-        On { base: self.base, dev: &dev, lane: &lane }.plan_prompt(&self.w.plan_prompt(), file, wrong, &self.spec()) + &BatchItem::plan_note(self.batch)
+        On {
+            base: self.base,
+            dev: &dev,
+            lane: &lane,
+        }
+        .plan_prompt(&self.w.plan_prompt(), file, wrong, &self.spec())
+            + &BatchItem::plan_note(self.batch)
     }
 
     fn build_task(&mut self, plan: &str) -> String {
         let (dev, lane, item) = (self.w.dev(), self.w.lane(), self.pick.title.as_str());
-        let part = if lane == "testfix" { String::new() } else { self.w.part_path(item, Parts::hand(&self.pick.text)) };
+        let part = if lane == "testfix" {
+            String::new()
+        } else {
+            self.w.part_path(item, Parts::hand(&self.pick.text))
+        };
         let (prompt, tests) = (self.w.prompt(), self.w.test_rules(self.base));
-        let task = On { base: self.base, dev: &dev, lane: &lane }.build_prompt(&prompt, &tests, &self.spec(), &part);
-        let notes = On::fold_note(self.w.parts(item)) + &BatchItem::note(self.batch, &self.w.main_head());
-        task + &notes + &if plan.is_empty() { String::new() } else { PlanBuild::note(plan, "FAILED <your item's title> · ") }
+        let task = On {
+            base: self.base,
+            dev: &dev,
+            lane: &lane,
+        }
+        .build_prompt(&prompt, &tests, &self.spec(), &part);
+        let notes =
+            On::fold_note(self.w.parts(item)) + &BatchItem::note(self.batch, &self.w.main_head());
+        task + &notes
+            + &if plan.is_empty() {
+                String::new()
+            } else {
+                PlanBuild::note(plan, "FAILED <your item's title> · ")
+            }
     }
 
     /// What an earlier session left uncommitted goes on a branch; the folder can always be made clean
@@ -81,12 +110,20 @@ impl Build for OneItem<'_> {
     }
 
     fn review_file(&mut self) -> String {
-        self.w.plan_file(&format!("{}-review", slug_of(&self.pick.title)))
+        self.w
+            .plan_file(&format!("{}-review", slug_of(&self.pick.title)))
     }
 
     fn review_task(&mut self, file: &str, sha: &str) -> String {
         let (folder, lane) = (On::shown(&self.w.dev()), self.w.lane());
-        On::review_prompt(&self.w.review_prompt(), &folder, sha, file, &self.spec(), lane == "refactor")
+        On::review_prompt(
+            &self.w.review_prompt(),
+            &folder,
+            sha,
+            file,
+            &self.spec(),
+            lane == "refactor",
+        )
     }
 
     fn review_on(&mut self) -> String {

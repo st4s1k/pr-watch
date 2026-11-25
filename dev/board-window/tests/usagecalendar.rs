@@ -1,8 +1,8 @@
 // The Day view's line about a calendar that starts under the day's base, today's legend mark, the Week chart's piece for
 // today and the 100 % line's height. Pure functions on made-up numbers.
+use prw_dev::days::calendar_up;
 use prw_dev::dayscale::DayScale;
 use prw_dev::dayview::DayView;
-use prw_dev::days::calendar_up;
 use prw_dev::reader::usage::Usage;
 use prw_dev::weekchart::WeekChart;
 use serde_json::{json, Value};
@@ -12,9 +12,15 @@ fn the_calendar_under_the_base_until_the_hour_it_climbs_to_it() {
     // the week starts at 0 and the day at 14.2857 with 20 % used: the calendar (14.2857 there) reaches 20 at x = 20
     let up = calendar_up(0.0, 14.2857, 28.5714, 20.0);
     assert_eq!(up, json!(20.0));
-    assert_eq!(DayView::calendar_under(&json!({"calendar_up": up})).as_deref(), Some("The calendar is under this day's start until 16:36."));
+    assert_eq!(
+        DayView::calendar_under(&json!({"calendar_up": up})).as_deref(),
+        Some("The calendar is under this day's start until 16:36.")
+    );
     assert_eq!(calendar_up(0.0, 14.2857, 28.5714, 40.0), json!("never"));
-    assert_eq!(DayView::calendar_under(&json!({"calendar_up": "never"})).as_deref(), Some("The calendar is under this day's start all day."));
+    assert_eq!(
+        DayView::calendar_under(&json!({"calendar_up": "never"})).as_deref(),
+        Some("The calendar is under this day's start all day.")
+    );
 }
 
 #[test]
@@ -31,7 +37,10 @@ fn todays_legend_has_week_from_now_a_past_day_not() {
 }
 
 fn with_days(days: Value) -> Usage {
-    Usage { chart: json!({ "days": days }), ..Usage::default() }
+    Usage {
+        chart: json!({ "days": days }),
+        ..Usage::default()
+    }
 }
 
 #[test]

@@ -24,7 +24,11 @@ pub struct ModelRow {
 
 fn capital(word: &str) -> String {
     let mut chars = word.chars();
-    chars.next().map_or(String::new(), |c| c.to_uppercase().chain(chars.flat_map(char::to_lowercase)).collect())
+    chars.next().map_or(String::new(), |c| {
+        c.to_uppercase()
+            .chain(chars.flat_map(char::to_lowercase))
+            .collect()
+    })
 }
 
 /// `text` less a closing `[word]`, and that word
@@ -49,11 +53,15 @@ fn id_in_words(id: &str) -> Option<String> {
             let prefix = &id[..i];
             prefix.len() >= 2
                 && prefix.ends_with('.')
-                && prefix.chars().all(|c| c.is_alphanumeric() || "_.-".contains(c))
+                && prefix
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || "_.-".contains(c))
         }
     })?;
     let mut parts = id[start + "claude-".len()..].split('-');
-    let word = parts.next().filter(|w| !w.is_empty() && w.chars().all(|c| c.is_ascii_lowercase()))?;
+    let word = parts
+        .next()
+        .filter(|w| !w.is_empty() && w.chars().all(|c| c.is_ascii_lowercase()))?;
     let digits = |p: &str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit());
     let major = parts.next().filter(|p| digits(p))?;
     let mut rest = parts.peekable();
@@ -69,17 +77,35 @@ fn id_in_words(id: &str) -> Option<String> {
     if rest.next().is_some() {
         return None;
     }
-    Some(format!("{} {major}{}", capital(word), minor.map_or(String::new(), |m| format!(".{m}"))))
+    Some(format!(
+        "{} {major}{}",
+        capital(word),
+        minor.map_or(String::new(), |m| format!(".{m}"))
+    ))
 }
 
 /// "gemini-3.8-flash": each part between hyphens a word, a number kept as it is
 fn gemini_in_words(id: &str) -> Option<String> {
     let parts: Vec<&str> = id.strip_prefix("gemini-")?.split('-').collect();
-    if parts.iter().any(|p| p.is_empty() || !p.chars().all(|c| c.is_ascii_alphanumeric() || c == '.')) {
+    if parts
+        .iter()
+        .any(|p| p.is_empty() || !p.chars().all(|c| c.is_ascii_alphanumeric() || c == '.'))
+    {
         return None;
     }
-    let words = parts.iter().map(|p| if p.starts_with(|c: char| c.is_ascii_digit()) { (*p).to_string() } else { capital(p) });
-    Some(std::iter::once("Gemini".to_string()).chain(words).collect::<Vec<_>>().join(" "))
+    let words = parts.iter().map(|p| {
+        if p.starts_with(|c: char| c.is_ascii_digit()) {
+            (*p).to_string()
+        } else {
+            capital(p)
+        }
+    });
+    Some(
+        std::iter::once("Gemini".to_string())
+            .chain(words)
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
 }
 
 /// A model id or alias in words; "" for none
@@ -102,9 +128,25 @@ pub fn name(model: &str) -> String {
 
 /// What a .how file says: the model or alias the session ran with first (the stage or job key, if there is one, off)
 fn ran_first(text: &str) -> String {
-    let mut parts = text.lines().next().unwrap_or("").split(" · ").map(str::trim);
+    let mut parts = text
+        .lines()
+        .next()
+        .unwrap_or("")
+        .split(" · ")
+        .map(str::trim);
     let first = parts.next().unwrap_or("");
-    let first = if matches!(first, "plan" | "build" | "review" | "retry" | "groom" | "docsweep" | "doctor" | "triage" | "finder") {
+    let first = if matches!(
+        first,
+        "plan"
+            | "build"
+            | "review"
+            | "retry"
+            | "groom"
+            | "docsweep"
+            | "doctor"
+            | "triage"
+            | "finder"
+    ) {
         parts.next().unwrap_or("")
     } else {
         first
@@ -115,7 +157,12 @@ fn ran_first(text: &str) -> String {
 /// `words` less a closing " 1M"
 pub(crate) fn without_big(words: &str) -> &str {
     match words.rsplit_once(' ') {
-        Some((rest, n)) if n.strip_suffix('M').is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit())) => rest,
+        Some((rest, n))
+            if n.strip_suffix('M')
+                .is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit())) =>
+        {
+            rest
+        }
         _ => words,
     }
 }
@@ -123,16 +170,30 @@ pub(crate) fn without_big(words: &str) -> &str {
 /// The newest session that ran on each alias in `ALIASES`: the model it ran on, in words, without " 1M"
 fn from_sessions(kept: &mut Kept, sessions: &Path) -> Vec<Option<String>> {
     let mut names: Vec<String> = std::fs::read_dir(sessions)
-        .map(|d| d.flatten().filter_map(|e| e.file_name().into_string().ok()).collect())
+        .map(|d| {
+            d.flatten()
+                .filter_map(|e| e.file_name().into_string().ok())
+                .collect()
+        })
         .unwrap_or_default();
     names.retain(|n| n.ends_with(".how") && !n.starts_with('.'));
     names.sort_by(|a, b| b.cmp(a));
     let mut found: Vec<Option<String>> = vec![None; ALIASES.len()];
     for file in names.into_iter().take(LOOKED) {
-        let Some(text) = kept.read(&sessions.join(&file)) else { continue };
+        let Some(text) = kept.read(&sessions.join(&file)) else {
+            continue;
+        };
         let ran = ran_first(&text);
-        let Some(at) = ALIASES.iter().position(|a| *a == ran).filter(|&i| found[i].is_none()) else { continue };
-        let model = kept.read(&sessions.join(format!("{}.model", &file[..file.len() - 4]))).unwrap_or_default();
+        let Some(at) = ALIASES
+            .iter()
+            .position(|a| *a == ran)
+            .filter(|&i| found[i].is_none())
+        else {
+            continue;
+        };
+        let model = kept
+            .read(&sessions.join(format!("{}.model", &file[..file.len() - 4])))
+            .unwrap_or_default();
         let seen = name(&model);
         let seen = without_big(&seen);
         if !seen.is_empty() {
@@ -148,7 +209,10 @@ fn from_sessions(kept: &mut Kept, sessions: &Path) -> Vec<Option<String>> {
 /// Claude Code's cache of /model's rows: each alias with its version and line, from the description "Fable 5.1 · Most ..."
 fn from_cache(kept: &mut Kept, home: &Path) -> Vec<Option<(String, String)>> {
     let json = kept.json(&home.join(".claude.json")).unwrap_or_default();
-    let rows = json["additionalModelOptionsCache"].as_array().cloned().unwrap_or_default();
+    let rows = json["additionalModelOptionsCache"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
     let mut found: Vec<Option<(String, String)>> = vec![None; ALIASES.len()];
     for row in rows {
         let alias = row["label"].as_str().unwrap_or("").trim().to_lowercase();
@@ -177,7 +241,11 @@ pub fn versions(kept: &mut Kept, sessions: &Path, home: &Path) -> Vec<ModelRow> 
                 (None, Some((v, line))) => (v.clone(), line.clone()),
                 (None, None) => return None,
             };
-            Some(ModelRow { alias: (*alias).to_string(), version, line })
+            Some(ModelRow {
+                alias: (*alias).to_string(),
+                version,
+                line,
+            })
         })
         .collect()
 }

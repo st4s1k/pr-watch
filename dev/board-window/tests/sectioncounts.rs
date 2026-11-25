@@ -10,7 +10,11 @@ use prw_dev::rowstate::{RowState, LANES};
 use serde_json::{json, Value};
 
 fn say(facts: Vec<prw_dev::parts::Fact>) -> String {
-    facts.iter().map(|f| format!("{} {}", f.value, f.what)).collect::<Vec<_>>().join(" ")
+    facts
+        .iter()
+        .map(|f| format!("{} {}", f.value, f.what))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The saved read with all five runners running in `state`
@@ -36,13 +40,17 @@ fn one_paused_and_one_stopped_runner_read_two_working_one_paused_one_not_running
     r["runners"]["tools"]["Ok"]["running"] = false.into();
     r["runners"]["tools"]["Ok"]["state"] = "Stopped".into();
     r["runners"]["refactor"]["Ok"]["state"] = "Waiting".into(); // grey: not counted
-    assert_eq!(say(RowState::counts(&r)), "2 working 1 paused 1 not running");
+    assert_eq!(
+        say(RowState::counts(&r)),
+        "2 working 1 paused 1 not running"
+    );
 }
 
 #[test]
 fn jobs_with_one_running_and_one_paused_read_one_running_one_paused() {
     let mut rows = jobs(&saved());
-    rows.iter_mut().for_each(|j| (j.running, j.paused) = (false, false));
+    rows.iter_mut()
+        .for_each(|j| (j.running, j.paused) = (false, false));
     assert_eq!(say(Jobs::counts(&rows)), "0 running", "no job running");
     (rows[0].running, rows[1].paused) = (true, true);
     assert_eq!(say(Jobs::counts(&rows)), "1 running 1 paused");
@@ -55,6 +63,18 @@ fn a_job_row_with_a_why_adds_one_line_to_unread() {
     t.file("state/groom-check.json", "{ not json");
     let mut made = json!({});
     Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
-    let lines: Vec<&str> = made["unread"].as_array().unwrap().iter().filter_map(|x| x.as_str()).collect();
-    assert_eq!(lines.iter().filter(|l| l.starts_with("Groom: state/groom-check.json does not parse")).count(), 1, "{lines:?}");
+    let lines: Vec<&str> = made["unread"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|x| x.as_str())
+        .collect();
+    assert_eq!(
+        lines
+            .iter()
+            .filter(|l| l.starts_with("Groom: state/groom-check.json does not parse"))
+            .count(),
+        1,
+        "{lines:?}"
+    );
 }

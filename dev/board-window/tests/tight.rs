@@ -11,9 +11,9 @@ mod common;
 use common::saved;
 use common::{board, card, click_in, drawn_from, first, fold, painted, quiet, settle, WIDE};
 
-use prw_dev::{drawn, Board};
 use eframe::egui::{vec2, Rect};
 use egui_kittest::kittest::Queryable;
+use prw_dev::{drawn, Board};
 
 /// A control and a table row, in points (theme.rs CONTROL_HIGH), and the gap a card's body keeps between its rows
 const ROW: f32 = 22.0;
@@ -61,7 +61,12 @@ fn a_table_row_is_one_control_high_and_a_pill_is_smaller_than_its_row() {
     let h = board(WIDE);
     // the runners' rows: the step from one name to the next is a row and the gap
     let runners = card(&h, "RUNNERS").frame;
-    let named = |n: &str| h.query_all_by_label(n).map(|x| x.rect()).find(|r| runners.contains(r.center())).unwrap(); // the lane titles say them too
+    let named = |n: &str| {
+        h.query_all_by_label(n)
+            .map(|x| x.rect())
+            .find(|r| runners.contains(r.center()))
+            .unwrap()
+    }; // the lane titles say them too
     let (a, b) = (named("Bugs"), named("Tests"));
     assert!(
         (b.center().y - a.center().y - (ROW + GAP)).abs() <= 0.5,
@@ -170,7 +175,8 @@ fn a_title_row_is_26_high_and_its_buttons_have_2_pt_of_air_above_and_below() {
             .find(|r| row.contains_rect(*r))
             .unwrap_or_else(|| panic!("no {name} button in Runners' title row"));
         assert!(
-            (button.min.y - row.min.y - 2.0).abs() <= 0.5 && (row.max.y - button.max.y - 2.0).abs() <= 0.5,
+            (button.min.y - row.min.y - 2.0).abs() <= 0.5
+                && (row.max.y - button.max.y - 2.0).abs() <= 0.5,
             "{name} has {} above and {} below it, not 2 pt",
             button.min.y - row.min.y,
             row.max.y - button.max.y
@@ -183,7 +189,14 @@ fn a_section_has_no_frame_no_title_bar_fill_and_no_framed_box_in_its_body() {
     let h = board(1400.0);
     let (rects, _) = painted(&h);
     for key in [
-        "RUNNERS", "USAGE", "NOTIFICATIONS", "ERRORS", "SESSIONS", "RELEASED", "FEATURES", "BUGS",
+        "RUNNERS",
+        "USAGE",
+        "NOTIFICATIONS",
+        "ERRORS",
+        "SESSIONS",
+        "RELEASED",
+        "FEATURES",
+        "BUGS",
     ] {
         let f = card(&h, key).frame;
         let title = Rect::from_min_size(f.min, vec2(f.width(), TITLE));
@@ -207,7 +220,14 @@ fn a_section_has_no_frame_no_title_bar_fill_and_no_framed_box_in_its_body() {
 fn a_line_separates_the_sections() {
     let h = board(1400.0);
     let (_, lines) = painted(&h);
-    for key in ["NOTIFICATIONS", "ERRORS", "SESSIONS", "RELEASED", "BUGS", "TESTS"] {
+    for key in [
+        "NOTIFICATIONS",
+        "ERRORS",
+        "SESSIONS",
+        "RELEASED",
+        "BUGS",
+        "TESTS",
+    ] {
         let f = card(&h, key).frame;
         let over = lines.iter().any(|(ends, width)| {
             let (a, b) = (ends[0], ends[1]);
@@ -230,7 +250,10 @@ fn the_builds_callout_is_a_flat_line_with_no_box() {
     // a box round the line is a few points higher than it; the window's own surface is not it
     for &(r, filled, outline) in &rects {
         assert!(
-            !((filled || outline > 0.0) && r.contains_rect(t) && r.width() > t.width() + 20.0 && r.height() < 60.0),
+            !((filled || outline > 0.0)
+                && r.contains_rect(t)
+                && r.width() > t.width() + 20.0
+                && r.height() < 60.0),
             "the callout sits in a box, {r:?}"
         );
     }
@@ -243,5 +266,8 @@ fn a_lane_s_in_flight_row_starts_a_little_below_its_title_row() {
     let lane = card(&h, "FEATURES").frame;
     let fl = card(&h, "FEATURES IN FLIGHT").frame;
     let gap = fl.top() - (lane.top() + TITLE);
-    assert!((5.0..=8.0).contains(&gap), "the in-flight row starts {gap} under the title row");
+    assert!(
+        (5.0..=8.0).contains(&gap),
+        "the in-flight row starts {gap} under the title row"
+    );
 }

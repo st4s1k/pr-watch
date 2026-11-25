@@ -46,7 +46,9 @@ impl PastLog<'_> {
     /// The last TAIL bytes as text without their first, cut line
     fn tail(bytes: &[u8]) -> String {
         let text = String::from_utf8_lossy(bytes);
-        text.split_once('\n').map(|(_, rest)| rest.to_string()).unwrap_or_default()
+        text.split_once('\n')
+            .map(|(_, rest)| rest.to_string())
+            .unwrap_or_default()
     }
 
     /// A plain log: whole, or its last TAIL bytes when bigger than WHOLE
@@ -67,7 +69,11 @@ impl PastLog<'_> {
 
     /// A zipped day, unzipped by gzip; its last TAIL bytes when bigger than WHOLE
     fn zipped(path: &Path) -> Option<String> {
-        let out = Command::new("/usr/bin/gzip").arg("-dc").arg(path).output().ok()?;
+        let out = Command::new("/usr/bin/gzip")
+            .arg("-dc")
+            .arg(path)
+            .output()
+            .ok()?;
         if !out.status.success() {
             return None;
         }
@@ -82,14 +88,20 @@ impl PastLog<'_> {
     /// The day an archive file of `stem` holds ("queue-2026-10-28.log[.gz]"), else None
     fn day_of(name: &str, stem: &str) -> Option<String> {
         let day = name.strip_prefix(stem)?.strip_prefix('-')?;
-        let day = day.strip_suffix(".gz").unwrap_or(day).strip_suffix(".log")?;
+        let day = day
+            .strip_suffix(".gz")
+            .unwrap_or(day)
+            .strip_suffix(".log")?;
         day.parse::<Date>().ok().map(|_| day.to_string())
     }
 
     /// The lines of the log and of its archive days up to KEEP_DAYS before `today` ("2026-10-30")
     pub fn lines(&self, kept: &mut Kept, today: &str) -> Vec<String> {
         let path = self.path;
-        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+        let stem = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or_default();
         let dir = path.parent().unwrap_or(Path::new(".")).join("archive");
         let today = today.parse::<Date>().ok();
         let mut days: Vec<(String, String)> = std::fs::read_dir(&dir)
@@ -114,14 +126,22 @@ impl PastLog<'_> {
             };
             lines.extend(Self::split_lines(&text.unwrap_or_default()));
         }
-        lines.extend(Self::split_lines(&kept.load(path, Self::plain).unwrap_or_default()));
+        lines.extend(Self::split_lines(
+            &kept.load(path, Self::plain).unwrap_or_default(),
+        ));
         lines
     }
 
     /// A line's stamp ("2026-10-31 09:00", in `now`'s zone), none for a line without one
     fn stamp(line: &str, now: &Zoned) -> Option<Timestamp> {
         let head = line.get(..16)?.replace(' ', "T");
-        Some(head.parse::<DateTime>().ok()?.to_zoned(now.time_zone().clone()).ok()?.timestamp())
+        Some(
+            head.parse::<DateTime>()
+                .ok()?
+                .to_zoned(now.time_zone().clone())
+                .ok()?
+                .timestamp(),
+        )
     }
 
     /// The Log card's lines of queue.log's `lines` (`there`: the file exists), seen at `now`
@@ -129,12 +149,24 @@ impl PastLog<'_> {
         if !there {
             return Err(Error::Unread("state/queue.log is not there".into()));
         }
-        let stamped: Vec<(Timestamp, &String)> = lines.iter().filter_map(|l| Some((Self::stamp(l, now)?, l))).collect();
+        let stamped: Vec<(Timestamp, &String)> = lines
+            .iter()
+            .filter_map(|l| Some((Self::stamp(l, now)?, l)))
+            .collect();
         let skip = stamped.len().saturating_sub(MOST);
         Ok(stamped[skip..]
             .iter()
             .rev()
-            .map(|(at, line)| format!("{} {}", When::said(*at, now), line.chars().skip(TEXT.start).take(TEXT.len()).collect::<String>()))
+            .map(|(at, line)| {
+                format!(
+                    "{} {}",
+                    When::said(*at, now),
+                    line.chars()
+                        .skip(TEXT.start)
+                        .take(TEXT.len())
+                        .collect::<String>()
+                )
+            })
             .collect())
     }
 }

@@ -31,7 +31,11 @@ pub fn stop(pid: u32) {
     let is_own = Command::new("ps")
         .args(["-o", "comm=", "-p", &pid.to_string()])
         .output()
-        .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim().ends_with("prw-dev"));
+        .is_ok_and(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .trim()
+                .ends_with("prw-dev")
+        });
     if is_own {
         unsafe {
             libc::kill(pid as libc::pid_t, libc::SIGTERM);
@@ -44,7 +48,9 @@ fn try_until(file: &File, limit: Option<Duration>) -> bool {
     loop {
         match file.try_lock() {
             Ok(()) | Err(TryLockError::Error(_)) => return true, // if the lock cannot be asked, a window beats none
-            Err(TryLockError::WouldBlock) if limit.is_some_and(|w| began.elapsed() < w) => std::thread::sleep(TRY_EVERY),
+            Err(TryLockError::WouldBlock) if limit.is_some_and(|w| began.elapsed() < w) => {
+                std::thread::sleep(TRY_EVERY)
+            }
             Err(TryLockError::WouldBlock) => return false,
         }
     }
@@ -86,7 +92,10 @@ pub fn ask_front(tools: &Path) {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_millis());
-    let _ = std::fs::write(DevHome::of(&tools).join("state").join(FRONT), now.to_string());
+    let _ = std::fs::write(
+        DevHome::of(&tools).join("state").join(FRONT),
+        now.to_string(),
+    );
 }
 
 /// Asks the window for the Stop now question; it comes up when the window reads the file
@@ -102,7 +111,9 @@ pub fn clear_ask(tools: &Path) {
 /// True when the ask file is fresh (under 30 s); an old one, left behind, is removed and not answered
 pub fn fresh_ask(tools: &Path) -> bool {
     let file = DevHome::of(&tools).join("state").join(ASK);
-    let fresh = std::fs::metadata(&file).and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|e| e < Duration::from_secs(30)));
+    let fresh = std::fs::metadata(&file)
+        .and_then(|m| m.modified())
+        .is_ok_and(|t| t.elapsed().is_ok_and(|e| e < Duration::from_secs(30)));
     if !fresh {
         clear_ask(tools);
     }
@@ -127,8 +138,14 @@ pub fn watch_front(tools: &Path, ctx: Context) {
 
 fn front_watcher(tools: &Path, ctx: Context) -> Option<notify::RecommendedWatcher> {
     let mut w = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-        let named = |e: &notify::Event, word: &str| e.paths.iter().any(|p| p.file_name().is_some_and(|n| n == word));
-        let ask = event.as_ref().is_ok_and(|e| named(e, ASK) && e.paths.iter().any(|p| p.exists()));
+        let named = |e: &notify::Event, word: &str| {
+            e.paths
+                .iter()
+                .any(|p| p.file_name().is_some_and(|n| n == word))
+        };
+        let ask = event
+            .as_ref()
+            .is_ok_and(|e| named(e, ASK) && e.paths.iter().any(|p| p.exists()));
         if ask {
             crate::confirm::want_stop_now(&ctx);
         }
@@ -140,6 +157,10 @@ fn front_watcher(tools: &Path, ctx: Context) -> Option<notify::RecommendedWatche
         }
     })
     .ok()?;
-    w.watch(&DevHome::of(tools).join("state"), RecursiveMode::NonRecursive).ok()?;
+    w.watch(
+        &DevHome::of(tools).join("state"),
+        RecursiveMode::NonRecursive,
+    )
+    .ok()?;
     Some(w)
 }

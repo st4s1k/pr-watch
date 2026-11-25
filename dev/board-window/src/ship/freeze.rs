@@ -41,7 +41,10 @@ impl Freeze {
 
     /// Why a cut waits (none when it does not): items of a list are left, and no 3-hour rule lets it out. A rule that lets it out is said unless `look`
     pub fn hold(w: &mut dyn World, look: bool) -> Option<String> {
-        let (bugs, refactor) = (Self::count(w, "bugs", look), Self::count(w, "refactor", look));
+        let (bugs, refactor) = (
+            Self::count(w, "bugs", look),
+            Self::count(w, "refactor", look),
+        );
         if bugs + refactor == 0 {
             return None;
         }
@@ -67,7 +70,10 @@ impl Freeze {
         if refactor > 0 {
             parts.push(format!("{refactor} refactor item{}", plural(refactor)));
         }
-        Some(format!("  release waits for {} queued at the last release", parts.join(" and ")))
+        Some(format!(
+            "  release waits for {} queued at the last release",
+            parts.join(" and ")
+        ))
     }
 
     /// A release went out: the items queued now are the lists, and the red suite's and the docs sweep's lists are done
@@ -90,7 +96,10 @@ impl Freeze {
     /// Whether a bug's needs, all the way down, hold an item of the app lane (the feature runner's) that is not done: `look` gives a
     /// not-done item's lane and needs, none for a done or unknown one. A need seen twice ends the walk (a cycle). Such a bug does not
     /// hold the feature runner: it waits for the runner to build that item (2026-11-10: a bug and its app need waited for each other)
-    pub fn needs_app_item(needs: &[String], look: &mut dyn FnMut(&str) -> Option<(String, Vec<String>)>) -> bool {
+    pub fn needs_app_item(
+        needs: &[String],
+        look: &mut dyn FnMut(&str) -> Option<(String, Vec<String>)>,
+    ) -> bool {
         let id_of = |n: &String| crate::reader::parts::need_of(n).0.to_string();
         let mut seen: Vec<String> = vec![];
         let mut todo: Vec<String> = needs.iter().map(id_of).collect();

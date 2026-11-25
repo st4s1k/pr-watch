@@ -30,12 +30,12 @@
 // window starts no node (done, part 15). moment.rs is the moment a read is made at and makes the overlay of it: the clock, the process table, the tmux
 // panes and the paths of the files a check of a state names; a test reads a saved state folder at a made-up time with it.
 // progress/ prints the same read as /progress's lines and, with --json, the names the health check and the error watch read.
-pub mod building;
-pub mod buildcosts;
-pub mod buildspan;
-mod boards;
-mod claudes;
 pub mod agy;
+mod boards;
+pub mod buildcosts;
+pub mod building;
+pub mod buildspan;
+mod claudes;
 pub mod doctors;
 pub mod done;
 pub(crate) mod donegit;
@@ -44,11 +44,13 @@ pub(crate) mod donegit;
 pub fn git_runs() -> usize {
     donegit::runs()
 }
+pub mod checklog;
+pub mod credit;
 pub mod errors;
 pub mod flight;
 pub mod fold;
-pub mod gaterule;
 pub mod gateheld;
+pub mod gaterule;
 pub mod hang;
 pub mod holds;
 pub mod items;
@@ -56,11 +58,13 @@ pub mod jobclock;
 pub mod jobrows;
 pub(crate) mod jobs;
 mod kept;
-pub mod lanes;
 pub mod landed;
-pub mod later;
+pub mod lanes;
 pub mod laststep;
+pub mod later;
 pub mod log;
+pub mod models;
+pub mod moment;
 pub mod order;
 pub mod originlock;
 pub mod parked;
@@ -68,33 +72,29 @@ pub mod parts;
 pub mod partsrow;
 pub mod procs;
 pub mod queue;
-pub mod vipneeds;
+pub mod quota;
 pub mod releases;
 pub mod runner;
 pub mod runners;
-pub mod models;
-pub mod moment;
-pub mod quota;
+pub mod series;
 pub mod sessions;
 pub mod settings;
-pub mod sources;
+pub mod shares;
 pub mod ship;
 mod shipped;
 pub mod shipping;
-pub mod series;
-pub mod shares;
 mod sizes;
+pub mod sources;
 pub mod stagelog;
 pub mod stages;
 pub mod stuck;
-pub mod checklog;
-pub mod credit;
 pub mod suitelog;
 pub mod systems;
 pub mod testsjob;
 pub mod tools;
 pub mod transcripts;
 pub mod usage;
+pub mod vipneeds;
 pub mod waiting;
 pub mod watchdog;
 pub mod when;
@@ -117,4 +117,3 @@ pub(crate) fn text(v: &Value, key: &str) -> String {
 pub(crate) fn record(v: Option<&Value>) -> Map<String, Value> {
     v.and_then(Value::as_object).cloned().unwrap_or_default()
 }
-

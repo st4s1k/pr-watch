@@ -26,7 +26,12 @@ impl QueueCard {
     fn queued(x: &QueueRow) -> Vec<String> {
         let mut more = vec![];
         if let Some(first) = x.waits.chars().next() {
-            more.push(first.to_uppercase().chain(x.waits.chars().skip(1)).collect());
+            more.push(
+                first
+                    .to_uppercase()
+                    .chain(x.waits.chars().skip(1))
+                    .collect(),
+            );
         }
         for path in &x.picture {
             more.push(format!("Missing: {path}."));
@@ -48,7 +53,11 @@ impl QueueCard {
     }
 
     pub(crate) fn actions(rows: &[QueueRow]) -> &'static [(Icon, &'static str)] {
-        if rows.iter().any(|x| x.drawn) { &[(Icon::Check, "Yes")] } else { &[] }
+        if rows.iter().any(|x| x.drawn) {
+            &[(Icon::Check, "Yes")]
+        } else {
+            &[]
+        }
     }
 
     pub fn show(ui: &mut Ui, b: &mut Board, l: &Lane) {
@@ -57,7 +66,10 @@ impl QueueCard {
         let mut facts = vec![fact(next.len(), "waiting", Tone::Plain)];
         let vips = next.iter().filter(|x| x.vip).count();
         if vips > 0 {
-            facts.push(Fact { lit: true, ..fact(vips, "VIP", Tone::Vip) });
+            facts.push(Fact {
+                lit: true,
+                ..fact(vips, "VIP", Tone::Vip)
+            });
         }
         if !l.queue.bad.is_empty() {
             facts.push(fact(l.queue.bad.len(), "not read", Tone::Bad));
@@ -65,7 +77,11 @@ impl QueueCard {
         let (wait, yours) = (gate_wait(l), LaneCmd::pause_at(l, &b.read, &next));
         let ids: Vec<&str> = next.iter().map(|x| x.id.as_str()).collect();
         let left_out = holds(&b.read).left_out(l.key, &ids);
-        let marked: Vec<&str> = next.iter().filter(|x| x.vip && x.lifted_by.is_none()).map(|x| x.id.as_str()).collect();
+        let marked: Vec<&str> = next
+            .iter()
+            .filter(|x| x.vip && x.lifted_by.is_none())
+            .map(|x| x.id.as_str())
+            .collect();
         let first = Self::gate_row(&next);
         let home = std::env::var("HOME").unwrap_or_default();
         let rows = next
@@ -73,19 +89,40 @@ impl QueueCard {
             .enumerate()
             .map(|(i, x)| {
                 let builds = Some(i) == first && yours != Some(i) && wait.is_some();
-                let gate = if builds { wait.clone().unwrap_or_default() } else { String::new() };
+                let gate = if builds {
+                    wait.clone().unwrap_or_default()
+                } else {
+                    String::new()
+                };
                 let count = x.parts.as_ref().map_or(String::new(), |p| p.words(false).0);
-                let note = [count, x.picture_words().to_string(), x.after_note(&next), gate].into_iter().filter(|n| !n.is_empty()).collect::<Vec<_>>().join(" · ");
+                let note = [
+                    count,
+                    x.picture_words().to_string(),
+                    x.after_note(&next),
+                    gate,
+                ]
+                .into_iter()
+                .filter(|n| !n.is_empty())
+                .collect::<Vec<_>>()
+                .join(" · ");
                 let link = if x.drawn {
                     x.picture.first().and_then(|p| {
-                        let full = p.strip_prefix("~/").map_or_else(|| p.clone(), |r| format!("{home}/{r}"));
+                        let full = p
+                            .strip_prefix("~/")
+                            .map_or_else(|| p.clone(), |r| format!("{home}/{r}"));
                         Links::named(p, Links::file(&full))
                     })
                 } else {
                     Links::named("Its spec", Links::file(&x.spec))
                 };
                 Row {
-                    cells: vec![(i + 1).to_string(), x.id.clone(), x.title.clone(), x.size.map_or("", Size::word).into(), Self::kind(x.kind.clone())],
+                    cells: vec![
+                        (i + 1).to_string(),
+                        x.id.clone(),
+                        x.title.clone(),
+                        x.size.map_or("", Size::word).into(),
+                        Self::kind(x.kind.clone()),
+                    ],
                     title: x.title.clone(),
                     name: x.id.clone(),
                     after: x.after_need(&next),
@@ -123,7 +160,13 @@ impl QueueCard {
                     key: &key,
                     columns: &QUEUE,
                     actions: Self::actions(&l.queue.rows),
-                    menu: &[(Icon::Park, "Park"), (Icon::Vip, "VIP"), (Icon::SortUp, "Move up"), (Icon::SortDown, "Move down"), (Icon::Pause, "Pause here")],
+                    menu: &[
+                        (Icon::Park, "Park"),
+                        (Icon::Vip, "VIP"),
+                        (Icon::SortUp, "Move up"),
+                        (Icon::SortDown, "Move down"),
+                        (Icon::Pause, "Pause here"),
+                    ],
                     act: &|what, row| {
                         let drawn = l.queue.rows.iter().any(|x| x.id == row.name && x.drawn);
                         LaneCmd::queue_command(l.key, what, row, drawn, &marked)

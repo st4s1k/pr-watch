@@ -10,13 +10,14 @@
 use crate::area::Area;
 use crate::controls::Controls;
 use crate::dayscale::DayScale;
+use crate::icons::Icon;
 use crate::limitmarks::LimitMarks;
 use crate::limits::Limits;
-use crate::icons::Icon;
 use crate::read::{list, num, point, points};
 use crate::reader::usage::Usage;
 use crate::theme::{
-    regular, semibold, Tone, AMBER, BUILDS, GREEN, LINE, PRWATCH, RED, SESSIONS, SMALL, SURFACE, TEXT, TEXT2, TEXT3, VIOLET,
+    regular, semibold, Tone, AMBER, BUILDS, GREEN, LINE, PRWATCH, RED, SESSIONS, SMALL, SURFACE,
+    TEXT, TEXT2, TEXT3, VIOLET,
 };
 use crate::usage::{legend, swatch, Swatch, UsageCard};
 use crate::week::WeekAxis;
@@ -24,7 +25,8 @@ use crate::weekchart::WeekChart;
 use crate::Board;
 use eframe::egui::{self, Align, Layout, RichText, Ui};
 use egui_plot::{
-    AxisHints, Bar, BarChart, GridMark, HLine, Line, LineStyle, MarkerShape, Plot, PlotPoints, Points, VLine,
+    AxisHints, Bar, BarChart, GridMark, HLine, Line, LineStyle, MarkerShape, Plot, PlotPoints,
+    Points, VLine,
 };
 use serde_json::Value;
 
@@ -66,7 +68,10 @@ impl DayView {
                 Swatch::dashed("The week allows", TEXT2),
             ]);
             if Self::has_week_from_now(d) {
-                marks.push(Swatch::dotted("Week from now", UsageCard::tone(u).colour().gamma_multiply(0.8)));
+                marks.push(Swatch::dotted(
+                    "Week from now",
+                    UsageCard::tone(u).colour().gamma_multiply(0.8),
+                ));
             }
             // only the lines the day's height holds
             let high = num(d, "high");
@@ -99,7 +104,8 @@ impl DayView {
 
     /// Whether the day draws the week from now (dotted): today's, when its path is in the day's height
     pub fn has_week_from_now(d: &Value) -> bool {
-        d["today"].as_bool() == Some(true) && !DayScale::runs(&points(&d["zig"]), num(d, "floor"), num(d, "high")).is_empty()
+        d["today"].as_bool() == Some(true)
+            && !DayScale::runs(&points(&d["zig"]), num(d, "floor"), num(d, "high")).is_empty()
     }
 
     /// Why the calendar line starts late: it begins under the day's start, until the hour it reaches it (or all day)
@@ -116,7 +122,12 @@ impl DayView {
     fn nav(ui: &mut Ui, b: &mut Board, u: &Usage, days: &[Value], i: usize) {
         ui.horizontal(|ui| {
             UsageCard::chart_pick(ui, b);
-            let short = |d: &Value| WeekChart::day_name(u, d).chars().take(3).collect::<String>();
+            let short = |d: &Value| {
+                WeekChart::day_name(u, d)
+                    .chars()
+                    .take(3)
+                    .collect::<String>()
+            };
             if let Some(before) = i.checked_sub(1).map(|j| &days[j]) {
                 if Controls::walk(ui, Icon::Left, &short(before), true) {
                     b.day = Some(num(before, "start") as i64);
@@ -188,7 +199,9 @@ impl DayView {
                         .color(AMBER),
                 );
             }
-            ui.label(RichText::new(format!("for room under the builds' line: {size}.")).color(TEXT3));
+            ui.label(
+                RichText::new(format!("for room under the builds' line: {size}.")).color(TEXT3),
+            );
         });
     }
 
@@ -264,10 +277,19 @@ impl DayView {
     /// the builds' line or the day's who
     fn builds_against_line(d: &Value) -> Option<(f64, f64)> {
         let builds = &d["builds"];
-        let rises = |path: &[[f64; 2]]| path.windows(2).map(|w| (w[1][1] - w[0][1]).max(0.0)).sum::<f64>();
+        let rises = |path: &[[f64; 2]]| {
+            path.windows(2)
+                .map(|w| (w[1][1] - w[0][1]).max(0.0))
+                .sum::<f64>()
+        };
         let pieces = list(&builds["line"]);
         let spent = d["who"]["total"]["builds"].as_f64()?;
-        (!pieces.is_empty()).then(|| (spent, pieces.iter().map(|piece| rises(&points(piece))).sum()))
+        (!pieces.is_empty()).then(|| {
+            (
+                spent,
+                pieces.iter().map(|piece| rises(&points(piece))).sum(),
+            )
+        })
     }
 
     /// The hour under the pointer: when, and who used how much of it
@@ -277,9 +299,13 @@ impl DayView {
             .cloned()
             .unwrap_or(Value::Null);
         ui.label(
-            RichText::new(format!("{}:00 to {}:00", WeekAxis::hour(h), WeekAxis::hour(h + 1)))
-                .font(semibold(SMALL))
-                .color(TEXT),
+            RichText::new(format!(
+                "{}:00 to {}:00",
+                WeekAxis::hour(h),
+                WeekAxis::hour(h + 1)
+            ))
+            .font(semibold(SMALL))
+            .color(TEXT),
         );
         egui::Grid::new("day hour")
             .num_columns(2)
@@ -375,7 +401,8 @@ impl DayView {
                         .unwrap_or_default()
                 })])
             .show(ui, |p| {
-                let line = |pts: Vec<[f64; 2]>| Line::new("", PlotPoints::from(pts)).allow_hover(false);
+                let line =
+                    |pts: Vec<[f64; 2]>| Line::new("", PlotPoints::from(pts)).allow_hover(false);
                 // the bands, all use first: PR Watch's and the builds' over it, a thin line of the card's colour on each
                 for (key, colour) in [("all", SESSIONS), ("prwatch", PRWATCH), ("builds", BUILDS)] {
                     let band = points(&d["who"]["bands"][key]);
@@ -501,7 +528,14 @@ impl DayView {
 
     /// Each hour by who under the bands: its use stacked as the bands are (the builds at the foot, PR Watch, your
     /// sessions on top), the most-used hour the strip's full height
-    fn hours(p: &mut egui_plot::PlotUi<'_>, d: &Value, from: f64, hour_x: f64, foot: f64, strip: f64) {
+    fn hours(
+        p: &mut egui_plot::PlotUi<'_>,
+        d: &Value,
+        from: f64,
+        hour_x: f64,
+        foot: f64,
+        strip: f64,
+    ) {
         let rows = list(&d["who"]["hours"]);
         let most = rows
             .iter()

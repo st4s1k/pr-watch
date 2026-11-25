@@ -2,20 +2,20 @@
 // by its chevron, a card's place, and its picture when BOARD_PICTURES names a folder.
 #![allow(dead_code)] // each test file uses some of these
 
+use eframe::egui::accesskit::Role;
+use eframe::egui::{self, Color32, Pos2, Rect, Shape};
+use egui_kittest::kittest::{By, NodeT, Queryable};
+use egui_kittest::{Harness, HarnessBuilder};
+use jiff::tz::TimeZone;
+use jiff::Timestamp;
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::testsjob::Outcome;
 use prw_dev::{drawn, Board, Drawn, Recorder};
-use jiff::tz::TimeZone;
-use jiff::Timestamp;
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use eframe::egui::{self, Color32, Pos2, Rect, Shape};
-use egui_kittest::kittest::{By, NodeT, Queryable};
-use eframe::egui::accesskit::Role;
-use egui_kittest::{Harness, HarnessBuilder};
 
 mod lanes;
 mod progress;
@@ -23,10 +23,10 @@ mod reads;
 mod repo;
 #[allow(unused_imports)] // each test file uses some
 pub use lanes::*;
-#[allow(unused_imports)] // each test file uses some
-pub use reads::*;
 #[allow(unused_imports)]
 pub use progress::*;
+#[allow(unused_imports)] // each test file uses some
+pub use reads::*;
 #[allow(unused_imports)]
 pub use repo::*;
 
@@ -40,7 +40,13 @@ pub fn at(stamp: &str) -> Timestamp {
 
 /// A build that finished: its cost (M units), its item's size and kind, and its minutes
 pub fn built(units: f64, size: &str, kind: &str, minutes: Option<f64>) -> Built {
-    Built { units, size: size.into(), kind: kind.into(), minutes, ..Built::default() }
+    Built {
+        units,
+        size: size.into(),
+        kind: kind.into(),
+        minutes,
+        ..Built::default()
+    }
 }
 
 pub const WIDE: f32 = 1100.0;
@@ -108,13 +114,21 @@ pub fn quiet() -> Value {
 
 /// The Status button's words in the header: "Status", or "Status 2" when two things want a look
 pub fn status(h: &H) -> String {
-    let button = h.query_all_by_label_contains("Status").find(|n| n.accesskit_node().role() == Role::Button);
-    button.expect("no Status button").accesskit_node().label().unwrap_or_default()
+    let button = h
+        .query_all_by_label_contains("Status")
+        .find(|n| n.accesskit_node().role() == Role::Button);
+    button
+        .expect("no Status button")
+        .accesskit_node()
+        .label()
+        .unwrap_or_default()
 }
 
 /// Status pressed: its popup open under it
 pub fn open_status(h: &mut H) {
-    let button = h.query_all_by_label_contains("Status").find(|n| n.accesskit_node().role() == Role::Button);
+    let button = h
+        .query_all_by_label_contains("Status")
+        .find(|n| n.accesskit_node().role() == Role::Button);
     button.expect("no Status button").click();
     settle(h);
     settle(h);
@@ -123,7 +137,10 @@ pub fn open_status(h: &mut H) {
 /// Status opened and the words of its Read row: "5 read problems", "Read whole"
 pub fn read_row(h: &mut H) -> String {
     open_status(h);
-    let row = h.query_all_by_label_contains("read problem").next().or_else(|| h.query_all_by_label_contains("Read whole").next());
+    let row = h
+        .query_all_by_label_contains("read problem")
+        .next()
+        .or_else(|| h.query_all_by_label_contains("Read whole").next());
     let node = row.expect("no Read row").accesskit_node();
     node.value().or_else(|| node.label()).unwrap_or_default() // a text is a Label whose words are its value
 }
@@ -142,8 +159,16 @@ pub fn tall(h: &mut Harness<'static, Board>) {
 /// The band: the one node that says the gate holds ("Waits for room · 17:35") outside every card
 pub fn band_rect(h: &Harness<'static, Board>) -> Rect {
     let cards: Vec<Rect> = drawn(&h.ctx).into_iter().map(|d| d.frame).collect();
-    let free: Vec<Rect> = h.query_all_by_label("Waits for room · 17:35").map(|n| n.rect()).filter(|r| !cards.iter().any(|c| c.contains(r.center()))).collect();
-    assert_eq!(free.len(), 1, "the band is not the one such line outside the cards: {free:?}");
+    let free: Vec<Rect> = h
+        .query_all_by_label("Waits for room · 17:35")
+        .map(|n| n.rect())
+        .filter(|r| !cards.iter().any(|c| c.contains(r.center())))
+        .collect();
+    assert_eq!(
+        free.len(),
+        1,
+        "the band is not the one such line outside the cards: {free:?}"
+    );
     free[0]
 }
 
@@ -258,12 +283,20 @@ impl World {
              echo $n > \"$dir/count\"\necho \"{\\\"n\\\": $n}\"\n",
         )
         .unwrap();
-        fs::set_permissions(&program, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        fs::set_permissions(
+            &program,
+            std::os::unix::fs::PermissionsExt::from_mode(0o755),
+        )
+        .unwrap();
         World(dir)
     }
 
     pub fn touch(&self, name: &str) {
-        fs::write(self.0.join("state").join(name), Instant::now().elapsed().as_nanos().to_string()).unwrap();
+        fs::write(
+            self.0.join("state").join(name),
+            Instant::now().elapsed().as_nanos().to_string(),
+        )
+        .unwrap();
     }
 
     pub fn path(&self) -> &Path {
@@ -310,7 +343,12 @@ pub fn texts_and_dots(h: &Harness<'static, Board>) -> (Vec<Text>, Vec<(Pos2, f32
         match shape {
             Shape::Text(t) => out.0.push(Text {
                 words: t.galley.text().to_string(),
-                colour: t.galley.job.sections.first().map_or(Color32::PLACEHOLDER, |s| s.format.color),
+                colour: t
+                    .galley
+                    .job
+                    .sections
+                    .first()
+                    .map_or(Color32::PLACEHOLDER, |s| s.format.color),
                 rect: t.galley.rect.translate(t.pos.to_vec2()),
             }),
             Shape::Circle(c) => out.1.push((c.center, c.radius, c.fill)),
@@ -331,10 +369,15 @@ pub struct Tools(PathBuf);
 
 impl Tools {
     pub fn new(name: &str) -> Tools {
-        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("tools-{name}-{}", std::process::id()));
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("tools-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("dev")).unwrap();
-        let init = std::process::Command::new("git").args(["init", "-q", "-b", "main"]).arg(&dir).status().unwrap();
+        let init = std::process::Command::new("git")
+            .args(["init", "-q", "-b", "main"])
+            .arg(&dir)
+            .status()
+            .unwrap();
         assert!(init.success());
         Tools(dir.join("dev"))
     }
@@ -359,7 +402,10 @@ impl Tools {
             item[key] = value.clone();
         }
         self.file(&format!("queue/{sub}/{id}.json"), &item.to_string());
-        self.file(&format!("queue/items/{id}.md"), &format!("Why: {id} text.\n"));
+        self.file(
+            &format!("queue/items/{id}.md"),
+            &format!("Why: {id} text.\n"),
+        );
     }
 }
 

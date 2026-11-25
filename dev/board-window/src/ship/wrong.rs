@@ -83,6 +83,11 @@ impl Wrong {
     }
 
     fn first(names: &[String]) -> String {
-        names.iter().take(NAMED).cloned().collect::<Vec<_>>().join(" ")
+        names
+            .iter()
+            .take(NAMED)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(" ")
     }
 }

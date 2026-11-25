@@ -12,7 +12,9 @@
 // value it does not know is shown red as it is stored, the reason on hover, never as a default.
 use crate::controls::{sized, widest_face, Barred, Controls};
 use crate::read::settings as settings_of;
-use crate::reader::settings::{review_model, BySize, Known, LaneSet, Settings, Source, SIZE_EFFORTS};
+use crate::reader::settings::{
+    review_model, BySize, Known, LaneSet, Settings, Source, SIZE_EFFORTS,
+};
 use crate::run::{cmd, Cmd};
 use crate::runners::RUNNERS;
 use crate::sources::Sources;
@@ -84,15 +86,25 @@ struct Wide {
 fn wide(ui: &Ui) -> Option<Wide> {
     let ctx = ui.ctx();
     let widest = |names: Vec<String>| widest_face(ctx, names);
-    let runners = |f: &dyn Fn(&str) -> String| RUNNERS.iter().map(|(k, _)| f(owner(k))).collect::<Vec<_>>();
+    let runners =
+        |f: &dyn Fn(&str) -> String| RUNNERS.iter().map(|(k, _)| f(owner(k))).collect::<Vec<_>>();
     let size = |i: usize| {
-        let mut names = ["plan", "build"].map(|st| format!("by size {st} {}", SIZES[i].to_lowercase())).to_vec();
+        let mut names = ["plan", "build"]
+            .map(|st| format!("by size {st} {}", SIZES[i].to_lowercase()))
+            .to_vec();
         if i > 0 {
-            names.extend(["model", "effort"].map(|what| format!("by size review {} {what}", SIZES[i].to_lowercase()))); // the Review row's faces (S has none)
+            names.extend(
+                ["model", "effort"]
+                    .map(|what| format!("by size review {} {what}", SIZES[i].to_lowercase())),
+            ); // the Review row's faces (S has none)
         }
         widest(names)
     };
-    let runner = LANES.iter().fold(text_width(ui, "Runner", regular(BODY)), |m, n| m.max(text_width(ui, n, semibold(BODY))));
+    let runner = LANES
+        .iter()
+        .fold(text_width(ui, "Runner", regular(BODY)), |m, n| {
+            m.max(text_width(ui, n, semibold(BODY)))
+        });
     Some(Wide {
         runner,
         plan_model: widest(runners(&|o| format!("{o} plan model")))?.max(size(0)?),
@@ -132,7 +144,11 @@ fn stack(w: &Wide, plan: bool) -> f32 {
 
 /// The two-row view's columns: Runner, Plan, Build; the Source column takes the rest
 fn two_cols(ui: &Ui, w: &Wide) -> [f32; 3] {
-    [w.runner, col(ui, stack(w, true), "Plan, model and effort"), col(ui, stack(w, false), "Build, model and effort")]
+    [
+        w.runner,
+        col(ui, stack(w, true), "Plan, model and effort"),
+        col(ui, stack(w, false), "Build, model and effort"),
+    ]
 }
 
 /// The width to draw a column's faces at: the measured one, or none yet (the first frames draw each face at its own)
@@ -158,7 +174,14 @@ pub(crate) fn row_name(name: &str) -> RichText {
 const SWITCH_WIDE: f32 = 28.0;
 
 /// A dropdown whose stored value is not known: that value on its face in red, why on hover. A pick replaces it
-pub(crate) fn red_pick<S: AsRef<str>>(ui: &mut Ui, b: &mut Board, id: &str, why: &str, options: &[S], run: impl Fn(&str) -> Cmd) {
+pub(crate) fn red_pick<S: AsRef<str>>(
+    ui: &mut Ui,
+    b: &mut Board,
+    id: &str,
+    why: &str,
+    options: &[S],
+    run: impl Fn(&str) -> Cmd,
+) {
     if b.picks.contains_key(id) {
         return Controls::pick(ui, b, id, "", options, &[], None, run); // picked now: the face shows the pick
     }
@@ -179,19 +202,28 @@ fn bad_value(why: &str) -> &str {
 
 /// A runner's settings; the runner's own defaults when the read has none for its key
 fn lane_of<'a>(s: &'a Settings, key: &str) -> std::borrow::Cow<'a, LaneSet> {
-    s.lanes.get(key).map_or_else(|| std::borrow::Cow::Owned(LaneSet::default()), std::borrow::Cow::Borrowed)
+    s.lanes.get(key).map_or_else(
+        || std::borrow::Cow::Owned(LaneSet::default()),
+        std::borrow::Cow::Borrowed,
+    )
 }
 
 /// A dropdown of a runner's plan or build: `what` is "model" or "effort"
 fn plan_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, part: &str, what: &str) {
     let lane = lane_of(s, key);
-    let stage = if part == "plan" { &lane.plan } else { &lane.build };
+    let stage = if part == "plan" {
+        &lane.plan
+    } else {
+        &lane.build
+    };
     let id = format!("{} {part} {what}", owner(key));
     let run = |value: &str| cmd(&["set-setting", owner(key), &format!("{part}.{what}"), value]);
     if what == "model" {
         let list = models_for_source(s, lane.source.as_ref().ok());
         match &stage.model {
-            Ok(alias) => Controls::pick(ui, b, &id, &model(s, alias), &list, &[], None, |label| run(&model_key(s, label))),
+            Ok(alias) => Controls::pick(ui, b, &id, &model(s, alias), &list, &[], None, |label| {
+                run(&model_key(s, label))
+            }),
             Err(why) => red_pick(ui, b, &id, why, &list, |label| run(&model_key(s, label))),
         }
     } else {
@@ -200,9 +232,20 @@ fn plan_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, part: &str, wh
                 let shown = effort(e);
                 let by_size = b.picks.get(&id).unwrap_or(&shown) == "By size";
                 let hover = by_size.then(|| by_size_hover(s, part));
-                Controls::pick(ui, b, &id, &shown, &EFFORTS.map(effort), &[], hover.as_deref(), |label| run(&effort_value(label)));
+                Controls::pick(
+                    ui,
+                    b,
+                    &id,
+                    &shown,
+                    &EFFORTS.map(effort),
+                    &[],
+                    hover.as_deref(),
+                    |label| run(&effort_value(label)),
+                );
             }
-            Err(why) => red_pick(ui, b, &id, why, &EFFORTS.map(effort), |label| run(&effort_value(label))),
+            Err(why) => red_pick(ui, b, &id, why, &EFFORTS.map(effort), |label| {
+                run(&effort_value(label))
+            }),
         }
     }
 }
@@ -241,11 +284,19 @@ fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool
         None => (60.0, [60.0; 3], [0.0; 4]),
         Some(w) if one => {
             let c = one_cols(ui, w);
-            (c[0], [c[1], c[2], c[3]], [w.plan_model, w.plan_effort, w.build_model, w.build_effort])
+            (
+                c[0],
+                [c[1], c[2], c[3]],
+                [w.plan_model, w.plan_effort, w.build_model, w.build_effort],
+            )
         }
         Some(w) => {
             let c = two_cols(ui, w);
-            (c[0], [c[1], c[2], col(ui, w.source, "Source")], [stack(w, true), stack(w, false), w.source, w.build_effort])
+            (
+                c[0],
+                [c[1], c[2], col(ui, w.source, "Source")],
+                [stack(w, true), stack(w, false), w.source, w.build_effort],
+            )
         }
     };
     TableBuilder::new(ui)
@@ -275,7 +326,11 @@ fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool
                         ui.label(row_name(name));
                     });
                     for (i, size) in SIZES.into_iter().enumerate() {
-                        row.col(|ui| sized(ui, faces[i], |ui| size_pick(ui, b, stage, size, s.by_size.row(stage).get(size))));
+                        row.col(|ui| {
+                            sized(ui, faces[i], |ui| {
+                                size_pick(ui, b, stage, size, s.by_size.row(stage).get(size))
+                            })
+                        });
                     }
                 });
             }
@@ -320,9 +375,29 @@ fn review_pick(ui: &mut Ui, b: &mut Board, s: &Settings, size: &str, what: &str,
         }
         return;
     }
-    let (list, never) = (models(s), s.models.iter().filter(|m| !review_model(&m.alias)).map(|m| m.version.clone()).collect::<Vec<_>>());
+    let (list, never) = (
+        models(s),
+        s.models
+            .iter()
+            .filter(|m| !review_model(&m.alias))
+            .map(|m| m.version.clone())
+            .collect::<Vec<_>>(),
+    );
     match got {
-        Ok(alias) => Controls::pick_barred(ui, b, &id, &model(s, alias), &list, &[], None, &Barred { options: &never, note: "never for a review" }, |label| set(&model_key(s, label))),
+        Ok(alias) => Controls::pick_barred(
+            ui,
+            b,
+            &id,
+            &model(s, alias),
+            &list,
+            &[],
+            None,
+            &Barred {
+                options: &never,
+                note: "never for a review",
+            },
+            |label| set(&model_key(s, label)),
+        ),
         Err(why) => red_pick(ui, b, &id, why, &list, |label| set(&model_key(s, label))),
     }
 }
@@ -332,7 +407,10 @@ fn review_pick(ui: &mut Ui, b: &mut Board, s: &Settings, size: &str, what: &str,
 fn size_pick(ui: &mut Ui, b: &mut Board, stage: &str, size: &str, got: Option<&Known>) {
     let id = format!("by size {stage} {}", size.to_lowercase());
     let run = |value: &str| cmd(&["set-setting", "by-size", stage, size, value]);
-    match got.cloned().unwrap_or_else(|| Ok(default_effort(stage, size))) {
+    match got
+        .cloned()
+        .unwrap_or_else(|| Ok(default_effort(stage, size)))
+    {
         Ok(effort) => Controls::pick(ui, b, &id, &effort, &SIZE_EFFORTS, &[], None, run),
         Err(why) => red_pick(ui, b, &id, &why, &SIZE_EFFORTS, run),
     }
@@ -340,13 +418,21 @@ fn size_pick(ui: &mut Ui, b: &mut Board, stage: &str, size: &str, got: Option<&K
 
 /// What a size takes in a stage's row till one is set
 fn default_effort(stage: &str, size: &str) -> String {
-    BySize::default().row(stage).get(size).and_then(|k| k.clone().ok()).unwrap_or_default()
+    BySize::default()
+        .row(stage)
+        .get(size)
+        .and_then(|k| k.clone().ok())
+        .unwrap_or_default()
 }
 
 /// The effort a size takes in a stage's row as read (the reader checks it); its default when it is not a good one: the
 /// red face says so
 fn size_effort(s: &Settings, stage: &str, size: &str) -> String {
-    s.by_size.row(stage).get(size).and_then(|k| k.clone().ok()).unwrap_or_else(|| default_effort(stage, size))
+    s.by_size
+        .row(stage)
+        .get(size)
+        .and_then(|k| k.clone().ok())
+        .unwrap_or_else(|| default_effort(stage, size))
 }
 
 /// What a face that reads "By size" says on hover: the saved effort of each size in the stage's row, sizes with the same
@@ -361,7 +447,10 @@ fn by_size_hover(s: &Settings, stage: &str) -> String {
         }
     }
     if groups.len() == 1 {
-        return format!("By size: {} effort for every item size. Set it under the table.", groups[0].0);
+        return format!(
+            "By size: {} effort for every item size. Set it under the table.",
+            groups[0].0
+        );
     }
     let list = |sizes: &[&str]| match sizes.split_last() {
         Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
@@ -384,7 +473,12 @@ fn workflows_switch(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str) {
     let on = lane_of(s, key).workflows;
     let name = format!("workflows {}", owner(key));
     Controls::flip(ui, b, &name, on, |on| {
-        cmd(&["set-setting", owner(key), "workflows", if on { "true" } else { "false" }])
+        cmd(&[
+            "set-setting",
+            owner(key),
+            "workflows",
+            if on { "true" } else { "false" },
+        ])
     });
 }
 
@@ -402,9 +496,17 @@ fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
     }
     t.column(Column::remainder().clip(true))
         .header(HEAD_HIGH, |mut h| {
-            for (i, name) in ["Runner", "Plan model", "Plan effort", "Build model", "Build effort", "Source", "Workflows"]
-                .into_iter()
-                .enumerate()
+            for (i, name) in [
+                "Runner",
+                "Plan model",
+                "Plan effort",
+                "Build model",
+                "Build effort",
+                "Source",
+                "Workflows",
+            ]
+            .into_iter()
+            .enumerate()
             {
                 h.col(|ui| head_name(ui, name, i > 0));
             }
@@ -423,7 +525,11 @@ fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                     ] {
                         row.col(|ui| sized(ui, wide, |ui| plan_pick(ui, b, s, key, part, what)));
                     }
-                    row.col(|ui| sized(ui, or_none(w, |w| w.source), |ui| Sources::pick(ui, b, s, key)));
+                    row.col(|ui| {
+                        sized(ui, or_none(w, |w| w.source), |ui| {
+                            Sources::pick(ui, b, s, key)
+                        })
+                    });
                     row.col(|ui| {
                         // the switch starts where its column's name starts, as far in as the faces' words
                         ui.add_space(ui.spacing().button_padding.x);
@@ -447,9 +553,14 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
         .column(Column::exact(build))
         .column(Column::remainder().clip(true))
         .header(HEAD_HIGH, |mut h| {
-            for (i, name) in ["Runner", "Plan, model and effort", "Build, model and effort", "Source, workflows"]
-                .into_iter()
-                .enumerate()
+            for (i, name) in [
+                "Runner",
+                "Plan, model and effort",
+                "Build, model and effort",
+                "Source, workflows",
+            ]
+            .into_iter()
+            .enumerate()
             {
                 h.col(|ui| head_name(ui, name, i > 0));
             }
@@ -476,7 +587,9 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                     row.col(|ui| {
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 4.0;
-                            sized(ui, or_none(w, |w| w.source), |ui| Sources::pick(ui, b, s, key));
+                            sized(ui, or_none(w, |w| w.source), |ui| {
+                                Sources::pick(ui, b, s, key)
+                            });
                             ui.horizontal(|ui| {
                                 // the switch starts where the Source text starts; its word is in the text colour
                                 ui.add_space(ui.spacing().button_padding.x);
@@ -492,7 +605,10 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
 
 /// The model the dropdown's words name: its alias (the words show its version)
 pub(crate) fn model_key(s: &Settings, label: &str) -> String {
-    s.models.iter().find(|m| m.version == label).map_or_else(|| label.to_string(), |m| m.alias.clone())
+    s.models
+        .iter()
+        .find(|m| m.version == label)
+        .map_or_else(|| label.to_string(), |m| m.alias.clone())
 }
 
 /// The effort the dropdown's words name
@@ -518,7 +634,10 @@ const EFFORTS: [&str; 7] = [
 
 /// A model alias as the dropdown shows it: its version, else the alias
 pub(crate) fn model(s: &Settings, key: &str) -> String {
-    s.models.iter().find(|m| m.alias == key).map_or_else(|| key.to_string(), |m| m.version.clone())
+    s.models
+        .iter()
+        .find(|m| m.alias == key)
+        .map_or_else(|| key.to_string(), |m| m.version.clone())
 }
 
 pub(crate) fn models(s: &Settings) -> Vec<String> {

@@ -10,5 +10,8 @@ fn a_folder_with_no_built_sweep_says_nothing() {
     let said = TestSweep::run(&dir, &[dir.to_string_lossy().into_owned()]);
     fs::remove_dir_all(&dir).unwrap();
     assert_eq!(said.unwrap(), "");
-    assert!(matches!(TestSweep::run(&dir, &[]), Err(Error::Usage(_))), "no folder named: the usage line");
+    assert!(
+        matches!(TestSweep::run(&dir, &[]), Err(Error::Usage(_))),
+        "no folder named: the usage line"
+    );
 }

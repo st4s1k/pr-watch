@@ -69,7 +69,9 @@ impl Store {
 
     /// The entries kept of a store's JSON: its records, none when it is no list
     pub fn entries_of(found: &Value) -> Vec<Entry> {
-        found.as_array().map_or(vec![], |list| list.iter().filter_map(Value::as_object).cloned().collect())
+        found.as_array().map_or(vec![], |list| {
+            list.iter().filter_map(Value::as_object).cloned().collect()
+        })
     }
 
     /// What a save keeps: the newest `KEEP`
@@ -79,37 +81,69 @@ impl Store {
 
     /// Since when a record fails: failingSince, else firstSeen
     pub fn since(r: &Entry) -> Value {
-        Self::or_null(if truthy(r.get("failingSince")) { r.get("failingSince") } else { r.get("firstSeen") })
+        Self::or_null(if truthy(r.get("failingSince")) {
+            r.get("failingSince")
+        } else {
+            r.get("firstSeen")
+        })
     }
 
     /// The one line the dev chat hears about a record once the triage decided it: what failed, what became of it
     pub fn dev_line(e: &Entry) -> String {
         let none = Map::new();
         let o = e.get("outcome").and_then(Value::as_object).unwrap_or(&none);
-        let first = |keys: [&str; 2]| keys.iter().filter_map(|k| o.get(*k)).find(|v| !v.is_null()).map_or(String::new(), |v| Self::said(Some(v)));
+        let first = |keys: [&str; 2]| {
+            keys.iter()
+                .filter_map(|k| o.get(*k))
+                .find(|v| !v.is_null())
+                .map_or(String::new(), |v| Self::said(Some(v)))
+        };
         let title = Checks::cut(&words(&first(["title", "text"])), 60);
         let done = match o.get("kind").and_then(Value::as_str) {
-            Some("bug") => format!("Queued: {} \"{title}\".", if e.get("lane").and_then(Value::as_str) == Some("tools") { "tools bug" } else { "bug" }),
+            Some("bug") => format!(
+                "Queued: {} \"{title}\".",
+                if e.get("lane").and_then(Value::as_str) == Some("tools") {
+                    "tools bug"
+                } else {
+                    "bug"
+                }
+            ),
             Some("already") => format!("Already queued: \"{title}\"."),
             Some("back") => format!("Came back: \"{title}\"."),
             Some("network") => "Network drop, nothing queued.".to_string(),
-            _ => format!("Not queued: {}.", Checks::cut(&words(&first(["text", "kind"])), 100)),
+            _ => format!(
+                "Not queued: {}.",
+                Checks::cut(&words(&first(["text", "kind"])), 100)
+            ),
         };
-        let message = e.get("message").filter(|m| !m.is_null()).map_or(String::new(), |m| Self::said(Some(m)));
-        format!("Error: {}: {}. {done}", Self::said(e.get("source")), Checks::cut(&words(&message), 100))
+        let message = e
+            .get("message")
+            .filter(|m| !m.is_null())
+            .map_or(String::new(), |m| Self::said(Some(m)));
+        format!(
+            "Error: {}: {}. {done}",
+            Self::said(e.get("source")),
+            Checks::cut(&words(&message), 100)
+        )
     }
 
     /// The records just taken: a new entry each, or the same failure taken again (given back before) made fresh
     pub fn remember(&mut self, records: &[Value], now: &Zoned) {
         for r in records.iter().filter_map(Value::as_object) {
             let id = Self::or_null(r.get("id"));
-            let found = self.0.iter().position(|x| x.get("id").is_some_and(|i| Self::same(i, &id)) && Self::same(&Self::or_null(x.get("failingSince")), &Self::since(r)));
+            let found = self.0.iter().position(|x| {
+                x.get("id").is_some_and(|i| Self::same(i, &id))
+                    && Self::same(&Self::or_null(x.get("failingSince")), &Self::since(r))
+            });
             let at_place = found.unwrap_or_else(|| {
-                self.0.push(Map::from_iter([("id".to_string(), id.clone())]));
+                self.0
+                    .push(Map::from_iter([("id".to_string(), id.clone())]));
                 self.0.len() - 1
             });
             let e = &mut self.0[at_place];
-            for k in ["severity", "source", "message", "detail", "link", "version", "lane"] {
+            for k in [
+                "severity", "source", "message", "detail", "link", "version", "lane",
+            ] {
                 e.insert(k.into(), Self::or_null(r.get(k)));
             }
             e.insert("failingSince".into(), Self::since(r));
@@ -122,7 +156,9 @@ impl Store {
 
     /// The place of record `i`'s newest entry
     pub fn newest(&self, i: &str) -> Option<usize> {
-        self.0.iter().rposition(|e| e.get("id").and_then(Value::as_str) == Some(i))
+        self.0
+            .iter()
+            .rposition(|e| e.get("id").and_then(Value::as_str) == Some(i))
     }
 
     /// Record `i`'s newest entry, to change
@@ -133,9 +169,20 @@ impl Store {
 
     /// The triage's word on record `i` (`more`: a "back"'s fix): false when no entry has that id
     pub fn decide(&mut self, i: &str, kind: &str, text: &str, now: &Zoned, more: Entry) -> bool {
-        let Some(e) = self.newest_mut(i) else { return false };
-        let title = if QUEUED.contains(&kind) || kind == "already" { json!(text) } else { Value::Null };
-        let mut outcome = Map::from_iter([("kind".to_string(), json!(kind)), ("text".to_string(), json!(text)), ("title".to_string(), title), ("at".to_string(), json!(Self::at(now)))]);
+        let Some(e) = self.newest_mut(i) else {
+            return false;
+        };
+        let title = if QUEUED.contains(&kind) || kind == "already" {
+            json!(text)
+        } else {
+            Value::Null
+        };
+        let mut outcome = Map::from_iter([
+            ("kind".to_string(), json!(kind)),
+            ("text".to_string(), json!(text)),
+            ("title".to_string(), title),
+            ("at".to_string(), json!(Self::at(now))),
+        ]);
         outcome.extend(more);
         e.insert("outcome".into(), Value::Object(outcome));
         e.insert("untaken".into(), Value::Null);
@@ -144,8 +191,13 @@ impl Store {
 
     /// The ids taken and not settled: no outcome, not given back
     pub fn pending(&self) -> Vec<String> {
-        let open = self.0.iter().filter(|e| !truthy(e.get("outcome")) && !truthy(e.get("untaken")));
-        open.filter_map(|e| e.get("id").and_then(Value::as_str)).map(String::from).collect()
+        let open = self
+            .0
+            .iter()
+            .filter(|e| !truthy(e.get("outcome")) && !truthy(e.get("untaken")));
+        open.filter_map(|e| e.get("id").and_then(Value::as_str))
+            .map(String::from)
+            .collect()
     }
 
     pub fn give_back(&mut self, ids: &[String], now: &Zoned) {
@@ -161,7 +213,9 @@ impl Store {
     pub fn gone(&mut self, still_open: &[Value], now: &Zoned) -> bool {
         let mut found = false;
         for e in self.0.iter_mut() {
-            let open = e.get("id").is_some_and(|id| still_open.iter().any(|i| Self::same(i, id)));
+            let open = e
+                .get("id")
+                .is_some_and(|id| still_open.iter().any(|i| Self::same(i, id)));
             if truthy(e.get("untaken")) && !truthy(e.get("outcome")) && !open {
                 e.insert("outcome".into(), json!({"kind": "gone", "text": "closed in PR Watch before the triage", "title": null, "at": Self::at(now)}));
                 found = true;
@@ -173,7 +227,12 @@ impl Store {
     /// Records `ids`' decided entries out of the store, on the board's word that they are finished; how many
     pub fn clear_shown(&mut self, ids: &[String]) -> usize {
         let before = self.0.len();
-        self.0.retain(|e| !(e.get("id").and_then(Value::as_str).is_some_and(|id| ids.iter().any(|i| i == id)) && truthy(e.get("outcome"))));
+        self.0.retain(|e| {
+            !(e.get("id")
+                .and_then(Value::as_str)
+                .is_some_and(|id| ids.iter().any(|i| i == id))
+                && truthy(e.get("outcome")))
+        });
         before - self.0.len()
     }
 }

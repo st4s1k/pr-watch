@@ -7,6 +7,8 @@ pub struct Which;
 impl Which {
     /// The first program of that name on PATH
     pub fn on_path(name: &str) -> Option<PathBuf> {
-        std::env::split_paths(&std::env::var_os("PATH")?).map(|d| d.join(name)).find(|p| p.is_file())
+        std::env::split_paths(&std::env::var_os("PATH")?)
+            .map(|d| d.join(name))
+            .find(|p| p.is_file())
     }
 }

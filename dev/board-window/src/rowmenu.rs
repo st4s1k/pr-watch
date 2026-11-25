@@ -32,7 +32,10 @@ impl RowMenu {
     /// A new row begins: nothing on it has a text yet. A row of a table drawn inside an open row (`inside`) is no new row: its
     /// texts count for the open row
     pub fn new_row(ctx: &egui::Context) {
-        if !ctx.data(|d| d.get_temp::<bool>(Self::inside_id())).unwrap_or(false) {
+        if !ctx
+            .data(|d| d.get_temp::<bool>(Self::inside_id()))
+            .unwrap_or(false)
+        {
             ctx.data_mut(|d| d.insert_temp(Self::taken_id(), false));
         }
     }
@@ -64,7 +67,9 @@ impl RowMenu {
             let (icon, words) = match (orig, &r.lifter) {
                 ("VIP", Some(by)) if r.vip => (Icon::Unvip, format!("un-VIP {}", by.title)),
                 ("VIP", None) if r.vip => (Icon::Unvip, "un-VIP".to_string()),
-                ("Pause here", _) if r.pause == PauseMark::Yours => (Icon::Close, "Unpause".to_string()),
+                ("Pause here", _) if r.pause == PauseMark::Yours => {
+                    (Icon::Close, "Unpause".to_string())
+                }
                 _ => (icon, orig.to_string()),
             };
             Controls::row_action(ui, b, icon, &words, &r.title, act(orig, r));
@@ -83,11 +88,27 @@ impl RowMenu {
         if res.secondary_clicked() {
             res.ctx.data_mut(|d| d.insert_temp(id, r.title.clone()));
         }
-        let list: Vec<(Icon, &str)> = t.menu.iter().filter(|(_, w)| !r.building || *w == "Pause here").copied().collect();
-        let taken = res.ctx.data(|d| d.get_temp::<bool>(Self::taken_id())).unwrap_or(false);
-        let res = if taken || res.context_menu_opened() { res.clone() } else { res.clone().on_hover_text(TIP) };
+        let list: Vec<(Icon, &str)> = t
+            .menu
+            .iter()
+            .filter(|(_, w)| !r.building || *w == "Pause here")
+            .copied()
+            .collect();
+        let taken = res
+            .ctx
+            .data(|d| d.get_temp::<bool>(Self::taken_id()))
+            .unwrap_or(false);
+        let res = if taken || res.context_menu_opened() {
+            res.clone()
+        } else {
+            res.clone().on_hover_text(TIP)
+        };
         res.context_menu(|ui| {
-            if res.ctx.data(|d| d.get_temp::<String>(id)).is_some_and(|title| title == r.title) {
+            if res
+                .ctx
+                .data(|d| d.get_temp::<String>(id))
+                .is_some_and(|title| title == r.title)
+            {
                 Self::actions(ui, b, &list, t.act, r);
             } else {
                 ui.close();
@@ -116,7 +137,9 @@ impl RowMenu {
     fn why_vip(ui: &Ui, strip: Rect, marked: &str) {
         let hover = format!("VIP because {marked} needs it");
         let place = Rect::from_min_size(strip.min, vec2(8.0, strip.height()));
-        let mark = ui.interact(place, ui.scope_id().with("vip-why"), egui::Sense::hover()).on_hover_text(&hover);
+        let mark = ui
+            .interact(place, ui.scope_id().with("vip-why"), egui::Sense::hover())
+            .on_hover_text(&hover);
         mark.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Image, true, &hover));
         Self::own_tip(&mark);
     }

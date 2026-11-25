@@ -62,7 +62,11 @@ impl WeekChart {
 
     /// The extra line's name: the account's extra usage with a cap, else a guess
     pub(crate) fn extra_name(u: &Usage) -> &'static str {
-        if Self::cap(u).is_some() { "Extra usage" } else { "Past 100 % (estimate)" }
+        if Self::cap(u).is_some() {
+            "Extra usage"
+        } else {
+            "Past 100 % (estimate)"
+        }
     }
 
     /// The monthly cap in dollars when the extra line is the account's extra usage
@@ -136,7 +140,9 @@ impl WeekChart {
             .map(|piece| points(piece).into_iter().filter(|q| q[0] >= 0.0).collect())
             .collect();
         let extra = Self::series(u, "extra");
-        let extra_label = (!extra.is_empty()).then(|| Self::cap(u).map_or_else(|| WeekAxis::when(100.0), |c| format!("{} cap", money(c))));
+        let extra_label = (!extra.is_empty()).then(|| {
+            Self::cap(u).map_or_else(|| WeekAxis::when(100.0), |c| format!("{} cap", money(c)))
+        });
         let plot = WeekPlot {
             id: "week",
             top: Limits::top(u),
@@ -246,7 +252,11 @@ impl WeekChart {
             .show(ui, |ui| {
                 let yours = (p[1] - y("builds") - y("prwatch")).max(0.0); // the week's use that is neither
                 let mut rows = vec![
-                    ("Week used", format!("{:.1} %", p[1]), UsageCard::tone(u).colour()),
+                    (
+                        "Week used",
+                        format!("{:.1} %", p[1]),
+                        UsageCard::tone(u).colour(),
+                    ),
                     ("Builds", format!("{:.1} %", y("builds")), BUILDS),
                     ("Your sessions", format!("{yours:.1} %"), SESSIONS),
                     ("PR Watch", format!("{:.1} %", y("prwatch")), PRWATCH),
@@ -279,7 +289,15 @@ impl WeekChart {
         }
         let level = line.iter().take_while(|p| p[0] <= x).last()?[1]; // a step: the level after it
         let spent = (level - 100.0).max(0.0);
-        Some(("Extra usage", format!("{} of {} cap · {spent:.0} %", money(spent / 100.0 * cap), money(cap)), VIOLET))
+        Some((
+            "Extra usage",
+            format!(
+                "{} of {} cap · {spent:.0} %",
+                money(spent / 100.0 * cap),
+                money(cap)
+            ),
+            VIOLET,
+        ))
     }
 
     /// The reset within 1 % of the week of `x`: the week's level before and after it, "80 % to 32 %"
@@ -297,8 +315,11 @@ impl WeekChart {
     fn limit_rows(u: &Usage, x: f64) -> Vec<(&'static str, String, egui::Color32)> {
         let (l, g) = (&u.chart["limits"], &u.gate);
         let at = |key: &str| {
-            Some(points(&l[key]))
-                .filter(|p| p.first().zip(p.last()).is_some_and(|(a, b)| a[0] <= x && x <= b[0]))
+            Some(points(&l[key])).filter(|p| {
+                p.first()
+                    .zip(p.last())
+                    .is_some_and(|(a, b)| a[0] <= x && x <= b[0])
+            })
         };
         let mut rows = vec![];
         if let Some(path) = at("pause") {

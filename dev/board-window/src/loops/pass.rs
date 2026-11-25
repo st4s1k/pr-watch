@@ -2,17 +2,17 @@
 // half of runner/ts/waitsworld.mjs): a pass's world read and written for real. The lane's queue as a loop reads it is
 // lanequeue.rs. The lane is the ship world's (`ship.lane`): its id is its queue folder, its stop and its key in the holds; its
 // state name is the usage gate's, the turn's and the marks file's. The code stamp is this program's file.
-use crate::cmds::devhome::DevHome;
 use super::gate::GateAsk;
 use super::lanequeue::LaneQueue;
 use super::passworld::PassWorld;
 use super::starts::LaneStart;
+use crate::cmds::devhome::DevHome;
 use crate::control::holds::{Holds, Kind};
 use crate::control::originlock::Origin;
 use crate::queue::vip::Vip;
 use crate::reader::doctors::LANES;
-use crate::session::waits::Waits;
 use crate::session::flags::Flags;
+use crate::session::waits::Waits;
 use crate::session::world::Real as SessionWorld;
 use crate::session::World as _;
 use crate::ship::lane::Lane;
@@ -32,7 +32,10 @@ pub struct Pass {
 impl Pass {
     /// The pass's world of this tools folder; LANE says the runner
     pub fn at(tools: &Path) -> Pass {
-        Pass { waits: SessionWorld::at(tools, tools, Flags::default()), asked: 0 }
+        Pass {
+            waits: SessionWorld::at(tools, tools, Flags::default()),
+            asked: 0,
+        }
     }
 
     /// Returns once a Claude session may start: true; false when the lane's stop came first
@@ -44,17 +47,27 @@ impl Pass {
     /// The room time in the gate's note that came after `asked` bytes of queue.log (`log`), as the board reads it; "" when it left
     /// none. A log moved at midnight starts over
     pub fn room_after(log: &[u8], asked: u64) -> String {
-        static GATE_NOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^Build waits for room:").expect("a fixed pattern"));
-        static ROOM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:Room about|On pace again about|No pause from) ((?:\w+ )?\d\d:\d\d)").expect("a fixed pattern"));
-        let from = usize::try_from(asked).ok().filter(|from| *from <= log.len()).unwrap_or(0);
+        static GATE_NOTE: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new(r"^Build waits for room:").expect("a fixed pattern"));
+        static ROOM: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(r"(?:Room about|On pace again about|No pause from) ((?:\w+ )?\d\d:\d\d)")
+                .expect("a fixed pattern")
+        });
+        let from = usize::try_from(asked)
+            .ok()
+            .filter(|from| *from <= log.len())
+            .unwrap_or(0);
         let text = String::from_utf8_lossy(&log[from..]);
         let note = text.lines().rev().find(|line| GATE_NOTE.is_match(line));
-        note.and_then(|note| ROOM.captures(note)).map_or(String::new(), |c| c[1].to_string())
+        note.and_then(|note| ROOM.captures(note))
+            .map_or(String::new(), |c| c[1].to_string())
     }
 
     /// A program's file as one stamp, its path, time and size: a new build of it is new code
     pub fn stamp_of(program: &Path) -> String {
-        let stamp = fs::metadata(program).ok().map(|file| (file.modified().ok(), file.len()));
+        let stamp = fs::metadata(program)
+            .ok()
+            .map(|file| (file.modified().ok(), file.len()));
         format!("{}:{stamp:?}", program.display())
     }
 
@@ -101,14 +114,19 @@ impl Pass {
     }
 
     pub fn room(&mut self) -> String {
-        Self::room_after(&fs::read(self.state().join("queue.log")).unwrap_or_default(), self.asked)
+        Self::room_after(
+            &fs::read(self.state().join("queue.log")).unwrap_or_default(),
+            self.asked,
+        )
     }
 
     /// The board's Gate box writes gate.json; a new VIP mark ends the wait too, and so does a source that opens (the credit, an
     /// Antigravity pool, a new order) so the lane runs off the subscription: no wait decided in an earlier pass holds on
     pub fn gate_file(&mut self) -> String {
         let off = LaneStart(&self.waits.ship).off_subscription();
-        fs::read_to_string(self.state().join("gate.json")).unwrap_or_default() + &Vip(&self.waits.ship.q).text(&self.id()) + if off { "\noff the subscription" } else { "" }
+        fs::read_to_string(self.state().join("gate.json")).unwrap_or_default()
+            + &Vip(&self.waits.ship.q).text(&self.id())
+            + if off { "\noff the subscription" } else { "" }
     }
 
     pub fn lock(&mut self) -> String {
@@ -125,7 +143,11 @@ impl Pass {
 
     pub fn set_idle(&mut self, on: bool) {
         let mark = self.idle_mark();
-        let _ = if on { fs::write(mark, "") } else { fs::remove_file(mark) };
+        let _ = if on {
+            fs::write(mark, "")
+        } else {
+            fs::remove_file(mark)
+        };
     }
 
     pub fn pause_mark(&mut self) -> String {
@@ -133,7 +155,11 @@ impl Pass {
     }
 
     pub fn wait_now(&mut self) -> String {
-        Holds::read(&self.state()).waiting.get(&self.id()).cloned().unwrap_or_default()
+        Holds::read(&self.state())
+            .waiting
+            .get(&self.id())
+            .cloned()
+            .unwrap_or_default()
     }
 
     pub fn waiting(&mut self, why: &str) {
@@ -147,7 +173,10 @@ impl Pass {
 
     /// The lane's own tmux session is asked to start again
     pub fn restart_me(&mut self) {
-        let tmux = LANES.iter().find(|lane| lane.1 == self.name()).map_or(LANES[0].4, |lane| lane.4);
+        let tmux = LANES
+            .iter()
+            .find(|lane| lane.1 == self.name())
+            .map_or(LANES[0].4, |lane| lane.4);
         crate::control::World::ask_restart(&self.waits.ship.q.tools, &[tmux]);
     }
 }

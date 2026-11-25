@@ -2,8 +2,8 @@
 // rule (reader/order.rs, the rule the board shows), the picture check on a picked item (queue/pictures.rs), the VIP marks,
 // the items added since the last look. The lane is the ship world's (`ship.lane`): its id is its queue folder, its stop and
 // its key in the holds; its state name is the usage gate's, the turn's and the marks file's.
-use crate::cmds::devhome::DevHome;
 use super::pick::Pick;
+use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::queuedir;
 use crate::queue::pictures::{drawn, named, Wait, Waits};
@@ -41,10 +41,18 @@ impl LaneQueue<'_> {
             .map(|(item, ..)| item)
             .filter(|item| !waits.contains_key(&item.id) || paused(&item.title))
             .collect();
-        let known = found.iter().any(|item| !item.needs.is_empty()).then(|| known(kept, queue)); // a lane with no needs reads nothing more
+        let known = found
+            .iter()
+            .any(|item| !item.needs.is_empty())
+            .then(|| known(kept, queue)); // a lane with no needs reads nothing more
         let Some(known) = known else { return found };
         let done = |id: &str| known.get(id).is_some_and(|(_, at)| *at == At::Done);
-        found.into_iter().filter(|item| parts::unmet(&item.needs, done, |id| text_in(kept, queue, &known, id)).is_empty()).collect()
+        found
+            .into_iter()
+            .filter(|item| {
+                parts::unmet(&item.needs, done, |id| text_in(kept, queue, &known, id)).is_empty()
+            })
+            .collect()
     }
 
     /// True when every picture `pick` names is there. When one is missing: writes the wait record, starts the mockup session once,
@@ -65,7 +73,13 @@ impl LaneQueue<'_> {
             return true;
         }
         let joined = missing.join(", ");
-        let wait = Wait { title: pick.title.clone(), lane: ship.lane.folder.clone(), missing, at: Queue::now(), agent: false };
+        let wait = Wait {
+            title: pick.title.clone(),
+            lane: ship.lane.folder.clone(),
+            missing,
+            at: Queue::now(),
+            agent: false,
+        };
         if let Err(why) = Waits::put(&state, id, wait.clone()) {
             ship.q.say(&format!("{}: needs a picture, {joined} is missing; the wait could not be written ({why}), no mockup agent started", pick.title));
             return false; // no record: nothing is started, the next pass tries again
@@ -78,8 +92,15 @@ impl LaneQueue<'_> {
         if agent {
             let _ = Waits::put(&state, id, Wait { agent, ..wait });
         }
-        let tail = if agent { "the mockup agent draws it again" } else { "the mockup agent did not start" };
-        ship.q.say(&format!("{}: needs a picture, {joined} is missing; {tail}", pick.title));
+        let tail = if agent {
+            "the mockup agent draws it again"
+        } else {
+            "the mockup agent did not start"
+        };
+        ship.q.say(&format!(
+            "{}: needs a picture, {joined} is missing; {tail}",
+            pick.title
+        ));
         false
     }
 
@@ -88,10 +109,24 @@ impl LaneQueue<'_> {
     fn ended_without_picture(&self, waits: &BTreeMap<String, Wait>) {
         let ship = self.0;
         let state = DevHome::of(&ship.q.tools).join("state");
-        for (id, wait) in waits.iter().filter(|(_, w)| w.agent && !drawn(w, &ship.home)) {
+        for (id, wait) in waits
+            .iter()
+            .filter(|(_, w)| w.agent && !drawn(w, &ship.home))
+        {
             if Waits::end_file(&state, id).is_file() {
-                let _ = Waits::put(&state, id, Wait { agent: false, ..wait.clone() });
-                ship.q.say(&format!("{}: the mockup agent ended and {} is still missing", wait.title, wait.missing.join(", ")));
+                let _ = Waits::put(
+                    &state,
+                    id,
+                    Wait {
+                        agent: false,
+                        ..wait.clone()
+                    },
+                );
+                ship.q.say(&format!(
+                    "{}: the mockup agent ended and {} is still missing",
+                    wait.title,
+                    wait.missing.join(", ")
+                ));
             }
         }
     }
@@ -99,14 +134,32 @@ impl LaneQueue<'_> {
     /// The item as a loop takes it: its file, its title, its whole text and its size
     pub fn pick_of(&self, item: &Item) -> Pick {
         let ship = self.0;
-        Pick { name: format!("{}.json", item.id), title: item.title.clone(), text: ship.words(&ship.lane.folder, &item.id).unwrap_or_default(), size: item.size.word().to_string() }
+        Pick {
+            name: format!("{}.json", item.id),
+            title: item.title.clone(),
+            text: ship.words(&ship.lane.folder, &item.id).unwrap_or_default(),
+            size: item.size.word().to_string(),
+        }
     }
 
     /// `free` in the order the runner picks them, at the lane's saved turn
     pub fn ordered(&self, kept: &mut Kept, free: &[Item]) -> Vec<Pick> {
         let ship = self.0;
-        let turn = Order::saved_turn(kept, &DevHome::of(&ship.q.tools).join("state"), &ship.lane.folder, Lane::state_of(&ship.lane.env));
-        Order { items: free, turn, now: Timestamp::now() }.picks().into_iter().map(|at| self.pick_of(&free[at])).collect()
+        let turn = Order::saved_turn(
+            kept,
+            &DevHome::of(&ship.q.tools).join("state"),
+            &ship.lane.folder,
+            Lane::state_of(&ship.lane.env),
+        );
+        Order {
+            items: free,
+            turn,
+            now: Timestamp::now(),
+        }
+        .picks()
+        .into_iter()
+        .map(|at| self.pick_of(&free[at]))
+        .collect()
     }
 
     /// The first item of the queue folder by the queue rule; none when no item can be built now
@@ -118,7 +171,15 @@ impl LaneQueue<'_> {
 
     /// The first file of the queue folder that cannot be read as an item, in the read's own words; "" when each reads
     pub fn unread_line(&self) -> String {
-        items::folder(&mut Kept::default(), &self.0.q.pairs.root, &self.0.lane.folder).bad.into_iter().next().unwrap_or_default()
+        items::folder(
+            &mut Kept::default(),
+            &self.0.q.pairs.root,
+            &self.0.lane.folder,
+        )
+        .bad
+        .into_iter()
+        .next()
+        .unwrap_or_default()
     }
 
     /// The first VIP item this lane can build now: a mark of its own or an item a mark of any lane needs (reader/vipneeds.rs), with
@@ -130,7 +191,11 @@ impl LaneQueue<'_> {
 
     fn vip_picks(&self, skip: &dyn Fn(&Pick) -> bool) -> Vec<Pick> {
         let (q, lane) = (&self.0.q, self.0.lane.folder.as_str());
-        let queued: Vec<String> = q.items_in("queued", lane).into_iter().map(|item| item.name).collect();
+        let queued: Vec<String> = q
+            .items_in("queued", lane)
+            .into_iter()
+            .map(|item| item.name)
+            .collect();
         Vip(q).live(lane, &queued);
         let mut kept = Kept::default();
         let lifted = vipneeds::lifted(&mut kept, &q.tools);
@@ -140,7 +205,12 @@ impl LaneQueue<'_> {
         let free = self.buildable(&mut kept);
         lifted
             .iter()
-            .filter_map(|id| free.iter().find(|item| item.id == *id).map(|item| self.pick_of(item)).filter(|pick| !skip(pick)))
+            .filter_map(|id| {
+                free.iter()
+                    .find(|item| item.id == *id)
+                    .map(|item| self.pick_of(item))
+                    .filter(|pick| !skip(pick))
+            })
             .collect()
     }
 
@@ -162,13 +232,23 @@ impl LaneQueue<'_> {
         }
         let all = q.items_in("queued", lane);
         let file = ship.state(&format!("queue-seen-{lane}.json"));
-        let seen: Option<Vec<String>> = fs::read_to_string(&file).ok().and_then(|text| serde_json::from_str(&text).ok());
+        let seen: Option<Vec<String>> = fs::read_to_string(&file)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok());
         let names: Vec<&str> = all.iter().map(|item| item.name.as_str()).collect();
         let _ = fs::write(&file, serde_json::to_string(&names).unwrap_or_default());
         let Some(seen) = seen else { return vec![] };
-        let stem = |name: &str| name.strip_suffix(".item").or_else(|| name.strip_suffix(".json")).unwrap_or(name).to_string(); // a file turned into a pair is not new
+        let stem = |name: &str| {
+            name.strip_suffix(".item")
+                .or_else(|| name.strip_suffix(".json"))
+                .unwrap_or(name)
+                .to_string()
+        }; // a file turned into a pair is not new
         let seen: Vec<String> = seen.iter().map(|name| stem(name)).collect();
-        all.into_iter().filter(|item| !seen.contains(&item.name)).map(|item| item.title).collect()
+        all.into_iter()
+            .filter(|item| !seen.contains(&item.name))
+            .map(|item| item.title)
+            .collect()
     }
 
     /// The lane's "pause here" title from its own marks file only (state/lane-<lane>.json, kind pause-here); "" when none
@@ -176,7 +256,13 @@ impl LaneQueue<'_> {
         let ship = self.0;
         let state = DevHome::of(&ship.q.tools).join("state");
         let file = state.join(LaneMark::file_name(&state, Lane::state_of(&ship.lane.env)));
-        let marks: Option<Value> = fs::read_to_string(file).ok().and_then(|text| serde_json::from_str(&text).ok());
-        marks.as_ref().and_then(|marks| marks["pause-here"].as_str()).unwrap_or("").to_string()
+        let marks: Option<Value> = fs::read_to_string(file)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok());
+        marks
+            .as_ref()
+            .and_then(|marks| marks["pause-here"].as_str())
+            .unwrap_or("")
+            .to_string()
     }
 }

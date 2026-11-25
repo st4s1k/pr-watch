@@ -2,9 +2,9 @@
 // on the right (Spec::control), a hover text on the row (the maintainer, 2026-10-30: "usage modes are not configurable I
 // think, there are no inputs which were previously in the claude mod version"). A change, whatever the control,
 // runs one `gate-set` with that one key. The old board's boxes were devboard/hooks/gatebox.tsx and BuildsMay.tsx boxesOf.
+use crate::controls::Controls;
 use crate::curve::{pause_cal, shape_of};
 use crate::gate::{calendar_of, points_of, resume_of};
-use crate::controls::Controls;
 use crate::gatewords::GateWords;
 use crate::icons::Icon;
 use crate::limits::Limits;
@@ -13,12 +13,13 @@ use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
 use crate::run::cmd;
 use crate::theme::{
-    regular, Tone, ACCENT, BODY, CONTROL_CORNER, CONTROL_HIGH, LINE, RAISED, RED, SURFACE, TEXT, TEXT2, TEXT3,
+    regular, Tone, ACCENT, BODY, CONTROL_CORNER, CONTROL_HIGH, LINE, RAISED, RED, SURFACE, TEXT,
+    TEXT2, TEXT3,
 };
 use crate::Board;
 use eframe::egui::{
-    self, accesskit::Role, vec2, Align, Color32, CornerRadius, DragValue, Id, Key, Label, Layout, Rect, Response, RichText,
-    Sense, Shape, Slider, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo,
+    self, accesskit::Role, vec2, Align, Color32, CornerRadius, DragValue, Id, Key, Label, Layout,
+    Rect, Response, RichText, Sense, Shape, Slider, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo,
 };
 use jiff::tz::TimeZone;
 use serde_json::{json, Map, Value};
@@ -59,7 +60,6 @@ pub struct Spec {
     pub off: bool,
 }
 
-
 impl Spec {
     /// The row's control, the right one for its number (the maintainer, 2026-10-30, variant B of the controls
     /// sheet): a % or plain number is a field (drag, type, or its arrows inside); the corner a Sharp–Soft slider;
@@ -95,7 +95,12 @@ impl Spec {
         let mut v = Self::held(ui, key).unwrap_or(self.value);
         ui.label(RichText::new("Sharp").color(TEXT3));
         ui.spacing_mut().slider_width = 92.0;
-        let res = ui.add(Slider::new(&mut v, self.lo..=self.hi).step_by(self.step).show_value(false).trailing_fill(true));
+        let res = ui.add(
+            Slider::new(&mut v, self.lo..=self.hi)
+                .step_by(self.step)
+                .show_value(false)
+                .trailing_fill(true),
+        );
         ui.label(RichText::new("Soft").color(TEXT3));
         ui.label(RichText::new(tenth(v)).color(TEXT));
         res.widget_info(|| WidgetInfo::slider(true, v, self.label));
@@ -113,17 +118,34 @@ impl Spec {
             let day = i as f64 + 1.0;
             let (rect, res) = ui.allocate_exact_size(vec2(DAY, CONTROL_HIGH), Sense::click());
             let lit = self.value == day;
-            res.widget_info(|| WidgetInfo::selected(Role::Button, true, lit, format!("{} {name}", self.label)));
-            let (a, z) = (if i == 0 { CONTROL_CORNER } else { 0 }, if i == 6 { CONTROL_CORNER } else { 0 });
-            let round = CornerRadius { nw: a, sw: a, ne: z, se: z };
+            res.widget_info(|| {
+                WidgetInfo::selected(Role::Button, true, lit, format!("{} {name}", self.label))
+            });
+            let (a, z) = (
+                if i == 0 { CONTROL_CORNER } else { 0 },
+                if i == 6 { CONTROL_CORNER } else { 0 },
+            );
+            let round = CornerRadius {
+                nw: a,
+                sw: a,
+                ne: z,
+                se: z,
+            };
             let (fill, edge, text) = match (lit, res.hovered()) {
                 (true, _) => (ACCENT.gamma_multiply(0.24), ACCENT, ACCENT),
                 (_, true) => (Color32::from_rgb(0x38, 0x3f, 0x4d), HOT, TEXT),
                 _ => (RAISED, LINE, TEXT2),
             };
             ui.painter().rect_filled(rect, round, fill);
-            ui.painter().rect_stroke(rect, round, Stroke::new(1.0, edge), StrokeKind::Inside);
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, name, regular(BODY), text);
+            ui.painter()
+                .rect_stroke(rect, round, Stroke::new(1.0, edge), StrokeKind::Inside);
+            ui.painter().text(
+                rect.center(),
+                egui::Align2::CENTER_CENTER,
+                name,
+                regular(BODY),
+                text,
+            );
             if res.clicked() {
                 write(b, self, day);
             }
@@ -138,17 +160,34 @@ impl Spec {
         for (i, name) in ["Monday", "Now"].iter().enumerate() {
             let (rect, res) = ui.allocate_exact_size(vec2(FROM, CONTROL_HIGH), Sense::click());
             let lit = self.value == i as f64;
-            res.widget_info(|| WidgetInfo::selected(Role::Button, true, lit, format!("{} {name}", self.label)));
-            let (a, z) = (if i == 0 { CONTROL_CORNER } else { 0 }, if i == 1 { CONTROL_CORNER } else { 0 });
-            let round = CornerRadius { nw: a, sw: a, ne: z, se: z };
+            res.widget_info(|| {
+                WidgetInfo::selected(Role::Button, true, lit, format!("{} {name}", self.label))
+            });
+            let (a, z) = (
+                if i == 0 { CONTROL_CORNER } else { 0 },
+                if i == 1 { CONTROL_CORNER } else { 0 },
+            );
+            let round = CornerRadius {
+                nw: a,
+                sw: a,
+                ne: z,
+                se: z,
+            };
             let (fill, edge, text) = match (lit, res.hovered()) {
                 (true, _) => (ACCENT.gamma_multiply(0.24), ACCENT, ACCENT),
                 (_, true) => (Color32::from_rgb(0x38, 0x3f, 0x4d), HOT, TEXT),
                 _ => (RAISED, LINE, TEXT2),
             };
             ui.painter().rect_filled(rect, round, fill);
-            ui.painter().rect_stroke(rect, round, Stroke::new(1.0, edge), StrokeKind::Inside);
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, name, regular(BODY), text);
+            ui.painter()
+                .rect_stroke(rect, round, Stroke::new(1.0, edge), StrokeKind::Inside);
+            ui.painter().text(
+                rect.center(),
+                egui::Align2::CENTER_CENTER,
+                name,
+                regular(BODY),
+                text,
+            );
             if res.clicked() {
                 write(b, self, i as f64);
             }
@@ -159,7 +198,8 @@ impl Spec {
     fn hour(&self, ui: &mut Ui, b: &mut Board) {
         let hours: Vec<String> = (0..24).map(|h| format!("{h:02}:00")).collect();
         let shown = format!("{:02}:00", self.value as i64);
-        if let Some(pick) = Controls::dropdown(ui, &self.label.to_lowercase(), &shown, &hours, &[]) {
+        if let Some(pick) = Controls::dropdown(ui, &self.label.to_lowercase(), &shown, &hours, &[])
+        {
             write(b, self, pick[..2].parse().unwrap_or(self.value)); // "09:00" is 9
         }
     }
@@ -171,7 +211,11 @@ impl Spec {
         let (rect, _) = ui.allocate_exact_size(vec2(FIELD, CONTROL_HIGH), Sense::hover());
         let frame = ui.painter().add(Shape::Noop);
         let text = Rect::from_min_max(rect.min, rect.max - vec2(ARROWS, 0.0));
-        let mut inner = ui.new_child(UiBuilder::new().max_rect(text).layout(Layout::left_to_right(Align::Center)));
+        let mut inner = ui.new_child(
+            UiBuilder::new()
+                .max_rect(text)
+                .layout(Layout::left_to_right(Align::Center)),
+        );
         Self::plain(&mut inner);
         let shown = DragValue::new(&mut v)
             .range(self.lo..=self.hi)
@@ -179,7 +223,14 @@ impl Spec {
             .clamp_existing_to_range(false) // drawing a number outside its range must not write one
             .update_while_editing(false)
             .custom_formatter(|n, _| tenth(n));
-        let res = inner.add_sized(text.size(), if self.unit == Unit::Pct { shown.suffix("\u{a0}%") } else { shown });
+        let res = inner.add_sized(
+            text.size(),
+            if self.unit == Unit::Pct {
+                shown.suffix("\u{a0}%")
+            } else {
+                shown
+            },
+        );
         res.widget_info(|| {
             let mut info = WidgetInfo::drag_value(true, v);
             info.label = Some(self.label.into());
@@ -195,10 +246,17 @@ impl Spec {
         let round = CornerRadius::same(CONTROL_CORNER);
         ui.painter().set(
             frame,
-            Shape::Rect(egui::epaint::RectShape::new(rect, round, fill, Stroke::new(1.0, edge), StrokeKind::Inside)),
+            Shape::Rect(egui::epaint::RectShape::new(
+                rect,
+                round,
+                fill,
+                Stroke::new(1.0, edge),
+                StrokeKind::Inside,
+            )),
         );
         let divide = Stroke::new(1.0, edge.gamma_multiply(0.6));
-        ui.painter().vline(rect.right() - ARROWS, rect.y_range().shrink(3.0), divide);
+        ui.painter()
+            .vline(rect.right() - ARROWS, rect.y_range().shrink(3.0), divide);
         let by = self.arrows(ui, rect);
         if by != 0.0 {
             write(b, self, self.value + by * self.step);
@@ -212,7 +270,11 @@ impl Spec {
     /// The field draws its own frame: egui's boxes in it have none
     fn plain(ui: &mut Ui) {
         let vis = ui.visuals_mut();
-        for w in [&mut vis.widgets.inactive, &mut vis.widgets.hovered, &mut vis.widgets.active] {
+        for w in [
+            &mut vis.widgets.inactive,
+            &mut vis.widgets.hovered,
+            &mut vis.widgets.active,
+        ] {
             w.bg_fill = Color32::TRANSPARENT;
             w.weak_bg_fill = Color32::TRANSPARENT;
             w.bg_stroke = Stroke::NONE;
@@ -223,15 +285,25 @@ impl Spec {
     /// The two arrows at the right end of the field: 1.0 when up was pressed, -1.0 for down, else 0.0
     fn arrows(&self, ui: &mut Ui, field: Rect) -> f64 {
         let up = Rect::from_min_max(field.right_top() - vec2(ARROWS, 0.0), field.right_center());
-        let down = Rect::from_min_max(field.right_center() - vec2(ARROWS, 0.0), field.right_bottom());
+        let down = Rect::from_min_max(
+            field.right_center() - vec2(ARROWS, 0.0),
+            field.right_bottom(),
+        );
         let mut by = 0.0;
         for (r, icon, way, name) in [(up, Icon::Up, 1.0, "up"), (down, Icon::Down, -1.0, "down")] {
             let res = ui.interact(r, ui.scope_id().with((self.key, name)), Sense::click());
-            res.widget_info(|| WidgetInfo::labeled(Role::Button, true, format!("{} {name}", self.label)));
+            res.widget_info(|| {
+                WidgetInfo::labeled(Role::Button, true, format!("{} {name}", self.label))
+            });
             if res.hovered() {
-                ui.painter().rect_filled(r.shrink(1.0), CornerRadius::same(2), Color32::from_white_alpha(18));
+                ui.painter().rect_filled(
+                    r.shrink(1.0),
+                    CornerRadius::same(2),
+                    Color32::from_white_alpha(18),
+                );
             }
-            icon.image(10.0, TEXT2).paint_at(ui, Rect::from_center_size(r.center(), vec2(10.0, 10.0)));
+            icon.image(10.0, TEXT2)
+                .paint_at(ui, Rect::from_center_size(r.center(), vec2(10.0, 10.0)));
             if res.clicked() {
                 by = way;
             }
@@ -257,18 +329,40 @@ impl Spec {
 /// A number in the board's words: whole without ".0", else one decimal
 pub fn tenth(n: f64) -> String {
     let n = (n * 10.0).round() / 10.0;
-    if n.fract() == 0.0 { format!("{}", n as i64) } else { format!("{n:.1}") }
+    if n.fract() == 0.0 {
+        format!("{}", n as i64)
+    } else {
+        format!("{n:.1}")
+    }
 }
 
 fn spec(key: &'static str, value: f64, hi: f64, label: &'static str, hover: &'static str) -> Spec {
-    Spec { key, value, lo: 0.0, hi, step: 1.0, unit: Unit::Pct, label, hover, note: String::new(), then: None, bad: None, off: false }
+    Spec {
+        key,
+        value,
+        lo: 0.0,
+        hi,
+        step: 1.0,
+        unit: Unit::Pct,
+        label,
+        hover,
+        note: String::new(),
+        then: None,
+        bad: None,
+        off: false,
+    }
 }
 
 /// The rows of the gate's choice `mode`, from the read's usage `u`; none for the whole week. A row whose number
 /// gate.json holds wrongly says why
 pub fn specs(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<Spec> {
     let rows = rows(mode, u, tz);
-    rows.into_iter().map(|s| Spec { bad: u.gate.bad.get(s.key).cloned(), ..s }).collect()
+    rows.into_iter()
+        .map(|s| Spec {
+            bad: u.gate.bad.get(s.key).cloned(),
+            ..s
+        })
+        .collect()
 }
 
 fn rows(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<Spec> {
@@ -397,7 +491,13 @@ fn rows(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<Spec> {
 /// curve's start and corner
 fn calendar(u: &Usage, tz: &TimeZone, corner: Spec) -> Vec<Spec> {
     let cal = calendar_of(u, tz);
-    let on = cal.map(|cal| tenth(pause_cal(&shape_of(&u.gate), cal, points_of(u) - resume_of(u))));
+    let on = cal.map(|cal| {
+        tenth(pause_cal(
+            &shape_of(&u.gate),
+            cal,
+            points_of(u) - resume_of(u),
+        ))
+    });
     let points = Spec {
         note: GateWords::paused(u, tz).trim_start_matches(": ").into(),
         ..spec(
@@ -410,7 +510,11 @@ fn calendar(u: &Usage, tz: &TimeZone, corner: Spec) -> Vec<Spec> {
     };
     let gap = Spec {
         then: on.map(|n| format!("{n}\u{a0}%")),
-        note: if cal.is_some() { "at".into() } else { String::new() },
+        note: if cal.is_some() {
+            "at".into()
+        } else {
+            String::new()
+        },
         ..spec(
             "gap",
             u.gate.gap,
@@ -450,23 +554,26 @@ pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
     let mut pointed = None; // the line the row under the pointer sets: it is drawn thicker on the charts
     crate::parts::grid(ui, "gate rows", 2, |ui| {
         for s in specs {
-            let label = ui.add(Label::new(RichText::new(s.label).color(TEXT2)).sense(Sense::hover())).on_hover_text(s.hover);
-            let row = ui.horizontal(|ui| {
-                fill(ui);
-                ui.add_enabled_ui(!s.off, |ui| s.control(ui, b));
-                ui.scope(|ui| {
-                    ui.spacing_mut().item_spacing.x = 4.0; // a space between words, not a gap
-                    ui.label(RichText::new(&s.note).color(TEXT3));
-                    if let Some(then) = &s.then {
-                        ui.label(RichText::new(then).color(Tone::Good.colour()));
-                    }
-                    if let Some(why) = &s.bad {
-                        ui.label(RichText::new(why).color(RED)); // gate.json holds it wrongly: why, where the number would be
-                    }
-                });
-            })
-            .response
-            .on_hover_text(s.hover);
+            let label = ui
+                .add(Label::new(RichText::new(s.label).color(TEXT2)).sense(Sense::hover()))
+                .on_hover_text(s.hover);
+            let row = ui
+                .horizontal(|ui| {
+                    fill(ui);
+                    ui.add_enabled_ui(!s.off, |ui| s.control(ui, b));
+                    ui.scope(|ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0; // a space between words, not a gap
+                        ui.label(RichText::new(&s.note).color(TEXT3));
+                        if let Some(then) = &s.then {
+                            ui.label(RichText::new(then).color(Tone::Good.colour()));
+                        }
+                        if let Some(why) = &s.bad {
+                            ui.label(RichText::new(why).color(RED)); // gate.json holds it wrongly: why, where the number would be
+                        }
+                    });
+                })
+                .response
+                .on_hover_text(s.hover);
             if label.hovered() || row.hovered() {
                 pointed = Limits::line_of(u.gate.mode, s.key);
             }
@@ -486,9 +593,16 @@ pub(crate) fn write(b: &mut Board, s: &Spec, n: f64) {
     if n == s.value {
         return;
     }
-    let value = if n.fract() == 0.0 { json!(n as i64) } else { json!(n) }; // 9, not 9.0
+    let value = if n.fract() == 0.0 {
+        json!(n as i64)
+    } else {
+        json!(n)
+    }; // 9, not 9.0
     let mut keys = Map::new();
     keys.insert(s.key.to_string(), value);
     let args = Value::Object(keys).to_string();
-    b.press(format!("{}: {}", s.key, tenth(n)), cmd(&["gate-set", &args]));
+    b.press(
+        format!("{}: {}", s.key, tenth(n)),
+        cmd(&["gate-set", &args]),
+    );
 }

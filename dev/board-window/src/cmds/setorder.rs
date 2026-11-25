@@ -7,8 +7,8 @@
 // Antigravity step is Neon, and every new step is added last: the subscription may have steps after it. A file
 // that is not right starts from today's orders. One line in queue.log says what changed (the maintainer, 2026-11-06: "I want
 // to be able to configure in settings what I want for plan and for build").
-use crate::cmds::devhome::DevHome;
 use super::files::{say, who, with_lock};
+use crate::cmds::devhome::DevHome;
 use crate::reader::sources::{EqualRow, EqualSide, Orders, Step, NEON, SOURCE_KEYS};
 use crate::Error;
 use std::path::Path;
@@ -36,7 +36,11 @@ impl SetOrder {
 
     /// The index of entry `n` (counted from 1) in a slice of `len`
     fn index_at(len: usize, n: &str) -> Result<usize, Error> {
-        n.parse::<usize>().ok().filter(|n| (1..=len).contains(n)).map(|n| n - 1).ok_or_else(|| Error::Usage(USAGE.into()))
+        n.parse::<usize>()
+            .ok()
+            .filter(|n| (1..=len).contains(n))
+            .map(|n| n - 1)
+            .ok_or_else(|| Error::Usage(USAGE.into()))
     }
 
     /// The order of `stage` changed as `args` say; returns the words of what changed
@@ -55,7 +59,9 @@ impl SetOrder {
             ["up", n] => {
                 let at = Self::index_at(steps.len(), n)?;
                 if at == 0 {
-                    return Err(Error::Usage("set-order: step 1 is already the first".into()));
+                    return Err(Error::Usage(
+                        "set-order: step 1 is already the first".into(),
+                    ));
                 }
                 let to = at - 1;
                 steps.swap(at, to);
@@ -64,7 +70,9 @@ impl SetOrder {
             ["down", n] => {
                 let at = Self::index_at(steps.len(), n)?;
                 if at + 1 == steps.len() {
-                    return Err(Error::Usage("set-order: the step is already the last".into()));
+                    return Err(Error::Usage(
+                        "set-order: the step is already the last".into(),
+                    ));
                 }
                 let to = at + 1;
                 steps.swap(at, to);
@@ -74,7 +82,8 @@ impl SetOrder {
                 let at = Self::index_at(steps.len(), n)?;
                 let step = Self::step_of(word).ok_or_else(usage)?;
                 if steps[at].source() == *word {
-                    return Ok(format!("step {} stays {}", at + 1, steps[at].text())); // same source: keep the step
+                    return Ok(format!("step {} stays {}", at + 1, steps[at].text()));
+                    // same source: keep the step
                 }
                 let was = std::mem::replace(&mut steps[at], step.clone());
                 Ok(format!("step {} {} → {}", at + 1, was.text(), step.text()))
@@ -85,7 +94,10 @@ impl SetOrder {
                     return Err(usage());
                 }
                 let Step::Agy(old) = &steps[at] else {
-                    return Err(Error::Usage(format!("set-order: step {} is not an Antigravity step", at + 1)));
+                    return Err(Error::Usage(format!(
+                        "set-order: step {} is not an Antigravity step",
+                        at + 1
+                    )));
                 };
                 let was = old.clone();
                 steps[at] = Step::Agy((*value).to_string());
@@ -96,7 +108,12 @@ impl SetOrder {
     }
 
     /// Adds or removes an excluded model for a source; returns Some(words) when changed, None when already in that state
-    fn change_exclude(orders: &mut Orders, source: &str, action: &str, model: &str) -> Result<Option<String>, Error> {
+    fn change_exclude(
+        orders: &mut Orders,
+        source: &str,
+        action: &str,
+        model: &str,
+    ) -> Result<Option<String>, Error> {
         if !SOURCE_KEYS.contains(&source) || !Self::valid_word(model) {
             return Err(Error::Usage(USAGE.into()));
         }
@@ -110,8 +127,12 @@ impl SetOrder {
                 Ok(Some(format!("added {model}")))
             }
             "remove" => {
-                let Some(list) = orders.excluded.get_mut(source) else { return Ok(None) };
-                let Some(at) = list.iter().position(|m| m == model) else { return Ok(None) };
+                let Some(list) = orders.excluded.get_mut(source) else {
+                    return Ok(None);
+                };
+                let Some(at) = list.iter().position(|m| m == model) else {
+                    return Ok(None);
+                };
                 list.remove(at);
                 if list.is_empty() {
                     orders.excluded.remove(source);
@@ -130,7 +151,10 @@ impl SetOrder {
                 if ![*fm, *fe, *tm, *te].into_iter().all(Self::valid_word) {
                     return Err(usage());
                 }
-                orders.equal.push(EqualRow { from: EqualSide::new(fm, fe), to: EqualSide::new(tm, te) });
+                orders.equal.push(EqualRow {
+                    from: EqualSide::new(fm, fe),
+                    to: EqualSide::new(tm, te),
+                });
                 Ok(Some(format!("added {fm} {fe} = {tm} {te}")))
             }
             ["set", n, field, value] => {
@@ -155,7 +179,10 @@ impl SetOrder {
             ["remove", n] => {
                 let at = Self::index_at(orders.equal.len(), n)?;
                 let old = orders.equal.remove(at);
-                Ok(Some(format!("removed {} {} = {} {}", old.from.model, old.from.effort, old.to.model, old.to.effort)))
+                Ok(Some(format!(
+                    "removed {} {} = {} {}",
+                    old.from.model, old.from.effort, old.to.model, old.to.effort
+                )))
             }
             _ => Err(usage()),
         }
@@ -165,38 +192,65 @@ impl SetOrder {
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
         let state = DevHome::of(&tools).join("state");
         if let ["exclude", rest @ ..] = words.as_slice() {
-            let [source, action, model] = rest else { return Err(Error::Usage(USAGE.into())) };
-            let said = with_lock(&state.join("sources.json.lock"), || -> Result<Option<String>, Error> {
-                let (mut orders, _) = Orders::read(&state);
-                let Some(said) = Self::change_exclude(&mut orders, source, action, model)? else { return Ok(None) };
-                orders.write(&state)?;
-                Ok(Some(said))
-            })??;
+            let [source, action, model] = rest else {
+                return Err(Error::Usage(USAGE.into()));
+            };
+            let said = with_lock(
+                &state.join("sources.json.lock"),
+                || -> Result<Option<String>, Error> {
+                    let (mut orders, _) = Orders::read(&state);
+                    let Some(said) = Self::change_exclude(&mut orders, source, action, model)?
+                    else {
+                        return Ok(None);
+                    };
+                    orders.write(&state)?;
+                    Ok(Some(said))
+                },
+            )??;
             if let Some(said) = said {
-                say(tools, &format!("setting: excluded {source}: {said}, {}", who(board)));
+                say(
+                    tools,
+                    &format!("setting: excluded {source}: {said}, {}", who(board)),
+                );
             }
             return Ok(String::new());
         }
         if let ["equal", rest @ ..] = words.as_slice() {
-            let said = with_lock(&state.join("sources.json.lock"), || -> Result<Option<String>, Error> {
-                let (mut orders, _) = Orders::read(&state);
-                let Some(said) = Self::change_equal(&mut orders, rest)? else { return Ok(None) };
-                orders.write(&state)?;
-                Ok(Some(said))
-            })??;
+            let said = with_lock(
+                &state.join("sources.json.lock"),
+                || -> Result<Option<String>, Error> {
+                    let (mut orders, _) = Orders::read(&state);
+                    let Some(said) = Self::change_equal(&mut orders, rest)? else {
+                        return Ok(None);
+                    };
+                    orders.write(&state)?;
+                    Ok(Some(said))
+                },
+            )??;
             if let Some(said) = said {
-                say(tools, &format!("setting: equal levels: {said}, {}", who(board)));
+                say(
+                    tools,
+                    &format!("setting: equal levels: {said}, {}", who(board)),
+                );
             }
             return Ok(String::new());
         }
-        let [stage @ ("plan" | "build"), rest @ ..] = words.as_slice() else { return Err(Error::Usage(USAGE.into())) };
-        let said = with_lock(&state.join("sources.json.lock"), || -> Result<String, Error> {
-            let (mut orders, _) = Orders::read(&state); // a missing or bad file starts from the defaults
-            let said = Self::change(orders.of_mut(stage), rest)?;
-            orders.write(&state)?;
-            Ok(said)
-        })??;
-        say(tools, &format!("setting: {stage} order: {said}, {}", who(board)));
+        let [stage @ ("plan" | "build"), rest @ ..] = words.as_slice() else {
+            return Err(Error::Usage(USAGE.into()));
+        };
+        let said = with_lock(
+            &state.join("sources.json.lock"),
+            || -> Result<String, Error> {
+                let (mut orders, _) = Orders::read(&state); // a missing or bad file starts from the defaults
+                let said = Self::change(orders.of_mut(stage), rest)?;
+                orders.write(&state)?;
+                Ok(said)
+            },
+        )??;
+        say(
+            tools,
+            &format!("setting: {stage} order: {said}, {}", who(board)),
+        );
         Ok(String::new())
     }
 }

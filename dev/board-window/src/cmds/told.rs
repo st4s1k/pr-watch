@@ -13,12 +13,20 @@ pub struct Told {
 impl Told {
     /// It ended well and printed `text` (a line ends with its own newline)
     pub fn said(text: String) -> Told {
-        Told { code: 0, out: text, err: String::new() }
+        Told {
+            code: 0,
+            out: text,
+            err: String::new(),
+        }
     }
 
     /// It ended with `code` and one line on stderr
     pub fn failed(code: i32, line: String) -> Told {
-        Told { code, out: String::new(), err: format!("{line}\n") }
+        Told {
+            code,
+            out: String::new(),
+            err: format!("{line}\n"),
+        }
     }
 
     /// The call's words printed; its exit status
@@ -34,7 +42,9 @@ impl Told {
         if self.code == 0 {
             return Ok(self.out.trim_end().to_string());
         }
-        Err(Error::Part(format!("{}{}", self.out, self.err).trim_end().to_string()))
+        Err(Error::Part(
+            format!("{}{}", self.out, self.err).trim_end().to_string(),
+        ))
     }
 
     /// What a call run in this process printed, its last newline off; its errors go on the pane, as from a process of its own

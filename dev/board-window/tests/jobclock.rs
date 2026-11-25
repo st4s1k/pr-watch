@@ -12,7 +12,10 @@ fn a_start_of_0_is_never() {
 #[test]
 fn the_rules_name_every_job() {
     for key in JOBS.iter().map(|j| j.0).chain(TIMERS.iter().map(|t| t.0)) {
-        assert!(!JobClock::event(key).is_empty(), "{key} has no rule in words");
+        assert!(
+            !JobClock::event(key).is_empty(),
+            "{key} has no rule in words"
+        );
     }
     assert_eq!(EVENT.len(), JOBS.len() + TIMERS.len());
 }

@@ -13,6 +13,10 @@ impl Ran {
     }
 
     pub(super) fn failed(why: String) -> Ran {
-        Ran { status: 1, stdout: String::new(), stderr: why }
+        Ran {
+            status: 1,
+            stdout: String::new(),
+            stderr: why,
+        }
     }
 }

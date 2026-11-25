@@ -2,10 +2,10 @@
 // typed read, the claim one the gate lets go leaves for the others, one ask at a time, a read that fails said, no read with the
 // whole week. Then the room's own cases on `GateAsk::room`. Ported from runner/ts/tests/gateask.test.mjs and
 // devboard/tests/gateroom.test.ts. No test reads the live state/ or asks the real usage tool.
-use prw_dev::Error;
 use jiff::Timestamp;
 use prw_dev::loops::gate::{GateAsk, GateWorld};
 use prw_dev::reader::settings::{Settings, Source};
+use prw_dev::Error;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -30,7 +30,15 @@ struct Fake {
 
 impl Fake {
     fn new(board: Result<Value, String>, room: bool) -> Fake {
-        Fake { board, room, said: vec![], asked: vec![], reads: 0, slept: 0, goes: None }
+        Fake {
+            board,
+            room,
+            said: vec![],
+            asked: vec![],
+            reads: 0,
+            slept: 0,
+            goes: None,
+        }
     }
 }
 
@@ -63,7 +71,9 @@ impl GateWorld for Fake {
 
 /// A temp state/ of its own
 fn state(name: &str) -> PathBuf {
-    let state = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("gateask-{name}-{}", std::process::id())).join("state");
+    let state = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("gateask-{name}-{}", std::process::id()))
+        .join("state");
     let _ = fs::remove_dir_all(&state);
     fs::create_dir_all(&state).unwrap();
     state
@@ -87,7 +97,9 @@ fn claims(state: &Path) -> Value {
 }
 
 fn figures(cost: &str, running: &str) -> Vec<String> {
-    ["--cost", cost, "--running", running].map(String::from).to_vec()
+    ["--cost", cost, "--running", running]
+        .map(String::from)
+        .to_vec()
 }
 
 #[test]
@@ -96,19 +108,38 @@ fn the_next_builds_cost_and_the_builds_in_flight() {
     let mut w = Fake::new(Ok(board()), true);
     assert!(GateAsk::ask(&state, "bugs", &mut w));
     assert_eq!(w.asked, [figures("0.3", "0.15")]); // x: 3; a: 2 less 0.5 spent
-    assert_eq!(claims(&state), json!({"bugs": {"title": "x", "cost": 3.0, "at": "2026-10-13T02:00:00.000Z"}})); // let go: its claim on x
+    assert_eq!(
+        claims(&state),
+        json!({"bugs": {"title": "x", "cost": 3.0, "at": "2026-10-13T02:00:00.000Z"}})
+    ); // let go: its claim on x
     assert!(!state.join(".gate-ask").exists(), "its turn is over");
-    assert_eq!(GateAsk::room(&board(), "queue", &json!({}), now()).0, figures("0", "0"), "its own build is not counted");
+    assert_eq!(
+        GateAsk::room(&board(), "queue", &json!({}), now()).0,
+        figures("0", "0"),
+        "its own build is not counted"
+    );
 }
 
 #[test]
 fn a_claim_counts_for_the_next_runner_and_a_wait_leaves_none() {
     let state = state("claim");
-    assert!(GateAsk::ask(&state, "bugs", &mut Fake::new(Ok(board()), true))); // the bug runner goes with x: 3
+    assert!(GateAsk::ask(
+        &state,
+        "bugs",
+        &mut Fake::new(Ok(board()), true)
+    )); // the bug runner goes with x: 3
     let mut tools = Fake::new(Ok(board()), false);
     assert!(!GateAsk::ask(&state, "tools", &mut tools));
     assert_eq!(tools.asked, [figures("0.2", "0.45")]); // a's 1.5 left and x's 3
-    assert_eq!(claims(&state).as_object().unwrap().keys().collect::<Vec<_>>(), ["bugs"], "the tools runner waits: no claim of its own");
+    assert_eq!(
+        claims(&state)
+            .as_object()
+            .unwrap()
+            .keys()
+            .collect::<Vec<_>>(),
+        ["bugs"],
+        "the tools runner waits: no claim of its own"
+    );
 }
 
 #[test]
@@ -116,7 +147,11 @@ fn a_board_that_cannot_be_read_is_said() {
     let state = state("unread");
     let mut w = Fake::new(Err("boom".to_string()), true);
     assert!(GateAsk::ask(&state, "bugs", &mut w));
-    assert_eq!(w.asked, [Vec::<String>::new()], "the gate looks at the week alone");
+    assert_eq!(
+        w.asked,
+        [Vec::<String>::new()],
+        "the gate looks at the week alone"
+    );
     assert_eq!(w.said, ["the usage gate could not read the dev board (boom): it looks at the week alone this time"]);
 }
 
@@ -131,14 +166,20 @@ fn one_ask_at_a_time() {
     assert_eq!(waits.slept, 2);
 
     fs::create_dir(&lock).unwrap(); // a runner that died mid-ask left it 4 min ago
-    fs::File::open(&lock).unwrap().set_modified(SystemTime::now() - Duration::from_secs(240)).unwrap();
+    fs::File::open(&lock)
+        .unwrap()
+        .set_modified(SystemTime::now() - Duration::from_secs(240))
+        .unwrap();
     let mut takes = Fake::new(Ok(board()), true);
     assert!(GateAsk::ask(&state, "bugs", &mut takes));
     assert_eq!(takes.slept, 0, "no wait for a dead lock");
     assert!(!lock.exists());
 
     fs::write(&lock, "").unwrap(); // a dead lock that is a file goes too: no look after look for ever
-    fs::File::open(&lock).unwrap().set_modified(SystemTime::now() - Duration::from_secs(240)).unwrap();
+    fs::File::open(&lock)
+        .unwrap()
+        .set_modified(SystemTime::now() - Duration::from_secs(240))
+        .unwrap();
     let mut file = Fake::new(Ok(board()), true);
     assert!(GateAsk::ask(&state, "bugs", &mut file));
     assert_eq!((file.slept, lock.exists()), (0, false));
@@ -176,41 +217,91 @@ fn args(board: &Value, lane: &str, claims: Value) -> Vec<String> {
 fn antigravity_adds_nothing_while_it_runs() {
     let mut d = three();
     d["queues"]["bugs"]["rows"] = json!([item("x", 1.0, Some(0.0))]); // the bug runner builds x
-    // the bug runner picked Antigravity (`features`: the feature runner too), its switch and when its refusal wait ends
+                                                                      // the bug runner picked Antigravity (`features`: the feature runner too), its switch and when its refusal wait ends
     let with = |switch: bool, until: Option<i64>, features: bool| {
-        let mut set = Settings { antigravity_on: switch, antigravity_until: Ok(until), ..Settings::default() };
+        let mut set = Settings {
+            antigravity_on: switch,
+            antigravity_until: Ok(until),
+            ..Settings::default()
+        };
         set.orders.plan = set.orders.build.clone();
         if until.is_some_and(|until| until > Timestamp::now().as_second()) {
             set.pools_open.clear(); // the wait rests every pool in these orders
         }
         set.lanes.get_mut("bugs").unwrap().source = Ok(Source::Antigravity);
-        set.lanes.get_mut("").unwrap().source = Ok(if features { Source::Antigravity } else { Source::Subscription }); // a stays on the week
+        set.lanes.get_mut("").unwrap().source = Ok(if features {
+            Source::Antigravity
+        } else {
+            Source::Subscription
+        }); // a stays on the week
         let mut read = d.clone();
         read["settings"] = json!(set);
         read
     };
     assert_eq!(args(&d, "tools", json!({})), figures("0.3", "0.15")); // a: 0.05, x: 0.1
-    assert_eq!(args(&with(true, None, false), "tools", json!({})), figures("0.3", "0.05")); // x is Antigravity's: only a
-    assert_eq!(args(&with(false, None, false), "tools", json!({})), figures("0.3", "0.15"), "the switch is off");
+    assert_eq!(
+        args(&with(true, None, false), "tools", json!({})),
+        figures("0.3", "0.05")
+    ); // x is Antigravity's: only a
+    assert_eq!(
+        args(&with(false, None, false), "tools", json!({})),
+        figures("0.3", "0.15"),
+        "the switch is off"
+    );
     let rest = Timestamp::now().as_second(); // the wait is read on the real clock (Sources::on_agy)
-    assert_eq!(args(&with(true, Some(rest + 600), false), "tools", json!({})), figures("0.3", "0.15"), "a wait ahead");
-    assert_eq!(args(&with(true, Some(rest - 600), false), "tools", json!({})), figures("0.3", "0.05"), "it passed");
-    assert_eq!(args(&with(true, Some(rest - 600), true), "tools", json!({})), figures("0.3", "0"), "no build spends the week: 0, never -0");
+    assert_eq!(
+        args(&with(true, Some(rest + 600), false), "tools", json!({})),
+        figures("0.3", "0.15"),
+        "a wait ahead"
+    );
+    assert_eq!(
+        args(&with(true, Some(rest - 600), false), "tools", json!({})),
+        figures("0.3", "0.05"),
+        "it passed"
+    );
+    assert_eq!(
+        args(&with(true, Some(rest - 600), true), "tools", json!({})),
+        figures("0.3", "0"),
+        "no build spends the week: 0, never -0"
+    );
 }
 
 #[test]
 fn a_claim_counts_until_its_item_builds_or_an_hour() {
     let d = three();
     let claim = |title: &str, minutes: i64| json!({"title": title, "cost": 1, "at": (now() - jiff::SignedDuration::from_mins(minutes)).to_string()});
-    assert_eq!(args(&d, "tools", json!({"bugs": claim("x", 5)})), figures("0.3", "0.15")); // x not started yet
-    assert_eq!(args(&d, "tools", json!({"bugs": claim("gone", 5)})), figures("0.3", "0.05")); // no longer listed
-    assert_eq!(args(&d, "tools", json!({"bugs": claim("x", 61)})), figures("0.3", "0.05")); // too old
-    assert_eq!(args(&d, "tools", json!({"queue": claim("a", 5)})), figures("0.3", "0.05")); // a builds: counted once
-    assert_eq!(args(&d, "bugs", json!({"bugs": claim("x", 5)})), figures("0.1", "0.05")); // its own: not counted
+    assert_eq!(
+        args(&d, "tools", json!({"bugs": claim("x", 5)})),
+        figures("0.3", "0.15")
+    ); // x not started yet
+    assert_eq!(
+        args(&d, "tools", json!({"bugs": claim("gone", 5)})),
+        figures("0.3", "0.05")
+    ); // no longer listed
+    assert_eq!(
+        args(&d, "tools", json!({"bugs": claim("x", 61)})),
+        figures("0.3", "0.05")
+    ); // too old
+    assert_eq!(
+        args(&d, "tools", json!({"queue": claim("a", 5)})),
+        figures("0.3", "0.05")
+    ); // a builds: counted once
+    assert_eq!(
+        args(&d, "bugs", json!({"bugs": claim("x", 5)})),
+        figures("0.1", "0.05")
+    ); // its own: not counted
     let mut unread = d.clone();
     unread["runners"] = json!({"bugs": Err::<(), _>("ps failed")}); // a runner that could not be read: its queue still counts
-    assert_eq!(args(&unread, "tools", json!({"bugs": claim("x", 5)})), figures("0.3", "0.15"), "its claim");
-    assert_eq!(args(&unread, "bugs", json!({})), figures("0.1", "0.05"), "its own next build's cost");
+    assert_eq!(
+        args(&unread, "tools", json!({"bugs": claim("x", 5)})),
+        figures("0.3", "0.15"),
+        "its claim"
+    );
+    assert_eq!(
+        args(&unread, "bugs", json!({})),
+        figures("0.1", "0.05"),
+        "its own next build's cost"
+    );
 }
 
 #[test]
@@ -218,7 +309,10 @@ fn no_week_unit_gives_no_figures() {
     let mut d = three();
     d["usage"] = json!({});
     let (figures, claim) = GateAsk::room(&d, "bugs", &json!({}), now());
-    assert!(figures.is_empty() && claim.is_none(), "the gate looks at the week alone");
+    assert!(
+        figures.is_empty() && claim.is_none(),
+        "the gate looks at the week alone"
+    );
     d["usage"] = json!({"week_unit": 0});
     assert!(GateAsk::room(&d, "bugs", &json!({}), now()).0.is_empty());
 }
@@ -226,7 +320,10 @@ fn no_week_unit_gives_no_figures() {
 /// `prw-dev run gate-ask` for the runner LANE names, on a tools folder whose builds may use the whole week: its exit status
 fn asks(tools: &Path, lane: &str) -> Option<i32> {
     let mut run = std::process::Command::new(env!("CARGO_BIN_EXE_prw-dev"));
-    run.args(["run", "gate-ask"]).env("PR_WATCH_TOOLS", tools).env("LANE", lane).env_remove("BUILDER");
+    run.args(["run", "gate-ask"])
+        .env("PR_WATCH_TOOLS", tools)
+        .env("LANE", lane)
+        .env_remove("BUILDER");
     run.status().unwrap().code()
 }
 
@@ -236,9 +333,17 @@ fn the_command_answers_for_the_runner_lane_names() {
     let tools = state.parent().unwrap();
     let claim = json!({"title": "x", "cost": 1.0, "at": NOW});
     fs::write(state.join("gate.json"), r#"{"mode": "whole"}"#).unwrap();
-    fs::write(state.join(".gate-claims.json"), json!({"queue": claim, "bugs": claim, "tools": claim}).to_string()).unwrap();
+    fs::write(
+        state.join(".gate-claims.json"),
+        json!({"queue": claim, "bugs": claim, "tools": claim}).to_string(),
+    )
+    .unwrap();
     assert_eq!(asks(tools, "bugs"), Some(0), "room is exit 0");
-    assert_eq!(claims(&state), json!({"queue": claim, "tools": claim}), "the bug runner's own claim goes");
+    assert_eq!(
+        claims(&state),
+        json!({"queue": claim, "tools": claim}),
+        "the bug runner's own claim goes"
+    );
     assert_eq!(asks(tools, ""), Some(0)); // the feature runner is "queue" in the claims
     assert_eq!(claims(&state), json!({"tools": claim}));
 }
@@ -246,9 +351,28 @@ fn the_command_answers_for_the_runner_lane_names() {
 #[test]
 fn a_session_asking_for_room_leaves_no_claim_and_takes_none_away() {
     let state = state("session-room");
-    assert!(GateAsk::ask(&state, "bugs", &mut Fake::new(Ok(board()), true))); // the bug runner's claim on x
+    assert!(GateAsk::ask(
+        &state,
+        "bugs",
+        &mut Fake::new(Ok(board()), true)
+    )); // the bug runner's claim on x
     let mut w = Fake::new(Ok(board()), true);
-    assert!(GateAsk::has_room(&state, "tools", &mut w), "the same answer");
-    assert!(!GateAsk::has_room(&state, "bugs", &mut Fake::new(Ok(board()), false)));
-    assert_eq!(claims(&state).as_object().unwrap().keys().collect::<Vec<_>>(), ["bugs"], "no claim of tools; bugs' own stays");
+    assert!(
+        GateAsk::has_room(&state, "tools", &mut w),
+        "the same answer"
+    );
+    assert!(!GateAsk::has_room(
+        &state,
+        "bugs",
+        &mut Fake::new(Ok(board()), false)
+    ));
+    assert_eq!(
+        claims(&state)
+            .as_object()
+            .unwrap()
+            .keys()
+            .collect::<Vec<_>>(),
+        ["bugs"],
+        "no claim of tools; bugs' own stays"
+    );
 }

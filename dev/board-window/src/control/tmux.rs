@@ -15,7 +15,13 @@ pub struct RealTmux;
 
 impl RealTmux {
     fn ask(args: &[&str]) -> bool {
-        Command::new("tmux").args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
+        Command::new("tmux")
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success())
     }
 
     /// The words of `tmux new-session`: a named dev home goes into the session, as a tmux server that runs does not pass on ours
@@ -47,8 +53,20 @@ impl Tmux for RealTmux {
         Self::ask(&["kill-session", "-t", &Self::exact(name)]);
     }
     fn list(&self) -> Vec<String> {
-        let out = Command::new("tmux").args(["list-sessions", "-F", "#{session_name}"]).stdin(Stdio::null()).stderr(Stdio::null()).output();
-        out.ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).lines().map(str::to_string).collect()).unwrap_or_default()
+        let out = Command::new("tmux")
+            .args(["list-sessions", "-F", "#{session_name}"])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output();
+        out.ok()
+            .filter(|o| o.status.success())
+            .map(|o| {
+                String::from_utf8_lossy(&o.stdout)
+                    .lines()
+                    .map(str::to_string)
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 }
 

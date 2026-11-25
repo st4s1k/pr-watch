@@ -2,12 +2,12 @@
 // and a time said as pr-watch says it. The groom asks nothing, so it has
 // no row (the maintainer, 2026-11-08).
 mod common;
+use common::Tools;
 use prw_dev::reader::jobrows::Job;
 use prw_dev::reader::parked;
 use prw_dev::reader::waiting::{self, Need, Waiting};
 use prw_dev::reader::when::When;
 use prw_dev::reader::{Kept, Moment};
-use common::Tools;
 use serde_json::json;
 
 fn waiting_in(t: &Tools) -> Waiting {
@@ -27,14 +27,21 @@ fn docs_job(t: &Tools) -> Job {
 fn no_docs_sweep_says_not_yet() {
     let t = Tools::new("nosweep");
     let job = docs_job(&t);
-    assert_eq!((job.last.as_str(), job.next.as_str(), job.why), ("not yet", "in each release, before the tag", None));
+    assert_eq!(
+        (job.last.as_str(), job.next.as_str(), job.why),
+        ("not yet", "in each release, before the tag", None)
+    );
 }
 
 #[test]
 fn a_docs_sweep_says_its_count_and_when() {
     let t = Tools::new("sweep");
     let now = jiff::Zoned::now();
-    t.file("state/docsweep.json", &json!({"at": now.strftime("%Y-%m-%dT%H:%M:%S").to_string(), "queued": ["a", "b"]}).to_string());
+    t.file(
+        "state/docsweep.json",
+        &json!({"at": now.strftime("%Y-%m-%dT%H:%M:%S").to_string(), "queued": ["a", "b"]})
+            .to_string(),
+    );
     let hm = now.strftime("%H:%M").to_string();
     let job = docs_job(&t);
     assert_eq!(job.last, hm);
@@ -43,8 +50,17 @@ fn a_docs_sweep_says_its_count_and_when() {
 
 #[test]
 fn when_says_a_time_as_pr_watch_does() {
-    let now = jiff::civil::date(2026, 10, 31).at(18, 0, 0, 0).in_tz("UTC").unwrap(); // a Saturday
-    let at = |m, d| jiff::civil::date(2026, m, d).at(14, 41, 0, 0).in_tz("UTC").unwrap().timestamp();
+    let now = jiff::civil::date(2026, 10, 31)
+        .at(18, 0, 0, 0)
+        .in_tz("UTC")
+        .unwrap(); // a Saturday
+    let at = |m, d| {
+        jiff::civil::date(2026, m, d)
+            .at(14, 41, 0, 0)
+            .in_tz("UTC")
+            .unwrap()
+            .timestamp()
+    };
     assert_eq!(When::said(at(10, 31), &now), "14:41");
     assert_eq!(When::said(at(10, 30), &now), "yesterday 14:41");
     assert_eq!(When::said(at(10, 28), &now), "Wed 14:41");
@@ -53,18 +69,31 @@ fn when_says_a_time_as_pr_watch_does() {
 
 /// A parked item of `lane` (its queue folder) whose why is `why`, with `extra` fields over it
 fn parked_item(t: &Tools, lane: &str, id: &str, at: &str, why: &str) {
-    t.item(&format!("parked/{lane}"), id, json!({"parked": {"at": at, "why": why}}));
+    t.item(
+        &format!("parked/{lane}"),
+        id,
+        json!({"parked": {"at": at, "why": why}}),
+    );
 }
 
 /// What `needs` lists: (lane, title)
 fn needs_of(t: &Tools) -> Vec<(String, String)> {
     let list = waiting_in(t).needs.unwrap();
-    list.into_iter().map(|Need { lane, title, .. }| (lane, title)).collect()
+    list.into_iter()
+        .map(|Need { lane, title, .. }| (lane, title))
+        .collect()
 }
 
 fn rows_of(t: &Tools, key: &str) -> Vec<String> {
     let all = parked::read(&mut Kept::default(), t.path());
-    all.iter().find(|(k, _)| *k == key).unwrap().1.rows.iter().map(|r| r.title.clone()).collect()
+    all.iter()
+        .find(|(k, _)| *k == key)
+        .unwrap()
+        .1
+        .rows
+        .iter()
+        .map(|r| r.title.clone())
+        .collect()
 }
 
 #[test]
@@ -74,22 +103,45 @@ fn switch_and_item_waits_are_parked_only() {
         ("a", "after the switch: a page look"),
         ("b", "After the switch: a capital"),
         ("c", "waits for tools/rust-lane"),
-        ("d", "waits for the app's Rust switch (rust-switch done): the page"),
+        (
+            "d",
+            "waits for the app's Rust switch (rust-switch done): the page",
+        ),
     ];
     for (id, why) in whys {
         parked_item(&t, "tools", id, "2026-10-30 10:00", why);
     }
-    assert_eq!(rows_of(&t, "tools").len(), 4, "all four stay under Parked, with their why");
+    assert_eq!(
+        rows_of(&t, "tools").len(),
+        4,
+        "all four stay under Parked, with their why"
+    );
     assert_eq!(needs_of(&t), vec![], "none waits on you");
 }
 
 #[test]
 fn the_maintainer_and_nobody_waits_are_in_needs() {
     let t = Tools::new("needs-yours");
-    parked_item(&t, "tools", "a", "2026-10-30 10:00", "waits for the maintainer: a look");
-    parked_item(&t, "tools", "b", "2026-10-30 11:00", "with the session's exact environment docker reaches the daemon");
+    parked_item(
+        &t,
+        "tools",
+        "a",
+        "2026-10-30 10:00",
+        "waits for the maintainer: a look",
+    );
+    parked_item(
+        &t,
+        "tools",
+        "b",
+        "2026-10-30 11:00",
+        "with the session's exact environment docker reaches the daemon",
+    );
     let got = needs_of(&t);
-    assert_eq!(got.iter().map(|n| n.1.as_str()).collect::<Vec<_>>(), ["Title of b", "Title of a"], "newest first");
+    assert_eq!(
+        got.iter().map(|n| n.1.as_str()).collect::<Vec<_>>(),
+        ["Title of b", "Title of a"],
+        "newest first"
+    );
     assert!(got.iter().all(|n| n.0 == "tools"));
     assert_eq!(rows_of(&t, "tools").len(), 2);
 }
@@ -98,10 +150,22 @@ fn the_maintainer_and_nobody_waits_are_in_needs() {
 fn an_old_groom_json_adds_nothing_to_needs() {
     let t = Tools::new("needs-groom");
     parked_item(&t, "tools", "asked", "2026-10-30 10:00", "someday");
-    parked_item(&t, "tools", "other", "2026-10-30 09:00", "waits for the maintainer: x");
+    parked_item(
+        &t,
+        "tools",
+        "other",
+        "2026-10-30 09:00",
+        "waits for the maintainer: x",
+    );
     // a record from before 2026-11-08 holds asks: nothing reads them, even a file that is no JSON
     t.file("state/groom.json", &json!({"at": "2026-10-31T01:12:49", "asks": [{"list": "tools", "title": "Title of asked", "why": "old"}]}).to_string());
-    assert_eq!(needs_of(&t).iter().map(|n| n.1.as_str()).collect::<Vec<_>>(), ["Title of asked", "Title of other"]);
+    assert_eq!(
+        needs_of(&t)
+            .iter()
+            .map(|n| n.1.as_str())
+            .collect::<Vec<_>>(),
+        ["Title of asked", "Title of other"]
+    );
     t.file("state/groom.json", "{ not json");
     assert_eq!(needs_of(&t).len(), 2);
     assert!(waiting_in(&t).unread().is_empty());
@@ -110,8 +174,16 @@ fn an_old_groom_json_adds_nothing_to_needs() {
 #[test]
 fn a_cut_item_is_not_in_needs() {
     let t = Tools::new("needs-cut");
-    t.item("parked/tools", "gone", json!({"cut": {"at": "2026-10-30 10:00", "why": "not wanted"}}));
-    assert_eq!(rows_of(&t, "tools"), ["Title of gone"], "it stays under Parked, as cut");
+    t.item(
+        "parked/tools",
+        "gone",
+        json!({"cut": {"at": "2026-10-30 10:00", "why": "not wanted"}}),
+    );
+    assert_eq!(
+        rows_of(&t, "tools"),
+        ["Title of gone"],
+        "it stays under Parked, as cut"
+    );
     assert_eq!(needs_of(&t), vec![]);
 }
 
@@ -125,7 +197,9 @@ fn a_waits_tail_is_judged_on_the_start() {
     let got: Vec<_> = needs_of(&t).into_iter().map(|n| n.1).collect();
     assert_eq!(got, ["Title of b"]);
     assert_eq!(rows_of(&t, "tools").len(), 3);
-    assert!(parked::waits_on_you("a question for you · waits: state machine step 3"));
+    assert!(parked::waits_on_you(
+        "a question for you · waits: state machine step 3"
+    ));
     assert!(!parked::waits_on_you("after the switch · can't check 'x'"));
     assert!(parked::waits_on_you("waits for the maintainer"));
 }
@@ -140,7 +214,16 @@ fn lanes_in_order_newest_first() {
     parked_item(&t, "app", "a", "2026-10-28 10:00", "q");
     parked_item(&t, "tests", "x", "2026-10-27 10:00", "q");
     let got: Vec<_> = needs_of(&t).into_iter().map(|n| (n.0, n.1)).collect();
-    let want = [("queue", "a"), ("bugs", "b"), ("testfix", "x"), ("tools", "t2"), ("tools", "t1"), ("refactor", "r")];
-    assert_eq!(got, want.map(|(l, id)| (l.to_string(), format!("Title of {id}"))));
+    let want = [
+        ("queue", "a"),
+        ("bugs", "b"),
+        ("testfix", "x"),
+        ("tools", "t2"),
+        ("tools", "t1"),
+        ("refactor", "r"),
+    ];
+    assert_eq!(
+        got,
+        want.map(|(l, id)| (l.to_string(), format!("Title of {id}")))
+    );
 }
-

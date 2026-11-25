@@ -10,7 +10,14 @@ impl Keychain {
     /// The password of `service` for this user, "" when the keychain gave none
     pub fn read(service: &str) -> String {
         let user = std::env::var("USER").unwrap_or_default();
-        let ran = Command::new("security").args(["find-generic-password", "-s", service, "-a", &user, "-w"]).stdin(Stdio::null()).stderr(Stdio::null()).output();
-        ran.ok().filter(|out| out.status.success()).map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string()).unwrap_or_default()
+        let ran = Command::new("security")
+            .args(["find-generic-password", "-s", service, "-a", &user, "-w"])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output();
+        ran.ok()
+            .filter(|out| out.status.success())
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
+            .unwrap_or_default()
     }
 }

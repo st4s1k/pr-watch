@@ -29,7 +29,8 @@ impl Chart {
             return;
         }
         let room = Room::of(read, &u, tz);
-        let steps = keep_steps(&u, tz).map_or(Value::Null, |s| s.iter().map(|s| s.json()).collect());
+        let steps =
+            keep_steps(&u, tz).map_or(Value::Null, |s| s.iter().map(|s| s.json()).collect());
         let plan = budget_plan(&u, &room, tz).map_or(json!({}), |p| p.json());
         let days = days(&u, &room, tz);
         // where the week runs out, from the path the Day view draws, so the card and the red mark agree in every mode

@@ -24,7 +24,15 @@ pub struct Shape {
 
 /// The curve the gate's rule draws
 pub fn shape_of(g: &Gate) -> Shape {
-    Shape { start: g.start, under: g.under, pause_start: g.pause_start, corner: g.corner, free_day: g.free_day, free_hour: g.free_hour, points: g.points }
+    Shape {
+        start: g.start,
+        under: g.under,
+        pause_start: g.pause_start,
+        corner: g.corner,
+        free_day: g.free_day,
+        free_hour: g.free_hour,
+        points: g.points,
+    }
 }
 
 /// The larger of a and b with a rounded corner of roundness r (the plain max for r of 0 or less)

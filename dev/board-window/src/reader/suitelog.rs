@@ -4,10 +4,10 @@
 // from the full run. Then the whole log: the full run's, then the rerun's, its last 4000 lines (the cut ones counted). The log is
 // sessions/suite-<sha7>.log of the release's commit (`git rev-list -n1 <tag>`) and its .rerun. It was suitelog.ts and the
 // failures and checks of failedtests.ts in devboard/hooks/reader/. A log that is gone says so, with its path.
-use crate::cmds::devhome::DevHome;
-use crate::Error;
 use super::donegit::git;
 use super::sessions::work_of;
+use crate::cmds::devhome::DevHome;
+use crate::Error;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -51,7 +51,9 @@ pub struct SuiteLog {
 
 /// A line that is the error itself: at the left, no traceback head
 pub(crate) fn is_error(line: &str) -> bool {
-    !line.trim().is_empty() && !line.starts_with(char::is_whitespace) && !NOT_THE_ERROR.iter().any(|n| line.starts_with(n))
+    !line.trim().is_empty()
+        && !line.starts_with(char::is_whitespace)
+        && !NOT_THE_ERROR.iter().any(|n| line.starts_with(n))
 }
 
 /// Each failed test once, in the log's order, with the last frame of its traceback and the error's first lines; `root` is the
@@ -79,7 +81,12 @@ pub(crate) fn failures(lines: &[&str], root: &str) -> Vec<Failure> {
             None => &block[block.len().saturating_sub(3)..],
         };
         if seen.insert(name.clone()) {
-            let said = shown.iter().filter(|l| !l.trim().is_empty()).map(|l| l.trim_end().replace(root, "")).take(SHOWN).collect();
+            let said = shown
+                .iter()
+                .filter(|l| !l.trim().is_empty())
+                .map(|l| l.trim_end().replace(root, ""))
+                .take(SHOWN)
+                .collect();
             found.push(Failure { name, lines: said });
         }
         i = k;
@@ -103,14 +110,30 @@ fn checks(lines: &[&str]) -> Vec<Failure> {
         if let Some(p) = PLACE.captures(line).filter(|_| places[*at].len() < PLACES) {
             places[*at].push(p[1].to_string());
         }
-        let failed = line.strip_prefix("FAIL ").filter(|w| !w.is_empty() && !w.starts_with(':'));
+        let failed = line
+            .strip_prefix("FAIL ")
+            .filter(|w| !w.is_empty() && !w.starts_with(':'));
         if let (Some(words), true) = (failed, name != "tests") {
-            let slug: String = name.to_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
-            let slug = slug.split('-').filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
+            let slug: String = name
+                .to_lowercase()
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+                .collect();
+            let slug = slug
+                .split('-')
+                .filter(|p| !p.is_empty())
+                .collect::<Vec<_>>()
+                .join("-");
             found.push((format!("check.{slug}"), words.to_string(), *at));
         }
     }
-    found.into_iter().map(|(name, words, at)| Failure { name, lines: std::iter::once(words).chain(places[at].clone()).collect() }).collect()
+    found
+        .into_iter()
+        .map(|(name, words, at)| Failure {
+            name,
+            lines: std::iter::once(words).chain(places[at].clone()).collect(),
+        })
+        .collect()
 }
 
 /// The test checkout's path with the slash after it, which the log names its files by
@@ -123,32 +146,72 @@ fn root_of(tools: &Path) -> String {
 pub fn read(tools: &Path, tag: &str) -> Result<SuiteLog, Error> {
     let sha = match tag.strip_prefix("main ") {
         Some(short) => short.to_string(), // a release cut's suite: the tag is its sha7
-        None => git(&tools.join(".."), &["rev-list", "-n1", tag], &format!("git rev-list of {tag}"))?.trim().to_string(),
+        None => git(
+            &tools.join(".."),
+            &["rev-list", "-n1", tag],
+            &format!("git rev-list of {tag}"),
+        )?
+        .trim()
+        .to_string(),
     };
     let sha = sha.as_str();
     if sha.is_empty() {
         return Err(Error::Unread(format!("No suite log for {tag}.")));
     }
-    let path = DevHome::of(&tools).join("sessions").join(format!("suite-{}.log", &sha[..sha.len().min(7)]));
-    let shown = format!("sessions/{}", path.file_name().and_then(|n| n.to_str()).unwrap_or(""));
+    let path = DevHome::of(&tools)
+        .join("sessions")
+        .join(format!("suite-{}.log", &sha[..sha.len().min(7)]));
+    let shown = format!(
+        "sessions/{}",
+        path.file_name().and_then(|n| n.to_str()).unwrap_or("")
+    );
     let text = |p: &Path| std::fs::read(p).map(|b| String::from_utf8_lossy(&b).into_owned());
     let full = match text(&path) {
         Ok(t) => t,
-        Err(e) if e.kind() == ErrorKind::NotFound => return Err(Error::Unread(format!("No suite log for {tag}: {shown} is gone."))),
-        Err(e) => return Err(Error::IoAt { at: shown, source: e }),
+        Err(e) if e.kind() == ErrorKind::NotFound => {
+            return Err(Error::Unread(format!(
+                "No suite log for {tag}: {shown} is gone."
+            )))
+        }
+        Err(e) => {
+            return Err(Error::IoAt {
+                at: shown,
+                source: e,
+            })
+        }
     };
     let rerun = text(&PathBuf::from(format!("{}.rerun", path.display()))).ok();
-    let (full, rerun): (Vec<&str>, Option<Vec<&str>>) = (full.lines().collect(), rerun.as_deref().map(|t| t.lines().collect()));
+    let (full, rerun): (Vec<&str>, Option<Vec<&str>>) = (
+        full.lines().collect(),
+        rerun.as_deref().map(|t| t.lines().collect()),
+    );
     // the rerun failed too: it ran tests and did not pass them all
-    let ran = rerun.as_ref().is_some_and(|r| r.iter().any(|l| RAN.is_match(l)) && !r.iter().any(|l| l.starts_with("ALL CHECKS PASSED")));
+    let ran = rerun.as_ref().is_some_and(|r| {
+        r.iter().any(|l| RAN.is_match(l)) && !r.iter().any(|l| l.starts_with("ALL CHECKS PASSED"))
+    });
     let mut whole: Vec<String> = full.iter().map(|l| l.to_string()).collect();
     if let Some(r) = rerun.as_ref().filter(|r| !r.is_empty()) {
-        whole.extend(["".to_string(), format!("── the rerun of the failed tests {}", "─".repeat(40))]);
+        whole.extend([
+            "".to_string(),
+            format!("── the rerun of the failed tests {}", "─".repeat(40)),
+        ]);
         whole.extend(r.iter().map(|l| l.to_string()));
     }
-    let from = if ran { rerun.as_deref().unwrap_or(&[]) } else { &full[..] };
+    let from = if ran {
+        rerun.as_deref().unwrap_or(&[])
+    } else {
+        &full[..]
+    };
     let root = root_of(tools);
-    let failed = failures(from, &root).into_iter().chain(checks(from)).collect();
+    let failed = failures(from, &root)
+        .into_iter()
+        .chain(checks(from))
+        .collect();
     let cut = whole.len().saturating_sub(LINES);
-    Ok(SuiteLog { tag: tag.into(), failed, log: whole.split_off(cut), cut })
+    Ok(SuiteLog {
+        tag: tag.into(),
+        failed,
+        log: whole.split_off(cut),
+        cut,
+    })
 }

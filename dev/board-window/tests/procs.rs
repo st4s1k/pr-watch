@@ -21,7 +21,9 @@ const PS: &str = "\
 ";
 
 fn group<'a>(all: &'a [Group], name: &str) -> &'a Group {
-    all.iter().find(|g| g.name == name).unwrap_or_else(|| panic!("no group {name}: {all:?}"))
+    all.iter()
+        .find(|g| g.name == name)
+        .unwrap_or_else(|| panic!("no group {name}: {all:?}"))
 }
 
 #[test]
@@ -44,7 +46,10 @@ fn a_name_with_spaces_stays_whole_and_a_version_name_takes_the_program_from_the_
 fn the_same_program_is_one_row_with_a_count() {
     let all = Procs::parse(PS).by_cpu(100);
     let g = group(&all, "plugin-container");
-    assert_eq!((g.count, g.cpu, g.rss), (3, 16.0, (62064 + 67456 + 65328) * 1024));
+    assert_eq!(
+        (g.count, g.cpu, g.rss),
+        (3, 16.0, (62064 + 67456 + 65328) * 1024)
+    );
 }
 
 #[test]
@@ -66,7 +71,18 @@ fn the_total_cpu_adds_every_program() {
 fn our_share_is_the_builds_by_work_folder_the_sessions_and_prw_dev() {
     let ours = Procs::parse(PS).ours();
     let names: Vec<_> = ours.iter().map(|g| g.name.as_str()).collect();
-    assert_eq!(names, ["All of ours", "rustc fix-a", "claude", "cargo fix-b", "cargo", "prw-dev", "agy"]);
+    assert_eq!(
+        names,
+        [
+            "All of ours",
+            "rustc fix-a",
+            "claude",
+            "cargo fix-b",
+            "cargo",
+            "prw-dev",
+            "agy"
+        ]
+    );
     let rustc = group(&ours, "rustc fix-a");
     assert_eq!((rustc.count, rustc.rss), (2, (884288 + 100000) * 1024));
     assert_eq!(group(&ours, "All of ours").count, 9);

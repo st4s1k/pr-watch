@@ -28,7 +28,11 @@ pub fn releasing(
             && release_version(&p.command).is_some()
     })?;
     let version = release_version(&found.command)?.to_string();
-    Some(Releasing { version, minutes: found.secs / 60, seconds: found.secs })
+    Some(Releasing {
+        version,
+        minutes: found.secs / 60,
+        seconds: found.secs,
+    })
 }
 
 /// The version after `bin/release.sh` in a command ("v" and a digit), else none
@@ -57,7 +61,10 @@ pub fn rerunning(table: &[Proc]) -> Option<Rerun> {
     } else {
         names.join(" ")
     };
-    Some(Rerun { what, minutes: p.secs / 60 })
+    Some(Rerun {
+        what,
+        minutes: p.secs / 60,
+    })
 }
 
 /// The test names at the end of a command: `tests/run.sh` and one or more `test_x.y` words, nothing after
@@ -87,5 +94,7 @@ pub fn planned(state: &Path, session: &str, now: SystemTime) -> bool {
 
 /// An item's own full suite: `tests/run.sh` with no test named (the runner before 2026-10-06 checked with it)
 pub fn own_suite(table: &[Proc]) -> Option<&Proc> {
-    table.iter().find(|p| p.command.trim_end().ends_with("tests/run.sh"))
+    table
+        .iter()
+        .find(|p| p.command.trim_end().ends_with("tests/run.sh"))
 }

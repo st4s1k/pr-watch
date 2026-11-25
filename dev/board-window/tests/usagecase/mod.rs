@@ -20,12 +20,18 @@ pub fn tz() -> TimeZone {
 }
 
 pub fn now() -> i64 {
-    "2026-07-15T14:00:00+02:00".parse::<Timestamp>().unwrap().as_millisecond()
+    "2026-07-15T14:00:00+02:00"
+        .parse::<Timestamp>()
+        .unwrap()
+        .as_millisecond()
 }
 
 /// ISO words in UTC, whole seconds, as the node run writes them
 pub fn iso(ms: i64) -> String {
-    Timestamp::from_millisecond(ms).unwrap().strftime("%Y-%m-%dT%H:%M:%S+00:00").to_string()
+    Timestamp::from_millisecond(ms)
+        .unwrap()
+        .strftime("%Y-%m-%dT%H:%M:%S+00:00")
+        .to_string()
 }
 
 /// A world in a fresh tools folder: usage/, state/, sessions/ and the home's .claude/projects
@@ -35,7 +41,8 @@ pub struct Case {
 
 impl Case {
     pub fn new(name: &str) -> Case {
-        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("usagecase-{name}-{}", std::process::id()));
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("usagecase-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         for sub in ["usage", "state", "sessions", "home/.claude/projects"] {
             fs::create_dir_all(dir.join(sub)).unwrap();
@@ -44,7 +51,13 @@ impl Case {
     }
 
     pub fn world(&self, fetch: impl Fn() -> Result<Value, Error> + 'static) -> World {
-        World { tools: self.dir.clone(), claude: self.dir.join("home/.claude"), tz: tz(), fetch: Box::new(fetch), kind: Box::new(|| None) }
+        World {
+            tools: self.dir.clone(),
+            claude: self.dir.join("home/.claude"),
+            tz: tz(),
+            fetch: Box::new(fetch),
+            kind: Box::new(|| None),
+        }
     }
 
     pub fn at(&self, part: &str, name: &str) -> PathBuf {
@@ -74,27 +87,48 @@ impl Case {
     }
 
     /// The same with Anthropic made up to answer `fetch`
-    pub fn figures_with(&self, at: i64, fetch: impl Fn() -> Result<Value, Error> + 'static) -> Value {
+    pub fn figures_with(
+        &self,
+        at: i64,
+        fetch: impl Fn() -> Result<Value, Error> + 'static,
+    ) -> Value {
         serde_json::from_str(&self.world(fetch).figures_text(at)).unwrap()
     }
 
     /// The same, with the login naming the plan `kind`
-    pub fn figures_as(&self, at: i64, kind: Option<&'static str>, fetch: impl Fn() -> Result<Value, Error> + 'static) -> Value {
+    pub fn figures_as(
+        &self,
+        at: i64,
+        kind: Option<&'static str>,
+        fetch: impl Fn() -> Result<Value, Error> + 'static,
+    ) -> Value {
         let mut world = self.world(fetch);
         world.kind = Box::new(move || kind.map(str::to_string));
         serde_json::from_str(&world.figures_text(at)).unwrap()
     }
 
     /// The plain run's lines with the login naming the plan `kind`
-    pub fn report_as(&self, kind: Option<&'static str>, fetch: impl Fn() -> Result<Value, Error> + 'static) -> Vec<String> {
+    pub fn report_as(
+        &self,
+        kind: Option<&'static str>,
+        fetch: impl Fn() -> Result<Value, Error> + 'static,
+    ) -> Vec<String> {
         let mut world = self.world(fetch);
         world.kind = Box::new(move || kind.map(str::to_string));
-        world.report_text(now()).lines().map(str::to_string).collect()
+        world
+            .report_text(now())
+            .lines()
+            .map(str::to_string)
+            .collect()
     }
 
     /// The plain run's lines of a world whose Anthropic answers `fetch`
     pub fn report(&self, fetch: impl Fn() -> Result<Value, Error> + 'static) -> Vec<String> {
-        self.world(fetch).report_text(now()).lines().map(str::to_string).collect()
+        self.world(fetch)
+            .report_text(now())
+            .lines()
+            .map(str::to_string)
+            .collect()
     }
 
     /// `usage --gate <args>` at `now()`: its exit status (0 room, 2 a build waits, 1 failed) and the words it said
@@ -132,7 +166,11 @@ impl Case {
         let lines: Vec<String> = spent.iter().enumerate().map(|(i, (at, units))| {
             json!({"timestamp": iso(*at), "requestId": format!("r{i}"), "message": {"id": format!("m{i}"), "model": "claude-opus", "usage": {"output_tokens": units / 5.0}}}).to_string()
         }).collect();
-        let path = self.dir.join("home/.claude/projects").join(project).join(format!("{name}.jsonl"));
+        let path = self
+            .dir
+            .join("home/.claude/projects")
+            .join(project)
+            .join(format!("{name}.jsonl"));
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, lines.join("\n") + "\n").unwrap();
         let _ = fs::remove_file(self.at("usage", "usage-cache.json"));
@@ -140,14 +178,28 @@ impl Case {
 
     /// A runner session's answer file, its id beside it (sessions/<time>-<label>.txt.sid), named at `at`
     pub fn runner(&self, sid: &str, at: i64, label: &str) {
-        let stamp = Timestamp::from_millisecond(at).unwrap().to_zoned(tz()).strftime("%Y%m%d-%H%M%S").to_string();
-        fs::write(self.dir.join("sessions").join(format!("{stamp}-{label}.txt.sid")), format!("{sid}\n")).unwrap();
+        let stamp = Timestamp::from_millisecond(at)
+            .unwrap()
+            .to_zoned(tz())
+            .strftime("%Y%m%d-%H%M%S")
+            .to_string();
+        fs::write(
+            self.dir
+                .join("sessions")
+                .join(format!("{stamp}-{label}.txt.sid")),
+            format!("{sid}\n"),
+        )
+        .unwrap();
     }
 }
 
 /// A week of 100000 units, 40 % used: the runners' sessions 40000, PR Watch's 20000, the maintainer's own 40000
 pub fn week_with_builds(c: &Case, reset: i64, used: f64) {
-    let (clone, tools, checkout) = ("-Users-x-pr-watch", "-Users-x-pr-watch-tools-wt-runner", "-Users-x-tickets--pr-watch-checkouts--a-1");
+    let (clone, tools, checkout) = (
+        "-Users-x-pr-watch",
+        "-Users-x-pr-watch-tools-wt-runner",
+        "-Users-x-tickets--pr-watch-checkouts--a-1",
+    );
     c.runner("b1", now() - 2 * DAY, "build");
     c.runner("d1", now() - 2 * DAY, "doctor");
     c.runner("t1", now() - DAY, "build");

@@ -9,8 +9,8 @@ use crate::clock::Clock;
 use crate::curve::DAY_END;
 use crate::reader::gaterule::{Gate, Mode};
 use jiff::civil::Date;
-use jiff::Timestamp;
 use jiff::tz::TimeZone;
+use jiff::Timestamp;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -30,7 +30,9 @@ impl Workday {
     /// The date of a moment on this Mac as a day number (days since 1970-01-01)
     fn local_day(ms: i64, tz: &TimeZone) -> i64 {
         let date: Date = Clock::date_of(ms, tz).unwrap_or(Date::constant(1970, 1, 1));
-        date.at(0, 0, 0, 0).to_zoned(TimeZone::UTC).map_or(0, |z| z.timestamp().as_second().div_euclid(86400))
+        date.at(0, 0, 0, 0)
+            .to_zoned(TimeZone::UTC)
+            .map_or(0, |z| z.timestamp().as_second().div_euclid(86400))
     }
 
     /// Monday 0 to Sunday 6 of a day number (day 0, 1970-01-01, was a Thursday)
@@ -46,15 +48,32 @@ impl Workday {
     /// The average work day (`weekend`: weekend day) in % of the week: the units of `rows` that are not the runners' (`runners`), on
     /// Mon-Fri (Sat-Sun) of the last 28 days before today, over `per_pct` (units in 1 % of the week), over the days counted from
     /// the first row's date. None with no rows there or no `per_pct`
-    pub fn average(rows: &[Row], runners: &Runners, per_pct: f64, weekend: bool, now: i64, tz: &TimeZone) -> Option<f64> {
+    pub fn average(
+        rows: &[Row],
+        runners: &Runners,
+        per_pct: f64,
+        weekend: bool,
+        now: i64,
+        tz: &TimeZone,
+    ) -> Option<f64> {
         let today = Workday::local_day(now, tz);
-        let seen: Vec<(&Row, i64)> = rows.iter().map(|r| (r, Workday::local_day(r.at, tz))).filter(|(_, d)| today - DAYS <= *d && *d < today).collect();
+        let seen: Vec<(&Row, i64)> = rows
+            .iter()
+            .map(|r| (r, Workday::local_day(r.at, tz)))
+            .filter(|(_, d)| today - DAYS <= *d && *d < today)
+            .collect();
         if seen.is_empty() || per_pct == 0.0 {
             return None;
         }
         let begin = seen.iter().map(|(_, d)| *d).min()?;
-        let days = (0..today - begin).filter(|i| Workday::counts(begin + i, weekend)).count();
-        let spent: f64 = seen.iter().filter(|(r, d)| Workday::counts(*d, weekend) && !runners.has(&r.path)).map(|(r, _)| r.units).sum();
+        let days = (0..today - begin)
+            .filter(|i| Workday::counts(begin + i, weekend))
+            .count();
+        let spent: f64 = seen
+            .iter()
+            .filter(|(r, d)| Workday::counts(*d, weekend) && !runners.has(&r.path))
+            .map(|(r, _)| r.units)
+            .sum();
         (days > 0).then(|| spent / per_pct / days as f64)
     }
 
@@ -65,7 +84,11 @@ impl Workday {
         let mut days: BTreeMap<i64, Vec<&Row>> = BTreeMap::new();
         for r in rows {
             let day = Workday::local_day(r.at, tz);
-            if day < today - DAYS || day >= today || Workday::weekday(day) >= WORK_DAYS || runners.has(&r.path) {
+            if day < today - DAYS
+                || day >= today
+                || Workday::weekday(day) >= WORK_DAYS
+                || runners.has(&r.path)
+            {
                 continue;
             }
             days.entry(day).or_default().push(r);
@@ -81,7 +104,9 @@ impl Workday {
             for r in mine {
                 spent += r.units;
                 if spent >= DONE * total {
-                    let midnight = Clock::date_of(r.at, tz).and_then(|d| Clock::at(d, 0, 0, tz)).unwrap_or(r.at);
+                    let midnight = Clock::date_of(r.at, tz)
+                        .and_then(|d| Clock::at(d, 0, 0, tz))
+                        .unwrap_or(r.at);
                     ends.push((r.at - midnight) as f64 / HOUR as f64);
                     break;
                 }
@@ -93,14 +118,27 @@ impl Workday {
     /// The work day and weekend day (%) and the usual end of day as of today: the file's (`kept`) when it is from today (this Mac's
     /// date), has a day and a weekend day or none learned (a file without an end gives 18:00), else `compute()`'s; `write` gets
     /// the file's new content when it has a day, a weekend day or an end
-    fn learned(today: &str, kept: Option<&Value>, compute: impl FnOnce() -> (Option<f64>, Option<f64>, Option<f64>), write: impl FnOnce(Value)) -> (Option<f64>, Option<f64>, f64) {
+    fn learned(
+        today: &str,
+        kept: Option<&Value>,
+        compute: impl FnOnce() -> (Option<f64>, Option<f64>, Option<f64>),
+        write: impl FnOnce(Value),
+    ) -> (Option<f64>, Option<f64>, f64) {
         let known = |f: &Value, key: &str| f.get(key).is_some_and(|d| d.is_number() || d.is_null());
-        if let Some(file) = kept.filter(|f| f["date"] == json!(today) && known(f, "day") && known(f, "weekend")) {
-            return (file["day"].as_f64(), file["weekend"].as_f64(), file["end"].as_f64().unwrap_or(DAY_END));
+        if let Some(file) =
+            kept.filter(|f| f["date"] == json!(today) && known(f, "day") && known(f, "weekend"))
+        {
+            return (
+                file["day"].as_f64(),
+                file["weekend"].as_f64(),
+                file["end"].as_f64().unwrap_or(DAY_END),
+            );
         }
         let (day, weekend, end) = compute();
         if day.is_some() || weekend.is_some() || end.is_some() {
-            write(json!({"date": today, "day": day, "weekend": weekend, "end": end.unwrap_or(DAY_END)}));
+            write(
+                json!({"date": today, "day": day, "weekend": weekend, "end": end.unwrap_or(DAY_END)}),
+            );
         }
         (day, weekend, end.unwrap_or(DAY_END))
     }
@@ -109,31 +147,58 @@ impl Workday {
     /// (usage/usage-workday.json); the default work day and 18:00 before they can be (no calibration, no logs)
     pub fn now(w: &World, now: i64) -> Workday {
         let file = w.usage("usage-workday.json");
-        let today = Timestamp::from_millisecond(now).map(|t| t.to_zoned(w.tz.clone()).strftime("%Y-%m-%d").to_string()).unwrap_or_default();
+        let today = Timestamp::from_millisecond(now)
+            .map(|t| t.to_zoned(w.tz.clone()).strftime("%Y-%m-%d").to_string())
+            .unwrap_or_default();
         let compute = || {
             let runners = Runners::of(w, now - DAYS * DAY);
             let rows = Logs::new(w).since(now - (DAYS + 1) * DAY);
-            let per_pct = w.json(&w.usage("usage-calibration.json")).and_then(|c| c["week_per_pct"].as_f64()).filter(|p| *p != 0.0);
-            let mean = |weekend| per_pct.and_then(|p| Workday::average(&rows, &runners, p, weekend, now, &w.tz));
-            (mean(false), mean(true), Workday::end_hour(&rows, &runners, now, &w.tz))
+            let per_pct = w
+                .json(&w.usage("usage-calibration.json"))
+                .and_then(|c| c["week_per_pct"].as_f64())
+                .filter(|p| *p != 0.0);
+            let mean = |weekend| {
+                per_pct.and_then(|p| Workday::average(&rows, &runners, p, weekend, now, &w.tz))
+            };
+            (
+                mean(false),
+                mean(true),
+                Workday::end_hour(&rows, &runners, now, &w.tz),
+            )
         };
-        let (day, weekend, end) = Workday::learned(&today, w.json(&file).as_ref(), compute, |v| w.put(&file, &v));
+        let (day, weekend, end) = Workday::learned(&today, w.json(&file).as_ref(), compute, |v| {
+            w.put(&file, &v)
+        });
         let keep = Gate::default().keep_day; // before they are learned
-        Workday { day: day.unwrap_or(keep), weekend: weekend.unwrap_or(keep), end }
+        Workday {
+            day: day.unwrap_or(keep),
+            weekend: weekend.unwrap_or(keep),
+            end,
+        }
     }
 
     /// The share of the week kept for your own work, %: workdays `keep_day` a work day left (at most 100), auto (daily) the
     /// learned work day and weekend day the same way (`keep_day` before they are learned), share `keep`, auto none. `work`: your
     /// learned days and usual end of day (none: not learned, 18:00)
-    pub fn kept(g: &Gate, mode: Mode, now: i64, reset: i64, work: Option<Workday>, tz: &TimeZone) -> f64 {
+    pub fn kept(
+        g: &Gate,
+        mode: Mode,
+        now: i64,
+        reset: i64,
+        work: Option<Workday>,
+        tz: &TimeZone,
+    ) -> f64 {
         let end = work.map_or(DAY_END, |k| k.end);
         match mode {
             Mode::Auto => 0.0,
             Mode::AutoDaily => {
                 let (day, weekend) = work.map_or((g.keep_day, g.keep_day), |k| (k.day, k.weekend));
-                Clock::kept_left(now, reset, end, day, Some(weekend), 100.0 - g.floor, tz).unwrap_or(0.0)
+                Clock::kept_left(now, reset, end, day, Some(weekend), 100.0 - g.floor, tz)
+                    .unwrap_or(0.0)
             }
-            Mode::Workdays => Clock::kept_left(now, reset, end, g.keep_day, None, 100.0, tz).unwrap_or(0.0),
+            Mode::Workdays => {
+                Clock::kept_left(now, reset, end, g.keep_day, None, 100.0, tz).unwrap_or(0.0)
+            }
             _ => g.keep,
         }
     }

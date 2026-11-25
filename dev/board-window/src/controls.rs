@@ -5,9 +5,7 @@ use crate::theme::{CONTROL_HIGH, ICON_BOX, TEXT, TEXT2};
 use crate::tips::Tips;
 use crate::Board;
 use eframe::egui::{self, accesskit::Role, vec2, Rect, Response, RichText, Ui, WidgetInfo};
-pub use prw_ui::controls::{
-    checkbox, dot, sized, switch, web_link, widest_face, Barred, Kind,
-};
+pub use prw_ui::controls::{checkbox, dot, sized, switch, web_link, widest_face, Barred, Kind};
 
 const ICON: f32 = ICON_BOX;
 const QUIET: f32 = CONTROL_HIGH; // a quiet icon button is as wide as it is tall: its 16 pt icon in a 22 pt square
@@ -58,7 +56,9 @@ impl Controls {
         let what = format!("{words} {owner}");
         let busy = b.busy(ui.ctx(), what.trim_end());
         let pressed = ui
-            .add_enabled_ui(!busy, |ui| Self::action_button(ui, icon, words, owner, kind))
+            .add_enabled_ui(!busy, |ui| {
+                Self::action_button(ui, icon, words, owner, kind)
+            })
             .inner
             .clicked();
         if pressed {
@@ -205,7 +205,10 @@ impl Controls {
     pub fn flip(ui: &mut Ui, b: &mut Board, name: &str, read: bool, cmd: impl Fn(bool) -> Cmd) {
         let mut on = b.switches.get(name).copied().unwrap_or(read);
         if switch(ui, &mut on, name, Tips::switch_tip(name)).changed() {
-            b.press(format!("{name}: {}", if on { "on" } else { "off" }), cmd(on));
+            b.press(
+                format!("{name}: {}", if on { "on" } else { "off" }),
+                cmd(on),
+            );
         }
         b.switches.insert(name.to_string(), on);
     }
@@ -284,11 +287,7 @@ impl Controls {
         barred: &Barred,
         cmd: impl Fn(&str) -> Cmd,
     ) {
-        let shown = b
-            .picks
-            .get(id)
-            .cloned()
-            .unwrap_or_else(|| read.to_string());
+        let shown = b.picks.get(id).cloned().unwrap_or_else(|| read.to_string());
         if let Some(o) = Self::face(ui, id, &shown, options, notes, hover, barred) {
             b.press(format!("{id}: {o}"), cmd(&o));
             b.picks.insert(id.to_string(), o);

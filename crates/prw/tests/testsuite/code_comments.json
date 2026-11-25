@@ -1,0 +1,167 @@
+{
+  "activity": {
+    "comments": 52
+  },
+  "board-window": {
+    "comments": 5
+  },
+  "board-window/examples": {
+    "comments": 4
+  },
+  "board-window/src": {
+    "comments": 2072
+  },
+  "board-window/src/bin": {
+    "comments": 7
+  },
+  "board-window/src/cmds": {
+    "comments": 1937
+  },
+  "board-window/src/control": {
+    "comments": 295
+  },
+  "board-window/src/errors": {
+    "comments": 185
+  },
+  "board-window/src/loops": {
+    "comments": 593
+  },
+  "board-window/src/pictures": {
+    "comments": 115
+  },
+  "board-window/src/progress": {
+    "comments": 143
+  },
+  "board-window/src/queue": {
+    "comments": 246
+  },
+  "board-window/src/reader": {
+    "comments": 1671
+  },
+  "board-window/src/session": {
+    "comments": 488
+  },
+  "board-window/src/ship": {
+    "comments": 602
+  },
+  "board-window/src/tests": {
+    "comments": 41
+  },
+  "board-window/src/testsjob": {
+    "comments": 259
+  },
+  "board-window/src/toolsland": {
+    "comments": 211
+  },
+  "board-window/src/tray": {
+    "comments": 35
+  },
+  "board-window/src/watchdog": {
+    "comments": 353
+  },
+  "board-window/tests": {
+    "comments": 3099
+  },
+  "cards": {
+    "comments": 1231
+  },
+  "chat": {
+    "comments": 108
+  },
+  "core": {
+    "comments": 1529
+  },
+  "errors": {
+    "comments": 90
+  },
+  "firstrun": {
+    "comments": 83
+  },
+  "fix": {
+    "comments": 235
+  },
+  "guard": {
+    "comments": 192
+  },
+  "health": {
+    "comments": 84
+  },
+  "host": {
+    "comments": 3
+  },
+  "install": {
+    "comments": 169
+  },
+  "jira": {
+    "comments": 187
+  },
+  "libfile": {
+    "comments": 66
+  },
+  "loop": {
+    "comments": 118
+  },
+  "merge": {
+    "comments": 104
+  },
+  "mockups": {
+    "comments": 119
+  },
+  "newticket": {
+    "comments": 119
+  },
+  "pr": {
+    "comments": 777
+  },
+  "prw": {
+    "comments": 3135
+  },
+  "push": {
+    "comments": 288
+  },
+  "reads": {
+    "comments": 39
+  },
+  "rebase": {
+    "comments": 262
+  },
+  "reviews": {
+    "comments": 881
+  },
+  "serve": {
+    "comments": 377
+  },
+  "sessions": {
+    "comments": 692
+  },
+  "settings": {
+    "comments": 533
+  },
+  "switch": {
+    "comments": 109
+  },
+  "testkit": {
+    "comments": 149
+  },
+  "ticketboard": {
+    "comments": 847
+  },
+  "tickets": {
+    "comments": 1389
+  },
+  "ui": {
+    "comments": 455
+  },
+  "updates": {
+    "comments": 188
+  },
+  "usage": {
+    "comments": 234
+  },
+  "window": {
+    "comments": 4037
+  },
+  "writing": {
+    "comments": 94
+  }
+}

@@ -13,6 +13,7 @@ use crate::facts::Facts;
 use crate::jira;
 use crate::jirasync;
 use crate::moves;
+use crate::names;
 use crate::pace;
 use crate::real::Real;
 use crate::tickets::{Tickets, Xml};
@@ -367,6 +368,7 @@ pub fn run(config: &Config, call: Call) -> Result<String, Error> {
         Call::Board { folder, ask } => answer::word(config, &folder, &ask),
         Call::Moves { ask } => moves::word(&ask),
         Call::Pace { ask } => pace::word(&ask),
+        Call::Name { ask } => names::word(&ask),
     }
 }
 

@@ -17,6 +17,7 @@ use crate::jira::{asked, Card};
 use crate::jirasync;
 use crate::locate::{NotFound, Story};
 use crate::model::Step;
+use crate::names::Names;
 use crate::news;
 use crate::real::Real;
 use crate::sessions::{slack_links, story_list, Me, Session, Sessions, SlackLink, StoryRow};
@@ -145,6 +146,22 @@ fn names(paths: Vec<PathBuf>) -> Vec<String> {
     paths.iter().map(|p| Words::basename(p)).collect()
 }
 
+fn names_json(
+    repo: &str,
+    shown: Option<(&String, Vec<&String>)>,
+    stories: &[StoryRow],
+    who: &Option<Me>,
+) -> Value {
+    let shown =
+        shown.map(|(id, keys)| (id.as_str(), keys.into_iter().map(String::as_str).collect()));
+    let listed: Vec<(&str, &str)> = stories
+        .iter()
+        .map(|s| (s.key.as_str(), s.title.as_str()))
+        .collect();
+    let me = who.as_ref().map(|m| m.name.as_str());
+    Names::of(repo, shown, &listed, me).to_json()
+}
+
 /// The ask's clock when it has one, else the local `HH:MM` of now.
 fn now_of(facts: &dyn Facts, ask: &Value) -> String {
     let given = text(ask, "now");
@@ -182,10 +199,18 @@ fn found(facts: &dyn Facts, at: &Story, ask: &Value) -> Value {
         &local,
         &sessions,
     );
-    let own = names(facts.siblings(&at.own));
+    let beside = names(facts.siblings(&at.own));
+    let repo = Words::repo_part(&Words::basename(&at.own), &beside); // the session's name says its own repo
+    let story = &board.story;
+    let id = if story.code.is_empty() {
+        &story.key
+    } else {
+        &story.code
+    };
+    let keys = std::iter::once(&story.key).chain(board.subtasks.iter().map(|s| &s.key));
+    let sessions_names = names_json(&repo, Some((id, keys.collect())), &stories, &who);
     let mut said = json!({"ok": true, "now": now_of(facts, ask), "service": board.service,
-        "branch": board.branch, "pinned": board.pinned,
-        "repo": Words::repo_part(&Words::basename(&at.own), &own), // the session's name says its own repo
+        "branch": board.branch, "pinned": board.pinned, "repo": repo,
         "story": story_head(&board.story), "planning": planning(&board.planning),
         "subtasks": list(&board.subtasks, subtask), "bar": bar(&board.bar),
         "legend": list(&board.legend, legend), "acceptance": acceptance(&board.acceptance),
@@ -195,7 +220,7 @@ fn found(facts: &dyn Facts, at: &Story, ask: &Value) -> Value {
         "stories": list(&stories, story_row), "no_story": no_story,
         "jira": jira_of(facts, at, ask), "slack": list(&slack_links(facts, &at.folder), slack_link),
         "checks": list(&board.checks, url_check), "buttons": {"work": board.story.work},
-        "status": board.status});
+        "status": board.status, "names": sessions_names});
     if board.away {
         said["away"] = json!(true);
     }
@@ -221,8 +246,9 @@ fn not_found(facts: &dyn Facts, not: &NotFound) -> Value {
     let local = facts.local(root);
     let (stories, no_story) = story_list(facts, tickets, service, head, "", &local, &sessions);
     let repo = Words::repo_part(service, &names(facts.siblings(root)));
+    let names = names_json(&repo, None, &stories, &who);
     json!({"ok": false, "why": not.why, "service": service, "repo": repo,
-        "stories": list(&stories, story_row), "no_story": no_story, "me": me(&who)})
+        "stories": list(&stories, story_row), "no_story": no_story, "me": me(&who), "names": names})
 }
 
 pub fn signature(said: &Value) -> String {

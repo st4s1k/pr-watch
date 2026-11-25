@@ -57,6 +57,21 @@ export function nextWaits(ask: { pace: Partial<Waits> | null; read: string | nul
   return { ...now, [read]: Math.min(MAX_MS, Math.max(lowest[read], now[read]) * 2) }
 }
 
+// What a prompt names the session, as names.rs `named`, line for line: a typed /ticket-workflow KEY counts from the person
+// only (no source, "" or "user"), the start prompt PR Watch sends from any source, and says it started; a key is its
+// story's name, else the key and the repo; no repo (not a service repo, or nothing read yet): no name
+const TYPED = /^\s*\/ticket-workflow\s+(?:start\s+)?([A-Za-z][A-Za-z0-9]*-\d+)\b/
+const STARTED = /^\s*Use the \S+ skill: let's work on ([A-Za-z][A-Za-z0-9]*-\d+)\b/
+type NameAsk = { names: { repo: string; keys: Record<string, string> } | null; prompt: string; source: string | null }
+export function named(ask: NameAsk) {
+  const started = STARTED.exec(ask.prompt)?.[1]
+  const typed = !ask.source || ask.source === 'user' ? TYPED.exec(ask.prompt)?.[1] : undefined
+  const key = (typed || started)?.toUpperCase()
+  const repo = ask.names?.repo || ''
+  if (!key || !repo) return { name: '', started: Boolean(started) }
+  return { name: ask.names!.keys[key] ?? key + '-' + repo, started: Boolean(started) }
+}
+
 export function answerFrom(on: On, world: World, runs: string[][]) {
   // What the program recorded in this world for the pick, and the steps a session was seen doing, else for no pick
   function recorded(ask: Ask) {
@@ -120,11 +135,12 @@ export function answerFrom(on: On, world: World, runs: string[][]) {
         return ran(JSON.stringify(word === 'jira' ? card(ask) : probe(ask)) + '\n')
       }
       if (word === 'moves') return ran(JSON.stringify(moves(ask)) + '\n')
+      if (word === 'name') return ran(JSON.stringify(named(ask)) + '\n')
       if (word === 'pace') {
         if (world.hold?.pace) await world.hold.pace
         return ran(JSON.stringify(nextWaits(ask)) + '\n')
       }
-      return { code: 2, stdout: '', stderr: 'ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask> | moves <folder> <ask> | pace <folder> <ask>' }
+      return { code: 2, stdout: '', stderr: 'ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask> | moves <folder> <ask> | pace <folder> <ask> | name <folder> <ask>' }
     } catch (err) {
       return { code: 1, stdout: '', stderr: message(err) }
     }

@@ -107,13 +107,14 @@ fn a_wrong_call_says_the_usage_and_exits_2() {
         &["board", "."],
         &["moves", "."],
         &["pace", "."],
+        &["name", "."],
     ] {
         let run = board(&home, args);
         assert_eq!(run.status.code(), Some(2), "{args:?}");
         let err = String::from_utf8_lossy(&run.stderr);
         assert!(
             err.contains(
-                "ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask> | moves <folder> <ask> | pace <folder> <ask>"
+                "ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask> | moves <folder> <ask> | pace <folder> <ask> | name <folder> <ask>"
             ),
             "{args:?}: {err}"
         );
@@ -158,5 +159,11 @@ fn the_asks_the_hooks_make_are_taken_by_each_word() {
     assert_eq!(
         String::from_utf8_lossy(&pace.stdout),
         "{\"github\":30000,\"jira\":30000,\"urls\":120000}\n"
+    );
+    let name = board(&home, &["name", &repo, &hooks_ask("name")]);
+    assert_eq!(name.status.code(), Some(0), "the ask was read");
+    assert_eq!(
+        String::from_utf8_lossy(&name.stdout),
+        "{\"name\":\"INV-7-invoices\",\"started\":false}\n"
     );
 }

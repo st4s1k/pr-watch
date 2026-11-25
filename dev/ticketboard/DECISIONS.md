@@ -736,3 +736,29 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   line for line. Three hook tests cover a failed `pace` call, no pace at all and a read after a press that waits for a slow `pace`. `pause.test.ts` counts the program's
   runs but `moves` and `pace`, which ask nothing of the outside. Live after `prw-dev run setup ticketboard`. An older
   program has no `pace`, so the timers read nothing until then. After the setup an open pane reads again within 30 s. Part 11 takes the name rules and the counts.
+
+- **0.48.5 The program decides the session's names** (part 11 of the item, the maintainer, 2026-11-22: "I wish
+  ticketboard wouldn't rely on prw being installed, I want this to be a separate tool, isolated, independent"). Part 11
+  held three moves, so it is cut in three. They are the session's names (this one), the peers (part 12) and the counts
+  (part 13).
+  The program now decides every name the session may take. It is in `crates/ticketboard/src/names.rs`. The rules are the
+  ones `hooks/rename.ts` had. A story's ticket number names the session, else its key, then the repo (the maintainer,
+  2026-10-07: "renames the session with /rename to the parent ticket number", "rename should include a repo suffix, to
+  stop confusing sessions"). A session still named the old way takes the repo by itself ("notify sessions with same
+  names to apply the rename"). A typed `/ticket-workflow KEY` names it as its prompt is sent (2026-10-08: "your rename
+  is still waiting for it's turn even though it should've been the first thing to do in the session").
+  The board's answer has `names`, `{own, due, repo, keys}`. `own` is the shown story's name. `due` is the name a
+  session still named the old way is due. `keys` gives each listed key's name, then each key of the shown story and its
+  subtasks as `own`. The new word is `ticketboard name <folder> <ask>`, and it does not read the folder. The ask is
+  `{"names": <the board's names> | null, "prompt": "...", "source": "user" | "cli" | null}`. The answer is one line,
+  `{"name", "started"}`. A typed form, `/ticket-workflow [start] KEY`, counts only from the person (no source, "" or
+  "user"). The start prompt PR Watch sends, `Use the <skill> skill: let's work on KEY`, counts from any source and sets
+  `started`. Then the hook reads the stories once and asks again. The name is "" with no key or no repo. Else it is
+  `keys[KEY]`, else `<KEY>-<repo>`.
+  `sessionName`, `numberOf`, `oldNames`, `typedName` and `startKey` are gone from `rename.ts`. It keeps `/rename` and
+  the title. `nameFor` asks the program and gives no name when the call fails or the program has no `name` word. The
+  call waits 5 s at most, so no prompt waits longer. `keepPick` takes `names.own`, and `renameFirst` takes `names.due`.
+  One edge moves. Start for a key typed in the Stories box follows the typed-command rule. The key of a subtask of the
+  shown story names the session after the story (SPEC), where the subtask's key named it before. The test engine
+  answers `name` as `names.rs`, line for line. Live after `prw-dev run setup ticketboard`. An older program has no
+  `names` and no `name`, so no session is named until then. Parts 12 and 13 take the peers and the counts.

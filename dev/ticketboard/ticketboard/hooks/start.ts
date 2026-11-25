@@ -10,7 +10,7 @@
 // itself.
 import type { EngineInterface, On } from 'claude-code'
 import type { StoryRow } from './model.ts'
-import { numberOf, remember, sessionName } from './rename.ts'
+import { nameFor, remember } from './rename.ts'
 import { board, PANE, wire } from './state.ts'
 import { message } from './text.ts'
 import { TICK_MS } from './timing.ts'
@@ -32,8 +32,8 @@ async function startWorkflow($: EngineInterface, key: string) {
   // First the session's name, then the skill (the maintainer, 2026-10-07: "the rename should go before ticket workflow
   // command, first thing"): both wait for an idle session, in order. With no story folder, the key until the number is read.
   const s = stories().find((x) => x.key === key)
-  const name = sessionName((s && numberOf(s.title)) || key, board.data)
-  if (name !== board.named) {
+  const { name } = await nameFor('/ticket-workflow start ' + key)
+  if (name && name !== board.named) {
     board.named = name
     await remember($, name)
     await $.command.run({ command: 'rename', args: name }).catch((err) => $.ui.toast('/rename ' + name + ' did not run (' + message(err) + ').'))

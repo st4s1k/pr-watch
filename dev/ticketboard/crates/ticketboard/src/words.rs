@@ -17,7 +17,7 @@ pub const CLOSED: [&str; 6] = [
 pub struct Words;
 
 impl Words {
-    fn is_word(c: char) -> bool {
+    pub(crate) fn is_word(c: char) -> bool {
         c.is_ascii_alphanumeric() || c == '_'
     }
 

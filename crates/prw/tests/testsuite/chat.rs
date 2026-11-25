@@ -413,6 +413,79 @@ mod chats {
         server.stop();
     }
 
+    #[test]
+    fn prw_read_card_and_the_first_message_give_the_same_text_for_the_same_time() {
+        let jira = jira_with_create(&[story("PRJ-2121", "Add the void flag to orders")]);
+        let w = world_of(&jira, &[("acme/orders", "orders")]);
+        let comments =
+            json!([{"path": "a.java", "line": 4, "user": {"login": "cy"}, "body": "why this?"}]);
+        w.s.world(
+            &json!({"answers": [
+                answer(&["pr", "view", "169"], &[], pr_view()),
+                answer(&["api", "repos/acme/orders/pulls/169/comments"], &[], comments.to_string()),
+            ]})
+            .to_string(),
+        );
+        w.s.config(
+            &json!({"jira_site": jira.url, "me": "me", "jira_token": "shh-secret-value",
+            "repos": [{"repo": "acme/orders", "name": "orders"}]})
+            .to_string(),
+        );
+        let server = serve_at(&w, "card", T0);
+        let stamp = format!("read {T0}.");
+        for (start, (args, target)) in [
+            (json!({"key": "PRJ-2121"}), "PRJ-2121"),
+            (json!({"pr": "orders#169"}), "orders#169"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let id = open(&server, "Chat", args);
+            let sent = post(
+                &server,
+                "/api/chat/send",
+                &json!({"id": id, "text": "why is it stuck?"}),
+            );
+            assert_eq!(sent["ok"], true, "{target}: {sent}");
+            let first = common::ticketworld::prompt(&w, "card", start);
+            let card = w.run(&[], "", &["read", "card", target]);
+            assert_eq!(card.code, 0, "{target}: {}", card.err);
+            assert!(
+                first.contains(card.out.trim_end()),
+                "{target}: the first message holds what `prw read card` prints.\nfirst: {first}\ncard: {}",
+                card.out
+            );
+            assert!(
+                card.out
+                    .starts_with(&format!("Card {target}, {stamp} `prw read card {target}`")),
+                "{target}: {}",
+                card.out
+            );
+            for secret in [
+                "looks fine",
+                "Adds the flag.",
+                "why this?",
+                "shh-secret-value",
+            ] {
+                assert!(!first.contains(secret), "{target}: {secret} in {first}");
+            }
+        }
+        let pr = w.run(&[], "", &["read", "card", "orders#169"]);
+        for text in ["failing: build (FAILURE)", "a.java:4 cy", "cy (COMMENTED)"] {
+            assert!(pr.out.contains(text), "{text} in {}", pr.out);
+        }
+        assert!(!pr.out.contains("failing: lint"), "{}", pr.out);
+        assert!(!pr.out.contains("not read"), "every part read: {}", pr.out);
+        let ticket = w.run(&[], "", &["read", "card", "PRJ-2121"]);
+        assert!(
+            ticket.out.contains("Add the void flag to orders"),
+            "{}",
+            ticket.out
+        );
+        assert_eq!(w.run(&[], "", &["read", "card", "orders"]).code, 2);
+        server.stop();
+    }
+
     fn reading_world() -> World {
         let jira = jira_with_create(&[story("PRJ-2121", "Add the void flag to orders")]);
         let w = world_of(&jira, &[("acme/orders", "orders")]);

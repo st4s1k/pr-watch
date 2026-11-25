@@ -64,6 +64,7 @@ pub enum Read<'a> {
         id: &'a str,
         last: Option<usize>,
     },
+    Card(&'a str),
 }
 
 /// The words after `read`: none for a shape no read takes.
@@ -79,6 +80,7 @@ pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Option<Read<'a>> {
         ["prs"] => Read::Prs(None),
         ["prs", which] => Read::Prs(Some(which)),
         ["ticket", key] => Read::Ticket(key),
+        ["card", target] => Read::Card(target),
         ["board", words @ ..] => Read::Board(words),
         ["log", repo] => Read::Log { repo, path: None },
         ["log", repo, path] => Read::Log {

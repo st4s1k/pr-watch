@@ -15,6 +15,7 @@ pub struct Api<'a> {
     state_dir: &'a StateDir,
     conn: &'a mut Connection,
     now: i64,
+    card: &'a str,
 }
 
 impl<'a> Api<'a> {
@@ -23,7 +24,12 @@ impl<'a> Api<'a> {
             state_dir,
             conn,
             now,
+            card: "",
         }
+    }
+
+    pub fn with_card(self, card: &'a str) -> Self {
+        Self { card, ..self }
     }
 
     fn answer(status: u16, message: &str) -> (u16, Value) {
@@ -54,7 +60,8 @@ impl<'a> Api<'a> {
         if !extra.is_empty() {
             Origin::keep_first(self.conn, &chat.id, extra);
             if !known || chat.state == "stopped" && ChatSession::live(self.conn, &chat).is_none() {
-                let _ = ChatSession::of(self.state_dir, &chat).start(self.conn, self.now);
+                let session = ChatSession::of(self.state_dir, &chat).with_card(self.card);
+                let _ = session.start(self.conn, self.now);
             }
         }
         let chat = Chat::get(self.conn, &chat.id).unwrap_or(chat);
@@ -74,7 +81,7 @@ impl<'a> Api<'a> {
         if text.trim().is_empty() && offered.is_empty() && !again {
             return Self::answer(400, "There is nothing to send.");
         }
-        let session = ChatSession::of(self.state_dir, &chat);
+        let session = ChatSession::of(self.state_dir, &chat).with_card(self.card);
         // start: its session starts again, and what could not go before
         if text.trim().is_empty() && offered.is_empty() {
             return match session.ensure(self.conn, self.now) {

@@ -60,3 +60,21 @@ fn a_chat_is_a_tickets_own_only_when_it_began_on_the_ticket_alone() {
     assert_eq!(pr.ticket(), None);
     assert_eq!(clean.ticket(), None);
 }
+
+#[test]
+fn a_chat_names_the_card_it_started_on() {
+    let mut conn = db("card");
+    let mut on = |args: Value| {
+        Chat::open_record(&mut conn, &args, 10)
+            .unwrap()
+            .card()
+            .map(String::from)
+    };
+    assert_eq!(
+        on(json!({"pr": "orders#186", "key": "API-5380"})).as_deref(),
+        Some("orders#186")
+    );
+    assert_eq!(on(json!({"key": "API-5110"})).as_deref(), Some("API-5110"));
+    assert_eq!(on(json!({})), None);
+    assert_eq!(on(json!({"needed": "7f3a2b1c"})), None);
+}

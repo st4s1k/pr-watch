@@ -26,11 +26,20 @@ pub const IDLE_WHY: &str = "idle for 30 minutes";
 pub struct ChatSession<'a> {
     state_dir: &'a StateDir,
     chat: &'a Chat,
+    card: &'a str,
 }
 
 impl<'a> ChatSession<'a> {
     pub fn of(state_dir: &'a StateDir, chat: &'a Chat) -> Self {
-        Self { state_dir, chat }
+        Self {
+            state_dir,
+            chat,
+            card: "",
+        }
+    }
+
+    pub fn with_card(self, card: &'a str) -> Self {
+        Self { card, ..self }
     }
 
     /// The chat's live session, if it has one.
@@ -55,8 +64,8 @@ impl<'a> ChatSession<'a> {
     pub fn start(&self, conn: &mut Connection, now: i64) -> Result<bool, Error> {
         let (state_dir, chat) = (self.state_dir, self.chat);
         let origin = Origin::of(state_dir, conn, chat);
-        let input =
-            Context::of(state_dir, chat).text(&origin.first, &Chat::messages(conn, &chat.id, 0));
+        let messages = Chat::messages(conn, &chat.id, 0);
+        let input = Context::of(state_dir, chat).text(&origin.first, self.card, &messages);
         let job = Job {
             kind: Kind::Chat,
             repo: &origin.repo,

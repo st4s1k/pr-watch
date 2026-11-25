@@ -26,6 +26,22 @@ fn a_word_of_jira_parses_into_its_ticket_and_its_own_fields() {
         })
     );
     assert_eq!(
+        parse(&["row", "SHOP-12", "orders#207"]),
+        Ok(JiraWord::Row {
+            key: "SHOP-12",
+            pr: "orders#207",
+            file: None
+        })
+    );
+    assert_eq!(
+        parse(&["row", "SHOP-12", "orders#207", "row.md"]),
+        Ok(JiraWord::Row {
+            key: "SHOP-12",
+            pr: "orders#207",
+            file: Some("row.md")
+        })
+    );
+    assert_eq!(
         parse(&["changes", "SHOP-12", "SHOP-13"]),
         Ok(JiraWord::Changes(&["SHOP-12", "SHOP-13"]))
     );

@@ -1,8 +1,13 @@
 // A chat message's words as Jira shows them, and what you put into the box: the text read into blocks (headings, lists, a table,
 // a quote, code, paragraphs with a single line break kept), the inline marks (`code`, **bold**, *bold*, links that are web
 // addresses and nothing else), and the box's rows (a long paste becomes a text, a text added by hand, a file over 8 MB left out).
+use eframe::egui;
+use egui_kittest::{kittest::Queryable, Harness};
+use prw_window::chat::Thread;
 use prw_window::chatinput::{AddText, ChatInput, Row, BIGGEST, LONG};
-use prw_window::chattext::{Block, ChatText, Span};
+use prw_window::chattext::{Block, ChatText, ChatView, Span};
+use prw_window::window::Window;
+use serde_json::json;
 
 fn plain(text: &str) -> Span {
     Span {
@@ -201,4 +206,34 @@ fn a_quote_goes_into_the_box_line_by_line_after_what_you_typed() {
 fn characters_are_counted_with_a_comma() {
     assert_eq!(Row::count(&"x".repeat(1234)), "1,234 characters");
     assert_eq!(Row::count("abc"), "3 characters");
+}
+
+#[test]
+fn a_thread_is_read_with_each_messages_blocks_and_time() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let body = json!({"messages": [
+        {"n": 1, "at": "2026-11-23T14:31:00Z", "who": "session", "kind": "say", "text": "# Plan\n- one"}
+    ]});
+    let thread = Thread::parse(&body).expect("a valid thread");
+    let message = &thread.messages[0];
+    assert_eq!(
+        message.blocks,
+        vec![
+            Block::Heading(1, vec![plain("Plan")]),
+            Block::Bullets(vec![vec![plain("one")]]),
+        ]
+    );
+    assert_eq!(message.time, "14:31");
+}
+
+#[test]
+fn a_run_of_text_is_named_by_its_plain_words() {
+    let blocks =
+        ChatText::blocks("See [the ticket](https://example.test/SHOP-1), **now**\nand `later`");
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(640.0, 200.0))
+        .with_context_setup(Window::setup)
+        .build_ui(move |ui| ChatView { blocks: &blocks }.show(ui));
+    harness.run();
+    harness.get_by_label("See the ticket, now\nand later");
 }

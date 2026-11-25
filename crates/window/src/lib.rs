@@ -40,6 +40,7 @@ pub mod draftfold;
 pub mod draftpane;
 pub mod draftrow;
 pub mod draftstate;
+pub mod draftwords;
 pub mod errors;
 pub mod errorspane;
 pub mod expand;

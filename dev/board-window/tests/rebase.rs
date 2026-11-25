@@ -166,3 +166,12 @@ fn the_task_is_nodes_word_for_word() {
     assert_eq!(Rebase::prompt("abc", "origin/main", "fork", "../pr-watch-work/bugfix"), nodes);
     assert!(nodes.contains("Run no tests at all") && nodes.ends_with("or FAILED rebase · <why>."), "{nodes}");
 }
+
+#[test]
+fn a_session_that_waits_for_a_source_gives_the_rebase_up_at_once_and_never_waits_in_its_loop() {
+    let mut w = Made { rebases: vec![false], sessions: vec![End::waits_for_source()], ..Made::default() };
+    assert_eq!(Rebase::fix(&mut w, "item", "shipped0", "base0"), "");
+    assert!(w.slept.is_empty() && w.steps.iter().all(|step| step != "fetch"), "{:?} {:?}", w.slept, w.steps);
+    assert_eq!(w.steps.last().unwrap(), &format!("abort {FIX}"));
+    assert_eq!(w.said.len(), 1, "{:?}", w.said);
+}

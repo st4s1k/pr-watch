@@ -81,6 +81,7 @@ pub struct Fake {
     pub equal: Option<Vec<EqualRow>>, // equal levels; none: the seed
     pub catalog: Option<AgyCatalog>, // agy models and efforts; none: the fallback list
     pub no_room: bool, // the usage gate has no room in the Claude week
+    pub held: &'static str,
     pub week_full_looks: usize, // the Claude week reads 100 % until this many sleeps have passed
     pub refill: usize, // after this many sleeps a pool's refusal and low quota are over
     pub room_waits: Vec<Option<i64>>, // each wait for room, with the earliest refill it said
@@ -124,6 +125,7 @@ pub fn world(runs: &[Run]) -> Fake {
         equal: None,
         catalog: None,
         no_room: false,
+        held: "",
         week_full_looks: 0,
         refill: usize::MAX,
         room_waits: vec![],
@@ -211,7 +213,7 @@ impl World for Fake {
         self.pauses.to_string()
     }
     fn held(&mut self) -> String {
-        String::new()
+        self.held.to_string()
     }
     fn guard(&mut self) -> String {
         GUARD.into()

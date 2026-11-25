@@ -308,3 +308,52 @@ fn a_picture_clash_goes_with_no_session() {
     assert_eq!(fs::read_to_string(ship.join("b.txt")).unwrap(), "the item's\n"); // the rest of the item came along
     assert!(!queueworld::log(&w.q).contains("clashes"), "{}", queueworld::log(&w.q));
 }
+
+#[test]
+fn a_replay_that_waits_for_a_source_lets_go_of_the_lock_and_takes_it_again_before_it_goes_on() {
+    let mut w = kit();
+    w.ancestors = vec![false, false];
+    w.waits = vec![true];
+    assert_eq!(Push::and_note(&mut w, "tools", "item", None).as_deref(), Some("item'"));
+    let steps = ["hold", "fetch", "replay item", "let go", "wait for source", "hold", "fetch", "replay item", "push item'", "shipped item'", "let go"];
+    assert_eq!(w.steps, steps);
+    let words = ["  the rebase session waits for a source, the ship lock is free", "  a source has room, the ship lock is taken again", "  item replayed over main: item'", "  pushed item' to main"];
+    assert_eq!(w.said, words);
+    assert!(!w.locked);
+}
+
+#[test]
+fn main_moving_during_the_wait_is_replayed_again_and_that_sha_is_pushed() {
+    let mut w = kit();
+    w.ancestors = vec![false, false, false];
+    w.waits = vec![true, true];
+    w.replays = vec!["item-on-new-main".into()];
+    assert_eq!(Push::and_note(&mut w, "tools", "item", None).as_deref(), Some("item-on-new-main"));
+    assert_eq!(w.steps_of("replay"), ["replay item", "replay item", "replay item"]);
+    assert_eq!(w.steps_of("push"), ["push item-on-new-main"]);
+    assert_eq!(w.steps_of("wait for source").len(), 2, "a wait is no replay: three replays still go after it");
+    let at = |step: &str| w.steps.iter().rposition(|s| s == step).unwrap();
+    assert!(at("push item-on-new-main") > at("hold") && at("fetch") < at("replay item"), "{:?}", w.steps);
+}
+
+#[test]
+fn a_stop_during_the_wait_ends_the_push_with_no_lock_and_nothing_pushed() {
+    let mut w = kit();
+    w.ancestors = vec![false];
+    w.waits = vec![true];
+    w.rooms = vec![false];
+    assert_eq!(Push::and_note(&mut w, "tools", "item", None), None);
+    assert_eq!(w.steps, ["hold", "fetch", "replay item", "let go", "wait for source"]);
+    assert!(!w.locked && w.steps_of("push").is_empty() && w.steps_of("shipped").is_empty(), "{:?}", w.steps);
+    assert_eq!(w.said.last().unwrap(), "  stopped while it waited for a source: nothing pushed");
+}
+
+#[test]
+fn a_replay_that_ends_with_a_result_keeps_the_lock_as_before() {
+    let mut w = kit();
+    w.ancestors = vec![false];
+    w.replays = vec![String::new()];
+    assert_eq!(Push::and_note(&mut w, "tools", "item", None), None);
+    assert_eq!(w.steps, ["hold", "fetch", "replay item", "let go"]);
+    assert!(w.steps_of("wait for source").is_empty());
+}

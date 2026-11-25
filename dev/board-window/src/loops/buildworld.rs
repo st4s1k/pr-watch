@@ -251,7 +251,7 @@ impl BuildWorld for Real {
     }
 
     fn replay(&mut self, sha: &str, onto: &str, from: &str) -> String {
-        self.ship.replay_in(&self.dev_dir(), sha, onto, from, false)
+        self.ship.replay_in(&self.dev_dir(), sha, onto, from, false).sha()
     }
 
     fn park(&mut self, sha: &str, why: &str, title: &str) -> bool {

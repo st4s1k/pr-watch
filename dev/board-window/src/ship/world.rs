@@ -26,15 +26,18 @@ use super::release::ReleaseCut;
 use super::sessionend::SessionEnd;
 use super::suite::Suite;
 use super::parsed::{Parsed, PARSE_SECONDS};
-use super::{short, Commit, ShipWorld, World, MAIN};
+use super::{short, Commit, Replayed, ShipWorld, World, MAIN};
 use crate::cmds::docsweep::sweep;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::targetsweep::TargetSweep;
 use crate::cmds::testsweep::TestSweep;
 use crate::cmds::{files, queuedir};
 use crate::control::holds::{Holds, ALL};
+use crate::control::start::STOPPED;
+use crate::control::stop::StopAll;
 use crate::control::{RealTmux, Tmux};
 use crate::devchat::NAME as DEV_CHAT;
+use crate::loops::gate::GateAsk;
 use crate::program::Program;
 use crate::queue::pairs::Pairs;
 use crate::queue::partfiles::PartFiles;
@@ -67,6 +70,7 @@ pub(crate) const LOCK: &str = ".ship.lock";
 pub(crate) const KIND: &str = ".release-kind"; // the bump the pushes since the newest tag asked for
 const ASK_LIMIT: Duration = Duration::from_secs(10); // what the mac-waits command has to answer
 const LOOK: Duration = Duration::from_secs(30); // between two looks at the item while a fix session runs
+const ROOM_LOOK: u64 = 60;
 const DOCS_POLL_SECONDS: u64 = 30; // between two looks at the docs sweep's tmux session
 const DOCS_POLLS: u32 = 240; // so 2 hours at most
 
@@ -82,6 +86,7 @@ pub struct Real {
     pub loud: bool,
     pub said: Vec<String>,
     pub answer: String,
+    locked: Option<(String, String)>,
 }
 
 impl Real {
@@ -92,7 +97,7 @@ impl Real {
         let work = named.unwrap_or_else(|| q.branch.repo.parent().unwrap_or(&q.branch.repo).join("pr-watch-work"));
         let work = fs::canonicalize(&work).unwrap_or(work);
         let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
-        Real { q, lane, work, home, draw: Real::draw_again, loud: true, said: vec![], answer: String::new() }
+        Real { q, lane, work, home, draw: Real::draw_again, loud: true, said: vec![], answer: String::new(), locked: None }
     }
 
     /// The process that runs a mockup session in the clone to draw a missing picture again
@@ -228,10 +233,19 @@ impl Real {
     }
 
     /// The same with a real session in the clone, in this process. `held`: this process holds the ship lock. No time limit
-    pub(crate) fn replay_in(&mut self, dir: &Path, sha: &str, onto: &str, from: &str, held: bool) -> String {
+    pub(crate) fn replay_in(&mut self, dir: &Path, sha: &str, onto: &str, from: &str, held: bool) -> Replayed {
         let (tools, repo, flags) = (self.q.tools.clone(), self.q.branch.repo.clone(), self.clash_flags(held));
-        let mut session = |task: &str, label: &str| QueueBy::as_no_runner(|| SessionCmd::start_as(&tools, &repo, task, label, Opts::default(), flags.clone()));
-        self.replay_with(dir, sha, onto, from, &mut session)
+        let mut waits = false;
+        let mut session = |task: &str, label: &str| {
+            let end = QueueBy::as_no_runner(|| SessionCmd::start_as(&tools, &repo, task, label, Opts::default(), flags.clone()));
+            waits |= end.waits();
+            end
+        };
+        match self.replay_with(dir, sha, onto, from, &mut session) {
+            _ if waits => Replayed::WaitsForSource,
+            moved if moved.is_empty() => Replayed::Failed,
+            moved => Replayed::On(moved),
+        }
     }
 
     /// A queue.log line with the lane's tag, printed too when `loud`
@@ -278,10 +292,13 @@ impl Real {
 impl World for Real {
     fn hold(&mut self, what: &str, next: &str) {
         self.take_lock(&self.state(LOCK), what, next, None); // its holder: this process, so one that died lets go
+        self.locked = Some((what.to_string(), next.to_string()));
     }
 
     fn let_go(&mut self) {
-        let _ = fs::remove_dir_all(self.state(LOCK));
+        if self.locked.take().is_some() {
+            let _ = fs::remove_dir_all(self.state(LOCK));
+        }
     }
 
     fn fetch(&mut self) {
@@ -393,9 +410,26 @@ impl World for Real {
     }
 
     /// Over main in the work folder `ship`, under the ship lock
-    fn replay(&mut self, sha: &str) -> String {
+    fn replay(&mut self, sha: &str) -> Replayed {
         let ship = self.ship_tree();
         self.replay_in(&ship, sha, MAIN, "", true)
+    }
+
+    fn wait_for_source(&mut self) -> bool {
+        let Some((what, next)) = self.locked.clone() else { return true };
+        self.let_go();
+        loop {
+            World::sleep(self, ROOM_LOOK);
+            if StopAll::stops_now(&fs::read_to_string(self.state(STOPPED)).unwrap_or_default()) {
+                return false;
+            }
+            let (tools, lane) = (self.q.tools.clone(), Lane::state_of(&self.lane.env).to_string());
+            if GateAsk::has_room_at(&tools, &lane, &mut |line| World::say(self, line)) {
+                break;
+            }
+        }
+        self.hold(&what, &next);
+        true
     }
 
     fn changed_in(&mut self, range: &str) -> Vec<String> {

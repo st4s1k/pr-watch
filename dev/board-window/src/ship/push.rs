@@ -9,7 +9,7 @@ use super::flight::Flight;
 use super::held::Held;
 use super::queueby::QueueBy;
 use super::world::Real;
-use super::{short, World, MAIN};
+use super::{short, Replayed, World, MAIN};
 use crate::reader::items::lanes;
 use std::path::Path;
 
@@ -92,7 +92,20 @@ impl Push {
             if tries > 0 {
                 w.fetch();
             }
-            let moved = w.replay(&sha);
+            let moved = match w.replay(&sha) {
+                Replayed::On(moved) => moved,
+                Replayed::WaitsForSource => {
+                    w.say("  the rebase session waits for a source, the ship lock is free");
+                    if !w.wait_for_source() {
+                        w.say("  stopped while it waited for a source: nothing pushed");
+                        return Err(None);
+                    }
+                    w.say("  a source has room, the ship lock is taken again");
+                    w.fetch();
+                    continue;
+                }
+                Replayed::Failed => String::new(),
+            };
             if moved.is_empty() {
                 w.say(&format!("  main moved under {}: stopping (rebase by hand)", short(&sha)));
                 return Err(None);

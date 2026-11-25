@@ -78,8 +78,9 @@ pub trait World {
     fn mac_waits(&mut self) -> Result<Vec<MacWait>, Error>;
     /// Whether commit `a` is under `b` (origin/main under a sha: main did not move)
     fn is_ancestor(&mut self, a: &str, b: &str) -> bool;
-    /// That sha's commits that are not on origin/main replayed over it in the work folder `ship`: the new sha, "" when it could not
-    fn replay(&mut self, sha: &str) -> String;
+    /// That sha's commits that are not on origin/main replayed over it in the work folder `ship`
+    fn replay(&mut self, sha: &str) -> Replayed;
+    fn wait_for_source(&mut self) -> bool;
     /// The files a git range changed ("a..b", "main...b")
     fn changed_in(&mut self, range: &str) -> Vec<String>;
     /// fmt and clippy of that replayed sha (checked out in the work folder `ship`): the failing step, none when both pass; and
@@ -128,6 +129,22 @@ pub trait World {
     fn docs_stopped(&mut self) -> Option<String>;
     /// The docs sweep of that sha, in this process: the ids of the app docs items it queued, or why it failed
     fn docs_sweep(&mut self, head: &str) -> Result<Vec<String>, Error>;
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Replayed {
+    On(String),
+    Failed,
+    WaitsForSource,
+}
+
+impl Replayed {
+    pub fn sha(self) -> String {
+        match self {
+            Replayed::On(moved) => moved,
+            _ => String::new(),
+        }
+    }
 }
 
 /// A commit of a build's branch that is not on main

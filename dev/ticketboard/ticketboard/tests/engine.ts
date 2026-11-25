@@ -3,7 +3,7 @@
 // worlds of scenarios.json). `world.scenario` names the world the program is in now, and a test may swap it mid-test (a PR
 // merged, a ticket moved). The runs of the program go into `runs`, as its own would be seen.
 import type { On } from 'claude-code'
-import type { Jira } from '../hooks/model.ts'
+import type { Jira, Session } from '../hooks/model.ts'
 import { message } from '../hooks/text.ts'
 import BOARDS from './fixture/boards.js'
 
@@ -72,6 +72,49 @@ export function named(ask: NameAsk) {
   return { name: ask.names!.keys[key] ?? key + '-' + repo, started: Boolean(started) }
 }
 
+// Which conversation a delivery belongs to, as peers.rs `received` and `sent`, line for line. Its parts first.
+// A delivery as the model reads it: <cross-session-message from="uds:…" from-name="…" …>body</cross-session-message>
+export function envelope(text: string): { from: string; fromName: string; body: string } | null {
+  const m = /<cross-session-message\b([^>]*)>([\s\S]*?)<\/cross-session-message>/.exec(text)
+  if (!m) return null
+  const attr = (k: string) => (new RegExp('\\b' + k + '="([^"]*)"').exec(m[1]!) || [])[1] || ''
+  return { from: attr('from'), fromName: attr('from-name'), body: m[2]!.trim() }
+}
+
+// The conversation key for an address (a name, "uds:<socket>", a session id): the session it names, else itself
+export function peerKey(sessions: Session[], address: string, name = ''): string {
+  const s = sessions.find((x) => x.sessionId === address || (x.socket && 'uds:' + x.socket === address) ||
+    (address && x.name === address) || (name && x.name === name))
+  return s ? s.sessionId : address || name
+}
+
+export const isNotice = (text: string) => /\[Cross-session delivery notice\]/i.test(text)
+
+// The notice's words for the row: its first sentence, without the bracketed tag
+export const noticeLine = (text: string) => text.replace(/^\s*\[Cross-session delivery notice\]\s*/i, '').split(/\n|(?<=\.)\s/)[0]!.trim()
+
+// Which conversation a notice is about: the session it names, else the last one written to
+export function noticeKey(sessions: Session[], talks: { key: string; last: string }[], text: string): string {
+  const named = sessions.find((x) => x.name && text.includes(x.name))
+  if (named) return named.sessionId
+  return talks.filter((t) => t.last === 'out').at(-1)?.key ?? ''
+}
+
+type PeerAsk = { sessions: Session[]; talks: { key: string; last: string }[]; received: { kind: string; text: string } | null; sent: string | null }
+export function whose(ask: PeerAsk) {
+  const none = { key: '', name: '', notice: null as string | null, text: '' }
+  if (typeof ask.sent === 'string') {
+    const key = peerKey(ask.sessions, ask.sent)
+    return { ...none, key, name: ask.sessions.find((x) => x.sessionId === key)?.name ?? ask.sent }
+  }
+  const got = ask.received
+  if (!got) return none
+  if (isNotice(got.text)) return { ...none, key: noticeKey(ask.sessions, ask.talks, got.text), notice: noticeLine(got.text) }
+  if (got.kind !== 'peer' && got.kind !== 'peer-send-message') return none
+  const env = envelope(got.text)
+  return env ? { ...none, key: peerKey(ask.sessions, env.from, env.fromName), name: env.fromName, text: env.body } : none
+}
+
 export function answerFrom(on: On, world: World, runs: string[][]) {
   // What the program recorded in this world for the pick, and the steps a session was seen doing, else for no pick
   function recorded(ask: Ask) {
@@ -136,11 +179,12 @@ export function answerFrom(on: On, world: World, runs: string[][]) {
       }
       if (word === 'moves') return ran(JSON.stringify(moves(ask)) + '\n')
       if (word === 'name') return ran(JSON.stringify(named(ask)) + '\n')
+      if (word === 'peer') return ran(JSON.stringify(whose(ask)) + '\n')
       if (word === 'pace') {
         if (world.hold?.pace) await world.hold.pace
         return ran(JSON.stringify(nextWaits(ask)) + '\n')
       }
-      return { code: 2, stdout: '', stderr: 'ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask> | moves <folder> <ask> | pace <folder> <ask> | name <folder> <ask>' }
+      return { code: 2, stdout: '', stderr: 'ticketboard probe <folder> | jira <folder> <ask> | jira-probe <folder> <ask> | board <folder> <ask> | moves <folder> <ask> | pace <folder> <ask> | name <folder> <ask> | peer <folder> <ask>' }
     } catch (err) {
       return { code: 1, stdout: '', stderr: message(err) }
     }

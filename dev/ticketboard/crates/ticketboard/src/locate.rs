@@ -15,6 +15,7 @@ use crate::jirasync;
 use crate::moves;
 use crate::names;
 use crate::pace;
+use crate::peers;
 use crate::real::Real;
 use crate::tickets::{Tickets, Xml};
 use crate::words::Words;
@@ -369,6 +370,7 @@ pub fn run(config: &Config, call: Call) -> Result<String, Error> {
         Call::Moves { ask } => moves::word(&ask),
         Call::Pace { ask } => pace::word(&ask),
         Call::Name { ask } => names::word(&ask),
+        Call::Peer { ask } => peers::word(&ask),
     }
 }
 

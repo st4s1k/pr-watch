@@ -1,26 +1,16 @@
-// The talks with other sessions: what peers.ts decides, and the Sessions card's box, replies, notices and close
+// The talks with other sessions: the framing peers.ts keeps, and the Sessions card's box, replies, notices and close
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { Convos } from '../hooks/model.ts'
-import { addMsg, envelope, frame, noticeKey, noticeLine, peerKey } from '../hooks/peers.ts'
+import { frame } from '../hooks/peers.ts'
 import { BOARD, clickHead, has, hasNot, opened, stubs } from './kit.ts'
 
 const receive = ($: Engine, kind: string, text: string) => $.session.receive({ origin: { kind }, text } as never)
 const kept = (saved: Map<string, unknown>) => (saved.get('peers:s-own') as Convos)['s-platform']!
 
-test('peers: an envelope, whose it is, the framing, a notice', () => {
-  const sessions = BOARD.sessions
-  const env = envelope('<cross-session-message from="uds:/run/s/102.sock" from-name="platform-chat" from-mode="prompting">\non it\n</cross-session-message>')
-  expect(env).toEqual({ from: 'uds:/run/s/102.sock', fromName: 'platform-chat', body: 'on it' })
-  expect(peerKey(sessions, env.from)).toBe('s-platform')
-  expect(peerKey(sessions, 'tools')).toBe('s-tools')
-  expect(peerKey(sessions, 'uds:/run/s/999.sock', 'someone')).toBe('uds:/run/s/999.sock')
+test('peers: the framing of what the board sends', () => {
   expect(frame('ABC-100', BOARD, ['line one', 'line two'])).toBe(
     'Typed by the user in the ticket board of ABC-100 (acme-invoices feature/ABC-102), story ABC-100:\n\nline one\nline two')
-  const c = addMsg({}, 's-platform', 'platform-chat', { dir: 'out', at: '10:00', text: 'hi' })
-  expect(noticeKey(sessions, c, '[Cross-session delivery notice] held for approval')).toBe('s-platform')   // the last written to
-  expect(noticeKey(sessions, c, 'message to tools held')).toBe('s-tools')
-  expect(noticeLine('[Cross-session delivery notice] Your message to tools is held for approval. It may expire.')).toBe('Your message to tools is held for approval.')
 })
 
 test('message: a box of lines sent as the person\'s own words; replies, notices and Claude\'s sends land in the conversation', async ($, on) => {
@@ -78,4 +68,30 @@ test('a send that fails says why and keeps the box and its lines', async ($, on)
   expect(calls.toasts).toEqual(['tools did not get your message (tools is gone). Your lines are still in the box.'])
   expect(await ui.find({ key: 'msg-s-tools' })).toBeDefined()
   await has(ui, 'hello')
+})
+
+test('a delivery notice that names no session lands on the conversation last written to', async ($, on) => {
+  stubs(on, { store: new Map() })
+  const ui = await opened($)
+  await clickHead(ui, 'sessions')                                 // no conversation yet: the card is one line
+  await ui.press({ key: 'message-s-platform' })
+  await ui.input({ key: 'msg-s-platform', text: 'please add revision to the schema' })
+  await ui.input({ key: 'msg-s-platform', text: '' })
+  await receive($, 'unclassified', '[Cross-session delivery notice] held for approval')
+  await has(ui, 'held for approval')
+})
+
+// The program says whose a delivery is: when it fails, the card keeps no message, and Claude still gets the text
+test('a program that fails peer keeps no message, and the delivery still goes on', async ($, on) => {
+  const saved = new Map<string, unknown>()
+  const { world } = stubs(on, { store: saved })
+  const ui = await opened($)
+  await clickHead(ui, 'sessions')
+  const text = '<cross-session-message from="uds:/run/s/102.sock" from-name="platform-chat">PR #360 open</cross-session-message>'
+  world.fails = { peer: 'usage' }
+  expect(await receive($, 'peer', text)).toEqual({ text })
+  expect(saved.has('peers:s-own')).toBe(false)
+  delete world.fails
+  await receive($, 'peer', text.replace('PR #360 open', 'PR #361 open'))
+  await has(ui, 'PR #361 open')
 })

@@ -108,7 +108,10 @@ Thirteen parts, one item each. Part 8 was too big for one build, so it is cut in
     is due the repo, and what a typed or started prompt names. The word is `ticketboard name <folder> <ask>`, and the
     board's JSON has `names`. `sessionName`, `numberOf`, `oldNames` and `typedName` are gone from `rename.ts`. Live after
     `prw-dev run setup ticketboard`.
-12. The peers come from the program. They are the name rules of `peers.ts`. To come.
+12. The peers come from the program. Built. `peers.rs` decides which session a message, a notice or a send belongs to. The
+    word is `ticketboard peer <folder> <ask>`. `envelope`, `peerKey`, `noticeKey`, `noticeLine` and `isNotice` are gone from
+    `peers.ts`, which keeps the conversations (`addMsg`, `closeConvo`, `setNotice`) and the words the board sends (`frame`,
+    `closeNote`). Live after `prw-dev run setup ticketboard`.
 13. The counts come from the program. They are the counts in `rows/`. To come.
 
 Why Rust first. The plugin changes at the merge (the link `~/.claude/skills/ticketboard`), and the program at

@@ -1563,6 +1563,78 @@ fn a_read_refused_in_a_package_cache_names_prw_libfile() {
     assert!(!watch.err.contains("prw libfile"), "{}", watch.err);
 }
 
+#[test]
+fn a_read_refused_in_a_package_cache_is_info_in_errors() {
+    let (s, folder) = world();
+    let dir = s.home().join(".m2/repository/common-cloudevents/1.0");
+    let other = s.home().join("other/c.pom");
+    fs::create_dir_all(&dir).unwrap();
+    fs::create_dir_all(other.parent().unwrap()).unwrap();
+    fs::write(&other, "x").unwrap();
+
+    let run = |kind: &str, command: &str| {
+        let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
+        s.prw_with(
+            &[("TMPDIR", "/var/empty")],
+            &call.to_string(),
+            &["guard", &limits(kind, &folder, &[])],
+        )
+    };
+    let cache = run("fix", r#"find ~/.m2/repository -type d -name "1.*""#);
+    assert!(refused(&cache), "{}", cache.err);
+    assert!(cache.err.contains("prw libfile"), "{}", cache.err);
+    let hint = nothing_to_add(&s, "find ~/.m2/repository");
+    assert!(hint.contains("prw libfile"), "{hint}");
+
+    let plain = run("fix", "cat ~/other/c.pom");
+    assert!(refused(&plain), "{}", plain.err);
+    let gap = refusal_record(&s, "cat ~/other/c.pom");
+    assert_eq!(gap["severity"], "warning", "{gap}");
+}
+
+#[test]
+fn a_read_refused_in_a_reference_repo_names_prw_read_refs_and_is_info() {
+    let (s, folder) = world();
+    let ref_dir = s.home().join("Workspace/team-repo-platform");
+    let beside = s.home().join("Workspace/unrelated-repo");
+    fs::create_dir_all(&ref_dir).unwrap();
+    fs::create_dir_all(&beside).unwrap();
+    s.config(&json!({"me": "me", "reference_repos": [ref_dir]}).to_string());
+
+    let run = |kind: &str, command: &str| {
+        let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
+        s.prw_with(
+            &[("TMPDIR", "/var/empty")],
+            &call.to_string(),
+            &["guard", &limits(kind, &folder, &[])],
+        )
+    };
+    let found = run(
+        "review",
+        &format!(r#"find {} -name "Typed*""#, ref_dir.display()),
+    );
+    assert!(refused(&found), "{}", found.err);
+    assert!(found.err.contains("prw read refs"), "{}", found.err);
+    let hint = nothing_to_add(&s, &format!("find {}", ref_dir.display()));
+    assert!(hint.contains("prw read refs"), "{hint}");
+
+    let tag = run(
+        "review",
+        &format!("git -C {} tag --sort=-creatordate", ref_dir.display()),
+    );
+    assert!(refused(&tag), "{}", tag.err);
+    assert!(tag.err.contains("prw read refs"), "{}", tag.err);
+    assert!(tag.err.contains("repos/<owner>/<repo>/tags"), "{}", tag.err);
+    let hint = nothing_to_add(&s, &format!("git -C {} tag", ref_dir.display()));
+    assert!(hint.contains("prw read refs"), "{hint}");
+
+    let other = run("review", &format!("find {} -name x", beside.display()));
+    assert!(refused(&other), "{}", other.err);
+    assert!(!other.err.contains("prw read refs"), "{}", other.err);
+    let gap = refusal_record(&s, &format!("find {}", beside.display()));
+    assert_eq!(gap["severity"], "warning", "{gap}");
+}
+
 mod guard_gh_api {
     use crate::common::guardworld::{bash, limits, refused, world, KINDS};
 
@@ -2132,4 +2204,85 @@ fn a_build_kind_may_wait_for_another_build_but_not_sleep() {
         json!({"tool_name": "Bash", "tool_input": {"command": "sleep 180", "run_in_background": true}, "cwd": folder}),
     );
     assert!(refused(&sleep), "{}", sleep.err);
+}
+
+#[test]
+fn a_review_session_permissions_include_git_range_diff() {
+    let (s, _) = world();
+    let permissions: Vec<String> = words(&s, "review")["permissions"]
+        .as_array()
+        .expect("permissions")
+        .iter()
+        .filter_map(|v| v.as_str().map(String::from))
+        .collect();
+    assert!(
+        permissions.contains(&"Bash(git range-diff:*)".to_string()),
+        "{permissions:?}"
+    );
+}
+
+#[test]
+fn plan_and_build_sessions_may_run_prw_decision_while_review_cannot() {
+    let (s, folder) = world();
+    for kind in ["plan", "build"] {
+        let said = bash(
+            &s,
+            &limits(kind, &folder, &[]),
+            &folder,
+            r#"prw decision API-5964 "Follow the story""#,
+        );
+        assert_eq!(said.code, 0, "{kind}: {}", said.err);
+    }
+    let review = bash(
+        &s,
+        &limits("review", &folder, &[]),
+        &folder,
+        r#"prw decision API-5964 "Follow the story""#,
+    );
+    assert!(refused(&review), "{}", review.err);
+}
+
+#[test]
+fn sed_in_place_names_edit_tool_and_is_info() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+    fs::write(Path::new(&folder).join("a.txt"), "a\n").unwrap();
+
+    let in_place = bash(&s, &build, &folder, "sed -i '' 's/a/b/' a.txt");
+    assert!(refused(&in_place), "{}", in_place.err);
+    assert!(in_place.err.contains("Edit tool"), "{}", in_place.err);
+    let hint = nothing_to_add(&s, "sed -i");
+    assert!(hint.contains("Edit tool"), "{hint}");
+
+    let print = bash(&s, &build, &folder, "sed -n '1,5p' a.txt");
+    assert_eq!(print.code, 0, "{}", print.err);
+
+    let plain = bash(&s, &build, &folder, "sed 's/a/b/' a.txt");
+    assert!(refused(&plain), "{}", plain.err);
+    assert!(plain.err.contains("sed -n 'N,Mp'"), "{}", plain.err);
+    let gap = refusal_record(&s, "sed 's/a/b/'");
+    assert_eq!(gap["severity"], "warning", "{gap}");
+}
+
+#[test]
+fn build_rm_in_ticket_folder_names_scratchpad_and_is_info() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+    let ticket = s.home().join(".pr-watch/tickets/API-5992");
+    fs::create_dir_all(&ticket).unwrap();
+    fs::create_dir_all(Path::new(&folder).join("target/debug")).unwrap();
+
+    let rm_ticket = bash(
+        &s,
+        &build,
+        &folder,
+        &format!("rm {}/x.tmp", ticket.display()),
+    );
+    assert!(refused(&rm_ticket), "{}", rm_ticket.err);
+    assert!(rm_ticket.err.contains("scratchpad"), "{}", rm_ticket.err);
+    let hint = nothing_to_add(&s, "rm ");
+    assert!(hint.contains("scratchpad"), "{hint}");
+
+    let rm_target = bash(&s, &build, &folder, "rm -rf target/debug");
+    assert_eq!(rm_target.code, 0, "{}", rm_target.err);
 }

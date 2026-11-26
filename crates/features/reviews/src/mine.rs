@@ -457,7 +457,7 @@ impl PrivateReview {
             repo.name
         )
         } else {
-            format!("range: git range-diff {PAIRED} origin/{base} {since} {head} (the PR's commits at the last review against its commits now, each paired with its old self however much its patch changed: rebased or rewritten since; a bad revision: git fetch origin first)")
+            format!("range: git range-diff {PAIRED} origin/{base} {since} {head} (the PR's commits at the last review against its commits now, each paired with its old self however much its patch changed: rebased or rewritten since)")
         };
         vec![pass, range]
     }

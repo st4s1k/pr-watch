@@ -3,7 +3,7 @@ pub(crate) struct KeptOff {
     line: &'static str,
 }
 
-const STEPS: [KeptOff; 4] = [
+const STEPS: [KeptOff; 5] = [
     KeptOff {
         step: "git grep",
         line: "git grep stays off, because its -O option runs a command. Search with the Grep tool, or `grep` or `rg` on \
@@ -22,6 +22,10 @@ const STEPS: [KeptOff; 4] = [
     KeptOff {
         step: "cp",
         line: "cp stays off. Save a copy with the Read and Write tools, in your session's scratchpad",
+    },
+    KeptOff {
+        step: "sed -i",
+        line: "sed -i stays off. Change a file with the Edit tool",
     },
 ];
 

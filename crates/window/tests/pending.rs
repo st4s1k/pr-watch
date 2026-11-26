@@ -1,7 +1,9 @@
 use prw_window::busyask::BusyQuestion;
 use prw_window::minepress::MinePress;
 use prw_window::pending::{Control, Heard, Intent, Listed, Pending};
-use prw_window::prw::{CardAction, TicketPress};
+use prw_window::prw::{CardAction, TicketPress, Told};
+use prw_window::queue::Reorder;
+use prw_window::queuepress::QueuePress;
 use prw_window::reviewnow::Pressed;
 use std::sync::mpsc::{self, Receiver, Sender};
 
@@ -370,4 +372,64 @@ fn a_busy_answer_comes_back_whole() {
         pending.poll()[0].result,
         Ok(Heard::Busy(Box::new(question)))
     );
+}
+
+fn press_queue(pending: &mut Pending, press: QueuePress) -> Option<Sender<Told>> {
+    let (send, receive): (Sender<Told>, Receiver<Told>) = mpsc::channel();
+    let action = CardAction::Queue { press };
+    pending.press(action, |_| Box::new(receive)).then_some(send)
+}
+
+fn workers(n: u32) -> QueuePress {
+    QueuePress::Workers {
+        queue: "prs".into(),
+        n,
+        ack: false,
+    }
+}
+
+#[test]
+fn a_move_holds_the_order_and_its_row() {
+    let mut pending = Pending::default();
+    let order = QueuePress::Order {
+        key: "web#79".into(),
+        reorder: Reorder::default(),
+    };
+    press_queue(&mut pending, order).expect("sent");
+    let row = Control::Queue("move".into());
+    assert_eq!(
+        pending.intent(&row, "web#79"),
+        Some(Intent::Words("Moving\u{2026}"))
+    );
+    assert!(pending.waits(&Control::Queue("order".into()), "order"));
+    assert!(
+        press_queue(&mut pending, QueuePress::Reset).is_none(),
+        "one order goes out at a time"
+    );
+}
+
+#[test]
+fn a_workers_press_holds_its_new_count() {
+    let mut pending = Pending::default();
+    press_queue(&mut pending, workers(3)).expect("sent");
+    assert_eq!(
+        pending.intent(&Control::Queue("workers".into()), "prs"),
+        Some(Intent::Picked("3".into()))
+    );
+}
+
+#[test]
+fn a_raise_question_lands_as_raise() {
+    let mut pending = Pending::default();
+    let send = press_queue(&mut pending, workers(3)).expect("sent");
+    send.send(Told {
+        ok: false,
+        body: serde_json::json!({"ask": {"queue": "prs", "n": 3}}),
+    })
+    .unwrap();
+    let ended = pending.poll();
+    let Ok(Heard::Raise(ask)) = &ended[0].result else {
+        panic!("not a raise question: {:?}", ended[0].result);
+    };
+    assert_eq!((ask.queue.as_str(), ask.n), ("prs", 3));
 }

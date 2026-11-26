@@ -834,11 +834,6 @@ impl App {
                 self.said = "Copied the prompt".into();
             }
             Some(QueueGo::Ask(ask)) => self.state.asking = Some(ask),
-            Some(QueueGo::Order(reorder)) => self.state.queue.press.order(reorder, &*self.prw),
-            Some(QueueGo::Reset) => self.state.queue.press.reset(&*self.prw),
-            Some(QueueGo::Workers { queue, n }) => {
-                self.state.queue.press.workers(&queue, n, false, &*self.prw);
-            }
             None => {}
         }
     }
@@ -1050,7 +1045,10 @@ impl App {
             );
             queue_pressed |= matches!(
                 action,
-                CardAction::Press { .. } | CardAction::Busy { .. } | CardAction::HeldMine { .. }
+                CardAction::Press { .. }
+                    | CardAction::Busy { .. }
+                    | CardAction::HeldMine { .. }
+                    | CardAction::Queue { .. }
             );
             sessions_pressed |= matches!(action, CardAction::Session { .. });
             review_now_pressed |= matches!(action, CardAction::ReviewNow { .. });
@@ -1068,24 +1066,35 @@ impl App {
                     }
                     None => self.state.busy = Some(BusyAsk::new(*question)),
                 },
-                Err(why) => {
-                    if let CardAction::ReviewNow { key, .. } = &action {
+                Ok(pending::Heard::Raise(ask)) => self.state.queue.raising = Some(*ask),
+                Err(why) => match &action {
+                    CardAction::ReviewNow { key, .. } => {
                         for (control, target) in action.keys() {
                             self.state.pending.clear_reasons(&control, &[target]);
                         }
                         self.state.reviews.now.refuse(key, why);
-                    } else {
-                        if let CardAction::Ticket {
-                            key,
-                            press: TicketPress::Answer { text },
-                            ..
-                        } = &action
-                        {
-                            self.state.tickets.asks.unsent(key, text, why.clone());
-                        }
+                    }
+                    CardAction::Ticket {
+                        key,
+                        press: TicketPress::Answer { text },
+                        ..
+                    } => {
+                        self.state.tickets.asks.unsent(key, text, why.clone());
                         self.said = why;
                     }
-                }
+                    CardAction::Queue { .. } => {}
+                    CardAction::AutoFix { .. }
+                    | CardAction::AutoPush { .. }
+                    | CardAction::Press { .. }
+                    | CardAction::Start { .. }
+                    | CardAction::Approve { .. }
+                    | CardAction::Session { .. }
+                    | CardAction::Busy { .. }
+                    | CardAction::HeldMine { .. }
+                    | CardAction::Ticket { .. }
+                    | CardAction::Mine { .. }
+                    | CardAction::RepoAutoReview { .. } => self.said = why,
+                },
             }
         }
         if sessions_pressed {
@@ -1414,7 +1423,9 @@ impl App {
         }
         UpdateDialog::show(ui.ctx(), &mut self.state.update, &*self.prw);
         WhatsNewDialog::show(ui.ctx(), &mut self.state.whats_new);
-        RaiseDialog::show(ui.ctx(), &mut self.state.queue.press, &*self.prw);
+        if let Some(action) = RaiseDialog::show(ui.ctx(), &mut self.state.queue.raising) {
+            self.send_card_action(action);
+        }
         MergedAsk::show(ui.ctx(), &mut self.state.merged, &*self.prw);
         let added = drawn.added.or_else(|| {
             if self.hosts.add_repo.is_none() {

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Review queue's presses show at once
+
+- **Fixed** Move up, Move down, Reset to automatic order and the workers' plus and minus show their
+  new state dim in the next frame. A refused worker press now says why on its queue's bar.
+
 ### Review now shows at once
 
 - **Fixed** Review now on a PR reviews card says "Queuing…" dim in the next frame. It now looks like

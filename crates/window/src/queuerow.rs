@@ -1,9 +1,10 @@
 use crate::ask::Ask;
 use crate::inplace::InPlace;
 use crate::myprs::FoldPress;
-use crate::pending::{Listed, Pending};
+use crate::pending::{Control, Listed, Pending};
 use crate::prw::CardAction;
 use crate::queue::{QueueMark, QueueRow, Reorder};
+use crate::queuepress::QueuePress;
 use crate::reviews::HeldGo;
 use crate::running::{PrOf, Running};
 use eframe::egui::{
@@ -212,12 +213,17 @@ impl QueueRowView<'_> {
                 .id_salt(("queue-moves", &self.row.key)),
         );
         child.spacing_mut().item_spacing.x = theme::NO_GAP;
+        let moving = Control::Queue("move".into());
+        if InPlace::at(self.pending, moving, self.row.key.clone()).draw(&mut child) {
+            return;
+        }
+        let free = !QueuePress::ordering(self.pending);
         for (icon, name, way) in [
             (Icon::ArrowUp, "Move up", &moves.up),
             (Icon::ArrowDown, "Move down", &moves.down),
         ] {
             let pressed = child
-                .add_enabled_ui(way.is_some(), |ui| {
+                .add_enabled_ui(way.is_some() && free, |ui| {
                     widgets::icon_button_tip(ui, icon, name, name, false).clicked()
                 })
                 .inner;

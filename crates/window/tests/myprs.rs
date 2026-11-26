@@ -244,6 +244,7 @@ impl Prw for FakePrw {
                 | CardAction::Session { .. }
                 | CardAction::Mine { .. }
                 | CardAction::RepoAutoReview { .. }
+                | CardAction::Queue { .. }
                 | CardAction::Ticket { .. } => {}
             }
         }

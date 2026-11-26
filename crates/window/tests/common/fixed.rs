@@ -188,6 +188,7 @@ impl Fixed {
             }),
             CardAction::HeldMine { .. } => "POST /api/usage/mine".into(),
             CardAction::ReviewNow { .. } => action_word("review-now"),
+            CardAction::Queue { .. } => action_word("queue-order"),
             CardAction::Session { word, .. } if word == "export" => {
                 "POST /api/terminal/export".into()
             }

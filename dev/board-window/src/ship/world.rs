@@ -833,6 +833,13 @@ impl World for Real {
             return Err(Error::Failed("the session did not start".into()));
         }
         let record = files::object(&self.state("docsweep.json"));
+        if let Some(why) = record
+            .get("stopped")
+            .and_then(Value::as_str)
+            .filter(|why| !why.is_empty())
+        {
+            return Err(Error::Waits(why.into()));
+        }
         if record.get("finished") != Some(&Value::Bool(true)) {
             return Err(Error::Failed("the session did not end READY".into()));
         }

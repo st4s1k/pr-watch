@@ -2497,6 +2497,57 @@ fn a_session_started_with_the_ship_lock_held_ends_at_once_where_it_would_wait_fo
 }
 
 #[test]
+fn a_session_with_no_source_wait_ends_at_once_where_it_would_wait() {
+    for (week_full_looks, api_ready) in [(2, true), (0, false)] {
+        let mut w = Fake {
+            pick: Some(Source::Order),
+            order: Some(sessionkit::neon_order()),
+            agy: true,
+            resting: true,
+            week_full_looks,
+            api_ready,
+            no_room: true,
+            refill: 2,
+            ..world(&[answered(READY)])
+        };
+        let end = Session::run(
+            &mut w,
+            "Do it.",
+            "docsweep",
+            Opts {
+                no_source_wait: true,
+                ..Opts::default()
+            },
+        );
+        assert!(
+            end.waits(),
+            "week_full_looks={week_full_looks} api_ready={api_ready}: {}",
+            end.result
+        );
+        assert!(
+            w.calls.is_empty() && w.slept.is_empty() && w.room_waits.is_empty(),
+            "week_full_looks={week_full_looks} calls={} slept={:?} waits={:?}",
+            w.calls.len(),
+            w.slept,
+            w.room_waits
+        );
+    }
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(sessionkit::neon_order()),
+        agy: true,
+        resting: true,
+        api_ready: false,
+        no_room: true,
+        refill: 2,
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut w, "Do it.", "docsweep");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(w.slept.len(), 2);
+}
+
+#[test]
 fn an_answer_with_a_result_line_is_not_cut_off_by_its_words() {
     let mut w = world(&[answered(
         "Plan: a review the network cut off\nREADY /a/plan.md\n",

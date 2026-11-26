@@ -63,7 +63,7 @@ pub struct Kit {
     pub topics: Vec<(String, String)>,
     pub swept_at: Option<i64>,
     pub docs_stop: Option<String>,
-    pub docs: Vec<Result<Vec<String>, String>>,
+    pub docs: Vec<Result<Vec<String>, Error>>,
     pub docs_wait_at: Option<i64>,
     pub not_commits: Vec<String>,
 }
@@ -427,7 +427,7 @@ impl World for Kit {
         let end = if self.docs.is_empty() {
             Ok(vec![])
         } else {
-            self.docs.remove(0).map_err(Error::Failed)
+            self.docs.remove(0)
         };
         if end.as_ref().is_ok_and(|ids| !ids.is_empty()) {
             self.docs_wait_at = Some(self.seconds);

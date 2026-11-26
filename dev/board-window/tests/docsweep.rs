@@ -8,6 +8,7 @@ use prw_dev::cmds::{docsweep, queueadd, queuedir};
 use prw_dev::control::Tmux;
 use prw_dev::queue::text::text_of;
 use prw_dev::reader::jobclock;
+use prw_dev::session::End;
 use queueworld::*;
 use serde_json::{json, Value};
 use std::cell::RefCell;
@@ -529,6 +530,9 @@ impl SweepWorld for Day {
     fn say(&mut self, line: &str) {
         self.steps.push(format!("say {line}"));
     }
+    fn stopped(&mut self, why: &str) {
+        self.steps.push(format!("stopped {why}"));
+    }
 }
 
 #[test]
@@ -598,6 +602,49 @@ fn a_session_not_ready_is_not_finished() {
         assert!(!docs_day(&mut w, ""), "{result}");
     }
     assert!(docs_day(&mut day(), ""));
+}
+
+#[test]
+fn a_session_that_waits_for_a_source_marks_the_record_and_queues_nothing() {
+    let mut w = day();
+    w.result = End::WAITS;
+    assert!(!docs_day(&mut w, "abc123"));
+    assert_eq!(
+        w.steps,
+        [
+            "swept",
+            "begin abc123",
+            "say docs sweep: the pages the releases after v1.2.0 touched",
+            "session docsweep",
+            "stopped no source has room",
+            "say docs sweep: not run, no source has room",
+        ]
+    );
+}
+
+#[test]
+fn a_stopped_sweep_keeps_its_from_and_begin_clears_the_mark() {
+    let w = sweeping("stopped");
+    sweep(&w, &["begin"]);
+    sweep(&w, &["queue"]);
+    release(&w, "v1.3.2");
+    assert_eq!(
+        sweep(&w, &["begin"]),
+        r#"{"from": "v1.3.1", "upto": "v1.3.2"}"#
+    );
+    sweep(&w, &["stopped", "no source has room"]);
+    let marked = record(&w);
+    assert_eq!(marked["stopped"], "no source has room");
+    assert_eq!(marked["finished"], false);
+    assert_eq!(marked["from"], "v1.3.1");
+    release(&w, "v1.3.3");
+    assert_eq!(
+        sweep(&w, &["begin"]),
+        r#"{"from": "v1.3.1", "upto": "v1.3.3"}"#
+    );
+    let cleared = record(&w);
+    assert!(cleared.get("stopped").is_none(), "{cleared}");
+    assert_eq!(cleared["from"], "v1.3.1");
 }
 
 #[test]

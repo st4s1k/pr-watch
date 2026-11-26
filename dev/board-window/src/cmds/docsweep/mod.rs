@@ -23,7 +23,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const ARGS: &str = "begin [<upto>] | drift <page> <old> <new> <vX.Y.Z> | picture <page> <picture> <vX.Y.Z> | queue [--unfinished] | run [<upto>] | start";
+pub const ARGS: &str = "begin [<upto>] | drift <page> <old> <new> <vX.Y.Z> | picture <page> <picture> <vX.Y.Z> | queue [--unfinished] | run [<upto>] | start | stopped <why>";
 pub const HELP: &str = "the docs sweep's record (state/docsweep.json), its queue item and its tmux session (the maintainer, 2026-10-13: \"dont forget a docs sweep periodically to keep everything up to date, images docs etc\"). begin: the sweep starts; prints what it reads, up to <upto> (a release runs the sweep itself). drift, picture: the session found a page or a picture that shows an old look. queue: after the session, one docs item through queue-add; --unfinished: the session did not end READY. run: runs the sweep session in this process. start: starts it now in its own tmux session, none while it runs.";
 
 fn record_of(q: &Queue) -> PathBuf {
@@ -398,6 +398,17 @@ fn noted(q: &Queue, kind: &str, entry: Value, line: String) -> Told {
     )
 }
 
+pub fn stopped(q: &Queue, why: &str) -> Told {
+    update_record(&record_of(q), |r| {
+        r.insert("stopped".to_string(), json!(why));
+        r.insert("finished".to_string(), json!(false));
+    })
+    .map_or_else(
+        |err| Told::failed(1, format!("docsweep stopped: {err}")),
+        |()| Told::said(format!("{why}\n")),
+    )
+}
+
 fn ran(q: &Queue, upto: &str) -> Told {
     sweep::run(q, upto);
     Told::said(String::new())
@@ -430,6 +441,7 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
         ("queue", 2) if word(1) == "--unfinished" => queue(q, false),
         ("run", 1) => ran(q, ""),
         ("run", 2) => ran(q, word(1)),
+        ("stopped", 2) => stopped(q, word(1)),
         ("start", 1) => {
             let mut world = Ship::at(&q.tools, "");
             Told::said(format!(

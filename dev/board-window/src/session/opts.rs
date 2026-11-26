@@ -9,6 +9,7 @@ pub struct Opts<'a> {
     pub before: Vec<String>,
     pub ends: String,
     pub item: String,
+    pub no_source_wait: bool,
     pub over: Option<&'a mut dyn FnMut() -> bool>,
 }
 

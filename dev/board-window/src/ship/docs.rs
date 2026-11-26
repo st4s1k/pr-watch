@@ -17,6 +17,7 @@ impl Docs {
             return None;
         }
         match w.docs_sweep(head) {
+            Err(Error::Waits(why)) => w.say(&format!("  docs sweep not run ({why}): release goes")),
             Err(why) => w.say(&format!("  docs sweep failed ({why}): release goes")),
             Ok(ids) if ids.is_empty() => w.say("  docs sweep: no drift in an app page"),
             Ok(ids) => {

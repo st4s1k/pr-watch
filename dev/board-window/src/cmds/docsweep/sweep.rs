@@ -8,7 +8,7 @@ use crate::reader::jobclock;
 use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
 use crate::session::world::Real as SessionWorld;
-use crate::session::{Opts, World as _};
+use crate::session::{End, Opts, World as _};
 use serde_json::Value;
 use std::fs;
 use std::path::Path;
@@ -31,6 +31,7 @@ pub trait SweepWorld {
     fn queue(&mut self, finished: bool) -> String;
     fn session(&mut self, task: &str, label: &str) -> String;
     fn say(&mut self, line: &str);
+    fn stopped(&mut self, why: &str);
 }
 
 pub fn sweep_prompt(t: &str, repo: &str, all: bool, r: &Releases) -> String {
@@ -91,6 +92,11 @@ pub fn docs_day(w: &mut dyn SweepWorld, upto: &str) -> bool {
     });
     let task = sweep_prompt(&w.tools(), &w.repo(), all, &r);
     let result = w.session(&task, "docsweep");
+    if result == End::WAITS {
+        w.stopped("no source has room");
+        w.say("docs sweep: not run, no source has room");
+        return false;
+    }
     let ready = result.starts_with("READY");
     let did = w.queue(ready);
     w.say(&format!("docs sweep: {did}"));
@@ -99,11 +105,13 @@ pub fn docs_day(w: &mut dyn SweepWorld, upto: &str) -> bool {
 
 pub struct Real {
     session: SessionWorld,
+    no_source_wait: bool,
 }
 
 pub fn real(q: &Queue) -> Real {
     Real {
         session: SessionWorld::at(&q.tools, &q.branch.repo, Flags::default()),
+        no_source_wait: false,
     }
 }
 
@@ -174,7 +182,10 @@ impl SweepWorld for Real {
             &self.q().branch.repo,
             task,
             label,
-            Opts::default(),
+            Opts {
+                no_source_wait: self.no_source_wait,
+                ..Opts::default()
+            },
         )
         .result
     }
@@ -182,10 +193,16 @@ impl SweepWorld for Real {
     fn say(&mut self, line: &str) {
         self.session.say(line);
     }
+
+    fn stopped(&mut self, why: &str) {
+        super::stopped(self.q(), why);
+    }
 }
 
 pub fn run(q: &Queue, upto: &str) {
-    docs_day(&mut real(q), upto);
+    let mut r = real(q);
+    r.no_source_wait = !upto.is_empty();
+    docs_day(&mut r, upto);
 }
 
 pub fn start(tools: &Path, tmux: &dyn Tmux, say: &mut dyn FnMut(&str)) -> String {

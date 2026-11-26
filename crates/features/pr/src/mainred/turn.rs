@@ -65,6 +65,7 @@ impl<'a> Turn<'a> {
             message: format!("{check} failed on main{moment}"),
             url: first["url"].as_str().unwrap_or_default().to_string(),
             group: self.group(),
+            card: String::new(),
         }
     }
 
@@ -82,12 +83,14 @@ impl<'a> Turn<'a> {
             }),
             url: format!("https://{host}/{}/commits/{BRANCH}", repo.repo),
             group: self.group(),
+            card: String::new(),
         }
     }
 
     fn group(&self) -> String {
         format!("pr-watch-main-{}", self.repo.name)
     }
+
     pub fn of(&self, ci: &Value, before: Option<&Value>) -> (Option<Notice>, Value) {
         let keep = kept(ci, before, self.at);
         let was = before.and_then(|kept| kept["settled"].as_str());

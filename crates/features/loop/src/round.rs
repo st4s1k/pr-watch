@@ -1,11 +1,15 @@
+use prw_core::clocks::Clock;
+use prw_core::config::Settings;
+use prw_core::notifier::Notifier;
 use prw_core::statedir::StateDir;
-use prw_core::{clock, log, process};
+use prw_core::{log, process};
 use prw_errors::Report;
 use prw_pr::check::Check;
 
-use crate::events::{self, Event};
+use crate::events;
 use crate::net::Place;
 use crate::steps::Steps;
+use crate::teller::Teller;
 
 pub struct Outcome {
     pub said: String,
@@ -29,7 +33,12 @@ impl Outcome {
         error.send(state_dir);
     }
 
-    pub fn run(state_dir: &StateDir, checker: &dyn Check) -> Self {
+    pub fn run(
+        state_dir: &StateDir,
+        checker: &dyn Check,
+        clock: &dyn Clock,
+        notifier: &dyn Notifier,
+    ) -> Self {
         if let Some(place) = Place::waiting_for(state_dir) {
             checker.offline();
             return Self {
@@ -39,19 +48,19 @@ impl Outcome {
             };
         }
         let steps = Steps::new(state_dir);
-        steps.begin(clock::now());
+        steps.begin(clock.now());
         let report = checker
             .check(&mut |progress| Steps::new(state_dir).progressed(progress))
             .map_err(|failure| failure.line);
         match report {
             Err(why) if process::is_halted() => {
-                steps.failed(&why, clock::now());
+                steps.failed(&why, clock.now());
                 Self::failed(why)
             }
             Err(why) => {
                 log::action(&format!("check: failed: {why}"));
                 Self::reported(state_dir, None, &why);
-                steps.failed(&why, clock::now());
+                steps.failed(&why, clock.now());
                 Self::failed(why)
             }
             Ok(report) => {
@@ -63,9 +72,10 @@ impl Outcome {
                 }
                 prw_errors::Record::announce_recovered(state_dir);
                 let found = events::of(&report);
-                Event::tell(state_dir, &found);
-                Event::tell_main(state_dir, &report.main);
-                steps.finish(&report, &found, clock::now());
+                let teller = Teller::new(Settings::of(state_dir), clock.now(), notifier);
+                teller.events(&found);
+                teller.main(&report.main);
+                steps.finish(&report, &found, clock.now());
                 let told = |lines: Vec<&str>| lines.join("; ");
                 let (said, ok) = if !report.failed.is_empty() {
                     (

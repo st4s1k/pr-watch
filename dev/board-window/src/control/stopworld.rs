@@ -1,6 +1,3 @@
-// Stop's world, for real (the twin of runner/ts/stopworld.mjs): the processes alive, the runners' Claude sessions (ps), git in the
-// build folders and the lock on origin (originlock.rs). Git runs through the queue's own runner (a 60 s limit, PR_WATCH_REPO).
-// `Branch::keep_work` (queue/branch.rs) is the build loop's too, before each build (loops/buildworld.rs), and the fix folder's (ship/world.rs).
 use super::originlock::Origin;
 use super::RealTmux;
 use crate::cmds::devhome::DevHome;
@@ -16,33 +13,22 @@ use crate::reader::sessions::work_of;
 use jiff::Zoned;
 use std::path::{Path, PathBuf};
 
-/// What the end of a Stop needs of the world
 pub trait Ends {
-    /// Whether a process runs by this pid
     fn alive(&self, pid: i32) -> bool;
-    /// The runners' Claude sessions still alive (sessions/*.pid); each pid file is gone
     fn sessions(&self) -> Vec<i32>;
-    /// What `dir` has uncommitted, on a new branch stopped/<name>-<time>: the branch and whether it worked; none when there is no
-    /// folder or nothing to keep
     fn keep_work(&self, dir: &Path, name: &str, why: &str) -> Option<(String, bool)>;
-    /// The lock on origin let go (another Mac may build)
     fn free_origin(&self);
-    /// A work folder: <the clone's parent, or PR_WATCH_WORK>/<name>
     fn work(&self, name: &str) -> PathBuf;
     fn move_home(&self) -> Result<Vec<String>, Error>;
     fn tray_again(&self);
-    /// The time now (the wait can take minutes)
     fn now(&self) -> Zoned;
 }
 
-/// The real one, for this tools folder
 pub struct RealEnds<'a> {
     pub tools: &'a Path,
 }
 
 impl RealEnds<'_> {
-    /// Whether the command is a runner's session ("claude -p " or "agy -p " at its start or after a "/"), and its pid ran at least as
-    /// long as its file is old (less 2 s): a pid used again later is someone else's
     pub fn ours(command: &str, ran_secs: u64, file_age_secs: u64) -> bool {
         let session = ["claude -p ", "agy -p "].iter().any(|word| {
             command
@@ -52,7 +38,6 @@ impl RealEnds<'_> {
         session && ran_secs + 2 >= file_age_secs
     }
 
-    /// `file`'s pid still is the runner's session
     pub(crate) fn still_ours(file: &Path, pid: i32) -> bool {
         let Some((ran, command)) = run_of(&pid.to_string()) else {
             return false;

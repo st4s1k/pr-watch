@@ -1,12 +1,9 @@
-// The live numbers /usage shows (from Anthropic, kept 5 min in usage-live.json), and the moment each whole % of the week
-// went up: the first of the week's figure's sources (week.rs).
 use super::extra::Extra;
 use super::falls::Falls;
 use super::week::Reading;
 use super::{World, MINUTE};
 use serde_json::{json, Map, Value};
 
-/// A reading of /usage's numbers as the gate takes it: its dict, its week's % and reset, its resets read (none: no 5 h window)
 pub struct Real {
     pub(super) raw: Map<String, Value>,
     pub(super) week: f64,
@@ -14,15 +11,14 @@ pub struct Real {
 }
 
 impl Real {
-    const KEPT: i64 = 5 * MINUTE; // a live reading is kept this long
-    const NEAR: i64 = 10 * MINUTE; // two readings this close: the % went up about halfway between them
+    const KEPT: i64 = 5 * MINUTE;
+    const NEAR: i64 = 10 * MINUTE;
 
     fn num(v: &Value) -> Option<f64> {
         v.as_f64()
             .or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))
     }
 
-    /// The numbers /usage shows, from Anthropic: {window, window_reset, week, week_reset}; none when they cannot be read
     fn fetched(w: &World) -> Option<Map<String, Value>> {
         let data = (w.fetch)().ok().filter(|d| !d.is_null())?;
         let (five, seven) = (
@@ -52,12 +48,11 @@ impl Real {
         Some(reading)
     }
 
-    /// A reading's dict as the gate takes it; none when it is not one
     fn of(w: &World, raw: &Value) -> Option<Real> {
         let raw = raw.as_object()?;
         let week_reset = w.moment(raw.get("week_reset")?.as_str().filter(|t| !t.is_empty())?)?;
         match raw.get("window_reset")? {
-            Value::String(t) if !t.is_empty() && w.moment(t).is_none() => return None, // words it cannot read
+            Value::String(t) if !t.is_empty() && w.moment(t).is_none() => return None,
             _ => {}
         }
         Some(Real {
@@ -67,8 +62,6 @@ impl Real {
         })
     }
 
-    /// When the week's whole % last went up, from the `last` real reading to this one, read `now`; null with no reading
-    /// before, one it cannot read, or one of another week (its rises start afresh)
     fn rise(w: &World, last: &Value, reading: &Map<String, Value>, now: i64) -> Value {
         let at = |v: &Value, k: &str| v[k].as_str().and_then(|t| w.moment(t));
         if !Reading::same_reset(
@@ -89,18 +82,16 @@ impl Real {
             return last.get("rose").cloned().unwrap_or(Value::Null);
         }
         if week < was {
-            return Value::Null; // a new week, a fall, a dip
+            return Value::Null;
         }
         let up = if (0..=Real::NEAR).contains(&(now - before)) {
             before + (now - before) / 2
         } else {
             now
         };
-        json!({"at": World::iso(up), "to": week as i64}) // a whole number, as the node run writes it
+        json!({"at": World::iso(up), "to": week as i64})
     }
 
-    /// The real numbers /usage shows, kept 5 min in usage-live.json (the numbers only, never the token); none when they
-    /// cannot be read (then the estimate is used)
     pub fn live(w: &World, now: i64) -> Option<Real> {
         let file = w.usage("usage-live.json");
         if let Some(kept) = w.json(&file) {
@@ -121,7 +112,7 @@ impl Real {
             Extra::keep(w, &extra, now);
         }
         let last = w.json(&w.usage("usage-anchor.json")).unwrap_or(Value::Null);
-        Falls::note(w, &kept, &last, now); // before the anchor moves on: both compare with it
+        Falls::note(w, &kept, &last, now);
         let rose = Real::rise(w, &last, &kept, now);
         kept.insert("rose".into(), rose);
         let kept = Value::Object(kept);

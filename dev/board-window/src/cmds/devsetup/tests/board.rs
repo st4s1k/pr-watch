@@ -1,6 +1,5 @@
 use super::*;
 
-/// A temp clone with dev/agents/<names>.md and a Setup over it
 fn clone_with_agents(tag: &str, names: &[&str]) -> Setup {
     let repo = std::env::temp_dir().join(format!("prw-agent-links-{tag}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&repo);

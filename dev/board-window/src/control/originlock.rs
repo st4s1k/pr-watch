@@ -1,10 +1,3 @@
-// The lock on origin (the maintainer, 2026-10-13: "Lock on origin", for two Macs that both run the runners: they would build the same
-// items and clash on push). Before each build a runner takes refs/runner/lock on origin: a commit whose message is "<host> <time
-// taken>", pushed with a lease on the value it read, so of two pushes only one wins. The health loop renews it every 5 min while a
-// runner runs (the commit's own time is the renewal), and lets it go once none runs; Stop lets it go too. A lock not renewed for
-// 30 min is free. Held by another Mac: no build starts, said with its host and since when. No network: the lock held is kept and no
-// new build starts until it is renewed. What it found: state/origin-lock.json (the board's top line, `status`). Real git, no trait:
-// a test sets `host` and `now` and runs it on a bare origin in a temp folder.
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
 use crate::queue::Queue;
@@ -15,25 +8,23 @@ use std::path::Path;
 use std::process::Command;
 
 const REF: &str = "refs/runner/lock";
-const RENEW: i64 = 300; // seconds between two renewals
-const FREE: i64 = 1800; // seconds after which a lock not renewed is free
-const TRIES: u32 = 3; // reads and pushes when another runner's push came first
+const RENEW: i64 = 300;
+const FREE: i64 = 1800;
+const TRIES: u32 = 3;
 const WHO: [&str; 4] = [
     "-c",
     "user.name=pr-watch runner",
     "-c",
     "user.email=runner@localhost",
-]; // whatever the clone's identity
+];
 
-/// What the lock needs of the world: the clone (git runs there, with a time limit), this Mac's name and the time
 pub struct Origin {
     pub q: Queue,
     pub host: String,
-    pub now: i64, // seconds since 1970
+    pub now: i64,
 }
 
 impl Origin {
-    /// This tools folder's clone, this Mac's name and the time now
     pub fn real(tools: &Path) -> Origin {
         Origin {
             q: Queue::at(tools),
@@ -52,7 +43,6 @@ impl Origin {
         DevHome::of(&self.q.tools).join("state/origin-lock.json")
     }
 
-    /// This Mac's name: scutil's LocalHostName; when scutil gives nothing, hostname without .local
     fn this_host() -> String {
         let ask = |program: &str, args: &[&str]| {
             Command::new(program)
@@ -70,7 +60,6 @@ impl Origin {
         }
     }
 
-    /// A time as the lock's message says it: 2026-10-13T08:00:00Z
     fn utc(seconds: i64) -> String {
         Timestamp::from_second(seconds)
             .unwrap_or_default()
@@ -78,7 +67,6 @@ impl Origin {
             .to_string()
     }
 
-    /// Origin's lock: its commit is fetched when it is not here (no local ref, no FETCH_HEAD: three runners ask at once)
     pub fn read(&self) -> Seen {
         let git = |args: &[&str]| self.q.branch.run(&self.q.branch.repo, args, "");
         let ls = git(&["ls-remote", "origin", REF]);
@@ -99,7 +87,7 @@ impl Origin {
             ]);
         }
         if !git(&["cat-file", "-e", &sha]).ok() {
-            return Seen::Unreached; // not reached, or it moved meanwhile: read again at the next look
+            return Seen::Unreached;
         }
         let log = git(&["log", "-1", "--format=%ct %s", &sha]).stdout;
         let mut words = log.trim().split(' ');
@@ -118,7 +106,6 @@ impl Origin {
         }
     }
 
-    /// A new lock commit of time `at` (the empty tree: the lock holds no files) pushed, with a lease on `old` ("": none there)
     fn push(&self, old: &str, message: &str, at: i64) -> bool {
         let b = &self.q.branch;
         let tree = b.run(&b.repo, &["mktree"], "").stdout.trim().to_string();
@@ -150,12 +137,10 @@ impl Origin {
             .ok()
     }
 
-    /// state/origin-lock.json as it is; none when it is not there or holds no lock
     fn state(&self) -> Option<LockFile> {
         LockFile::parse(&std::fs::read_to_string(self.state_file()).unwrap_or_default())
     }
 
-    /// state/origin-lock.json written (one line); None: removed
     fn save(&self, s: Option<&LockFile>) {
         match s.and_then(|s| serde_json::to_string(s).ok()) {
             Some(text) => {
@@ -167,7 +152,6 @@ impl Origin {
         }
     }
 
-    /// Origin not reached: the lock this Mac holds is kept, marked; its words
     fn offline(&self) -> String {
         let s = match self.state() {
             Some(was) if was.mine => LockFile {
@@ -186,8 +170,6 @@ impl Origin {
         LockFile::words(Some(&s), &self.zoned())
     }
 
-    /// Before a build: the lock taken or renewed; "" when this Mac holds it, else why no build starts (said in queue.log and on the
-    /// board). Its own lock renewed less than 5 min ago is not pushed again (three runners ask on one Mac)
     pub fn take(&self) -> String {
         for _ in 0..TRIES {
             let (sha, host, since, at) = match self.read() {
@@ -224,11 +206,9 @@ impl Origin {
                 return String::new();
             }
         }
-        self.offline() // pushes that kept failing: read as not reached
+        self.offline()
     }
 
-    /// Every 30 s (the health loop): the lock this Mac holds renewed every 5 min while `running` (a runner runs), and at once after a
-    /// renewal that did not reach origin; no runner runs: let go
     pub fn keep_lock(&self, running: bool) {
         let Some(s) = self.state() else { return };
         if !running {
@@ -239,8 +219,6 @@ impl Origin {
         }
     }
 
-    /// Stop, or no runner runs: this Mac's lock removed from origin (another Mac's is left), and the state file gone. Not reached: it is
-    /// free after 30 min all the same
     pub fn let_go(&self) {
         if let Seen::Lock { sha, host, .. } = self.read() {
             if host == self.host {
@@ -261,12 +239,9 @@ impl Origin {
     }
 }
 
-/// What origin holds
 pub enum Seen {
-    /// Origin did not answer
     Unreached,
     NoLock,
-    /// The lock's commit, who took it, since when (its message) and when it was last renewed (the commit's time)
     Lock {
         sha: String,
         host: String,
@@ -277,8 +252,6 @@ pub enum Seen {
 
 const USAGE: &str = "usage: prw-dev run origin-lock take";
 
-/// `prw-dev run origin-lock take`: the lock taken or renewed; why no build starts is printed ("" and nothing printed when this Mac
-/// may build). Exit 0 either way, 2 a wrong call
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     if args != ["take"] {
         eprintln!("{USAGE}");

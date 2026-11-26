@@ -1,5 +1,3 @@
-// `status` (twin of runner/ts/control.ts's status): what runs, the tests job's state, who holds the lock on origin, the log's last
-// lines. A runner held by anything never says "running".
 use super::holds::Holds;
 use super::runners::TESTS;
 use super::{lines, World};
@@ -7,13 +5,11 @@ use crate::cmds::told::Told;
 use crate::reader::doctors::LANES;
 use crate::reader::originlock::LockFile;
 
-/// What `status` reads of the world
 pub(crate) struct StatusLines<'a> {
     pub(crate) w: &'a World<'a>,
 }
 
 impl StatusLines<'_> {
-    /// prw-dev run status
     pub(crate) fn lines(&self) -> Told {
         let w = self.w;
         let holds = Holds::read(&w.dir());
@@ -36,7 +32,7 @@ impl StatusLines<'_> {
             }
         };
         let mut said: Vec<String> = LANES.iter().take(5).map(|l| line_of(l.0)).collect();
-        let job = holds.held(stopped, "suite").held == "running" && w.tmux.has(TESTS); // a job that runs, held by nothing, says its state
+        let job = holds.held(stopped, "suite").held == "running" && w.tmux.has(TESTS);
         said.push(if job {
             let state: String = w
                 .read("tests-job.json")

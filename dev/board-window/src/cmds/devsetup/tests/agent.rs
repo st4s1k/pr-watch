@@ -107,8 +107,8 @@ fn every_tray_of_the_program_is_found_but_not_the_helper() {
     };
     let table = [
         proc("10", "/t/prw-dev tray"),
-        proc("11", "/t/prw-dev tray --no-boot"), // the window's
-        proc("12", "/t/prw-dev tray --again"),   // the helper
+        proc("11", "/t/prw-dev tray --no-boot"),
+        proc("12", "/t/prw-dev tray --again"),
         proc("13", "/other/prw-dev tray"),
         proc("14", "/t/prw-dev run boot"),
     ];

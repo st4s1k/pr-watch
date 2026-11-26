@@ -1,6 +1,3 @@
-// `gate-set <json>`: state/gate.json (what the builds may use, the usage gate) written whole: its fields now, the JSON's
-// fields over them (the devboard's "Builds may use" picker gives {"mode": "auto"}). Written to a file beside it, then
-// moved over, so the gate never reads half a file. A change leaves a line in queue.log (who, mode and keep).
 use super::files::{object, put_beside, say, who};
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
@@ -10,7 +7,6 @@ use std::path::Path;
 
 pub const USAGE: &str = "usage: gate-set <json object>";
 
-/// The gate setting, as one type
 pub struct GateSet;
 
 impl GateSet {
@@ -34,14 +30,12 @@ impl GateSet {
         gate.extend(change);
         put_beside(&path, &Value::Object(gate.clone()).to_string())?;
         if gate.get("mode") != was.get("mode") || gate.get("rate_now") != was.get("rate_now") {
-            // A switch (or the rate's "from now") starts the line afresh: the next look makes the first piece (the maintainer, 2026-11-10: count from the switch)
             let _ = std::fs::remove_file(DevHome::of(tools).join("state/gate-pieces.json"));
         }
         Self::tell(tools, board, &was, &gate);
         Ok(String::new())
     }
 
-    /// A field as queue.log has it: its text or number, "unset" when the file had none
     fn shown(gate: &Map<String, Value>, key: &str) -> String {
         match gate.get(key) {
             Some(Value::String(s)) => s.clone(),
@@ -50,7 +44,6 @@ impl GateSet {
         }
     }
 
-    /// queue.log: mode and keep always, then each other field that changed, and who changed the gate; nothing if none did
     fn tell(tools: &Path, board: bool, was: &Map<String, Value>, now: &Map<String, Value>) {
         if was == now {
             return;

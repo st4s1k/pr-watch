@@ -18,7 +18,7 @@ fn the_saved_answer_gives_dollars_and_cap() {
             used: 101.77,
             limit: Some(50.0)
         })
-    ); // 10177 cents
+    );
     answer["extra_usage"]["monthly_limit"] = Value::Null;
     assert_eq!(Extra::of(&answer).unwrap().limit, None);
     answer["extra_usage"]["used_credits"] = Value::Null;
@@ -43,11 +43,11 @@ fn a_reading_is_kept_when_it_changed_or_after_an_hour() {
         limit: Some(50.0),
     };
     Extra::keep(&w, &e(1.0), now - 36 * DAY);
-    Extra::keep(&w, &e(1.0), now - 36 * DAY + 60_000); // same, soon: no new reading
+    Extra::keep(&w, &e(1.0), now - 36 * DAY + 60_000);
     assert_eq!(Extra::readings(&w).len(), 1);
     Extra::keep(&w, &e(1.0), now - 2 * HOUR);
     Extra::keep(&w, &e(2.0), now - HOUR);
-    Extra::keep(&w, &e(2.0), now); // same, 60 min later: kept out
+    Extra::keep(&w, &e(2.0), now);
     Extra::keep(&w, &e(2.0), now + 61_000);
     let got = Extra::readings(&w);
     assert_eq!(

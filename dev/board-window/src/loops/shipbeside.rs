@@ -1,8 +1,3 @@
-// The ship beside the next build (it was runner/ts/buildworld.mjs's shipBeside): `prw-dev run ship <sha> <answer file> <title>`
-// in a process of its own, on a thread of the loop. The board and the watchdog find a ship by `prw-dev run ship <sha>` in ps
-// (reader/procs.rs). Its one-line answer once it gave one (shipped, parked, held, stopping). The part failing before an
-// answer: said once, started again in 2 min; a wrong call is not started again; no program any more: "", the runner stops
-// and the watchdog's doctor settles the item.
 use crate::cmds::files;
 use crate::ship::process::Process;
 use crate::ship::world::Real as Ship;
@@ -12,10 +7,8 @@ use std::process::{Command, Stdio};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-const AGAIN: u64 = 120; // seconds before a ship whose part failed is started again
+const AGAIN: u64 = 120;
 
-/// How a ship beside runs: the program, its first words (`run`) and the wait before a failed one is started again. A test
-/// names a stand-in
 #[derive(Clone)]
 pub struct How {
     pub program: PathBuf,
@@ -24,7 +17,6 @@ pub struct How {
 }
 
 impl How {
-    /// This program and its `run`, as every part of its own starts
     pub fn own(ship: &Ship) -> How {
         let part = ship.own_part(&[]);
         How {
@@ -37,7 +29,6 @@ impl How {
         }
     }
 
-    /// A part's first error line in what it said on stderr, 200 characters at most
     fn first_error(text: &str) -> String {
         let named = |line: &&str| {
             line.starts_with("usage")
@@ -53,8 +44,6 @@ impl How {
         line.chars().take(200).collect()
     }
 
-    /// `sha` shipped, `title` its item's title as its build started (a park finds the item by it); `past`: a VIP item, not held for
-    /// Bugs (VIP=1). `say`: a queue.log line. The ship's answer, "" when it gave none and is not started again
     pub fn ship_beside(&self, say: &dyn Fn(&str), sha: &str, title: &str, past: bool) -> String {
         let dir = Process::temp_dir("ship");
         let (end, errs) = (dir.join("answer"), dir.join("err"));
@@ -67,7 +56,7 @@ impl How {
                 .arg(title)
                 .stdin(Stdio::inherit());
             if let Ok(err) = fs::File::create(&errs) {
-                part.stderr(err); // a file, not a pipe: the loop may sleep while it runs
+                part.stderr(err);
             }
             if past {
                 part.env("VIP", "1");
@@ -105,7 +94,6 @@ impl How {
         answer
     }
 
-    /// That ship on a thread of its own: the loop builds the next item meanwhile. Its lines go to queue.log with the lane's tag
     pub fn start(&self, ship: &Ship, sha: &str, title: &str, past: bool) -> JoinHandle<String> {
         let (tools, tag, loud) = (ship.q.tools.clone(), ship.lane.tag.clone(), ship.loud);
         let (how, sha, title) = (self.clone(), sha.to_string(), title.to_string());

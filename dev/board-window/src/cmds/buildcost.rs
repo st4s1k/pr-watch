@@ -1,10 +1,3 @@
-// `prw-dev run buildcost [since]`: each runner build session's own time and cost, for comparing builds (the workflows
-// trial, 2026-10-07: the maintainer, "keep an eye on those workflows, tell me how they perform"). The same figure
-// queue.log prints per session (prw-dev run usage --session). A build's own cost is its transcript (Claude Code's folder
-// of the clone's sessions, ~/.claude/projects/<the clone's path>/<sid>.jsonl, the sid in sessions/<answer>.sid) plus
-// its subagents' and workflow agents' (<sid>/**/*.jsonl), in the usage units; its time from its first reply to its last.
-//
-//     prw-dev run buildcost 20261007-0148    the build sessions whose answer file starts at or after that stamp
 use super::usage::logs::Logs;
 use crate::clock::Clock;
 use crate::cmds::devhome::DevHome;
@@ -13,16 +6,13 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The build cost table, as one type
 pub struct BuildCost;
 
 impl BuildCost {
-    /// The first `n` characters of a text
     fn cut(text: &str, n: usize) -> String {
         text.chars().take(n).collect()
     }
 
-    /// The last id in an answer's .sid file (a session that went on in another has its new id last)
     fn last_sid(file: &Path) -> Option<String> {
         fs::read_to_string(file)
             .ok()?
@@ -32,20 +22,16 @@ impl BuildCost {
             .map(str::to_string)
     }
 
-    /// The replies of one log, none when it cannot be read
     fn replies_of(path: &Path) -> Vec<(String, f64, Value)> {
         fs::read_to_string(path).map_or_else(|_| Vec::new(), |text| Logs::replies(&text))
     }
 
-    /// The log of a session id, and the logs of its agents
     fn logs_of(project: &Path, sid: &str) -> (PathBuf, Vec<PathBuf>) {
         let mut agents = Vec::new();
         Logs::under(&project.join(sid), &mut agents);
         (project.join(format!("{sid}.jsonl")), agents)
     }
 
-    /// One line per build session named from `since` on, in its answer file's order: its stamp, model, how, minutes, main
-    /// and subagents' M units, its agents' log count and its result
     pub fn lines(tools: &Path, project: &Path, since: &str) -> Vec<String> {
         let sessions = DevHome::of(tools).join("sessions");
         let mut names: Vec<String> = fs::read_dir(&sessions)
@@ -77,8 +63,6 @@ impl BuildCost {
                     |_| vec!["?".into(), "?".into()],
                     |t| t.lines().map(str::to_string).collect(),
                 );
-            // a build after plan sessions or failed builds counts them too: its .how names them (4th line the plan sessions'
-            // answer files, 5th the failed builds'; runner/ts/session.ts)
             for other in how
                 .iter()
                 .skip(3)
@@ -131,7 +115,6 @@ impl BuildCost {
         out
     }
 
-    /// `prw-dev run buildcost [since]`: the lines, one per build
     pub fn main(tools: &Path, args: &[String]) -> i32 {
         let repo = tools
             .parent()

@@ -1,6 +1,3 @@
-// The part `ci`: the three systems' runners for the github.com copy (.github/workflows/rust.yml): Actions on there, a macOS
-// runner in ~/actions-runner-prw and a Linux runner in Docker (prw-linux-runner), each only when not there yet; the Windows
-// PC's runner is set up by hand (docs/development/dev-tools.md).
 use super::Setup;
 use crate::which::Which;
 use std::fs;
@@ -10,11 +7,9 @@ use std::process::{Command, Stdio};
 const COPY: &str = "st4s1k/pr-watch";
 const HOST: &str = "github.com";
 
-/// The runners of the three systems, as one type
 pub struct CiRunners;
 
 impl CiRunners {
-    /// A token to register a runner with
     fn token() -> Option<String> {
         Setup::gh(
             HOST,
@@ -30,7 +25,6 @@ impl CiRunners {
         .filter(|t| !t.is_empty())
     }
 
-    /// A program's success, its output thrown away and its complaints left on the screen
     fn shown(cmd: &mut Command) -> bool {
         cmd.stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -38,7 +32,6 @@ impl CiRunners {
             .is_ok_and(|s| s.success())
     }
 
-    /// The macOS runner downloaded, configured and started as a service in `dir`
     fn install_macos(dir: &Path, token: &str, host: &str) -> bool {
         let _ = fs::create_dir_all(dir);
         let select =
@@ -55,7 +48,6 @@ impl CiRunners {
         .and_then(|u| u.lines().next().map(String::from)) else {
             return false;
         };
-        // what they print stays off the screen, what they complain of does not
         let step = |program: &str, args: &[&str]| {
             Self::shown(Command::new(program).current_dir(dir).args(args))
         };
@@ -81,7 +73,6 @@ impl CiRunners {
             && step("./svc.sh", &["start"])
     }
 
-    /// The Linux runner started in Docker
     fn run_linux(token: &str) -> bool {
         let url = format!("REPO_URL=https://github.com/{COPY}");
         let token = format!("RUNNER_TOKEN={token}");

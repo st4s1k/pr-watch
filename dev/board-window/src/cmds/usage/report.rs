@@ -1,6 +1,3 @@
-// The plain `usage` run (part 5 of the item "The devboard's usage figures and its own eight
-// commands run in Rust"): the units used, the week (and the 5 h window when the plan has one) from the figures (figures.rs) in one line of words, per day, the biggest
-// sessions (sessions.rs) and the builds' own share. The second line is what the get-usage skill reads: keep its words.
 use super::falls::Falls;
 use super::figures::Figures;
 use super::logs::{Logs, Row};
@@ -11,13 +8,11 @@ use super::{World, HOUR, WEEK};
 use crate::reader::gaterule::Gate;
 use std::collections::BTreeMap;
 
-const M: f64 = 1e6; // units are said in millions
+const M: f64 = 1e6;
 
-/// The plain `usage` run's lines
 pub struct Report;
 
 impl Report {
-    /// The units of each day, in date order: "Mon 13 12.3 M · Tue 14 4.0 M"
     fn per_day(w: &World, rows: &[Row]) -> String {
         let mut days: BTreeMap<String, (String, f64)> = BTreeMap::new();
         for r in rows {
@@ -32,7 +27,6 @@ impl Report {
             .join(" · ")
     }
 
-    /// This Mac's midnight today, in ms
     fn midnight(w: &World, now: i64) -> i64 {
         jiff::Timestamp::from_millisecond(now)
             .ok()
@@ -40,7 +34,6 @@ impl Report {
             .map_or(now, |z| z.timestamp().as_millisecond())
     }
 
-    /// `usage` with no arguments, as the lines it prints
     pub fn text(w: &World, now: i64) -> String {
         let rows = Logs::new(w).since(now - WEEK);
         let g = Gate::read(w.json(&w.state("gate.json")).as_ref());
@@ -66,7 +59,7 @@ impl Report {
                 Series::across(part, &rows, &spans)
                     .last()
                     .map_or(0.0, |p| p.1)
-            }; // a part's share of the week now
+            };
             let (mine, theirs) = Runners::of(w, begin).split(&rows);
             out.push(format!(
                 "builds {:.1} % of the week since {} (the runners' own sessions) · PR Watch {:.1} %",

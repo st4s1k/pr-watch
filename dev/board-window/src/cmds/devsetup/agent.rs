@@ -1,4 +1,3 @@
-// The part `agent`: the LaunchAgent that runs `prw-dev tray` at login, the program itself with no shell above it.
 use super::Setup;
 use crate::cmds::devhome::DevHome;
 use crate::program::{Program, PROGRAM};
@@ -10,18 +9,15 @@ use std::process::Command;
 
 const LABEL: &str = "local.pr-watch-runner";
 
-/// The LaunchAgent of the runner, as one type
 pub struct LaunchAgent;
 
 impl LaunchAgent {
-    /// The characters a plist's text must not hold as they are
     fn escaped(text: &str) -> String {
         text.replace('&', "&amp;")
             .replace('<', "&lt;")
             .replace('>', "&gt;")
     }
 
-    /// The agent's plist, byte for byte the text python's plistlib wrote: tabs, keys sorted, a newline at the end
     pub fn plist(label: &str, tools: &str, path: &str) -> String {
         let home = Self::escaped(&DevHome::of(tools).to_string_lossy());
         let named = std::env::var_os("PR_WATCH_DEV_HOME")
@@ -84,7 +80,6 @@ impl LaunchAgent {
         }
     }
 
-    /// The pids of the trays of `program` ("<program> tray ..."); the helper that starts them again (`--again`) is not one
     pub fn trays(table: &[Proc], program: &str) -> Vec<i32> {
         let start = format!("{program} tray");
         table
@@ -94,7 +89,6 @@ impl LaunchAgent {
             .collect()
     }
 
-    /// Starts the tray again, from a helper process of its own: Start may run in the tray itself, which the helper ends
     pub fn kick(tools: &Path) {
         use std::process::Stdio;
         let _ = Command::new(Program::of(tools))
@@ -106,8 +100,6 @@ impl LaunchAgent {
             .spawn();
     }
 
-    /// The helper's work: every tray ends (one the window started holds the lock too), then the new one starts: by launchd, from the
-    /// new plist, when the agent is loaded, else a plain one
     pub fn again(tools: &Path) {
         let program = Program::of(tools).display().to_string();
         let trays = || {
@@ -163,7 +155,6 @@ impl LaunchAgent {
             return;
         }
         if loaded {
-            // only the file differs: no reload, which would run boot now, and boot starts a runner you stopped alone
             s.say(format!("written: runs {boot} at the next login"));
             return;
         }

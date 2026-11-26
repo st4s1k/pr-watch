@@ -1,7 +1,6 @@
 use super::*;
 use std::cell::{Cell, RefCell};
 
-/// docker and the server as made up: the server comes up `after` waits once the container runs (None: never)
 struct Made {
     docker: bool,
     oom: bool,
@@ -63,7 +62,7 @@ fn a_stopped_container_is_started_and_waited_for() {
         ..made()
     };
     assert!(up(&w, 2, 1).unwrap());
-    assert_eq!(*w.calls.borrow(), ["clear", "start"]); // the leftovers go first
+    assert_eq!(*w.calls.borrow(), ["clear", "start"]);
     assert_eq!(w.waits.get(), 1);
 }
 

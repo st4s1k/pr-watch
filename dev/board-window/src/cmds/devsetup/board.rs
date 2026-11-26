@@ -1,4 +1,3 @@
-// The parts `board` (node, tsc, the skill links, the window built) and `githooks`.
 use super::exclude::Exclude;
 use super::Setup;
 use crate::node::Node;
@@ -8,13 +7,9 @@ use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::process::Command;
 
-/// The tools of the dev board: the skill links, the window, the git hooks
 pub struct BoardTools;
 
 impl BoardTools {
-    /// $REPO/.claude/skills/<name> a link to <target>; a link already right is said so. A real folder of a skill is moved
-    /// into dev/skills/ when it has none of that name, else its newer or missing files are merged there (rsync -u) and the
-    /// link replaces it (the maintainer, 2026-10-27: "yes, both"); any other folder is left as it is
     fn link_skill(s: &Setup, name: &str, target: &Path) {
         let link = s.repo.join(".claude/skills").join(name);
         let (l, t) = (link.display(), target.display());
@@ -55,9 +50,6 @@ impl BoardTools {
         }
     }
 
-    /// $REPO/.claude/agents/<name>.md a link to each dev/agents/<name>.md, the dev chat's agent types (Claude Code reads
-    /// them from .claude/agents/). A link already right stays, a missing or wrong one is made; a file that is no link is
-    /// left as it is and named
     fn link_agents(s: &Setup) {
         let Ok(found) = fs::read_dir(s.t.join("agents")) else {
             return;
@@ -79,7 +71,7 @@ impl BoardTools {
             } else if link.symlink_metadata().is_ok() && !link.is_symlink() {
                 s.say(format!("agent: {l} is a file, no link: left as it is"));
             } else {
-                let _ = fs::remove_file(&link); // a link that points elsewhere
+                let _ = fs::remove_file(&link);
                 if symlink(&target, &link).is_ok() {
                     s.say(format!(
                         "agent: {l} -> {t} (a new Claude Code session in the clone loads it)"
@@ -89,7 +81,6 @@ impl BoardTools {
         }
     }
 
-    /// The clone's own skills: ux-check and progress first, then the other folders of dev/skills/, sorted
     fn skill_names(tools: &Path) -> Vec<String> {
         let mut found: Vec<String> = fs::read_dir(tools.join("skills"))
             .map(|d| {
@@ -129,7 +120,6 @@ impl BoardTools {
                 s.need("npm install -g typescript");
             }
         }
-        // the old plugin's links go, because /devboard is now a skill
         for old in [
             Setup::home().join(".claude/skills/devboard"),
             s.repo.join(".claude/skills/devboard"),
@@ -142,8 +132,6 @@ impl BoardTools {
                 ));
             }
         }
-        // the clone's own skills (ux-check, progress) live in dev/skills/, in git (the maintainer, 2026-10-23: "you're the boss")
-        // (a real folder of ux-check or progress in the clone moves there first, when dev/skills has none of its name)
         for name in Self::skill_names(&s.t) {
             if s.t.join("skills").join(&name).is_dir()
                 || s.repo.join(".claude/skills").join(&name).is_dir()
@@ -153,7 +141,6 @@ impl BoardTools {
         }
         Self::link_agents(s);
         Exclude::add(&s.repo, "/.claude/skills/");
-        // the board's window, the Rust program the Devboard app opens (board-window/, never shipped): built here, so it starts at once
         let manifest = s.t.join("board-window/Cargo.toml");
         s.build_release("board", "window", "prw-dev", &manifest);
     }

@@ -1,14 +1,3 @@
-// `prw-dev run sonar-rescan`: scans origin/main into the local SonarQube (project pr-watch, http://localhost:9000) and prints
-// the open Reliability, Security and Maintainability counts and the quality gate. The scanner (@sonar/scan, npm) runs on the
-// Mac on a plain copy (it can't follow a worktree's git link); the Docker image is amd64 only and its emulated Node
-// died in the JS/TS part. Its token is a one-scan PROJECT_ANALYSIS_TOKEN, never printed, revoked on exit. Needs Docker
-// running (the server is in it), node 22.18+ and the sonar CLI logged in (~/.local/share/sonarqube-cli/bin/sonar).
-// The JavaScript/TypeScript part gets 4 GB; a failed scan prints its first ERROR line, then the last 5 (20 with no ERROR line).
-// --quiet: the scan only, nothing printed but an error (the tests job's: testsjob/world.rs reads the issues itself);
-// exit 3: Docker or the server is down and sonar-up could not start it (skipped), 1: the scan failed.
-// A build's own check (cmds/sonarcheck.rs) adds: --project <key> (default pr-watch: the throwaway project),
-// --dir <path> (scan that folder, not origin/main: no fetch) and --only <a,b> (just those files of it, plus the
-// properties file). A killed scan stops at once and revokes its token at once.
 use crate::error::IoAt;
 use crate::node::Node;
 use crate::Error;
@@ -19,7 +8,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-static KILLED: AtomicBool = AtomicBool::new(false); // SIGTERM or SIGINT came
+static KILLED: AtomicBool = AtomicBool::new(false);
 
 extern "C" fn killed(_: libc::c_int) {
     KILLED.store(true, Ordering::SeqCst);
@@ -61,7 +50,6 @@ fn flags(args: &[String]) -> Flags {
     f
 }
 
-/// The JSON of a CLI answer, read from its first `{` (the CLI may print a line before it)
 pub(super) fn json_from(text: &str) -> Option<serde_json::Value> {
     let from = text.find('{')?;
     serde_json::Deserializer::from_str(&text[from..])
@@ -70,7 +58,6 @@ pub(super) fn json_from(text: &str) -> Option<serde_json::Value> {
         .ok()
 }
 
-/// What a failed scan with no quality gate line says: the first ERROR line then the last 5 lines, else the last 20
 fn failure_lines(log: &str) -> Vec<String> {
     let lines: Vec<&str> = log.lines().collect();
     let tail = |n: usize| {
@@ -84,13 +71,11 @@ fn failure_lines(log: &str) -> Vec<String> {
     }
 }
 
-/// The sonar CLI's program, logged in once by hand
 pub(crate) fn sonar_cli() -> PathBuf {
     PathBuf::from(std::env::var("HOME").unwrap_or_default())
         .join(".local/share/sonarqube-cli/bin/sonar")
 }
 
-/// The sonar CLI: what its answer says, or why the call failed
 pub(crate) fn sonar_text(
     sonar: &Path,
     verb: &str,
@@ -118,7 +103,6 @@ pub(crate) fn sonar_text(
     Ok(text.to_string())
 }
 
-/// The sonar CLI: its answer's JSON, or why not
 pub(crate) fn sonar_api(
     sonar: &Path,
     verb: &str,
@@ -129,7 +113,6 @@ pub(crate) fn sonar_api(
         .ok_or_else(|| Error::Failed(format!("sonar api {verb} {path}: no JSON in its answer")))
 }
 
-/// Everything the scan leaves behind, removed on every way out: the scan's process group, the token, the copy and its log
 struct Cleanup {
     sonar: PathBuf,
     name: String,
@@ -141,7 +124,7 @@ struct Cleanup {
 impl Drop for Cleanup {
     fn drop(&mut self) {
         if let Some(pid) = self.scan {
-            unsafe { libc::kill(-pid, libc::SIGTERM) }; // npx > node > java
+            unsafe { libc::kill(-pid, libc::SIGTERM) };
         }
         let revoke = format!("{{\"name\":\"{}\"}}", self.name);
         let _ = Command::new(&self.sonar)
@@ -153,7 +136,6 @@ impl Drop for Cleanup {
     }
 }
 
-/// `producer | tar -x -C copy`
 fn unpack(mut producer: Command, copy: &Path) -> Result<(), Error> {
     let mut first = producer.stdout(Stdio::piped()).spawn()?;
     let piped = first
@@ -175,8 +157,6 @@ fn unpack(mut producer: Command, copy: &Path) -> Result<(), Error> {
     }
 }
 
-/// The plain copy: the folder's only files, its properties file and its tsconfig files (the type-aware rules read them), or
-/// origin/main as fetched
 fn make_copy(repo: &Path, copy: &Path, flags: &Flags) -> Result<(), Error> {
     if let Some(dir) = &flags.dir {
         let listed = Command::new("git")
@@ -221,8 +201,6 @@ pub(crate) fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// The settle mod's tsconfig extends the plugin types: the folder is git-excluded, so the copy lacks it (the dev side's
-/// check copies it too, cmds/check/); the ticket board's tsconfig extends them too
 fn plugin_types(copy: &Path) {
     let types = copy.join("dev/settle-mod/plugin-types");
     for plugin in ["dev/settle-mod", "dev/ticketboard/ticketboard"] {
@@ -232,7 +210,6 @@ fn plugin_types(copy: &Path) {
     }
 }
 
-/// The scanner, in its own process group, its output in `log`; waits for it, 200 ms a look. Ok(None): a kill came
 fn scan(
     copy: &Path,
     log: &Path,
@@ -259,7 +236,7 @@ fn scan(
             "-Dsonar.scm.disabled=true",
             "-Dsonar.javascript.node.maxspace=4096",
             "-Dsonar.qualitygate.wait=true",
-        ]) // the scanner returns once the server has processed the scan: the counts are the new ones
+        ])
         .current_dir(copy)
         .env("PATH", path)
         .env("SONAR_TOKEN", token)
@@ -285,7 +262,6 @@ fn scan(
     }
 }
 
-/// The three open counts and the gate, as lines
 fn report(sonar: &Path) -> Vec<String> {
     let number = |quality: &str| {
         let path = format!("/api/issues/search?componentKeys=pr-watch&impactSoftwareQualities={}&issueStatuses=OPEN,CONFIRMED&ps=1", quality.to_uppercase());
@@ -313,11 +289,10 @@ fn report(sonar: &Path) -> Vec<String> {
     lines
 }
 
-/// The scan: its exit status (0 done, 1 failed, 3 the server cannot be up, 143 killed)
 pub fn rescan(tools: &Path, args: &[String]) -> i32 {
     let flags = flags(args);
     if let Err(line) = super::sonar::up_now() {
-        println!("{line}"); // Docker down, the server down and not startable: skipped
+        println!("{line}");
         return 3;
     }
     let Some(node) = Node::find() else {
@@ -329,7 +304,7 @@ pub fn rescan(tools: &Path, args: &[String]) -> i32 {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
-    let name = format!("pr-watch-rescan-{now}-{}", std::process::id()); // short: a token name has a length limit
+    let name = format!("pr-watch-rescan-{now}-{}", std::process::id());
     let copy = std::env::temp_dir().join(&name);
     let log = std::env::temp_dir().join(format!("{name}.log"));
     unsafe {

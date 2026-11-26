@@ -40,7 +40,7 @@ impl DevMove {
 
     fn same(a: &Path, b: &Path) -> bool {
         let one_file =
-            matches!((fs::canonicalize(a), fs::canonicalize(b)), (Ok(x), Ok(y)) if x == y); // a link to itself: the only copy
+            matches!((fs::canonicalize(a), fs::canonicalize(b)), (Ok(x), Ok(y)) if x == y);
         !one_file && matches!((fs::read(a), fs::read(b)), (Ok(x), Ok(y)) if x == y)
     }
 

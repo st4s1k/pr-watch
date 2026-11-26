@@ -1,9 +1,3 @@
-// One run of the three systems on the private github.com copy, for the check after a release (systemsday.rs): the commit goes to the branch
-// ci/<sha7> there (by its URL, not origin: the company server gets no branch), its run of .github/workflows/rust.yml is looked
-// at with gh every 30 s, each job's conclusion is read, and the branch is deleted at the end. A failed job's log is saved the
-// moment its job ends, and its first error is said. Everything gh and git print goes into the log. The twin of
-// runner/ts/systemsworld.mjs and systemslog.ts. The push and the real gh are not tested (no test pushes or runs gh):
-// tests/systemsrun.rs watches a run through a made-up gh.
 use super::systemsday::{SYSTEMS, WAIT_MINUTES};
 use crate::queue::Queue;
 use regex::Regex;
@@ -16,24 +10,21 @@ use std::sync::LazyLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub const COPY: &str = "st4s1k/pr-watch";
-const WAIT: u64 = WAIT_MINUTES * 60; // seconds the whole run may take
-const FIND: u64 = 120; // seconds to find the run after the push
-const EVERY: u64 = 30; // seconds between two looks at the run
+const WAIT: u64 = WAIT_MINUTES * 60;
+const FIND: u64 = 120;
+const EVERY: u64 = 30;
 
-static STAMP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\S+Z\s+").expect("a fixed pattern")); // the time gh puts before each log line
+static STAMP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\S+Z\s+").expect("a fixed pattern"));
 static ERROR: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^error(\[\w+\])?:\s*").expect("a fixed pattern"));
 static COLUMN: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(:\d+):\d+$").expect("a fixed pattern"));
 
-/// One step of a job, as gh names it
 pub struct Step {
     pub name: String,
     pub conclusion: String,
 }
 
-/// What a failed job's log says, for the queue.log line: the failed step's name, the first `error` line without "error: ", and
-/// the file and line of the `-->` line that follows it. No `error` line: the `##[error]` line
 pub fn first_error(steps: &[Step], log: &str) -> String {
     let step = steps
         .iter()
@@ -54,7 +45,7 @@ pub fn first_error(steps: &[Step], log: &str) -> String {
                 COLUMN
                     .replace(l.trim_start().trim_start_matches("-->").trim_start(), "$1")
                     .to_string()
-            }); // the column is dropped
+            });
             let error = ERROR.replace(&lines[at], "").to_string();
             file.filter(|f| !f.is_empty())
                 .map_or(error.clone(), |f| format!("{error}, {f}"))
@@ -73,25 +64,19 @@ pub fn first_error(steps: &[Step], log: &str) -> String {
         .join(": ")
 }
 
-/// What a run's watch needs of the world: gh, the clock and the run's log
 pub trait RunWorld {
-    /// `gh <args>` with `seconds` at most: what it printed, nothing when it failed. The call and what came back go into the log
     fn gh(&mut self, seconds: u64, args: &[&str]) -> String;
     fn pause(&mut self, seconds: u64);
-    /// The time in seconds (the wall clock: a Mac that slept has used its wait)
     fn now(&mut self) -> u64;
-    /// More text at the end of the run's log
     fn log(&mut self, text: &str);
 }
 
-/// The jobs of run `id` (name, status, conclusion, databaseId, steps); none when gh did not answer
 fn jobs_of(w: &mut dyn RunWorld, id: &str) -> Vec<Value> {
     let printed = w.gh(60, &["run", "view", id, "--repo", COPY, "--json", "jobs"]);
-    let json: Value = serde_json::from_str(&printed).unwrap_or_default(); // not json: gh said why in the log
+    let json: Value = serde_json::from_str(&printed).unwrap_or_default();
     json["jobs"].as_array().cloned().unwrap_or_default()
 }
 
-/// No system has answered yet
 fn silent() -> BTreeMap<String, String> {
     SYSTEMS
         .iter()
@@ -99,9 +84,6 @@ fn silent() -> BTreeMap<String, String> {
         .collect()
 }
 
-/// The log of the failed job is saved the moment its job ends (gh run view --log-failed refuses while the run is still in
-/// progress, so the job's own log by gh api: the maintainer, 2026-11-07), under its system's name; `say`(system, text) puts what
-/// went wrong into queue.log
 fn save_failed(w: &mut dyn RunWorld, job: &Value, say: &mut dyn FnMut(&str, &str)) {
     let name = job["name"].as_str().unwrap_or("");
     w.log(&format!("== {name} ==\n"));
@@ -140,8 +122,6 @@ fn save_failed(w: &mut dyn RunWorld, job: &Value, say: &mut dyn FnMut(&str, &str
     );
 }
 
-/// Looks at run `id` every `every` seconds until the three jobs are done or `wait` seconds have passed; a job that failed has
-/// its log saved at once. Each system's conclusion ("" when its job did not finish)
 pub fn watch_run(
     w: &mut dyn RunWorld,
     id: &str,
@@ -174,7 +154,6 @@ pub fn watch_run(
     }
 }
 
-/// A run that is not done is stopped (a cancelled run keeps no log, which is why the failed ones were saved first)
 pub fn after_run(
     w: &mut dyn RunWorld,
     id: &str,
@@ -186,7 +165,6 @@ pub fn after_run(
     answer
 }
 
-/// The ids of the runs of the workflow for `sha` (newest first)
 fn runs_of(w: &mut dyn RunWorld, sha: &str) -> Vec<String> {
     let printed = w.gh(
         60,
@@ -205,14 +183,12 @@ fn runs_of(w: &mut dyn RunWorld, sha: &str) -> Vec<String> {
             "20",
         ],
     );
-    let json: Value = serde_json::from_str(&printed).unwrap_or_default(); // not json: gh said why in the log
+    let json: Value = serde_json::from_str(&printed).unwrap_or_default();
     json.as_array()
         .map(|runs| runs.iter().map(|r| r["databaseId"].to_string()).collect())
         .unwrap_or_default()
 }
 
-/// The newest run for `sha` that was not there before the push (`old`: the ones that were, an earlier try of the same commit);
-/// none when none shows within FIND seconds
 fn find_run(w: &mut dyn RunWorld, sha: &str, old: &[String]) -> Option<String> {
     for _ in 0..=FIND / 10 {
         if let Some(id) = runs_of(w, sha).into_iter().find(|r| !old.contains(r)) {
@@ -223,7 +199,6 @@ fn find_run(w: &mut dyn RunWorld, sha: &str, old: &[String]) -> Option<String> {
     None
 }
 
-/// gh for real, in the clone, on github.com; the run's log file
 struct Real {
     repo: PathBuf,
     log: PathBuf,
@@ -239,7 +214,7 @@ impl RunWorld for Real {
         let ran = crate::slow::ran(&call, &self.repo, Duration::from_secs(seconds));
         let back = match &ran {
             Ok(printed) => printed.clone(),
-            Err(why) => format!("{}\n", why.to_string().replacen("env:", "gh:", 1)), // the call goes through env
+            Err(why) => format!("{}\n", why.to_string().replacen("env:", "gh:", 1)),
         };
         self.log(&format!("$ gh {}\n{back}", args.join(" ")));
         ran.unwrap_or_default()
@@ -266,8 +241,6 @@ impl RunWorld for Real {
     }
 }
 
-/// Pushes `sha` to ci/<sha7> from the clone (it has the commit), watches the run, reads the three conclusions and deletes the
-/// branch, on every way out; `say`(system, text) is a queue.log word for a system. A push that fails, or no run found: no answer
 pub fn run_systems(
     q: &Queue,
     sha: &str,
@@ -280,7 +253,7 @@ pub fn run_systems(
         repo: q.branch.repo.clone(),
         log: log.to_path_buf(),
     };
-    let url = format!("https://github.com/{COPY}.git"); // by its URL, not origin
+    let url = format!("https://github.com/{COPY}.git");
     let branch = format!("ci/{}", crate::ship::short(sha));
     let git = |w: &mut Real, args: &[&str], shown: &str| {
         let ran = q.branch.run(&q.branch.repo, args, "");

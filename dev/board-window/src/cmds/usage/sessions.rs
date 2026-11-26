@@ -1,12 +1,8 @@
-// The "biggest this week" rows of the plain `usage` run (part 5 of the item "The devboard's usage
-// figures and its own eight commands run in Rust"): one row per session, its workflows and agents counted under it. A log
-// under <project>/<sid>/ (subagents/, workflows/<wf>/) is its session's.
 use super::logs::Row;
 use super::World;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-/// What one session used: all of it, and the part in its workflows and in its agents' own logs
 #[derive(Default)]
 struct Mine {
     total: f64,
@@ -14,11 +10,9 @@ struct Mine {
     agents: BTreeMap<String, f64>,
 }
 
-/// The biggest sessions' rows
 pub struct Biggest;
 
 impl Biggest {
-    /// A title in a value: a string, or the `customTitle` or `title` of an object; none when empty
     fn said(v: &Value) -> Option<String> {
         match v {
             Value::String(s) => Some(s.trim().to_string()).filter(|s| !s.is_empty()),
@@ -32,13 +26,11 @@ impl Biggest {
         }
     }
 
-    /// The title a session was given: `<sid>/custom-title.json` (JSON or plain text), else the last "custom-title" record of
-    /// `<sid>.jsonl`; none for none
     fn title_of(folder: &str, sid: &str) -> Option<String> {
         if let Ok(file) = std::fs::read_to_string(format!("{folder}/{sid}/custom-title.json")) {
             let title = match serde_json::from_str::<Value>(&file) {
                 Ok(v) => Biggest::said(&v),
-                Err(_) => Biggest::said(&Value::String(file)), // plain text
+                Err(_) => Biggest::said(&Value::String(file)),
             };
             if title.is_some() {
                 return title;
@@ -63,7 +55,6 @@ impl Biggest {
         title
     }
 
-    /// A session with no title, named by its project folder from ~: "~/Workspace/pr/watch session"
     fn who(w: &World, project: &str) -> String {
         let home = w
             .claude
@@ -87,7 +78,6 @@ impl Biggest {
         format!("{n} {}", if n == 1 { one } else { many })
     }
 
-    /// The rows of the `top` biggest sessions, the biggest first: "  105.6 M  my-sync · 89.0 M in 11 workflows · 2.1 M in 5 agents"
     pub fn lines(w: &World, rows: &[Row], top: usize) -> Vec<String> {
         let root = w.projects().to_string_lossy().to_string();
         let mut by: BTreeMap<String, (String, String, Mine)> = BTreeMap::new();
@@ -111,7 +101,7 @@ impl Biggest {
             });
             m.2.total += r.units;
             if rel.len() <= 2 {
-                continue; // the session's own log: only in the total
+                continue;
             }
             match rel.iter().position(|p| *p == "workflows") {
                 Some(at) => {
@@ -123,7 +113,7 @@ impl Biggest {
             }
         }
         let mut list: Vec<(String, String, Mine)> = by.into_values().collect();
-        list.sort_by(|a, b| b.2.total.total_cmp(&a.2.total)); // stable: a tie stays in key order
+        list.sort_by(|a, b| b.2.total.total_cmp(&a.2.total));
         list.iter()
             .take(top)
             .map(|(folder, sid, m)| {

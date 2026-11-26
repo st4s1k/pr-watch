@@ -1,6 +1,3 @@
-// The builds' own line and its gate (twin of usage/budget.ts and the lines of usage/curve.ts): the budget's line, the
-// rate's and auto (daily)'s line of a day, auto's curve, where a line reaches a use, and what the gate does with them.
-// Moments are ms, a span of seconds is a float (usage.ts counts µs). The pause line itself is crate::curve's.
 use super::workday::Workday;
 use super::HOUR;
 use crate::clock::Clock;
@@ -10,10 +7,8 @@ use jiff::tz::TimeZone;
 
 pub const DAY_SECS: f64 = 86400.0;
 
-/// A course: [moment, % used] each
 pub type Walk = Vec<(i64, f64)>;
 
-/// A line: its start (`at0`) and use there (`y0`, % of the week), its slope (% a second), where it ends (none: at the reset)
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Line {
     pub at0: i64,
@@ -23,12 +18,10 @@ pub struct Line {
 }
 
 impl Line {
-    /// A line from its start point at its slope, at `at`, at most 100
     pub fn at(&self, at: i64) -> f64 {
         (self.y0 + self.per_sec * Track::secs(at - self.at0)).min(100.0)
     }
 
-    /// The budget's line: 0 at `start`, `budget` at `reset`
     pub fn budget(budget: f64, start: i64, reset: i64) -> Line {
         Line {
             at0: start,
@@ -38,8 +31,6 @@ impl Line {
         }
     }
 
-    /// The rate's line: one line for the week, `rate_start` % at `start` and `rate` % a day on (the maintainer, 2026-11-10: b is
-    /// the start of the week, a is in % a day); `Line::at` caps it at 100
     pub fn rate(rate: f64, rate_start: f64, start: i64) -> Line {
         Line {
             at0: start,
@@ -49,13 +40,10 @@ impl Line {
         }
     }
 
-    /// What the line climbs from its start to `at`, % of the week; 0 for a week over 100 %
     pub fn climb(&self, at: i64) -> f64 {
         (self.at(at) - self.y0).max(0.0)
     }
 
-    /// The week's line: from the week used at `now` to 100 % at `reset`, drawn again at every read; no climb once the week is
-    /// full or the reset is past
     pub fn week(used: f64, now: i64, reset: i64) -> Line {
         let left = Track::secs(reset - now);
         Line {
@@ -70,22 +58,18 @@ impl Line {
         }
     }
 
-    /// The line's slope in % a day
     pub fn per_day(&self) -> f64 {
         self.per_sec * DAY_SECS
     }
 
-    /// Where a day starts: the latest moment up to `at` at the reset's hour and minute
     pub fn day_start(at: i64, reset: i64, tz: &TimeZone) -> i64 {
         Clock::day_start(at, reset, tz).unwrap_or(at)
     }
 
-    /// The next day's start after the day that starts at `day`: 23 to 25 h on
     pub fn next_day(day: i64, reset: i64, tz: &TimeZone) -> i64 {
         Line::day_start(day + 36 * HOUR, reset, tz)
     }
 
-    /// The builds' own use at `at`, from their course: its last point up to then, 0 before
     pub fn own_at(walk: &Walk, at: i64) -> f64 {
         walk.iter()
             .take_while(|(moment, _)| *moment <= at)
@@ -93,8 +77,6 @@ impl Line {
             .map_or(0.0, |p| p.1)
     }
 
-    /// Auto (daily)'s line for the day that holds `at`: from the builds' use at the day's start, up by what the week has left
-    /// then (`week_walk`) less the share kept for you (`work`'s days left), spread evenly to the reset
     pub fn auto(
         g: &Gate,
         work: Option<Workday>,
@@ -109,7 +91,7 @@ impl Line {
             - Line::own_at(week_walk, day0)
             - Workday::kept(g, Mode::AutoDaily, day0, reset, work, tz))
         .max(0.0);
-        let left = Track::secs(reset - day0); // not over after the reset (a reading kept a few minutes past it)
+        let left = Track::secs(reset - day0);
         Line {
             at0: day0,
             y0: Line::own_at(walk, day0),
@@ -119,8 +101,6 @@ impl Line {
     }
 }
 
-/// The builds' curve of auto: its start and reset, its slope at the start (% a second), % under the calendar, the corner,
-/// and the moment the builds are free (none: never)
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Curve {
     pub at0: i64,
@@ -132,8 +112,6 @@ pub struct Curve {
 }
 
 impl Curve {
-    /// The builds' curve at `at`, % of the week: 100 from the free moment, else the corner of the start's climb and the
-    /// calendar less `under`
     pub fn at(&self, at: i64) -> f64 {
         if self.free.is_some_and(|f| at >= f) {
             return 100.0;
@@ -146,10 +124,8 @@ impl Curve {
     }
 }
 
-/// A function from a moment to the builds' line there
 pub type LineFor<'a> = Box<dyn Fn(i64) -> Track + 'a>;
 
-/// The builds' line: a straight one, or auto's curve
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Track {
     Line(Line),
@@ -157,23 +133,18 @@ pub enum Track {
 }
 
 impl Track {
-    /// A span of ms in seconds
     pub fn secs(ms: i64) -> f64 {
         ms as f64 / 1000.0
     }
 
-    /// Seconds as ms, to the nearest
     pub fn ms_of(secs: f64) -> i64 {
         (secs * 1000.0).round() as i64
     }
 
-    /// The calendar at `at`, % of the span from `at0` to `reset`
     pub fn calendar(at0: i64, reset: i64, at: i64) -> f64 {
         Track::secs(at - at0) / Track::secs(reset - at0) * 100.0
     }
 
-    /// A function from a moment to the builds' line there: the budget's or the rate's one line, auto's curve, or auto
-    /// (daily)'s line of that moment's day (`week_walk` the week's course, `work` the learned days and end of day)
     #[allow(clippy::too_many_arguments)]
     pub fn maker<'a>(
         mode: Mode,
@@ -212,7 +183,6 @@ impl Track {
         }
     }
 
-    /// A line or the curve at `at`, % of the week
     pub fn at(&self, at: i64) -> f64 {
         match self {
             Track::Line(l) => l.at(at),
@@ -220,8 +190,6 @@ impl Track {
         }
     }
 
-    /// The first moment from `lo` to `hi` where the rising `test` is true, to a hundredth of a second; none when it is not true
-    /// at `hi`
     pub fn first(test: impl Fn(i64) -> bool, lo: i64, hi: i64) -> Option<i64> {
         if !test(hi) {
             return None;
@@ -238,8 +206,6 @@ impl Track {
         Some(lo + Track::ms_of(high))
     }
 
-    /// When the line reaches `used` %: none when it never does (a slope of 0, or past the line's end); a use under its start
-    /// gives its start. The curve: its first moment there, up to where the builds are free
     pub fn reaches(&self, used: f64) -> Option<i64> {
         match self {
             Track::Curve(c) => {
@@ -256,9 +222,6 @@ impl Track {
         }
     }
 
-    /// What the gate does now with the builds' own line: `own`: the builds' own use, `used`: the week's total, `need`: what the
-    /// builds running still spend and this one's cost, all in % of the week; `top`: where the week may go (100, auto (daily):
-    /// less what is kept)
     pub fn gate(
         &self,
         own: f64,
@@ -276,7 +239,7 @@ impl Track {
             back = self.reaches(own + need);
             if let (None, Track::Line(l)) = (back, self) {
                 if let Some(end) = l.end.filter(|_| l.per_sec > 0.0) {
-                    back = Some(end + Track::ms_of(need / l.per_sec)); // a day ends: the next line starts at their use
+                    back = Some(end + Track::ms_of(need / l.per_sec));
                 }
             }
         }
@@ -292,8 +255,6 @@ impl Track {
     }
 }
 
-/// What the gate does now with the builds' own line: the line now, the builds over it, the week would pass `top`, whether
-/// they wait, the week's last 12 h, when the line reaches their use plus `need`, and where the last 12 h start
 #[derive(Debug, PartialEq)]
 pub struct BudgetGate {
     pub line: f64,

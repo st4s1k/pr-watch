@@ -1,14 +1,3 @@
-// `prw-dev run queue-add <name> <item file> [--dry-run] [--force] [--lane ...]` (it replaced node's queue-add.mjs): puts a new
-// queue item in its queue folder at the place the queue rule gives it, a pair ~/.pr-watch-dev/queue/<lane>/<id>.json + ~/.pr-watch-dev/queue/items/<id>.md,
-// committed and pushed on the `queue` branch (main never moves). It needs the size tag, gets a Queued line, and an item with its title
-// already there is refused. With no --lane the item's own kind says: a bug goes to bugs, the rest to app; --lane tests: the tests
-// runner's queue; --lane refactor: the Refactor lane's (kind refactor, a Gain: line with a number; --force passes both). A behaviour or feature item names the DECISIONS line it carries out:
-// `Follows: DECISIONS <commit or quoted entry title>`; --force passes it. A line `Topic: ~/.pr-watch-dev/topics/<name>.md` of a VIP topic marks the item VIP. An item is
-// about 10 lines: what you'll see first, then the smallest build; an XL is split into parts, each its own item (the maintainer,
-// 2026-10-22).
-// After the add is saved, the fold question (queuepropose.rs) asks one short session whether the new item folds with queued items that
-// name the same files. The add comes first: with no answer the item stays queued alone. A runner's own add (QUEUE_BY) and a runner's
-// session (QUEUE_NO_FOLD) ask nobody.
 use super::files::with_lock;
 use super::queuepropose;
 use super::strings::Strings;
@@ -27,7 +16,6 @@ pub const ARGS: &str =
     "<name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|refactor]";
 pub const HELP: &str = "a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs the size tag, gets a Queued line; an item with its title already there is refused. An item that is no bug or refactor needs a line `Follows: DECISIONS <commit or quoted entry title>` that DECISIONS.md holds (--force passes it). A line `Topic: dev/topics/<name>.md` of a VIP topic marks the item VIP. A Confirmed time later than the clock is refused, --force too. No --lane: a bug goes to bugs, the rest to app. Then the fold question: queue-propose asks a session whether it folds with queued items.";
 
-/// What a call said and how it ended; `added`: the lane and id of the pair written
 #[derive(Default)]
 pub struct Said {
     pub code: i32,
@@ -49,7 +37,6 @@ impl Said {
     }
 }
 
-/// The item's lane: the flag's, else bugs for a bug, else app
 fn lane_of(flag: &str, text: &str) -> String {
     if !flag.is_empty() {
         return flag.to_string();
@@ -62,7 +49,6 @@ fn lane_of(flag: &str, text: &str) -> String {
     .to_string()
 }
 
-/// The topic a line `Topic: ~/.pr-watch-dev/topics/<name>.md` names
 fn topic_of(text: &str) -> Option<&str> {
     let line = text.lines().find_map(|l| l.trim().strip_prefix("Topic:"))?;
     let path = line.trim().trim_matches('`');
@@ -73,7 +59,6 @@ fn topic_of(text: &str) -> Option<&str> {
     (!name.is_empty()).then_some(name)
 }
 
-/// An item that names a VIP topic is VIP too (by that topic); a topic that is not there is said
 fn mark_by_topic(q: &Queue, text: &str, lane: &str, id: &str, told: &mut Said) {
     let Some(name) = topic_of(text) else { return };
     match crate::topics::read(&q.tools, name) {
@@ -97,12 +82,10 @@ fn mark_by_topic(q: &Queue, text: &str, lane: &str, id: &str, told: &mut Said) {
     }
 }
 
-/// The add as the command line has it, on the queue `q`
 pub fn add_on(q: &Queue, args: &[String]) -> Said {
     add_with(q, args, &Strings::here())
 }
 
-/// The add, its text scrubbed of the words in `strings`
 pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
     let mut told = Said::default();
     let names: Vec<&str> = lanes().map(|(lane, _)| lane).collect();
@@ -134,9 +117,9 @@ pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
         Ok(raw) => raw,
         Err(e) => return told.fail(1, &format!("queue-add: {file}: {e}")),
     };
-    let mut text = Checks::unbulleted(Checks::trimmed(&raw)); // a "- " before the bold title is dropped
+    let mut text = Checks::unbulleted(Checks::trimmed(&raw));
     if let Some(why) = Checks::unreadable(&text) {
-        return told.fail(1, &format!("not queued: {why}")); // read as the runner's apply will read it (2026-10-07)
+        return told.fail(1, &format!("not queued: {why}"));
     }
     let pattern = strings.pattern();
     let (clean, count) = match Scrub::text(&Checks::with_record(name, &text), pattern.as_deref()) {
@@ -148,7 +131,7 @@ pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
         told.line(&Scrub::said(count));
     }
     if let Some(why) = Checks::confirmed_ahead(&text, &Queue::now()) {
-        return told.fail(1, &format!("not queued: {why}")); // --force does not pass it
+        return told.fail(1, &format!("not queued: {why}"));
     }
     if !force && Checks::unconfirmed(&text) {
         return told.fail(1, "not queued: a visible or behavioural item needs the maintainer's yes first: show a mockup or three lines of what they will see, then add a line Confirmed: \"<their words>\" (memory: queuing; --force for a fix with no choice in it)");
@@ -169,7 +152,6 @@ pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
     }
     let lane = lane_of(flag, &text);
     if lane == "refactor" && !force {
-        // DECISIONS: The Refactor lane, 2026-11-08
         if Checks::tag_of(&text).is_none_or(|(_, kind)| kind != "refactor") {
             return told.fail(1, "not queued: a refactor item is kind refactor, not behaviour (the tag says *(S · refactor)*)");
         }
@@ -208,7 +190,7 @@ pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
     let lock = DevHome::of(&q.tools).join("state/queue-folder.lock.d");
     let got = with_lock(&lock, || {
         let id = q.add(&lane, name, &text)?;
-        q.branch.save(&format!("added: {}", Checks::title(&text))); // a push that failed is in queue.log: the item is written all the same
+        q.branch.save(&format!("added: {}", Checks::title(&text)));
         Ok::<_, Error>(id)
     })
     .and_then(|r| r);
@@ -223,7 +205,6 @@ pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
     }
 }
 
-/// `prw-dev run queue-add ...`: what the call said, then the fold question for a new item; the exit status
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     let done = add_on(&Queue::at(tools), args);
     print!("{}", done.out);
@@ -232,14 +213,12 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     let by_runner = |name: &str| std::env::var_os(name).is_some_and(|v| !v.is_empty());
     if let Some((lane, id)) = &done.added {
         if !by_runner("QUEUE_BY") && !by_runner("QUEUE_NO_FOLD") {
-            queuepropose::main(tools, &[lane.clone(), id.clone()]); // the item is queued alone whatever comes back
+            queuepropose::main(tools, &[lane.clone(), id.clone()]);
         }
     }
     done.code
 }
 
-/// `text` queued as the item `name` in `lane` for a runner's job: its file in sessions/, then the add on it (no fold question is
-/// asked); `force`: with --force (a fix with no choice in it). Whether it went in, and the add's first line with words
 pub fn add_job(q: &Queue, name: &str, text: &str, lane: &str, force: bool) -> (bool, String) {
     let path = DevHome::of(&q.tools)
         .join("sessions")

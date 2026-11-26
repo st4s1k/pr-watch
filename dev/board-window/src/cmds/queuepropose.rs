@@ -1,9 +1,3 @@
-// `prw-dev run queue-propose <lane> <id>`: the fold question for the item queue-add just wrote (queueadd.rs calls `main` in its own
-// process, with the screen shared). One short Sonnet session reads the queued items of the lane that name the same files and answers
-// whether the new item folds with them: the fold command is printed for the maintainer's yes (queuedir fold). The add came first: with
-// no answer, a Pause or an overlap that cannot be read the item stays queued alone. Exit 0 always, also for an item that is not there.
-// The twin of what runner/ts/queueadd.ts, queueaddworld.mjs and tools/queue-propose.mjs were: `propose` takes the world as a
-// `ProposeWorld`; the real one is below.
 use super::groomrun::FOLD_BY_FEATURE;
 use super::overlap;
 use super::survived::Survived;
@@ -20,27 +14,21 @@ use std::sync::LazyLock;
 pub const ARGS: &str = "<lane> <id>";
 pub const HELP: &str = "the fold question for an item queue-add just wrote: a short session says whether it folds with queued items that name the same files.";
 
-/// What the fold question needs of the world
 pub trait ProposeWorld {
-    /// The lines of `prw-dev run overlap <id>`: "<lane>/<id> (<title>): <files>"; none when it gave no answer
     fn overlap(&mut self, id: &str) -> Vec<String>;
-    /// The lane builds that item now
     fn building(&mut self, title: &str) -> bool;
-    /// A short session on the question; its answer's text ("" when none)
     fn session(&mut self, prompt: &str) -> String;
     fn print(&mut self, line: &str);
 }
 
-/// A queued item that shares files with the new one
 struct Same {
     id: String,
     title: String,
 }
 
-/// The queued items of `lane` that share files with the new item `id`, building ones and later ones out
 fn sharing(w: &mut dyn ProposeWorld, lane: &str, id: &str) -> Vec<Same> {
     let line = Regex::new(&format!(r"^{}/(\S+) \((.*)\): ", regex::escape(lane)))
-        .expect("a lane's name is plain words"); // "<lane>/<id> later (...)" is a later item: no match
+        .expect("a lane's name is plain words");
     let named: Vec<Same> = w
         .overlap(id)
         .iter()
@@ -57,7 +45,6 @@ fn sharing(w: &mut dyn ProposeWorld, lane: &str, id: &str) -> Vec<Same> {
         .collect()
 }
 
-/// The session's task; {DEV_HOME} is filled at its start
 fn question(lane: &str, id: &str, text: &str, same: &[Same]) -> String {
     let named = same
         .iter()
@@ -74,15 +61,13 @@ folds with) or `ALONE`."
     )
 }
 
-/// After queue-add saved the new item `id` of `lane` (`text` its words): ask a session whether it folds with the items that share its
-/// files; print the fold command for the maintainer's yes. The item stays queued alone whatever comes back
 pub fn propose(w: &mut dyn ProposeWorld, lane: &str, id: &str, text: &str) {
     static FOLD: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"^FOLD (S|M|L|XL) ((?:\S+ )+)· (.+)$").expect("a fixed pattern")
     });
     let same = sharing(w, lane, id);
     if same.is_empty() {
-        return; // nothing to fold with: no session
+        return;
     }
     let answer = w.session(&question(lane, id, text, &same));
     let last = answer
@@ -115,14 +100,12 @@ pub fn propose(w: &mut dyn ProposeWorld, lane: &str, id: &str, text: &str) {
     }
 }
 
-/// The real world of the fold question for a new item of `lane`
 struct Real<'a> {
     q: &'a Queue,
     lane: &'a str,
 }
 
 impl ProposeWorld for Real<'_> {
-    /// An overlap that failed: no lines, so no session
     fn overlap(&mut self, id: &str) -> Vec<String> {
         let said = overlap::run(&self.q.tools, &[id.to_string()]).unwrap_or_default();
         said.lines()
@@ -135,7 +118,6 @@ impl ProposeWorld for Real<'_> {
         self.q.is_building(self.lane, title)
     }
 
-    /// A question of a few minutes, not a build: Sonnet, low. A Pause: not started, never waited for (its wait ends at the second look)
     fn session(&mut self, prompt: &str) -> String {
         let mut over = Opts::second_look();
         let settings = Settings {
@@ -166,8 +148,6 @@ impl ProposeWorld for Real<'_> {
     }
 }
 
-/// `queue-propose <lane> <id>`: the question for that item, when it is in the lane's queue or its later/ (a Placed-last item is there).
-/// Exit 0 always
 pub fn main(tools: &Path, args: &[String]) -> i32 {
     let (Some(lane), Some(id)) = (args.first(), args.get(1)) else {
         return 0;
@@ -179,7 +159,6 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
         .into_iter()
         .chain(q.pairs.in_dir(&format!("later/{lane}")));
     if let Some(item) = there.into_iter().find(|i| i.id == *id) {
-        // a question that broke leaves the add as it is: saved, and queue-add's own exit status
         let _ = Survived::of(|| {
             propose(
                 &mut Real { q: &q, lane },

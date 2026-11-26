@@ -25,3 +25,114 @@ fn the_short_name_is_never_an_old_row() {
         ["acme/orders#"]
     );
 }
+
+#[test]
+fn merge_facts_sets_rebase_lifts_from_switches_hours_and_last_move() {
+    let now = 1_000_000;
+    let mins = clock::local_minutes(now);
+    let at = |offset: u32| {
+        let total = (mins + offset) % 1440;
+        format!("{:02}:{:02}", total / 60, total % 60)
+    };
+    let hours = |inside: bool| {
+        if inside {
+            json!({"on": true, "from": at(0), "to": at(60)})
+        } else {
+            json!({"on": true, "from": at(120), "to": at(180)})
+        }
+    };
+    let key = "acme-orders#2";
+    let read_lifts = |tag: &str,
+                      auto_rebase: bool,
+                      card_switch: Option<bool>,
+                      inside_hours: bool,
+                      events: &[(&str, &str)]| {
+        let path = std::env::temp_dir().join(format!("prw-engine-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        let state_dir = StateDir::new(path.clone());
+        std::fs::write(
+            state_dir.config(),
+            json!({
+                "me": "me",
+                "auto_rebase": {"on": auto_rebase},
+                "working_hours": hours(inside_hours),
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        crate::register(&mut reg);
+        for (event, by) in events {
+            door::Call {
+                tbl: PR,
+                key,
+                event,
+                by,
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(&mut conn, &reg, now)
+            .unwrap();
+        }
+        if let Some(on) = card_switch {
+            keep::Keep::on(&conn)
+                .put_switch(key, "auto_rebase", on)
+                .unwrap();
+        }
+        let ctx = Ctx {
+            conn: &mut conn,
+            state_dir: &state_dir,
+            reg: &reg,
+            now,
+            auto_fix: false,
+            auto_push: false,
+            auto_merge: false,
+            auto_rebase,
+        };
+        let lifts = ctx.picture(key).unwrap().rebase_lifts;
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+        lifts
+    };
+
+    assert!(read_lifts(
+        "all-met",
+        true,
+        None,
+        true,
+        &[
+            ("seen_reviewed", "check"),
+            ("findings", "app"),
+            ("your_call", "session:fix-1"),
+        ],
+    ));
+    assert!(read_lifts("no-move", true, Some(true), true, &[]));
+    assert!(!read_lifts("global-off", false, None, true, &[]));
+    assert!(!read_lifts("card-off", true, Some(false), true, &[]));
+    assert!(!read_lifts("outside-hours", true, None, false, &[]));
+    assert!(!read_lifts(
+        "from-behind",
+        true,
+        None,
+        true,
+        &[
+            ("seen_reviewed", "check"),
+            ("main_moved", "app"),
+            ("your_call", "app"),
+        ],
+    ));
+    assert!(!read_lifts(
+        "from-conflicts",
+        true,
+        None,
+        true,
+        &[
+            ("seen_reviewed", "check"),
+            ("conflicts", "app"),
+            ("your_call", "session:conflict-1"),
+        ],
+    ));
+}

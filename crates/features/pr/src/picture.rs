@@ -318,6 +318,8 @@ pub struct Picture {
     #[serde(skip)]
     pub hold_merge: bool,
     #[serde(skip)]
+    pub rebase_lifts: bool,
+    #[serde(skip)]
     pub held: Option<String>,
     #[serde(skip)]
     pub reviewed_now: Option<bool>,

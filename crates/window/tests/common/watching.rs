@@ -224,6 +224,7 @@ pub struct Watching {
     merged_after: Mutex<Option<MergedAnswer>>,
     recent: Mutex<Queue<RecentAnswer>>,
     sized: Mutex<ScreenSize>,
+    refusing_sizes: bool,
     open_errors: usize,
     holding_tool: Option<String>,
     holding_merged: bool,
@@ -261,6 +262,7 @@ impl Watching {
             merged_after: Mutex::new(None),
             recent: Mutex::new(Queue::new(vec![], Ok(RecentAnswer::default()))),
             sized: Mutex::new(ScreenSize { cols: 80, rows: 24 }),
+            refusing_sizes: false,
             open_errors: 2,
             holding_tool: None,
             holding_merged: false,
@@ -435,6 +437,11 @@ impl Watching {
         self
     }
 
+    pub fn refusing_sizes(mut self) -> Self {
+        self.refusing_sizes = true;
+        self
+    }
+
     pub fn holding_tool_posts(mut self, path: &str) -> Self {
         self.holding_tool = Some(path.to_string());
         self
@@ -496,6 +503,11 @@ impl Prw for Watching {
 
     fn session_size(&self, id: String, cols: u16, rows: u16) -> Receiver<Answer<ScreenSize>> {
         self.seen.lock().unwrap().sizes.push((id, cols, rows));
+        if self.refusing_sizes {
+            return Self::answered(Err(
+                "session review-api-212 runs an older host that takes no size".into(),
+            ));
+        }
         let was = std::mem::replace(&mut *self.sized.lock().unwrap(), ScreenSize { cols, rows });
         Self::answered(Ok(was))
     }

@@ -202,6 +202,7 @@ pub struct ScreenView {
     pub name: String,
     pub screen: Option<Screen>,
     pub failed: Option<String>,
+    pub own_size: bool,
     reading: Option<Reading<Screen>>,
     next: f64,
     fit: Option<ScreenSize>,
@@ -218,6 +219,7 @@ impl ScreenView {
             name,
             screen: None,
             failed: None,
+            own_size: false,
             reading,
             next: 0.0,
             fit: None,
@@ -256,9 +258,10 @@ impl ScreenView {
                 Err(TryRecvError::Empty) => return,
                 Ok(Ok(was)) => {
                     self.was.get_or_insert(was);
+                    self.own_size = false;
                     self.next = now;
                 }
-                Ok(Err(_)) | Err(TryRecvError::Disconnected) => {}
+                Ok(Err(_)) | Err(TryRecvError::Disconnected) => self.own_size = true,
             }
             self.sizing = None;
         }

@@ -2386,6 +2386,365 @@ mod table_senders {
     }
 }
 
+mod table_walk {
+    use std::collections::BTreeSet;
+    use std::fs;
+    use std::path::Path;
+
+    use prw_core::table::{Owner, Registry, Row, StateDef, TableDef, Who};
+    use stateright::{Checker, Model, Property};
+
+    const LOOPS: &[(&str, &str)] = &[];
+
+    const ALLOWED: &[(&str, &str, &str)] = &[];
+
+    struct Walk {
+        moves: Vec<(Option<&'static str>, &'static str)>,
+        start: Option<&'static str>,
+        goal: Vec<&'static str>,
+    }
+
+    impl Model for Walk {
+        type State = Option<&'static str>;
+        type Action = &'static str;
+
+        fn init_states(&self) -> Vec<Self::State> {
+            vec![self.start]
+        }
+
+        fn actions(&self, state: &Self::State, actions: &mut Vec<Self::Action>) {
+            actions.extend(
+                self.moves
+                    .iter()
+                    .filter(|(from, _)| from == state)
+                    .map(|(_, to)| *to),
+            );
+        }
+
+        fn next_state(&self, _: &Self::State, to: Self::Action) -> Option<Self::State> {
+            Some(Some(to))
+        }
+
+        fn properties(&self) -> Vec<Property<Self>> {
+            vec![Property::always(
+                "misses",
+                |walk: &Walk, state: &Option<&str>| state.is_none_or(|id| !walk.goal.contains(&id)),
+            )]
+        }
+    }
+
+    impl Walk {
+        fn of(table: &TableDef, start: Option<&'static str>, goal: Vec<&'static str>) -> Walk {
+            Walk {
+                moves: table.rows.iter().map(|row| (row.from, row.to)).collect(),
+                start,
+                goal,
+            }
+        }
+
+        fn path(self) -> Option<Vec<&'static str>> {
+            let found = self.checker().spawn_bfs().join().discovery("misses")?;
+            Some(found.into_states().into_iter().flatten().collect())
+        }
+    }
+
+    struct Finding {
+        table: &'static str,
+        state: &'static str,
+        event: &'static str,
+        line: String,
+    }
+
+    fn findings(table: &TableDef, loops: &[(&str, &str)]) -> Vec<Finding> {
+        let looped = loops.iter().any(|(name, _)| *name == table.name);
+        let goal: Vec<&'static str> = if looped {
+            table
+                .rows
+                .iter()
+                .filter(|row| row.from.is_none())
+                .map(|row| row.to)
+                .collect()
+        } else {
+            table
+                .states
+                .iter()
+                .filter(|state| state.end)
+                .map(|state| state.id)
+                .collect()
+        };
+        let mut found = Vec::new();
+        let mut say = |state, event, line: String| {
+            found.push(Finding {
+                table: table.name,
+                state,
+                event,
+                line: format!("{}: {line}", table.name),
+            });
+        };
+        if !looped && goal.is_empty() {
+            say(
+                "",
+                "",
+                "has no end state and is not in the loop list".into(),
+            );
+            return found;
+        }
+        let wanted = if looped {
+            "no path back to a first state"
+        } else {
+            "no path to an end state"
+        };
+        for state in &table.states {
+            let id = state.id;
+            let Some(reach) = Walk::of(table, None, vec![id]).path() else {
+                let froms: Vec<&str> = table
+                    .rows
+                    .iter()
+                    .filter(|row| row.to == id)
+                    .filter_map(|row| row.from)
+                    .collect();
+                let froms = froms.join(", ");
+                say(
+                    id,
+                    "",
+                    format!("{id} is not reached from a first row (led in only from {froms})"),
+                );
+                continue;
+            };
+            if !goal.contains(&id) && Walk::of(table, Some(id), goal.clone()).path().is_none() {
+                say(id, "", format!("{id} has {wanted}: {}", reach.join(" > ")));
+            }
+        }
+        for (at, a) in table.rows.iter().enumerate() {
+            for b in &table.rows[at + 1..] {
+                if (a.from, a.event) != (b.from, b.event) || a.to == b.to {
+                    continue;
+                }
+                if let Some(who) = a.by.iter().find(|who| who.is_among(b.by)) {
+                    let from = a.from.unwrap_or("first");
+                    say(
+                        from,
+                        a.event,
+                        format!(
+                            "{from} + {} by {} clash: {} and {}",
+                            a.event,
+                            who.word(),
+                            a.to,
+                            b.to
+                        ),
+                    );
+                }
+            }
+        }
+        found
+    }
+
+    fn registry() -> Registry {
+        let mut registry = Registry::default();
+        prw_pr::register(&mut registry);
+        prw_tickets::register(&mut registry);
+        prw_chat::register(&mut registry);
+        prw_errors::register(&mut registry);
+        prw_sessions::register(&mut registry);
+        prw_push::register(&mut registry);
+        prw_rebase::register(&mut registry);
+        prw_fix::register(&mut registry);
+        prw_reviews::register(&mut registry);
+        prw_merge::register(&mut registry);
+        registry
+    }
+
+    fn registered(source: &str) -> BTreeSet<&str> {
+        source
+            .split("prw_")
+            .skip(1)
+            .filter_map(|rest| rest.split_once("::register(").map(|(name, _)| name))
+            .filter(|name| name.chars().all(|c| c.is_ascii_lowercase()))
+            .collect()
+    }
+
+    fn state(id: &'static str, end: bool) -> StateDef {
+        StateDef {
+            id,
+            word: id,
+            owner: Owner::App,
+            limit: None,
+            end,
+        }
+    }
+
+    fn row(
+        from: Option<&'static str>,
+        event: &'static str,
+        to: &'static str,
+        by: &'static [Who<'static>],
+    ) -> Row {
+        Row {
+            from,
+            event,
+            to,
+            by,
+            drawn: true,
+        }
+    }
+
+    fn table(states: Vec<StateDef>, rows: Vec<Row>) -> TableDef {
+        TableDef {
+            name: "t",
+            states,
+            rows,
+            ..TableDef::default()
+        }
+    }
+
+    fn lines(table: &TableDef, loops: &[(&str, &str)]) -> Vec<String> {
+        findings(table, loops)
+            .into_iter()
+            .map(|finding| finding.line)
+            .collect()
+    }
+
+    #[test]
+    fn an_unreached_state_is_named() {
+        let by: &[Who] = &[Who::App];
+        let made = table(
+            vec![
+                state("new", false),
+                state("done", true),
+                state("ghost", false),
+                state("lost", false),
+            ],
+            vec![
+                row(None, "open", "new", by),
+                row(Some("new"), "close", "done", by),
+                row(Some("ghost"), "go", "lost", by),
+                row(Some("lost"), "back", "ghost", by),
+            ],
+        );
+
+        let found = lines(&made, &[]);
+
+        let wanted = "t: lost is not reached from a first row (led in only from ghost)";
+        assert!(found.iter().any(|line| line == wanted), "{found:?}");
+    }
+
+    #[test]
+    fn two_states_that_lead_only_to_each_other_have_no_path_to_an_end() {
+        let by: &[Who] = &[Who::App];
+        let made = table(
+            vec![
+                state("new", false),
+                state("done", true),
+                state("a", false),
+                state("b", false),
+            ],
+            vec![
+                row(None, "open", "new", by),
+                row(Some("new"), "close", "done", by),
+                row(Some("new"), "spin", "a", by),
+                row(Some("a"), "go", "b", by),
+                row(Some("b"), "go", "a", by),
+            ],
+        );
+
+        assert_eq!(
+            lines(&made, &[]),
+            [
+                "t: a has no path to an end state: new > a",
+                "t: b has no path to an end state: new > a > b",
+            ]
+        );
+    }
+
+    #[test]
+    fn two_rows_on_one_from_event_and_sender_clash() {
+        let app: &[Who] = &[Who::App];
+        let made = table(
+            vec![
+                state("new", false),
+                state("done", true),
+                state("gone", true),
+                state("other", true),
+            ],
+            vec![
+                row(None, "open", "new", app),
+                row(Some("new"), "close", "done", app),
+                row(Some("new"), "close", "gone", &[Who::App, Who::You]),
+                row(Some("new"), "close", "other", &[Who::Check]),
+            ],
+        );
+
+        assert_eq!(
+            lines(&made, &[]),
+            ["t: new + close by app clash: done and gone"]
+        );
+    }
+
+    #[test]
+    fn a_named_loop_passes_when_every_state_leads_back_to_a_first_state() {
+        let by: &[Who] = &[Who::App];
+        let made = table(
+            vec![state("a", false), state("b", false)],
+            vec![
+                row(None, "open", "a", by),
+                row(Some("a"), "go", "b", by),
+                row(Some("b"), "go", "a", by),
+            ],
+        );
+
+        assert_eq!(lines(&made, &[("t", "it turns")]), Vec::<String>::new());
+        assert_eq!(
+            lines(&made, &[]),
+            ["t: has no end state and is not in the loop list"]
+        );
+    }
+
+    #[test]
+    fn tables_have_no_stuck_state_and_no_clash() {
+        let app = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app.rs"));
+        let here = include_str!("code.rs");
+        let walked = here
+            .split_once("mod table_walk {")
+            .and_then(|(_, block)| block.split_once("fn registered("))
+            .map(|(block, _)| block)
+            .unwrap_or_default();
+        assert_eq!(registered(&app.unwrap()), registered(walked));
+        let registry = registry();
+        let found: Vec<Finding> = registry
+            .tables()
+            .iter()
+            .flat_map(|table| findings(table, LOOPS))
+            .collect();
+        let allowed =
+            |finding: &Finding| ALLOWED.contains(&(finding.table, finding.state, finding.event));
+
+        let new: Vec<&str> = found
+            .iter()
+            .filter(|finding| !allowed(finding))
+            .map(|finding| finding.line.as_str())
+            .collect();
+        assert!(new.is_empty(), "{}", new.join("\n"));
+        let stale: Vec<_> = ALLOWED
+            .iter()
+            .filter(|&&entry| !found.iter().any(|f| (f.table, f.state, f.event) == entry))
+            .collect();
+        assert!(
+            stale.is_empty(),
+            "ALLOWED has an entry with no finding, remove it (the ratchet only goes down): {stale:?}"
+        );
+        let ended: Vec<&str> = LOOPS
+            .iter()
+            .map(|(name, _)| *name)
+            .filter(|name| {
+                registry
+                    .table(name)
+                    .is_none_or(|table| table.states.iter().any(|state| state.end))
+            })
+            .collect();
+        assert!(ended.is_empty(), "no loop, take off LOOPS: {ended:?}");
+    }
+}
+
 mod page_gone {
     use std::path::{Path, PathBuf};
     use std::process::Command;

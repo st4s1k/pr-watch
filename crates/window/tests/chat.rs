@@ -254,6 +254,74 @@ fn end_chat_session_leaves_the_pane_of_a_ticket_chat_open_to_say_it_ended() {
     );
 }
 
+fn answer_held(harness: &mut Harness<'static, App>, seen: &Arc<Mutex<Seen>>, told: Told) {
+    seen.lock().unwrap().held_tools[0].send(told).unwrap();
+    harness.run_steps(8);
+}
+
+#[test]
+fn end_chat_session_says_ending_until_the_answer_and_is_sent_once() {
+    let (prw, seen) = Watching::new();
+    let mut harness = chat_window(
+        "chat-ending.json",
+        prw.holding_tool_posts("/api/chat/close"),
+    );
+    harness.get_by_label("End chat session").click();
+    harness.run_steps(2);
+    assert!(shown(&harness, "Ending\u{2026}"));
+    assert!(disabled(&harness, "Ending\u{2026}"));
+    assert!(!shown(&harness, "End chat session"));
+    harness.get_by_label("Ending\u{2026}").click();
+    harness.run_steps(2);
+    assert_eq!(posted(&seen, "/api/chat/close").len(), 1);
+    answer_held(&mut harness, &seen, Watching::tool_done("/api/chat/close"));
+    assert!(harness.state().state.chat.id.is_none());
+}
+
+#[test]
+fn stop_says_stopping_until_the_answer_and_is_sent_once() {
+    let (prw, seen) = Watching::new();
+    let working = thread(|body| body["busy"] = json!(true));
+    let prw = prw
+        .tool_read_answers("/api/chat", vec![working])
+        .holding_tool_posts("/api/chat/stop");
+    let mut harness = chat_window("chat-stopping.json", prw);
+    harness.get_by_label("Stop").click();
+    harness.run_steps(2);
+    assert!(shown(&harness, "Stopping\u{2026}"));
+    assert!(disabled(&harness, "Stopping\u{2026}"));
+    assert!(!shown(&harness, "Stop"));
+    harness.get_by_label("Stopping\u{2026}").click();
+    harness.run_steps(2);
+    assert_eq!(posted(&seen, "/api/chat/stop").len(), 1);
+    answer_held(&mut harness, &seen, Watching::tool_done("/api/chat/stop"));
+    assert!(shown(&harness, "Stop"));
+    assert!(!disabled(&harness, "Stop"));
+}
+
+#[test]
+fn a_refused_end_brings_the_button_back_with_its_reason() {
+    let (prw, seen) = Watching::new();
+    let mut harness = window(
+        "chat-end-refused.json",
+        prw.holding_tool_posts("/api/chat/close"),
+    );
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().open_chat(ChatUse::ticket("SHOP-4664"));
+    harness.run_steps(10);
+    harness.get_by_label("End chat session").click();
+    harness.run_steps(2);
+    assert!(shown(&harness, "Ending\u{2026}"));
+    let refused = Told {
+        ok: false,
+        body: json!({"message": "Its session did not end."}),
+    };
+    answer_held(&mut harness, &seen, refused);
+    assert!(!disabled(&harness, "End chat session"));
+    harness.get_by_label("Its session did not end.");
+}
+
 #[test]
 fn a_thread_with_no_draft_reads_none_and_shows_no_row() {
     let (prw, seen) = Watching::new();

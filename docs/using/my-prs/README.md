@@ -86,9 +86,9 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   text again, fresh.
 - The chat has a session of its own. Your first message starts it, opening starts nothing, and after 30 idle minutes your
   next message starts it again in the same session. A new chat on the card starts clean, with no memory of an earlier
-  chat's. **End chat session** shows only while the session runs; **Stop** on the ticket's card stays. The session is
-  named `<ticket>-<repo>-ticket-chat` (`<ticket>-<repo>-<number>-pr-chat` on a PR), and no card counts it as a session
-  on its ticket.
+  chat's. **End chat session** shows only while the session runs. It says **Ending…** until PR Watch answers.
+  **Stop** on the ticket's card stays. The session is named `<ticket>-<repo>-ticket-chat`
+  (`<ticket>-<repo>-<number>-pr-chat` on a PR), and no card counts it as a session on its ticket.
 - What you paste in a message reaches the session as you typed it: nothing is cut out of it.
 - When the session asks a question, type the answer in the chat. It goes to the session as **Send** on My tickets sends
   it, so an answer is sent once, wherever you typed it.

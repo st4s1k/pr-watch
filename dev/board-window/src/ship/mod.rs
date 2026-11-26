@@ -161,6 +161,7 @@ pub struct Commit {
 /// What a ship needs of the world besides a push's: the commit's files read from git, the parser, the fix folder, cargo there,
 /// the item in the runner's own queue folder, the Bugs queue's size, and one fix session
 pub trait ShipWorld: World {
+    fn is_commit(&mut self, sha: &str) -> bool;
     /// The files that sha changed since its fork from main
     fn changed(&mut self, sha: &str) -> Vec<String>;
     /// That file's text at that sha; none: the item removed it

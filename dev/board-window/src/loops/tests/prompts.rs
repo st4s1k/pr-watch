@@ -214,3 +214,31 @@ fn the_tests_rules_come_from_building_md_and_from_work_md_on_an_older_base() {
     assert_eq!(at(&[("WORK.md", work)][..]), "### Tests\n\n- work's rule");
     assert_eq!(at(&[][..]), "");
 }
+
+#[test]
+fn the_replan_note_says_edit_the_file_and_names_why() {
+    let note = On::replan_note(
+        "/t/plans/x-parts.md",
+        2,
+        "the item's part list changed since the plan",
+    );
+    assert!(note.contains("RE-PLAN: /t/plans/x-parts.md holds your item's plan from an earlier part, and it does not fit part 2: the item's part list changed since the plan."), "{note}");
+    assert!(
+        note.contains("Edit that file, do not start over."),
+        "{note}"
+    );
+}
+
+#[test]
+fn the_parts_note_asks_one_section_per_part_and_is_empty_for_one_part() {
+    let note = On::parts_note(3);
+    assert!(
+        note.contains("Your item is built in 3 parts: plan all of them in this one file."),
+        "{note}"
+    );
+    assert!(
+        note.contains("one section per part, headed `## Part <N>: <title>`"),
+        "{note}"
+    );
+    assert_eq!(On::parts_note(1), "");
+}

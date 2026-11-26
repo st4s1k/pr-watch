@@ -34,7 +34,7 @@ impl Build for OneItem<'_> {
     }
 
     fn plan_file(&mut self) -> String {
-        self.w.plan_file(&slug_of(&self.pick.title))
+        self.w.plan_path(&slug_of(&self.pick.title))
     }
 
     fn session(&mut self, task: &str, label: &str, ask: &Ask) -> End {
@@ -124,6 +124,30 @@ impl Build for OneItem<'_> {
     }
 
     fn stage(&mut self, _note: &str) {}
+
+    fn pick(&self) -> Pick {
+        let text = if self.batch.len() > 1 {
+            String::new()
+        } else {
+            self.pick.text.clone()
+        };
+        Pick {
+            text,
+            ..self.pick.clone()
+        }
+    }
+
+    fn base(&mut self) -> String {
+        self.base.to_string()
+    }
+
+    fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>> {
+        self.w.touched(from, to, paths)
+    }
+
+    fn write(&mut self, path: &str, text: &str) {
+        self.w.write(path, text);
+    }
 }
 
 pub(super) struct Rechecker<'a>(pub &'a mut dyn BuildWorld);

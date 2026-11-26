@@ -503,6 +503,18 @@ impl BuildWorld for Real {
         LaneStart(&self.ship).plan_file(slug)
     }
 
+    fn plan_path(&mut self, slug: &str) -> String {
+        LaneStart(&self.ship).plan_path(slug)
+    }
+
+    fn write(&mut self, path: &str, text: &str) {
+        LaneStart(&self.ship).write(path, text);
+    }
+
+    fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>> {
+        LaneStart(&self.ship).touched(from, to, paths)
+    }
+
     fn session(&mut self, task: &str, label: &str, size: &str, item: &str, ask: &Ask) -> End {
         LaneStart(&self.ship).session(&self.ship.q.branch.repo, task, label, size, item, ask)
     }

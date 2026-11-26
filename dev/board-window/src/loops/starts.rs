@@ -34,13 +34,34 @@ impl LaneStart<'_> {
         SettingsLine::at(&ship.q.tools, &args)
     }
 
-    pub fn plan_file(&self, slug: &str) -> String {
+    pub fn plan_path(&self, slug: &str) -> String {
         let ship = self.0;
         let plans = ship.state("plans");
         let _ = fs::create_dir_all(&plans);
-        let file = plans.join(format!("{}-{slug}.md", ship.lane.folder));
+        plans
+            .join(format!("{}-{slug}.md", ship.lane.folder))
+            .display()
+            .to_string()
+    }
+
+    pub fn plan_file(&self, slug: &str) -> String {
+        let file = self.plan_path(slug);
         let _ = fs::remove_file(&file);
-        file.display().to_string()
+        file
+    }
+
+    pub fn write(&self, path: &str, text: &str) {
+        let _ = fs::write(path, text);
+    }
+
+    pub fn touched(&self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>> {
+        let branch = &self.0.q.branch;
+        let range = format!("{from}..{to}");
+        let mut args = vec!["log", "--format=%s", range.as_str(), "--"];
+        args.extend(paths.iter().map(String::as_str));
+        let ran = branch.run(&branch.repo, &args, "");
+        ran.ok()
+            .then(|| ran.stdout.lines().map(String::from).collect())
     }
 
     pub fn session(

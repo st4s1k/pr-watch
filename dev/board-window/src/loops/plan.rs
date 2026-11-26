@@ -1,4 +1,7 @@
 use super::endwords::EndWords;
+use super::pick::Pick;
+use super::planfit::PlanFit;
+use super::prompts::On;
 use crate::session::{End, Session, Settings};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -24,6 +27,10 @@ pub trait Build {
         Session::reviewed(&self.size())
     }
     fn stage(&mut self, note: &str);
+    fn pick(&self) -> Pick;
+    fn base(&mut self) -> String;
+    fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>>;
+    fn write(&mut self, path: &str, text: &str);
 }
 
 pub struct PlanBuild;
@@ -43,8 +50,63 @@ impl PlanBuild {
         answer.rsplit('/').next().unwrap_or(answer).to_string()
     }
 
+    fn plan(b: &mut dyn Build, fit: &PlanFit, wrong: &str, ask: &mut Ask) -> Result<String, End> {
+        b.stage("planning");
+        let file = b.plan_file();
+        let beside = PlanFit::beside(&file);
+        let old = if fit.n > 1 {
+            b.read(&file).trim().to_string()
+        } else {
+            String::new()
+        };
+        let why = if old.is_empty() {
+            b.write(&file, "");
+            String::new()
+        } else if wrong.is_empty() {
+            let (kept, base) = (b.read(&beside), b.base());
+            let why = fit.misfit(&old, &kept, &mut |sha, paths| b.touched(sha, &base, paths));
+            if why.is_empty() {
+                b.say(&format!("  part {} reuses the plan {}", fit.n, PlanFit::answer(&kept)));
+                return Ok(fit.section(&old));
+            }
+            why
+        } else {
+            wrong.to_string()
+        };
+        let note = if why.is_empty() {
+            On::parts_note(fit.total)
+        } else {
+            b.say(&format!("  part {} plans again: {why}", fit.n));
+            On::replan_note(&file, fit.n, &why)
+        };
+        let task = b.plan_task(&file, if fit.n > 1 { "" } else { wrong }) + &note;
+        let made = b.session(&task, "plan", &Ask::default());
+        let name = Self::name_of(&made.answer);
+        ask.plans.push(name.clone());
+        if made.stopped || made.cut_off() {
+            return Err(End {
+                result: String::new(),
+                ..made
+            });
+        }
+        if EndWords(&made.result).already_built() {
+            return Err(made);
+        }
+        let plan = if made.result.starts_with("READY") {
+            b.read(&file).trim().to_string()
+        } else {
+            String::new()
+        };
+        if !plan.is_empty() {
+            let base = b.base();
+            b.write(&beside, &PlanFit::kept(&base, &fit.list, &name));
+        }
+        Ok(fit.section(&plan))
+    }
+
     pub fn run(b: &mut dyn Build) -> Option<End> {
         let size = b.size();
+        let fit = PlanFit::of(&b.pick());
         let mut ask = Ask::default();
         let mut wrong = String::new();
         let mut first = true;
@@ -54,23 +116,10 @@ impl PlanBuild {
             }
             let mut plan = String::new();
             if Self::planned(&size) {
-                b.stage("planning");
-                let file = b.plan_file();
-                let task = b.plan_task(&file, &wrong);
-                let made = b.session(&task, "plan", &Ask::default());
-                ask.plans.push(Self::name_of(&made.answer));
-                if made.stopped || made.cut_off() {
-                    return Some(End {
-                        result: String::new(),
-                        ..made
-                    });
-                }
-                if EndWords(&made.result).already_built() {
-                    return Some(made);
-                }
-                if made.result.starts_with("READY") {
-                    plan = b.read(&file).trim().to_string();
-                }
+                plan = match Self::plan(b, &fit, &wrong, &mut ask) {
+                    Ok(plan) => plan,
+                    Err(end) => return Some(end),
+                };
                 if plan.is_empty() {
                     b.say("  no plan came: the build goes on without one");
                 }

@@ -50,6 +50,9 @@ pub trait ToolsWorld: PassWorld {
     fn review_prompt(&mut self) -> String;
     fn review_on(&mut self, size: &str) -> String;
     fn plan_file(&mut self, slug: &str) -> String;
+    fn plan_path(&mut self, slug: &str) -> String;
+    fn write(&mut self, path: &str, text: &str);
+    fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>>;
     fn ready(&mut self) -> bool;
     fn hold_while(&mut self);
 }
@@ -154,7 +157,7 @@ impl Build for OneItem<'_> {
     }
 
     fn plan_file(&mut self) -> String {
-        self.w.plan_file(&slug_of(&self.pick.title))
+        self.w.plan_path(&slug_of(&self.pick.title))
     }
 
     fn session(&mut self, task: &str, label: &str, ask: &Ask) -> End {
@@ -210,6 +213,23 @@ impl Build for OneItem<'_> {
 
     fn stage(&mut self, note: &str) {
         self.w.flight(&["build", "--note", note]);
+    }
+
+    fn pick(&self) -> Pick {
+        self.pick.clone()
+    }
+
+    fn base(&mut self) -> String {
+        let wt = self.w.wt();
+        self.w.head(&wt)
+    }
+
+    fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>> {
+        self.w.touched(from, to, paths)
+    }
+
+    fn write(&mut self, path: &str, text: &str) {
+        self.w.write(path, text);
     }
 }
 

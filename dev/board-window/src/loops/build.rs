@@ -62,6 +62,9 @@ pub trait BuildWorld: PassWorld {
     fn mark_bugs(&mut self, n: usize);
     fn read(&mut self, path: &str) -> String;
     fn plan_file(&mut self, slug: &str) -> String;
+    fn plan_path(&mut self, slug: &str) -> String;
+    fn write(&mut self, path: &str, text: &str);
+    fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>>;
     fn review_prompt(&mut self) -> String;
     fn review_on(&mut self, size: &str) -> String;
     fn session(&mut self, task: &str, label: &str, size: &str, item: &str, ask: &Ask) -> End;

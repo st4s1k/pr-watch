@@ -336,6 +336,13 @@ impl ToolsWorld for Kit {
     fn plan_file(&mut self, slug: &str) -> String {
         format!("/t/state/plans/tools-{slug}.md")
     }
+    fn plan_path(&mut self, slug: &str) -> String {
+        self.plan_file(slug)
+    }
+    fn write(&mut self, _path: &str, _text: &str) {}
+    fn touched(&mut self, _from: &str, _to: &str, _paths: &[String]) -> Option<Vec<String>> {
+        Some(vec![])
+    }
     fn ready(&mut self) -> bool {
         self.on_ready.is_none_or(|ready| ready(self))
     }

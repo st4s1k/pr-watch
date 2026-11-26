@@ -14,6 +14,7 @@ use prw_dev::loops::plan::Ask;
 use prw_dev::reader::parts::Parts;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
+use std::collections::HashMap;
 
 const NET_WAIT: u64 = 300;
 const HALF_HOUR: u64 = 1800; // a usage limit with no reset time
@@ -72,6 +73,11 @@ struct Kit {
     part_files: Vec<(String, u32, String)>,
     dropped: Vec<(String, u32)>,
     not_commits: Vec<String>,
+    files: HashMap<String, String>,
+    writes: Vec<(String, String)>,
+    plan: String,
+    touches: Vec<String>,
+    lost_commit: bool,
 }
 
 fn ended(result: &str, model: &str) -> End {
@@ -501,10 +507,27 @@ impl BuildWorld for Kit {
                 .find(|(t, part, _)| t == title && n.parse() == Ok(*part))
                 .map_or(String::new(), |(.., text)| text.clone());
         }
-        "THE PLAN".into()
+        if let Some(text) = self.files.get(path).filter(|text| !text.is_empty()) {
+            return text.clone();
+        }
+        match (path.ends_with(".md"), self.plan.is_empty()) {
+            (false, _) => String::new(),
+            (true, true) => "THE PLAN".into(),
+            (true, false) => self.plan.clone(),
+        }
     }
     fn plan_file(&mut self, slug: &str) -> String {
         format!("/t/state/plans/x-{slug}.md")
+    }
+    fn plan_path(&mut self, slug: &str) -> String {
+        self.plan_file(slug)
+    }
+    fn write(&mut self, path: &str, text: &str) {
+        self.writes.push((path.into(), text.into()));
+        self.files.insert(path.into(), text.into());
+    }
+    fn touched(&mut self, _from: &str, _to: &str, _paths: &[String]) -> Option<Vec<String>> {
+        (!self.lost_commit).then(|| self.touches.clone())
     }
     fn review_prompt(&mut self) -> String {
         "REVIEW".into()
@@ -2326,4 +2349,157 @@ fn a_ready_word_that_is_no_commit_ships_nothing_and_is_built_again() {
     assert!(
         w.says("  \"A.\": the READY word /t/plan.md is not a commit: nothing shipped, built again")
     );
+}
+
+const SECTIONS: &str =
+    "shared `dev/x/all.rs`\n## Part 1: a\nA1\n## Part 2: b\nB2 `dev/x/two.rs`\n## Part 3: c\nC3";
+const PLAN_FILE: &str = "/t/state/plans/x-parts.md";
+
+fn m_parts(built: u32) -> Pick {
+    let mut body = "Built in 3 parts: 1 a; 2 b; 3 c.".to_string();
+    (1..=built).for_each(|n| body += &format!("\nPart {n} built."));
+    Pick {
+        text: format!("**Parts.** *(M · bug)* {body}"),
+        size: "M".into(),
+        ..pick("Parts.", "")
+    }
+}
+
+fn planned_parts(sessions: Vec<End>) -> Kit {
+    let stop = sessions.len();
+    let mut w = kit("", &[], sessions);
+    w.raw_work = Some(vec![m_parts(0)]);
+    w.plan = SECTIONS.into();
+    w.hide_shipping = true;
+    w.stop_after = stop;
+    w.on_session = Some(|k| {
+        let n = k.count("session build") as u32;
+        if k.steps.last().is_some_and(|s| s == "session build") && n < 3 {
+            k.part_files.push(("Parts.".into(), n, m_parts(n).text));
+        }
+    });
+    w.on_shipped = Some(|k| {
+        let built = k.shipped_count as u32;
+        k.part_files.retain(|(_, n, _)| *n > built);
+        k.raw_work = Some(if built < 3 {
+            vec![m_parts(built)]
+        } else {
+            vec![]
+        });
+    });
+    w
+}
+
+fn plan_ready() -> End {
+    ended("READY plan", "opus")
+}
+
+fn reviewed() -> End {
+    ended("", "opus")
+}
+
+impl Kit {
+    fn of_label(&self, label: &str) -> Vec<(&String, &Ask)> {
+        let labels = self.starting("session ");
+        self.tasks
+            .iter()
+            .zip(self.asks.iter().map(|(_, ask)| ask))
+            .zip(labels)
+            .filter(|(_, l)| *l == format!("session {label}"))
+            .map(|(pair, _)| pair)
+            .collect()
+    }
+}
+
+#[test]
+fn three_parts_with_a_plan_that_fits_start_one_plan_session() {
+    let mut w = planned_parts(vec![
+        plan_ready(),
+        ready("p1", "Parts."),
+        reviewed(),
+        ready("p2", "Parts."),
+        reviewed(),
+        ready("p3", "Parts."),
+        reviewed(),
+    ]);
+    run(&mut w);
+    assert_eq!(w.count("session plan"), 1, "{:?}", w.steps);
+    let builds = w.of_label("build");
+    assert_eq!(builds.len(), 3, "{:?}", w.steps);
+    assert!(
+        builds[1].0.contains("B2") && !builds[1].0.contains("C3") && !builds[1].0.contains("A1"),
+        "{}",
+        builds[1].0
+    );
+    assert_eq!(builds[0].1.plans, ["a.txt"]);
+    assert!(builds[1].1.plans.is_empty() && builds[2].1.plans.is_empty());
+    assert!(w.says("  part 2 reuses the plan a.txt") && w.says("  part 3 reuses the plan a.txt"));
+}
+
+#[test]
+fn a_file_changed_after_the_plan_gives_part_two_one_replan_on_the_same_file() {
+    let mut w = planned_parts(vec![
+        plan_ready(),
+        ready("p1", "Parts."),
+        reviewed(),
+        plan_ready(),
+        ready("p2", "Parts."),
+        reviewed(),
+    ]);
+    w.touches = vec!["Other item: its fix".into()];
+    run(&mut w);
+    let plans = w.of_label("plan");
+    assert_eq!(plans.len(), 2, "{:?}", w.steps);
+    assert!(
+        plans[1]
+            .0
+            .contains(&format!("RE-PLAN: {PLAN_FILE} holds your item's plan")),
+        "{}",
+        plans[1].0
+    );
+    let cleared = w
+        .writes
+        .iter()
+        .filter(|(path, text)| path == PLAN_FILE && text.is_empty());
+    assert_eq!(cleared.count(), 1, "{:?}", w.writes);
+}
+
+#[test]
+fn a_plan_wrong_on_part_three_replans_once_then_builds() {
+    let mut w = planned_parts(vec![
+        plan_ready(),
+        ready("p1", "Parts."),
+        reviewed(),
+        ready("p2", "Parts."),
+        reviewed(),
+        ended("FAILED Parts. · plan wrong: no such file", "opus"),
+        plan_ready(),
+        ready("p3", "Parts."),
+        reviewed(),
+    ]);
+    run(&mut w);
+    let plans = w.of_label("plan");
+    assert_eq!(plans.len(), 2, "{:?}", w.steps);
+    assert!(
+        plans[1].0.contains("does not fit part 3: no such file"),
+        "{}",
+        plans[1].0
+    );
+    assert_eq!(w.of_label("build").len(), 4, "{:?}", w.steps);
+}
+
+#[test]
+fn part_one_clears_an_old_plan_file_then_plans() {
+    let mut w = planned_parts(vec![plan_ready(), ready("p1", "Parts."), reviewed()]);
+    w.files.insert(PLAN_FILE.into(), "OLD".into());
+    run(&mut w);
+    assert_eq!(w.writes[0], (PLAN_FILE.to_string(), String::new()));
+    assert_eq!(w.count("session plan"), 1);
+    let builds = w.of_label("build");
+    assert!(
+        builds[0].0.contains("A1") && !builds[0].0.contains("OLD"),
+        "{}",
+        builds[0].0
+    );
+    assert!(w.writes[1].0.ends_with("x-parts.base"), "{:?}", w.writes);
 }

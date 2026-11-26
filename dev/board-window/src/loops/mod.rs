@@ -15,6 +15,7 @@ pub mod pass;
 pub mod passworld;
 pub mod pick;
 pub mod plan;
+pub mod planfit;
 pub mod prompts;
 pub mod shipbeside;
 pub mod starts;

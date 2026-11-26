@@ -24,6 +24,11 @@ the runner's: two sessions per item.
    It writes the plan to `state/plans/<id>-<slug>.md` (tools: `state/plans/tools-<slug>.md`; removed when its item ships or is parked) and ends
    `READY <path>`, `WAITING <title> · <why>` (a decision only the maintainer can make, as the build's step 8), or
    `FAILED <title> · <why>`. It edits nothing in the repo and commits nothing.
+   An item built in parts is planned once (2026-11-26, `loops/planfit.rs`). Part 1 writes one section per part,
+   headed `## Part <N>: <title>`, after the notes every part shares. Beside the plan, `<slug>.base` keeps the commit,
+   the item's part list and the plan session. A later part reuses the plan. Its build gets the shared notes and its own
+   section. It plans again in the same file when its section is missing or the part list changed. It plans again too
+   when the commit is gone or another item changed a file the plan names.
 2. **Build.** The build session (label `build`, the lane's build settings): Sonnet, high (medium for an S item). Its
    prompt is today's, plus the PLAN NOTE and the plan's text. It builds the plan, test first, and reads only what the
    plan names.

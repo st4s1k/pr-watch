@@ -83,6 +83,17 @@ impl On<'_> {
         format!("\n\nYour item is a fold of {parts} parts, listed in its \"Built in <N> parts\" line. Build the next unbuilt part only (the first with no \"Part N built\" line), one commit per part, as any item built in parts; the item stays queued for the next part. When the part is done, run `{{TOOLS}}/{PROGRAM} run part-built <N> <what it did, a few words>`.")
     }
 
+    pub fn parts_note(total: u32) -> String {
+        if total < 2 {
+            return String::new();
+        }
+        format!("\n\nYour item is built in {total} parts: plan all of them in this one file. Start with the notes every part shares. Then write one section per part, headed `## Part <N>: <title>`, in the item's part order. Name each file by its path from the repo root. Each part's build gets the shared notes and its own section. About 40 lines a part.")
+    }
+
+    pub fn replan_note(file: &str, n: u32, why: &str) -> String {
+        format!("\n\nRE-PLAN: {file} holds your item's plan from an earlier part, and it does not fit part {n}: {why}. Edit that file, do not start over. Keep the sections that still hold, rewrite the ones that do not, and add the section part {n} needs.")
+    }
+
     pub fn build_prompt(&self, prompt: &str, tests: &str, item: &str, part: &str) -> String {
         let On { base, dev, lane } = self;
         let (folder, part) = (

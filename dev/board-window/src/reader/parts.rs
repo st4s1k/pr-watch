@@ -206,6 +206,12 @@ pub fn unmet(
     needs.iter().filter(waits).cloned().collect()
 }
 
+pub fn list_line(md: &str) -> String {
+    md.lines()
+        .find(|line| TOTAL.is_match(line))
+        .map_or(String::new(), |line| line.trim().to_string())
+}
+
 pub fn total_of_item(content_len: usize, md: &str) -> Option<u32> {
     if content_len >= 2 {
         Some(content_len as u32)

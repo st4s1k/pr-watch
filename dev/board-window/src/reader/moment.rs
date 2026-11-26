@@ -9,7 +9,7 @@ use super::procs::{self, Proc};
 use super::ship::ShipTimes;
 use super::{
     buildcosts, building, doctors, done, errors, flight, holds, items, jobrows, lanes, later,
-    originlock, parked, queue, quota, releases, runner, sessions, settings, shares, stuck, systems,
+    originlock, parked, queue, releases, runner, sessions, settings, shares, stuck, systems,
     testsjob, tools, transcripts, usage, waiting, watchdog, Kept,
 };
 use crate::cmds::devhome::DevHome;
@@ -180,7 +180,6 @@ impl Moment {
             now,
         );
         let lines = PastLog::card(&log, at.log.is_file(), zoned);
-        let quota = quota::read(kept, &state);
         let apart = lanes::split(&log);
         let used = usage::read_at(kept, tools, zoned, &at.gate);
         let agy: Vec<String> = set
@@ -289,10 +288,6 @@ impl Moment {
         read.insert("watchdog".into(), json!(dog));
         read.insert("sessions".into(), json!(people));
         read.insert("log".into(), json!(lines));
-        match &quota {
-            Some(q) => read.insert("quota".into(), json!(q)),
-            None => read.remove("quota"),
-        };
         let unit = used.window_unit;
         let tools_build = people
             .runner
@@ -367,7 +362,6 @@ impl Moment {
         unread.extend(dog.unread());
         unread.extend(people.unread());
         unread.extend(lines.as_ref().err().map(|why| format!("Log: {why}")));
-        unread.extend(quota::unread(&quota));
         unread.extend(runner::unread(&runners));
         unread.extend(flight::unread(&flights));
         unread.extend(job.as_ref().err().map(|why| format!("Tests job: {why}")));

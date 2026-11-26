@@ -469,7 +469,6 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The devboard's read moves to Rust in parts until the window starts no node: each part typed, wrong values shown in red, tested on real files (2026-10-30).](decisions/the-devboards-read-moves-to-rust-in-parts-until.md)** — 2026-10-30
 - **[A devboard button whose words do not say what it does has a hover text (2026-10-30).](decisions/a-devboard-button-whose-words-do-not-say-what-it.md)** — 2026-10-30
 - **[My tickets shows the last list at once, with its time, and updates it in place after the check (2026-10-30).](decisions/my-tickets-shows-the-last-list-at-once-with-its.md)** — 2026-10-30
-- **[Antigravity's quota shows behind a Quota link by its switch (2026-10-30).](decisions/antigravitys-quota-shows-behind-a-quota-link-by.md)** — 2026-10-30
 - **[The usage section shows every source (2026-11-22).](decisions/the-usage-section-shows-every-source.md)** — 2026-11-22
 - **[The devboard's Settings card as drawn (2026-10-31).](decisions/the-devboards-settings-card-as-drawn.md)** — 2026-10-31
 - **[A devboard table fills its width: Title takes the rest, Name is at most 200 px (2026-11-13).](decisions/a-devboard-table-fills-its-width-title-takes-the.md)** — 2026-11-13
@@ -564,3 +563,4 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[(Retired 2026-11-23) A UI kit: `/ui-kit` shows every component in each of its states, and opens in a PR Watch window](decisions/a-component-gallery-gallery-shows-every-component.md)** — 2026-11-13
 - **[(Retired 2026-11-23) The htmx pages' plumbing: pages.rs's crate, a fold sends the state it will have, the live stream is the one address without the token (2026-10-31).](decisions/the-htmx-pages-plumbing-pages-rss-crate-a-fold.md)** — 2026-10-31
 - **[(Retired 2026-11-23) The tour follows the page: an item that adds, removes or changes a part changes its stop in the same commit.](decisions/the-tour-follows-the-page-an-item-that-adds.md)** — 2026-10-09
+- **[(Retired 2026-11-26) Antigravity's quota shows behind a Quota link by its switch (2026-10-30).](decisions/antigravitys-quota-shows-behind-a-quota-link-by.md)** — 2026-10-30

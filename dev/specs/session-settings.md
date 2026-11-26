@@ -38,8 +38,8 @@ running session runs on.
   each but the subscription has a master switch in the Sources card; README "The API credit" and "Antigravity"). The
   cloud was a source until 2026-10-30 (cloud builds are gone): a stored "cloud", or the older cloud on, reads as the
   subscription.
-- Antigravity uses three quota groups. Claude and GPT models share one pool with wait file `state/antigravity-until`; no step draws on it now. Non-Argon Gemini models share the second, with wait file `state/antigravity-gemini-until`. `gemini-4-argon` has the third, with its own week (the "Gemini 4 Argon" line of the quota read) and wait file `state/antigravity-argon-until`. Part 2 of the key's item replaces the pools by one rest for the key. The default Build order has no Argon step; Plan has no Antigravity step.
-- The usage gate judges a lane by the pool of each Antigravity step of its chain (`Pool::can_run`: switch on, no wait, 10 % or more left; the
+- Antigravity uses three quota groups. Claude and GPT models share one pool with wait file `state/antigravity-until`; no step draws on it now. Non-Argon Gemini models share the second, with wait file `state/antigravity-gemini-until`. `gemini-4-argon` has the third, with wait file `state/antigravity-argon-until`. Part 4 of the key's item replaces the pools by one rest for the key. The default Build order has no Argon step; Plan has no Antigravity step.
+- The usage gate judges a lane by the pool of each Antigravity step of its chain (`Pool::ready`: the switch on and no wait; the
   session and the board read the same rule), so a lane on Neon is not held while the Claude pool rests. When the gate has no room in the
   Claude week, a session whose chain has an Antigravity step never takes the subscription: it says so once with the earliest refill, waits, and starts
   again on the first ready step (also after a refusal mid-way). With room, the subscription runs as before (2026-11-21, the dev chat added this).

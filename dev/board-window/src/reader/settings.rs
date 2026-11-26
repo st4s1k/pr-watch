@@ -194,8 +194,6 @@ pub struct Settings {
     pub antigravity_until: Result<Option<i64>, String>,
     /// When the API credit ran out (seconds since 1970); None for never
     pub used_up: Result<Option<i64>, String>,
-    /// The Antigravity pools a session would start on now: switch on, no wait ahead, TOO_LOW % left or more (`Chain::can_run`, the
-    /// session's own rule). Each Antigravity step of a chain is judged by its own pool
     #[serde(default = "all_pools")]
     pub pools_open: Vec<Pool>,
     pub models: Vec<ModelRow>,
@@ -586,12 +584,11 @@ fn used_up(kept: &mut Kept, state: &Path) -> Result<Option<i64>, Error> {
     }
 }
 
-/// The pools a session would start on now, by the files in `state` (`Pool::can_run`, the session's own rule)
 fn pools_open(state: &Path) -> Vec<Pool> {
     let now = jiff::Timestamp::now();
     Pool::ALL
         .into_iter()
-        .filter(|pool| pool.can_run(state, now))
+        .filter(|pool| pool.ready(state, now))
         .collect()
 }
 

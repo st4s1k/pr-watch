@@ -13,7 +13,6 @@ use crate::reader::later::LaterRow;
 use crate::reader::originlock::BuildLock;
 use crate::reader::parked::ParkedRow;
 use crate::reader::queue::QueueRow;
-use crate::reader::quota::Quota;
 use crate::reader::releases::Released;
 use crate::reader::runner::Runner;
 use crate::reader::sessions::{RunnerSession, Sessions};
@@ -200,14 +199,6 @@ pub fn watchdog(r: &Value) -> Watchdog {
             running: Err(format!("watchdog: {e}")),
             ..Watchdog::default()
         }),
-    }
-}
-
-/// Antigravity's quota as the last run of agy gave it (reader/quota.rs): None before the first
-pub fn quota(r: &Value) -> Option<Result<Quota, Error>> {
-    match &r["quota"] {
-        Value::Null => None,
-        v => Some(made(v, "quota")),
     }
 }
 

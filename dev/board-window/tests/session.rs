@@ -1,8 +1,3 @@
-// One runner session (src/session/) on a made-up world: the lane's settings to claude's arguments, its .how and its .source,
-// its result and its queue.log line; a session the network, a Pause or a stopped background task cut off going on in the same
-// session (at most 6 times); its stop while it waits; the login gone; the API credit gone; a READY sha made sure of; a retry
-// and a job's own settings; Antigravity's pools in turn, their rest and their quota; how an end's words, a limit's reset and a
-// refusal's wait are read. Ported from runner/ts/tests/session.test.mjs, limitwait.test.mjs and agy.test.mjs.
 #[path = "common/sessionkit.rs"]
 mod sessionkit;
 use jiff::Timestamp;
@@ -13,7 +8,6 @@ use prw_dev::session::agy::{Agy, AGY_GOES_ON};
 use prw_dev::session::ends::Ends;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::pool::Pool;
-use prw_dev::session::quota::Quota;
 use prw_dev::session::reset::Reset;
 use prw_dev::session::world::Real as SessionWorld;
 use prw_dev::session::{
@@ -848,7 +842,6 @@ fn a_build_goes_neon_then_claude_code() {
             format!("{AGY_GOES_ON}\n\n{}", ruled("Do it."))
         ); // the task again, as Claude
         assert_eq!(after(&w.calls[1], "--resume"), None);
-        // the wait is written once, with no sleep and no cut
         let until = now_s() + 2 * 3600 + 49 * 60 + 28;
         assert_eq!(
             w.refusals.iter().map(|r| (r.1, r.2)).collect::<Vec<_>>(),
@@ -875,7 +868,6 @@ fn a_build_goes_neon_then_claude_code() {
         );
     }
 
-    // Neon answers: the session line names it, the Claude Code run does not happen
     let mut neon_answers = Fake {
         source: both,
         ..world(&[Run {
@@ -892,7 +884,6 @@ fn a_build_goes_neon_then_claude_code() {
         r#"{"source":"antigravity","model":"gemini-4-neon","effort":"high","out_till":0}"#
     ); // Opus max maps to Neon high
 
-    // a session on Antigravity says its tokens; a plan has no Antigravity step
     let mut agy = Fake {
         source: gemini,
         ..world(&[Run {
@@ -1030,7 +1021,7 @@ fn a_build_goes_neon_then_claude_code() {
         settings: "gemini-3.8-flash high off",
         ..world(&[answered("READY x\n")])
     };
-    run(&mut groom, "Groom.", "groom"); // a groom with a Gemini setting has no Antigravity step: Claude Code takes it
+    run(&mut groom, "Groom.", "groom");
     assert_eq!(
         (bins(&groom), after(&groom.calls[0], "--model")),
         (vec!["claude"], Some("opus"))
@@ -1079,100 +1070,7 @@ fn two_ends_with_no_result_rest_the_pool() {
 }
 
 #[test]
-fn a_pool_at_zero_percent_is_skipped_and_fable_high_runs_on_neon_xhigh() {
-    let left = |percent: u8| {
-        Some(Quota {
-            percent,
-            of: "the week".into(),
-            until: 1793000000,
-        })
-    };
-    let mut low = Fake {
-        source: gemini,
-        quota: |pool| {
-            if pool == Pool::Gemini {
-                Some(Quota {
-                    percent: 0,
-                    of: "the week".into(),
-                    until: 1793000000,
-                })
-            } else {
-                None
-            }
-        },
-        ..world(&[answered("READY x\n")])
-    };
-    run(&mut low, "Do it.", "build");
-    assert_eq!(
-        (low.skipped.clone(), bins(&low)),
-        (vec![(Pool::Gemini, 0)], vec!["claude"])
-    );
-    let mut both_low = Fake {
-        source: both,
-        quota: |_| {
-            Some(Quota {
-                percent: 0,
-                of: "the week".into(),
-                until: 1793000000,
-            })
-        },
-        ..world(&[answered("READY x\n")])
-    };
-    run(&mut both_low, "Do it.", "build");
-    assert_eq!(
-        (both_low.skipped.clone(), bins(&both_low)),
-        (vec![(Pool::Gemini, 0)], vec!["claude"]),
-        "only the pool of a step in the chain is looked at"
-    );
-    let mut ok = Fake {
-        source: gemini,
-        quota: |pool| {
-            if pool == Pool::Gemini {
-                Some(Quota {
-                    percent: 1,
-                    of: "the week".into(),
-                    until: 1793000000,
-                })
-            } else {
-                None
-            }
-        },
-        ..world(&[Run {
-            answer: "READY x\n",
-            tokens: 1,
-            ..Run::default()
-        }])
-    };
-    run(&mut ok, "Do it.", "build");
-    assert_eq!(
-        (ok.skipped.len(), agy_ran(&ok.calls[0]).as_str()),
-        (0, "gemini-4-neon high")
-    );
-    assert_eq!(left(1).unwrap().percent, 1);
-    // Claude nearly spent does not skip Gemini: each quota group checks its own family
-    let mut sweep = Fake {
-        source: gemini,
-        settings: "gemini-3.8-flash high off",
-        quota: |pool| {
-            Some(Quota {
-                percent: if pool == Pool::Gemini { 98 } else { 1 },
-                of: "the week".into(),
-                until: 1793000000,
-            })
-        },
-        ..world(&[Run {
-            answer: "READY x\n",
-            tokens: 1,
-            ..Run::default()
-        }])
-    };
-    run(&mut sweep, "Sweep.", "docsweep");
-    assert_eq!(
-        (sweep.skipped.len(), agy_ran(&sweep.calls[0]).as_str()),
-        (0, "gemini-3.8-flash high")
-    );
-
-    // a Fable stage on Antigravity runs on Neon at the effort its row says
+fn fable_high_runs_on_neon_xhigh() {
     let xhigh = prw_dev::reader::agy::cached(Some(
         r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high","xhigh"]}]}"#,
     ));
@@ -1625,62 +1523,6 @@ fn a_refusal_names_its_wait() {
             "Antigravity 1.3k tokens"
         ]
     );
-
-    // the last quota read: the pool's limit with the least left; disabled, old or none reads give none (2026-11-04)
-    let out = "Claude and GPT models\tWeekly Limit Remaining\t0%\t2026-11-06T16:41:42Z\nClaude and GPT models\tFive Hour Limit Remaining\tdisabled\t\nGemini Models\tWeekly Limit Remaining\t5%\t2026-11-11T00:17:49Z\nGemini Models\tFive Hour Limit Remaining\t99%\t2026-11-04T08:00:00Z\n";
-    let read = |stamp: &str, out: &str| {
-        json!({"at": at(stamp).as_second(), "ok": true, "out": out}).to_string()
-    };
-    let now = at("2026-11-04T03:45:00Z");
-    assert_eq!(
-        Quota::of(&read("2026-11-04T03:43:00Z", out), Pool::Gemini, now),
-        Some(Quota {
-            percent: 5,
-            of: "the week".into(),
-            until: at("2026-11-11T00:17:49Z").as_second()
-        })
-    );
-    assert_eq!(
-        Quota::of(&read("2026-11-04T03:43:00Z", out), Pool::Claude, now).map(|q| q.percent),
-        Some(0)
-    );
-    assert_eq!(
-        Quota::of(&read("2026-11-04T03:25:00Z", out), Pool::Gemini, now),
-        None
-    ); // 20 minutes old
-    assert_eq!(
-        Quota::of(
-            &read(
-                "2026-11-04T03:43:00Z",
-                "Gemini Models\tWeekly Limit Remaining\tdisabled\t\n"
-            ),
-            Pool::Gemini,
-            now
-        ),
-        None
-    );
-    assert_eq!(Quota::of("", Pool::Gemini, now), None);
-    // Argon's own line is read for Argon, not for Gemini (2026-11-22)
-    let argon = "Gemini Models\tWeekly Limit Remaining\t9%\t2026-11-11T00:17:49Z\nGemini 4 Argon\tGemini 4 Argon Weekly Limit\t100%\t2026-11-14T00:54:15Z\n";
-    assert_eq!(
-        Quota::of(&read("2026-11-04T03:43:00Z", argon), Pool::Argon, now).map(|q| q.percent),
-        Some(100)
-    );
-    assert_eq!(
-        Quota::of(&read("2026-11-04T03:43:00Z", argon), Pool::Gemini, now).map(|q| q.percent),
-        Some(9)
-    );
-    assert_eq!(
-        Quota::of(
-            &read(
-                "2026-11-04T03:43:00Z",
-                "Gemini Models\tWeekly Limit Remaining\t9%\t2026-11-11T00:17:49Z\n"
-            ),
-            Pool::Argon,
-            now
-        ),
-        None
-    );
 }
 
 #[test]
@@ -1862,7 +1704,6 @@ fn a_build_source_names_its_review_and_an_s_build_none() {
 
 #[test]
 fn an_order_session_runs_api_then_agy_then_the_subscription() {
-    // a resting credit is passed over: the build starts on Antigravity's Neon
     let mut rests = Fake {
         pick: Some(Source::Order),
         source: gemini,
@@ -1870,7 +1711,6 @@ fn an_order_session_runs_api_then_agy_then_the_subscription() {
     };
     run(&mut rests, "Do it.", "build");
     assert_eq!(bins(&rests), ["agy"]);
-    // the credit runs out in a session: it goes on at once on Antigravity's Neon, told to look at the folder, and says so once
     let gone = Run {
         answer: "Credit balance is too low\n",
         sid: "sid-1\n",
@@ -1937,60 +1777,17 @@ fn the_credit_running_out_names_the_step_that_runs_not_a_resting_pool() {
     );
 }
 
-#[test]
-fn the_credit_running_out_names_the_step_that_runs_not_a_pool_under_ten_percent() {
-    let gone = Run {
-        answer: "Credit balance is too low\n",
-        sid: "sid-1\n",
-        ..Run::default()
-    };
-    let low = |pool: Pool| {
-        if pool == Pool::Gemini {
-            Some(Quota {
-                percent: 0,
-                of: "the week".into(),
-                until: 1793000000,
-            })
-        } else {
-            None
-        }
-    };
-    let mut w = Fake {
-        pick: Some(Source::Order),
-        api_ready: true,
-        source: gemini,
-        quota: low,
-        ..world(&[gone, answered(READY)])
-    };
-    run(&mut w, "Do it.", "build");
-    assert_eq!(bins(&w), ["api", "claude"]);
-    assert!(
-        w.said
-            .iter()
-            .any(|line| line
-                .ends_with("the API credit ran out: it goes on at once on the subscription")),
-        "{:?}",
-        w.said
-    );
-}
-
-/// Neon's pool (the Gemini Models family) at 0 % of its five hours; the refill is `until`
-fn neon_low(pool: Pool) -> Option<Quota> {
-    (pool == Pool::Gemini).then(|| Quota {
-        percent: 0,
-        of: "the five hours".into(),
-        until: 1793000000,
-    })
+fn neon_rests(pool: Pool) -> bool {
+    pool == Pool::Gemini
 }
 
 #[test]
 fn with_no_room_in_the_claude_week_a_session_waits_for_neon_and_never_takes_the_subscription() {
-    // Neon is at 0 % and the gate is closed: it waits (said once, with the refill), then starts on Neon when its pool is back
     let mut w = Fake {
         pick: Some(Source::Order),
         order: Some(sessionkit::neon_order()),
         source: gemini,
-        quota: neon_low,
+        resting: neon_rests,
         no_room: true,
         refill: 3,
         ..world(&[answered(READY)])
@@ -2131,12 +1928,12 @@ fn a_session_on_the_credit_that_runs_out_with_no_room_waits_for_a_source_and_nev
 }
 
 #[test]
-fn with_room_in_the_claude_week_neon_under_ten_percent_goes_to_the_subscription_as_before() {
+fn with_room_in_the_claude_week_a_resting_neon_goes_to_the_subscription() {
     let mut w = Fake {
         pick: Some(Source::Order),
         order: Some(sessionkit::neon_order()),
         source: gemini,
-        quota: neon_low,
+        resting: neon_rests,
         no_room: false,
         ..world(&[answered(READY)])
     };
@@ -2232,24 +2029,8 @@ fn a_claude_or_orchestrator_step_of_an_old_file_never_starts_agy() {
     }
 }
 
-/// Quota lines by pool: the Gemini week at 9 %, Claude's at 50 %, and Argon's `argon` percent
-fn argon_at(argon: u8) -> impl Fn(Pool) -> Option<Quota> {
-    move |pool| {
-        let percent = match pool {
-            Pool::Gemini => 9,
-            Pool::Claude => 50,
-            Pool::Argon => argon,
-        };
-        Some(Quota {
-            percent,
-            of: "the week".into(),
-            until: 1793000000,
-        })
-    }
-}
-
 #[test]
-fn an_argon_step_is_judged_by_its_own_week_and_refusal() {
+fn an_argon_refusal_rests_argon_alone() {
     let order = || {
         Some(vec![
             Step::Agy("gemini-4-argon".into()),
@@ -2257,46 +2038,6 @@ fn an_argon_step_is_judged_by_its_own_week_and_refusal() {
             Step::Subscription,
         ])
     };
-    // the Gemini week at 9 % does not hold Argon back: its own week is at 100 %
-    let mut ok = Fake {
-        pick: Some(Source::Order),
-        order: order(),
-        source: both,
-        excluded: Some(Default::default()),
-        quota: |p| argon_at(100)(p),
-        ..world(&[Run {
-            answer: READY,
-            tokens: 3,
-            ..Run::default()
-        }])
-    };
-    run(&mut ok, "Do it.", "build");
-    assert_eq!(
-        (
-            bins(&ok),
-            agy_ran(&ok.calls[0]).as_str(),
-            ok.skipped.clone()
-        ),
-        (vec!["agy"], "gemini-4-argon high", vec![])
-    );
-    // Argon's own week at 0 %: the step is skipped, and the session goes on to the next step
-    let mut low = Fake {
-        pick: Some(Source::Order),
-        order: order(),
-        source: both,
-        excluded: Some(Default::default()),
-        quota: |p| argon_at(0)(p),
-        ..world(&[answered(READY)])
-    };
-    run(&mut low, "Do it.", "build");
-    assert!(low.skipped.contains(&(Pool::Argon, 0)), "{:?}", low.skipped);
-    assert!(
-        low.calls
-            .iter()
-            .all(|call| !call.args.contains(&"gemini-4-argon".to_string())),
-        "Argon must not start"
-    );
-    // a refusal of Argon rests Argon, not the Claude or Gemini pool
     let mut refused = Fake {
         pick: Some(Source::Order),
         order: order(),
@@ -2373,7 +2114,7 @@ fn credit_running_out_with_excluded_subscription_waits_for_antigravity_when_no_r
         ]),
         api_ready: true,
         source: gemini,
-        quota: neon_low,
+        resting: neon_rests,
         no_room: true,
         refill: 2,
         settings: "sonnet high off",
@@ -2414,7 +2155,6 @@ fn credit_running_out_with_excluded_subscription_waits_for_antigravity_when_no_r
 
 #[test]
 fn equal_levels_and_listed_agy_efforts_reach_agy() {
-    // Sonnet high runs Neon low
     let mut sonnet = Fake {
         source: both,
         settings: "sonnet high off",
@@ -2537,7 +2277,6 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
 
 #[test]
 fn a_gemini_base_never_falls_to_fable() {
-    // triage on gemini-4-neon xhigh: a row pairs it with fable high, but the plan's own Claude model is opus, so the subscription runs opus
     let mut w = Fake {
         pick: Some(Source::Order),
         source: both,
@@ -2629,7 +2368,7 @@ fn a_subscription_in_the_middle_of_the_order_runs_when_the_week_has_room() {
         order: Some(neon_sub_api()),
         api_ready: true,
         source: gemini,
-        quota: neon_low,
+        resting: neon_rests,
         no_room: false,
         ..world(&[answered(READY)])
     };
@@ -2637,7 +2376,7 @@ fn a_subscription_in_the_middle_of_the_order_runs_when_the_week_has_room() {
     assert_eq!(
         (end.result.as_str(), bins(&w)),
         ("READY abc1234 build", vec!["claude"]),
-        "Neon is low, the subscription comes before the credit"
+        "Neon rests, the subscription comes before the credit"
     );
     assert!(w.slept.is_empty() && w.room_waits.is_empty());
 }
@@ -2649,7 +2388,7 @@ fn with_no_room_the_session_goes_on_to_the_api_credit_after_the_subscription() {
         order: Some(neon_sub_api()),
         api_ready: true,
         source: gemini,
-        quota: neon_low,
+        resting: neon_rests,
         no_room: true,
         ..world(&[answered(READY)])
     };
@@ -2680,7 +2419,7 @@ fn with_no_room_and_nothing_after_the_subscription_able_to_run_the_session_waits
         api_ready: false,
         api_back: 2,
         source: gemini,
-        quota: neon_low,
+        resting: neon_rests,
         no_room: true,
         ..world(&[answered(READY)])
     };
@@ -2708,7 +2447,7 @@ fn the_old_order_with_the_subscription_last_tries_the_credit_first_and_ends_on_t
         order: Some(old.clone()),
         api_ready: true,
         source: gemini,
-        quota: neon_low,
+        resting: neon_rests,
         no_room: true,
         ..world(&[answered(READY)])
     };
@@ -2727,7 +2466,7 @@ fn the_old_order_with_the_subscription_last_tries_the_credit_first_and_ends_on_t
         order: Some(old),
         api_ready: false,
         source: gemini,
-        quota: neon_low,
+        resting: neon_rests,
         no_room: false,
         ..world(&[answered(READY)])
     };
@@ -2780,7 +2519,7 @@ fn a_full_claude_week_goes_to_the_api_credit_though_the_gate_has_room() {
         order: Some(neon_sub_api()),
         api_ready: true,
         source: gemini,
-        quota: neon_low,
+        resting: neon_rests,
         no_room: false,
         week_full_looks: 99,
         ..world(&[answered(READY)])
@@ -2805,7 +2544,7 @@ fn the_claude_weeks_limit_on_the_subscription_goes_on_at_once_on_the_api_credit(
         order: Some(neon_sub_api()),
         api_ready: true,
         source: gemini,
-        quota: neon_low,
+        resting: neon_rests,
         no_room: false,
         ..world(&[limit, answered(READY)])
     };
@@ -2904,7 +2643,7 @@ fn a_session_started_with_the_ship_lock_held_ends_at_once_where_it_would_wait_fo
             pick: Some(Source::Order),
             order: Some(order),
             source: gemini,
-            quota: neon_low,
+            resting: neon_rests,
             api_ready: false,
             no_room: true,
             held: "/state/.ship.lock",

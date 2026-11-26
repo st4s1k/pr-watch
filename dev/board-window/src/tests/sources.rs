@@ -1,7 +1,6 @@
 use super::*;
 use crate::session::pool::Pool;
 
-/// Antigravity's pools all rest while the pool's wait is ahead: the orders of these tests have no other pool
 fn read(on: bool, until: i64) -> Settings {
     let rests = until > Timestamp::now().as_second();
     let mut s = Settings {
@@ -18,7 +17,6 @@ fn read(on: bool, until: i64) -> Settings {
     s
 }
 
-/// Orders of the Argon pool, then Neon's, then the subscription, for the plan and the build
 fn on_neon(open: &[Pool]) -> Settings {
     let order = vec![
         Step::Agy("gemini-4-argon".into()),
@@ -144,7 +142,7 @@ fn an_order_lane_is_on_antigravity_when_its_first_ready_step_is() {
 }
 
 #[test]
-fn a_neon_pool_under_one_percent_is_skipped_like_the_session_does() {
+fn a_closed_neon_pool_puts_the_lane_on_the_subscription() {
     let mut s = Settings {
         antigravity_on: true,
         ..Settings::default()
@@ -157,21 +155,13 @@ fn a_neon_pool_under_one_percent_is_skipped_like_the_session_does() {
 
 #[test]
 fn a_lane_runs_on_neon_while_the_argon_pool_rests() {
-    let mut s = on_neon(&[Pool::Gemini]); // the Argon pool rests (its wait file), Neon's pool is fine
+    let mut s = on_neon(&[Pool::Gemini]);
     s.antigravity_until = Ok(Some(Timestamp::now().as_second() + 3600));
     assert!(
         Sources::off_subscription(&s, "bugs"),
         "the first ready step is Neon's: the gate does not hold the lane"
     );
     assert!(Sources::off_subscription(&s, "tools"));
-}
-
-#[test]
-fn a_lane_is_off_antigravity_while_neon_is_under_ten_percent() {
-    let mut s = on_neon(&[Pool::Argon]); // Neon's pool is not open: the chain falls to the subscription
-    s.orders.plan = vec![Step::Agy("gemini-4-neon".into()), Step::Subscription];
-    s.orders.build = s.orders.plan.clone();
-    assert!(!Sources::off_subscription(&s, "bugs"));
 }
 
 #[test]

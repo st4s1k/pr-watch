@@ -2,7 +2,7 @@ use super::*;
 use crate::cmds::usage::figures::Figures as Line;
 use crate::reader::gateheld::GatePause;
 use crate::reader::series::WeekSeries;
-use crate::theme::{regular, AMBER, BODY, RED, TEXT2, TEXT3, VIOLET};
+use crate::theme::{regular, BODY, RED, TEXT2, VIOLET};
 use eframe::egui::vec2;
 
 #[test]
@@ -334,7 +334,7 @@ fn the_source_rows_draw_with_all_rows_and_none_with_none() {
             vec![]
         };
         if rows {
-            shown.extend(agy(&read_of(SAMPLE), true));
+            shown.extend(UsageCard::agy_rows(true));
         }
         let mut h = egui_kittest::Harness::builder()
             .with_size(vec2(600.0, 160.0))
@@ -344,8 +344,7 @@ fn the_source_rows_draw_with_all_rows_and_none_with_none() {
         h.run_ok();
         assert_eq!(h.query_by_label("Extra usage").is_some(), rows);
         assert_eq!(h.query_by_label("API credit").is_some(), rows);
-        assert_eq!(h.query_by_label("Claude and GPT").is_some(), rows);
-        assert_eq!(h.query_by_label("read 08:35").is_some(), rows);
+        assert_eq!(h.query_by_label("Antigravity").is_some(), rows);
         if let Ok(folder) = std::env::var("BOARD_PICTURES") {
             h.render()
                 .expect("render")
@@ -355,120 +354,13 @@ fn the_source_rows_draw_with_all_rows_and_none_with_none() {
     }
 }
 
-/// The sample read: Gemini 9 % and 100 %, Claude and GPT 5 % and 100 %, Argon 100 % for the week, read 08:35 UTC
-const SAMPLE: &str = "Gemini Models\tFive Hour Limit Remaining\t100%\t2026-11-23T14:00:00Z
-Gemini Models\tWeekly Limit Remaining\t9%\t2026-11-28T00:00:00Z
-Claude and GPT models\tFive Hour Limit Remaining\t100%\t2026-11-23T14:00:00Z
-Claude and GPT models\tWeekly Limit Remaining\t5%\t2026-11-28T00:00:00Z
-Gemini 4 Argon\tWeekly Limit Remaining\t100%\t2026-11-28T00:00:00Z";
-
-fn read_of(out: &str) -> Option<Result<crate::reader::quota::Quota, crate::Error>> {
-    let at = "2026-11-23T08:35:00Z"
-        .parse::<jiff::Timestamp>()
-        .unwrap()
-        .as_second();
-    Some(Ok(crate::reader::quota::Quota {
-        at,
-        limits: crate::reader::quota::parse(out),
-    }))
-}
-
-fn agy(
-    quota: &Option<Result<crate::reader::quota::Quota, crate::Error>>,
-    on: bool,
-) -> Vec<SourceRow> {
-    let now = "2026-11-23T09:00:00Z"
-        .parse::<jiff::Timestamp>()
-        .unwrap()
-        .as_second();
-    UsageCard::agy_rows(quota, on, now, &jiff::tz::TimeZone::UTC)
-}
-
-fn said(rows: &[SourceRow]) -> Vec<(&str, &str, eframe::egui::Color32)> {
-    rows.iter()
+#[test]
+fn the_antigravity_row_shows_the_switch_only() {
+    let rows = UsageCard::agy_rows(true);
+    let said: Vec<_> = rows
+        .iter()
         .map(|r| (r.name.as_str(), r.words.as_str(), r.colour))
-        .collect()
-}
-
-#[test]
-fn the_sample_read_gives_three_rows_with_their_words_and_tones() {
-    let rows = agy(&read_of(SAMPLE), true);
-    assert_eq!(
-        said(&rows),
-        [
-            (
-                "Gemini",
-                "week 9 % left · refills Sat 28 Nov · 5 h 100 %",
-                TEXT2
-            ), // under 25 %, but no Claude model
-            (
-                "Claude and GPT",
-                "week 5 % left · refills Sat 28 Nov · 5 h 100 %",
-                AMBER
-            ),
-            (
-                "Gemini 4 Argon",
-                "week 100 % left · refills Sat 28 Nov",
-                TEXT2
-            ), // Argon has only a week
-        ]
-    );
-}
-
-#[test]
-fn a_claude_model_at_0_is_red_and_the_note_is_the_read_time() {
-    let rows = agy(
-        &read_of("Claude and GPT models\tWeekly Limit Remaining\t0%\t2026-11-28T00:00:00Z"),
-        true,
-    );
-    assert_eq!(rows[0].colour, RED);
-    assert_eq!(rows[0].note.as_deref(), Some("read 08:35"));
-}
-
-#[test]
-fn a_limit_that_is_off_reads_off() {
-    let out = "Claude and GPT models\tFive Hour Limit Remaining\tdisabled\nClaude and GPT models\tWeekly Limit Remaining\t60%\t2026-11-28T00:00:00Z";
-    let rows = agy(&read_of(out), true);
-    assert_eq!(
-        (rows[0].words.as_str(), rows[0].colour),
-        ("week 60 % left · refills Sat 28 Nov · 5 h off", TEXT2)
-    );
-}
-
-#[test]
-fn a_line_agy_gave_that_cannot_be_read_is_red_with_its_words() {
-    let out = format!(
-        "{SAMPLE}\nGemini Models\tWeekly Limit Remaining\tnot a share\t2026-11-28T00:00:00Z"
-    );
-    let rows = agy(&read_of(&out), true);
-    assert_eq!(rows.len(), 4);
-    assert_eq!(rows[3].colour, RED);
-    assert!(
-        rows[3].words.contains("\"not a share\" is not a % left"),
-        "{}",
-        rows[3].words
-    );
-}
-
-#[test]
-fn an_agy_that_failed_is_one_red_row_with_its_reason() {
-    let rows = agy(
-        &Some(Err(crate::Error::Failed("agy was not signed in".into()))),
-        true,
-    );
-    assert_eq!(said(&rows), [("Antigravity", "agy was not signed in", RED)]);
-}
-
-#[test]
-fn before_the_first_read_the_row_says_not_read_yet_in_grey() {
-    assert_eq!(
-        said(&agy(&None, true)),
-        [("Antigravity", "not read yet", TEXT3)]
-    );
-}
-
-#[test]
-fn the_rows_show_only_while_the_antigravity_switch_is_on() {
-    assert!(agy(&read_of(SAMPLE), false).is_empty());
-    assert!(agy(&None, false).is_empty());
+        .collect();
+    assert_eq!(said, [("Antigravity", "on", TEXT2)]);
+    assert!(UsageCard::agy_rows(false).is_empty());
 }

@@ -9,7 +9,6 @@ use prw_dev::reader::sources::{EqualRow, Orders, Step};
 use prw_dev::session::chain::Chain;
 use prw_dev::session::masters::Masters;
 use prw_dev::session::pool::Pool;
-use prw_dev::session::quota::Quota;
 use prw_dev::session::{Settings, World};
 use prw_dev::ship::macwait::Hold;
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -64,7 +63,7 @@ pub struct Fake {
     pub pick: Option<Source>, // the row's pick; none: Antigravity when a pool is on, else the subscription
     pub api_ready: bool,      // the API credit can run
     pub api_back: usize,      // after this many sleeps the API credit can run again
-    pub quota: fn(Pool) -> Option<Quota>,
+    pub resting: fn(Pool) -> bool,
     pub commit: fn(&str) -> String,
     pub came: fn(&str, usize) -> bool, // the stop, and how many sleeps so far
     pub misses: u32,
@@ -78,7 +77,6 @@ pub struct Fake {
     pub begun: Vec<String>,
     pub asked: Vec<(String, String)>,
     pub refusals: Vec<(String, i64, Pool)>,
-    pub skipped: Vec<(Pool, u8)>,
     pub oks: u32,
     pub stopped: &'static str,               // state/STOPPED's text
     pub red: VecDeque<Option<&'static str>>, // the health check at each look, then green
@@ -91,7 +89,7 @@ pub struct Fake {
     pub no_room: bool,               // the usage gate has no room in the Claude week
     pub held: &'static str,
     pub week_full_looks: usize, // the Claude week reads 100 % until this many sleeps have passed
-    pub refill: usize,          // after this many sleeps a pool's refusal and low quota are over
+    pub refill: usize,
     pub room_waits: Vec<Option<i64>>, // each wait for room, with the earliest refill it said
     pub item_parked: fn(&str, usize, usize) -> bool,
 }
@@ -109,7 +107,7 @@ pub fn world(runs: &[Run]) -> Fake {
         pick: None,
         api_ready: false,
         api_back: usize::MAX,
-        quota: |_| None,
+        resting: |_| false,
         commit: |sha| sha.to_string(),
         came: |_, _| false,
         misses: 0,
@@ -123,7 +121,6 @@ pub fn world(runs: &[Run]) -> Fake {
         begun: vec![],
         asked: vec![],
         refusals: vec![],
-        skipped: vec![],
         oks: 0,
         stopped: "",
         red: VecDeque::new(),
@@ -147,7 +144,6 @@ pub fn neon_order() -> Vec<Step> {
     vec![Step::Agy("gemini-4-neon".into()), Step::Subscription]
 }
 
-/// Every Antigravity pool on; `gemini` has Neon's pool alone
 pub fn both(_: Pool) -> &'static str {
     "antigravity"
 }
@@ -164,7 +160,8 @@ impl Fake {
     /// A pool that refused rests until the refill (`refill` sleeps), as its wait file does
     fn rests(&self, pool: Pool) -> bool {
         self.slept.len() < self.refill
-            && self.refusals.iter().any(|(_, _, refused)| *refused == pool)
+            && ((self.resting)(pool)
+                || self.refusals.iter().any(|(_, _, refused)| *refused == pool))
     }
 }
 
@@ -331,11 +328,8 @@ impl World for Fake {
     fn agy_note(&mut self) -> String {
         "AGY NOTE".into()
     }
-    fn agy_refused(&mut self, words: &str, until: i64, pool: Pool, _: Option<u8>) {
+    fn agy_refused(&mut self, words: &str, until: i64, pool: Pool) {
         self.refusals.push((words.to_string(), until, pool));
-    }
-    fn agy_quota(&mut self, pool: Pool) -> Option<Quota> {
-        (self.quota)(pool).filter(|_| self.slept.len() < self.refill)
     }
     fn agy_until(&mut self, pool: Pool) -> Option<i64> {
         self.rests(pool).then_some(1793000000)
@@ -348,9 +342,6 @@ impl World for Fake {
     }
     fn waits_for_room(&mut self, back: Option<i64>) {
         self.room_waits.push(back);
-    }
-    fn agy_skipped(&mut self, pool: Pool, q: &Quota) {
-        self.skipped.push((pool, q.percent));
     }
     fn agy_key(&mut self) -> bool {
         self.keys.pop_front().unwrap_or(true)

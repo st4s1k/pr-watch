@@ -9,7 +9,7 @@
     "comments": 4
   },
   "board-window/src": {
-    "comments": 2072
+    "comments": 2012
   },
   "board-window/src/bin": {
     "comments": 7
@@ -36,16 +36,16 @@
     "comments": 246
   },
   "board-window/src/reader": {
-    "comments": 1671
+    "comments": 1623
   },
   "board-window/src/session": {
-    "comments": 488
+    "comments": 461
   },
   "board-window/src/ship": {
     "comments": 574
   },
   "board-window/src/tests": {
-    "comments": 41
+    "comments": 34
   },
   "board-window/src/testsjob": {
     "comments": 259
@@ -60,7 +60,7 @@
     "comments": 353
   },
   "board-window/tests": {
-    "comments": 3098
+    "comments": 3021
   },
   "cards": {
     "comments": 1231

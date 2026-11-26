@@ -49,7 +49,7 @@ fn ten_second_stand_ins_hold_nothing() {
         fetch: sh(&format!("{WAIT}; touch fetched")),
         usage: sh(&format!("{WAIT}; touch used")),
         series: sh("touch serieds"), // runs after the usage call
-        quota_dir: w.path().to_path_buf(),
+        list_dir: w.path().to_path_buf(),
         catalog: |_| Err(Error::Failed("no agy in a test".into())),
         newer: |_| false,
     };
@@ -104,7 +104,7 @@ fn usage_figures_are_kept_whole_and_wake_the_read() {
         fetch: sh("sleep 8; touch fetched"), // slow, so only the usage call can wake the read in 6 s
         usage: sh("printf '{\"Ok\":1}\\n'"),
         series: sh("echo '{\"s\":1}'"),
-        quota_dir: w.path().to_path_buf(),
+        list_dir: w.path().to_path_buf(),
         catalog: |_| Err(Error::Failed("no agy in a test".into())),
         newer: |_| false,
     };
@@ -138,7 +138,7 @@ fn a_gate_change_runs_usage_again() {
         fetch: sh("true"),
         usage: sh("echo x >> ran; printf 'a\\nb\\n'"),
         series: sh("true"),
-        quota_dir: w.path().to_path_buf(),
+        list_dir: w.path().to_path_buf(),
         catalog: |_| Err(Error::Failed("no agy in a test".into())),
         newer: |_| false,
     };
@@ -162,7 +162,7 @@ fn a_stale_list_is_read_and_kept() {
         fetch: sh(&format!("{WAIT}; touch fetched")),
         usage: sh(&format!("{WAIT}; touch used")),
         series: sh("true"),
-        quota_dir: w.path().to_path_buf(),
+        list_dir: w.path().to_path_buf(),
         catalog: |_| Ok(AgyCatalog::fallback("")), // what a read of agy gave
         newer: |_| false,
     };
@@ -205,7 +205,7 @@ fn with_the_switch_off_a_stale_list_is_not_read() {
         fetch: sh(&format!("{WAIT}; touch fetched")),
         usage: sh(&format!("{WAIT}; touch used")),
         series: sh("true"),
-        quota_dir: w.path().to_path_buf(),
+        list_dir: w.path().to_path_buf(),
         catalog: |_| Ok(AgyCatalog::fallback("")),
         newer: |_| false,
     };

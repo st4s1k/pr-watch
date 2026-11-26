@@ -357,13 +357,17 @@ pub fn grant(tools: &Path, session: &str) {
     );
 }
 
+fn take(file: &Path) -> bool {
+    fs::File::open(file).is_ok_and(|held| held.lock().is_ok() && fs::remove_file(file).is_ok())
+}
+
 /// Run by the mod at each start after a clear: true when it takes the session's grant, waiting a moment for the hook
-/// to leave it. Removing the file is the taking, so of handlers asking at the same moment exactly one wins
+/// to leave it. One of two handlers wins: [take] locks first, as macOS can say two removes of one file worked
 fn resume(tools: &Path, session: &str) -> bool {
     let file = grant_file(tools, session);
     let asked = std::time::Instant::now(); // by the clock: a busy Mac stretches each step
     let took = loop {
-        if fs::remove_file(&file).is_ok() {
+        if take(&file) {
             break true;
         }
         if asked.elapsed() >= Duration::from_millis(GRANT_WAIT_MS) {

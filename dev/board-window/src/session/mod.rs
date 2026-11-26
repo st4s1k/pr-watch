@@ -24,7 +24,6 @@ pub mod limitwait;
 pub mod masters;
 mod opts;
 pub mod pool;
-pub mod quota;
 pub mod redact;
 pub mod reset;
 mod settings;
@@ -45,7 +44,7 @@ use crate::reader::settings::Source;
 use crate::reader::settings::JOBS;
 use crate::reader::sources::{EqualRow, Orders, Step};
 use crate::ship::macwait::Hold;
-use agy::{Agy, AGY_GOES_ON, TOO_LOW};
+use agy::{Agy, AGY_GOES_ON};
 use chain::{Chain, ChainSources};
 use ends::Ends;
 use goeson::GoesOn;
@@ -53,7 +52,6 @@ use jiff::Timestamp;
 use limitwait::LimitWait;
 use masters::Masters;
 use pool::Pool;
-use quota::Quota;
 use serde_json::Value;
 use sourcefile::SourceFile;
 use std::collections::BTreeMap;
@@ -155,12 +153,7 @@ pub trait World {
     fn agy_catalog(&mut self) -> AgyCatalog {
         AgyCatalog::fallback("no list was read")
     }
-    /// A pool of Antigravity refused (at `left` % when the last read said): it rests until then (seconds since 1970), said once
-    fn agy_refused(&mut self, words: &str, until: i64, pool: Pool, left: Option<u8>);
-    /// The pool's last quota read
-    fn agy_quota(&mut self, pool: Pool) -> Option<Quota>;
-    /// A pool with under TOO_LOW % left (0 %): it rests until its refill, said once
-    fn agy_skipped(&mut self, pool: Pool, q: &Quota);
+    fn agy_refused(&mut self, words: &str, until: i64, pool: Pool);
     /// When the pool's rest ends (seconds since 1970), none when it does not rest
     fn agy_until(&mut self, pool: Pool) -> Option<i64>;
     /// The usage gate has no room in the Claude week now: the subscription is not taken while it is so (the same gate the runners ask)
@@ -570,8 +563,7 @@ impl Session {
                             "two sessions in a row ended with no result".to_string()
                         });
                     out_till = Agy::refusal_until(&line, w.now()); // a refusal, or two ends in a row with none: it rests
-                    let left = w.agy_quota(p).map(|q| q.percent);
-                    w.agy_refused(&line, out_till, p, left);
+                    w.agy_refused(&line, out_till, p);
                 }
             }
             tried[at] = true; // the walk from the top: the first source that runs now, else Claude Code; this pool's rest holds only itself
@@ -778,11 +770,6 @@ impl Session {
         serde_json::json!({ "mcpServers": kept }).to_string()
     }
 
-    /// A step that can run now: the world says so and, for an Antigravity step, its pool has TOO_LOW % left or more
-    fn ready(w: &mut dyn World, step: &Step) -> bool {
-        w.ready(step) && !step.pool().is_some_and(|pool| Self::low_pool(w, pool))
-    }
-
     /// Where a session that stopped partway goes on: the walk from the top of the chain, the first step not `tried` yet that runs by
     /// Self::can_take, so a source that opened meanwhile (the credit, a pool) is found whatever its place
     fn next_ready(w: &mut dyn World, steps: &[Step], tried: &[bool]) -> Option<usize> {
@@ -796,7 +783,7 @@ impl Session {
         if *step == Step::Subscription {
             !Self::held_for_room(w, steps) && !(steps.contains(&Step::Api) && w.week_full())
         } else {
-            Self::ready(w, step)
+            w.ready(step)
         }
     }
 
@@ -809,19 +796,12 @@ impl Session {
             && w.no_room()
     }
 
-    /// The earliest refill among the chain's Antigravity pools that do not run now: a pool's rest or its low quota's refill, the later
-    /// of the two; none when no pool names one
     fn refill(w: &mut dyn World, steps: &[Step]) -> Option<i64> {
-        let mut pools: Vec<Pool> = steps.iter().filter_map(Step::pool).collect();
-        pools.dedup();
-        let back = |w: &mut dyn World, pool: Pool| {
-            let low = w
-                .agy_quota(pool)
-                .filter(|q| q.percent < TOO_LOW)
-                .map(|q| q.until);
-            [w.agy_until(pool), low].into_iter().flatten().max()
-        };
-        pools.into_iter().filter_map(|pool| back(w, pool)).min()
+        steps
+            .iter()
+            .filter_map(Step::pool)
+            .filter_map(|pool| w.agy_until(pool))
+            .min()
     }
 
     /// Where a session goes on, in words for the log
@@ -842,17 +822,6 @@ impl Session {
             "on the subscription".to_string()
         } else {
             Self::goes(step)
-        }
-    }
-
-    /// A pool with under TOO_LOW % left rests (the next look finds it resting)
-    fn low_pool(w: &mut dyn World, pool: Pool) -> bool {
-        match w.agy_quota(pool) {
-            Some(q) if q.percent < TOO_LOW => {
-                w.agy_skipped(pool, &q);
-                true
-            }
-            _ => false,
         }
     }
 

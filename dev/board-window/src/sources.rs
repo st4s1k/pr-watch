@@ -5,7 +5,6 @@ use crate::cards::{section, Head};
 use crate::controls::{web_link, Controls};
 use crate::orders::OrdersTable;
 use crate::parts::{fill, grid};
-use crate::read::quota as quota_of;
 use crate::reader::settings::{Settings, Source, JOBS};
 use crate::reader::sources::Step;
 use crate::reader::when::When;
@@ -14,7 +13,7 @@ use crate::session::chain::{Chain, ChainSources};
 use crate::session::masters::Masters;
 use crate::settings::{owner, red_pick};
 use crate::theme::{RED, TEXT2, TEXT3};
-use crate::{quota, Board};
+use crate::Board;
 use eframe::egui::{Label, RichText, Ui};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -297,9 +296,6 @@ impl Sources {
                         ui.label(RichText::new(format!("Out of quota, back {when}")).color(TEXT3));
                     }
                     (Ok(_), None) => {}
-                }
-                if quota::link(ui, &quota_of(&b.read)) {
-                    b.read_quota(); // the popup opened: the quota is read now
                 }
             });
             ui.end_row();

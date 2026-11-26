@@ -19,7 +19,6 @@ use super::flags::Flags;
 use super::keychain::Keychain;
 use super::masters::Masters;
 use super::pool::Pool;
-use super::quota::Quota;
 use super::redact::Redact;
 use super::settingsline::SettingsLine;
 use super::texts::Texts;
@@ -639,48 +638,21 @@ impl World for Real {
     }
 
     /// Its pool rests until then, every runner; said once to the dev chat, by the one that began it
-    fn agy_refused(&mut self, words: &str, until: i64, pool: Pool, left: Option<u8>) {
+    fn agy_refused(&mut self, words: &str, until: i64, pool: Pool) {
         let first = pool.rest(&self.state(), until, Timestamp::now());
         let (name, back) = (pool.name(), Self::back_at(until));
-        let at = left
-            .map(|left| format!(" at {left} % left"))
-            .unwrap_or_default();
-        self.say(&format!("  {name} refused{at}: {words} · back {back}"));
+        self.say(&format!("  {name} refused: {words} · back {back}"));
         if first {
             self.tell(&format!("{name} refused: back to it {back}"));
         }
     }
 
-    /// The pool's quota, from a read made now unless the last is under a minute old (quota_read.rs)
     fn week_full(&mut self) -> bool {
         let line = fs::read_to_string(self.state().join(".progress-usage"))
             .ok()
             .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
         line.and_then(|line| line["Ok"]["week"].as_f64())
             .is_some_and(|week| week >= 100.0)
-    }
-
-    fn agy_quota(&mut self, pool: Pool) -> Option<Quota> {
-        let key = self.gemini_key().to_string();
-        crate::quota_read::QuotaRead::read_live(self.tools(), &key);
-        Quota::of(
-            &fs::read_to_string(self.state().join(".progress-quota.json")).unwrap_or_default(),
-            pool,
-            Timestamp::now(),
-        )
-    }
-
-    /// It rests until the limit's refill, like a refusal; the line says the percent
-    fn agy_skipped(&mut self, pool: Pool, q: &Quota) {
-        if pool.rest(&self.state(), q.until, Timestamp::now()) {
-            self.say(&format!(
-                "  {} skipped: {} % of {} left · back {}",
-                pool.name(),
-                q.percent,
-                q.of,
-                Self::back_at(q.until)
-            ));
-        }
     }
 
     fn agy_until(&mut self, pool: Pool) -> Option<i64> {

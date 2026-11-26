@@ -1,12 +1,3 @@
-// The two slow calls of the board's read, each on a thread of its own: `git fetch` (every 5 min) and `prw-dev run usage --figures`
-// (every minute, or at once when state/gate.json changes; its series is `prw-dev run usage --series`). Antigravity's quota is
-// not here: it is read on need (quota_read.rs). None holds a read, a draw or a button (DECISIONS "The dev board reads the state in Rust, inside the window"). The usage
-// call's figures and its series are kept whole in state/.progress-usage and state/.progress-series, where the read takes them,
-// and each run asks for a read. After
-// each fetch (and when state/errors.json changes) `landed::keep` keeps main's fixes of the error records in
-// state/.progress-landed.json, and the clone's main is checked for newer program code (restart.rs: Restart to update).
-// A fourth thread keeps Antigravity's models and efforts in state/agy-models.json (reader/agy.rs): while its switch is on it
-// reads agy when the kept list is stale, at most once a day while all is well.
 use crate::cmds::devhome::DevHome;
 use crate::error::IoAt;
 use crate::reader::agy::{self, AgyCatalog};
@@ -41,7 +32,7 @@ pub struct Calls {
     pub fetch: Vec<String>,
     pub usage: Vec<String>,
     pub series: Vec<String>,
-    pub quota_dir: PathBuf,
+    pub list_dir: PathBuf,
     /// Antigravity's models and efforts, read from agy in that folder (reader/agy.rs)
     pub catalog: fn(&Path) -> Result<AgyCatalog, Error>,
     pub newer: fn(&Path) -> bool,
@@ -61,7 +52,7 @@ impl Calls {
             fetch: words(&["git", "-C", &repo, "fetch", "-q", "--tags"]),
             usage: words(&[&prw_dev, "run", "usage", "--figures"]),
             series: words(&[&prw_dev, "run", "usage", "--series"]),
-            quota_dir: home,
+            list_dir: home,
             catalog: agy::read_live,
             newer: restart::newer,
         }
@@ -81,16 +72,6 @@ fn run(call: &[String], dir: &Path, limit: Duration) -> String {
 /// What `call` prints when it succeeds; else why not: "agy: exit 1: <its last line of errors>", or that it did not start
 /// or did not answer in time
 pub(crate) fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String, Error> {
-    ran_keyed(call, dir, limit, "")
-}
-
-/// The same, with `key` (when there is one) in the call's environment as GEMINI_API_KEY
-pub(crate) fn ran_keyed(
-    call: &[String],
-    dir: &Path,
-    limit: Duration,
-    key: &str,
-) -> Result<String, Error> {
     let (program, args) = call
         .split_first()
         .ok_or_else(|| Error::Failed("no command".into()))?;
@@ -103,9 +84,6 @@ pub(crate) fn ran_keyed(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    if !key.is_empty() {
-        run.env("GEMINI_API_KEY", key);
-    }
     let mut child = run.spawn().at(&name)?;
     let all = |pipe: Option<Box<dyn Read + Send>>| {
         std::thread::spawn(move || {
@@ -249,7 +227,7 @@ fn start_watching(
     let (list_wake, list_in, list_dir, catalog) = (
         wake.clone(),
         tools.clone(),
-        calls.quota_dir.clone(),
+        calls.list_dir.clone(),
         calls.catalog,
     );
     std::thread::spawn(move || loop {

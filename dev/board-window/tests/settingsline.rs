@@ -10,7 +10,7 @@ use prw_dev::session::settingsline::SettingsLine;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::Duration;
 
 const OFF: Masters = Masters {
     api: false,
@@ -40,10 +40,6 @@ fn tools(name: &str) -> PathBuf {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join("state")).unwrap();
     dir
-}
-
-fn seconds(stamp: &str) -> i64 {
-    stamp.parse::<Timestamp>().unwrap().as_second()
 }
 
 #[test]
@@ -113,7 +109,6 @@ fn a_lane_is_off_the_gate_only_when_plan_build_and_review_all_start_on_antigravi
         "subscription"
     );
     assert!(!SettingsLine::lane_off_subscription(&t, "tools"));
-    // an order with Neon in the Plan too: every stage starts on Antigravity until Neon's pool rests
     let order = ["antigravity gemini-4-neon", "subscription"];
     fs::write(
         state.join("sources.json"),
@@ -172,7 +167,6 @@ fn review_source_follows_the_plan_order_and_its_exclusions() {
     let t = tools("review-source-excluded");
     let state = t.join("state");
     fs::write(state.join("antigravity.on"), "x").unwrap();
-    // the review follows the Plan order: Neon in it runs on Antigravity, Neon excluded there leaves the subscription
     let neon = json!({"plan": ["antigravity gemini-4-neon", "subscription"], "build": ["antigravity gemini-4-neon", "subscription"], "excluded": {}});
     fs::write(state.join("sources.json"), neon.to_string()).unwrap();
     let sessions = json!({
@@ -192,7 +186,6 @@ fn review_source_follows_the_plan_order_and_its_exclusions() {
         "subscription"
     );
     assert!(!SettingsLine::lane_off_subscription(&t, "tools"));
-    // --size picks that size's review model, Fable's too: each maps to Neon
     fs::write(state.join("sources.json"), neon.to_string()).unwrap();
     for size in ["M", "L"] {
         assert_eq!(
@@ -405,8 +398,8 @@ fn a_source_counts_only_while_its_switch_is_on() {
         [Pool::Gemini, Pool::Claude].map(|pool| pool.ready(&state, now)),
         [false, true]
     );
-    assert_eq!(SettingsLine::at(&t, &asked), "subscription"); // Neon's pool rests and the Build order has no other
-                                                              // the misses in a row are counted for each pool, and an answer or a rest ends the run
+    assert_eq!(SettingsLine::at(&t, &asked), "subscription");
+    // the misses in a row are counted for each pool, and an answer or a rest ends the run
     assert_eq!(
         [
             Pool::Claude.missed(&state),
@@ -419,52 +412,6 @@ fn a_source_counts_only_while_its_switch_is_on() {
     assert_eq!(Pool::Claude.missed(&state), 1);
     Pool::Claude.rest(&state, now.as_second() + 60, now);
     assert!(!state.join("antigravity-misses").exists());
-
-    // a wait until Wed 11 Nov 02:17 ends at Sat 7 Nov 02:49 when the quota read shows Gemini Models at 100 % left; a spent pool keeps its wait
-    let stale = tools("stale").join("state");
-    fs::write(stale.join("antigravity.on"), "x").unwrap();
-    let wait = |name: &str, written: &str| {
-        fs::write(
-            stale.join(name),
-            format!("{}\n", seconds("2026-11-11T02:17:00Z")),
-        )
-        .unwrap();
-        let file = fs::File::options()
-            .write(true)
-            .open(stale.join(name))
-            .unwrap();
-        file.set_modified(UNIX_EPOCH + Duration::from_secs(seconds(written) as u64))
-            .unwrap();
-    };
-    wait("antigravity-gemini-until", "2026-11-06T13:36:00Z");
-    wait("antigravity-until", "2026-11-06T13:36:00Z");
-    let out = "Claude and GPT models\tWeekly Limit Remaining\t0%\t2026-11-13T16:41:42Z\nGemini Models\tWeekly Limit Remaining\t100%\t2026-11-14T00:54:15Z\n";
-    fs::write(
-        stale.join(".progress-quota.json"),
-        json!({"at": seconds("2026-11-07T02:48:00Z"), "ok": true, "out": out}).to_string(),
-    )
-    .unwrap();
-    let at_0249: Timestamp = "2026-11-07T02:49:00Z".parse().unwrap();
-    assert_eq!(
-        [
-            Pool::Gemini.ready(&stale, at_0249),
-            Pool::Claude.ready(&stale, at_0249)
-        ],
-        [true, false]
-    );
-    assert_eq!(
-        [
-            stale.join("antigravity-gemini-until").exists(),
-            stale.join("antigravity-until").exists()
-        ],
-        [false, true]
-    );
-    // a wait written after the quota read stays, and so does one under an old read
-    wait("antigravity-gemini-until", "2026-11-07T02:48:30Z");
-    assert!(!Pool::Gemini.ready(&stale, at_0249));
-    wait("antigravity-gemini-until", "2026-11-06T13:36:00Z");
-    assert!(!Pool::Gemini.ready(&stale, "2026-11-07T03:08:00Z".parse().unwrap()));
-    // the read is 20 minutes old by now
 }
 
 #[test]

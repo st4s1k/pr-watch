@@ -535,13 +535,18 @@ impl Pr {
     fn holds(self, p: &Picture) -> bool {
         match self {
             Pr::InReview => p.pass_active || (p.mine && !p.reviewed()),
-            Pr::YourCall => match p.called_for {
-                Some(noted) => {
-                    !(Fact::first(p).is_gone(noted)
-                        && p.last_fact.is_some_and(|last| last.is_gone(noted)))
+            Pr::YourCall => {
+                if p.rebase_lifts && Fact::first(p) == Fact::Behind {
+                    return false;
                 }
-                None => !(p.check_called && p.checks.failing == 0 && p.checks.pending == 0),
-            },
+                match p.called_for {
+                    Some(noted) => {
+                        !(Fact::first(p).is_gone(noted)
+                            && p.last_fact.is_some_and(|last| last.is_gone(noted)))
+                    }
+                    None => !(p.check_called && p.checks.failing == 0 && p.checks.pending == 0),
+                }
+            }
             Pr::MergeRefused => !(p.retry_merge || p.mine && (p.behind_main || p.conflicts)),
             Pr::Staged => p.hold_push,
             Pr::BehindMain => p.behind_main || p.conflicts,

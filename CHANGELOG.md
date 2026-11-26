@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Auto-rebase rebases a PR of yours that is behind main while it waits in Your call
+
+- **Fixed** A PR waiting in Your call moves to Behind main after two checks when Auto-rebase is allowed. A Your call from rebase or conflict resolution still stays.
+
 ### A session may run what its skill or its brief names, and a refused read names the prw word that reads it
 
 - **Fixed** Refused reads in reference repos name `prw read refs`, and refused reads in package caches or reference repos log as info in Errors.

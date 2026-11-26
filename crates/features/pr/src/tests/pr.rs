@@ -618,3 +618,27 @@ fn a_head_moving_outcome_clears_checks_and_approval_before_merging() {
         Some(Pr::Merging)
     );
 }
+
+#[test]
+fn your_call_moves_to_behind_main_when_rebase_lifts_after_two_checks() {
+    let once = Picture {
+        behind_main: true,
+        rebase_lifts: true,
+        ..mine()
+    };
+    assert_eq!(Pr::YourCall.moved_by(&once), None);
+    let twice = checked_twice(Fact::Behind, once);
+    assert_eq!(Pr::YourCall.moved_by(&twice), Some(Pr::BehindMain));
+
+    let off = Picture {
+        rebase_lifts: false,
+        ..twice.clone()
+    };
+    assert_eq!(Pr::YourCall.moved_by(&off), None);
+
+    let staged = Picture {
+        staged_fixes: true,
+        ..twice
+    };
+    assert_eq!(Pr::YourCall.moved_by(&staged), None);
+}

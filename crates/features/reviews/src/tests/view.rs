@@ -30,6 +30,7 @@ fn background(conn: &mut store::Connection, reg: &Registry, dir: &std::path::Pat
         auto_fix: true,
         auto_push: true,
         auto_merge: false,
+        auto_rebase: false,
     };
     View::write(&mut ctx, &state_dir).unwrap();
     let card = keep::Keep::on(ctx.conn)

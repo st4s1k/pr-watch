@@ -344,6 +344,7 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
         auto_fix: true,
         auto_push: true,
         auto_merge: true,
+        auto_rebase: false,
     };
     Picture::moved(&mut ctx, key, "new", true).unwrap();
     let after = Picture::kept(&conn, key).unwrap();

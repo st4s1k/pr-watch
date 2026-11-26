@@ -1858,6 +1858,7 @@ mod push_moved_mergeable {
             auto_fix: true,
             auto_push: true,
             auto_merge: false,
+            auto_rebase: false,
         };
         Picture::moved(&mut ctx, KEY, "new", level).unwrap();
         let kept = keep::Keep::on(&conn).picture(PR, KEY).unwrap().unwrap();

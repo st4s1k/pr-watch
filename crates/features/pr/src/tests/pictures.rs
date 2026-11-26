@@ -7,3 +7,247 @@ fn a_slot_gives_the_pictures_it_holds_to_change_and_any_other_thing_gives_none()
     assert!(read[0].behind_main);
     assert!(Pictures::found(&mut ()).is_empty());
 }
+
+mod your_call_rebase {
+    use super::*;
+    use prw_core::clock;
+    use prw_core::door::Call;
+    use prw_core::store;
+    use prw_core::table::Registry;
+    use serde_json::json;
+
+    const KEY: &str = "acme-orders#1";
+    const NOW: i64 = 1_000_000;
+
+    fn hours(inside: bool) -> serde_json::Value {
+        let mins = clock::local_minutes(NOW);
+        let at = |offset: u32| {
+            let total = (mins + offset) % 1440;
+            format!("{:02}:{:02}", total / 60, total % 60)
+        };
+        if inside {
+            json!({"on": true, "from": at(0), "to": at(60)})
+        } else {
+            json!({"on": true, "from": at(120), "to": at(180)})
+        }
+    }
+
+    fn setup(
+        name: &str,
+        auto_rebase: bool,
+        inside_hours: bool,
+        events: &[(&str, &str, &str)],
+    ) -> (
+        std::path::PathBuf,
+        prw_core::store::Connection,
+        Registry,
+        prw_core::statedir::StateDir,
+    ) {
+        let path = std::env::temp_dir().join(format!("prw-pictures-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        let state_dir = prw_core::statedir::StateDir::new(path.clone());
+        std::fs::write(
+            state_dir.config(),
+            json!({
+                "me": "me",
+                "auto_rebase": {"on": auto_rebase},
+                "working_hours": hours(inside_hours),
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let mut conn = store::open(&state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        crate::register(&mut reg);
+        for (event, by, why) in events {
+            Call {
+                tbl: PR,
+                key: KEY,
+                event,
+                by,
+                version: None,
+                why: Some(why),
+                job_kind: None,
+            }
+            .send(&mut conn, &reg, NOW)
+            .unwrap();
+        }
+        (path, conn, reg, state_dir)
+    }
+
+    fn pic(behind_main: bool) -> Picture {
+        Picture {
+            key: KEY.into(),
+            mine: true,
+            head: "h1".into(),
+            behind_main,
+            reviews: vec![crate::picture::Review {
+                mine: true,
+                head: "h1".into(),
+                ..Default::default()
+            }],
+            checks: crate::picture::Checks {
+                passed: 2,
+                total: 2,
+                ..Default::default()
+            },
+            ..Picture::default()
+        }
+    }
+
+    fn check(
+        conn: &mut prw_core::store::Connection,
+        state_dir: &prw_core::statedir::StateDir,
+        reg: &Registry,
+        now: i64,
+        behind_main: bool,
+    ) -> String {
+        let mut ctx = Ctx {
+            conn,
+            state_dir,
+            reg,
+            now,
+            auto_fix: false,
+            auto_push: false,
+            auto_merge: false,
+            auto_rebase: prw_core::config::Settings::of(state_dir).auto_rebase(),
+        };
+        Pictures::of(&[pic(behind_main)]).apply(&mut ctx).unwrap();
+        door::Kept::read(ctx.conn, PR, KEY).unwrap().unwrap().state
+    }
+
+    #[test]
+    fn check_moves_your_call_whose_hold_is_gone() {
+        let (path, mut conn, reg, state_dir) = setup(
+            "check-gone",
+            false,
+            true,
+            &[
+                ("seen_reviewed", "check", "seen"),
+                ("check_failed", "app", "failing"),
+                ("your_call", "session:check-1", "check-1 asked"),
+            ],
+        );
+        let state = check(&mut conn, &state_dir, &reg, NOW + 30, false);
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+        assert_eq!(state, "waits_for_github");
+    }
+
+    #[test]
+    fn your_call_behind_main_moves_to_behind_main_after_two_checks_when_auto_rebase_allows() {
+        let (path, mut conn, reg, state_dir) = setup(
+            "moves",
+            true,
+            true,
+            &[
+                ("seen_reviewed", "check", "seen"),
+                ("findings", "app", "fixing"),
+                ("your_call", "session:fix-1", "fix-1 asked"),
+            ],
+        );
+        assert_eq!(
+            check(&mut conn, &state_dir, &reg, NOW + 30, true),
+            "your_call"
+        );
+        assert_eq!(
+            check(&mut conn, &state_dir, &reg, NOW + 60, true),
+            "behind_main"
+        );
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+
+        for (tag, from_event, by) in [
+            ("from-behind", "main_moved", "app"),
+            ("from-conflicts", "conflicts", "session:conflict-1"),
+        ] {
+            let (path, mut conn, reg, state_dir) = setup(
+                tag,
+                true,
+                true,
+                &[
+                    ("seen_reviewed", "check", "seen"),
+                    (from_event, "app", from_event),
+                    ("your_call", by, "asked"),
+                ],
+            );
+            assert_eq!(
+                check(&mut conn, &state_dir, &reg, NOW + 30, true),
+                "your_call"
+            );
+            assert_eq!(
+                check(&mut conn, &state_dir, &reg, NOW + 60, true),
+                "your_call",
+                "{tag}"
+            );
+            drop(conn);
+            let _ = std::fs::remove_dir_all(path);
+        }
+
+        let (path, mut conn, reg, state_dir) = setup(
+            "staged",
+            true,
+            true,
+            &[
+                ("seen_reviewed", "check", "seen"),
+                ("findings", "app", "fixing"),
+                ("your_call", "session:fix-1", "fix-1 asked"),
+            ],
+        );
+        prw_core::keep::Keep::on(&conn)
+            .put_staged(
+                KEY,
+                &prw_core::keep::Staged {
+                    folder: "/w".into(),
+                    head: "h1".into(),
+                    read: String::new(),
+                },
+                NOW,
+            )
+            .unwrap();
+        assert_eq!(
+            check(&mut conn, &state_dir, &reg, NOW + 30, true),
+            "your_call"
+        );
+        assert_eq!(
+            check(&mut conn, &state_dir, &reg, NOW + 60, true),
+            "your_call"
+        );
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+
+        for (tag, auto_rebase, card_switch, inside_hours) in [
+            ("global-off", false, true, true),
+            ("card-off", true, false, true),
+            ("outside-hours", true, true, false),
+        ] {
+            let (path, mut conn, reg, state_dir) = setup(
+                tag,
+                auto_rebase,
+                inside_hours,
+                &[
+                    ("seen_reviewed", "check", "seen"),
+                    ("findings", "app", "fixing"),
+                    ("your_call", "session:fix-1", "fix-1 asked"),
+                ],
+            );
+            if !card_switch {
+                keep::Keep::on(&conn)
+                    .put_switch(KEY, "auto_rebase", false)
+                    .unwrap();
+            }
+            assert_eq!(
+                check(&mut conn, &state_dir, &reg, NOW + 30, true),
+                "your_call"
+            );
+            assert_eq!(
+                check(&mut conn, &state_dir, &reg, NOW + 60, true),
+                "your_call",
+                "{tag}"
+            );
+            drop(conn);
+            let _ = std::fs::remove_dir_all(path);
+        }
+    }
+}

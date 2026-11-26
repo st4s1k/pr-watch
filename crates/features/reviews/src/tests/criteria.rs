@@ -21,6 +21,7 @@ fn lines_of(name: &str, table: &Value) -> Vec<String> {
         auto_fix: true,
         auto_push: true,
         auto_merge: false,
+        auto_rebase: false,
     };
     Criteria::keep_table(&mut ctx, PR_KEY, table).unwrap();
     let lines = Criteria::start_lines(&ctx, PR_KEY, "ORD-5", false);

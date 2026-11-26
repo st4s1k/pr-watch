@@ -1385,6 +1385,7 @@ mod pr_type {
             auto_fix: true,
             auto_push: true,
             auto_merge: false,
+            auto_rebase: false,
         };
         let pr = PullRequest::load(&ctx, "orders#182").unwrap();
         assert_eq!(pr.key(), "orders#182");

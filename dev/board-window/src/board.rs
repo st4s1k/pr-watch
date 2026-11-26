@@ -1,7 +1,3 @@
-// The board as one type: what the maintainer did to it, the commands it runs, the window's set-up and its keys, and what
-// it keeps for the next start (the item, 2026-10-30): the cards you folded or opened (a card never touched is as at first),
-// each list's rows pick, and the Week or Day pick with its day. Eframe saves on a normal close, so Restart to update keeps
-// them too.
 use crate::cells::ROW_HIGH;
 use crate::cmds::devhome::DevHome;
 use crate::fonts;
@@ -28,45 +24,42 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
-/// The board and what the maintainer did to it: the parts folded, each table's sort, how many rows each list shows
-/// and which page, the one row opened in place, the log opened, each choice's and dropdown's pick, the day the Day
-/// view shows, each switch, every press, and what runs them
 pub struct Board {
     pub read: Arc<Value>,
     pub folded: HashSet<String>,
-    pub touched: HashMap<String, bool>, // the parts you folded or opened, and whether each is folded now (kept)
-    pub sorts: Sorts,                   // each table's column and whether it goes up
+    pub touched: HashMap<String, bool>,
+    pub sorts: Sorts,
     pub rows: HashMap<String, usize>,
-    pub pages: HashMap<String, usize>, // a cut table's first row shown (pages.rs, wheel.rs)
-    pub selected: Option<String>, // the one table that takes the wheel, and shows a border (wheel.rs)
-    pub opened: Option<(String, String)>, // the one open row: its table's key and its title
-    pub log: bool,                // Sessions' Log opened the log under it
-    pub picks: HashMap<String, String>, // a choice's or a dropdown's name, and what it shows now
-    pub day: Option<i64>, // the day the Day view shows, its first hour in ms; none: the one that holds now
+    pub pages: HashMap<String, usize>,
+    pub selected: Option<String>,
+    pub opened: Option<(String, String)>,
+    pub log: bool,
+    pub picks: HashMap<String, String>,
+    pub day: Option<i64>,
     pub switches: HashMap<String, bool>,
     pub presses: Vec<String>,
-    pub restart: restart::Restart, // Restart to update: main has newer program code, and the build runs
-    pub failed: Vec<seen::Failed>, // a press that failed, said in Notifications until dismissed
-    pub news: Option<whatsnew::News>, // what changed since the last window, told once in Notifications
-    pub seen: seen::Seen, // the notifications dismissed or marked seen: kept in state/.board-seen.json once keep_seen ran, else memory only
-    pub topics: Option<Vec<topics::Topic>>, // dev/topics read at each regular read (topicscard.rs); None: read again at the next frame
-    pub tools: Option<PathBuf>, // the tools folder: the suite log is read from there, on a thread of its own
-    pub web: String, // pr-watch's web address, for the links to a release's page and a commit's (links.rs); "" when unknown
-    pub suite: Option<Result<SuiteLog, Error>>, // the tests job's log, opened under its card, or why it cannot be
-    pub check: Option<checklog::Open>, // the check's log, opened under In flight by a press on Check (checklog.rs)
-    pub session: Option<sessionview::View>, // the session whose steps show under a card (sessionview.rs)
+    pub restart: restart::Restart,
+    pub failed: Vec<seen::Failed>,
+    pub news: Option<whatsnew::News>,
+    pub seen: seen::Seen,
+    pub topics: Option<Vec<topics::Topic>>,
+    pub tools: Option<PathBuf>,
+    pub web: String,
+    pub suite: Option<Result<SuiteLog, Error>>,
+    pub check: Option<checklog::Open>,
+    pub session: Option<sessionview::View>,
     pub stage: Option<(String, StageName)>,
-    pub later_seen: HashSet<String>, // the Later tables met: each starts folded once
-    pub read_failed: bool,           // the last read failed: the board shows the one before
-    pub session_high: Option<f32>, // the session view's steps area as high as dragged and kept; None: its share of the window
-    pub marks: egui_commonmark::CommonMarkCache, // what the open row's Markdown keeps between frames
-    jobs: Sender<Job>, // the commands wait here for the one thread that runs them, in order
+    pub later_seen: HashSet<String>,
+    pub read_failed: bool,
+    pub session_high: Option<f32>,
+    pub marks: egui_commonmark::CommonMarkCache,
+    jobs: Sender<Job>,
     answers: Receiver<Done>,
-    logs: SuiteLogChannel,        // the suite log's answer
-    undo: HashMap<String, Value>, // the read before each press that changed it, until the next read or its answer
-    holds: hold::Holds,           // the numbers a box press set, kept over a read for a moment
+    logs: SuiteLogChannel,
+    undo: HashMap<String, Value>,
+    holds: hold::Holds,
     live: Option<live::Live>,
-    pub(crate) ctx: Arc<Mutex<Option<egui::Context>>>, // to draw again when an answer comes
+    pub(crate) ctx: Arc<Mutex<Option<egui::Context>>>,
 }
 
 type SuiteLogChannel = (
@@ -74,26 +67,22 @@ type SuiteLogChannel = (
     Receiver<Result<SuiteLog, Error>>,
 );
 
-/// A command waiting to run
 struct Job {
     what: String,
     steps: Cmd,
     then: Then,
 }
 
-/// The board stops growing at this width: a wider window keeps it in the middle, the rest equal margins on both sides
 const WIDEST: f32 = 1100.0;
 
-/// How far Home and End go: past any board
 const FAR: f32 = 1e7;
 
-const SESSION: &str = "session high"; // the session view's height, only once dragged
-const FOLDS: &str = "folds"; // {card: folded}, only the cards you touched
-const ROWS: &str = "rows"; // {list: how many rows}, usize::MAX for all
-const CHART: &str = "chart"; // "Week" or "Day"
-const DAY: &str = "day"; // the Day view's day, ms
+const SESSION: &str = "session high";
+const FOLDS: &str = "folds";
+const ROWS: &str = "rows";
+const CHART: &str = "chart";
+const DAY: &str = "day";
 
-/// Folded at first, as the terminal board's (it was devboard/hooks/folds.ts), and the Settings parts (the item, 2026-10-29)
 const FOLDED: [&str; 7] = [
     "SETTINGS",
     "JOBSET",
@@ -105,18 +94,15 @@ const FOLDED: [&str; 7] = [
 ];
 
 impl Board {
-    /// A board that runs nothing: its buttons only record their press
     pub fn new(read: Value) -> Self {
         Self::running(read, Arc::new(Recorder::new()))
     }
 
-    /// A board whose buttons run their command with `runner`
     pub fn running(read: Value, runner: Arc<dyn Runner>) -> Self {
         let (jobs, waiting) = channel::<Job>();
         let (done, answers) = channel::<Done>();
         let ctx: Arc<Mutex<Option<egui::Context>>> = Arc::default();
         let again = ctx.clone();
-        // one thread runs the commands one after the other, so two quick picks reach the disk in the order they were made
         std::thread::spawn(move || {
             for Job { what, steps, then } in waiting {
                 let answer = run::run_steps(runner.as_ref(), &steps);
@@ -165,18 +151,14 @@ impl Board {
         }
     }
 
-    /// Keeps the seen marks in `tools/state/.board-seen.json`, reading the ones kept
     pub fn keep_seen(&mut self, tools: &Path) {
         self.seen = seen::Seen::read(tools);
     }
 
-    /// Reads the commit the last window showed from `tools/state/.board-built` and writes `built`, the commit this one is
-    /// built from: what changed in between is one note in Notifications (whatsnew.rs)
     pub fn keep_built(&mut self, tools: &Path, built: Option<&str>) {
         self.news = whatsnew::read(tools, built);
     }
 
-    /// A press failed: told in Notifications, with its time, so the same press failing later is a new note
     pub fn fail(&mut self, words: impl Into<String>, at: i64) {
         self.failed.push(seen::Failed {
             words: words.into(),
@@ -184,12 +166,10 @@ impl Board {
         });
     }
 
-    /// Follows the readings of `live`: each new one replaces the read; folds, sorts and the open row stay
     pub fn follow(&mut self, live: live::Live) {
         self.live = Some(live);
     }
 
-    /// True while the press `what` has run long enough to grey its button (hold.rs); asks for a frame when one will
     pub fn busy(&self, ctx: &egui::Context, what: &str) -> bool {
         if let Some(wait) = self.holds.busy_in() {
             ctx.request_repaint_after(wait);
@@ -197,8 +177,6 @@ impl Board {
         self.holds.busy(what)
     }
 
-    /// A press: its words are kept, and `cmd` (a `prw-dev run` command, none for a press that only changes the view)
-    /// runs on a thread of its own
     pub fn press(&mut self, words: impl Into<String>, cmd: Cmd) {
         let words = words.into();
         if !cmd.is_empty() {
@@ -207,14 +185,12 @@ impl Board {
         self.presses.push(words);
     }
 
-    /// Runs `steps` for `what`; its answer comes back to `take` through the board's channel
     pub fn run(&mut self, what: &str, steps: Cmd, then: Then) {
-        // the window shows the press at once; the next read confirms it, a failed command brings the old state back
         if let Some(args) = steps.first() {
             if let Some(old) = Press::apply(Arc::make_mut(&mut self.read), args) {
                 self.undo.insert(what.to_string(), old);
             }
-            self.holds.note(what, args); // kept over each read while the command runs, and for a moment after
+            self.holds.note(what, args);
         }
         let _ = self.jobs.send(Job {
             what: what.to_string(),
@@ -223,7 +199,6 @@ impl Board {
         });
     }
 
-    /// A new reading replaces the read; a failed one is kept as a flag, the read before stays
     pub fn reading(&mut self, reading: live::Reading) {
         match reading {
             Ok(mut read) => {
@@ -233,8 +208,6 @@ impl Board {
                 self.topics = None;
                 self.undo.clear();
                 self.read_failed = false;
-                // a switch or a pick shows what the files say again (one a command changed, or another way did), but not
-                // while a press is held: its value stays
                 if !self.holds.any() {
                     self.switches.clear();
                     self.picks.retain(|k, _| k == "chart");
@@ -244,7 +217,6 @@ impl Board {
         }
     }
 
-    /// What came back since the last frame: new readings, the suite log, and the answers of commands
     fn take(&mut self) {
         while let Ok(log) = self.logs.1.try_recv() {
             self.suite = Some(log);
@@ -263,7 +235,7 @@ impl Board {
                 self.holds.failed(&d.what);
             }
             if let Some(live) = &self.live {
-                let _ = live.wake.send(()); // the answer is in the files now: read at once
+                let _ = live.wake.send(());
             }
             match (d.answer, d.then) {
                 (Err(why), _) => {
@@ -280,7 +252,6 @@ impl Board {
         }
     }
 
-    /// Folds an open part, or opens a folded one
     pub fn fold(&mut self, key: &str) {
         let folded = !self.folded.remove(key);
         if folded {
@@ -289,14 +260,12 @@ impl Board {
         self.touched.insert(key.to_string(), folded);
     }
 
-    /// The cards, top to bottom, in their margin: the top, then Notifications and Errors full width under both its
-    /// columns, then the rest
     fn cards(&mut self, ui: &mut Ui) {
         egui::Frame::new()
             .inner_margin(egui::Margin::symmetric(cards::SIDE, cards::TOP))
             .show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = 6.0; // the air over and under a line between sections
-                usage::UsageCard::usage(ui, self); // the top, in one column at every width: Usage first (the maintainer, 2026-11-08: "I hate the vertical split in two columns, both barely fit, move the usage on top")
+                ui.spacing_mut().item_spacing.y = 6.0;
+                usage::UsageCard::usage(ui, self);
                 cards::line(ui);
                 runners::runners(ui, self);
                 runners::band(ui, self);
@@ -310,14 +279,12 @@ impl Board {
             });
     }
 
-    /// The whole board: the header bar, fixed, over the cards that scroll
     pub fn ui(&mut self, ui: &mut Ui) {
         *self.ctx.lock().unwrap() = Some(ui.ctx().clone());
         self.take();
         Self::set_up(ui.ctx());
         parts::start(ui.ctx());
         egui::Panel::top("header")
-            // the board's surface and no outline: the panel's own line under it is the one between it and the board
             .frame(
                 egui::Frame::new()
                     .fill(theme::SURFACE)
@@ -330,17 +297,14 @@ impl Board {
                 egui::ScrollArea::vertical()
                     .auto_shrink(false)
                     .show(ui, |ui| {
-                        // WIDEST wide at most, in the middle of a wider window: the rest is margin on both sides (the
-                        // maintainer, 2026-10-29, quiz "Rest below, width cap")
                         ui.vertical_centered(|ui| {
                             ui.set_max_width(ui.available_width().min(WIDEST));
-                            ui.vertical(|ui| self.cards(ui)); // the cards line up at the column's left again
+                            ui.vertical(|ui| self.cards(ui));
                         });
-                        Self::scroll_by_keys(ui); // after the cards: a list inside one (Sessions') would take the keys first
-                        pin::pinned(ui, self); // last, over the cards
+                        Self::scroll_by_keys(ui);
+                        pin::pinned(ui, self);
                     });
             });
-        // the menu bar icon's Stop now: once the first read is in, or "No runner session runs now." would be said wrongly
         if !self.read.is_null() && confirm::take_stop_now(ui.ctx()) {
             if let Some(tools) = &self.tools {
                 let _ =
@@ -351,11 +315,9 @@ impl Board {
                 runners::stop_now(self, run::cmd(&["stop-all", "now"])),
             );
         }
-        confirm::show(ui, self); // a question over everything, while one waits
+        confirm::show(ui, self);
     }
 
-    /// Reads the suite log of the release `tag` on a thread of its own (a log is up to 4000 lines); its answer is opened under the
-    /// tests card at the next frame. It runs no command
     pub fn read_suite(&mut self, tag: &str) {
         let Some(tools) = self.tools.clone() else {
             self.suite = Some(Err(Error::Unread("the tools folder is not known".into())));
@@ -370,7 +332,6 @@ impl Board {
         });
     }
 
-    /// What the reader could not read, one line each: the read's, and the reason the open suite log cannot be shown
     pub fn unread(&self) -> Vec<String> {
         let mut lines = read::unread(&self.read);
         lines.extend(
@@ -382,7 +343,6 @@ impl Board {
         lines
     }
 
-    /// Shows the session `t` under the card `at` (a part's key, or "SESSIONS"); one session shows at a time
     pub fn open_session(&mut self, at: &str, t: Target) {
         if self.check.as_ref().is_some_and(|o| o.is_at(at)) {
             self.check = None;
@@ -470,7 +430,6 @@ impl Board {
         }
     }
 
-    /// What the last run kept
     pub fn restore(&mut self, s: &dyn eframe::Storage) {
         self.session_high = s.get_string(SESSION).and_then(|h| h.parse().ok());
         for (key, folded) in object(s, FOLDS) {
@@ -495,7 +454,6 @@ impl Board {
         self.day = s.get_string(DAY).and_then(|d| d.parse().ok());
     }
 
-    /// Writes what the next start restores
     fn keep(&self, s: &mut dyn eframe::Storage) {
         match self.session_high {
             Some(high) => s.set_string(SESSION, high.to_string()),
@@ -513,8 +471,6 @@ impl Board {
         }
     }
 
-    /// The window's set-up, once: its style (theme.rs), its fonts (the system's own, fonts.rs; the system's fallback fonts
-    /// fill in any mark they lack), and egui_extras' image loaders, which draw the SVG icons (icons.rs)
     pub(crate) fn set_up(ctx: &Context) {
         let done = Id::unique("board-window-set-up");
         if ctx.data(|d| d.get_temp::<bool>(done)).is_none() {
@@ -526,9 +482,6 @@ impl Board {
         }
     }
 
-    /// The board scrolls by key (the maintainer's terminal board did, input.ts; the item, 2026-10-30): Up and Down a row,
-    /// PageUp and PageDown a window less a row, Home and End to the ends. Nothing scrolls while a box or a field has the
-    /// keyboard, or a menu is open
     fn scroll_by_keys(ui: &Ui) {
         let ctx = ui.ctx();
         if ctx.text_edit_focused() || egui::Popup::is_any_open(ctx) {
@@ -544,7 +497,6 @@ impl Board {
             (Key::End, -FAR),
         ];
         for (key, by) in keys {
-            // positive moves the content down, so the board shows what is above
             if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, key)) {
                 ui.scroll_with_delta_animation(egui::vec2(0.0, by), ScrollAnimation::none());
             }
@@ -562,11 +514,10 @@ impl eframe::App for Board {
     }
 
     fn persist_egui_memory(&self) -> bool {
-        false // only what board.rs keeps is kept, nothing else changes
+        false
     }
 }
 
-/// An object kept under `key`, empty when none or not an object
 fn object(s: &dyn eframe::Storage, key: &str) -> serde_json::Map<String, Value> {
     s.get_string(key)
         .and_then(|v| serde_json::from_str::<Value>(&v).ok())

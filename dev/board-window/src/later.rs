@@ -1,5 +1,3 @@
-// A lane's Later table: the items kept in dev/queue/later/, folded at first, each with its Valuable line when opened, and
-// Queue it on a hovered row.
 use crate::cards::{part, Head};
 use crate::icons::Icon;
 use crate::lane::Lanes;
@@ -16,12 +14,9 @@ const LATER: [Col; 3] = [
     col("Title", Cell::Title),
 ];
 
-/// A lane's Later table
 pub struct LaterPart;
 
 impl LaterPart {
-    /// The lane's later items (dev/queue/later/): folded at first, each with the Valuable line that kept it, and Queue it
-    /// on a hovered row (the maintainer, 2026-10-27, parked tools/later-card: "yes looks good")
     pub fn show(ui: &mut Ui, b: &mut Board, l: &Lane) {
         let (items, bad) = (&l.later.rows, &l.later.bad);
         if items.is_empty() && bad.is_empty() {
@@ -31,7 +26,7 @@ impl LaterPart {
         if !b.later_seen.contains(&key) {
             b.later_seen.insert(key.clone());
             if !b.touched.contains_key(&key) {
-                b.folded.insert(key.clone()); // folded at first
+                b.folded.insert(key.clone());
             }
         }
         let rows = items

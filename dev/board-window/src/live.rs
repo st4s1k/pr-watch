@@ -1,8 +1,3 @@
-// The board's read, kept up to date: the window makes it itself, on a thread, from the files (reader/); no node and no command
-// (the read in Rust, part 15). It takes the usage that slow.rs leaves and runs neither git fetch nor usage call. A watcher on
-// the folders the read comes from (state/, queue/, sessions/) says "changed"; a change is read once it has been
-// quiet for a moment, and never twice within MIN_GAP, nor within twice the time a read took (a changed file shows in 0.5 s).
-// Every 30 s it reads anyway, for the clock's words. A read that breaks is told as a failure; the board keeps the last good one.
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
 use crate::reader::{Kept, Moment};
@@ -14,20 +9,14 @@ use std::path::Path;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
-/// Two reads are at least this far apart
 pub const MIN_GAP: Duration = Duration::from_millis(250);
-/// A burst of changes (a runner writes several files) is read once, after it has been quiet this long
 const QUIET: Duration = Duration::from_millis(60);
-/// Read even when nothing changed, for the clock's words
 const EVERY: Duration = Duration::from_secs(30);
 const POLL_EVERY: Duration = Duration::from_millis(50);
-/// The folders the read comes from, in the tools folder
 const WATCHED: [&str; 3] = ["state", "queue", "sessions"];
 
-/// One read: the board's data, or why it failed
 pub type Reading = Result<Value, Error>;
 
-/// Two readings say the same: the same data, or a failure in the same words
 fn same(a: &Reading, b: &Reading) -> bool {
     match (a, b) {
         (Ok(x), Ok(y)) => x == y,
@@ -36,17 +25,12 @@ fn same(a: &Reading, b: &Reading) -> bool {
     }
 }
 
-/// A running reader: its readings arrive on `rx`; it stops when this is dropped
 pub struct Live {
     pub rx: Receiver<Reading>,
-    pub wake: Sender<()>, // asks for a read; the slow calls (slow.rs) ask with it
-    pub slow: Option<crate::slow::Slow>, // the slow calls, once main starts them
+    pub wake: Sender<()>,
+    pub slow: Option<crate::slow::Slow>,
 }
 
-/// A file whose change brings no read: the ones the read itself writes (its caches, the window's own kept files ".board-…" and
-/// the temp files it moves into place), and the ones a running session writes at every step (live.log, <answer>.live, the
-/// tests job's suite-<sha7>.log): a build or a suite would otherwise keep the window reading all the while; the 30 s read
-/// shows their news
 pub fn its_own(path: &Path) -> bool {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
     let own =
@@ -58,7 +42,6 @@ pub fn its_own(path: &Path) -> bool {
         || name.starts_with("suite-")
 }
 
-/// One read now: the board's data made from the files, here
 pub fn read(tools: &Path, kept: &mut Kept) -> Reading {
     guarded(|| {
         let mut read = json!({});
@@ -67,7 +50,6 @@ pub fn read(tools: &Path, kept: &mut Kept) -> Reading {
     })
 }
 
-/// A read that panics is a failed read, said as one, not a thread that stops and a window that never changes again
 pub fn guarded(read: impl FnOnce() -> Value) -> Reading {
     catch_unwind(AssertUnwindSafe(read)).map_err(|e| {
         let why = e
@@ -91,7 +73,6 @@ fn watch_all<W: Watcher + Send + 'static>(mut watcher: W, tools: &Path) -> Box<d
     Box::new(watcher)
 }
 
-/// A watcher on the folders now, which calls `wake` on a change of one of them
 fn watching(tools: &Path, poll: bool, wake: Sender<()>) -> Option<Box<dyn Watcher + Send>> {
     let on_event = move |event: notify::Result<notify::Event>| {
         if event.is_ok_and(|e| !e.paths.iter().all(|p| its_own(p))) {
@@ -112,12 +93,10 @@ fn watching(tools: &Path, poll: bool, wake: Sender<()>) -> Option<Box<dyn Watche
     }
 }
 
-/// Starts reading: once now, then at each change and every 30 s. `ctx` is asked to draw again after each reading
 pub fn start(tools: &Path, ctx: Option<Context>) -> Live {
     run(tools, ctx, false, read)
 }
 
-/// The same with the read given: a test's counts its runs or fails on demand
 pub fn start_with(
     tools: &Path,
     ctx: Option<Context>,
@@ -135,11 +114,11 @@ fn run(
     let (wake, woken) = channel::<()>();
     let keep = wake.clone();
     let (send, rx) = channel::<Reading>();
-    let mut _watcher = watching(tools, poll, wake.clone()); // the thread keeps it, and makes it again once the files moved
+    let mut _watcher = watching(tools, poll, wake.clone());
     let tools = tools.to_path_buf();
     std::thread::spawn(move || {
         let mut last: Option<Instant> = None;
-        let mut gap = MIN_GAP; // never less than twice what a read took: the window does not read all the time
+        let mut gap = MIN_GAP;
         let mut shown: Option<Reading> = None;
         let mut kept = Kept::default();
         let mut home = DevHome::of(&tools);
@@ -147,7 +126,7 @@ fn run(
             if last.is_some() {
                 match woken.recv_timeout(EVERY) {
                     Ok(()) => {
-                        while woken.recv_timeout(QUIET).is_ok() {} // the burst ends
+                        while woken.recv_timeout(QUIET).is_ok() {}
                         if let Some(at) = last {
                             std::thread::sleep(gap.saturating_sub(at.elapsed()));
                         }
@@ -157,7 +136,7 @@ fn run(
                 }
             }
             if DevHome::of(&tools) != home {
-                home = DevHome::of(&tools); // the files moved (Start after a Stop): watch the new folders
+                home = DevHome::of(&tools);
                 _watcher = watching(&tools, poll, wake.clone());
             }
             let began = Instant::now();
@@ -165,14 +144,14 @@ fn run(
             last = Some(Instant::now());
             gap = MIN_GAP.max(began.elapsed() * 2);
             if shown.as_ref().is_some_and(|last| same(last, &reading)) {
-                continue; // the same as the last: nothing to draw again
+                continue;
             }
             shown = Some(match &reading {
                 Ok(read) => Ok(read.clone()),
                 Err(why) => Err(why.again()),
             });
             if send.send(reading).is_err() {
-                return; // the board is gone
+                return;
             }
             if let Some(ctx) = &ctx {
                 ctx.request_repaint();

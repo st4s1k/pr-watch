@@ -46,10 +46,10 @@ fn the_week_takes_its_tone_from_the_number_only() {
         for (used, want) in [
             (58.8, Tone::Bad),
             (55.1, Tone::Bad),
-            (55.0, Tone::Warn), // at the points: not above them
+            (55.0, Tone::Warn),
             (53.0, Tone::Warn),
-            (50.0, Tone::Plain), // level
-            (40.0, Tone::Plain), // behind
+            (50.0, Tone::Plain),
+            (40.0, Tone::Plain),
         ] {
             let line = Line {
                 week_used: Some(used),
@@ -72,7 +72,6 @@ fn the_week_takes_its_tone_from_the_number_only() {
     );
 }
 
-/// The figures alone in a box `width` wide: where each name and its value stand
 fn drawn(width: f32) -> egui_kittest::Harness<'static> {
     drawn_with(width, Some(45.0))
 }
@@ -152,7 +151,6 @@ fn four_figures_sit_in_one_row() {
     );
 }
 
-/// The maintainer, 2026-11-09: a Max plan's three figures at 550 pt stood in a column with room for a row
 #[test]
 fn three_figures_sit_in_one_row_where_they_fit() {
     use egui_kittest::kittest::Queryable;
@@ -181,8 +179,6 @@ fn three_figures_sit_in_one_row_where_they_fit() {
     }
 }
 
-/// The maintainer, 2026-11-13: "no need to spread out stuff": at a wide width the cells stay packed to the left,
-/// each name above its value
 #[test]
 fn in_a_wide_window_the_cells_stay_packed_left_with_every_name_above_its_value() {
     use egui_kittest::kittest::Queryable;
@@ -302,13 +298,13 @@ fn extra_usage_says_dollars_of_the_cap() {
     );
     assert_eq!(of(Some(12.4), None)[0].words, "$12.40 this month");
     assert!(of(None, None).is_empty());
-    assert_eq!(of(Some(12.4), Some(0.0))[0].words, "$12.40 this month"); // a cap of 0 is no cap
+    assert_eq!(of(Some(12.4), Some(0.0))[0].words, "$12.40 this month");
 }
 
 #[test]
 fn a_credit_file_that_cannot_be_read_is_red_not_missing() {
     let dir = std::env::temp_dir().join(format!("prw-credit-{}", std::process::id()));
-    std::fs::create_dir_all(dir.join("api-credit.json")).unwrap(); // exists, but is no file
+    std::fs::create_dir_all(dir.join("api-credit.json")).unwrap();
     let got = crate::reader::credit::read(&mut crate::reader::Kept::default(), &dir, 0);
     std::fs::remove_dir_all(&dir).unwrap();
     assert!(got.unwrap_err().to_string().contains("cannot be read"));

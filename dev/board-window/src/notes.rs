@@ -1,6 +1,3 @@
-// Notifications (each with its Dismiss, all with Mark all seen, the name a lane's Done has for the same act) and Errors
-// (folded at first to its header and its facts; open, a table: each error, what its triage decided and where that is),
-// as the terminal board's Notifications.tsx and Errors.tsx.
 use crate::cards::{chevron, section, Head};
 use crate::controls::{dot, Controls, Kind};
 use crate::icons::Icon;
@@ -20,18 +17,14 @@ use crate::whatsnew::head;
 use crate::{Board, Error};
 use eframe::egui::{vec2, Align, Label, Layout, RichText, Sense, TextStyle, Ui};
 
-/// One note: the key it is marked seen by, its words and its tone. The key is the event, so a later event with the same words
-/// shows again; a costly build's is its lane and its item (part): its number moves on while it builds, and one mark holds for
-/// the whole build
 struct Note {
     key: String,
     words: String,
     tone: Tone,
-    lines: Vec<String>, // under the words, one each (the devboard's update: its titles)
+    lines: Vec<String>,
 }
 
 impl Note {
-    /// A note keyed by its event; with no event to key by, by its words
     fn keyed(key: Option<String>, words: String, tone: Tone) -> Self {
         Note {
             key: key.unwrap_or_else(|| words.clone()),
@@ -42,11 +35,8 @@ impl Note {
     }
 }
 
-/// The titles a note shows before its "Show all"
 const SHOWN: usize = 8;
 
-/// M units as the old toast wrote them, one decimal ("9.0"); a small build, two ("0.32"), or 0.32 and 0.07 would read as 0.3
-/// and 0.1, which is not twice
 fn millions(x: f64) -> String {
     if x < 1.0 {
         format!("{x:.2}")
@@ -55,8 +45,6 @@ fn millions(x: f64) -> String {
     }
 }
 
-/// An item's title as one build: "One look across the app, part 2" for "One look across the app, part 2 of 5: ...", the same
-/// while the part builds and ships though its words change; any other title as it is (the old board's partKey)
 fn part_key(item: &str) -> &str {
     let Some(at) = item.find(", part ") else {
         return item;
@@ -68,10 +56,8 @@ fn part_key(item: &str) -> &str {
     }
 }
 
-/// A few of what the terminal board's toasts say (it was devboard/hooks/toasts.ts), from the read
 fn notes(b: &Board) -> Vec<Note> {
     let r = &b.read;
-    // the devboard's own update first: what changed since the last window (whatsnew.rs)
     let mut all: Vec<Note> = b
         .news
         .iter()
@@ -113,10 +99,6 @@ fn notes(b: &Board) -> Vec<Note> {
             ));
         }
     }
-    // a build at twice its usual cost, once per build (the maintainer, 2026-10-31, "yes" to a note for it after one cost
-    // 29.9 M against a usual 5.4 M and nobody saw it until it was done): the lane, the item whole, what it has cost so far and
-    // what a build like it usually costs, both in M units as the lane's flight carries them (units: its session's own cost,
-    // usual: the median of the last ten builds of its size and kind). The old board's toast, lost with it
     for l in lanes(r) {
         let Ok(InFlight::Item(f)) = &l.flight else {
             continue;
@@ -143,7 +125,6 @@ fn notes(b: &Board) -> Vec<Note> {
     let errors = errors_of(r);
     let back = errors.as_ref().map_or(0, |e| e.counts.came_back);
     if back > 0 {
-        // keyed by the newest error that came back: a later one is a new event
         let newest = errors
             .iter()
             .flat_map(|e| &e.rows)
@@ -165,8 +146,6 @@ fn notes(b: &Board) -> Vec<Note> {
         &released(r).rows,
         jiff::Timestamp::now().as_second(),
     ));
-    // a system the check found red, one per system and sha (the maintainer, 2026-10-29: "I wanna see as much
-    // progress as possible on mac first": told, not queued as a fix)
     for s in systems(r) {
         let key = s.at.map(|at| format!("red:{}:{}:{at}", s.system, s.sha));
         all.push(Note::keyed(
@@ -182,7 +161,6 @@ fn notes(b: &Board) -> Vec<Note> {
     all
 }
 
-/// A note for each app and Ticket board release under 15 min old, with its titles (the Devboard's own update has its note above)
 fn release_notes(rows: &[Release], now: i64) -> Vec<Note> {
     rows.iter()
         .filter(|x| matches!(x.made, Made::PrWatch | Made::Ticketboard) && now - x.at < 15 * 60)
@@ -195,8 +173,6 @@ fn release_notes(rows: &[Release], now: i64) -> Vec<Note> {
         .collect()
 }
 
-/// Drawn only while there is something new: with nothing to show the card is not there (the maintainer, 2026-10-29: "I
-/// think notifications should hide if empty"), and it comes back with the next note
 pub fn notifications(ui: &mut Ui, b: &mut Board) {
     let all = notes(b);
     if all.is_empty() {
@@ -215,7 +191,6 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
         false,
         head,
         |ui, b| {
-            // kept in state/.board-seen.json, no command (the item, 2026-10-29)
             if open
                 && Controls::action(
                     ui,
@@ -231,9 +206,6 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
             }
         },
         |ui, b| {
-            // a note wraps, its mark and its Dismiss on its first line: a costly build's item can be a hundred characters and a
-            // cut line would lose the cost at its end (the old board wrapped them, the maintainer, 2026-10-13: "can't see
-            // what's written when lines are long")
             let lift = (CONTROL_HIGH - ui.text_style_height(&TextStyle::Body)) / 2.0;
             for Note {
                 key,
@@ -266,15 +238,12 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
     );
 }
 
-/// The titles under a note, one line each: the first eight, the rest behind a "Show all" fold (a list folds, never "and N
-/// more")
 fn titles(ui: &mut Ui, key: &str, lines: &[String]) {
     let line = |ui: &mut Ui, t: &String| {
         ui.add(Label::new(RichText::new(t).color(TEXT2)).wrap());
     };
     lines.iter().take(SHOWN).for_each(|t| line(ui, t));
     if lines.len() > SHOWN {
-        // the board's own chevron, as every other fold draws it; open or folded is kept for this window only
         let id = ui.make_persistent_id(("titles", key));
         let mut open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
         ui.horizontal(|ui| {
@@ -292,7 +261,6 @@ fn titles(ui: &mut Ui, key: &str, lines: &[String]) {
     }
 }
 
-/// The head's facts: the counts; no errors yet said as such; what could not be read in red, never a calm 0
 fn facts(found: &Result<Errors, Error>) -> Vec<crate::parts::Fact> {
     let Ok(e) = found else {
         return vec![fact("not read", "", Tone::Bad)];
@@ -408,7 +376,6 @@ const ERRORS: [Col; 4] = [
     col("State", Cell::Pill),
 ];
 
-/// What the triage decided, in the terminal board's words (Errors.tsx decided()); a kind it does not give says so
 fn decided(o: &Outcome) -> String {
     let title = o.title.trim_end_matches('.');
     match &o.kind {
@@ -430,7 +397,6 @@ fn decided(o: &Outcome) -> String {
     }
 }
 
-/// Who reported it ("Reported by fix-API-5159-web-167"), under an open error's triage line
 fn reported(source: &str) -> Vec<String> {
     let mut chars = source.chars();
     match chars.next() {
@@ -439,7 +405,6 @@ fn reported(source: &str) -> Vec<String> {
     }
 }
 
-/// Where it is now; one that came back after its fix says so first
 fn state(x: &ErrorRow) -> String {
     if x.outcome
         .as_ref()

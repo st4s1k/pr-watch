@@ -6,7 +6,7 @@ fn a_long_name_is_capped_at_200() {
     let ctx = Context::default();
     ctx.run_ui(Default::default(), |_| {})
         .textures_delta
-        .clear(); // the fonts load on the first frame
+        .clear();
     let rows = [Row {
         cells: vec!["m".repeat(70); 2],
         ..Row::default()

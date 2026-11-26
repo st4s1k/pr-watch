@@ -1,9 +1,3 @@
-// A card is a flat section of the board, which is one surface (the maintainer, 2026-10-30, on the first tight mock: the
-// cards "look like windows inside some environment"): a title row (its fold arrow, its title, a state pill, its facts,
-// its actions at the right; a click anywhere on it folds it) and its body under it. No frame and no title-bar fill: the
-// row has the fill of the rows under it, the board's own. A thin line across the board separates the sections. A
-// part's title row sits inside a body, a hairline between parts and between the blocks of a body. Folds animate with
-// egui's own CollapsingState; the board keeps which are open.
 use crate::icons::Icon;
 use crate::parts::{facts, pill_within, record, Fact};
 use crate::theme::{semibold, Tone, LINE, TEXT, TEXT2, TEXT3, TITLE};
@@ -14,45 +8,36 @@ use eframe::egui::{
 };
 use std::f32::consts::FRAC_PI_2;
 
-/// The air at each side between the board's words and the window's edge; a line between sections runs out into it, to
-/// the edge
 pub const SIDE: i8 = 16;
-/// The air over the first section, under the line below the header bar
 pub const TOP: i8 = 8;
-/// Every title row's height: a chevron and a title, with a 22 pt control at its end and 2 pt of air above and below it
 pub(crate) const TITLE_HIGH: f32 = 26.0;
-/// The title row's gap between its chevron and its title
 const GAP: f32 = 4.0;
-/// The air a hairline between a card's parts or blocks takes, above and below it together; it is a visible line (LINE)
 const PART_GAP: f32 = 5.0;
 
-/// What a title row is: a section's, or a part's, which sits inside a body
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Level {
     Section,
     Part,
 }
 
-/// How wide a fold's guide column is: the chevron's width, or half of it when the fold holds only folds
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Column {
     Full,
     Half,
 }
 
-/// What a header says: the key that names it (in the board's folds and the record), its title, a pill, its facts
 pub struct Head<'a> {
     pub key: &'a str,
     pub title: &'a str,
-    pub name: Option<&'a str>, // what its fold chevron is called when the title is not enough (two parts titled Settings)
+    pub name: Option<&'a str>,
     pub after: Option<&'a dyn Fn(&mut Ui)>,
     pub pill: Option<(String, Tone, bool)>,
-    pub pill_tip: String, // what the pill's hover says when its words are cut short; none: no hover of its own
+    pub pill_tip: String,
     pub facts: Vec<Fact>,
-    pub icon: Option<Icon>,     // a mark before the title (a lane's)
-    pub column: Option<Column>, // the body sits one column in, a guide line down its chevron's centre
-    pub nested: bool, // the section sits inside a tree: its line over it stays in the tree's content cell (a lane's)
-    pub pinned: bool, // this row is the copy kept at the top of the window, not the header itself
+    pub icon: Option<Icon>,
+    pub column: Option<Column>,
+    pub nested: bool,
+    pub pinned: bool,
 }
 
 impl<'a> Head<'a> {
@@ -118,7 +103,6 @@ impl<'a> Head<'a> {
     }
 }
 
-/// The fold mark: a chevron that turns from right to down as the part opens
 fn chevron_at(ui: &mut Ui, openness: f32, size: f32, title: &str) -> Response {
     let (rect, res) = ui.allocate_exact_size(vec2(size + 4.0, size + 4.0), Sense::click());
     res.widget_info(|| {
@@ -140,7 +124,6 @@ pub(crate) fn chevron(ui: &mut Ui, openness: f32, size: f32, title: &str) -> boo
     chevron_at(ui, openness, size, title).clicked()
 }
 
-/// A title row, its click anywhere but on its actions folding it; true when it is open
 pub(crate) fn header(
     ui: &mut Ui,
     b: &mut Board,
@@ -154,12 +137,8 @@ pub(crate) fn header(
     state.set_open(open);
     let openness = state.openness(ui.ctx());
     state.store(ui.ctx());
-    // one height and one type for every title row (a control is 22 pt, so 26 leaves it 2 pt above and below), as the
-    // panels of Blender's properties editor: a section's is told from a part's by its colour and its place. No fill of
-    // its own: it is on the board's surface, as the rows under it are
     let (high, size, font) = (TITLE_HIGH, 12.0, semibold(TITLE));
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), high), Sense::hover());
-    // registered before what is drawn on it, so its actions keep their own clicks
     let row = ui.interact(
         rect,
         Id::unique(("header", head.key, head.pinned)),
@@ -188,7 +167,6 @@ pub(crate) fn header(
         after(&mut inner);
     }
     if let Some((words, tone, busy)) = &head.pill {
-        // one line, at most 60 % of what is left of the row, so the facts keep their room
         let room = inner.available_width() * 0.6;
         let res = pill_within(&mut inner, words, *tone, *busy, room);
         if !head.pill_tip.is_empty() {
@@ -218,8 +196,6 @@ pub(crate) fn header(
     (open, openness, rect, mark.rect)
 }
 
-/// One fold: its title row, its body while open, and its guide column and line under the chevron's centre when
-/// `head.column` is set
 fn fold(
     ui: &mut Ui,
     b: &mut Board,
@@ -268,7 +244,6 @@ fn fold(
     (title, content)
 }
 
-/// A hairline across the board, out to the window's edge on both sides: it separates two sections
 pub fn line(ui: &mut Ui) {
     ui.add(
         egui::Separator::default()
@@ -277,19 +252,14 @@ pub fn line(ui: &mut Ui) {
     );
 }
 
-/// A hairline across its own cell only, for a section inside a tree: it never crosses into the tree's guide column
-/// (the maintainer, 2026-11-13)
 fn cell_line(ui: &mut Ui) {
     ui.add(egui::Separator::default().spacing(1.0));
 }
 
-/// A hairline between two parts of a card or two blocks of a body, with a little air about it
 pub fn split(ui: &mut Ui) {
     ui.add(egui::Separator::default().spacing(PART_GAP));
 }
 
-/// A section: a line over it unless it comes first (`first`: the top of a column, or the lanes under their title), its
-/// title row, its body under it; folded, the title row alone
 pub fn section(
     ui: &mut Ui,
     b: &mut Board,
@@ -316,8 +286,6 @@ pub fn section(
     record(ui, head.key, card.response.rect, card.inner.1);
 }
 
-/// A part inside a card (In flight, Queue, Done, Parked, Settings): a hairline over it unless it comes first, its
-/// title row, its body under it
 pub fn part(
     ui: &mut Ui,
     b: &mut Board,

@@ -1,12 +1,3 @@
-// Every list with columns is one of these egui_extras tables: a lane's Queue, Done and Parked, Released, Errors; its
-// column names are on a fill of their own over a hairline, its rows striped. A
-// click on a column's name sorts by it (again: the other way, a third time: off); the row under the pointer takes egui's hover fill and
-// shows its actions in a slot at the end of the last column (Unpark, Clear), so its line never moves on hover. A queue
-// row has no buttons: its Park, VIP and Pause here are its right-click menu (rowmenu.rs). A click on a row opens it in
-// place, its title whole and wrapped in its Title cell; its text goes under the row, across the table from the Title column, one row open on
-// the whole board; a second click folds it (the maintainer, 2026-10-29, quiz "Expand in place": no window over the
-// board). A VIP row has a violet bar at its left edge and a faint violet tint (rowmenu.rs). In flight shows it by a VIP pill and a violet bar (flight.rs). The row where builds pause is amber with a pause mark, and it and the rows
-// under it fade, as the terminal board fades what waits. Under a long list: its footer (pages.rs); the wheel over it moves its rows (wheel.rs).
 use crate::cells::{Cells, ROW_HIGH, TWO_HIGH};
 use crate::icons::Icon;
 use crate::pages::{footer, Page};
@@ -23,30 +14,26 @@ use eframe::egui::{self, pos2, vec2, Align, Id, Layout, Rect, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
 use prw_ui::tables::TableParts;
 
-/// A table's column names: as high as a cell's text with a line of air, dim, over a hairline
 pub const HEAD_HIGH: f32 = TableParts::HEAD_HIGH;
 
-/// A column name's cell: delegates to the shared toolkit's `TableParts::head_cell`
 pub fn head_cell(ui: &Ui) {
     TableParts::head_cell(ui);
 }
 
-/// How a cell shows its words
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Cell {
-    Number, // a row's place, right-aligned and faint
-    Mark,   // a part's mark (done, in hand, to come), then its number
-    Title,  // the words that matter, the widest column
-    Pill,   // a short mark: Sonar's word
-    Size, // an item's size as a pill, then a VIP pill on a VIP row (the maintainer, 2026-11-08: a VIP tag everywhere)
-    Quiet, // what explains the row
-    Time, // when, faint
-    Hash, // a sha, in the system's monospace
-    Commit, // a sha, a link when the row has a url
-    Name, // an item's id, grey in the monospace, cut with "…" and whole on hover
+    Number,
+    Mark,
+    Title,
+    Pill,
+    Size,
+    Quiet,
+    Time,
+    Hash,
+    Commit,
+    Name,
 }
 
-/// A column: its name and how its cells show
 pub struct Col<'a> {
     pub name: &'a str,
     pub cell: Cell,
@@ -56,34 +43,30 @@ pub const fn col(name: &str, cell: Cell) -> Col<'_> {
     Col { name, cell }
 }
 
-/// One row: its cells in the table's columns, the title that names it (in the board's open row and its actions'
-/// presses), a line under its title when it has one (an error's triage), what it shows open under its whole title
-/// (lines, then the item's Markdown), and how it looks
 #[derive(Default)]
 pub struct Row {
-    pub name: String, // the item's id, the name chat and "after <item>" use; empty: no row to jump to
-    pub note: String, // grey words after the title ("after <item>")
-    pub warn: bool,   // the note in amber
-    pub after: String, // the id the grey note names: a click on the note jumps to that row
+    pub name: String,
+    pub note: String,
+    pub warn: bool,
+    pub after: String,
     pub cells: Vec<String>,
     pub title: String,
     pub under: String,
     pub more: Vec<String>,
-    pub md: String, // the item's own text as Markdown, shown formatted under `more`; empty: the read has none
-    pub link: Option<(String, String)>, // a link in the open row: its words and its page
+    pub md: String,
+    pub link: Option<(String, String)>,
     pub building: bool,
     pub vip: bool,
-    pub lifter: Option<Lifter>, // VIP only because this marked item needs it
+    pub lifter: Option<Lifter>,
     pub pause: PauseMark,
-    pub release: bool, // the first row the next release leaves out: the teal tag mark before its title
-    pub hold: String, // with PauseMark::Builds: the gate's words ("Waits for room · 07:26"); the mark's hover says it
+    pub release: bool,
+    pub hold: String,
     pub mark: Option<PartMark>,
     pub url: String,
-    pub parts: Option<PartsRow>, // the list an open row draws over its text (partslist.rs)
-    pub fixed: bool,             // a press does not open the row
+    pub parts: Option<PartsRow>,
+    pub fixed: bool,
 }
 
-/// Whether builds stop before a row: the runner is paused and they stop before this one, or your Pause here is on it
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub enum PauseMark {
     #[default]
@@ -92,9 +75,6 @@ pub enum PauseMark {
     Yours,
 }
 
-/// A table: its key, its columns, the actions its hovered row shows and the command each runs (from the action's words
-/// and the row; an action with no command for a row is not shown on it), and the `menu` its right-click opens (the
-/// same kind of entries; none: no menu)
 pub struct Table<'a> {
     pub key: &'a str,
     pub columns: &'a [Col<'a>],
@@ -105,7 +85,6 @@ pub struct Table<'a> {
 }
 
 impl Table<'_> {
-    /// A striped table with no scroll of its own and centered cells, for a small card table
     pub fn striped<'a>(ui: &'a mut Ui, id: impl egui::AsIdSalt) -> TableBuilder<'a> {
         TableBuilder::new(ui)
             .id_salt(id)
@@ -115,25 +94,18 @@ impl Table<'_> {
     }
 }
 
-/// How many rows a page shows: its pick, else `first`
 pub fn shown(b: &Board, key: &str, first: usize) -> usize {
     b.rows.get(key).copied().unwrap_or(first)
 }
 
-/// The row of the table `key` the pointer is on (its place on the page), as the last frame found it
 pub fn hovered_row(ctx: &egui::Context, key: &str) -> Option<usize> {
     TableParts::hovered_row(ctx, key)
 }
 
-/// The open row's height, as its last frame measured it
 fn open_id(key: &str, title: &str) -> Id {
     Id::unique(("board-window-open-row", key, title))
 }
 
-/// A column's width: the title's takes what is left and is not resizable (egui keeps a resizable column's old width, so
-/// the table would stop short after the window widens); the rest start at their widest cell (widths.rs), a name or a
-/// quiet one at most `CAP`; they can be dragged at their header edge, and egui keeps the width over restarts (the
-/// maintainer, 2026-11-10: "make columns resizable")
 fn column(c: &Col, fitted: f32) -> Column {
     match c.cell {
         Cell::Title => Column::remainder()
@@ -160,16 +132,13 @@ fn lit_id() -> Id {
     Id::unique("board-window-lit")
 }
 
-/// How long a row jumped to stays lit, in seconds
 const LIT_FOR: f64 = 1.5;
 
-/// A click on "after <item>": the table that has the row named scrolls to it and lights it a moment
 pub fn jump_to(ctx: &egui::Context, name: &str) {
     ctx.data_mut(|d| d.insert_temp(jump_id(), name.to_string()));
     ctx.request_repaint();
 }
 
-/// The jump waiting for this table: the place of the row it names in `rows`, which starts the light
 fn take_jump(ctx: &egui::Context, rows: &[Row]) -> Option<usize> {
     let name = ctx.data(|d| d.get_temp::<String>(jump_id()))?;
     let at = rows
@@ -183,7 +152,6 @@ fn take_jump(ctx: &egui::Context, rows: &[Row]) -> Option<usize> {
     Some(at)
 }
 
-/// How lit the row `name` is now, 0 to 1: it fades over `LIT_FOR` seconds
 fn lit(ctx: &egui::Context, name: &str) -> f32 {
     let Some((lit, since)) = ctx.data(|d| d.get_temp::<(String, f64)>(lit_id())) else {
         return 0.0;
@@ -196,7 +164,6 @@ fn lit(ctx: &egui::Context, name: &str) -> f32 {
     left as f32
 }
 
-/// The room at the end of the last column for the row actions: each one's words, its icon and its padding
 fn action_slot(ctx: &egui::Context, actions: &[(Icon, &str)]) -> f32 {
     actions
         .iter()
@@ -204,14 +171,13 @@ fn action_slot(ctx: &egui::Context, actions: &[(Icon, &str)]) -> f32 {
         .sum()
 }
 
-/// A table's inset: delegates to the shared toolkit's `TableParts::inset`
 pub fn inset<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     TableParts::inset(ui, add)
 }
 
 pub fn table(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     inset(ui, |ui| {
-        ui.spacing_mut().item_spacing = theme::GAP; // the block that draws a table cannot change its gaps
+        ui.spacing_mut().item_spacing = theme::GAP;
         table_in(ui, b, t, rows)
     });
 }
@@ -224,24 +190,21 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let n = shown(b, t.key, t.first).min(rows.len());
     let total = rows.len();
     let mut from = b.pages.get(t.key).copied().unwrap_or(0).min(total - n);
-    // a click in an unselected table only selects it; the table's own controls work once it is (wheel.rs), but the Rows menu
     let armed = b.selected.as_deref() == Some(t.key);
     let sorted_now = b.sorts.contains_key(t.key);
     let mut all = b.sorts.sorted(t.key, rows);
     if sorted_now {
-        all.iter_mut().for_each(|r| r.release = false); // a sorted list shows no mark, as no pause mark's fade
+        all.iter_mut().for_each(|r| r.release = false);
     }
-    let jump = take_jump(ui.ctx(), &all); // a click on "after <item>" in this table's rows
+    let jump = take_jump(ui.ctx(), &all);
     if let Some(at) = jump.filter(|at| !(from..from + n).contains(at)) {
-        from = at.min(total - n); // the row is on another page: show it
+        from = at.min(total - n);
         b.pages.insert(t.key.into(), from);
     }
-    // fade from the paused row on, unless the list is sorted: then its order is no queue
     let paused = |r: &Row| !sorted_now && r.pause != PauseMark::None;
     let mut faded = all.iter().take(from).any(paused);
     let ctx = ui.ctx().clone();
     let (ui_room, slot) = (ui.available_width(), action_slot(&ctx, t.actions));
-    // fit to every row, so the columns stay put while the rows move
     let widths = Widths::new(&ctx, &all).fit_all(t.columns, ui_room, slot);
     let rows: Vec<Row> = all.into_iter().skip(from).take(n).collect();
     let top = ui.cursor().top();
@@ -249,7 +212,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let mut now = None;
     let last = t.columns.len() - 1;
     let mut builder = TableParts::builder(ui, t.key);
-    let mut names = vec![]; // where each column name stands, for the pinned copy (pin.rs)
+    let mut names = vec![];
     for (i, c) in t.columns.iter().enumerate() {
         builder = builder.column(column(c, widths[i]));
     }
@@ -264,11 +227,10 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                         )
                         .frame(false);
                         if ui.add(head).on_hover_text("Queue order").clicked() && armed {
-                            b.sorts.off(t.key); // back to queue order
+                            b.sorts.off(t.key);
                         }
                         return;
                     }
-                    // a part's number column names itself over its right-aligned numbers
                     let side = if c.cell == Cell::Mark {
                         Layout::right_to_left(Align::Center)
                     } else {
@@ -320,19 +282,17 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                 } else {
                     closed
                 };
-                RowMenu::new_row(&ctx); // its own hover texts are counted from here
+                RowMenu::new_row(&ctx);
                 let cells = Cells::new(r, faded);
-                let (mut took, mut title_at, mut title_high) = (None, None, closed); // the Title cell's left edge and the height of its whole title
+                let (mut took, mut title_at, mut title_high) = (None, None, closed);
                 let gap = ctx.global_style().spacing.item_spacing.y;
                 body.row(high, |mut row| {
-                    // lit while the pointer is anywhere on the row: egui_extras lights it only while the row
-                    // itself is hovered, so a button or a label on it took the light away. An open row stays lit
                     row.set_hovered(open || was == Some(i));
                     for (c, cell) in r.cells.iter().enumerate() {
                         let kind = t.columns[c].cell;
                         let acts =
                             c == last && was == Some(i) && RowMenu::has_action(t.actions, t.act, r);
-                        let room = if c == last { slot } else { 0.0 }; // the end of the last cell is the actions'
+                        let room = if c == last { slot } else { 0.0 };
                         row.col(|ui| {
                             RowMenu::tint(ui, r, c == 0);
                             let (left, top) = (ui.max_rect().left(), ui.max_rect().top());
@@ -341,7 +301,6 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                             }
                             let right = ui.max_rect().right();
                             if open && kind == Cell::Title {
-                                // the whole title wrapped in its cell; the actions stay at the top, right of it
                                 let words = (ui.available_width() - room).max(0.0);
                                 ui.with_layout(Layout::left_to_right(Align::Min), |ui| {
                                     let wrapped = Layout::top_down(Align::Min);
@@ -397,7 +356,6 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                             .rect_filled(res.rect, 0.0, fill);
                     }
                     RowMenu::menu(res.clone(), b, &t, r);
-                    // the row and the strip under it, so no point of the body is outside every row
                     let pitch = res.rect.with_max_y(res.rect.max.y + gap);
                     if res
                         .ctx
@@ -410,12 +368,11 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                         b.opened = (!open).then(|| (t.key.to_string(), r.title.clone()));
                     }
                 });
-                // drawn at the height its last frame took: a new height draws the frame again before it shows
                 if let Some(took) = took.map(|h: f32| h.max(closed)) {
                     if (took - high).abs() > 0.5 {
                         ctx.data_mut(|d| d.insert_temp(open_id(t.key, &r.title), took));
                         ctx.request_discard("an open row's height");
-                        ctx.request_repaint(); // the discard is dropped when no pass is left: draw again
+                        ctx.request_repaint();
                     }
                 }
             }
@@ -445,7 +402,6 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     }
 }
 
-/// For a table whose rows have no actions
 pub fn nothing(_: &str, _: &Row) -> Cmd {
     vec![]
 }

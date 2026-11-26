@@ -1,6 +1,3 @@
-// The runners' sources (specs/session-settings.md): the Source dropdown's list, what a pick really runs on, the card's
-// Sources card with the master switches of the API credit and Antigravity (the Plan and Build orders under them are orders.rs), and the hover on the Source of a runner
-// whose Antigravity cannot run. It was devboard/hooks/settings.ts (inEffect); the runners' gate reads the same rule here (room.rs).
 use crate::cards::{section, Head};
 use crate::controls::{web_link, Controls};
 use crate::orders::OrdersTable;
@@ -18,7 +15,6 @@ use eframe::egui::{Label, RichText, Ui};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 
-/// The runners' sources, as one type
 pub struct Sources;
 
 impl Sources {
@@ -49,7 +45,6 @@ impl Sources {
         })
     }
 
-    /// The model and effort a runner or job runs on for `stage` ("plan" or "build"); empty when unreadable
     fn stage_settings(s: &Settings, key: &str, stage: &str) -> crate::session::Settings {
         if JOBS.iter().any(|(k, ..)| *k == key) {
             return match s.jobs.get(key) {
@@ -76,9 +71,6 @@ impl Sources {
         }
     }
 
-    /// A runner (its key in the settings, "" for the features runner) runs off the subscription now: its pick, Order over the Plan
-    /// and Build orders or the single source, comes to the API credit or an Antigravity step that can run, so it spends none of the
-    /// Claude week (the maintainer, 2026-11-22: "there should be auto check if agy is available to use it")
     pub fn off_subscription(s: &Settings, settings_key: &str) -> bool {
         let on = |orders: &[Step], pick: Source, row: &crate::session::Settings, label: &str| {
             Self::runs_on(s, orders, pick, row, label) != Source::Subscription
@@ -95,7 +87,6 @@ impl Sources {
                 settings_key,
             );
         }
-        // the plan (and review) sessions follow the Plan order, the build the Build order: the gate is off only when both start off the subscription
         on(
             &s.orders.plan,
             pick,
@@ -109,13 +100,11 @@ impl Sources {
         )
     }
 
-    /// The credit can run: its switch is on and no used-up hour is ahead
     fn api_runs(s: &Settings) -> bool {
         s.api_credit
             && !matches!(s.used_up, Ok(Some(at)) if Timestamp::now().as_second() < at + 3600)
     }
 
-    /// The source a runner or job picked; none when it is unreadable
     fn picked(s: &Settings, key: &str) -> Option<Source> {
         if JOBS.iter().any(|(k, ..)| *k == key) {
             return s.jobs.get(key)?.source.clone().ok();
@@ -123,7 +112,6 @@ impl Sources {
         s.lanes.get(key)?.source.clone().ok()
     }
 
-    /// What a runner's or job's pick runs on now: the first ready step of its chain over `orders`
     fn runs_on(
         s: &Settings,
         orders: &[Step],
@@ -155,9 +143,6 @@ impl Sources {
         }
     }
 
-    /// What a runner's Source says on hover while its pick, Antigravity, does not run: why its face reads Subscription, and
-    /// until when. It is said on the face and once for all in the foot's Antigravity line, not under every row (the
-    /// maintainer, 2026-10-31: "maybe it should be in the antigravity line? given that it is the same message")
     pub fn hover(s: &Settings, key: &str) -> Option<String> {
         if Self::picked(s, key) != Some(Source::Antigravity) {
             return None;
@@ -173,7 +158,6 @@ impl Sources {
         })
     }
 
-    /// A runner's source dropdown; a source it does not know is shown red as it is stored, with the reason on hover
     pub fn pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str) {
         let id = format!("source {}", owner(key));
         let run = |label: &str| {
@@ -210,7 +194,7 @@ impl Sources {
                         &Self::stage_settings(s, key, stage),
                         label,
                     )
-                }; // an Order pick says Order
+                };
                 let read = Self::ALL
                     .iter()
                     .find(|(v, ..)| *v == shown)
@@ -230,18 +214,15 @@ impl Sources {
         }
     }
 
-    /// `api-credit on|off`, `antigravity on|off`
     fn on_off(what: &str, on: bool) -> Cmd {
         cmd(&[what, if on { "on" } else { "off" }])
     }
 
-    /// A note in red, one line, its words on hover
     pub(crate) fn red_note(ui: &mut Ui, why: &str) {
         ui.add(Label::new(RichText::new(why).color(RED)).truncate())
             .on_hover_text(why);
     }
 
-    /// The Sources card: each switch in a row of its own, then the Plan and Build order tables
     pub fn card(ui: &mut Ui, b: &mut Board) {
         section(
             ui,
@@ -257,7 +238,6 @@ impl Sources {
         );
     }
 
-    /// "Used up at 18:21, tries again at 19:21": the second half while the hour's rest is ahead
     fn used_up_note(at: i64) -> String {
         let (now, zone) = (Timestamp::now(), TimeZone::system());
         let said = When::ends(Timestamp::from_second(at).unwrap_or(now), now, &zone, "at ");
@@ -267,7 +247,6 @@ impl Sources {
         }
     }
 
-    /// The switch grid
     fn switches(ui: &mut Ui, b: &mut Board, s: &Settings) {
         grid(ui, "credit and antigravity", 3, |ui| {
             ui.label(RichText::new("API credit").color(TEXT2));

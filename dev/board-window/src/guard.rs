@@ -1,13 +1,8 @@
-// The dev session's guard (`dev-guard`, a PreToolUse hook): a tool call that repeats a known mechanical mistake is
-// refused with the reason and the way out. `refusal` reads the hook's JSON and decides; RULES is the list `dev-guard
-// --list` prints. Anything it cannot read is allowed. Hooks only stop damage: style rules are no hook (dev chat,
-// 2026-11-19 01:09; decisions/hooks-only-stop-damage-style-rules-are-no-hook.md, which reverses "mechanical rules become checks" of 2026-11-02 for style).
 use jiff::civil::{Date, DateTime};
 use regex::Regex;
 use serde_json::Value;
 use std::sync::OnceLock;
 
-/// (name, why): one line each for `dev-guard --list`
 pub const RULES: &[(&str, &str)] = &[
     ("stash", "git stash without a message, and stash pop: the stash is shared by every worktree and session"),
     ("stdin-script", "a bare `python3 -` (or node, perl, ruby) with nothing fed in waits on stdin and hangs the shell line: use a heredoc or a file"),
@@ -26,16 +21,13 @@ pub const RULES: &[(&str, &str)] = &[
     ("worker-quiz", "a quiz from a tab with a name other than pr-watch-dev: a worker tab reports to the dev chat, it never quizzes the maintainer (devchat.rs)"),
 ];
 
-/// The guard's check of one tool call
 pub struct Guard;
 
 impl Guard {
-    /// The reason to refuse this tool call, or None to allow it
     pub fn refusal(hook: &Value) -> Option<String> {
         Self::refusal_at(hook, jiff::Zoned::now().datetime())
     }
 
-    /// `refusal` with the local clock given (a test sets it)
     pub fn refusal_at(hook: &Value, now: DateTime) -> Option<String> {
         let input = hook.get("tool_input")?;
         let text = |k: &str| input.get(k).and_then(Value::as_str);
@@ -90,7 +82,6 @@ fn rm_glob(cmd: &str) -> bool {
     rm.is_match(cmd) && !cmd.contains("nullglob") && !cmd.contains("(N)")
 }
 
-// A pipeline that ends in tail or head, then `&&` or `||` right after it, or a `$?` read later in the command
 fn pipe_exit(cmd: &str) -> bool {
     static RE: OnceLock<Regex> = OnceLock::new();
     let re = RE.get_or_init(|| {
@@ -132,7 +123,6 @@ fn agent(input: &Value) -> Option<String> {
     })
 }
 
-// `git [-C x] stash ...`: a bare stash, pop, and push without -m are refused
 fn stash(words: &[String]) -> Option<String> {
     let mut i = 1;
     while i < words.len() && words[i].starts_with('-') {
@@ -162,7 +152,6 @@ fn stash(words: &[String]) -> Option<String> {
     })
 }
 
-// `git [-C x] worktree remove ... --force` (or -f): refused, a forced removal can delete work nobody pushed
 fn worktree_force(words: &[String]) -> Option<String> {
     let mut i = 1;
     while i < words.len() && words[i].starts_with('-') {
@@ -180,7 +169,6 @@ fn worktree_force(words: &[String]) -> Option<String> {
     })
 }
 
-// `pkill -f <pattern>`: refused when the pattern, as a regex, matches the whole command text
 fn pkill_self(words: &[String], cmd: &str) -> Option<String> {
     let has_f = words
         .iter()
@@ -199,7 +187,6 @@ fn pkill_self(words: &[String], cmd: &str) -> Option<String> {
     })
 }
 
-// `pkill -f <pattern>`: refused when the pattern names no absolute folder (it ends other sessions' and the runners' processes)
 fn pkill_wide(words: &[String]) -> Option<String> {
     let has_f = words
         .iter()
@@ -223,7 +210,6 @@ fn pkill_wide(words: &[String]) -> Option<String> {
     })
 }
 
-// The command's words, split at ; & | and newlines outside quotes; quotes removed
 fn segments(cmd: &str) -> Vec<Vec<String>> {
     let (mut out, mut words, mut word) = (Vec::new(), Vec::new(), String::new());
     let (mut quote, mut has_word) = (None::<char>, false);
@@ -255,24 +241,17 @@ fn segments(cmd: &str) -> Vec<Vec<String>> {
     out
 }
 
-// A stdin script (`python3 -`, `node -` …) that starts a command, not fed by a pipe, with no `<` on its own line
 fn stdin_script(cmd: &str) -> bool {
     let re = Regex::new(r"(?m)(?:^|[;&(])\s*(?:python3?|node|perl|ruby)\s+-(?:\s|$)(.*)$").unwrap();
     let fed = re.captures_iter(cmd).all(|c| c[1].contains('<'));
     !fed
 }
 
-// The note-time rule: a note written into dev/topics/ or dev/memory/ whose time is more than 5 minutes later than the clock is
-// refused (the maintainer, 2026-11-06: the dev chat guessed times ahead of `date` seven times on 2026-11-05 and 06). Only
-// the times a note leads with are read: a bullet's "- HH:MM", a heading's "(date HH:MM)", "Opened: date HH:MM", and the
-// "(date HH:MM)" after a line's first words. Quoted lines and times inside a sentence are not read.
-/// How far ahead of the clock a note's time may run (hooks only stop damage, 2026-11-19)
 const SLACK_MINUTES: i32 = 5;
 const SLACK: jiff::SignedDuration = jiff::SignedDuration::from_mins(SLACK_MINUTES as i64);
 const DATE: &str = r"(?P<d>\d{4}-\d{2}-\d{2})";
 const TIME: &str = r"(?P<h>\d{2}):(?P<m>\d{2})";
 
-/// The four note-head shapes; each names the time h:m and, when it has one, the date d
 fn heads() -> &'static [Regex] {
     static HEADS: OnceLock<Vec<Regex>> = OnceLock::new();
     HEADS.get_or_init(|| {
@@ -288,7 +267,6 @@ fn heads() -> &'static [Regex] {
     })
 }
 
-/// The refusal for this Bash, Write or Edit call, or None: it writes into dev/topics/ or dev/memory/ a note time past `now`
 fn note_time(tool: &str, input: &Value, now: DateTime) -> Option<String> {
     let text = |k: &str| input.get(k).and_then(Value::as_str);
     let (target, body) = match tool {
@@ -316,7 +294,6 @@ fn later_than(line: &str, now: DateTime) -> Option<String> {
         let date = c.name("d").and_then(|d| d.as_str().parse::<Date>().ok());
         let ahead = match date {
             Some(d) => d.at(h, m, 0, 0) > now.date().at(hour as i8, minute as i8, 0, 0) + SLACK,
-            // no date: today, unless it is over 12 hours ahead (at 00:06 "23:56" is yesterday)
             None => (SLACK_MINUTES + 1..=720).contains(&(h as i32 * 60 + m as i32 - hour * 60 - minute)),
         };
         let time = match date {

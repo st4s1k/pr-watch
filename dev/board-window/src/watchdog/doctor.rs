@@ -1,9 +1,3 @@
-// One doctor session for one trouble of one lane (the maintainer, 2026-10-08: "fixing is your responsibility, or rather
-// orchestrators responisiblity, the main runner"): at most 3 in 12 h per lane, no usage gate. The account's limit is no try:
-// the doctor comes again once it resets, at most 30 min later. Nor is a login failure: the lanes wait for the login. Its task
-// names what went wrong, the log's end and what it may do; it fixes the cause where it lies (PR Watch's scripts as an S · bug
-// item, the tools as a tools item). Each step is one queue.log line: "watchdog: <lane> <what went wrong>: <what the doctor
-// did>". Pure: the world comes in. Twin of runner/ts/doctor.ts, which is gone.
 use super::cure::Cure;
 use super::daily::Daily;
 use super::lane::Lane;
@@ -13,11 +7,9 @@ use crate::program::PROGRAM;
 use crate::reader::doctors::{recent_tries, tries_in, MOST};
 use crate::session::limitwait::{LimitWait, LIMIT_WAIT};
 
-/// One doctor session for one trouble of one lane
 pub struct Doctor;
 
 impl Doctor {
-    /// The lane's tries, one time a line
     fn tries_text(times: &[i64]) -> String {
         times
             .iter()
@@ -26,7 +18,6 @@ impl Doctor {
             .join("\n")
     }
 
-    /// One more try for the lane: false (said, left for the maintainer) when it had 3 in the last 12 h
     pub fn one_more(w: &mut dyn WatchWorld, lane: &Lane, what: &str) -> bool {
         let now = w.seconds();
         let mark = w.lane_mark(lane.key, "tries");
@@ -44,14 +35,12 @@ impl Doctor {
         true
     }
 
-    /// The try a doctor that could not do its work gives back
     pub fn give_back(w: &mut dyn WatchWorld, lane: &Lane) {
         let mut kept = tries_in(&w.lane_mark(lane.key, "tries"));
         kept.pop();
         w.set_lane_mark(lane.key, "tries", &Doctor::tries_text(&kept));
     }
 
-    /// The doctor's task: what went wrong (`said`), the log's last 40 lines, what it may do and its one last line
     pub fn prompt(t: &str, log: &str, said: &str, tail: &[String]) -> String {
         let home = DevHome::of(t);
         let home = home.display();
@@ -84,14 +73,10 @@ impl Doctor {
         )
     }
 
-    /// The doctor's words after "doctor · " in its result line
     fn words_of(result: &str) -> &str {
         result.split_once(" · ").map_or(result, |(_, words)| words)
     }
 
-    /// One doctor for `lane`'s `what` (`said`: the task's first words); its try counted unless the usage limit or the login stopped it.
-    /// Doctors paused by you: no session, no try and no word. The caller puts its mark back and goes on to the next lane, so
-    /// the look after Resume starts it and no other lane waits for it
     pub fn run(w: &mut dyn WatchWorld, lane: &Lane, what: &str, said: &str) -> Cure {
         if Daily::paused(w, "doctor") {
             return Cure::Held;
@@ -116,7 +101,7 @@ impl Doctor {
             "doctor",
         );
         if w.stopped() {
-            return Cure::Stopped; // stopped meanwhile: nothing starts again
+            return Cure::Stopped;
         }
         if end.result.starts_with("READY") {
             let sha = end
@@ -131,7 +116,6 @@ impl Doctor {
             };
         }
         if end.limited {
-            // the account's limit: not a try, again once it resets, at most 30 min later: the watchdog looks at no lane while it naps
             let wait = if end.limit_wait.seconds <= LIMIT_WAIT {
                 end.limit_wait
             } else {
@@ -148,7 +132,7 @@ impl Doctor {
         if end.login {
             w.say(&format!(
                 "{trouble}: the login failed in the doctor: again once it works"
-            )); // the next doctor waits for it
+            ));
             Doctor::give_back(w, lane);
             return Cure::Again;
         }

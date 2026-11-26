@@ -39,7 +39,7 @@ fn the_hover_says_why_antigravity_does_not_run() {
 
 #[test]
 fn the_hover_names_the_day_when_the_wait_ends_on_another() {
-    let week = Timestamp::now().as_second() + 6 * 86_400; // a week's wait is never today's
+    let week = Timestamp::now().as_second() + 6 * 86_400;
     let date = Timestamp::from_second(week)
         .unwrap()
         .to_zoned(TimeZone::system())

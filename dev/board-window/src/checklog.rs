@@ -1,6 +1,3 @@
-// The Check log under In flight: a press on Check opens the log of the check's step (reader/checklog.rs) as a part under the
-// card, until Close log. It is read on a thread of its own, never in a frame; while the check runs it is read again every 2 s, a
-// "live" pill says so. A step dropdown shows when the check has more than one log. A log that is gone says "log removed".
 use crate::cards::{part, Head};
 use crate::controls::Controls;
 use crate::icons::Icon;
@@ -19,15 +16,10 @@ use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
 use std::time::Duration;
 
-/// How often the log is read again while its check runs
 const EVERY: Duration = Duration::from_secs(2);
-/// The part's key in the board's selection: a click in the log selects it, then the wheel scrolls it
 const KEY: &str = "CHECK LOG";
-/// The log's area is at most this high: 12 rows of 22 px
 const HIGH: f32 = 264.0;
 
-/// The log opened under the card `at`: the step's logs, whether it is read again, and the last answer (none
-/// before one came; some(none) when no log file exists)
 pub struct Open {
     at: String,
     want: Want,
@@ -37,7 +29,6 @@ pub struct Open {
 }
 
 impl Open {
-    /// Whether this is the log opened under the card `at`
     pub fn is_at(&self, at: &str) -> bool {
         self.at == at
     }
@@ -68,7 +59,6 @@ impl Open {
         }
     }
 
-    /// The reading, on a thread of its own: it sends at once, and again every 2 s while `want.live`, until nobody takes it (Close)
     pub fn read(b: &Board, at: &str, want: &Want, pick: Option<String>) -> Open {
         let (send, rx) = channel();
         let live = Arc::new(AtomicBool::new(want.live));
@@ -102,7 +92,6 @@ impl Open {
         }
     }
 
-    /// The log `log` of what `want` opens, shown under the card `at`, with no thread behind it
     pub fn shown(at: &str, want: Want, log: CheckLog) -> Open {
         Open {
             at: at.into(),
@@ -113,7 +102,6 @@ impl Open {
         }
     }
 
-    /// The stage's log, when it is the one opened under the card `at`
     pub fn under(ui: &mut Ui, b: &mut Board, at: &str) {
         let Some(open) = b.check.as_mut().filter(|o| o.is_at(at)) else {
             return;
@@ -162,7 +150,7 @@ impl Open {
                 Some(Some(log)) => {
                     let area = body(ui, log, b.selected.as_deref() == Some(KEY));
                     if Wheel::select(ui, b, KEY, area) {
-                        Wheel::keep(ui, area); // the log took what it could; the board gets no rest
+                        Wheel::keep(ui, area);
                     }
                 }
             },
@@ -173,7 +161,6 @@ impl Open {
     }
 }
 
-/// One line of the log: monospace, as long as it is (the area scrolls sideways), its text selectable
 fn line(ui: &mut Ui, words: &str, colour: Color32) {
     let text = RichText::new(words)
         .font(FontId::monospace(SMALL))
@@ -181,13 +168,11 @@ fn line(ui: &mut Ui, words: &str, colour: Color32) {
     ui.add(Label::new(text).extend().selectable(true));
 }
 
-/// What failed first (each name, its lines in red), how many earlier lines are not shown, then the last lines, in an area of a
-/// bounded height that scrolls both ways (the wheel moves it only while `wheel`: the view is selected); gives the area's rect
 pub fn body(ui: &mut Ui, log: &CheckLog, wheel: bool) -> Rect {
     let source = ScrollSource {
         mouse_wheel: wheel,
         ..ScrollSource::default()
-    }; // only a selected log takes the wheel
+    };
     let area = ScrollArea::both()
         .id_salt("check log")
         .scroll_source(source)

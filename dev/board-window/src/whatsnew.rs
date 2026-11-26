@@ -1,10 +1,3 @@
-// What the devboard tells after it updated (the maintainer, 2026-11-05: "would be nice to se what's chaged somewhere"). At
-// start the window reads the last commit it showed from state/.board-built, and lists the titles of the program commits
-// between them (the window files stamp.rs counts) as one note in Notifications. Commits with one title are one line: "T
-// (parts 2 to 4 of 5)" when their bodies say "Part N of M.", else "T ×2". A commit title is the queue item's title.
-// The file is the restart record, one JSON line per start on new code ({"sha","at","titles"}, oldest first, the last 50
-// kept): its last line is the commit shown last, and the Released card's Devboard rows are its lines (reader/boards.rs).
-// A line that is no JSON is the old bare sha. No file before is no note, as the app's first install has no What's new.
 use crate::cmds::devhome::DevHome;
 use crate::reader::parts::part_said;
 use crate::stamp::Stamp;
@@ -14,23 +7,18 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::LazyLock;
 
-/// The restart record, in the tools folder's state
 const FILE: &str = "state/.board-built";
-/// How many starts the record keeps
 const KEPT: usize = 50;
 
-/// "Parts 3 and 4 of 5." or "Part 2 of 5." at the start of a commit's body
 pub(crate) static PARTS: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^Parts? (\d+)(?: (?:and|to) (\d+))? of (\d+)\.").expect("a fixed pattern")
 });
 
-/// The note's key (it is marked seen by it) and the lines, newest first
 pub struct News {
     pub key: String,
     pub titles: Vec<String>,
 }
 
-/// One start of the window on new code: the commit it ran, when, and the lines it told
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Start {
     pub sha: String,
@@ -40,7 +28,6 @@ pub struct Start {
     pub titles: Vec<String>,
 }
 
-/// The starts kept, oldest first; none when there is no file
 pub fn starts(tools: &Path) -> Vec<Start> {
     let text = std::fs::read_to_string(DevHome::of(tools).join(FILE)).unwrap_or_default();
     text.lines()
@@ -56,11 +43,10 @@ pub fn starts(tools: &Path) -> Vec<Start> {
         .collect()
 }
 
-/// The lines for commits (subject, body), newest first: those with one title are one line, at the newest one's place
 fn join(commits: &[(&str, &str)]) -> Vec<String> {
     let mut lines: Vec<String> = vec![];
     let mut done: Vec<String> = vec![];
-    let head = |t: &str| part_said(t).map_or_else(|| t.to_string(), |(head, _, _)| head); // a part's commit joins its item's others
+    let head = |t: &str| part_said(t).map_or_else(|| t.to_string(), |(head, _, _)| head);
     for (subject, _) in commits {
         let title = head(subject);
         if done.contains(&title) {
@@ -100,7 +86,6 @@ fn join(commits: &[(&str, &str)]) -> Vec<String> {
     lines
 }
 
-/// The lines of the program commits `before..built`, newest first; none when git cannot say
 fn titles(tools: &Path, before: &str, built: &str) -> Vec<String> {
     let out = Command::new("git")
         .arg("-C")
@@ -127,8 +112,6 @@ fn titles(tools: &Path, before: &str, built: &str) -> Vec<String> {
     join(&commits)
 }
 
-/// The program commits since the commit kept before, once; the record then holds a start for `built`. None while no commit
-/// is kept, it is the same or git cannot say
 pub fn read(tools: &Path, built: Option<&str>) -> Option<News> {
     let built = built?;
     let mut all = starts(tools);
@@ -160,7 +143,6 @@ pub fn read(tools: &Path, built: Option<&str>) -> Option<News> {
     })
 }
 
-/// The note's first line
 pub fn head(n: usize) -> String {
     format!(
         "Devboard updated: {n} {}",

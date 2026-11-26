@@ -12,35 +12,24 @@ use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// git fetch runs this often
 pub const FETCH_EVERY: Duration = Duration::from_secs(300);
-/// The usage call runs this often, or at once when gate.json changes
 pub const USAGE_EVERY: Duration = Duration::from_secs(60);
-/// A fetch that has not answered in this time is stopped (a stalled network), as the old read did
 pub const FETCH_LIMIT: Duration = Duration::from_secs(20);
-/// The usage call is stopped after this
 pub const USAGE_LIMIT: Duration = Duration::from_secs(60);
-/// Whether Antigravity's list is stale is looked at this often
 pub const CATALOG_LOOK: Duration = Duration::from_secs(10);
-/// A burst of gate.json writes runs the usage call once, after it has been quiet this long
 const QUIET: Duration = Duration::from_millis(150);
 const POLL_EVERY: Duration = Duration::from_millis(50);
 
-/// The calls, each a command and its arguments, the folder the list read runs in (one of no repo), the
-/// read of Antigravity's list, and the check for newer program code that follows each fetch
 pub struct Calls {
     pub fetch: Vec<String>,
     pub usage: Vec<String>,
     pub series: Vec<String>,
     pub list_dir: PathBuf,
-    /// Antigravity's models and efforts, read from agy in that folder (reader/agy.rs)
     pub catalog: fn(&Path) -> Result<AgyCatalog, Error>,
     pub newer: fn(&Path) -> bool,
 }
 
 impl Calls {
-    /// The real ones: fetch in the clone beside the tools folder, and the usage figures and the series by the built program
-    /// (`prw-dev run usage --figures` and `--series`: no bash, no node)
     pub fn of(tools: &Path) -> Calls {
         let words = |args: &[&str]| args.iter().map(|a| a.to_string()).collect();
         let prw_dev = crate::program::Program::of(tools).display().to_string();
@@ -59,18 +48,14 @@ impl Calls {
     }
 }
 
-/// The running calls: they stop when the board is gone (their next wake finds no reader)
 pub struct Slow {
     _watcher: Option<Box<dyn Watcher + Send>>,
 }
 
-/// What `call` prints, run in `dir` and stopped after `limit`; nothing when it fails
 fn run(call: &[String], dir: &Path, limit: Duration) -> String {
     ran(call, dir, limit).unwrap_or_default()
 }
 
-/// What `call` prints when it succeeds; else why not: "agy: exit 1: <its last line of errors>", or that it did not start
-/// or did not answer in time
 pub(crate) fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String, Error> {
     let (program, args) = call
         .split_first()
@@ -111,7 +96,6 @@ pub(crate) fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String
             Err(_) => break None,
         }
     };
-    // a call stopped at its limit is not waited for: a helper it started may hold its pipes open long after
     let Some(status) = status else {
         return Err(Error::Failed(format!(
             "{name}: no answer in {} s",
@@ -139,7 +123,6 @@ pub(crate) fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String
     }
 }
 
-/// Keeps `text` whole in state/`name` (another process may read it): a temp file, then moved into place
 pub(crate) fn keep(tools: &Path, name: &str, text: &str) {
     let state = DevHome::of(tools).join("state");
     let temp = state.join(format!("{name}.{}.tmp", std::process::id()));
@@ -148,8 +131,6 @@ pub(crate) fn keep(tools: &Path, name: &str, text: &str) {
     }
 }
 
-/// A commit of only dev commands builds the program with no window restart (restart::rebuild); a failed build is a line
-/// in state/prw-dev.log
 fn quiet_build(tools: &Path, window_newer: bool, built: &mut Option<String>) {
     let crate_dir = tools.join("board-window");
     if let Some(said) = restart::rebuild(&crate_dir, window_newer, built, || {
@@ -165,7 +146,6 @@ fn quiet_build(tools: &Path, window_newer: bool, built: &mut Option<String>) {
     }
 }
 
-/// Starts the calls; `wake` is told after each run, for a new read; `newer` is set when main has newer program code
 pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<restart::Newer>) -> Slow {
     start_watching(tools, calls, wake, newer, false)
 }
@@ -231,7 +211,6 @@ fn start_watching(
         calls.catalog,
     );
     std::thread::spawn(move || loop {
-        // Antigravity's list, only while its switch is on: read when none is kept, the kept one is a day old, or a job's Source was set to Antigravity
         let state = DevHome::of(&list_in).join("state");
         if Masters::of(&state).agy && agy::stale(&state, jiff::Timestamp::now().as_second()) {
             agy::keep_read(
@@ -246,7 +225,7 @@ fn start_watching(
         std::thread::sleep(CATALOG_LOOK);
     });
     std::thread::spawn(move || {
-        let mut built = None; // the program commit the last quiet build was for (restart::rebuild)
+        let mut built = None;
         let mut kept = crate::reader::Kept::default();
         loop {
             run(&calls.fetch, &fetch_in, FETCH_LIMIT);
@@ -254,7 +233,7 @@ fn start_watching(
             let window_newer = (calls.newer)(&fetch_in);
             newer.set(window_newer);
             if fetch_wake.send(()).is_err() {
-                return; // the board is gone
+                return;
             }
             quiet_build(&fetch_in, window_newer, &mut built);
             let end = Instant::now() + FETCH_EVERY;
@@ -290,8 +269,8 @@ fn start_watching(
             return;
         }
         match gate_rx.recv_timeout(USAGE_EVERY) {
-            Err(RecvTimeoutError::Disconnected) => std::thread::sleep(USAGE_EVERY), // no watcher: the minute only
-            _ => while gate_rx.recv_timeout(QUIET).is_ok() {}, // a gate change: its burst ends, then again
+            Err(RecvTimeoutError::Disconnected) => std::thread::sleep(USAGE_EVERY),
+            _ => while gate_rx.recv_timeout(QUIET).is_ok() {},
         }
     });
     Slow { _watcher: watcher }

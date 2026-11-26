@@ -1,7 +1,3 @@
-// The Topics section, right under Lanes: one 22 pt row per topic of ~/.pr-watch-dev/topics (its name, its state and its one line, cut
-// to fit), waiting ones first as `prw-dev topics list` orders them; a click opens a row to its whole line and its file.
-// The closed ones (/settle ran) sit in a fold at the bottom, folded at first. The folder is read again at each regular read of the
-// board (Board::reading drops the copy), never on every frame.
 use crate::cards::{part, section, Head};
 use crate::parts::{fact, Fact};
 use crate::theme::{
@@ -13,15 +9,12 @@ use eframe::egui::{
     self, vec2, Align, Frame, Label, Layout, Margin, RichText, Sense, TextWrapMode, Ui, UiBuilder,
 };
 
-/// The Topics section, as one type
 pub struct TopicsCard;
 
 impl TopicsCard {
-    /// The open row's table key in `Board::opened`: one row open across the board
     const KEY: &str = "TOPICS";
     const CLOSED: &str = "TOPICS CLOSED";
 
-    /// One fact per state word, in a fixed order; a state with no topics is left out
     fn heading_facts(all: &[Topic]) -> Vec<Fact> {
         const ORDER: [&str; 5] = ["open", "digging", "waiting", "settled", "closed"];
         let mut counts: Vec<(&str, usize)> = Vec::new();
@@ -31,7 +24,6 @@ impl TopicsCard {
                 None => counts.push((word, 1)),
             }
         }
-        // stable: the other words keep the order they first show in
         counts.sort_by_key(|(w, _)| ORDER.iter().position(|o| o == w).unwrap_or(ORDER.len()));
         let vips = all.iter().filter(|t| t.vip() && !t.closed()).count();
         let vip = (vips > 0).then(|| Fact {
@@ -80,7 +72,7 @@ impl TopicsCard {
                     if b.later_seen.insert(Self::CLOSED.into())
                         && !b.touched.contains_key(Self::CLOSED)
                     {
-                        b.folded.insert(Self::CLOSED.into()); // folded at first
+                        b.folded.insert(Self::CLOSED.into());
                     }
                     let head = Head::new(Self::CLOSED, "Closed").facts(vec![fact(
                         closed.len(),
@@ -104,7 +96,6 @@ impl TopicsCard {
         );
     }
 
-    /// One topic: a 22 pt row; open, its whole line and its file under it
     fn row(ui: &mut Ui, b: &mut Board, t: &Topic) {
         let open = b
             .opened
@@ -135,7 +126,7 @@ impl TopicsCard {
             Label::new(RichText::new(&t.name).font(semibold(BODY)).color(TEXT))
                 .wrap_mode(TextWrapMode::Extend),
         );
-        let word = state_word(&t.state); // the whole state is long ("follow-up (dug; next a picture ...)"): its word, as /topics shows
+        let word = state_word(&t.state);
         let waiting = word == "waiting";
         let state = RichText::new(word).font(regular(BODY)).color(if waiting {
             Tone::Warn.colour()

@@ -1,13 +1,9 @@
-// The test checkout's index.lock, read and removed for real (`TestsJob::checkout` decides): its age, and whether a git still
-// holds it (lsof: a process has it open, or a git process works in the folder). When lsof cannot say, it reads as held: the lock
-// is never removed blind. Twin of runner/ts/gitlock.mjs, which is gone, without its /proc read for a Linux with no lsof.
 use crate::queue::Queue;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::SystemTime;
 
-/// The test checkout's index.lock: its age, and whether a git works in the folder or has the lock open
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lock {
     pub minutes: i64,
@@ -15,7 +11,6 @@ pub struct Lock {
 }
 
 impl Lock {
-    /// `folder`'s index.lock: its minutes and whether a git holds it; none when there is none
     pub fn of(q: &Queue, folder: &Path) -> Option<Lock> {
         let lock = Self::path(q, folder);
         let made = fs::metadata(&lock).and_then(|file| file.modified()).ok()?;
@@ -32,7 +27,6 @@ impl Lock {
         let _ = fs::remove_file(Self::path(q, folder));
     }
 
-    /// The folder's index.lock (a worktree's is in its main repo's .git/worktrees)
     fn path(q: &Queue, folder: &Path) -> PathBuf {
         let named = q
             .branch
@@ -47,7 +41,6 @@ impl Lock {
         })
     }
 
-    /// What lsof printed; none when it did not run
     fn lsof(args: &[&str]) -> Option<String> {
         let program = ["/usr/sbin/lsof", "/usr/bin/lsof"]
             .into_iter()
@@ -60,10 +53,9 @@ impl Lock {
         out.status
             .code()
             .is_some_and(|code| code <= 1)
-            .then(|| String::from_utf8_lossy(&out.stdout).to_string()) // 1: nothing found
+            .then(|| String::from_utf8_lossy(&out.stdout).to_string())
     }
 
-    /// A process has `lock` open, or a git process works in `folder` or below it
     fn held(folder: &Path, lock: &Path) -> bool {
         let (Some(open), Some(cwds)) = (
             Self::lsof(&["-t", &lock.display().to_string()]),

@@ -1,10 +1,3 @@
-// The tools landing's world, read and written for real (it was the landing's half of runner/ts/toolsworld.mjs, with
-// clashworld.mjs): git in the pr-watch repo, whose dev/ the tools are (the live folder: the clone the runners run from), and in
-// the item's worktree of it (../pr-watch-work/tools); main as GitHub has it (origin/main), pushed to under the ship lock; the
-// item's file in the queue folder (cmds/queuedir.rs); tools-flight; the tree's own `prw-dev run check`; the land lock; a Claude
-// session in the worktree; the restart; why the clone waits (livewait.rs). Every git path it hands the pure parts is the tools' own, from
-// the tools root (git's --relative): files outside dev/ are pr-watch's, never the tools'. The tools loop's world
-// (loops/toolsworld.rs) holds one of these for every landing, and makes each item's worktree with `fresh_tree`.
 use super::checkparts::CheckParts;
 use super::livewait::LiveWait;
 use super::notes::Notes;
@@ -31,21 +24,19 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const TREE: &str = "tools"; // the tools runner's item, a work folder (Stop keeps it: control/stop.rs)
-const NOTES_TREE: &str = "tools-notes"; // where the clone's own notes are committed
-const LAND_LOCK: &str = ".tools-land.lock"; // held from the push to the clone taking it: Stop now lets it finish
-const FIRST_RUN: [&str; 5] = ["tests", "types", "plugin", "readers", "strings"]; // all but the window
+const TREE: &str = "tools";
+const NOTES_TREE: &str = "tools-notes";
+const LAND_LOCK: &str = ".tools-land.lock";
+const FIRST_RUN: [&str; 5] = ["tests", "types", "plugin", "readers", "strings"];
 
-/// The real world of a landing: the shipping's (its queue, git, the ship lock, the work folders) and the two cargo slots
 pub struct Real {
     pub ship: Ship,
     pub cargo_lock: PathBuf,
-    pub check: fn(&Path) -> Command, // the check's command for a tools folder, its words still to add
-    pub start: fn(&Path, &Path, &str, &str, Opts) -> End, // a Claude session: tools, folder, task, label (session/cmd.rs's start; a test's made-up one)
+    pub check: fn(&Path) -> Command,
+    pub start: fn(&Path, &Path, &str, &str, Opts) -> End,
 }
 
 impl Real {
-    /// git status --porcelain's paths
     fn paths(porcelain: &str) -> Vec<String> {
         porcelain
             .lines()
@@ -59,7 +50,6 @@ impl Real {
         text.trim().lines().map(String::from).collect()
     }
 
-    /// The world of this tools folder; LANE says the runner (`ToolsLand::main` sets tools)
     pub fn at(tools: &Path) -> Real {
         let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
         Real {
@@ -74,7 +64,6 @@ impl Real {
         self.ship.work.join(TREE)
     }
 
-    /// The tools' folder in the repo: dev
     fn own(&self) -> String {
         let q = &self.ship.q;
         let sub = q
@@ -89,7 +78,6 @@ impl Real {
         }
     }
 
-    /// The tools in the worktree: its paths as here
     pub(crate) fn in_tree(&self) -> PathBuf {
         self.tree().join(self.own())
     }
@@ -106,7 +94,6 @@ impl Real {
         self.git(dir, args).stdout.trim().to_string()
     }
 
-    /// What a command said went wrong, into queue.log as it said it
     pub(crate) fn errors(&self, said: &str) {
         if !said.is_empty() {
             let log = fs::OpenOptions::new()
@@ -117,7 +104,6 @@ impl Real {
         }
     }
 
-    /// That git, its errors in queue.log
     pub(crate) fn logged(&self, dir: &Path, args: &[&str]) -> bool {
         let ran = self.git(dir, args);
         self.errors(&ran.stderr);
@@ -136,8 +122,6 @@ impl Real {
         )
     }
 
-    /// A new worktree of the repo on the new `branch`, at main as GitHub has it now; false when git cannot make it (why: in
-    /// queue.log).
     pub fn fresh_tree(&mut self, branch: &str) -> bool {
         let (repo, tree) = (self.ship.q.branch.repo.clone(), self.tree());
         self.ship.fetch();
@@ -160,7 +144,6 @@ impl Real {
         true
     }
 
-    /// The files in conflict, from the tools root; pr-watch's own files as ../<path>
     fn conflicts(&self) -> Vec<String> {
         let mut files: Vec<String> = vec![];
         for line in Self::lines(
@@ -179,8 +162,6 @@ impl Real {
         files
     }
 
-    /// One queuedir verb on the item's file, by the runner (the queue's own line says so); false when it has no file or the
-    /// queue folder refused (said)
     fn in_queue(&mut self, item: &str, words: &dyn Fn(&str) -> Vec<String>) -> bool {
         let Some(name) = self.ship.q.exact("tools", item).into_iter().next() else {
             self.say(&format!("  no file for \"{item}\" in the queue folder"));
@@ -196,7 +177,6 @@ impl Real {
         }
     }
 
-    /// The parts that failed, then passed alone: one line each in flaky.log
     fn flaky(&mut self, parts: &mut Vec<String>) {
         if parts.is_empty() {
             return;
@@ -316,7 +296,6 @@ impl LandWorld for Real {
         self.ok(&self.tree(), &["merge-base", "--is-ancestor", MAIN, "HEAD"])
     }
 
-    /// Two runs, one log: all but the window; then the window's cargo tests, both under a cargo slot
     fn check(&mut self, log: &str) -> bool {
         let (log, dir, make) = (Path::new(log), self.in_tree(), self.check);
         self.flight(&[
@@ -325,7 +304,7 @@ impl LandWorld for Real {
             "check",
             "--note",
             "waits for the cargo lock",
-        ]); // the board says the wait
+        ]);
         let _slot = self.ship.take_slot(
             &self.cargo_lock,
             "devboard check",
@@ -343,7 +322,7 @@ impl LandWorld for Real {
             let Ok((out, err)) = out.and_then(|out| Ok((out.try_clone()?, out))) else {
                 return -1;
             };
-            let mut check = make(&dir); // the tree's own check, built first: a build that fails says so in the log
+            let mut check = make(&dir);
             check
                 .args(["check", "--no-update"])
                 .args(parts)
@@ -352,7 +331,7 @@ impl LandWorld for Real {
                 .stdout(out)
                 .stderr(err);
             Process::own_env(&mut check);
-            check.env("PR_WATCH_TOOLS", &dir); // the tree's program checks the tree, wherever cargo puts its target folder
+            check.env("PR_WATCH_TOOLS", &dir);
             check
                 .status()
                 .ok()
@@ -377,7 +356,7 @@ impl LandWorld for Real {
             "tools item onto main",
             "puts its item on main",
             None,
-        ); // its holder: this process, so one that died lets go
+        );
     }
 
     fn let_go(&mut self) {
@@ -533,8 +512,6 @@ impl LandWorld for Real {
         self.git(&self.ship.q.branch.repo, &["branch", "-q", "-D", branch]);
     }
 
-    /// A fast-forward, never over its own commits or edits. Its own memory and notes it commits and pushes first (notes.rs),
-    /// unless a runner holds the ship lock (the next pass does it)
     fn take_main(&mut self) -> Taken {
         let repo = self.ship.q.branch.repo.clone();
         let behind = self
@@ -550,7 +527,7 @@ impl LandWorld for Real {
             return waits("the clone is not on main".to_string());
         }
         if self.ok(&repo, &["merge-base", "--is-ancestor", MAIN, "HEAD"]) {
-            return Taken::default(); // it has main
+            return Taken::default();
         }
         if !self.ok(&repo, &["merge-base", "--is-ancestor", "HEAD", MAIN]) {
             return waits("the clone has commits of its own not on GitHub".to_string());
@@ -593,7 +570,7 @@ impl LandWorld for Real {
                     .find(|line| !line.trim().is_empty())
                     .unwrap_or("git could not fast-forward the clone")
                     .to_string(),
-            ); // never "": that reads as taken
+            );
         }
         Taken {
             waits: String::new(),
@@ -658,7 +635,6 @@ impl LandWorld for Real {
         })
     }
 
-    /// Three temp files: git before 2.43 has no merge-file --object-id
     fn merge(&mut self, base: &str, main: &str, item: &str) -> Option<String> {
         let dir = Process::temp_dir("pr-watch-clash");
         let files: Vec<String> = [main, base, item]
@@ -692,7 +668,7 @@ impl LandWorld for Real {
                     "",
                     &[("GIT_EDITOR", "true")],
                 )
-                .ok(); // the commit's own message
+                .ok();
         (!on).then(|| self.conflicts())
     }
 
@@ -700,9 +676,6 @@ impl LandWorld for Real {
         self.git(&self.tree(), &["rebase", "--abort"]);
     }
 
-    /// The other lanes' short session (ship/rebase.rs), started in the clone as theirs are (its prompt names the worktree from
-    /// there); the ship's fix folder is swapped for the worktree while it runs (the tools lane's is the feature runner's).
-    /// The branch moves to the result; else the worktree is back on the branch, and the session's end is the why
     fn settle_clash(&mut self, branch: &str) -> Result<(), End> {
         let tree = self.tree();
         let (start, tools, repo) = (
@@ -713,7 +686,7 @@ impl LandWorld for Real {
         let sha = self.head(&tree.display().to_string());
         let fork = self.out(&tree, &["merge-base", MAIN, "HEAD"]);
         let own = std::mem::replace(&mut self.ship.lane.fix, TREE.to_string());
-        let mut last = End::default(); // the session's end: why it did not settle
+        let mut last = End::default();
         let mut session = |task: &str, label: &str| {
             last = start(
                 &tools,
@@ -740,7 +713,7 @@ impl LandWorld for Real {
         if !moved.is_empty() && self.logged(&tree, &["checkout", "-q", "-B", branch, &moved]) {
             return Ok(());
         }
-        self.logged(&tree, &["checkout", "-q", branch]); // the item's commit, on its branch as before (Rebase::fix leaves it detached)
+        self.logged(&tree, &["checkout", "-q", branch]);
         Err(last)
     }
 }

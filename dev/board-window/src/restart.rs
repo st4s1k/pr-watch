@@ -1,12 +1,3 @@
-// Restart to update (the maintainer, 2026-10-30: "can we have a button on it appear saying to restart or update or
-// whatever"): the "Update" item beside Live (flat like Status and Week, 2026-11-05: "B flat item") once the clone's main has newer program code than this window was built from
-// (stamp.rs; slow.rs checks after each fetch). Pressing it runs `prw-dev restart <x,y,w,h>`, which builds and opens
-// the new window at this one's size and place; an OK answer closes this window, a failed build is a line in
-// Notifications and the popup's Update tries again. The item is always there; its popup holds the status, the
-// Auto-update switch (sessions.json autoUpdate, on by default) and the Update button. With the switch on the restart also
-// runs by itself, once for each time main gets ahead (a fetch that finds it not ahead lets the next one count again, in a window a
-// restart opened too), when no popup is open (due); the button works whenever main is newer and is the retry, so a broken build never loops
-// (the item, 2026-11-01: the app restarts itself on new code).
 use crate::controls;
 use crate::icons::Icon;
 use crate::run::{cmd, Then};
@@ -20,23 +11,19 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
-/// The commit this program was built from (build.rs); none when git could not say
 pub const BUILT: Option<&str> = option_env!("BOARD_COMMIT");
 
-/// Whether main, in the clone of the tools folder `tools`, has newer program code than this program
 pub fn newer(tools: &Path) -> bool {
     Stamp::older(&tools.join("board-window"), BUILT)
 }
 
-/// Whether main has newer program code, as the last fetch found it; unknown until the first fetch ends
 #[derive(Default)]
 pub struct Newer {
     state: AtomicU8,
-    ctx: Arc<Mutex<Option<egui::Context>>>, // the window's, to draw once the answer changes: an idle window draws nothing else
+    ctx: Arc<Mutex<Option<egui::Context>>>,
 }
 
 impl Newer {
-    /// Wakes the window held in `ctx` (the board's, filled at its first frame) when the answer changes
     pub fn waking(ctx: Arc<Mutex<Option<egui::Context>>>) -> Self {
         Newer {
             state: AtomicU8::new(0),
@@ -44,7 +31,6 @@ impl Newer {
         }
     }
 
-    /// Kept by slow.rs after each fetch; the window draws again when the answer changed, so `button()` decides the restart
     pub fn set(&self, newer: bool) {
         let was = self.state.swap(1 + u8::from(newer), Ordering::Relaxed);
         if was != 1 + u8::from(newer) {
@@ -54,7 +40,6 @@ impl Newer {
         }
     }
 
-    /// None before the first fetch ended
     pub fn get(&self) -> Option<bool> {
         match self.state.load(Ordering::Relaxed) {
             0 => None,
@@ -63,30 +48,25 @@ impl Newer {
     }
 }
 
-/// What the window knows of its restart
 #[derive(Default)]
 pub struct Restart {
-    pub newer: Arc<Newer>, // set by slow.rs after each fetch
-    pub building: bool,    // the press is out, the build runs
-    pub closed: bool,      // the build was good: this window was told to close
-    pub tried: bool, // the restart already ran by itself for the code now newer (a window a restart opened starts with it set)
-    pub failed: bool, // the last build failed
+    pub newer: Arc<Newer>,
+    pub building: bool,
+    pub closed: bool,
+    pub tried: bool,
+    pub failed: bool,
 }
 
-/// The switch's name on the board, and sessions.json's `autoUpdate`
 pub const AUTO: &str = "Auto-update";
 
-/// Whether the restart starts by itself now: Auto-update on, newer code, nothing under way or tried, no popup open
 pub fn due(newer: bool, auto: bool, r: &Restart, popup_open: bool) -> bool {
     auto && newer && !r.building && !r.closed && !r.tried && !popup_open
 }
 
-/// Whether the popup's Update button works: not while it builds; with newer code, or after a failed build
 pub fn can_update(newer: bool, r: &Restart) -> bool {
     !r.building && (r.failed || newer)
 }
 
-/// The Auto-update switch: none while the board is not read, else the press kept on the board, else the saved setting
 pub fn auto(b: &Board) -> Option<bool> {
     if b.read.is_null() {
         return None;
@@ -99,13 +79,11 @@ pub fn auto(b: &Board) -> Option<bool> {
     )
 }
 
-/// The item, left of Live: greyed "Building…" while the build runs, else "Update" (in the accent colour when main is
-/// newer) with the popup it opens
 pub fn button(ui: &mut Ui, b: &mut Board) {
     let fetched = b.restart.newer.get();
     let newer = fetched == Some(true);
     if fetched == Some(false) {
-        b.restart.tried = false; // main is not ahead of this build: the next newer code restarts again, even in a window a restart opened
+        b.restart.tried = false;
     }
     let auto = auto(b);
     if due(
@@ -134,9 +112,8 @@ pub fn button(ui: &mut Ui, b: &mut Board) {
         .show(|ui| popup(ui, b, newer, auto.unwrap_or(true)));
 }
 
-/// The popup: the status, the Auto-update switch and the Update button at the right
 fn popup(ui: &mut Ui, b: &mut Board, newer: bool, auto: bool) {
-    ui.set_width(240.0); // narrow: the dim line wraps and the button sits at the right of it
+    ui.set_width(240.0);
     let failed = b.restart.failed;
     if failed {
         ui.label(RichText::new("The last build failed. Update tries again.").color(RED));
@@ -176,7 +153,6 @@ fn popup(ui: &mut Ui, b: &mut Board, newer: bool, auto: bool) {
     });
 }
 
-/// The flat item: its icon and words in `colour`, the frame only under the pointer; the face opens the popup
 fn face(ui: &mut Ui, words: &str, colour: egui::Color32) -> egui::Response {
     ui.add_space(4.0);
     let r = ui.add(
@@ -191,7 +167,6 @@ fn face(ui: &mut Ui, words: &str, colour: egui::Color32) -> egui::Response {
     r
 }
 
-/// Starts the restart: `prw-dev restart <x,y,w,h>`, the answer comes back as Then::Restart
 fn begin(ui: &Ui, b: &mut Board) {
     b.restart.building = true;
     b.restart.failed = false;
@@ -201,7 +176,6 @@ fn begin(ui: &Ui, b: &mut Board) {
     b.run("Restart to update", cmd(&words), Then::Restart);
 }
 
-/// How wide the item is drawn: the wider of its faces ("Update · manual", "Building…"), so the room holds when the press turns one into the other
 pub fn width(ctx: &egui::Context, _b: &Board) -> f32 {
     let s = ctx.global_style().spacing.clone();
     Widths::text(ctx, "Update · manual", regular(BODY)).max(Widths::text(
@@ -214,7 +188,6 @@ pub fn width(ctx: &egui::Context, _b: &Board) -> f32 {
         + 8.0
 }
 
-/// This window's place and size as "x,y,w,h", rounded; none while egui does not know them
 fn place(ctx: &egui::Context) -> Option<String> {
     ctx.input(|i| {
         let v = i.viewport();
@@ -229,7 +202,6 @@ fn place(ctx: &egui::Context) -> Option<String> {
     })
 }
 
-/// The place a restart hands over ("x,y,w,h"): the position and the size; none if the words do not read
 pub fn handed(word: Option<&str>) -> Option<(Pos2, Vec2)> {
     let n: Vec<f32> = word?
         .split(',')
@@ -238,7 +210,6 @@ pub fn handed(word: Option<&str>) -> Option<(Pos2, Vec2)> {
     (n.len() == 4).then(|| (pos2(n[0], n[1]), vec2(n[2], n[3])))
 }
 
-/// The restart's answer: the build ended; a good one closes this window
 pub fn answered(b: &mut Board, ok: bool) {
     b.restart.building = false;
     b.restart.failed = !ok;
@@ -250,7 +221,6 @@ pub fn answered(b: &mut Board, ok: bool) {
     }
 }
 
-/// Removes the pid file, but only while it holds `own`: the new window has written its own by then
 pub fn let_go(pid_file: &Path, own: u32) {
     let holds = std::fs::read_to_string(pid_file).is_ok_and(|p| p.trim() == own.to_string());
     if holds {
@@ -258,10 +228,6 @@ pub fn let_go(pid_file: &Path, own: u32) {
     }
 }
 
-/// Builds the program quietly, with no restart and no note, when main's newest program commit is not the one `last`
-/// built: a commit of only dev commands (stamp.rs COMMAND_ONLY) leaves the window as it is, but the hooks and `prw-dev
-/// run` need the new program. A window with newer code builds by its restart. `last` is kept even when the build fails,
-/// so a broken build is not repeated every fetch; the build's error comes back once
 pub fn rebuild(
     crate_dir: &Path,
     window_newer: bool,

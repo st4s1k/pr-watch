@@ -1,4 +1,3 @@
-// PR Watch's own word for what the dev tools read (`prw mac-waits --json`, `prw health --json`; never its files or code).
 use super::process::Process;
 use crate::Error;
 use serde_json::Value;
@@ -6,13 +5,11 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-const VERSION: i64 = 1; // the JSON version the dev tools read
+const VERSION: i64 = 1;
 
-/// PR Watch's public command
 pub struct Prw;
 
 impl Prw {
-    /// PR Watch's public command: ~/.local/bin/prw when it is there (the runner's tmux may lack that folder on its PATH)
     pub(crate) fn path() -> PathBuf {
         let home =
             PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/bin/prw");
@@ -23,12 +20,10 @@ impl Prw {
         }
     }
 
-    /// `prw <words>` read as JSON, with `limit` to answer: its JSON, or why it gave none (twin of `prwJson` and prw.ts's `readOf`)
     pub(crate) fn ask(prw: &Path, words: &[&str], limit: Duration) -> Result<Value, Error> {
         Self::ask_ok(prw, words, limit, &[0])
     }
 
-    /// The same, with `ok`: the exit codes that are a read (`prw health --json` exits 1 when it is not green)
     pub(crate) fn ask_ok(
         prw: &Path,
         words: &[&str],
@@ -54,7 +49,6 @@ impl Prw {
         }
     }
 
-    /// What `asked` ("prw mac-waits --json") gave: its JSON, or why it gave none. `status`: none when a signal ended it
     fn read_of(
         asked: &str,
         status: Option<i32>,

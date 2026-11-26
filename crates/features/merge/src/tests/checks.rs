@@ -1,0 +1,142 @@
+use prw_core::clock;
+use prw_core::github::Wrote;
+use prw_core::keep;
+use prw_core::prreads::MockPrReads;
+use prw_core::prwrites::MockPrWrites;
+use prw_pr::engine::MAIN_RED;
+use prw_pr::picture::{Checks as Required, FailedCheck, Picture};
+use prw_pr::pr::Pr;
+use prw_pr::rerun::Rerun;
+
+use crate::world::World;
+
+use super::*;
+
+const KEY: &str = "orders#167";
+const RUN: &str = "https://github.com/acme/orders/actions/runs/555/job/9";
+const NOW: i64 = 20_000 * 86_400;
+
+fn red(url: &str) -> Picture {
+    Picture {
+        head: "h167".into(),
+        base: "main".into(),
+        checks: Required {
+            failing: 1,
+            rows: vec![FailedCheck {
+                name: "test".into(),
+                url: url.into(),
+                ..FailedCheck::default()
+            }],
+            ..Required::default()
+        },
+        ..Picture::default()
+    }
+}
+
+fn failed_run() -> MockPrReads {
+    let mut reads = MockPrReads::new();
+    reads
+        .expect_failed_runs()
+        .returning(|_, _| Ok(vec!["555".to_string()]));
+    reads
+}
+
+fn reruns_once() -> MockPrWrites {
+    let mut writes = MockPrWrites::new();
+    writes
+        .expect_rerun_failed()
+        .withf(|_, run| run == "555")
+        .times(1)
+        .returning(|_, _| Wrote::Done(String::new()));
+    writes
+}
+
+fn kept(world: &World) -> Vec<(String, Rerun)> {
+    Rerun::of(&world.conn, KEY).unwrap()
+}
+
+#[test]
+fn a_red_check_runs_its_failed_runs_again_once() {
+    let mut world = World::new("rerun");
+    world.pr(KEY, Pr::InReview, red(RUN));
+    let (reads, writes) = (failed_run(), reruns_once());
+    let checks = Checks {
+        reads: &reads,
+        writes: &writes,
+    };
+    checks.rerun(&mut world.ctx(NOW)).unwrap();
+    checks.rerun(&mut world.ctx(NOW)).unwrap();
+    let rows = kept(&world);
+    let (check, tried) = &rows[0];
+    assert_eq!(check, "test");
+    assert_eq!(tried.by, "app");
+    assert!(tried.ok);
+}
+
+#[test]
+fn a_check_without_an_actions_run_keeps_no_rerun() {
+    let mut world = World::new("outside-ci");
+    world.pr(KEY, Pr::InReview, red("https://ci.example.com/build/9"));
+    let (reads, writes) = (failed_run(), reruns_once());
+    let checks = Checks {
+        reads: &reads,
+        writes: &writes,
+    };
+    checks.rerun(&mut world.ctx(NOW)).unwrap();
+    assert_eq!(kept(&world), []);
+}
+
+#[test]
+fn a_pressed_rerun_reruns_its_run_and_keeps_by_you() {
+    let mut world = World::new("pressed");
+    world.pr(KEY, Pr::InReview, red(RUN));
+    let (reads, writes) = (MockPrReads::new(), reruns_once());
+    let checks = Checks {
+        reads: &reads,
+        writes: &writes,
+    };
+    let (ok, said) = checks.rerun_one(&mut world.ctx(NOW), &KEY.parse().unwrap(), "test");
+    assert!(ok, "{said}");
+    let rows = kept(&world);
+    let (check, tried) = &rows[0];
+    assert_eq!(check, "test");
+    assert_eq!(tried.by, "you");
+    assert_eq!(tried.at, clock::stamp(NOW));
+    assert!(tried.ok);
+}
+
+#[test]
+fn a_check_call_moves_check_failing_to_your_call_once() {
+    let mut world = World::new("call");
+    world.pr(KEY, Pr::CheckFailing, red(RUN));
+    let pr = KEY.parse().unwrap();
+    Checks::call(&mut world.ctx(NOW), &pr, "The test needs a secret.").unwrap();
+    assert_eq!(world.state(KEY), Pr::YourCall);
+    assert!(Checks::call(&mut world.ctx(NOW), &pr, "Once more.").is_err());
+}
+
+#[test]
+fn a_red_base_is_kept_and_a_green_one_cleared() {
+    let mut world = World::new("red-base");
+    let mut found = vec![Picture {
+        key: KEY.into(),
+        mine: true,
+        base: "release/1.0".into(),
+        ..red(RUN)
+    }];
+    let (mut reads, writes) = (MockPrReads::new(), MockPrWrites::new());
+    for (failed, kept) in [(2, Some("1".to_string())), (0, None)] {
+        reads.checkpoint();
+        reads
+            .expect_failed_checks()
+            .withf(|_, base| base == "release/1.0")
+            .returning(move |_, _| Ok(failed));
+        let checks = Checks {
+            reads: &reads,
+            writes: &writes,
+        };
+        checks.main(&mut world.round(&mut found));
+        let note = keep::Keep::on(&world.conn).note_get(MAIN_RED, "orders:release/1.0");
+        assert_eq!(note.unwrap(), kept, "{failed} failed on the base");
+    }
+}

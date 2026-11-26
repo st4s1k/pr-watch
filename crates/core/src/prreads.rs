@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use crate::github::{Facts, PrState, Standing, Thread};
+use crate::github::{Facts, MergedReview, PrState, Standing, Thread};
 use crate::settings::Repo;
 use crate::GithubError;
 
@@ -28,4 +28,6 @@ pub trait PrReads: Send + Sync {
     fn files(&self, repo: &Repo, number: u64) -> Result<Vec<String>, GithubError>;
     fn thread_starter(&self, repo: &Repo, thread: &str) -> Result<Option<String>, GithubError>;
     fn failed_runs(&self, repo: &Repo, head: &str) -> Result<Vec<String>, GithubError>;
+    fn merged_reviews(&self, repo: &Repo, since: &str) -> Result<Vec<MergedReview>, GithubError>;
+    fn failed_checks(&self, repo: &Repo, commit: &str) -> Result<u64, GithubError>;
 }

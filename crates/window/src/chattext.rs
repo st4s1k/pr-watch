@@ -4,7 +4,7 @@ use eframe::egui::{
     Align, Color32, CursorIcon, Frame, Grid, Margin, OpenUrl, Pos2, Response, Role, ScrollArea,
     Sense, Stroke, Ui, Vec2, WidgetInfo,
 };
-use prw_ui::codeblock;
+use prw_ui::codeblock::CodeBlock;
 use prw_ui::theme::{self, Palette};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -474,7 +474,7 @@ impl ChatView<'_> {
     }
 
     fn code(ui: &mut Ui, lines: &[String]) -> Option<Response> {
-        Some(codeblock::code_block(ui, &lines.join("\n")))
+        Some(CodeBlock::show(ui, &lines.join("\n")))
     }
 
     fn table(ui: &mut Ui, head: &[Vec<Span>], rows: &[Vec<Vec<Span>>]) -> Option<Response> {

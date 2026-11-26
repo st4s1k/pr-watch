@@ -205,3 +205,23 @@ fn two_built_notes_on_one_line_each_keep_their_words() {
     assert_eq!(built_words(md, 1).as_deref(), Some("the oak"));
     assert_eq!(built_words(md, 2).as_deref(), Some("the elm"));
 }
+
+#[test]
+fn the_names_come_only_from_the_built_in_line() {
+    let md = include_str!("../../../fixtures/parts-list-2026-11-26.md");
+    let words: Vec<String> = lines_of(md).into_iter().map(|l| l.words).collect();
+    assert_eq!(words, ["the cleanup", "the check"]);
+    let words: Vec<String> = lines_of("Built in 3 parts: (1) a; (2) b; (3) c.\nThen; (4) d.\n")
+        .into_iter()
+        .map(|l| l.words)
+        .collect();
+    assert_eq!(words, ["a", "b", "c"]);
+}
+
+#[test]
+fn the_list_holds_no_more_names_than_the_total() {
+    assert_eq!(
+        lines_of("Built in 2 parts: (1) a; (2) b; (3) c.\n").len(),
+        2
+    );
+}

@@ -1,4 +1,6 @@
+use proptest::prelude::*;
 use serde_json::json;
+use testkit::Whole;
 
 use super::PrState;
 
@@ -20,6 +22,30 @@ fn a_merge_carries_its_commit_when_github_names_one() {
             sha: "1a2b3c4d5e6f".into()
         }
     );
-    let bare = PrState::parse(&json!({"state": "MERGED"}));
-    assert_eq!(bare, PrState::Merged { sha: String::new() });
+    let none = PrState::parse(&json!({"state": "MERGED", "mergeCommit": null}));
+    assert_eq!(none, PrState::Merged { sha: String::new() });
+}
+
+#[test]
+fn a_merge_with_its_commit_cut_off_is_unknown() {
+    assert_eq!(
+        PrState::parse(&json!({"state": "MERGED"})),
+        PrState::Unknown
+    );
+}
+
+fn merged() -> Whole {
+    Whole::of(json!({"state": "MERGED", "mergeCommit": {"oid": "1a2b3c4d5e6f"}}))
+}
+
+fn read(text: &str) -> PrState {
+    serde_json::from_str(text).map_or(PrState::Unknown, |pr| PrState::parse(&pr))
+}
+
+proptest! {
+    #[test]
+    fn a_broken_merge_is_unknown_or_the_whole_merge(text in merged().broken()) {
+        let read = read(&text);
+        prop_assert!(read == PrState::Unknown || read == self::read(merged().text()), "{read:?} from {text}");
+    }
 }

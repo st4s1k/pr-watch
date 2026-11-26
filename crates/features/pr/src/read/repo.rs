@@ -1,5 +1,3 @@
-//! One repo's read: its open PRs' numbers, then GraphQL batches of 10 for those and for the PRs prw keeps that are not
-//! open any more (they may be merged or closed). It stops at its limit and fails alone.
 use std::time::{Duration, Instant};
 
 use crate::check::Call;
@@ -16,7 +14,6 @@ use super::node::Node;
 use super::query::{Query, BATCH};
 use crate::Error;
 
-/// When one repo's read ran and its gh calls, whether it came out or not.
 #[derive(Default)]
 pub struct Timed {
     pub start: i64,
@@ -24,7 +21,6 @@ pub struct Timed {
     pub calls: Vec<Call>,
 }
 
-/// What one repo's read gave.
 pub struct Got {
     pub pictures: Vec<Picture>,
     pub names: Vec<(String, String)>,
@@ -39,8 +35,6 @@ fn limit_text(limit: Duration) -> String {
     }
 }
 
-/// Your PR's older notes of PR Watch's kinds are folded away as outdated (all of them once it merged). A refusal is one
-/// line in the log, and its reason is handed back for the Errors record; the next check asks again.
 fn hide_old_notes(
     github: &Github,
     repo: &settings::Repo,
@@ -61,7 +55,6 @@ fn hide_old_notes(
     refused
 }
 
-/// One watched repo, read on GitHub.
 pub struct Repo<'a> {
     github: &'a Github,
     repo: &'a settings::Repo,
@@ -77,9 +70,7 @@ impl<'a> Repo<'a> {
         }
     }
 
-    /// Read the repo; `known` are the numbers of its PRs prw keeps. Err: one line for the check's report. The timing
-    /// comes either way.
-    #[allow(clippy::disallowed_methods)] // stray until app-root
+    #[allow(clippy::disallowed_methods)]
     pub fn read(&self, known: &[u64]) -> (Timed, Result<Got, Error>) {
         let began = Instant::now();
         let mut timed = Timed {

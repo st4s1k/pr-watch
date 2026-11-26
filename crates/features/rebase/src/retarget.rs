@@ -1,8 +1,3 @@
-//! A PR of yours built on a PR of yours that merged into main moves onto main: GitHub does not move the PR built on
-//! the merged one, whether it deletes that branch or not. The PR's base is set to main (`gh pr edit --base`), then only
-//! its own commits (after the last one it shares with the merged PR) are rebased. A base with an open PR, or whose
-//! newest PR is someone else's or not merged into main, is never changed. A PR whose base is main already, with a
-//! squash-merged PR of yours in its history, keeps its base: only its own commits move.
 use prw_core::checkouts::Checkouts;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
@@ -20,23 +15,16 @@ use crate::rebase::Rebase;
 use crate::result::Last;
 use crate::unsaved::Worktree;
 
-/// The note that keeps what the last look at a PR on main saw (its head and main's), by PR key.
 const NONE: &str = "squash-none";
 
-/// The merged PR under a stranded one, and the branch the stranded one now has as its base.
 pub struct Under {
     pub number: u64,
     pub head: String,
     pub default: String,
-    /// True when this PR's base was set to main for the move; false when GitHub had set it already.
     pub base_set: bool,
 }
 
 impl Under {
-    /// The PR is on the branch of a PR of yours that merged into main (the branch may be deleted or live on): its base is
-    /// set to main now, and the merged PR is returned. None: nothing to change (it is on main, its base is open or someone
-    /// else's, or no merged PR of yours was under it). A base GitHub refuses to change stays, and the card says why: it is
-    /// tried again once the PR's head or main's moves. Nothing is written while gh posts as another account.
     pub fn stranded(ctx: &mut Ctx, rebase: &Rebase) -> Result<Option<Under>, Failure> {
         let Rebase {
             state_dir,
@@ -93,10 +81,6 @@ impl Under {
         }))
     }
 
-    /// The merged PR under this PR for the check: by the base's name (`stranded`) or, when the base is main already, by
-    /// the PR's history (`squashed`). None: no merged PR of yours is under it. A PR on main with none is not looked at
-    /// again until its head or main's (as last fetched) moves, so a plain conflict costs one GitHub call, not one at
-    /// each check.
     pub fn find(ctx: &mut Ctx, state_dir: &StateDir, key: &str) -> Result<Option<Under>, Failure> {
         Self::on(ctx, state_dir, key, |ctx, rebase, on_main| {
             if !on_main {
@@ -126,8 +110,6 @@ impl Under {
         })
     }
 
-    /// The squash-merged PR of yours in the history of a PR on main, for Rebase now: never writes to GitHub, never
-    /// remembers an answer. None also for a PR whose base is not main.
     pub fn in_history(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -142,7 +124,6 @@ impl Under {
         })
     }
 
-    /// `look` at the PR's worktree: its rebase tools, and whether its base is main.
     fn on(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -169,8 +150,6 @@ impl Under {
         look(ctx, &rebase, on_main)
     }
 
-    /// The PR is on main and a PR of yours that squash-merged into main is in its history (its last head is an ancestor
-    /// of the PR's head and not in main: a merge commit would be in main). Nothing is written to GitHub.
     pub fn squashed(rebase: &Rebase) -> Result<Option<Under>, Failure> {
         let Rebase {
             state_dir,
@@ -211,8 +190,6 @@ impl Under {
             }))
     }
 
-    /// The last commit `head` shares with the merged PR's last head: the PR's own commits come after it. None when git
-    /// does not know that head (then all that main lacks moves).
     pub fn shared(git: &Git, folder: &Path, head: &str, merged: &str) -> Option<String> {
         git.run(folder, &["merge-base", head, merged]).ok()
     }

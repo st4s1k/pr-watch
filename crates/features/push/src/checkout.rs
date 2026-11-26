@@ -1,5 +1,3 @@
-//! `prw checkout <repo> <pr>`: the PR's worktree, at the head its picture says, made if it is not there. It prints the
-//! folder: the one place the fix is made.
 use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
@@ -16,10 +14,8 @@ use prw_sessions::record::Record;
 use crate::stopped::Stopped;
 use crate::Error;
 
-/// The PR's worktree: found, made, and kept or thrown away.
 pub struct Checkout;
 
-/// What a press on a checkout's unsaved changes does.
 #[derive(Clone, Copy)]
 pub enum Press {
     Keep,
@@ -27,7 +23,6 @@ pub enum Press {
 }
 
 impl Checkout {
-    /// The live session that works in the PR's worktree, none while nobody does.
     pub fn session_in(ctx: &Ctx, place: &Path) -> Option<Record> {
         let place = place.to_string_lossy();
         prw_sessions::record::Record::live(ctx.conn)
@@ -36,8 +31,6 @@ impl Checkout {
             .find(|session| session.folder == place)
     }
 
-    /// The PR's worktree at the head of its picture: `Checkouts::ensure`, told whether a session lives in it. A rebase
-    /// stopped there is given up first (`Stopped::give_up`), for every start that asks: it is never leftover files.
     pub fn ensure(
         ctx: &Ctx,
         state_dir: &StateDir,
@@ -67,7 +60,6 @@ impl Checkout {
         Self::ensure(ctx, state_dir, &watched, pr, &picture).map_err(|why| refused(why.to_string()))
     }
 
-    /// The watched repo and the picture of a PR whose checkout is asked for.
     fn of(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(Repo, Picture), Failure> {
         let (key, repo) = (pr.to_string(), pr.repo());
         let watched = Settings::of(state_dir)
@@ -82,8 +74,6 @@ impl Checkout {
         Ok((watched, picture))
     }
 
-    /// Keep or Throw away the unsaved changes of a PR's checkout that no session works in. A live session's checkout is
-    /// its owner's: the press is refused.
     pub fn press(
         ctx: &Ctx,
         state_dir: &StateDir,

@@ -221,7 +221,6 @@ fn a_pr_into_another_branch_or_before_the_default_branch_is_read_is_never_picked
     }
 }
 
-/// A PR of yours, reviewed at its head, with nothing else going on.
 pub(crate) fn mine() -> Picture {
     Picture {
         mine: true,

@@ -1,7 +1,3 @@
-//! Settings' "Open on your phone": a second listener on this computer's local network address, at the same port,
-//! that answers only a private address in its range. It stops on another network and starts again back on the one it
-//! was turned on in. `PRW_NETWORK` is a JSON file that stands for the network in tests ({"ip", "cidr", "kind",
-//! "local_name"}; {} for none); `PRW_PHONE_CLIENTS` is one more range let in.
 use std::net::{IpAddr, SocketAddr, UdpSocket};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -49,22 +45,16 @@ struct Inner {
     status: String,
     network: Network,
     port: u16,
-    /// Ends the listener.
     stop: Option<watch::Sender<bool>>,
-    /// The address the listener was made for.
     at: Option<SocketAddr>,
 }
 
 #[derive(Default)]
 pub struct Phone {
     inner: Mutex<Inner>,
-    /// One `reconcile` at a time: the follow loop and a press of the switch each read the switch and act on it as
-    /// one step. Two at once bound the port twice ("port-taken"), or closed a listener on a switch read before the press.
     turn: tokio::sync::Mutex<()>,
 }
 
-/// This computer's local network: the test file's, else the address a route to the internet would leave from (no
-/// packet is sent) in its /24.
 pub fn local_network() -> Option<Network> {
     if let Some(file) = std::env::var_os("PRW_NETWORK") {
         let found: Value = std::fs::read_to_string(file)
@@ -96,7 +86,6 @@ pub fn local_network() -> Option<Network> {
     })
 }
 
-/// `ip` is inside `cidr` ("10.0.0.0/8", "::1/128").
 fn inside(ip: IpAddr, cidr: &str) -> bool {
     let Some((base, bits)) = cidr.split_once('/') else {
         return false;
@@ -148,7 +137,6 @@ impl Phone {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// A device of this network: a private address, and in the network's own range when it is known.
     pub fn client_ok(&self, ip: IpAddr) -> bool {
         let ip = plain(ip);
         if let Ok(extra) = std::env::var("PRW_PHONE_CLIENTS") {
@@ -165,7 +153,6 @@ impl Phone {
             || inside(ip, &cidr)
     }
 
-    /// The Host names the phone may use: the network address and `<name>.local`, while the listener is on.
     pub fn host_ok(&self, name: &str) -> bool {
         let inner = self.inner();
         inner.at.is_some()
@@ -174,8 +161,6 @@ impl Phone {
                     && name == inner.network.local_name.to_ascii_lowercase()))
     }
 
-    /// Starts, keeps, moves or stops the listener to follow the switch and the network. Returns its status: off,
-    /// listening, no-network, other-network or port-taken.
     pub async fn reconcile(&self, shared: &Arc<Shared>, build: fn(App) -> Router) -> String {
         let _turn = self.turn.lock().await;
         let on = shared
@@ -259,7 +244,6 @@ impl Phone {
         close(&mut self.inner());
     }
 
-    /// What Settings shows: {on, status, url, network, lines [{text, level}], qr}.
     pub fn answer(&self, shared: &Shared) -> Value {
         let on = shared
             .with_db(|db| keep::Keep::on(db).serve_get("phone"))
@@ -295,7 +279,6 @@ impl Phone {
         json!({"on": on, "status": status, "url": address, "network": label, "lines": lines, "qr": qr})
     }
 
-    /// POST /api/phone {"on": true|false}.
     pub async fn switch(
         &self,
         shared: &Arc<Shared>,
@@ -367,7 +350,6 @@ fn qr(address: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Follows the switch and the network every few seconds while the switch is on or a listener runs.
 pub async fn follow(
     shared: Arc<Shared>,
     build: fn(App) -> Router,

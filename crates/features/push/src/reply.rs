@@ -1,5 +1,3 @@
-//! `prw reply <repo> <pr> <thread> <text>`: a reply to a teammate's comment, kept for the push of the fixes it tells
-//! about; it is posted in its thread after that push, never before. `--drop` takes the draft back.
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -9,7 +7,6 @@ use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 
-/// The replies a session drafted for the push.
 pub struct ReplyDraft;
 
 impl ReplyDraft {
@@ -29,8 +26,6 @@ impl ReplyDraft {
         ))
     }
 
-    /// `prw reply <repo> <pr> <thread> --drop`: the draft is taken back and the push posts nothing for it. A reply that is
-    /// posted already stays, and a thread with no draft is told so.
     pub fn discard(ctx: &mut Ctx, pr: &PrKey, thread: &str) -> Result<String, Failure> {
         let key = pr.to_string();
         PullRequest::load(ctx, &key)?;
@@ -47,8 +42,6 @@ impl ReplyDraft {
         ))
     }
 
-    /// With Post every reply on, a written "not changed" reply is due at once when no push is: nothing staged and no open
-    /// comment of the PR said fixed. A thread already answered on GitHub gets nothing. The check posts what is due.
     pub fn not_changed_due(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         if !Settings::of(state_dir).post_every_reply() {
             return Ok(());
@@ -83,7 +76,6 @@ impl ReplyDraft {
         Ok(())
     }
 
-    /// The word a session gave a comment, with its why.
     fn said(ctx: &Ctx, key: &str, thread: &str) -> Result<Option<String>, Failure> {
         keep::Keep::on(ctx.conn).note_get("said", &format!("{key}/{thread}"))
     }

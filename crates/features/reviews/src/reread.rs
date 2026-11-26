@@ -1,7 +1,3 @@
-//! What the review owns past its limit is read again from the world, once a stay, at the check: a finding asked or
-//! debated (its PR, a pass, a review session) and a paused pass (its session). It moves when the world says another
-//! state, nothing parks, and a pass whose session ended is left to the review's settle. An item the table has no move
-//! for the app to Your call is named and left to the watch.
 use prw_core::check::Round;
 use prw_core::config::Settings;
 use prw_core::door;
@@ -20,7 +16,6 @@ use crate::holds::Hold;
 use crate::netcut::REASON as NETWORK;
 use crate::pass::ReviewPass;
 
-/// The read again, as a step of the check.
 pub(crate) struct Reread;
 
 impl Reread {
@@ -61,8 +56,6 @@ impl Reread {
         Ok(())
     }
 
-    /// A finding asked or debated: done when its PR ended; else what holds it, in words. The table has no move of the
-    /// app to Your call, so it stays (the watch takes it).
     fn item(ctx: &mut Ctx, key: &str) -> Result<Found<&'static str>, Failure> {
         let Some((pr, item)) = split_key(key) else {
             return Ok(Self::said("its PR is not named in its key"));
@@ -97,7 +90,6 @@ impl Reread {
         )
     }
 
-    /// A paused pass: says so when its session ended (the review's settle drops it); else what holds it, in words.
     fn pass(ctx: &mut Ctx, key: &str) -> Result<Found<&'static str>, Failure> {
         let pass = ReviewPass::of(key);
         let live = Record::live(ctx.conn).unwrap_or_default();
@@ -105,7 +97,6 @@ impl Reread {
             .session(ctx)?
             .is_some_and(|id| live.iter().any(|one| one.id == id));
         if !alive {
-            // the review's settle drops it, with its claims and its head note: one owner of that rule
             return Ok(Self::said(
                 "its session ended, the review's settle ends the pass",
             ));

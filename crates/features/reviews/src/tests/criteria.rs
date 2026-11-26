@@ -6,7 +6,6 @@ use super::*;
 
 const PR_KEY: &str = "acme-orders#171";
 
-/// The lines `self-start` prints for a kept table, in a folder of its own.
 fn lines_of(name: &str, table: &Value) -> Vec<String> {
     let dir = std::env::temp_dir().join(format!("prw-rv-criteria-{}-{name}", std::process::id()));
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();

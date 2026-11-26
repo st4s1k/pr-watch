@@ -14,7 +14,6 @@ use crate::app::App;
 
 type Press = fn(&mut Ctx, &StateDir, &Value) -> (u16, Value);
 
-/// The presses: an address and the function that answers it.
 const PRESSES: [(&str, Press); 8] = [
     ("/api/approve", |ctx, dir, request| {
         prw_reviews::Approve::press(ctx, dir, request)
@@ -42,7 +41,6 @@ const PRESSES: [(&str, Press); 8] = [
     }),
 ];
 
-/// The presses of what a PR needs to merge.
 pub struct MergePress;
 
 impl MergePress {
@@ -60,7 +58,6 @@ impl MergePress {
         })
     }
 
-    /// Run one press with the state's context.
     fn run(app: &App, press: impl FnOnce(&mut Ctx, &StateDir) -> (u16, Value)) -> Response {
         let shared = &app.shared;
         let (code, body) = shared.with_db(|conn| {

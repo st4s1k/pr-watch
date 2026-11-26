@@ -1,6 +1,3 @@
-//! Settings on the page: `/api/config` (as saved, and a save), Undo and its rollback, `/api/rules/check`, the team
-//! presets, the reference repos and "Add them for me". The page's buttons of Settings that go through `/api/action` are
-//! `button` and `switch`. What each does is in prw-settings; a save from the phone may not change a risky key.
 use prw_core::config::Settings;
 
 use axum::extract::State;
@@ -33,7 +30,6 @@ const CHANGES: [(&str, Change); 2] = [
     }),
 ];
 
-/// The addresses and presses of Settings.
 pub struct SettingsPress;
 
 impl SettingsPress {
@@ -56,7 +52,6 @@ impl SettingsPress {
         )
     }
 
-    /// Work that asks gh or git runs off the server's own threads.
     async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
         tokio::task::spawn_blocking(work).await.ok()
     }
@@ -170,8 +165,6 @@ impl SettingsPress {
             .merge(changes)
     }
 
-    /// The press as prw-settings takes it, with who pressed for the settings' history: the phone, the panel or the
-    /// dashboard, and the word.
     fn signed<'a>(app: &'a App, request: &Value) -> actions::Press<'a> {
         let place = if app.lan {
             "phone"
@@ -186,25 +179,21 @@ impl SettingsPress {
         }
     }
 
-    /// The word of the request's `action`.
     fn word(request: &Value) -> &str {
         request["action"].as_str().unwrap_or_default()
     }
 
-    /// What a press of Settings answers, with the whole state: 400 when it did not do it.
     async fn said(app: &App, ok: bool, message: String) -> Response {
         let mut answer = json!({"ok": ok, "message": message});
         crate::cards::CardRoutes::put_state(app, &mut answer).await;
         Self::reply(if ok { 200 } else { 400 }, answer)
     }
 
-    /// A button of Settings that is no switch (`POST /api/action`).
     pub async fn button(app: &App, button: SettingsButton<'_>, request: &Value) -> Response {
         let (ok, message) = Self::signed(app, request).button(button);
         Self::said(app, ok, message).await
     }
 
-    /// A switch of `POST /api/action`, by the word of the request: None when the word names no switch.
     pub async fn switch(app: &App, request: &Value) -> Option<Response> {
         let repo = request["repo"].as_str().unwrap_or_default();
         let (ok, message) = Self::signed(app, request).switch(Self::word(request), repo)?;

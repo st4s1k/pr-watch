@@ -1,11 +1,8 @@
-//! What a PR still has to post or push, as its owners keep it: the replies, the staged push and the push note. The reads
-//! write nothing, so `prw waiting` and `prw post-replies` can run twice.
 use prw_core::keep::{self, Standing};
 use prw_core::wire::Failure;
 use prw_core::{clock, store::Connection};
 use prw_pr::engine::{PUSH_NOTE, PUSH_NOTE_DUE, REPLY_POSTED_AT, REPLY_UNSURE};
 
-/// How many replies of a PR are in each standing, and when the last posted one went up.
 #[derive(Default)]
 pub struct Tally {
     pub posted: usize,
@@ -31,7 +28,6 @@ impl Tally {
         Ok(tally)
     }
 
-    /// One line for each reply, the staged push and the push note of the PR.
     pub fn lines(conn: &Connection, key: &str) -> Result<Vec<String>, Failure> {
         let mut lines = Vec::new();
         for (reply, standing) in keep::Replies::on(conn).of(key)? {
@@ -66,14 +62,12 @@ impl Tally {
         Ok(lines)
     }
 
-    /// When the reply in `thread` went up: the time, or nothing when no time was kept.
     fn posted_at(conn: &Connection, key: &str, thread: &str) -> Result<Option<String>, Failure> {
         Ok(keep::Keep::on(conn)
             .note_get(REPLY_POSTED_AT, &format!("{key}/{thread}"))?
             .and_then(|stamp| Self::clock_time(&stamp)))
     }
 
-    /// The hour and minute of a kept stamp, in the local zone.
     fn clock_time(stamp: &str) -> Option<String> {
         let minutes = clock::local_minutes(clock::parse(stamp)?);
         Some(format!("{:02}:{:02}", minutes / 60, minutes % 60))

@@ -1,5 +1,3 @@
-//! The `after the rebase:` line of a pass for news: what `git range-diff` says about a teammate's push that moved the PR
-//! to a head that does not come after the one the last pass read.
 use prw_core::checkouts;
 use prw_core::git::{said, Git};
 use prw_core::github::Facts;
@@ -10,8 +8,6 @@ use prw_push::rangediff::{Compared, Span};
 pub(crate) struct RebaseLine;
 
 impl RebaseLine {
-    /// The lines for the move from `old` to the head of `facts`; None when the new head comes after the old one (an
-    /// ordinary push). A git failure is a plain line, never an error.
     pub fn of(
         state_dir: &StateDir,
         repo: &Repo,

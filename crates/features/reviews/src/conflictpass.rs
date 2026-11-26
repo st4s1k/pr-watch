@@ -1,8 +1,3 @@
-//! The conflict pass's two words (`bin/rebase/conflictsteps.py` is the reference): `prw review conflict-start` prints,
-//! per conflicting file, the PR's change, main's change since the PR's base and the merge's conflict hunks, read in
-//! prw's own clone; `prw review conflict-end` posts the session's suggestions file as ONE comment on the PR, the earlier
-//! one deleted. Your own PRs get no pass: the conflict session solves theirs.
-
 use prw_core::checkouts;
 use prw_core::git::{said, Git};
 use prw_core::keep;
@@ -15,14 +10,11 @@ use prw_pr::engine::Ctx;
 use crate::short::Kind;
 
 const FILE: &str = "conflicts.md";
-/// The files in conflict at `conflict-start` (key: the PR), one a line: `conflict-end` wants a section for each.
 const FILES: &str = "conflict-files";
-/// Lines kept around each conflict hunk, and the most lines of a diff printed.
 const CONTEXT: usize = 6;
 const MAX_PRINT: usize = 400;
 const MARKER: &str = "<!-- pr-watch:conflict-suggestions -->";
 
-/// The conflict pass's two words and the comment they post.
 pub struct ConflictPass;
 
 impl ConflictPass {
@@ -30,7 +22,6 @@ impl ConflictPass {
         Kind::find("conflict").expect("the conflict kind")
     }
 
-    /// The conflict hunks of a merged file (its `<<<<<<<` to `>>>>>>>` blocks) with `CONTEXT` lines around each.
     fn hunks(text: &str) -> String {
         let lines: Vec<&str> = text.lines().collect();
         let mut keep = std::collections::BTreeSet::new();
@@ -166,7 +157,6 @@ impl ConflictPass {
         Ok(out)
     }
 
-    /// Posts the session's file (or nothing, with `--none`) and ends the pass at once.
     pub fn end(
         ctx: &mut Ctx,
         state_dir: &StateDir,

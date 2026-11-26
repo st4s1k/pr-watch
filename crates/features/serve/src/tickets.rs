@@ -1,6 +1,3 @@
-//! My tickets' addresses: the tab's answer, its groups and comments, and Settings › Tickets › Jira moves. They read the
-//! kept read of Jira; only the tab opening (`/read`), the comments and a Move reach Jira, on a thread of their own (the
-//! Jira client blocks).
 use std::collections::HashMap;
 
 use axum::extract::{Query, State};
@@ -17,7 +14,6 @@ use prw_tickets::ticket::Ticket;
 
 type Ask = Query<HashMap<String, String>>;
 
-/// The addresses of My tickets.
 pub struct TicketRoutes;
 
 impl TicketRoutes {
@@ -60,7 +56,6 @@ impl TicketRoutes {
             .route("/api/tickets/decision", post(Self::decision))
     }
 
-    /// The tab's answer; with `read` set, Jira read first: when its read is older than one minute, or at once for `Some(true)` (the round arrow).
     fn tab(shared: &Shared, read: Option<bool>) -> Value {
         if let Some(at_once) = read {
             shared.with_db(|conn| {
@@ -128,7 +123,6 @@ impl TicketRoutes {
             .await
     }
 
-    /// Move or Not now on a row's question: {"key", "point", "yes"}.
     async fn jiramove(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .work(move |shared| {
@@ -154,8 +148,6 @@ impl TicketRoutes {
             .await
     }
 
-    /// A click of the card: `act` on the registry and the kept state; the tab after it, or the one line that refused it
-    /// ("This ticket changed: reload" is a 409). Every refusal leaves a line in actions.log, under the act's `name`.
     async fn click(
         app: State<App>,
         name: &'static str,
@@ -203,8 +195,6 @@ impl TicketRoutes {
         request["key"].as_str().unwrap_or("").to_string()
     }
 
-    /// Start: {"key", "version", "full"}: the repo picked, a checkout of its own, the plan session; "full", when unlike the
-    /// top Fully automatic switch, is the ticket's own choice.
     async fn start(app: State<App>, Json(request): Json<Value>) -> Response {
         Self::click(app, "start", request, |shared, registry, conn, request| {
             let key = Self::key_of(request);
@@ -218,7 +208,6 @@ impl TicketRoutes {
         .await
     }
 
-    /// Start in my session: {"key"}: your own session opens on the ticket, in your folder of its repo.
     async fn mine(app: State<App>, Json(request): Json<Value>) -> Response {
         Self::click(app, "mine", request, |shared, registry, conn, request| {
             prw_tickets::MySession {
@@ -229,7 +218,6 @@ impl TicketRoutes {
         .await
     }
 
-    /// The card's Fully automatic switch: {"key", "on"}.
     async fn auto(app: State<App>, Json(request): Json<Value>) -> Response {
         Self::click(app, "auto", request, |_, _, conn, request| {
             prw_tickets::AutoFix::flip(conn, &Self::key_of(request), request["on"] == true)
@@ -237,7 +225,6 @@ impl TicketRoutes {
         .await
     }
 
-    /// A choice of the dialog open in the session's window: {"key", "id", "question", "choice"}.
     async fn choose(app: State<App>, Json(request): Json<Value>) -> Response {
         Self::click(app, "choose", request, |shared, _, conn, request| {
             prw_tickets::Dialog::choose(&shared.state_dir, conn, &Self::key_of(request), request)
@@ -245,7 +232,6 @@ impl TicketRoutes {
         .await
     }
 
-    /// Stop: {"key", "version"}: its sessions end; its branch, folder and plan stay.
     async fn stop(app: State<App>, Json(request): Json<Value>) -> Response {
         Self::click(app, "stop", request, |shared, registry, conn, request| {
             prw_tickets::StoryStart {
@@ -258,7 +244,6 @@ impl TicketRoutes {
         .await
     }
 
-    /// Give back: {"key"}: your claim goes. With a PR of yours the ticket goes to PR open; with none it is planned again.
     async fn unclaim(app: State<App>, Json(request): Json<Value>) -> Response {
         Self::click(
             app,
@@ -277,7 +262,6 @@ impl TicketRoutes {
         .await
     }
 
-    /// Resume: {"key", "version"}: a stopped ticket's conversation goes on with its memory.
     async fn resume(app: State<App>, Json(request): Json<Value>) -> Response {
         Self::click(app, "resume", request, |shared, registry, conn, request| {
             Ticket::of(conn, &Self::key_of(request)).resume(
@@ -291,7 +275,6 @@ impl TicketRoutes {
         .await
     }
 
-    /// Send under a question: {"key", "text", "version"}.
     async fn answer(app: State<App>, Json(request): Json<Value>) -> Response {
         Self::click(app, "answer", request, |shared, registry, conn, request| {
             let text = request["text"].as_str().unwrap_or("");
@@ -310,8 +293,6 @@ impl TicketRoutes {
         .await
     }
 
-    /// The card's Accept, Write your own and Accept all on a round of questions: {"key", "marks": [{"n", "accept" | "text" |
-    /// "clear"}]}. The round goes to the session as one message with the last answer.
     async fn mark(app: State<App>, Json(request): Json<Value>) -> Response {
         Self::click(app, "mark", request, |shared, registry, conn, request| {
             let marks = request["marks"].as_array().map_or(&[][..], Vec::as_slice);
@@ -327,7 +308,6 @@ impl TicketRoutes {
         .await
     }
 
-    /// The press on a new comment's link: {"key"}. The comment is seen and the row is no longer amber.
     async fn comment_seen(app: State<App>, Json(request): Json<Value>) -> Response {
         Self::click(
             app,
@@ -347,8 +327,6 @@ impl TicketRoutes {
         .await
     }
 
-    /// Build it: {"key", "version"}. One move by you, Plan ready to Building, with the version the page showed (a click
-    /// that read another version is refused with "This ticket changed: reload"), then the plan's conversation builds.
     async fn build(app: State<App>, Json(request): Json<Value>) -> Response {
         Self::click(app, "build", request, |shared, registry, conn, request| {
             prw_tickets::StoryStart {
@@ -361,7 +339,6 @@ impl TicketRoutes {
         .await
     }
 
-    /// Send under a question for others: {"key", "id", "text", "link"}.
     async fn question(app: State<App>, Json(request): Json<Value>) -> Response {
         Self::click(app, "question", request, |shared, _, conn, request| {
             let text = |name: &str| request[name].as_str().unwrap_or("").to_string();
@@ -380,7 +357,6 @@ impl TicketRoutes {
         .await
     }
 
-    /// Add a decision: {"key", "text", "link"}.
     async fn decision(app: State<App>, Json(request): Json<Value>) -> Response {
         Self::click(app, "decision", request, |_, _, conn, request| {
             let text = |name: &str| request[name].as_str().unwrap_or("").to_string();

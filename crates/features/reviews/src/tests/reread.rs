@@ -8,8 +8,6 @@ use super::*;
 const PR_KEY: &str = "acme-orders#171";
 const BEGAN: i64 = 1_000_000;
 
-/// A made-up world in a folder of its own: the PR `PR_KEY`, with the finding `f1`, a pass and a review session on it as
-/// each test makes them. `each` is the read of one key `minutes` after `BEGAN`.
 struct World {
     conn: prw_core::store::Connection,
     ctx_reg: Registry,

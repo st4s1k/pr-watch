@@ -14,7 +14,6 @@ fn a_short_pass_starts_after_every_full_review_but_after_none_asked_for() {
             },
         )
     };
-    // the short pass is the smallest and the oldest, a retry waits too: it still starts after a bigger full review
     let entries = vec![
         at(1, true, None),
         at(900, false, None),
@@ -25,7 +24,6 @@ fn a_short_pass_starts_after_every_full_review_but_after_none_asked_for() {
         order,
         ["pr500falseSome(1)", "pr900falseNone", "pr1trueNone"]
     );
-    // a short pass that waited past max_wait does not jump the full reviews
     let late = Entry::in_order(vec![at(1, true, None), at(900, false, None)], 100_000, 900);
     assert_eq!(late, ["pr900falseNone", "pr1trueNone"]);
 }

@@ -1,7 +1,3 @@
-//! The page's terminal: a session's screen in the page (Open terminal on a card). `POST /api/terminal/open` streams
-//! the host's screen and then its output; `input`, `resize` and `close` act on an open terminal by its id. A session
-//! whose host ended is resumed first (X-Terminal-Reopened). Export of a session is exportpress.rs's.
-//! Localhost and the page's own Origin only (guard.rs).
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -19,12 +15,9 @@ use serde_json::{json, Value};
 use crate::app::{App, Shared};
 use crate::asked::Asked;
 
-/// Terminals open at once (tabs, windows).
 const MAX_OPEN: usize = 8;
-/// The most keys one input carries.
 const MOST_KEYS: usize = 65_536;
 
-/// The terminals that are open, by id.
 #[derive(Default)]
 pub struct Terminals {
     open: Mutex<HashMap<String, Relay>>,
@@ -42,14 +35,12 @@ impl Terminals {
         self.lock().get(id).map(act)
     }
 
-    /// Takes a terminal out; the window closes and the session goes on. False when it was not open.
     fn close(&self, id: &str) -> bool {
         let gone = self.lock().remove(id);
         gone.inspect(Relay::close).is_some()
     }
 }
 
-/// Takes its terminal out when the page stops reading, or the session ends.
 struct Closing {
     shared: Arc<Shared>,
     id: String,
@@ -73,7 +64,6 @@ pub(crate) fn said(code: StatusCode, message: &str) -> Response {
     (code, Json(json!({"ok": false, "message": message}))).into_response()
 }
 
-/// A request that cannot be answered: the status and the line for the page.
 pub(crate) type Refused = (StatusCode, String);
 
 pub(crate) fn refuse(code: StatusCode, message: impl ToString) -> Refused {
@@ -156,7 +146,6 @@ async fn input(State(app): State<App>, Json(request): Json<Value>) -> Response {
     else {
         return said(StatusCode::BAD_REQUEST, "data: the keys, as text");
     };
-    // `binary`: each character is one byte (a mouse report), not text
     let keys = if request["binary"] == true {
         data.chars()
             .map(|key| u8::try_from(u32::from(key)).unwrap_or(b'?'))

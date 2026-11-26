@@ -1,8 +1,3 @@
-//! Taking down what a short pass left once its cause is gone (`short.rs` has the kinds): the conflict comment when the
-//! PR has no conflict, the failing-checks comment when every required check is green at the head; both when the PR
-//! merged or closed. A comment is deleted; GitHub's refusal edits it to one out-of-date line instead, and a refusal of
-//! both is one Errors record (the same one at each check, so it is not recorded again).
-
 use prw_core::config::Settings;
 use prw_core::github::Github;
 use prw_core::keep;
@@ -17,17 +12,14 @@ use prw_pr::picture::Picture;
 
 use crate::short::{Kind, Left, COMMENT, KINDS};
 
-/// The marker an out-of-date comment carries: no kind looks for it.
 const OUT_OF_DATE: &str = "<!-- pr-watch:out-of-date -->";
 
-/// One comment of a kind on a PR whose cause is gone.
 struct Stale<'a> {
     kind: &'a Kind,
     id: String,
 }
 
 impl Stale<'_> {
-    /// Deleted, or edited to the out-of-date line when GitHub refuses; true when it is down or out of date.
     fn take_down(
         &self,
         github: &Github,
@@ -72,11 +64,9 @@ impl Stale<'_> {
     }
 }
 
-/// What each check does to the comments of the short passes.
 pub struct Clear;
 
 impl Clear {
-    /// Every PR of someone else with a comment of a kind whose cause is gone loses it.
     pub fn run(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let settings = Settings::of(state_dir);
         for key in keep::Keep::on(ctx.conn).picture_keys(PR)? {
@@ -95,7 +85,6 @@ impl Clear {
         Ok(())
     }
 
-    /// A refusal to hide an old note is one Errors record (the same one at each check).
     fn report_hide_refused(state_dir: &StateDir, repo: &Repo, picture: &Picture) {
         let Some(why) = picture.hide_refused.first() else {
             return;

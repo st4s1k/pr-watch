@@ -1,13 +1,8 @@
-//! One PR's GraphQL node as its picture: every fact the states act on, and the author's name for the week's memory.
-//! The Jira key a PR names: in its branch, then its title, then its description. A key is `ABC-123` on its own; in a
-//! branch the lower-case `abc-123` at the start of a part counts too. Ids of other things (CVE-2026-1, SHA-256) are no
-//! tickets.
 use crate::conversation::Conversation;
 use crate::picture::{Checks, FailedCheck, Picture, Review, Say, StaleMain, Thread};
 use prw_core::prkey::PrKey;
 use serde_json::Value;
 
-/// The marker lines of the comments the short passes leave (the kinds of `reviews/src/short.rs` name them too).
 const SHORT_MARKERS: [&str; 3] = [
     "<!-- pr-watch:failing-checks-comment -->",
     "<!-- pr-watch:conflict-suggestions -->",
@@ -34,7 +29,6 @@ fn list<'a>(node: &'a Value, path: &[&str]) -> &'a [Value] {
         .map_or(&[], Vec::as_slice)
 }
 
-/// One PR's node of the GraphQL answer, read for `me` in the repo `name`.
 pub(super) struct Node<'a> {
     node: &'a Value,
     name: &'a str,
@@ -50,8 +44,6 @@ impl<'a> Node<'a> {
         !self.me.is_empty() && login.eq_ignore_ascii_case(self.me)
     }
 
-    /// The picture of the PR `name#number` and the author's (login, name) when GitHub gave one; none when GitHub gave
-    /// no head, so there is nothing to compare.
     pub fn picture(&self) -> Option<(Picture, Option<(String, String)>)> {
         let (node, name, me) = (self.node, self.name, self.me);
         if text(node, &["headRefOid"]).is_empty() {
@@ -163,8 +155,6 @@ impl<'a> Node<'a> {
         Some((picture, who))
     }
 
-    /// The last three comments of a thread, oldest first: what GitHub gave as the thread's `last`, else the comments it
-    /// gave (a thread of fewer comments is all there is).
     fn last_comments(&self, thread: &Value) -> Vec<Say> {
         let given = |name: &str| list(&thread[name], &["nodes"]).to_vec();
         let mut said = given("last");
@@ -186,7 +176,6 @@ impl<'a> Node<'a> {
             .collect()
     }
 
-    /// A teammate's thread: where it is, its first comment and its last three.
     fn open_thread(&self, thread: &Value, first: &Value) -> Thread {
         Thread {
             id: text(thread, &["id"]).into(),
@@ -210,14 +199,11 @@ impl<'a> Node<'a> {
         }
     }
 
-    /// Lines added plus lines deleted.
     fn size(&self) -> u32 {
         let lines = |key: &str| self.node[key].as_u64().unwrap_or(0);
         u32::try_from(lines("additions") + lines("deletions")).unwrap_or(u32::MAX)
     }
 
-    /// The checks of the last commit: the required ones that failed or have not finished, the optional ones that failed,
-    /// and how many passed.
     fn checks(&self) -> Checks {
         let mut checks = Checks::default();
         for context in list(
@@ -225,7 +211,6 @@ impl<'a> Node<'a> {
             &["commit", "statusCheckRollup", "contexts", "nodes"],
         ) {
             let name = check_name(context);
-            // the repo's Stale main check is a pill of its own (`stale_main`), never a check, red or not
             if name.eq_ignore_ascii_case("stale main") {
                 continue;
             }
@@ -249,7 +234,6 @@ impl<'a> Node<'a> {
             .contains(&conclusion)
                 || ["FAILURE", "ERROR"].contains(&state)
             {
-                // a check run and a status context name the same things differently
                 let either = |run: &str, status: &str| {
                     [run, status]
                         .iter()
@@ -280,7 +264,6 @@ impl<'a> Node<'a> {
         checks
     }
 
-    /// The repo's own "Stale main" check of the last commit (a status or a check run of that name), never CI.
     fn stale_main(&self) -> Option<StaleMain> {
         let contexts = list(
             &self.node["commits"]["nodes"][0],
@@ -319,7 +302,6 @@ impl<'a> Node<'a> {
         })
     }
 
-    /// The key of the first place that names one: the branch, then the title, then the description.
     pub fn ticket(&self) -> String {
         let node = self.node;
         keys(text(node, &["headRefName"]), true)
@@ -331,7 +313,6 @@ impl<'a> Node<'a> {
     }
 }
 
-/// A check's name: a status context's or a check run's, trimmed.
 fn check_name(context: &Value) -> &str {
     ["context", "name"]
         .iter()
@@ -341,8 +322,6 @@ fn check_name(context: &Value) -> &str {
         .trim()
 }
 
-/// (people whose last verdict approves, the page of the latest review that still asks for changes). A comment is no
-/// verdict.
 fn verdicts(reviews: &[Review]) -> (u32, Option<&str>) {
     let mut last: Vec<(&str, &str, &str)> = Vec::new();
     for review in reviews
@@ -400,7 +379,6 @@ fn keys(text: &str, branch: bool) -> Vec<String> {
     found
 }
 
-/// Where a key that starts at `from` ends: letters, digits and `_`, a `-`, digits.
 fn key_end(bytes: &[u8], from: usize, upper: bool) -> Option<usize> {
     let word = |c: &u8| {
         c.is_ascii_digit()

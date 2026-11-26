@@ -1,6 +1,3 @@
-//! What the app does to review passes after each check: ends the passes whose session is gone, queues the PRs that need
-//! a pass and drops the ones that do not, gives each free worker its next pass, and writes what the cards say.
-
 use prw_core::check::Round;
 use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
@@ -36,16 +33,13 @@ use crate::textpass::TextPass;
 use crate::ticketprint::TicketPrint;
 use crate::view::View;
 
-/// The note of why a PR gets no pass by itself (its size).
 pub const NOT_STARTED: &str = "notstarted";
 
-/// What the app does to review passes after each check.
 pub struct Act;
 
 const LACKING_SOURCE: &str = "background reviews";
 
 impl Act {
-    /// A check that could not reach GitHub pauses the passes its network drop cut off.
     pub(crate) fn run(round: &mut Round) {
         let (state_dir, offline) = (round.state_dir, round.offline());
         let ctx = &mut Ctx::of(round);
@@ -73,7 +67,6 @@ impl Act {
         }
     }
 
-    /// While GitHub or Claude cannot be reached, nothing is checked; the passes the drop cut off are paused.
     pub fn offline(ctx: &mut Ctx, state_dir: &StateDir) {
         let done = NetCut::run(ctx, state_dir).and_then(|()| View::write(ctx, state_dir));
         if let Err(why) = done {
@@ -81,12 +74,10 @@ impl Act {
         }
     }
 
-    /// How many passes wait in line to start.
     pub fn queued(ctx: &Ctx) -> usize {
         ReviewPass::keys_in(ctx, "queued").map_or(0, |keys| keys.len())
     }
 
-    /// A pass whose session ended is over; it does not start again by itself for that head.
     fn settle(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let _ = End::of(state_dir).reap(ctx.conn);
         PlanLimit::run(ctx, state_dir)?;
@@ -121,8 +112,6 @@ impl Act {
         Ok(())
     }
 
-    /// Whether the PR is still one to review: open, and not a draft or one you moved to Quiet by hand (yours too: its
-    /// review is private, and yours is never moved by hand).
     pub fn reviewable(ctx: &Ctx, key: &str) -> bool {
         let Ok(pr) = PullRequest::load(ctx, key) else {
             return false;
@@ -133,8 +122,6 @@ impl Act {
                 .is_ok_and(|p| p.mine || (!p.draft && !pr.is_held()))
     }
 
-    /// Whether Automatic review takes the PR by itself: your own PR follows Private review; another person's, the level
-    /// that wins for it (the repo's switch off counts as Only when you ask), which must be Full review or Comments only.
     pub(crate) fn by_itself(ctx: &Ctx, state_dir: &StateDir, rules: &Rules, key: &str) -> bool {
         let repo = PrKey::repo_of(key).unwrap_or(key);
         if Start::queue_of(ctx, key) == start::MINE {
@@ -185,15 +172,12 @@ impl Act {
             let pr = PullRequest::load(ctx, &key)?;
             let in_review = pr.is_in_review() && pr.kept().job.starts_with("review-");
             let picture = ctx.picture(&key)?;
-            // another's PR waits on GitHub; yours, whatever it does now (while no session works on it), has a private
-            // review of each head it never met
             let waiting = !picture.reviewed()
                 && if picture.mine {
                     Start::holder(ctx, &key)?.is_none()
                 } else {
                     pr.waits_for_github()
                 };
-            // yours, in any state, also has one for a change of its ticket, its references or its title or description
             let marked = picture.mine
                 && Start::holder(ctx, &key)?.is_none()
                 && Self::text_or_sources_changed(ctx, &key);
@@ -205,16 +189,12 @@ impl Act {
         Ok(())
     }
 
-    /// A mark is set: the ticket, a reference file or the title or description changed since the last pass.
     fn text_or_sources_changed(ctx: &Ctx, key: &str) -> bool {
         TicketPrint::marked(ctx.conn, key).is_some()
             || RefsChange::marked(ctx.conn, key).is_some()
             || TextPass::marked(ctx.conn, key).is_some()
     }
 
-    /// A PR with a head not reviewed gets a pass by itself, if Auto review is on for its repo and it is not over the size
-    /// limit; one that was stopped or ended on this head waits for a new head, for news (a reply, a review or a resolved
-    /// thread after the last pass began: one pass, then the next news) or for a change of its ticket, references or text.
     fn queue_if_needed(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -243,7 +223,6 @@ impl Act {
             return Ok(());
         }
         if !Self::by_itself(ctx, state_dir, rules, key) {
-            // no review will read the staged fixes or the answers: they go on
             prw_pr::debate::Debate::of(key).forget(ctx.conn)?;
             return keep::Keep::on(ctx.conn).note_del(prw_pr::engine::STAGED_UNREAD, key);
         }
@@ -260,8 +239,6 @@ impl Act {
         Entry::seen(&picture, ctx.now).put(ctx.conn, key)
     }
 
-    /// While Automatic review and background sessions are on, a Claude Code that is not installed is in Errors at each
-    /// check (a pass cannot start without it); the record closes once it is there or the sessions are off.
     fn lacking(state_dir: &StateDir) {
         let rules = Rules::read(state_dir);
         if rules.on && rules.background && env::claude().is_err() {

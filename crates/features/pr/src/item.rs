@@ -1,4 +1,3 @@
-//! An item of a PR: a finding, a teammate's comment, a handed change or a failing check. It has its own state.
 use prw_core::events;
 use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Link, State};
@@ -20,7 +19,6 @@ states!(Item {
 });
 
 events!(
-    /// An item's messages: every word the `item` table holds as an event.
     ItemEvent {
         Found = "found",
         Ask = "ask",
@@ -123,10 +121,8 @@ const YOU: &[Who] = &[Who::You];
 const SESSION_OR_YOU: &[Who] = &[Who::ANY_SESSION, Who::You];
 const SESSION_OR_APP: &[Who] = &[Who::ANY_SESSION, Who::App];
 
-/// The states that wait for the review's verdict.
 const WAITS_FOR_VERDICT: [Item; 3] = [Item::Open, Item::Asked, Item::Debating];
 
-/// The review's verdicts, the same from every state that waits for one.
 const VERDICTS: [(ItemEvent, Item); 5] = [
     (ItemEvent::Debate, Item::Debating),
     (ItemEvent::Agree, Item::Agreed),
@@ -147,7 +143,6 @@ impl State for Item {
     fn links(self) -> &'static [Link<Item>] {
         match self {
             Item::Open => const { &[link(ItemEvent::Ask, Item::Asked, SESSION)] },
-            // its ways out are the review's verdicts, in `shared`
             Item::Asked => &[],
             Item::Debating => {
                 const {
@@ -162,11 +157,7 @@ impl State for Item {
                     &[
                         link(ItemEvent::Fixed, Item::FixedLocally, SESSION),
                         link(ItemEvent::MarkDone, Item::Done, YOU),
-                        // A finding about the description is closed by the edit of the description: it is not in
-                        // the commit.
                         link(ItemEvent::Edited, Item::Done, SESSION),
-                        // A later pass that no longer finds an agreed finding: its fix is in (a description edit
-                        // leaves no commit).
                         link(ItemEvent::NotFound, Item::Done, SESSION),
                     ]
                 }
@@ -175,9 +166,7 @@ impl State for Item {
                 const {
                     &[
                         link(ItemEvent::Stage, Item::Staged, SESSION),
-                        // A fix that is no commit (a file outside the repo): there is nothing to stage and push.
                         link(ItemEvent::Applied, Item::Done, SESSION),
-                        // A later pass reads a head that holds the fix, pushed by someone else, with nothing staged.
                         link(ItemEvent::NotFound, Item::Done, SESSION),
                     ]
                 }
@@ -191,7 +180,6 @@ impl State for Item {
                 }
             }
             Item::Pushed => const { &[link(ItemEvent::Read, Item::Done, SESSION_OR_APP)] },
-            // Your mark on the card taken off: a finding you settled is open again.
             Item::Done | Item::NotRelevant | Item::LeftAsIs => {
                 const { &[link(ItemEvent::Reopen, Item::Open, YOU)] }
             }
@@ -203,13 +191,9 @@ impl State for Item {
         const { &[link(ItemEvent::Found, Item::Open, SESSION_OR_APP)] }
     }
 
-    /// The verdicts and the ways the review closes a finding, from every state that waits for a verdict, and the PR
-    /// that ended, from every state that goes on.
     fn shared() -> Vec<(Item, Link<Item>)> {
         let settled = WAITS_FOR_VERDICT.into_iter().flat_map(|from| {
             let verdicts = VERDICTS.map(|(event, to)| link(event, to, SESSION_OR_YOU));
-            // A finding the review closes leaves at once: your mark, the push that carries its fix, a pass that no
-            // longer finds it.
             let closed = [
                 link(ItemEvent::MarkDone, Item::Done, YOU),
                 link(ItemEvent::Carried, Item::Done, APP),
@@ -226,7 +210,6 @@ impl State for Item {
 }
 
 impl Item {
-    /// Done, not relevant or left as is: nothing more happens to the item unless you reopen it.
     pub fn has_ended(self) -> bool {
         def(self).end
     }

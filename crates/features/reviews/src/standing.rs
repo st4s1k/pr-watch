@@ -1,12 +1,8 @@
-//! Two lines `start-pass` and `self-start` print of the PR's picture, read at the last check (no GitHub call): whether
-//! GitHub can merge it, and what became of its base PR.
 use prw_pr::picture::Picture;
 
-/// A PR's standing as its picture shows it.
 pub struct Standing<'a>(pub &'a Picture);
 
 impl Standing<'_> {
-    /// `mergeable: ...` and `base PR: ...`, each ending in a newline.
     pub fn lines(&self) -> String {
         format!(
             "mergeable: {}\nbase PR: {}\n",
@@ -16,8 +12,6 @@ impl Standing<'_> {
     }
 
     fn mergeable(&self) -> String {
-        // GitHub's own answer at the last check, never `conflicts`: that fact also comes from prw's trial merge and a
-        // stopped rebase, and can outlive the clash while GitHub already says the head merges
         let state = &self.0.merge_state;
         if state.is_empty() || state == "UNKNOWN" {
             "unknown".into()

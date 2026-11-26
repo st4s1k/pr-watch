@@ -1,7 +1,7 @@
 use super::*;
 use prw_settings::refs::Kind;
 
-const MOMENT: i64 = 1_791_000_000; // 2026-10-03 04:00:00 UTC
+const MOMENT: i64 = 1_791_000_000;
 
 #[test]
 fn a_stopped_lock_shows_the_steps_after_the_stop_as_to_come_and_keeps_its_own_skips() {
@@ -100,8 +100,6 @@ fn a_finished_lock_with_nothing_checked_has_no_fold_and_leaves_how_this_review_w
     assert!(body.contains(HOW_OPEN), "{body}");
 }
 
-/// GitHub's math filter, as copied in jose-villegas/autana scripts/gates/check-math.mjs (dev/topics/phantom-macro.md,
-/// 2026-11-09).
 const REFUSED: [&str; 15] = [
     "phantom",
     "hphantom",

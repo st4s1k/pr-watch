@@ -1,5 +1,3 @@
-//! The port and the token prw serve keeps for its next start: the phone's address (same Wi-Fi, at that port) must not
-//! change after a restart, a Quit or an update, and the old page files its small state per address, port included.
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
@@ -8,12 +6,10 @@ use prw_core::store::Connection;
 use prw_core::wire::{usage, Failure};
 use tokio::net::TcpListener;
 
-/// The db's own keep of the port and the token.
 pub struct Address<'a>(&'a mut Connection);
 
 const WAIT_SECS: u64 = 10;
 
-/// `PRW_PORT_WAIT_SECS` shortens the wait for tests.
 fn wait() -> Duration {
     let secs = std::env::var("PRW_PORT_WAIT_SECS")
         .ok()
@@ -26,7 +22,6 @@ impl<'a> Address<'a> {
         Self(conn)
     }
 
-    /// The kept token, or a new one (32 random bytes, in hex) kept now.
     pub fn token(&mut self) -> Result<String, Failure> {
         if let Some(token) = keep::Keep::on(self.0)
             .serve_get("token")?
@@ -41,9 +36,7 @@ impl<'a> Address<'a> {
         Ok(token)
     }
 
-    /// The listener on this computer: the saved port again (waiting up to 10 s for the old process to let it go), or a
-    /// free one the first time. A saved port still taken after the wait is one line naming it.
-    #[allow(clippy::disallowed_methods)] // stray until app-root
+    #[allow(clippy::disallowed_methods)]
     pub async fn bind(&mut self) -> Result<TcpListener, Failure> {
         let saved: Option<u16> = keep::Keep::on(self.0)
             .serve_get("port")?

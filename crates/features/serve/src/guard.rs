@@ -1,5 +1,3 @@
-//! Who may ask: the Host (this computer; on the phone's listener its network address), the client (a device of that
-//! network), the addresses only the computer itself may use, the page's own Origin on a POST, then the token.
 use std::net::SocketAddr;
 
 use axum::extract::{ConnectInfo, Request, State};
@@ -10,10 +8,6 @@ use axum::response::{IntoResponse, Response};
 use crate::app::App;
 
 const LOCAL_HOSTS: [&str; 2] = ["127.0.0.1", "localhost"];
-/// Never from the phone: the setup, the update, Undo, the terminal, the app's window request, the window's keys, the Welcome tab's rows (they name
-/// the host and what is installed), a merged branch's deletion, and what Settings changes on this computer outside
-/// config.json (Uninstall, Jira's login and test, Claude Code's switches, rules and instructions, a skill's file shown). A
-/// Settings save of a risky key is in rust-settings (it checks `RISKY` there).
 const LOCAL_ONLY: [&str; 12] = [
     "/api/setup/",
     "/api/update",
@@ -30,11 +24,9 @@ const LOCAL_ONLY: [&str; 12] = [
 ];
 const POLICY: &str = "default-src 'none'; frame-ancestors 'none'";
 
-/// The check of who may ask.
 pub struct Guard;
 
 impl Guard {
-    /// The host of a Host header or an Origin's netloc: no port, no brackets, lower case.
     pub fn host_name(netloc: &str) -> String {
         let netloc = netloc.trim().to_ascii_lowercase();
         if let Some(inner) = netloc.strip_prefix('[') {
@@ -80,7 +72,6 @@ impl Guard {
                 == 0
     }
 
-    /// A POST comes from PR Watch itself: its Origin is this address (the Host).
     fn own_origin(headers: &HeaderMap, host: &str) -> bool {
         let origin = headers
             .get(header::ORIGIN)

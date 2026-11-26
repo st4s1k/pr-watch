@@ -1,4 +1,3 @@
-//! The addresses prw serve answers. An address no item has added yet answers 404 with one line.
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::middleware::from_fn_with_state;
@@ -13,19 +12,15 @@ use crate::app::{App, Shared};
 use crate::guard::Guard;
 use crate::stream::Events;
 
-/// A key of the look and the test of its value.
 type Keep = (&'static str, fn(&str) -> bool);
 
-/// The id of a theme: lowercase letters, as `theme.js` and the window's list write them.
 fn theme_id(v: &str) -> bool {
     (1..=24).contains(&v.len()) && v.bytes().all(|b| b.is_ascii_lowercase())
 }
 
-/// The look the pages keep, and the shape of each value.
 const LOOK: [Keep; 7] = [
     ("theme", theme_id),
     ("motion", |v| v == "reduce" || v == "full"),
-    // the window's themes: dark, light or the system's look, and the theme picked for each side
     ("mode", |v| ["dark", "light", "system"].contains(&v)),
     ("darkTheme", theme_id),
     ("lightTheme", theme_id),
@@ -39,11 +34,9 @@ const LOOK: [Keep; 7] = [
     }),
 ];
 
-/// The addresses prw serve answers.
 pub struct Routes;
 
 impl Routes {
-    /// The routes of one listener, behind the guard.
     pub fn router(app: App) -> Router {
         Router::new()
             .route("/api/stream", get(Self::events))
@@ -77,7 +70,6 @@ impl Routes {
             .layer(from_fn_with_state(app, Guard::check))
     }
 
-    /// The saved look as the JSON the page paints in, read on `conn` without taking the writing db lock.
     pub fn look_on(conn: &prw_core::store::Connection) -> Value {
         let kept = keep::Keep::on(conn).serve_get("ui").ok().flatten();
         let saved: Value = kept
@@ -92,7 +84,6 @@ impl Routes {
         Value::Object(ui)
     }
 
-    /// The saved look as the JSON the page paints in.
     pub fn look(shared: &Shared) -> Value {
         shared
             .reader()
@@ -105,18 +96,15 @@ impl Routes {
         State(app): State<App>,
         Query(ask): Query<HashMap<String, String>>,
     ) -> impl IntoResponse {
-        // the app marks its own stream with `app=1`; the phone's listener has no app
         let hold =
             (ask.get("app").is_some_and(|v| v == "1") && !app.lan).then(|| app.shared.app.hold());
         Events::serve(&app.shared.hub, app.stop.clone(), hold)
     }
 
-    /// GET /api/ui: the kept look, as {"ui": {...}}. The window reads its themes from here.
     async fn read_look(State(app): State<App>) -> Json<Value> {
         Json(json!({"ui": Self::look(&app.shared)}))
     }
 
-    /// POST /api/ui {"theme": "cosmic"}: the keys given, kept with the others.
     async fn save_look(State(app): State<App>, Json(request): Json<Value>) -> Response {
         let given: Vec<(&str, &str)> = LOOK
             .iter()

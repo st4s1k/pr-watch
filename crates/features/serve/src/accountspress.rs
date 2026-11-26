@@ -1,8 +1,3 @@
-//! The window's Settings: `GET /api/settings` (GitHub and Credentials, with a running device sign-in),
-//! `GET /api/settings/fields` (the plain settings of every other section),
-//! `POST /api/settings/set` (one setting checked and saved), `POST /api/settings/github/sign-in` (the device sign-in)
-//! and `POST /api/settings/github/access` (Check GitHub access). What each does is in prw-settings and prw-firstrun.
-//! The guard keeps every address on the computer itself.
 use axum::extract::{Query, State};
 use axum::response::Response;
 use axum::routing::{get, post};
@@ -19,7 +14,6 @@ use std::collections::HashMap;
 
 use crate::app::App;
 
-/// The addresses of the window's Settings.
 pub struct AccountRoutes;
 
 impl AccountRoutes {
@@ -50,8 +44,6 @@ impl AccountRoutes {
             .await
     }
 
-    /// Every section's settings, or those a search (`?find=words`) keeps. A Jira status lists the names of the last read (no
-    /// call to Jira), once Jira is signed in.
     async fn fields(app: State<App>, Query(ask): Query<HashMap<String, String>>) -> Response {
         let find = ask.get("find").cloned().unwrap_or_default();
         app.0

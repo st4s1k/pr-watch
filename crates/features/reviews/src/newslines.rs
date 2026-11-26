@@ -1,13 +1,10 @@
-//! What a pass for news is told: the lines `start-pass` prints and the line the log keeps when the pass is queued.
 use prw_pr::picture::Told;
 
-/// The most new words `start-pass` lists; the rest is "and N more".
 const MOST: usize = 10;
 
 pub(crate) struct NewsLines<'a>(pub &'a Told);
 
 impl NewsLines<'_> {
-    /// `orders#201 queued for news, ann <time>, bob resolved a thread, mark <time>`.
     pub fn queued(&self, key: &str) -> String {
         let told = self.0;
         let who: Vec<String> = told
@@ -25,7 +22,6 @@ impl NewsLines<'_> {
         )
     }
 
-    /// `since:` and one `new:` line per word, oldest first, the resolved threads after them; at most `MOST`.
     pub fn printed(&self) -> String {
         let told = self.0;
         let words = told

@@ -1,5 +1,3 @@
-//! The one way PR Watch writes a branch: a push with a lease on the head its owner read. If someone pushed since, the
-//! lease is lost and nothing is pushed.
 use std::path::Path;
 
 use prw_core::git::{said, Git};
@@ -7,26 +5,20 @@ use prw_core::reach::reach;
 
 use crate::Error;
 
-/// How a push with a lease ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Leased {
     Pushed,
-    /// The branch is not at the head that was read: nothing was pushed.
     Lost,
 }
 
-/// How a push ended for the push job: it also tells a push the remote refused.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Sent {
     Pushed,
     Lost,
-    /// The remote is still at the head that was read and answered no: git's words.
     Refused(String),
 }
 
 impl Sent {
-    /// Push the folder's HEAD to `branch` with a lease on `read`, and say how it ended. A push that failed with the remote
-    /// still at `read` is a refusal, unless it failed on the network: that is an error, the next check tries again.
     pub fn send(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Sent, Error> {
         let target = format!("HEAD:refs/heads/{branch}");
         let lease = format!("--force-with-lease=refs/heads/{branch}:{read}");
@@ -52,7 +44,6 @@ impl Sent {
 }
 
 impl Leased {
-    /// `send` for a caller that tries again on any failure (a rebase): a refusal is an error too.
     pub fn push(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Leased, Error> {
         match Sent::send(git, folder, branch, read)? {
             Sent::Pushed => Ok(Leased::Pushed),

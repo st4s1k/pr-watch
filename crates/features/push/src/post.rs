@@ -1,4 +1,3 @@
-//! The replies due of a PR, each posted once in its thread as a comment: never a review, never a verdict.
 use prw_core::clock;
 use prw_core::footer::Footer;
 use prw_core::github::{Github, GithubPr, Wrote};
@@ -12,23 +11,16 @@ use prw_pr::named::Comment;
 use crate::reread::{self, Refusal};
 use crate::Error;
 
-/// What became of one reply.
 pub enum Sent {
     Posted,
-    /// Not wanted any more: its thread is gone or resolved, or a reply of yours is there.
     Dropped(String),
-    /// A newer teammate comment: it waits for a new word from its session.
     Held(String),
-    /// GitHub or the network did not take it; it stays.
     Failed(String),
 }
 
-/// The comments and replies PR Watch posts.
 pub struct Post;
 
 impl Post {
-    /// One comment in the PR's conversation, unless the PR ended. `again`: an earlier try may have landed, so the same words
-    /// there are enough. Err: why GitHub did not take it.
     pub fn comment(pr: &GithubPr, body: &str, again: bool) -> Result<(), Error> {
         let wrote = if again {
             pr.comment_once(body)
@@ -38,8 +30,6 @@ impl Post {
         wrote.landed().map(drop).map_err(Error::from)
     }
 
-    /// Post one reply and keep that it is posted: first the thread is read again, and nothing goes when a reply of yours
-    /// is there or a newer comment is.
     pub fn one(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Sent {
         Self::send(ctx, repo, key, reply).unwrap_or_else(|why| Sent::Failed(why.to_string()))
     }
@@ -79,8 +69,6 @@ impl Post {
         Ok(Sent::Posted)
     }
 
-    /// Post what is due, how many went up. A reply that is not wanted any more is dropped and one behind a newer comment
-    /// waits; the ones after them go on. A failure stops the loop: the next reply would fail the same way.
     pub fn due(ctx: &mut Ctx, repo: &Repo, key: &str) -> usize {
         let Ok(replies) = keep::Replies::on(ctx.conn).due(key) else {
             return 0;

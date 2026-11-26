@@ -1,7 +1,3 @@
-//! A key past its state's limit is read again from the world, once a stay. For a PR: its sessions, its folder and GitHub.
-//! `World` holds what the first two say (`prw_push::world::WorldOf` gathers it, since this crate cannot read sessions);
-//! `PullRequest::reread` decides, and writes what it found in words. Nothing parks. `Reread` is the note of the read and
-//! the one owner of "is this key's read due", for a PR, a ticket's step, an item and a pass alike.
 use prw_core::config::Settings;
 use prw_core::door::{self, Kept};
 use prw_core::keep;
@@ -15,38 +11,26 @@ use crate::late::Late;
 use crate::pr::Pr;
 use crate::request::PullRequest;
 
-/// The note of what the read of a key found (key: `<table> <key>`): `<since of the stay>\t<words>`. One read for each
-/// stay, except one that led to a look by the watch: it ends in `LOOKING` and is read again once that look is over.
 pub const REREAD: &str = "reread";
 
-/// The end of the note of a read that led to a look by the watch.
 const LOOKING: &str = "\tlooking";
 
-/// What a PR's sessions and its folder say.
 #[derive(Clone, Debug, Default)]
 pub struct World {
-    /// A live session of the state's owner kind works the PR.
     pub owner_alive: bool,
-    /// A session of the owner's kind began on the PR since the stay began.
     pub owner_began: bool,
-    /// Another live session in the PR's folder, as "<kind> session <id>".
     pub in_folder: Option<String>,
-    /// The head a rebase stopped in the folder began from.
     pub stopped_from: Option<String>,
-    /// The head the folder is at.
     pub folder_head: Option<String>,
-    /// How many unsaved files the folder holds.
     pub unsaved: usize,
 }
 
-/// What the read found: it in words, and the state it says the key is in when that is not the kept one.
 #[derive(Clone, Debug)]
 pub struct Found<T> {
     pub words: String,
     pub to: Option<T>,
 }
 
-/// The note `Reread` keeps for one stay.
 pub struct Reread;
 
 impl Reread {
@@ -54,8 +38,6 @@ impl Reread {
         format!("{tbl} {key}")
     }
 
-    /// What the read of the stay that began at `since` found, and whether it led to a look by the watch; none while the
-    /// stay was not read.
     fn read(conn: &Connection, tbl: &str, key: &str, since: i64) -> Option<(String, bool)> {
         let kept = keep::Keep::on(conn)
             .note_get(REREAD, &Self::note_key(tbl, key))
@@ -66,12 +48,10 @@ impl Reread {
         (at == since.to_string()).then(|| (words.to_string(), looking))
     }
 
-    /// What the read of the stay that began at `since` found, none while the stay was not read.
     pub fn said(conn: &Connection, tbl: &str, key: &str, since: i64) -> Option<String> {
         Self::read(conn, tbl, key, since).map(|(words, _)| words)
     }
 
-    /// Keep what the read of the stay that began at `since` found.
     pub fn keep(
         conn: &mut Connection,
         tbl: &str,
@@ -82,8 +62,6 @@ impl Reread {
         Self::put(conn, tbl, key, &format!("{since}\t{words}"))
     }
 
-    /// Keep what the read found, and that the watch looks at the key: the stay is read again when that look is over, so
-    /// a look that moved nothing is followed by another, up to the judge's limit.
     pub fn keep_looking(
         conn: &mut Connection,
         tbl: &str,
@@ -98,9 +76,6 @@ impl Reread {
         keep::Keep::on(conn).note_put(REREAD, &Self::note_key(tbl, key), value)
     }
 
-    /// The key's row and state when its read is due: it is kept and not parked, its stay was not read yet (or its read
-    /// led to a look that is over), its limit
-    /// reads again, and it has lasted past that limit (`Late::state`, the one rule of a late key).
     pub fn due(
         conn: &Connection,
         reg: &Registry,
@@ -130,15 +105,11 @@ impl Reread {
     }
 }
 
-/// The first seven characters of a head.
 fn short(head: &str) -> &str {
     head.get(..7).unwrap_or(head)
 }
 
 impl World {
-    /// Read the PR again from this world. In order: a living owner decides by its own report, so there is no move; else
-    /// the fresh pick from GitHub, when it is another state the app may send; else a state of a session that never
-    /// began goes to Your call, when the table lets the app send that. The words name each thing found.
     pub fn reread(&self, pr: &PullRequest, ctx: &Ctx) -> Result<Found<Pr>, Failure> {
         let table = ctx.table()?;
         let picture = ctx.picture(pr.key())?;
@@ -205,8 +176,6 @@ impl World {
         Ok(Found { words, to })
     }
 
-    /// The read before the app itself puts the PR in Your call: `reread`, but a PR with nothing else to say goes to Your
-    /// call, and a living owner keeps the PR, so its own report decides. The words are what the read found.
     pub fn before_your_call(&self, pr: &PullRequest, ctx: &Ctx) -> Result<Found<Pr>, Failure> {
         let found = self.reread(pr, ctx)?;
         let to = match found.to {

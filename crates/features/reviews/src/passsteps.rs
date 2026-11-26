@@ -1,5 +1,3 @@
-//! The six steps of a pass as the page draws them (their words, state and count) and the rows each step did. A pass
-//! is where it entered its steps and when, which of them it skips from its start, and the tool calls its session made.
 use std::cmp::Ordering;
 
 use prw_core::pass::COMMENTS;
@@ -18,17 +16,13 @@ const WHAT: [&str; 6] = [
 ];
 const STOPPED: &str = "stopped during this step";
 const NOT_ENTERED: &str = "not entered";
-/// A step a finished pass never entered says why in its own words.
 const NEVER: [(usize, &str); 2] = [(2, "no ticket read"), (COMMENTS, "nothing posted")];
 
-/// Where a pass is: the steps it entered, each with the time (the first is where it began), and the steps it skips
-/// from its start, each with why.
 pub struct Pass<'a> {
     pub moves: &'a [(usize, i64)],
     pub skips: &'a [(usize, &'a str)],
 }
 
-/// How far the pass got: it runs, it was stopped, or it finished at step `last` having posted `comments`.
 pub enum Ending {
     Running,
     Stopped,
@@ -40,7 +34,6 @@ impl Pass<'_> {
         self.moves.last().map_or(1, |(step, _)| *step)
     }
 
-    /// The step a row made at `at` belongs to: the last one entered by then, before them all the first.
     fn step_at(&self, at: i64) -> usize {
         let by_then = self.moves.iter().rev().find(|(_, from)| *from <= at);
         by_then.or(self.moves.first()).map_or(1, |(step, _)| *step)
@@ -60,8 +53,6 @@ impl Pass<'_> {
             .map(|(_, why)| *why)
     }
 
-    /// Done or skipped, for a step of a pass that finished: a step entered, one before the first entered or inside a
-    /// later one (a status that jumped 2, 4, 6) is done; Comments is done when something was posted.
     fn finished(
         &self,
         step: usize,
@@ -100,7 +91,6 @@ impl Pass<'_> {
         }
     }
 
-    /// The six steps: {name, what, state, why, actions}; a done or working step counts the tool calls made in it.
     pub fn steps(&self, rows: &[Done], ending: &Ending) -> Vec<Value> {
         let by_step = self.rows_by_step(rows);
         (1..=6)
@@ -113,7 +103,6 @@ impl Pass<'_> {
             .collect()
     }
 
-    /// Every row of the pass, step by step: [step, what, why, ×, kind]; a repeat is merged where it first ran.
     pub fn did(&self, rows: &[Done]) -> Vec<Value> {
         let mut listed = Vec::new();
         for (step, rows) in self.rows_by_step(rows).iter().enumerate() {
@@ -142,7 +131,6 @@ impl Pass<'_> {
 }
 
 impl Ending {
-    /// The one line a finished pass folds to: "all 6 steps done", "4 steps done, 2 skipped", or "stopped".
     pub fn title(&self, steps: &[Value]) -> String {
         if matches!(self, Ending::Stopped) {
             return "stopped".into();

@@ -1,5 +1,3 @@
-//! Settings › Claude Code's addresses: your instructions (the list, add, edit, remove, and the skill of Start in my session)
-//! and a session's draft. A change answers with the list after it, a refused one with its words and a 400.
 use prw_core::statedir::StateDir;
 use std::collections::HashMap;
 
@@ -14,7 +12,6 @@ use prw_tickets::{Drafts, Instructions};
 
 type Change = fn(&StateDir, &Value) -> Result<(), prw_tickets::InstructionsError>;
 
-/// The addresses of your instructions and a session's draft.
 pub struct InstructRoutes;
 
 impl InstructRoutes {
@@ -40,7 +37,6 @@ impl InstructRoutes {
             .route("/api/tickets/draft", get(Self::draft))
     }
 
-    /// A POST route of one change.
     fn change(how: Change) -> axum::routing::MethodRouter<App> {
         post(move |app: State<App>, Json(request): Json<Value>| Self::apply(app, request, how))
     }
@@ -59,7 +55,6 @@ impl InstructRoutes {
             .await
     }
 
-    /// One change: its answer is the list after it with {"ok": true}, or {"ok": false, "message"} and a 400.
     async fn apply(app: State<App>, request: Value, change: Change) -> Response {
         app.0
             .work(move |shared| {
@@ -77,7 +72,6 @@ impl InstructRoutes {
             .await
     }
 
-    /// GET /api/tickets/draft?key=&name=.
     async fn draft(app: State<App>, Query(ask): Query<HashMap<String, String>>) -> Response {
         app.0
             .work(move |shared| {

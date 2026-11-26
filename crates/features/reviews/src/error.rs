@@ -1,10 +1,5 @@
-//! What a review job could not do (DECISIONS "Errors are typed inside a crate and carried with context at the edge").
-//! The pattern is `crates/features/firstrun/src/error.rs`; each message is the words people read.
-
-/// What the reviews crate could not do.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    /// What gh or GitHub answered through the core.
     #[error(transparent)]
     Github(#[from] prw_core::GithubError),
     #[error(transparent)]
@@ -13,13 +8,10 @@ pub enum Error {
     Sessions(#[from] prw_sessions::Error),
     #[error("{0}")]
     NotAKey(#[from] prw_core::prkey::NotAKey),
-    /// What the keep said, as the words of a failure.
     #[error("{0}")]
     Stored(String),
-    /// What Jira answered: its failure as it is shown today.
     #[error("{0:?}")]
     Jira(prw_core::jira::Fail),
-    /// A sentence said in one place, that no caller acts on.
     #[error("{0}")]
     Refused(String),
 }

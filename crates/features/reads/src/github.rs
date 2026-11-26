@@ -1,6 +1,3 @@
-//! What a chat reads of GitHub and of a repo's code: `read pr`, `read prs`, `read log`, `read code`, `read job`. Each argument is
-//! checked as a name, a number or a path inside the repo before anything runs; a bad one exits 2.
-
 use std::path::Path;
 
 use prw_core::checkouts;
@@ -12,12 +9,10 @@ use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure};
 use serde_json::Value;
 
-/// The most lines of a page of a PR's diff, of a log and of a search that are shown.
 const DIFF_LINES: usize = 400;
 const COMMITS: &str = "30";
 const FOUND: usize = 200;
 
-/// The reads of one watched repo: `name` is as the chat typed it, checked before anything runs.
 pub struct GitHubRead<'a> {
     pub state_dir: &'a StateDir,
     pub name: &'a str,
@@ -31,7 +26,6 @@ fn number(text: &str) -> Result<u64, Failure> {
         .map_err(|_| usage(format!("{text:?} is not a PR number")))
 }
 
-/// A path inside the repo: relative, no `..`, plain characters.
 fn inside(path: &str) -> Result<&str, Failure> {
     let plain = path
         .chars()
@@ -142,8 +136,6 @@ impl<'a> GitHubRead<'a> {
         format!("\nchecks:\n{lines}\n")
     }
 
-    /// `read pr <repo> <n>`: title, state, author, branch, description, changed files with their line counts, the first
-    /// 400 lines of the diff (the cut names the word for the rest), each comment, review and thread, and the checks failing on it; open or merged.
     pub fn pr(&self, n: &str) -> Result<String, Failure> {
         let (repo, n) = (self.repo()?, number(n)?);
         let github = Github::find().map_err(|e| usage(e.to_string()))?;
@@ -221,7 +213,6 @@ impl<'a> GitHubRead<'a> {
         Ok(out)
     }
 
-    /// Lines `from` (1-based) on of `diff`, up to a page; the cut says the word for the next page, the end says it is the end.
     fn page(&self, diff: &str, from: usize, n: u64) -> String {
         let name = self.name;
         let lines: Vec<&str> = diff.lines().collect();
@@ -244,7 +235,6 @@ impl<'a> GitHubRead<'a> {
         out
     }
 
-    /// `read pr <repo> <n> diff <from>`: the diff from line `from` on, one page.
     pub fn pr_diff(&self, n: &str, from: &str) -> Result<String, Failure> {
         let (repo, n) = (self.repo()?, number(n)?);
         let from: usize = from
@@ -262,8 +252,6 @@ impl<'a> GitHubRead<'a> {
         Ok(self.page(&diff, from, n))
     }
 
-    /// `read pr <repo> <n> range <old> <new>`: what changed between two heads of the PR, fetched here, so a recheck reads
-    /// only the new commits (`git diff <old>..<new>`).
     pub fn pr_range(&self, n: &str, old: &str, new: &str) -> Result<String, Failure> {
         let (repo, n) = (self.repo()?, number(n)?);
         for sha in [old, new] {
@@ -279,7 +267,6 @@ impl<'a> GitHubRead<'a> {
             .map_err(|why| usage(said(why)))
     }
 
-    /// `read pr <repo> <n> file <path>`: one file at the PR's head, fetched here, so a file only the PR has is read.
     pub fn pr_file(&self, n: &str, path: &str) -> Result<String, Failure> {
         let (repo, n, path) = (self.repo()?, number(n)?, inside(path)?);
         let git = Git::find().map_err(usage)?;
@@ -296,8 +283,6 @@ impl<'a> GitHubRead<'a> {
         Ok(out)
     }
 
-    /// `read job <repo> <job-id> <file>`: a CI job's log saved to `file` (a rerun gives the same file), then the repo's
-    /// full name and the file with its line count, so a log too big to print is read in parts.
     pub fn job(&self, id: &str, file: &str) -> Result<String, Failure> {
         let repo = self.repo()?;
         if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) {
@@ -323,7 +308,6 @@ impl<'a> GitHubRead<'a> {
         ))
     }
 
-    /// `read prs [all|<repo>]`: the open PRs of a watched repo, or of all of them.
     pub fn prs(state_dir: &'a StateDir, which: &'a str) -> Result<String, Failure> {
         let repos: Vec<Repo> = if which == "all" {
             Settings::of(state_dir).watched()
@@ -351,9 +335,6 @@ impl<'a> GitHubRead<'a> {
         Ok(out)
     }
 
-    /// The repo's clone with origin's main fetched, and the repo as settings list it: a log and a search start with its
-    /// full name as `gh -R` takes it, so no session guesses it (a review of one repo guessed another's and read the wrong
-    /// repo, 2026-11-11).
     fn clone_of(&self) -> Result<(Git, std::path::PathBuf, Repo), Failure> {
         let repo = self.repo()?;
         let git = Git::find().map_err(usage)?;
@@ -363,7 +344,6 @@ impl<'a> GitHubRead<'a> {
         Ok((git, clone, repo))
     }
 
-    /// `read log <repo> [<path>]`: the repo's full name, then origin's main, the last 30 commits, fetched first.
     pub fn log(&self, path: Option<&str>) -> Result<String, Failure> {
         let (git, clone, repo) = self.clone_of()?;
         let mut args = vec![
@@ -382,7 +362,6 @@ impl<'a> GitHubRead<'a> {
             .map_err(|why| usage(said(why)))
     }
 
-    /// `read code <repo> <pattern>`: the repo's full name, then a search (an extended regex, `a|b` is either) in its code at main.
     pub fn code(&self, pattern: &str) -> Result<String, Failure> {
         let pattern = pattern_of(pattern)?;
         let (git, clone, repo) = self.clone_of()?;
@@ -390,8 +369,6 @@ impl<'a> GitHubRead<'a> {
         Ok(format!("gh -R {}\n{lines}", repo.gh_arg()))
     }
 
-    /// `read pr <repo> <n> grep <pattern>`: a search in the code at the PR's head, fetched here, so a name only the PR
-    /// adds is found.
     pub fn pr_grep(&self, n: &str, pattern: &str) -> Result<String, Failure> {
         let (repo, n, pattern) = (self.repo()?, number(n)?, pattern_of(pattern)?);
         let git = Git::find().map_err(usage)?;
@@ -402,7 +379,6 @@ impl<'a> GitHubRead<'a> {
         Ok(format!("gh -R {}\n{lines}", repo.gh_arg()))
     }
 
-    /// `read code <repo> show <path>`: one file there.
     pub fn show(&self, path: &str) -> Result<String, Failure> {
         let path = inside(path)?;
         let (git, clone, _) = self.clone_of()?;
@@ -412,7 +388,6 @@ impl<'a> GitHubRead<'a> {
         Ok(out)
     }
 
-    /// The matching lines of `git grep` at `rev`, without the `rev:` prefix, cut at `FOUND`; "no match" when none.
     pub(crate) fn grep(
         &self,
         git: &Git,
@@ -440,7 +415,6 @@ impl<'a> GitHubRead<'a> {
     }
 }
 
-/// A search pattern: not empty, and not a flag.
 fn pattern_of(text: &str) -> Result<&str, Failure> {
     if text.is_empty() || text.starts_with('-') {
         return Err(usage(format!("{text:?} is not a pattern")));

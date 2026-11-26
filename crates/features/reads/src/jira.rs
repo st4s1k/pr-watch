@@ -1,4 +1,3 @@
-//! What a chat reads of Jira: `read board [open|<words>]` and `read ticket <KEY>`. Reads only.
 use prw_core::config::Settings;
 use prw_core::jira::{adf, Jira};
 use prw_core::statedir::StateDir;
@@ -13,12 +12,10 @@ fn prw_jira_failure(fail: prw_core::jira::Fail) -> Failure {
     })
 }
 
-/// The words of a search, safe to put between quotes.
 fn quoted(words: &str) -> String {
     words.replace(['"', '\\'], " ")
 }
 
-/// The Jira reads of a chat.
 pub struct JiraRead<'a> {
     pub state_dir: &'a StateDir,
 }
@@ -28,8 +25,6 @@ impl JiraRead<'_> {
         Jira::open(self.state_dir).map_err(prw_jira_failure)
     }
 
-    /// `read board [open|<words>]`: the team's open tickets, or a search by words, done ones too: key, summary, state,
-    /// assignee.
     pub fn board(&self, words: &[&str]) -> Result<String, Failure> {
         let jira = self.open()?;
         let project = Settings::of(self.state_dir)
@@ -136,7 +131,6 @@ impl JiraRead<'_> {
         Ok(Self::facts_of(key, &issue["fields"]))
     }
 
-    /// `read ticket <KEY>`: its whole text, criteria, subtasks, links, comments.
     pub fn ticket(&self, key: &str) -> Result<String, Failure> {
         let key = Self::key(key)?;
         let issue = self.issue(

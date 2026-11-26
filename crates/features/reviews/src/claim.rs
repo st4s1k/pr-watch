@@ -1,5 +1,3 @@
-//! What a review pass keeps of a PR in `pr-watch.db`: who claimed it, the head it marked reviewed, the head it offered
-//! for your approval, and the id of its triage note. One value each, replaced or deleted.
 use prw_core::github::Github;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
@@ -14,12 +12,10 @@ use crate::Error;
 const CLAIM: &str = "review-claim";
 const DONE: &str = "review-done";
 const OFFER: &str = "review-offered";
-/// When the offer was made (the card's Ready since).
 const OFFER_AT: &str = "review-offered-at";
 const DROPPED: &str = "review-dropped";
 const NOTE: &str = "review-note";
 
-/// A claim nobody renewed for this long is a dead session's.
 const STALE: i64 = 3 * 3600;
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -29,15 +25,12 @@ pub struct Claim {
     pub head: String,
     pub author: String,
     pub at: i64,
-    /// What the session asked its end to post, once it asked.
     pub end: Option<EndAsk>,
 }
 
-/// What a session asked end-pass for: the verdict, the triage text and whether the head stays unmarked.
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct EndAsk {
-    /// approve, request, comment or none
     pub verdict: String,
     pub note: Option<String>,
     pub no_mark: bool,
@@ -54,13 +47,10 @@ impl Claim {
         }
     }
 
-    /// The claim on `key`, unless it is a dead session's.
     pub fn held(conn: &Connection, key: &str, now: i64) -> Result<Option<Claim>, Failure> {
         Ok(Note::read::<Claim>(conn, CLAIM, key)?.filter(|claim| claim.at + STALE > now))
     }
 
-    /// Take the PR for `session` at `head`. Refused when another session holds it, or the head is reviewed already and
-    /// the person did not ask for a full review.
     pub fn take(conn: &mut Connection, key: &str, claim: Claim, full: bool) -> Result<(), Failure> {
         if let Some(other) =
             Self::held(conn, key, claim.at)?.filter(|other| other.session != claim.session)
@@ -79,7 +69,6 @@ impl Claim {
         Note::write(conn, CLAIM, key, &claim)
     }
 
-    /// Keep what the held claim's end is to post. Refused when `session` holds no claim.
     pub fn ask_end(
         conn: &mut Connection,
         key: &str,
@@ -93,7 +82,6 @@ impl Claim {
         Note::write(conn, CLAIM, key, &claim)
     }
 
-    /// Give the claim back; only the holder can. Whether `session` held it.
     pub fn release(conn: &mut Connection, key: &str, session: &str) -> Result<bool, Failure> {
         let mine =
             Note::read::<Claim>(conn, CLAIM, key)?.is_some_and(|claim| claim.session == session);
@@ -103,7 +91,6 @@ impl Claim {
         Ok(mine)
     }
 
-    /// The PRs a session holds.
     pub fn of_session(conn: &Connection, session: &str) -> Result<Vec<String>, Failure> {
         Ok(keep::Keep::on(conn)
             .notes(CLAIM)?
@@ -115,7 +102,6 @@ impl Claim {
             .collect())
     }
 
-    /// The head a pass marked reviewed.
     pub fn reviewed(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
         keep::Keep::on(conn).note_get(DONE, key)
     }
@@ -124,7 +110,6 @@ impl Claim {
         keep::Keep::on(conn).note_put(DONE, key, head)
     }
 
-    /// The head the last pass offered for your approval.
     pub fn offered(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
         keep::Keep::on(conn).note_get(OFFER, key)
     }
@@ -146,7 +131,6 @@ impl Claim {
         }
     }
 
-    /// The head at which a pass put its lock over your approval, until you approve again or a pass offers the approval.
     pub fn dropped(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
         keep::Keep::on(conn).note_get(DROPPED, key)
     }
@@ -165,7 +149,6 @@ impl Claim {
 
 const REVIEW_MARK: &str = "review:";
 
-/// What carries the triage on the PR: a comment on it, or a comment review.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Triage {
     pub id: String,
@@ -173,7 +156,6 @@ pub struct Triage {
 }
 
 impl Triage {
-    /// This is the newest triage: the one before it goes, a note deleted and a review hidden.
     pub fn replace(&self, old: Option<Triage>, repo: &Repo, pr: &PrKey) -> Result<(), Error> {
         let github = Github::find()?;
         let Some(old) = old.filter(|old| old.id != self.id) else {
@@ -184,14 +166,12 @@ impl Triage {
         } else {
             github.delete_comment(repo, &old.id)
         };
-        // the new note is up: an old one that stays shown is a line in the log, never a failed end
         if let Err(why) = wrote.landed() {
             prw_core::log::action(&format!("{pr}: the earlier triage {} stays: {why}", old.id));
         }
         Ok(())
     }
 
-    /// The triage on the PR. A bare id is a comment; `review:<id>` is a review.
     pub fn get(conn: &Connection, key: &str) -> Result<Option<Triage>, Failure> {
         Ok(keep::Keep::on(conn).note_get(NOTE, key)?.map(|raw| {
             match raw.strip_prefix(REVIEW_MARK) {

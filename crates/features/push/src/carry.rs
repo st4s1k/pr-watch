@@ -1,6 +1,3 @@
-//! A head of your PR whose patches are the same as the head the private review read: the review moves to it, and no
-//! pass reads it again. The one owner of the move: Auto-rebase (`rebase`'s `pushed`), the app's own push (`after_push`)
-//! and a push from elsewhere (`run`, a step of each check).
 use std::path::Path;
 
 use prw_core::check::Round;
@@ -19,10 +16,8 @@ use crate::linemap::LineMap;
 use crate::rangediff::{Compared, Span};
 use crate::Error;
 
-/// The note (key: the PR) of the head a check already looked at for a carry: a head is tried once.
 const CARRY_TRIED: &str = "carry-tried";
 
-/// The PR and its two heads to compare for a carry.
 struct Heads<'a> {
     key: &'a str,
     base: &'a str,
@@ -30,26 +25,20 @@ struct Heads<'a> {
     new: &'a str,
 }
 
-/// The move of a PR's head, to carry its private review across when no patch changed.
 pub struct Carry<'a> {
     pub git: &'a Git,
     pub folder: &'a Path,
     pub key: &'a str,
-    /// The name of the base the PR is on.
     pub base: &'a str,
     pub old: Span<'a>,
     pub new: Span<'a>,
 }
 
 impl Carry<'_> {
-    /// What `git range-diff` says of the two spans.
     pub fn compared(&self) -> Compared {
         Compared::compare(self.git, self.folder, self.old, self.new)
     }
 
-    /// Move the private review of the PR from the head `old` to `new` when `compared` says no patch changed and the
-    /// review had read `old`: its findings, marks kept, follow main's changes to their lines, and the card says
-    /// "carried over". False when nothing moved.
     pub fn review(&self, ctx: &mut Ctx, compared: &Compared) -> Result<bool, Failure> {
         let (key, old, new) = (self.key, self.old.head, self.new.head);
         if compared.same != Some(true)
@@ -92,9 +81,6 @@ impl Carry<'_> {
         Ok(true)
     }
 
-    /// The step of each check for a push from elsewhere: a PR of yours whose private review read another head than the
-    /// one GitHub shows now, and that is no plain push (its new head does not come after the old one), gets its review
-    /// carried over when `git range-diff` finds each patch the same. A head is tried once, after git has answered.
     pub(crate) fn run(round: &mut Round) {
         if round.offline() {
             return;
@@ -143,8 +129,6 @@ impl Carry<'_> {
         }
     }
 
-    /// After `Push::run` pushed a rebased branch to `new` from `folder`: carry the private review over right away,
-    /// before the push job ends and Reviews sees the new head.
     pub(crate) fn after_push(
         ctx: &mut Ctx,
         git: &Git,
@@ -175,8 +159,6 @@ impl Carry<'_> {
         }
     }
 
-    /// The head the private review read, when `head` is yet to be looked at: the review read another head, no pass is
-    /// coming and this head was not tried.
     fn due(ctx: &Ctx, key: &str, head: &str) -> Result<Option<String>, Failure> {
         let read = keep::Keep::on(ctx.conn)
             .note_get(PRIVATE, key)?
@@ -192,7 +174,6 @@ impl Carry<'_> {
         Ok(Some(read))
     }
 
-    /// Fetch what git needs, compare the heads and carry the review.
     fn look(
         ctx: &mut Ctx,
         git: &Git,
@@ -207,9 +188,6 @@ impl Carry<'_> {
         Self::check_in(ctx, git, &clone, heads)
     }
 
-    /// Compare `heads.old` and `heads.new` in `folder` and carry the review when no patch changed. A move that is a
-    /// plain push (the new head comes after the old) is left to the pass. Marks `new` tried once git was reached, whatever
-    /// it answered: a head git cannot compare is not fetched and logged again at every check.
     fn check_in(ctx: &mut Ctx, git: &Git, folder: &Path, heads: Heads<'_>) -> Result<(), Error> {
         let (key, new) = (heads.key, heads.new);
         let carried = Self::compare_in(ctx, git, folder, heads);
@@ -217,7 +195,6 @@ impl Carry<'_> {
         carried
     }
 
-    /// The git calls of `check_in`: fetch what is missing, compare the spans, carry the review.
     fn compare_in(ctx: &mut Ctx, git: &Git, folder: &Path, heads: Heads<'_>) -> Result<(), Error> {
         let Heads {
             key,

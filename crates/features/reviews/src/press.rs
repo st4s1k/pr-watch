@@ -1,8 +1,3 @@
-//! The presses of the review queue, as the page sends them and as `prw review-now | review-stop | queue-order` say them:
-//! Review now (and Go first), Stop, Close, Pause, Resume, the busy question's answer, your own order and how many
-//! passes run at once. Each takes its PR and its own fields typed (prw-core's `Button` and `ReviewQueue`). Each answers
-//! `Said`: whether it did it, one line, and what the page also needs (the question).
-
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::pass::PassEvent;
@@ -33,8 +28,6 @@ use crate::{pass, Error};
 pub struct Said {
     pub ok: bool,
     pub message: String,
-    /// More the page reads: `busy` or `ask`. A refusal also gives its `line`: `message` without the PR's name, which a card
-    /// of that PR says.
     pub extra: Value,
 }
 
@@ -52,18 +45,15 @@ impl Said {
     }
 }
 
-/// The press's PR: a watched repo's open PR of someone else.
 struct Target {
     key: String,
     toast: String,
     picture: Picture,
 }
 
-/// The presses of the review queue.
 pub struct Press;
 
 impl Press {
-    /// Move to Quiet, or `back` to Your turn: a teammate's PR held by hand, or released.
     pub fn quiet(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, back: bool) -> Said {
         let (key, toast) = match Self::named(state_dir, pr) {
             Ok(named) => named,
@@ -83,7 +73,6 @@ impl Press {
         }
     }
 
-    /// The PR a press names: a watched repo and a number, open or not. Its key and its name for the toast.
     pub(crate) fn named(state_dir: &StateDir, pr: &PrKey) -> Result<(String, String), Said> {
         if Settings::of(state_dir).repo(pr.repo()).is_none() || pr.number() == 0 {
             return Err(Said::no("which PR?"));
@@ -97,7 +86,6 @@ impl Press {
         let Some(picture) = ctx.picture(&key).ok().filter(|_| open) else {
             return Err(Said::no(format!("{toast} is not an open PR")));
         };
-        // your own draft is reviewed in private ("Act::reviewable"), so its review can be paused and resumed
         if picture.draft && !picture.mine {
             return Err(Said::no(format!(
                 "{toast} is a draft: nothing to review yet"
@@ -117,8 +105,6 @@ impl Press {
         said
     }
 
-    /// Review now and Go first: that PR queued for a full review, at the front, at any hour, within the size and daily
-    /// limits; started at once when a worker is free, else the question of the queue.
     pub fn now(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
         let on = match Self::target(ctx, state_dir, pr) {
             Ok(on) => on,
@@ -166,7 +152,6 @@ impl Press {
         }
     }
 
-    /// Queue `key` as asked for, in press order, out of your own order.
     fn ask_for(ctx: &mut Ctx, key: &str, lines: u32) -> Result<(), prw_core::wire::Failure> {
         let mut entry = match (
             ReviewPass::of(key).state(ctx)?.as_deref(),
@@ -187,8 +172,6 @@ impl Press {
         entry.put(ctx.conn, key)
     }
 
-    /// What a pass that was asked for is doing after the queue's turn: running, held, or waiting for a worker (the
-    /// question of the queue, or what the settings answer).
     fn front(ctx: &mut Ctx, state_dir: &StateDir, key: &str, toast: &str) -> Said {
         let at = |ctx: &Ctx| {
             ReviewPass::of(key)
@@ -209,7 +192,6 @@ impl Press {
             done(ctx);
             return Said::new(true, format!("{toast}: queued, held by {}", hold.reason));
         }
-        // a PR its own session holds needs no other worker; with a worker free nothing asks (the old app: bin/busyfront.py)
         if let Ok(Some(session)) = Start::holder(ctx, key) {
             done(ctx);
             return Said::new(
@@ -238,7 +220,6 @@ impl Press {
         {
             Self::busy_answer(ctx, state_dir, key, &how)
         } else {
-            // the page asks; past ALWAYS_PAST a kept "add" still asks the workers' question, with its cost
             let mut busy = asked.clone();
             if how == "add" && !asked["add"].is_null() {
                 busy["kept"] = json!("add");
@@ -257,7 +238,6 @@ impl Press {
         }
     }
 
-    /// Make room for `key` as `how` says: pause the review that started last by itself, add a worker, or wait.
     fn busy_answer(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -294,7 +274,6 @@ impl Press {
         )
     }
 
-    /// The running review to pause: the one that started by itself last; else the one you asked for first.
     pub(crate) fn last_by_itself(ctx: &Ctx, queue: &str) -> Option<String> {
         let mut running: Vec<(i64, bool, String)> = Start::running_in(ctx, queue)
             .ok()?
@@ -318,7 +297,6 @@ impl Press {
             .map(|(_, _, key)| key.clone())
     }
 
-    /// Esc in the pass's session, its worker freed. `next`: it goes on first at the next free worker once that PR started.
     fn pause_it(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -342,7 +320,6 @@ impl Press {
         Ok(())
     }
 
-    /// Pause on a running pass.
     pub fn pause(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
         let on = match Self::target(ctx, state_dir, pr) {
             Ok(on) => on,
@@ -361,7 +338,6 @@ impl Press {
         )
     }
 
-    /// Resume on a paused pass: it goes on now when a worker is free, else first at the next one.
     pub fn resume(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
         let on = match Self::target(ctx, state_dir, pr) {
             Ok(on) => on,
@@ -388,8 +364,6 @@ impl Press {
         }
     }
 
-    /// Stop: the pass ends now, its session closes, its worker is free; it is no try, so it does not start again by itself
-    /// for this head.
     pub fn stop(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
         let (key, toast) = match Self::named(state_dir, pr) {
             Ok(named) => named,
@@ -424,8 +398,6 @@ impl Press {
         Said::new(true, format!("{toast}: stopped"))
     }
 
-    /// Close: a finished pass's window closes now, whatever its PR's state (merged, closed or draft too). A pass that
-    /// runs is ended with Stop.
     pub fn close(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
         let (key, toast) = match Self::named(state_dir, pr) {
             Ok(named) => named,
@@ -472,8 +444,6 @@ impl Press {
         }
     }
 
-    /// Your own order of the queue, `keys` first to last, or `reset` for the automatic one. `moved` is the key you put
-    /// at the front: it is asked for as Review now asks.
     pub fn order(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -519,7 +489,6 @@ impl Press {
         answer
     }
 
-    /// The queued keys in the order they start in, one per line (for `prw queue-order`).
     pub fn listed(ctx: &Ctx, state_dir: &StateDir) -> Vec<String> {
         let queued = ReviewPass::keys_in(ctx, "queued").unwrap_or_default();
         let entries = Entry::all(ctx.conn)
@@ -538,7 +507,6 @@ impl Press {
         )?)
     }
 
-    /// How many passes of a queue run at once, 1 to 8. A higher number asks first; it saves with `ack`.
     pub fn at_once(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -560,7 +528,6 @@ impl Press {
             let title = format!("Add another {worker} worker?");
             let sub =
                 format!("{n} reviews would run at the same time, each using your Claude usage.");
-            // Rust keeps no memory of a review yet: the cost says "not known yet" (mb null) until it does
             let past = n > rules::ALWAYS_PAST;
             let costs = if past {
                 json!([{"reviews": Rules::reviews_in(queue), "mb": null, "of": null}])
@@ -584,11 +551,6 @@ impl Press {
         Said::new(true, format!("{worker} workers: {n}"))
     }
 
-    /// The busy question of a full queue, in the fields the page reads (`dashboard/ui/busyask/busyask.js`): `title`,
-    /// `sub` and the three answers `pause`, `add` and `wait`, each `{title, text}`, null when not offered. `pause` also
-    /// names the review it pauses.
-    ///
-    /// The question for `key`, which waits at the front of a queue with no free worker.
     pub(crate) fn question(ctx: &Ctx, state_dir: &StateDir, key: &str) -> Result<Value, Failure> {
         let queue = Start::queue_of(ctx, key);
         let n = Rules::at_once(state_dir, queue);
@@ -612,7 +574,6 @@ impl Press {
         }))
     }
 
-    /// The first answer: the review it pauses, in words; null when none may be.
     fn pause_answer(ctx: &Ctx, queue: &str) -> Value {
         let Some(victim) = Self::last_by_itself(ctx, queue) else {
             return Value::Null;

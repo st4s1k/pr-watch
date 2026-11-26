@@ -1,17 +1,3 @@
-//! The review's verdict on your session's answer about one finding of your PR's private review (`prw review settle`):
-//! the better fix wins, whoever proposed it, and each round must bring something new.
-//!
-//! ```text
-//! prw review settle <repo> <pr> <id> agreed "<the fix in a few words>"
-//! prw review settle <repo> <pr> <id> "not a problem" "<why>"
-//! prw review settle <repo> <pr> <id> "left as is" "<what stays open>"
-//! prw review settle <repo> <pr> <id> round|repeated "<the review's position>" "<your session's position>"
-//! ```
-//!
-//! agreed: your session builds, tests and stages it; the review reads the staged change. "not a problem" and "left as
-//! is" end the finding (a fallback taken is never fixed). round: no agreement yet. A repeated position, or the third
-//! round of your session's answers (`prw_pr::debate`), sends the finding to you. A finding that went to you, or that
-//! you marked on the card, takes no verdict.
 use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{keep, log};
@@ -21,14 +7,10 @@ use prw_pr::item::ItemEvent;
 use prw_pr::items::{ItemRow, PrItem, SAID};
 use prw_pr::request::PullRequest;
 
-/// A position or a why, in characters.
 const LIMIT: usize = 300;
-/// The states of a finding that still wait for the review's verdict.
 const WAITING: [&str; 3] = ["open", "asked", "debating"];
-/// The note of the positions one side took in earlier rounds (key: `<pr>/<item>/<side>`), each as `plain` reads it.
 const HEARD: &str = "heard";
 
-/// What each verdict takes, in order: the texts it names.
 const VERDICTS: [(&str, &[&str]); 5] = [
     ("agreed", &["the fix in a few words"]),
     ("not a problem", &["why it is not a problem"]),
@@ -44,11 +26,9 @@ const VERDICTS: [(&str, &[&str]); 5] = [
 ];
 const SIDES: [&str; 2] = ["review", "session"];
 
-/// A session's verdict on a finding the review settled.
 pub struct Settle;
 
 impl Settle {
-    /// A text on one line, cut at the limit.
     fn one_line(text: &str) -> String {
         text.split_whitespace()
             .collect::<Vec<_>>()
@@ -58,7 +38,6 @@ impl Settle {
             .collect()
     }
 
-    /// A position as compared: its words, lower case, nothing else (a repeat in other spacing is a repeat).
     fn plain(text: &str) -> String {
         text.split(|c: char| !c.is_alphanumeric() && c != '_')
             .filter(|word| !word.is_empty())
@@ -76,7 +55,6 @@ impl Settle {
             .collect())
     }
 
-    /// Whether either side said a position again; every position of this round is kept for the next.
     fn said_again(ctx: &mut Ctx, at: &str, texts: &[String]) -> Result<bool, Failure> {
         let mut again = false;
         for (side, text) in SIDES.iter().zip(texts) {
@@ -115,7 +93,6 @@ impl Settle {
         Ok(row)
     }
 
-    /// The verdict `word` with its `texts` on the finding `id` of the PR `key`, given by the review session `session`.
     pub fn verdict(
         ctx: &mut Ctx,
         key: &str,

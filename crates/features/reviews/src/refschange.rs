@@ -1,8 +1,3 @@
-//! The reference-repo files a private review read, and what changed in them since (`bin/myprs/refschange.py` is the
-//! reference). The review's session notes each file it read with `prw read refs show` or `grep` and the commit
-//! (`prw_settings::refs`); `self-end` keeps them on the PR. Each check fetches those repos and compares: a read file
-//! that the repo's main changed since marks the review out of date ("architecture changed"), under the repo's own
-//! name, and the next pass checks that change and moves the read files to the new commit.
 use std::collections::{BTreeMap, BTreeSet};
 
 use prw_core::keep;
@@ -14,19 +9,14 @@ use prw_settings::refs::{Kind, Reads, RefRepos};
 use prw_settings::refsread::RefRead;
 use serde_json::{json, Value};
 
-/// The note of what a private review read of the reference repos: `{head, reads: {repo: {path: commit}}}`.
 const READ: &str = "refs-read";
-/// The note of what changed since (key: the PR): the card's words ("architecture changed").
 pub const CHANGED: &str = "refs-changed";
-/// The mark's repos `{name: tip}` (key: the PR).
 const REPOS: &str = "refs-changed-repos";
-/// What `self-start` recorded for `self-end` (key: the PR): `{only, to: {name: tip}}`.
 const START: &str = "refs-start";
 
 const LINE: &str = "pass: a short pass: only {say} since the last review, at this same head. Read only that change: {commands}. Ask one thing: does it contradict this PR? A finding for each contradiction, with a permalink at the new commit; else none. No \"earlier\", no \"fixed\", no \"acs\": the code's findings and the criteria stay as they are.";
 const ALSO: &str = "reference repos: {say} since the last review: also read that change: {commands}. Ask one thing of it: does it contradict this PR? A finding for each contradiction, with a permalink at the new commit.";
 
-/// A private review's read of the reference repos, and what changed in them.
 pub struct RefsChange;
 
 impl RefsChange {
@@ -64,7 +54,6 @@ impl RefsChange {
             .unwrap_or_default()
     }
 
-    /// The words of the reference-repo change that marks the review of `key`, if any.
     pub fn marked(conn: &Connection, key: &str) -> Option<String> {
         keep::Keep::on(conn).note_get(CHANGED, key).ok().flatten()
     }
@@ -98,8 +87,6 @@ impl RefsChange {
         found.join("; ")
     }
 
-    /// At `self-start`: clears the session's earlier reads, and when a reference repo changed a file the review read,
-    /// records what `self-end` will advance and returns `(only, line)` for `self-start`'s output.
     pub fn begin(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -132,8 +119,6 @@ impl RefsChange {
         Ok(Some((only, line)))
     }
 
-    /// At `self-end`: keeps the files this session read of the reference repos, moves the files of any checked repo to its
-    /// new tip and clears the mark; returns whether this pass was a short pass on the reference-repo change alone.
     pub fn finish(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -216,8 +201,6 @@ impl RefsChange {
         found
     }
 
-    /// Each check: when reference repos are set and an open reviewed PR of yours holds reference-repo reads, fetches the
-    /// repos and compares; a read file changed on main marks the review out of date ("architecture changed").
     pub fn watch(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         if RefRepos::of(state_dir).folders().is_empty() {
             return Ok(());

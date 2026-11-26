@@ -1,6 +1,3 @@
-//! Uninstall on the page: POST /api/setup/uninstall `{keep, inApp}` runs what `prw uninstall` runs, answers with what
-//! it did and what still runs, and then this prw serve stops. `{preview: true}` is a page from before asking what
-//! would hold: nothing does. Settings' Uninstall button (prw-pages) runs the same `run`.
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -15,11 +12,9 @@ use serde_json::{json, Value};
 use crate::app::{App, Shared};
 use crate::error::Uninstall;
 
-/// The Uninstall press.
 pub struct InstallPress;
 
 impl InstallPress {
-    /// Uninstall, then stop this prw serve a second after the answer went out.
     pub async fn run(shared: Arc<Shared>, ask: Ask) -> Result<Outcome, Uninstall> {
         let dir = shared.state_dir.clone();
         let done = tokio::task::spawn_blocking(move || Removal::new(&dir, &ask).run()).await??;

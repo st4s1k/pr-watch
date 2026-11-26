@@ -1,5 +1,3 @@
-//! The page's buttons for the logs: show one log's file, show the logs folder, make the support bundle. The system's
-//! opener is prw-core's open adapter; from the phone nothing opens on the computer.
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
@@ -9,7 +7,6 @@ use serde_json::json;
 use crate::app::App;
 use crate::error::Read;
 
-/// The buttons for the logs.
 pub struct LogActs;
 
 impl LogActs {
@@ -29,7 +26,6 @@ impl LogActs {
         }
     }
 
-    /// `reveal-log {"name": "events"}`: that log's file, shown where it lives.
     pub fn reveal_log(app: &App, name: &str) -> Response {
         if app.lan {
             return Self::said(
@@ -47,7 +43,6 @@ impl LogActs {
         Self::shown(open::reveal(&file), format!("Showing {}", file.display()))
     }
 
-    /// `reveal-logs`: the logs folder.
     pub fn reveal_logs(app: &App) -> Response {
         if app.lan {
             return Self::said(
@@ -62,7 +57,6 @@ impl LogActs {
         )
     }
 
-    /// `support-bundle`: a zip of the logs, the records and config.json with its tokens blanked.
     pub fn support_bundle(app: &App) -> Response {
         let shared = &app.shared;
         let made = shared.reader().and_then(|conn| {

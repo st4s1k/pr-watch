@@ -1,5 +1,3 @@
-//! A handed change that moves the branch ("... onto <sha>") needs no answer once a newer change is handed or the PR's
-//! head is the commit it names. It is closed with the words the card shows: "replaced by h3", "done in <sha>".
 use prw_core::keep;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
@@ -8,12 +6,9 @@ use crate::engine::Ctx;
 use crate::item::ItemEvent;
 use crate::items::{ItemRow, PrItem};
 
-/// The note of what a handed change asks (key: `<pr>/<h-id>`).
 pub const WHAT: &str = "change";
-/// The note of why a handed change needs no answer (key: `<pr>/<h-id>`).
 pub const CLOSED: &str = "closed";
 
-/// The commit a change says the branch moves onto: the word after "onto", 7 to 40 hex digits.
 pub fn moved_onto(what: &str) -> Option<&str> {
     let words: Vec<&str> = what.split_whitespace().collect();
     words.windows(2).find_map(|pair| {
@@ -25,7 +20,6 @@ pub fn moved_onto(what: &str) -> Option<&str> {
     })
 }
 
-/// The handed changes of one PR that move the branch.
 pub struct Moves<'a> {
     key: &'a str,
 }
@@ -35,7 +29,6 @@ impl<'a> Moves<'a> {
         Moves { key }
     }
 
-    /// The open handed changes that move the branch, with the commit each names.
     fn open_moves(&self, ctx: &Ctx) -> Result<Vec<(ItemRow, String)>, Failure> {
         let key = self.key;
         let mut found = Vec::new();
@@ -62,7 +55,6 @@ impl<'a> Moves<'a> {
         keep::Keep::on(ctx.conn).note_put(CLOSED, &format!("{key}/{id}"), words)
     }
 
-    /// A change `newer` was handed: the moves before it are replaced.
     pub fn replace_older(&self, ctx: &mut Ctx, newer: &str) -> Result<(), Failure> {
         for (row, _) in self.open_moves(ctx)? {
             if row.item != newer {
@@ -72,7 +64,6 @@ impl<'a> Moves<'a> {
         Ok(())
     }
 
-    /// The PR's head is the commit a move names: the push carried it.
     pub fn settle_by_head(&self, ctx: &mut Ctx, head: &str) -> Result<(), Failure> {
         for (row, sha) in self.open_moves(ctx)? {
             if head.starts_with(&sha) {

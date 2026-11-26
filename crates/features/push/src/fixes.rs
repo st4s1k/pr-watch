@@ -1,8 +1,3 @@
-//! `prw fixes-staged <repo> <pr> [--note <file>] [--folder <path>]`: a session ends its job with "fixes staged". The
-//! fixes stay where they are staged, and its note with them (note.rs). When Private review is on and a finding of the
-//! review is among them, the review reads them first; then with Auto-push on the app pushes them, with it off they
-//! wait for you. A branch the session rebased onto the PR's base is taken too, when its patches are origin's, one for one
-//! (`rebase_of`): the lease is on the head the app read, never a plain force.
 use prw_core::checkouts::Checkouts;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -26,14 +21,12 @@ use crate::rangediff::{Compared, Span};
 use crate::treeread::TreeRead;
 use prw_pr::items::ItemRow;
 
-/// The jobs whose done is "fixes staged", and the word each one ends with.
 const STAGERS: [(&str, &str); 3] = [
     ("fix", "fixes_staged"),
     ("build", "fixes_staged"),
     ("check", "fix_staged"),
 ];
 
-/// A job of `key` that may end with "fixes staged".
 struct Ends<'a> {
     state_dir: &'a StateDir,
     key: &'a str,
@@ -41,8 +34,6 @@ struct Ends<'a> {
 }
 
 impl Ends<'_> {
-    /// The word the job ends with, none when it is no job of a session that stages. A conflict job stages only when a
-    /// session or a claim of yours holds the PR: that session solved the conflict by rebasing it.
     fn word(&self, ctx: &mut Ctx) -> Option<&'static str> {
         let Ends {
             state_dir,
@@ -66,10 +57,7 @@ impl Ends<'_> {
 
 pub struct Staged {
     pub answer: Answer,
-    /// `pushed`, `lease_lost`, `staged` (the review reads them first, or Auto-push is off) or `held` (your own
-    /// checkout forbids it): the last three pushed nothing.
     pub outcome: &'static str,
-    /// Why the push is held, when it is (local.rs).
     pub held: Option<String>,
 }
 
@@ -82,8 +70,6 @@ impl Staged {
         }
     }
 
-    /// The session's word that it staged its fixes in `folder` (the PR's worktree when none is said), with the text of its
-    /// push `note` if it wrote one. `review`: Private review reads the PR's staged findings before the push.
     pub fn run(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -163,8 +149,6 @@ impl Staged {
         Ok(Staged::new(answer, outcome.word()))
     }
 
-    /// The review's own findings among the staged fixes wait for the review to read them; the end of a pass takes the wait
-    /// away (reviews' `ReviewPass::ended_on`).
     fn wait_for_review(ctx: &mut Ctx, key: &str, review: bool) -> Result<(), Failure> {
         let finding_staged = ItemRow::list(ctx, key)?
             .iter()
@@ -176,7 +160,6 @@ impl Staged {
         }
     }
 
-    /// Each item the session fixed is staged with them.
     fn stage_items(ctx: &mut Ctx, key: &str, job: &str) -> Result<(), Failure> {
         for row in ItemRow::list(ctx, key)?
             .iter()
@@ -198,7 +181,6 @@ impl Staged {
     }
 }
 
-/// The branch at `local` in `folder`, against origin's (`picture.head`).
 struct Branch<'a> {
     git: &'a Git,
     folder: &'a Path,
@@ -207,9 +189,6 @@ struct Branch<'a> {
 }
 
 impl Branch<'_> {
-    /// True when the branch is origin's rebased onto a new base: each patch of origin's branch has its match in the
-    /// local one, and none is added or lost. The old base is the head a PR below it had before its own push (kept at
-    /// that push) or where origin's branch left its base; the new base is where the local branch leaves it.
     fn rebased(&self, ctx: &Ctx) -> bool {
         let Branch {
             git,
@@ -251,14 +230,12 @@ impl Branch<'_> {
                 head: local,
             },
         );
-        // range-diff pairs any commit with any other: only a patch kept as it was (same author, date and subject) is a rebase
         compared.paired == Some(true)
             && self.identities(&old_base, origin).is_some_and(|old| {
                 !old.is_empty() && Some(old) == self.identities(&new_base, local)
             })
     }
 
-    /// Who wrote each patch of `base..head`, when and under which subject, oldest first: a rebase keeps all three.
     fn identities(&self, base: &str, head: &str) -> Option<Vec<String>> {
         let range = format!("{base}..{head}");
         let log = self

@@ -1,7 +1,5 @@
-//! What `prw serve` could not do (the pattern: `crates/features/firstrun/src/error.rs`).
 use prw_core::wire::Failure;
 
-/// Why `prw serve` did not start.
 #[derive(Debug, thiserror::Error)]
 #[allow(clippy::enum_variant_names)]
 pub enum Start {
@@ -9,7 +7,6 @@ pub enum Start {
     NoRuntime(std::io::Error),
 }
 
-/// What a read of the kept records could not do.
 #[derive(Debug, thiserror::Error)]
 pub enum Read {
     #[error(transparent)]
@@ -34,7 +31,6 @@ impl From<Failure> for Read {
     }
 }
 
-/// What the Uninstall press could not do.
 #[derive(Debug, thiserror::Error)]
 pub enum Uninstall {
     #[error("{0}")]
@@ -43,7 +39,6 @@ pub enum Uninstall {
     Install(#[from] prw_install::Error),
 }
 
-/// Why the next `prw serve` after an update did not start.
 #[derive(Debug, thiserror::Error)]
 pub enum Restart {
     #[error("{0}")]

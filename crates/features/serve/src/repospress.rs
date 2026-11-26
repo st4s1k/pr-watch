@@ -1,6 +1,3 @@
-//! The window's Add repo: `GET /api/repos/seen` (the repos you can see on your GitHub host, each marked watched or not) and
-//! `POST /api/repos/add` (watch one with the defaults). What each does is in prw-firstrun and prw-settings. The guard
-//! keeps both on the computer itself: the list names private repos and the press writes config.json.
 use axum::extract::State;
 use axum::response::Response;
 use axum::routing::{get, post};
@@ -13,7 +10,6 @@ use serde_json::{json, Value};
 
 use crate::app::App;
 
-/// The addresses of Add repo.
 pub struct RepoRoutes;
 
 impl RepoRoutes {
@@ -23,7 +19,6 @@ impl RepoRoutes {
             .route("/api/repos/add", post(Self::add))
     }
 
-    /// `{"ok": true, "repos": [{repo, private, watched}]}`, or `{"ok": false, "message"}` and a 502 when gh did not answer.
     async fn seen(app: State<App>) -> Response {
         app.0
             .work(|shared| {
@@ -39,7 +34,6 @@ impl RepoRoutes {
             .await
     }
 
-    /// `{"repo": "owner/name"}`: `{"ok": true, "message"}`, or `{"ok": false, "message"}` and a 400 when it is refused.
     async fn add(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .work(move |shared| {

@@ -1,10 +1,7 @@
-//! Where a line of a file at one head is at another (`git diff -U0` between them): a private review's finding follows
-//! main's changes when the review moves to a rebased head.
 use std::path::Path;
 
 use prw_core::git::Git;
 
-/// Two heads of a worktree, to follow a line of a file from the old one to the new one.
 pub struct LineMap<'a> {
     pub git: &'a Git,
     pub folder: &'a Path,
@@ -13,7 +10,6 @@ pub struct LineMap<'a> {
 }
 
 impl LineMap<'_> {
-    /// A hunk header `@@ -a,b +c,d @@` as (a, b, c, d); an omitted count is 1.
     fn hunk(line: &str) -> Option<[i64; 4]> {
         let rest = line.strip_prefix("@@ -")?;
         let (old, rest) = rest.split_once(" +")?;
@@ -28,8 +24,6 @@ impl LineMap<'_> {
         Some([a, b, c, d])
     }
 
-    /// Where line `line` of `path` at `old` is at `new`: main's changes moved it; a line main changed itself goes to the
-    /// start of that change. A diff git cannot make leaves the line where it is.
     pub fn moved(&self, path: &str, line: u32) -> u32 {
         let LineMap {
             git,

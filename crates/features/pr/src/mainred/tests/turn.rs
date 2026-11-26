@@ -27,9 +27,7 @@ fn only_a_settled_change_is_a_turn() {
     let told = |ci: &Value, before: Option<&Value>| {
         Turn::at(&repo(), AT).of(ci, before).0.map(|n| n.subtitle)
     };
-    // The first sight tells nothing, red or green.
     assert!(told(&red(), None).is_none() && told(&state("green"), None).is_none());
-    // Green to red and red to green are told; the same again is not.
     assert_eq!(
         told(&red(), Some(&settled("green"))).as_deref(),
         Some("orders: main went red")
@@ -40,7 +38,6 @@ fn only_a_settled_change_is_a_turn() {
     );
     assert!(told(&red(), Some(&settled("red"))).is_none());
     assert!(told(&state("green"), Some(&settled("green"))).is_none());
-    // Running, no checks and a failed read keep what was settled.
     let failed = json!({"state": "green", "error": "HTTP 502"});
     for ci in [state("running"), state("none"), state("unknown"), failed] {
         let (notice, kept) = Turn::at(&repo(), AT).of(&ci, Some(&settled("red")));

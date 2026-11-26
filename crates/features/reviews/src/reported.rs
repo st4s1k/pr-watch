@@ -1,12 +1,3 @@
-//! A report a private review files (`prw report`) reaches the PR's story's session only, in one line: "<KEY> review of
-//! #<n> reported: <its text> (record <id>)". Nothing further up gets it: the story's session passes on what is PR
-//! Watch's. A report from any other session (a public review, a session of yours) or a terminal, or from a review of a
-//! PR whose story has no session, stays a record only. The send is said in the action log; one that failed is a
-//! warning in Errors.
-//!
-//! Why (the maintainer, 2026-10-16 and 2026-10-19): a review finds issues the story's session must hear, and it is a
-//! hierarchy, so the report stops at the story's session.
-
 use prw_core::keep;
 use prw_core::log;
 use prw_core::prkey::PrKey;
@@ -19,11 +10,9 @@ use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
 use prw_sessions::tell::Tell;
 
-/// The PR of yours that the review session `session` reads.
 struct Reviewed {
     ticket: String,
     number: String,
-    /// Named in the line: the ticket, else the repo.
     story: String,
 }
 
@@ -48,7 +37,6 @@ impl Reviewed {
     }
 }
 
-/// A review's report, told to the session of its story.
 pub struct Reported;
 
 impl Reported {
@@ -62,8 +50,6 @@ impl Reported {
         error.send(state_dir);
     }
 
-    /// The report (record `id`, its `text`) filed by the session `reporter`, told to its story's session when `reporter` is
-    /// a private review: the name of the session told, if one was.
     pub fn told(
         state_dir: &StateDir,
         conn: &Connection,

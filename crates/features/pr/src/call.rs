@@ -1,5 +1,3 @@
-//! A session's call: it could not settle the PR's check or conflict, and says why. Kept as the note `call` (key: the PR);
-//! a note written as plain words (before the session's name was kept) reads as the reason alone.
 use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
@@ -11,9 +9,7 @@ const CALL: &str = "call";
 #[serde(default)]
 pub struct Call {
     pub why: String,
-    /// The session that made the call; empty when none is known.
     pub session: String,
-    /// `clock::stamp` of the call.
     pub at: String,
 }
 

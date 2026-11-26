@@ -1,4 +1,3 @@
-//! A pass in the `pass` table: its moves through the door, the session that runs it, the head it ended on.
 use prw_core::check::Place;
 use prw_core::door::{self, Machine, MoveRow, Moved};
 use prw_core::pass::{Pass, PassEvent};
@@ -28,23 +27,15 @@ pub use prw_pr::engine::PASS;
 const BY_HAND: &str = "pass-asked";
 const READ: &str = "pass-head";
 const RESUME: &str = "pass-resume";
-/// Who did something since the PR's last review, for the pass that is for it (key: the PR).
 const NEWS: &str = "pass-news";
 
-/// The verdict's why when the comment review carried the triage note.
 pub(crate) const CARRIED: &str = "carried";
 
-/// The pass's end while it posts (state Ending), read from its row and its moves since the session's `end`.
 pub(crate) struct Ending {
-    /// The row's version: a receipt is sent pinned to it.
     pub(crate) version: i64,
-    /// When the pass last moved (every receipt renews it).
     pub(crate) since: i64,
-    /// The newest move's event: `end`, a receipt, `take` or `fail`.
     pub(crate) last: String,
-    /// The effects that went, each with its why: `lock-off`, `verdict`, `note` and `mark`.
     pub(crate) receipts: Vec<(String, String)>,
-    /// Why the last posting failed, until the next one takes it up.
     pub(crate) failed: Option<String>,
 }
 
@@ -53,14 +44,12 @@ impl Ending {
         self.receipts.iter().any(|(word, _)| word == event.as_str())
     }
 
-    /// The verdict was a comment review: it carried the triage, so no note of its own is due.
     pub(crate) fn carried(&self) -> bool {
         self.receipts
             .iter()
             .any(|(word, why)| word == PassEvent::Verdict.as_str() && why == CARRIED)
     }
 
-    /// One effect's receipt, pinned to the version this poster holds: a refusal means another poster took the end over.
     pub(crate) fn receipt(
         &mut self,
         ctx: &mut Ctx,
@@ -75,8 +64,6 @@ impl Ending {
     }
 }
 
-/// The review pass of one PR, by its key: its moves through the door, the session that runs it and the head it ended on
-/// are its methods (`prw_core::pass::Pass` holds its states, as `Pr` does for `PullRequest`).
 #[derive(Clone, Copy)]
 pub struct ReviewPass<'a> {
     key: &'a str,
@@ -91,7 +78,6 @@ impl<'a> ReviewPass<'a> {
         self.key
     }
 
-    /// The keys of the passes in `state`.
     pub fn keys_in(ctx: &Ctx, state: &str) -> Result<Vec<String>, Failure> {
         Ok(door::KeyState::list(ctx.conn, ctx.reg, Some(PASS))?
             .into_iter()
@@ -100,12 +86,10 @@ impl<'a> ReviewPass<'a> {
             .collect())
     }
 
-    /// The pass's state id, if the PR has one.
     pub fn state(&self, ctx: &Ctx) -> Result<Option<String>, Failure> {
         Ok(door::Kept::read(ctx.conn, PASS, self.key)?.map(|kept| kept.state))
     }
 
-    /// One move of the pass through the door: a start names the review job on its row.
     pub fn advance(&self, ctx: &mut Ctx, event: PassEvent, who: Who) -> Result<Moved, Failure> {
         Machine::<Pass>::read(ctx.conn, self.key)?
             .advance(event, who)
@@ -114,13 +98,11 @@ impl<'a> ReviewPass<'a> {
             .send(ctx.conn, ctx.reg, ctx.now)
     }
 
-    /// A pass for a head again: what was kept of the one before goes, the pass is queued.
     pub fn queue(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         self.queue_pass(ctx)?;
         self.enter_review(ctx)
     }
 
-    /// A short pass is queued: the PR stays where it is (no lock, no review), and `ended_on` marks no head read.
     pub fn queue_short(&self, ctx: &mut Ctx, short: &str) -> Result<(), Failure> {
         self.queue_pass(ctx)?;
         keep::Keep::on(ctx.conn).note_put(PASS_SHORT, self.key, short)
@@ -134,7 +116,6 @@ impl<'a> ReviewPass<'a> {
         self.advance(ctx, PassEvent::Queue, Who::App).map(|_| ())
     }
 
-    /// A teammate's PR that waits is In review once a pass of it is queued (your own PR is moved by Review now).
     fn enter_review(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         let pr = PullRequest::load(ctx, self.key)?;
         if pr.waits_for_github() && !ctx.picture(self.key)?.mine {
@@ -147,12 +128,10 @@ impl<'a> ReviewPass<'a> {
         self.session_in(ctx.conn)
     }
 
-    /// The session that runs the pass, read from the db alone.
     pub fn session_in(&self, conn: &Connection) -> Result<Option<String>, Failure> {
         keep::Keep::on(conn).note_get(PASS_SESSION, self.key)
     }
 
-    /// The pass runs in session `id`; `by_hand` when you asked for it.
     pub fn started(&self, ctx: &mut Ctx, id: &str, by_hand: bool) -> Result<(), Failure> {
         let key = self.key;
         keep::Keep::on(ctx.conn).note_put(PASS_SESSION, key, id)?;
@@ -172,7 +151,6 @@ impl<'a> ReviewPass<'a> {
             }
             .add(ctx.conn, ctx.now);
         }
-        // what comes after this moment is news for the next pass, also what lands while this one runs
         let mark = Mark {
             head: head.clone(),
             at: clock::stamp(ctx.now),
@@ -199,7 +177,6 @@ impl<'a> ReviewPass<'a> {
         Ok(())
     }
 
-    /// The head the pass started on: the one it reads, whatever is pushed meanwhile.
     pub fn head_read(&self, ctx: &Ctx) -> Result<Option<String>, Failure> {
         keep::Keep::on(ctx.conn).note_get(READ, self.key)
     }
@@ -210,11 +187,8 @@ impl<'a> ReviewPass<'a> {
             .is_some())
     }
 
-    /// The pass ended on `head`: it does not start again by itself for that head, and the staged fixes wait for it no more
-    /// (it read them, or it was stopped and nothing will).
     pub fn ended_on(&self, ctx: &mut Ctx, head: &str) -> Result<(), Failure> {
         let key = self.key;
-        // a short pass read no review's worth of the PR: it ends without a head read
         if keep::Keep::on(ctx.conn)
             .note_get(PASS_SHORT, key)?
             .is_some()
@@ -232,14 +206,11 @@ impl<'a> ReviewPass<'a> {
         keep::Keep::on(ctx.conn).note_del(RESUME, key)
     }
 
-    /// The pass is for what came after `since` (the mark, or your last review): `start-pass` then takes the reviewed
-    /// head again, lists those words and says so in the first words.
     pub fn news_put(&self, ctx: &mut Ctx, since: &Mark) -> Result<(), Failure> {
         let kept = serde_json::to_string(since).unwrap_or_default();
         keep::Keep::on(ctx.conn).note_put(NEWS, self.key, &kept)
     }
 
-    /// What the pass counts from, when it is for news; None for any other pass.
     pub fn news(&self, ctx: &Ctx) -> Result<Option<Mark>, Failure> {
         Ok(keep::Keep::on(ctx.conn)
             .note_get(NEWS, self.key)?
@@ -250,8 +221,6 @@ impl<'a> ReviewPass<'a> {
         keep::Keep::on(ctx.conn).note_get(PASS_ENDED, self.key)
     }
 
-    /// A paused pass goes on first at the next free worker, once `after` (the PR that took its worker) has started; ""
-    /// waits for no one. None: it waits for you.
     pub fn resume_next(&self, ctx: &mut Ctx, after: Option<&str>) -> Result<(), Failure> {
         match after {
             Some(after) => keep::Keep::on(ctx.conn).note_put(RESUME, self.key, after),
@@ -259,7 +228,6 @@ impl<'a> ReviewPass<'a> {
         }
     }
 
-    /// The paused pass goes on at the next free worker: it was told so, and what took its worker has started.
     pub fn resumes_next(&self, ctx: &Ctx) -> Result<bool, Failure> {
         let Some(after) = keep::Keep::on(ctx.conn).note_get(RESUME, self.key)? else {
             return Ok(false);
@@ -267,7 +235,6 @@ impl<'a> ReviewPass<'a> {
         Ok(after.is_empty() || !ReviewPass::keys_in(ctx, "queued")?.contains(&after))
     }
 
-    /// The paused pass is told to go on at the next free worker (shown on its card).
     pub fn goes_on_next(&self, ctx: &Ctx) -> Result<bool, Failure> {
         Ok(keep::Keep::on(ctx.conn)
             .note_get(RESUME, self.key)?
@@ -275,9 +242,7 @@ impl<'a> ReviewPass<'a> {
     }
 }
 
-/// The pass's end, as the session asked for it and as posting it went.
 impl ReviewPass<'_> {
-    /// The end while the pass is Ending; none in any other state.
     pub(crate) fn ending(&self, ctx: &Ctx) -> Result<Option<Ending>, Failure> {
         let machine = Machine::<Pass>::read(ctx.conn, self.key())?;
         let Some(row) = machine
@@ -315,7 +280,6 @@ impl ReviewPass<'_> {
         }))
     }
 
-    /// One move of the end pinned to the version the poster holds: the new version. A refusal means another poster moved it.
     pub(crate) fn receipt(
         &self,
         ctx: &mut Ctx,
@@ -334,7 +298,6 @@ impl ReviewPass<'_> {
         }
     }
 
-    /// The run the pass was: finished with the comments it posted, or stopped when it was ended early.
     pub(crate) fn keep_run(&self, ctx: &mut Ctx, claim: &Claim, no_mark: bool) {
         let findings = Runs::posted(ctx.conn, self.key()).unwrap_or_default();
         let how = if no_mark {
@@ -354,7 +317,6 @@ impl ReviewPass<'_> {
         );
     }
 
-    /// A posting for the PR is on its way.
     pub fn end_pending(&self, ctx: &Ctx) -> bool {
         self.ending(ctx)
             .ok()
@@ -362,8 +324,6 @@ impl ReviewPass<'_> {
             .is_some_and(|ending| ending.failed.is_none())
     }
 
-    /// What the pass end still has to do, in a line: a posting on its way, or one that failed and waits for the
-    /// session to end the pass again.
     pub fn end_waiting(&self, ctx: &Ctx) -> Option<String> {
         let ending = self.ending(ctx).ok().flatten()?;
         Some(match ending.failed {
@@ -372,7 +332,6 @@ impl ReviewPass<'_> {
         })
     }
 
-    /// The pass is over: its worker is free and it does not start again for this head.
     pub(crate) fn settle(&self, ctx: &mut Ctx, session: &str, head: &str) -> Result<(), Failure> {
         let state = self.state(ctx)?;
         if matches!(state.as_deref(), Some("running" | "ending")) {
@@ -394,8 +353,6 @@ impl ReviewPass<'_> {
         Ok(())
     }
 
-    /// The PR's In review job ends with the pass: the PR goes where its picture says. A private review of yours ends
-    /// its job with `self-end`.
     fn review_over(&self, ctx: &mut Ctx, word: &str) -> Result<(), Failure> {
         let Ok(pr) = PullRequest::load(ctx, self.key()) else {
             return Ok(());

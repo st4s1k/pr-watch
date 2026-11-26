@@ -15,7 +15,6 @@ fn settings() -> Settings {
     Settings::from(serde_json::json!({}))
 }
 
-/// A sandbox db, the PR table and the `PR` def of `state`; `scene` gets the connection to set the scene up.
 fn late_for(
     name: &str,
     state: Pr,
@@ -136,8 +135,6 @@ fn asleep_past_the_limit_is_not_late_then_late_once_awake_minutes_pass() {
 
 #[test]
 fn a_sleep_before_the_take_does_not_stretch_fixings_limit_twice() {
-    // Fixing from the start, asleep from minute 5 to 840, taken by the fix session at minute 841: 6 awake minutes
-    // waited. The limit is Fixing's own plus those 6, not plus 841.
     uncounted::paused(true, BEGAN + 5 * MINUTE);
     uncounted::paused(false, BEGAN + 840 * MINUTE);
     let taken = |conn: &mut Connection| {

@@ -1,6 +1,3 @@
-//! `prw state pictures`: every PR's whole picture in one call. Each is kept as the latest; a check sends only Merged
-//! and Closed as moves, a draft's leaving Draft once it is ready, and the first state of a PR it sees for the first
-//! time; the rest is what the state takes now.
 use std::any::Any;
 
 use prw_core::table::Who;
@@ -14,7 +11,6 @@ use crate::picture::Picture;
 use crate::pr::Pr;
 use crate::request::PullRequest;
 
-/// A move a check may send.
 enum CheckMove {
     Merged,
     Closed,
@@ -39,10 +35,8 @@ impl CheckMove {
     }
 }
 
-/// The note of a ticket one PR of yours merged for, which outlives the PR's picture: its value is the PR's key.
 pub const MERGED_NOTE: &str = "ticket-merged";
 
-/// The pictures one check read, to keep.
 pub struct Pictures<'a>(&'a [Picture]);
 
 impl<'a> Pictures<'a> {
@@ -50,7 +44,6 @@ impl<'a> Pictures<'a> {
         Pictures(pictures)
     }
 
-    /// Keep the pictures and settle each key; an answer says whether its key is parked.
     pub fn apply(&self, ctx: &mut Ctx) -> Result<Vec<Answer>, Failure> {
         let mut answers = Vec::new();
         for picture in self.0 {
@@ -77,8 +70,6 @@ impl<'a> Pictures<'a> {
         Ok(answers)
     }
 
-    /// The pictures a check read, out of the slot its `Round` carries them in (`Ctx::round` puts them there). A slot that
-    /// holds no pictures gives none.
     pub fn found(slot: &mut dyn Any) -> &mut [Picture] {
         slot.downcast_mut::<Vec<Picture>>()
             .map_or(&mut [], Vec::as_mut_slice)
@@ -103,8 +94,6 @@ impl<'a> Pictures<'a> {
         if !seen_before && state == Pr::WaitsForGitHub {
             derived.reviewed_now = Some(true);
         }
-        // This check is the read of the picture: the check before it is the earlier one. The note is of this stay, so a
-        // move below voids it.
         derived.last_fact = Fact::first(&derived).checked(ctx.conn, key, pr.kept().since)?;
         let step = match CheckMove::of(&derived) {
             Some(end)
@@ -131,9 +120,6 @@ impl<'a> Pictures<'a> {
         Ok(answer)
     }
 
-    /// A PR prw sees for the first time gets its first state from its facts, once: draft; reviewed (your review at the
-    /// head, or your own PR's head at prw's first check: an empty db starts no burst of reviews); or open (it waits
-    /// until a pass of it is queued).
     fn first_sight(ctx: &mut Ctx, picture: &Picture) -> Result<Option<Answer>, Failure> {
         if picture.merged || picture.closed {
             return Ok(None);
@@ -149,7 +135,6 @@ impl<'a> Pictures<'a> {
     }
 }
 
-/// A PR GitHub shows open again, closed by hand before, takes the state its picture gives: Draft or In review.
 fn reopened(picture: &Picture) -> Pr {
     if picture.draft {
         Pr::Draft
@@ -158,12 +143,10 @@ fn reopened(picture: &Picture) -> Pr {
     }
 }
 
-/// A draft GitHub now says is ready leaves Draft: yours never reviewed is reviewed, the rest waits for GitHub.
 fn ready(picture: &Picture) -> Option<Pr> {
     (!picture.draft).then(|| left_draft(picture))
 }
 
-/// Where a draft goes once it is ready, by the picture: the one pick the check's read and your press on the card share.
 pub(crate) fn left_draft(picture: &Picture) -> Pr {
     if picture.mine && !picture.reviewed() {
         Pr::InReview

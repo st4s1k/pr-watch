@@ -1,5 +1,3 @@
-//! The read of one check: the repos of config.json, read in parallel, and their pictures made ready for the cards.
-//! The app runs the check and tells the read when.
 mod behind;
 mod faillog;
 mod node;
@@ -31,7 +29,6 @@ use self::repo::{Got, Repo, Timed};
 
 const LIMIT_SECS: u64 = 240;
 
-/// The limit of one repo's read: 4 minutes. `PRW_REPO_LIMIT_SECS` shortens it for tests.
 fn limit() -> Duration {
     let secs = std::env::var("PRW_REPO_LIMIT_SECS")
         .ok()
@@ -39,15 +36,12 @@ fn limit() -> Duration {
     Duration::from_secs(secs.unwrap_or(LIMIT_SECS))
 }
 
-/// The numbers among `keys` that are `repo`'s.
 fn numbers_of(keys: &[String], repo: &settings::Repo) -> Vec<u64> {
     keys.iter()
         .filter_map(|key| PrKey::number_in(key, &repo.name))
         .collect()
 }
 
-/// Every repo's read, each with its time. `known` are the numbers of each repo's PRs prw keeps, and the merged PRs of
-/// `again` are read once more. The repos are read at the same time, and a read that panics fails alone.
 fn read_all(
     github: Option<&Github>,
     repos: &[settings::Repo],
@@ -77,31 +71,20 @@ fn read_all(
     })
 }
 
-/// What one check read on GitHub.
 #[derive(Default)]
 pub struct Repos {
-    /// Every picture read.
     pub found: Vec<Picture>,
-    /// The picture of each of those PRs kept before this check.
     before: HashMap<String, Picture>,
-    /// Each repo's read: its time and gh calls.
     pub timed: Vec<RepoRead>,
-    /// The repos that could not be read, with why.
     pub failed: Vec<(String, String)>,
-    /// The repos prw had read before this check.
     pub seen: HashSet<String>,
-    /// The people the PRs name: each login with its name.
     pub names: Vec<(String, String)>,
-    /// The PRs prw keeps of a repo that failed, with why.
     unread: Vec<(String, u64, String)>,
-    /// Each repo whose main went red or green again.
     main: Vec<Notice>,
-    /// None when no repo is watched.
     github: Option<Github>,
 }
 
 impl Repos {
-    /// Reads `repos` on GitHub, one at a time in parallel. A repo that hangs stops at its limit and fails alone.
     pub fn read(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -116,7 +99,6 @@ impl Repos {
         let known: Vec<Vec<u64>> = repos.iter().map(|repo| numbers_of(&open, repo)).collect();
         let again = ctx.merged_to_read_again(Settings::of(state_dir).merged_keep())?;
         let reads = read_all(github.as_ref(), repos, &known, &again);
-        // stopped at its limit while it read: it writes and starts nothing more
         if process::is_halted() {
             return Err(usage("the check was stopped at its limit"));
         }
@@ -133,8 +115,6 @@ impl Repos {
         Ok(read)
     }
 
-    /// Adds one repo's read: its pictures and names, or why it failed. The actions log gets a line when a repo starts
-    /// to fail, goes on failing or works again.
     fn add(
         &mut self,
         ctx: &mut Ctx,
@@ -177,8 +157,6 @@ impl Repos {
         self.timed.push(one);
     }
 
-    /// The rest of the read, which makes the pictures ready for the cards. A note settled as not changed is muted, and
-    /// a closed PR's notes are settled. Then the steps that still change a picture run, around the read of main's CI.
     pub fn finish(&mut self, ctx: &mut Ctx, repos: &[settings::Repo]) {
         self.before = self
             .found
@@ -204,9 +182,6 @@ impl Repos {
             .run(Place::Base);
     }
 
-    /// GitHub answers UNKNOWN for a few minutes after a base change: that is no answer, so each such PR keeps the
-    /// conflict it had at the last read for what shows it (Rebase now, the conflict comment, the notice) until GitHub
-    /// says CONFLICTING or MERGEABLE. The PR's state does not move on it: `Picture::sure` holds it.
     fn keep_conflicts(&mut self) {
         for picture in self.found.iter_mut().filter(|one| one.unsure) {
             if let Some(before) = self.before.get(&picture.key) {
@@ -215,8 +190,6 @@ impl Repos {
         }
     }
 
-    /// What the check of `repos` watched repos did, once the cards are written and Jira is read: `names` kept, each
-    /// PR's answer and the Jira step.
     pub fn report(
         self,
         repos: usize,

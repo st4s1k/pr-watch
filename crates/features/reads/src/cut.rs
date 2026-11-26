@@ -1,5 +1,3 @@
-//! Passwords and tokens cut from what a read gives: a field whose name says it holds one is blanked, and so is a token in
-//! a link (`?t=<token>`).
 use serde_json::Value;
 
 const CUT: &str = "[cut]";
@@ -12,7 +10,6 @@ const NAMES: [&str; 6] = [
     "apikey",
 ];
 
-/// A text a read gave, before its secrets are cut.
 pub struct Cut<'a>(pub &'a str);
 
 impl Cut<'_> {
@@ -21,7 +18,6 @@ impl Cut<'_> {
         NAMES.iter().any(|word| low.contains(word))
     }
 
-    /// A link's `t=<token>` (or `token=`) blanked.
     fn link(text: &str) -> String {
         let mut out = String::new();
         let mut rest = text;
@@ -44,7 +40,6 @@ impl Cut<'_> {
         out
     }
 
-    /// `value` with every secret field blanked and every link's token cut, however deep.
     pub fn value(value: &Value) -> Value {
         match value {
             Value::Object(map) => Value::Object(
@@ -69,7 +64,6 @@ impl Cut<'_> {
         }
     }
 
-    /// An answer's body with its secrets cut: JSON is cut by field, anything else line by line for the links.
     pub fn body(&self) -> String {
         let text = self.0;
         match serde_json::from_str::<Value>(text) {

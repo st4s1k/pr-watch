@@ -1,8 +1,3 @@
-//! What a card says of its review, in the words the page reads: Queued with its place in its own queue, your order and
-//! what holds it, Reviewing (a pause is the same phase with the time it paused), or why no pass was started. Written by
-//! the owner of the passes (here) and read by the cards, one note per PR; the passes that run, by queue, are one note of
-//! their own, which `View::background` turns into the status's part.
-
 use prw_core::config::Settings;
 use prw_core::pass::PassEvent;
 use prw_core::prkey::PrKey;
@@ -24,16 +19,12 @@ use crate::short::Kind;
 use crate::start::Start;
 use crate::start::MINE;
 
-/// The note the cards read (key: the PR).
 pub const CARD: &str = "reviewcard";
-/// The passes that run, by queue (key: `all`).
 const RUNNING: &str = "reviewrunning";
-/// The line a session of yours runs for a pass a limit holds.
 const PROMPT: &str = "Use the prw-pr-review skill on {repo} PR {number}";
 const PRIVATE_PROMPT: &str =
     "Use the prw-pr-review skill in private mode on my own PR {repo} PR {number}";
 
-/// What a queued entry's card is made of.
 struct Queued<'a> {
     key: &'a str,
     entry: &'a Entry,
@@ -46,13 +37,9 @@ struct Queued<'a> {
     blocker: Option<Value>,
 }
 
-/// The review card notes the owner of the passes writes.
 pub struct View;
 
 impl View {
-    /// A queued entry as the page reads it: `place` only while nothing holds it (it counts in its own queue), `why` hours
-    /// while the working hours do, `usageWait` while a limit of Settings › Usage does, `blockedBy` while a live session of
-    /// the PR that the review cannot close holds it (`Close::blocker`).
     fn queued(card: Queued) -> Value {
         let Queued {
             key,
@@ -89,7 +76,6 @@ impl View {
         if entry.retry {
             fields.insert("retried".into(), json!(true));
         }
-        // it waited long enough to go ahead of the smaller ones
         if late && entry.asked.is_none() && entry.placed.is_none() && !entry.retry {
             fields.insert("waitingSince".into(), json!(clock::stamp(entry.at)));
         }
@@ -128,7 +114,6 @@ impl View {
         card
     }
 
-    /// A short pass is no review: its queued note carries its kind (`checks`, `conflict`), as the page reads it.
     fn with_short(ctx: &Ctx, key: &str, mut note: Value) -> Value {
         if let Some((kind, _)) = Kind::of(ctx.conn, key) {
             note[kind.key] = json!(true);
@@ -152,13 +137,11 @@ impl View {
             let Some((_, entry)) = entries.iter().find(|(name, _)| name == key) else {
                 continue;
             };
-            // background off: the pass waits unseen, as the old app's card shows nothing of it
             if !rules.background && entry.asked.is_none() {
                 continue;
             }
             let held = Hold::kept(ctx.conn, key)?;
             let queue = Start::queue_of(ctx, key);
-            // every worker of its queue is busy with other PRs, and nothing else holds it
             let waits = held.is_empty()
                 && !working.contains(key)
                 && Start::free(ctx, state_dir, queue)? == 0;
@@ -167,7 +150,6 @@ impl View {
                 *count += 1;
                 *count
             });
-            // a session of the PR that the review cannot close for itself: the card says whose and since when
             let blocker = if held.is_empty() && !waits {
                 Close::blocker(ctx, state_dir, key)?
             } else {
@@ -222,7 +204,6 @@ impl View {
                     phase["paused"] = json!(since);
                     phase["resume"] = phase["goesOnNext"].clone();
                 } else {
-                    // the time limit stops it by itself, the time the Mac slept not counted
                     let left = session_minutes * 60 + uncounted::since(since_secs, ctx.now);
                     phase["endsAt"] = json!(clock::stamp(since_secs + left));
                     running.push(key.clone());
@@ -231,7 +212,6 @@ impl View {
             }
         }
         running.sort();
-        // the PRs that hold a worker, by queue: the box's "N busy"
         let mut runs = serde_json::Map::new();
         for (name, _) in QUEUES {
             let keys: Vec<&String> = working
@@ -261,7 +241,6 @@ impl View {
         Ok(())
     }
 
-    /// The line a session of yours runs for the pass a limit of Settings › Usage holds on `key`; none when no limit holds it.
     pub fn held_prompt(conn: &prw_core::store::Connection, key: &str) -> Option<String> {
         let card: Value =
             serde_json::from_str(&keep::Keep::on(conn).note_get(CARD, key).ok()??).ok()?;
@@ -270,8 +249,6 @@ impl View {
             .map(String::from)
     }
 
-    /// The status's `background`: whether reviews start by themselves, the passes that run (and by queue), and how many of
-    /// each queue run at once and at most. The workers are read from the settings, so a press shows at once.
     pub fn background(conn: &prw_core::store::Connection, state_dir: &StateDir) -> Value {
         let kept: Value = keep::Keep::on(conn)
             .note_get(RUNNING, "all")

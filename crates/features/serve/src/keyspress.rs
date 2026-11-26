@@ -1,6 +1,3 @@
-//! The window's changed keys: `GET /api/keys` (`{"keys": {...}}`) and `POST /api/keys` (the whole map, checked by
-//! `KeyMap::parse`, then kept in the page's small memory). A look the window keeps through `prw`, not a setting: no Save
-//! and no Undo. The guard keeps both addresses on the computer itself.
 use axum::extract::State;
 use axum::response::Response;
 use axum::routing::get;
@@ -12,7 +9,6 @@ use serde_json::{json, Value};
 
 use crate::app::App;
 
-/// The addresses of the window's keys.
 pub struct KeyRoutes;
 
 impl KeyRoutes {

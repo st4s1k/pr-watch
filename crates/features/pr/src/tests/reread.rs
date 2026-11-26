@@ -12,12 +12,10 @@ const KEY: &str = "acme-orders#171";
 const HEAD: &str = "def5678abc";
 const BEGAN: i64 = 1_000_000;
 
-/// The PR `KEY` in `state`, its kept picture as `scene` makes it (a PR of yours at `HEAD`), read again against `world`.
 fn read_again(name: &str, state: Pr, scene: impl FnOnce(&mut Picture), world: &World) -> Found<Pr> {
     read_with(name, state, scene, |pr, ctx| world.reread(pr, ctx))
 }
 
-/// The same read, before the app's own move to Your call.
 fn before_again(
     name: &str,
     state: Pr,

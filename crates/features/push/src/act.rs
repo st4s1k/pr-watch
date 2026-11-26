@@ -1,5 +1,3 @@
-//! What the app does after each check: the pushes that are still to run, the replies still due, and the worktrees of
-//! PRs that ended. One line in the actions log for each thing it did.
 use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
@@ -20,7 +18,6 @@ use crate::post::Post;
 use crate::push::Push;
 use crate::reply::ReplyDraft;
 
-/// The app's steps after each check, one function for each thing it does.
 pub(crate) struct Act;
 
 impl Act {
@@ -38,7 +35,6 @@ impl Act {
         Self::worktrees(ctx, state_dir);
     }
 
-    /// A PR in Pushing whose push has not run, or failed on the network: it runs now.
     fn pushes(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Failure> {
         for key in PullRequest::open_keys(ctx)? {
             let Some(pr) = PullRequest::read(ctx, &key)? else {
@@ -65,7 +61,6 @@ impl Act {
         Ok(())
     }
 
-    /// Push notes that a push left and GitHub did not take: posted now.
     fn notes(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Failure> {
         let settings = Settings::of(state_dir);
         for (key, _) in keep::Keep::on(ctx.conn).notes(PUSH_NOTE_DUE)? {
@@ -80,7 +75,6 @@ impl Act {
         Ok(())
     }
 
-    /// Replies that came due and were not posted (GitHub failed): posted now.
     fn replies(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), prw_core::wire::Failure> {
         let settings = Settings::of(state_dir);
         for key in keep::Replies::on(ctx.conn).keys_due()? {
@@ -95,7 +89,6 @@ impl Act {
         Ok(())
     }
 
-    /// A worktree whose PR ended and where no session runs goes.
     fn worktrees(ctx: &Ctx, state_dir: &StateDir) {
         let Ok(git) = Git::find() else { return };
         let busy: Vec<String> = Record::live(ctx.conn)
@@ -127,7 +120,6 @@ impl Act {
     }
 }
 
-/// Auto-push acts at each check, in its turn among the switches.
 pub fn register(registry: &mut Registry) {
     registry.add_step(Place::Read, Carry::run);
     registry.add_step(Place::Push, Act::run);

@@ -1,8 +1,3 @@
-//! What a rebase last did to a PR of yours, kept for its card: pushed (`rebased`) or left alone (`skipped`, with why),
-//! and told in one line to the ticket's session, so it never rebases the same branch at once. The card shows the result
-//! while it is about the PR's head. A skip is tried again only when the PR's head or its base's moves (`due`); the
-//! last five pushes PR Watch made are kept across later results.
-
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::keep;
@@ -16,12 +11,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::guards::Skip;
 
-/// The note that keeps it, by PR key.
 const KEPT: &str = "rebase-result";
-/// The pushes kept.
 const PUSHES: usize = 5;
 
-/// A rebase's last result. `state` is `rebased` or `skipped`.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Last {
@@ -30,28 +22,21 @@ pub struct Last {
     pub text: String,
     pub detail: String,
     pub at: String,
-    /// The PR's head the rebase started from, the head of the base it was on, and the head it pushed.
     pub head: String,
     pub main: String,
     pub new_head: String,
-    /// The name of the base it was rebased on.
     pub base: String,
-    /// Whether the PR's patches stayed the same through the rebase: true, false, or null when git could not tell.
     pub patches: Option<bool>,
-    /// PR Watch's pushes of the PR, oldest first: the head before, the head after, the base's head.
     pub pushes: Vec<[String; 3]>,
 }
 
-/// A rebase that pushed: `picture` is the PR as the rebase read it, `onto` the head of `base` it moved onto.
 pub struct Rebased<'a> {
     pub picture: &'a Picture,
     pub base: &'a str,
     pub onto: &'a str,
     pub new_head: &'a str,
-    /// What the card says, and whether the patches stayed the same.
     pub text: String,
     pub patches: Option<bool>,
-    /// The line the ticket's session hears.
     pub told: String,
 }
 
@@ -81,7 +66,6 @@ impl Last {
         }
     }
 
-    /// The rebase of `picture` was left alone: the card says "not rebased: <text>".
     pub fn skipped(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -107,8 +91,6 @@ impl Last {
         Ok(())
     }
 
-    /// False while the last result is a skip of this very head against this very base: a skip is tried again only once
-    /// either moves. A base head not read yet (`tip` empty) is always due.
     pub fn due(ctx: &Ctx, picture: &Picture) -> bool {
         let Some(last) = Self::read(ctx, &picture.key) else {
             return true;
@@ -119,10 +101,6 @@ impl Last {
             && last.main == picture.tip)
     }
 
-    // The one line to the ticket's session after PR Watch rebased its PR or left it alone, so the session never rebases the
-    // same branch at once. Auto-fix's rule holds: only while the PR's Auto-fix is on, never to a session you stopped
-    // telling.
-    /// Tell the live plan or build session of the PR's ticket `line`. A word that did not arrive is only logged.
     fn tell_ticket(ctx: &Ctx, state_dir: &StateDir, picture: &Picture, line: &str) {
         let key = picture.key.as_str();
         let Some(session) = Record::of_ticket(ctx.conn, &picture.ticket)
@@ -152,7 +130,6 @@ impl Last {
 }
 
 impl Rebased<'_> {
-    /// Keep the push as the PR's last result, with the last five pushes, and tell the ticket's session.
     pub fn keep(self, ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let (key, head) = (self.picture.key.as_str(), self.picture.head.as_str());
         let mut last = Last::started(ctx, key, head, self.onto);

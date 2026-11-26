@@ -1,9 +1,3 @@
-//! The old app's sweep after an update, once per repo, at the first check: the Stale-main guard left pr-watch, so a
-//! change request of it that still stands on a teammate's PR is dismissed ("released: the Stale-main guard left
-//! pr-watch"), and what of PR Watch's own no longer holds (a released hold or lock, an old note of the guard) is folded
-//! away. Only the guard's own words, by their exact format: never a finding, never another reviewer's, never a hold on
-//! top of your own change request (dismissing it would lift that finding), never one under a running review (it waits
-//! for the next check). The old app's code: `tidy` in bin/prwatch.py.
 use std::collections::HashSet;
 
 use prw_core::check::Round;
@@ -22,7 +16,6 @@ use crate::Error;
 const GONE: &str = "the Stale-main guard left pr-watch";
 const SOURCE: &str = "guard";
 
-/// The sweep of the Stale-main guard's leftovers.
 pub(crate) struct OldGuard;
 
 impl OldGuard {
@@ -41,7 +34,6 @@ impl OldGuard {
         word.len() == 7 && word.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
     }
 
-    /// `name@1a2b3c4` followed by `end`.
     fn at_sha(word: &str, end: &str) -> bool {
         word.strip_suffix(end)
             .and_then(|rest| rest.len().checked_sub(8).map(|at| rest.split_at(at)))
@@ -50,8 +42,6 @@ impl OldGuard {
             })
     }
 
-    /// A review body the old guard wrote, word for word up to the first full stop (three forms). A person's finding that
-    /// only starts alike ("Checks ran against the old schema only.") is none of them.
     fn is_guard_ask(body: &str) -> bool {
         let w: Vec<&str> = body.split(' ').collect();
         let more = |at: usize| w.len() > at + 1;
@@ -80,7 +70,6 @@ impl OldGuard {
         lockline::of(Self::text(review).trim_start()).is_some()
     }
 
-    /// GitHub counts only a reviewer's latest decisive review (an approval, a change request or a dismissal).
     fn decisive<'a>(
         reviews: &'a [Value],
         me: &str,
@@ -104,8 +93,6 @@ impl OldGuard {
         found
     }
 
-    /// The ids of the guard's holds to release on a PR, from the REST list of its reviews, and whether a hold waits
-    /// for a review that runs on the PR (it is released once the review ends).
     fn holds(reviews: &[Value], me: &str) -> (Vec<u64>, bool) {
         let mine: Vec<&Value> = reviews
             .iter()
@@ -142,7 +129,6 @@ impl OldGuard {
         )
     }
 
-    /// A hidden line of the guard's plain note: `<!-- pr-watch:stale-main <40 hex> -->`.
     fn is_note(body: &str) -> bool {
         body.split("<!-- pr-watch:stale-main ").skip(1).any(|rest| {
             rest.get(..40)
@@ -151,8 +137,6 @@ impl OldGuard {
         })
     }
 
-    /// What of ours on a PR no longer holds and is still shown: (node id, kind) of each released hold, released lock (all
-    /// but the latest finished one, the record of what the last pass did) and old note of the guard.
     fn stale<'a>(found: &'a Value, me: &str) -> Vec<(&'a str, &'static str)> {
         let ours = |one: &Value| one["author"]["login"].as_str() == Some(me);
         let reviews = found["reviews"]["nodes"]
@@ -199,8 +183,6 @@ impl OldGuard {
         said.join(", ")
     }
 
-    /// One PR: its holds released, then what no longer holds folded away. Whether a hold waits for a review that runs
-    /// (the repo is swept again at the next check); Err: why it did not go through.
     fn tidy(repo: &Repo, number: u64) -> Result<bool, Error> {
         let at = format!("{} PR {number}", repo.name);
         let github = Github::find()?;
@@ -229,8 +211,6 @@ impl OldGuard {
         Ok(waits)
     }
 
-    /// Once the cards are written, over the repos the check read well: each repo not swept yet, every open PR of a
-    /// teammate on which a review of yours stands is tidied; a repo is swept for good once none failed or waited.
     pub(crate) fn sweep(round: &mut Round) {
         let (state_dir, repos) = (round.state_dir, round.read_well());
         let found = Pictures::found(round.found);

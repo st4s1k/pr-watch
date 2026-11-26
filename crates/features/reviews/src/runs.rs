@@ -1,7 +1,3 @@
-//! The runs of a PR, kept in pr-watch.db: a pass keeps where it entered its steps while it runs, and at its end (or its
-//! stop) one run is saved, never rewritten: its kind, head, times, outcome, steps and every row its session did.
-//! `GET /api/runs` lists a PR's runs, newest first, and gives one; a running card shows its steps (`progress`) and a
-//! finished one What it did (`reviewed`). Past `KEEP` runs the oldest without findings go first.
 use prw_core::pass::PRIVATE;
 use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
@@ -16,22 +12,14 @@ use crate::lock::STEPS;
 use crate::pass::ReviewPass;
 use crate::passsteps::{Ending, Pass};
 
-/// How many comments the pass posted (key: the PR).
 const COMMENTS: &str = "review-comments";
-/// A run (key: `<PR>@<end>`) and the PR's runs listed, newest first (key: the PR).
 const RUN: &str = "review-run";
 const RUNS: &str = "review-runs";
-/// Runs kept per PR: a disk guard.
 const KEEP: usize = 200;
-/// The step a private review begins at: it has no lock, so it begins reading the code.
 pub const PRIVATE_FIRST: usize = 3;
 
-/// How a pass ended.
 pub enum How {
-    /// It finished with this many findings.
-    Finished {
-        findings: usize,
-    },
+    Finished { findings: usize },
     Stopped,
 }
 
@@ -42,7 +30,6 @@ pub struct Ended<'a> {
     pub how: How,
 }
 
-/// The runs of a PR: what a pass keeps while it runs and the run saved at its end.
 pub struct Runs;
 
 impl Runs {
@@ -57,7 +44,6 @@ impl Runs {
         keep::Keep::on(conn).note_put(REVIEW_MOVES, key, &json!(moves).to_string())
     }
 
-    /// A pass begins at step `first`: what the session did before is forgotten.
     pub fn begin(ctx: &mut Ctx, key: &str, session: &str, first: usize) -> Result<(), Failure> {
         let now = ctx.now;
         Done::clear(ctx.conn, session).map_err(usage)?;
@@ -65,7 +51,6 @@ impl Runs {
         keep::Keep::on(ctx.conn).note_put(COMMENTS, key, "0")
     }
 
-    /// The session says it is at `step` (1 to 6).
     pub fn moved(ctx: &mut Ctx, key: &str, step: usize) -> Result<(), Failure> {
         let (now, step) = (ctx.now, step.clamp(1, STEPS.len()));
         let mut kept = Self::moves(ctx.conn, key)?;
@@ -76,18 +61,15 @@ impl Runs {
         Ok(())
     }
 
-    /// The pass posted `more` comments.
     pub fn commented(ctx: &mut Ctx, key: &str, more: usize) -> Result<(), Failure> {
         let total = Self::posted(ctx.conn, key)? + more;
         keep::Keep::on(ctx.conn).note_put(COMMENTS, key, &total.to_string())
     }
 
-    /// How many comments the pass posted.
     pub fn posted(conn: &Connection, key: &str) -> Result<usize, Failure> {
         Ok(Self::counted(conn, key)?.unwrap_or_default())
     }
 
-    /// The same, none when no pass is counting (it ended, or none began here).
     pub(crate) fn counted(conn: &Connection, key: &str) -> Result<Option<usize>, Failure> {
         Ok(keep::Keep::on(conn)
             .note_get(COMMENTS, key)?
@@ -98,7 +80,6 @@ impl Runs {
         format!("{count} finding{}", if count == 1 { "" } else { "s" })
     }
 
-    /// The run a pass is, from what it kept: None when no pass began here.
     fn built(ctx: &Ctx, key: &str, ended: &Ended) -> Result<Option<Value>, Failure> {
         let moves = Self::moves(ctx.conn, key)?;
         let Some(&(_, began)) = moves.first() else {
@@ -148,7 +129,6 @@ impl Runs {
         })
     }
 
-    /// Save the run a pass was and forget what it kept: a second end of the same pass saves nothing.
     pub fn end(ctx: &mut Ctx, key: &str, ended: &Ended) -> Result<(), Failure> {
         let Some(run) = Self::built(ctx, key, ended)? else {
             return Ok(());
@@ -170,8 +150,6 @@ impl Runs {
         keep::Keep::on(ctx.conn).note_del(COMMENTS, key)
     }
 
-    /// The pass of `key` was stopped, or its session let it go: its run so far is saved. It is never in the way of what
-    /// ends the pass, so a run that cannot be kept is not told.
     pub fn stopped(ctx: &mut Ctx, key: &str, private: bool) {
         let pass = ReviewPass::of(key);
         let session = pass.session(ctx).ok().flatten().unwrap_or_default();
@@ -185,7 +163,6 @@ impl Runs {
         let _ = Self::end(ctx, key, &ended);
     }
 
-    /// A PR's runs, newest first: [{at, head, outcome, tone, findings, kind}].
     pub fn list(conn: &Connection, key: &str) -> Result<Vec<Value>, Failure> {
         Ok(keep::Keep::on(conn)
             .note_get(RUNS, key)?
@@ -193,15 +170,12 @@ impl Runs {
             .unwrap_or_default())
     }
 
-    /// The whole run of `key` that ended at `at`.
     pub fn one(conn: &Connection, key: &str, at: &str) -> Result<Option<Value>, Failure> {
         Ok(keep::Keep::on(conn)
             .note_get(RUN, &format!("{key}@{at}"))?
             .and_then(|text| serde_json::from_str(&text).ok()))
     }
 
-    /// The marks a card shows: a pass that is ending (its end word is sent) is at its verdict whatever its last mark, even
-    /// with none; `ending` is when it began to end.
     fn shown(mut moves: Vec<(usize, i64)>, ending: Option<i64>) -> Vec<(usize, i64)> {
         let last = moves.last().map_or(0, |&(step, _)| step);
         if let Some(at) = ending.filter(|_| last < STEPS.len()) {
@@ -210,14 +184,11 @@ impl Runs {
         moves
     }
 
-    /// The six steps of a pass that runs: a private one skips the lock, the comments and the verdict, as it will at its end.
     fn running(moves: &[(usize, i64)], rows: &[Done], private: bool) -> Vec<Value> {
         let skips: &[(usize, &str)] = if private { &PRIVATE } else { &[] };
         Pass { moves, skips }.steps(rows, &Ending::Running)
     }
 
-    /// What a card says of a pass that runs: its step, the six steps with their counts and every row so far. A pass
-    /// that is ending shows its verdict, the lock's older words left out.
     fn progress(
         conn: &Connection,
         key: &str,
@@ -253,8 +224,6 @@ impl Runs {
         })))
     }
 
-    /// The card's `lock` of a pass this Mac runs: its progress under the lock's names, with how long it has been quiet.
-    /// The lock's link and time on GitHub are not kept here, so `url` stays out.
     fn lock_of(progress: &Value, now: i64) -> Value {
         let changed = progress["changedAt"].as_str().unwrap_or_default();
         let age = clock::parse(changed).map_or(0, |at| (now - at).max(0));
@@ -272,7 +241,6 @@ impl Runs {
         lock
     }
 
-    /// The last pass of `key` as a finished card shows it; none when it was stopped (the card says it stopped early).
     fn reviewed(conn: &Connection, key: &str) -> Result<Option<Value>, Failure> {
         let last = Self::list(conn, key)?
             .into_iter()
@@ -290,7 +258,6 @@ impl Runs {
         }))
     }
 
-    /// Puts `background.progress` on the card of a pass that runs (an ending one shows its verdict) and `past.reviewed` on one whose session closed.
     pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), Failure> {
         let put = |card: &mut Value, private: bool| -> Result<(), Failure> {
             let key = PrKey::new(

@@ -1,5 +1,3 @@
-//! The words that talk to the running prw serve: `prw quit` asks it to stop (its own address, from the db) and waits
-//! until its port is free; `prw status|run|shutdown|power-on|reopen` press the same buttons as the page.
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
 
@@ -11,7 +9,6 @@ use serde_json::{json, Value};
 
 use crate::running::Running;
 
-/// The running prw serve of one settings folder, reached through the db's port and token.
 pub struct Serve<'a>(&'a StateDir);
 
 impl<'a> Serve<'a> {
@@ -19,7 +16,6 @@ impl<'a> Serve<'a> {
         Self(state_dir)
     }
 
-    /// `GET path` of the running prw serve, as the page makes it: (the status, the body). Why not, when none runs.
     pub fn get(&self, path: &str) -> Result<(u16, String), wire::Failure> {
         let serve = Running::find(self.0)?.ok_or_else(|| {
             refused("prw serve is not running: the page's addresses are read from it")
@@ -36,7 +32,6 @@ impl<'a> Serve<'a> {
         }
     }
 
-    /// `POST path` with a JSON body to the running prw serve: (the status, the body). Why not, when none runs.
     pub fn post(&self, path: &str, body: &str) -> Result<(u16, String), wire::Failure> {
         let serve = Running::find(self.0)?.ok_or_else(|| {
             refused("prw serve is not running: the page's addresses are read from it")
@@ -44,7 +39,6 @@ impl<'a> Serve<'a> {
         serve.request("POST", path, body)
     }
 
-    /// The address of `path` on the running prw serve, with its token: where `prw setup` sends your browser.
     pub fn url(&self, path: &str) -> Result<String, wire::Failure> {
         let serve = Running::find(self.0)?.ok_or_else(|| {
             refused("prw serve is not running: open the PR Watch app, or run prw serve")
@@ -52,16 +46,13 @@ impl<'a> Serve<'a> {
         Ok(serve.url(path))
     }
 
-    /// The app's stream (`/api/stream?app=1`), held open until serve ends it or goes quiet: while it is open, serve knows an app is
-    /// there and does not open one. Why not, when none runs.
     pub fn hold_app(&self) -> Result<(), wire::Failure> {
         let serve = Running::find(self.0)?
             .ok_or_else(|| refused("prw serve is not running: nothing to hold"))?;
         serve.hold("/api/stream?app=1", Duration::from_secs(45))
     }
 
-    /// `prw quit`: asks the running one to stop and waits until its port is free.
-    #[allow(clippy::disallowed_methods)] // stray until app-root
+    #[allow(clippy::disallowed_methods)]
     pub fn quit(&self) -> Reply {
         let Some(serve) = Running::find(self.0)? else {
             return Ok("prw serve is not running\n".into());
@@ -80,8 +71,6 @@ impl<'a> Serve<'a> {
         )))
     }
 
-    /// `prw status|run|shutdown|power-on|reopen [--json]`: the same button as the page's. With no prw serve running,
-    /// Shut down and Power on are kept for its next start; the others need it.
     pub fn press(&self, button: LoopButton, json: bool) -> Reply {
         let word = button.word().as_str();
         let power = |on: bool| if on { "on" } else { "shut down" };

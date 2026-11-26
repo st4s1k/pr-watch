@@ -1,6 +1,3 @@
-//! The trial merge at each check: your open PRs are merged into their base in prw's own clone, changing nothing, and
-//! "behind" and "conflicts with main" become facts of the picture, from git instead of GitHub's lazy answer. A repo
-//! with no clone yet gets it at the first trial, as the old app did, so the first check already knows a PR is behind.
 use prw_core::config::Settings;
 use std::path::Path;
 
@@ -20,11 +17,9 @@ use crate::Error;
 
 type BaseFacts = (String, u32, String);
 
-/// The trial merge of each check.
 pub(crate) struct Trial;
 
 impl Trial {
-    /// Set `behind_main` and `conflicts` of each of your open PRs the check read that the clone can judge.
     pub(crate) fn run(round: &mut Round) {
         let Ok(git) = Git::find() else { return };
         let state_dir = round.state_dir;
@@ -52,8 +47,6 @@ impl Trial {
                 Ok(None) => {}
                 Err(why) => log::action(&format!("{}: no trial merge: {why}", picture.key)),
             }
-            // a rebase of this head stopped in the PR's folder is a clash with main, whatever a merge of the two tips says;
-            // one that still runs holds the turn and is no clash: the folder is read with the turn in hand
             let tree = Worktree { state_dir, pr: &pr };
             let turn = Turn::take(state_dir, By::Check).ok().flatten();
             if turn.is_some() && tree.stopped_at(&picture.head) {
@@ -62,9 +55,6 @@ impl Trial {
         }
     }
 
-    /// (behind its base, conflicts with it, and when behind: the base's short head, how many commits it lacks, the short
-    /// fork point) for the picture's head. None: it is not on the default branch (a PR on another branch keeps GitHub's
-    /// facts).
     fn look(
         git: &Git,
         state_dir: &StateDir,
@@ -99,7 +89,6 @@ impl Trial {
         Ok(Some((behind, !merges, facts)))
     }
 
-    /// The base's short head, how many of its commits `head` lacks and the short fork point, from the clone.
     fn base_facts(git: &Git, clone: &Path, base: &str, head: &str) -> Option<BaseFacts> {
         let short = |what: &str| git.run(clone, &["rev-parse", "--short=7", what]).ok();
         let lacks = git

@@ -41,6 +41,11 @@ impl Shipping {
     /// as its build started ("": by its subject)
     pub fn ship(w: &mut dyn ShipWorld, lane: &Lane, sha: &str, given: &str) -> Shipped {
         let folder = lane.folder.as_str();
+        if !w.is_commit(sha) {
+            w.say(&format!("  {sha} is not a commit: nothing shipped"));
+            Flight::forget(w, folder, sha);
+            return Shipped::Held;
+        }
         Flight::settle_left(w, folder); // an item an earlier ship put on main but did not mark
         let title = Flight::title_for(w, folder, sha, given); // a restart has none: the recorded one
         if !title.is_empty() && w.item_done(&title, sha) {

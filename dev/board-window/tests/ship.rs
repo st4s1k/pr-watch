@@ -17,7 +17,7 @@ use prw_dev::ship::sessionend::SessionEnd;
 use prw_dev::ship::shipped::Shipped;
 use prw_dev::ship::shipping::Shipping;
 use prw_dev::ship::world::Real;
-use prw_dev::ship::{Commit, ShipWorld};
+use prw_dev::ship::{Commit, ShipWorld, World};
 use serde_json::json;
 use shipkit::{ended, kit, Kit};
 use std::fs;
@@ -1370,4 +1370,19 @@ fn a_stopped_fix_session_on_empty_model_does_not_retry_on_opus() {
         w.said.last().unwrap(),
         "  abc1234 not shipped: its item was parked or dropped while it waited for a fix session"
     );
+}
+
+#[test]
+fn a_ship_of_a_word_that_is_no_commit_takes_no_lock_and_drops_its_record() {
+    let mut w = changed(&[("run.sh", "echo hi\n")]);
+    w.not_commits = vec!["/t/plan.md".into()];
+    Flight::note_ship(&mut w, "bugs", "/t/plan.md", TITLE, None);
+    w.steps.clear();
+    assert_eq!(
+        Shipping::ship(&mut w, &lane("bugs"), "/t/plan.md", TITLE),
+        Shipped::Held
+    );
+    assert_eq!(w.flight("bugs"), None);
+    assert!(w.holds.is_empty() && w.prompts.is_empty(), "{:?}", w.steps);
+    assert_eq!(w.said, ["  /t/plan.md is not a commit: nothing shipped"]);
 }

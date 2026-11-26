@@ -68,6 +68,7 @@ pub struct Kit {
     pub docs_stop: Option<String>, // why the docs sweep may not start
     pub docs: Vec<Result<Vec<String>, String>>, // each docs sweep's end, Ok(none) when none left
     pub docs_wait_at: Option<i64>, // when the docs item was queued (the wait for it counts from here)
+    pub not_commits: Vec<String>,  // the words that are no commit
 }
 
 /// A fix session that ended with that last line on that model
@@ -144,6 +145,7 @@ pub fn kit() -> Kit {
         docs_stop: None,
         docs: vec![],
         docs_wait_at: None,
+        not_commits: vec![],
     }
 }
 
@@ -436,6 +438,9 @@ impl World for Kit {
 }
 
 impl ShipWorld for Kit {
+    fn is_commit(&mut self, sha: &str) -> bool {
+        !self.not_commits.iter().any(|word| word == sha)
+    }
     fn changed(&mut self, _sha: &str) -> Vec<String> {
         self.changed.clone()
     }

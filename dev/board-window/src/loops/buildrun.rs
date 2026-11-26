@@ -526,7 +526,7 @@ impl<'a> Run<'a> {
         })
         .expect("its build folder is always made clean");
         self.w.sweep("used");
-        let cut = end.stopped || end.limited || end.offline || end.login || end.credit;
+        let cut = end.stopped || end.cut_off();
         let over = end.result.starts_with("WAITING")
             || !EndWords(&end.result).cannot_check().is_empty()
             || !EndWords(&end.result).crate_cycle().is_empty()
@@ -556,7 +556,19 @@ impl<'a> Run<'a> {
         if let Some(next) = self.end_in_checks(end, pick) {
             return next;
         }
+        if end.stopped || end.cut_off() {
+            if end.stopped {
+                self.keep_item.clear();
+            }
+            return self.cut_off(end, from);
+        }
         if end.result.starts_with("READY") {
+            if !self.w.is_commit(sha) {
+                self.w.say(&format!(
+                    "  \"{item}\": the READY word {sha} is not a commit: nothing shipped, built again"
+                ));
+                return self.again_on(from);
+            }
             if (batch.len() > 1 && !self.retry_unbuilt(batch, &from, sha))
                 || !self.ship_ready(sha, item, &pick.text, vip)
             {
@@ -622,11 +634,6 @@ impl<'a> Run<'a> {
             if !self.finish(false) || !self.park_it("-", &end.result, item, &could_not) {
                 return STOPPING;
             }
-        } else if end.stopped || end.limited || end.offline || end.login || end.credit {
-            if end.stopped {
-                self.keep_item.clear();
-            }
-            return self.cut_off(end, from);
         } else if lane == "refactor"
             || (lane == "testfix"
                 && batch
@@ -672,7 +679,7 @@ impl<'a> Run<'a> {
         {
             return None;
         }
-        let cut = end.stopped || end.limited || end.offline || end.login || end.credit;
+        let cut = end.stopped || end.cut_off();
         let parks = self.parks;
         if !cut && !self.finish(false) {
             return Some(STOPPING);

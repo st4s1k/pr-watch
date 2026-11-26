@@ -2634,3 +2634,21 @@ fn a_session_started_with_the_ship_lock_held_ends_at_once_where_it_would_wait_fo
         );
     }
 }
+
+#[test]
+fn an_answer_with_a_result_line_is_not_cut_off_by_its_words() {
+    let mut w = world(&[answered(
+        "Plan: a review the network cut off\nREADY /a/plan.md\n",
+    )]);
+    assert!(!run(&mut w, "x", "build").offline);
+    let mut w = world(&[answered("API Error: Can't reach the API server\n")]);
+    assert!(run(&mut w, "x", "build").offline);
+    let mut w = world(&[answered(
+        "usage limit\nreached your Fable limit\ncredit balance is too low\nREADY abc1234 build\n",
+    )]);
+    let end = run(&mut w, "x", "build");
+    assert_eq!(
+        (end.limited, end.fable_limit, end.credit),
+        (false, false, false)
+    );
+}

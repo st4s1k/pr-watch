@@ -1,7 +1,3 @@
-//! A look for a new release: what is known here (`local_state`), the full look that fetches (`check`: the saved state,
-//! and the Errors panel when it fails), and what the page reads (`status`). An update is offered only for a release
-//! newer than the one this copy runs, and installs exactly that release, never a branch head.
-
 use prw_core::changelog::Changelog;
 use prw_core::clock;
 use prw_core::config::Settings;
@@ -19,7 +15,6 @@ use crate::saved::Saved;
 use crate::Error;
 
 pub const NO_UPSTREAM: &str = "this copy does not say where its releases are";
-/// The saved keys a look keeps: each release is tried and told once, and a look while an update installs keeps its mark.
 const KEEP: [&str; 6] = [
     "autoTried",
     "autoRetry",
@@ -31,7 +26,6 @@ const KEEP: [&str; 6] = [
 
 pub struct Cfg {
     pub interval: i64,
-    /// `update_branch`: the branch a checkout updates from; empty, the one it tracks.
     pub branch: String,
     pub auto: bool,
     pub beta: bool,
@@ -60,7 +54,6 @@ impl Cfg {
     }
 }
 
-/// A look for a new release in one state folder: its settings, and the look's steps.
 pub struct Look<'a> {
     pub state_dir: &'a StateDir,
     pub cfg: Cfg,
@@ -82,8 +75,6 @@ impl<'a> Look<'a> {
             .collect()
     }
 
-    /// The network part of a look, what to keep of it: the app's releases, or a checkout's marks of its tags (nothing when
-    /// the list cannot be read now: the last look's marks stay).
     pub fn fetch(&self, here: &Here, git: Option<&Git>) -> Result<Value, Error> {
         let upstream = here.upstream(git);
         if here.app.is_some() {
@@ -92,7 +83,6 @@ impl<'a> Look<'a> {
             return Ok(json!({"releases": found.iter().map(Release::to_json).collect::<Vec<_>>()}));
         }
         let git = git.ok_or(Error::NoGit)?;
-        // the branch and the release tags; a release tag moved upstream moves here too
         let (remote, branch, _) = here.track(git, &self.cfg.branch)?;
         let branch_ref = format!("+refs/heads/{branch}:refs/remotes/{remote}/{branch}");
         git.run(
@@ -115,7 +105,6 @@ impl<'a> Look<'a> {
         ))
     }
 
-    /// The sections of a changelog between `release` (not included) and `upto` (included).
     fn between(sections: Vec<Value>, release: Option<&str>, upto: &str) -> Vec<Value> {
         sections
             .into_iter()
@@ -176,7 +165,6 @@ impl<'a> Look<'a> {
                 .as_array()
                 .map(|_| Self::strings(&marks["fullReleases"])),
         );
-        // the releases in the history of the branch it updates from
         let (_, _, upstream) = here.track(git, &self.cfg.branch)?;
         let tags = Version::newest_first(
             run(&["tag", "--list", "v*", "--merged", &upstream])?
@@ -222,8 +210,6 @@ impl<'a> Look<'a> {
                 .collect();
             let index = run(&["show", &format!("{tag}:CHANGELOG.md")]).unwrap_or_default();
             let release = Version::is_release(&running).then_some(running.as_str());
-            // A tag from before the split holds every section in its CHANGELOG.md; later ones, a file per release in
-            // changelog/, read at that tag back to the running release.
             let text = Changelog(&index).text(release, |name| {
                 run(&["show", &format!("{tag}:changelog/{name}.md")]).ok()
             });
@@ -238,8 +224,6 @@ impl<'a> Look<'a> {
         )
     }
 
-    /// Everything that needs no network: the version here and the newest release an update may take, by the marks of
-    /// this look (`found`) or the last one's.
     pub fn local_state(
         &self,
         here: &Here,
@@ -255,13 +239,10 @@ impl<'a> Look<'a> {
         }
     }
 
-    /// The full look: fetches, saves the result and returns it. `seen`: the person asked (Check for updates) and saw the
-    /// answer, so a new release found now needs no notification.
     pub fn check(&self, seen: bool) -> Value {
         let previous = Saved(self.state_dir).read();
         let here = match Here::find() {
             Ok(here) => here,
-            // Not the app or a checkout: only said, never saved as the shared status the page shows.
             Err(why) => {
                 return json!({"error": why.to_string().chars().take(240).collect::<String>()})
             }
@@ -296,7 +277,6 @@ impl<'a> Look<'a> {
         info
     }
 
-    /// A look in the Errors panel: a failed one, tried again in 30 min at most, marked recovered once a look works.
     fn report(&self, info: &Value, previous: &Value, failure: Option<&str>) {
         let state_dir = self.state_dir;
         if let Some(why) = failure {
@@ -311,8 +291,6 @@ impl<'a> Look<'a> {
         }
     }
 
-    /// What the page reads: the saved look, what is known here now, and the jobs a wait names as they are now. None when
-    /// this copy is neither the app nor a checkout.
     pub fn status(&self) -> Value {
         let (kept, cfg, state_dir) = (Saved(self.state_dir).read(), &self.cfg, self.state_dir);
         let local = Here::find()
@@ -345,8 +323,6 @@ impl<'a> Look<'a> {
         info
     }
 
-    /// What Health says of the last look: only a look that was made and failed is a warning; a copy that is neither the
-    /// app nor a checkout made none.
     pub fn failure(&self) -> Option<String> {
         let status = self.status();
         status["error"]
@@ -355,7 +331,6 @@ impl<'a> Look<'a> {
             .map(|why| format!("the last look failed: {why}"))
     }
 
-    /// Why a release that Check for updates found (auto-update on) cannot install at once, or None.
     fn not_now(&self, info: &Value) -> Option<String> {
         if Lock::held(self.state_dir) {
             return Some("an update is already running".into());
@@ -374,8 +349,6 @@ impl<'a> Look<'a> {
         })
     }
 
-    /// POST /api/update/check: a look now, and with auto-update on and a newer release whether the page installs it at
-    /// once (`install`) or why not now (`notNow`). `broken`: a config.json that does not read.
     pub fn look_now(&self) -> Value {
         let info = self.check(true);
         let (cfg, release) = (&self.cfg, info["newVersion"].as_str().map(String::from));
@@ -404,8 +377,6 @@ impl<'a> Look<'a> {
         json!({"ok": ok, "message": message, "install": install, "notNow": later, "update": self.status()})
     }
 
-    /// Where this copy's docs are read: `https://<host>/<owner>/<repo>/blob/main/docs`, from the app's own `UPSTREAM` or the
-    /// checkout's remote; empty when this copy is on no GitHub, so a page links to no docs rather than to a dead address.
     pub fn docs_base() -> String {
         let git = Git::find().ok();
         Here::find()

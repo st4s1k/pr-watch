@@ -1,5 +1,3 @@
-//! A reference folder with no git, read live from disk: its files (hidden names and links skipped), the hash that
-//! stands for its commit, and `ls` and `show` of it.
 use std::fs;
 use std::path::{Component, Path};
 
@@ -34,7 +32,6 @@ fn walk(root: &Path, dir: &Path, found: &mut Vec<String>) {
     }
 }
 
-/// One reference folder with no git.
 pub(crate) struct RefDocs<'a> {
     folder: &'a str,
 }
@@ -44,7 +41,6 @@ impl<'a> RefDocs<'a> {
         Self { folder }
     }
 
-    /// The sorted relative paths of the folder's files.
     fn files(&self) -> Vec<String> {
         let mut found = Vec::new();
         walk(Path::new(self.folder), Path::new(self.folder), &mut found);
@@ -52,7 +48,6 @@ impl<'a> RefDocs<'a> {
         found
     }
 
-    /// A path inside the folder, or None when it climbs out of it, or goes through a link or a hidden name.
     fn inside(&self, path: &str) -> Option<std::path::PathBuf> {
         let mut at = Path::new(self.folder).to_path_buf();
         for part in Path::new(path.trim_matches('/')).components() {
@@ -68,14 +63,12 @@ impl<'a> RefDocs<'a> {
         Some(at)
     }
 
-    /// The sha256 of one file; "" when it cannot be read.
     pub(crate) fn file_hash(&self, path: &str) -> String {
         self.inside(path)
             .and_then(|file| fs::read(file).ok())
             .map_or_else(String::new, |bytes| hex(&Sha256::digest(bytes)))
     }
 
-    /// The hash that stands for the folder's commit: over each file's path and hash, in path order.
     pub(crate) fn hash(&self) -> Result<String, Error> {
         fs::read_dir(self.folder).map_err(|_| Error::from("folder cannot be read"))?;
         let mut sum = Sha256::new();
@@ -85,7 +78,6 @@ impl<'a> RefDocs<'a> {
         Ok(hex(&sum.finalize()))
     }
 
-    /// One level of `dir` by name, a folder with "/" after it.
     pub(crate) fn ls(&self, dir: &str) -> Result<String, Error> {
         let at = self
             .inside(dir)
@@ -108,7 +100,6 @@ impl<'a> RefDocs<'a> {
         Ok(names.into_iter().map(|name| format!("{name}\n")).collect())
     }
 
-    /// The text of one file.
     pub(crate) fn show(&self, path: &str) -> Result<String, Error> {
         let file = self
             .inside(path)

@@ -2,7 +2,6 @@ use prw_core::statedir::StateDir;
 use prw_install::hook::Hook;
 use prw_install::rules::Rules;
 
-/// Claude's settings in one state folder: the old hook and rules the switch replaces with prw's words.
 pub(crate) struct Claude<'a> {
     state_dir: &'a StateDir,
 }
@@ -12,7 +11,6 @@ impl<'a> Claude<'a> {
         Self { state_dir }
     }
 
-    /// One line for the hook and one for the rules, as the switch says them. `dry` changes nothing.
     pub(crate) fn lines(&self, dry: bool) -> Vec<String> {
         let hook = if Hook::on() {
             match Hook::new(self.state_dir).change(false, dry) {

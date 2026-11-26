@@ -3,7 +3,6 @@ use prw_core::statedir::StateDir;
 use serde_json::{json, Value};
 use std::fs;
 
-/// A state folder of its own holding this config.json.
 fn world(name: &str, config: &Value) -> StateDir {
     let folder = std::env::temp_dir().join(format!("prw-addrepo-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);

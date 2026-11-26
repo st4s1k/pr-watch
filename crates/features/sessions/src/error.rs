@@ -1,8 +1,5 @@
-//! What a session's job could not do (DECISIONS "Errors are typed inside a crate and carried with context at the
-//! edge"). The pattern is `crates/features/firstrun/src/error.rs`; each message is the words people read.
 use std::path::PathBuf;
 
-/// What the sessions crate could not do.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("pr-watch.db: {0}")]
@@ -18,10 +15,8 @@ pub enum Error {
         #[source]
         why: std::io::Error,
     },
-    /// What the keep's notes said, as the words of a failure.
     #[error("{0}")]
     Stored(String),
-    /// What the core said: store::open, the session host, claude's env.
     #[error(transparent)]
     Start(#[from] prw_core::session::StartError),
     #[error(transparent)]
@@ -50,7 +45,6 @@ pub enum Error {
     MineRuns,
     #[error("unknown skill {0}: the plugin folder has no such skill, no session started")]
     SkillMissing(String),
-    /// The usage limit's sentence.
     #[error("{0}")]
     Held(String),
 }
@@ -61,7 +55,6 @@ impl From<prw_core::wire::Failure> for Error {
     }
 }
 
-/// Until every caller crate is converted: a caller that still returns `String` keeps its `?` and its words.
 impl From<Error> for String {
     fn from(why: Error) -> String {
         why.to_string()

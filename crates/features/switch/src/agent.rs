@@ -1,6 +1,3 @@
-//! The old LaunchAgent: `local.pr-watch` ran the old watcher every check interval. prw serve checks by itself, so the
-//! job is booted out and its plist removed from `~/Library/LaunchAgents`. The one step that cannot be taken back (the
-//! old release writes both again when you go back to it).
 use prw_core::config::Settings;
 use std::fs;
 use std::path::PathBuf;
@@ -14,10 +11,8 @@ use prw_core::statedir::StateDir;
 
 const LABEL: &str = "local.pr-watch";
 const LIMIT: Duration = Duration::from_secs(90);
-/// What launchd says of a job that is not loaded: as good as booted out.
 const NOT_LOADED: &str = "No such process";
 
-/// The old LaunchAgent of one state folder.
 pub(crate) struct Agent<'a> {
     state_dir: &'a StateDir,
 }
@@ -36,7 +31,6 @@ impl<'a> Agent<'a> {
             .to_string()
     }
 
-    /// The plist of the old LaunchAgent, when this system has a place for it.
     pub(crate) fn plist(&self) -> Option<PathBuf> {
         Computer::user_dir().map(|dir| {
             dir.join("Library")
@@ -45,9 +39,7 @@ impl<'a> Agent<'a> {
         })
     }
 
-    /// Boot the job out and remove its plist; one line says what happened. A job that is not loaded does not stop the
-    /// plist from going; a boot-out launchd refuses leaves the plist where it is, and says why.
-    #[allow(clippy::disallowed_methods)] // stray: no owner item yet
+    #[allow(clippy::disallowed_methods)]
     pub(crate) fn retire(&self, dry: bool) -> String {
         let Some(plist) = self.plist().filter(|plist| plist.is_file()) else {
             return "LaunchAgent: absent".into();

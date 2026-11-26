@@ -1,6 +1,3 @@
-//! The turns of a story's subtasks (DECISIONS "Start on a ticket: one PR Watch session per story"): a subtask waits for
-//! the ones before it and starts once the one before has its PR open, not merged. The order is what each needs done
-//! first (Jira's open "is blocked by" and "depends on" links, and the "after" the sorting of its story gave), then Jira's rank.
 use std::collections::HashMap;
 
 use prw_core::store::Connection;
@@ -10,10 +7,8 @@ use crate::read;
 use crate::ticket::Ticket;
 use crate::triage::Triage;
 
-/// The steps that end a subtask's turn: its PR is open (or merged), or it is done or over.
 pub const ENDED: [&str; 5] = ["pr", "finishing", "moving_jira", "done", "over"];
 
-/// {ticket: the tickets it needs done first}.
 pub struct Needs(HashMap<String, Vec<String>>);
 
 impl std::ops::Deref for Needs {
@@ -25,8 +20,6 @@ impl std::ops::Deref for Needs {
 }
 
 impl Needs {
-    /// What each ticket of `rows` needs done first: its open links ("is blocked by", "depends on") and the sorting's
-    /// "after".
     pub fn of(conn: &Connection, rows: &[&Value]) -> Self {
         let mut after = Triage::after(conn);
         Self(
@@ -50,8 +43,6 @@ impl Needs {
         )
     }
 
-    /// `keys`, in Jira's rank, in the order they take their turns: one that another needs goes before it. A loop of
-    /// needs goes by rank.
     fn ordered<'a>(&self, keys: Vec<&'a str>) -> Vec<&'a str> {
         let mut known = keys;
         let mut taken = Vec::new();
@@ -67,9 +58,6 @@ impl Needs {
         taken
     }
 
-    /// The key of the sibling `key` waits for: the first in the order of its story's subtasks (yours, not Done in Jira,
-    /// not ended in their step) when that is not `key` itself. Only a subtask waits: a Task or a Story under an Epic
-    /// never does.
     pub fn blocker<'a>(
         &self,
         rows: &[&'a Value],
@@ -102,8 +90,6 @@ impl Needs {
             .filter(|first| *first != key)
     }
 
-    /// The subtasks of yours of `story`, in the order they take their turns (the order `blocker` uses): the ones
-    /// another needs first, then Jira's rank.
     pub fn turns<'a>(&self, rows: &[&'a Value], story: &str) -> Vec<&'a str> {
         let mine = rows
             .iter()

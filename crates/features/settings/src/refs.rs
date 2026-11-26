@@ -1,6 +1,3 @@
-//! The reference repos (`reference_repos`: local folders, git or a docs folder with no git): which they are, what the
-//! last syncs recorded in `<state folder>/refs.json`, and their fetch. A fetch moves only origin/<default branch>, never the
-//! work tree, the index, HEAD, a local branch, another remote branch, a tag or FETCH_HEAD: the folders have your work.
 use prw_core::statedir::StateDir;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -27,17 +24,13 @@ pub(crate) const FETCH: [&str; 6] = [
     "--no-write-fetch-head",
 ];
 
-/// What a reference folder is, and so how it is read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// A git repo, read at its latest main.
     Git,
-    /// A folder with no git, read live from disk; a hash of its files stands for its commit.
     Docs,
 }
 
 impl Kind {
-    /// The kind of the folder at `path`, or why it cannot be read. The one check Settings and the sync share.
     pub fn at(path: &str) -> Result<Kind, Error> {
         if !Path::new(path).is_dir() {
             return Err("folder not found".into());
@@ -55,7 +48,6 @@ impl Kind {
         }
     }
 
-    /// The kind a record says; a record from before the kinds is a git repo.
     pub fn of(record: &Value) -> Kind {
         if record["kind"] == Kind::Docs.word() {
             Kind::Docs
@@ -64,7 +56,6 @@ impl Kind {
         }
     }
 
-    /// The word a record keeps for it.
     pub fn word(self) -> &'static str {
         match self {
             Kind::Git => "git",
@@ -72,7 +63,6 @@ impl Kind {
         }
     }
 
-    /// What a read of `path` is noted at: the repo's `tip` commit for git, the file's own hash for docs.
     pub fn read_at(self, folder: &str, tip: &str, path: &str) -> String {
         match self {
             Kind::Git => tip.to_string(),
@@ -81,7 +71,6 @@ impl Kind {
     }
 }
 
-/// The reference repos of one state folder.
 pub struct RefRepos<'a> {
     state_dir: &'a StateDir,
 }
@@ -93,13 +82,10 @@ impl<'a> RefRepos<'a> {
         Self { state_dir }
     }
 
-    /// One repo as the last sync left it.
     pub(crate) fn blank(path: &str, name: &str) -> Value {
         json!({"name": name, "path": path, "branch": null, "sha": null, "web": null, "fetchedAt": null, "error": null, "failedAt": null})
     }
 
-    /// (folder, its name), each configured folder once; the name is its last part, or as many parts as tell it from the
-    /// others.
     pub fn folders(&self) -> Vec<(String, String)> {
         let raw = ConfigFile::of(self.state_dir)
             .read_raw()
@@ -151,7 +137,6 @@ impl<'a> RefRepos<'a> {
             .unwrap_or_default()
     }
 
-    /// One record per configured repo, as the last sync left it. Reads no git and no network.
     pub fn status(&self) -> Vec<Value> {
         let known = self.saved();
         self.folders()
@@ -172,7 +157,6 @@ impl<'a> RefRepos<'a> {
             .collect()
     }
 
-    /// The folder and name of a configured repo, by its name or its path.
     pub fn find(&self, key: &str) -> Result<(String, String), Error> {
         let repos = self.folders();
         let typed = ConfigFile::expand(key)
@@ -200,8 +184,6 @@ impl<'a> RefRepos<'a> {
             })
     }
 
-    /// The Errors panel hears of a failed fetch, and of its end: a failure is a warning while the last good fetch can be
-    /// read, an error when there is none.
     pub(crate) fn told(&self, record: &Value) {
         let source = Self::source(record["name"].as_str().unwrap_or_default());
         let name = record["name"].as_str().unwrap_or_default();
@@ -232,7 +214,6 @@ impl<'a> RefRepos<'a> {
         format!("{}{name}", Self::SOURCE)
     }
 
-    /// A reference repo taken out of the settings fails no more: its record closes.
     pub(crate) fn close_removed(&self, kept: &[(String, String)]) {
         let Ok(conn) = store::open(&self.state_dir.db()) else {
             return;
@@ -248,7 +229,6 @@ impl<'a> RefRepos<'a> {
         }
     }
 
-    /// The sync's lock, held until it is dropped; none when the lock file cannot be made (the sync goes on without).
     pub(crate) fn one_at_a_time(&self) -> Option<fs::File> {
         let file = fs::OpenOptions::new()
             .create(true)
@@ -260,14 +240,12 @@ impl<'a> RefRepos<'a> {
         Some(file)
     }
 
-    /// Fetches every reference repo, records the results in refs.json and returns them (as `status` does).
     pub fn sync(&self) -> Vec<Value> {
         let repos = self.folders();
         self.close_removed(&repos);
         if repos.is_empty() {
             return Vec::new();
         }
-        // one sync at a time: a review pass and Fetch now wait for each other
         let _alone = self.one_at_a_time();
         let mut known = self.saved();
         let records: Vec<Value> = repos
@@ -292,7 +270,6 @@ impl<'a> RefRepos<'a> {
         records
     }
 
-    /// POST /api/refs/fetch: Fetch now. `{ok, message (for the toast), repos}`.
     pub fn fetch_now(&self) -> Value {
         let records = self.sync();
         let failed: Vec<String> = records
@@ -318,7 +295,6 @@ impl<'a> RefRepos<'a> {
         json!({"ok": failed.is_empty(), "message": message, "repos": records})
     }
 
-    /// The commit a read uses: the last sync's, else what origin/<default branch> has here now.
     pub fn commit_read(&self, path: &str, name: &str) -> Result<(Value, String), Error> {
         let mut record = self
             .status()
@@ -349,8 +325,6 @@ impl<'a> RefRepos<'a> {
         Ok((record, sha))
     }
 
-    /// Of `paths`, those the repo's commit read (the last sync's) changed since `since`. A `since` the folder does not
-    /// have (a force-push on its main) counts every path as changed.
     pub fn changed(&self, name: &str, since: &str, paths: &[String]) -> Vec<String> {
         let Ok((folder, _)) = self.find(name) else {
             return Vec::new();

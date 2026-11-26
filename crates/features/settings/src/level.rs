@@ -1,7 +1,3 @@
-//! What a review of a PR may do: its level (Full review, Comments only, Only when you ask, Not reviewed) and whether it
-//! approves by itself. The most specific rule that sets a key wins (a repo and a login, a repo and a group, a login, a
-//! group, a repo), then the repo's own entry, then Everyone's setting; the later of two of a rank wins. Nothing set:
-//! Comments only and no approval, so an approval needs a rule someone wrote.
 use prw_core::statedir::StateDir;
 
 use crate::effective;
@@ -13,14 +9,9 @@ pub const LEVELS: [&str; 4] = ["full", "comments", "ask", "none"];
 pub struct Level {
     pub level: &'static str,
     pub auto_approve: bool,
-    /// The conflict pass suggests how to resolve a conflict of the PR (`suggest_conflicts`).
     pub suggest_conflicts: bool,
-    /// The failing-check pass looks into the PR's failing required checks (`investigate_checks`).
     pub investigate_checks: bool,
-    /// What decided the level, as the card's tooltip says it: a rule ("bob", "orders · Other team"), the repo, or
-    /// "global".
     pub why: String,
-    /// A rule decided the level.
     pub by_rule: bool,
 }
 
@@ -28,7 +19,6 @@ fn text(value: &Value) -> String {
     value.as_str().unwrap_or_default().trim().to_lowercase()
 }
 
-/// How specific a rule is: a repo 1, a group 2, a login 3, a repo and a group 4, a repo and a login 5; 0 applies to no one.
 fn rank(rule: &Value) -> u32 {
     let who = if !text(&rule["group"]).is_empty() {
         2
@@ -89,13 +79,10 @@ fn applies(config: &Value, own: Option<&Value>, rule: &Value, repo: &str, login:
 }
 
 impl Level {
-    /// The level of a PR by `repo` and `author`.
     pub fn of(state_dir: &StateDir, repo: &str, author: &str) -> Level {
         Self::resolve(state_dir, repo, author, false)
     }
 
-    /// The level that decides whether Automatic review takes the PR: as `of`, but a repo whose own Auto review is off
-    /// answers Only when you ask, the lowest rule: a rule on that repo wins over it.
     pub fn for_auto(state_dir: &StateDir, repo: &str, author: &str) -> &'static str {
         Self::resolve(state_dir, repo, author, true).level
     }
@@ -169,7 +156,6 @@ impl Level {
         } else {
             "global".to_string()
         };
-        // A rule's switch and the repo's own are a plain true or false. Everyone's is `{"on": true}`, as Settings saves it.
         let switch = |key: &str, default: bool| {
             sources
                 .iter()
@@ -186,7 +172,6 @@ impl Level {
         }
     }
 
-    /// The level a Review now runs at: Only when you ask runs a Full review where a rule says so, else Comments only.
     pub fn pass(&self) -> &'static str {
         match (self.level, self.by_rule) {
             ("ask", true) => "full",
@@ -199,7 +184,6 @@ impl Level {
         matches!(self.level, "comments" | "none")
     }
 
-    /// What `start-pass` tells the session a pass at this level may end with.
     pub fn verdict_line(&self) -> &'static str {
         if self.comments_only() {
             "Comments only: end with end-pass --verdict comment; never an approval or a change request"
@@ -210,7 +194,6 @@ impl Level {
         }
     }
 
-    /// Why a pass at this level ends without an approval, in the words of its "Reviewed" line; none when it may approve.
     pub fn no_approval(&self) -> Option<&'static str> {
         if self.comments_only() {
             Some("Comments only: no approval")
@@ -221,7 +204,6 @@ impl Level {
         }
     }
 
-    /// Whether end-pass may end with `verdict`; else why not, in one line.
     pub fn refuses(&self, verdict: &str) -> Option<String> {
         match verdict {
             "comment" | "none" => None,

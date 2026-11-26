@@ -1,10 +1,7 @@
-//! Jira login test and save for Settings: tests a site, email and API token against Jira without saving, and
-//! saves the pair where `prw jira login` keeps it (readable only by you), keeping the saved token when left empty.
 use prw_core::config::Settings;
 use prw_core::jira::{self, Fail, Jira, Login};
 use prw_core::statedir::StateDir;
 
-/// Testing and saving Jira's work email and API token.
 pub struct JiraLogin;
 
 impl JiraLogin {
@@ -12,7 +9,6 @@ impl JiraLogin {
         (ok, text.into())
     }
 
-    /// The status Jira refused with (`HTTP 401`), read from the adapter's line.
     fn refused_with(line: &str) -> String {
         line.split("HTTP ")
             .nth(1)
@@ -25,7 +21,6 @@ impl JiraLogin {
             .map_or("HTTP 401".into(), |code| format!("HTTP {code}"))
     }
 
-    /// Asks Jira who `login` belongs to at `site`, without saving anything.
     pub fn who(site: &str, login: Login) -> (bool, String) {
         if login.email.is_empty() || login.token.is_empty() {
             return Self::said(false, "Write your work email and paste the token first.");
@@ -49,7 +44,6 @@ impl JiraLogin {
         }
     }
 
-    /// Tests a site, work email and API token against Jira; empty fields fall back to the saved config and login.
     pub fn test(state_dir: &StateDir, site: &str, email: &str, token: &str) -> (bool, String) {
         let typed_site = site.trim();
         let site = if typed_site.is_empty() {
@@ -84,7 +78,6 @@ impl JiraLogin {
         Self::who(&site, login)
     }
 
-    /// Saves `email` and `token` to the Jira credentials file; an empty token keeps the saved one.
     pub fn save(email: &str, token: &str) -> (bool, String) {
         let email = email.trim();
         if email.is_empty() {

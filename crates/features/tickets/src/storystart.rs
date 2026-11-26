@@ -1,7 +1,3 @@
-//! One Start on the story row (DECISIONS "One Start on the story row starts the story and its subtasks, and leaves the
-//! sprint as it is"): it starts the first open subtask by the usual Start checks and lines the later ones up to wait;
-//! the chain then goes on by itself, one subtask at a time. Stop on the story ends the chain. The subtask rows show
-//! their place in the order, and the story row its Start and Stop.
 use crate::read::Read;
 use crate::Error;
 use std::collections::HashMap;
@@ -19,14 +15,12 @@ use crate::prs::Pr;
 use crate::ticket::Ticket;
 use crate::{event, read};
 
-/// The steps a session works in: Stop ends them.
 const RUNNING: [&str; 4] = ["read", "plan", "build", "test"];
 
 fn row_of<'a>(rows: &[&'a Value], key: &str) -> Option<&'a Value> {
     rows.iter().copied().find(|row| row["key"] == key)
 }
 
-/// The story's subtasks of yours that are not Done in Jira, in the order of their turns.
 fn live<'a>(rows: &[&'a Value], needs: &Needs, story: &str) -> Vec<&'a str> {
     needs
         .turns(rows, story)
@@ -35,7 +29,6 @@ fn live<'a>(rows: &[&'a Value], needs: &Needs, story: &str) -> Vec<&'a str> {
         .collect()
 }
 
-/// `live`, less the ones whose turn ended (their PR is open, or they are finished).
 fn open<'a>(steps: &HashMap<String, Ticket>, live: &[&'a str]) -> Vec<&'a str> {
     live.iter()
         .copied()
@@ -47,7 +40,6 @@ fn step_of<'a>(steps: &'a HashMap<String, Ticket>, key: &str) -> Option<&'a str>
     steps.get(key).map(Ticket::id)
 }
 
-/// Start, Stop and Build it on a ticket or a story, as `reg` and `now` have them.
 pub struct StoryStart<'a> {
     pub state_dir: &'a StateDir,
     pub reg: &'a Registry,
@@ -55,8 +47,6 @@ pub struct StoryStart<'a> {
 }
 
 impl StoryStart<'_> {
-    /// Start on `key`: a story with subtasks of yours starts the first open one and lines the later ones up; any other
-    /// ticket starts itself.
     pub fn start(
         &self,
         conn: &mut Connection,
@@ -94,8 +84,6 @@ impl StoryStart<'_> {
         Ok(said)
     }
 
-    /// Stop on `key`: a story's subtasks that run stop, and the ones that wait are let go, so no later subtask starts from
-    /// it. Any other ticket stops itself.
     pub fn stop(&self, conn: &mut Connection, key: &str, version: &Value) -> Result<String, Error> {
         let Self {
             state_dir,
@@ -126,7 +114,6 @@ impl StoryStart<'_> {
         Ok(format!("{key}: stopped, {stopped} subtask(s)"))
     }
 
-    /// Build it: one move by you with the page's version, then the plan session's conversation goes on as the build.
     pub fn build_it(
         &self,
         conn: &mut Connection,
@@ -142,8 +129,6 @@ impl StoryStart<'_> {
         Ticket::of(conn, key).build_session(state_dir, conn)
     }
 
-    /// The lines of `story` and of its subtasks of yours as the tab draws them: each open subtask its `turn`; the story its Start
-    /// while its first open subtask has no step and nobody is on it, and its Stop while a subtask runs.
     pub(crate) fn shown(
         conn: &Connection,
         rows: &[&Value],
@@ -185,8 +170,6 @@ impl StoryStart<'_> {
     }
 }
 
-/// A subtask's place in the order (`place` from 1) and the words for it, `before` the one it follows. `next`: it is
-/// the one that starts when the running one's PR opens.
 pub fn turn(place: usize, step: Option<&str>, next: bool, before: Option<&str>) -> Value {
     let after = before.unwrap_or("");
     match step {

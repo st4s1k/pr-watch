@@ -1,10 +1,3 @@
-//! A round of questions PR Watch's session asks on a ticket (`prw ask` with several questions or a recommended answer):
-//! each question has its recommended answer and why. On the card you Accept it, write your own, or Accept all; each
-//! press keeps the marks on the ticket (one per question: null, or {text, accepted}) so a reload shows them, and the
-//! session hears nothing until the last question has an answer. Then the whole round goes as one message. The last
-//! answer is never kept before the session got the message: a refused send leaves that question open. The marks stay
-//! after the round goes, so a round asked again shows them.
-
 use crate::Error;
 use prw_core::keep;
 use prw_core::statedir::StateDir;
@@ -17,10 +10,8 @@ use crate::question::Question;
 use crate::ticket::Ticket;
 
 const ROUND: &str = "ticket-round";
-/// The most characters of a question: one question, not a report.
 const LONGEST_QUESTION: usize = 500;
 
-/// One question of a round, as `prw ask` says it.
 #[derive(Default)]
 pub struct One {
     pub question: String,
@@ -32,7 +23,6 @@ fn line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// (the round as one line, its questions) for the questions `prw ask` was given.
 pub fn lines(asked: &[One]) -> Result<(String, Vec<Value>), Error> {
     let mut kept = Vec::new();
     for one in asked {
@@ -57,13 +47,10 @@ pub fn lines(asked: &[One]) -> Result<(String, Vec<Value>), Error> {
     Ok((text, kept))
 }
 
-/// The round `question` with its `questions` and the `marks` so far, as kept.
 fn kept_round(question: &str, questions: &[Value], marks: &[Value]) -> String {
     json!({"question": question, "questions": questions, "marks": marks}).to_string()
 }
 
-/// The marks after `asked` on a copy of `kept`. asked: {n, accept: true} (its recommended answer; one you wrote is left
-/// as it is: Accept all never overwrites one), {n, text} (your own words) or {n, clear: true}.
 fn marked(questions: &[Value], kept: &[Value], asked: &[Value]) -> Result<Vec<Value>, Error> {
     let mut marks = kept.to_vec();
     for one in asked {
@@ -95,7 +82,6 @@ fn marked(questions: &[Value], kept: &[Value], asked: &[Value]) -> Result<Vec<Va
     Ok(marks)
 }
 
-/// The round as one text: each question, in order, with its answer and whether you accepted its recommendation.
 fn composed(questions: &[Value], marks: &[Value]) -> String {
     questions
         .iter()
@@ -118,11 +104,9 @@ fn composed(questions: &[Value], marks: &[Value]) -> String {
         .join("\n")
 }
 
-/// A round of questions on a ticket's card, as kept.
 pub struct Round;
 
 impl Round {
-    /// Keep the round the session asks as `text`, no answer yet. No questions (a plain question) keeps no round.
     pub fn keep(
         conn: &mut Connection,
         key: &str,
@@ -135,8 +119,6 @@ impl Round {
             .map_err(Error::from)
     }
 
-    /// The questions of the round the ticket asks now and the marks so far, one per question; none when it asks a plain
-    /// question or nothing.
     fn open(conn: &Connection, key: &str) -> Option<(Vec<Value>, Vec<Value>)> {
         let kept: Value =
             serde_json::from_str(&keep::Keep::on(conn).note_get(ROUND, key).ok().flatten()?)
@@ -152,7 +134,6 @@ impl Round {
         Some((questions.clone(), marks))
     }
 
-    /// What the card adds to a round's question: {round: [{n, text, recommended, why, said}], left, acceptAll}.
     pub fn shown(conn: &Connection, key: &str) -> Option<Value> {
         let (questions, marks) = Self::open(conn, key)?;
         let listed: Vec<Value> = questions
@@ -174,8 +155,6 @@ impl Round {
             "acceptAll": open_ones.iter().any(|one| one["recommended"] != "")}))
     }
 
-    /// The press of `asked` on `key`'s card: kept, and the round told when that was the last open question. Ok("") when
-    /// kept; the line that refused it otherwise.
     pub fn press(
         state_dir: &StateDir,
         reg: &Registry,
@@ -197,7 +176,6 @@ impl Round {
             composed(&questions, &marks)
         );
         Ticket::of(conn, key).tell(state_dir, conn, &told)?;
-        // the marks stay after the round goes: asked again, it shows them
         keep::Keep::on(conn).note_put(ROUND, key, &kept_round(&text, &questions, &marks))?;
         Question::answered(reg, conn, key, now)?;
         Ok(String::new())

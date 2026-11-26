@@ -1,11 +1,3 @@
-//! What a private review of your PR reads of its ticket: your instructions of the session that made it (bin/tickets/
-//! rules.py is the reference) and the story's decisions. Both are words in the review's start, read
-//! only: the review reads them before any finding and never raises what they rule out.
-//!
-//! The review reads each decision that no later one settles, and gives each a verdict in its findings file's
-//! `decisions`: "agree", "doc lag" or "against". An "against" is asked of the architect once per decision, on the
-//! PR's ticket; the architect's answer is a new decision that settles the old one (`Others::answer`).
-
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -21,29 +13,22 @@ use crate::Error;
 
 const RULES: &str = "ticket's rules: your user's rules for this ticket, read only; read them, and the skills they name, before any finding. A finding never asks for what they rule out (a title, a PR state, a layout they set)";
 
-/// The role a decision's question goes to.
 const ARCHITECT: &str = "architect";
-/// What the question blocks: the card's "Waits for a decision" point reads it.
 const BLOCKS: &str = "The merge: the review says not ready.";
-/// Words of each side in the question's title: one sentence of 25 at most.
 const SHORT: usize = 8;
 const HEAD: &str = "the story's decisions: read each as you read the ticket, then give each its verdict in the findings file's \"decisions\": agree, doc lag or against (prw-pr-review's \"Decisions\")";
 
-/// What a private review of the PR of `ticket` reads of it.
 pub struct ForReview<'a> {
     pub ticket: &'a str,
 }
 
 impl ForReview<'_> {
-    /// True when PR Watch's session worked on `ticket` (or on its story, building its subtasks) in `repo`.
     fn made_in(&self, conn: &Connection, repo: &str) -> bool {
         [self.ticket.to_string(), Story::of(conn, self.ticket).key]
             .iter()
             .any(|key| Work::of(conn, key).is_some_and(|work| work.repo == repo))
     }
 
-    /// The start lines of a private review of a PR of `ticket` in `repo`: your rules (only when PR Watch's session on the
-    /// ticket made the PR, in that repo, and you have rules for it), then the story's decisions. None without a ticket.
     pub fn start_lines(&self, state_dir: &StateDir, conn: &Connection, repo: &str) -> Vec<String> {
         if self.ticket.is_empty() {
             return Vec::new();
@@ -69,8 +54,6 @@ impl ForReview<'_> {
             && !link.contains(char::is_whitespace)
     }
 
-    /// The private review's start lines for the story's decisions: the head, then each decision with its whole text; none
-    /// without a decision.
     pub fn decision_lines(&self, conn: &Connection) -> Vec<String> {
         let mut said = Story::of(conn, self.ticket).lines(conn);
         if !said.is_empty() {
@@ -79,7 +62,6 @@ impl ForReview<'_> {
         said
     }
 
-    /// The architect's question about one decision: what the architecture says now against what the thread agreed.
     fn parts(verdict: &Value, decision: &Value, pr: &PrKey) -> Value {
         let says = Story::first(verdict["says"].as_str().unwrap_or(""), 20);
         let agreed = Story::first(decision["text"].as_str().unwrap_or(""), 20);
@@ -106,8 +88,6 @@ impl ForReview<'_> {
         })
     }
 
-    /// Each "against" verdict of the review of PR `pr` (`<repo>#<number>`) of ticket `ticket`, asked of the architect on
-    /// the ticket, once per decision: the ids of the questions asked now.
     pub fn ask_architect(
         &self,
         conn: &mut Connection,

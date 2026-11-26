@@ -4,7 +4,6 @@ const WATCHED: [&str; 3] = ["orders", "ops", "billing"];
 
 #[test]
 fn the_tickets_own_words_win_over_the_parents_prs() {
-    // ABC-5121: the parent's merged PR is in ops, the ticket's title names orders
     assert_eq!(
         RepoPick { names: &WATCHED }.repo("Add the void flag to orders", "", &["ops"]),
         Some("orders")
@@ -84,7 +83,6 @@ fn the_repo_with_the_most_names_wins_and_a_tie_is_no_pick() {
 
 #[test]
 fn the_storys_module_line_beats_the_tickets_own_words() {
-    // API-5851's shape: the story's line names orders, the ticket's own text names billing
     let story = RepoPick::module_line("Why\nRepo / Module: orders\nMore");
     let own = RepoPick::own_text("Fix billing step", &[], "");
     let pick = RepoPick { names: &WATCHED };

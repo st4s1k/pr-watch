@@ -1,9 +1,3 @@
-//! A ticket's session stays open after its PR opens, as the old app kept it: it ends once the PR merged and the
-//! stay-open time (Settings › Open for questions, `auto_review.stay_open_minutes`) passed, as a review pass's window
-//! does. Not while the session owes `step <KEY> done` (the ticket at finishing with Finish in Jira on: `ticket.rs`'s `finish_late` gives
-//! up on it), and not before the merge: a session on an open PR keeps running. The merge's time is when the PR's own
-//! step went to merged, as the check saw it.
-
 use prw_core::config::Settings;
 use prw_core::log;
 use prw_core::statedir::StateDir;
@@ -14,25 +8,20 @@ use serde_json::Value;
 use crate::prs::Pr;
 use crate::ticket::Ticket;
 
-/// The sessions of merged tickets that stayed open long enough, at `now`.
 pub struct Stay<'a> {
     pub state_dir: &'a StateDir,
     pub now: i64,
 }
 
-/// The steps whose session has nothing left to do once its stay-open time passed: finishing with nobody owed (Finish
-/// in Jira off), Moving in Jira (the delivery is told) and done.
 fn settled(step: &str, finish_on: bool) -> bool {
     matches!(step, "done" | "moving_jira") || (step == "finishing" && !finish_on)
 }
 
-/// True once the merge at `merged` is `stay_minutes` old or more at `now`.
 fn stayed(merged: i64, stay_minutes: i64, now: i64) -> bool {
     now >= merged + stay_minutes * 60
 }
 
 impl Stay<'_> {
-    /// The check's turn: each running session of a merged ticket whose stay-open time passed ends, one line each.
     pub fn run(&self, conn: &mut Connection, rows: &[&Value]) -> Vec<String> {
         let (state_dir, now) = (self.state_dir, self.now);
         let (finish_on, stay) = (

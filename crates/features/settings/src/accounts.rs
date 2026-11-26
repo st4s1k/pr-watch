@@ -1,5 +1,3 @@
-//! The accounts Settings shows in the window: GitHub (the saved host and login, who `gh` posts as, whether it answered,
-//! a running device sign-in and the access check) and Credentials (Claude Code's login).
 use prw_core::claudenet::ClaudeNet;
 use prw_core::jira::{self, Jira};
 use prw_core::statedir::StateDir;
@@ -10,7 +8,6 @@ use crate::defaults::Defaults;
 use crate::file::ConfigFile;
 use crate::github;
 
-/// The accounts of one state folder.
 pub struct Accounts<'a> {
     pub state_dir: &'a StateDir,
 }
@@ -20,7 +17,6 @@ impl<'a> Accounts<'a> {
         Self { state_dir }
     }
 
-    /// `GET /api/settings`: `{github: ..., jira: {site, team, email, tokenSaved, signedIn}, credentials: {claude: {signedIn, why}}}`.
     pub fn answer(&self, sign_in: Option<Value>) -> Value {
         let raw = ConfigFile::of(self.state_dir).read_or_empty();
         let host = raw["github_host"].as_str().unwrap_or("").trim().to_string();
@@ -83,7 +79,6 @@ impl<'a> Accounts<'a> {
         })
     }
 
-    /// `POST /api/settings/github/access`: `check::asked` on the saved config, as `{ok, message, fields, lines}`.
     pub fn access(&self) -> Value {
         let raw = match ConfigFile::of(self.state_dir).open() {
             Ok(raw) => raw,

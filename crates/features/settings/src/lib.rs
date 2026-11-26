@@ -1,6 +1,3 @@
-//! Settings: config.json read and saved with its checks and defaults, Undo, presets, switches, the permission rules and
-//! the reference repos. prw reads and saves the same file with the same keys the page saves, nothing imported.
-//! Each part is a type that holds the state folder (or a value) and answers JSON or a line; the routes and the words are wired by their crates.
 pub mod accounts;
 pub mod actions;
 pub mod apply;

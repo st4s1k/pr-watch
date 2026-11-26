@@ -2,8 +2,7 @@ use prw_errors::Record;
 
 use super::*;
 
-#[allow(clippy::disallowed_methods)] // stray until app-root
-/// What the Errors list holds after a failed read with `fail`.
+#[allow(clippy::disallowed_methods)]
 fn errors_after(name: &str, fail: Fail) -> usize {
     let path = std::env::temp_dir().join(format!("prw-check-read-{}-{name}", std::process::id()));
     let state_dir = StateDir::new(&path);

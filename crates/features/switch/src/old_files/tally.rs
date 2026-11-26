@@ -2,12 +2,10 @@ use std::path::{Path, PathBuf};
 
 use prw_core::log;
 
-/// What deleting the names of one kind did.
 #[derive(Default)]
 pub struct Tally {
     pub deleted: usize,
     pub bytes: u64,
-    /// (path, why) of each name that could not be deleted.
     pub failed: Vec<(PathBuf, String)>,
 }
 
@@ -24,7 +22,6 @@ impl Tally {
         }
     }
 
-    /// Delete one file or link, whatever the table says: a rule has judged it already (an old backup).
     pub fn file(&mut self, path: &Path) -> bool {
         let bytes = std::fs::symlink_metadata(path)
             .map(|meta| meta.len())
@@ -38,13 +35,11 @@ impl Tally {
         }
     }
 
-    /// A name that could not be deleted: false, so the caller can return it.
     pub fn fail(&mut self, path: &Path, why: std::io::Error) -> bool {
         self.failed.push((path.to_path_buf(), why.to_string()));
         false
     }
 
-    /// One line of the log per kind that had something to delete.
     pub fn said(&self, label: &str) {
         if self.deleted > 0 {
             log::action(&format!("old files: {label}: {}", self.words()));

@@ -1,8 +1,3 @@
-//! POST /api/config: a form checked and saved. `check` stops after the checks; a save from the phone may not change what
-//! points at other places (`RISKY`); the old file is kept as config.json.bak. What a form leaves out stays: a key the
-//! saved config has and the form does not name at all (not even empty) is taken from the saved config, at the top
-//! (`groups`, `rules`, `reference_repos`) and in each repo the form names (its switches, `auto_rebase`, `folder`,
-//! `host`, `reviewer_group`, `me` and its short name). A key named empty is cleared.
 use prw_core::statedir::StateDir;
 
 use serde_json::{json, Map, Value};
@@ -13,7 +8,6 @@ use crate::file::ConfigFile;
 use crate::table::{Kind, Part};
 use crate::usagekeys::UsageKey;
 
-/// A Settings save from the phone may not change these.
 pub const RISKY: [&str; 9] = [
     "github_host",
     "me",
@@ -25,10 +19,8 @@ pub const RISKY: [&str; 9] = [
     "auto_update",
     "session_list",
 ];
-/// The top-level keys only a form that names them changes.
 const TOP: [&str; 3] = ["groups", "rules", "reference_repos"];
 
-/// The keys of one repo's entry the form may leave out.
 const REPO: [&str; 10] = [
     "name",
     "auto_review",
@@ -42,15 +34,11 @@ const REPO: [&str; 10] = [
     "reviewer_group",
 ];
 
-/// Who an Undo's save is, in the settings log.
 pub const UNDO_BY: &str = "dashboard: Undo last save";
 
-/// The limits the first read starts with: week 20 %, no 5 h cap, both stops 90 %. The page fills its lists with them at
-/// the tick (`prw-pages`), so it shows what this save writes.
 pub const READ_STARTS_WITH: [(&str, i64); 3] =
     [("week", 20), ("stop_week", 90), ("stop_window", 90)];
 
-/// One save: the state folder it reads and writes.
 pub struct Apply<'a> {
     state_dir: &'a StateDir,
 }
@@ -78,7 +66,6 @@ impl<'a> Apply<'a> {
             .collect()
     }
 
-    /// What the phone's save changes that it may not, as `{field: text}`.
     fn phone_errors(&self, clean: &Value) -> Map<String, Value> {
         let Ok(Some(saved)) = self.file().read_raw() else {
             return Map::new();
@@ -104,7 +91,6 @@ impl<'a> Apply<'a> {
         errors
     }
 
-    /// Turning the read on with no limit set picks the limits it starts with (a save that sets one keeps its own).
     fn read_turned_on(saved: Option<&Value>, clean: &mut Value) {
         let was_on = saved.is_some_and(|saved| saved["usage"]["read"] == json!(true));
         let none_set = ["week", "window", "stop_week", "stop_window"]
@@ -120,14 +106,10 @@ impl<'a> Apply<'a> {
         }
     }
 
-    /// The answer of a save: `{"ok", "errors", "notes", "config", "applied"}`. The notes are what GitHub was asked and did
-    /// not answer: they refuse nothing.
     pub fn apply(&self, raw: &Value, check_only: bool, remote: bool, by: Option<&str>) -> Value {
         self.run(raw, check_only, remote, by, true)
     }
 
-    /// A save that checks the shape of the form and asks GitHub nothing, for a change that names no repo or login GitHub
-    /// could refuse (a rule, a group, the reference repos, a repo's switch).
     pub fn keep(&self, raw: &Value, by: &str) -> Value {
         self.run(raw, false, false, Some(by), false)
     }
@@ -144,7 +126,6 @@ impl<'a> Apply<'a> {
             return json!({"ok": false, "errors": {"_": format!("{why}: Undo last save, or fix it by hand first")}, "config": raw});
         }
         let saved = self.file().read_raw().ok().flatten();
-        // an Undo puts the old version back whole; any other save keeps what its form leaves out
         let raw = &match saved.as_ref().filter(|_| by != Some(UNDO_BY)) {
             Some(saved) => Self::omitted(saved, raw),
             None => raw.clone(),
@@ -193,9 +174,6 @@ impl<'a> Apply<'a> {
         json!({"ok": true, "errors": {}, "notes": notes, "config": self.file().read_raw().ok().flatten(), "applied": [applied]})
     }
 
-    /// Saves one setting `key` = `value` into `config.json` as it is, with its `FIELDS` check, backup and log.
-    /// An empty string removes the key, so it is its default. A key of the `usage` block (`usage.week`) is checked by its own
-    /// rule, and turning the read on with no limit set starts with the page's limits, as a save of the page does.
     pub fn set(&self, key: &str, value: &Value, by: &str) -> Value {
         if let Some(usage) = UsageKey::of(key) {
             return self.set_usage(key, usage, value, by);
@@ -253,8 +231,6 @@ impl<'a> Apply<'a> {
         self.written(&merged, by)
     }
 
-    /// One key of the table with no rule of its own saved: a switch takes on or off, a pick one of its choices, a text
-    /// what it is. Empty clears it to its default.
     fn set_part(&self, key: &str, part: &Part, value: &Value, by: &str) -> Value {
         if let Some(why) = self.file().broken() {
             return json!({"ok": false, "errors": {"_": format!("{why}: Undo last save, or fix it by hand first")}});
@@ -278,7 +254,6 @@ impl<'a> Apply<'a> {
         self.written(&merged, by)
     }
 
-    /// What a part of `kind` keeps for `value`: null for empty, or the rule it breaks.
     fn typed(kind: Kind, value: &Value) -> Result<Value, Cow<'static, str>> {
         let text = match value {
             Value::Null => String::new(),
@@ -319,8 +294,6 @@ impl<'a> Apply<'a> {
         }
     }
 
-    /// One key of the usage block saved (`UsageKey` says what it takes). Turning the read on starts with the page's limits
-    /// when none is set.
     fn set_usage(&self, key: &str, usage: &UsageKey, value: &Value, by: &str) -> Value {
         if let Some(why) = self.file().broken() {
             return json!({"ok": false, "errors": {"_": format!("{why}: Undo last save, or fix it by hand first")}});
@@ -341,7 +314,6 @@ impl<'a> Apply<'a> {
         self.written(&merged, by)
     }
 
-    /// `merged` saved as config.json, the old one kept as config.json.bak: the answer of a save of one key.
     fn written(&self, merged: &Value, by: &str) -> Value {
         let existed = self.state_dir.config().exists();
         if let Err(why) = self.file().save(merged, true, by) {
@@ -382,7 +354,6 @@ impl<'a> Apply<'a> {
         }
     }
 
-    /// `form` with what `saved` has and it leaves out.
     fn omitted(saved: &Value, form: &Value) -> Value {
         let mut kept = form.clone();
         let Some(top) = kept.as_object_mut() else {

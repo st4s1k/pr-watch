@@ -1,6 +1,3 @@
-//! The old app's worktrees in `checkouts/.dev/`, `.passes/` and `.private/`: each goes with `git worktree remove` from
-//! its clone, unless it holds work. A worktree holds work when `git status` shows a change or a commit is on no remote
-//! branch. One that cannot be judged stays too.
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -12,7 +9,6 @@ use crate::Error;
 
 const FOLDERS: [&str; 3] = [".dev", ".passes", ".private"];
 
-/// The old app's worktrees of one state folder.
 pub struct Worktrees<'a> {
     state_dir: &'a StateDir,
 }
@@ -22,7 +18,6 @@ impl<'a> Worktrees<'a> {
         Self { state_dir }
     }
 
-    /// The worktrees the old app made, in a stable order.
     pub fn found(&self) -> Vec<PathBuf> {
         let mut worktrees: Vec<PathBuf> = FOLDERS
             .iter()
@@ -39,7 +34,6 @@ impl<'a> Worktrees<'a> {
         worktrees
     }
 
-    /// The clone a worktree belongs to: its `.git` file names `<clone>/.git/worktrees/<name>`.
     fn clone_of(worktree: &Path) -> Result<PathBuf, Error> {
         let text = fs::read_to_string(worktree.join(".git")).map_err(|_| Error::NotAWorktree)?;
         let git_dir = text
@@ -62,7 +56,6 @@ impl<'a> Worktrees<'a> {
             .ok_or_else(|| Error::CloneGone(clone.to_path_buf()))
     }
 
-    /// Why the worktree stays: a change, a commit no remote has, or what could not be read. None: it holds no work.
     fn work(git: &Git, worktree: &Path) -> Option<String> {
         let status = match git.read(worktree, &["status", "--porcelain"], &[]) {
             Ok((_, out)) => out,
@@ -98,8 +91,6 @@ impl<'a> Worktrees<'a> {
             .sum()
     }
 
-    /// What became of the worktrees: how many went, and a line for each that stayed. `dry`: nothing is removed; the lines
-    /// say what would be.
     pub fn remove(&self, dry: bool) -> (Tally, Vec<String>) {
         let mut tally = Tally::default();
         let mut lines = Vec::new();
@@ -148,7 +139,6 @@ impl<'a> Worktrees<'a> {
             }
         }
         if !dry {
-            // the three folders, once nothing is left in them
             for folder in FOLDERS {
                 let _ = fs::remove_dir(self.state_dir.checkouts().join(folder));
             }

@@ -1,14 +1,9 @@
-//! What the switch from the old app, or the clean-up after it, could not do (the pattern:
-//! `crates/features/firstrun/src/error.rs`).
 use std::path::PathBuf;
 
-/// Why the switch did not start, or the old files were not cleaned up.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    /// A kept row's refusal, with the words it had.
     #[error("{0}")]
     Stored(String),
-    /// What the core said: opening pr-watch.db.
     #[error(transparent)]
     Store(#[from] prw_core::StoreError),
     #[error("{} is the home folder or the root, not prw's state folder: nothing is deleted", .0.display())]

@@ -1,13 +1,7 @@
-//! `plan.md`, the plan a ticket's session writes in its folder (`skills-prw/prw-pr-implement` gives its shape), read for the
-//! ticket's card: the lines `Repo:`, `Why this repo:`, `Also needs:` (a repo PR Watch does not watch), `Tests not run
-//! here:` and `Not run by CI:`, `By hand: <what>` (a part no session can do), `Also in: <repo>: <change>` (one per other watched repo), `Merges first: <repo>`, then
-//! one item per acceptance criterion, `- [planned|test written|done] <criterion>`, with `  Test: <its test>` right under
-//! it.
 use prw_core::statedir::StateDir;
 
 const STATUSES: [&str; 3] = ["planned", "test written", "done"];
 
-/// A criterion of the plan: its words, its test line, and its status (`planned`, `test written` or `done`).
 #[derive(Debug, Default, PartialEq)]
 pub struct Criterion {
     pub text: String,
@@ -15,7 +9,6 @@ pub struct Criterion {
     pub status: String,
 }
 
-/// What `plan.md` says. A line that is missing or empty is none; the first of each counts.
 #[derive(Debug, Default, PartialEq)]
 pub struct Plan {
     pub repo: Option<String>,
@@ -23,15 +16,12 @@ pub struct Plan {
     pub needs: Option<String>,
     pub untested: Option<String>,
     pub not_by_ci: Option<String>,
-    /// The part of the ticket left to you by hand, after its code merges.
     pub hand: Option<String>,
-    /// `(repo, change)` of each `Also in:` line.
     pub also: Vec<(String, String)>,
     pub first: Option<String>,
     pub criteria: Vec<Criterion>,
 }
 
-/// `- [done] text` as (status, text), when the status is one of the three.
 fn item(line: &str) -> Option<(&str, &str)> {
     let rest = line.strip_prefix("- [")?;
     let (status, text) = rest.split_once("] ")?;
@@ -44,10 +34,9 @@ fn once(slot: &mut Option<String>, value: &str) {
     }
 }
 
-/// The plan in `text`.
 pub fn parse(text: &str) -> Plan {
     let mut plan = Plan::default();
-    let mut last = false; // the line just above was a criterion: a `Test:` line under it is its test
+    let mut last = false;
     for line in text.lines().map(str::trim_end) {
         if let Some((status, words)) = item(line) {
             plan.criteria.push(Criterion {
@@ -93,7 +82,6 @@ pub fn parse(text: &str) -> Plan {
 }
 
 impl Plan {
-    /// The plan of `key` as its session wrote it, empty before.
     pub fn of(state_dir: &StateDir, key: &str) -> Self {
         std::fs::read_to_string(state_dir.ticket_work(key).join("plan.md"))
             .map(|text| parse(&text))

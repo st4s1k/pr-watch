@@ -1,12 +1,9 @@
-//! The Rules rows and the Effective settings grid as the templates draw them: each row in the group of its kind with
-//! what the check found on it, and the grid of what every repo and author gets.
 use crate::defaults::Defaults;
 use crate::effective;
 use serde_json::{json, Map, Value};
 
 use crate::rules::{self, Row, GROUPS};
 
-/// What the Rules part and the grid show: the rows by group, the new ones after, and the grid.
 pub struct View {
     pub rules: Value,
     pub grid: Value,
@@ -28,7 +25,6 @@ fn choice(value: &str, label: &str, chosen: &str) -> Value {
     json!({"v": value, "l": label, "on": value == chosen})
 }
 
-/// The choices of a rule that is not kept yet: its levels and switches, each on "default".
 pub fn blank() -> Value {
     let mut levels = vec![choice("", "default", "")];
     levels.extend(LEVELS.iter().map(|(v, l)| choice(v, l, "")));
@@ -42,7 +38,6 @@ pub fn blank() -> Value {
     json!({"levels": levels, "switches": switches})
 }
 
-/// The label of "default" for a setting a row leaves to the rules below: the value they give, else just "default".
 fn default_label(given: &Value, key: &str) -> String {
     match &given[key]["value"] {
         Value::Null => "default".into(),
@@ -66,7 +61,6 @@ fn default_label(given: &Value, key: &str) -> String {
     }
 }
 
-/// The posted position of the row each rule of `config_rules` came from, by the rule's place in config.json.
 fn rule_rows(rows: &[Row], groups: &Value) -> Vec<usize> {
     rules::config_rules(rows, groups)
         .into_iter()
@@ -82,7 +76,6 @@ fn error_of(errors: &Map<String, Value>, index: usize) -> String {
         .to_string()
 }
 
-/// `raw`: config.json as it would be with the rows in it; `errors`: what the checks said of it.
 pub fn build(raw: &Value, rows: &[Row], errors: &Map<String, Value>) -> View {
     let groups = &raw["groups"];
     let listed = rules::config_rules(rows, groups);
@@ -94,7 +87,6 @@ pub fn build(raw: &Value, rows: &[Row], errors: &Map<String, Value>) -> View {
     let table = effective::table(&Defaults::expanded(&edited));
     let by_config = rule_rows(rows, groups);
 
-    // where each posted row is drawn: its group, in the order they come
     let mut order: Vec<usize> = (0..rows.len()).collect();
     order.sort_by_key(|at| rules::zone(&rows[*at], groups));
     let place = |posted: usize| order.iter().position(|at| *at == posted).unwrap_or(posted);
@@ -104,7 +96,6 @@ pub fn build(raw: &Value, rows: &[Row], errors: &Map<String, Value>) -> View {
         .iter()
         .enumerate()
         .map(|(posted, row)| {
-            // a blank row has nothing to check and nothing to default to
             let at = by_config.iter().position(|p| *p == posted);
             let (found, given) = at.map_or((&empty, &empty), |at| {
                 (
@@ -171,7 +162,6 @@ pub fn build(raw: &Value, rows: &[Row], errors: &Map<String, Value>) -> View {
     }
 }
 
-/// The names of the groups, as JSON for the page's script (it tells a group from a login).
 fn groups_json(raw: &Value) -> String {
     json!(raw["groups"]
         .as_object()
@@ -179,7 +169,6 @@ fn groups_json(raw: &Value) -> String {
     .to_string()
 }
 
-/// The logins the page knows: the members of the groups, then those a rule names.
 fn logins(raw: &Value) -> Vec<String> {
     let mut all: Vec<String> = Vec::new();
     let named = raw["groups"]
@@ -203,7 +192,6 @@ fn logins(raw: &Value) -> Vec<String> {
     all
 }
 
-/// What the author's list offers: the groups first, then the logins.
 fn authors(raw: &Value) -> Vec<String> {
     let mut all: Vec<String> = raw["groups"]
         .as_object()
@@ -212,8 +200,6 @@ fn authors(raw: &Value) -> Vec<String> {
     all
 }
 
-/// The built-in rules as read-only lines: how each repo's PRs are reviewed by its Auto review switch, and Everyone's by
-/// Automatic review, Reviews and Automation.
 fn fixed(config: &Value) -> Value {
     let given = effective::built_in(config);
     let level = |value: &Value| value.as_str().unwrap_or("ask").to_string();
@@ -249,7 +235,6 @@ fn fixed(config: &Value) -> Value {
         "source": "Automatic review switch · Settings › Automation"}})
 }
 
-/// Where a row stands: its place in the list and the group of its kind.
 struct Place {
     n: usize,
     zone: usize,
@@ -270,7 +255,6 @@ fn card(
         "hidden": row.level == "none", "zone": zone, "rank": row.rank(groups)})
 }
 
-/// What the check as you type swaps in for each row: `{n, found, error}`.
 pub fn rows(view: &View) -> Vec<Value> {
     let mut all: Vec<Value> = view.rules["groups"]
         .as_array()

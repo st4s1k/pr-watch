@@ -1,6 +1,3 @@
-//! Starting a session for a job: claim its place, then claude in a host, set up the same way for every kind. A kind
-//! gives only its `Options`; the environment, the Docker config, the folder trust, the guard, the attribution off and
-//! the id of Claude's session are the same for all.
 use crate::Error;
 use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
@@ -26,15 +23,12 @@ use crate::skillcheck;
 use crate::usage::SessionUsage;
 use crate::Session;
 
-/// What a start did.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Started {
     Started(String),
-    /// A live session already holds the PR (or the ticket): none was started.
     Has(String),
 }
 
-/// Starts sessions, under one state folder.
 pub struct Launcher<'a> {
     state_dir: &'a StateDir,
 }
@@ -44,20 +38,14 @@ impl<'a> Launcher<'a> {
         Self { state_dir }
     }
 
-    /// Starts the session of `job`, or says why none started. A session of this PR (or ticket) and kind that ended is
-    /// taken up again with `claude --resume`, unless the kind's table says it does not (a review pass is a new session).
     pub fn start(&self, job: &Job) -> Result<Started, Error> {
         self.start_as(job, prw_guard::spec(job.kind).resumes, None, "")
     }
 
-    /// `start`, and the PR's ended session of the kind is taken up again whatever the kind says: the review of your own
-    /// PR is one conversation with its memory.
     pub fn start_resuming(&self, job: &Job) -> Result<Started, Error> {
         self.start_as(job, true, None, "")
     }
 
-    /// `start`, and the new session goes on in the Claude conversation `claude` (`claude --resume`): a plan's build knows
-    /// what the plan read.
     pub fn start_from(&self, job: &Job, claude: &str) -> Result<Started, Error> {
         self.start_as(job, false, Some(claude), "")
     }
@@ -76,7 +64,6 @@ impl<'a> Launcher<'a> {
         let state_dir = self.state_dir;
         let mut conn = store::open(&state_dir.db())?;
         End::of(state_dir).reap(&mut conn)?;
-        // a session that goes on in a conversation is a resume, which no limit held before
         if from.is_none() {
             if let Some(why) = SessionUsage::held(&mut conn, state_dir, job.kind, clock::now())? {
                 return Err(Error::Held(why));
@@ -117,14 +104,10 @@ impl<'a> Launcher<'a> {
         Ok(Started::Started(id))
     }
 
-    /// Starts the session again from its record, in a new host with `claude --resume`, or anew under its id when it has no conversation: a SessionEnd with no done, or the
-    /// page's terminal on a session whose host ended. Its folder, model and words are the kind's, as at its first start.
     pub fn resume(&self, id: &str) -> Result<(), Error> {
         self.resume_with(id, "")
     }
 
-    /// `resume`, and the session hears `input` first (a resumed conversation has its first prompt already). With no
-    /// `input`, a session that never heard its first prompt hears that one.
     pub fn resume_with(&self, id: &str, input: &str) -> Result<(), Error> {
         let mut conn = store::open(&self.state_dir.db())?;
         let session = Record::get(&conn, id)?.ok_or_else(|| Error::NoSession(id.into()))?;
@@ -158,8 +141,6 @@ impl<'a> Launcher<'a> {
         self.go(&mut conn, &job, &session, &claude, true)
     }
 
-    /// Runs the claimed session's program in its host; the record stays Starting until its first hook word when it has a
-    /// first prompt to hear, else it is Working once the host answers; ended if the host cannot start.
     fn go(
         &self,
         conn: &mut store::Connection,
@@ -186,21 +167,17 @@ impl<'a> Launcher<'a> {
             return Err(why);
         }
         if resume {
-            // the host it replaces may still be going down
             End::of(state_dir).wait_gone(&session.host, Duration::from_secs(5));
             if Client::new(state_dir).info(&session.host).is_ok() {
                 Record::set_state(conn, &session.id, Session::Ended)?;
                 return Err(Error::StillRunning(session.id.clone()));
             }
         }
-        // a start that wrote no conversation has nothing to resume: it starts anew under its id
         let resume = resume && session.has_conversation(&options.folder);
         let first = Self::first_words(resume, job, &options);
         Record::set_first(conn, &session.id, first)?;
-        // before its program runs: its guard reads the file at its first call
         Keys { state_dir, conn }.at_launch(session);
         match self.run(job, session, &options, claude, resume, first) {
-            // a chat you type into has no first prompt: nothing holds it in Starting
             Ok(()) if first.is_empty() => Record::set_state(conn, &session.id, Session::Working),
             Ok(()) => Ok(()),
             Err(why) => {
@@ -264,7 +241,6 @@ impl<'a> Launcher<'a> {
         if let Some(plugin) = self.session_skills(options.words) {
             command.extend(["--plugin-dir".into(), plugin.display().to_string()]);
         }
-        // the ticket's `$WORK`: the guard names it (`settings_json`), and Claude Code must too, or its first `ls` is refused
         if let Some(work) = self.ticket_work(options.words, job.ticket) {
             std::fs::create_dir_all(&work).map_err(|why| Error::NotMade {
                 folder: work.clone(),
@@ -273,7 +249,6 @@ impl<'a> Launcher<'a> {
             command.extend(["--add-dir".into(), work.display().to_string()]);
             added.push(work);
         }
-        // Claude Code asks about each added folder too, and nobody answers in a hidden terminal
         for dir in &added {
             env::trust(dir)?;
         }
@@ -306,7 +281,6 @@ impl<'a> Launcher<'a> {
         }
     }
 
-    /// The conversation of a resumed session already has its first prompt: it hears only what the job brings.
     fn first_words<'b>(resume: bool, job: &'b Job, options: &'b Options) -> &'b str {
         if resume {
             job.input
@@ -315,8 +289,6 @@ impl<'a> Launcher<'a> {
         }
     }
 
-    /// A kind whose first skill is session-only needs it in the plugin folder: a launch that lacks it fails loud, with a
-    /// log line and an errors record, and starts no session (DECISIONS 2026-11-16).
     fn first_skill_loads(&self, kind: Kind, session: &Record) -> Result<(), Error> {
         let Some(skill) = skillcheck::first_of(kind) else {
             return Ok(());
@@ -333,8 +305,6 @@ impl<'a> Launcher<'a> {
         Err(Error::SkillMissing(name))
     }
 
-    /// The plugin folder of the session-only skills, for a kind whose skills include one of them; none while the folder
-    /// is not there (Claude Code refuses a plugin folder it cannot find).
     fn session_skills(&self, kind: Kind) -> Option<PathBuf> {
         let folder = self.state_dir.session_skills();
         let wanted = prw_guard::spec(kind)
@@ -344,9 +314,6 @@ impl<'a> Launcher<'a> {
         (wanted && folder.is_dir()).then_some(folder)
     }
 
-    /// The `tickets_dir` a review may search (the guard's limits name it for a review only): Claude Code refuses a read
-    /// outside the session's folders in don't-ask mode, so it goes with `--add-dir`. `~` is the home folder; none when
-    /// the setting is empty or the folder is missing.
     fn tickets_folder(setting: &str, kind: Kind) -> Option<PathBuf> {
         if setting.is_empty() || !matches!(kind, Kind::Review) {
             return None;
@@ -359,13 +326,10 @@ impl<'a> Launcher<'a> {
         dir.is_dir().then_some(dir)
     }
 
-    /// A plan or build session's ticket folder (`$WORK`), the one place the guard and `--add-dir` both take it from.
     fn ticket_work(&self, kind: Kind, ticket: &str) -> Option<PathBuf> {
         (kind.on_ticket() && !ticket.is_empty()).then(|| self.state_dir.ticket_work(ticket))
     }
 
-    /// The same for every kind: whose session it is, where `prw` and the state folder are, the Docker config, and gh
-    /// opening no page.
     fn environment(&self, prw: &Path, job: &Job, kind: Kind, id: &str) -> Vec<(String, String)> {
         let state_dir = self.state_dir;
         let mut path: Vec<PathBuf> = prw.parent().map(Path::to_path_buf).into_iter().collect();
@@ -396,10 +360,6 @@ impl<'a> Launcher<'a> {
         env
     }
 
-    /// The folders a session may only read: a plan or build session, the skills (`~/.claude/skills`, the copies the
-    /// session-only ones are links to, and the plugin folder they are given with `--plugin-dir`); any other session, the folder of each skill its kind lists (the link, the
-    /// copy and, for a session-only skill, its folder in the plugin folder), so a skill's step files in `references/` open with it; a fix session besides, the rules file of
-    /// prw-pr-implement that its own skill sends it to and the team's `verify-changes` skill.
     fn read_folders(&self, kind: Kind, on_ticket: bool) -> Vec<String> {
         let copies = self.state_dir.join("skills");
         let plugin = self.state_dir.session_skills();
@@ -474,7 +434,6 @@ impl<'a> Launcher<'a> {
 
     fn guard_command(&self, prw: &Path, options: &Options, job: &Job, id: &str) -> String {
         let state_dir = self.state_dir;
-        // a plan or build session also writes its ticket's folder and reads the skills (never writes them)
         let on_ticket = options.words.on_ticket() && !job.ticket.is_empty();
         let mut folders = vec![options.folder.clone()];
         folders.extend(self.ticket_work(options.words, job.ticket));

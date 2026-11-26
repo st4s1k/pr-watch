@@ -1,7 +1,3 @@
-//! The order of a board's columns, Jira's own order of statuses (its workflow is closed to us, the board is open):
-//! `/rest/agile/1.0/board/<id>/configuration`, each column's statuses by name, kept a day in `pr-watch.db` per sprint.
-//! A ticket at or past a move's target has nothing left to move.
-
 use prw_core::jira::Jira;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -14,7 +10,6 @@ use crate::{path, read};
 const KEY: &str = "tickets-board-columns";
 const AGILE: &str = "/rest/agile/1.0";
 
-/// The columns of a board, in Jira's order, each with its status names.
 pub(crate) struct Columns(Vec<Vec<String>>);
 
 impl std::ops::Deref for Columns {
@@ -25,7 +20,6 @@ impl std::ops::Deref for Columns {
     }
 }
 
-/// The row whose sprint a ticket is in: a subtask's story (its own row when the read has none), else the ticket.
 fn target<'a>(row: &'a Value, rows: &[&'a Value]) -> &'a Value {
     match row["parent"]["key"].as_str() {
         Some(story) => rows.iter().find(|one| one["key"] == story).unwrap_or(&row),
@@ -80,8 +74,6 @@ impl Columns {
             .then_some(columns)
     }
 
-    /// The columns of `sprint`'s board, in order, each with its status names: as kept when under a day old, else read.
-    /// A failed call or no names: none, nothing kept, read again at the next check.
     pub(crate) fn of_sprint(
         state_dir: &StateDir,
         conn: &mut Connection,
@@ -103,14 +95,12 @@ impl Columns {
         Some(columns)
     }
 
-    /// The columns kept for `sprint`, of any age; no call to Jira.
     pub(crate) fn kept_of(conn: &Connection, sprint: &str) -> Option<Self> {
         serde_json::from_value(Self::kept(conn)[sprint]["columns"].clone())
             .ok()
             .map(Self)
     }
 
-    /// Reads (or renews) the board of each active sprint of the read, so the page finds them kept.
     pub(crate) fn follow(
         state_dir: &StateDir,
         conn: &mut Connection,
@@ -132,7 +122,6 @@ impl Columns {
         }
     }
 
-    /// The columns of the board of `key`'s sprint (its story's when it has none); none for no sprint.
     pub(crate) fn for_key(
         state_dir: &StateDir,
         conn: &mut Connection,
@@ -149,7 +138,6 @@ impl Columns {
         Self::of_sprint(state_dir, conn, jira, sprint, now)
     }
 
-    /// The place of the column that holds `status`.
     fn place(&self, status: &str) -> Option<usize> {
         self.iter().position(|column| {
             column
@@ -158,7 +146,6 @@ impl Columns {
         })
     }
 
-    /// The category of the status called `name` in the kept `cats` ({name: category key}); "" when unknown.
     pub(crate) fn category_of<'a>(cats: &'a Map<String, Value>, name: &str) -> &'a str {
         cats.iter()
             .find(|(known, _)| path::plain(known) == path::plain(name))
@@ -166,8 +153,6 @@ impl Columns {
             .unwrap_or("")
     }
 
-    /// Where `status` (of `category`) stands in Jira's order: (its column, its place in it). A status on no column goes
-    /// after the last column holding a status of its category; with none, after every column, by category.
     pub(crate) fn rank(
         &self,
         cats: &Map<String, Value>,
@@ -197,7 +182,6 @@ impl Columns {
         }
     }
 
-    /// `names` in the order of the newest kept board; as given when none is kept.
     pub(crate) fn in_order(conn: &Connection, names: Vec<String>) -> Vec<String> {
         let all = Self::kept(conn);
         let newest = all
@@ -216,8 +200,6 @@ impl Columns {
         names
     }
 
-    /// Whether a ticket in `status` (of `category`) has nothing left to move to `target`: it is done, or its column is the
-    /// target's or a later one. A status on no column, no board or a failed read: false, ask as before.
     pub(crate) fn passed(
         columns: Option<&Self>,
         status: &str,

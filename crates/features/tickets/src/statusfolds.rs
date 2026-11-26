@@ -1,5 +1,3 @@
-//! The status folds under an active sprint on My tickets: which statuses, in Jira's board order, and which start open
-//! (every one up to Settings › Tickets › "Open groups up to").
 use prw_core::config::Settings;
 use std::collections::HashMap;
 
@@ -37,7 +35,6 @@ impl Folds {
         }
     }
 
-    /// The boards kept for the read's active sprints, the kept status categories and the picker's status.
     pub(crate) fn kept(state_dir: &StateDir, conn: &Connection, read: &Value) -> Self {
         let mut boards = HashMap::new();
         for row in read::all(read) {
@@ -64,8 +61,6 @@ impl Folds {
         }
     }
 
-    /// The (status, category) pairs `seen` in `sprint`, once each, in the board's order, each with whether its fold
-    /// starts open. No board kept: by category, first seen first, the done ones folded.
     pub(crate) fn order(&self, sprint: &str, seen: &[(String, String)]) -> Vec<(String, bool)> {
         let mut pairs: Vec<&(String, String)> = Vec::new();
         for pair in seen {

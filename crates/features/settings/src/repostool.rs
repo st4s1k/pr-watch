@@ -1,9 +1,3 @@
-//! Settings › Repos & rules for the window: what it draws (`GET /api/settings/repos`) and what a press does
-//! (`POST /api/settings/repos`). The page keeps these as rows of a form it saves whole; the window saves each press at
-//! once, so a press names one change (a repo's switch or detail, a rule's row, a group, a team preset, the reference
-//! repos), and `prw` makes the whole config of it and saves it through `Apply::apply`, the page's Save. The answer of a
-//! press carries the view after it, or the rule a refused change breaks. The rows, their order and the words are the page's
-//! own (`repos`, `rules`, `rulesview`, `presetform`).
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
@@ -18,10 +12,8 @@ use crate::repos;
 use crate::rules::{self, Row as RuleRow};
 use crate::rulesview;
 
-/// Who a save from this tool is, in the settings log.
 const BY: &str = "window: Settings";
 
-/// The Repos & rules section of one state folder.
 pub struct ReposTool<'a> {
     state_dir: &'a StateDir,
 }
@@ -43,7 +35,6 @@ impl<'a> ReposTool<'a> {
         ConfigFile::of(self.state_dir).read_or_empty()
     }
 
-    /// `{host, review_off, repos, groups, rules, grid, presets, refs}`: everything the section draws.
     pub fn answer(&self) -> Value {
         let raw = self.raw();
         let rows = rules::listed(&raw);
@@ -75,8 +66,6 @@ impl<'a> ReposTool<'a> {
             .collect::<Vec<_>>())
     }
 
-    /// The rule rows by group as the page lists them, each with whether it moves up or down (beside a rule of its own
-    /// kind), and the built-in lines under them.
     fn rules(mut rules: Value, rows: &[RuleRow]) -> Value {
         let groups = rules["groups"].as_array_mut().into_iter().flatten();
         for group in groups {
@@ -106,7 +95,6 @@ impl<'a> ReposTool<'a> {
         rules
     }
 
-    /// The effective settings: each cell worded (`label`, with the approval when the grid does not say it once) and toned.
     fn grid(mut grid: Value) -> Value {
         let approve = grid["approve"].as_str().map(String::from);
         let mut asks = false;
@@ -158,7 +146,6 @@ impl<'a> ReposTool<'a> {
         json!({"items": items, "broken": broken})
     }
 
-    /// Each reference repo's line (when it was fetched and what it reads), and `said` of the last Fetch now.
     fn refs(&self, said: &str) -> Value {
         let now = clock::now();
         let rows: Vec<Value> = RefRepos::of(self.state_dir)
@@ -172,9 +159,6 @@ impl<'a> ReposTool<'a> {
         json!({"rows": rows, "said": said})
     }
 
-    /// One press: `{do: "repo.set" | "repo.stop" | "rule.save" | "rule.drop" | "rule.move" | "group.save" | "group.drop" |
-    /// "preset.open" | "preset.save" | "preset.use" | "preset.delete" | "refs.save" | "refs.fetch", ...}`. The answer is the
-    /// status code and `{ok, message, errors, view}`.
     pub fn press(&self, request: &Value) -> (u16, Value) {
         let raw = self.raw();
         let word = string(request, "do");
@@ -200,7 +184,6 @@ impl<'a> ReposTool<'a> {
         self.finished(done)
     }
 
-    /// The status code and answer of a press that made a `Done`.
     fn finished(&self, done: Done) -> (u16, Value) {
         match done {
             Ok(message) => (200, self.said(true, &message, json!({}))),
@@ -208,13 +191,10 @@ impl<'a> ReposTool<'a> {
         }
     }
 
-    /// What a press answers: whether it was done, its words, what broke by key and the view after it.
     fn said(&self, ok: bool, message: &str, errors: Value) -> Value {
         json!({"ok": ok, "message": message, "errors": errors, "view": self.answer()})
     }
 
-    /// `form` saved as Save saves it (GitHub asked only when `github`): Ok with what was done, or the words of what broke and
-    /// every error by key, `rekey` naming a key the window knows (a rule by its place, a repo by its name).
     fn save(&self, form: &Value, github: bool, rekey: &dyn Fn(&str) -> Option<String>) -> Done {
         let apply = Apply::of(self.state_dir);
         let done = if github {
@@ -237,7 +217,6 @@ impl<'a> ReposTool<'a> {
         Err((message, Value::Object(errors)))
     }
 
-    /// Saves the config `raw` with `change` made, GitHub asked nothing.
     fn saved(&self, raw: &Value, change: impl FnOnce(&mut Value)) -> Done {
         let mut form = raw.clone();
         change(&mut form);
@@ -276,7 +255,6 @@ impl<'a> ReposTool<'a> {
                 .ok()?;
             names.get(at).map(|name| format!("repos.{name}"))
         };
-        // a host is the one detail GitHub is asked about
         self.save(&form, key == "host", &rekey)
     }
 
@@ -307,7 +285,6 @@ impl<'a> ReposTool<'a> {
         }
     }
 
-    /// Saves `rows` as the rules, the way the page's Save does; an error of a rule names its row.
     fn rules_saved(&self, raw: &Value, rows: &[RuleRow]) -> Done {
         let listed = rules::config_rules(rows, &raw["groups"]);
         let mut form = raw.clone();
@@ -322,7 +299,6 @@ impl<'a> ReposTool<'a> {
         self.save(&form, false, &rekey)
     }
 
-    /// A rule row set (`n` its place in the list, none for a new one on top of its kind).
     fn rule_save(&self, raw: &Value, request: &Value) -> Done {
         let mut rows = rules::listed(raw);
         let mut row = Self::rule_row(request);
@@ -333,7 +309,6 @@ impl<'a> ReposTool<'a> {
                 rows.insert(0, row);
             }
         }
-        // a row that stands alone and says nothing is no rule yet: it waits in the window
         let named = |row: &RuleRow| {
             !(row.repo.is_empty()
                 && row.who.is_empty()
@@ -360,7 +335,6 @@ impl<'a> ReposTool<'a> {
             .map(|_| "The rule is removed.".into())
     }
 
-    /// A rule one place up or down, beside a rule of its own kind: a higher one wins.
     fn rule_move(&self, raw: &Value, request: &Value) -> Done {
         let mut rows = rules::listed(raw);
         let groups = &raw["groups"];
@@ -383,7 +357,6 @@ impl<'a> ReposTool<'a> {
         self.rules_saved(raw, &rows).map(|_| "Moved.".into())
     }
 
-    /// A group saved: `was` its name before ("" for a new one), `name` and `logins` now. A rule that named it follows a rename.
     fn group_save(&self, raw: &Value, request: &Value) -> Done {
         let (was, name) = (string(request, "was"), string(request, "name"));
         let logins: Vec<Value> = request["logins"]
@@ -439,7 +412,6 @@ impl<'a> ReposTool<'a> {
         )
     }
 
-    /// The editor a press opens, `how` being `edit`, `copy`, `blank` or `config` of the preset `title`.
     fn preset_open(&self, request: &Value) -> (u16, Value) {
         let opened =
             Presets::of(self.state_dir).open(&string(request, "how"), &string(request, "title"));
@@ -452,8 +424,6 @@ impl<'a> ReposTool<'a> {
         }
     }
 
-    /// The editor saved. A refused one keeps its fields, and a conflict (another window changed the preset) says so and
-    /// takes the new base, so the next Save goes over it.
     fn preset_save(&self, request: &Value) -> (u16, Value) {
         let mut editing = Editing::of_json(&request["editor"]);
         let host = Settings::of(self.state_dir).github_host();
@@ -479,7 +449,6 @@ impl<'a> ReposTool<'a> {
         (400, said)
     }
 
-    /// Use a team preset: its repos are added and take its switches, saved like any save. Undo last save puts it back.
     fn preset_use(&self, raw: &Value, request: &Value) -> (u16, Value) {
         let title = string(request, "title");
         let presets = Presets::of(self.state_dir);
@@ -507,7 +476,6 @@ impl<'a> ReposTool<'a> {
 
 type Done = Result<String, (String, Value)>;
 
-/// The presses of the section, by the word the window sends.
 enum Act {
     RepoSet,
     RepoStop,
@@ -545,7 +513,6 @@ impl Act {
     }
 }
 
-/// The details of a repo a press may set.
 enum Detail {
     AutoReview,
     Name,

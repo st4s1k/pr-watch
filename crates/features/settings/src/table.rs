@@ -1,36 +1,22 @@
-//! Settings' fields as one table: each setting's name, section, fold, help and the config.json keys it sets (DECISIONS
-//! "The first run is one screen, two when something blocks, and Settings holds the rest"). The checks are
-//! prw-settings'; this table only says what the page draws.
 use crate::fields::{LEVELS, METHODS, WHEN_BUSY};
 use serde_json::Value;
 
 pub type Choices = &'static [(&'static str, &'static str)];
 
-/// How one key is drawn and read back.
 #[derive(Clone, Copy)]
 pub enum Kind {
     Switch,
     Text,
     Number,
-    /// An interval kept in seconds, drawn as "a preset, or a number and a unit" (`interval.rs`): the kind of presets.
     Time(&'static str),
-    /// A Jira status of the project, or "—" for none: a pick whose choices the statuses read from Jira fill.
     Status(&'static str),
-    /// How the page looks (Theme, Reduce animations): applied and kept at once with the app, never sent with the form.
     Look,
-    /// A time of day, 24 h text (`HH:MM`), never a native time field (DECISIONS "Working hours").
     Clock,
-    /// A list of values (numbers when they read as one); the first of its kind is what the key takes when left empty.
     Pick(Choices),
-    /// One entry per line: plain, or the groups (`name: logins`).
     Lines(Lines),
-    /// The watched repos, one row each (`repos.rs`).
     Repos,
-    /// A button that posts to this address and shows what it answers; it holds no value.
     Action(&'static str),
-    /// The rules, one row each (`rules.rs`).
     Rules,
-    /// A tool with a template of its own (`tool_<name>.html`); it holds no value.
     Tool(&'static str),
 }
 
@@ -40,30 +26,24 @@ pub enum Lines {
     Groups,
 }
 
-/// One config.json key of a setting.
 pub struct Part {
     pub label: &'static str,
     pub key: &'static str,
     pub kind: Kind,
-    /// The switch (a key) that must be on for this part to be live; else it is grey and not sent.
     pub gate: &'static str,
 }
 
 pub struct Setting {
     pub name: &'static str,
     pub section: &'static str,
-    /// Under the section's Advanced fold, closed at first.
     pub advanced: bool,
-    /// A heading over this setting and the ones after it, until the next heading.
     pub group: &'static str,
-    /// Needs Jira: one line with a Jira button stands in for it until Jira is connected.
     pub jira: bool,
     pub help: &'static str,
     pub parts: &'static [Part],
 }
 
 impl Setting {
-    /// Whether Search keeps this setting: every word typed is in its name, its help or the label of one of its parts.
     pub fn matches(&self, find: &str) -> bool {
         let hay = format!(
             "{} {} {}",
@@ -91,12 +71,10 @@ const fn part(label: &'static str, key: &'static str, kind: Kind) -> Part {
     }
 }
 
-/// A part that is live only while the switch `gate` is on.
 const fn gated(part: Part, gate: &'static str) -> Part {
     Part { gate, ..part }
 }
 
-/// A setting of one key, with no label of its own.
 macro_rules! one {
     ($name:expr, $section:expr, $advanced:expr, $key:expr, $kind:expr, $help:expr) => {
         Setting {
@@ -116,7 +94,6 @@ macro_rules! one {
     };
 }
 
-/// A setting of one number, its unit after the field: "(min)".
 macro_rules! counted {
     ($name:expr, $section:expr, $advanced:expr, $key:expr, $unit:expr, $help:expr) => {
         Setting {
@@ -176,7 +153,6 @@ const EFFORTS: Choices = &[
 ];
 const HOW: Choices = &[("auto", "By itself"), ("ask", "Ask me")];
 
-/// A kind of session's model and effort, the keys `auto_review.models.<kind>.model` and `.effort` (Reviews, Advanced).
 macro_rules! model_row {
     ($kind:literal, $name:literal) => {
         Setting {
@@ -204,7 +180,6 @@ macro_rules! jira_moves {
 }
 
 pub static SETTINGS: &[Setting] = &[
-    // General
     one!("Title", "general", false, "title", Kind::Text, "The name on the dashboard, in notifications and in the Desktop app."),
     Setting {
         name: "Theme",
@@ -226,7 +201,6 @@ pub static SETTINGS: &[Setting] = &[
     },
     one!("Merged PRs stay for", "general", true, "merged_keep", Kind::Time("merged"), "A PR that merged stays on the dashboard this long. Off: it goes at once."),
     counted!("Keep logs for", "general", true, "keep_logs_days", "(days)", "Each log holds today; older days are kept packed this long. 1 to 90."),
-    // GitHub
     one!("Host", "github", false, "github_host", Kind::Text, "github.com, or your Enterprise host."),
     one!("Your login", "github", false, "me", Kind::Text, "The account gh is logged in as. A wrong one would post reviews under another name."),
     Setting {
@@ -238,7 +212,6 @@ pub static SETTINGS: &[Setting] = &[
         help: "Asks GitHub who you are and whether each repo reads, with the values as typed. Saves nothing.",
         parts: &[part("Check", "github.access", Kind::Action("/settings/github/access"))],
     },
-    // Checking
     one!("Check PRs every", "checking", false, "check_interval", Kind::Time("check"), "How often PR Watch looks at GitHub for new PR events. Manual: only when you press Check now."),
     switch!("Notifications", "checking", false, "notifications.on", "A notification for each new PR event and for an error. Off: only a critical error still notifies."),
     Setting {
@@ -264,7 +237,6 @@ pub static SETTINGS: &[Setting] = &[
         parts: &[gated(part("", "after_hours_interval", Kind::Time("after")), "working_hours.on")],
     },
     counted!("Still failing after", "checking", true, "errors.still_failing_minutes", "(min)", "An error that goes on notifies again after this long, until you acknowledge it. 0: only the first time."),
-    // Automation
     grouped(switch!("Plan by itself", "automation", false, "tickets.auto_plan", "Your To Do tickets get a session that writes a plan."), "Your tickets", true),
     grouped(switch!("Build by itself", "automation", false, "tickets.auto_build", "A ready plan is built, with a test per criterion and a PR."), "", true),
     grouped(switch!("Fully automatic", "automation", false, "tickets.auto_full", "Started tickets' PRs get Auto-fix and Auto-push; their Jira moves ask nothing."), "", true),
@@ -282,7 +254,6 @@ pub static SETTINGS: &[Setting] = &[
     switch!("Solve conflicts by itself", "automation", true, "solve_conflicts.on", "A conflict with main goes to the PR's session to solve."),
     grouped(switch!("Suggest conflict fixes", "automation", true, "suggest_conflicts.on", "A review suggests how to solve a conflict of a teammate's PR."), "Teammates' PRs", false),
     switch!("Look into failing checks", "automation", true, "investigate_checks.on", "A review looks into a check that stays red."),
-    // Reviews
     one!("What a review may do", "reviews", false, "review_level", Kind::Pick(LEVELS), "Comments only: comments and a lock while it runs, never an approval or a change request. Full review: also its verdict. Not reviewed: no review by itself."),
     one!("Auto review up to (lines)", "reviews", false, "auto_review.max_lines", Kind::Number, "A bigger PR gets no review by itself, and Review now refuses it. Empty: no limit."),
     one!("Auto reviews per day", "reviews", false, "auto_review.max_per_day", Kind::Number, "Every review that starts counts, private ones too. At the limit the rest wait until midnight and Review now is refused. Empty: no limit."),
@@ -304,7 +275,6 @@ pub static SETTINGS: &[Setting] = &[
     model_row!("channel", "Answering your session"),
     model_row!("planning", "Planning a ticket"),
     model_row!("building", "Building a ticket"),
-    // Usage
     switch!("Read my plan's usage", "usage", false, "usage.read", "With your Claude Code login on this Mac, the numbers /usage shows. Read only; nothing is sent anywhere else. Turning it on with no limit set picks Week 20 % and both stops at 90 %."),
     Setting {
         name: "Your plan's usage",
@@ -351,9 +321,7 @@ pub static SETTINGS: &[Setting] = &[
             gated(part("Gap", "usage.gap", Kind::Number), "usage.resume"),
         ],
     },
-    // My PRs
     one!("Merge my PRs with", "mine", false, "auto_merge.method", Kind::Pick(METHODS), "How Auto-merge merges a PR of yours into main. Squash makes one commit of the PR. Merge commit and Rebase keep its commits. The repo must allow the method on GitHub. While Auto-merge is off, this does nothing."),
-    // Tickets
     Setting {
         name: "Jira moves",
         section: "tickets",
@@ -369,7 +337,6 @@ pub static SETTINGS: &[Setting] = &[
     counted!("Remind after", "tickets", true, "tickets.remind_hours", "(h)", "A state that waits for you, such as Plan ready or Asks you, notifies you once after this many hours, 1 to 168."),
     one!("Start in my session", "tickets", true, "tools.mine", Kind::Tool("mine"), "Pick a skill of yours, such as ticket-workflow. A row's menu on My tickets then offers Start in my session, which opens your own session with it on that ticket, and PR Watch keeps off the ticket. A pick is kept at once, with no Save."),
     one!("Tickets folder", "tickets", true, "tickets_dir", Kind::Text, "Where Claude keeps its notes on each ticket and its review records."),
-    // Repos & rules
     one!("Repos", "repos", false, "repos", Kind::Repos, "The repos whose PRs you watch: Auto review for each, and under its details a short name, a host, a local folder and the Auto-rebase check. Search yours to add one."),
     one!("Team presets", "repos", false, "tools.presets", Kind::Tool("presets"), "A team's repos with their switches, and its hours, check interval, Jira team, groups and rules when it has them. Use saves at once and never removes a repo. Undo last save puts it back."),
     one!("Rules", "repos", false, "rules", Kind::Rules, "Each rule answers one question: how are these PRs reviewed? Higher wins, everywhere. The settings in Automation and Reviews are the defaults, the lowest line of their kind."),
@@ -387,25 +354,20 @@ pub static SETTINGS: &[Setting] = &[
             part("", "tools.refs", Kind::Tool("refs")),
         ],
     },
-    // Jira
     one!("Site", "jira", false, "jira_site", Kind::Text, "Your Jira's address, e.g. https://acme.atlassian.net. My tickets, the ticket switches and a review that reads a PR's ticket need it, with the login below."),
     one!("Work email", "jira", false, "tools.jira_email", Kind::Tool("jira_email"), "The address you sign in to Jira with. A personal address fails even with a good token. Kept with the token, never in config.json."),
     one!("API token", "jira", false, "tools.jira_token", Kind::Tool("jira_token"), "Made on Atlassian's token page. Test asks Jira and saves nothing. With the box empty it tries the saved token. Kept on this Mac where only you can read it, never in config.json."),
     one!("Jira team", "jira", false, "jira_team", Kind::Text, "Your team's value in a ticket's Team field. Claude keeps another team's tickets in a folder of their own. Optional."),
-    // Updates
     switch!("Install updates automatically", "updates", false, "auto_update", "Installs a new release by itself when it is safe, and tells you what changed."),
     switch!("Beta updates", "updates", true, "update_beta", "Get each version as soon as it is built, before its full tests have run."),
     switch!("Show What's new", "updates", true, "update_show_whats_new", "Opens the list of changes once after each update."),
     one!("Look for updates every", "updates", true, "update_check_interval", Kind::Time("update"), "How often the watcher looks for a new release. Off: only Check for updates."),
-    // Claude Code
     one!("Review skills", "claude", false, "tools.review_skills", Kind::Tool("review_skills"), "The skills Claude reviews, fixes and rebases with. Your copy: your edits stay and an update merges them. PR Watch's own sessions load them too, so keep this on while it reviews, fixes or builds for you."),
     one!("Show waiting PRs when you start Claude", "claude", false, "tools.waiting_prs", Kind::Tool("waiting_prs"), "A Claude session you open in a watched repo's folder starts with that repo's PRs that wait for you. On adds one hook to ~/.claude/settings.json after a backup, and off removes it."),
     one!("Ticket-workflow skill", "claude", false, "tools.ticket_workflow", Kind::Tool("ticket_workflow"), "Claude takes a Jira ticket from plan to merge in your own session. Installs PR Watch's prw-ticket-workflow. Your own ticket-workflow skill holds the team rules (TEAM.md); PR Watch writes a small one when you have none, then never changes it."),
     one!("Your instructions", "claude", true, "tools.instructions", Kind::Tool("instructions"), "Your own files, skills and texts for the session PR Watch starts on a ticket of yours, on top of its own skill. A repo's own win over Every repo's. Each change counts at once, with no Save."),
     one!("Permission rules", "claude", true, "tools.permission_rules", Kind::Tool("permission_rules"), "Lets Claude Code run PR Watch's prw without asking you, so a coding agent in auto mode can change PR Watch's switches. Add them for me puts the rule in permissions.allow of ~/.claude/settings.json after a backup."),
-    // Phone
     one!("Open on your phone", "phone", false, "tools.phone", Kind::Tool("phone"), "See your PRs and press their buttons from your phone, on the same Wi-Fi as this Mac. It turns on and off at once, with no Save. Nothing is opened to the internet. It is plain http, so use it at home, not on public Wi-Fi."),
-    // Advanced
     one!("Update from branch", "advanced", false, "update_branch", Kind::Text, "Only for a copy of PR Watch run from a git clone. It installs the releases on this branch, e.g. main or origin/main. Empty means the branch the clone tracks. The installed app ignores this field."),
 ];
 
@@ -413,8 +375,6 @@ pub fn of_section(section: &str) -> impl Iterator<Item = &'static Setting> + '_ 
     SETTINGS.iter().filter(move |s| s.section == section)
 }
 
-/// What the page calls the thing a check's key points at: a repo by its `owner/name` (`repos.<n>`, or "Repo <n+1>"
-/// while the row has none), any other key by its setting's name. A key no setting holds stays as it is.
 pub fn named(key: &str, raw: &Value) -> String {
     let row = key
         .strip_prefix("repos.")
@@ -436,7 +396,6 @@ pub fn named(key: &str, raw: &Value) -> String {
         .to_string()
 }
 
-/// The id a setting is linked by (`/settings/reviews#goes-first-after-waiting`) and the tour stops at.
 pub fn slug(name: &str) -> String {
     let mut out = String::new();
     for c in name.chars() {
@@ -450,8 +409,6 @@ pub fn slug(name: &str) -> String {
 }
 
 impl Kind {
-    /// Whether the window edits this kind one key at a time, saved at once (`Apply::set`). The rest are the page's tools:
-    /// repos, rules, lines, its look and its buttons; a tool has a press of its own.
     pub fn is_plain(self) -> bool {
         matches!(
             self,
@@ -465,13 +422,11 @@ impl Kind {
         )
     }
 
-    /// Whether the window draws this kind: the plain ones and the tools, not the look (part 37) nor a button of the page.
     pub fn in_window(self) -> bool {
         !matches!(self, Kind::Look | Kind::Action(_))
     }
 }
 
-/// The part that keeps `key`, when it is one `Kind::is_plain` says the window saves by itself.
 pub fn editable(key: &str) -> Option<&'static Part> {
     SETTINGS
         .iter()

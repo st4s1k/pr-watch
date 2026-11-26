@@ -1,7 +1,3 @@
-//! A block of prose as the reader reads it: a name in backticks and a quote are one word each, a link is its words, a
-//! URL is nothing, and "e.g." does not end a sentence. Each rule scans for its own pattern, left to right.
-
-/// A name in backticks or a quote stands in the text as `q<n>q` (one word); `shown` says what each stands for.
 #[derive(Default)]
 pub struct Shown(Vec<String>);
 
@@ -14,7 +10,6 @@ impl Shown {
         word
     }
 
-    /// The text with every stand-in word it holds replaced by what it stands for.
     fn expand(&self, text: &str) -> String {
         let chars: Vec<char> = text.chars().collect();
         let mut out = String::new();
@@ -33,7 +28,6 @@ impl Shown {
         out
     }
 
-    /// What the word stands for, or the word itself.
     pub fn of<'a>(&'a self, word: &'a str) -> &'a str {
         let chars: Vec<char> = word.chars().collect();
         match stand_in_at(&chars, 0) {
@@ -43,7 +37,6 @@ impl Shown {
     }
 }
 
-/// `q<digits>q` at `at`: where it ends and its number.
 fn stand_in_at(chars: &[char], at: usize) -> Option<(usize, usize)> {
     if chars.get(at) != Some(&'q') {
         return None;
@@ -56,10 +49,8 @@ fn stand_in_at(chars: &[char], at: usize) -> Option<(usize, usize)> {
     (!digits.is_empty() && chars.get(end) == Some(&'q')).then(|| (end + 1, digits.parse().unwrap()))
 }
 
-/// One find: the chars it covers and what takes their place.
 type Find = Option<(usize, String)>;
 
-/// Replace each find in `chars`; the line breaks of what was cut stay, so the lines after keep their numbers.
 fn replace_all(chars: &[char], mut find: impl FnMut(&[char], usize) -> Find) -> Vec<char> {
     let mut out = Vec::new();
     let mut at = 0;
@@ -85,8 +76,6 @@ fn is_word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
-/// A name in backticks: a run of backticks, then anything but a backtick, then a run of backticks. A run of two or
-/// more with nothing after it is a name of its own.
 fn code(chars: &[char], at: usize) -> Option<usize> {
     if chars[at] != '`' {
         return None;
@@ -101,7 +90,6 @@ fn code(chars: &[char], at: usize) -> Option<usize> {
     }
 }
 
-/// `[words](target)` or `![words](target)`: where it ends and the words.
 fn link(chars: &[char], at: usize) -> Find {
     let open = match (chars[at], chars.get(at + 1)) {
         ('!', Some('[')) => at + 1,
@@ -116,7 +104,6 @@ fn link(chars: &[char], at: usize) -> Find {
     (chars.get(end) == Some(&')')).then(|| (end + 1, chars[open + 1..close].iter().collect()))
 }
 
-/// A web address: after `://` everything up to a space or a bracket, less the punctuation it ends on.
 fn url(chars: &[char], at: usize) -> Option<usize> {
     let starts = |text: &str| {
         chars[at..]
@@ -142,7 +129,6 @@ fn url(chars: &[char], at: usize) -> Option<usize> {
     (end > at + head).then_some(end)
 }
 
-/// A quote: between two straight or two curly double quotes.
 fn quote(chars: &[char], at: usize) -> Option<usize> {
     let close = match chars[at] {
         '"' => '"',
@@ -153,7 +139,6 @@ fn quote(chars: &[char], at: usize) -> Option<usize> {
     (at + 1 + inside < chars.len()).then_some(at + 2 + inside)
 }
 
-/// "e.g.", "i.e.", "vs." and "cf." at a word's start, and "etc." before a comma or a lowercase word: without dots.
 fn abbreviation(chars: &[char], at: usize) -> Find {
     if at > 0 && is_word(chars[at - 1]) {
         return None;
@@ -189,7 +174,6 @@ fn abbreviation(chars: &[char], at: usize) -> Find {
     ))
 }
 
-/// The block as the reader reads it, and what its stand-in words stand for.
 pub fn plain(block: &str) -> (Vec<char>, Shown) {
     let mut shown = Shown::default();
     let chars: Vec<char> = block.chars().collect();
@@ -210,7 +194,6 @@ pub fn plain(block: &str) -> (Vec<char>, Shown) {
     (replace_all(&chars, abbreviation), shown)
 }
 
-/// The block with only its names in backticks cut out (a quote stays, curly marks and all).
 pub fn without_code(block: &str) -> Vec<char> {
     let chars: Vec<char> = block.chars().collect();
     replace_all(&chars, |c, at| code(c, at).map(|end| (end, String::new())))

@@ -1,5 +1,3 @@
-//! What a save changed: the keys, each with its old and its new value, as the settings log says them and the page's
-//! Undo shows them.
 use std::ops::Deref;
 
 use serde_json::{json, Value};
@@ -7,10 +5,8 @@ use serde_json::{json, Value};
 use crate::defaults::Defaults;
 use crate::file::ConfigFile;
 
-/// One change: the key, its old value and its new one (null, null for a repo that comes or goes).
 pub type Change = (String, Value, Value);
 
-/// The changes between two configs.
 pub struct Changes(Vec<Change>);
 
 impl Deref for Changes {
@@ -22,8 +18,6 @@ impl Deref for Changes {
 }
 
 impl Changes {
-    /// The keys a save changes, compared as the features read them (a default written out is no change; a repo by its own
-    /// keys): `check_interval`, `repos.web added`.
     pub fn between(old: &Value, new: &Value) -> Self {
         let (before, after) = (
             Defaults::expanded(&ConfigFile::moved(old)),
@@ -105,7 +99,6 @@ impl Changes {
         Self(found)
     }
 
-    /// The changes as the log says them, in one line.
     pub(crate) fn said(&self) -> String {
         self.iter()
             .map(|(key, old, new)| Self::text_of(key, old, new))
@@ -153,7 +146,6 @@ impl Changes {
         }
     }
 
-    /// Change rows for the page: `{"key", "now", "back"}`.
     pub fn rows(&self) -> Vec<Value> {
         self.iter()
             .map(|(key, now, back)| json!({"key": key, "now": now, "back": back}))

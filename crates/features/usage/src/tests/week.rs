@@ -16,7 +16,7 @@ fn a_week_counts_the_passes_begun_in_it_by_kind_with_no_log_not_kept() {
     let passes = [
         pass("fix", now - 3600),
         pass("review", now - 7200),
-        pass("review", now - 8 * 86_400), // before the week
+        pass("review", now - 8 * 86_400),
         pass("review", now - 60),
     ];
     let lines = Group::lines(&passes, &[], now);

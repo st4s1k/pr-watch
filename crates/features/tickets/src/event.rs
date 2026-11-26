@@ -1,5 +1,3 @@
-//! A ticket's messages: every word the `step` table holds as an event. The table, the logs and the stored rows keep
-//! the word (`as_str`); a word that arrives as text is read back once with `parse`.
 use prw_core::events;
 
 events!(StepEvent {

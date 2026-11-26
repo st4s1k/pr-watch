@@ -1,6 +1,3 @@
-//! What a kind of session gives its launch, as one typed value: its prompt, its model, its word table and its folder.
-//! Everything else is the same for every kind (`launch`). A difference between kinds is a row of a table here, with
-//! its reason.
 use prw_core::chat::Chat;
 use prw_core::config::Settings;
 use std::path::PathBuf;
@@ -11,23 +8,17 @@ use prw_core::statedir::StateDir;
 
 use crate::keepgoing::{self, Nudges};
 
-/// What a job is about: the PR, the ticket, where it works and what it was told.
 pub struct Job<'a> {
     pub kind: Kind,
     pub repo: &'a str,
     pub pr: &'a str,
     pub ticket: &'a str,
-    /// The folder it works in; none: a folder of its own under the state folder.
     pub folder: Option<PathBuf>,
-    /// The job's own input, written in its prompt after the first line.
     pub input: &'a str,
-    /// A short pass (a conflict or failing-check look): it runs a moment and posts one comment, so it is never told to
-    /// keep going.
     pub short: bool,
 }
 
 impl Job<'_> {
-    /// `<repo>#<number>`, or empty when the job has no PR yet.
     pub fn pr_key(&self) -> String {
         self.pr
             .parse()
@@ -61,11 +52,8 @@ impl Job<'_> {
     }
 }
 
-/// Last line of a plan or build prompt: one refused command (a path outside its folders, say) ended a plan session that
-/// took it for a shut shell (PRJ-1849, 2026-11-05).
 const REFUSED: &str = "A refused shell command is one command, not a shut shell. Try the `prw` word, or the Read and Glob tools, before you stop.";
 
-/// The model and the effort of a session; "" is Claude Code's own (no flag).
 pub struct Model {
     pub name: String,
     pub effort: String,
@@ -73,7 +61,6 @@ pub struct Model {
 
 pub struct Options {
     pub prompt: String,
-    /// A file added to the session's system prompt (`--append-system-prompt-file`): the skills a ticket's start wrote.
     pub system: Option<PathBuf>,
     pub model: Model,
     pub words: Kind,
@@ -81,8 +68,6 @@ pub struct Options {
 }
 
 impl Options {
-    /// A session that runs alone on Opus ends its first prompt with Anthropic's standing paragraph (`keepgoing`), after
-    /// a blank line.
     pub fn end_standing(&mut self, job: &Job) {
         if Nudges::stands(job, &self.model.name) {
             self.prompt.push('\n');
@@ -105,8 +90,6 @@ impl Options {
         }
     }
 
-    /// The skills a ticket's plan or build session has from its first message: the `skills.md` its start wrote in the
-    /// ticket's folder. A part in another repo (`<KEY>@<repo>`) has none of its own.
     fn skills_file(job: &Job, state_dir: &StateDir) -> Option<PathBuf> {
         let on_ticket = matches!(job.kind, Kind::Plan | Kind::Build) && !job.ticket.contains('@');
         let file = state_dir.ticket_work(job.ticket).join("skills.md");

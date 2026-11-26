@@ -1,5 +1,3 @@
-//! A new comment seen: you pressed its link, or opened the ticket's Chat, which names it. What came before the comment
-//! never counts again. Nothing when no comment is new.
 use crate::newcomment::{CommentEvent, NewComment, KEPT, PRINT};
 use crate::Error;
 use prw_core::chat::Chat;
@@ -8,7 +6,6 @@ use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use serde_json::json;
 
-/// One ticket's new comment, seen by you at `now`.
 #[derive(Clone, Copy)]
 pub struct CommentSeen<'a> {
     pub reg: &'a Registry,
@@ -17,7 +14,6 @@ pub struct CommentSeen<'a> {
 }
 
 impl CommentSeen<'_> {
-    /// The comment pressed or opened: it is seen, and what came before it never counts. Nothing when none is new.
     pub fn press(&self, conn: &mut Connection) -> Result<(), Error> {
         let Self { reg, key, now } = *self;
         if NewComment::of(conn, key).state() != Some(NewComment::New) {
@@ -33,8 +29,6 @@ impl CommentSeen<'_> {
         Ok(())
     }
 
-    /// The ticket's Chat opened: the new comment is the Jira message of its thread (the way a told session's reply is),
-    /// then seen. Nothing when none is new.
     pub fn into_chat(&self, conn: &mut Connection, chat_id: &str) {
         let Self { key, now, .. } = *self;
         if NewComment::of(conn, key).state() != Some(NewComment::New) {

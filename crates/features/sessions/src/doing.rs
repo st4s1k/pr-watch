@@ -1,24 +1,17 @@
-//! A tool call said in a few words, for the card: "editing OutboxPurgeJob.java", "reading the code", "running tests". A
-//! table, one row per kind of call, the first row that holds speaks; the rows are `words_of` of the old app
-//! (bin/devsession/sessiondoing.py), and a build or a test run is one the guard's build list knows. No row holds: no
-//! words, and the card shows nothing of the call, never its command or its path.
 use std::path::Path;
 
 use prw_guard::starts_build;
 use serde_json::Value;
 
-/// One tool call as the table reads it.
 pub(crate) struct Call<'a> {
     tool: &'a str,
     command: &'a str,
     file: &'a str,
-    /// What an agent was asked: its description, else its prompt.
     what: &'a str,
 }
 
 type Holds = fn(&Call) -> bool;
 
-/// (the tools, a test of the call or none, its words: `{name}` is the file's name, `{what}` what the agent was asked)
 const ROWS: [(&[&str], Option<Holds>, &str); 7] = [
     (
         &["Bash"],
@@ -42,14 +35,12 @@ const ROWS: [(&[&str], Option<Holds>, &str); 7] = [
 ];
 
 impl Call<'_> {
-    /// `NAME=value`: a variable set before a command.
     fn is_assignment(word: &str) -> bool {
         word.split_once('=').is_some_and(|(name, _)| {
             !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_')
         })
     }
 
-    /// The commands of a command line, each without the variables set before it.
     fn parts(command: &str) -> impl Iterator<Item = Vec<&str>> {
         command
             .split(['&', ';', '|', '\n'])
@@ -65,7 +56,6 @@ impl Call<'_> {
             .filter(|words| !words.is_empty())
     }
 
-    /// The word after `git` and its `-C <folder>` and `-c <setting>`, when the command is git's.
     fn git_word<'a>(words: &[&'a str]) -> Option<&'a str> {
         let mut rest = words.strip_prefix(&["git"])?;
         while let ["-C" | "-c", _, tail @ ..] = rest {
@@ -106,7 +96,6 @@ impl Call<'_> {
         !self.what.is_empty()
     }
 
-    /// The words of the tool call `tool` made with `input`; empty when no row holds.
     pub fn words_of(tool: &str, input: &Value) -> String {
         let text = |names: &[&str]| {
             names

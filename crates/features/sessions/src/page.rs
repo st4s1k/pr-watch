@@ -1,6 +1,3 @@
-//! The sessions as the page draws them: the Sessions sheet's rows (live first, what each row can do, the hosts nothing
-//! owns in red) and, on a card, the line of the session working on its PR (`live`) and its review session once it has
-//! closed (`past`). What a session is stays in the records; this only words it.
 use crate::Error;
 use std::collections::HashMap;
 
@@ -21,29 +18,20 @@ use crate::view::View;
 use crate::watchlog::WatchLog;
 use crate::Session;
 
-/// Rows on a page of the sheet.
 pub const PER_PAGE: usize = 50;
-/// The longest a live word is on a card. It lasts until the card moves to htmx: then the card's CSS cuts the cell at the
-/// row's width, and this cut goes.
 const SHOWN: usize = 60;
-/// What a row's Stop says under the pointer.
 const STOP_TIP: &str = "Ends its pass now: asks first";
-/// What a done review's End session says under the pointer.
 const END_TIP: &str = "The review is done; this ends its session early. Nothing changes on GitHub.";
 const EXPORT_TIP: &str = "Save this session's whole history as one Markdown file, shown in Finder";
 const END_IT_TIP: &str = "Closes its window, or stops its process, now";
 const END_IT_SUB: &str =
     "Its window closes, or its process stops, now. Nothing of it is kept. This cannot be undone.";
 
-/// The page's words for sessions.
 pub struct Page;
 
 impl Page {
-    /// The word of a row's Export: it is no button of the page's `/api/action`, but a request of its own
-    /// (`POST /api/terminal/export`).
     pub const EXPORT: &'static str = "export";
 
-    /// Per kind of session: its word in the sheet, and the name its line on a card begins with.
     fn words(kind: Kind) -> (&'static str, &'static str) {
         match kind {
             Kind::Review => ("review", "Review"),
@@ -58,7 +46,6 @@ impl Page {
         }
     }
 
-    /// `words` of a kind's word; a word that is no kind names itself.
     fn words_of(word: &str) -> (&str, &str) {
         match Kind::parse(word) {
             Some(kind) => Self::words(kind),
@@ -66,7 +53,6 @@ impl Page {
         }
     }
 
-    /// `(repo, number)` of `<repo>#<number>`; none for a job with no PR yet.
     fn split(pr: &str) -> (Value, Value) {
         match pr.parse::<PrKey>() {
             Ok(pr) => (json!(pr.repo()), json!(pr.number())),
@@ -74,7 +60,6 @@ impl Page {
         }
     }
 
-    /// The repo of a job with no PR yet (a plan or build session), from the record. Null when it has none.
     fn repo_of_ticket(record: &Record) -> Value {
         match record.repo() {
             "" => Value::Null,
@@ -82,7 +67,6 @@ impl Page {
         }
     }
 
-    /// What the session says it does: its own line (`prw now`), else the last thing it said.
     fn said(record: &Record) -> &str {
         if record.line.doing.is_empty() {
             &record.now
@@ -91,7 +75,6 @@ impl Page {
         }
     }
 
-    /// What the session says it does and its newest tool call, on one line.
     fn doing(record: &Record) -> String {
         [Self::said(record), record.tool.as_str()]
             .iter()
@@ -101,7 +84,6 @@ impl Page {
             .join(" · ")
     }
 
-    /// A session's row. `live`: its host answers and its record has not ended.
     fn of_record(record: &Record, live: bool, settings: &Settings) -> Value {
         let (mut repo, number) = Self::split(&record.pr);
         if record.pr.is_empty() {
@@ -123,7 +105,6 @@ impl Page {
             })
             .flatten();
         let ended = state == "ended" && record.event == "end";
-        // a job with a ticket and no PR yet (a plan or build session) opens and exports like a fix session
         let has_job = !record.pr.is_empty() || !record.key.is_empty();
         json!({
             "id": record.id, "tmux": record.host, "pid": null, "session": record.claude, "kind": record.kind,
@@ -143,7 +124,6 @@ impl Page {
         })
     }
 
-    /// The row of a host no live record knows: red, and End it is the only thing it can do.
     fn of_rogue(host: &Value) -> Value {
         let id = host["id"].as_str().unwrap_or_default();
         let (repo, number) = Self::split(host["pr"].as_str().unwrap_or_default());
@@ -156,8 +136,6 @@ impl Page {
         })
     }
 
-    /// The row of a session you opened yourself: its name and folder where the page words a part that is not a job of PR
-    /// Watch's (`own`), no button: it is yours to open, stop and end. A part of the list is not a session of the count.
     fn of_yours(one: &Listed) -> Value {
         let name = if one.name.is_empty() {
             "an unnamed session"
@@ -174,12 +152,10 @@ impl Page {
         })
     }
 
-    /// A text field of a row; empty when it is null.
     fn text<'a>(row: &'a Value, field: &str) -> &'a str {
         row[field].as_str().unwrap_or_default()
     }
 
-    /// The window a row lives in, else its process.
     fn host_of(row: &Value) -> String {
         match (Self::text(row, "tmux"), row["pid"].as_u64()) {
             ("", Some(pid)) => format!("process {pid}"),
@@ -188,7 +164,6 @@ impl Page {
         }
     }
 
-    /// Where a row is: its PR, else its ticket (a plan or build session has no PR yet), else its window or its process.
     fn where_is(row: &Value) -> String {
         let repo = Self::text(row, "repo");
         if let (false, Some(pr)) = (repo.is_empty(), row["pr"].as_u64()) {
@@ -206,7 +181,6 @@ impl Page {
         Self::host_of(row)
     }
 
-    /// A row's name: where it is and its job; a session of yours has its own name, then its window or its process.
     fn name(row: &Value) -> String {
         let own = Self::text(row, "own");
         if !own.is_empty() {
@@ -220,7 +194,6 @@ impl Page {
         }
     }
 
-    /// A row's state now, in words; `when` words one of its stamps.
     fn state_words(row: &Value, when: &dyn Fn(&str) -> String) -> String {
         match (Self::text(row, "state"), Self::text(row, "until")) {
             ("open", _) if row["owes"] == true => "idle, open until it answers your session".into(),
@@ -240,7 +213,6 @@ impl Page {
         }
     }
 
-    /// What a row is now and since when. A rogue host's reason and its window come first; a session of yours has no state.
     fn facts(row: &Value, when: &dyn Fn(&str) -> String) -> String {
         let (own, rogue) = (Self::text(row, "own"), Self::text(row, "rogue"));
         let mut facts = Vec::new();
@@ -265,7 +237,6 @@ impl Page {
         facts.join(" · ")
     }
 
-    /// The tone of a row's dot: red for a rogue host, grey for one of yours or an ended one, blue while it works, else green.
     fn tone(row: &Value) -> &'static str {
         if !Self::text(row, "rogue").is_empty() {
             "red"
@@ -278,8 +249,6 @@ impl Page {
         }
     }
 
-    /// What a row can be pressed to do, `{do, words, tip, ask?}`, in the order the page draws them: Stop (which asks first)
-    /// or End session, Export, End it (which asks first). The page's `can` says which; Open terminal is the row's own click.
     fn presses(row: &Value) -> Vec<Value> {
         let can = &row["can"];
         let press =
@@ -317,8 +286,6 @@ impl Page {
         presses
     }
 
-    /// Puts a row's `name`, `facts` (its times worded as `now` sees them), `tone` and `presses` on it: what the window draws
-    /// of it.
     pub fn word(row: &mut Value, now: i64) {
         let when = |stamp: &str| {
             clock::parse(stamp).map_or_else(|| stamp.to_string(), |secs| clock::when(secs, now))
@@ -329,7 +296,6 @@ impl Page {
         row["presses"] = json!(Self::presses(row));
     }
 
-    /// Live ones first (a red row too), then the ended ones; each newest first.
     fn order(rows: &mut [Value]) {
         let ended = |row: &Value| row["state"] == "ended";
         let time = |row: &Value| {
@@ -341,7 +307,6 @@ impl Page {
         rows.sort_by(|a, b| ended(a).cmp(&ended(b)).then_with(|| time(b).cmp(&time(a))));
     }
 
-    /// `GET /api/sessions`: one page of rows, with the counts of the whole sheet.
     pub fn sheet(state_dir: &StateDir, conn: &Connection, page: usize) -> Result<Value, Error> {
         let hosts = Client::new(state_dir).list();
         let settings = Settings::of(state_dir);
@@ -394,7 +359,6 @@ impl Page {
         }))
     }
 
-    /// The line on a card of the session working on its PR: a fix session's is `fix`; a session of yours has none.
     fn line(record: &Record) -> Value {
         let role = Self::words(record.kind).1;
         let busy = ["starting", "working"].contains(&record.state.as_str());
@@ -412,7 +376,6 @@ impl Page {
         })
     }
 
-    /// The review session of a PR once it has closed: when it ran and its Claude session, to open it again.
     fn closed(record: &Record) -> Value {
         json!({
             "at": View::stamp(if record.event == "end" { record.event_at } else { record.since }),
@@ -421,7 +384,6 @@ impl Page {
         })
     }
 
-    /// The PRs whose conflict session lives, by `<repo>#<number>`: the session's id and when its host began.
     pub fn solving(conn: &Connection) -> Result<HashMap<String, (String, i64)>, Error> {
         Ok(Record::all(conn)?
             .into_iter()
@@ -432,7 +394,6 @@ impl Page {
             .collect())
     }
 
-    /// A card's conflict point (in `missing` and in the ready line) names the session that solves it.
     fn name_solver(card: &mut Value, who: &str) {
         let name = |list: &mut Value| {
             for point in list.as_array_mut().into_iter().flatten() {
@@ -449,8 +410,6 @@ impl Page {
         name(&mut card["ready"]["line"]["items"]);
     }
 
-    /// Puts `live` and `past` on every card of the status: the lines of the sessions that work on a PR, and the review
-    /// session of one that has none now; `solve` and the conflict point's owner while its conflict session lives.
     pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), Error> {
         let solving = Self::solving(conn)?;
         let mut lines: HashMap<String, Vec<Value>> = HashMap::new();

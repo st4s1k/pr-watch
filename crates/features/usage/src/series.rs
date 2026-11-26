@@ -1,6 +1,3 @@
-//! PR Watch's use of the week, one point per 15 minutes, for the Usage chart: kept after each check, from the last
-//! reading of the plan (its week) and the units a % costs. The current week's points only.
-
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
@@ -14,10 +11,8 @@ const WEEK: Note = Note {
     kind: "usage-series",
     key: "week",
 };
-/// Seconds between two points.
 const EVERY: i64 = 15 * 60;
 
-/// The week's points in order, (when, % of the week PR Watch used).
 #[derive(Debug, PartialEq)]
 pub struct Series(Vec<(i64, f64)>);
 
@@ -40,7 +35,6 @@ impl Series {
         })))
     }
 
-    /// The points of the week from `start` on; None while the last of them is under 15 minutes old at `now`.
     fn of_week(self, start: i64, now: i64) -> Option<Series> {
         let kept: Vec<(i64, f64)> = self.0.into_iter().filter(|(at, _)| *at >= start).collect();
         kept.last()
@@ -48,8 +42,6 @@ impl Series {
             .then_some(Series(kept))
     }
 
-    /// The check's hook: adds the point for `now` when the read is on, a reading and the units a % costs are known,
-    /// and the last point is 15 minutes old; drops the points of weeks gone.
     pub fn keep(
         conn: &mut Connection,
         state_dir: &StateDir,
@@ -64,7 +56,7 @@ impl Series {
         };
         let mut reset = last.week_reset;
         while reset <= now {
-            reset += Span::Week.length(); // the reading is older than its week
+            reset += Span::Week.length();
         }
         let start = reset - Span::Week.length();
         let Some(Series(mut points)) = Series::read(conn)?.of_week(start, now) else {

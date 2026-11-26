@@ -35,6 +35,20 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
 - Only while `./dev/board-window/target/release/prw-dev run status` says every runner is stopped and `~/.pr-watch-dev/state/.ship.lock` does not exist. Check
   before each item and before each push. If one starts, finish or drop your commit and stop.
 - Or an item the maintainer names to you.
+- Or a lane the maintainer hands to you ("work the bugs lane"). Then you are that lane's runner, by hand:
+  - At the start, run `./dev/board-window/target/release/prw-dev run pause <lane>`, so the dev board's runner does
+    not build beside you. At the end, run `... run resume <lane>`. These two commands are the only writes to
+    `~/.pr-watch-dev/state/` you make.
+  - The order: the items in `~/.pr-watch-dev/state/vip-<lane>.json` first, then by the `queued` time in each item's
+    JSON, oldest first. The item's text is its `content` field.
+  - Per item: plan, build with tests first, review your own diff, check, push. You may start your own sessions for
+    these steps (`agy -p`, one at a time), and they follow "A session a runner started" above.
+  - Before a push: `prw-dev run check`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and
+    `cargo nextest run -p prw code::` (the board check does not run the code-shape ratchets).
+  - Done: `prw-dev run queuedir done <lane> <id> <pushed sha>`. Not done after two tries:
+    `prw-dev run queuedir park <lane> <id> "<why>"`, and go on to the next item.
+  - The maintainer watches the session. Start no loop, timer, cron or background job, and nothing that runs after
+    you stop. Stop when the maintainer says so or your quota ends, after you finish or drop the item in hand.
 - One item at a time, the first by the queue's order unless named. Queues: files in `~/.pr-watch-dev/queue/{app,bugs,tests,tools}/`
   on the `queue` branch.
 - Never an item a runner has in flight (the dev board's In flight cards, `~/.pr-watch-dev/state/*flight*.json`).

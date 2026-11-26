@@ -156,35 +156,20 @@ fn written_orders_read_back() {
 }
 
 #[test]
-fn an_old_file_keeps_its_steps_but_the_claude_and_orchestrator_ones_are_unlisted() {
+fn a_saved_order_drops_the_steps_a_key_cannot_run() {
     let t = Tools::new("src-old");
     let state = t.path().join("state");
     t.file("state/sources.json", r#"{"plan":["api","antigravity claude","subscription"],"build":["antigravity claude-opus-5-5","antigravity gemini-pro-orchestrator-g1-pro","antigravity gpt-oss-120b-medium","antigravity gemini-4-neon","subscription"]}"#);
     let (orders, why) = Orders::read(&state);
     assert_eq!(why, None);
     let agy = |m: &str| Step::Agy(m.into());
-    assert_eq!(orders.plan, [Step::Api, agy("claude"), Step::Subscription]);
-    let read = prw_dev::reader::agy::cached(Some(
-        r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":[]}]}"#,
-    ));
-    let fallback = prw_dev::reader::agy::AgyCatalog::fallback("test");
-    for cat in [&read, &fallback] {
-        let listed: Vec<&Step> = orders
-            .plan
-            .iter()
-            .chain(&orders.build)
-            .filter(|step| step.listed(cat))
-            .collect();
-        assert_eq!(
-            listed,
-            [
-                &Step::Api,
-                &Step::Subscription,
-                &agy("gemini-4-neon"),
-                &Step::Subscription
-            ]
-        );
-    }
+    assert_eq!(orders.plan, [Step::Api, Step::Subscription]);
+    assert_eq!(orders.build, [agy("gemini-4-neon"), Step::Subscription]);
+    t.file(
+        "state/sources.json",
+        r#"{"plan":["antigravity gemini-9-made-up"],"build":["subscription"]}"#,
+    );
+    assert_eq!(Orders::read(&state).0.plan, [agy("gemini-9-made-up")]);
 }
 
 #[test]

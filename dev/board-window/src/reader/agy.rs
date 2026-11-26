@@ -20,6 +20,7 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
+pub const NO_KEY: &str = "agy acp: no Gemini key read from the keychain, agy not started";
 /// The cache, in state/
 pub const FILE: &str = "agy-models.json";
 /// The whole live read is stopped after this
@@ -268,9 +269,7 @@ impl AcpConfig {
         key: &str,
     ) -> Result<AcpConfig, Error> {
         if key.is_empty() {
-            return Err(Error::Failed(
-                "agy acp: no Gemini key read from the keychain, agy not started".into(),
-            ));
+            return Err(Error::Failed(NO_KEY.into()));
         }
         let (program, args) = call
             .split_first()
@@ -442,6 +441,11 @@ pub fn cached(text: Option<&str>) -> AgyCatalog {
             }
         }
     }
+}
+
+pub fn no_key(text: Option<&str>) -> bool {
+    text.and_then(|text| serde_json::from_str::<Cache>(text).ok())
+        .is_some_and(|cache| cache.err == NO_KEY)
 }
 
 /// Whether the list is read again at `now`: no cache, one older than a day, or a failed read older than 5 min

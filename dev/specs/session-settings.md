@@ -27,8 +27,8 @@ running session runs on.
 
 ## What happens by itself
 
-- Every chain skips an Antigravity model that agy does not list, and the Sources card shows it red as stored. An unread catalog keeps all stored Gemini model names. The catalog holds only the Gemini models a paid API key offers (an id that starts with `gemini-` and holds no `orchestrator`): an old file's Claude, GPT-OSS and Orchestrator steps are skipped as unlisted.
-- Antigravity runs on the Gemini API key in the keychain (`prw-gemini-api-key`). A chain drops its Antigravity steps when the keychain holds no key (queue.log says so) or when the prompt names company data (`session/company.rs`, read from `~/.pr-watch/config.json`; an unreadable config counts as company). The default Plan order has no Antigravity step. The default Build order has one, Neon.
+- Every chain skips an Antigravity model that agy does not list, and the Sources card shows it red as stored. An unread catalog keeps all stored Gemini model names. The catalog holds only the Gemini models a paid API key offers (an id that starts with `gemini-` and holds no `orchestrator`): an old file's Claude, GPT-OSS and Orchestrator steps are dropped as the file is read.
+- Antigravity runs on the Gemini API key in the keychain (`prw-gemini-api-key`). A chain drops its Antigravity steps when the keychain holds no key (queue.log says so) or when the prompt names company data (`session/company.rs`, read from `~/.pr-watch/config.json`; an unreadable config counts as company). With no key, Antigravity counts as off for the board and the usage gate too. The gate asks the keychain, and the board reads the last model list read. The default Plan order has no Antigravity step. The default Build order has one, Neon.
 - Each source keeps excluded models in `state/sources.json` under `excluded`. Antigravity starts with `gemini-4-hydrogen` excluded. A missing `excluded` field uses that seed. An invalid `excluded` field returns defaults and shows a red line on the Sources card.
 - Model dropdowns hide models excluded on that source. Every session chain skips an excluded step and logs one line in `queue.log`. A docs sweep or triage job held to an excluded Gemini model runs the next step instead.
 - `state/sources.json` also keeps equal levels under `equal`. A missing `equal` field uses the ten seeded rows mapping Sonnet, Opus, and Fable to `gemini-4-neon`. An empty list stays empty. An invalid entry returns defaults and shows a red line on the Sources card.
@@ -38,7 +38,7 @@ running session runs on.
   each but the subscription has a master switch in the Sources card; README "The API credit" and "Antigravity"). The
   cloud was a source until 2026-10-30 (cloud builds are gone): a stored "cloud", or the older cloud on, reads as the
   subscription.
-- The Gemini key has one rest, with its wait file `state/antigravity-key-until`. Every Antigravity step waits for it. The wait files of Google's plan are no longer read. The default Build order has no Argon step; Plan has no Antigravity step.
+- The Gemini key has one rest, with its wait file `state/antigravity-key-until`. Every Antigravity step waits for it. A refusal rests it an hour, or until the time it names, and `state/antigravity-key-why` holds why. It is billing, rate limit or nothing. The wait files of Google's plan are no longer read. The default Build order has no Argon step; Plan has no Antigravity step.
 - The usage gate judges each Antigravity step of a lane's chain by one rule, `KeyRest::ready`. The step is ready when the switch is on
   and the key does not rest. The session and the board read the same rule. When the gate has no room in the
   Claude week, a session whose chain has an Antigravity step never takes the subscription: it says so once with the earliest refill, waits, and starts

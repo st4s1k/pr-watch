@@ -1047,7 +1047,6 @@ fn two_ends_with_no_result_rest_the_key() {
         ),
         ("READY abc1234 build", vec!["agy", "claude"], 0, 0)
     );
-    // two in a row count as a refusal: five hours of rest
     let mut twice = Fake {
         agy: true,
         misses: 1,
@@ -1058,7 +1057,7 @@ fn two_ends_with_no_result_rest_the_key() {
         twice.refusals,
         [(
             "two sessions in a row ended with no result".to_string(),
-            now_s() + 5 * 3600
+            now_s() + 3600
         )]
     );
 }
@@ -1435,8 +1434,8 @@ fn a_refusal_names_its_wait() {
         ),
         ("quota reached, retry in 2h 30m", after(2 * 3600 + 30 * 60)),
         ("try again after 3h58m", after(3 * 3600 + 58 * 60)),
-        ("AGY_ERROR: {\"status\":\"UNKNOWN\"}", after(5 * 3600)),
-        ("retry in 500ms", after(5 * 3600)), // milliseconds are no minutes
+        ("AGY_ERROR: {\"status\":\"UNKNOWN\"}", after(3600)),
+        ("retry in 500ms", after(3600)), // milliseconds are no minutes
     ];
     for (line, until) in table {
         assert_eq!(Agy::refusal_until(line, now), until, "{line}");
@@ -1470,6 +1469,25 @@ fn a_refusal_names_its_wait() {
         "AGY_ERROR: {\"x\":1}\na\nb\nc\nd\ne\n",
     ] {
         assert!(!Agy::refused(none), "{none}");
+    }
+
+    let billing = include_str!("../fixtures/agy-refused-billing-stderr.txt");
+    let rate = include_str!("../fixtures/agy-refused-rate-stderr.txt");
+    let why = [
+        (billing, "billing"),
+        (rate, "rate limit"),
+        (real, "rate limit"),
+        ("AGY_ERROR: {\"status\":\"UNAVAILABLE\"}", ""),
+    ];
+    for (err, said) in why {
+        assert_eq!(Agy::refusal_why(&Agy::refusal_line(err)), said, "{err}");
+    }
+    for err in [billing, rate] {
+        assert_eq!(
+            Agy::refusal_until(&Agy::refusal_line(err), now),
+            after(3600),
+            "{err}"
+        );
     }
 
     // the model id, the arguments, the tokens

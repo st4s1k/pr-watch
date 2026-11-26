@@ -436,10 +436,10 @@ fn hover_of(h: &common::H, name: &str) -> Option<String> {
 
 #[test]
 fn the_antigravity_note_shows_a_time_ahead_only() {
-    let (ahead, foot, until) = when_in(3600);
+    let (ahead, _, until) = when_in(3600);
     let mut h = running(on_antigravity(true, ahead), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
-    h.get_by_label(&format!("Out of quota, back {foot}"));
+    h.get_by_label(&format!("Key refused, back {until}"));
     assert_eq!(
         h.get_by_label("source tools").value().as_deref(),
         Some("Subscription")
@@ -458,10 +458,15 @@ fn the_antigravity_note_shows_a_time_ahead_only() {
         (before - after).abs() < 0.5,
         "the Tools row is {after} high, the one before it {before}"
     );
+    let mut r = on_antigravity(true, ahead);
+    set(&mut r, |s| s.antigravity_why = "rate limit".into());
+    let mut h = running(r, &Recorder::new(), WIDE);
+    fold(&mut h, "Settings");
+    h.get_by_label(&format!("Key refused, rate limit, back {until}"));
     let (past, ..) = when_in(-3600);
     let mut h = running(on_antigravity(true, past), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
-    assert!(!has(&h, "Out of quota"), "a time gone shows no note");
+    assert!(!has(&h, "Key refused"), "a time gone shows no note");
     assert_eq!(
         h.get_by_label("source tools").value().as_deref(),
         Some("Antigravity")
@@ -485,7 +490,6 @@ fn the_antigravity_note_shows_a_time_ahead_only() {
 
 #[test]
 fn the_antigravity_note_names_the_day_when_the_wait_ends_on_another() {
-    // a week's wait (the quota's) is never today's: its date is said, in the foot and on the hover
     let week = jiff::Timestamp::now().as_second() + 6 * 86_400;
     let date = jiff::Timestamp::from_second(week)
         .unwrap()
@@ -493,7 +497,7 @@ fn the_antigravity_note_names_the_day_when_the_wait_ends_on_another() {
         .strftime("%a %-d %b %H:%M");
     let mut h = running(on_antigravity(true, week), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
-    h.get_by_label(&format!("Out of quota, back {date}"));
+    h.get_by_label(&format!("Key refused, back {date}"));
     assert_eq!(
         hover_of(&h, "source tools"),
         Some(format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {date}."))

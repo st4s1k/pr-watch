@@ -7,6 +7,7 @@ pub struct KeyRest;
 
 impl KeyRest {
     pub const FILE: &str = "antigravity-key-until";
+    pub const WHY: &str = "antigravity-key-why";
     const MISSES: &str = "antigravity-key-misses";
 
     pub fn of_text(text: &str) -> Result<Option<i64>, Error> {
@@ -34,12 +35,12 @@ impl KeyRest {
         state.join("antigravity.on").exists() && Self::until(state, now).is_none()
     }
 
-    pub fn rest(state: &Path, until: i64, now: Timestamp) -> bool {
+    pub fn rest(state: &Path, until: i64, why: &str, now: Timestamp) -> bool {
         let ahead = Self::until(state, now);
-        let _ = fs::write(
-            state.join(Self::FILE),
-            format!("{}\n", ahead.unwrap_or(0).max(until)),
-        );
+        if ahead.is_none_or(|ahead| until > ahead) {
+            let _ = fs::write(state.join(Self::FILE), format!("{until}\n"));
+            let _ = fs::write(state.join(Self::WHY), format!("{why}\n"));
+        }
         Self::no_miss(state);
         ahead.is_none()
     }

@@ -11,6 +11,7 @@
 // print-credentials --access-token`, which refreshes it; asked again for each session as it lasts about 8 hours) goes to claude as
 // ANTHROPIC_AUTH_TOKEN, with no ANTHROPIC_API_KEY beside it. Neither giving one: the session starts on the subscription and
 // one line says so. The key and the token are never logged, never written. When the credit is used up its switch stays on: sessions run on the subscription for an hour, then try it again; a paid session ends the rest. An Antigravity session gets no input; it gets the Gemini key (keychain item prw-gemini-api-key) in its own environment as GEMINI_API_KEY, and a line of its stderr that holds the key is cut to ***.
+use super::agy::Agy;
 use super::agylog::AgyLog;
 use super::chain::Chain;
 use super::company::Company;
@@ -601,7 +602,11 @@ impl World for Real {
     }
 
     fn agy_key(&mut self) -> bool {
-        !self.gemini_key().is_empty()
+        let held = !self.gemini_key().is_empty();
+        if !held {
+            crate::reader::agy::mark_stale(&self.state());
+        }
+        held
     }
 
     fn agy_signed_in(&mut self, answer: &str) -> bool {
@@ -637,7 +642,12 @@ impl World for Real {
     }
 
     fn agy_refused(&mut self, words: &str, until: i64) {
-        let first = KeyRest::rest(&self.state(), until, Timestamp::now());
+        let first = KeyRest::rest(
+            &self.state(),
+            until,
+            Agy::refusal_why(words),
+            Timestamp::now(),
+        );
         let back = Self::back_at(until);
         self.say(&format!("  Antigravity refused: {words} · back {back}"));
         if first {

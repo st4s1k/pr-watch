@@ -20,3 +20,5 @@ Fri 6 Nov 18:41"). The runner's log line and its message to the dev chat say the
 maintainer, on ~/.pr-watch-dev/mockups/antigravity-note/sheet.png, "looks bad, not neat, out of place, the messages about
 antigravity, maybe it should be in the antigravity line? given that it is the same message", "so no need for that
 text", "would be nice to know the date as well", quiz "2 with the hover" (tools item settings-flat-dropdowns).
+
+Then (2026-11-26): The Antigravity row of the Sources card says in one dim line why the key does not run. After a refusal it reads "Key refused, billing, back 22:45" or "Key refused, rate limit, back 22:45". With no known reason it reads "Key refused, back 22:45". It adds the day when the time is not today ("back Fri 6 Nov 22:45"). With the switch on and no key in the keychain it reads "No key in the keychain", and the source counts as off. The hover keeps its words. The line was "Out of quota, back at 18:41". Why: Antigravity runs on a paid key, by the maintainer's "ok" of 2026-11-24 21:27 (topic agy-terms).

@@ -1,8 +1,3 @@
-//! The words of the fix session: `prw open | ack | settled | your-call | change | claim | unclaim | now | net-failed |
-//! post-replies | waiting | threads | resolve` (and the old `not-mine`, `comment` and `change-done`, which only say what
-//! replaced them). The call is parsed in prw-core (`Fix`); here they print the answer, one line each; what
-//! they do is in prw-fix (`threads` and `resolve` are a review session's, in prw-reviews).
-
 use prw_core::action::{Fix, Parsed, Word};
 use prw_core::prkey::PrKey;
 use prw_core::wire::{refused, usage, Args, Reply};
@@ -26,7 +21,6 @@ pub struct FixWords<'a> {
 }
 
 impl FixWords<'_> {
-    /// Do one word of the fix session. A call in a wrong shape says its line once the db is open, as it always did.
     pub fn run(&self, said: Parsed<Fix>) -> Reply {
         let args = self.args;
         let mut conn = self.app.open()?;
@@ -70,7 +64,6 @@ impl FixWords<'_> {
         }
     }
 
-    /// The old words answer one line that names the new word, and do nothing.
     fn gone(word: Word) -> String {
         if word == Word::Comment {
             format!("{}, or prw your-call <id> <why>", GONE)
@@ -79,7 +72,6 @@ impl FixWords<'_> {
         }
     }
 
-    /// `prw settled <repo> <pr> <ids> <outcome> ["<why>"] [--reply <text>] [--folder <path> | --diff <file>]`.
     fn settled(&self, ctx: &mut Ctx, pr: &PrKey, ids: &str, outcome: &str, why: &str) -> Reply {
         let args = self.args;
         let place = match (args.flag("--folder"), args.flag("--diff")) {
@@ -100,7 +92,6 @@ impl FixWords<'_> {
         close.settle(ctx, self.app.state_dir(), pr, ids)
     }
 
-    /// `prw waiting <repo> <pr>`: one line for each write the PR still has to post or push, from the owner of each; nothing is written.
     fn waiting(ctx: &Ctx, key: &str) -> Reply {
         PullRequest::load(ctx, key)?;
         let mut lines = Tally::lines(ctx.conn, key)?;
@@ -111,8 +102,6 @@ impl FixWords<'_> {
         Ok(lines.join("\n") + "\n")
     }
 
-    /// `prw now <repo> <pr> <text> [--waits <what> --on <who>]`, `prw now <KEY> <text>`, or either with `--clear`. A
-    /// call with no text says its usage line last: the session and the two flags are checked first.
     fn now(&self, ctx: &mut Ctx, doing: Parsed<&str>) -> Reply {
         let session = std::env::var("PR_WATCH_BACKGROUND")
             .map_err(|_| refused("prw now is for a session PR Watch started"))?;

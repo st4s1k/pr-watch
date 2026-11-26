@@ -1,7 +1,4 @@
 mod github_owner {
-    //! `Github`, the one owner of GitHub's reads and writes: the fake gh sees the arguments each method has always sent, and
-    //! each write answers one `Wrote`: a killed `gh` is `Unsure`, one that cannot start is `Unreached`, GitHub's no is
-    //! `Refused`. In this process the sandbox's PATH puts the fake gh first (nextest runs each test in its own process).
     use std::path::Path;
 
     use prw_core::github::{Edit, Github, Wrote};
@@ -21,7 +18,6 @@ mod github_owner {
         }
     }
 
-    /// A sandbox whose environment is this process's: the fake gh first on PATH, its world and its log.
     pub(crate) fn sandbox(answers: serde_json::Value) -> Sandbox {
         let s = Sandbox::new(PRW);
         s.world(&json!({ "answers": answers }).to_string());
@@ -179,8 +175,6 @@ mod github_owner {
 }
 
 mod github_owner_first {
-    //! `Github` reads the target before it writes, and writes nothing when what a person did by hand, or an earlier write of
-    //! ours, already did the job: a note, a request for reviewers, a dismissal and an approval (DECISIONS "No outbox").
     use prw_core::github::{Github, Wrote};
     use serde_json::json;
 
@@ -404,8 +398,6 @@ mod github_owner_first {
 }
 
 mod github_owner_merge {
-    //! `Github`'s writes that end a PR's review (its merge, the reviewers asked, a failed run run again, a branch
-    //! deleted): the fake gh sees the arguments each has always sent, and a branch gone already is `Already`.
     use prw_core::github::{Github, Wrote};
     use serde_json::json;
 
@@ -532,9 +524,6 @@ mod github_owner_merge {
 }
 
 mod github_owner_repo {
-    //! `Github`'s reads and writes of a repo and an account: a PR created, a note with its footer, the branches paged, the
-    //! reviews and comments of a PR as GraphQL lists them, and a refusal that is not "already". The fake gh sees the
-    //! arguments each has always sent.
     use prw_core::github::{Github, Wrote};
     use prw_core::reach::Reach;
     use serde_json::json;
@@ -662,8 +651,6 @@ mod github_owner_repo {
 }
 
 mod github_owner_reviews {
-    //! `Github`'s reads and writes of a PR's reviews, threads, state and files, of a repo's branches and of an account: the
-    //! fake gh sees the arguments each has always sent, and a write answers one `Wrote`.
     use prw_core::github::{Github, Inline, PrState, Standing, Wrote};
     use serde_json::json;
 
@@ -912,8 +899,6 @@ mod github_owner_reviews {
 }
 
 mod clone_protocol {
-    //! The first clone is gh's: `gh repo clone` for the repo's host, so the clone's origin is the address gh gives that
-    //! host (ssh or https). `prw` builds no address. End to end with real git on a temp remote and the fake gh.
     use crate::common;
 
     use common::gitworld::{git, picture, remote, send};
@@ -972,8 +957,6 @@ mod clone_protocol {
         assert_eq!(origin, "https://github.com/acme/orders.git");
     }
 
-    /// No test's git reaches a real host: a clone no temp remote stands in for is refused by git itself, at once. A real
-    /// clone hung while the network was down, and the check that asked for it never ended (2026-11-11).
     #[test]
     fn a_clone_with_no_temp_remote_never_leaves_this_computer() {
         let s = Sandbox::new(PRW);

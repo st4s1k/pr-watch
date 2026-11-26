@@ -1,4 +1,3 @@
-//! A running `prw serve` and a plain HTTP client for it, shared by the tests that speak to the page's server.
 #![allow(dead_code)]
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
@@ -11,7 +10,6 @@ use testkit::Sandbox;
 
 const PRW: &str = env!("CARGO_BIN_EXE_prw");
 
-/// A running `prw serve`: the address it printed and the process.
 pub struct Server {
     pub child: Child,
     pub port: u16,
@@ -26,7 +24,6 @@ impl Server {
         Server::spawn(command)
     }
 
-    /// A server started by `command`, which must run `prw serve`.
     pub fn spawn(mut command: std::process::Command) -> Server {
         let mut child = command
             .stdout(Stdio::piped())
@@ -66,19 +63,16 @@ impl Server {
         self.ask("GET", path, &[], "")
     }
 
-    /// A request on the computer's own address with the token, as the page makes it.
     pub fn api(&self, method: &str, path: &str, body: &Value) -> Reply {
         let origin = format!("http://127.0.0.1:{}", self.port);
         let with = format!("{path}{}t={}", join(path), self.token);
         self.ask(method, &with, &[("Origin", &origin)], &body.to_string())
     }
 
-    /// A page or part of it, asked as the browser asks: with the token.
     pub fn page(&self, path: &str) -> Reply {
         self.get(&format!("{path}{}t={}", join(path), self.token))
     }
 
-    /// A form post as htmx sends it: from the page's own origin, the fields as pairs.
     pub fn form(&self, path: &str, fields: &[(&str, &str)]) -> Reply {
         let origin = format!("http://127.0.0.1:{}", self.port);
         let path = format!("{path}{}t={}", join(path), self.token);
@@ -107,7 +101,6 @@ impl Server {
     }
 }
 
-/// The server ends with its test: on a pass, a failed assert and a panic.
 impl Drop for Server {
     fn drop(&mut self) {
         let _ = self.child.kill();
@@ -169,8 +162,6 @@ pub fn request(
     ));
     stream.write_all(text.as_bytes()).unwrap();
     let mut raw = Vec::new();
-    // a busy machine can make an answer slow: 60 s, and a reply that never came says why;
-    // an answer that does not end (the event stream) is read as far as its head and the first chunk
     let mut read = Ok(());
     let mut chunk = [0u8; 8192];
     loop {
@@ -201,8 +192,6 @@ pub fn request(
     }
 }
 
-/// Whether nothing listens at `to` any more, within 5 s: a listener told to stop is gone a moment after the answer
-/// that says so.
 pub fn stops_listening(to: &str) -> bool {
     let ends = std::time::Instant::now() + Duration::from_secs(5);
     while TcpStream::connect(to).is_ok() {
@@ -214,7 +203,6 @@ pub fn stops_listening(to: &str) -> bool {
     true
 }
 
-/// An answer that does not end: the head at once, then the body as it comes.
 pub struct Stream {
     pub head: String,
     stream: TcpStream,
@@ -222,7 +210,6 @@ pub struct Stream {
 }
 
 impl Stream {
-    /// A header of the answer.
     pub fn header(&self, name: &str) -> Option<String> {
         let prefix = format!("{}:", name.to_ascii_lowercase());
         self.head.lines().find_map(|line| {
@@ -233,7 +220,6 @@ impl Stream {
         })
     }
 
-    /// Reads until the body shows `text` (true) or `seconds` pass (false).
     pub fn sees(&mut self, text: &str, seconds: u64) -> bool {
         let ends = std::time::Instant::now() + Duration::from_secs(seconds);
         self.stream
@@ -259,7 +245,6 @@ impl Stream {
 }
 
 impl Server {
-    /// A POST the page makes whose answer streams.
     pub fn stream(&self, path: &str, body: &Value) -> Stream {
         let origin = format!("http://127.0.0.1:{}", self.port);
         let mut stream = TcpStream::connect(format!("127.0.0.1:{}", self.port)).unwrap();
@@ -291,7 +276,6 @@ impl Server {
         }
     }
 
-    /// The app's own event stream (`app=1`), open until the returned connection is dropped.
     pub fn app_stream(&self) -> TcpStream {
         let mut stream = TcpStream::connect(format!("127.0.0.1:{}", self.port)).unwrap();
         let text = format!(
@@ -302,8 +286,6 @@ impl Server {
         stream
     }
 
-    /// The first event line of the stream (the app's own with `app`) that holds `wanted`, after `after` ran once the
-    /// stream was open, read within 8 s.
     pub fn heard_after(&self, app: bool, wanted: &str, after: impl FnOnce()) -> String {
         let mut after = Some(after);
         let mut stream = TcpStream::connect(format!("127.0.0.1:{}", self.port)).unwrap();

@@ -1,7 +1,4 @@
 mod cards_calls {
-    //! My PRs cards, part 4: what waits for your call, the debates of the findings, the changes handed to the fix session
-    //! and whether a check starts the private review by itself (dev/specs/rust-parity.md). `prw` runs as a program with the
-    //! fake gh.
     use crate::common;
     use crate::common::fixworld::{at, mine_github_with, my_card, thread, told, told_on, B};
 
@@ -235,8 +232,6 @@ mod cards_calls {
 }
 
 mod cards_ci_dot {
-    //! A PR's check dot says what the old app said: `none` for a PR with no checks (no dot), else `green`, `red` or
-    //! `running`, the words the page reads (ui/minesay). `prw` runs as a program with the fake gh.
     use crate::common;
 
     use common::ghworld::{node, open_prs};
@@ -329,12 +324,10 @@ mod cards_ci_dot {
         assert_eq!(failing.len(), 1, "{failing:?}");
         assert_eq!(failing[0]["name"], "polaris / scanning");
         assert_eq!(failing[0]["required"], false);
-        // it holds nothing: the card reads as a PR whose checks all passed
         assert_eq!(card["state"], plain["state"]);
         assert_eq!(card["owner"], plain["owner"]);
     }
 
-    /// GitHub's status of that name, red, as a repo's workflow posts it (and required by the branch rule).
     fn red_stale_main(name: &str) -> Value {
         json!({"__typename": "StatusContext", "context": name, "state": "FAILURE",
         "description": "main moved, update this branch", "createdAt": "2026-11-02T08:00:00Z", "isRequired": true})
@@ -368,7 +361,6 @@ mod cards_ci_dot {
         assert_eq!(alone["staleMain"]["state"], "red");
         assert_eq!(alone["ci"]["failing"], json!([]));
         assert_ne!(alone["ci"]["state"], "red");
-        // a real failing check next to it is still counted, and only it
         assert_eq!(with_test["staleMain"]["state"], "red");
         let names: Vec<&Value> = with_test["ci"]["failing"]
             .as_array()
@@ -382,9 +374,6 @@ mod cards_ci_dot {
 }
 
 mod cards_comment_words {
-    //! A teammate's comment on a PR of yours reaches the page with its text, so the row shows its first line; a comment
-    //! that is only a suggestion block or code still has one. The card's heading follows its items: it says "Ready to
-    //! merge" only when none is left. `prw` runs as a program with the fake gh.
     use crate::common;
 
     use common::ghworld::{node, open_prs};
@@ -407,7 +396,6 @@ mod cards_comment_words {
         card_with(bodies, json!({}))
     }
 
-    /// The card of #167 with a thread for each of `bodies` and the node's `extra` fields.
     fn card_with(bodies: &[&str], extra: Value) -> Value {
         let w = World::new(CONFIG);
         let threads: Vec<Value> = bodies
@@ -456,7 +444,6 @@ mod cards_comment_words {
 
     #[test]
     fn the_heading_says_not_ready_while_an_item_is_amber_or_running() {
-        // no private review of this head, and no approval: two items
         let shown = card(&[]);
         let items: Vec<&str> = shown["ready"]["line"]["items"]
             .as_array()
@@ -489,10 +476,8 @@ mod cards_comment_words {
 
     #[test]
     fn the_line_counts_each_open_comment_and_each_failing_check_and_says_not_ready() {
-        // four open comments, no private review of this head, no approval: 1 + 4 + 1
         let shown = card(&["a", "b", "c", "d"]);
         assert_eq!(line(&shown), ("not".to_string(), 6));
-        // reviewed by you, two required checks failing, no approval: 2 + 1
         let mine = review("me", "COMMENTED");
         let rollup = json!({"totalCount": 2, "nodes": [{"commit": {"statusCheckRollup": {"contexts":
         {"nodes": [failing("build"), failing("lint")]}}}}]});
@@ -515,10 +500,6 @@ mod cards_comment_words {
 }
 
 mod cards_mine_state {
-    //! A My PRs card's state is worked out by `prw` (crates/features/cards/src/minestate.rs), and the page only reads it:
-    //! index.html's mineState is a reader, and mineready.js, teamcomments.js, ci.js, owner.js, cirunning.js, waitmark.js,
-    //! findings.js, rebase.js and queuerow.js lost their part of working it out. tourmenubar.js and tourchapters.js give
-    //! their made-up PR its state. Each test but the last reads one entry of `myPrs`; the last asks a running `prw serve`.
     use crate::common;
 
     use common::fixworld::{at, my_card, told, LATE, STUCK};
@@ -535,18 +516,15 @@ mod cards_mine_state {
     const NOW: &str = "2026-11-02T10:00:00Z";
     const REVIEWED: &str = "2026-11-02T09:22:00Z";
 
-    /// The state of one entry at `NOW`, in a zone with no offset, in a status that says nothing else.
     fn state(pr: Value) -> Value {
         state_in(pr, &json!({}))
     }
 
-    /// The state of one entry at `NOW` in the status `answer`.
     fn state_in(pr: Value, answer: &Value) -> Value {
         std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
         MineState::of(&pr, answer, clock::parse(NOW).unwrap()).json()
     }
 
-    /// An entry of `myPrs`: #12 with `more` over it.
     fn card(more: Value) -> Value {
         let mut pr = json!({"repo": "orders", "number": 12});
         for (key, value) in more.as_object().unwrap() {
@@ -555,7 +533,6 @@ mod cards_mine_state {
         pr
     }
 
-    /// #12 with a review of its head that found `findings`, and `more`.
     fn reviewed(findings: Value, more: Value) -> Value {
         let mut pr = card(more);
         pr["current"] = json!(true);
@@ -1345,7 +1322,6 @@ mod cards_mine_state {
         );
         server.stop();
 
-        // a stuck owner comes with the card's thread: the state is worked out once the thread is on the card
         let w = told();
         assert_eq!(at(&w, LATE, &["check", "--once"]).code, 0);
         assert_eq!(at(&w, STUCK, &["check", "--once"]).code, 0);
@@ -1360,9 +1336,6 @@ mod cards_mine_state {
 }
 
 mod cards_mine_steps {
-    //! An opened My PRs card's steps (Review, Fix, Push, Merge) are worked out by `prw`
-    //! (crates/features/cards/src/minesteps.rs) and only read: minestrip.js, maprows.js and tourchapters.js lost
-    //! the tables. Each test but the last reads the steps of one entry of `myPrs`.
 
     use prw_cards::minesteps::MineSteps;
     use prw_core::clock;
@@ -1371,13 +1344,11 @@ mod cards_mine_steps {
     const NOW: &str = "2026-11-02T10:00:00Z";
     const REVIEWED: &str = "2026-11-02T09:22:00Z";
 
-    /// The steps of one entry at `NOW`, in a zone with no offset.
     fn steps(pr: Value) -> Value {
         std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
         MineSteps::json(&pr, clock::parse(NOW).unwrap())
     }
 
-    /// #12 of orders with `more` over it, its review of its head found `findings`.
     fn reviewed(findings: Value, more: Value) -> Value {
         let mut pr = json!({"repo": "orders", "number": 12, "current": true, "head": "abcdef0123",
             "review": {"findings": findings, "reviewedAt": REVIEWED}});
@@ -1391,7 +1362,6 @@ mod cards_mine_steps {
         json!([{"id": "f1"}, {"id": "f2"}])
     }
 
-    /// The step of this name: its state and fact.
     fn said(steps: &Value, name: &str) -> (String, String) {
         let step = steps
             .as_array()
@@ -1683,9 +1653,6 @@ mod cards_mine_steps {
 }
 
 mod cards_mine_fold {
-    //! An opened My PRs card's Not ready fold is worked out by `prw` (crates/features/cards/src/minefold.rs, with
-    //! `mineitems` and `mineowners` under it) and only read: readyfold.js lost its rows, and mineowners.js is gone.
-    //! Each test but the last reads the fold of one entry of `myPrs` at a fixed time.
 
     use prw_cards::minefold::MineFold;
     use prw_core::clock;
@@ -1693,13 +1660,11 @@ mod cards_mine_fold {
 
     const NOW: &str = "2026-11-02T10:00:00Z";
 
-    /// The fold of one entry at `NOW`, in a zone with no offset.
     fn fold(pr: Value) -> Value {
         std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
         MineFold::json(&pr, clock::parse(NOW).unwrap())
     }
 
-    /// #12 of orders with `findings` and the ready check's `items`, `more` over it.
     fn card(findings: Value, items: Value, more: Value) -> Value {
         let mut pr = json!({"repo": "orders", "number": 12, "current": true, "head": "abcdef0123",
             "review": {"findings": findings, "reviewedAt": "2026-11-02T09:22:00Z"},
@@ -1968,10 +1933,6 @@ mod cards_mine_fold {
 }
 
 mod cards_mine_opens {
-    //! What a finding row, a comment row and the call row of an opened My PRs card open to is worked out by `prw`
-    //! (crates/features/cards/src/mineopens.rs, with `minereplies` and `mineownerline`) and drawn by
-    //! `mine_body.html`: findings.js, teamcomments.js and the rest no longer draw it. Each test reads the fold of one
-    //! entry of `myPrs` at a fixed time, run through `opened`.
     use crate::common::session_id;
     use prw_core::session::Kind;
 
@@ -1992,7 +1953,6 @@ mod cards_mine_opens {
         opened(MineFold::json(pr, now), pr, answer, now)
     }
 
-    /// #12 of orders with `findings`, the ready check's `items` and `more` over it.
     fn card(findings: Value, items: Value, more: Value) -> Value {
         let mut pr = json!({"repo": "orders", "number": 12, "current": true, "head": "abcdef0123", "url": "https://github.example/12",
             "review": {"findings": findings, "head": "abc1234", "reviewedAt": "2026-11-02T09:22:00Z"},
@@ -2361,7 +2321,6 @@ mod cards_mine_opens {
         );
     }
 
-    /// A card with one failing check `test`, its point and `more` over it.
     fn failing_card(check: Value, more: Value) -> Value {
         let items = json!([point(6, "failing", "1 failing check · you", "you")]);
         let mut shown = json!({"ci": {"state": "red", "failing": [check]}});
@@ -2496,7 +2455,6 @@ mod cards_mine_opens {
         assert!(row(&fold, "check:test")["opens"]["told"].is_null());
     }
 
-    /// An entry with a Solve change handed to its session.
     fn handed_card(change: Value) -> Value {
         let items = json!([point(9, "change", "1 change handed · you", "you")]);
         card(json!([]), items, json!({"handed": [change]}))
@@ -2552,7 +2510,6 @@ mod cards_mine_opens {
         assert!(row(&fold, "h3")["opens"]["why"].is_null());
     }
 
-    /// An entry behind main with the ready check's point `kind` for it.
     fn behind_card(kind: &str, behind: Value, more: Value) -> Value {
         let items = json!([point(8, kind, "behind · you", "you")]);
         let mut shown = json!({"behindMain": behind, "state": "behind_main"});
@@ -2764,7 +2721,6 @@ mod cards_mine_opens {
         assert!(auto(running).is_null(), "it runs already");
     }
 
-    /// An entry that waits, with the point `kind` for it.
     fn wait_card(kind: &str, wait: Value) -> Value {
         let items = json!([point(4, kind, "waits · Lena", "Lena")]);
         card(json!([]), items, json!({"wait": wait}))
@@ -2839,8 +2795,6 @@ mod cards_mine_opens {
 }
 
 mod cards_pills {
-    //! My PRs cards, the pills and lines the old card had (dev/specs/rust-parity.md): the Base moved pill, the link on
-    //! Changes requested and the commit count, from the facts GitHub gives. `prw` runs as a program with the fake gh.
     use crate::common;
 
     use common::ghworld::{answer, node, open_prs, open_prs_with};
@@ -3017,8 +2971,6 @@ mod cards_pills {
 }
 
 mod cards_ready {
-    //! My PRs cards, the seven-point ready check (dev/specs/rust-parity.md): what waits (point 4: a draft, a wait mark, the
-    //! PR it is built on) is named with who must act. `prw` runs as a program with the fake gh.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -3032,7 +2984,6 @@ mod cards_ready {
 
     const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
     "auto_review": {"on": false}}"#;
-    /// The same with reviews on, so a review of your own PR can be asked for.
     const REVIEWS: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
     "auto_review": {"on": true, "mine": {"on": false}, "at_once": {"prs": 1, "mine": 1}}}"#;
 
@@ -3202,8 +3153,6 @@ mod cards_ready {
         assert_eq!(call[0]["owner"], "you");
     }
 
-    /// PR 167 of the fix world (two teammates' comments open), moved to Your call; `starts` is the note of how many fix
-    /// sessions PR Watch started for its job.
     fn your_call_card(starts: Option<u32>) -> Value {
         use crate::fix::pr_fix::{github, prw, CONFIG as FIX_CONFIG, T0};
         use common::gitworld::{kept, remote};
@@ -3297,7 +3246,6 @@ mod cards_ready {
         );
     }
 
-    /// The repo's Stale main check, green: the check reads no compare for such a PR.
     fn green_stale_main() -> Value {
         json!({"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
             {"context": "Stale main", "state": "SUCCESS", "description": "Checks run on the latest main"}
@@ -3353,7 +3301,6 @@ mod cards_ready {
 }
 
 mod cards_recency {
-    //! The order of My PRs' cards by GitHub's last activity, and `prw switches` telling a PR's switches.
     use crate::common;
 
     use common::ghworld::{answer, mine, open_prs_with};
@@ -3368,7 +3315,6 @@ mod cards_recency {
 
     #[test]
     fn my_prs_are_listed_by_their_last_activity_on_github_newest_first() {
-        // old app: cards/recency.py. The PR that moved last on GitHub is on top.
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         let mut first = mine(167, ("h167", BRANCH, "main"), "clean");
@@ -3393,7 +3339,6 @@ mod cards_recency {
 
     #[test]
     fn the_switches_of_a_pr_are_told_as_lines_and_as_json() {
-        // old app: prswitches. `switches <repo> <pr> [--json]` says each switch of the PR and whether it is on.
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         let (number, node) = mine(167, ("h167", BRANCH, "main"), "clean");
@@ -3418,7 +3363,6 @@ mod cards_recency {
 }
 
 mod cards_rounds {
-    //! The review map's Reviewing now row lists its rounds: each pass, when it began, what kind it was and how it ended.
     use crate::common;
 
     use common::ghworld::{answer, node, world_for};
@@ -3492,7 +3436,6 @@ mod cards_rounds {
         assert_eq!(rounds[0]["kind"], "review", "{rounds}");
         assert_eq!(rounds[0]["outcome"], "reviewed", "{rounds}");
         assert_eq!(rounds[0]["at"], row("Reviewing now")["first"], "{rounds}");
-        // the window's Stages asks the same map worded: its kind, its head and the rounds as lines under their row
         let said = server
             .api(
                 "GET",
@@ -3525,7 +3468,6 @@ mod cards_rounds {
 }
 
 mod maps_done {
-    //! A delivered ticket's map says "Done" in words, as the diagram's boxes are keyed.
     use crate::common;
 
     use common::chatworld::{get, serve_at};
@@ -3742,8 +3684,6 @@ mod maps_done {
 }
 
 mod maps_look {
-    //! The Stages pictures, end to end: `prw serve` with the fake gh draws a PR's and a ticket's step at the old
-    //! hand-placed places, and a teammate's PR shows its ten states, lit by the page's own classes.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -3762,7 +3702,6 @@ mod maps_look {
         server.api("GET", path, &json!({}))
     }
 
-    /// A world where the pass of a teammate's PR (orders#201) began and ended.
     fn ended_pass() -> World {
         let w = World::new(CONFIG);
         github(&w);
@@ -3770,7 +3709,6 @@ mod maps_look {
         prompted(&w, the_id());
         let idle = w.s.prw(&["event", the_id(), "idle"]);
         assert_eq!(idle.code, 0, "{}", idle.err);
-        // the watch told it and looked: its pass ends
         watch_looked(&w, the_id());
         check(&w, T1_5);
         w
@@ -3792,16 +3730,13 @@ mod maps_look {
         let map = get(&server, "/api/map/review?repo=orders&number=201").json();
         let picture = get(&server, "/api/map/review/diagram").json();
         server.stop();
-        // the page opens its review panel on `review`, and heads it with the repo, the number and the author
         assert_eq!(map["review"], "orders#201");
         assert_eq!(map["repo"], "orders");
         assert_eq!(map["number"], 201);
         assert_eq!(map["author"], "ann");
-        // the pass was cut short (idle), so the PR waits for you again: the band and the map's Now are the same one
         assert_eq!(states(&map, "done"), ["Queued", "Reviewing now"]);
         assert_eq!(map["now"]["state"], "Your turn");
         assert_eq!(map["now"]["part"], "review");
-        // the map is read from the card and the kept pass: the page prints no "Kept from" line
         assert_eq!(map["partial"], false);
         let svg = picture["svg"].as_str().unwrap();
         for state in [
@@ -3838,19 +3773,16 @@ mod maps_look {
         let none = get(&server, "/api/map/diagram?part=review");
         server.stop();
         let (pr_svg, step_svg) = (pr["svg"].as_str().unwrap(), step["svg"].as_str().unwrap());
-        // the PR's: the old hand-placed boxes, an arrow with its moves, and the OPEN frame
         assert!(pr_svg.contains(
         "data-state=\"pr:Waits for GitHub\" data-id=\"waits_for_github\"><rect x=\"780\" y=\"698\" width=\"180\" height=\"56\""
     ));
         assert!(pr_svg.contains("data-moves=\"Fixing&gt;Staged\""));
         assert!(pr_svg.contains(">OPEN</text>"));
         assert!(!pr_svg.contains("data-state=\"step:"));
-        // a ticket's own steps, not the PR's
         assert!(step_svg.contains("data-state=\"step:Plan ready\""));
         assert!(step_svg.contains("data-state=\"step:Stopped\""));
         assert!(!step_svg.contains("data-state=\"pr:"));
         assert_eq!(none.code, 400, "a part with no picture");
-        // no fill or stroke colour of its own: the page's variables colour every class
         for svg in [pr_svg, step_svg] {
             assert!(
                 !svg.replace("url(#a)", "")
@@ -3870,9 +3802,6 @@ mod maps_look {
 }
 
 mod cards_mine_review {
-    //! The Review row of an opened My PRs card is worked out by `prw` (crates/features/cards/src/minereview.rs, with
-    //! `minecriteria`, `minefacts` and `minesettled`) and drawn by `mine_review.html`: mineparts.js, criteria.js,
-    //! findings.js and mineopen.js no longer draw it. Each test reads the row of one entry of `myPrs` at a fixed time.
 
     use prw_cards::minereview::MineReview;
     use prw_core::clock;
@@ -3889,7 +3818,6 @@ mod cards_mine_review {
         row_with(pr, &json!({}))
     }
 
-    /// #12 of orders, reviewed at its head, with `more` over it.
     fn card(review: Value, more: Value) -> Value {
         let mut pr = json!({"repo": "orders", "number": 12, "current": true, "head": "abcdef0123",
             "url": "https://github.example/12", "mineState": {"kind": "clean"},
@@ -3920,7 +3848,6 @@ mod cards_mine_review {
         row
     }
 
-    /// The facts line of the Mac, as the words it says: each fact's pieces joined, the bold ones in stars.
     fn said(line: &Value) -> Vec<String> {
         let facts = line["facts"].as_array().unwrap();
         facts
@@ -4442,8 +4369,6 @@ mod cards_mine_review {
         assert!(row(&pr).get("open").is_none());
     }
 
-    /// The card with every kind settled: findings f1 (fixed) and f2 (not relevant), a resolved and an answered thread,
-    /// and a change done and pushed, one closed.
     fn settled_card() -> Value {
         let threads = json!([
             {"id": "PRRT_1", "label": "c1", "by": "lena", "resolved": true, "url": "https://github.example/c1",
@@ -4613,7 +4538,6 @@ mod my_prs_band {
 
     const NOW: &str = "2026-11-02T10:00:00Z";
 
-    /// The row of this `kind` in a card's opened fold.
     fn fold_row(card: &Value, kind: &str) -> Value {
         card["fold"]["rows"]
             .as_array()
@@ -4622,7 +4546,6 @@ mod my_prs_band {
             .unwrap_or_else(|| panic!("no {kind} row in {}", card["fold"]))
     }
 
-    /// A status with these entries of `myPrs` and `more` beside them, each entry with its state as `prw serve` adds it.
     fn status(prs: Value, more: Value) -> Value {
         std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
         let mut answer = more;
@@ -4635,7 +4558,6 @@ mod my_prs_band {
         clock::parse(NOW).unwrap()
     }
 
-    /// An entry of `myPrs`: `number` of orders, last moved at `active`, with `more` over it.
     fn pr(number: u64, active: &str, more: Value) -> Value {
         let mut pr = json!({"repo": "orders", "number": number, "title": format!("PR {number}"), "lines": 40,
         "url": format!("https://github.example/acme/orders/pull/{number}"), "activeAt": active});
@@ -4645,8 +4567,6 @@ mod my_prs_band {
         pr
     }
 
-    /// What makes an entry's review one of its head that left `findings`.
-    /// A review of the head; open findings are yours (Auto-fix off), so the card needs you.
     fn reviewed(findings: Value) -> Value {
         let missing = if findings.as_array().is_some_and(|found| !found.is_empty()) {
             json!([{"point": 1, "kind": "findings", "owner": "you"}])
@@ -4894,7 +4814,6 @@ mod my_prs_band {
         );
     }
 
-    /// A sandbox that watches orders, checked once with `prs` open.
     fn watching(prs: &[(u32, Value)]) -> Sandbox {
         let s = Sandbox::new(PRW);
         s.config(
@@ -4973,7 +4892,6 @@ mod my_prs_band {
 
     #[test]
     fn pressing_push_and_mark_ready_moves_the_pr() {
-        // 1. Mark ready on a draft PR runs `gh pr ready`, clears `draft`, and leaves Draft.
         let s = Sandbox::new(PRW);
         s.config(
             r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
@@ -5032,7 +4950,6 @@ mod my_prs_band {
             "expected gh pr ready call, got: {calls:?}"
         );
 
-        // 2. Push on a staged PR pushes the staged fix to the remote branch.
         let p = Sandbox::new(PRW);
         p.config(
             r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
@@ -5076,8 +4993,6 @@ mod my_prs_band {
 
     #[test]
     fn the_window_my_prs_keeps_row_fact_for_ready_and_shut_cards() {
-        // 1. Unit check via MineBand::window: `ready` facts ("Not ready · 1 left", "Ready to merge") and a `shut`
-        //    state ("Your go" wait mark) all keep `fact` alongside their opened body.
         let mut needs_fix = pr(1, "2026-11-02T09:00:00Z", reviewed(json!([{"id": "f1"}])));
         needs_fix["ready"] = json!({
             "missing": [{"point": 1, "kind": "findings", "say": "1 finding · you", "owner": "you"}],
@@ -5108,7 +5023,6 @@ mod my_prs_band {
             "shut-state fact kept: {card3}"
         );
 
-        // 2. End-to-end via GET /api/my-prs: a reviewed PR keeps its `Not ready` row fact and its opened detail body.
         let s = Sandbox::new(PRW);
         s.config(
             r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
@@ -5135,7 +5049,6 @@ mod my_prs_band {
         );
     }
 
-    /// The names of the bands `GET /api/reviews` gave, and the one that holds PR `number`.
     fn bands_of(read: &Value, number: u64) -> (Vec<String>, Option<Value>) {
         let bands = read["band"]["bands"].as_array().unwrap();
         let names = bands
@@ -5282,7 +5195,6 @@ mod my_prs_band {
         assert_eq!(staged.code, 0, "{}", staged.err);
         assert_eq!(common::gitworld::kept(&p, "orders#167")["state"], "staged");
 
-        // Dirty a tracked file in the local checkout on the PR branch so Push::held refuses the push.
         let tracked = common::gitworld::git(&p, &remote.teammate, &["ls-files"]);
         let first_file = tracked.lines().next().expect("a tracked file");
         std::fs::write(remote.teammate.join(first_file), "dirty uncommitted edit\n").unwrap();

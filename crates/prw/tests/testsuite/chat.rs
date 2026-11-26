@@ -1,9 +1,4 @@
 mod chats {
-    //! Chats, end to end: `prw` run as a program in the sandbox with the fake Jira, the fake claude (the fake tty) and the
-    //! fake gh. A chat has a session of its own that ends after 30 idle minutes while its thread stays; the words a chat's
-    //! session says show in the thread; the read list answers the page's addresses and GitHub's and Jira's; `tell` reaches
-    //! the story's session once, waits for a working one and sends nothing to one held by a prompt; the plan card of the
-    //! Ticket chat loses its Build it when the build starts by itself.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -38,20 +33,17 @@ mod chats {
         let session = session_id(Kind::Chat, &id, "", "");
         assert!(wait(|| w.session(session).is_some()), "its own session");
 
-        // its first message names what it is about and the chat's words
         let first = common::ticketworld::prompt(&w, "chat", 0);
         assert!(first.contains("a retry flag"), "{first}");
         assert!(first.contains(&id), "{first}");
         assert!(first.contains("ticket-draft"), "{first}");
 
-        // the same use opened again is the same chat, with no second session
         let again = open(&server, "Chat", json!({"about": "a retry flag"}));
         assert_eq!(again, id);
         let sessions = w.sessions();
         let chats = sessions.iter().filter(|one| one["kind"] == "chat");
         assert_eq!(chats.count(), 1);
 
-        // its words show in the thread; a written \n is a line break, except inside backticks
         let said = say(
             &w,
             (session, "chat"),
@@ -62,8 +54,6 @@ mod chats {
         assert_eq!(words[0]["text"], "One.\n\nTwo, with `a\\nb` kept.");
         assert_eq!(words[0]["who"], "session");
 
-        // the window's words come with it: each message says whether it follows the one before closely, whether its card's wait is
-        // over and which buttons it shows; the working line has its words
         let all = thread(&server, &id);
         assert!(
             all.iter().all(|one| one["run"].is_boolean()
@@ -72,13 +62,11 @@ mod chats {
             "{all:?}"
         );
         assert_eq!(chat(&server, &id)["working"], "");
-        // a session that runs is named so that its terminal can be shown (Open terminal on a chat that did not answer)
         assert_eq!(
             chat(&server, &id)["terminal"],
             json!({"id": session, "name": "The chat's session"})
         );
 
-        // a kind that is not one of its words is refused, and another session's use of this chat
         let odd = say(&w, (session, "chat"), &["chat", &id, "ponder", "x"]);
         assert_eq!(odd.code, 2, "{}", odd.out);
         let other = say(&w, ("ffffffff-chat", "chat"), &["chat", &id, "say", "x"]);
@@ -91,7 +79,6 @@ mod chats {
         assert_eq!(chat(&server, &id)["chat"]["state"], "stopped");
         assert_eq!(w.state_of(session), "ended");
 
-        // a restart of the server shows the same thread
         server.stop();
         let server = serve_at(&w, "chat2", LATER);
         let kept = thread(&server, &id);
@@ -132,7 +119,6 @@ mod chats {
         server.stop();
     }
 
-    // Page side: `ticketside.js` has Chat for every ticket and `ticketchat.js` leaves its box on until the chat ends.
     #[test]
     fn a_message_starts_the_ticket_chats_session_and_opening_it_starts_none() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
@@ -202,7 +188,6 @@ mod chats {
         assert!(heard.contains("beta words"), "{heard}");
         assert!(!heard.contains("alpha words"), "{heard}");
         assert!(w.session("PRJ-2121-ticket-chat-2").is_some());
-        // its first prompt word comes a moment after the start: wait for it, or it lands after the idle below
         common::reviewsworld::prompted(&w, "PRJ-2121-ticket-chat-2");
 
         check(&w, LATER);
@@ -341,7 +326,6 @@ mod chats {
         );
         let server = serve_at(&w, "reads", T0);
 
-        // every GET address the page reads, with passwords and tokens cut
         let listed = w.s.prw(&["read", "list"]);
         assert_eq!(listed.code, 0, "{}", listed.err);
         for address in [
@@ -365,11 +349,9 @@ mod chats {
         assert_eq!(config.code, 0, "{}", config.err);
         assert!(!config.out.contains("shh-secret-value"), "{}", config.out);
         assert!(!config.out.contains(&server.token), "{}", config.out);
-        // a POST address and a made-up one are refused
         assert_eq!(w.s.prw(&["read", "/api/quit"]).code, 2);
         assert_eq!(w.s.prw(&["read", "/api/nothing-here"]).code, 2);
 
-        // a merged PR: title, state, author, branch, description, files, the diff cut at 400 lines, comments, failing checks
         let pr = w.s.prw(&["read", "pr", "orders", "169"]);
         assert_eq!(pr.code, 0, "{}", pr.err);
         for text in [
@@ -390,11 +372,9 @@ mod chats {
         assert!(!pr.out.contains("failing: lint"), "{}", pr.out);
         assert!(pr.out.contains("+line 400"), "{}", pr.out);
         assert!(!pr.out.contains("+line 401"), "{}", pr.out);
-        // a bad repo, a bad number
         assert_eq!(w.s.prw(&["read", "pr", "nowhere", "169"]).code, 2);
         assert_eq!(w.s.prw(&["read", "pr", "orders", "12x"]).code, 2);
 
-        // main's history and code, read from origin and never from a work tree; a path outside the repo is refused
         let log = w.s.prw(&["read", "log", "orders"]);
         assert_eq!(log.code, 0, "{}", log.err);
         assert!(!log.out.trim().is_empty(), "{}", log.out);
@@ -417,7 +397,6 @@ mod chats {
         );
         assert_eq!(w.s.prw(&["read", "log", "orders", "/etc/passwd"]).code, 2);
 
-        // the board and the PRs
         let board = w.s.prw(&["read", "board", "open"]);
         assert_eq!(board.code, 0, "{}", board.err);
         assert!(board.out.contains("PRJ-2121"), "{}", board.out);
@@ -638,7 +617,6 @@ mod chats {
             listed.out
         );
 
-        // while the story's session asks, what you type in the chat is its answer, word for word, and not the chat session's
         assert_eq!(
             say(
                 &w,
@@ -679,7 +657,6 @@ mod chats {
             "no question is open now: it goes to the chat's own session"
         );
 
-        // its history reads from Claude Code's log: prompts and answers only, no tool output, the last ones asked for
         let logs = w.s.home().join(".claude/projects/story");
         std::fs::create_dir_all(&logs).unwrap();
         let lines = [
@@ -720,7 +697,6 @@ mod chats {
         let last = run(&["sessions", &id, "read", plan_name, "--last", "1"]);
         assert_eq!(last.out.lines().count(), 1, "{}", last.out);
 
-        // working: the answer is "Queued", and nothing goes yet
         let told = run(&[
             "sessions",
             &id,
@@ -736,7 +712,6 @@ mod chats {
         );
         assert_eq!(log_lines(&w, "tell", "Please check the retry flag"), 0);
 
-        // its turn ends: the next check sends it once, with the chat's mark
         assert_eq!(w.event("tell", story_id, "stop", "{}").code, 0);
         check(&w, "2026-11-02T09:02:00Z");
         assert!(wait(|| log_lines(
@@ -752,7 +727,6 @@ mod chats {
             "once"
         );
 
-        // held by a prompt in its window: nothing is sent, and the thread says it waits for your approval
         assert_eq!(w.event("tell", story_id, "approval", "{}").code, 0);
         let held = run(&["sessions", &id, "tell", "story", "Second thing"]);
         assert_eq!(held.code, 0, "{}", held.err);
@@ -766,7 +740,6 @@ mod chats {
             "{notes:?}"
         );
 
-        // the told session answers with `chat say` while its ask is open; a second answer is refused
         let answered = say(
             &w,
             (story_id, "tell"),
@@ -782,7 +755,6 @@ mod chats {
         let twice = say(&w, (story_id, "tell"), &["chat", &id, "say", "And again."]);
         assert_eq!(twice.code, 2, "{}", twice.out);
 
-        // a session that is not the chat's own may not run its words, and another card's session is refused
         let outside = say(&w, (story_id, "tell"), &["sessions", &id, "list"]);
         assert_eq!(outside.code, 2, "{}", outside.out);
         let nobody = run(&["sessions", &id, "tell", "fix#999", "x"]);
@@ -806,7 +778,6 @@ mod chats {
         assert_eq!(say(&w, id, &["unask", "PRJ-10", "answered"]).code, 0);
         assert_eq!(say(&w, id, &["step", "PRJ-10", "planned"]).code, 0);
 
-        // the session's ask and its plan show in the story's Ticket chat, which opened by itself
         let listed = get(&server, "/api/ticketchat?keys=PRJ-10");
         let chat_id = listed["chats"]["PRJ-10"]["id"]
             .as_str()
@@ -822,7 +793,6 @@ mod chats {
             "the plan waits for you"
         );
 
-        // Build by itself builds it inside the working hours; the card says so and no longer waits
         check_with(&w, "2026-11-02T09:01:00Z", "later");
         let after = thread(&server, &chat_id);
         let last = after.last().expect("a message");
@@ -835,8 +805,6 @@ mod chats {
 }
 
 mod chat_ask_back {
-    //! A session the Ticket chat messaged asks back with `chat <id> ask` and its ask stays open; `say` gives the result and
-    //! closes it; a told session with no open ask, or any other word, is refused with the real rule.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -851,7 +819,6 @@ mod chat_ask_back {
     }
     const RULE: &str = "a told session may only ask or say while its ask is open";
 
-    /// The lines the fake window of the session under `tag` was typed, those holding `needle`.
     fn sent(w: &World, tag: &str, needle: &str) -> Vec<String> {
         std::fs::read_to_string(w.log(tag))
             .unwrap_or_default()
@@ -861,7 +828,6 @@ mod chat_ask_back {
             .collect()
     }
 
-    /// The world, its server and the Ticket chat's id; with `tell` the story's session holds an open ask from the chat.
     fn told(tag: &str, tell: bool) -> (World, common::server::Server, String) {
         let (w, _jira) = setup(&[ticket("PRJ-2131", "Add the void flag to orders")]);
         let server = serve_at(&w, tag, T0);

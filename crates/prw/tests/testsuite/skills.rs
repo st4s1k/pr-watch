@@ -1,7 +1,3 @@
-//! The shipped skills in prw's words (`skills-prw/`), run as programs: no script, no word of the old app, each
-//! `prw <word>` a skill names exists (`--help` exits 0) and its kind's guard table allows it; and `prw writing check`
-//! lists a sentence over 25 words (exit 1), prints the reading grade of a plain text (exit 0) and refuses a file it
-//! cannot read (exit 2).
 use crate::common;
 
 use std::collections::BTreeSet;
@@ -16,7 +12,6 @@ fn skills() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills-prw")
 }
 
-/// Every file under `folder`, the writing standard's copied sources (`prw-writing-std/references/`) left out.
 fn files(folder: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for entry in fs::read_dir(folder).expect("a skills folder").flatten() {
@@ -32,14 +27,12 @@ fn files(folder: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// The words of a text: split at spaces, quotes, backticks, brackets and the like.
 fn tokens(text: &str) -> Vec<&str> {
     text.split(|c: char| c.is_whitespace() || "`\"'()[]<>,;:".contains(c))
         .filter(|token| !token.is_empty())
         .collect()
 }
 
-/// Each `prw <word>` in a text, with the form after it for the words that take one.
 fn mentions(text: &str) -> BTreeSet<(String, String)> {
     let word = |token: &str| {
         let name: String = token
@@ -74,7 +67,6 @@ fn mentions(text: &str) -> BTreeSet<(String, String)> {
     found
 }
 
-/// `prw guard words <kind> --json`: the words a kind of session may run, each with its forms.
 fn table(s: &Sandbox, kind: &str) -> Vec<(String, Vec<String>)> {
     let run = s.prw(&["guard", "words", kind, "--json"]);
     assert_eq!(run.code, 0, "{}", run.err);
@@ -146,7 +138,6 @@ fn the_skills_name_only_words_prw_has() {
         every.len()
     );
 
-    // each word exists
     for (word, form) in &every {
         let mut call = vec![word.as_str()];
         if !form.is_empty() {
@@ -164,7 +155,6 @@ fn the_skills_name_only_words_prw_has() {
     }
     assert_eq!(s.prw(&["nonsense", "--help"]).code, 2);
 
-    // each skill of one kind of session names only the words that kind may run
     for (skill, kinds) in [
         ("prw-pr-review", vec!["review"]),
         ("prw-pr-fix", vec!["fix"]),
@@ -183,7 +173,6 @@ fn the_skills_name_only_words_prw_has() {
         }
     }
 
-    // the writing check is every session's, for the rules every skill points at
     for kind in ["review", "fix", "conflict", "check", "plan", "build"] {
         assert!(
             allows(&table(&s, kind), "writing", "check"),
@@ -192,12 +181,10 @@ fn the_skills_name_only_words_prw_has() {
     }
 }
 
-/// The tree of shipped skills: prw's (`skills-prw/`), the only one.
 fn trees() -> [PathBuf; 1] {
     [skills()]
 }
 
-/// A text without its frontmatter.
 fn body(text: &str) -> &str {
     text.strip_prefix("---\n")
         .and_then(|rest| rest.split_once("\n---\n"))
@@ -218,9 +205,6 @@ fn the_ticket_workflow_sends_a_no_for_qa_ticket_to_closed() {
     }
 }
 
-/// A ticket session hands its chat over from a section of `prw-ticket-workflow`, so a team's own `ticket-workflow` can
-/// change it like any step. No skill of its own ships for it (the maintainer's choice, carried by the dev chat,
-/// 2026-11-08 03:08), and the section never calls the ticket finished.
 #[test]
 fn the_settle_section_lives_in_the_ticket_workflow_and_ships_no_skill_of_its_own() {
     assert!(
@@ -264,7 +248,6 @@ fn only_the_tests_skill_says_red_first() {
     ];
     for tree in trees() {
         for path in files(&tree) {
-            // the small skills' examples only load the shipped one
             if path.extension().is_none_or(|ext| ext != "md")
                 || path.ends_with("THIN-SKILL.example.md")
             {
@@ -314,8 +297,6 @@ fn pr_implement_and_pr_fix_read_one_rules_file() {
     }
 }
 
-/// The maintainer, 2026-11-06: an optional comment ("nit", "optional", "could", "consider") is done when small, else
-/// answered, never skipped. A fix session reads the rule in the shared rules file.
 #[test]
 fn the_shared_rules_file_holds_the_optional_comment_rule() {
     for tree in trees() {
@@ -343,8 +324,6 @@ fn the_shared_rules_file_holds_the_optional_comment_rule() {
     }
 }
 
-/// The maintainer, 2026-11-06 (fix-beside-ticket): a public reply on the PR never names a session; it says what changes
-/// or why not. A comment that is not this PR's goes back with `not-mine` and its id.
 #[test]
 fn the_fix_skill_keeps_a_public_reply_free_of_sessions_and_hands_a_comment_back_by_its_id() {
     for tree in trees() {
@@ -359,9 +338,6 @@ fn the_fix_skill_keeps_a_public_reply_free_of_sessions_and_hands_a_comment_back_
         }
     }
 }
-/// Errors c32b49c765af, 5161ab46e874 (2026-11-10): a fix session read "the temp folder" as `/tmp`, the guard refused
-/// the Write, and the description went into the worktree. The guard opens only the session's own scratchpad
-/// (`Limits::is_own_scratchpad`), so every skill names that folder, in one wording, and says `/tmp` is refused.
 #[test]
 fn no_skill_says_the_temp_folder_and_the_session_skills_name_the_scratchpad() {
     const SCRATCHPAD: &str =
@@ -388,9 +364,6 @@ fn no_skill_says_the_temp_folder_and_the_session_skills_name_the_scratchpad() {
     }
 }
 
-/// The maintainer, 2026-11-06: "let pr-fix sessions load verify-changes too andn integrate it into prw-watch then as
-/// prw-verify-changes and customization remain in verify-changes". The general checks ship as `prw-verify-changes`,
-/// with nothing of a team or a repo in it; the sessions that run builds may load it and the user's `verify-changes`.
 #[test]
 fn prw_verify_changes_ships_the_general_checks_and_the_build_sessions_load_it() {
     let text = fs::read_to_string(skills().join("prw-verify-changes/SKILL.md")).unwrap();
@@ -424,7 +397,6 @@ fn prw_verify_changes_ships_the_general_checks_and_the_build_sessions_load_it() 
         assert!(flat.contains(phrase), "prw-verify-changes lacks: {phrase}");
     }
     let lower = text.to_lowercase();
-    // the company words are the strings check's (prw-dev run strings): these are the generic ones a skill for any repo does not name
     for name in [
         "trading".to_string(),
         "event-schemas".to_string(),
@@ -568,13 +540,11 @@ fn pr_review() -> PathBuf {
 
 const CHECKLIST: &str = "references/checklist.md";
 
-/// A file's text with each run of white space as one space: a phrase the file wraps is still found.
 fn flat(path: &Path) -> String {
     let text = fs::read_to_string(path).unwrap_or_else(|why| panic!("{}: {why}", path.display()));
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The review's core stays short: its steps are read from `references/` one at a time (item pr-review-two-checks).
 #[test]
 fn pr_review_core_is_short_and_names_files_that_exist() {
     let core = fs::read_to_string(pr_review().join("SKILL.md")).unwrap();
@@ -607,8 +577,6 @@ fn pr_review_core_is_short_and_names_files_that_exist() {
     }
 }
 
-/// Every rule of the review as it was before the rebuild has a row in `shapes/pr_review_rules.txt`: where it lives
-/// now (a phrase its file holds), or why it is gone. A row names the DECISIONS entry that governs it.
 #[test]
 fn every_pr_review_rule_has_a_place() {
     let table = include_str!("shapes/pr_review_rules.txt");
@@ -679,11 +647,8 @@ fn pr_review_names_the_two_checks() {
     }
 }
 
-/// The first line of a bash block that only a session with a shell of its own runs (a redirect, a variable): the
-/// guard's one plain command per call has neither, so the block is not asked.
 const OWN_SHELL: &str = "# With a shell of your own";
 
-/// What the guard's reading of a command (`Words::split`) says when it refuses one.
 const NOT_PLAIN: [&str; 4] = [
     "one plain command per call",
     "is expanded by the shell",
@@ -691,8 +656,6 @@ const NOT_PLAIN: [&str; 4] = [
     "the command is empty",
 ];
 
-/// The names a skill tells a session to fill in before it runs a command (`$REPO`, `"$PWD"`), a longer one before
-/// the one it starts with.
 const FILLED_IN: [&str; 11] = [
     "$PATH_IN_REPO",
     "$TICKETS",
@@ -707,8 +670,6 @@ const FILLED_IN: [&str; 11] = [
     "$ME",
 ];
 
-/// A skill's line as a session runs it: each `<word>` and each name of `FILLED_IN` filled with a plain word, a `[…]`
-/// optional part and a trailing `# comment` dropped.
 fn as_run(line: &str) -> String {
     let named = FILLED_IN
         .iter()
@@ -722,7 +683,6 @@ fn as_run(line: &str) -> String {
             Some(end)
                 if inner.starts_with(char::is_alphabetic)
                     && !inner[..end].contains(['<', '&', ';'])
-                    // `<jar|folder>` is one of two words; a pipe has spaces round it
                     && !(inner[..end].contains('|') && inner[..end].contains(' ')) =>
             {
                 filled.push('x');
@@ -760,13 +720,9 @@ fn as_run(line: &str) -> String {
     run.trim().to_string()
 }
 
-/// Seen 2026-11-11: a fix session copied a grep from `prw-verify-changes` and the guard refused it ("a $ or backtick
-/// inside double quotes is expanded by the shell"). The guard reads one plain command per call, so each line of a
-/// skill's bash block is one: no pipe, `&&`, `;`, redirect, `$` or line that goes on with `\`.
 #[test]
 fn a_session_can_run_every_command_its_skill_teaches() {
     let (s, folder) = world();
-    // a review session runs no build, so no line waits for the computer as a build does
     let review = limits("review", &folder, &[]);
     let (mut asked, mut refused) = (0, Vec::new());
     for path in files(&skills()) {
@@ -774,7 +730,6 @@ fn a_session_can_run_every_command_its_skill_teaches() {
             continue;
         }
         let text = fs::read_to_string(&path).unwrap();
-        // None outside a block; inside one, whether the session runs it
         let mut block: Option<bool> = None;
         let mut before = "";
         for (at, line) in text.lines().enumerate() {
@@ -817,8 +772,6 @@ fn a_session_can_run_every_command_its_skill_teaches() {
     );
 }
 
-/// The first PR's session leaves "No: not yet" under For QA, and PR Watch reads exactly that line as an empty note: the
-/// skill that tells the session names the code's words.
 #[test]
 fn the_implement_skill_writes_the_words_the_empty_note_check_reads() {
     for tree in trees() {
@@ -831,8 +784,6 @@ fn the_implement_skill_writes_the_words_the_empty_note_check_reads() {
     }
 }
 
-/// A session-only skill is seen in the plugin folder beside the other session-only skills, so a `../<skill>/` link
-/// in it names a file there only when that skill is session-only too (else a read is refused as outside the folders).
 #[test]
 fn a_session_only_skill_links_only_to_session_only_skills() {
     let session_only = prw_core::paths::SESSION_ONLY;

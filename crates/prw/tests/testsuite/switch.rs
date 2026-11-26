@@ -1,8 +1,3 @@
-//! The switch, part 8 end to end: `prw install --switch` run as a program in a temp HOME with the old app's leavings,
-//! a fake launchctl and a fake tmux. It boots the LaunchAgent out, ends the old tmux server, puts the release's skills
-//! over the old copies (your edits stay), writes the hook and the rules in prw's words, takes in what you set per PR
-//! (waits, Auto-fix, Auto-push, your final marks) and not the locks and timers, and records the release that ran it.
-//! The first check after it starts no review, a held PR stays held, and a second run changes nothing.
 use crate::common;
 
 use std::collections::BTreeMap;
@@ -19,7 +14,6 @@ use serde_json::{json, Value};
 const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_merge": {"on": true}}"#;
 
-/// What you set per PR, as the old app kept it, and the files that must not come over.
 fn old_state(old: &Old) {
     let state = |name: &str, text: Value| write(&old.state(name), &text.to_string());
     state(
@@ -55,7 +49,6 @@ fn old_state(old: &Old) {
         "settle.json",
         json!({"orders#167": {"f6": {"state": "left as is", "by": "you", "round": 1}}}),
     );
-    // a lock that lapses, a timer, and the marks of sessions that wait for the Mac: none of them comes over
     state(
         "branchhold.json",
         json!({"orders#167": {"job": "fix-1", "at": "2026-10-20T10:00:00Z"}}),
@@ -84,8 +77,6 @@ fn skills(old: &Old) {
     );
 }
 
-/// GitHub's world for the first check: your PR 167, approved and clean, never reviewed by you, and a teammate's PR 170
-/// that you reviewed at its head.
 fn github(old: &Old) {
     let (_, mut yours) = mine(167, ("h167", BRANCH, "main"), "clean");
     yours["reviews"] = json!({"nodes": [
@@ -105,7 +96,6 @@ fn github(old: &Old) {
     );
 }
 
-/// Every file of the state folder (but its logs and db) and of HOME with its bytes, a link with its target.
 fn snapshot(old: &Old) -> BTreeMap<String, String> {
     fn walk(root: &Path, at: &Path, found: &mut BTreeMap<String, String>) {
         for entry in fs::read_dir(at).into_iter().flatten().flatten() {
@@ -166,7 +156,6 @@ fn the_switch_takes_over_from_the_old_app_once() {
     let run = old.switch();
     assert_eq!(run.code, 0, "{}", run.err);
 
-    // the old LaunchAgent is booted out and its plist is gone; the old tmux server ended
     let plist = old.home(&format!("Library/LaunchAgents/{LABEL}.plist"));
     assert!(!plist.exists(), "{}", run.out);
     let launched = old.calls("launchctl.log");
@@ -181,7 +170,6 @@ fn the_switch_takes_over_from_the_old_app_once() {
         .iter()
         .any(|call| call.contains(&"kill-server".to_string())));
 
-    // the release's skills over the old copies; the helper you did not edit goes, the one you edited stays
     let copy =
         |skill: &str, file: &str| fs::read_to_string(old.state("skills").join(skill).join(file));
     assert_eq!(
@@ -206,7 +194,6 @@ fn the_switch_takes_over_from_the_old_app_once() {
         old.state("skills").join("pr-fix")
     );
 
-    // Claude's settings: the hook and the rule in prw's words; what is not PR Watch's stays
     let settings = old.settings();
     let prw = fs::canonicalize(PRW)
         .unwrap()
@@ -244,11 +231,9 @@ fn the_switch_takes_over_from_the_old_app_once() {
         ["Bash(launchctl:*)", "Bash(ls:*)", &format!("Bash({prw}:*)")]
     );
 
-    // the release that ran it, and when
     assert_eq!(old.memory("switch-version").as_deref(), Some(VERSION));
     let time = old.memory("switch-time").expect("switch-time");
 
-    // what you set per PR came over; the lock, the timer and the Mac marks did not
     let notes = names(&old, "SELECT name FROM serve WHERE name LIKE 'note:%' AND name NOT LIKE 'note:finding:%' ORDER BY name");
     assert_eq!(
         notes,
@@ -286,7 +271,6 @@ fn the_switch_takes_over_from_the_old_app_once() {
         assert!(old.state(left).exists(), "{left} stays where it is");
     }
 
-    // the first check: no review starts, and the held PR is not merged
     github(&old);
     let check = old.s.prw(&["check", "--once"]);
     assert_eq!(check.code, 0, "{}", check.err);
@@ -314,7 +298,6 @@ fn the_switch_takes_over_from_the_old_app_once() {
     );
     assert_eq!(items_after, items, "a final mark stays final");
 
-    // a second run changes nothing, not even a wait you cleared since
     let cleared = old.s.prw(&["unwait", "orders", "167"]);
     assert_eq!(cleared.code, 0, "{}", cleared.err);
     let before = snapshot(&old);
@@ -354,7 +337,6 @@ fn prw_serve_makes_the_switch_at_its_first_start_and_not_again() {
         ["note:wait:ORD-5"]
     );
 
-    // the switch is made: a next start does not make it again, but a plist the old release's Install wrote back goes
     Server::start(&old.s, &old.env()).stop();
     assert_eq!(old.calls("launchctl.log").len(), 1, "no plist, no bootout");
     write(&plist, "<plist/>\n");
@@ -365,10 +347,6 @@ fn prw_serve_makes_the_switch_at_its_first_start_and_not_again() {
 }
 
 mod switch_app {
-    //! The switch, part 9: the app and the release as the switch leaves them. The app (`prw` itself, started as
-    //! `prw window --app`) starts `bin/prw serve` and names no Python; what `bin/build-app.sh` puts in the app holds no
-    //! `.sh` and no `.py` file and no web page (`dashboard/`); the release notes say the history starts empty. The tests read
-    //! the app and the script as files.
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::process::Command;
@@ -383,7 +361,6 @@ mod switch_app {
 
     #[test]
     fn the_app_is_prw_itself_and_names_no_python() {
-        // the app's own program is a copy of prw, started with no word as `prw window --app`
         let build = read("bin/build-app.sh");
         assert!(
             build.contains(r#"cp "$WORK/prw" "$APP/Contents/MacOS/PR Watch""#),
@@ -412,7 +389,6 @@ mod switch_app {
         }
     }
 
-    /// The files `bin/build-app.sh --list` puts in a release.
     fn release_list() -> String {
         let listed = Command::new("bash")
             .arg(repo().join("bin/build-app.sh"))
@@ -453,7 +429,6 @@ mod switch_app {
             scripts.is_empty(),
             "the app would carry scripts: {scripts:?}"
         );
-        // what prw reads of its release is there
         for needed in [
             "skills-prw/prw-pr-review/SKILL.md",
             "support.json",
@@ -465,7 +440,6 @@ mod switch_app {
             files.iter().any(|file| file.starts_with("changelog/v1.")),
             "the app would carry no release file of changelog/"
         );
-        // not the old app's program, nor its skills, nor its tests
         for gone in [
             "bin/prwatch.py",
             "dashboard/server.py",
@@ -474,7 +448,6 @@ mod switch_app {
         ] {
             assert!(!files.contains(&gone), "the app would still carry {gone}");
         }
-        // the web page and its UI kit are gone (part 36 of the egui window): the window is drawn by prw itself
         let page: Vec<&&str> = files
             .iter()
             .filter(|file| file.starts_with("dashboard/"))
@@ -508,11 +481,6 @@ mod switch_app {
 }
 
 mod switch_old_files {
-    //! The first update after the switch deletes the old app's files, once. `prw` runs as a program in a temp HOME with a
-    //! fake launchctl, a fake tmux and real git on a temp bare remote. The switch release (v1.9.0) deletes nothing; the
-    //! first start of a newer one (v1.10.0) deletes the old app's names, its worktrees that hold no work, its old
-    //! backups, and what a back-out brought again; a second start and a still newer one change nothing. The test keeps
-    //! its own copy of the list of names.
     use crate::common;
 
     use std::collections::BTreeSet;
@@ -526,13 +494,11 @@ mod switch_old_files {
     use testkit::git_remote;
 
     const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
-    /// 2026-10-20T10:00:00Z, when the switch was made; the update that follows is five days later.
     const SWITCHED: &str = "2026-10-20T10:00:00Z";
     const UPDATED: &str = "2026-10-25T10:00:00Z";
     const SWITCHED_SECS: u64 = 1_792_490_400;
     const DAY: u64 = 86_400;
 
-    /// (the name as the item lists it, a file or folder that matches it). 93 names, in the item's five kinds.
     type Names = &'static [(&'static str, &'static str)];
 
     const LOGS: Names = &[
@@ -645,10 +611,8 @@ mod switch_old_files {
         ("record folders", RECORDS),
         ("marks and locks", MARKS),
     ];
-    /// prw's own table names this one, so it stays although the item's list has it (`paths::ENTRIES`: refs.json).
     const PRW_OWN: &str = "refs.json";
 
-    /// What stays: yours, and prw's. (path, text)
     const STAYS: [(&str, &str); 16] = [
         ("config.json.bak", "{\"me\": \"before\"}\n"),
         ("instructions/review.md", "my words\n"),
@@ -693,7 +657,6 @@ mod switch_old_files {
         for (_, _, planted) in every_name() {
             plant(old, planted);
         }
-        // a link inside a folder is removed, never followed
         let outside = old.s.root().join("outside");
         write(&outside.join("keep.txt"), "not the old app's\n");
         #[cfg(unix)]
@@ -705,7 +668,6 @@ mod switch_old_files {
         }
         write(&old.home(".config/jira/token"), "secret\n");
         write(&old.home(".config/jira/own-comments"), "10001\n");
-        // the path of the old copy of PR Watch that the skills' helpers used
         #[cfg(unix)]
         std::os::unix::fs::symlink(
             old.s.root().join("PR Watch.app"),
@@ -720,7 +682,6 @@ mod switch_old_files {
             .unwrap();
     }
 
-    /// One old and one new Claude-settings backup, by the day they were made against the switch: 3 days old at the switch, 8 at the update.
     fn backups(old: &Old) {
         write(&old.state("backups/claude-settings-old.json"), "{}\n");
         write(&old.state("backups/claude-settings-new.json"), "{}\n");
@@ -734,7 +695,6 @@ mod switch_old_files {
         );
     }
 
-    /// A clone in `checkouts/` and three worktrees of it: clean, with a change, with a commit no remote has.
     fn worktrees(old: &Old) -> PathBuf {
         let s = &old.s;
         let root = s.root();
@@ -791,7 +751,6 @@ mod switch_old_files {
         clone
     }
 
-    /// Every path under `dir`, links not followed.
     fn listing(dir: &Path) -> BTreeSet<String> {
         fn walk(base: &Path, dir: &Path, into: &mut BTreeSet<String>) {
             for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -812,7 +771,6 @@ mod switch_old_files {
         into
     }
 
-    /// The listing without what prw's own start writes.
     fn old_and_yours(old: &Old) -> BTreeSet<String> {
         listing(&old.state(""))
             .into_iter()
@@ -831,11 +789,8 @@ mod switch_old_files {
         env
     }
 
-    /// Start `prw serve` and wait for it to listen and for the clean-up behind it, if one is to run.
     fn serve(old: &Old, version: &str, now: &str, until_done: bool) {
         let env = env_at(old, version, now);
-        // An earlier day's log moves to the archive before the server starts, so the daily step moves nothing and the
-        // clean-up's lines stay in actions.log.
         assert_eq!(old.s.prw_with(&env, "", &["logs", "rotate"]).code, 0);
         let server = Server::start(&old.s, &env);
         let by = Instant::now();
@@ -846,12 +801,10 @@ mod switch_old_files {
             );
             std::thread::sleep(Duration::from_millis(100));
         }
-        // a clean-up that should not run has had its time to start
         std::thread::sleep(Duration::from_millis(600));
         server.stop();
     }
 
-    /// Waits up to 30 s for `done`: a loaded machine runs the clean-up late.
     fn wait_for(what: &str, done: impl Fn() -> bool) {
         let by = Instant::now();
         while !done() {
@@ -881,7 +834,6 @@ mod switch_old_files {
         let config = fs::read(old.state("config.json")).unwrap();
         let bak = fs::read(old.state("config.json.bak")).unwrap();
 
-        // the switch release deletes nothing
         let run = old.s.prw_with(
             &env_at(&old, "v1.9.0", SWITCHED),
             "",
@@ -898,11 +850,8 @@ mod switch_old_files {
         );
         assert!(old.memory("old-files-deleted").is_none());
         assert!(old_files_lines(&old).is_empty());
-        // the update starts on a later day: its daily step would move this day's log to the archive while the clean-up
-        // writes to it, and the first lines would be in the archive, not in actions.log
         fs::remove_file(old.state("logs/actions.log")).unwrap();
 
-        // a back-out brings the old LaunchAgent, a tmux server and the old rules in Claude's settings again
         old.launch_agent();
         old.tmux(&[("review-1", "❯ done")]);
         old.claude_settings(&old_settings());
@@ -916,7 +865,6 @@ mod switch_old_files {
                 assert!(!exists(&old.state(gone)), "{kind}: {name} is still there");
             }
         }
-        // a folder of the old app's goes whole, but prw's table names paths in three of them: only the old part goes
         assert!(!exists(&old.state("jobs")) && !exists(&old.state("chats")));
         assert!(
             !exists(&old.state("jobs/a-job")) && exists(&old.s.root().join("outside/keep.txt"))
@@ -937,7 +885,6 @@ mod switch_old_files {
         assert!(!exists(&old.state("backups/claude-settings-old.json")));
         assert!(exists(&old.state("backups/claude-settings-new.json")));
 
-        // what stays
         for (path, _) in STAYS {
             assert!(exists(&old.state(path)), "{path} was deleted");
         }
@@ -948,7 +895,6 @@ mod switch_old_files {
         assert!(exists(&clone.join("a.txt")), "the clone");
         assert!(exists(&old.state("pr-watch.db")));
 
-        // the worktrees: the clean one is gone and the clone does not name it; the other two hold work
         assert!(!exists(&old.state("checkouts/.dev/clean")));
         assert!(exists(&old.state("checkouts/.passes/changed/a.txt")));
         assert!(exists(&old.state("checkouts/.private/unpushed/b.txt")));
@@ -959,7 +905,6 @@ mod switch_old_files {
             "{listed}"
         );
 
-        // the back-out's leavings: the plist, the tmux server, the old rules
         assert!(!exists(
             &old.home(&format!("Library/LaunchAgents/{LABEL}.plist"))
         ));
@@ -974,7 +919,6 @@ mod switch_old_files {
         let rules = old.settings()["permissions"]["allow"].to_string();
         assert!(!rules.contains("pr-watch-ctl.sh"), "{rules}");
 
-        // the log: one line per kind, one per worktree kept
         let lines = old_files_lines(&old);
         for (kind, _) in KINDS {
             let found = lines
@@ -999,7 +943,6 @@ mod switch_old_files {
         let version = old.memory("old-files-deleted").unwrap();
         assert!(version.starts_with("v1.10.0 "), "{version}");
 
-        // a second start, and a still newer one, change nothing
         let after = old_and_yours(&old);
         serve(&old, "v1.10.0", UPDATED, false);
         serve(&old, "v1.11.0", UPDATED, false);
@@ -1015,7 +958,6 @@ mod switch_old_files {
         backups(&old);
         let before = old_and_yours(&old);
 
-        // no switch-version row: no old app to speak of
         let run = old.s.prw_with(
             &env_at(&old, "v1.10.0", UPDATED),
             "",
@@ -1032,7 +974,6 @@ mod switch_old_files {
         assert!(!run.out.contains("waits.json"), "{}", run.out);
         assert_eq!(old_and_yours(&old), before);
 
-        // the switch is made: a dry run names what would go and deletes nothing
         let run = old.s.prw_with(
             &env_at(&old, "v1.9.0", SWITCHED),
             "",
@@ -1076,7 +1017,6 @@ mod switch_old_files {
         assert!(run.err.contains("home folder"), "{}{}", run.out, run.err);
     }
 
-    /// Two Claude-settings backups, 6 and 8 days before `UPDATED`.
     fn week_backups(old: &Old) {
         let now = SWITCHED_SECS + 5 * DAY;
         write(&old.state("backups/claude-settings-6d.json"), "{}\n");
@@ -1096,7 +1036,6 @@ mod switch_old_files {
         assert_eq!(run.code, 0, "{}", run.err);
         week_backups(&old);
 
-        // a dry run names the 8 days old backup and deletes nothing
         let run = old.s.prw_with(
             &env_at(&old, "v1.10.0", UPDATED),
             "",
@@ -1107,7 +1046,6 @@ mod switch_old_files {
         assert!(!run.out.contains("claude-settings-6d.json"), "{}", run.out);
         assert!(exists(&old.state("backups/claude-settings-8d.json")));
 
-        // the first start after the switch: the 6 days old stays, the 8 days old goes
         serve(&old, "v1.10.0", UPDATED, true);
         wait_for("the 8 days old backup goes", || {
             !exists(&old.state("backups/claude-settings-8d.json"))
@@ -1126,7 +1064,6 @@ mod switch_old_files {
             "the log names each backup it deletes: {lines:?}"
         );
 
-        // a later start, the clean-up long done: the 6 days old is 8 days old now, and goes on that day
         let env = env_at(&old, "v1.10.0", "2026-10-27T10:00:00Z");
         let server = Server::start(&old.s, &env);
         wait_for("the 6 days old backup goes", || {
@@ -1137,8 +1074,6 @@ mod switch_old_files {
 }
 
 mod act_switch {
-    //! The switch's two acts that cannot be taken back, each on its own: the old LaunchAgent is booted out and its plist
-    //! removed, and the old app's tmux server is ended, but only once no session of it is at work.
     use crate::common;
 
     use common::switchworld::{Old, LABEL};
@@ -1169,7 +1104,6 @@ mod act_switch {
             "{calls:?}"
         );
 
-        // not loaded any more (launchd says so): the plist goes all the same, and a second run asks launchd nothing
         old.launch_agent();
         std::fs::remove_file(old.s.root().join("launchctl-loaded")).unwrap();
         let run = old.switch();
@@ -1184,7 +1118,6 @@ mod act_switch {
     #[test]
     fn the_old_tmux_server_ends_once_no_session_works() {
         let old = Old::new(CONFIG);
-        // one session is at work, one waits for you: the server stays, and the switch says so
         old.tmux(&[
             ("review-1", "✻ Reading… (12s · esc to interrupt)"),
             ("review-2", "❯ waiting for you"),
@@ -1195,7 +1128,6 @@ mod act_switch {
         assert!(run.out.contains("review-1"), "{}", run.out);
         assert_eq!(old.memory("switch-tmux").as_deref(), Some("waiting"));
 
-        // none works any more: the next run ends the server, once
         old.tmux(&[("review-1", "❯ done"), ("review-2", "❯ waiting for you")]);
         let run = old.switch();
         assert_eq!(run.code, 0, "{}", run.err);

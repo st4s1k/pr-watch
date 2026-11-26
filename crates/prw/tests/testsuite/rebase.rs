@@ -1,9 +1,4 @@
 pub(crate) mod pr_rebase {
-    //! What prw does to a PR, part 3 end to end: Behind main and conflicts. `prw` runs as a program with real git on a temp
-    //! bare remote, the fake gh and the fake claude. Auto-rebase off is the default and the card's switch; Rebase now asks
-    //! first and changes nothing, then rebases; a stacked PR is rebased after its base; a rebase waits for staged fixes
-    //! and follows their push; a conflict starts the conflict session, whose words finish the rebase or make it your call;
-    //! the trial merge finds a conflict GitHub has not seen.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -46,7 +41,6 @@ pub(crate) mod pr_rebase {
         checkout_dir(s).join(dir).exists()
     }
 
-    /// A line of one word refused: exit 1, one line.
     fn refused(run: &testkit::Run) {
         assert_eq!(
             (run.code, run.err.lines().count()),
@@ -65,13 +59,11 @@ pub(crate) mod pr_rebase {
         let main = remote.main_moves(&s, "c.txt", "from main\n");
         open_prs(&s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
 
-        // Auto-rebase is off until it is switched on: the PR is Behind main and nothing is pushed
         check(&s);
         check(&s);
         assert_eq!(state(&s), "behind_main");
         assert_eq!(remote.branch_head(&s), remote.head);
 
-        // Rebase now asks first: what it would do, and nothing changes
         let server = Server::start(&s, &[]);
         let ask = |prs: Value| {
             server.api(
@@ -100,7 +92,6 @@ pub(crate) mod pr_rebase {
             .unwrap()
             .contains("orders #999"));
 
-        // the press rebases whatever the switch says: one commit over the new main, pushed with a lease
         let go = server.api(
             "POST",
             "/api/action",
@@ -172,7 +163,6 @@ pub(crate) mod pr_rebase {
             ],
         );
 
-        // the base's own switch is off: the PR built on it waits for it, whatever its own switch says
         assert_eq!(
             s.prw(&["switch", "orders#167", "auto_rebase", "off"]).code,
             0
@@ -184,7 +174,6 @@ pub(crate) mod pr_rebase {
         assert_eq!(remote.branch_head(&s), remote.head);
         assert_eq!(remote.head_of(&s, STACK), stack);
 
-        // switched on, the base is rebased first and the PR built on it follows: its own commit only
         assert_eq!(
             s.prw(&["switch", "orders#167", "auto_rebase", "on"]).code,
             0
@@ -211,7 +200,6 @@ pub(crate) mod pr_rebase {
         assert_eq!(run.code, 0, "{}", run.err);
         assert_eq!(state(&s), "staged");
 
-        // main moved: the fixes are staged, so the push comes first and no rebase starts
         remote.main_moves(&s, "c.txt", "from main\n");
         open_prs(&s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
         check(&s);
@@ -227,7 +215,6 @@ pub(crate) mod pr_rebase {
         assert!(now.json()["message"].as_str().unwrap().contains("staged"));
         server.stop();
 
-        // Auto-push on: the push goes first (one commit with the fix), then the rebase of that push onto main. GitHub shows the new head, still behind main: Behind main takes two checks of it
         assert_eq!(s.prw(&["switch", "orders#167", "auto_push", "on"]).code, 0);
         check(&s);
         let pushed = remote.branch_head(&s);
@@ -240,7 +227,6 @@ pub(crate) mod pr_rebase {
         assert_eq!(state(&s), "in_review");
     }
 
-    /// Main and the PR's branch both add b.txt: a conflict GitHub reports.
     pub(crate) fn conflicting(w: &World) -> Remote {
         let remote = remote(&w.s);
         remote.main_moves(&w.s, "b.txt", "main's version\n");
@@ -251,8 +237,6 @@ pub(crate) mod pr_rebase {
         remote
     }
 
-    /// orders#167 on main with `parent`, a PR of yours, squash-merged under it: GitHub says CONFLICTING. The fake gh lists
-    /// `merged` as the PRs of yours merged into main and takes the comment.
     fn squashed_world(config: &str, merged: impl Fn(&str) -> String) -> (World, Remote, String) {
         let w = World::new(config);
         let remote = remote(&w.s);
@@ -276,7 +260,6 @@ pub(crate) mod pr_rebase {
         format!(r#"[{{"number": 166, "headRefOid": "{parent}", "isCrossRepository": false}}]"#)
     }
 
-    /// The gh calls that contain `word`.
     fn gh_calls_with(s: &Sandbox, word: &str) -> Vec<String> {
         s.gh_calls()
             .iter()
@@ -285,7 +268,6 @@ pub(crate) mod pr_rebase {
             .collect()
     }
 
-    /// Only the PR's own commit moved onto main, one comment says so, and its base was not written.
     fn assert_only_its_own_moved(w: &World, remote: &Remote) {
         assert_eq!(remote.commits_over(&w.s, "main", BRANCH), 1);
         assert_eq!(remote.file(&w.s, "b.txt"), "the thing");
@@ -357,14 +339,12 @@ pub(crate) mod pr_rebase {
         assert_eq!(again.code, 0, "{}", again.err);
         assert_eq!(w.sessions().len(), 1, "one conflict session, not two");
 
-        // a file still in conflict: it says which, and the PR stays as it is
         let early = w.s.prw(&["conflicts-solved", "orders", "167"]);
         assert_eq!(early.code, 0, "{}", early.err);
         assert_eq!(early.out.lines().count(), 1, "{}", early.out);
         assert!(early.out.contains("b.txt"), "{}", early.out);
         assert_eq!(state(&w.s), "conflicts_with_main");
 
-        // solved and staged: the app continues the rebase and pushes with a lease
         let folder = checkout_dir(&w.s);
         std::fs::write(folder.join("b.txt"), "both\n").unwrap();
         git(&w.s, &folder, &["add", "b.txt"]);
@@ -379,7 +359,6 @@ pub(crate) mod pr_rebase {
         refused(&late);
     }
 
-    /// The kept `rebase-start` note of orders#167, none once its rebase is over.
     fn rebase_start(s: &Sandbox) -> Option<String> {
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
         db.query_row(
@@ -390,7 +369,6 @@ pub(crate) mod pr_rebase {
         .ok()
     }
 
-    /// orders#167's conflict solved by its session and pushed by PR Watch: the remote and the pushed head.
     fn solved_and_pushed(w: &World) -> (Remote, String) {
         let remote = conflicting(w);
         check(&w.s);
@@ -412,8 +390,6 @@ pub(crate) mod pr_rebase {
         let w = World::new(ON);
         let (remote, pushed) = solved_and_pushed(&w);
 
-        // a picture read before the push still has the head it replaced, reviewed and in conflict: it moves nothing,
-        // and the check that brings it starts no rebase
         let old = picture(&remote.head, json!({"conflicts": true}));
         send(&w.s, vec![old]);
         assert_eq!(state(&w.s), "in_review");
@@ -423,7 +399,6 @@ pub(crate) mod pr_rebase {
         assert_eq!(rebase_start(&w.s), None);
         assert_eq!(remote.branch_head(&w.s), pushed);
 
-        // the pushed head in conflict is news
         send(&w.s, vec![picture(&pushed, json!({"conflicts": true}))]);
         send(&w.s, vec![picture(&pushed, json!({"conflicts": true}))]);
         assert_eq!(state(&w.s), "conflicts_with_main");
@@ -433,7 +408,6 @@ pub(crate) mod pr_rebase {
     fn the_old_head_long_after_prw_s_push_is_news_again() {
         let w = World::new(ON);
         let (remote, _) = solved_and_pushed(&w);
-        // someone put the branch back: the PR does not wait for ever
         let old = json!({"pictures": [picture(&remote.head, json!({"conflicts": true}))]});
         let later = [("PRW_NOW", "2099-01-01")];
         for _ in 0..2 {
@@ -460,7 +434,6 @@ pub(crate) mod pr_rebase {
         assert_eq!(remote.branch_head(&w.s), remote.head);
     }
 
-    /// orders#167 on a branch of its own base, new to prw: the check keeps GitHub's word on conflicts (no trial merge).
     fn on_release(merge: &str, remote: &Remote, w: &World) {
         open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "release"), merge)]);
     }
@@ -593,7 +566,6 @@ pub(crate) mod pr_rebase {
         open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
         check(&w.s);
         assert_eq!(state(&w.s), "waits_for_github");
-        // prw's own clone exists once a worktree was made; main then moves and GitHub has not caught up
         let run = w.s.prw(&["checkout", "orders", "167"]);
         assert_eq!(run.code, 0, "{}", run.err);
         remote.main_moves(&w.s, "b.txt", "main's version\n");
@@ -603,7 +575,6 @@ pub(crate) mod pr_rebase {
         assert!(w.session(conflict_session()).is_some());
     }
 
-    /// orders#167 behind main in Your call (Auto-rebase `config`): the call came from the two open comments.
     fn behind_in_your_call(config: &str) -> (World, Remote) {
         let w = World::new(config);
         let remote = remote(&w.s);
@@ -715,7 +686,6 @@ pub(crate) mod pr_rebase {
     pub(crate) const SOLVE_OFF: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
     "solve_conflicts": {"on": false}}"#;
 
-    /// orders#167 is in Behind main, and main has moved again since that check: it now clashes on b.txt. No session runs.
     pub(crate) fn clashing_and_behind(config: &str) -> (World, Remote) {
         let w = World::new(config);
         let remote = remote(&w.s);
@@ -729,7 +699,6 @@ pub(crate) mod pr_rebase {
         (w, remote)
     }
 
-    /// A rebase stopped by hand in the PR's folder: b.txt in clash, and a file staged as a rebase stages its own.
     pub(crate) fn stop_a_rebase(w: &World) -> PathBuf {
         let run = w.s.prw(&["checkout", "orders", "167"]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -807,14 +776,12 @@ pub(crate) mod pr_rebase {
         );
         send(&s, vec![picture(&remote.head, json!({}))]);
         assert_eq!(state(&s), "fixing");
-        // the fix rewrites a line the PR's own commit added: replaying the old commit would clash
         stage(&s, "b.txt", "the fixed thing\n");
         let run = s.prw(&["fixes-staged", "orders", "167"]);
         assert_eq!(run.code, 0, "{}", run.err);
         let pushed = remote.branch_head(&s);
         assert_ne!(pushed, remote.head, "the fix push amended the head");
 
-        // the next check: 168 still holds the old head under it, GitHub calls it behind
         open_prs(
             &s,
             &[
@@ -832,10 +799,6 @@ pub(crate) mod pr_rebase {
 }
 
 mod act_base_change {
-    //! The base change the old app made (`gh pr edit <n> --base main`, bin/rebase/basemerged.py): a PR of yours built on a
-    //! PR of yours that merged into main, with the branch gone, is pointed at main before its own commits are rebased. A
-    //! base that is still an open PR, or a merged PR of someone else's, is never changed (the branch may live on after the squash merge). Parity check of 2026-11-03
-    //! (dev/specs/rust-parity.md); a write Rust lacks is an ignored test that names the item which builds it.
     use crate::common;
 
     use common::ghworld::{answer, mine, open_prs_with};
@@ -847,7 +810,6 @@ mod act_base_change {
     const ON: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_rebase": {"on": true}}"#;
 
-    /// The fake gh's list of the PRs from PR 167's branch: `author`'s PR 167, in `state`, with its last head.
     fn under(author: &str, state: &str, head: &str) -> String {
         format!(
             r#"[{{"number": 167, "state": "{state}", "author": {{"login": "{author}"}}, "headRefOid": "{head}",
@@ -855,8 +817,6 @@ mod act_base_change {
         )
     }
 
-    /// What the app wrote to GitHub for your PR 168, built on the branch of PR 167 (listed by the fake gh as `listed`,
-    /// its branch deleted from origin when `deleted`): the base changes, the comments, and the commits the PR has over main.
     fn writes(
         listed: impl Fn(&str) -> String,
         deleted: bool,
@@ -864,7 +824,6 @@ mod act_base_change {
         writes_in(listed, deleted, "behind")
     }
 
-    /// The same for a PR GitHub calls `merge`: `behind` or `conflict` (a deleted base makes GitHub say DIRTY).
     fn writes_in(
         listed: impl Fn(&str) -> String,
         deleted: bool,
@@ -955,7 +914,6 @@ mod act_base_change {
             edits[0].contains("168") && edits[0].contains("--base main"),
             "{edits:?}"
         );
-        // only its own commit moved onto main, and one comment says so
         assert_eq!(over, "1");
         assert_eq!(comments.len(), 1, "{comments:?}");
         assert!(
@@ -970,7 +928,6 @@ mod act_base_change {
             writes_in(|head| under("me", "MERGED", head), true, "conflict");
         assert_eq!(edits.len(), 1, "{edits:?}");
         assert!(edits[0].contains("--base main"), "{edits:?}");
-        // only its own commit moved onto main, and one comment says so
         assert_eq!(over, "1");
         assert_eq!(comments.len(), 1, "{comments:?}");
         assert!(
@@ -1034,10 +991,6 @@ mod act_base_change {
 }
 
 mod act_old_guard_release {
-    //! The first check releases a hold the old Stale-main guard left standing: its change request on a teammate's PR is
-    //! dismissed once ("released: the Stale-main guard left pr-watch") and what of PR Watch's own no longer holds is folded
-    //! away. Never a finding, never another reviewer's hold, never a hold on top of your own change request or under a
-    //! running review. `prw` runs as a program with the fake gh. The old file's tests: tests/test_watcher.py Tidy.
     use crate::common;
 
     use common::ghworld::{answer, node, open_prs_with};
@@ -1055,7 +1008,6 @@ mod act_old_guard_release {
         "submittedAt": format!("2026-11-05T10:{minute:02}:00Z")})
     }
 
-    /// The same review as the REST list gives it.
     fn rest(id: u32, by: &str, state: &str, minute: u32, body: &str) -> Value {
         json!({"id": id, "user": {"login": by}, "state": state, "body": body,
         "submitted_at": format!("2026-11-05T10:{minute:02}:00Z")})
@@ -1094,7 +1046,6 @@ mod act_old_guard_release {
         )
     }
 
-    /// PR `number` of `by`, with these reviews on it.
     fn pr(number: u32, by: &str, reviews: &[Value]) -> (u32, Value) {
         (
             number,
@@ -1244,9 +1195,6 @@ mod act_old_guard_release {
 }
 
 mod act_rebase_first_check {
-    //! The rebase at a PR's first check: GitHub says CLEAN (its answer is lazy), the trial merge in prw's own clone says the
-    //! PR is behind main, so the check rebases it and pushes it with a lease on the head it read, as the old app did. A
-    //! teammate's push after prw read the head refuses the push and changes nothing.
     use crate::common;
 
     use common::ghworld::{mine, open_prs};
@@ -1277,7 +1225,6 @@ mod act_rebase_first_check {
         let main = remote.main_moves(&s, "c.txt", "from main\n");
         open_prs(&s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
 
-        // the trial merge finds main ahead at the first check; Behind main moves the card at the second
         for _ in 0..2 {
             let run = s.prw(&["check", "--once"]);
             assert_eq!(run.code, 0, "{}", run.err);
@@ -1317,10 +1264,6 @@ mod act_rebase_first_check {
 }
 
 mod act_rebase_guards {
-    //! The guards the old app put round an automatic rebase and its force push, run against `prw` with real git on a temp
-    //! bare remote: a branch with someone else's commits, a check outside the working hours, gh logged in as someone else,
-    //! unpushed or unsaved work in your own checkout, and the repo's check command. Parity check of 2026-11-03
-    //! (dev/specs/rust-parity.md).
     use crate::common;
 
     use common::ghworld::{answer, mine, open_prs_with};
@@ -1332,13 +1275,10 @@ mod act_rebase_guards {
     const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_rebase": {"on": true}}"#;
 
-    /// A PR of yours behind main, whose remote branch is `remote.head`; `more` are extra answers of the fake gh. Returns
-    /// the remote and the refs before the check.
     fn behind(s: &Sandbox, more: Vec<serde_json::Value>) -> (common::gitworld::Remote, String) {
         let remote = remote(s);
         remote.main_moves(s, "c.txt", "from main\n");
         let mut answers = more;
-        // the head of main as GitHub says it: a skip is tried again only when it or the PR's head moves
         answers.push(answer(
             &["api", "repos/acme/orders/branches/main"],
             &[],
@@ -1353,7 +1293,6 @@ mod act_rebase_guards {
         (remote, before)
     }
 
-    /// Whether two checks (Behind main moves the card at the second) pushed a rebase.
     fn pushed(s: &Sandbox, remote: &common::gitworld::Remote, before: &str) -> bool {
         for _ in 0..2 {
             let run = s.prw_with(
@@ -1404,7 +1343,6 @@ mod act_rebase_guards {
         assert!(!pushed(&s, &remote, &before));
     }
 
-    /// The cards of `prw cards --json`: the first one's rebase result.
     fn result(s: &Sandbox) -> serde_json::Value {
         s.prw(&["cards", "--json"]).json()["cards"][0]["rebase"].clone()
     }
@@ -1425,7 +1363,6 @@ mod act_rebase_guards {
         let card = result(&s);
         assert_eq!(card["state"], "skipped", "{card}");
         assert_eq!(card["text"], "not rebased: the branch has commits by bob");
-        // main and the head are the same: the commits are not read again
         assert!(!pushed(&s, &remote, &before));
         let reads = s
             .gh_calls()
@@ -1446,7 +1383,6 @@ mod act_rebase_guards {
         assert!(pushed(&s, &remote, &before));
     }
 
-    /// Your own clone of the remote with the PR's branch checked out, as `repos[].folder`, and `extra` for the repo.
     fn with_your_checkout(
         s: &Sandbox,
         remote: &common::gitworld::Remote,
@@ -1546,7 +1482,6 @@ mod act_rebase_guards {
     fn a_passing_check_command_runs_in_the_worktree_and_lets_the_push_go() {
         let s = Sandbox::new(PRW);
         let (remote, before) = behind(&s, vec![]);
-        // it sees the rebased branch: main's file is there
         with_your_checkout(
             &s,
             &remote,
@@ -1557,10 +1492,6 @@ mod act_rebase_guards {
 }
 
 mod act_rebase_lease {
-    //! The act of a rebase's force push, on its own: `prw` run as a program with real git on a temp bare remote. After main
-    //! moves, the rebased branch is pushed with a lease on the head prw read, and so is a solved conflict's continued
-    //! rebase; a teammate's push after prw read the head refuses it, leaves the remote as it was and does not mark the PR
-    //! rebased.
     use crate::common;
 
     use common::ghworld::{mine, open_prs};
@@ -1600,7 +1531,6 @@ mod act_rebase_lease {
         check(&s);
         check(&s);
 
-        // only the PR's branch moved: one commit over main, which is as it was
         assert_ne!(remote.branch_head(&s), remote.head);
         assert_eq!(remote.commits_over(&s, "main", BRANCH), 1);
         assert_eq!(remote.head_of(&s, "main"), main);
@@ -1639,7 +1569,6 @@ mod act_rebase_lease {
         assert!(!log.contains("orders#167: rebased"), "{log}");
     }
 
-    /// Main and the PR's branch both add b.txt, and the conflict session's words solve it in the worktree.
     fn solved(w: &World) -> (common::gitworld::Remote, std::path::PathBuf) {
         let remote = remote(&w.s);
         remote.main_moves(&w.s, "b.txt", "main's version\n");
@@ -1686,8 +1615,6 @@ mod act_rebase_lease {
         assert!(!log.contains("orders#167: solved"), "{log}");
     }
 
-    /// The conflict session works for minutes. The check refreshes the PR's picture meanwhile, so the head it reads is
-    /// not the head the rebase started from.
     fn refreshed(w: &World, (head, base): (&str, &str)) {
         open_prs(&w.s, &[mine(167, (head, BRANCH, base), "conflict")]);
         check(&w.s);
@@ -1782,7 +1709,6 @@ mod act_rebase_lease {
         std::fs::write(folder.join("d.txt"), "both\n").unwrap();
         git(&w.s, &folder, &["add", "d.txt"]);
 
-        // the maintainer pushes the PR below while the conflict is being solved
         let mate = &remote.teammate;
         git(&w.s, mate, &["fetch", "-q", "origin"]);
         git(
@@ -1804,9 +1730,6 @@ mod act_rebase_lease {
 }
 
 mod act_rebase_once {
-    //! A rebase says so once. The push of a rebase leaves the kept picture level with main, so a review that ends right
-    //! after it does not send the PR back to Behind main for a second rebase; and a rebase that replays nothing (the head
-    //! does not move) pushes nothing and posts nothing.
     use crate::common;
 
     use common::ghworld::{answer, mine, open_prs_with};
@@ -1847,7 +1770,6 @@ mod act_rebase_once {
         assert_eq!(row["state"], "in_review");
         let job = row["job"].as_str().expect("the review's job").to_string();
 
-        // the review ends before the next check reads GitHub
         let end = s.prw(&[
             "state",
             "done",
@@ -1867,7 +1789,6 @@ mod act_rebase_once {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         let remote = remote(&s);
-        // GitHub still says behind, but the branch already sits on main's head
         open_prs_with(
             &s,
             &[mine(167, (&remote.head, BRANCH, "main"), "behind")],
@@ -1914,9 +1835,6 @@ mod act_rebase_once {
 }
 
 mod act_rebase_patches {
-    //! What a rebase says about the PR's patches, run against `prw` with real git on a temp remote: its one comment names
-    //! whether the changes moved, and a rebase that changed no patch keeps the private review (the head it read moves to
-    //! the new head, its findings follow main's changes), one that changed a patch leaves the review to a new pass.
     use crate::common;
 
     use common::ghworld::{answer, mine, open_prs_with};
@@ -1929,7 +1847,6 @@ mod act_rebase_patches {
     "auto_rebase": {"on": true}}"#;
     const FINDING: &str = "orders-167-f1";
 
-    /// `a.txt` with twelve lines, `l1` to `l12`, and `edit` applied to them (`(line, text)`: a line replaced).
     fn lines(edit: Option<(usize, &str)>) -> String {
         (1..=12)
             .map(|n| match edit {
@@ -1939,7 +1856,6 @@ mod act_rebase_patches {
             .collect()
     }
 
-    /// The PR's branch has changed line 8 of `a.txt` (a second commit over the first); the remote's head is the new one.
     fn pr_touches_line_8(s: &Sandbox, remote: &mut Remote) {
         git(s, &remote.teammate, &["checkout", "-q", "main"]);
         std::fs::write(remote.teammate.join("a.txt"), lines(None)).unwrap();
@@ -1965,8 +1881,6 @@ mod act_rebase_patches {
         remote.head = remote.branch_head(s);
     }
 
-    /// Main changes `a.txt` (the lines as `edit` makes them, `top` first when given): the PR is behind. The private review
-    /// read the PR's head with a finding at `a.txt:8`; the check has seen the PR behind, the rebase is yet to run.
     fn behind_with_a_review(edit: Option<(usize, &str)>, top: Option<&str>) -> (Sandbox, Remote) {
         let s = Sandbox::new(PRW);
         s.config(OFF);
@@ -1988,7 +1902,6 @@ mod act_rebase_patches {
             assert_eq!(run.code, 0, "{}", run.err);
         }
         assert_eq!(kept(&s, "orders#167")["state"], "behind_main");
-        // the private review read this head and found something at line 8
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
         let note = |name: &str, value: &str| {
             db.execute(
@@ -2032,7 +1945,6 @@ mod act_rebase_patches {
 
     #[test]
     fn a_rebase_that_changed_no_patch_says_so_and_keeps_the_private_review() {
-        // main puts a line on top: the PR's lines move down by one, its patches stay the same
         let (s, remote) = behind_with_a_review(None, Some("top"));
         let run = s.prw(&["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -2043,7 +1955,6 @@ mod act_rebase_patches {
             "{}",
             comment(&s)
         );
-        // the review moved to the new head: no pass is queued for it, and its finding followed main's change
         assert_eq!(
             note(&s, "note:privreviewed:orders#167").as_deref(),
             Some(new.as_str())
@@ -2054,11 +1965,9 @@ mod act_rebase_patches {
         assert_eq!(found["line"], 9, "{found}");
         let cards = s.prw(&["cards", "--json"]).json();
         assert_eq!(cards["cards"][0]["rebase"]["patches"], true);
-        // the card says the review was carried over from the old head
         let carried = &cards["cards"][0]["review"]["carried"];
         assert_eq!(carried["from"], remote.head[..7], "{carried}");
         assert_eq!(carried["base"], "main", "{carried}");
-        // GitHub shows the new head; its review is the private one that moved, so the PR does not wait for a pass
         open_prs_with(&s, &[mine(167, (&new, BRANCH, "main"), "clean")], vec![]);
         let run = s.prw(&["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -2075,7 +1984,6 @@ mod act_rebase_patches {
         );
     }
 
-    /// GitHub shows `new` as the PR's head, pushed outside PR Watch; two checks run with Auto-rebase off.
     fn pushed_by_hand(s: &Sandbox, new: &str) {
         open_prs_with(s, &[mine(167, (new, BRANCH, "main"), "clean")], vec![]);
         for _ in 0..2 {
@@ -2128,8 +2036,6 @@ mod act_rebase_patches {
 
     #[test]
     fn a_hand_rebase_that_dropped_an_edit_made_in_a_merge_queues_a_pass() {
-        // the head the review read has main's X merged in with an extra edit (c.txt); main moves on (Y), and a plain
-        // rebase onto it drops the merge, and the edit with it. `git range-diff` skips merges, so it sees the same patch
         let (s, remote) = behind_with_a_review(None, Some("top"));
         s.config(OFF);
         let t = &remote.teammate;
@@ -2219,7 +2125,6 @@ mod act_rebase_patches {
             &[mine(167, (&remote.head, BRANCH, "main"), "behind")],
             vec![],
         );
-        // The check runs Push (moves the kept picture to the pushed head) and then Reviews in the same round.
         let run = s.prw(&["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
         let new = remote.branch_head(&s);
@@ -2297,7 +2202,6 @@ mod act_rebase_patches {
             r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
             "auto_review": {"on": false}}"#,
         );
-        // a head with no history in common with main: `git merge-base` never answers for it
         git(
             &s,
             &remote.teammate,
@@ -2378,7 +2282,6 @@ mod act_rebase_patches {
 
     #[test]
     fn a_rebase_that_changed_a_patch_names_its_file_and_leaves_the_review_to_a_new_pass() {
-        // main changes line 6, two above the PR's line 8: the rebase is clean, but the PR's hunk now has other context
         let (s, remote) = behind_with_a_review(Some((6, "l6 by main")), None);
         let run = s.prw(&["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -2397,10 +2300,6 @@ mod act_rebase_patches {
 }
 
 pub(crate) mod rebase_own_session {
-    //! PR Watch's own fix session in a PR's folder never stops PR Watch's rebase or its conflict session, while a session
-    //! of yours there still does. A rebase stopped in the folder is Conflicts with main, whatever a merge of the tips
-    //! says. A refused press names who holds the PR, and a rebase refused at two checks in a row is in Health. `prw` as
-    //! a program with real git on a temp remote, the fake gh and the fake claude.
     use crate::common;
     use crate::rebase::pr_rebase::{
         check, checkout_dir, clashing_and_behind, conflict_session, conflicting, rebase_now,
@@ -2418,7 +2317,6 @@ pub(crate) mod rebase_own_session {
         std::fs::read_to_string(w.s.state().join("logs").join("actions.log")).unwrap_or_default()
     }
 
-    /// PR Watch's own fix session of orders#167, live in `folder`: its id.
     fn fix_session_in(w: &World, folder: &Path) -> String {
         let at = folder.to_str().unwrap();
         let fix = w.start(
@@ -2431,14 +2329,12 @@ pub(crate) mod rebase_own_session {
         fix["id"].as_str().unwrap().to_string()
     }
 
-    /// A session of yours, live in `folder`: a row of kind mine, as PR Watch keeps one.
     pub(crate) fn session_of_yours_in(w: &World, folder: &Path) {
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_secs() as i64;
-        // a start an hour ahead: the row stays live however long the test takes
         let began = now + 3600;
         db.execute(
         "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began, folder)
@@ -2448,7 +2344,6 @@ pub(crate) mod rebase_own_session {
     .unwrap();
     }
 
-    /// The rows of the card of orders#167 that say what is missing, as `GET /api/status` gives them.
     fn missing(s: &testkit::Sandbox) -> Vec<Value> {
         let server = Server::start(s, &[]);
         let status = server.api("GET", "/api/status", &json!({})).json();
@@ -2470,7 +2365,6 @@ pub(crate) mod rebase_own_session {
     fn the_apps_own_idle_fix_session_never_blocks_the_rebase_and_a_clash_ends_pushed() {
         let (w, remote) = clashing_and_behind(OFF);
         let folder = stop_a_rebase(&w);
-        // only the rebase's own files are in the folder: nothing of the session's to keep
         git(&w.s, &folder, &["rm", "-q", "-f", "staged.txt"]);
         let fix = fix_session_in(&w, &folder);
         assert_eq!(w.event("fix167", &fix, "idle", "").code, 0);
@@ -2508,7 +2402,6 @@ pub(crate) mod rebase_own_session {
         assert!(!rebasing(&w.s));
     }
 
-    /// orders#167 behind main with Auto-rebase on, a rebase stopped in its folder and a session of yours live there.
     fn yours_in_the_folder() -> (World, common::gitworld::Remote) {
         let (w, remote) = clashing_and_behind(OFF);
         let folder = stop_a_rebase(&w);
@@ -2560,7 +2453,6 @@ pub(crate) mod rebase_own_session {
         assert_eq!(state(&w.s), "conflicts_with_main");
         assert!(rebasing(&w.s));
 
-        // main takes the PR's own words: a merge of the two tips is clean now, and the rebase is still stopped
         remote.main_moves(&w.s, "b.txt", "the thing\n");
         open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
         check(&w.s);
@@ -2597,7 +2489,6 @@ pub(crate) mod rebase_own_session {
         assert_eq!(moved.code, 0, "{}", moved.err);
         assert_eq!(state(&w.s), "conflicts_with_main");
         let folder = stop_a_rebase(&w);
-        // the check reads the stopped rebase into the picture; with Solve conflicts off it starts nothing
         check(&w.s);
         assert_eq!(state(&w.s), "conflicts_with_main");
 
@@ -2622,7 +2513,6 @@ pub(crate) mod rebase_own_session {
     #[test]
     fn a_file_the_fix_session_staged_outside_the_clash_keeps_the_stopped_rebase() {
         let (w, remote) = clashing_and_behind(OFF);
-        // staged.txt is no file of the commit the rebase replays: it is the session's own work
         let folder = stop_a_rebase(&w);
         let fix = fix_session_in(&w, &folder);
         assert_eq!(w.event("fix167", &fix, "idle", "").code, 0);
@@ -2659,7 +2549,6 @@ pub(crate) mod rebase_own_session {
         assert_eq!(state(&w.s), "conflicts_with_main");
         assert!(rebasing(&w.s));
 
-        // main takes the PR's own words and a teammate pushes: the stopped rebase is of the head before that push
         remote.main_moves(&w.s, "b.txt", "the thing\n");
         let theirs = remote.teammate_pushes(&w.s);
         open_prs(&w.s, &[mine(167, (&theirs, BRANCH, "main"), "behind")]);
@@ -2688,7 +2577,6 @@ pub(crate) mod rebase_own_session {
         assert!(!listed(&w), "your hold is not PR Watch's refusal");
     }
 
-    /// Whether the kept picture of orders#167 says it clashes with main.
     fn clash_in_the_picture(w: &World) -> bool {
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         let facts: String = db
@@ -2705,22 +2593,18 @@ pub(crate) mod rebase_own_session {
     fn a_rebase_that_still_runs_in_the_folder_is_no_clash_to_a_check() {
         let (w, remote) = clashing_and_behind(OFF);
         stop_a_rebase(&w);
-        // main takes the PR's own words: a merge of the two tips is clean, only the folder's rebase says clash
         remote.main_moves(&w.s, "b.txt", "the thing\n");
 
-        // a rebase holds its turn while it runs: a check that comes meanwhile reads no clash from its folder
         let turn = std::fs::File::create(w.s.state().join("rebase.lock")).unwrap();
         turn.lock().unwrap();
         check(&w.s);
         assert!(!clash_in_the_picture(&w), "{}", actions(&w));
 
-        // the turn is free and the rebase is still in the folder: it stopped
         drop(turn);
         check(&w.s);
         assert!(clash_in_the_picture(&w), "{}", actions(&w));
     }
 
-    /// `prw watch <word> orders#167`.
     fn watch(w: &World, word: &str) -> testkit::Run {
         w.s.prw(&["watch", word, "orders#167"])
     }
@@ -2825,7 +2709,6 @@ pub(crate) mod rebase_own_session {
         assert_ne!(w.state_of("by-hand"), "ended", "your session lives");
     }
 
-    /// orders#167 behind main, its rebase given up so the folder is clean, and an idle fix session in it.
     fn fix_session_in_a_clean_folder() -> (World, PathBuf, String) {
         let (w, _) = clashing_and_behind(OFF);
         let folder = stop_a_rebase(&w);
@@ -2863,7 +2746,6 @@ pub(crate) mod rebase_own_session {
         assert_ne!(w.state_of(&fix), "ended", "its staged work is not lost");
     }
 
-    /// orders#167 behind main with Auto-rebase off: nothing runs, and the PR waits.
     fn behind_and_waiting() -> World {
         let w = World::new(OFF);
         let remote = common::gitworld::remote(&w.s);
@@ -2875,7 +2757,6 @@ pub(crate) mod rebase_own_session {
         w
     }
 
-    /// Past Behind main's 25 minutes, long after the state began.
     const LATE: &str = "2030-01-01T00:00:00Z";
 
     fn check_at(w: &World, now: &str) {
@@ -2883,7 +2764,6 @@ pub(crate) mod rebase_own_session {
         assert_eq!(run.code, 0, "{}", run.err);
     }
 
-    /// The watch sessions that look at PR 167.
     fn watches(w: &World) -> Vec<Value> {
         w.sessions()
             .into_iter()
@@ -2902,7 +2782,6 @@ pub(crate) mod rebase_own_session {
         assert_eq!(state(&w.s), "behind_main", "the watch moves nothing itself");
     }
 
-    /// How many looks the note of orders#167 holds.
     fn looks_of_167(w: &World) -> usize {
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         let kept: String = db
@@ -2955,7 +2834,6 @@ pub(crate) mod rebase_own_session {
         assert_eq!(state(&w.s), "behind_main");
     }
 
-    /// The key's 3 looks of the last 12 hours are used, so the next read at the limit sends the PR to Your call.
     fn looks_used(w: &World) {
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.execute(
@@ -2974,7 +2852,6 @@ pub(crate) mod rebase_own_session {
         assert_eq!(state(&w.s), "your_call", "{}", actions(&w));
     }
 
-    /// orders#167 clean on GitHub and kept in `state_id`, with its looks used.
     fn clean_in(state_id: &str) -> World {
         let w = World::new(OFF);
         let remote = common::gitworld::remote(&w.s);
@@ -2997,7 +2874,6 @@ pub(crate) mod rebase_own_session {
     ) {
         let w = clean_in("in_review");
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        // a review session that began after the state and ended: the world read finds it began, so only the call is left
         db.execute(
             "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
              VALUES ('r1', 'review', 'orders#167', 'orders#167', '', '', '', 1, 'ended', 9999999999)",
@@ -3017,9 +2893,6 @@ pub(crate) mod rebase_own_session {
 }
 
 pub(crate) mod rebase_unsaved {
-    //! A rebase whose checkout holds unsaved changes left from an earlier session stops at once: the PR is in Your call
-    //! with the reason (Keep or Throw away is on its card), one line in the actions log, and no second try for the same
-    //! heads. `prw` as a program with real git on a temp remote.
     use crate::common;
 
     use common::ghworld::{answer, mine, open_prs_with};
@@ -3034,7 +2907,6 @@ pub(crate) mod rebase_unsaved {
     "auto_rebase": {"on": true}}"#;
     const WHY: &str = "Unsaved changes left from an earlier session";
 
-    /// PR 167 behind main, its checkout behind the PR's head with an unsaved file; one check has run.
     pub fn dirty_and_behind() -> (Sandbox, PathBuf) {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
@@ -3190,9 +3062,6 @@ pub(crate) mod rebase_unsaved {
 }
 
 mod checkout_dirty {
-    //! A PR's checkout with unsaved changes, behind the PR's head: with a live session in it the session's owner is working
-    //! there; with none the changes are left from an earlier session, and Keep or Throw away moves it to the head.
-    //! `prw` as a program with real git on a temp remote and the fake claude.
     use crate::common;
 
     use common::gitworld::{git, picture, remote, send, Remote};
@@ -3201,7 +3070,6 @@ mod checkout_dirty {
     use serde_json::json;
     use std::path::{Path, PathBuf};
 
-    /// The checkout at the PR's head with `b.txt` edited, then a teammate's push: the checkout is behind and dirty.
     fn behind_and_dirty(w: &World) -> (Remote, PathBuf, String) {
         let remote = remote(&w.s);
         send(&w.s, vec![picture(&remote.head, json!({}))]);
@@ -3312,7 +3180,6 @@ mod checkout_dirty {
         );
     }
 
-    /// A new file beside the edit: both are left over.
     fn leave_a_new_file(folder: &Path) {
         std::fs::write(folder.join("notes.txt"), "scribbles\n").unwrap();
     }
@@ -3369,8 +3236,6 @@ mod checkout_dirty {
         );
     }
 
-    /// Reading the card runs `git status` in the checkout; it must not take the index lock to save refreshed file data,
-    /// or a press of Throw away at the same time fails with "could not write index".
     #[test]
     fn reading_the_card_leaves_the_checkouts_index_as_it_is() {
         let w = World::new(CONFIG);
@@ -3398,7 +3263,6 @@ mod checkout_dirty {
         );
     }
 
-    /// The card's button as the page sends it.
     fn press(server: &Server, what: &str) -> serde_json::Value {
         let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": what});
         server.api("POST", "/api/action", &body).json()
@@ -3468,8 +3332,6 @@ mod checkout_dirty {
 }
 
 mod trial_fills_base {
-    //! The trial merge fills the picture's base head, how far behind and the fork point, so a PR behind main is drawn with
-    //! Rebase now even when the repo's Stale main check is green (the old red-check read was the only one to fill them).
     use crate::common;
 
     use common::ghworld::{mine, open_prs};
@@ -3481,7 +3343,6 @@ mod trial_fills_base {
 
     const OFF: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
 
-    /// The card of #167 after one check, its Stale main check green.
     fn card(behind: bool) -> (Value, String, String) {
         let s = Sandbox::new(PRW);
         s.config(OFF);

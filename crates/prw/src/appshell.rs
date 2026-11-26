@@ -1,7 +1,4 @@
-//! The PR Watch app's side that is `prw`'s (`prw window --app`): the dashboard it starts and keeps (`prw serve --app`, found again
-//! or started again when it is gone), the app stream it holds so serve knows an app is there, `prw reopen` at its start, and what
-//! Quit, an update's swap and an uninstall ask of it. The window asks through `Around`; nothing here draws.
-#![allow(clippy::disallowed_methods)] // the app owns the dashboard's child process
+#![allow(clippy::disallowed_methods)]
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -20,32 +17,23 @@ use prw_window::around::Around;
 use prw_window::systemerror::SystemError;
 use serde_json::json;
 
-/// How long a start of the dashboard is left before it is tried again.
 const RETRY: Duration = Duration::from_secs(5);
-/// How long `leaving` waits for serve's answer.
 const LEAVING: Duration = Duration::from_secs(2);
 
-/// What the backend thread and the window's calls share.
 struct Shared {
     state_dir: StateDir,
-    /// `bin/prw` of this copy.
     program: PathBuf,
-    /// The folder the dashboard runs in: this copy's.
     home: PathBuf,
-    /// The dashboard this app started, while it runs.
     serve: Mutex<Option<Child>>,
-    /// Quit or an uninstall began: the dashboard is not started again.
     stopping: AtomicBool,
 }
 
 pub struct AppAround {
     shared: Arc<Shared>,
-    /// The `*.app` this copy is, for the last step of an uninstall.
     bundle: Option<PathBuf>,
 }
 
 impl AppAround {
-    /// The app of `here`, over `state_dir`. Nothing runs until `begin`.
     pub fn new(state_dir: StateDir, here: &Here) -> AppAround {
         let shared = Arc::new(Shared {
             state_dir,
@@ -60,15 +48,11 @@ impl AppAround {
         }
     }
 
-    /// Starts keeping the dashboard on a thread of its own, after `prw reopen` unless an update's relaunch opened the app (the
-    /// watcher was never stopped then).
     pub fn begin(&self, relaunched: bool) {
         let kept = self.shared.clone();
         std::thread::spawn(move || kept.keep(!relaunched));
     }
 
-    /// The PATH the dashboard runs with: a Finder launch has a bare one, and gh and claude live in Homebrew's folders or in
-    /// `~/.local/bin`.
     fn path(user: &Path, now: Option<&str>) -> String {
         let more = [
             user.join(".local/bin").display().to_string(),
@@ -81,7 +65,6 @@ impl AppAround {
 }
 
 impl Shared {
-    /// Writes a line to the dashboard's log.
     fn log(&self, text: &str) {
         let log = self.state_dir.log("dashboard");
         if let Some(folder) = log.parent() {
@@ -92,7 +75,6 @@ impl Shared {
         }
     }
 
-    /// The app's life: the watcher a Quit turned off goes on again, then the dashboard is kept for as long as the app runs.
     fn keep(&self, reopen: bool) {
         if reopen {
             if let Err(failure) = Serve::of(&self.state_dir).press(LoopButton::Reopen, false) {
@@ -102,7 +84,7 @@ impl Shared {
         let mut tried: Option<Instant> = None;
         while !self.stopping.load(Ordering::SeqCst) {
             if Serve::of(&self.state_dir).hold_app().is_ok() {
-                std::thread::sleep(Duration::from_secs(1)); // it ended: look again
+                std::thread::sleep(Duration::from_secs(1));
                 continue;
             }
             if tried.is_none_or(|at| at.elapsed() >= RETRY) {
@@ -113,12 +95,11 @@ impl Shared {
         }
     }
 
-    /// Starts `prw serve --app`, or finds the one that runs (it says its address and ends). Its output goes to the log.
     fn start_serve(&self) {
         let mut running = self.serve.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(child) = running.as_mut() {
             if child.try_wait().ok().flatten().is_none() {
-                return; // still starting
+                return;
             }
         }
         let user = prw_core::computer::Computer::user_dir().unwrap_or_default();
@@ -162,7 +143,6 @@ impl Around for AppAround {
                 Err(failure) => failure.line,
             };
             shared.log(&format!("Quit: {said}"));
-            // no config yet: the setup's dashboard did not stop by its own word
             let mut running = shared.serve.lock().unwrap_or_else(|p| p.into_inner());
             if let Some(mut child) = running.take() {
                 if child.try_wait().ok().flatten().is_none() {

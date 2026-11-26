@@ -1,6 +1,3 @@
-//! What the switch's tests share: the old app as `~/.pr-watch` left it (its LaunchAgent, its tmux server, its skill
-//! copies, its hook and rules in Claude's settings, its per-PR files), a release folder that holds the new skills
-//! (`skills-prw/`) and a `VERSION`, and the fake launchctl and tmux that write their calls down.
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -11,7 +8,6 @@ pub const VERSION: &str = "v1.272.0";
 pub const LABEL: &str = "local.pr-watch";
 const OLD_APP: &str = "/Applications/PR Watch.app/Contents/Resources/pr-watch";
 
-/// A sandbox with the old app's leavings and the fakes on its PATH.
 pub struct Old {
     pub s: Sandbox,
     env: Vec<(String, String)>,
@@ -59,7 +55,6 @@ impl Old {
         self.s.home().join(name)
     }
 
-    /// The LaunchAgent the old install made, loaded.
     pub fn launch_agent(&self) {
         write(
             &self.home(&format!("Library/LaunchAgents/{LABEL}.plist")),
@@ -68,7 +63,6 @@ impl Old {
         write(&self.s.root().join("launchctl-loaded"), "");
     }
 
-    /// The old app's tmux server with these sessions: (name, what the window shows).
     pub fn tmux(&self, sessions: &[(&str, &str)]) {
         let rows: String = sessions
             .iter()
@@ -85,7 +79,6 @@ impl Old {
             .collect()
     }
 
-    /// An installed skill the old app made: the copy, the release's files it came from, and the link.
     pub fn skill(&self, name: &str, files: &[(&str, &str)], mine: &[(&str, &str)]) {
         for (file, text) in files {
             write(&self.state("skills-base").join(name).join(file), text);
@@ -100,7 +93,6 @@ impl Old {
         std::os::unix::fs::symlink(self.state("skills").join(name), link).unwrap();
     }
 
-    /// Claude's settings as the old app left them.
     pub fn claude_settings(&self, settings: &Value) {
         write(&self.home(".claude/settings.json"), &settings.to_string());
     }
@@ -110,7 +102,6 @@ impl Old {
         serde_json::from_str(&text).unwrap()
     }
 
-    /// The environment the fakes and the release folder are found by.
     pub fn env(&self) -> Vec<(&str, &str)> {
         self.env
             .iter()
@@ -126,7 +117,6 @@ impl Old {
         rusqlite::Connection::open(self.state("pr-watch.db")).unwrap()
     }
 
-    /// The text of one row of the memory table.
     pub fn memory(&self, key: &str) -> Option<String> {
         self.db()
             .query_row("SELECT value FROM memory WHERE key = ?1", [key], |row| {
@@ -136,7 +126,6 @@ impl Old {
     }
 }
 
-/// The old app's hook and rules in Claude's settings, with a rule and a hook that are not its.
 pub fn old_settings() -> Value {
     let hook =
         |command: &str| serde_json::json!({"hooks": [{"type": "command", "command": command}]});

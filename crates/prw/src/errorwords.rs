@@ -1,5 +1,3 @@
-//! `prw report`, `prw errors`, `prw errors-ack` and `prw health`: Errors and Health from the command line. What they do
-//! is in prw-errors and prw-health.
 use prw_core::clock;
 use prw_core::prkey::PrKey;
 use prw_core::wire::{self, refused, usage, Args, Reply};
@@ -10,7 +8,6 @@ use crate::app::App;
 
 const REPORT: &str = "usage: prw report \"<what went wrong>\" [--pr <repo> <number> | --pr <repo>#<number>] [--detail <text>] [--json]";
 
-/// The version of `prw errors --json`'s shape: 2 added `version` (the release) to each record.
 const ERRORS_SHAPE: u32 = 2;
 
 pub struct ErrorWords<'a> {
@@ -19,7 +16,6 @@ pub struct ErrorWords<'a> {
 }
 
 impl ErrorWords<'_> {
-    /// `prw report "<what>" [--pr <repo> <pr>] [--detail <text>]`: from any session or the app; the caller is "reported by".
     pub fn report(&self, text: &str, number: Option<&str>) -> Reply {
         let args = self.args;
         let mut error = Report::new("report", "error", text);
@@ -43,7 +39,6 @@ impl ErrorWords<'_> {
         let (record, new) = error
             .send(state_dir)
             .ok_or_else(|| usage("the error could not be kept in pr-watch.db"))?;
-        // a private review's report also reaches its story's session
         if let (Some(session), Ok(conn)) = (prw_errors::Report::session(), self.app.open()) {
             prw_reviews::Reported::told(state_dir, &conn, &session, &record.id, text);
         }
@@ -76,7 +71,6 @@ impl ErrorWords<'_> {
         )
     }
 
-    /// `prw errors [--all] [--json]`: the open ones, or all of them.
     pub fn errors(&self) -> Reply {
         let args = self.args;
         let conn = self.app.open()?;
@@ -99,7 +93,6 @@ impl ErrorWords<'_> {
         Ok(shown.iter().map(|r| Self::line(r)).collect())
     }
 
-    /// `prw errors-ack <id>... | --all`: acknowledged, so it leaves the open ones.
     pub fn acknowledge(&self, ids: &[&str]) -> Reply {
         let args = self.args;
         if ids.is_empty() && !args.has("--all") {
@@ -120,7 +113,6 @@ impl ErrorWords<'_> {
         Ok(format!("Acknowledged {done}\n"))
     }
 
-    /// `prw health [--json]`: "PR Watch: green" (exit 0), or one line per problem (exit 1).
     pub fn health(&self) -> Reply {
         let found = prw_health::Health::check(self.app.state_dir(), self.app.registry(), |dir| {
             prw_updates::Look::of(dir).failure()
@@ -133,7 +125,6 @@ impl ErrorWords<'_> {
         if found.green() {
             Ok(answer)
         } else {
-            // the verdict is the answer, and the exit says it is not green
             print!("{answer}");
             Err(refused(format!("{} problems", found.problems.len())))
         }

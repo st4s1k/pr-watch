@@ -1,6 +1,4 @@
-//! The one test program of `prw`: cargo links and macOS checks one program, not seventy. Each family of tests is one
-//! file here. A new test goes in its family's file as a `mod <name> { }` block (see `code.rs` block `one_program`).
-#![allow(clippy::disallowed_methods)] // tests run git, cargo and the fakes
+#![allow(clippy::disallowed_methods)]
 
 mod common;
 

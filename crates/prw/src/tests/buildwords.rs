@@ -1,4 +1,4 @@
-#![allow(clippy::disallowed_methods)] // the test starts its own outside programs
+#![allow(clippy::disallowed_methods)]
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
@@ -6,7 +6,6 @@ use std::time::{Duration, Instant};
 
 use super::*;
 
-/// A foreign build: adopted by launchd once the outer `sh` ends, so it is outside this test's tree. Killed on drop.
 struct Foreign(u32);
 
 impl Foreign {
@@ -16,7 +15,6 @@ impl Foreign {
         let out = Command::new("sh").args(["-c", &script]).output().unwrap();
         let pid = String::from_utf8_lossy(&out.stdout).trim().parse().unwrap();
         let one = Self(pid);
-        // Under load the shell may not have run its `sh -c` yet: wait until the list shows the build.
         let until = Instant::now() + Duration::from_secs(20);
         while only(pid).map_or(true, |seen| seen.is_empty()) && Instant::now() < until {
             thread::sleep(Duration::from_millis(20));
@@ -29,7 +27,6 @@ impl Foreign {
     }
 }
 
-/// The process list cut to one pid, so another runner's build on this Mac never decides a test.
 fn only(pid: u32) -> Result<Vec<Running>, Failure> {
     BuildWait::running().map(|all| all.into_iter().filter(|one| one.pid == pid).collect())
 }
@@ -62,7 +59,6 @@ fn build_wait_holds_until_a_foreign_build_ends() {
             found
         }));
     });
-    // under load the first `ps` can take longer than 300 ms: end the build only once the wait has seen it
     seen_rx
         .recv_timeout(Duration::from_secs(20))
         .expect("the wait sees the build");
@@ -113,7 +109,6 @@ fn build_wait_skips_its_own_tree() {
     );
 }
 
-/// A child of the test, killed on drop.
 struct Own(std::process::Child);
 
 impl Drop for Own {

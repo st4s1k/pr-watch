@@ -1,9 +1,4 @@
 pub(crate) mod pr_merge {
-    //! What prw does to a PR, part 4 end to end: what a PR needs to merge. `prw` runs as a program with real git on a temp
-    //! bare remote, the fake gh and the fake claude. A new PR with nobody asked asks one reviewer once; after a push a
-    //! teammate whose comments are answered is asked again, once; a red required check runs again once and then starts the
-    //! check session (main red blames nobody); a wait holds the merge until it is cleared; the merged PR's branch goes
-    //! when the page asks.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -39,7 +34,6 @@ pub(crate) mod pr_merge {
         calls(s, "requested_reviewers")
     }
 
-    /// The merged PRs' reviewers GitHub's search gives: ann and bob review, a bot and you do not count.
     pub(crate) fn search() -> Value {
         let reviewer =
             |login: &str, kind: &str| json!({"author": {"__typename": kind, "login": login}});
@@ -75,11 +69,9 @@ pub(crate) mod pr_merge {
     fn a_new_pr_with_nobody_asked_asks_one_reviewer_once() {
         let s = Sandbox::new(common::PRW);
         s.config(CONFIG);
-        // PR Watch's sessions worked on both tickets
         ticket_session(&s, "ORD-5");
         ticket_session(&s, "ORD-6");
         let first = mine(167, ("h167", BRANCH, "main"), "clean");
-        // GitHub asked ann for this one already (a code owner): nobody more is asked, now or later
         let (_, mut owned) = mine(169, ("h169", "feature/z-169", "main"), "clean");
         owned["reviewRequests"] = json!({"nodes": [{"requestedReviewer": {"login": "ann"}}]});
         let prs = vec![first, (169, owned)];
@@ -94,7 +86,6 @@ pub(crate) mod pr_merge {
         check(&s);
         assert_eq!(asked(&s).len(), 1, "once per PR");
 
-        // a subtask's PR, after its story moved on: the next in turn
         let mut prs = prs;
         prs.push(mine(168, ("h168", STACK, "main"), "clean"));
         open_prs_with(&s, &prs, vec![search(), post()]);
@@ -123,8 +114,6 @@ pub(crate) mod pr_merge {
                 json!({"nodes": [thread("t-1", "bob", "bob"), thread("t-2", "cat", "me")]});
             open_prs_with(&s, &[(number, node)], vec![search(), post()]);
         };
-        // dan's change request is at the head: it stands. ann's approval and cat's comments (answered) were given at an
-        // earlier head; bob's comment still waits for an answer
         github("h1");
         check(&s);
         let sent = asked(&s);
@@ -144,7 +133,6 @@ pub(crate) mod pr_merge {
         check(&s);
         assert_eq!(asked(&s).len(), 2, "once per push");
 
-        // another push: asked again, dan too, bob still not
         github("h2");
         check(&s);
         let sent = asked(&s);
@@ -158,13 +146,11 @@ pub(crate) mod pr_merge {
         assert!(sent.iter().all(|call| !call.contains("reviewers[]=bob")));
     }
 
-    /// GitHub's world for the red check: PR 167 at the remote's head with one required check failing.
     pub(crate) fn red(w: &World, remote: &Remote, more: Vec<Value>) {
         let failed = json!({"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "FAILURE", "isRequired": true});
         red_with(w, remote, failed, more);
     }
 
-    /// The same, with `context` as the head's one required check.
     fn red_with(w: &World, remote: &Remote, context: Value, more: Vec<Value>) {
         let (number, mut node) = mine(167, (&remote.head, BRANCH, "main"), "clean");
         node["commits"] = json!({"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [context]}}}}]});
@@ -188,7 +174,6 @@ pub(crate) mod pr_merge {
         red(&w, &remote, vec![]);
         let reruns = |w: &World| calls(&w.s, "run rerun");
 
-        // main's own checks are red: the PR is not blamed, nothing runs again, no session starts
         let main_red = main_checks("failure");
         red(&w, &remote, vec![main_red]);
         check(&w.s);
@@ -196,7 +181,6 @@ pub(crate) mod pr_merge {
         assert!(reruns(&w).is_empty(), "{:?}", w.s.gh_calls());
         assert!(session(&w, session_id(Kind::Check, "ORD-5", "orders", "167")).is_none());
 
-        // main is green: the red required check runs again, once
         let main_green = main_checks("success");
         red(&w, &remote, vec![main_green.clone()]);
         check(&w.s);
@@ -208,7 +192,6 @@ pub(crate) mod pr_merge {
             "not before it ran again"
         );
 
-        // still red at the next check: the check session starts in the PR's worktree, nothing runs a third time
         check(&w.s);
         assert_eq!(state(&w.s, "orders#167"), "check_failing");
         let started = session(&w, session_id(Kind::Check, "ORD-5", "orders", "167"))
@@ -218,7 +201,6 @@ pub(crate) mod pr_merge {
         check(&w.s);
         assert_eq!(w.sessions().len(), 1, "one check session, not two");
 
-        // its word: the fix is staged and pushed in the PR's one commit
         stage(&w.s, "fix.txt", "the fix\n");
         let run = w.s.prw(&["check-staged", "orders", "167"]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -267,7 +249,6 @@ pub(crate) mod pr_merge {
         assert_eq!(state(&w.s, "orders#167"), "your_call");
     }
 
-    /// The one required check of PR 167, named `test`, an Actions run.
     fn named_test() -> Value {
         json!({"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "FAILURE",
         "isRequired": true, "completedAt": "2026-11-13T12:00:00Z",
@@ -312,7 +293,6 @@ pub(crate) mod pr_merge {
         assert_eq!(rows[0]["rerun"]["by"], "app", "{rows}");
         assert_eq!(rows[0]["rerun"]["ok"], true);
         assert_eq!(rows[0]["rerun"]["at"], "2026-11-13T12:29:00Z");
-        // The check ended after the rerun: the card says "failed again".
         assert_eq!(rows[0]["at"], "2026-11-13T12:40:00Z");
         assert_eq!(
             rows[0]["session"]["name"],
@@ -327,7 +307,6 @@ pub(crate) mod pr_merge {
         assert_eq!(point["words"], why);
     }
 
-    /// A PR in Your call by its check session's call: two checks, the call at 12:48.
     fn called(w: &World, remote: &Remote) {
         red_with(w, remote, named_test(), vec![main_checks("success")]);
         let at = |now: &str, args: &[&str]| {
@@ -349,7 +328,6 @@ pub(crate) mod pr_merge {
         let remote = remote(&w.s);
         called(&w, &remote);
         let id = session_id(Kind::Check, "ORD-5", "orders", "167");
-        // a program that ends with no done is started again once, then the session is over
         for round in 0..2 {
             w.s.prw(&["send", id, "quit"]);
             assert!(
@@ -424,7 +402,6 @@ pub(crate) mod pr_merge {
         assert_eq!(rerun["by"], "you", "{rerun}");
         assert_eq!(rerun["ok"], true);
         assert_eq!(rerun["at"], "2026-11-13T23:38:00Z");
-        // The check ended before the press: the card says "re-running · started 23:38".
         assert_eq!(
             status["myPrs"][0]["ci"]["failing"][0]["at"],
             "2026-11-13T12:00:00Z"
@@ -451,7 +428,6 @@ pub(crate) mod pr_merge {
             &["check", "--once"],
         );
         assert_eq!(run.code, 0, "{}", run.err);
-        // one worker: a thread blocked by the press would stall the whole server
         let server = Server::start(
             &w.s,
             &[
@@ -470,7 +446,6 @@ pub(crate) mod pr_merge {
             });
             std::thread::sleep(std::time::Duration::from_millis(300));
             let begun = std::time::Instant::now();
-            // a second press, one that takes no lock
             let second = server.api("POST", "/api/action", &json!({"action": "pause-note-seen"}));
             assert_eq!(second.code, 200, "{}", second.body);
             assert!(
@@ -510,7 +485,6 @@ pub(crate) mod pr_merge {
         assert_eq!(rows[0]["rerun"], json!(null), "{rows}");
     }
 
-    /// Your PR 167 at `head`, reviewed by you, and approved by ann when `approval` says so; all green.
     fn approved(s: &Sandbox, head: &str, approval: bool, more: Vec<Value>) {
         let (number, mut node) = mine(167, (head, BRANCH, "main"), "clean");
         let mut reviews = vec![review("me", "COMMENTED", head)];
@@ -533,7 +507,6 @@ pub(crate) mod pr_merge {
         approved(&s, "h167", false, merge());
         check(&s);
         approved(&s, "h167", true, merge());
-        // the story waits for someone outside GitHub: the mark holds the PR, the card says who
         let marked = s.prw(&[
             "wait",
             "orders",
@@ -551,7 +524,6 @@ pub(crate) mod pr_merge {
         assert_eq!(cards["cards"][0]["merge"]["text"], "held: waits for Lena");
         assert_eq!(cards["cards"][0]["wait"]["mark"]["who"], "Lena");
 
-        // cleared on the card: the next check merges it, with the head it read
         let server = Server::start(&s, &[]);
         let cleared = server.api(
             "POST",
@@ -576,7 +548,6 @@ pub(crate) mod pr_merge {
         );
         assert_eq!(state(&s, "orders#167"), "merged");
 
-        // a mark that is set again by the word, and `unwait` takes it back
         let marked = s.prw(&["wait", "orders", "168", "Lena", "a question"]);
         assert_eq!(marked.code, 0, "{}", marked.err);
         let back = s.prw(&["unwait", "orders", "168"]);
@@ -634,7 +605,6 @@ pub(crate) mod pr_merge {
         let mut other = node.clone();
         other["number"] = json!(168);
         other["headRefName"] = json!("feature/y-168");
-        // an open PR is built on 168's branch: GitHub would close it, so that branch stays
         let more = vec![
             answer(&["api", "-X", "DELETE"], &[], String::new()),
             answer(
@@ -664,7 +634,6 @@ pub(crate) mod pr_merge {
         };
         assert_eq!(listed(&server), 2);
 
-        // Delete branch: the branch goes on GitHub, once
         let deleted = server.api(
             "POST",
             "/api/merged/branch",
@@ -686,7 +655,6 @@ pub(crate) mod pr_merge {
         let wrong = server.api("POST", "/api/merged/branch", &json!({"repo": "orders"}));
         assert_eq!(wrong.code, 400, "{}", wrong.body);
 
-        // × takes one off the page, nothing on GitHub; Clear all takes the rest; Delete merged branches… does each
         let removed = server.api(
             "POST",
             "/api/merged/remove",
@@ -724,10 +692,6 @@ pub(crate) mod pr_merge {
 }
 
 mod act_merge {
-    //! The act of a merge, on its own: `prw` run as a program with the fake gh logging every call. With a required check
-    //! red or a review asking for changes, the fake gh sees no merge call and the card says why; with Auto-merge off it
-    //! sees none; approved and green it sees one, with the head read; a merge GitHub refuses shows GitHub's why and the PR
-    //! is not marked Merged.
     use crate::common;
 
     use common::ghworld::{answer, main_checks, mine, open_prs_with};
@@ -746,13 +710,10 @@ mod act_merge {
         json!({"author": {"login": by}, "state": state, "commit": {"oid": head}})
     }
 
-    /// Your PR 167, reviewed by you and approved by ann, as `change` leaves it; `merge` is what the fake gh says of the
-    /// merge call: its stderr and exit code.
     pub(crate) fn github(s: &Sandbox, change: fn(&mut Value), merge: (&str, u64)) {
         github_at(s, "h167", change, merge);
     }
 
-    /// `github` with the PR at `head`, approved there.
     fn github_at(s: &Sandbox, head: &str, change: fn(&mut Value), merge: (&str, u64)) {
         let (number, mut node) = mine(167, (head, BRANCH, "main"), "clean");
         node["reviews"] = json!({"nodes": [review_at("me", "COMMENTED", head), review_at("ann", "APPROVED", head)]});
@@ -760,7 +721,6 @@ mod act_merge {
         let mut said = answer(&["pr", "merge"], &[], String::new());
         said["stderr"] = json!(merge.0);
         said["code"] = json!(merge.1);
-        // main's own checks are green
         let main = main_checks("success");
         open_prs_with(s, &[(number, node)], vec![said, main]);
     }
@@ -784,7 +744,6 @@ mod act_merge {
         kept(s, "orders#167")["state"].as_str().unwrap().to_string()
     }
 
-    /// Merge's own row of the card's ready check: the one of kind `merge`.
     fn merge_row(s: &Sandbox) -> Value {
         let cards = s.prw(&["cards", "--json"]).json();
         cards["cards"][0]["ready"]["missing"]
@@ -854,7 +813,6 @@ mod act_merge {
         };
         assert_eq!(line(&s), yours(&s), "Merge off: yours to merge");
 
-        // on globally, but this card's switch is off
         let s = start(ON);
         github(&s, quiet, ("", 0));
         assert_eq!(
@@ -929,7 +887,6 @@ mod act_merge {
         node["mergeStateStatus"] = json!("DIRTY");
     }
 
-    /// orders#167 refused twice at its head, so the card is the maintainer's.
     fn refused_twice(s: &Sandbox, head: &str) {
         github_at(s, head, quiet, POLICY);
         check(s);
@@ -1106,9 +1063,6 @@ mod act_merge {
 }
 
 mod act_merge_guards {
-    //! The guards the old app put round a merge, run against `prw` with the fake gh logging every call: a PR into another
-    //! branch than main, a second PR in the repo at the same check, a check outside the working hours, and gh logged in as
-    //! someone else. Parity check of 2026-11-03 (dev/specs/rust-parity.md).
     use crate::common;
 
     use common::ghworld::{answer, main_checks, mine, open_prs_with};
@@ -1122,7 +1076,6 @@ mod act_merge_guards {
     const HOURS: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "auto_merge": {"on": true},
     "working_hours": {"on": true, "from": "08:00", "to": "19:00"}}"#;
 
-    /// The merge answer of the fake gh and main's green checks, the answers every merge test needs.
     fn merge_answers() -> Vec<Value> {
         let mut said = answer(&["pr", "merge"], &[], String::new());
         said["code"] = json!(0);
@@ -1130,7 +1083,6 @@ mod act_merge_guards {
         vec![said, main]
     }
 
-    /// Your approved, green PR `number` into `base`.
     fn approved(number: u32, base: &str) -> (u32, Value) {
         let branch = if number == 167 {
             BRANCH
@@ -1191,13 +1143,11 @@ mod act_merge_guards {
         world(&s, &[approved(167, "main"), approved(168, "main")], vec![]);
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
         assert_eq!(merged(&s), 1, "{:?}", merges(&s));
-        // GitHub answers the merge but not the read of the repo: the PR left in Merging waits
         s.world(&json!({ "answers": merge_answers() }).to_string());
         s.prw(&["check", "--once"]);
         assert_eq!(merged(&s), 1, "{:?}", merges(&s));
     }
 
-    /// `check --once` of a world with one approved PR into main, with the clock at `now`.
     fn check_at(now: &str) -> (Sandbox, usize) {
         let s = start(HOURS);
         world(&s, &[approved(167, "main")], vec![]);
@@ -1245,8 +1195,6 @@ mod act_merge_guards {
 }
 
 mod merged_list {
-    //! The Merged lists, end to end: `prw check` reads merged PRs by their number, `prw serve` lists them with who merged,
-    //! what their branch allows and the open PRs built on it; "Merged PRs stay for" (`merged_keep`) says how long.
     use crate::common;
 
     use common::ghworld::{answer, node, world_for};
@@ -1263,8 +1211,6 @@ mod merged_list {
         format!(r#"{{"me": "me", "repos": [{{"repo": "acme/orders", "name": "orders"}}]{keep}}}"#)
     }
 
-    /// A PR as GitHub reads it: `mine` says by whom, `merged` is the merger (None: still open), `branch` is whether its
-    /// head branch is still there, `fork` whether it lives in another repo.
     fn pr(
         number: u32,
         who: &str,
@@ -1290,7 +1236,6 @@ mod merged_list {
         assert_eq!(run.code, 0, "{}", run.err);
     }
 
-    /// GitHub's world for the next check: these PRs as they stand; only the open ones are listed as open.
     fn github(s: &Sandbox, prs: &[(u32, Value)]) {
         let open: String = prs
             .iter()
@@ -1333,7 +1278,6 @@ mod merged_list {
                 pr(204, "me", merger.map(|_| "sam"), (true, false)),
             ]
         };
-        // an open PR is built on 204's branch: GitHub would close it, so 204's line says "used"
         let mut before = open(None);
         let mut built = pr(205, "me", None, (true, false));
         built.1["baseRefName"] = json!("feature/x-204");
@@ -1386,8 +1330,6 @@ mod merged_list {
         let none = server.page("/api/merged?repo=api").json();
         assert!(none["prs"].is_null(), "another repo has none: {none}");
 
-        // the app's own moves (a session starting or ending) come and go with timing, so the first sight is
-        // looked for on every page: it is the oldest line, and its page depends on how many lines came after it
         let first = server.page("/api/recent?page=1");
         assert_eq!(first.code, 200, "{}", first.body);
         let first = first.json();
@@ -1426,11 +1368,9 @@ mod merged_list {
         s.config(&config(None));
         github(&s, &[pr(210, "iurii", None, (true, false))]);
         check(&s, T0);
-        // merged by its author with the branch still there
         github(&s, &[pr(210, "iurii", Some("iurii"), (true, false))]);
         check(&s, T0);
         assert_eq!(line(&merged(&s, T0), "prs", 210)["branchState"], "there");
-        // someone deletes the branch on GitHub; the merged PR is read again
         github(&s, &[pr(210, "iurii", Some("iurii"), (false, false))]);
         check(&s, HOUR_LATER);
         let list = merged(&s, HOUR_LATER);
@@ -1495,7 +1435,6 @@ mod merged_list {
             "a fork's branch is never deleted from here: {:?}",
             s.gh_calls()
         );
-        // GitHub refuses the other one (no right to delete there): its line says why
         let world = |delete: Value| {
             s.world(
                 &json!({"answers": [answer(&["api"], &["state=open"], String::new()), delete]})
@@ -1513,7 +1452,6 @@ mod merged_list {
             one["refused"].as_str().unwrap().contains("not accessible"),
             "{one}"
         );
-        // allowed later: it goes, and the refusal with it
         world(answer(&["api", "-X", "DELETE"], &[], String::new()));
         let (reply, list) = delete(231);
         assert_eq!(reply.code, 200, "{}", reply.body);

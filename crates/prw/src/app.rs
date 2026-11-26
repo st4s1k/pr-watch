@@ -1,7 +1,3 @@
-//! `App`: the whole of PR Watch as one type over one state folder. It owns the `Registry` that each feature fills
-//! through its `register`, and its verbs are what `prw` does: `run` does one call, `check` looks at GitHub once and
-//! `serve` runs the page's server. A feature crate never names it: the loop of `prw serve` knows it as the one that
-//! checks.
 use std::sync::Arc;
 
 use crate::buildwords::BuildWait;
@@ -49,13 +45,10 @@ use crate::words::Words;
 pub struct App {
     state_dir: StateDir,
     store: Store,
-    /// Shared with the page's server once `serve` runs.
     registry: Arc<Registry>,
 }
 
 impl App {
-    /// `prw jira ...`: a QA note waits while a subtask of the story is open (the session of the story's last merge
-    /// writes it, see `prw_tickets::qa_waits`); every other word goes to prw-jira.
     fn jira(
         &self,
         args: &Args,
@@ -69,8 +62,6 @@ impl App {
         prw_jira::Word::new(self.state_dir(), args).run(said)
     }
 
-    /// The app over `state_dir`. Each feature's tables, and its steps of one place in the check, keep the order the
-    /// crates are called here: the chat sweep and the old state run before the sessions' steps.
     pub fn new(state_dir: StateDir) -> App {
         let mut registry = Registry::default();
         prw_pr::register(&mut registry);
@@ -90,22 +81,18 @@ impl App {
         }
     }
 
-    /// The folder the app keeps its state in.
     pub fn state_dir(&self) -> &StateDir {
         &self.state_dir
     }
 
-    /// The app's database, opened.
     pub fn open(&self) -> Result<Connection, Failure> {
         self.store.open().map_err(usage)
     }
 
-    /// The tables and the steps the features registered.
     pub fn registry(&self) -> &Registry {
         &self.registry
     }
 
-    /// What a feature takes of a call: the database, the tables, the clock and the three global switches.
     pub fn ctx<'a>(&'a self, conn: &'a mut Connection) -> Ctx<'a> {
         Ctx::new(
             conn,
@@ -115,14 +102,12 @@ impl App {
         )
     }
 
-    /// The repo the app watches that `name` names.
     pub fn watched(&self, name: &str) -> Result<Repo, Failure> {
         Settings::of(&self.state_dir)
             .repo_called(name)
             .ok_or_else(|| refused(format!("{name} is not a repo prw watches")))
     }
 
-    /// One call of `prw`: its words are parsed once into an `Action`, and `act` does it.
     pub fn run(self, args: &Args, command: &[String]) -> Reply {
         let words = args.words();
         if args.has("--help") || matches!(words.as_slice(), ["help"] | ["-h"]) {
@@ -130,7 +115,6 @@ impl App {
         }
         match (Action::parse(&words, args), words.as_slice()) {
             (Some(action), _) => self.act(args, command, action),
-            // the switches are the settings' own words, `<id>-on` and `<id>-off`
             (None, [word, rest @ ..]) if SettingsWords::is_switch(word) => SettingsWords {
                 state_dir: self.state_dir(),
                 args,
@@ -250,8 +234,6 @@ impl App {
         }
     }
 
-    /// `prw serve`, the page's server, with the switch's steps before it starts and once it listens. The server's
-    /// check loop gets the app as the one that checks.
     fn serve(self, args: &Args) -> Reply {
         prw_switch::Switch::new(&self.state_dir, &self.registry).on_start();
         let app = Arc::new(self);
@@ -265,7 +247,6 @@ impl App {
         )
     }
 
-    /// `prw check --once [--json]`: the check, told as text or as JSON.
     fn check_once(&self, args: &Args) -> Reply {
         if !args.has("--once") {
             return Err(usage("usage: prw check --once [--json]"));
@@ -278,16 +259,12 @@ impl App {
         })
     }
 
-    /// The read. The old rows fold first, then `repos` are read on GitHub.
     fn read(&self, ctx: &mut Ctx, repos: &[Repo]) -> Result<Repos, Failure> {
         ctx.fold_old_rows(repos)?;
-        // beside the old-rows fold: the park a refused claim left on a ticket's step
         Ticket::unpark_claimed(ctx.conn)?;
         Repos::read(ctx, &self.state_dir, repos)
     }
 
-    /// The cards. The pictures are made ready, then the names and each PR's picture are written, and the reviews mark
-    /// each repo read for the first time. It gives the count of names kept and each PR's answer.
     fn cards(
         &self,
         ctx: &mut Ctx,
@@ -306,10 +283,6 @@ impl App {
         Ok((names, answers))
     }
 
-    /// The act, and what it did as lines. The steps on the written cards run first. Then the story line, so a message told
-    /// in this check carries the PRs' state as it is now. Then the switches act, each on its own so its log is its own.
-    /// Their lines are shown as rebase, reviews, merge, push. Last comes one line for each PR whose card moved, parked or
-    /// started a job.
     fn acted(round: &mut Round, answers: &[Answer]) -> Vec<Said> {
         round.run(Place::Cards);
         round.run(Place::Before);
@@ -334,17 +307,12 @@ impl App {
         lines
     }
 
-    /// The lines the steps of `place` wrote in the actions log.
     fn said(round: &mut Round, place: Place) -> Vec<String> {
         log::captured(|| round.run(place)).1
     }
 }
 
 impl Check for App {
-    /// One check of GitHub, for `prw check --once [--json]` and for the loop of `prw serve`. It goes through the read,
-    /// the cards and the act, then the Jira read and the sweeps. The app asks each owner itself for what hands back a
-    /// value: the tickets for the Jira step, the reviews for the first look and the passes in line.
-    /// One check, now, on the app's own database.
     fn check(&self, progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
         let mut conn = self.open()?;
         let settings = Settings::of(&self.state_dir);
@@ -370,7 +338,6 @@ impl Check for App {
         Ok(report)
     }
 
-    /// The review passes the drop cut off are paused. A database that does not open is left for the next check.
     fn offline(&self) {
         if let Ok(mut conn) = self.open() {
             let mut ctx = self.ctx(&mut conn);

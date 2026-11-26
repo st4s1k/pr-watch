@@ -1,6 +1,4 @@
 mod pr_ask {
-    //! Asking reviewers, end to end with the fake gh: a PR you opened yourself asks nobody, the switches and the working
-    //! hours hold the asking back, and a push that only rebased asks nobody again.
     use crate::common;
 
     use common::ghworld::{answer, mine, open_prs_with, ticket_session};
@@ -16,7 +14,6 @@ mod pr_ask {
         )
     }
 
-    /// PR 167 of yours (ORD-5), clean, at `head`, with ann's approval given at `reviewed`.
     fn github(s: &Sandbox, (head, reviewed): (&str, &str)) {
         let (number, mut node) = mine(167, (head, BRANCH, "main"), "clean");
         node["reviews"] = json!({"nodes": [review("ann", "APPROVED", reviewed)]});
@@ -40,7 +37,6 @@ mod pr_ask {
         open_prs_with(&s, &[(number, node)], vec![search(), post()]);
         check(&s);
         assert!(asked(&s).is_empty(), "{:?}", asked(&s));
-        // PR Watch's session worked on ORD-5: its PR is asked, once
         ticket_session(&s, "ORD-5");
         check(&s);
         assert_eq!(asked(&s).len(), 1, "{:?}", asked(&s));
@@ -109,7 +105,6 @@ mod pr_ask {
         check(&s);
         let rebased = remote.branch_head(&s);
         assert_ne!(rebased, remote.head, "PR Watch rebased the branch");
-        // GitHub shows the new head, ann's approval is of the old one: the rebase changed no patch, it still stands
         github(&s, (&rebased, &remote.head));
         check(&s);
         assert!(asked(&s).is_empty(), "{:?}", asked(&s));
@@ -145,7 +140,6 @@ mod pr_ask {
         assert!(sent[0].contains("reviewers[]=ann"), "{sent:?}");
     }
 
-    /// PR 167 of ticket ORD-5, ann already asked or not, then one check.
     fn group_check(s: &Sandbox, already: bool) {
         ticket_session(s, "ORD-5");
         let (number, mut node) = mine(167, ("h167", BRANCH, "main"), "clean");
@@ -210,10 +204,6 @@ mod pr_ask {
 }
 
 mod pr_checks_first {
-    //! A word about one PR is parsed in prw-core, and its owner still runs its own checks first: a call in a wrong shape
-    //! outside a session is told it is for a session, and only a session reads the line of the shape. `prw pr-edit` is
-    //! also a word of a session of yours, so it reads the line of its shape in any shell. `prw` runs as a
-    //! program.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -268,9 +258,6 @@ mod pr_checks_first {
 }
 
 mod pr_edit {
-    //! `prw pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base <branch>]`: a session asks PR Watch to edit
-    //! its PR, and PR Watch makes the one `gh pr edit` call with only the flags named. `prw` runs as a program with the fake
-    //! gh; the PR is read by one check first, the session is a row of the database.
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
@@ -290,13 +277,10 @@ mod pr_edit {
         session_id(Kind::Build, "ORD-9", "orders", "190")
     }
 
-    /// The PR 168 of yours, built on `feature/below`, read by one check; `listed` is the fake gh's list of the PRs from
-    /// that branch. The sessions: a build and a fix session on 168, a build session on PR 190.
     fn world(listed: &str) -> Sandbox {
         world_with(listed, vec![])
     }
 
-    /// `world`, with more answers of the fake gh (before the ones every world has).
     fn world_with(listed: &str, more: Vec<Value>) -> Sandbox {
         let s = Sandbox::new(common::PRW);
         s.config(CONFIG);
@@ -603,8 +587,6 @@ mod pr_edit {
 }
 
 mod pr_reopened {
-    //! A PR closed by hand and opened again leaves Closed at the next check: In review (Draft for a draft). Merged stays
-    //! final, and what the closing dropped stays dropped.
     use crate::common;
 
     use common::ghworld::{answer, thread_quiet};
@@ -648,8 +630,6 @@ mod pr_reopened {
         assert_eq!(kept(&s, KEY)["state"], "draft");
     }
 
-    /// An item in Your call reminds after its hours; a PR that merged closes it first, so it never reminds for a PR
-    /// that is gone.
     #[test]
     fn a_merged_pr_closes_its_item_in_your_call() {
         let s = world();
@@ -698,9 +678,6 @@ mod pr_reopened {
 }
 
 mod pr_state {
-    //! A PR's state kept and owned, end to end: `prw` run as a program in the testkit's sandbox with the fake gh. One
-    //! scenario in four worlds: the door (pictures, done, jobs, items), one check's read of GitHub, a repo that hangs, and
-    //! a big one.
     use std::time::Instant;
 
     use crate::common;
@@ -712,7 +689,6 @@ mod pr_state {
     const PRW: &str = env!("CARGO_BIN_EXE_prw");
     const T0: &str = "2026-11-02T10:00:00Z";
 
-    /// A picture with the facts a test sets; every other fact is quiet.
     fn pic(key: &str, facts: Value) -> Value {
         let mut picture = json!({
             "key": key, "mine": true, "head": "h1", "base": "main", "main": "main",
@@ -817,11 +793,8 @@ mod pr_state {
         for number in 170..=176 {
             common::auto_on(&s, &format!("orders#{number}"));
         }
-        // Auto-merge is off until the config says on: a PR approved and green is Merging only with it on
         s.config(r#"{"auto_merge": {"on": true}}"#);
 
-        // orders#170: the first sight (your own PR, never reviewed by you: counted reviewed) waits for GitHub, the
-        // findings are for a fix session; the same picture twice changes nothing.
         let p = pic("orders#170", json!({"findings": 1}));
         let first = send(&s, T0, vec![p.clone()]);
         let r = of(&first, "orders#170");
@@ -835,7 +808,6 @@ mod pr_state {
         assert_eq!(started(of(&again, "orders#170")).0, "");
         assert_eq!(kept(&s, "orders#170")["version"], 2);
 
-        // Behind main and two teammates' comments during Fixing: nothing moves; a running step is never interrupted.
         let busy = pic(
             "orders#170",
             json!({"findings": 1, "behind_main": true, "teammate_comments": 2}),
@@ -845,13 +817,11 @@ mod pr_state {
             false
         );
 
-        // Behind main on two checks in a row: the done job may move into it.
         assert_eq!(
             of(&send(&s, T0, vec![busy.clone()]), "orders#170")["moved"],
             false
         );
 
-        // The fix is done: the rebase is named first (the priority), the fix on the rebased head after it (orders#170).
         let end = done(&s, "orders#170", "nothing_to_fix", "fix-orders#170-2");
         assert_eq!(end["state"], "behind_main");
         assert_eq!(
@@ -866,7 +836,6 @@ mod pr_state {
         assert_eq!(end["state"], "fixing");
         assert_eq!(started(&end), ("fix".into(), "fix-orders#170-4".into()));
 
-        // Pushing owns the branch: a picture with behind main moves nothing, a rebase waits, yours parks the push.
         let end = done(&s, "orders#170", "fixes_staged", "fix-orders#170-4");
         assert_eq!(end["state"], "pushing");
         assert_eq!(started(&end), ("push".into(), "push-orders#170-5".into()));
@@ -882,13 +851,11 @@ mod pr_state {
             (Some("pushing"), Some(true))
         );
         assert_eq!(row["why"].as_str().unwrap().lines().count(), 1);
-        // The push is done, behind main still holds: the rebase follows.
         let end = done(&s, "orders#170", "pushed", "push-orders#170-5");
         assert_eq!(end["state"], "behind_main");
         assert_eq!(started(&end).0, "rebase");
         assert_eq!(kept(&s, "orders#170")["parked"], false);
 
-        // orders#171: behind main read during Pushing, gone by the time the push is done: no rebase.
         let p = pic("orders#171", json!({"findings": 1}));
         send(&s, T0, vec![p]);
         done(&s, "orders#171", "fixes_staged", "fix-orders#171-2");
@@ -904,7 +871,6 @@ mod pr_state {
             ("review".into(), "review-orders#171-4".into())
         );
 
-        // orders#175: a done from a job that does not own the state is kept, and taken once the row allows.
         send(&s, T0, vec![pic("orders#175", json!({}))]);
         send(&s, T0, vec![pic("orders#175", json!({"head": "h2"}))]);
         assert_eq!(kept(&s, "orders#175")["state"], "in_review");
@@ -924,7 +890,6 @@ mod pr_state {
         );
         assert_eq!(started(&end), ("push".into(), "push-orders#175-4".into()));
 
-        // A change asked in a chat during Pushing waits for the push, then Reworking; the merge holds until it is pushed.
         send(&s, T0, vec![pic("orders#172", json!({"findings": 1}))]);
         done(&s, "orders#172", "fixes_staged", "fix-orders#172-2");
         let asked = s.prw_with(
@@ -956,7 +921,6 @@ mod pr_state {
         assert_eq!(end["state"], "pushing");
         let end = done(&s, "orders#172", "pushed", "push-orders#172-5");
         assert_eq!(end["state"], "in_review", "reviewed before any merge");
-        // Waiting for GitHub with the PR approved and green: a change asked comes before the merge.
         send(&s, T0, vec![pic("orders#173", json!({}))]);
         let asked = s.prw_with(
             &[("PRW_NOW", T0)],
@@ -967,8 +931,6 @@ mod pr_state {
         send(&s, T0, vec![pic("orders#174", json!({"approvals": 1}))]);
         assert_eq!(kept(&s, "orders#174")["state"], "merging");
 
-        // orders#176: items. Three findings asked, then marked done, not relevant and left as is: three moves out of
-        // asked, no refusal. A rebase keeps every item's state; the PR merged closes the open ones.
         send(&s, T0, vec![pic("orders#176", json!({"findings": 1}))]);
         let owner = "fix-orders#176-2";
         for id in ["f1", "f2", "f3", "f4", "f5"] {
@@ -1002,7 +964,6 @@ mod pr_state {
             .collect();
         assert_eq!(out_of_asked.len(), 3);
         assert!(out_of_asked.iter().all(|m| m["refused"] == false));
-        // A staged change of another PR's item is refused with one line; an item nobody knows too.
         let other = item(&s, "orders#170", "f1", "mark_done", "you", "");
         assert_eq!(
             (other.code, other.err.lines().count()),
@@ -1023,7 +984,6 @@ mod pr_state {
             .code,
             1
         );
-        // The job must be the PR's owner.
         assert_eq!(
             item(
                 &s,
@@ -1059,7 +1019,6 @@ mod pr_state {
             "a rebase moves the PR, never an item"
         );
 
-        // Merged ends the PR from Fixing and closes its open items.
         let merged = send(&s, T0, vec![pic("orders#176", json!({"merged": true}))]);
         assert_eq!(of(&merged, "orders#176")["state"], "merged");
         let after = items(&s, "orders#176");
@@ -1070,7 +1029,6 @@ mod pr_state {
         );
         assert_eq!(state_of("f2"), "not_relevant");
 
-        // First sight: your review at the head, or your own open PR never reviewed, names no review; others' PRs wait until a pass is queued.
         let seen = send(
             &s,
             T0,
@@ -1091,7 +1049,6 @@ mod pr_state {
             assert_eq!(started(of(&seen, key)).0, kind, "{key}");
         }
 
-        // A draft is left when GitHub says ready: yours never reviewed is reviewed; the rest waits for GitHub.
         send(
             &s,
             T0,
@@ -1119,7 +1076,6 @@ mod pr_state {
         }
         assert_eq!(started(of(&ready, "orders#184")).0, "review");
 
-        // A teammate's PR no pass is queued for waits quietly: no park, however long (In review would park at 10 minutes).
         send(&s, "2026-11-02T10:11:00Z", vec![]);
         let row = kept(&s, "orders#182");
         assert_eq!(
@@ -1131,7 +1087,6 @@ mod pr_state {
 
     fn read_only(s: &Sandbox) {
         for call in s.gh_calls() {
-            // the trial merge's clone is a read too
             if call[..2] == ["repo", "clone"] {
                 continue;
             }
@@ -1145,7 +1100,6 @@ mod pr_state {
         }
     }
 
-    /// The batches that read PRs (a search for a reviewer to ask is another call).
     fn graphql_calls(s: &Sandbox) -> usize {
         s.gh_calls()
             .iter()
@@ -1237,7 +1191,6 @@ mod pr_state {
         );
         assert_eq!(checked["names"], 2, "authors' names kept");
 
-        // The same check again moves only the PR that is behind main: its second read.
         let second = s
             .prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"])
             .json();
@@ -1250,7 +1203,6 @@ mod pr_state {
             .collect();
         assert_eq!(moved, ["orders#170"], "{second}");
 
-        // And once more changes nothing.
         let again = s
             .prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"])
             .json();
@@ -1263,7 +1215,6 @@ mod pr_state {
             "{again}"
         );
 
-        // A PR merged on GitHub (not in the open list any more) becomes Merged.
         let merged = world_for(&[
             (
                 167,
@@ -1301,8 +1252,6 @@ mod pr_state {
         assert_eq!(state("orders#167"), "merged");
         read_only(&s);
 
-        // One repo that cannot be read fails alone; the other repo is still read in the same check. It fails at once: no
-        // limit runs here, so the healthy repo races no clock (a 3 second limit on both cut it too in a loaded run).
         s.world(&world(
             "170\n",
             json!({"code": 1, "stderr": "HTTP 502: Bad gateway"}),
@@ -1329,7 +1278,6 @@ mod pr_state {
         assert!(s.gh_calls().len() > before);
     }
 
-    /// A repo that hangs stops at its limit. It is the check's only repo: no healthy read has to beat the limit.
     fn a_frozen_repo() {
         let s = Sandbox::new(PRW);
         s.config(r#"{"me": "me", "repos": [{"repo": "acme/auth", "name": "auth"}]}"#);
@@ -1392,9 +1340,6 @@ mod pr_state {
 }
 
 mod pr_type {
-    //! A PR is a type: `PullRequest` holds its key, its row and its state, and its actions are methods. A PR built from a
-    //! stored row gives back the key, the state and the picture that were stored; no code outside the pr and tickets
-    //! crates reads the PR table's flow by a free function (a state is a typed `Pr` value there, never the row's text).
     use std::fs;
     use std::path::{Path, PathBuf};
 
@@ -1495,7 +1440,6 @@ mod pr_type {
     );
     }
 
-    /// The words that read the PR table's flow by a free function, in a source file.
     fn state_words() -> Vec<String> {
         [
             "prw_pr::flow::pick",

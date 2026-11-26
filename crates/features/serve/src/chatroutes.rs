@@ -167,10 +167,23 @@ impl ChatRoutes {
             .await
     }
 
+    fn finish(shared: &Shared, conn: &Connection, request: &Value) {
+        let Some(chat) = request["id"].as_str().and_then(|id| Chat::get(conn, id)) else {
+            return;
+        };
+        let Some(record) = ChatSession::of(&shared.state_dir, &chat).unfinished(conn) else {
+            return;
+        };
+        let state_dir = shared.state_dir.clone();
+        tokio::task::spawn_blocking(move || ChatSession::finish(&state_dir, &record));
+    }
+
     async fn stop(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                Api::new(&shared.state_dir, conn, clock::now()).stop(&request)
+                let answer = Api::new(&shared.state_dir, conn, clock::now()).stop(&request);
+                Self::finish(shared, conn, &request);
+                answer
             })
             .await
     }
@@ -178,7 +191,9 @@ impl ChatRoutes {
     async fn close(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .on_db(move |shared, conn| {
-                Api::new(&shared.state_dir, conn, clock::now()).close(&request)
+                let answer = Api::new(&shared.state_dir, conn, clock::now()).close(&request);
+                Self::finish(shared, conn, &request);
+                answer
             })
             .await
     }

@@ -33,11 +33,15 @@ impl<'a> End<'a> {
     /// record ends first: the killed program's end word (`Event::ended`) then meets a closed session and starts nothing.
     pub fn close(&self, conn: &mut Connection, session: &Record) -> Result<(), Error> {
         Record::set_state(conn, &session.id, Session::Ended)?;
+        self.finish(conn, session);
+        Ok(())
+    }
+
+    pub fn finish(&self, conn: &mut Connection, session: &Record) {
         let _ = Client::new(self.state_dir).end(&session.host);
         self.wait_gone(&session.host, CLOSING);
         Worked::of(self.state_dir).log(conn, session, None);
         Images::of(self.state_dir).prune();
-        Ok(())
     }
 
     /// Waits until no host answers under `id`, `limit` at most.

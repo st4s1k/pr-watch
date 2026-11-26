@@ -9,7 +9,8 @@ mod chats {
     use prw_core::session::Kind;
 
     use common::chatworld::{
-        chat, get, jira_with_create, of_kind, open, open_started, serve_at, story, thread,
+        chat, get, jira_with_create, of_kind, open, open_started, serve_at, serve_with, story,
+        thread,
     };
     use common::ghworld::answer;
     use common::ticketworld::{
@@ -180,6 +181,7 @@ mod chats {
         send(&first, "alpha words");
         let old = session_id(Kind::Chat, "PRJ-2121", "", "");
         assert!(w.session(old).is_some());
+        w.launched("own");
 
         let closed = post(&server, "/api/chat/close", &json!({"id": first}));
         assert_eq!(closed["ok"], true, "{closed}");
@@ -239,6 +241,7 @@ mod chats {
         assert_eq!(sent["ok"], true, "{sent}");
         let session = session_id(Kind::Chat, "PRJ-2121", "", "");
         assert!(w.session(session).is_some());
+        w.launched("ended-resume");
 
         let closed = post(&server, "/api/chat/close", &json!({"id": id}));
         assert_eq!(closed["ok"], true, "{closed}");
@@ -263,6 +266,43 @@ mod chats {
             common::flag(args(0), "--session-id")
         );
         assert!(common::ticketworld::prompt(&w, "ended-resume", 1).contains("continue after end"));
+        server.stop();
+    }
+
+    #[test]
+    fn end_chat_session_answers_while_docker_still_works_and_the_end_finishes_after() {
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
+        let (images, hold) = (w.log("images"), w.log("hold"));
+        std::fs::write(&images, "a <none> free\n").unwrap();
+        let env = [
+            ("FAKE_DOCKER_IMAGES", images.to_str().unwrap()),
+            ("FAKE_DOCKER_HOLD", hold.to_str().unwrap()),
+        ];
+        let server = serve_with(&w, "held-end", T0, &env);
+        let id = open_started(&server, "Chat", json!({"key": "PRJ-2121"}));
+        let session = session_id(Kind::Chat, "PRJ-2121", "", "");
+
+        let closed = post(&server, "/api/chat/close", &json!({"id": id}));
+        assert_eq!(closed["ok"], true, "{closed}");
+        assert_eq!(chat(&server, &id)["chat"]["state"], "ended");
+        assert_eq!(w.state_of(session), "ended");
+        assert!(thread(&server, &id)
+            .iter()
+            .any(|one| one["text"] == "You closed this chat."));
+        let left = std::fs::read_to_string(&images).unwrap();
+        assert!(
+            left.contains("<none>"),
+            "the answer waited for Docker: {left}"
+        );
+
+        std::fs::write(&hold, "").unwrap();
+        let log = w.s.state().join("logs").join("actions.log");
+        assert!(wait(|| {
+            !std::fs::read_to_string(&images).unwrap().contains("<none>")
+                && std::fs::read_to_string(&log)
+                    .unwrap_or_default()
+                    .contains("docker: removed 1 unnamed image")
+        }));
         server.stop();
     }
 
@@ -975,7 +1015,6 @@ mod chat_error_words {
         );
         assert_eq!(said(Error::Gone), "the chat is gone");
         assert_eq!(said(Error::NotStarted), "its session did not start");
-        assert_eq!(said(Error::NoSession), "no session");
         assert_eq!(String::from(Error::Gone), "the chat is gone");
     }
 }

@@ -20,7 +20,10 @@ fn every_tracked_script_is_executable_in_git() {
         .lines()
         .filter_map(|line| Some((line.split_once('\t')?.1, line.split_once(' ')?.0)))
         .collect();
-    let script = |path: &str| fs::read(dev.join(path)).is_ok_and(|text| text.starts_with(b"#!"));
+    let script = |path: &str| {
+        fs::read(dev.join(path))
+            .is_ok_and(|text| text.starts_with(b"#!") && !text.starts_with(b"#!["))
+    };
     let plain: Vec<&str> = modes
         .iter()
         .filter(|(path, mode)| *mode != "100755" && script(path))

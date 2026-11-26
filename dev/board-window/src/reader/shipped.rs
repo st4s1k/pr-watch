@@ -1,7 +1,3 @@
-// An item handed to its check, as the In flight card shows it (the read in Rust, part 7): its four stages, Build done with its
-// times, the Check (the scripts parse, cargo, the changed files' tests; a rerun of failed tests alone; or the item's own full
-// suite, as the runner checked before 2026-10-06), the Push and the Release, and what the item is: its title with its part, its
-// size and kind, its commit and what its build cost.
 use super::buildcosts;
 use super::buildspan;
 use super::donegit::git;
@@ -25,8 +21,6 @@ use jiff::SignedDuration;
 use regex::Regex;
 use std::path::Path;
 
-/// An item's own full suite, as the runner checked before 2026-10-06: its commit and title in the test checkout, how long it
-/// ran, how long it is expected to take (seconds) and when it ends
 pub(super) struct Testing {
     pub commit: String,
     pub title: String,
@@ -35,9 +29,6 @@ pub(super) struct Testing {
     pub ends: String,
 }
 
-// ---- an item handed to its check
-
-/// The Check of an item whose own full suite runs
 pub(super) fn testing_stage(t: &Testing) -> Stage {
     let expected = super::buildcosts::round(t.expected.unwrap_or(35.0 * 60.0) / 60.0, 0);
     let minutes = t.secs / 60;
@@ -57,7 +48,6 @@ pub(super) fn testing_stage(t: &Testing) -> Stage {
     .fraction((t.secs as f64 / (expected * 60.0)).min(0.95))
 }
 
-/// The Check of an item whose failed tests run again alone
 pub(super) fn rerun_stage(r: &Rerun) -> Stage {
     Stage::new(
         StageName::Check,
@@ -70,7 +60,6 @@ pub(super) fn rerun_stage(r: &Rerun) -> Stage {
     .fraction(0.5)
 }
 
-/// The suites an item runs itself in the test checkout, the feature runner's only: its full suite, and a rerun of its failed tests
 pub(super) fn own_suites(c: &Ctx) -> Result<(Option<Testing>, Option<Rerun>), Error> {
     let work = c.with.test_dir;
     let mine = procs::suites_in(c.with.table, work)?;
@@ -114,8 +103,6 @@ pub(super) fn own_suites(c: &Ctx) -> Result<(Option<Testing>, Option<Rerun>), Er
     ))
 }
 
-/// The next version a release will cut after the commit `sha`: "minor, v1.3.0" when its CHANGELOG's Unreleased has an Added,
-/// else "patch, v1.2.4"; none with no release tag to count from
 pub(super) fn next_version(repo: &Path, sha: &str) -> Result<Option<String>, Error> {
     let tags = git(repo, &["tag", "--sort=-v:refname"], "git tag")?;
     let Some(last) = tags.lines().find(|t| RELEASE.is_match(t)) else {
@@ -141,9 +128,6 @@ pub(super) fn next_version(repo: &Path, sha: &str) -> Result<Option<String>, Err
     }))
 }
 
-/// When the release is expected, "HH:MM", of an item handed to its check: the release being cut and what is left of its usual
-/// time; else, while the release waits, the end of the item's own suite (or now, when its check is done) and the push and
-/// release that follow; "" when it goes out with the next release, or its check is not done
 fn release_eta(
     own: &Ship,
     check: &Stage,
@@ -188,7 +172,6 @@ fn release_eta(
     }
 }
 
-/// The item furthest along, handed to its check: its four stages, and what it is
 pub(super) fn shipped(
     kept: &mut Kept,
     c: &Ctx,
@@ -306,7 +289,7 @@ pub(super) fn shipped(
         partsrow::read(kept, &place, &id, first, &item, c.lines, since, c.now)
     };
     if let (Some(row), Some(line), StageState::Done) = (row.as_mut(), pushed_line, own.push) {
-        partsrow::last_pushed(row, line); // but the last part's text is never written
+        partsrow::last_pushed(row, line);
     }
     let sized = (
         size.map_or("", Size::word),

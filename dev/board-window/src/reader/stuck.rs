@@ -1,8 +1,3 @@
-// What is stuck, as rows (the read in Rust, part 13): a runner stopped for a reason, the tests that failed since the last good
-// suite and the item's own failed tests, the bug, tests and Refactor runners stopped (red) or off with items waiting (amber), and a
-// lane out of the watchdog's doctors (red only while it is down: doctors.rs). Red first, then amber. The watchdog off is no row
-// here: Status's Watchdog row says it, so it is counted once. It was stuck() in devboard/hooks/reader/stuck.ts and failing() in
-// lanes.ts.
 use super::doctors::MOST;
 use super::donegit::git;
 use super::lanes::{calm, stamped};
@@ -19,7 +14,6 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::LazyLock;
 
-/// A row's weight: broken, or something that wants a look
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub enum Tone {
     #[serde(rename = "error")]
@@ -28,7 +22,6 @@ pub enum Tone {
     Warning,
 }
 
-/// One stuck thing: its key (it is told once), its weight, its words and, when it has one, its time ("HH:MM")
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct StuckRow {
     pub key: String,
@@ -38,29 +31,21 @@ pub struct StuckRow {
     pub since: String,
 }
 
-/// What the rows are made from
 pub struct Seen<'a> {
-    /// The five runners, as read
     pub runners: &'a [(&'static str, Result<Runner, Error>)],
-    /// How many items wait in each lane's Queue
     pub queued: &'a [(&'static str, usize)],
-    /// The feature runner's own lines of queue.log
     pub lines: &'a [String],
-    /// The item's own failed tests: the test and its error
     pub own_failed: &'a [(String, String)],
     pub dog: &'a Watchdog,
-    /// Your Stop is on: runners off are not an alarm
     pub stop: bool,
 }
 
-/// The runners that wait for an item: lane key, name, and what they wait for
 const WAITING: [(&str, &str, &str); 3] = [
     ("bugs", "the bug runner", "bug"),
     ("testfix", "the tests runner", "failing test"),
     ("refactor", "the Refactor runner", "Refactor item"),
 ];
 
-/// What the feature lane's builders wait for
 const FEATURE: (&str, &str, &str) = ("queue", "the runner", "feature");
 
 fn row(key: String, tone: Tone, what: String, since: &str) -> StuckRow {
@@ -72,7 +57,6 @@ fn row(key: String, tone: Tone, what: String, since: &str) -> StuckRow {
     }
 }
 
-/// The stuck rows, red first, then amber, each key once
 pub fn rows(seen: &Seen) -> Vec<StuckRow> {
     let mut rows = vec![];
     let runner = |key: &str| {
@@ -124,7 +108,7 @@ pub fn rows(seen: &Seen) -> Vec<StuckRow> {
             .queued
             .iter()
             .find(|(k, _)| *k == lane)
-            .map_or(0, |(_, n)| *n); // a builder waits for its lane's queue
+            .map_or(0, |(_, n)| *n);
         if let Some(red) = stopped(
             name.strip_prefix("the ").unwrap_or(&name),
             &format!("{key}-"),
@@ -156,7 +140,7 @@ pub fn rows(seen: &Seen) -> Vec<StuckRow> {
     }
     let mut seen_keys = std::collections::HashSet::new();
     rows.retain(|r| seen_keys.insert(r.key.clone()));
-    rows.sort_by_key(|r| r.tone != Tone::Error); // stable: errors first, the rest in the order made
+    rows.sort_by_key(|r| r.tone != Tone::Error);
     rows
 }
 
@@ -164,7 +148,6 @@ fn re(pattern: &str) -> Regex {
     Regex::new(pattern).expect("a fixed pattern")
 }
 
-/// What settles the failures before it: a pass, a push, a release or a park
 static SETTLED: LazyLock<Regex> = LazyLock::new(|| {
     re(
         r"ALL CHECKS PASSED|  [A-Za-z0-9_]{7} parses|  pushed [A-Za-z0-9_]+ to main|  released v|  parked ",
@@ -172,8 +155,6 @@ static SETTLED: LazyLock<Regex> = LazyLock::new(|| {
 });
 static FAIL: LazyLock<Regex> = LazyLock::new(|| re(r"^\s+(?:FAIL|ERROR) ([A-Za-z0-9_.]+): (.*)"));
 
-/// The tests that failed since the last good suite, from the feature runner's lines: each test with its last error (200 characters
-/// at most), in the order they first failed
 pub fn failing(lines: &[String]) -> Vec<(String, String)> {
     let from = lines
         .iter()
@@ -197,9 +178,6 @@ pub fn failing(lines: &[String]) -> Vec<(String, String)> {
     found
 }
 
-/// The item's own failed tests while its full suite runs in the test checkout (the runner before 2026-10-06 checked with it): each
-/// test and the first line of its error, from the suite log of the checkout's commit. None when no such suite runs or a part of
-/// the read fails (the lane's In flight says that)
 pub fn own_failed(tools: &Path, test_dir: &Path, table: &[Proc]) -> Vec<(String, String)> {
     let Ok(mine) = procs::suites_in(table, test_dir) else {
         return vec![];
@@ -222,8 +200,6 @@ pub fn own_failed(tools: &Path, test_dir: &Path, table: &[Proc]) -> Vec<(String,
     )
 }
 
-/// The tests that failed so far in a suite log as it is written: each test (module.Class.test) and the first line of its error;
-/// none when the log is not there yet
 pub fn failed_in(log: &Path) -> Vec<(String, String)> {
     let Ok(log) = std::fs::read(log) else {
         return vec![];

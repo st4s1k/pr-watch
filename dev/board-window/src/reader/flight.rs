@@ -1,8 +1,3 @@
-// A runner lane's In flight (the read in Rust, part 7): the item furthest along as four stages, Build, Check, Push and Release,
-// each waiting, running, done, failed or held, with its number, its words and its weight on the journey bar; else the item being
-// built; else the last release, or nothing. For the Features, Bugs, Tests and Refactor lanes (the Tools lane's is tools.rs). A stage
-// that is stuck says so (hang.rs). A state the window has no word for, or a git call that fails, is that lane's error, shown red
-// and counted in the header: never a guess. Rust only.
 use super::buildcosts::{self, Built};
 use super::building::{Building, Session};
 use super::fold::Fold;
@@ -32,48 +27,36 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-/// Who builds the item in flight: its runner, or you by hand (the Tools lane's)
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub enum By {
     Runner,
     Hand,
 }
 
-/// The item in flight: its title (with its part), commit, size, kind, what its build cost on its own and what a build like it
-/// usually costs (M units; none: not known yet), its stages and, while it builds, since when
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Flight {
     pub item: String,
     pub commit: String,
-    /// The commit as pushed, once it is on GitHub: the card links its page
     pub pushed: Option<String>,
     pub size: Option<Size>,
     pub kind: Option<Kind>,
     pub units: Option<f64>,
     pub usual: Option<f64>,
     pub stages: Vec<Stage>,
-    /// "HH:MM" the build began; "" while it does not build
     pub since: String,
-    /// The Tools lane's: who builds it
     pub by: Option<By>,
-    /// "HH:MM": when its release is expected ("" when not known)
     #[serde(default)]
     pub release_eta: String,
-    /// The item is VIP (a mark lifts its id, vipneeds.rs): the card draws its pill and a violet bar
     #[serde(default)]
     pub vip: bool,
-    /// The logs of the check, each a step's word and its path under the tools folder: the Check opens them (checklog.rs)
     #[serde(default)]
     pub check_logs: Vec<(String, String)>,
-    /// The Parts row of an item built in parts (partsrow.rs)
     #[serde(default)]
     pub parts: Option<PartsRow>,
-    /// The Tools lane's: its build session's last step, the line under Build (laststep.rs)
     #[serde(default)]
     pub step: Option<LastStep>,
 }
 
-/// The logs a lane's check writes for the commit `commit` (7 letters), in the order its steps run
 pub(super) fn ship_logs(commit: &str) -> Vec<(String, String)> {
     let steps = [
         ("scripts", "syntax"),
@@ -88,7 +71,6 @@ pub(super) fn ship_logs(commit: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// What a lane has in flight: an item, the last release (nothing else is on its way), or nothing
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub enum InFlight {
     Item(Box<Flight>),
@@ -105,8 +87,6 @@ impl InFlight {
     }
 }
 
-/// A lane of the four, or a builder 2 or more of one: its key in the read, its queue folder, the lane a build's .how names, how
-/// the watchdog names it and its sessions' lane ("" for the feature runner)
 pub(super) struct Row {
     pub(super) key: &'static str,
     pub(super) folder: &'static str,
@@ -115,7 +95,6 @@ pub(super) struct Row {
     pub(super) own: &'static str,
 }
 
-/// The four lanes; the builders 2..n follow them (`rows`)
 const ROWS: [Row; 4] = [
     Row {
         key: "queue",
@@ -147,7 +126,6 @@ const ROWS: [Row; 4] = [
     },
 ];
 
-/// The four, then one row for each runner key that is a builder 2 or more: its lane's folder and how, its own key
 fn rows(runners: &[(&'static str, Result<Runner, Error>)]) -> Vec<Row> {
     let mut all: Vec<Row> = ROWS.into();
     for (key, _) in runners {
@@ -168,11 +146,8 @@ fn rows(runners: &[(&'static str, Result<Runner, Error>)]) -> Vec<Row> {
     all
 }
 
-/// What the read of the lanes' In flight is made from: the runners as read, each runner's own lines and the whole log, the
-/// process table and tmux panes, the sessions, the holds, the builds that finished, each runner's usual build and the watchdog
 pub struct Inputs<'a> {
     pub tools: &'a Path,
-    /// The test checkout (the work folder's test): where an item's own suite runs
     pub test_dir: &'a Path,
     pub runners: &'a [(&'static str, Result<Runner, Error>)],
     pub apart: &'a [(&'static str, Vec<String>)],
@@ -183,34 +158,23 @@ pub struct Inputs<'a> {
     pub held: &'a Holds,
     pub built: &'a [Built],
     pub usual: &'a [(&'static str, Option<f64>)],
-    /// Whether the watchdog runs, or why that is not known
     pub watchdog: &'a Result<bool, String>,
 }
 
-/// One lane being read
 pub(super) struct Ctx<'a> {
     pub(super) row: &'a Row,
     pub(super) with: &'a Inputs<'a>,
     pub(super) runner: &'a Runner,
     pub(super) lines: &'a [String],
     pub(super) now: Timestamp,
-    /// Its Claude sessions are held (a pause)
     pub(super) held: bool,
-    /// A process outside this lane's tree holds the ship lock
     pub(super) theirs: bool,
-    /// A process outside this lane's tree holds the cargo tests lock
     pub(super) cargo: bool,
     pub(super) asleep: Vec<Note>,
-    /// The ids the VIP marks lift (vipneeds.rs)
     pub(super) vip: &'a [String],
 }
 
-// The stage of an item in flight that is stuck, and what the card says of it (the read in Rust, part 7): the rule is hang.rs's;
-// here are the signs of life of the lane (its sessions' newest steps), the stage the ship or the build is in, and the words
-// the watchdog's state gives. It was devboard/hooks/reader/stuckstage.ts.
 impl Ctx<'_> {
-    /// This lane's runner sessions' newest step, by label (build, fix, rebase, triage): a build that reviews its diff, a new step
-    /// every minute, is no hang, though its lane writes no line
     fn steps(&self) -> HashMap<String, Option<Timestamp>> {
         let mut by: HashMap<String, Option<Timestamp>> = HashMap::new();
         for s in self
@@ -229,7 +193,6 @@ impl Ctx<'_> {
         by
     }
 
-    /// What the watchdog does about a stuck stage
     fn watchdog_words(&self) -> &'static str {
         match self.with.watchdog {
             Err(_) => "the watchdog is not known",
@@ -239,7 +202,6 @@ impl Ctx<'_> {
         }
     }
 
-    /// The stage that is stuck now, if one is: its name, how long it ran awake and its usual minutes
     pub(super) fn stuck_ship(&self, u: &hang::Usual, ship: &Ship) -> Option<(StageName, f64, f64)> {
         let r = hang::ship_stage(self.lines, hang::since(self.now, ship.secs?), u)?;
         let life = hang::newest(
@@ -253,14 +215,13 @@ impl Ctx<'_> {
             return None;
         }
         let name = match r.step {
-            Step::Check | Step::Tests => StageName::Check, // the changed files' tests are part of the Check
+            Step::Check | Step::Tests => StageName::Check,
             Step::Push => StageName::Push,
             Step::Release => StageName::Release,
         };
         Some((name, hang::awake(r.since, self.now, &self.asleep), r.usual))
     }
 
-    /// The Build is stuck: it began at the last "start:" line, past its usual time with no sign of life
     pub(super) fn stuck_build(&self, expected: f64) -> Option<(StageName, f64, f64)> {
         let since = stamp_at(self.lines.iter().rfind(|l| l.contains(" start: "))?)
             .filter(|_| !self.held)?;
@@ -277,7 +238,6 @@ impl Ctx<'_> {
         })
     }
 
-    /// Marks the stuck stage (the first of its name that is not done)
     pub(super) fn mark(&self, stages: &mut [Stage], stuck: Option<(StageName, f64, f64)>) {
         let Some((name, ran, usual)) = stuck else {
             return;
@@ -291,15 +251,12 @@ impl Ctx<'_> {
     }
 }
 
-/// "HH:MM" of a moment, this Mac's time
 pub(super) fn hm(at: Timestamp) -> String {
     at.to_zoned(TimeZone::system())
         .strftime("%H:%M")
         .to_string()
 }
 
-/// The In flight of the Features, Bugs, Tests and Refactor lanes, keyed as the read keys its lanes; a lane whose runner could not be
-/// read has none (its card says why)
 pub fn read(
     kept: &mut Kept,
     with: &Inputs,
@@ -368,7 +325,6 @@ pub fn read(
     out
 }
 
-/// The lines for the header's "N not read": each lane's In flight that could not be made, with its reason
 pub fn unread(flights: &[(&'static str, Result<InFlight, Error>)]) -> Vec<String> {
     flights
         .iter()
@@ -390,7 +346,6 @@ fn lane(kept: &mut Kept, c: &Ctx) -> Result<InFlight, Error> {
     } else {
         (None, None)
     };
-    // A pushed item that only waits for its release is a line, not the flight, once the lane builds a newer one
     let waits_only = |s: &super::shipping::Ship| {
         s.push == StageState::Done && s.secs.is_none() && s.cut.is_none()
     };
@@ -414,7 +369,6 @@ fn lane(kept: &mut Kept, c: &Ctx) -> Result<InFlight, Error> {
     })
 }
 
-/// When the release was cut, as the log said it; none when the log has no line for it
 fn released_at(log: &[String], version: &str, now: Timestamp) -> Option<String> {
     let line = log.iter().rev().find(|l| {
         l.split("  released ")
@@ -428,8 +382,6 @@ fn released_at(log: &[String], version: &str, now: Timestamp) -> Option<String> 
     ))
 }
 
-/// What the item's file says: its id, size, kind, the text of each part file (in the order its JSON lists them) and whether its
-/// id is lifted by a VIP mark. All empty when the file is not found
 #[derive(Default)]
 pub(super) struct ItemFile {
     pub id: String,
@@ -439,7 +391,6 @@ pub(super) struct ItemFile {
     pub vip: bool,
 }
 
-/// The item's file in its lane's queue folder, else its done folder
 pub(super) fn item_file(kept: &mut Kept, c: &Ctx, title: &str) -> ItemFile {
     let queue = DevHome::of(c.with.tools).join("queue");
     for sub in [c.row.folder.to_string(), format!("done/{}", c.row.folder)] {
@@ -466,8 +417,6 @@ pub(super) fn item_file(kept: &mut Kept, c: &Ctx, title: &str) -> ItemFile {
     ItemFile::default()
 }
 
-/// What a build of this item cost on its own: its session's cost so far while it builds; once it answered READY, the build of
-/// the lane whose result starts with its commit, else names its title; none when that is not known
 pub(super) fn units(c: &Ctx, building: Option<&Building>, commit: &str, item: &str) -> Option<f64> {
     if let Some(b) = building {
         return match b.cost {
@@ -478,7 +427,6 @@ pub(super) fn units(c: &Ctx, building: Option<&Building>, commit: &str, item: &s
     finished(c, commit, item).map(|b| b.units)
 }
 
-/// The build of the lane that finished this item: the one whose result starts with its commit, else names its title
 pub(super) fn finished<'a>(c: &Ctx<'a>, commit: &str, item: &str) -> Option<&'a Built> {
     let mine = c.with.built.iter().rev().filter(|b| b.lane == c.row.how);
     let titled = |b: &Built| {
@@ -491,7 +439,6 @@ pub(super) fn finished<'a>(c: &Ctx<'a>, commit: &str, item: &str) -> Option<&'a 
         .or_else(|| mine.clone().find(|b| titled(b)))
 }
 
-/// The item being built, nothing in flight before it
 fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<Flight, Error> {
     let item = dots_off(&b.item);
     let ItemFile {
@@ -516,7 +463,6 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
         .or(usual_build)
         .filter(|m| *m != 0.0)
         .unwrap_or(30.0);
-    // the part began at the runner's last "start:" line: a session that falls over to another source, a review or a resume starts a new one
     let began = c
         .lines
         .iter()
@@ -544,7 +490,7 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
         None
     } else {
         partsrow::read(kept, &at, &id, first, &item, c.lines, &hm(began), c.now)
-    }; // no item file: no row
+    };
     let mut all = vec![build];
     all.extend(stages::to_come(u.push, u.release));
     c.mark(&mut all, c.stuck_build(expected));

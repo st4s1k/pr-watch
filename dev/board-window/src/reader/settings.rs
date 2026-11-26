@@ -9,7 +9,6 @@ use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// The runners' keys in the settings and the id each goes by in sessions.json
 pub(crate) const LANES: [(&str, &str); 5] = [
     ("", "app"),
     ("bugs", "bugs"),
@@ -17,7 +16,6 @@ pub(crate) const LANES: [(&str, &str); 5] = [
     ("tools", "tools"),
     ("refactor", "refactor"),
 ];
-/// The background Claude jobs: each key in sessions.json, its name on the board, and the stage it borrows (the groom and the finder default to Fable high)
 pub const JOBS: [(&str, &str, &str); 5] = [
     ("groom", "Groom", "plan"),
     ("docsweep", "Docs sweep", "build"),
@@ -25,7 +23,6 @@ pub const JOBS: [(&str, &str, &str); 5] = [
     ("triage", "Errors triage", "plan"),
     ("finder", "Refactor finder", "plan"),
 ];
-/// The timers that are no Claude jobs, which have no model and no When: each key in sessions.json and its name on the board
 pub const TIMERS: [(&str, &str); 3] = [
     ("release", "Release cut"),
     ("tests", "Full suite"),
@@ -34,11 +31,8 @@ pub const TIMERS: [(&str, &str); 3] = [
 const EFFORTS: [&str; 7] = [
     "default", "by-size", "low", "medium", "high", "xhigh", "max",
 ];
-/// The efforts a job can take (EFFORTS less "by-size")
 pub const JOB_EFFORTS: [&str; 6] = ["default", "low", "medium", "high", "xhigh", "max"];
-/// The efforts a size can take
 pub const SIZE_EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
-/// What each size takes till set: the Plan row and the Build row (an L or XL plan runs on Fable, settingsline.rs; the maintainer, 2026-11-10: "Fable high")
 pub const BY_SIZE_PLAN: [(&str, &str); 4] = [
     ("S", "medium"),
     ("M", "high"),
@@ -51,7 +45,6 @@ pub const BY_SIZE_BUILD: [(&str, &str); 4] = [
     ("L", "high"),
     ("XL", "xhigh"),
 ];
-/// What an M, L or XL review takes till set: its model and effort (the review after a build is the runner's own step; an S item has none)
 pub const BY_SIZE_REVIEW: [(&str, &str, &str); 3] = [
     ("M", "opus", "high"),
     ("L", "opus", "high"),
@@ -59,19 +52,15 @@ pub const BY_SIZE_REVIEW: [(&str, &str, &str); 3] = [
 ];
 const FILE: &str = "state/sessions.json";
 
-/// A model a review may run on: never Sonnet or Haiku (the maintainer, 2026-10-15: a build on a cheaper model must not review on it)
 pub fn review_model(m: &str) -> bool {
     let m = m.to_lowercase();
     !m.contains("sonnet") && !m.contains("haiku")
 }
 
-/// A value that is right, or the reason it is not: the file, what it is and its value in quotes
 pub type Known = Result<String, String>;
 
-/// What a runner's sessions run on
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
 pub enum Source {
-    /// Follows the Sources table (no `source` key in the file)
     #[default]
     Order,
     Subscription,
@@ -79,14 +68,12 @@ pub enum Source {
     Antigravity,
 }
 
-/// A session's model and effort
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Stage {
     pub model: Known,
     pub effort: Known,
 }
 
-/// One runner's settings
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct LaneSet {
     pub plan: Stage,
@@ -94,7 +81,7 @@ pub struct LaneSet {
     pub workflows: bool,
     pub source: Result<Source, String>,
     #[serde(default = "one")]
-    pub builders: u32, // how many builders the lane runs (1 or more)
+    pub builders: u32,
 }
 
 fn one() -> u32 {
@@ -105,7 +92,6 @@ fn on() -> bool {
     true
 }
 
-/// One background job's settings
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct JobSet {
     pub model: Known,
@@ -113,7 +99,6 @@ pub struct JobSet {
     pub source: Result<Source, String>,
 }
 
-/// The runner's own defaults: a plan on Opus and a build on Sonnet, both by size, on the Sources table's order
 impl Default for LaneSet {
     fn default() -> Self {
         let stage = |model: &str| Stage {
@@ -130,8 +115,6 @@ impl Default for LaneSet {
     }
 }
 
-/// The effort each item size takes, a Plan row and a Build row: S, M, L, XL; and the Review row: the model and effort of the
-/// review after an M, L or XL build
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct BySize {
     pub plan: BTreeMap<String, Known>,
@@ -141,7 +124,6 @@ pub struct BySize {
 }
 
 impl BySize {
-    /// The row of a stage: "plan" is the Plan row, anything else the Build row
     pub fn row(&self, stage: &str) -> &BTreeMap<String, Known> {
         if stage == "plan" {
             &self.plan
@@ -151,7 +133,6 @@ impl BySize {
     }
 }
 
-/// A row as the runner has it till set
 fn defaults(row: &[(&str, &str)]) -> BTreeMap<String, Known> {
     row.iter()
         .map(|(size, effort)| ((*size).to_string(), Ok((*effort).to_string())))
@@ -170,33 +151,25 @@ impl Default for BySize {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Settings {
-    /// By the settings key: "" (the features runner), bugs, testfix, tools, refactor
     pub lanes: BTreeMap<String, LaneSet>,
-    /// By the job key: groom, docsweep, doctor, triage, finder
     #[serde(default)]
     pub jobs: BTreeMap<String, JobSet>,
     pub by_size: BySize,
     pub api_credit: bool,
     pub antigravity_on: bool,
-    /// Whether the window restarts by itself on newer code (sessions.json autoUpdate); a missing key is on
     #[serde(default = "on")]
     pub auto_update: bool,
-    /// When Antigravity's refusal wait ends (seconds since 1970); None for none
     pub antigravity_until: Result<Option<i64>, String>,
     #[serde(default)]
     pub antigravity_why: String,
     #[serde(default)]
     pub antigravity_no_key: bool,
-    /// When the API credit ran out (seconds since 1970); None for never
     pub used_up: Result<Option<i64>, String>,
     pub models: Vec<ModelRow>,
-    /// Antigravity's models and efforts, as last read from agy (state/agy-models.json), else the fallback list
     #[serde(default)]
     pub agy: AgyCatalog,
-    /// The Plan and Build orders of the Sources table (state/sources.json), today's when it is missing or bad
     #[serde(default)]
     pub orders: Orders,
-    /// Why that file was not read (the defaults then)
     #[serde(default)]
     pub orders_unread: Option<String>,
 }
@@ -229,24 +202,20 @@ impl Default for Settings {
     }
 }
 
-/// A /config name: no space, nothing a shell would read
 pub(crate) fn model_ok(m: &str) -> bool {
     (1..=40).contains(&m.len())
         && m.chars()
             .all(|c| c.is_ascii_alphanumeric() || "._[]-".contains(c))
 }
 
-/// The value as text in the words of the red line: a string as it is, anything else as JSON
 fn shown(v: &Value) -> String {
     v.as_str().map_or(v.to_string(), String::from)
 }
 
-/// A field that is there: a missing one and a null one are the same
 fn field<'a>(one: &'a Map<String, Value>, key: &str) -> Option<&'a Value> {
     one.get(key).filter(|v| !v.is_null())
 }
 
-/// The `key` of `one` when `ok` allows it, `default` when it is not there, else an error naming `who` and the value
 fn known(
     one: &Map<String, Value>,
     key: &str,
@@ -289,14 +258,14 @@ fn stage(got: Option<&Value>, who: &str, model: &str) -> Stage {
 
 fn source(got: &Map<String, Value>, id: &str) -> Result<Source, Error> {
     match field(got, "source") {
-        Some(Value::String(s)) if s == "subscription" || s == "cloud" => Ok(Source::Subscription), // the cloud left the sources (2026-10-30)
+        Some(Value::String(s)) if s == "subscription" || s == "cloud" => Ok(Source::Subscription),
         Some(Value::String(s)) if s == "api" => Ok(Source::Api),
         Some(Value::String(s)) if s == "antigravity" => Ok(Source::Antigravity),
         Some(v) => Err(Error::Unread(format!(
             "{FILE}: {id} source \"{}\" is not a source",
             shown(v)
         ))),
-        None if field(got, "cloud") == Some(&Value::Bool(true)) => Ok(Source::Subscription), // cloud: true from before the sources
+        None if field(got, "cloud") == Some(&Value::Bool(true)) => Ok(Source::Subscription),
         None => Ok(Source::Order),
     }
 }
@@ -307,7 +276,6 @@ pub(crate) fn lane(got: &Map<String, Value>, id: &str) -> LaneSet {
         && !got.contains_key("build")
         && (got.contains_key("model") || got.contains_key("effort"))
     {
-        // from before the split: a plan on Opus and a build on its model ("default" is Sonnet), both by size
         let model = got.get("model").filter(|m| *m != "default");
         let mut one = Map::new();
         if let Some(m) = model {
@@ -332,7 +300,6 @@ pub(crate) fn lane(got: &Map<String, Value>, id: &str) -> LaneSet {
     }
 }
 
-/// One row of By size: each size of `got` checked, `defaults` where it is not there
 fn row(
     got: &Map<String, Value>,
     stage: &str,
@@ -352,7 +319,6 @@ fn row(
     defaults.iter().map(one).collect()
 }
 
-/// The Review row: a model and an effort for M, L and XL, each checked (a Sonnet or a Haiku is not a model for a review)
 fn review_row(got: &Map<String, Value>) -> BTreeMap<String, Stage> {
     let one = |(size, model, effort): &(&str, &str, &str)| {
         let cell = record(got.get(*size));
@@ -380,8 +346,6 @@ fn review_row(got: &Map<String, Value>) -> BTreeMap<String, Stage> {
     BY_SIZE_REVIEW.iter().map(one).collect()
 }
 
-/// What each item size takes, By size: sessions.json's top-level bySize, each cell checked. A bySize from before the
-/// rows (sizes only) is the Plan row; the Build and Review rows then have their defaults
 pub(crate) fn by_size(all: &Map<String, Value>) -> BySize {
     let got = record(all.get("bySize"));
     if !["plan", "build", "review"]
@@ -401,8 +365,6 @@ pub(crate) fn by_size(all: &Map<String, Value>) -> BySize {
     }
 }
 
-/// A background job's settings: its own key in `all`, falling back to Fable at high for the groom and the finder and to the Features runner's line
-/// for the stage any other job borrows (with `by-size` read as M's cell of that stage's By size row)
 pub(crate) fn job(all: &Map<String, Value>, key: &str) -> JobSet {
     const FABLE_HIGH: (&str, &str) = ("fable", "high");
     let app = lane(&record(all.get("app").or_else(|| all.get(""))), "app");
@@ -466,7 +428,6 @@ pub(crate) fn job(all: &Map<String, Value>, key: &str) -> JobSet {
     }
 }
 
-/// sessions.json's lanes, jobs and sizes; a file that is no JSON, or no object, is an error in every model, effort and source
 fn sessions_json(
     kept: &mut Kept,
     state: &Path,
@@ -543,13 +504,11 @@ fn sessions_json(
     }
 }
 
-/// When Antigravity's refusal wait ends: Ok(None) when the file is missing, empty or 0
 fn until(kept: &mut Kept, state: &Path) -> Result<Option<i64>, Error> {
     kept.read(&state.join(KeyRest::FILE))
         .map_or(Ok(None), |text| KeyRest::of_text(&text))
 }
 
-/// When the API credit ran out (seconds since 1970); Ok(None) when it did not
 fn used_up(kept: &mut Kept, state: &Path) -> Result<Option<i64>, Error> {
     let Some(json) = kept.json(&state.join("api-credit.json")) else {
         return Ok(None);
@@ -566,8 +525,6 @@ fn used_up(kept: &mut Kept, state: &Path) -> Result<Option<i64>, Error> {
     }
 }
 
-/// Everything Settings shows, from the files in `state`; `sessions` holds the answers (for the model rows), `home`
-/// Claude Code's config folder
 pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Settings {
     let (lanes, jobs, by_size) = sessions_json(kept, state);
     let (orders, orders_unread) =
@@ -598,7 +555,6 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
 }
 
 impl Settings {
-    /// Every error in it, for the header's "N not read": the same words once
     pub fn unread(&self) -> Vec<String> {
         let mut bad: Vec<&String> = vec![];
         for l in self.lanes.values() {

@@ -1,6 +1,3 @@
-// An item's old text ("**title** *(S · kind)*", its lines, its words) and the pair it makes (the twin of item.ts's fromText, textOf and
-// titleOf): what `replace` and `fold` read. The pair is the item's fields and its .md; a line the fields cannot hold
-// stays in the .md with a note.
 use super::pairs::Pairs;
 use crate::reader::items::{check, is_sha, Item};
 use crate::Error;
@@ -9,7 +6,6 @@ use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-/// A title without its backticks and ** and its closing full stops (sessions drop them from commit subjects)
 pub(crate) fn no_dots(text: &str) -> String {
     text.replace(['`'], "")
         .replace("**", "")
@@ -17,7 +13,6 @@ pub(crate) fn no_dots(text: &str) -> String {
         .to_string()
 }
 
-/// The bold title an old .item file starts with, its words on one line; "" when it never closes (item.ts's titleOf)
 pub(crate) fn title_of_text(text: &str) -> String {
     let one = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let one = one
@@ -39,7 +34,6 @@ pub(crate) fn title_of_text(text: &str) -> String {
     close.map_or(String::new(), |i| rest[..i].to_string())
 }
 
-/// The part of a title a plan file's name has (names.ts's slugOf)
 pub(crate) fn slug_of(title: &str) -> String {
     let lower = title.to_lowercase();
     let mut out = String::new();
@@ -54,14 +48,12 @@ pub(crate) fn slug_of(title: &str) -> String {
     out.trim_end_matches('-').to_string()
 }
 
-/// An id for the lane's own name: the title's slug, or "item" when it has none
 pub(crate) fn slug(title: &str) -> String {
     Some(slug_of(title))
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "item".to_string())
 }
 
-/// An item and its .md as the old .item text: its head lines, its words, then Done or Shipped and Parked last (item.ts's textOf)
 pub fn text_of(item: &Item, md: &str) -> String {
     let mut lines = vec![format!(
         "**{}** *({} · {})*",
@@ -113,7 +105,6 @@ pub fn text_of(item: &Item, md: &str) -> String {
     lines.join("\n") + "\n"
 }
 
-/// What an old text gave: the item, its .md, whether it is placed last, and a note for each thing it could not map
 pub struct Converted {
     pub item: Item,
     pub md: String,
@@ -147,7 +138,6 @@ static NEEDS: LazyLock<Regex> = LazyLock::new(|| re(r"^(?:Needs|Waits):\s*item\s
 static WAITS: LazyLock<Regex> = LazyLock::new(|| re(r"^Waits:\s*(\S.*)$"));
 static VALUABLE: LazyLock<Regex> = LazyLock::new(|| re(r"^Valuable:\s*(\S.*)$"));
 
-/// The fields the lines fill, one line at a time
 struct Fields {
     rec: Map<String, Value>,
     needs: Vec<String>,
@@ -158,7 +148,6 @@ struct Fields {
 }
 
 impl Fields {
-    /// A one-value field: the first line wins
     fn set(&mut self, key: &str, value: Value) -> bool {
         if self.rec.contains_key(key) {
             return false;
@@ -167,7 +156,6 @@ impl Fields {
         true
     }
 
-    /// True when the line went into a field
     fn take(&mut self, line: &str, titles: &HashMap<String, String>) -> bool {
         if let Some(m) = QUEUED.captures(line) {
             self.queued_again = self.rec.contains_key("queued");
@@ -191,7 +179,7 @@ impl Fields {
             return named.is_some();
         }
         if let Some(m) = CONFIRMED.captures(line) {
-            let closed = m[1].split('"').count() % 2 == 1; // a quote left open wrapped
+            let closed = m[1].split('"').count() % 2 == 1;
             if closed {
                 self.confirmed.push(m[1].trim().to_string());
             }
@@ -233,9 +221,6 @@ impl Fields {
     }
 }
 
-/// An old .item text as the pair. `titles`: a title with its full stops off, its item's id (what "Pinned: after <title>" names). The
-/// tag sits right after the title, else it is the first one anywhere (taken out of the .md); none gives size S and the lane's kind,
-/// with a note. A line it cannot map stays in the .md and adds a note. Else one line saying why not: the id, then the fault
 pub fn from_text(
     id: &str,
     lane: &str,

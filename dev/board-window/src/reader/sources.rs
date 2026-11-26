@@ -1,7 +1,3 @@
-// The Sources table (state/sources.json; specs/session-settings.md): the Plan order and the Build order, the steps a session
-// tries one after the other, as the devboard writes them and the runners read them (the maintainer, 2026-11-14: "I want to be
-// able to switch both of those, to keep them on, but the fallback still would work"). A missing file is today's orders; a bad
-// file is today's orders and its reason, drawn red on the card.
 use super::agy::AgyCatalog;
 use super::settings::SIZE_EFFORTS;
 use crate::session::agy::Agy;
@@ -30,17 +26,14 @@ const DEFAULT_EQUAL: [(&str, &str, &str, &str); 10] = [
 pub const FREE_MODELS: [&str; 4] = ["sonnet", "opus", "fable", "haiku"];
 pub const SOURCE_KEYS: [&str; 3] = ["api", "antigravity", "subscription"];
 
-/// One step of an order: where a session tries to run
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub enum Step {
     Api,
-    /// agy with a model: agy's model id
     Agy(String),
     Subscription,
 }
 
 impl Step {
-    /// Its text in the file: "api", "antigravity gemini-4-neon", "subscription"
     pub fn text(&self) -> String {
         match self {
             Step::Api => "api".into(),
@@ -49,7 +42,6 @@ impl Step {
         }
     }
 
-    /// The step a file's text names
     pub fn parse(text: &str) -> Option<Step> {
         match text.trim() {
             "api" => Some(Step::Api),
@@ -62,7 +54,6 @@ impl Step {
         }
     }
 
-    /// Its source word: "api", "antigravity" or "subscription"
     pub fn source(&self) -> &'static str {
         match self {
             Step::Api => "api",
@@ -71,8 +62,6 @@ impl Step {
         }
     }
 
-    /// A session may try it: the credit and the subscription always; an Antigravity model a key offers when agy lists it, and
-    /// every such model while agy's list was not read (the stored names stay); a Claude or Orchestrator step of an old file never
     pub fn listed(&self, cat: &AgyCatalog) -> bool {
         match self {
             Step::Agy(model) => {
@@ -82,7 +71,6 @@ impl Step {
         }
     }
 
-    /// Its words on the card: "API credit", "Antigravity <the name agy shows, else the id>", "Subscription"
     pub fn words(&self, cat: &AgyCatalog) -> String {
         match self {
             Step::Api => "API credit".into(),
@@ -92,7 +80,6 @@ impl Step {
     }
 }
 
-/// One side of an equal-levels row: a model id (or Claude alias) and its effort
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct EqualSide {
     pub model: String,
@@ -108,14 +95,12 @@ impl EqualSide {
     }
 }
 
-/// One row of the Equal levels table: two model and effort pairs treated as equal on fallback
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct EqualRow {
     pub from: EqualSide,
     pub to: EqualSide,
 }
 
-/// The Plan order, the Build order, each source's excluded models, and the equal levels
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Orders {
     pub plan: Vec<Step>,
@@ -127,7 +112,6 @@ pub struct Orders {
 }
 
 impl Orders {
-    /// The initial excluded models: Hydrogen on Antigravity (the maintainer, 2026-11-21; Argon left the list on 2026-11-22)
     pub fn default_excluded() -> BTreeMap<String, Vec<String>> {
         BTreeMap::from([(
             "antigravity".to_string(),
@@ -135,7 +119,6 @@ impl Orders {
         )])
     }
 
-    /// The initial equal-levels rows from the Artificial Analysis chart (the maintainer, 2026-11-21)
     pub fn default_equal() -> Vec<EqualRow> {
         DEFAULT_EQUAL
             .iter()
@@ -146,8 +129,6 @@ impl Orders {
             .collect()
     }
 
-    /// A Claude model and effort no row names yet, for a new row: a row on a pair already named would never apply, since the
-    /// first matching row wins. The first free pair of sonnet, opus, fable, haiku; all taken gives sonnet high
     pub fn free_level(&self) -> EqualSide {
         let named = |model: &str, effort: &str| {
             self.equal
@@ -168,7 +149,6 @@ impl Orders {
             )
     }
 
-    /// Today's orders: Plan api, subscription; Build api, agy Neon, subscription
     pub fn defaults() -> Orders {
         Orders {
             plan: vec![Step::Api, Step::Subscription],
@@ -178,7 +158,6 @@ impl Orders {
         }
     }
 
-    /// The order of a stage: "plan" the Plan order, any other the Build order
     pub fn of(&self, stage: &str) -> &[Step] {
         if stage == "plan" {
             &self.plan
@@ -187,7 +166,6 @@ impl Orders {
         }
     }
 
-    /// The order of a stage to change: "plan" the Plan order, any other the Build order
     pub fn of_mut(&mut self, stage: &str) -> &mut Vec<Step> {
         if stage == "plan" {
             &mut self.plan
@@ -196,17 +174,14 @@ impl Orders {
         }
     }
 
-    /// Excluded model ids for `source`
     pub fn excluded_of(&self, source: &str) -> &[String] {
         self.excluded.get(source).map_or(&[], Vec::as_slice)
     }
 
-    /// Whether `model` is excluded on `source`
     pub fn is_excluded(&self, source: &str, model: &str) -> bool {
         Self::excluded_for(&self.excluded, source, model)
     }
 
-    /// Whether `model` is excluded on `source` in `excluded`
     pub fn excluded_for(
         excluded: &BTreeMap<String, Vec<String>>,
         source: &str,
@@ -217,13 +192,11 @@ impl Orders {
             .is_some_and(|list| list.iter().any(|m| m == model))
     }
 
-    /// What the file holds
     fn json(&self) -> Value {
         let texts = |steps: &[Step]| steps.iter().map(Step::text).collect::<Vec<_>>();
         json!({"plan": texts(&self.plan), "build": texts(&self.build), "excluded": self.excluded, "equal": self.equal})
     }
 
-    /// Parses one side (`from` or `to`) of an equal-levels row
     fn parse_side(
         row: &serde_json::Map<String, Value>,
         side: &str,
@@ -246,7 +219,6 @@ impl Orders {
         })
     }
 
-    /// Parses the optional `equal` list; absent uses the seeds, an empty list stays empty, invalid returns an unread error
     fn parse_equal(raw: Option<&Value>) -> Result<Vec<EqualRow>, Error> {
         let Some(raw) = raw else {
             return Ok(Self::default_equal());
@@ -268,7 +240,6 @@ impl Orders {
         Ok(out)
     }
 
-    /// Parses the optional `excluded` map; absent uses the seed, invalid returns an unread error
     fn parse_excluded(raw: Option<&Value>) -> Result<BTreeMap<String, Vec<String>>, Error> {
         let Some(raw) = raw else {
             return Ok(Self::default_excluded());
@@ -303,7 +274,6 @@ impl Orders {
         Ok(out)
     }
 
-    /// The orders in a file's text: none (no file) is the defaults with no error; a text that cannot be read is the defaults and why
     pub fn of_text(text: Option<&str>) -> (Orders, Option<String>) {
         let Some(text) = text else {
             return (Self::defaults(), None);
@@ -351,12 +321,10 @@ impl Orders {
         }
     }
 
-    /// The orders in `state`: the defaults when the file is not there or not right (and why)
     pub fn read(state: &Path) -> (Orders, Option<String>) {
         Self::of_text(std::fs::read_to_string(state.join(FILE)).ok().as_deref())
     }
 
-    /// The orders written to `state`
     pub fn write(&self, state: &Path) -> std::io::Result<()> {
         let text = serde_json::to_string_pretty(&self.json()).unwrap_or_default() + "\n";
         crate::cmds::files::put_beside(&state.join(FILE), &text)
@@ -370,9 +338,6 @@ impl Default for Orders {
     }
 }
 
-/// The first start of the board: no sources.json yet, so it writes today's orders, and the runners' and the groom's, doctor's
-/// and finder's old "source":"antigravity" goes from sessions.json so they read Order; the docs sweep and the triage keep theirs
-/// (held to Antigravity on Flash; the maintainer, 2026-11-08)
 pub fn first_start(state: &Path) {
     if state.join(FILE).exists() {
         return;

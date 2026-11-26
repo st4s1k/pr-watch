@@ -1,7 +1,3 @@
-// The Sessions card as typed values (the read in Rust, part 4): the runners' sessions, each with what it cost so far, where
-// it runs and on which model; yours and the other Claude sessions on this Mac, and what Clean up ends (claudes.rs); a
-// record that does not parse or a ps that cannot run is a red line, a cost or a source it cannot read is an error drawn
-// red and counted in the header, never a 0 or nothing. It was devboard/hooks/reader/sessions.ts.
 use super::claudes::Claudes;
 use super::laststep;
 use super::models::{self, ModelRow};
@@ -20,7 +16,6 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The folders the read looks in: the tools, Claude Code's config folder, the home shown as "~", the clone and the work folders
 pub struct Dirs {
     pub tools: PathBuf,
     pub claude: PathBuf,
@@ -29,7 +24,6 @@ pub struct Dirs {
     pub work: PathBuf,
 }
 
-/// The work folders: PR_WATCH_WORK, else pr-watch-work beside the clone (the tools' parent)
 pub fn work_of(tools: &Path) -> PathBuf {
     let clone = tools.parent().unwrap_or(tools);
     std::env::var_os("PR_WATCH_WORK")
@@ -38,7 +32,6 @@ pub fn work_of(tools: &Path) -> PathBuf {
 }
 
 impl Dirs {
-    /// This Mac's: the clone is the tools' parent, the work folders are PR_WATCH_WORK or pr-watch-work beside the clone
     pub fn of(tools: &Path, claude: &Path) -> Dirs {
         let clone = tools.parent().unwrap_or(tools).to_path_buf();
         let work = work_of(tools);
@@ -55,32 +48,23 @@ impl Dirs {
     }
 }
 
-/// What a session runs on
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub enum On {
     Claude,
     Antigravity,
 }
 
-/// Where a runner's session runs and on which model, as the runner wrote it beside the session's answer (<answer>.source)
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct RunsOn {
     pub on: On,
-    /// The model in words: "Sonnet 5.5"
     pub model: String,
-    /// "high"; "" when the session runs on Claude Code's own
     pub effort: String,
-    /// When Antigravity's refusal wait ends (seconds since 1970), for a Claude session that took over from it
     pub out_till: Option<i64>,
-    /// The review after this build: its model in words and its effort; none for a session with no review after it
     #[serde(default)]
     pub review: Option<(String, String)>,
 }
 
 impl RunsOn {
-    /// "Antigravity · Sonnet 5.5 high"; a build with a review after it adds " · review Opus 5.5 high" (before the Antigravity
-    /// note); a Claude session while Antigravity is out adds " (Antigravity out till 04:41)", or the date and time when that is
-    /// not today ("Fri 6 Nov 18:41"), as the Settings foot says a wait's end
     pub fn words(&self, now: Timestamp, zone: &TimeZone) -> String {
         let source = if self.on == On::Antigravity {
             "Antigravity"
@@ -109,17 +93,14 @@ impl RunsOn {
     }
 }
 
-/// What a session cost so far: Claude's in M units, Antigravity's in tokens
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub enum Cost {
     Units(f64),
     Tokens(u64),
-    /// A Claude session with no record or log line yet: not a miss, it has said nothing so far
     NoReply,
 }
 
 impl Cost {
-    /// "0.59 M units so far", "28.6k tokens so far"
     pub fn words(&self) -> String {
         match self {
             Cost::Units(u) => format!("{u:.2} M units so far"),
@@ -130,33 +111,26 @@ impl Cost {
     }
 }
 
-/// The lane of the groom sweep's session
 pub const SWEEP_LANE: &str = "sweep";
 
-/// One runner session: a `claude -p` or `agy -p` process whose parent has a label (build, plan, fix, rebase, triage ...)
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct RunnerSession {
     pub label: String,
     pub pid: String,
     pub minutes: u64,
-    /// bugs, testfix, tools or refactor by the runner's tmux tree, errors for triage, "" for the feature runner's, sweep for the groom sweep
     pub lane: String,
     pub cost: Result<Cost, String>,
     pub runs_on: Result<RunsOn, String>,
-    /// "HH:MM" of its newest step in <answer>.live ("" when it has none): a sign of life for a quiet lane
     #[serde(default)]
     pub step: String,
-    /// That step's words ("read items.rs", "" when it has none) and when <answer>.live last changed, seconds since 1970
     #[serde(default)]
     pub step_words: String,
     #[serde(default)]
     pub step_at: Option<i64>,
-    /// Its <answer>.live file: the steps of an Antigravity session, which has no transcript
     #[serde(default)]
     pub live: PathBuf,
 }
 
-/// A Claude session of the maintainer's, on this Mac
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct Own {
@@ -166,12 +140,10 @@ pub struct Own {
     pub pid: String,
     pub sid: String,
     pub minutes: i64,
-    /// Whether you named it (/rename, --name): Clean up never ends it
     #[serde(rename = "byHand")]
     pub by_hand: bool,
 }
 
-/// The card: the runners', yours (in pr-watch's folders), the others on this Mac, what Clean up ends, and what could not be read
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct Sessions {
@@ -182,12 +154,10 @@ pub struct Sessions {
     pub others: Vec<Own>,
     pub cleanup: Vec<Own>,
     pub bad: Vec<String>,
-    /// Why ps could not be read: a Session then says it, never "no session runs"
     pub ps: Option<String>,
 }
 
 impl Sessions {
-    /// The lines for the header's "N not read": a record or ps that failed, and each runner's cost or source it could not read
     pub fn unread(&self) -> Vec<String> {
         let each = self.runner.iter().flat_map(|s| {
             let who = crate::runners::session_name(&s.lane, &s.label);
@@ -200,8 +170,6 @@ impl Sessions {
     }
 }
 
-/// A runner session's row in words: its state, the tail after it (where it runs, on which model, what it cost), the hover
-/// (its pid, then why anything is unknown) and whether any of it is unknown, to draw red
 pub fn runner_words(
     s: &RunnerSession,
     now: Timestamp,
@@ -230,7 +198,6 @@ pub fn runner_words(
     )
 }
 
-/// The sessions as of `now`; `table` is the process table or why there is none, `models` the model rows of Settings
 pub fn read(
     kept: &mut Kept,
     dirs: &Dirs,
@@ -241,7 +208,6 @@ pub fn read(
     read_in(kept, dirs, table, &procs::panes(), models, now)
 }
 
-/// The same with the tmux panes given (`procs::panes()`'s), so a read names its own
 pub fn read_in(
     kept: &mut Kept,
     dirs: &Dirs,
@@ -268,19 +234,17 @@ pub fn read_in(
         .iter()
         .filter(|p| is_session(&p.command))
         .map(|p| p.pid.as_str())
-        .collect(); // an ended one too: never yours
+        .collect();
     let mut made = Claudes { dirs, table, now }.read(kept, &runner_pids);
     made.runner = runner;
     kept.places.save();
     made
 }
 
-/// A process is a runner session: `claude -p` or `agy -p`
 fn is_session(command: &str) -> bool {
     command.starts_with("claude -p ") || command.starts_with("agy -p ")
 }
 
-/// The runners' sessions in the process table
 fn runner_sessions(
     kept: &mut Kept,
     dirs: &Dirs,
@@ -290,7 +254,6 @@ fn runner_sessions(
 ) -> Vec<RunnerSession> {
     let labels = procs::labels(table);
     let answers = answers(&DevHome::of(&dirs.tools).join("sessions"));
-    // the runner keeps <answer>.pid while a session runs: a process no file names has just ended (or is another clone's)
     let found: Vec<(&Proc, &String, &PathBuf)> = table
         .iter()
         .filter(|p| is_session(&p.command))
@@ -353,8 +316,6 @@ fn runner_sessions(
         .collect()
 }
 
-/// The answer file of each running runner session by its pid: the runner keeps the pid in <answer>.pid while it runs;
-/// when a pid was used twice (a crashed run's file is left), the newer answer's wins
 fn answers(folder: &Path) -> HashMap<String, PathBuf> {
     let mut names: Vec<String> = fs::read_dir(folder)
         .into_iter()
@@ -377,12 +338,10 @@ fn answers(folder: &Path) -> HashMap<String, PathBuf> {
     by
 }
 
-/// A file beside the answer: <answer><ext>
 fn beside(answer: &Path, ext: &str) -> PathBuf {
     PathBuf::from(format!("{}{ext}", answer.display()))
 }
 
-/// An Antigravity session's tokens so far, from <answer>.tokens that live keeps
 fn tokens(answer: &Path) -> Result<Cost, Error> {
     let file = beside(answer, ".tokens");
     let text = fs::read_to_string(&file)
@@ -396,7 +355,6 @@ fn tokens(answer: &Path) -> Result<Cost, Error> {
     })
 }
 
-/// What a file beside the answer says, trimmed ("" when it is not there)
 fn said(answer: &Path, ext: &str) -> String {
     fs::read_to_string(beside(answer, ext))
         .unwrap_or_default()
@@ -404,8 +362,6 @@ fn said(answer: &Path, ext: &str) -> String {
         .to_string()
 }
 
-/// Where the session runs and on which model: <answer>.source as the runner wrote it, the model in words (what live saw
-/// Claude start on, else the alias's version, else the id in words), the effort (the runner's, else what live saw)
 fn runs_on(answer: &Path, models: &[ModelRow]) -> Result<RunsOn, Error> {
     let unknown = |why: String| Error::Unread(format!("source unknown: {why}"));
     let file = beside(answer, ".source");
@@ -423,7 +379,6 @@ fn runs_on(answer: &Path, models: &[ModelRow]) -> Result<RunsOn, Error> {
             )))
         }
     };
-    // what live saw Claude start on counts for a Claude run only: an Antigravity run goes on in the answer of a Claude one
     let live = if on == On::Claude {
         models::name(&said(answer, ".model"))
     } else {
@@ -454,7 +409,6 @@ fn runs_on(answer: &Path, models: &[ModelRow]) -> Result<RunsOn, Error> {
     })
 }
 
-/// A model's alias in words: its row's version, else the id in words
 fn version_words(alias: &str, models: &[ModelRow]) -> String {
     models
         .iter()
@@ -462,8 +416,6 @@ fn version_words(alias: &str, models: &[ModelRow]) -> String {
         .map_or_else(|| models::name(alias), |row| row.version.clone())
 }
 
-/// The review after a build, from <answer>.source's "review": its model in words and its effort; none when it is not there or
-/// names no model
 fn review_on(review: &Value, models: &[ModelRow]) -> Option<(String, String)> {
     let model = version_words(review["model"].as_str()?.trim(), models);
     (!model.is_empty()).then(|| {

@@ -1,9 +1,3 @@
-// The Claude sessions on this Mac (the read in Rust, part 4): the live ones in Claude Code's own records (<claude>/sessions/
-// <pid>.json), yours (in the clone or a work folder) and the others, each with its name, folder, state, pid, session id,
-// minutes and whether you named it by hand, and what Clean up ends. A record counts while a claude process runs by that
-// pid and started no later than the record plus a minute (a crashed session leaves its record, and its pid may go to
-// another program, a later claude too); cmds/endsession.rs holds to the same. It was the second half of
-// devboard/hooks/reader/sessions.ts, firstask.ts and hooks/cleanup.ts.
 use super::procs::Proc;
 use super::sessions::{Dirs, Own, Sessions};
 use super::transcripts::project_folder;
@@ -16,14 +10,10 @@ use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-/// The process starts a little before it writes its record
 const SLACK_MS: i64 = 60_000;
-/// The first request is looked for in this much of the transcript's start; a long session's file is big
 const HEAD: u64 = 65_536;
-/// Characters of the request kept: the row cuts the rest with …
 const MOST: usize = 100;
 
-/// The places Claude Code keeps its records in, the process table, and the moment of the read
 pub(super) struct Claudes<'a> {
     pub(super) dirs: &'a Dirs,
     pub(super) table: &'a [Proc],
@@ -31,7 +21,6 @@ pub(super) struct Claudes<'a> {
 }
 
 impl Claudes<'_> {
-    /// A chat that took a topic's name (dev/topics/<name>.md, or done/): never in Clean up
     fn has_topic(&self, name: &str) -> bool {
         let tools = &self.dirs.tools;
         !name.is_empty()
@@ -44,7 +33,6 @@ impl Claudes<'_> {
             })
     }
 
-    /// The command runs claude: `(^|/)claude( |$)` somewhere in it
     fn runs_claude(command: &str) -> bool {
         command.match_indices("claude").any(|(i, word)| {
             let (before, after) = (&command[..i], &command[i + word.len()..]);
@@ -53,8 +41,6 @@ impl Claudes<'_> {
         })
     }
 
-    /// The words a person typed in a transcript line: a message's text; "" for a command, a reminder or a tool's result
-    /// (each starts with <), a meta line and a line that is no request
     fn typed(entry: &Value) -> String {
         if entry["type"] != "user" || entry["isMeta"] == true {
             return String::new();
@@ -82,7 +68,6 @@ impl Claudes<'_> {
         }
     }
 
-    /// The first words of a session's first request, from its transcript's start; "" when it has none yet
     fn first_ask(&self, cwd: &str, sid: &str) -> String {
         if sid.is_empty() || cwd.is_empty() {
             return String::new();
@@ -116,7 +101,6 @@ impl Claudes<'_> {
         }
     }
 
-    /// A folder is pr-watch's development: the clone (its dev/ too) or a work folder (pr-watch-work/<name>), itself or by its real path
     fn related(&self, cwd: &str) -> bool {
         let dirs = self.dirs;
         let tops: Vec<PathBuf> = [&dirs.clone, &dirs.work]
@@ -130,8 +114,6 @@ impl Claudes<'_> {
             && (inside(Path::new(cwd)) || fs::canonicalize(cwd).is_ok_and(|real| inside(&real)))
     }
 
-    /// One live record as the card shows it: a name Claude Code made up (nameSource "derived", like pr-watch-e0) gives way to
-    /// the first words of its first request
     fn shown(&self, kept: &mut Kept, record: &Value) -> Own {
         let dirs = self.dirs;
         let text = |key: &str| record[key].as_str().unwrap_or("").to_string();
@@ -169,7 +151,6 @@ impl Claudes<'_> {
         }
     }
 
-    /// A session's first request, kept by its session id once found
     fn ask_of(&self, kept: &mut Kept, cwd: &str, sid: &str) -> String {
         if let Some(found) = kept.asks.get(sid) {
             return found.clone();
@@ -181,7 +162,6 @@ impl Claudes<'_> {
         found
     }
 
-    /// When the process `pid` started, in ms, if it runs claude now
     fn running(&self, pid: &str) -> Option<i64> {
         let now_ms = self.now.as_millisecond();
         self.table
@@ -190,7 +170,6 @@ impl Claudes<'_> {
             .map(|p| now_ms - p.secs as i64 * 1000)
     }
 
-    /// Yours and the others, from the live records; `runner_pids` (the runners' own sessions) are left out
     pub(super) fn read(&self, kept: &mut Kept, runner_pids: &HashSet<&str>) -> Sessions {
         let dirs = self.dirs;
         let folder = dirs.claude.join("sessions");
@@ -218,7 +197,6 @@ impl Claudes<'_> {
                 .file_name()
                 .map_or(String::new(), |n| n.to_string_lossy().into_owned());
             let Ok(record) = serde_json::from_str::<Value>(&text) else {
-                // a leftover of a session that ended is no concern; one whose pid runs claude now is a line that cannot be read
                 let stem = name.trim_end_matches(".json");
                 if self.running(stem).is_some() {
                     made.bad

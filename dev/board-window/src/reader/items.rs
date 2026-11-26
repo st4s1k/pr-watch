@@ -1,7 +1,3 @@
-// A queue item as the item files give it (it was devboard/hooks/reader/item.ts, which checked the same fields): one
-// <id>.json per item in dev/queue/<folder>/ or parked|later|done/<folder>/, with the .md its `content` names. Typed:
-// serde checks the shapes (a size, a kind, no unknown key), `check` the rest. A file that fails says why in one line.
-// The Queue (queue.rs) reads its lanes with the same Item (part 6 of the read in Rust).
 use super::holds::{PAUSE_ROWS, RUNNERS};
 pub use super::sizes::{Kind, Size};
 use super::Kept;
@@ -12,7 +8,6 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-/// When and why an item was parked or cut
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Why {
@@ -20,7 +15,6 @@ pub struct Why {
     pub why: String,
 }
 
-/// What finished an item: its commit, its release, or both
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Done {
@@ -30,7 +24,6 @@ pub struct Done {
     pub version: Option<String>,
 }
 
-/// One part of an item built in steps
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Step {
@@ -42,7 +35,6 @@ pub struct Step {
     pub done: Option<String>,
 }
 
-/// An item as its file is written: the fields in this order, a missing one and an empty list left out (item.ts's toJson)
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct Item {
@@ -79,7 +71,6 @@ pub struct Item {
 }
 
 impl Item {
-    /// When the item was queued (this Mac's time); none with none, or a date that is not one
     pub(crate) fn queued_at(&self) -> Option<i64> {
         let at: jiff::civil::DateTime = self.queued.as_deref()?.replace(' ', "T").parse().ok()?;
         Some(
@@ -91,7 +82,6 @@ impl Item {
     }
 }
 
-/// What a folder gave: its rows, and a line for each file that could not be read (shown in red, counted in the header)
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct Listed<T> {
     pub rows: Vec<T>,
@@ -108,7 +98,6 @@ impl<T> Default for Listed<T> {
     }
 }
 
-/// The runners' lanes: (queue folder, key in the read), in the board's order
 pub(crate) fn lanes() -> impl Iterator<Item = (&'static str, &'static str)> {
     PAUSE_ROWS.into_iter().take(RUNNERS)
 }
@@ -176,7 +165,6 @@ fn needs_fault(v: &[String]) -> Option<String> {
         .map(|x| format!("needs \"{x}\" is not an item id"))
 }
 
-/// A list of at least one path items/….md
 fn paths(name: &str, v: &[String]) -> Option<String> {
     if v.is_empty() {
         return Some(format!("{name} is not a list of paths items/….md"));
@@ -207,7 +195,6 @@ fn step_fault(s: &Step) -> Option<String> {
         })
 }
 
-/// The first fault of the id, as the words after the file's path
 fn id_fault(item: &Item, stem: &str) -> Option<String> {
     if !is_id(&item.id) {
         return Some(format!(
@@ -224,7 +211,6 @@ fn id_fault(item: &Item, stem: &str) -> Option<String> {
     None
 }
 
-/// The first fault of the fields serde did not check, after the id and the lane, as the words after the file's path
 fn fault(item: &Item) -> Option<String> {
     line("title", &item.title)
         .or_else(|| paths("content", &item.content))
@@ -262,8 +248,6 @@ fn done_fault(d: &Done) -> Option<String> {
     })
 }
 
-/// The item a file's text gives, or one line naming the first fault, starting with `rel` (the path under dev/queue);
-/// the file's folder (`folder`) is the lane and its name the id
 pub fn check(text: &str, rel: &str, folder: &str) -> Result<Item, Error> {
     let at = |why: String| Error::Item {
         rel: rel.into(),
@@ -271,13 +255,13 @@ pub fn check(text: &str, rel: &str, folder: &str) -> Result<Item, Error> {
     };
     let mut json: serde_json::Value = serde_json::from_str(text).map_err(|e| at(e.to_string()))?;
     if let Some(o) = json.as_object_mut() {
-        o.remove("pinned"); // the old pin (gone since 2026-11-21, VIP is the one mark): read, never kept; a rewrite drops it
+        o.remove("pinned");
     }
     if let Some((key, _)) = json
         .as_object()
         .and_then(|o| o.iter().find(|(_, v)| v.is_null()))
     {
-        return Err(at(format!("{key} is null, leave it out"))); // item.ts took a missing field, never a null one
+        return Err(at(format!("{key} is null, leave it out")));
     }
     let item: Item = serde_json::from_value(json).map_err(|e| at(e.to_string()))?;
     let file = rel.rsplit('/').next().unwrap_or(rel);
@@ -298,13 +282,10 @@ pub fn check(text: &str, rel: &str, folder: &str) -> Result<Item, Error> {
     }
 }
 
-/// The items in dev/queue/`sub` (queued, parked/<folder> ...): each with its .md text ("" when none) and its path; a file
-/// that fails its checks, or a folder that cannot be listed, is a line in `bad`. A missing folder is an empty one.
 pub fn folder(kept: &mut Kept, queue: &Path, sub: &str) -> Listed<(Item, String, PathBuf)> {
     read_folder(kept, queue, sub, true)
 }
 
-/// The same with no .md read: for who wants an item's fields alone (every item of every lane, to tell what a need is)
 pub fn fields_in(kept: &mut Kept, queue: &Path, sub: &str) -> Listed<(Item, String, PathBuf)> {
     read_folder(kept, queue, sub, false)
 }
@@ -333,7 +314,7 @@ fn read_folder(
         let path = queue.join(sub).join(&name);
         let Some(text) = kept.read(&path) else {
             if path.exists() {
-                out.bad.push(format!("{sub}/{name}: cannot read the file")); // a missing one went since the listing
+                out.bad.push(format!("{sub}/{name}: cannot read the file"));
             }
             continue;
         };
@@ -353,7 +334,6 @@ fn read_folder(
     out
 }
 
-/// The lines for the header's "N not read": each lane's bad lines under the card's name ("Tools's Parked: ...")
 pub(crate) fn unread<T>(card: &str, lanes: &[(&'static str, Listed<T>)]) -> Vec<String> {
     let line = |(key, l): &(&str, Listed<T>)| {
         l.bad
@@ -364,18 +344,15 @@ pub(crate) fn unread<T>(card: &str, lanes: &[(&'static str, Listed<T>)]) -> Vec<
     lanes.iter().flat_map(line).collect()
 }
 
-/// A title as the queue lists it: its closing full stops off (it was devboard/hooks/reader/text.ts plain)
 pub(crate) fn dots_off(title: &str) -> String {
     title.trim_end_matches('.').to_string()
 }
 
-/// Whether two titles are the same item's, however their spaces fall and with or without closing full stops
 pub(crate) fn same_title(a: &str, b: &str) -> bool {
     let words = |t: &str| dots_off(t).split_whitespace().collect::<Vec<_>>().join(" ");
     words(a) == words(b)
 }
 
-/// The titles of the items in dev/queue/`sub`, closing full stops and extra spaces off
 pub(crate) fn titles(kept: &mut Kept, queue: &Path, sub: &str) -> Vec<String> {
     folder(kept, queue, sub)
         .rows

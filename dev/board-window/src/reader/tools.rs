@@ -1,12 +1,3 @@
-// The Tools lane's item in flight (the read in Rust, part 8). Whoever builds a tools item writes state/tools-flight.json at each
-// stage with `prw-dev run tools-flight`: its item, size, kind, stage (build, check, merge, live or done), since when, a note,
-// who builds it (the runner or you by hand), when each stage began (at{}), how long a pause held each (held{}, seconds) and a
-// failed check (failed{what, at}). Four stages: Build and Check run, with their minutes; Merge (onto main, pushed) and Live (the
-// clone took it, the runners restarted) are held, with no counter. Done before the stage it is in, waiting after. No record, or one
-// that says done, is no item in flight; a record that is no JSON, or says a stage, size, kind or builder the window does not
-// know, is an error shown red, not an empty lane. A stage ends at the next one's start only when that is not before its own
-// (a time left by the part before ends nothing). An item built in parts has a Parts row (partsrow.rs), and Build says its
-// session's last step (laststep.rs). It was tools.ts in devboard/hooks/reader/.
 use super::buildcosts::{self, Built};
 use super::flight::{hm, By, Flight, InFlight};
 use super::hang::hours_minutes;
@@ -28,37 +19,29 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
 
-/// A failed check a fix session works on: what failed and when
 #[derive(Clone, Debug, PartialEq)]
 pub struct Failed {
     pub what: String,
     pub at: Timestamp,
 }
 
-/// state/tools-flight.json as whoever builds wrote it
 #[derive(Clone, Debug, PartialEq)]
 pub struct Record {
     pub item: String,
     pub size: Option<Size>,
     pub kind: Option<Kind>,
     pub by: By,
-    /// Build, Check, Merge or Live
     pub stage: StageName,
-    /// When the stage it is in began; none when the record names no time
     pub since: Option<Timestamp>,
     pub note: String,
-    /// When each stage began, by its key (build, check, merge, live)
     pub at: BTreeMap<String, Timestamp>,
-    /// How long a pause held each stage, seconds
     pub held: BTreeMap<String, u64>,
     pub failed: Option<Failed>,
-    /// The branch the item is built on ("tools/<name>"); none when the record names none
     pub branch: String,
 }
 
 const FILE: &str = "state/tools-flight.json";
 
-/// The four stages in order: their key in the record, their words and their share of the journey bar
 const STAGES: [(StageName, &str, &str, &str, f64); 4] = [
     (StageName::Build, "build", "", "built", 6.0),
     (
@@ -84,14 +67,12 @@ const STAGES: [(StageName, &str, &str, &str, f64); 4] = [
     ),
 ];
 
-/// A time the record names, or why it is none
 fn time(what: &str, v: &Value) -> Result<Timestamp, Error> {
     v.as_str()
         .and_then(iso)
         .ok_or_else(|| Error::Unread(format!("{FILE}: {what} {v} is not a time")))
 }
 
-/// Seconds a pause held a stage: a number, or the digits of one
 fn seconds(stage: &str, v: &Value) -> Result<u64, Error> {
     let given = v
         .as_f64()
@@ -106,7 +87,6 @@ fn seconds(stage: &str, v: &Value) -> Result<u64, Error> {
         })
 }
 
-/// The record in the file's text: none when it names no item or its stage is done; an error for anything it cannot take
 fn parse(said: &str) -> Result<Option<Record>, Error> {
     let v: Value = serde_json::from_str(said)
         .map_err(|e| Error::Unread(format!("{FILE} is not JSON: {e}")))?;
@@ -188,14 +168,11 @@ fn parse(said: &str) -> Result<Option<Record>, Error> {
     }))
 }
 
-/// The record whoever builds wrote: none when there is none or its stage is done; why it cannot be read otherwise
 pub fn record(kept: &mut Kept, state: &Path) -> Result<Option<Record>, Error> {
     kept.read(&state.join("tools-flight.json"))
         .map_or(Ok(None), |said| parse(&said))
 }
 
-/// A stage's minutes: its wall clock from `start` to `end` (to `stop` while it is the one running, or now), less the time a pause
-/// held it before (`held`, seconds, which Resume adds); none without a start
 fn minutes(
     start: Option<Timestamp>,
     end: Option<Timestamp>,
@@ -206,8 +183,6 @@ fn minutes(
     Some(wall.saturating_sub(held / 60))
 }
 
-/// The stages: done before the one the item is in, that one running (Build, Check: their minutes) or held (Merge, Live: no
-/// counter), waiting after. `paused`: when the build was paused, where the stage it is in stops counting
 fn stages(r: &Record, paused: Option<Timestamp>, now: Timestamp) -> Vec<Stage> {
     let mut at = r.at.clone();
     let current = STAGES.iter().position(|s| s.0 == r.stage).unwrap_or(0);
@@ -226,7 +201,7 @@ fn stages(r: &Record, paused: Option<Timestamp>, now: Timestamp) -> Vec<Stage> {
                 now
             };
             let start = time(i);
-            let end = time(i + 1).filter(|end| start.is_none_or(|start| *end >= start)); // an end before its start is the part before's
+            let end = time(i + 1).filter(|end| start.is_none_or(|start| *end >= start));
             let took = minutes(start, end, stop, r.held.get(key).copied().unwrap_or(0));
             match i.cmp(&current) {
                 std::cmp::Ordering::Less => match took.filter(|_| timed) {
@@ -258,7 +233,7 @@ fn stages(r: &Record, paused: Option<Timestamp>, now: Timestamp) -> Vec<Stage> {
                         (true, None) => {
                             Stage::new(name, StageState::Running, "–", "", detail, weight)
                                 .fraction(0.5)
-                        } // no start time: not known
+                        }
                         (false, _) => Stage::new(name, StageState::Held, "–", "", detail, weight),
                     }
                 }
@@ -268,7 +243,6 @@ fn stages(r: &Record, paused: Option<Timestamp>, now: Timestamp) -> Vec<Stage> {
         .collect()
 }
 
-/// Whether the clone has main: its origin/main is an ancestor of its main. Exit 1 is "not yet"; any other failure is an error
 fn clone_has_main(tools: &Path) -> Result<bool, Error> {
     let out = Command::new("git")
         .arg("-C")
@@ -290,9 +264,6 @@ fn clone_has_main(tools: &Path) -> Result<bool, Error> {
     }
 }
 
-/// What the build of this item cost on its own, M units: while it builds, its session's cost so far and nothing else (the tools
-/// build before it was another item's); after the build, the tools build that finished and names its title, else the newest;
-/// none for an item built by hand, and none when it is not known
 fn units(r: &Record, sessions: &Sessions, built: &[Built]) -> Option<f64> {
     if r.by == By::Hand {
         return None;
@@ -301,7 +272,7 @@ fn units(r: &Record, sessions: &Sessions, built: &[Built]) -> Option<f64> {
         let running = sessions
             .runner
             .iter()
-            .find(|s| s.lane == "tools" && matches!(s.label.as_str(), "build" | "review"))?; // a review is the build's own stage
+            .find(|s| s.lane == "tools" && matches!(s.label.as_str(), "build" | "review"))?;
         return running.cost.as_ref().ok().and_then(|c| match c {
             Cost::Units(u) => Some(*u),
             Cost::Tokens(_) | Cost::NoReply => None,
@@ -316,8 +287,6 @@ fn units(r: &Record, sessions: &Sessions, built: &[Built]) -> Option<f64> {
     titled.or_else(|| mine().next()).map(|b| b.units)
 }
 
-/// The session id of the tools build that finished and names this item's title, once the build is over; "" while it builds, for
-/// an item built by hand, and when no build names it (another item's session is never offered)
 fn build_session<'a>(r: &Record, built: &'a [Built]) -> &'a str {
     if r.by == By::Hand || r.stage == StageName::Build {
         return "";
@@ -335,7 +304,6 @@ fn build_session<'a>(r: &Record, built: &'a [Built]) -> &'a str {
         .map_or("", |b| b.sid.as_str())
 }
 
-/// The Tools item of this title in dev/queue/tools: its id and its text
 fn queued(kept: &mut Kept, tools: &Path, title: &str) -> Option<(String, String)> {
     let found = items::folder(kept, &DevHome::of(tools).join("queue"), "tools")
         .rows
@@ -344,7 +312,6 @@ fn queued(kept: &mut Kept, tools: &Path, title: &str) -> Option<(String, String)
     found.map(|(i, md, _)| (i.id, md))
 }
 
-/// The build session's last step and its age at `stop` (now, or when a pause began); none past Build, or with no step yet
 fn last_step(r: &Record, sessions: &Sessions, stop: Timestamp) -> Option<LastStep> {
     let s = sessions.runner.iter().find(|s| {
         r.stage == StageName::Build
@@ -359,7 +326,6 @@ fn last_step(r: &Record, sessions: &Sessions, stop: Timestamp) -> Option<LastSte
     .filter(|l| !l.words.is_empty())
 }
 
-/// The item in flight of the Tools lane, or why it cannot be made; `record` as read, `lines` the lane's lines of queue.log
 pub fn read(
     kept: &mut Kept,
     tools: &Path,
@@ -407,7 +373,6 @@ pub fn read(
         plans: &DevHome::of(tools).join("state/plans"),
         lane: "tools",
     };
-    // pushed (Merge on): the text calls the part built, and the next one is not in hand until its build starts
     let in_hand = if matches!(r.stage, StageName::Build | StageName::Check) {
         began.as_str()
     } else {
@@ -430,7 +395,7 @@ pub fn read(
         release_eta: String::new(),
         vip: file
             .as_ref()
-            .is_some_and(|(id, _)| vipneeds::lifted(kept, tools).contains(id)), // by its id in dev/queue/tools
+            .is_some_and(|(id, _)| vipneeds::lifted(kept, tools).contains(id)),
         check_logs: Some(r.branch.trim_start_matches("tools/"))
             .filter(|b| !b.is_empty())
             .map(|b| ("check".to_string(), format!("sessions/tools-check-{b}.log")))

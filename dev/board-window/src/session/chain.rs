@@ -1,6 +1,3 @@
-// The chain of steps one session tries, one after the other (the maintainer, 2026-11-14: "I want to be able to switch both of
-// those, to keep them on, but the fallback still would work"): from the stage's order in state/sources.json, the row's pick, the
-// two master switches and the session's model. Pure: the world says which step is ready (session/mod.rs).
 use super::agy::Agy;
 use super::masters::Masters;
 use super::pool::KeyRest;
@@ -13,8 +10,6 @@ use jiff::Timestamp;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// The sources configuration for resolving a session's chain: stage order, agy catalog, excluded models, and equal levels;
-/// `company`: the session's prompt names company data; `keyed`: the keychain holds the Gemini key
 pub struct ChainSources<'a> {
     pub order: &'a [Step],
     pub cat: &'a AgyCatalog,
@@ -24,11 +19,9 @@ pub struct ChainSources<'a> {
     pub keyed: bool,
 }
 
-/// The chain of one session
 pub struct Chain;
 
 impl Chain {
-    /// The Claude family alias for a full Claude model id (`claude-opus-5-5` -> `opus`), or None if not a `claude-*` id
     pub fn claude_alias(model: &str) -> Option<&str> {
         model
             .strip_prefix("claude-")?
@@ -37,14 +30,10 @@ impl Chain {
             .filter(|w| !w.is_empty())
     }
 
-    /// Normalizes a `claude-*` id to its Claude family alias; leaves other model ids as-is
     fn canonical_model(model: &str) -> &str {
         Self::claude_alias(model).unwrap_or(model)
     }
 
-    /// Maps a step's model and effort from `base` using `equal`; matches both sides of each row and normalizes `claude-*` ids.
-    /// A Claude step on a Gemini base runs the stage's own Claude model (Sonnet for a build, Opus for a plan), on the effort of
-    /// the first row that pairs it with the base; no row keeps the base effort. Otherwise `base` is kept when no row matches
     pub fn step_level(step: &Step, base: &Settings, stage: &str, equal: &[EqualRow]) -> Settings {
         let base_key = Self::canonical_model(&base.model);
         let find = |want: &dyn Fn(&str) -> bool| -> Option<&EqualSide> {
@@ -78,7 +67,6 @@ impl Chain {
                 if !Agy::is_gemini(&base.model) {
                     return base.clone();
                 }
-                // a Gemini base falls back to the stage's own Claude model, never to another one (Fable is the scarce week)
                 let own = Self::claude_model(stage);
                 let effort = find(&|m| Self::canonical_model(m) == own)
                     .map_or_else(|| base.effort.clone(), |side| side.effort.clone());
@@ -91,7 +79,6 @@ impl Chain {
         }
     }
 
-    /// Whether `step` is dropped because its resolved model is excluded on its source
     fn step_excluded(step: &Step, base: &Settings, label: &str, src: &ChainSources) -> bool {
         match step {
             Step::Api | Step::Subscription => {
@@ -108,7 +95,6 @@ impl Chain {
         }
     }
 
-    /// The chain before excluded models are filtered out: switches, the key, company data and unlisted models are applied, the order as written
     fn candidates(
         src: &ChainSources,
         pick: Source,
@@ -148,17 +134,11 @@ impl Chain {
             Step::Subscription => true,
         });
         if !steps.contains(&Step::Subscription) {
-            steps.push(Step::Subscription); // an order that does not list it ends on it; when excluded it stays so skipped_excluded reports it, then Chain::of drops it
+            steps.push(Step::Subscription);
         }
         steps
     }
 
-    /// The steps of a session of `label` on `base`: Order takes the stage's `order`, Api its Api steps (else the credit alone),
-    /// Antigravity its Antigravity steps (else the subscription), Subscription none. A switch that is off drops its steps, and so
-    /// does a missing key or a prompt that names company data. An Antigravity model `cat` does not list is dropped from the order
-    /// first. Steps whose resolved model is in `excluded` for that source are
-    /// dropped. The docs sweep and the triage on a Gemini model, on Order or Antigravity, start on that model, and the chain goes
-    /// on with the Claude one. The order is kept as written, steps after the Subscription too; an order that does not list the Subscription ends on it unless excluded
     pub fn of(
         src: &ChainSources,
         pick: Source,
@@ -171,7 +151,6 @@ impl Chain {
         steps
     }
 
-    /// Steps dropped from the chain only because their resolved model is in `excluded` for their source
     pub fn skipped_excluded(
         src: &ChainSources,
         pick: Source,
@@ -193,17 +172,14 @@ impl Chain {
         }
     }
 
-    /// The first step in `steps` that is ready; none when every step is resting, off or excluded
     pub fn first_ready(steps: &[Step], mut ready: impl FnMut(&Step) -> bool) -> Option<Step> {
         steps.iter().find(|step| ready(step)).cloned()
     }
 
-    /// The first step that is ready, else Subscription
     pub fn first(steps: &[Step], ready: impl FnMut(&Step) -> bool) -> Step {
         Self::first_ready(steps, ready).unwrap_or(Step::Subscription)
     }
 
-    /// The order a session of this stage or job key follows: plan and review the Plan order, a job its own stage's, any other the Build order
     pub fn stage(key: &str) -> &'static str {
         match key {
             "plan" | "review" => "plan",
@@ -217,7 +193,6 @@ impl Chain {
         }
     }
 
-    /// The Claude model a Claude step runs on when the setting names a model Claude has not (a Gemini one): Opus for a plan, Sonnet for a build
     pub fn claude_model(key: &str) -> &'static str {
         if Self::stage(key) == "plan" {
             "opus"

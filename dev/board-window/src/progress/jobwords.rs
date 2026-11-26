@@ -1,14 +1,8 @@
-// The tests job's words for /progress's Tests row (the TypeScript reader's testsjob.ts words, result and kindWords): its state
-// first, then a line for each thing more: "v1.77.0 passed (nightly: full suite, 38 min, 14:05)", "v1.106.2, nightly: full suite ·
-// 3 of ~14 min · ends about 16:19", "waits for the next release", "not running: new releases go untested ...".
 use crate::reader::testsjob::{JobState, Outcome, Queued, TestsJob};
 
-/// The tests job's words
 pub struct JobWords<'a>(pub &'a TestsJob);
 
 impl JobWords<'_> {
-    /// Which kind of run, in a few words: "changed: 212 tests" ("changed files' tests" until its count is known), "nightly: full
-    /// suite"; `old`: what a tests-job.json from before the kinds says
     fn kind(&self, old: &str) -> String {
         let b = self.0;
         match b.kind.as_str() {
@@ -22,7 +16,6 @@ impl JobWords<'_> {
         }
     }
 
-    /// The last part of a test's name: after the last dot or the last `::`
     pub(crate) fn short_test(test: &str) -> &str {
         test.rsplit(['.', ':'])
             .next()
@@ -30,7 +23,6 @@ impl JobWords<'_> {
             .unwrap_or(test)
     }
 
-    /// The shown run's result in a few words: "v1.77.0 passed (nightly: full suite, 38 min, 14:05)", or failed with its tests
     fn result(&self) -> String {
         let b = self.0;
         let parts: Vec<String> = [
@@ -98,7 +90,6 @@ impl JobWords<'_> {
         }
     }
 
-    /// The tests job for /progress's Tests row: its state first, then a line for each thing more
     pub fn lines(&self) -> Vec<String> {
         let b = self.0;
         let last = self.result();

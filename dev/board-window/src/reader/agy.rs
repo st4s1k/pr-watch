@@ -1,11 +1,3 @@
-// Antigravity's models and each model's efforts, for the jobs' Model and Effort pickers and the runner's `--effort`. The
-// list comes from agy's ACP server (`agy acp`, JSON-RPC a line on stdin and stdout), never from the text of `agy models`
-// (the maintainer, 2026-11-08: "can't do this, cause it is not deterministic, I don't want to parse volatile strings"), so
-// a new model shows with no code change (the maintainer, 2026-11-06: "not hardcode ... what if google releases a cool
-// coding model"). `session/new` gives the models and `session/set_config_option` each model's efforts; no prompt is
-// sent, so a read costs no quota. The read is kept in state/agy-models.json; `FALLBACK` is the last resort when there is
-// none, and the pickers say so. Types first (the maintainer, 2026-11-08: "how can you TDD without structs and traits?"):
-// `AgyCatalog::read` takes an `AgyConfig`, the real `AcpConfig` or a test's `RecordedConfig`.
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::put_beside;
 use crate::error::IoAt;
@@ -21,24 +13,17 @@ use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 pub const NO_KEY: &str = "agy acp: no Gemini key read from the keychain, agy not started";
-/// The cache, in state/
 pub const FILE: &str = "agy-models.json";
-/// The whole live read is stopped after this
 pub const LIMIT: Duration = Duration::from_secs(8);
-/// A kept read is good this long (seconds)
 const FRESH: i64 = 24 * 3600;
-/// A failed read is tried again after this (seconds)
 const AGAIN: i64 = 300;
 
-/// The list for when agy cannot be asked and nothing is kept: value, name, whether it takes an effort. The only list in code
 const FALLBACK: [(&str, &str, bool); 2] = [
     ("gemini-4-argon", "Gemini 4 Argon", true),
     ("gemini-3.8-flash", "Gemini 3.8 Flash", true),
 ];
 const FALLBACK_EFFORTS: [&str; 3] = ["low", "medium", "high"];
 
-/// One model agy offers: the value it is picked by, the name agy shows, and its efforts as agy names them (text, not an
-/// enum: a new level must show too). No efforts: the model takes none
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct AgyModel {
     pub value: String,
@@ -46,14 +31,12 @@ pub struct AgyModel {
     pub efforts: Vec<String>,
 }
 
-/// Every model agy offers, in agy's order; `why_fallback`: why this is the list in code and not agy's
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct AgyCatalog {
     models: Vec<AgyModel>,
     pub why_fallback: Option<String>,
 }
 
-/// Before any read: the fallback list
 impl Default for AgyCatalog {
     fn default() -> Self {
         AgyCatalog::fallback("it was not read yet")
@@ -61,7 +44,6 @@ impl Default for AgyCatalog {
 }
 
 impl AgyCatalog {
-    /// The list in code, with why agy's own is not here
     pub fn fallback(why: &str) -> AgyCatalog {
         let efforts = |takes: bool| {
             if takes {
@@ -85,7 +67,6 @@ impl AgyCatalog {
         self.models.iter().find(|m| m.value == value)
     }
 
-    /// That model's efforts (none in the list: it takes no effort); None for a model agy does not list
     pub fn efforts_of(&self, value: &str) -> Option<&[String]> {
         self.model(value).map(|m| m.efforts.as_slice())
     }
@@ -95,12 +76,10 @@ impl AgyCatalog {
             .is_some_and(|efforts| efforts.iter().any(|e| e == effort))
     }
 
-    /// The name agy shows for that value
     pub fn name_of(&self, value: &str) -> Option<&str> {
         self.model(value).map(|m| m.name.as_str())
     }
 
-    /// The value a name picks
     pub fn value_of(&self, name: &str) -> Option<&str> {
         self.models
             .iter()
@@ -108,12 +87,10 @@ impl AgyCatalog {
             .map(|m| m.value.as_str())
     }
 
-    /// Every model's name, in agy's order
     pub fn names(&self) -> Vec<String> {
         self.models.iter().map(|m| m.name.clone()).collect()
     }
 
-    /// Every model's name whose value is not in `excluded`, in agy's order
     pub fn names_without(&self, excluded: &[String]) -> Vec<String> {
         self.models
             .iter()
@@ -122,7 +99,6 @@ impl AgyCatalog {
             .collect()
     }
 
-    /// The list from agy: the models asked once, then each model's efforts, each value once; only the Gemini models a key offers
     pub fn read(config: &mut impl AgyConfig) -> Result<AgyCatalog, Error> {
         let mut models: Vec<AgyModel> = vec![];
         for (value, name) in config.options(None)?.models {
@@ -146,8 +122,6 @@ impl AgyCatalog {
     }
 }
 
-/// What one reply of agy's ACP server offers: the models (value, name), and the efforts of the model picked now (None:
-/// it takes none)
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfigOptions {
     pub models: Vec<(String, String)>,
@@ -160,7 +134,6 @@ fn error_of(reply: &Value) -> Option<String> {
     Some(message.map_or_else(|| error.to_string(), String::from))
 }
 
-/// The (value, name) of each option of a select entry; a group's options count as its own
 fn options_of(entry: &Value) -> Vec<(String, String)> {
     let mut out = vec![];
     for option in entry
@@ -185,8 +158,6 @@ fn options_of(entry: &Value) -> Vec<(String, String)> {
 }
 
 impl ConfigOptions {
-    /// From a `session/new` or `session/set_config_option` reply: `result.configOptions`, its entry `model` and its entry
-    /// `thought_level`. A reply with an error, or with no configOptions, is why not
     pub fn from_reply(reply: &Value) -> Result<ConfigOptions, Error> {
         if let Some(why) = error_of(reply) {
             return Err(Error::Failed(format!("agy acp: {why}")));
@@ -208,14 +179,10 @@ impl ConfigOptions {
     }
 }
 
-/// Where the options come from: agy's ACP server, or a test's saved replies. `None`: a new session's options; a model:
-/// the options once that model is picked
 pub trait AgyConfig {
     fn options(&mut self, model: Option<&str>) -> Result<ConfigOptions, Error>;
 }
 
-/// Saved replies, for the tests: the `session/new` reply, and the `session/set_config_option` reply of some models (any
-/// other model answers as the new session did). `asked`: what it was asked, in order
 pub struct RecordedConfig {
     new: Value,
     sets: Vec<(String, Value)>,
@@ -247,8 +214,6 @@ impl AgyConfig for RecordedConfig {
     }
 }
 
-/// `agy acp`, running: asked a line at a time, each answer found by its id. It is ended when dropped, also after a
-/// failure: agy does not exit by itself (checked 2026-11-12)
 pub struct AcpConfig {
     child: Child,
     stdin: ChildStdin,
@@ -261,7 +226,6 @@ pub struct AcpConfig {
 }
 
 impl AcpConfig {
-    /// Starts `call` (the real one: `agy acp`) in `dir`, says hello and signs in with `key`; `limit` is for the whole read
     pub fn start(
         call: &[String],
         dir: &Path,
@@ -285,7 +249,6 @@ impl AcpConfig {
         let (stdin, stdout) = (child.stdin.take(), child.stdout.take());
         let (tx, lines) = channel();
         std::thread::spawn(move || {
-            // its lines go to the channel until it ends or nobody listens
             for line in stdout
                 .into_iter()
                 .flat_map(|out| BufReader::new(out).lines())
@@ -317,7 +280,6 @@ impl AcpConfig {
         Ok(config)
     }
 
-    /// One request and its reply: lines with another id (a note, another answer) are passed over
     fn ask(&mut self, method: &str, params: Value) -> Result<Value, Error> {
         self.asked += 1;
         let request =
@@ -372,7 +334,6 @@ impl Drop for AcpConfig {
     }
 }
 
-/// agy's program: ~/.local/bin/agy when it is there (a tmux session or the app may lack that folder on its PATH)
 pub fn agy_program() -> String {
     let own = std::env::var_os("HOME")
         .map(PathBuf::from)
@@ -385,7 +346,6 @@ pub fn agy_program() -> String {
     }
 }
 
-/// The list read from agy now, run in `dir` (a folder of no repo); agy is ended after it
 pub fn read_live(dir: &Path) -> Result<AgyCatalog, Error> {
     AgyCatalog::read(&mut AcpConfig::start(
         &[agy_program(), "acp".to_string()],
@@ -399,8 +359,6 @@ pub fn key() -> Option<String> {
     Some(Keychain::read(Keychain::GEMINI_KEY)).filter(|key| !key.is_empty())
 }
 
-/// state/agy-models.json as kept: when it was read (seconds since 1970), why the last read failed ("" when it did not),
-/// and the models of the last read that worked
 #[derive(Serialize, Deserialize, Default)]
 struct Cache {
     #[serde(default)]
@@ -415,7 +373,6 @@ fn cache_in(state: &Path) -> Option<Cache> {
     serde_json::from_str(&std::fs::read_to_string(state.join(FILE)).ok()?).ok()
 }
 
-/// The list from the cache's text; the fallback list, with why, when there is no file, it does not parse or it holds no model
 pub fn cached(text: Option<&str>) -> AgyCatalog {
     let Some(text) = text else {
         return AgyCatalog::fallback(&format!("state/{FILE} is not there yet"));
@@ -448,7 +405,6 @@ pub fn no_key(text: Option<&str>) -> bool {
         .is_some_and(|cache| cache.err == NO_KEY)
 }
 
-/// Whether the list is read again at `now`: no cache, one older than a day, or a failed read older than 5 min
 pub fn stale(state: &Path, now: i64) -> bool {
     match cache_in(state) {
         None => true,
@@ -456,7 +412,6 @@ pub fn stale(state: &Path, now: i64) -> bool {
     }
 }
 
-/// A read kept in the cache with its time; one that failed keeps the old models and says why
 pub fn keep_read(tools: &Path, got: Result<AgyCatalog, Error>, now: i64) {
     let cache = match got {
         Ok(catalog) => Cache {
@@ -475,7 +430,6 @@ pub fn keep_read(tools: &Path, got: Result<AgyCatalog, Error>, now: i64) {
     crate::slow::keep(tools, FILE, &json!(cache).to_string());
 }
 
-/// The cache marked old, so the next look reads agy again (a job's Source was set to Antigravity); its models stay till then
 pub fn mark_stale(state: &Path) {
     if let Some(cache) = cache_in(state) {
         let _ = put_beside(

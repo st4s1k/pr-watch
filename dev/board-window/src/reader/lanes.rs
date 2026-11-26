@@ -1,6 +1,3 @@
-// The runners' own lines in queue.log (the read in Rust, part 5): whose each line is, the usage gate's pause, why a runner
-// stopped, and what it waits for at the ship lock. It was devboard/hooks/reader/lanes.ts, lockwait.ts and finished.ts.
-// The tests job's own lines are found in jobs.rs.
 use super::doctors::{LANES, RUNNERS};
 use super::jobs::job_lines;
 use super::Kept;
@@ -31,7 +28,6 @@ static NO_RESULT: LazyLock<Regex> = LazyLock::new(|| re(r"session: no result lin
 static NOT_A_LANE: LazyLock<Regex> = LazyLock::new(|| re(r"^.{17}(watchdog|groom|docs sweep): "));
 static WAITS: LazyLock<Regex> = LazyLock::new(|| re(r"^ {2}waits for (.+?), then (.+)$"));
 
-/// Whether the line begins with a stamp ("2026-10-07 14:41")
 pub(crate) fn stamped(line: &str) -> bool {
     let b = line.as_bytes();
     b.len() >= 16
@@ -43,25 +39,21 @@ pub(crate) fn stamped(line: &str) -> bool {
         })
 }
 
-/// A line's words after its stamp and the space: JavaScript's slice(17), "" for a shorter line
 pub(crate) fn text(line: &str) -> &str {
     line.get(17..).unwrap_or("")
 }
 
-/// A line's time, in this Mac's zone; none for a line without a stamp
 pub(crate) fn stamp_at(line: &str) -> Option<Timestamp> {
     let head = line.get(..16).filter(|_| stamped(line))?.replace(' ', "T");
     let at: jiff::civil::DateTime = head.parse().ok()?;
     Some(at.to_zoned(TimeZone::system()).ok()?.timestamp())
 }
 
-/// What a "start: " line builds
 pub fn start_item(line: &str) -> String {
     let item = line.split_once("start: ").map_or("", |(_, rest)| rest);
     item.split(" (while").next().unwrap_or("").to_string()
 }
 
-/// A line of a lane's builder 2 or more: "[bugs 2] ", "[queue 3] " (builder 1 keeps the lane's own tag)
 fn numbered(words: &str) -> bool {
     let Some(tag) = words
         .strip_prefix('[')
@@ -75,9 +67,6 @@ fn numbered(words: &str) -> bool {
     })
 }
 
-/// The lines of each runner, keyed as the read keys its lanes (queue, bugs, testfix, tools, refactor): the feature runner's
-/// (the tests job's, the errors loop's and the other runners' left out), the bug runner's with its "[bugs] " off, and the
-/// others' with their tag off; each gate note with its runner's lines
 pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
     let job = job_lines(log);
     let (mut items, mut bugs) = (vec![], vec![]);
@@ -108,9 +97,6 @@ pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
     all
 }
 
-/// The lines each lane the watchdog watches has, keyed as `split` keys them, then the tests job's (tests) and the errors loop's
-/// (errors): it was laneLines in devboard/hooks/reader/watchlanes.ts. The feature runner's are not the watchdog's, the
-/// groom's or the sweep's. The health loop writes none
 pub fn watched(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
     let mut all = split(log);
     if let Some((_, items)) = all.iter_mut().find(|(key, _)| *key == "queue") {
@@ -129,7 +115,6 @@ pub fn watched(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
     all
 }
 
-/// The lines of each builder 2 or more of a build lane, keyed by its mark ("bugs2", "queue3", "refactor2"), in the order first seen
 fn builders_lines(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
     let mut seen: Vec<(String, u32)> = vec![];
     for l in log {
@@ -162,7 +147,6 @@ fn builders_lines(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
         .collect()
 }
 
-/// The lines of the runner whose queue.log lines start `tag`, the tag taken off
 pub(crate) fn tagged(log: &[String], tag: &str) -> Vec<String> {
     let mine = |l: &String| {
         (text(l).starts_with(tag) && stamped(l))
@@ -171,7 +155,6 @@ pub(crate) fn tagged(log: &[String], tag: &str) -> Vec<String> {
     log.iter().filter_map(mine).collect()
 }
 
-/// Why a runner stopped, the item it was on, what its last session said and when
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct Stopped {
     pub item: String,
@@ -180,12 +163,10 @@ pub struct Stopped {
     pub time: String,
 }
 
-/// No fault in a stop: its queue ran out, or you stopped it
 pub fn calm(s: &Stopped) -> bool {
     s.why.contains("the queue is empty") || s.why.starts_with("stopped (STOP")
 }
 
-/// The last words of a session that ended with no result line: its answer file's, else its errors'
 fn said(kept: &mut Kept, path: &str) -> String {
     for name in [path.to_string(), format!("{path}.err")] {
         let text = kept.read(Path::new(&name)).unwrap_or_default();
@@ -196,7 +177,6 @@ fn said(kept: &mut Kept, path: &str) -> String {
     String::new()
 }
 
-/// What the runner stopped on, why, and what its last session said; none when its lines do not say it stopped
 pub fn stopped(kept: &mut Kept, lines: &[String]) -> Option<Stopped> {
     let after16 = |l: &str| l.get(16..).unwrap_or("").to_string();
     let at = lines
@@ -229,8 +209,6 @@ pub fn stopped(kept: &mut Kept, lines: &[String]) -> Option<Stopped> {
     })
 }
 
-/// A line queue-add or a queue move could not queue: the log line's time ("2026-10-31 09:15"), the runner ("" the feature
-/// runner, bugs, testfix or refactor) and what it said
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct NotApplied {
     pub time: String,
@@ -241,7 +219,6 @@ pub struct NotApplied {
 static NOT_APPLIED: LazyLock<Regex> =
     LazyLock::new(|| re(r"^(\[bugs\] |\[testfix\] |\[rust\] )?  (not queued: .+)$"));
 
-/// What a runner could not queue in the last day, oldest first
 pub fn not_applied(log: &[String], now: Timestamp) -> Vec<NotApplied> {
     let since = now.as_second() - 24 * 3600;
     let mut out: Vec<NotApplied> = vec![];
@@ -265,9 +242,6 @@ pub fn not_applied(log: &[String], now: Timestamp) -> Vec<NotApplied> {
     out
 }
 
-/// Whether a runner waits at the ship lock: its last line of its own says "waits for <whose step>, then <what it does>"
-/// (hold.ts says it once and nothing more until it has the lock). The watchdog's, the groom's and the sweep's lines are no
-/// runner's
 pub fn lock_wait(lines: &[String]) -> bool {
     lines
         .iter()

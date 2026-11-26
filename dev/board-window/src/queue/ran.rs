@@ -1,6 +1,3 @@
-// What one git call gave (`Branch::run` makes it).
-
-/// What a git call gave
 pub struct Ran {
     pub status: i32,
     pub stdout: String,

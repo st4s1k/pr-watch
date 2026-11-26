@@ -1,7 +1,3 @@
-// What a runner ships (the read in Rust, part 5): the item handed to its check, from the runner's own lines in queue.log, and
-// for each of its check, push and release whether it waits, runs, is done or failed; its version and the commit pushed.
-// Git gives the title, the tag that holds the pushed commit, and whether a build changed only BUILDING.md. It was shipping()
-// in devboard/hooks/reader/shipping.ts.
 use super::donegit::git;
 use super::lanes::stamp_at;
 use super::runners::Releasing;
@@ -13,8 +9,6 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::LazyLock;
 
-/// A step of shipping: it waits, runs, is done, failed or held (the Tools lane's Merge and Live wait for a pass, not for a
-/// turn)
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub enum StageState {
     Waits,
@@ -24,7 +18,6 @@ pub enum StageState {
     Held,
 }
 
-/// The item handed to its check: its commit and title, the three steps, the release's version, the commit as pushed
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Ship {
     pub commit: String,
@@ -33,37 +26,27 @@ pub struct Ship {
     pub push: StageState,
     pub release: StageState,
     pub version: String,
-    /// The hash it went to main as, once pushed
     #[serde(default)]
     pub pushed: Option<String>,
-    /// The build changed nothing to ship (BUILDING.md only)
     #[serde(default)]
     pub nothing: bool,
-    /// The version it already shipped in, for a build that changed nothing to ship
     #[serde(default)]
     pub shipped_in: Option<String>,
-    /// It goes out with the next release
     #[serde(default)]
     pub later: bool,
-    /// The runner parked it
     #[serde(default)]
     pub parked: bool,
-    /// The log line of its check, as written (stamp and all): what the check said last, for the card's words
     #[serde(default)]
     pub checked: String,
-    /// The step a running check is on: scripts, cargo, tests, or "" between steps
     #[serde(default)]
     pub step: String,
-    /// How long its ship has run, seconds, while one runs
     #[serde(default)]
     pub secs: Option<u64>,
-    /// The release being cut for it now
     #[serde(default)]
     pub cut: Option<Releasing>,
 }
 
 impl Ship {
-    /// Whether it is on its way: not parked, and not all three steps done
     pub fn shipping(&self) -> bool {
         !self.parked
             && !(self.check == StageState::Done
@@ -71,7 +54,6 @@ impl Ship {
                 && self.release == StageState::Done)
     }
 
-    /// A ship with its check in `check` and the rest waiting
     pub(crate) fn begun(commit: String, title: String, check: StageState) -> Ship {
         let waits = StageState::Waits;
         Ship {
@@ -113,7 +95,6 @@ static PARKED: LazyLock<Regex> = LazyLock::new(|| re(r#"  parked ""#));
 static ALREADY: LazyLock<Regex> = LazyLock::new(|| re(r"already shipped in (v\d+\.\d+\.\d+)"));
 pub(crate) static RELEASE: LazyLock<Regex> = LazyLock::new(|| re(r"^v\d+\.\d+\.\d+$"));
 
-/// A commit's title: its subject before the first ". ", closing full stops off
 pub(crate) fn title(subject: &str) -> String {
     subject
         .trim()
@@ -124,10 +105,8 @@ pub(crate) fn title(subject: &str) -> String {
         .to_string()
 }
 
-/// A ship that runs (prw-dev run ship <sha>): its commit, for how long, its pid
 pub type ShipRun = (String, u64, String);
 
-/// A ship that runs and wrote no line yet: its check runs since it started
 fn checking(repo: &Path, run: &ShipRun) -> Result<Ship, Error> {
     let subject = git(
         repo,
@@ -142,7 +121,6 @@ fn checking(repo: &Path, run: &ShipRun) -> Result<Ship, Error> {
     })
 }
 
-/// The step a running check is on, from the last of its step lines: cargo, the cargo lock wait, the changed files' tests, or between steps ("")
 fn step_of(rest: &[String], sha: &str) -> String {
     let step = re(&format!(
         "  {} (?:runs|passes|fails|parses|waits)",
@@ -162,7 +140,6 @@ fn step_of(rest: &[String], sha: &str) -> String {
     }
 }
 
-/// Whether the commit changed BUILDING.md (WORK.md, as it was called) and nothing else (nothing the app ships)
 fn only_building_md(repo: &Path, sha: &str) -> Result<bool, Error> {
     let said = git(
         repo,
@@ -177,7 +154,6 @@ fn only_building_md(repo: &Path, sha: &str) -> Result<bool, Error> {
     Ok(!files.is_empty() && files.iter().all(|f| *f == "BUILDING.md" || *f == "WORK.md"))
 }
 
-/// The steps of the check as the lines after it say them
 fn check_of(rest: &[String], sha: &str, running: bool) -> StageState {
     let has = |pattern: String| {
         let found = re(&pattern);
@@ -200,16 +176,12 @@ fn check_of(rest: &[String], sha: &str, running: bool) -> StageState {
             StageState::Running
         } else {
             StageState::Done
-        } // no ship runs: it stopped short of a push
+        }
     } else {
         StageState::Waits
     }
 }
 
-/// The item handed to its check last, from the runner's own lines (`lines`, its tag off): its check, push and release.
-/// `release_now`: the release being cut now; `run`: the ship that runs now, if one does; `releases`: false for
-/// the tests runner, whose push goes out with the next release; none when no item reached its check. A git call that fails
-/// is an error: the commit it names is not there to read
 pub fn read(
     repo: &Path,
     lines: &[String],
@@ -226,7 +198,7 @@ pub fn read(
                 < began.div_euclid(60_000) * 60_000
         };
         if checked.is_none_or(older) {
-            return checking(repo, run).map(Some); // the last check in the log is an older one's
+            return checking(repo, run).map(Some);
         }
     }
     let Some(at) = checked else { return Ok(None) };
@@ -275,11 +247,10 @@ pub fn read(
             }
         }
     }
-    ship.pushed.clone_from(&pushed); // on GitHub now: the board links its commit page
+    ship.pushed.clone_from(&pushed);
     if let Some(p) =
         pushed.filter(|_| matches!(ship.release, StageState::Failed | StageState::Waits))
     {
-        // the other runner's release took it, or there is nothing to release (a test-only fix writes no changelog section)
         let tags = git(
             repo,
             &["tag", "--contains", &p, "--sort=v:refname"],

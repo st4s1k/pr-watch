@@ -235,17 +235,63 @@ fn a_paused_release_cut_waits_for_resume() {
 }
 
 #[test]
-fn a_cut_that_would_wait_starts_nothing_and_says_nothing() {
+fn a_cut_that_would_wait_starts_nothing_and_says_why_once() {
     let mut w = Made {
         cut_waits: Some("  release waits for 1 bug queued at the last release".into()),
         ..to_cut()
     };
     Daily::cut_left(&mut w);
-    assert!(w.started.is_empty() && w.said.is_empty());
+    Daily::cut_left(&mut w);
+    assert!(w.started.is_empty());
+    assert_eq!(
+        w.said,
+        ["watchdog: release waits for 1 bug queued at the last release"]
+    );
+    w.cut_waits = Some("  release waits for the docs item of the release's sweep".into());
+    Daily::cut_left(&mut w);
+    assert_eq!(w.said.len(), 2);
     w.cut_waits = None;
     Daily::cut_left(&mut w);
     assert_eq!(w.started.len(), 1);
     assert!(w.started[0].starts_with(CUT), "{:?}", w.started);
+}
+
+#[test]
+fn a_fix_under_24_h_logs_why_it_waits_once_and_a_tag_under_1_h_says_nothing() {
+    let mut young_tag = Made {
+        tag_at: NOW - 59 * 60,
+        unreleased: true,
+        ..world()
+    };
+    young_tag.set(".release-kind", "minor\n");
+    young_tag.set(".watchdog-cut", &format!("{}\n", NOW - 3 * DAY as i64));
+    Daily::cut_left(&mut young_tag);
+    assert!(young_tag.started.is_empty() && young_tag.said.is_empty());
+
+    let mut old_tag = Made {
+        tag_at: NOW - 61 * 60,
+        unreleased: true,
+        ..world()
+    };
+    old_tag.set(".release-kind", "minor\n");
+    old_tag.set(".watchdog-cut", &format!("{}\n", NOW - 3 * DAY as i64));
+    Daily::cut_left(&mut old_tag);
+    assert_eq!(old_tag.started.len(), 1);
+
+    let mut young_fix = Made {
+        tag_at: NOW - 2 * 3600,
+        unreleased: true,
+        fix_at: Some(NOW - 3 * 3600),
+        ..world()
+    };
+    young_fix.set(".watchdog-cut", &format!("{}\n", NOW - 3 * DAY as i64));
+    Daily::cut_left(&mut young_fix);
+    Daily::cut_left(&mut young_fix);
+    assert!(young_fix.started.is_empty());
+    assert_eq!(
+        young_fix.said,
+        ["watchdog: release waits: a fix waits until it is 24 h old"]
+    );
 }
 
 #[test]

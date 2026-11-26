@@ -226,9 +226,9 @@ fn release_again_holds_the_lock_as_release_again_and_lets_go() {
     assert_eq!(
         w.steps,
         [
-            "hold",
             "fetch",
             "suite at main0",
+            "hold",
             "cut v1.3.0 at main0",
             "let go"
         ]
@@ -240,6 +240,75 @@ fn release_again_holds_the_lock_as_release_again_and_lets_go() {
             "releases main again".to_string()
         )]
     );
+}
+
+#[test]
+fn release_does_not_hold_the_lock_while_waiting_on_mac_suite_or_docs() {
+    let waits = MacWait {
+        pid: 4242,
+        since: None,
+        folder: "/w/ABC-101".into(),
+        key: Some("ABC-101".into()),
+    };
+    let mut w = unswept();
+    w.macs = vec![Ok(vec![waits]), Ok(vec![])];
+    ReleaseCut::again(&mut w);
+    assert_eq!(w.slept, [POLL]);
+    assert_eq!(
+        w.steps,
+        [
+            "fetch",
+            "suite at main0",
+            "docs sweep at main0",
+            "hold",
+            "cut v1.3.0 at main0",
+            "let go",
+        ]
+    );
+
+    let mut red = kit();
+    red.suites = vec![Suite::Red {
+        log: "/tmp/s.log".into(),
+        failed: vec!["x".into()],
+    }];
+    ReleaseCut::left(&mut red);
+    assert!(red.holds.is_empty(), "{:?}", red.holds);
+    assert!(
+        red.said.iter().any(|l| l.contains("release waits:")),
+        "{:?}",
+        red.said
+    );
+}
+
+#[test]
+fn hand_done_of_bugs_or_app_cuts_at_once_while_tools_does_not() {
+    let mut bugs = kit();
+    bugs.changelog = log("**Fixed**\n\n- A bug.\n");
+    ReleaseCut::after_hand_done(&mut bugs, "bugs");
+    assert_eq!(told(&bugs), ["  released v1.2.4"]);
+    assert_eq!(
+        bugs.steps,
+        [
+            "fetch",
+            "suite at main0",
+            "hold",
+            "cut v1.2.4 at main0",
+            "let go",
+        ]
+    );
+
+    let mut held = kit();
+    held.lists("bugs", Some(&["a"]), Some(&["a"]));
+    ReleaseCut::after_hand_done(&mut held, "bugs");
+    assert!(held.holds.is_empty());
+    assert_eq!(
+        told(&held),
+        ["  release waits for 1 bug queued at the last release"]
+    );
+
+    let mut tools = kit();
+    ReleaseCut::after_hand_done(&mut tools, "tools");
+    assert!(tools.steps.is_empty() && tools.said.is_empty());
 }
 
 #[test]

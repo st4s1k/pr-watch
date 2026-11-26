@@ -12,6 +12,7 @@ use regex::Regex;
 use std::path::Path;
 
 const CUT_TRIED: &str = ".watchdog-cut";
+const CUT_WAIT: &str = ".watchdog-cut-wait";
 pub const GAP: i64 = 3600;
 pub const SYSTEMS: &str = "pr-watch-systems";
 const SYSTEMS_TRIED: &str = ".watchdog-systems";
@@ -54,24 +55,49 @@ impl Daily {
         w.read(name).trim().parse().unwrap_or(0)
     }
 
+    fn say_wait_once(w: &mut dyn WatchWorld, line: &str) {
+        if w.read(CUT_WAIT).trim() != line {
+            w.write(CUT_WAIT, &format!("{line}\n"));
+            w.say(line);
+        }
+    }
+
+    fn clear_wait(w: &mut dyn WatchWorld) {
+        if !w.read(CUT_WAIT).is_empty() {
+            w.write(CUT_WAIT, "");
+        }
+    }
+
     pub fn cut_left(w: &mut dyn WatchWorld) {
         let now = w.seconds();
         if w.has(CUT) || Daily::paused(w, "release") || Daily::tried(w, CUT_TRIED) + GAP > now {
             return;
         }
         if !w.unreleased() {
+            Self::clear_wait(w);
+            return;
+        }
+        if w.tag_at() + GAP > now {
             return;
         }
         let feature = w.read(KIND).trim() == "minor";
-        if !Daily::cut_due(
-            now,
-            w.tag_at(),
-            feature,
-            (!feature).then(|| w.fix_at()).flatten(),
-        ) || w.cut_waits().is_some()
-        {
+        if !feature {
+            let fix = w.fix_at();
+            if !Daily::cut_due(now, w.tag_at(), false, fix) {
+                if fix.is_some() {
+                    Self::say_wait_once(
+                        w,
+                        "watchdog: release waits: a fix waits until it is 24 h old",
+                    );
+                }
+                return;
+            }
+        }
+        if let Some(why) = w.cut_waits() {
+            Self::say_wait_once(w, &format!("watchdog: {}", why.trim()));
             return;
         }
+        Self::clear_wait(w);
         w.write(CUT_TRIED, &format!("{now}\n"));
         w.start(
             CUT,

@@ -109,8 +109,7 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   by itself; every cut skips when no shipped file changed since the last tag. Without that section nothing is released: the cut says
   "nothing to release" and the commit waits for the next item that has one. The cut moves the section to `changelog/vX.Y.Z.md`
   and leaves one line for it in `CHANGELOG.md`, under its month; an entry is still written under `## Unreleased`.
-- A push of the app, bugs or Refactor lane cuts a release at once. A tools or tests push waits, and the watchdog cuts what is left
-  1 hour after the newest tag. To release by hand, run `./dev/board-window/target/release/prw-dev run release`. It is the
+- A push of the app, bugs or Refactor lane cuts a release at once. A tools or tests push waits, and the watchdog cuts on a feature, or on a fix 24 h old, once the newest tag is 1 h old. To release by hand, run `./dev/board-window/target/release/prw-dev run release`. It is the
   runners' own cut: it picks the version (a feature is minor, a bug fix patch), cuts it in the clean copy
   `../pr-watch-work/release` under the ship lock, and cuts again if main moved meanwhile.
 - Never run `bin/release.sh` by hand: from this checkout it skips the ship lock and the version rule, and without

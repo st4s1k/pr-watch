@@ -1,7 +1,3 @@
-// "Builds may use"'s grid: for the picked choice each number it holds is one row, its label on the left, its control
-// on the right (Spec::control), a hover text on the row (the maintainer, 2026-10-30: "usage modes are not configurable I
-// think, there are no inputs which were previously in the claude mod version"). A change, whatever the control,
-// runs one `gate-set` with that one key. The old board's boxes were devboard/hooks/gatebox.tsx and BuildsMay.tsx boxesOf.
 use crate::controls::Controls;
 use crate::curve::{pause_cal, shape_of};
 use crate::gate::{calendar_of, points_of, resume_of};
@@ -25,25 +21,21 @@ use jiff::tz::TimeZone;
 use serde_json::{json, Map, Value};
 
 pub const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const FIELD: f32 = 74.0; // a field is this wide
-const ARROWS: f32 = 14.0; // its two arrows, inside its right end
-const FROM: f32 = 52.0; // a start toggle ("Monday", "Now") is this wide
-const DAY: f32 = 33.0; // a day's toggle is this wide
-const HOT: Color32 = Color32::from_rgb(0x5d, 0x66, 0x7a); // a field's or toggle's edge under the pointer
+const FIELD: f32 = 74.0;
+const ARROWS: f32 = 14.0;
+const FROM: f32 = 52.0;
+const DAY: f32 = 33.0;
+const HOT: Color32 = Color32::from_rgb(0x5d, 0x66, 0x7a);
 
-/// What kind of control a number gets
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Unit {
     Pct,
     None,
-    Day,  // 1 Monday to 7 Sunday, shown as the day's name
-    Hour, // 0 to 23, shown as "17:00"
-    From, // 0 the week's start, 1 now: a two-part toggle
+    Day,
+    Hour,
+    From,
 }
 
-/// One row: gate-set's `key`, the number now, its range and step, its unit; the `label` on the left, the `hover` text,
-/// the dim `note` after the control, `then`, a number after the note, green, and `bad`, why gate.json's number could not be
-/// read, in red
 pub struct Spec {
     pub key: &'static str,
     pub value: f64,
@@ -56,15 +48,10 @@ pub struct Spec {
     pub note: String,
     pub then: Option<String>,
     pub bad: Option<String>,
-    /// Greyed out: the row does not apply now
     pub off: bool,
 }
 
 impl Spec {
-    /// The row's control, the right one for its number (the maintainer, 2026-10-30, variant B of the controls
-    /// sheet): a % or plain number is a field (drag, type, or its arrows inside); the corner a Sharp–Soft slider;
-    /// the day seven toggles; the hour a dropdown. Each keeps its change as one `gate-set` (`write`): a drag or a
-    /// slide writes when it is let go, not for each frame.
     pub fn control(&self, ui: &mut Ui, b: &mut Board) {
         match (self.key, self.unit) {
             ("corner", _) => self.corner(ui, b),
@@ -75,15 +62,13 @@ impl Spec {
         }
     }
 
-    /// The number kept while a drag runs, so the gate hears of it once, when the drag is let go
     fn held(ui: &Ui, id: Id) -> Option<f64> {
         ui.data(|d| d.get_temp::<f64>(id))
     }
 
-    /// A drag or a slide: shown while it runs, written once when it is let go
     fn dragging(&self, ui: &Ui, b: &mut Board, res: &Response, id: Id, v: f64) {
         if res.dragged() {
-            ui.data_mut(|d| d.insert_temp(id, snap(v, self.step))); // the number it will be, not a tenth between
+            ui.data_mut(|d| d.insert_temp(id, snap(v, self.step)));
         } else if res.drag_stopped() {
             ui.data_mut(|d| d.remove_temp::<f64>(id));
             write(b, self, v);
@@ -106,11 +91,10 @@ impl Spec {
         res.widget_info(|| WidgetInfo::slider(true, v, self.label));
         self.dragging(ui, b, &res, key, v);
         if res.changed() && !res.dragged() && !res.drag_stopped() {
-            write(b, self, v); // a click or a key
+            write(b, self, v);
         }
     }
 
-    /// Seven joined toggles, the day now lit; a click writes that day
     fn days(&self, ui: &mut Ui, b: &mut Board) {
         let was = ui.spacing().item_spacing.x;
         ui.spacing_mut().item_spacing.x = 0.0;
@@ -153,7 +137,6 @@ impl Spec {
         ui.spacing_mut().item_spacing.x = was;
     }
 
-    /// The rate's start: two toggles side by side, "Monday" and "Now"
     fn from(&self, ui: &mut Ui, b: &mut Board) {
         let was = ui.spacing().item_spacing.x;
         ui.spacing_mut().item_spacing.x = 0.0;
@@ -200,11 +183,10 @@ impl Spec {
         let shown = format!("{:02}:00", self.value as i64);
         if let Some(pick) = Controls::dropdown(ui, &self.label.to_lowercase(), &shown, &hours, &[])
         {
-            write(b, self, pick[..2].parse().unwrap_or(self.value)); // "09:00" is 9
+            write(b, self, pick[..2].parse().unwrap_or(self.value));
         }
     }
 
-    /// A field: one frame with the number in it (egui's DragValue) and two small arrows inside its right end
     fn field(&self, ui: &mut Ui, b: &mut Board) {
         let key = ui.scope_id().with(self.key);
         let mut v = Self::held(ui, key).unwrap_or(self.value);
@@ -220,7 +202,7 @@ impl Spec {
         let shown = DragValue::new(&mut v)
             .range(self.lo..=self.hi)
             .speed(self.step * 0.2)
-            .clamp_existing_to_range(false) // drawing a number outside its range must not write one
+            .clamp_existing_to_range(false)
             .update_while_editing(false)
             .custom_formatter(|n, _| tenth(n));
         let res = inner.add_sized(
@@ -267,7 +249,6 @@ impl Spec {
         }
     }
 
-    /// The field draws its own frame: egui's boxes in it have none
     fn plain(ui: &mut Ui) {
         let vis = ui.visuals_mut();
         for w in [
@@ -282,7 +263,6 @@ impl Spec {
         ui.spacing_mut().interact_size = vec2(0.0, CONTROL_HIGH);
     }
 
-    /// The two arrows at the right end of the field: 1.0 when up was pressed, -1.0 for down, else 0.0
     fn arrows(&self, ui: &mut Ui, field: Rect) -> f64 {
         let up = Rect::from_min_max(field.right_top() - vec2(ARROWS, 0.0), field.right_center());
         let down = Rect::from_min_max(
@@ -311,9 +291,7 @@ impl Spec {
         by
     }
 
-    /// True when a typed number was kept: egui keeps the typed text when Escape leaves the box, so that one is not counted
     fn typed(ui: &mut Ui, res: &Response) -> bool {
-        // egui applies the typed text a frame after Escape left the box: the frame after the Escape does not count
         let (editing, dropped) = (res.id.with("editing"), res.id.with("dropped"));
         let was = ui.data(|d| d.get_temp::<bool>(editing)) == Some(true);
         let skip = ui.data_mut(|d| d.remove_temp::<bool>(dropped)) == Some(true);
@@ -326,7 +304,6 @@ impl Spec {
     }
 }
 
-/// A number in the board's words: whole without ".0", else one decimal
 pub fn tenth(n: f64) -> String {
     let n = (n * 10.0).round() / 10.0;
     if n.fract() == 0.0 {
@@ -353,8 +330,6 @@ fn spec(key: &'static str, value: f64, hi: f64, label: &'static str, hover: &'st
     }
 }
 
-/// The rows of the gate's choice `mode`, from the read's usage `u`; none for the whole week. A row whose number
-/// gate.json holds wrongly says why
 pub fn specs(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<Spec> {
     let rows = rows(mode, u, tz);
     rows.into_iter()
@@ -487,8 +462,6 @@ fn rows(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<Spec> {
     }
 }
 
-/// The calendar's four: the pause points (with where it pauses now), the gap (with where builds go on), then the
-/// curve's start and corner
 fn calendar(u: &Usage, tz: &TimeZone, corner: Spec) -> Vec<Spec> {
     let cal = calendar_of(u, tz);
     let on = cal.map(|cal| {
@@ -538,20 +511,18 @@ fn calendar(u: &Usage, tz: &TimeZone, corner: Spec) -> Vec<Spec> {
     vec![points, gap, start, corner]
 }
 
-/// A number to the step, in tenths
 pub(crate) fn snap(n: f64, step: f64) -> f64 {
     let n = (n / step).round() * step;
     (n * 10.0).round() / 10.0
 }
 
-/// The picked choice's rows: the label, then the control with its note
 pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
     let specs = specs(u.gate.mode, u, tz);
     if specs.is_empty() {
         Limits::light(ui.ctx(), None);
         return;
     }
-    let mut pointed = None; // the line the row under the pointer sets: it is drawn thicker on the charts
+    let mut pointed = None;
     crate::parts::grid(ui, "gate rows", 2, |ui| {
         for s in specs {
             let label = ui
@@ -562,13 +533,13 @@ pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
                     fill(ui);
                     ui.add_enabled_ui(!s.off, |ui| s.control(ui, b));
                     ui.scope(|ui| {
-                        ui.spacing_mut().item_spacing.x = 4.0; // a space between words, not a gap
+                        ui.spacing_mut().item_spacing.x = 4.0;
                         ui.label(RichText::new(&s.note).color(TEXT3));
                         if let Some(then) = &s.then {
                             ui.label(RichText::new(then).color(Tone::Good.colour()));
                         }
                         if let Some(why) = &s.bad {
-                            ui.label(RichText::new(why).color(RED)); // gate.json holds it wrongly: why, where the number would be
+                            ui.label(RichText::new(why).color(RED));
                         }
                     });
                 })
@@ -587,7 +558,6 @@ pub fn day_name(n: f64) -> String {
     DAYS[(n as usize).clamp(1, 7) - 1].to_string()
 }
 
-/// One number kept: snapped to the step, in its range, one `gate-set` with its key; nothing when it is the number it was
 pub(crate) fn write(b: &mut Board, s: &Spec, n: f64) {
     let n = snap(n, s.step).clamp(s.lo, s.hi);
     if n == s.value {
@@ -597,7 +567,7 @@ pub(crate) fn write(b: &mut Board, s: &Spec, n: f64) {
         json!(n as i64)
     } else {
         json!(n)
-    }; // 9, not 9.0
+    };
     let mut keys = Map::new();
     keys.insert(s.key.to_string(), value);
     let args = Value::Object(keys).to_string();

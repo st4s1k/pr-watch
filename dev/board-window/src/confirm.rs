@@ -1,7 +1,3 @@
-// A press that cannot be taken back asks first (the maintainer, 2026-11-06 10:13: "all dangerous actions should have a
-// confirmation dialog"; 10:27: the devboard's Stop now). The question is `prw_ui::question`, an egui::Modal in the middle
-// of the window: what goes in plain words, Cancel focused, the red button the press itself. Escape and a click outside
-// answer Cancel. It is kept in egui's memory, so a control asks with `ask` from anywhere and `show` draws it once a frame.
 use crate::controls::Kind;
 use crate::icons::Icon;
 use crate::run::Cmd;
@@ -11,7 +7,6 @@ use eframe::egui::{self, Ui};
 use prw_ui::question::{self, Answer, Question};
 use prw_ui::theme::DEVBOARD;
 
-/// The question: its title, what goes (a line each), the press it asks about (its words as recorded, its icon, its command)
 #[derive(Clone)]
 pub struct Ask {
     pub title: String,
@@ -19,7 +14,7 @@ pub struct Ask {
     pub words: String,
     pub icon: Icon,
     pub cmd: Cmd,
-    fresh: bool, // not drawn yet: Cancel takes the focus in its first frame only, so Tab can move off it
+    fresh: bool,
 }
 
 impl Ask {
@@ -43,25 +38,21 @@ fn want_slot() -> egui::Id {
     egui::Id::unique("board-window-want-stop-now")
 }
 
-/// Marks that the Stop now question is wanted (the menu bar icon asked); the board asks it once it has read
 pub fn want_stop_now(ctx: &egui::Context) {
     ctx.data_mut(|d| d.insert_temp(want_slot(), true));
     ctx.request_repaint();
 }
 
-/// Whether the Stop now question was wanted; takes the mark
 pub fn take_stop_now(ctx: &egui::Context) -> bool {
     ctx.data_mut(|d| d.remove_temp::<bool>(want_slot()))
         .unwrap_or(false)
 }
 
-/// Puts the question up; the next frame draws it
 pub fn ask(ctx: &egui::Context, question: Ask) {
     ctx.data_mut(|d| d.insert_temp(slot(), question));
     ctx.request_repaint();
 }
 
-/// Draws the question while one waits: the red button runs its press, anything else drops it
 pub fn show(ui: &mut Ui, b: &mut Board) {
     let ctx = ui.ctx().clone();
     let Some(mut asked) = ctx.data(|d| d.get_temp::<Ask>(slot())) else {

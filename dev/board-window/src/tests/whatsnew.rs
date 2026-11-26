@@ -27,5 +27,5 @@ fn part_commits_with_their_own_subjects_are_one_line() {
     assert_eq!(
         join(&[("T, part 2: b", "Part 2 of 4.\n\nx")]),
         ["T, part 2: b"]
-    ); // one part names its words
+    );
 }

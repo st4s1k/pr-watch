@@ -1,10 +1,6 @@
-// A Dock start gets PATH=/usr/bin:/bin:/usr/sbin:/sbin, which lacks Homebrew and ~/.local/bin (runner/ts/world.mjs BIN_DIRS).
-
-/// The PATH of a Dock start
 pub struct DockPath;
 
 impl DockPath {
-    /// `path` with Homebrew's, the system's and `home`'s `.local/bin` added where they are missing
     pub fn fixed(path: &str, home: &str) -> String {
         let mut parts: Vec<String> = path
             .split(':')

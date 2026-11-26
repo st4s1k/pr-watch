@@ -1,12 +1,3 @@
-// The Usage card's Day view (the maintainer, 2026-10-29: "there's no day view, or am I mistaken?"), as the terminal
-// board's DayChart.tsx, DayWho.tsx and daychart.ts draw it from the window's own numbers (usage.chart.days): one
-// day of the week, the one that holds now or one picked on the week chart, hour by hour from the reset's hour to the
-// same hour next day. Over the chart: "Day", the step to the day before and after, back to the week, and who used how
-// much that day. The chart: the day's use as three bands, levels from 0 %, by who (the builds at the foot, PR
-// Watch, your sessions on top), the calendar and what the week allowed that day, where builds stop (red), the builds'
-// line (blue, dashed) and their own use; on the day that holds now the week from now, dotted, and the gate's room for
-// the next build as a bar on the dot. Under the bands, in the same plot so the hours line up, each hour by who. Then
-// the next build's room in words, and that day's table: who used how much, the most in an hour, what the week allowed.
 use crate::area::Area;
 use crate::controls::Controls;
 use crate::dayscale::DayScale;
@@ -37,10 +28,9 @@ pub const WHO: [(&str, &str, egui::Color32); 3] = [
 ];
 
 const CHART_HIGH: f32 = 230.0;
-const Y_LABEL_FULL: f32 = 14.0; // the gap in points from which a Y label is at full colour
-const STRIP: f64 = 0.2; // the hours' strip under the bands, as a share of the day's height
+const Y_LABEL_FULL: f32 = 14.0;
+const STRIP: f64 = 0.2;
 
-/// The Usage card's Day view
 pub struct DayView;
 
 impl DayView {
@@ -58,7 +48,6 @@ impl DayView {
         let d = &days[i];
         Self::nav(ui, b, u, &days, i);
         ui.horizontal_wrapped(|ui| {
-            // the bands by name only: that day's table under the chart gives how much (each thing once)
             let mut marks: Vec<Swatch> = WHO
                 .iter()
                 .map(|(name, _, colour)| Swatch::band(*name, *colour))
@@ -73,7 +62,6 @@ impl DayView {
                     UsageCard::tone(u).colour().gamma_multiply(0.8),
                 ));
             }
-            // only the lines the day's height holds
             let high = num(d, "high");
             if !DayScale::runs(&points(&d["extra"]), num(d, "floor"), high).is_empty() {
                 marks.push(Swatch::line(WeekChart::extra_name(u), VIOLET));
@@ -102,13 +90,11 @@ impl DayView {
         Self::table(ui, d);
     }
 
-    /// Whether the day draws the week from now (dotted): today's, when its path is in the day's height
     pub fn has_week_from_now(d: &Value) -> bool {
         d["today"].as_bool() == Some(true)
             && !DayScale::runs(&points(&d["zig"]), num(d, "floor"), num(d, "high")).is_empty()
     }
 
-    /// Why the calendar line starts late: it begins under the day's start, until the hour it reaches it (or all day)
     pub fn calendar_under(d: &Value) -> Option<String> {
         let until = match &d["calendar_up"] {
             Value::Null => return None,
@@ -118,7 +104,6 @@ impl DayView {
         Some(format!("The calendar is under this day's start {until}."))
     }
 
-    /// "Day", the day before, "Wed 28 Oct, 07:00 to 07:00", the day after, and back to the week at the right
     fn nav(ui: &mut Ui, b: &mut Board, u: &Usage, days: &[Value], i: usize) {
         ui.horizontal(|ui| {
             UsageCard::chart_pick(ui, b);
@@ -156,8 +141,6 @@ impl DayView {
         });
     }
 
-    /// The week from now in words, as the terminal board's paceSays: where it meets the builds' line or runs out within
-    /// the day, else that it lasts past the day's end
     fn pace(ui: &mut Ui, d: &Value) {
         let end = format!("{}:00", WeekAxis::hour(0));
         let words = match point(&d["cross"]) {
@@ -167,8 +150,6 @@ impl DayView {
         ui.label(RichText::new(words).color(TEXT3));
     }
 
-    /// The next build's room, as the terminal board's roomSays: it fits under the builds' line, or waits till its room
-    /// comes; how much of the week it takes and how long
     fn room(ui: &mut Ui, u: &Usage, d: &Value) {
         let r = &d["room"];
         if !r.is_object() {
@@ -205,8 +186,6 @@ impl DayView {
         });
     }
 
-    /// That day's table: who used how much and the most in an hour; what the week allowed that day and how much was
-    /// left over how many days; the builds against their line
     fn table(ui: &mut Ui, d: &Value) {
         let (total, most) = (&d["who"]["total"], &d["who"]["most"]);
         egui::Grid::new(("day table", num(d, "start") as i64))
@@ -272,9 +251,6 @@ impl DayView {
         }
     }
 
-    /// What the builds spent that day and how much their line allowed, both by climbs as the table counts (a fall after a
-    /// reset is no negative use): the day's builds climbs, and the sum of the rises of the line's pieces. None without
-    /// the builds' line or the day's who
     fn builds_against_line(d: &Value) -> Option<(f64, f64)> {
         let builds = &d["builds"];
         let rises = |path: &[[f64; 2]]| {
@@ -292,7 +268,6 @@ impl DayView {
         })
     }
 
-    /// The hour under the pointer: when, and who used how much of it
     pub fn hover(ui: &mut Ui, d: &Value, h: usize) {
         let row = &list(&d["who"]["hours"])
             .get(h)
@@ -338,11 +313,11 @@ impl DayView {
         let high = num(d, "high").max(1.0);
         let hour_x = (to - from) / 24.0;
         let base = num(d, "base");
-        let top = DayScale::hundred(base, high); // the 100 % line, once the day reaches it
-        let floor = num(d, "floor"); // the chart's bottom edge, under 0 on a day with a fall
+        let top = DayScale::hundred(base, high);
+        let floor = num(d, "floor");
         let marks = DayScale::y_marks(base, floor, high);
         let labels = marks.clone();
-        let tall = high - floor; // the day's height from its floor
+        let tall = high - floor;
         let strip = tall * STRIP;
         let foot = floor - (strip + tall * 0.04);
         let week = UsageCard::tone(u).colour();
@@ -350,7 +325,7 @@ impl DayView {
         let today = d["today"].as_bool() == Some(true);
         ui.visuals_mut().override_text_color = Some(TEXT3);
         let shown = Plot::new("day chart")
-            .id(egui::Id::unique(("day chart", num(d, "start") as i64))) // a day of its own; the test reads its range by it
+            .id(egui::Id::unique(("day chart", num(d, "start") as i64)))
             .height(CHART_HIGH)
             .show_background(false)
             .allow_drag(false)
@@ -362,7 +337,7 @@ impl DayView {
             .grid_color(LINE)
             .default_x_bounds(from, to)
             .default_y_bounds(foot, high * 1.04)
-            .reset() // the range follows the day: egui_plot keeps the first draw's range in memory, and the day grows
+            .reset()
             .x_grid_spacer(move |_| {
                 (0..=24)
                     .map(|h| GridMark {
@@ -392,7 +367,7 @@ impl DayView {
             })
             .custom_y_axes(vec![AxisHints::new_y()
                 .min_thickness(36.0)
-                .label_spacing(0.0..=Y_LABEL_FULL) // a tall day's 10 % steps sit about 21 pt apart: the labels stay
+                .label_spacing(0.0..=Y_LABEL_FULL)
                 .formatter(move |m, _| {
                     labels
                         .iter()
@@ -403,7 +378,6 @@ impl DayView {
             .show(ui, |p| {
                 let line =
                     |pts: Vec<[f64; 2]>| Line::new("", PlotPoints::from(pts)).allow_hover(false);
-                // the bands, all use first: PR Watch's and the builds' over it, a thin line of the card's colour on each
                 for (key, colour) in [("all", SESSIONS), ("prwatch", PRWATCH), ("builds", BUILDS)] {
                     let band = points(&d["who"]["bands"][key]);
                     Area::under(p, &band, floor, colour, 0.85);
@@ -412,7 +386,6 @@ impl DayView {
                     }
                 }
                 Self::hours(p, d, from, hour_x, foot, strip);
-                // on a ring of the card's colour, so they read over the bands
                 for (path, colour, dashed) in [
                     (points(&d["calendar"]), TEXT3, false),
                     (points(&d["allowed"]), TEXT2, true),
@@ -509,7 +482,6 @@ impl DayView {
                         Self::room_bar(p, d, now, week);
                     }
                 }
-                // only inside the chart, as the week chart: the plot's own pointer reads the whole window
                 let at = p.response().hover_pos().map(|pos| p.plot_from_screen(pos));
                 if let Some(at) = at.filter(|at| (from..=to).contains(&at.x)) {
                     p.vline(VLine::new("", at.x).color(TEXT3).width(1.0));
@@ -527,8 +499,6 @@ impl DayView {
         }
     }
 
-    /// Each hour by who under the bands: its use stacked as the bands are (the builds at the foot, PR Watch, your
-    /// sessions on top), the most-used hour the strip's full height
     fn hours(
         p: &mut egui_plot::PlotUi<'_>,
         d: &Value,
@@ -562,8 +532,6 @@ impl DayView {
         }
     }
 
-    /// The gate's room on the dot, at true size: what the builds running still spend in the week's tone, the next
-    /// build's cost on top, green when it fits, red when it waits
     fn room_bar(p: &mut egui_plot::PlotUi<'_>, d: &Value, now: [f64; 2], week: egui::Color32) {
         let r = &d["room"];
         if !r.is_object() {

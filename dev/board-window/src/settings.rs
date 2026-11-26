@@ -1,15 +1,3 @@
-// Runners' Settings, as one table (round 3: the same component for the same job), adaptive (the maintainer, 2026-10-30:
-// "one row if it fits, two rows if doesnt"): a card wide enough for it has one row for each runner, named by its lane,
-// then its plan model and effort, build model and effort, source (dropdowns, one of several) and workflows (a
-// switch); a narrower one, as the top's left column (quiz "Two columns"), two rows, a model over its effort. A row's
-// name (a runner's lane) is semibold in the text colour, as a table's row header (the maintainer, 2026-10-30: "the
-// first column values need to stand out somehow"). Every dropdown face of a column is one width, each column its own,
-// the text at the left and the chevron at the right edge (the maintainer, 2026-11-07: "chevrons should be all aligned
-// in settings"). Under the table, after a gap, By size: the effort each item size takes, in a small table of its own, a
-// Plan row and a Build row, its sizes under the runners' columns. The API credit and Antigravity switches are the Sources
-// card's (sources.rs). The four jobs have a Settings part of their own under the Jobs table (jobset.rs). Words as the
-// terminal board's SessionSettings.tsx. What is drawn is the typed Settings the reader made (reader/settings.rs): a
-// value it does not know is shown red as it is stored, the reason on hover, never as a default.
 use crate::controls::{sized, widest_face, Barred, Controls};
 use crate::read::settings as settings_of;
 use crate::reader::settings::{
@@ -24,16 +12,12 @@ use crate::Board;
 use eframe::egui::{self, Align, FontId, Layout, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
 
-/// Each runner's row named by the lane it builds, in RUNNERS' order
 const LANES: [&str; 5] = ["Features", "Bugs", "Tests", "Tools", "Refactor"];
 
-/// The table's inset on each side (tables.rs `inset`), taken off the card's width before the row is measured
 const INSET: f32 = 6.0;
 
 pub fn settings(ui: &mut Ui, b: &mut Board) {
     let set = settings_of(&b.read);
-    // adaptive: one row for a runner when the card is as wide as that row needs (measured from the faces of the
-    // dropdowns by their words, not a fixed width), else two as before
     let need = one_row_width(ui);
     let room = ui.available_width();
     let one = need.is_some_and(|need| need + INSET <= room);
@@ -41,7 +25,7 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
     egui::ScrollArea::horizontal()
         .id_salt(("settings scroll", one))
         .show(ui, |ui| {
-            ui.set_max_width(room); // the last column takes what is left of the card, not of an endless scroll
+            ui.set_max_width(room);
             inset(ui, |ui| {
                 let w = wide(ui);
                 if one {
@@ -51,26 +35,22 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                 }
                 by_size(ui, b, &set, w.as_ref(), one);
                 if let Some(why) = why {
-                    ui.label(RichText::new(why).color(TEXT3)); // why the card shows two lines a runner
+                    ui.label(RichText::new(why).color(TEXT3));
                 }
             })
         });
 }
 
-/// The foot line that says why a runner takes two lines: what one line needs and what the card has; none when one fits
 pub fn two_rows_why(need: Option<f32>, room: f32) -> Option<String> {
     let need = need.filter(|need| need + INSET > room)?;
     Some(format!("Two lines a runner. One line needs {:.0} pt, this card has {room:.0}. Drag the border to Usage.", need + INSET))
 }
 
-/// The widths the one-row layout needs, side by side: each column as wide as its widest cell (a dropdown's face by its
-/// words, a name or a header measured), the gaps between them. None until every dropdown has been drawn once
 fn one_row_width(ui: &Ui) -> Option<f32> {
     let w = wide(ui)?;
     Some(one_cols(ui, &w).iter().sum::<f32>() + ui.spacing().item_spacing.x * 6.0)
 }
 
-/// How wide each column's faces are: the words and chevron of its widest, as drawn once
 struct Wide {
     runner: f32,
     plan_model: f32,
@@ -80,9 +60,6 @@ struct Wide {
     source: f32,
 }
 
-/// The widest natural face of each column, None until every dropdown has been drawn once. Natural, never the widened
-/// width (controls.rs `face`): a widened face would measure its own widening. By size's faces S, M, L and XL stand under
-/// Plan model, Plan effort, Build model and Build effort, so they count in those columns
 fn wide(ui: &Ui) -> Option<Wide> {
     let ctx = ui.ctx();
     let widest = |names: Vec<String>| widest_face(ctx, names);
@@ -96,7 +73,7 @@ fn wide(ui: &Ui) -> Option<Wide> {
             names.extend(
                 ["model", "effort"]
                     .map(|what| format!("by size review {} {what}", SIZES[i].to_lowercase())),
-            ); // the Review row's faces (S has none)
+            );
         }
         widest(names)
     };
@@ -115,12 +92,10 @@ fn wide(ui: &Ui) -> Option<Wide> {
     })
 }
 
-/// A column: its faces' width, or its name (which starts as far in as the faces' words), whichever is wider
 fn col(ui: &Ui, faces: f32, head: &str) -> f32 {
     faces.max(text_width(ui, head, regular(BODY)) + ui.spacing().button_padding.x)
 }
 
-/// The one-row view's seven columns: Runner, Plan model, Plan effort, Build model, Build effort, Source, Workflows
 fn one_cols(ui: &Ui, w: &Wide) -> [f32; 7] {
     [
         w.runner,
@@ -133,7 +108,6 @@ fn one_cols(ui: &Ui, w: &Wide) -> [f32; 7] {
     ]
 }
 
-/// A stage's column in the two-row view: its model over its effort, both as wide as the wider
 fn stack(w: &Wide, plan: bool) -> f32 {
     if plan {
         w.plan_model.max(w.plan_effort)
@@ -142,7 +116,6 @@ fn stack(w: &Wide, plan: bool) -> f32 {
     }
 }
 
-/// The two-row view's columns: Runner, Plan, Build; the Source column takes the rest
 fn two_cols(ui: &Ui, w: &Wide) -> [f32; 3] {
     [
         w.runner,
@@ -151,12 +124,10 @@ fn two_cols(ui: &Ui, w: &Wide) -> [f32; 3] {
     ]
 }
 
-/// The width to draw a column's faces at: the measured one, or none yet (the first frames draw each face at its own)
 fn or_none(w: Option<&Wide>, f: impl Fn(&Wide) -> f32) -> f32 {
     w.map_or(0.0, f)
 }
 
-/// How wide `words` are in `font`
 pub(crate) fn text_width(ui: &Ui, words: &str, font: FontId) -> f32 {
     ui.painter()
         .layout_no_wrap(words.to_string(), font, TEXT)
@@ -164,16 +135,12 @@ pub(crate) fn text_width(ui: &Ui, words: &str, font: FontId) -> f32 {
         .x
 }
 
-/// A row's name, as a table's row header: semibold in the text colour, so the first column stands out from the values
-/// after it. A runner's lane, and a size's name in By size's table of rows
 pub(crate) fn row_name(name: &str) -> RichText {
     RichText::new(name).font(semibold(BODY)).color(TEXT)
 }
 
-/// A switch's width (controls.rs `switch`)
 const SWITCH_WIDE: f32 = 28.0;
 
-/// A dropdown whose stored value is not known: that value on its face in red, why on hover. A pick replaces it
 pub(crate) fn red_pick<S: AsRef<str>>(
     ui: &mut Ui,
     b: &mut Board,
@@ -183,7 +150,7 @@ pub(crate) fn red_pick<S: AsRef<str>>(
     run: impl Fn(&str) -> Cmd,
 ) {
     if b.picks.contains_key(id) {
-        return Controls::pick(ui, b, id, "", options, &[], None, run); // picked now: the face shows the pick
+        return Controls::pick(ui, b, id, "", options, &[], None, run);
     }
     ui.scope(|ui| {
         ui.visuals_mut().override_text_color = Some(RED);
@@ -191,8 +158,6 @@ pub(crate) fn red_pick<S: AsRef<str>>(
     });
 }
 
-/// The value a red line quotes ("state/sessions.json: tools build model \"bad model\" is not a model name" → bad model);
-/// "?" when it quotes none
 fn bad_value(why: &str) -> &str {
     match (why.find('"'), why.rfind('"')) {
         (Some(first), Some(last)) if first < last => &why[first + 1..last],
@@ -200,7 +165,6 @@ fn bad_value(why: &str) -> &str {
     }
 }
 
-/// A runner's settings; the runner's own defaults when the read has none for its key
 fn lane_of<'a>(s: &'a Settings, key: &str) -> std::borrow::Cow<'a, LaneSet> {
     s.lanes.get(key).map_or_else(
         || std::borrow::Cow::Owned(LaneSet::default()),
@@ -208,7 +172,6 @@ fn lane_of<'a>(s: &'a Settings, key: &str) -> std::borrow::Cow<'a, LaneSet> {
     )
 }
 
-/// A dropdown of a runner's plan or build: `what` is "model" or "effort"
 fn plan_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, part: &str, what: &str) {
     let lane = lane_of(s, key);
     let stage = if part == "plan" {
@@ -250,8 +213,6 @@ fn plan_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, part: &str, wh
     }
 }
 
-/// A column's name in the names row. Over dropdowns it starts as far in as the value on their faces: a flat face has no
-/// edge for the name to line up with
 pub(crate) fn head_name(ui: &mut Ui, name: &str, over_faces: bool) {
     head_cell(ui);
     if over_faces {
@@ -260,24 +221,13 @@ pub(crate) fn head_name(ui: &mut Ui, name: &str, over_faces: bool) {
     ui.label(RichText::new(name).color(TEXT3));
 }
 
-/// The item sizes, across the By size table
 const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
 
-/// What the heading cell says on hover
 const BY_SIZE_HEADING: &str =
     "The effort a plan or build session takes when its runner's effort is By size, for each item size. The Review row holds the model and the effort of the review after an M, L or XL build.";
 
-/// The air, over the table's own spacing, between the runners' table and By size: By size is a part of its own, not the
-/// table's last row
 const BY_SIZE_GAP: f32 = 10.0;
 
-/// By size, under the runners' table (the maintainer, 2026-10-30, on its first look, one row under the table: "looks
-/// like it's part of the table above, and also looks like By size S together"): after a gap a small table of its own,
-/// "By size" in its top-left cell, its sizes across the top, and two rows, Plan and Build, each size a dropdown. It lines
-/// up with the runners' table above it: its first column is the Runner column, and S, M, L and XL stand where the columns
-/// after it stand, each face the width of the face above (one-row view: Plan model, Plan effort, Build model, Build
-/// effort; two-row view: Plan, Build, Source, then its own). Heads at the left over the text; the last column runs on to
-/// the card's edge so its stripes do
 fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool) {
     ui.add_space(BY_SIZE_GAP);
     let (first, cols, faces) = match w {
@@ -334,7 +284,6 @@ fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool
                     }
                 });
             }
-            // the Review row: a model over an effort for M, L and XL; an S item has no review
             body.row(2.0 * CONTROL_HIGH + 8.0, |mut row| {
                 row.col(|ui| {
                     ui.label(row_name("Review"));
@@ -346,10 +295,9 @@ fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool
         });
 }
 
-/// One size's cell of the Review row: its model over its effort, or "no review" for a size that has none
 fn review_cell(ui: &mut Ui, b: &mut Board, s: &Settings, size: &str, wide: f32) {
     let Some(cell) = s.by_size.review.get(size) else {
-        ui.add_space(ui.spacing().button_padding.x); // as far in as the faces' words
+        ui.add_space(ui.spacing().button_padding.x);
         ui.label(RichText::new("no review").color(TEXT3))
             .on_hover_text("An S item has no review: its tests, written first, are its check.");
         return;
@@ -363,8 +311,6 @@ fn review_cell(ui: &mut Ui, b: &mut Board, s: &Settings, size: &str, wide: f32) 
     });
 }
 
-/// The model or effort dropdown of a size's review (`got`: red when the reader does not know it). Sonnet and Haiku are greyed
-/// in the model list: "never for a review"
 fn review_pick(ui: &mut Ui, b: &mut Board, s: &Settings, size: &str, what: &str, got: &Known) {
     let id = format!("by size review {} {what}", size.to_lowercase());
     let set = |value: &str| cmd(&["set-setting", "by-size", "review", size, what, value]);
@@ -402,8 +348,6 @@ fn review_pick(ui: &mut Ui, b: &mut Board, s: &Settings, size: &str, what: &str,
     }
 }
 
-/// The dropdown of the effort a size takes in a stage's row (`got` is what the reader made of it: red when it is not
-/// an effort)
 fn size_pick(ui: &mut Ui, b: &mut Board, stage: &str, size: &str, got: Option<&Known>) {
     let id = format!("by size {stage} {}", size.to_lowercase());
     let run = |value: &str| cmd(&["set-setting", "by-size", stage, size, value]);
@@ -416,7 +360,6 @@ fn size_pick(ui: &mut Ui, b: &mut Board, stage: &str, size: &str, got: Option<&K
     }
 }
 
-/// What a size takes in a stage's row till one is set
 fn default_effort(stage: &str, size: &str) -> String {
     BySize::default()
         .row(stage)
@@ -425,8 +368,6 @@ fn default_effort(stage: &str, size: &str) -> String {
         .unwrap_or_default()
 }
 
-/// The effort a size takes in a stage's row as read (the reader checks it); its default when it is not a good one: the
-/// red face says so
 fn size_effort(s: &Settings, stage: &str, size: &str) -> String {
     s.by_size
         .row(stage)
@@ -435,8 +376,6 @@ fn size_effort(s: &Settings, stage: &str, size: &str) -> String {
         .unwrap_or_else(|| default_effort(stage, size))
 }
 
-/// What a face that reads "By size" says on hover: the saved effort of each size in the stage's row, sizes with the same
-/// effort together
 fn by_size_hover(s: &Settings, stage: &str) -> String {
     let mut groups: Vec<(String, Vec<&str>)> = vec![];
     for size in SIZES {
@@ -468,7 +407,6 @@ fn by_size_hover(s: &Settings, stage: &str) -> String {
     format!("By size: {}. Set it under the table.", said.join(", "))
 }
 
-/// A runner's workflows switch
 fn workflows_switch(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str) {
     let on = lane_of(s, key).workflows;
     let name = format!("workflows {}", owner(key));
@@ -482,8 +420,6 @@ fn workflows_switch(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str) {
     });
 }
 
-/// One row for each runner, when the card is wide enough: its name, then plan model, plan effort, build model, build
-/// effort, source and workflows, each in a column of its own
 fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
     let cols = w.map_or([60.0; 7], |w| one_cols(ui, w));
     let mut t = TableBuilder::new(ui)
@@ -531,7 +467,6 @@ fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                         })
                     });
                     row.col(|ui| {
-                        // the switch starts where its column's name starts, as far in as the faces' words
                         ui.add_space(ui.spacing().button_padding.x);
                         workflows_switch(ui, b, s, key)
                     });
@@ -540,7 +475,6 @@ fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
         });
 }
 
-/// Two rows for each runner when the card is narrow: a model over its effort, the source over the switch
 fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
     let [runner, plan, build] = w.map_or([60.0; 3], |w| two_cols(ui, w));
     TableBuilder::new(ui)
@@ -567,7 +501,6 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
         })
         .body(|mut body| {
             for ((key, _), lane) in RUNNERS.iter().zip(LANES) {
-                // two controls and the air around them
                 body.row(2.0 * CONTROL_HIGH + 8.0, |mut row| {
                     row.col(|ui| {
                         ui.label(row_name(lane));
@@ -583,7 +516,6 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                             });
                         });
                     }
-                    // the source over the workflows' switch, as a model over its effort
                     row.col(|ui| {
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 4.0;
@@ -591,7 +523,6 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                                 Sources::pick(ui, b, s, key)
                             });
                             ui.horizontal(|ui| {
-                                // the switch starts where the Source text starts; its word is in the text colour
                                 ui.add_space(ui.spacing().button_padding.x);
                                 workflows_switch(ui, b, s, key);
                                 ui.label(RichText::new("Workflows").color(TEXT));
@@ -603,7 +534,6 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
         });
 }
 
-/// The model the dropdown's words name: its alias (the words show its version)
 pub(crate) fn model_key(s: &Settings, label: &str) -> String {
     s.models
         .iter()
@@ -611,7 +541,6 @@ pub(crate) fn model_key(s: &Settings, label: &str) -> String {
         .map_or_else(|| label.to_string(), |m| m.alias.clone())
 }
 
-/// The effort the dropdown's words name
 fn effort_value(label: &str) -> String {
     match label {
         "By size" => "by-size".into(),
@@ -619,7 +548,6 @@ fn effort_value(label: &str) -> String {
     }
 }
 
-/// A runner's name in a press: its key, "runner" for the queue runner's
 pub(crate) fn owner(key: &str) -> &str {
     if key.is_empty() {
         "runner"
@@ -632,7 +560,6 @@ const EFFORTS: [&str; 7] = [
     "by-size", "default", "low", "medium", "high", "xhigh", "max",
 ];
 
-/// A model alias as the dropdown shows it: its version, else the alias
 pub(crate) fn model(s: &Settings, key: &str) -> String {
     s.models
         .iter()
@@ -644,7 +571,6 @@ pub(crate) fn models(s: &Settings) -> Vec<String> {
     s.models.iter().map(|m| m.version.clone()).collect()
 }
 
-/// Claude model labels for `source`, omitting any excluded on that source
 pub(crate) fn models_for(s: &Settings, source: &str) -> Vec<String> {
     s.models
         .iter()
@@ -653,7 +579,6 @@ pub(crate) fn models_for(s: &Settings, source: &str) -> Vec<String> {
         .collect()
 }
 
-/// Claude model labels for a runner's `source`, omitting models excluded on that source
 fn models_for_source(s: &Settings, source: Option<&Source>) -> Vec<String> {
     match source {
         Some(Source::Api) => models_for(s, "api"),
@@ -662,7 +587,6 @@ fn models_for_source(s: &Settings, source: Option<&Source>) -> Vec<String> {
     }
 }
 
-/// An effort as the dropdown shows it, on its face and in its list
 pub(crate) fn effort(e: &str) -> String {
     match e {
         "by-size" => "By size".to_string(),

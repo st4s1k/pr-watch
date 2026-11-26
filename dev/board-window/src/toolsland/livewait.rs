@@ -1,6 +1,3 @@
-// Why the clone cannot take main (it was runner/ts/livewait.mjs), state/live-wait.json {why, behind, since, told}: written at
-// each pass while it waits (its `since` kept while it waits), removed once the clone has main. Nothing shows it on a board any
-// more; `told` is the why pr-watch-dev heard, so a new why is told once.
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
@@ -15,7 +12,7 @@ pub(crate) struct LiveWait {
 }
 
 impl LiveWait {
-    pub const FILE: &'static str = "live-wait.json"; // in state/
+    pub const FILE: &'static str = "live-wait.json";
 
     fn read(file: &Path) -> Option<LiveWait> {
         serde_json::from_str(&fs::read_to_string(file).ok()?).ok()
@@ -25,7 +22,6 @@ impl LiveWait {
         let _ = fs::write(file, serde_json::to_string(self).unwrap_or_default() + "\n");
     }
 
-    /// The wait written: its since (HH:MM, this Mac's time) and whether pr-watch-dev heard this why already
     pub fn waits(file: &Path, why: &str, behind: u64) -> (String, bool) {
         let (was, now) = (Self::read(file), jiff::Timestamp::now());
         let since = was.as_ref().map_or_else(
@@ -50,7 +46,6 @@ impl LiveWait {
         (at.strftime("%H:%M").to_string(), heard == why)
     }
 
-    /// This why heard by pr-watch-dev
     pub fn told(file: &Path) {
         if let Some(row) = Self::read(file) {
             LiveWait {
@@ -61,7 +56,6 @@ impl LiveWait {
         }
     }
 
-    /// The file removed: the clone has main
     pub fn free(file: &Path) {
         let _ = fs::remove_file(file);
     }

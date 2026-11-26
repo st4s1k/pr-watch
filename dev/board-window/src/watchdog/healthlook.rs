@@ -1,8 +1,3 @@
-// The health look (the watchdog hosts it, at most once per 10 min): the dev tools' health (`prw-dev run health`'s problems, found
-// in this process) and PR Watch's (`prw health --json`) in, one line for each new problem that waits for the maintainer or the
-// dev session out, kept in state/healthlook.json. Each is told to the dev chat once; one that clears is told again when it
-// comes back. A chat that cannot be reached leaves them unsaid for the next look. A read that fails is said once in queue.log.
-// tests/healthlook.rs.
 use super::flowlook::EVERY;
 use super::WatchWorld;
 use crate::cmds::files::pretty;
@@ -12,9 +7,8 @@ use crate::Error;
 use serde_json::{json, Value};
 
 pub const FILE: &str = "healthlook.json";
-const CUT: usize = 160; // characters of a told line
+const CUT: usize = 160;
 
-/// What state/healthlook.json holds: the look's time, why its last app read failed ("": it did not), the keys told
 pub struct HealthLook {
     pub at: i64,
     pub failed: String,
@@ -51,7 +45,6 @@ impl HealthLook {
         line.chars().take(CUT).collect()
     }
 
-    /// (key, line) of each dev problem that waits for the maintainer or the dev session; the key holds no time
     fn dev_lines(problems: &[Problem]) -> Vec<(String, String)> {
         let waits = |p: &&Problem| p.owner == "maintainer" || p.owner == "dev session";
         problems
@@ -66,7 +59,6 @@ impl HealthLook {
             .collect()
     }
 
-    /// (key, line) of each check of `prw health --json` that is not green; the id is stable, the text holds a time
     fn app_lines(json: &Value) -> Result<Vec<(String, String)>, Error> {
         let checks = json["checks"]
             .as_array()
@@ -102,7 +94,7 @@ impl HealthLook {
             Err(why) => {
                 failed = why.to_string();
                 if failed != saved.failed {
-                    w.say(&format!("watchdog: health: {failed}")); // said once; the app's keys stay as they were
+                    w.say(&format!("watchdog: health: {failed}"));
                 }
                 now.extend(
                     saved

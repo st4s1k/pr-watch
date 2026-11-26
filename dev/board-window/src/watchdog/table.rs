@@ -1,8 +1,6 @@
-// A table of `prw tables --json` for the flow watch (signal.rs reads its limits).
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-/// A table of `prw tables --json`, per state: its words, its owner and the minutes it may stay (left out: no limit)
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Table {
     pub name: String,
@@ -12,8 +10,6 @@ pub struct Table {
 }
 
 impl Table {
-    /// The tables in what `prw tables --json` printed; none when it has no list of tables. A field of the wrong kind is left out:
-    /// prw's output never stops the watchdog
     pub fn all_of(json: &Value) -> Option<Vec<Table>> {
         let text = |v: &Value| v.as_str().unwrap_or("").to_string();
         let table = |t: &Value| {

@@ -1,9 +1,3 @@
-// The watchdog's world, read and written for real: the switches' world (control/) with its tmux, state/'s files and the lanes'
-// marks, queue.log with its kept past days, the clock, a nap that Stop ends, the doctor session in the clone, the processes
-// (ps) and the tmux panes, the holds and the health check, the Mac's sleep and dark wake, Claude's newest write, the program's
-// own stamp and the watchdog's start again in its tmux pane, PR Watch's tables, moves and health through prw, the dev health, a word to the dev chat,
-// the release clock (git in the clone), the groom's tick and the build files' net in this process. Twin of
-// runner/ts/watchworld.mjs, flowworld.mjs's reads, releasetime.mjs and codestamp.mjs, which are gone; tests/watchreal.rs.
 use super::daily::Daily;
 use super::dark::Dark;
 use super::WatchWorld;
@@ -38,10 +32,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-const PRW_LIMIT: Duration = Duration::from_secs(60); // what a prw read has to answer
+const PRW_LIMIT: Duration = Duration::from_secs(60);
 
-/// The watchdog's world of one tools folder. `tmux`: the real one, or a test's; `ps` and `panes`: every process and every tmux
-/// pane (a test's are made up; a ps that fails is an empty table); `kept`: queue.log's past days, unzipped once
 pub struct Real {
     pub ship: Ship,
     pub ps: fn() -> Vec<Proc>,
@@ -59,7 +51,6 @@ impl Real {
             .map(|at| at.as_millis() as i64)
     }
 
-    /// When a file was last written to, ms since 1970; a path with one star in its last part (suite-*.log): the newest file that fits
     pub fn file_mtime(path: &str) -> Option<i64> {
         let path = Path::new(path);
         let name = path.file_name()?.to_string_lossy().to_string();
@@ -80,14 +71,12 @@ impl Real {
             .max()
     }
 
-    /// No runner: no LANE names it, so no runner's own Pause holds it
     pub fn at(tools: &Path) -> Real {
         Real::with(tools, Box::new(RealTmux))
     }
 
-    /// The same with that tmux (a test's made-up one)
     pub fn with(tools: &Path, tmux: Box<dyn Tmux>) -> Real {
-        let tools: PathBuf = tools.components().collect(); // no trailing slash: the tmux commands name files under it
+        let tools: PathBuf = tools.components().collect();
         Real {
             ship: Ship::at(&tools, ""),
             ps: || procs::ps().unwrap_or_default(),
@@ -101,7 +90,6 @@ impl Real {
         DevHome::of(&self.ship.q.tools).join("state")
     }
 
-    /// `run` on the switches' world of this tools folder, with this tmux
     fn control<T>(&self, run: impl FnOnce(&crate::control::World) -> T) -> T {
         World::real_on(&self.ship.q.tools, self.tmux.as_ref(), false, run)
     }
@@ -116,7 +104,6 @@ impl WatchWorld for Real {
         fs::read_to_string(self.ship.state(name)).unwrap_or_default()
     }
 
-    /// A write that fails ends the look, as it ended node's watchdog: nothing is done on a state that was not kept
     fn write(&mut self, name: &str, text: &str) {
         fs::write(self.ship.state(name), text)
             .unwrap_or_else(|why| panic!("state/{name} was not written: {why}"));
@@ -135,7 +122,6 @@ impl WatchWorld for Real {
             .to_string()
     }
 
-    /// A mark that is not kept ends the look: with no tries kept, every look would send a doctor
     fn set_lane_mark(&mut self, key: &str, kind: &str, text: &str) {
         let kept = LaneMark::run(
             &self.ship.q.tools,
@@ -174,7 +160,6 @@ impl WatchWorld for Real {
         LoopCmd::stopped(&self.ship.q.tools)
     }
 
-    /// The doctor's lines are the watchdog's, no lane's; no runner's Pause holds it; a lock its push holds says "a doctor"
     fn session(&mut self, task: &str, label: &str) -> End {
         let flags = Flags {
             tag: Some("watchdog: ".to_string()),
@@ -287,13 +272,11 @@ impl WatchWorld for Real {
         (self.panes)()
     }
 
-    /// The top Pause, or the health check red (green when health.json is younger than 90 s, else it checks now)
     fn held(&mut self) -> bool {
         self.holds().paused.contains_key(ALL)
             || !healthcheck::look(&self.ship.q.tools, Some(90.0)).green
     }
 
-    /// A read that fails holds nothing
     fn yields(&mut self) -> bool {
         self.ship.mac_waits().is_ok_and(|waits| !waits.is_empty())
     }
@@ -310,12 +293,10 @@ impl WatchWorld for Real {
         Real::file_mtime(path)
     }
 
-    /// The clock that counts sleep less the one that does not: always read
     fn asleep(&mut self) -> Option<i64> {
         Some(Slept::clocks() as i64)
     }
 
-    /// The newest write of any Claude session's transcript (~/.claude/projects/*/*.jsonl)
     fn claude_at(&mut self) -> Option<f64> {
         let projects = fs::read_dir(files::claude_dir().join("projects")).ok()?;
         let logs = projects
@@ -329,7 +310,6 @@ impl WatchWorld for Real {
         Some(newest as f64 / 1000.0)
     }
 
-    /// `pmset -g systemstate` with no Graphics: the lid closed, no screen, slow; false when pmset failed
     fn dark(&mut self) -> bool {
         let said = Command::new("/usr/bin/pmset")
             .args(["-g", "systemstate"])
@@ -339,14 +319,12 @@ impl WatchWorld for Real {
         said.is_ok_and(|out| Dark::in_pmset(&String::from_utf8_lossy(&out.stdout)))
     }
 
-    /// This program's own file: a new build of `prw-dev` is new code
     fn code(&mut self) -> String {
         std::env::current_exe().map_or(String::new(), |program| Pass::stamp_of(&program))
     }
 
-    /// Its pane's process ended and the watchdog started in it afresh
     fn again(&mut self) {
-        let command = LoopSessions::retried(&LoopSessions::watchdog_command(&self.tools())); // the new build may be half written
+        let command = LoopSessions::retried(&LoopSessions::watchdog_command(&self.tools()));
         let _ = Command::new("tmux")
             .args(["respawn-pane", "-k", "-t", WATCHDOG, &command])
             .stdin(Stdio::null())
@@ -388,14 +366,12 @@ impl WatchWorld for Real {
         self.ship.tell_dev(text)
     }
 
-    /// In this process; a tick that failed or panicked printed nothing
     fn groom_tick(&mut self) -> String {
         Survived::of(|| groomcheck::run(&self.ship.q.tools, &["tick".to_string()]))
             .and_then(Result::ok)
             .unwrap_or_default()
     }
 
-    /// In this process; its lines are in queue.log
     fn target_net(&mut self) {
         let _ = Survived::of(|| TargetSweep::run(&self.ship.q.tools, &["net".to_string()]));
     }

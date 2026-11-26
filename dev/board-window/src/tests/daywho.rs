@@ -1,6 +1,5 @@
 use super::*;
 
-// Thu 12 Nov's shape: the week climbs, falls (a reset), climbs on; the builds fall with it
 fn series() -> WeekSeries {
     WeekSeries {
         points: vec![
@@ -33,7 +32,6 @@ fn a_day_with_falls_counts_its_climbs() {
         .unwrap()
         .iter()
         .all(|h| num(h, "all") >= 0.0 && num(h, "sessions") >= 0.0));
-    // the climbs: 10 + 5 + 10 in all, 8 of them the builds', 1 PR Watch's
     assert!((num(t, "all") - 25.0).abs() < 1e-9, "{t}");
     assert!(
         (num(t, "builds") - 8.0).abs() < 1e-9 && (num(t, "sessions") - 16.0).abs() < 1e-9,
@@ -64,7 +62,6 @@ fn a_day_with_no_fall_reads_its_levels_and_has_no_reset_row() {
 #[test]
 fn the_bands_are_levels_that_end_at_the_line() {
     let s = series();
-    // the floor of this day, the week's 0 %: the area under the line is all of it, so each band is its level
     let d = day_who(&s, 0.0, 24.0, -30.0);
     let b = &d["bands"];
     let pts = |k: &str| {
@@ -142,8 +139,6 @@ fn thu_12_nov_counts_its_climbs_and_its_falls() {
 
 #[test]
 fn fri_13_nov_shows_its_builds_band_above_the_floor() {
-    // the day starts high: the builds' level (12 to 33.1 %) sits under the day's start (26.3 %), so as a level the band
-    // is under the floor; it is shown by its share of the visible area under the line
     let s = WeekSeries {
         points: vec![[0.0, 26.3], [24.0, 50.0]],
         builds: vec![[0.0, 12.0], [24.0, 33.1]],
@@ -161,7 +156,6 @@ fn fri_13_nov_shows_its_builds_band_above_the_floor() {
     near(end("all"), 23.7);
     near(end("builds"), 23.7 * 33.1 / 50.0);
     near(end("prwatch"), 23.7 * 35.1 / 50.0);
-    // at the start the line is on the floor, and the bands with it
     near(first("builds"), 0.0);
     near(first("prwatch"), 0.0);
 }

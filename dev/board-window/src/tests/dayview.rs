@@ -3,7 +3,6 @@ use serde_json::json;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-// Thu 12 Nov: two resets; the builds' line falls with them, the builds' use as a level too
 fn thu_12_nov() -> Value {
     json!({
         "who": { "total": { "builds": 42.9 } },
@@ -18,12 +17,9 @@ fn thu_12_nov() -> Value {
 fn a_reset_day_compares_the_builds_climbs_with_their_lines_climbs() {
     let (spent, own) = DayView::builds_against_line(&thu_12_nov()).unwrap();
     assert!((spent - 42.9).abs() < 1e-9, "{spent}");
-    // the line's rises: 8 + 10 + 4.2, its falls left out
     assert!((own - 22.2).abs() < 1e-9, "{own}");
 }
 
-/// The maintainer, 2026-11-09 11:50: "can't see shit". The Day chart's top stayed at the day's height of its first
-/// draw (2 %) while the day went on to 2.9 %: the plot kept its first range in egui's memory
 #[test]
 fn the_day_chart_grows_with_the_day() {
     let day = |high: f64| serde_json::json!({"from": 0.0, "to": 24.0, "high": high, "start": 1, "base": 0.0});

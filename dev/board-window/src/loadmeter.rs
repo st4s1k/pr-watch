@@ -1,8 +1,3 @@
-// The Mac's load in the header bar, left of Live (the maintainer, 2026-10-30: "I wanna see mac load here", "I want some
-// text + visuals", "B, cells up to 20"): "Load 12.0 · 10 cores" and 10 cells that fill up to the limit: twice the cores,
-// or the setting `testfix.load` in the config when it is set. Above it a ticket session waits and the dev runners yield.
-// Above the cores the hover also names the top three processes (`ps`, run only while the hover is open).
-// The cores go when the header says so (header.rs: it measures its room). It reads the system at most every 5 s while the header is drawn and never asks for a frame of its own.
 use crate::loadpanel::LoadPanel;
 use crate::loadreading::Reading;
 use crate::theme::{regular, semibold, AMBER, BODY, RAISED, RED, TEXT2, TEXT3};
@@ -15,7 +10,6 @@ use std::time::{Duration, Instant};
 const CELLS: usize = 10;
 const EVERY: Duration = Duration::from_secs(5);
 
-/// The 1-minute load, the cores, and the load the runners hold above
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Meter {
     pub load: f32,
@@ -24,7 +18,6 @@ pub struct Meter {
 }
 
 impl Meter {
-    /// How many of the 10 cells are full: the limit is spread over them, a part of a cell fills it
     pub fn cells(&self) -> usize {
         if self.limit <= 0.0 {
             return 0;
@@ -32,7 +25,6 @@ impl Meter {
         ((self.load / (self.limit / CELLS as f32)).ceil().max(0.0) as usize).min(CELLS)
     }
 
-    /// Grey up to the cores, amber above them, red above the limit
     pub fn colour(&self) -> Color32 {
         if self.load > self.limit {
             RED
@@ -43,7 +35,6 @@ impl Meter {
         }
     }
 
-    /// The hover: the top processes first when the load is above the cores and `top` is given
     pub fn tip(&self, top: Option<&str>) -> String {
         let twice = if self.limit == 2.0 * self.cores as f32 {
             " (twice the cores)"
@@ -61,7 +52,6 @@ impl Meter {
     }
 }
 
-/// The top three of `ps -Ao pcpu=,comm= -r` as "name 100 %" lines; the name is the last part of the path
 pub fn top(ps: &str) -> String {
     ps.lines()
         .filter_map(|l| {
@@ -75,7 +65,6 @@ pub fn top(ps: &str) -> String {
         .join("\n")
 }
 
-/// The top processes now, kept 5 s; run only when the hover asks
 fn top_now(ui: &Ui) -> String {
     let id = Id::unique("load-top");
     let kept: Option<(Instant, String)> = ui.data(|d| d.get_temp(id));
@@ -93,7 +82,6 @@ fn top_now(ui: &Ui) -> String {
     t
 }
 
-/// The limit the runners use: `testfix.load` of the config, else twice the cores
 pub fn limit_from(config: &Value, cores: usize) -> f32 {
     let set = config
         .pointer("/testfix/load")
@@ -114,10 +102,8 @@ pub(crate) fn config() -> Value {
         .unwrap_or(Value::Null)
 }
 
-/// The system's load and cores now; none when either cannot be read
 fn read() -> Option<Meter> {
     let mut one = [0f64; 1];
-    // SAFETY: getloadavg fills at most the one slot we give it.
     let got = unsafe { libc::getloadavg(one.as_mut_ptr(), 1) };
     let cores = std::thread::available_parallelism().ok()?.get();
     (got >= 1).then(|| Meter {
@@ -127,7 +113,6 @@ fn read() -> Option<Meter> {
     })
 }
 
-/// The meter in the header: read again when the last reading is 5 s old
 pub fn show(ui: &mut Ui, cores: bool) {
     let id = Id::unique("load-meter");
     let kept: Option<(Instant, Option<Meter>)> = ui.data(|d| d.get_temp(id));
@@ -147,7 +132,6 @@ pub fn show(ui: &mut Ui, cores: bool) {
     panel.show(&at);
 }
 
-/// How wide the meter is drawn without its cores: "Load", a figure of up to five characters and the cells
 pub fn width(ctx: &Context) -> f32 {
     let spacing = ctx.global_style().spacing.item_spacing.x;
     Widths::text(ctx, "Load", regular(BODY))
@@ -157,7 +141,6 @@ pub fn width(ctx: &Context) -> f32 {
         + 2.0 * spacing
 }
 
-/// How wide " · N cores" is drawn, with the gap before it; none when the cores cannot be read
 pub fn cores_width(ctx: &Context) -> f32 {
     let Ok(n) = std::thread::available_parallelism() else {
         return 0.0;
@@ -170,7 +153,6 @@ fn cores_words(cores: usize) -> String {
     format!("\u{b7} {cores} cores")
 }
 
-/// The words and the cells; "Load -" with no cells and no colour when there is no reading. The hover sits on each part.
 pub fn draw(ui: &mut Ui, meter: Option<Meter>, cores: bool) -> Response {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
@@ -214,7 +196,6 @@ pub fn draw(ui: &mut Ui, meter: Option<Meter>, cores: bool) -> Response {
     .inner
 }
 
-/// The 10 cells, the filled ones in the load's colour, the rest the plain track
 fn cells(ui: &mut Ui, m: &Meter) -> Response {
     let (r, res) = ui.allocate_exact_size(vec2(CELLS as f32 * 4.0 - 1.0, 10.0), Sense::click());
     let on = m.cells();

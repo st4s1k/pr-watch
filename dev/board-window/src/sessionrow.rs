@@ -1,7 +1,3 @@
-// A session row of the Sessions card (the maintainer, 2026-10-30, quiz ">_ first, End last (Recommended)"): `>_`, the
-// dot, the name, the state, the path, and End in the row's right-click menu. A runner's row says its source, model and
-// cost in the tail (red when one is unknown) and keeps its pid, and why anything is unknown, in the hover of its name and state. Nothing leaves the card: the path is cut first (in the middle, down to nothing), then the name; the
-// state and `>_` always stay.
 use crate::cells::ROW_HIGH;
 use crate::controls::{dot, Controls};
 use crate::icons::Icon;
@@ -15,29 +11,26 @@ use eframe::egui::{
 };
 use std::cell::RefCell;
 
-/// How a row ends a session: not at all (a session that only opens), or the row's right-click
-/// menu that asks first (every row: the maintainer, 2026-10-30, "what if we keep only right click menu?")
 pub enum End<'a> {
     No,
     Menu(&'a str, Cmd),
 }
 
 pub struct SessionRow<'a> {
-    pub dot: Option<(Color32, bool)>, // the status dot before the name, filled or a ring
+    pub dot: Option<(Color32, bool)>,
     pub name: &'a str,
-    pub owner: &'a str, // who `>_` was pressed on, for the press's record
+    pub owner: &'a str,
     pub state: String,
-    pub more: String, // a faint tail after the state ("" for none): on the line when it fits, else under it
-    pub red: bool,    // the tail is red: something in it is unknown
-    pub hover: String, // what the name and the state say when hovered ("" for nothing)
-    pub path: &'a str, // the folder; "" for none
-    pub open: Option<Target>, // what Session shows under the card
+    pub more: String,
+    pub red: bool,
+    pub hover: String,
+    pub path: &'a str,
+    pub open: Option<Target>,
     pub end: End<'a>,
 }
 
-/// One session row, 22 pt high; its tail wraps under it only when it does not fit on the line
 pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
-    let b = RefCell::new(b); // `>_` and End both press; the two sides draw one after the other
+    let b = RefCell::new(b);
     let SessionRow {
         dot: mark,
         name,
@@ -136,12 +129,10 @@ fn width(ctx: &Context, words: &str, font: &FontId) -> f32 {
     })
 }
 
-/// The path cut to fit `room`: the whole path, else its first folder, "…" and its last ("~/.pr-watch/…/web-API-5127"),
-/// else "…" and its last, else nothing
 fn middle(ctx: &Context, path: &str, font: &FontId, room: f32) -> String {
     let fits = |s: &str| width(ctx, s, font) <= room;
     let parts: Vec<&str> = path.split('/').collect();
-    let first = if matches!(parts[0], "~" | "") { 2 } else { 1 }; // "~/.pr-watch", "/Users"
+    let first = if matches!(parts[0], "~" | "") { 2 } else { 1 };
     let last = parts[parts.len() - 1];
     let mut tries = vec![path.to_string()];
     if parts.len() > first + 1 {

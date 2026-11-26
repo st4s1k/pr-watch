@@ -1,10 +1,3 @@
-// A lane's In flight part: the item, its title, its facts in a grid, how far it is (a progress bar) and its
-// stages side by side, each with its mark (done, running, to come, failed, held), straight in the part, no box around it;
-// with nothing in flight, the last release (a grid row) or "Nothing builds or ships now."; a lane that could not be read says
-// why in red. Drawn from the typed flight (reader/flight.rs, tools.rs). As the terminal board's Flight.tsx.
-// The gate's hold is said once for all lanes (the band), and in each lane by its header's pill and
-// its Queue's pause row, not again here. It holds the runner only; the tests job has its own part (testruns.rs).
-// A VIP item (its flight says so, by the item's id) has a VIP pill right of its title and a violet bar, not green.
 use crate::cards::{part, Head};
 use crate::controls::{web_link, Controls, Kind};
 use crate::icons::Icon;
@@ -25,16 +18,13 @@ use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{self, Color32, Label, RichText, Ui};
 
-/// What the Push and Live cells say on hover: they open nothing (cards are calm, one click opens one thing)
 const PUSH_HOVER: &str = "Pushes the commit to main when the check passes. Nothing to open.";
 const LIVE_HOVER: &str = "Done when the runners restart on the new build. Nothing to open.";
-/// What the Build stage says on hover while its session has steps to read, running or over: it opens them (tips.rs has the same words for Session)
 const BUILD_HOVER: &str = "Shows the session's steps under this card.";
 const PUSH_OPEN_HOVER: &str = "Shows the queue log's lines for this commit under this card.";
 const RELEASE_HOVER: &str = "Shows the release's suite and cut logs under this card.";
 use jiff::{tz::TimeZone, Timestamp};
 
-/// A lane's In flight part
 pub struct FlightPart;
 
 impl FlightPart {
@@ -42,7 +32,7 @@ impl FlightPart {
         let key = format!("{} IN FLIGHT", l.title);
         let owner = l.name.to_lowercase();
         let builder = crate::control::builder::LaneBuilder::of_key(l.key);
-        let lane = builder.map_or(l.key, |b| b.row.1); // a lane's builders share its Pause
+        let lane = builder.map_or(l.key, |b| b.row.1);
         let head = builder.map_or("In flight".to_string(), |b| {
             format!("In flight, builder {}", b.n)
         });
@@ -73,15 +63,13 @@ impl FlightPart {
                         TEXT3,
                     );
                 }
-                let building = l.queue.rows.iter().find(|x| x.building); // under In flight, not in Queue
-                                                                         // the queue's building item replaces "Nothing builds or ships now." (honest state)
+                let building = l.queue.rows.iter().find(|x| x.building);
                 if let (Ok(_), Ok(InFlight::Nothing | InFlight::Released { .. }), Some(x)) =
                     (&l.runner, &l.flight, building)
                 {
                     return Self::building_row(ui, l.key, x, x.vip);
                 }
                 match (&l.runner, &l.flight) {
-                    // not "nothing runs": what runs is not known
                     (Err(why), _) | (_, Err(why)) => quiet(ui, why.to_string(), RED),
                     (_, Ok(InFlight::Item(f))) => {
                         let session = runner_session(&b.read, l.key);
@@ -111,12 +99,10 @@ impl FlightPart {
         );
     }
 
-    /// The queue's building item, when In flight shows none or another: its title (a VIP pill after it) and how long it has built
     fn building_row(ui: &mut Ui, key: &str, x: &QueueRow, vip: bool) {
         grid(ui, &format!("{key} building"), 2, |ui| {
             row(ui, "Building", |ui| {
                 let ran = x.ran.map(|ran| format!("for {ran}\u{a0}min"));
-                // the title leaves room for how long, so the line ends inside the card
                 let gap = ui.spacing().item_spacing.x;
                 let tag = if vip {
                     Widths::text(ui.ctx(), "VIP", semibold(SMALL)) + 12.0 + gap
@@ -135,7 +121,7 @@ impl FlightPart {
                     ),
                     line,
                     |ui| {
-                        ui.label(RichText::new(&x.id).monospace().color(TEXT3)); // its name, as the queue rows show it
+                        ui.label(RichText::new(&x.id).monospace().color(TEXT3));
                         cut(
                             ui,
                             if x.part.is_empty() { &x.title } else { &x.part },
@@ -154,7 +140,6 @@ impl FlightPart {
         });
     }
 
-    /// What a build cost in % of the week's room, as the card says it; "not known yet" when it, or the week's unit, is not known
     fn share(units: Option<f64>, unit: Option<f64>) -> String {
         units.zip(unit.filter(|u| *u > 0.0)).map_or(
             "not known yet".to_string(),
@@ -165,7 +150,6 @@ impl FlightPart {
         )
     }
 
-    /// The "This build" row: what it cost so far, and what a build like it usually costs
     fn this_build(f: &Flight, unit: Option<f64>) -> String {
         match (f.units, f.usual) {
             (None, None) => Self::share(None, unit),
@@ -177,7 +161,6 @@ impl FlightPart {
         }
     }
 
-    /// The Size row: the item's size as a pill, then its kind
     fn size_row(ui: &mut Ui, f: &Flight) {
         row(ui, "Size", |ui| {
             pill(ui, f.size.map_or("–", |s| s.word()), Tone::Plain, false);
@@ -185,7 +168,6 @@ impl FlightPart {
         });
     }
 
-    /// The rows under Parts: the commit, where the build runs, what it cost
     fn rest_rows(
         ui: &mut Ui,
         f: &Flight,
@@ -205,7 +187,7 @@ impl FlightPart {
         if let Some(s) = session {
             row(ui, "Runs on", |ui| match &s.runs_on {
                 Ok(on) => {
-                    let words = on.words(Timestamp::now(), &TimeZone::system()); // cut at the card's edge: the hover says the whole row
+                    let words = on.words(Timestamp::now(), &TimeZone::system());
                     let hover = match &on.review {
                         Some((model, effort)) => format!(
                             "{words}\nThe review after this build runs on {model} at {effort}."
@@ -226,9 +208,6 @@ impl FlightPart {
         });
     }
 
-    /// The item in flight, straight in its part: its title, its facts in a grid, the progress bar, then its stages side by side;
-    /// `session` is the runner's session that builds it, whose row says where it runs and on which model; a `vip` item has a VIP
-    /// pill right of its title and a violet bar; gives the stage whose name was pressed (one with a view to open)
     fn item(
         ui: &mut Ui,
         b: &mut Board,
@@ -247,7 +226,7 @@ impl FlightPart {
                 pill(ui, "VIP", Tone::Vip, false);
             }
         });
-        let labels = Widths::text(ui.ctx(), "This build", regular(BODY)); // both grids keep their names this wide, so they line up
+        let labels = Widths::text(ui.ctx(), "This build", regular(BODY));
         let id = format!("{key} item facts");
         match &f.parts {
             None => grid_least(ui, &id, 2, labels, |ui| {
@@ -255,10 +234,8 @@ impl FlightPart {
                 Self::rest_rows(ui, f, unit, web, session);
             }),
             Some(p) => {
-                // the Parts block is a fold with a table: it stands between two grids, not in a cell
                 grid_least(ui, &id, 2, labels, |ui| Self::size_row(ui, f));
                 ui.horizontal_top(|ui| {
-                    // the name stands in the grids' name column, the fold in their value column
                     ui.spacing_mut().item_spacing.x = 0.0;
                     let name = egui::vec2(labels + 12.0, crate::cards::TITLE_HIGH);
                     ui.allocate_ui_with_layout(
@@ -339,7 +316,6 @@ impl FlightPart {
                             TEXT2
                         }));
                     }
-                    // a running Build says its session's last step, amber once it is quiet
                     let (detail, silent) = match &f.step {
                         Some(step)
                             if s.name == StageName::Build
@@ -365,8 +341,6 @@ impl FlightPart {
         pressed
     }
 
-    /// A stage's mark and its colour: done a green check, running a spinner (amber when stuck), waiting a grey dashed circle, failed
-    /// a red cross, held a grey pause
     fn mark(s: &Stage) -> (Option<Icon>, Color32) {
         match s.state {
             StageState::Done => (Some(Icon::Check), GREEN),
@@ -378,7 +352,6 @@ impl FlightPart {
         }
     }
 
-    /// How far the build is: each stage weighs its share, done whole, the running one up to now
     fn progress(stages: &[Stage]) -> f32 {
         let weight = |s: &Stage| s.weight.max(1.0);
         let total: f64 = stages.iter().map(weight).sum();

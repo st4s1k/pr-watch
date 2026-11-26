@@ -1,4 +1,3 @@
-// Under a long list: which rows show, the page before and after, how many rows a page has (4, 6, 8, 10, all).
 use crate::controls::Controls;
 use crate::icons::Icon;
 use crate::theme::{regular, SMALL, TEXT3};
@@ -7,7 +6,6 @@ use eframe::egui::{Align, Layout, RichText, Ui};
 
 const PICKS: [&str; 5] = ["4", "6", "8", "10", "all"];
 
-/// The rows a table shows: its first, how many, of how many
 pub struct Page {
     pub from: usize,
     pub count: usize,

@@ -1,8 +1,3 @@
-// The builds' line on the week chart and the week from now (the terminal board's budget.ts budgetPlan, allowedAt and
-// reachesAt, zigzag.ts climbRate and dayroom.ts nextOn, gone with it). The builds wait while their own use is over their line; the week from now is
-// you and PR Watch at this week's pace, the builds along their line (flat while they wait, then on it; under it, at their
-// usual pace up to it; in the week's last 12 h at their usual pace); where it reaches 100 % the week runs out. Same
-// float order as the TypeScript had it, so the numbers agree (tests/chart.rs).
 use crate::clock::Clock;
 use crate::curve::{first_x, HOUR, WEEK_MS};
 use crate::gate::{builds_of, own_line, pace_ms, piece_x, At, OwnLine, FREE_MS};
@@ -11,33 +6,30 @@ use crate::reader::usage::Usage;
 use jiff::tz::TimeZone;
 use serde_json::{json, Value};
 
-const ON: f64 = 1e-6; // this near their line, in % of the week, is on it
-const STEP: f64 = 0.5; // x, in % of the week's time, between the points of a curve drawn
-const IN_USE: f64 = 0.05; // a step that used less, in % of the week an hour, is an idle one
+const ON: f64 = 1e-6;
+const STEP: f64 = 0.5;
+const IN_USE: f64 = 0.05;
 
-/// The budget's numbers for the week chart and the card
 pub struct Plan {
-    pub line: Vec<Vec<At>>, // the builds' line, a path for each piece of it
-    pub dot: At,            // their use now
-    pub path: Vec<At>,      // the week from now, the last point where it ends
-    pub out: Option<f64>, // where the week runs out; none when not before the reset, or out already
-    pub waits: bool,      // the builds wait now: over their line
-    pub back: Option<At>, // where they go on: where the next build's room comes, else where their line reaches them
-    pub at: Option<f64>,  // that go-on in ms when the next build's room gave it, not rounded
-    pub share: Option<f64>, // their line there; none when only the week's last 12 h let them
-    pub free: bool,       // they go on only as the week's last 12 h start
-    pub others: f64,      // you and PR Watch together, % of the week a day, at this week's pace
+    pub line: Vec<Vec<At>>,
+    pub dot: At,
+    pub path: Vec<At>,
+    pub out: Option<f64>,
+    pub waits: bool,
+    pub back: Option<At>,
+    pub at: Option<f64>,
+    pub share: Option<f64>,
+    pub free: bool,
+    pub others: f64,
 }
 
 impl Plan {
-    /// The plan as the read's usage.chart.plan
     pub fn json(&self) -> Value {
         json!({ "line": self.line, "dot": self.dot, "path": self.path, "out": self.out, "waits": self.waits, "back": self.back,
             "at": self.at, "share": self.share, "free": self.free, "others": self.others })
     }
 }
 
-/// The middle one, or the mean of the middle two; none with none
 fn median(ns: &[f64]) -> Option<f64> {
     let mut sorted = ns.to_vec();
     sorted.sort_by(|a, b| a.total_cmp(b));
@@ -49,7 +41,6 @@ fn median(ns: &[f64]) -> Option<f64> {
     }
 }
 
-/// This week's usual pace: the median of its steps with use (one under half a step left out), in % of the week an hour
 pub(crate) fn climb_rate(points: &[At]) -> Option<f64> {
     let gaps: Vec<f64> = points.windows(2).map(|w| w[1][0] - w[0][0]).collect();
     let step = median(&gaps).unwrap_or(0.0);
@@ -62,7 +53,6 @@ pub(crate) fn climb_rate(points: &[At]) -> Option<f64> {
     median(&rates)
 }
 
-/// Where their line gets up to `y` going on from `x`, to `cap`; infinity when it does not
 fn line_reaches(own: &OwnLine, x: f64, y: f64, cap: f64) -> f64 {
     if own.curve.is_some() {
         return first_x(|t| own.at(t) >= y, x, cap).unwrap_or(f64::INFINITY);
@@ -74,7 +64,6 @@ fn line_reaches(own: &OwnLine, x: f64, y: f64, cap: f64) -> f64 {
     }
 }
 
-/// Where what they use, from (`x`, `y`) at `rate`, meets their line, to `cap`; infinity when it does not
 fn meets_line(own: &OwnLine, x: f64, y: f64, rate: f64, cap: f64) -> f64 {
     if own.curve.is_some() {
         return first_x(|t| y + rate * (t - x) >= own.at(t), x, cap).unwrap_or(f64::INFINITY);
@@ -86,24 +75,21 @@ fn meets_line(own: &OwnLine, x: f64, y: f64, rate: f64, cap: f64) -> f64 {
     }
 }
 
-/// The builds' way from `from` (their dot) to the reset: flat while over their line, then on it; under it, at `rate`
-/// (% of the week used per % of its time) up to it; past `opens` (the week's last 12 h), at `rate`
 fn builds_path(from: At, own: &OwnLine, rate: f64, opens: f64) -> Vec<At> {
     let cap = opens.min(100.0);
     let mut way = vec![from];
     let [mut x, mut y] = from;
     if x < opens {
         if y > own.at(x) + ON {
-            x = line_reaches(own, x, y, opens).min(cap); // flat till it is reached
+            x = line_reaches(own, x, y, opens).min(cap);
         } else {
-            let to = meets_line(own, x, y, rate, cap).min(cap); // up to the line
+            let to = meets_line(own, x, y, rate, cap).min(cap);
             y += rate * (to - x);
             x = to;
         }
         way.push([x, y]);
         if x < cap && (y - own.at(x)).abs() < ON {
-            // on it: along it to its end
-            let end = own.free().unwrap_or(f64::INFINITY).min(cap); // a curve's: where they are free
+            let end = own.free().unwrap_or(f64::INFINITY).min(cap);
             if own.curve.is_some() {
                 let mut t = x + STEP;
                 while t < end {
@@ -126,13 +112,11 @@ fn builds_path(from: At, own: &OwnLine, rate: f64, opens: f64) -> Vec<At> {
     way
 }
 
-/// The builds' line as drawn, a path for each piece: a curve sampled to where the builds are free (then 100 %);
-/// auto (daily)'s each piece the gate kept (each from its start to the next one's, the last to the day's end); else the one line
 fn line_pieces(own: &OwnLine, u: &Usage, tz: &TimeZone) -> Vec<Vec<At>> {
     if own.curve.is_some() {
         let free = own.free();
         if free.is_some_and(|f| f <= own.x0) {
-            return vec![vec![[own.x0, 100.0], [100.0, 100.0]]]; // free before the line starts
+            return vec![vec![[own.x0, 100.0], [100.0, 100.0]]];
         }
         let end = free.unwrap_or(f64::INFINITY).min(100.0);
         let mut path: Vec<At> = vec![];
@@ -174,8 +158,6 @@ fn line_pieces(own: &OwnLine, u: &Usage, tz: &TimeZone) -> Vec<Vec<At>> {
     }
 }
 
-/// When the next build goes on, as the gate's room says it (dayroom.ts nextOn): its room's time, else where the week's
-/// last 12 h start (`free`); none when it fits, no next build is known or the room is not against the builds' line
 fn next_on(u: &Usage, room: &Value, tz: &TimeZone) -> Option<(f64, bool)> {
     if room["budget"] == true && room["fits"] == false {
         return match room["at"].as_f64() {
@@ -186,7 +168,6 @@ fn next_on(u: &Usage, room: &Value, tz: &TimeZone) -> Option<(f64, bool)> {
     None
 }
 
-/// The budget's numbers for the week chart and the card; none outside the modes with a line of their own or with no week read
 pub fn budget_plan(u: &Usage, room: &Value, tz: &TimeZone) -> Option<Plan> {
     let own0 = own_line(u, tz)?;
     let s = u.series()?;
@@ -195,14 +176,14 @@ pub fn budget_plan(u: &Usage, room: &Value, tz: &TimeZone) -> Option<Plan> {
         100.0
     } else {
         s.opens
-    }; // the autos hold to the reset
+    };
     let builds = &s.builds;
     let own = builds.last().map(|b| b[1]).or_else(|| builds_of(u))?;
     let others = if xn > 0.0 {
         (total - own).max(0.0) / xn
     } else {
         0.0
-    }; // % used per % of time
+    };
     let rate = (if builds.len() > 1 {
         climb_rate(builds).unwrap_or(0.0)
     } else {
@@ -234,7 +215,7 @@ pub fn budget_plan(u: &Usage, room: &Value, tz: &TimeZone) -> Option<Plan> {
         next_on(u, room, tz)
     } else {
         None
-    }; // the next build's room: the one go-on
+    };
     let go = match (waits, next, start) {
         (false, ..) => None,
         (_, Some((at, _)), Some(start)) => {
@@ -258,8 +239,6 @@ pub fn budget_plan(u: &Usage, room: &Value, tz: &TimeZone) -> Option<Plan> {
     })
 }
 
-/// Where the builds' line is now, % of the week; none outside the modes with a line of their own or with no calendar
-/// read; a day line's from the read's words when no pace line was read
 pub fn allowed_of(u: &Usage, tz: &TimeZone) -> Option<f64> {
     let pace = pace_ms(u, tz);
     let now = match &pace {
@@ -275,7 +254,6 @@ pub fn allowed_of(u: &Usage, tz: &TimeZone) -> Option<f64> {
     None
 }
 
-/// The builds' line `minutes` after the read, % of the week; none from the week's last 12 h on (nothing waits then)
 pub fn allowed_at(u: &Usage, minutes: f64, tz: &TimeZone) -> Option<f64> {
     let (pace, own) = (pace_ms(u, tz), own_line(u, tz));
     let (Some(l), Some(own)) = (pace, own) else {
@@ -285,8 +263,6 @@ pub fn allowed_at(u: &Usage, minutes: f64, tz: &TimeZone) -> Option<f64> {
     (at < l.to as f64 - FREE_MS).then(|| own.at(l.x(at)))
 }
 
-/// When the builds' line reaches `used` %, in ms, not rounded; none when it does not before the week's last 12 h, or with
-/// no pace line read (a rate's, past its day's end: the next day's line starts at their use)
 pub fn reaches_at(u: &Usage, used: f64, tz: &TimeZone) -> Option<f64> {
     let (l, own) = (pace_ms(u, tz)?, own_line(u, tz)?);
     if own.slope <= 0.0 {
@@ -294,7 +270,7 @@ pub fn reaches_at(u: &Usage, used: f64, tz: &TimeZone) -> Option<f64> {
     }
     let mut x = own.x0 + (used - own.y0).max(0.0) / own.slope;
     if own.end.is_some_and(|end| x > end) {
-        x = own.end? + (used - builds_of(u)?).max(0.0) / own.slope; // the next day's line climbs what is still needed
+        x = own.end? + (used - builds_of(u)?).max(0.0) / own.slope;
     }
     let at = l.to as f64 - WEEK_MS + x / 100.0 * WEEK_MS;
     (at < l.to as f64 - FREE_MS).then_some(at)

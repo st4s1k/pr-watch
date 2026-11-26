@@ -1,7 +1,3 @@
-// The Equal levels table on the Sources card (specs/session-settings.md; the maintainer, 2026-11-21: "we need another table
-// in sources that maps capabilities from one source model and effort to another source model and effort"): each row maps one
-// model and effort to another, separated by "=", with a remove button and an Add level button under the table. Presses run
-// `set-order equal` (cmds/setorder.rs).
 use crate::controls::{sized, Controls, Kind};
 use crate::icons::Icon;
 use crate::reader::settings::{Settings, SIZE_EFFORTS};
@@ -23,18 +19,15 @@ const REMOVE_WIDE: f32 = CONTROL_HIGH;
 const ADD_GAP: f32 = 4.0;
 const GAP_COUNT: f32 = 6.0;
 
-/// Column widths for the Equal levels table
 struct EqualCols {
     model: f32,
     effort: f32,
     min_wide: f32,
 }
 
-/// The editable Equal levels table on the Sources card
 pub struct EqualTable;
 
 impl EqualTable {
-    /// Model options for dropdowns: Claude aliases and non-excluded Antigravity models
     fn model_options(s: &Settings) -> Vec<String> {
         let mut out: Vec<String> = CLAUDE_ALIASES.iter().map(|alias| model(s, alias)).collect();
         for name in s.agy.names_without(s.orders.excluded_of("antigravity")) {
@@ -45,21 +38,18 @@ impl EqualTable {
         out
     }
 
-    /// Display label for a stored model id or Claude alias
     fn model_face(s: &Settings, model_id: &str) -> String {
         s.agy
             .name_of(model_id)
             .map_or_else(|| model(s, model_id), String::from)
     }
 
-    /// Stored value for a picked model label
     fn model_value(s: &Settings, label: &str) -> String {
         s.agy
             .value_of(label)
             .map_or_else(|| model_key(s, label), String::from)
     }
 
-    /// Effort options for `model_id`: agy's listed efforts when non-empty, else `SIZE_EFFORTS`
     fn effort_options(s: &Settings, model_id: &str) -> Vec<String> {
         match s.agy.efforts_of(model_id) {
             Some(efforts) if !efforts.is_empty() => efforts.to_vec(),
@@ -67,7 +57,6 @@ impl EqualTable {
         }
     }
 
-    /// Column widths so every dropdown face fits its widest option and stored value
     fn widths(ui: &Ui, s: &Settings, models: &[String]) -> EqualCols {
         let pad = ui.spacing().button_padding.x * 2.0 + CHEVRON_WIDE;
         let text = |w: &str| Widths::text(ui.ctx(), w, regular(BODY)) + pad;
@@ -103,7 +92,6 @@ impl EqualTable {
         }
     }
 
-    /// Draws the Equal levels striped table inside a horizontal scroll area, with Add level under it
     pub fn draw(ui: &mut Ui, b: &mut Board, s: &Settings) {
         let models = Self::model_options(s);
         let cols = Self::widths(ui, s, &models);
@@ -115,7 +103,7 @@ impl EqualTable {
                 Self::table(ui, b, s, &cols, &models);
             });
         ui.add_space(ADD_GAP);
-        let from = s.orders.free_level(); // a new row never repeats a pair another row names
+        let from = s.orders.free_level();
         Controls::action(
             ui,
             b,
@@ -135,7 +123,6 @@ impl EqualTable {
         );
     }
 
-    /// Draws the striped table rows of equal model and effort pairs
     fn table(ui: &mut Ui, b: &mut Board, s: &Settings, cols: &EqualCols, models: &[String]) {
         Table::striped(ui, "equal levels")
             .column(Column::exact(cols.model))

@@ -1,7 +1,3 @@
-// The bundled third-party files (dashboard/vendor/) against known security holes (the maintainer, 2026-10-27: "Queue it").
-// dashboard/vendor/VENDORED.json lists each file's library and version; the tests job gives that list to OSV-Scanner once per
-// run, and a hole becomes one bug item. No OSV-Scanner: one queue.log line, no failure. The world comes in as a `VendorWorld`;
-// the real one is world.rs. Twin of runner/ts/vendored.ts, which is gone; tests/sonarlook.rs.
 use super::item::Item;
 use super::JobWorld;
 use crate::cmds::files::pretty;
@@ -9,7 +5,6 @@ use crate::Error;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
-/// One line of VENDORED.json: a bundled file, its library and its version
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 pub struct Vendored {
     pub file: String,
@@ -18,7 +13,6 @@ pub struct Vendored {
 }
 
 impl Vendored {
-    /// The bundled files the list does not name (licence files are not code)
     pub fn unlisted(files: &[String], listed: &[Vendored]) -> Vec<String> {
         files
             .iter()
@@ -31,7 +25,6 @@ impl Vendored {
             .collect()
     }
 
-    /// The list as an npm lock file: the form OSV-Scanner reads
     pub fn lock_of(listed: &[Vendored]) -> String {
         let packages: Map<String, Value> = listed
             .iter()
@@ -46,7 +39,6 @@ impl Vendored {
     }
 }
 
-/// One known hole: the library and version it is in, the version that fixes it, the advisory and its summary
 #[derive(Clone, Debug, PartialEq)]
 pub struct Hole {
     pub package: String,
@@ -57,7 +49,6 @@ pub struct Hole {
 }
 
 impl Hole {
-    /// The holes in OSV-Scanner's JSON answer: one per package, version and advisory
     pub fn all_of(answer: &str) -> Result<Vec<Hole>, Error> {
         let json: Value = serde_json::from_str(answer)
             .map_err(|e| Error::Unread(format!("OSV-Scanner's answer is no JSON: {e}")))?;
@@ -92,7 +83,6 @@ impl Hole {
         Ok(holes)
     }
 
-    /// The bug item of this hole, found on release `tag`
     pub fn item(&self, tag: &str) -> Item {
         let title = format!(
             "{} {} has a known security hole ({}).",
@@ -114,7 +104,6 @@ impl Hole {
     }
 }
 
-/// What OSV-Scanner gave: it is not installed, its JSON answer, or why it failed
 pub enum Osv {
     Missing,
     Json(String),
@@ -122,17 +111,13 @@ pub enum Osv {
 }
 
 pub trait VendorWorld: JobWorld {
-    /// The list, and the files in dashboard/vendor/ (both empty: the release has no such folder); or why they did not read
     fn vendor_files(&mut self) -> Result<(Vec<Vendored>, Vec<String>), Error>;
-    /// OSV-Scanner on a package-lock.json text
     fn osv(&mut self, lock: &str) -> Osv;
 }
 
-/// The bundled files' look: one look after a run, on a `VendorWorld`
 pub struct VendorLook;
 
 impl VendorLook {
-    /// One look after a run on release `tag`. A scanner that cannot run is a line, not a stop
     pub fn run(w: &mut dyn VendorWorld, tag: &str) {
         if let Err(why) = Self::looked(w, tag) {
             w.say(&format!(
@@ -145,7 +130,7 @@ impl VendorLook {
     fn looked(w: &mut dyn VendorWorld, tag: &str) -> Result<(), Error> {
         let (listed, files) = w.vendor_files()?;
         if listed.is_empty() && files.is_empty() {
-            return Ok(()); // no dashboard/vendor/ in this release
+            return Ok(());
         }
         let left = Vendored::unlisted(&files, &listed);
         if !left.is_empty() {

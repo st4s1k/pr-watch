@@ -1,7 +1,3 @@
-// The devboard's parts picture: every shared part (parts.rs, controls.rs, tables.rs) on one sheet, a row each, in its
-// normal, disabled, busy and error looks (a part with no such look leaves its cell empty). Each normal cell is recorded as
-// "PART <name>", so the picture test (tests/look.rs) can hover it. It adds no part of its own; the partsheet test
-// (tests/partsheet.rs) fails when a shared part is missing here.
 use crate::controls::{self, Barred, Controls, Kind};
 use crate::icons::Icon;
 use crate::parts::{self, fact};
@@ -11,7 +7,6 @@ use crate::Board;
 use eframe::egui::{RichText, Ui};
 use egui_extras::Column;
 
-/// The four looks a cell of the sheet can show
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Look {
     Normal,
@@ -21,11 +16,10 @@ enum Look {
 }
 
 const LOOKS: [Look; 4] = [Look::Normal, Look::Disabled, Look::Busy, Look::Error];
-const NORMAL: &[Look] = &[Look::Normal, Look::Disabled]; // a part with no tone or busy look of its own
+const NORMAL: &[Look] = &[Look::Normal, Look::Disabled];
 const TONED: &[Look] = &[Look::Normal, Look::Disabled, Look::Error];
 const ALL: &[Look] = &LOOKS;
 
-/// The tone a look draws a pill, a fact or a callout in
 fn tone(look: Look) -> Tone {
     if look == Look::Error {
         Tone::Bad
@@ -34,8 +28,6 @@ fn tone(look: Look) -> Tone {
     }
 }
 
-/// One row of the sheet: the part's name, then a cell for each look it has. A normal cell is recorded; a disabled one is
-/// drawn greyed
 fn part(
     ui: &mut Ui,
     b: &mut Board,
@@ -49,10 +41,10 @@ fn part(
             ui.label("");
             continue;
         }
-        let id = format!("{name} {look:?}"); // one name for each cell, so no two controls share an id
+        let id = format!("{name} {look:?}");
         let at = ui
             .scope(|ui| {
-                ui.set_min_width(ui.spacing().interact_size.x * 3.0); // the same room in each look
+                ui.set_min_width(ui.spacing().interact_size.x * 3.0);
                 if look == Look::Disabled {
                     ui.disable();
                 }
@@ -67,10 +59,9 @@ fn part(
     ui.end_row();
 }
 
-/// The sheet: a grid of the parts, and the table under it
 pub fn sheet(ui: &mut Ui, b: &mut Board) {
-    Board::set_up(ui.ctx()); // the window's style and fonts, once
-    parts::start(ui.ctx()); // the cells recorded are this frame's
+    Board::set_up(ui.ctx());
+    parts::start(ui.ctx());
     parts::grid_least(ui, "parts sheet", 5, 60.0, |ui| {
         ui.label("");
         for l in LOOKS {

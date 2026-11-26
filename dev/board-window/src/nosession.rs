@@ -1,4 +1,3 @@
-// A Session or Clean up that cannot act yet: greyed, its reason on hover, no note and no command when pressed.
 use crate::controls::{Controls, Kind};
 use crate::icons::Icon;
 use crate::read;
@@ -10,11 +9,9 @@ use crate::{Board, Error};
 use eframe::egui::Ui;
 use serde_json::Value;
 
-/// The Session actions that cannot act yet
 pub struct NoSession;
 
 impl NoSession {
-    /// An action that is greyed with `why` on hover while it has one, else the plain action; true when pressed
     #[allow(clippy::too_many_arguments)]
     pub fn action_why(
         ui: &mut Ui,
@@ -36,7 +33,6 @@ impl NoSession {
         }
     }
 
-    /// Why a lane's Session is greyed: none while a session of the lane runs; else the ps error, or the step that runs none
     pub fn flight_why(r: &Value, lane: &str, flight: &Result<InFlight, Error>) -> Option<String> {
         if read::runner_session(r, lane).is_some() {
             return None;
@@ -52,7 +48,6 @@ impl NoSession {
         Some("No session runs now.".into())
     }
 
-    /// Why a runner row's Session is greyed: the runner's own error, nothing building, or what its lane's flight says
     pub fn row_why(
         r: &Value,
         lane: &str,

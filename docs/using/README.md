@@ -321,7 +321,9 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
   Auto-push from their first push. An opened ticket shows its buttons at its foot, beside **Stop**, under a **Fully
   automatic** switch that sets the same for the ticket's PRs. **Open terminal** stands beside **Stop** while PR Watch's session
   runs on the ticket, and on the row while your own session runs. It shows the session's screen in the **Sessions** pane.
-  A press that PR Watch refuses says why in the status bar.
+  A press shows its word at once, dim, until the answer comes. The word is *Starting…*, *Resuming…*, *Giving back…*,
+  *Moving…*, *Building…*, *Sending…* or *Stopping…*. A press that PR Watch refuses puts the button back and says why
+  beside it and in the status bar.
 - **View › Show PR reviews** opens **PR reviews**, beside My PRs: the open PRs of others, in the bands the dashboard has, two lines
   for each PR. A band folds at its heading, and the window keeps it as you left it, with its layout. **Refresh PR reviews**, the round arrow in the
   header, reads again. See [Cards](cards/README.md#in-the-new-window).

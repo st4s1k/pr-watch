@@ -617,6 +617,39 @@ fn stop_asks_first_and_sends_once() {
     );
 }
 
+#[test]
+fn stop_says_stopping_after_its_yes_until_the_answer() {
+    let (mut harness, _, handles) =
+        window_answering("started-stopping.json", vec![Ok(started_world())]);
+    *handles.answer.lock().unwrap() = None;
+    harness.get_by_label("Void the market state").click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Stop")
+        .click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Stop")
+        .click();
+    harness.run_steps(3);
+    harness.get_by_label("Stopping\u{2026}");
+    assert!(harness
+        .query_by_role_and_label(egui::Role::Link, "Stop")
+        .is_none());
+    assert_eq!(handles.actions.lock().unwrap().len(), 1);
+
+    handles.answer_first_held(Err("This ticket changed: reload".into()));
+    harness.run_steps(6);
+    harness.get_by_role_and_label(egui::Role::Link, "Stop");
+    assert_eq!(
+        harness
+            .query_all_by_label("This ticket changed: reload")
+            .count(),
+        2,
+        "beside the link, and in the status bar"
+    );
+}
+
 fn stopped_world() -> Tickets {
     let mut tickets = started_world();
     let ticket = &mut tickets.groups[0].rows[0];

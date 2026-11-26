@@ -128,7 +128,6 @@ impl TicketsState {
         self.read_at = Some(now);
         let landed = match result {
             Ok(answer) => {
-                self.asks.listed();
                 self.keep(Some(answer));
                 self.failed = None;
                 true
@@ -502,7 +501,13 @@ impl Opening<'_> {
             picked,
             stale: self.stale,
         };
-        let painted = RowView { row, look, actions }.show(ui);
+        let painted = RowView {
+            row,
+            look,
+            actions,
+            pending: self.pending,
+        }
+        .show(ui);
         if picked && self.scroll {
             painted.response.scroll_to_me(Some(egui::Align::Center));
         }

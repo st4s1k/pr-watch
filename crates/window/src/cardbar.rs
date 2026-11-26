@@ -200,19 +200,22 @@ impl CardBar {
 
     fn stop(ui: &mut Ui, stop: &TicketStop, outs: &mut Outs) {
         let tip = "Ends the ticket's session; its branch and plan stay";
-        if !widgets::stop_link(ui, "Stop the ticket's session")
-            .on_hover_text(tip)
-            .clicked()
+        let control = Control::Word("ticket-stop".into());
+        let place = InPlace::at(outs.pending, control, stop.key.clone());
+        if !place.draw(ui)
+            && widgets::stop_link(ui, "Stop the ticket's session")
+                .on_hover_text(tip)
+                .clicked()
         {
-            return;
+            let go = CardAction::Ticket {
+                key: stop.key.clone(),
+                version: stop.version.clone(),
+                press: TicketPress::Stop,
+            };
+            let title = format!("Stop the session on {}?", stop.key);
+            let sub = "Its session ends. Its PRs stay open.";
+            *outs.asking = Some(Ask::new(&title, sub, "Stop", go));
         }
-        let go = CardAction::Ticket {
-            key: stop.key.clone(),
-            version: stop.version.clone(),
-            press: TicketPress::Stop,
-        };
-        let title = format!("Stop the session on {}?", stop.key);
-        let sub = "Its session ends. Its PRs stay open.";
-        *outs.asking = Some(Ask::new(&title, sub, "Stop", go));
+        place.reason(ui);
     }
 }

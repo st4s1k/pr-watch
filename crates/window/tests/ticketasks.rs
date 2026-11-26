@@ -66,6 +66,31 @@ fn build_it_sends_the_ticket_with_the_version_of_its_plan() {
 }
 
 #[test]
+fn build_it_says_building_until_the_answer() {
+    let (mut harness, handles) = window("asks-building.json");
+    *handles.answer.lock().unwrap() = None;
+    click(&mut harness, "Build it");
+    assert!(has(&harness, "Building\u{2026}"));
+    assert!(harness
+        .query_by_role_and_label(eframe::egui::Role::Button, "Build it")
+        .is_none());
+    assert_eq!(actions(&handles).len(), 1);
+}
+
+#[test]
+fn a_choice_says_sending_in_its_place_until_the_answer() {
+    let (mut harness, handles) = window("asks-choosing.json");
+    *handles.answer.lock().unwrap() = None;
+    click(&mut harness, "Pick the target branch");
+    click(&mut harness, "release/2.4");
+    assert!(has(&harness, "Sending\u{2026}"));
+    assert!(harness
+        .query_by_role_and_label(eframe::egui::Role::Link, "release/2.4")
+        .is_none());
+    assert_eq!(actions(&handles).len(), 1);
+}
+
+#[test]
 fn a_choice_of_the_dialog_sends_the_dialog_the_question_and_the_choice() {
     let (mut harness, handles) = window("asks-choose.json");
     click(&mut harness, "Pick the target branch");

@@ -160,7 +160,9 @@ impl Detail<'_> {
             .show(ui, |ui| {
                 ui.columns(steps.len(), |cols| {
                     for (col, step) in cols.iter_mut().zip(steps) {
-                        Self::step_cell(col, step);
+                        col.with_layout(egui::Layout::top_down(egui::Align::LEFT), |ui| {
+                            Self::step_cell(ui, step);
+                        });
                     }
                 });
             });
@@ -309,35 +311,42 @@ impl Detail<'_> {
             _ => t.muted,
         };
         let mut right = rect.right() - theme::PAD;
-        if !owner_text.is_empty() {
-            let galley = ui.painter().layout_no_wrap(
-                owner_text.to_owned(),
-                theme::regular(theme::BODY),
-                owner_colour,
-            );
-            let ox = right - galley.size().x;
-            ui.painter().galley(
-                Pos2::new(ox, cy - galley.size().y / 2.0),
-                galley,
-                owner_colour,
-            );
-            right = ox - theme::WIDE_GAP;
-        }
-
-        let mut pressed = None;
         let offer = OwnerOffer::of(card, &row.owner);
-        if let Some(offer) = &offer {
-            let width = ui
-                .painter()
+        let offer_width = offer.as_ref().map(|offer| {
+            ui.painter()
                 .layout_no_wrap(
                     offer.words(outs.pending).to_owned(),
                     theme::regular(theme::BODY),
                     t.blue,
                 )
                 .size()
-                .x;
+                .x
+        });
+        let offer_space = offer_width.map_or(theme::NO_GAP, |w| w + theme::WIDE_GAP);
+        let avail = (right - x).max(theme::NO_GAP);
+        let min_title = (avail * 0.4).min(120.0);
+        let owner_max = (avail - min_title - offer_space).max(theme::NO_GAP);
+        if !owner_text.is_empty() && owner_max > theme::NO_GAP {
+            let galley = widgets::truncated(
+                ui,
+                owner_text,
+                theme::regular(theme::BODY),
+                owner_colour,
+                owner_max,
+            );
+            let ox = (right - galley.size().x).max(x);
+            ui.painter().galley(
+                Pos2::new(ox, cy - galley.size().y / 2.0),
+                galley,
+                owner_colour,
+            );
+            right = (ox - theme::WIDE_GAP).max(x);
+        }
+
+        let mut pressed = None;
+        if let (Some(offer), Some(width)) = (&offer, offer_width) {
             let cell = Rect::from_min_max(
-                Pos2::new(right - width, rect.top()),
+                Pos2::new((right - width).max(x), rect.top()),
                 Pos2::new(right, rect.bottom()),
             );
             pressed = ui
@@ -345,7 +354,7 @@ impl Detail<'_> {
                     offer.draw(ui, outs.pending)
                 })
                 .inner;
-            right = cell.left() - theme::WIDE_GAP;
+            right = (cell.left() - theme::WIDE_GAP).max(x);
         }
 
         let room = (right - x).max(theme::NO_GAP);

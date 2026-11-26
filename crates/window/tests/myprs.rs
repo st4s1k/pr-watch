@@ -2943,3 +2943,175 @@ fn a_card_says_its_repo_lines_draft_and_age() {
     );
     assert_eq!(card("", None, false, None).meta(), "");
 }
+
+fn detail_of(card: Card, width: f32) -> Harness<'static, State> {
+    let mut state = State::new();
+    let mut data = MyPrs::default();
+    data.band.count = 1;
+    state.selected = Some(card.key.clone());
+    data.band.cards.push(card);
+    state.my_prs = Some(data);
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(width, 400.0))
+        .with_context_setup(Window::setup)
+        .build_ui_state(
+            |ui, state: &mut State| {
+                Detail { state }.ui(ui);
+            },
+            state,
+        );
+    harness.run();
+    harness
+}
+
+fn push_texts<'a>(shape: &'a egui::epaint::Shape, found: &mut Vec<&'a egui::epaint::TextShape>) {
+    match shape {
+        egui::epaint::Shape::Text(text) => found.push(text),
+        egui::epaint::Shape::Vec(shapes) => {
+            for inner in shapes {
+                push_texts(inner, found);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn painted_texts<'a>(harness: &'a Harness<'_, State>) -> Vec<&'a egui::epaint::TextShape> {
+    let mut found = Vec::new();
+    for clipped in &harness.output().shapes {
+        push_texts(&clipped.shape, &mut found);
+    }
+    found
+}
+
+#[test]
+fn a_not_ready_row_with_a_long_owner_stays_inside_the_panel() {
+    let owner_said =
+        "accounts-186-conflict · Blocked: I have no rebase to work on, and #186 is still not ready · idle";
+    for width in [480.0, 320.0] {
+        let mut card = calm_card("Long owner row");
+        card.fold = Some(CardFold {
+            line: FoldLine {
+                state: "not".into(),
+                left: Some(1),
+                checks: false,
+            },
+            rows: vec![FoldRow {
+                id: "behind".into(),
+                kind: "conflict".into(),
+                mark: RowMark::default(),
+                title: "Conflicts with main".into(),
+                part: "conflict".into(),
+                owner: FoldOwner {
+                    kind: "idle".into(),
+                    said: owner_said.into(),
+                    ..Default::default()
+                },
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        let harness = detail_of(card, width);
+        let row_rect = harness.get_by_label("Conflicts with main").rect();
+        let texts = painted_texts(&harness);
+        let title = texts
+            .iter()
+            .copied()
+            .find(|t| t.galley.text().starts_with("Conflicts"))
+            .expect("painted title text");
+        let owner = texts
+            .iter()
+            .copied()
+            .find(|t| t.galley.text().starts_with("accounts-186"))
+            .expect("painted owner text");
+        assert!(
+            owner.pos.x >= row_rect.left(),
+            "owner overflows left at width {width}: owner_x={}, row_left={}",
+            owner.pos.x,
+            row_rect.left()
+        );
+        assert!(
+            title.galley.size().x > 0.0,
+            "title got zero width at width {width}"
+        );
+        assert!(
+            title.pos.x > row_rect.left() + prw_ui::theme::PAD,
+            "title overlaps circle at width {width}: title_x={}, row_left={}",
+            title.pos.x,
+            row_rect.left()
+        );
+        assert!(
+            title.pos.x + title.galley.size().x <= owner.pos.x + 0.5,
+            "title runs into owner at width {width}: title_right={}, owner_x={}",
+            title.pos.x + title.galley.size().x,
+            owner.pos.x
+        );
+    }
+}
+
+#[test]
+fn the_merge_step_cell_wraps_by_word_without_justified_letter_gaps() {
+    let mut card = calm_card("Step wrapping");
+    card.steps = vec![
+        CardStep {
+            name: "Review".into(),
+            state: "done".into(),
+            fact: "yesterday 17:45 · 1 found".into(),
+            ..Default::default()
+        },
+        CardStep {
+            name: "Fix".into(),
+            state: "done".into(),
+            fact: "1 settled".into(),
+            ..Default::default()
+        },
+        CardStep {
+            name: "Push".into(),
+            state: "done".into(),
+            fact: "pushed b57f24b".into(),
+            ..Default::default()
+        },
+        CardStep {
+            name: "Merge".into(),
+            state: "waits".into(),
+            fact: "Conflicts with PRJ-5851".into(),
+            ..Default::default()
+        },
+    ];
+    let harness = detail_of(card, 420.0);
+    let texts = painted_texts(&harness);
+    let merge = texts
+        .iter()
+        .copied()
+        .find(|t| t.galley.text() == "Conflicts with PRJ-5851")
+        .expect("painted merge step fact");
+    assert!(
+        !merge.galley.job.justify,
+        "step fact should not justify-stretch across column width"
+    );
+    let row_words: Vec<String> = merge
+        .galley
+        .rows
+        .iter()
+        .map(|row| row.text().trim().to_string())
+        .collect();
+    assert!(
+        row_words
+            .iter()
+            .all(|line| !line.chars().any(|_| line.len() == 1)),
+        "wrapped by letter instead of word: {row_words:?}"
+    );
+    for row in &merge.galley.rows {
+        for pair in row.glyphs.windows(2) {
+            if !pair[0].chr.is_whitespace() && !pair[1].chr.is_whitespace() {
+                let gap = pair[1].pos.x - (pair[0].pos.x + pair[0].advance_width);
+                assert!(
+                    gap.abs() < 1.0,
+                    "stretched letter spacing between {:?} and {:?}: {gap}",
+                    pair[0].chr,
+                    pair[1].chr
+                );
+            }
+        }
+    }
+}

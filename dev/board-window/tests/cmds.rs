@@ -1065,7 +1065,7 @@ fn set_order_adds_moves_changes_and_removes_steps() {
             .count()
     };
     press(&t, &["set-order", "plan", "add", "antigravity"]).unwrap();
-    assert_eq!(orders().plan, [Step::Api, Step::Subscription, neon()]); // added last, after the Subscription
+    assert_eq!(orders().plan, [Step::Api, Step::Subscription, neon()]);
     press(&t, &["set-order", "plan", "up", "3"]).unwrap();
     assert_eq!(orders().plan, [Step::Api, neon(), Step::Subscription]);
     press(&t, &["set-order", "plan", "up", "2"]).unwrap();
@@ -1128,7 +1128,7 @@ fn set_order_adds_moves_changes_and_removes_steps() {
     );
     assert_eq!(lines(), 8, "invalid calls write no log line");
     fs::write(state.join("sources.json"), "not json").unwrap();
-    press(&t, &["set-order", "plan", "remove", "2"]).unwrap(); // remove Subscription, then add appends at the end
+    press(&t, &["set-order", "plan", "remove", "2"]).unwrap();
     assert_eq!(orders().plan, [Step::Api]);
     press(&t, &["set-order", "plan", "add", "api"]).unwrap();
     assert_eq!(orders().plan, [Step::Api, Step::Api]);

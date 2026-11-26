@@ -19,7 +19,6 @@ fn words(list: &[&str]) -> Vec<String> {
     list.iter().map(|w| w.to_string()).collect()
 }
 
-/// agy's list as recorded: the Gemini models of five (the Claude and GPT-OSS ones are not offered on a key)
 fn recorded() -> AgyCatalog {
     let reply = |text: &str| serde_json::from_str::<Value>(text).unwrap();
     let new = reply(include_str!("../fixtures/agy-acp-new.json"));
@@ -31,7 +30,6 @@ fn recorded() -> AgyCatalog {
     .unwrap()
 }
 
-/// The same list where Gemini 3.8 Flash takes no effort
 fn recorded_bare() -> AgyCatalog {
     let reply = |text: &str| serde_json::from_str::<Value>(text).unwrap();
     let new = reply(include_str!("../fixtures/agy-acp-new.json"));

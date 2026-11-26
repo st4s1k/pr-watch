@@ -174,14 +174,8 @@ fn step_pool_maps_the_gemini_quota_groups_and_none_for_the_rest() {
         assert_eq!(step.pool(), None, "{step:?}");
     }
     assert_eq!(Pool::ALL, [Pool::Claude, Pool::Gemini, Pool::Argon]);
-    assert_eq!(
-        (Pool::Gemini.family(), Pool::Gemini.name()),
-        ("Gemini Models", "Antigravity's Gemini models")
-    );
-    assert_eq!(
-        (Pool::Argon.family(), Pool::Argon.name()),
-        ("Gemini 4 Argon", "Antigravity's Gemini 4 Argon")
-    );
+    assert_eq!(Pool::Gemini.name(), "Antigravity's Gemini models");
+    assert_eq!(Pool::Argon.name(), "Antigravity's Gemini 4 Argon");
 }
 
 #[test]

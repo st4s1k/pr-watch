@@ -2,10 +2,10 @@
 name: antigravitys-quota-shows-behind-a-quota-link-by
 date: 2026-10-30
 section: how-we-build
-state: in force
+state: retired
 ---
 
-# Antigravity's quota shows behind a Quota link by its switch (2026-10-30).
+# (Retired 2026-11-26) Antigravity's quota shows behind a Quota link by its switch (2026-10-30).
 
 The devboard reads `agy -p "/usage"`
 every 5 minutes (it uses no model): the 5-hour and week % left of each family and when each refills. Settings' foot
@@ -19,3 +19,4 @@ before a session picks Antigravity, and after a refusal. Was: every 5 minutes. W
 there is the one use of ours that fits the words "unattended polling loop". Replies on Google's forum name that as not
 allowed on a personal plan. They are not confirmed as staff, and Google's own pages were not read. The sessions stay
 as they are, 50 in 7 days and 2 at once at most. Tools item quota-on-need.
+Then (2026-11-24) retired. The Quota link, its popup and the quota read are gone. Nothing runs `agy -p "/usage"`. Why: Antigravity runs on a paid Gemini API key, and a key has no quota to read. The maintainer said "ok" to the key at 21:27 (topic agy-terms). The rule in force is "Each runner picks one source: subscription, API credit, cloud or Antigravity".

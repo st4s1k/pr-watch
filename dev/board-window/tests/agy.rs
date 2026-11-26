@@ -107,7 +107,6 @@ fn the_catalog_keeps_only_the_gemini_models_a_key_offers() {
             "Gemini 3.8 Flash"
         ]
     );
-    // an old cache that still holds the Claude and Orchestrator models shows the Gemini ones only
     let old = json!({"at": 5, "err": "", "models": all.iter().map(|(value, name)| json!({"value": value, "name": name, "efforts": ["low"]})).collect::<Vec<_>>()});
     assert_eq!(agy::cached(Some(&old.to_string())).names(), cat.names());
     let only = json!({"at": 5, "err": "", "models": [{"value": "claude-opus-5-5", "name": "Claude Opus 5.5", "efforts": ["low"]}]});

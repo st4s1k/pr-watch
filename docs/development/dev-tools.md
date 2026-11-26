@@ -156,7 +156,7 @@ The week past 100 % is extra usage, read from the account with the usage answer 
 With extra usage off or no cap, the line is the log's guess, "Past 100 % (estimate)".
 The Day view draws the same line over its day, and its axis goes up to that day's highest extra, with no % marks above 100 (that height is extra usage, not week %).
 Under the chart, rows show the month's extra usage ("$12.40 of $50 this month · 25 %") and the API credit ("$0.30 this week · $137.24 since on", from `state/api-credit.json`). The block shows only when a row has something to say.
-The Antigravity rows follow while its switch is on, one per quota group from the last quota read (the Quota link in Settings makes it; nothing here reads again; "week 9 % left · refills Sat 28 Nov · 5 h 100 %", amber under 25 % left and red at 0 % for a Claude model, "off" for a disabled limit, a line it could not read in red), with a grey "read 17:35" beside them. Before the first read the row says "not read yet".
+While the Antigravity switch is on, one Antigravity row follows and says "on". Nothing is read from Google's plan.
 
 A reset inside the week is a fall, and the week never starts again (the maintainer, 2026-11-11: "this reset only resets
 fable's usage there's no full reset"). The week's % went down by more than a point with the same reset time. The lines fall
@@ -368,7 +368,7 @@ approvals and no input, on a paid Gemini API key and never on the Google AI Pro 
 the usage gate is not asked for such a runner, and it adds nothing to the others' `--running`.
 
 - Two master switches (Rust): `prw-dev run api-credit` and `antigravity on|off` (state/antigravity.on). The waits
-  stay when it goes on. While Antigravity is off nothing starts `agy`, so no session, model list or quota read does. A
+  stay when it goes on. While Antigravity is off nothing starts `agy`, so no session or model list does. Nothing reads the quota of Google's plan. The quota read, its Quota link and its popup are gone since 2026-11-26. A
   session that already runs goes on to its end. The Sources card holds both switches, editable Plan and Build tables, skip lines for excluded models still named, and an Excluded table under them. Each step row has Source, Model, Move up, Move down, and Remove step controls, with Add step under each table. Each Excluded row lists excluded models with remove buttons and an Exclude dropdown. Edits run `prw-dev run set-order <plan|build> add|remove|up|down|source|model ...` and `prw-dev run set-order exclude <api|antigravity|subscription> add|remove <model>`. Under Excluded sits a striped Equal levels table with model and effort dropdowns, remove buttons, and an Add level button that adds a pair no row names yet. Its edits run `prw-dev run set-order equal add|set|remove ...`. `prw-dev run source <runner> antigravity` picks it, and `order` follows the table.
 - A run on the Google sign-in turns Antigravity off. After each `agy` run the session reads agy's logs in
   `~/.gemini/antigravity-cli/log` (`session/agylog.rs`). It looks for a log that sent a message to its conversation

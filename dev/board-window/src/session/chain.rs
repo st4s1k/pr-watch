@@ -197,14 +197,6 @@ impl Chain {
         }
     }
 
-    /// A step a session would start on: ready, and an Antigravity pool with TOO_LOW % left or more (the session's own skip)
-    pub fn can_run(step: &Step, state: &Path, now: Timestamp) -> bool {
-        step.pool().map_or_else(
-            || Self::ready(step, state, now),
-            |pool| pool.can_run(state, now),
-        )
-    }
-
     /// The first step in `steps` that is ready; none when every step is resting, off or excluded
     pub fn first_ready(steps: &[Step], mut ready: impl FnMut(&Step) -> bool) -> Option<Step> {
         steps.iter().find(|step| ready(step)).cloned()

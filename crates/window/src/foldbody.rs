@@ -4,9 +4,10 @@
 // window draws the words and presses the buttons `prw` offers; it works out none of them.
 use crate::cardouts::Outs;
 use crate::folds::Folds;
+use crate::inplace::InPlace;
 use crate::minepress::MinePress;
 use crate::myprs::{Card, FoldRow};
-use crate::pending::{Control, Intent};
+use crate::pending::{Control, Intent, Pending};
 use crate::prw::CardAction;
 use crate::replies::Replies;
 use crate::toolparts;
@@ -63,22 +64,22 @@ impl FoldBody {
     fn kind(ui: &mut Ui, card: &Card, opens: &Value, outs: &mut Outs) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         match opens["kind"].as_str().unwrap_or("") {
-            "finding" => Self::finding(ui, card, opens, outs.folds),
+            "finding" => Self::finding(ui, card, opens, outs),
             "settledfinding" => {
                 Self::finding_words(ui, card, opens, outs.folds);
-                Self::side(ui, card, opens, false)
+                Self::side(ui, card, opens, false, outs.pending)
             }
-            "comment" => Self::comment(ui, card, opens),
+            "comment" => Self::comment(ui, card, opens, outs.pending),
             "ended" => {
                 let mut pressed = None;
                 for part in opens["parts"].as_array().into_iter().flatten() {
-                    pressed = Self::comment(ui, card, part).or(pressed);
+                    pressed = Self::comment(ui, card, part, outs.pending).or(pressed);
                 }
                 pressed
             }
-            "check" => Self::check(ui, card, opens),
+            "check" => Self::check(ui, card, opens, outs.pending),
             "conflict" | "behind" => Self::behind(ui, card, opens, outs),
-            "wait" => Self::wait(ui, card, opens),
+            "wait" => Self::wait(ui, card, opens, outs.pending),
             "change" => {
                 Self::change(ui, opens);
                 None
@@ -121,10 +122,10 @@ impl FoldBody {
 
     fn now_button(ui: &mut Ui, card: &Card, opens: &Value, outs: &mut Outs) {
         let t = theme::tokens(ui.ctx());
-        let intent = outs.pending.intent(&Control::Rebase, &card.key);
-        if let Some(Intent::Words(words)) = intent {
-            let waits = outs.pending.waits(&Control::Rebase, &card.key);
-            widgets::pending(ui, waits, |ui| ui.label(RichText::new(words).color(t.blue)));
+        let keys = vec![card.key.clone()];
+        let rebase = Self::press(card, MinePress::Rebase { keys });
+        let place = InPlace::of(outs.pending, &rebase);
+        if place.draw(ui) {
             return;
         }
         match Step::of(&opens["now"]["state"]) {
@@ -147,23 +148,37 @@ impl FoldBody {
                 if go.clicked() {
                     *outs.rebase = Some(vec![card.key.clone()]);
                 }
-                if let Some(why) = outs.pending.reason(&Control::Rebase, &card.key) {
-                    widgets::refused(ui, why);
-                }
+                place.reason(ui);
             }
             Step::On | Step::Nothing => {}
         }
     }
 
     /// A mark box of `name`: the choices `prw` lists, shown as the one held. The value of the one picked, when one is.
-    fn mark_box(ui: &mut Ui, name: &str, mark: &Value, id: &str) -> Option<String> {
+    fn mark_box(
+        ui: &mut Ui,
+        name: &str,
+        mark: &Value,
+        id: &str,
+        place: &InPlace,
+    ) -> Option<String> {
         let choices: Vec<Choice> =
             serde_json::from_str(mark["choices"].as_str().unwrap_or("[]")).unwrap_or_default();
-        let shown = mark["label"].as_str().unwrap_or("");
+        let held = place.picked();
+        let shown = choices
+            .iter()
+            .find(|one| held.as_ref() == Some(&one.value))
+            .map_or_else(|| mark["label"].as_str().unwrap_or(""), |one| &one.label);
         let labels: Vec<&str> = choices.iter().map(|one| one.label.as_str()).collect();
-        let picked = ui
-            .push_id(("mark", id), |ui| toolparts::pick(ui, name, shown, &labels))
-            .inner?;
+        let mut picked = None;
+        widgets::pending(ui, place.waits(), |ui| {
+            let drawn = ui.push_id(("mark", id), |ui| {
+                picked = toolparts::pick(ui, name, shown, &labels);
+            });
+            drawn.response
+        });
+        place.reason(ui);
+        let picked = picked?;
         choices
             .into_iter()
             .find(|one| one.label == picked)
@@ -171,10 +186,10 @@ impl FoldBody {
     }
 
     /// A finding's debate and its row: where, Send to my session, its mark, then the fix.
-    fn finding(ui: &mut Ui, card: &Card, opens: &Value, folds: &mut Folds) -> Option<CardAction> {
+    fn finding(ui: &mut Ui, card: &Card, opens: &Value, outs: &mut Outs) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
-        Self::finding_words(ui, card, opens, folds);
-        let pressed = Self::side(ui, card, opens, true);
+        Self::finding_words(ui, card, opens, outs.folds);
+        let pressed = Self::side(ui, card, opens, true, outs.pending);
         if let Some(fix) = opens["fix"]["text"].as_str().filter(|s| !s.is_empty()) {
             ui.add_space(theme::TIGHT_GAP);
             ui.label(RichText::new(fix).color(t.muted));
@@ -196,26 +211,42 @@ impl FoldBody {
 
     /// The row at the foot of a finding: where it is, Send to my session (when `prw` offers it, `send`) and its mark box,
     /// where it stands: the value of a mark picked goes to `prw`.
-    fn side(ui: &mut Ui, card: &Card, opens: &Value, send: bool) -> Option<CardAction> {
+    fn side(
+        ui: &mut Ui,
+        card: &Card,
+        opens: &Value,
+        send: bool,
+        pending: &Pending,
+    ) -> Option<CardAction> {
         let id = opens["id"].as_str().unwrap_or("");
         let mut pressed = None;
         ui.horizontal_wrapped(|ui| {
             Self::place_line(ui, &opens["place"]);
             if send && opens["send"].as_bool().unwrap_or(false) {
                 let tip = "Tells the PR's ticket's Claude session this finding; it answers with one pr-watch command, shown here";
-                if Self::button(ui, "Send to my session", "Send to my session", tip).clicked() {
-                    let one = MinePress::Send {
-                        id: Some(id.to_string()),
-                    };
-                    pressed = Some(Self::press(card, one));
+                let one = MinePress::Send {
+                    id: Some(id.to_string()),
+                };
+                let go = Self::press(card, one);
+                let place = InPlace::of(pending, &go);
+                if !place.draw(ui)
+                    && Self::button(ui, "Send to my session", "Send to my session", tip).clicked()
+                {
+                    pressed = Some(go);
                 }
+                place.reason(ui);
             }
-            if let Some(mark) = Self::mark_box(ui, "Mark this finding", &opens["mark"], id) {
+            let marked = |mark: String| {
                 let one = MinePress::Mark {
                     id: id.to_string(),
                     mark,
                 };
-                pressed = Some(Self::press(card, one));
+                Self::press(card, one)
+            };
+            let place = InPlace::of(pending, &marked(String::new()));
+            let name = "Mark this finding";
+            if let Some(mark) = Self::mark_box(ui, name, &opens["mark"], id, &place) {
+                pressed = Some(marked(mark));
             }
         });
         pressed
@@ -241,7 +272,7 @@ impl FoldBody {
 
     /// A teammate's comment: its words, where it is, its mark box (here only: nothing changes on GitHub) and the reply your
     /// session drafted, with Post once its fix is pushed.
-    fn comment(ui: &mut Ui, card: &Card, opens: &Value) -> Option<CardAction> {
+    fn comment(ui: &mut Ui, card: &Card, opens: &Value, pending: &Pending) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         Replies::line(ui, &opens["first"]);
         Replies::thread(ui, &opens["thread"]);
@@ -249,12 +280,17 @@ impl FoldBody {
         let mut pressed = None;
         ui.horizontal_wrapped(|ui| {
             Self::place_line(ui, &opens["place"]);
-            if let Some(mark) = Self::mark_box(ui, "Mark this comment", &opens["mark"], id) {
+            let marked = |mark: String| {
                 let one = MinePress::TeamMark {
                     id: id.to_string(),
                     mark,
                 };
-                pressed = Some(Self::press(card, one));
+                Self::press(card, one)
+            };
+            let place = InPlace::of(pending, &marked(String::new()));
+            let name = "Mark this comment";
+            if let Some(mark) = Self::mark_box(ui, name, &opens["mark"], id, &place) {
+                pressed = Some(marked(mark));
             }
         });
         let draft = &opens["draft"];
@@ -269,12 +305,16 @@ impl FoldBody {
                 );
                 if let Some(thread) = draft["post"]["thread"].as_str() {
                     let tip = draft["post"]["title"].as_str().unwrap_or("");
-                    if Self::button(ui, "Post", "Post the answer", tip).clicked() {
-                        let one = MinePress::TeamPost {
-                            id: thread.to_string(),
-                        };
-                        pressed = Some(Self::press(card, one));
+                    let one = MinePress::TeamPost {
+                        id: thread.to_string(),
+                    };
+                    let go = Self::press(card, one);
+                    let place = InPlace::of(pending, &go);
+                    if !place.draw(ui) && Self::button(ui, "Post", "Post the answer", tip).clicked()
+                    {
+                        pressed = Some(go);
                     }
+                    place.reason(ui);
                 }
             });
             if let Some(reply) = draft["text"].as_str().filter(|s| !s.is_empty()) {
@@ -285,7 +325,7 @@ impl FoldBody {
     }
 
     /// A failing check: its name and when it failed, Re-run while the check can run again, what ran and what was found.
-    fn check(ui: &mut Ui, card: &Card, opens: &Value) -> Option<CardAction> {
+    fn check(ui: &mut Ui, card: &Card, opens: &Value, pending: &Pending) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         let required = opens["required"].as_bool().unwrap_or(false);
         let accent = if required { t.red } else { t.amber };
@@ -317,12 +357,15 @@ impl FoldBody {
                 ui.label(RichText::new(suffix).color(accent));
                 if opens["rerun"]["state"].as_str() == Some("button") {
                     let tip = "Run this check's failed jobs again on GitHub";
-                    if Self::button(ui, "Re-run", "Re-run", tip).clicked() {
-                        let one = MinePress::Rerun {
-                            check: name.to_string(),
-                        };
-                        pressed = Some(Self::press(card, one));
+                    let one = MinePress::Rerun {
+                        check: name.to_string(),
+                    };
+                    let go = Self::press(card, one);
+                    let place = InPlace::of(pending, &go);
+                    if !place.draw(ui) && Self::button(ui, "Re-run", "Re-run", tip).clicked() {
+                        pressed = Some(go);
                     }
+                    place.reason(ui);
                 }
             });
         }
@@ -398,14 +441,17 @@ impl FoldBody {
                 }
                 Step::Button => {
                     let tip = "A conflict session rebases on main, solves the conflicts and runs the tests; PR Watch pushes with a lease";
-                    if Self::button(ui, "Solve", "Solve", tip).clicked() {
-                        pressed = Some(CardAction::Press {
-                            key: card.key.clone(),
-                            repo: card.repo.clone(),
-                            number: card.number,
-                            word: "conflict-solve".into(),
-                        });
+                    let go = CardAction::Press {
+                        key: card.key.clone(),
+                        repo: card.repo.clone(),
+                        number: card.number,
+                        word: "conflict-solve".into(),
+                    };
+                    let place = InPlace::of(outs.pending, &go);
+                    if !place.draw(ui) && Self::button(ui, "Solve", "Solve", tip).clicked() {
+                        pressed = Some(go);
                     }
+                    place.reason(ui);
                 }
                 Step::Running | Step::Nothing => {}
             }
@@ -443,16 +489,21 @@ impl FoldBody {
     }
 
     /// A wait: a PR kept after one that closed unmerged, and the mark of someone it waits for, each with its Clear.
-    fn wait(ui: &mut Ui, card: &Card, opens: &Value) -> Option<CardAction> {
+    fn wait(ui: &mut Ui, card: &Card, opens: &Value, pending: &Pending) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         let mut pressed = None;
         if let Some(pr) = opens["after"]["pr"].as_str().filter(|s| !s.is_empty()) {
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(format!("{pr} closed unmerged")).color(t.text));
                 let tip = "It waits for no other PR: Merge may merge it";
-                if Self::button(ui, "Clear", "Clear the after-wait", tip).clicked() {
-                    pressed = Some(Self::press(card, MinePress::AfterClear));
+                let go = Self::press(card, MinePress::AfterClear);
+                let place = InPlace::of(pending, &go);
+                if !place.draw(ui)
+                    && Self::button(ui, "Clear", "Clear the after-wait", tip).clicked()
+                {
+                    pressed = Some(go);
                 }
+                place.reason(ui);
             });
         }
         let mark = &opens["mark"];
@@ -474,10 +525,13 @@ impl FoldBody {
                     ui.label(RichText::new(by).color(t.muted));
                 }
                 let tip = "Its PRs wait for nobody: Merge may merge them again";
-                if Self::button(ui, "Clear", "Clear the wait", tip).clicked() {
-                    let ticket = mark["ticket"].as_str().unwrap_or("").to_string();
-                    pressed = Some(Self::press(card, MinePress::WaitClear { ticket }));
+                let ticket = mark["ticket"].as_str().unwrap_or("").to_string();
+                let go = Self::press(card, MinePress::WaitClear { ticket });
+                let place = InPlace::of(pending, &go);
+                if !place.draw(ui) && Self::button(ui, "Clear", "Clear the wait", tip).clicked() {
+                    pressed = Some(go);
                 }
+                place.reason(ui);
             });
         }
         pressed

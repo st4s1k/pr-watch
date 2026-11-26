@@ -1,35 +1,24 @@
-// The real words a picture still shows. It reads the picture's words (readwords.swift: the Mac's own text reading, headless) and
-// finds a team's ticket key (XYZ-4672; the gallery's API- and ABC- keys aside) and each real word neutral.rs swaps: the word
-// lists', PR Watch's config's, and the logins and names in its authors.json. PR Watch's tracked files keep no real names, and a
-// picture's words count: found 2026-10-13, redrawn tests/looks/ pictures kept a teammate's login in a mockup half, and real data
-// in 11 built halves. prw-dev run side-by-side refuses a picture that shows one, or blurs the built half's (--blur-built);
-// ship-docs checks a build's tests/looks/ pictures (cmds/shipdocs/checks.rs). Pure: the Swift tools are run
-// by the caller's Swift (swifttool.rs). It was pictures/realwords.ts.
 use super::neutral::{Neutral, Pair, KEPT};
 use super::word::Word;
 use crate::Error;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-pub const CAPTION: &str = r"(?<![A-Za-z])Mockup\s*[·•∙]"; // side-by-side's name line over the mockup, where that half starts
+pub const CAPTION: &str = r"(?<![A-Za-z])Mockup\s*[·•∙]";
 pub const BUILT: &str = "the built half";
 pub const MOCKUP: &str = "the mockup half";
 pub const WHOLE: &str = "the picture";
 const UNREAD: &str =
     r#"its name line "Mockup · …" did not read, so its other words may not have either"#;
-pub const ROUNDS: usize = 3; // a blur can make the word beside it read as another (API-12 as APT-12)
+pub const ROUNDS: usize = 3;
 
-/// A Swift tool run (swifttool.rs): its output; the last is what goes to its input; an error when it could not
 pub type Swift<'a> = &'a dyn Fn(&str, &[String], &str) -> Result<String, Error>;
 
-/// A real word and the half it is in
 pub type Shown = (String, String);
 
-/// Reading the picture's real words
 pub struct RealWords;
 
 impl RealWords {
-    /// One regular expression for the real words and the mockup's name line, read alike by Rust and Swift (ICU)
     pub fn pattern(pairs: &[Pair]) -> String {
         let kept = KEPT
             .iter()
@@ -40,7 +29,7 @@ impl RealWords {
             .join("|");
         let mut found = vec![format!(
             r"(?<![\w-])(?!(?:{kept})-)[A-Z][A-Z0-9]{{1,9}}-\d+(?!\w)"
-        )]; // a key Neutral::swap swaps
+        )];
         let mut reals: Vec<String> = pairs
             .iter()
             .filter(|(real, made)| real.to_lowercase() != made.to_lowercase())
@@ -55,14 +44,12 @@ impl RealWords {
                 .then_with(|| a.cmp(b))
         });
         if !reals.is_empty() {
-            found.push(Neutral::named(&reals)); // a word Neutral::swap swaps: whole, or one part of a CamelCase name
+            found.push(Neutral::named(&reals));
         }
         found.push(CAPTION.to_string());
         found.join("|")
     }
 
-    /// The real words the picture shows, from the top, and the edge: the one given, which needs the mockup's name line to read (else
-    /// an error), or that line's left, the top one; None when the picture has none
     fn read(
         swift: Swift,
         png: &Path,
@@ -91,10 +78,6 @@ impl RealWords {
         Ok((words, at))
     }
 
-    /// The real words the picture shows: (word, half), each once, from the top. `edge`: where the mockup half starts, in device px,
-    /// for a picture side-by-side has just drawn: its name line ("Mockup · …") must read, else the reading failed (an error). With no
-    /// edge, the name line's left; a picture with none is one part (a shot from before the build) and is read whole. `blur`: the
-    /// built half's words are blurred, and the picture read again, until none is left, at most ROUNDS times
     pub fn check(
         swift: Swift,
         png: &Path,
@@ -122,7 +105,6 @@ impl RealWords {
         }
         let mut shown: Vec<Shown> = Vec::new();
         for w in &words {
-            // a word read in two tiles is named once
             let entry = (w.word.clone(), w.half(at).to_string());
             if !shown
                 .iter()
@@ -134,7 +116,6 @@ impl RealWords {
         Ok(shown)
     }
 
-    /// What a refusal says: the picture, then each real word and its half
     pub fn said(shown: &[Shown], picture: &str) -> String {
         let lines: Vec<String> = shown
             .iter()

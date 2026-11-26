@@ -9,7 +9,6 @@ use std::sync::LazyLock;
 const REST: i64 = 3600;
 pub const SETTINGS: &str = r#"{"modelProvider":"gemini"}"#;
 
-/// A session that stopped partway on Antigravity goes on as a Claude session with these words before its prompt
 pub const AGY_GOES_ON: &str =
     "A first session stopped partway: look at the folder's state, then go on.";
 
@@ -22,7 +21,6 @@ static REFUSAL: LazyLock<Regex> = LazyLock::new(|| {
 static WAIT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)\b(?:in|after)\s+([0-9])").expect("a fixed pattern"));
 
-/// A runner session on Antigravity: its model, its arguments, how a refusal reads and when to try again
 pub struct Agy;
 
 impl Agy {
@@ -30,12 +28,10 @@ impl Agy {
         model.starts_with("gemini-")
     }
 
-    /// A model a paid Gemini API key offers: a Gemini one, but never an Orchestrator
     pub fn offered(model: &str) -> bool {
         Self::is_gemini(model) && !model.contains("orchestrator")
     }
 
-    /// Its effort: the setting's own when `cat` lists it for `agy_model`, else low, medium or high, else high
     pub fn effort<'a>(agy_model: &str, s: &'a Settings, cat: &AgyCatalog) -> &'a str {
         if cat.has_effort(agy_model, &s.effort)
             || matches!(s.effort.as_str(), "low" | "medium" | "high")
@@ -46,9 +42,6 @@ impl Agy {
         }
     }
 
-    /// agy's arguments: the prompt, the conversation to go on in, no approvals, no slash commands, the stream, the Gemini API
-    /// provider for this call alone, the model by its whole name and its effort apart (checked 2026-11-08: `--model
-    /// gemini-3.8-flash --effort low` ran). No `--effort` for a model `cat` lists with no efforts
     pub fn args(
         prompt: &str,
         conversation: &str,
@@ -109,7 +102,6 @@ impl Agy {
         }
     }
 
-    /// The seconds in each "2h", "49m", "28s" at the start of `text`, one after the other ("500ms" is none: no minutes)
     fn wait_named(text: &str) -> i64 {
         let (mut rest, mut left) = (text, 0);
         loop {
@@ -126,14 +118,13 @@ impl Agy {
                 return left;
             };
             if letters.next().is_some_and(|c| c.is_ascii_alphabetic()) {
-                return left; // "ms", "min": no unit of ours
+                return left;
             }
             left += count * unit;
             rest = after[1..].trim_start();
         }
     }
 
-    /// The moment in whole seconds since 1970, to the nearest
     fn seconds_of(at: Timestamp) -> i64 {
         (at.as_millisecond() + 500).div_euclid(1000)
     }
@@ -151,13 +142,12 @@ impl Agy {
         })
     }
 
-    /// What the session line says of the run's size, from the result's total tokens: "Antigravity 8.6k tokens"
     pub fn tokens_line(tokens: u64) -> String {
         if tokens < 1000 {
             return format!("Antigravity {tokens} tokens");
         }
         if tokens % 1000 == 250 {
-            return format!("Antigravity {}.3k tokens", tokens / 1000); // a half goes up, as node's toFixed said it
+            return format!("Antigravity {}.3k tokens", tokens / 1000);
         }
         format!("Antigravity {:.1}k tokens", tokens as f64 / 1000.0)
     }

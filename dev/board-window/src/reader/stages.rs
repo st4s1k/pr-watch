@@ -1,7 +1,3 @@
-// The stages an item goes through and the words each says (the read in Rust, parts 7 and 8): one type for every lane's In flight,
-// its state one of waits, running, done, failed or held. The runners' lanes have Build, Check, Push and Release; the Tools lane
-// Build, Check, Merge and Live. A state the window has no word for is an error, shown red: never a guess. It was the stage
-// words in devboard/hooks/reader/flight.ts and stages.ts.
 use super::hang::{hours_minutes, usually};
 use super::shipping::{Ship, StageState};
 use super::stagelog::Opens;
@@ -21,7 +17,6 @@ pub enum StageName {
 }
 
 impl StageName {
-    /// As the card says it
     pub fn word(self) -> &'static str {
         match self {
             StageName::Build => "Build",
@@ -34,7 +29,6 @@ impl StageName {
     }
 }
 
-/// One stage: its number and unit ("12", "of ~30 min"), its words, its share of the journey bar and how far it is
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Stage {
     pub name: StageName,
@@ -43,16 +37,12 @@ pub struct Stage {
     pub unit: String,
     pub detail: String,
     pub weight: f64,
-    /// How far a running stage is, up to 0.95; none: the bar takes half
     #[serde(default)]
     pub fraction: Option<f64>,
-    /// The step a running stage is on (the Check's cargo, the Release's version)
     #[serde(default)]
     pub step: String,
-    /// Past three times its usual time with no sign of life: the watchdog is on it
     #[serde(default)]
     pub stuck: bool,
-    /// A finished Build's session id: the Build stage opens its steps when no session runs
     #[serde(default)]
     pub session: String,
     #[serde(default)]
@@ -87,7 +77,6 @@ impl Stage {
         Stage { opens, ..self }
     }
 
-    /// A finished Build whose session `sid` left steps to read
     pub fn session(self, sid: &str) -> Stage {
         Stage {
             session: sid.into(),
@@ -95,7 +84,6 @@ impl Stage {
         }
     }
 
-    /// A stage before its turn: a dim mark, no number, what it waits for
     pub fn waits(name: StageName, detail: &str, weight: f64) -> Stage {
         Stage::new(name, StageState::Waits, "–", "", detail, weight)
     }
@@ -114,7 +102,6 @@ impl Stage {
         }
     }
 
-    /// Stuck: amber, how long it ran awake, its usual time and what the watchdog does about it
     pub fn stuck(self, ran: f64, usual: f64, watchdog: &str) -> Stage {
         let detail = format!("({}) · {watchdog}", usually(usual));
         Stage {
@@ -128,7 +115,6 @@ impl Stage {
     }
 }
 
-/// The error for a state a stage has no word for
 fn no_word(name: StageName, state: StageState) -> Error {
     Error::Unread(format!(
         "{}: no word for {}",
@@ -137,7 +123,6 @@ fn no_word(name: StageName, state: StageState) -> Error {
     ))
 }
 
-/// The Build of an item in the middle of shipping: done, with its minutes and times when its build is found
 pub fn built(minutes: Option<f64>, times: Option<(&str, &str)>) -> Stage {
     let (value, unit) = minutes.map_or(("✓".to_string(), ""), |m| (format!("{m}"), "min"));
     let span = times.map_or(String::new(), |(from, to)| format!("{from} – {to} · "));
@@ -151,7 +136,6 @@ pub fn built(minutes: Option<f64>, times: Option<(&str, &str)>) -> Stage {
     )
 }
 
-/// The Build of an item being built: running, its minutes against its expected, when it is ready
 pub fn building(minutes: u64, seconds: u64, expected: f64, ready: &str) -> Stage {
     let fraction = (seconds as f64 / (expected * 60.0)).min(0.95);
     Stage::new(
@@ -165,7 +149,6 @@ pub fn building(minutes: u64, seconds: u64, expected: f64, ready: &str) -> Stage
     .fraction(fraction)
 }
 
-/// The Build of an item whose plan session runs: no expected time, a plan's length is not a build's
 pub fn planning(minutes: u64, since: &str) -> Stage {
     Stage::new(
         StageName::Build,
@@ -178,7 +161,6 @@ pub fn planning(minutes: u64, since: &str) -> Stage {
     .fraction(0.5)
 }
 
-/// The three stages after a Build that has not finished
 pub fn to_come(push: f64, release: f64) -> Vec<Stage> {
     vec![
         Stage::waits(StageName::Check, "seconds after the build", 1.0),
@@ -193,7 +175,6 @@ static SUITE_MIN: LazyLock<Regex> = LazyLock::new(|| {
 static NOT_PARSED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"does not parse: ?(.*)").expect("a fixed pattern"));
 
-/// What a running Check says of its step
 fn step_words(step: &str) -> &'static str {
     match step {
         "scripts" => "scripts being parsed",
@@ -204,7 +185,6 @@ fn step_words(step: &str) -> &'static str {
     }
 }
 
-/// A Check that passed, in words, by its last line: the scripts parse, and test_docs passed when the docs changed
 fn checked_words(line: &str) -> &'static str {
     if line.contains("passes test_docs") {
         "scripts parse, docs pass"
@@ -215,8 +195,6 @@ fn checked_words(line: &str) -> &'static str {
     }
 }
 
-/// The Check of an item handed to its check: running (since when, on which step), done (when, and in words), or failed (with
-/// why, and that a fix session works on it); `since`: "HH:MM" its ship began
 pub fn check(s: &Ship, since: &str, fixing: bool) -> Result<Stage, Error> {
     let c = StageName::Check;
     let at = s.checked.get(11..16).unwrap_or("");
@@ -284,7 +262,6 @@ pub fn check(s: &Ship, since: &str, fixing: bool) -> Result<Stage, Error> {
     }
 }
 
-/// The Push of an item handed to its check; `at`: when its push line was written ("HH:MM")
 pub fn push(s: &Ship, at: &str, weight: f64) -> Result<Stage, Error> {
     let p = StageName::Push;
     let (value, detail) = match s.push {
@@ -297,8 +274,6 @@ pub fn push(s: &Ship, at: &str, weight: f64) -> Result<Stage, Error> {
     Ok(Stage::new(p, s.push, value, "", detail, weight))
 }
 
-/// The Release of an item handed to its check: being cut, waiting for the next version, done, failed, nothing to release, or
-/// with the next release; `next`: "patch, v1.2.4"; `expected`: minutes a release usually takes
 pub fn release(s: &Ship, next: Option<&str>, expected: f64) -> Result<Stage, Error> {
     let r = StageName::Release;
     if let (StageState::Running, Some(cut)) = (s.release, &s.cut) {

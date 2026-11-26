@@ -1,6 +1,3 @@
-// Git on the queue folder: the worktree of branch `queue` made or found, every change committed, pulled and pushed (3 tries).
-// Git runs with a time limit: one hung call must not hold the lock for ever. Never in a folder that is no worktree of its own:
-// git would go on in the clone around it and commit its files on main.
 use super::ran::Ran;
 use super::BRANCH;
 use crate::cmds::files;
@@ -11,7 +8,6 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-/// The branch `queue` of the clone and the worktree it is checked out in
 pub struct Branch {
     pub tools: PathBuf,
     pub repo: PathBuf,
@@ -21,10 +17,9 @@ pub struct Branch {
 }
 
 impl Branch {
-    const TRIES: u32 = 3; // a push that lost: pulled and pushed again this many times
-    const SSH_NOISE: [&'static str; 3] = ["post-quantum", "store now", "upgraded"]; // the SSH warnings git passes on
+    const TRIES: u32 = 3;
+    const SSH_NOISE: [&'static str; 3] = ["post-quantum", "store now", "upgraded"];
 
-    /// One line in queue.log, as the runners write theirs
     pub fn say(&self, line: &str) {
         files::say(&self.tools, &format!("queue folder: {line}"));
     }
@@ -39,7 +34,6 @@ impl Branch {
         rx
     }
 
-    /// That git in `dir`, what it says printed (when `loud`) without the SSH warnings (twin of `quietGit`): whether it went well
     pub(crate) fn quiet(&self, dir: &Path, args: &[&str], loud: bool) -> bool {
         let ran = self.run(dir, args, "");
         if loud {
@@ -51,14 +45,12 @@ impl Branch {
         ran.ok()
     }
 
-    /// What <dir> has uncommitted goes on a new branch stopped/<name>-<time> made at its HEAD, its commit's message opening with
-    /// <why>; the folder is left clean for the next build. None: no folder, or nothing to keep
     pub fn keep_work(&self, dir: &Path, name: &str, why: &str) -> Option<(String, bool)> {
         if !dir.is_dir() {
             return None;
         }
         let git = |args: &[&str]| self.run(dir, args, "");
-        git(&["rebase", "--abort"]); // a rebase settled halfway: its commit stays as it was
+        git(&["rebase", "--abort"]);
         if git(&["status", "--porcelain"]).stdout.trim().is_empty() {
             return None;
         }
@@ -67,19 +59,17 @@ impl Branch {
             jiff::Zoned::now().strftime("%Y%m%d-%H%M%S")
         );
         let message = format!("{why}: what the session left uncommitted");
-        let ok = git(&["add", "-A"]).ok() // first: it settles an unmerged path as it is, markers included
+        let ok = git(&["add", "-A"]).ok()
             && git(&["checkout", "-q", "-b", &branch]).ok()
             && git(&["commit", "-q", "--no-verify", "-m", &message]).ok();
         git(&["checkout", "-q", "--detach"]);
         Some((branch, ok))
     }
 
-    /// `git -C <folder> <args>` with `input` on its stdin; killed (one queue.log line) after the timeout
     pub(crate) fn run(&self, folder: &Path, args: &[&str], input: &str) -> Ran {
         self.run_env(folder, args, input, &[])
     }
 
-    /// The same with `env` set for that call (a commit's dates)
     pub(crate) fn run_env(
         &self,
         folder: &Path,
@@ -112,7 +102,7 @@ impl Branch {
             match child.try_wait() {
                 Ok(Some(s)) => break s.code().unwrap_or(1),
                 Ok(None) if began.elapsed() > self.timeout => {
-                    let _ = child.kill(); // the kill lets the lock go
+                    let _ = child.kill();
                     let _ = child.wait();
                     self.say(&format!("queue git timed out: {}", args.join(" ")));
                     break 1;
@@ -121,7 +111,7 @@ impl Branch {
                 Err(_) => break 1,
             }
         };
-        let wait = Duration::from_secs(1); // a child of a killed git can hold the pipes: not waited for
+        let wait = Duration::from_secs(1);
         Ran {
             status,
             stdout: out.recv_timeout(wait).unwrap_or_default(),
@@ -129,7 +119,6 @@ impl Branch {
         }
     }
 
-    /// Whether the commit `rev` touched DECISIONS.md or decisions/ (a name git does not know says no)
     pub fn touched_decisions(&self, rev: &str) -> bool {
         let ran = self.git_repo(&[
             "log",
@@ -143,7 +132,6 @@ impl Branch {
         ran.ok() && !ran.stdout.trim().is_empty()
     }
 
-    /// git in the queue worktree; refused when the folder is no worktree
     pub fn git(&self, args: &[&str]) -> Ran {
         if !self.root.join(".git").exists() {
             return Ran::failed(format!("{} is no git worktree", self.root.display()));
@@ -151,12 +139,10 @@ impl Branch {
         self.run(&self.root, args, "")
     }
 
-    /// git in the clone
     fn git_repo(&self, args: &[&str]) -> Ran {
         self.run(&self.repo, args, "")
     }
 
-    /// The `queue` branch, new and empty: one commit on the empty tree. False when git said no
     fn make_branch(&self) -> bool {
         let tree = self
             .run(
@@ -166,7 +152,7 @@ impl Branch {
             )
             .stdout
             .trim()
-            .to_string(); // the empty tree
+            .to_string();
         let made = self.git_repo(&["commit-tree", &tree, "-m", "queue: the item files"]);
         if !made.ok() {
             self.say(&format!("no new branch: {}", made.stderr.trim()));
@@ -175,8 +161,6 @@ impl Branch {
         self.git_repo(&["branch", BRANCH, made.stdout.trim()]).ok()
     }
 
-    /// The worktree dev/queue on branch `queue`: there, or made from origin's branch, or from a new one pushed to origin.
-    /// True when the folder works
     pub fn ensure(&self) -> bool {
         if self.root.join(".git").exists() {
             return true;
@@ -193,7 +177,7 @@ impl Branch {
             return false;
         }
         let _ = fs::create_dir_all(self.root.parent().unwrap_or(&self.root));
-        let aside = self.root.with_file_name("queue.before"); // files written by hand before the worktree was there: put back after
+        let aside = self.root.with_file_name("queue.before");
         if self.root.is_dir() {
             let _ = fs::rename(&self.root, &aside);
         }
@@ -233,7 +217,6 @@ impl Branch {
         true
     }
 
-    /// The branch rebased on origin's and pushed: 3 tries. True when it went; false (said) when not
     pub fn pull_push(&self) -> bool {
         for _ in 0..Branch::TRIES {
             let pulled = self.git(&["pull", "-q", "--rebase", "origin", BRANCH]);
@@ -251,7 +234,6 @@ impl Branch {
         false
     }
 
-    /// What is staged committed as one commit; false (said) when git said no
     pub fn commit(&self, message: &str) -> bool {
         let made = self.git(&["commit", "-q", "-m", message]);
         if !made.ok() {
@@ -265,8 +247,6 @@ impl Branch {
         made.ok()
     }
 
-    /// Everything changed in the folder committed as one commit, then pulled and pushed. True when it is on origin. The caller holds
-    /// the lock (cmds/queuedir.rs)
     pub fn save(&self, message: &str) -> bool {
         self.git(&["add", "-A"]);
         if !self.git(&["diff", "--cached", "--quiet"]).ok() && !self.commit(message) {
@@ -275,8 +255,6 @@ impl Branch {
         self.pull_push()
     }
 
-    /// `paths` deleted from main and committed as one commit (only those paths: whatever else is changed in the clone stays as it is),
-    /// then rebased on origin's main and pushed: 3 tries. A clone that is not on main is left alone (said). True when it is on origin
     pub fn drop_from_main(&self, paths: &[String], message: &str) -> bool {
         let on = self.git_repo(&["rev-parse", "--abbrev-ref", "HEAD"]).stdout;
         if on.trim() != "main" {
@@ -310,7 +288,6 @@ impl Branch {
         false
     }
 
-    /// The paths of the item files (.json, .md, and an old .item) changed or new in the folder, not yet committed, under the folder
     pub fn by_hand(&self) -> Vec<String> {
         let out = self.git(&["status", "--porcelain", "-uall"]).stdout;
         out.split('\n')
@@ -320,7 +297,6 @@ impl Branch {
             .collect()
     }
 
-    /// `from` copied into `to`, folders and all (what was written by hand where the worktree goes)
     fn copy_dir(from: &Path, to: &Path) {
         let _ = fs::create_dir_all(to);
         for entry in fs::read_dir(from).into_iter().flatten().flatten() {

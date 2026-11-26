@@ -1,14 +1,9 @@
-// An item built in parts: how many parts, which one is built and which is next, from the item's own text, and the title the
-// In flight card shows for it (the read in Rust, part 7). A part's build writes "Part N built <date>: <what>" and "Next, part
-// N: <what it does>" in the item's file; a part's commit says "<title before its colon>, part N: <what>". A part too big for
-// one build is cut into more parts. Rust only.
 use super::items::{dots_off, is_id};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-/// Where a part stands in the item's build: built, in hand now, or still to come
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PartMark {
     Done,
@@ -16,7 +11,6 @@ pub enum PartMark {
     ToCome,
 }
 
-/// One line of the Parts list: its number, its mark, when it was built ("MM-DD" from text, "MM-DD HH:MM" from git), its commit and its words
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct PartLine {
     pub n: u32,
@@ -47,14 +41,12 @@ static NEXT: LazyLock<Regex> =
 static SAID: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(.+?), part (\d+): (.+)$").expect("a fixed pattern"));
 
-/// The part that builds next: its number and what it does ("" when the item's text does not say)
 #[derive(Clone, Debug, PartialEq)]
 pub struct Part {
     pub n: u32,
     pub words: String,
 }
 
-/// How many parts the item has (none: it does not say), how many are built whole, and the next: the part in hand
 #[derive(Clone, Debug, PartialEq)]
 pub struct Parts {
     pub total: Option<u32>,
@@ -63,18 +55,14 @@ pub struct Parts {
 }
 
 impl Parts {
-    /// The parts still to build: the total less the built, none with no total
     pub fn left(&self) -> u32 {
         self.total.unwrap_or(0).saturating_sub(self.built)
     }
 
-    /// More parts to build, by the item's text
     pub fn more(text: &str) -> bool {
         parts_left(text) > 0
     }
 
-    /// A build that shipped with no part text was not the last part: two or more parts are left by the item's text. With one left
-    /// it was the last part (the prompt tells the last part to write no file), and the item is done
     pub fn not_last(text: &str) -> bool {
         Self::not_last_after(text, 0)
     }
@@ -83,7 +71,6 @@ impl Parts {
         parts_left(text) > 1 + ahead
     }
 
-    /// More parts to build after a build: by the part file it wrote when it wrote one, else by the item's queue text
     pub fn left_by(part: &str, text: &str) -> bool {
         if part.is_empty() {
             Self::not_last(text)
@@ -96,28 +83,22 @@ impl Parts {
         parts_of(text).map_or(1, |p| p.built + 1)
     }
 
-    /// An item with a part built and more to build: the one a lane keeps building
     pub fn half_built(text: &str) -> bool {
         parts_of(text).is_some_and(|p| p.built > 0 && p.left() > 0)
     }
 }
 
-/// The parts still to build by an item's text: the one count the ship, the landing, the VIP mark and the card all use
 pub fn parts_left(md: &str) -> u32 {
     parts_of(md).map_or(0, |p| p.left())
 }
 
-/// The title before its colon: "One look across the app" for "One look across the app: each section one surface, ..."
 pub fn head_of(title: &str) -> String {
     let t = dots_off(title);
     t.split(':').next().unwrap_or("").trim().to_string()
 }
 
-/// The most characters a need keeps in a short line, "Guard tests hold the code's shape" for a whole title
 const SHORT_HEAD: usize = 40;
 
-/// A title's head for a short line: what stands before its first ':' or its first full stop, cut to about 40 characters at a
-/// word with a '…'
 pub fn short_head(title: &str) -> String {
     let one = title.split_whitespace().collect::<Vec<_>>().join(" ");
     let stop = one.char_indices().find(|(i, c)| {
@@ -134,7 +115,6 @@ pub fn short_head(title: &str) -> String {
     format!("{}…", head[..at].trim_end())
 }
 
-/// A part's words on one line, up to its first bracket, semicolon or full stop
 pub(super) fn words_of(s: &str) -> String {
     let s = s.split_whitespace().collect::<Vec<_>>().join(" ");
     let stop = s.char_indices().find(|(i, c)| match c {
@@ -146,7 +126,6 @@ pub(super) fn words_of(s: &str) -> String {
     s[..stop.map_or(s.len(), |(i, _)| i)].trim().to_string()
 }
 
-/// "Built in five parts" (or "5 parts"): how many; none when the text does not say
 fn total_of(text: &str) -> Option<u32> {
     let said = TOTAL.captures_iter(text).find_map(|c| {
         let said = c[1].to_lowercase();
@@ -160,7 +139,6 @@ fn total_of(text: &str) -> Option<u32> {
     Some(said)
 }
 
-/// An item's parts, from its own text; none when the text says it has none
 pub fn parts_of(md: &str) -> Option<Parts> {
     let own = md.split_whitespace().collect::<Vec<_>>().join(" ");
     let built = BUILT
@@ -172,8 +150,7 @@ pub fn parts_of(md: &str) -> Option<Parts> {
     if total.is_none() && !BUILT.is_match(&own) {
         return None;
     }
-    let hand = built + 1; // the part in hand: the one after the highest built
-                          // the item's own "Next, part N:" counts only from the part in hand on (a later part's build may leave it as it was)
+    let hand = built + 1;
     let said = NEXT
         .captures(&own)
         .and_then(|c| {
@@ -192,13 +169,11 @@ pub fn parts_of(md: &str) -> Option<Parts> {
     Some(Parts { total, built, next })
 }
 
-/// A need's item id and its part: "x#5" is ("x", Some(5)), "x" is ("x", None)
 pub fn need_of(need: &str) -> (&str, Option<u32>) {
     need.split_once('#')
         .map_or((need, None), |(id, n)| (id, n.parse().ok()))
 }
 
-/// A need is an item id, or an item id, "#" and a part number from 1 (no leading zero)
 pub fn is_need(t: &str) -> bool {
     t.split_once('#').map_or_else(
         || is_id(t),
@@ -211,9 +186,6 @@ pub fn is_need(t: &str) -> bool {
     )
 }
 
-/// The needs not met yet (as written): a need is met when its item is `done`, a part need also when the item's text (`text_of`:
-/// queued, later or parked items) says that part is built. A part need beside a need of the whole item is left out: the whole
-/// one waits
 pub fn unmet(
     needs: &[String],
     done: impl Fn(&str) -> bool,
@@ -233,7 +205,6 @@ pub fn unmet(
     needs.iter().filter(waits).cloned().collect()
 }
 
-/// How many parts an item has: its part files when 2 or more, else the "Built in <n> parts" of its text
 pub fn total_of_item(content_len: usize, md: &str) -> Option<u32> {
     if content_len >= 2 {
         Some(content_len as u32)
@@ -242,7 +213,6 @@ pub fn total_of_item(content_len: usize, md: &str) -> Option<u32> {
     }
 }
 
-/// "One look across the app, part 2 of 5: the main page's rows"; without a total "…, part 2: …"
 pub fn part_title(head: &str, n: u32, total: Option<u32>, words: &str) -> String {
     let of = total.map_or(String::new(), |t| format!(" of {t}"));
     let words = if words.is_empty() {
@@ -253,16 +223,12 @@ pub fn part_title(head: &str, n: u32, total: Option<u32>, words: &str) -> String
     format!("{head}, part {n}{of}{words}")
 }
 
-/// A part's commit title, "<head>, part N: <what it does>": its head, number and words; none for any other title
 pub fn part_said(subject: &str) -> Option<(String, u32, String)> {
     let text = dots_off(subject);
     let c = SAID.captures(&text)?;
     Some((c[1].to_string(), c[2].parse().ok()?, c[3].to_string()))
 }
 
-/// The In flight card's words for an item: a part built says its own number and words, from its commit's title (`said`, the
-/// subject), and the total from the item's file (`md`); a part being built, from the item's file. An item with no parts keeps
-/// its own title
 pub fn in_flight(item: &str, md: &str, said: Option<&str>) -> String {
     let parts = parts_of(md);
     let Some(subject) = said else {
@@ -277,12 +243,10 @@ pub fn in_flight(item: &str, md: &str, said: Option<&str>) -> String {
     };
     let total = parts
         .and_then(|p| p.total)
-        .filter(|_| head_of(item) == head); // else `item` is the commit's own title: no total
+        .filter(|_| head_of(item) == head);
     part_title(&head, n, total, &words)
 }
 
-/// The list after the TOTAL match, "(1) … ; (2) …" or "1 … ; 2 …": each part's title in order (1, 2, 3…), stopping where the
-/// numbers stop
 fn titles_of(own: &str) -> Vec<String> {
     let Some(m) = TOTAL.find(own) else {
         return vec![];
@@ -318,7 +282,6 @@ fn titles_of(own: &str) -> Vec<String> {
         .collect()
 }
 
-/// The titles from "Part N: <title>" lines, by part number
 fn part_lines_of(md: &str) -> HashMap<u32, String> {
     PART_LINE
         .captures_iter(md)
@@ -326,7 +289,6 @@ fn part_lines_of(md: &str) -> HashMap<u32, String> {
         .collect()
 }
 
-/// The "Part N built <date>: <what>" lines by part number: the date ("MM-DD", "" when none) and the words
 fn built_lines_of(md: &str) -> HashMap<u32, (String, String)> {
     let mut lines = HashMap::new();
     let notes = BUILT
@@ -341,7 +303,6 @@ fn built_lines_of(md: &str) -> HashMap<u32, (String, String)> {
     lines
 }
 
-/// What part `n` did, from the item's "Part N built" line; none when it has no such line or no words
 pub fn built_words(md: &str, n: u32) -> Option<String> {
     built_lines_of(md)
         .remove(&n)
@@ -349,7 +310,6 @@ pub fn built_words(md: &str, n: u32) -> Option<String> {
         .filter(|w| !w.is_empty())
 }
 
-/// An item's parts as lines for the Parts list; none when the text says it has no parts
 pub fn lines_of(md: &str) -> Vec<PartLine> {
     let Some(parts) = parts_of(md) else {
         return vec![];

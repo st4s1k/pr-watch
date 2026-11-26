@@ -1,6 +1,3 @@
-// A fold (an item whose JSON names 2 or more part files) in flight: the part that builds, from the runner's "part N of M
-// built: <words>" lines (prw-dev run part-built), and, after its check, the part that failed, from the failing tests the
-// check names. Both give the row's words, or none: the row then stays as parts.rs makes it.
 use super::items::dots_off;
 use super::parts;
 use super::shipping::{Ship, StageState};
@@ -11,15 +8,12 @@ static BUILT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"  part (\d+) of \d+ built: ").expect("a fixed pattern"));
 const CUT: usize = 60;
 
-/// An item whose JSON names `parts` (their files' texts), titled `title`
 pub struct Fold<'a> {
     pub title: &'a str,
     pub parts: &'a [String],
 }
 
 impl Fold<'_> {
-    /// A part file's words for the row: its "What you'll see:" line, else its first line (a leading "Why:" off), on one line and
-    /// cut at 60 characters on a word with "…"
     pub fn part_words(md: &str) -> String {
         let line = md
             .lines()
@@ -39,8 +33,6 @@ impl Fold<'_> {
         format!("{}…", fit.trim_end())
     }
 
-    /// The row of a fold that builds: "<head>, part 3 of 7: <words>", from the highest part the runner said built since its last
-    /// start; none for an item of fewer than 2 parts, or when no part was said yet
     pub fn building(&self, lines: &[String]) -> Option<String> {
         let parts = self.parts;
         if parts.len() < 2 {
@@ -64,8 +56,6 @@ impl Fold<'_> {
         ))
     }
 
-    /// The test paths the commit's "fails cargo: test <binary> <path> <binary> <path> ..." line names (the last such line of the
-    /// runner's lines from its check on; the Ship's own `checked` is the check's first line)
     fn failed_paths(lines: &[String], commit: &str) -> Vec<String> {
         let says = format!("{commit} fails cargo: test ");
         let Some((_, names)) = lines.iter().rev().find_map(|l| l.split_once(says.as_str())) else {
@@ -79,9 +69,6 @@ impl Fold<'_> {
             .collect()
     }
 
-    /// The row of a fold after its check: "<head>, 2 of 3 pass · part 2 fails: <test>" (one such for each part that fails, then
-    /// "fails outside the parts: <test>" for a test no part names), or "<head>, 3 of 3 pass"; none for an item of fewer than 2
-    /// parts, or a check that failed with no test named (fmt, clippy, a parse); `lines`: the runner's lines from the check on
     pub fn checked(&self, ship: &Ship, lines: &[String]) -> Option<String> {
         let parts = self.parts;
         if parts.len() < 2 {

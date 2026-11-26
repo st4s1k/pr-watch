@@ -1,13 +1,8 @@
-// The holds' words for /progress's Stop and Paused rows (the TypeScript reader's stop.ts stopWords and running.ts pause and
-// ownPauses): the board's Stop, a pause by you or by the health check, and each runner paused by you on its own.
 use crate::reader::holds::{By, Holds, How, Pause};
 
-/// The holds' words
 pub struct HoldWords<'a>(pub &'a Holds);
 
 impl HoldWords<'_> {
-    /// The board's Stop for /progress's Stop row: how, since when and what it waits for; once ended, that nothing runs; none
-    /// when there is no Stop
     pub fn stop(&self) -> Vec<String> {
         let Some(st) = self.0.stop.as_ref() else {
             return vec![];
@@ -34,14 +29,12 @@ impl HoldWords<'_> {
         )]
     }
 
-    /// The Paused row: a pause, then each runner paused by you on its own
     pub fn paused(&self) -> Vec<String> {
         let mut out = self.0.pause.as_ref().map_or(vec![], HoldWords::pause);
         out.extend(self.own());
         out
     }
 
-    /// A pause: by you until Resume, or by the health check until the network answers
     fn pause(p: &Pause) -> Vec<String> {
         let since = p
             .since
@@ -59,7 +52,6 @@ impl HoldWords<'_> {
         out
     }
 
-    /// Each runner paused by you on its own: "the bug runner by you since 21:04: it goes on at Resume"
     fn own(&self) -> Vec<String> {
         let names = [
             ("queue", "the runner"),

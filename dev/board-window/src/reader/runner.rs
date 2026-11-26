@@ -1,8 +1,3 @@
-// Each runner's state (the read in Rust, part 5): one enum for all six runners (restarting, stopped, off, stopping,
-// paused, building, shipping, running, waiting), made the same way for each from its process, its own lines in queue.log,
-// the hold files and what it builds and ships. It was laneRunner() in devboard/hooks/reader/building.ts, the feature
-// runner's block in progress.ts and runner() in tools.ts. A runner whose
-// state cannot be read is an Err with its reason, shown in red and counted in the header, never "Not running".
 use super::building::{self, Building};
 use super::flight::By;
 use super::gateheld::GatePause;
@@ -24,7 +19,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::Path;
 
-/// What a runner is doing, the same words for all six
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub enum State {
     Restarting,
@@ -38,35 +32,24 @@ pub enum State {
     Waiting,
 }
 
-/// A runner: whether it runs, what it does, why it waits or stopped, what it builds and what it ships
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Runner {
-    /// Its loop runs, or it is in a planned restart
     pub running: bool,
     pub state: State,
-    /// The usage gate holds its builds (none for the feature runner when the gate says the whole week)
     pub paused: Option<GatePause>,
-    /// Why it stopped; none while it runs, or after a stop that is no fault when you stopped everything
     pub stopped: Option<Stopped>,
-    /// How many Bugs the feature runner waits for (state/.queue-bugs-wait)
     pub bugs_wait: u32,
     pub building: Option<Building>,
     pub ship: Option<Ship>,
 }
 
-/// A runner's place in the table: its key in the read, its tmux session, how its loop is told, what idle looks like
 struct Row {
     key: &'static str,
     tmux: &'static str,
-    /// The command of its loop; the feature runner's also a push, ship or fix by hand
     alive: &'static str,
-    /// The file in state/ that says it has nothing to do; none: it always has time to wait
     idle: Option<&'static str>,
-    /// What its last line says when its queue is empty
     empty: &'static str,
-    /// Its builder number: 1 for a lane's own runner, 2 or more for a builder the lane added
     n: u32,
-    /// The state name its stop goes by (a builder shares its lane's)
     stop: &'static str,
 }
 
@@ -118,7 +101,6 @@ const ROWS: [Row; 5] = [
     },
 ];
 
-/// The five runners, then one row per builder 2 or more (its lane's, by its key, its tmux and its stop)
 fn rows(builders: &[LaneBuilder]) -> Vec<Row> {
     let mut all: Vec<Row> = ROWS.into();
     all.extend(builders.iter().map(|b| {
@@ -138,7 +120,6 @@ fn rows(builders: &[LaneBuilder]) -> Vec<Row> {
     all
 }
 
-/// A runner's tmux session name from its key in the read (a builder's too)
 pub(crate) fn tmux_of(key: &str) -> Option<&'static str> {
     if let Some(r) = ROWS.iter().find(|r| r.key == key) {
         return Some(r.tmux);
@@ -146,13 +127,11 @@ pub(crate) fn tmux_of(key: &str) -> Option<&'static str> {
     LaneBuilder::of_key(key).map(|b| LaneBuilder::kept(LaneBuilder::tmux(b.row.4, b.n)))
 }
 
-/// The processes under each runner's tmux session, one for each of the read keys `keys`
 pub fn trees(table: &[Proc], panes: &[(String, String)], keys: &[&str]) -> Vec<HashSet<String>> {
     let tmuxes: Vec<&str> = keys.iter().map(|k| tmux_of(k).unwrap_or("")).collect();
     procs::trees_in(table, panes, &tmuxes)
 }
 
-/// What a read of the runners needs: the tables and files it looks in
 struct World<'a> {
     state: &'a Path,
     repo: &'a Path,
@@ -164,8 +143,6 @@ struct World<'a> {
     now: Timestamp,
 }
 
-/// Whether the runner's loop runs: a lane's runner's under its own tmux tree; the feature runner's under none of the bug,
-/// tests, tools or Refactor runners' (a push or ship by hand counts)
 fn alive(w: &World, i: usize) -> bool {
     let found = Regex::new(w.rows[i].alive).expect("a fixed pattern");
     let mine = |pid: &str| match i {
@@ -177,8 +154,6 @@ fn alive(w: &World, i: usize) -> bool {
         .any(|p| found.is_match(&p.command) && mine(&p.pid))
 }
 
-/// The tools runner builds while its record says a build, check or merge by the runner itself (a record it cannot read says
-/// nothing: its lane shows why)
 fn tools_builds(kept: &mut Kept, state: &Path) -> bool {
     let Ok(Some(r)) = tools::record(kept, state) else {
         return false;
@@ -190,7 +165,6 @@ fn tools_builds(kept: &mut Kept, state: &Path) -> bool {
         )
 }
 
-/// Why the tools runner ended: its stop, else a word of its own (its lines after its last "started:")
 fn tools_stop(kept: &mut Kept, lines: &[String]) -> Option<Stopped> {
     let last = lines.last()?;
     let began = lines
@@ -210,7 +184,6 @@ fn tools_stop(kept: &mut Kept, lines: &[String]) -> Option<Stopped> {
     })
 }
 
-/// A runner's whole read, or why a part of it failed
 fn one(
     kept: &mut Kept,
     w: &World,
@@ -221,9 +194,9 @@ fn one(
 ) -> Result<Runner, Error> {
     let row = &w.rows[i];
     let (lane, tools) = (if i == 0 { "" } else { row.key }, i == 3);
-    let (alive, stop_file) = (alive(w, i), w.held.stops.contains_key(row.stop)); // a builder shares its lane's stop
+    let (alive, stop_file) = (alive(w, i), w.held.stops.contains_key(row.stop));
     let restarting =
-        planned(w.state, row.tmux, w.now.into()) && (!alive || stop_file || row.n >= 2); // a builder keeps its restart though builder 1 cleared the shared stop
+        planned(w.state, row.tmux, w.now.into()) && (!alive || stop_file || row.n >= 2);
     let last = lines.last().map_or("", String::as_str);
     let stopped = match (alive || restarting, tools) {
         (true, _) => None,
@@ -253,7 +226,7 @@ fn one(
         Some(gate.cloned().unwrap_or_default())
     } else {
         gate.cloned().filter(|_| gated && building_now)
-    }; // asleep in the gate's wait, or building on while it is shut
+    };
     let shipping_now = ship.as_ref().is_some_and(Ship::shipping);
     let idle = match row.idle {
         None => true,
@@ -273,13 +246,13 @@ fn one(
     } else if stop_file {
         State::Stopping
     } else if building_now {
-        State::Building // a build begun before the gate shut goes on: the pause stays in `paused`
+        State::Building
     } else if paused.is_some() {
         State::Paused
     } else if shipping_now {
         State::Shipping
     } else if lanes::lock_wait(lines) || !idle {
-        State::Running // at the ship lock: not waiting for an item
+        State::Running
     } else {
         State::Waiting
     };
@@ -301,8 +274,6 @@ fn one(
     })
 }
 
-/// What the runner ships: the release being cut now (the feature runner's: one of no other runner's) and a ship that runs
-/// now under its tmux session
 fn ship_of(w: &World, i: usize, lines: &[String]) -> Result<Option<Ship>, Error> {
     let none = HashSet::new();
     let others: HashSet<String> = w.trees[1..].iter().flatten().cloned().collect();
@@ -322,23 +293,16 @@ fn ship_of(w: &World, i: usize, lines: &[String]) -> Result<Option<Ship>, Error>
     )
 }
 
-/// What the runners are read from, besides their own lines
 pub struct Inputs<'a> {
-    /// Every process now, or why ps could not say
     pub table: &'a Result<Vec<Proc>, Error>,
-    /// Every tmux pane now (procs::panes)
     pub panes: &'a [(String, String)],
     pub sessions: &'a Sessions,
     pub held: &'a Holds,
-    /// The usage gate's hold now (usage.held): none when it holds nothing
     pub gate: Option<GatePause>,
-    /// The runners whose lane is on Antigravity, by the keys of this read ("queue" the feature runner): the gate does not hold them
     pub agy: &'a [String],
     pub now: Timestamp,
 }
 
-/// The runners, keyed as the read keys its lanes: the five (queue, bugs, testfix, tools, refactor), then builders 2..n. `lines`: each runner's own lines
-/// (lanes::split). A process table or log that cannot be read is every runner's error
 pub fn read(
     kept: &mut Kept,
     tools: &Path,
@@ -354,7 +318,6 @@ pub fn read(
     )
 }
 
-/// The same with whether queue.log is there given (a check of a state may name another)
 pub fn read_when(
     kept: &mut Kept,
     tools: &Path,
@@ -412,7 +375,6 @@ pub fn read_when(
         .collect()
 }
 
-/// Stopped by you: no runner's own stop is an alarm, and one that ended says "off"
 pub fn quiet(runners: &mut [(&'static str, Result<Runner, Error>)]) {
     for (_, runner) in runners.iter_mut() {
         if let Ok(r) = runner {
@@ -424,7 +386,6 @@ pub fn quiet(runners: &mut [(&'static str, Result<Runner, Error>)]) {
     }
 }
 
-/// The lines for the header's "N not read": each runner that could not be read, with its reason
 pub fn unread(runners: &[(&'static str, Result<Runner, Error>)]) -> Vec<String> {
     runners
         .iter()

@@ -1,7 +1,3 @@
-// What the usage gate does this week, in /progress's words (the TypeScript reader's words.ts gateWords and usage, gate.ts
-// gateParts, gateOf, todayOf, stopWords and gatepause.ts overPause), on the typed Usage: "37.4 % of the week · calendar 33.0 % ·
-// 4 points ahead" and the gate's words after it: "builds pause past 5 points ahead, builds go on about Thu 14:20, no pause from
-// Sun 20:00", "builds never wait", "builds stop at 80 %", or the builds' own line ("builds 36 % of their 40 %").
 use super::gatenow::GateNow;
 use super::lines::{Lines, LINE};
 use crate::budget::allowed_of;
@@ -10,7 +6,6 @@ use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
 use jiff::tz::TimeZone;
 
-/// The usage gate's words for one figures line
 pub struct UsageWords<'a> {
     u: &'a Usage,
     l: &'a Line,
@@ -18,8 +13,6 @@ pub struct UsageWords<'a> {
 }
 
 impl UsageWords<'_> {
-    /// What the gate says builds do under a choice that keeps a share, or none: "builds never wait" (the whole week), "builds stop
-    /// at 84 %" (work days, a share); none in the others
     fn stop(&self) -> Option<String> {
         match self.u.gate.mode {
             Mode::Whole => Some("builds never wait".into()),
@@ -31,7 +24,6 @@ impl UsageWords<'_> {
         }
     }
 
-    /// The gate's words in parts, from the most to the least needed; none when it is off
     fn parts(&self) -> Vec<String> {
         let (u, l) = (self.u, self.l);
         let g = GateNow::of(u, l, self.tz);
@@ -48,7 +40,6 @@ impl UsageWords<'_> {
             Some(format!("builds go on about {}", l.back))
         };
         let ahead = GateNow::ahead(l);
-        // a day's line (rate, auto daily): what the builds used today and their line today
         if let (true, Some(allowed), Some(from)) = (
             u.gate.mode.day_line(),
             allowed_of(u, self.tz),
@@ -98,7 +89,6 @@ impl UsageWords<'_> {
         [Some(head), opens].into_iter().flatten().collect()
     }
 
-    /// What the usage gate does, by what builds may use
     fn words(&self) -> String {
         if let Some(stop) = self.stop() {
             return stop;
@@ -125,7 +115,6 @@ impl UsageWords<'_> {
         )
     }
 
-    /// "4 points ahead", "3 points to spare" as the line says the pace; an old line's "12 % ahead" is points too
     fn pace(pace: &str) -> String {
         for (side, word) in [
             (" % ahead", "ahead"),
@@ -139,8 +128,6 @@ impl UsageWords<'_> {
         pace.to_string()
     }
 
-    /// Usage in one line: the week against the calendar and the gate, the gate on a line of its own when both do not fit (the week
-    /// only: the 5-hour windows never run out, 2026-10-04). A line that cannot be read: unknown, with why
     pub fn lines(u: &Usage, tz: &TimeZone) -> Vec<String> {
         let l = match &u.line {
             Ok(l) => l,

@@ -1,20 +1,15 @@
-// What queue.log says of builds, pushes and releases (part 3 of the item): what they usually take, in minutes, and the
-// item built and not pushed yet. It was the log-only functions in devboard/hooks/reader/shipping.ts.
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 
-/// The lines of a log (one lane's, or the whole), read for what builds, pushes and releases take
 pub struct ShipTimes<'a>(pub &'a [String]);
 
 impl ShipTimes<'_> {
-    /// A line's stamp ("2026-10-07 14:41 ...") in seconds, none for a line without one
     fn stamp(line: &str) -> Option<i64> {
         let head = line.get(..16)?.replace(' ', "T");
         let at: DateTime = head.parse().ok()?;
         Some(at.to_zoned(TimeZone::UTC).ok()?.timestamp().as_second())
     }
 
-    /// The middle one, or the mean of the middle two
     pub(crate) fn median(xs: &[f64]) -> f64 {
         let mut s = xs.to_vec();
         s.sort_by(f64::total_cmp);
@@ -26,12 +21,10 @@ impl ShipTimes<'_> {
         }
     }
 
-    /// The middle of the last 10 of `xs`, rounded to whole minutes
     fn middle_of_last_ten(xs: &[f64]) -> f64 {
         Self::median(&xs[xs.len().saturating_sub(10)..]).round_ties_even()
     }
 
-    /// The middle length of the last 10 builds, in minutes: each start to its build session's READY
     pub fn build_minutes(&self) -> Option<f64> {
         let mut took = Vec::new();
         let mut began = None;
@@ -49,8 +42,6 @@ impl ShipTimes<'_> {
         (!took.is_empty()).then(|| Self::middle_of_last_ten(&took))
     }
 
-    /// What each runner's builds usually take, minutes (the middle of its last 10), by lane key: the bug, tests and Refactor runners'
-    /// own, else the feature runner's; the tools runner's own alone
     pub fn usual(apart: &[(&'static str, Vec<String>)]) -> Vec<(&'static str, Option<f64>)> {
         let of = |key: &str| {
             apart
@@ -70,13 +61,11 @@ impl ShipTimes<'_> {
         for (key, _) in apart {
             if let Some(b) = crate::control::builder::LaneBuilder::of_key(key) {
                 all.push((key, of(key).or_else(|| of(b.row.1)).or_else(|| of("queue"))));
-                // its own, else its lane's, else the queue's
             }
         }
         all
     }
 
-    /// The length of the word (letters, digits, _) at the start of `s`
     fn word_len(s: &str) -> usize {
         s.chars()
             .take_while(|c| c.is_alphanumeric() || *c == '_')
@@ -84,7 +73,6 @@ impl ShipTimes<'_> {
             .sum()
     }
 
-    /// Whether the line says an item's check or changed-file tests passed
     fn passed(l: &str) -> bool {
         l.match_indices("  ").any(|(i, _)| {
             let r = &l[i + 2..];
@@ -100,7 +88,6 @@ impl ShipTimes<'_> {
         })
     }
 
-    /// The commit the line says was pushed to main: "  pushed <sha> to main" (not the queue); none for any other line
     pub(crate) fn pushed_sha(l: &str) -> Option<&str> {
         l.match_indices("  pushed ").find_map(|(i, m)| {
             let r = &l[i + m.len()..];
@@ -110,12 +97,10 @@ impl ShipTimes<'_> {
         })
     }
 
-    /// Whether the line says a commit was pushed to main
     fn pushed(l: &str) -> bool {
         Self::pushed_sha(l).is_some()
     }
 
-    /// The lane tag of a log line ("[bugs]" in "2026-11-06 12:03 [bugs]  ..."), "" when it has none
     fn lane_tag(l: &str) -> &str {
         l.get(17..)
             .and_then(|r| r.split_whitespace().next())
@@ -123,8 +108,6 @@ impl ShipTimes<'_> {
             .unwrap_or("")
     }
 
-    /// Each Release's length in minutes: a push to its "released v", or to a "main moved" recut, which ends one cut and starts
-    /// the next. Each lane's cuts are kept apart
     fn release_times(&self) -> Vec<f64> {
         let mut cut_from: Vec<(&str, i64)> = vec![];
         let mut took = vec![];
@@ -149,8 +132,6 @@ impl ShipTimes<'_> {
         took
     }
 
-    /// The middle length, in minutes, of the last 10 pushes (check passed, to pushed) and releases (pushed to released). A lane
-    /// with no Release of its own takes the Releases of every lane in `all` (the whole log)
     pub fn medians(&self, all: &[String]) -> (f64, f64) {
         let (mut push, mut passed_at) = (Vec::new(), None);
         for l in self.0 {
@@ -177,12 +158,10 @@ impl ShipTimes<'_> {
         (middle(&push, 1.0), middle(&release, 3.0))
     }
 
-    /// The text after the first `sep`, "" when it is not there
     fn after<'a>(s: &'a str, sep: &str) -> &'a str {
         s.split_once(sep).map_or("", |(_, r)| r)
     }
 
-    /// The item built and not pushed yet (its READY after the last push), while nothing builds
     pub fn built_waiting(&self, building_now: bool, tested: &str) -> Option<String> {
         let lines = self.0;
         let last_push = lines.iter().rposition(|l| l.contains("pushed "));

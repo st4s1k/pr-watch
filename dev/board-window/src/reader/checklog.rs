@@ -1,6 +1,3 @@
-// A check's log for the Check log part under In flight: the steps that have a log, the step shown (the last that has one, the one
-// the check stopped at, unless you pick), what failed first and the log's last lines. The Tools lane's check has one log; the
-// other lanes' have one per step. Read on a thread of its own by the window (checklog.rs there), never in a frame.
 use super::stagelog::{Opens, QUEUE};
 use super::suitelog::{failures, Failure};
 use crate::cmds::devhome::DevHome;
@@ -9,17 +6,13 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::LazyLock;
 
-/// Lines shown, from the log's end
 const LAST: usize = 30;
-/// Lines a failure shows
 const SHOWN: usize = 6;
 
-/// A nextest line that names a failed test: "FAIL [ 0.2s] ( 1/2) prw tests::the_x"
 static FAIL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|SIGABRT|ABORT|EXEC-FAIL|XFAIL) +\[[^\]]*\] +(?:\( *\d+/\d+\) +)?(\S+) (\S+)").expect("a fixed pattern")
 });
 
-/// One check log: its steps, the one shown, what failed, its last lines and how many earlier ones are not shown
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct CheckLog {
     pub steps: Vec<String>,
@@ -29,7 +22,6 @@ pub struct CheckLog {
     pub cut: usize,
 }
 
-/// Each failed test nextest names, once, with the lines from its "panicked at" (up to 6) before the next failed one
 fn nextest(lines: &[&str]) -> Vec<Failure> {
     let mut found: Vec<Failure> = vec![];
     for (n, line) in lines.iter().enumerate() {
@@ -61,8 +53,6 @@ fn nextest(lines: &[&str]) -> Vec<Failure> {
     found
 }
 
-/// The log of the step `pick` (else the last that has a file), the paths under `tools`; none when no file exists (the part says
-/// "log removed")
 pub fn read(tools: &Path, opens: &Opens, pick: Option<&str>) -> Option<CheckLog> {
     let have: Vec<(&String, String)> = opens
         .logs

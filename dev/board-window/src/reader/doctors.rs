@@ -1,7 +1,3 @@
-// The watchdog's doctors, from the lanes' files (part 3 of the item): the most any lane used in 12 h, and each lane that
-// used all 3. It was doctors() in devboard/hooks/reader/doctors.ts. Whether a full lane is down: down() (part 13), the cheap
-// form of node's down(): what the window has read already of the runner (it stopped for a fault, ended with no word, or a stage
-// is stuck), a loop's empty tmux session.
 use super::flight::InFlight;
 use super::holds::{By, Holds};
 use super::lanes::calm;
@@ -16,11 +12,8 @@ use serde_json::Value;
 use std::path::Path;
 
 const HOURS_12: i64 = 43200;
-/// Doctor sessions per lane in 12 h
 pub const MOST: usize = 3;
 
-/// A lane that used all its doctors: its key, its name, how many it used, when one is free again ("HH:MM"), and whether
-/// it is down (that comes with the lanes)
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Full {
     pub lane: String,
@@ -30,8 +23,6 @@ pub struct Full {
     pub down: bool,
 }
 
-/// The lanes table's columns the doctors need: id, state name, session (the watchdog's key), label, tmux session, short name.
-/// The first five are the runners
 pub(crate) const LANES: [(&str, &str, &str, &str, &str, &str); 8] = [
     (
         "app",
@@ -100,7 +91,6 @@ pub(crate) const LANES: [(&str, &str, &str, &str, &str, &str); 8] = [
 ];
 pub(crate) const RUNNERS: usize = 5;
 
-/// The times in a tries mark's text: the numbers in it, in seconds since 1970
 pub(crate) fn tries_in(text: &str) -> Vec<i64> {
     text.split_whitespace()
         .filter(|t| t.bytes().all(|b| b.is_ascii_digit()))
@@ -108,7 +98,6 @@ pub(crate) fn tries_in(text: &str) -> Vec<i64> {
         .collect()
 }
 
-/// Those in the 12 h before `now` (seconds since 1970), oldest first: the ones that count against a lane's 3
 pub(crate) fn recent_tries(text: &str, now: i64) -> Vec<i64> {
     let mut times: Vec<i64> = tries_in(text)
         .into_iter()
@@ -118,7 +107,6 @@ pub(crate) fn recent_tries(text: &str, now: i64) -> Vec<i64> {
     times
 }
 
-/// The tries mark of a lane file's text: "" when it is none, or the file is no JSON
 fn mark(text: Option<String>) -> String {
     let v: Option<Value> = text.and_then(|t| serde_json::from_str(&t).ok());
     v.as_ref()
@@ -128,7 +116,6 @@ fn mark(text: Option<String>) -> String {
         .to_string()
 }
 
-/// "HH:MM" of that time on this Mac's clock
 fn hm(secs: i64) -> String {
     let at = Timestamp::from_second(secs).unwrap_or_default();
     at.to_zoned(jiff::tz::TimeZone::system())
@@ -136,9 +123,8 @@ fn hm(secs: i64) -> String {
         .to_string()
 }
 
-/// The watchdog's `doctors`, `full` and each lane's count as of `now` (seconds since 1970)
 pub fn read(kept: &mut Kept, state: &Path, now: i64) -> (usize, Vec<Full>, Vec<(String, usize)>) {
-    let moved = kept.read(&state.join(".lane-ids")).is_some(); // the files are named by the ids
+    let moved = kept.read(&state.join(".lane-ids")).is_some();
     let mut names: Vec<String> = std::fs::read_dir(state)
         .map(|d| {
             d.flatten()
@@ -189,7 +175,6 @@ pub fn read(kept: &mut Kept, state: &Path, now: i64) -> (usize, Vec<Full>, Vec<(
     (most, full, each)
 }
 
-/// What `down` needs besides the lanes: the runners and the lanes' In flight as read, the holds, the process table and tmux panes
 pub struct Down<'a> {
     pub runners: &'a [(&'static str, Result<Runner, Error>)],
     pub flights: &'a [(&'static str, Result<InFlight, Error>)],
@@ -200,10 +185,6 @@ pub struct Down<'a> {
     pub now: Timestamp,
 }
 
-/// Each lane that used all its doctors is down as the watchdog would see it: a runner stopped for a fault (its stop is no
-/// "queue is empty" and no STOP of yours), ended with no word of its own, or with a stage stuck; a loop whose tmux session has
-/// nothing running. Neither in a planned restart, nor while your Stop is on, nor a runner you paused (the top Pause or its own),
-/// nor a lane you switched off
 pub fn down(full: &mut [Full], d: &Down) {
     if d.held.stop.is_some() {
         return;
@@ -233,7 +214,7 @@ pub fn down(full: &mut [Full], d: &Down) {
 fn runner_down(d: &Down, key: &str) -> bool {
     let gone = |r: &Runner| match &r.stopped {
         Some(s) => !calm(s),
-        None => r.state == State::Off, // not running, and no stop line of its own: it ended without a word
+        None => r.state == State::Off,
     };
     let stopped = d
         .runners
@@ -249,7 +230,6 @@ fn runner_down(d: &Down, key: &str) -> bool {
     stopped || matches!(flight, Some(InFlight::Item(f)) if f.stages.iter().any(|s| s.stuck))
 }
 
-/// A loop is gone when nothing runs under its tmux session; with no process table there is no telling
 fn loop_down(d: &Down, tmux: &str) -> bool {
     let Ok(table) = d.table else { return false };
     let tree = &procs::trees_in(table, d.panes, &[tmux])[0];

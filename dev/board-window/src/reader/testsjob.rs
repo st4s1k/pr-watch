@@ -1,9 +1,3 @@
-// The tests job (the read in Rust, part 9): `prw-dev run tests` runs no suite: on each new release tag the bundled files' and
-// SonarQube's looks; the release cut runs the suite (tag `main <sha7>`). What the window draws of it: its state (running, idle, passed, failed, paused, or
-// off when its process does not run), the release it ran last, the result (passed or failed), the failed tests (name, the
-// first line of the error, queued as a bug item or already queued) and the SonarQube note. From state/tests-job.json, its lines in
-// queue.log (jobs.rs) and the process table. A tests-job.json that is no JSON, or says a state the window has no word for, is an
-// error shown red; a field missing is the job's own default, not red. It was block() in devboard/hooks/reader/testsjob.ts.
 use super::flight::hm;
 use super::holds::iso;
 use super::jobs::{newer, suite_minutes, tests_run, walk, Ran, Run};
@@ -21,7 +15,6 @@ use std::path::Path;
 
 const FILE: &str = "state/tests-job.json";
 
-/// What the job does
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub enum JobState {
     Running,
@@ -32,14 +25,12 @@ pub enum JobState {
     Off,
 }
 
-/// How a run ended
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub enum Outcome {
     Passed,
     Failed,
 }
 
-/// Whether a failed test was queued as a bug item by this run, was already queued, or was not queued
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub enum Queued {
     Yes,
@@ -47,7 +38,6 @@ pub enum Queued {
     No,
 }
 
-/// A test that failed: its name, the first line of its error ("" when the log has none), and whether it was queued
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct FailedTest {
     pub test: String,
@@ -55,64 +45,44 @@ pub struct FailedTest {
     pub queued: Queued,
 }
 
-/// The tests job: its state, the release it ran last ("" before a run ended), how that run ended, the tests that failed and the
-/// SonarQube note ("" for none); and what /progress says besides (the read in Rust, part 14): the run's kind, its minutes, how
-/// long the full suite usually takes and when it ends, since when it runs, when the last run ended, how many tests it ran and
-/// passed on the rerun (flaky), the rerun and the failures so far of the suite that runs, whether the job stopped during a
-/// run, and a newer release it has not tested
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct TestsJob {
-    /// Seconds since 1970: when the last run ended (none while none has)
     #[serde(default)]
     pub ended: Option<i64>,
     pub state: JobState,
     pub tag: String,
     pub result: Option<Outcome>,
     pub failed: Vec<FailedTest>,
-    /// Only page tests failed (they are parked, the release went): the failed tests are those
     #[serde(default)]
     pub pages: bool,
     pub sonar: String,
-    /// "changed" (the changed files' tests), "nightly" (the full suite), or "" when it does not say
     #[serde(default)]
     pub kind: String,
-    /// Minutes the running suite has run, or the last run took
     #[serde(default)]
     pub minutes: Option<u64>,
-    /// Minutes the full suite usually takes; none for a changed run or with no full suite in the log
     #[serde(default)]
     pub expected: Option<u64>,
-    /// "HH:MM": when the running suite is expected to end
     #[serde(default)]
     pub ends: String,
-    /// "HH:MM": when the running suite began
     #[serde(default)]
     pub since: String,
-    /// When the last run ended, in words ("14:05", "yesterday 02:14")
     #[serde(default)]
     pub at: String,
-    /// How many tests the run ran
     #[serde(default)]
     pub tests: Option<u64>,
-    /// How many tests failed in the suite and passed on the rerun
     #[serde(default)]
     pub flaky: usize,
-    /// How many failed tests the rerun that runs now has
     #[serde(default)]
     pub rerunning: Option<usize>,
-    /// How many tests the suite that runs now has failed so far
     #[serde(default)]
     pub failing_now: usize,
-    /// The job's process is gone while a suite was running
     #[serde(default)]
     pub stopped: bool,
-    /// A release newer than the one it tests ("" for none)
     #[serde(default)]
     pub next: String,
 }
 
 impl TestsJob {
-    /// How many of the failed tests this run queued as bug items (those already queued are not counted)
     pub fn queued(&self) -> usize {
         self.failed
             .iter()
@@ -121,7 +91,6 @@ impl TestsJob {
     }
 }
 
-/// The state the file says, none when it says none; an error for a word the window has no word for
 fn state_of(word: &str) -> Result<Option<JobState>, Error> {
     Ok(Some(match word {
         "" => return Ok(None),
@@ -156,7 +125,6 @@ fn outcome(word: &str) -> Option<Outcome> {
     }
 }
 
-/// The tests that failed on the run: the file's, then those it queued, then those already queued; each once, in that order
 fn failed_tests(file: &Value, run: Option<&Run>) -> Vec<FailedTest> {
     let queued: BTreeSet<String> = Some(strings(file, "queued"))
         .filter(|q| !q.is_empty())
@@ -199,17 +167,13 @@ fn failed_tests(file: &Value, run: Option<&Run>) -> Vec<FailedTest> {
         .collect()
 }
 
-/// What the read knows besides the files: the time, the newest release and what the suite that runs now has so far
 pub struct Around<'a> {
     pub now: Timestamp,
-    /// The newest release tag ("" for none)
     pub latest: &'a str,
-    /// The tests the suite that runs now has failed so far, and the failed tests its rerun runs
     pub failing_now: usize,
     pub rerunning: Option<usize>,
 }
 
-/// The tests job from its state file, its lines in the log and the process table: `alive` is whether `prw-dev run tests` runs
 pub fn read(
     kept: &mut Kept,
     state: &Path,
@@ -219,7 +183,6 @@ pub fn read(
     read_from(kept, &state.join("tests-job.json"), log, table)
 }
 
-/// The same with the job's state file given (a check of a state names another)
 pub fn read_from(
     kept: &mut Kept,
     path: &Path,
@@ -240,7 +203,6 @@ pub fn read_from(
     )
 }
 
-/// The same as of `around`: the time, the newest release and what the suite that runs now has so far
 pub fn read_at(
     kept: &mut Kept,
     path: &Path,
@@ -308,7 +270,7 @@ pub fn read_at(
         around.latest.to_string()
     } else {
         String::new()
-    }; // `main <sha7>` has no newer tag
+    };
     let now = around.now;
     let at_of = |t: Timestamp| When::said(t, &now.to_zoned(TimeZone::system()));
     let base = TestsJob {
@@ -355,7 +317,6 @@ pub fn read_at(
         }
         return Ok(job);
     }
-    // paused: it ran nothing, so it has no result and no release to name (lastDone is an older run)
     if said == Some(JobState::Paused) {
         return Ok(TestsJob {
             state: JobState::Paused,
@@ -401,7 +362,6 @@ pub fn read_at(
         .as_f64()
         .map(|m| m as u64)
         .or_else(|| run.and_then(|r| r.minutes));
-    // idle and nothing done yet: no tag to show
     let tag = if result.is_none() { String::new() } else { tag };
     let pages = result == Some(Outcome::Failed) && file["pages"].as_bool() == Some(true);
     Ok(TestsJob {
@@ -417,9 +377,6 @@ pub fn read_at(
     })
 }
 
-/// What the suite the tests job runs now has so far, for /progress's Tests row: how many tests it has failed (its full run still
-/// goes on: the failures in sessions/suite-<sha7>.log of the test checkout's commit), or how many failed tests its rerun runs
-/// again. Nothing when the job runs no suite. `test` is the test checkout
 pub fn live(
     tools: &Path,
     test: &Path,
@@ -455,7 +412,6 @@ pub fn live(
     ))
 }
 
-/// The newest release tag of the clone ("v1.106.2"), "" for none or when git cannot say
 pub fn newest_release(repo: &Path) -> String {
     let tags =
         super::donegit::git(repo, &["tag", "--sort=-v:refname"], "git tag").unwrap_or_default();

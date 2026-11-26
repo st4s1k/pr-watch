@@ -1,13 +1,8 @@
-// How a session ended, as its caller reads it.
 use super::limitwait::LimitWait;
 use serde::Serialize;
 
 const WAITS_FOR_SOURCE: &str = "WAITS for a source";
 
-/// How a session ended, as its caller reads it (JSON, with node's names): its result line ("" when none), its answer file,
-/// whether the account's usage limit (Fable's alone: `fable_limit`), the network, its login or the API credit stopped it, how
-/// long to wait for that limit, the model it ran on (the lane's; for "default" the one Claude Code said it started on, ""
-/// when none), and whether its stop came while it waited to start again
 #[derive(Serialize, Clone, Debug, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct End {
@@ -45,7 +40,6 @@ impl End {
         self.result == WAITS_FOR_SOURCE
     }
 
-    /// Whether the usage limit, the network, the login or the API credit cut the session off
     pub fn cut_off(&self) -> bool {
         self.limited || self.offline || self.login || self.credit
     }

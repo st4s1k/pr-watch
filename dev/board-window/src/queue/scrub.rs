@@ -1,19 +1,12 @@
-// The strings of the strings check (prw-dev run strings, the words in ~/.pr-watch-dev/strings.txt) put out of a queue item as queue-add writes it
-// (it replaced node's stringscrub.ts). 2026-10-06: queued items quoting a repo's name failed a suite; 2026-10-19: the bug runner's queue
-// commit was refused for a home path and a team repo's name and it sat idle two days. Pure: the tool reads the words
-// (strings.rs) and hands their pattern here.
 use crate::Error;
 use regex::{Regex, RegexBuilder};
 use std::sync::LazyLock;
 
-/// The strings of the strings check, put out of a text
 pub struct Scrub;
 
 impl Scrub {
-    const EDGE: &'static str = "()[]{},;:. '\"/-"; // what a match may take in at its edges
+    const EDGE: &'static str = "()[]{},;:. '\"/-";
 
-    /// (text, how many): a home path becomes ~, a match of the pattern "team-repo" (a match with a digit "…"), its edge characters kept.
-    /// No pattern: the text as it is. A pattern that does not compile is why not
     pub fn text(text: &str, pattern: Option<&str>) -> Result<(String, usize), Error> {
         static HOME: LazyLock<Regex> =
             LazyLock::new(|| Regex::new(r#"/Users/[^/\s`'"]+"#).expect("a fixed pattern"));
@@ -26,7 +19,7 @@ impl Scrub {
             .build()
             .map_err(|e| Error::Failed(format!("the strings pattern does not compile: {e}")))?;
         let mut count = HOME.find_iter(text).count();
-        let text = HOME.replace_all(text, "~"); // a home path whatever the user, before the words are looked at
+        let text = HOME.replace_all(text, "~");
         let text = words.replace_all(&text, |m: &regex::Captures| {
             count += 1;
             let word: Vec<char> = m[0].chars().collect();
@@ -53,7 +46,6 @@ impl Scrub {
         Ok((text.into_owned(), count))
     }
 
-    /// The queue.log line for `count` strings put out ("" for none)
     pub fn said(count: usize) -> String {
         if count == 0 {
             return String::new();

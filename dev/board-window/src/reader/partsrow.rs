@@ -1,7 +1,3 @@
-// The Parts row of an In flight card (and of a Queue row, `queued`), for an item built in parts: "Part 4 of 8 · last push 15:48 d4b4406 · 5 pushes
-// today", and the list of the item's parts under it (partslist.rs). The part and the list's lines come from the item's own
-// text (parts.rs), a done part's commit and time from main's git log, the part in hand's Goal line from its plan file, and the
-// pushes from the lane's "pushed <commit> to main" lines of queue.log today, for the item's own part commits only. An item with no parts has no row. Rust only.
 use super::donegit;
 use super::flight::hm;
 use super::lanes::stamp_at;
@@ -16,15 +12,12 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-/// Where the item's git history and its plan file live, and which lane's plan file to read
 pub struct Where<'a> {
     pub repo: &'a Path,
     pub plans: &'a Path,
     pub lane: &'a str,
 }
 
-/// The part in hand of its total (none: the item does not say), today's pushes of the item and the last of them: when ("HH:MM")
-/// and its commit, the item's id, since when the part in hand builds, and the lines of the Parts list
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct PartsRow {
     pub part: u32,
@@ -39,15 +32,11 @@ pub struct PartsRow {
     pub list: Vec<PartLine>,
     #[serde(default)]
     pub unread: Option<String>,
-    /// A Queue row's: no build in hand, so it says the part next and its last push (not today's pushes)
     #[serde(default)]
     pub queued: bool,
 }
 
 impl PartsRow {
-    /// The row's words in three: "Part 4 of 8", then " · last push 15:48" up to the commit (a link), then
-    /// " · 5 pushes today" after it. With no push today the row ends after the part, and `open` (its list shows under it,
-    /// which says the rest) leaves only the part
     pub fn words(&self, open: bool) -> (String, String, String) {
         if self.queued {
             if self.part <= 1 {
@@ -88,7 +77,6 @@ impl PartsRow {
         )
     }
 
-    /// The whole row as one line, its commit in place
     pub fn line(&self) -> String {
         let (head, before, after) = self.words(false);
         let commit = self
@@ -99,8 +87,6 @@ impl PartsRow {
     }
 }
 
-/// Each part commit of `title` on origin/main per part: its 7-letter sha, its "MM-DD HH:MM" time and its moment. One that says
-/// the whole title wins over a shortened one (a shorter item's), then the newest
 fn part_commits(
     kept: &mut Kept,
     repo: &Path,
@@ -150,7 +136,7 @@ fn part_commits(
             .to_string();
         let is_whole = words(&said) == words(&head);
         if out.contains_key(&n) && !(is_whole && !whole.contains(&n)) {
-            continue; // the newest of its kind stays
+            continue;
         }
         if is_whole {
             whole.insert(n);
@@ -160,19 +146,16 @@ fn part_commits(
     Ok(out)
 }
 
-/// A title's words with one space between
 fn words(t: &str) -> String {
     t.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Whether a commit's title head `said` is the item's `head`, or the start of it: a commit may shorten a long title (BUILDING.md)
 fn is_head(said: &str, head: &str) -> bool {
     let (said, head) = (words(said), words(head));
     head.strip_prefix(&said)
         .is_some_and(|rest| rest.chars().next().is_none_or(|c| !c.is_alphanumeric()))
 }
 
-/// The plan file's Goal line for `title`, when the file is not older than `after` (the newest done commit's time)
 fn goal(
     kept: &mut Kept,
     plans: &Path,
@@ -197,8 +180,6 @@ fn goal(
     })
 }
 
-/// The row of the item `title`, from its text `md` and its lane's lines of queue.log (`lines`, the tag off); none for an item
-/// with no parts
 #[allow(clippy::too_many_arguments)]
 pub fn read(
     kept: &mut Kept,
@@ -224,8 +205,6 @@ pub fn read(
                     newest = Some(newest.map_or(*time, |was| was.max(*time)));
                 }
             }
-            // a push counts only when it is one of this item's part commits (another item's push in the same stretch is not
-            // this one's), each once, today; the last push is that commit's own time, as its row in the list shows it
             let day = |at: Timestamp| at.to_zoned(TimeZone::system()).date();
             let ours: HashMap<&str, Timestamp> = commits
                 .values()
@@ -255,13 +234,12 @@ pub fn read(
         Err(err) => (Some(err.to_string()), None),
     };
     let last_push = last_push.map(|(time, sha)| (hm(time), sha));
-    // a part done with no commit found: the plan file may be the last part's, not used
     let old = after.is_none() && list.iter().any(|l| l.mark == PartMark::Done);
     let goal = if since.is_empty() {
         None
     } else {
         goal(kept, at.plans, at.lane, title, after)
-    }; // no build in hand: the line reads its title
+    };
     if let Some(words) = goal.filter(|_| !old) {
         if let Some(hand) = list.iter_mut().find(|l| l.mark == PartMark::Hand) {
             hand.words = words;
@@ -280,8 +258,6 @@ pub fn read(
     })
 }
 
-/// The row of a queued item: its count, the part next and the push of its last built part (its time and commit), no pushes
-/// of today and no plan file's Goal (no build is in hand)
 pub fn queued(
     kept: &mut Kept,
     at: &Where,
@@ -301,8 +277,6 @@ pub fn queued(
     Some(row)
 }
 
-/// The last part pushed: the item's text never says "Part N built" for it (the item moves to done/ as it is), so its line turns
-/// done here, with the push's commit and time (`pushed`: the "pushed <commit> to main" line of queue.log)
 pub fn last_pushed(row: &mut PartsRow, pushed: &str) {
     let Some(last) = row.list.last_mut().filter(|l| l.mark == PartMark::Hand) else {
         return;

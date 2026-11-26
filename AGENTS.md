@@ -49,6 +49,16 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
     `prw-dev run queuedir park <lane> <id> "<why>"`, and go on to the next item.
   - The maintainer watches the session. Start no loop, timer, cron or background job, and nothing that runs after
     you stop. Stop when the maintainer says so or your quota ends, after you finish or drop the item in hand.
+- Or the dev board's Claude jobs, when the maintainer says Claude sessions are paused to save usage (the lane
+  runners and groom show "paused by you" in `prw-dev run status`). Work a lane as above. The docs sweep, which a
+  release waits for, by hand:
+  - `prw-dev run docsweep begin` prints `{"from", "upto"}`. Equal: nothing to read, go to the last step.
+  - Read `sweep_prompt` in `dev/board-window/src/cmds/docsweep/sweep.rs` and do what it asks: read the pages the
+    changes `from..upto` touched, on origin/main, and record each finding with `docsweep drift` or
+    `docsweep picture`. Edit nothing.
+  - `prw-dev run docsweep queue` marks the sweep finished and queues the fix items.
+  - Then `prw-dev run release again`, only when the maintainer allowed the release.
+  These commands are the only other writes to `~/.pr-watch-dev/state/` you make.
 - One item at a time, the first by the queue's order unless named. Queues: files in `~/.pr-watch-dev/queue/{app,bugs,tests,tools}/`
   on the `queue` branch.
 - Never an item a runner has in flight (the dev board's In flight cards, `~/.pr-watch-dev/state/*flight*.json`).

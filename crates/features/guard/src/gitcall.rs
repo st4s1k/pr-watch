@@ -9,7 +9,7 @@ use crate::pass::Pass;
 use crate::tools::ToolCall;
 use crate::Error;
 
-const READS: [&str; 12] = [
+pub(crate) const READS: [&str; 12] = [
     "diff",
     "log",
     "show",
@@ -103,6 +103,21 @@ impl<'a> GitCall<'a> {
         }
         if self.is_lent() {
             return Ok(Pass::Lent);
+        }
+        if !call
+            .limits
+            .may_write(&self.folder.to_string_lossy(), &call.cwd)
+        {
+            if let Some(tail) = call
+                .limits
+                .ref_repo_line(&self.folder.to_string_lossy(), &call.cwd)
+            {
+                let mut line = format!("git runs only in your own folder; {tail}");
+                if sub == "tag" && spec.gh.contains(&"api") {
+                    line.push_str("; for tags, use `gh api repos/<owner>/<repo>/tags`");
+                }
+                return Err(Error::NoGap(line));
+            }
         }
         if let Some(line) = KeptOff::line(&format!("git {sub}")) {
             return Err(Error::KeptOff(line));

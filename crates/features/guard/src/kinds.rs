@@ -78,6 +78,11 @@ const QUESTION: Allowed = word(
     "list the questions waiting for an answer",
 );
 const DECIDED: Allowed = word(Word::Decided, &[""], "record a choice the rules settled");
+const DECISION: Allowed = word(
+    Word::Decision,
+    &[""],
+    "record a decision on the ticket: `<KEY> \"<decision>\"`",
+);
 const CHANGE: Allowed = word(Word::Change, &[""], "hand a change to the PR's fix session");
 const CONFIG: Allowed = word(
     Word::Config,
@@ -204,6 +209,7 @@ const REVIEW: Spec = Spec {
         "run list",
         "repo view",
         "search prs",
+        "search code",
         "api",
     ],
     builds: false,
@@ -363,6 +369,7 @@ const PLAN: Spec = Spec {
         TICKET_NEEDED_DONE,
         QUESTION,
         DECIDED,
+        DECISION,
         NOW,
         YIELD,
         CHAT_SAY,
@@ -407,6 +414,7 @@ const BUILD: Spec = Spec {
         TICKET_NEEDED_DONE,
         QUESTION,
         DECIDED,
+        DECISION,
         word(Word::Repo, &[""], "name the one repo the ticket belongs to"),
         CHANGE,
         word(

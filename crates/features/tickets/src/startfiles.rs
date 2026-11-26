@@ -32,7 +32,7 @@ needs your user at their terminal or their IDE is left out.\n\n\
 Your user's Build it, or Build by itself on, is their word to push your branch and open its PR, ready, as \
 the {skill} skill's build ends: no skill's \"only push when told to\" holds it back. A skill's notes file in \
 the tickets folder (such as a WORK.md) is never written there: your $WORK/plan.md and notes.md stand for \
-it.\n";
+it. Put temporary files in your session's scratchpad, never in the ticket folder.\n";
 const OF_SKILL: &str = "The {name} skill is loaded in your system prompt from the start: follow it. Where it differs from the \
 {skill} skill, the {name} skill wins. Its steps to ask or wait for your user's word follow that rule at \
 the top, and the step and ask commands stay: pr-watch's row and card read them. What it says about \

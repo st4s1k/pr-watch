@@ -30,6 +30,7 @@ const REVIEW_SKILL: &str = "~/.claude/skills/prw-pr-review";
 const TEAM_FILE: &str = "~/.claude/skills/ticket-workflow/TEAM.md";
 
 pub type CacheUsage = fn(&str, &str, &Path) -> Option<&'static str>;
+pub type RefRepo = fn(&Path) -> Option<String>;
 
 pub struct Limits {
     pub kind: Kind,
@@ -40,10 +41,11 @@ pub struct Limits {
     pub jira_keys: Vec<String>,
     pub prw: String,
     in_cache: CacheUsage,
+    in_ref: RefRepo,
 }
 
 impl Limits {
-    pub fn parse(json: &str, in_cache: CacheUsage) -> Result<Limits, Error> {
+    pub fn parse(json: &str, in_cache: CacheUsage, in_ref: RefRepo) -> Result<Limits, Error> {
         let raw: Raw = serde_json::from_str(json).map_err(Error::Limits)?;
         let kind = kinds::parse(&raw.kind).ok_or_else(|| Error::NoKind {
             kind: raw.kind.clone(),
@@ -84,6 +86,7 @@ impl Limits {
             jira_keys: each_once(raw.jira_keys.into_iter().chain(more_keys(&raw.keys_file))),
             prw: raw.prw,
             in_cache,
+            in_ref,
         })
     }
 
@@ -97,13 +100,29 @@ impl Limits {
             .is_some_and(|memory| resolve(&expand(path), cwd).starts_with(memory))
     }
 
+    pub(crate) fn ref_repo_line(&self, path: &str, cwd: &Path) -> Option<String> {
+        if !self.spec.has_form(Word::Read, "refs") {
+            return None;
+        }
+        let resolved = resolve(&expand(path), cwd);
+        let repo = (self.in_ref)(&resolved)?;
+        Some(format!(
+            "it is a reference repo: use `prw read refs ls {repo} [<dir>]`, `prw read refs show {repo} <path>` or `prw read refs grep <pattern> {repo}`"
+        ))
+    }
+
     pub(crate) fn outside_read(&self, path: &str, cwd: &Path) -> Error {
         let mut line = format!("{path} is outside your folders; read only inside them");
         let home = dirs_home().map(|home| home.to_string_lossy().into_owned());
         if kinds::has_word(self.kind, Word::Libfile) {
             if let Some(usage) = home.and_then(|home| (self.in_cache)(path, &home, cwd)) {
                 line.push_str(&format!("; it is in a package cache: {usage}"));
+                return Error::NoGap(line);
             }
+        }
+        if let Some(tail) = self.ref_repo_line(path, cwd) {
+            line.push_str(&format!("; {tail}"));
+            return Error::NoGap(line);
         }
         Error::Refused(line)
     }

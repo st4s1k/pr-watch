@@ -3,6 +3,7 @@ build prw change
 build prw chat
 build prw config
 build prw decided
+build prw decision
 build prw fixes-staged
 build prw jira attachments
 build prw jira changes
@@ -93,6 +94,7 @@ plan prw ask
 plan prw chat
 plan prw config
 plan prw decided
+plan prw decision
 plan prw jira attachments
 plan prw jira changes
 plan prw jira comment

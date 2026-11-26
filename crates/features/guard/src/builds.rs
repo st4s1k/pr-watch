@@ -78,9 +78,8 @@ impl BuildCall<'_> {
         if flags_ok && !flags.is_empty() && !paths.is_empty() && paths.iter().all(inside_target) {
             Ok(())
         } else {
-            Err(Error::Refused(
-                "rm runs only as rm -r, -f or -rf on paths inside a target/ folder of your folders. Elsewhere use git rm. A new file is git added first."
-                    .into(),
+            Err(Error::KeptOff(
+                "rm runs only as rm -r, -f or -rf on paths inside a target/ folder of your folders. Elsewhere use git rm. A new file is git added first. A temporary file goes in your session's scratchpad",
             ))
         }
     }

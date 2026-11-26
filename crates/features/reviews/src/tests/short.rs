@@ -25,3 +25,20 @@ fn the_record_reads_back_what_was_written() {
     );
     assert_eq!((left.id.as_str(), left.run), ("7002", 42));
 }
+
+#[test]
+fn recheck_lines_with_rebased_head_names_git_range_diff_and_no_git_fetch() {
+    let repo = Repo {
+        repo: "acme/orders".into(),
+        name: "orders".into(),
+        host: String::new(),
+        me: "me".into(),
+        folder: String::new(),
+    };
+    let pr = PrKey::new("acme-orders", 192);
+    let lines =
+        crate::PrivateReview::recheck_lines(&repo, &pr, "main", "9ef10c3", "abe13d0", false, false);
+    let text = lines.join("\n");
+    assert!(text.contains("git range-diff"), "{text}");
+    assert!(!text.contains("git fetch"), "{text}");
+}

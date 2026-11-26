@@ -9,6 +9,15 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### A session may run what its skill or its brief names, and a refused read names the prw word that reads it
+
+- **Fixed** Refused reads in reference repos name `prw read refs`, and refused reads in package caches or reference repos log as info in Errors.
+- **Fixed** Review sessions may run `gh search code` and `git range-diff`, without stale `git fetch` advice.
+- **Fixed** Plan and build sessions may run `prw decision`.
+- **Fixed** Refused `sed -i` points to the Edit tool, refused `rm` outside target folders points to the scratchpad, and build instructions note where temporary files belong.
+
 ## 2026-11
 
 - [v1.391.3](changelog/v1.391.3.md) · 2026-11-26 · A new head waits for its own checks and approval; The Review queue's presses show at once; Review now shows at once; A session's screen can type into the session, behind Allow input; A session's screen says when it keeps the session's own size; The list row and the card's head say Rebasing…; A chat can give a ticket's body as a file; The Review queue's presses and a running review's presses show at once

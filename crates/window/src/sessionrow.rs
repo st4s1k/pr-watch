@@ -2,6 +2,8 @@
 // them what it is now, what it says it does and what its watch says, and last the presses `prw` offers on it (Stop, End
 // session, Export, End it). Painted by hand, as the log rows are. A row that opens answers hover and click; a session of
 // yours is not PR Watch's to show, so its row only reads. A press is a child of its own, so it is no click on the row.
+use crate::inplace::InPlace;
+use crate::pending::Pending;
 use crate::sessions::SessionRow;
 use eframe::egui::{
     Align, CursorIcon, Layout, Pos2, Rect, Response, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo,
@@ -13,6 +15,7 @@ use prw_ui::widgets;
 pub struct SessionRowView<'a> {
     pub row: &'a SessionRow,
     pub now: i64,
+    pub pending: &'a Pending,
 }
 
 /// What painting a row gave.
@@ -114,13 +117,17 @@ impl SessionRowView<'_> {
         child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
         let mut pressed = None;
         for (n, press) in self.row.presses.iter().enumerate() {
-            let response = match press.ask {
-                Some(_) => widgets::stop_link(&mut child, &press.words),
-                None => widgets::link(&mut child, &press.words, false),
-            };
-            if response.on_hover_text(&press.tip).clicked() {
-                pressed = Some(n);
+            let place = InPlace::of(self.pending, &self.row.action(press));
+            if !place.draw(&mut child) {
+                let response = match press.ask {
+                    Some(_) => widgets::stop_link(&mut child, &press.words),
+                    None => widgets::link(&mut child, &press.words, false),
+                };
+                if response.on_hover_text(&press.tip).clicked() {
+                    pressed = Some(n);
+                }
             }
+            place.reason(&mut child);
         }
         pressed
     }

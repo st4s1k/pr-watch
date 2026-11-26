@@ -331,7 +331,8 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
   **Show older**, filters and **Show the file**. See [Activity](activity/README.md) and [Logs](logs/README.md).
 - **Sessions** in the status bar opens a **Sessions** pane: every session PR Watch started, live or ended, the hosts no session
   owns (in red) and the ones you opened yourself, live first. A click on a session of PR Watch's opens its screen in a big
-  dialog, for watching only. A row has **Stop**, **End session**, **Export** or **End it** where they apply. **Open terminal**,
+  dialog, for watching only. A row has **Stop**, **End session**, **Export** or **End it** where they apply. A press says
+  *Stopping…*, *Ending…* or *Exporting…* at once, dim, until the answer comes. **Open terminal**,
   on a started ticket's card, a running review and a ticket's row, shows that session's screen here. Its item counts the
   sessions that run now, in red with the rogue ones. See [Activity](activity/README.md#sessions-in-the-new-window).
 - **Ctrl+Tab** shows the next tab of the group whose tab or pane you clicked last, and wraps round. **Cmd+1** to **Cmd+9** (**Ctrl+1** to **Ctrl+9**) show the pane in that place.

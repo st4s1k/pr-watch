@@ -555,7 +555,8 @@ impl ReviewsState {
 
     /// Takes the answer that has come. A failed read keeps the last rows. While the pane shows (`shown`) it reads as it
     /// comes on screen, and again every `REVIEWS_EVERY` seconds.
-    pub fn poll(&mut self, prw: &dyn Prw, now: f64, shown: bool) {
+    pub fn poll(&mut self, prw: &dyn Prw, now: f64, shown: bool) -> bool {
+        let mut landed = false;
         if let Some(receiver) = &self.reading {
             let result = match receiver.try_recv() {
                 Ok(result) => Some(result),
@@ -569,6 +570,7 @@ impl ReviewsState {
                 self.next = now + REVIEWS_EVERY;
                 match result {
                     Ok(answer) => {
+                        landed = true;
                         self.failed = None;
                         self.now.settle(&answer);
                         self.answer = Some(answer);
@@ -583,6 +585,7 @@ impl ReviewsState {
         if self.again || (shown && now >= self.next) {
             self.ask(prw);
         }
+        landed && self.reading.is_none()
     }
 
     /// Seconds until the next read is due by itself: while the pane shows and no read runs.

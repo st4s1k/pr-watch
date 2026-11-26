@@ -50,6 +50,7 @@ testkit = { path = "../testkit" }
 serde_json.workspace = true
 vt100.workspace = true
 sha2.workspace = true
+stateright.workspace = true
 zip.workspace = true
 
 [build-dependencies]

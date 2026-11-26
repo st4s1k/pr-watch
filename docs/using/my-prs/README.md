@@ -62,7 +62,8 @@ parts of a PR's card, so its text sizes are the same.
   **Question** shows the question with an answer box and **Send**, as on My tickets.
 - At the bottom: **Chat** (the ticket's chat, below) and **Open terminal** (on the Mac, while its session runs) in blue, and **Stop**
   in red, which asks first. **Stop** shows only while it reads, plans, builds or tests. On a one-PR card **Chat** is first in its bar and the other two are in its **⋯** menu. **Stop** ends the
-  session and keeps its branch, worktree and plan; **Resume** is on My tickets.
+  session and keeps its branch, worktree and plan; **Resume** is on My tickets. The link says *Stopping…* at once, dim,
+  until the answer comes.
 - My tickets keeps the switches and the Jira comments; its row has **My PRs**.
 
 ### A ticket's chat

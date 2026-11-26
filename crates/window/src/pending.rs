@@ -9,6 +9,7 @@ pub enum Control {
     AutoPush,
     RepoAutoReview,
     TicketAuto,
+    Ticket(String),
     Review(String),
     Session(String),
     Word(String),
@@ -32,7 +33,7 @@ pub enum Listed {
 impl Control {
     fn list(&self) -> Listed {
         match self {
-            Control::TicketAuto => Listed::Tickets,
+            Control::TicketAuto | Control::Ticket(_) => Listed::Tickets,
             Control::Review(_) => Listed::Reviews,
             Control::Session(_) => Listed::Sessions,
             Control::Rebase

@@ -1,6 +1,6 @@
 use prw_window::minepress::MinePress;
 use prw_window::pending::{Control, Intent, Listed, Pending};
-use prw_window::prw::CardAction;
+use prw_window::prw::{CardAction, TicketPress};
 use std::sync::mpsc::{self, Receiver, Sender};
 
 type Answer = Result<String, String>;
@@ -262,4 +262,41 @@ fn a_session_press_holds_until_sessions_is_read() {
         "Ending\u{2026}",
         Listed::Sessions,
     );
+}
+
+fn ticket_press(key: &str, press: TicketPress) -> CardAction {
+    CardAction::Ticket {
+        key: key.into(),
+        version: "1.1".into(),
+        press,
+    }
+}
+
+#[test]
+fn a_ticket_press_holds_until_my_tickets_is_read() {
+    holds_until_listed(
+        ticket_press("API-203", TicketPress::Unclaim),
+        Control::Ticket("unclaim".into()),
+        "API-203",
+        "Giving back\u{2026}",
+        Listed::Tickets,
+    );
+}
+
+#[test]
+fn a_tickets_stop_holds_on_my_prs_until_my_prs_is_read() {
+    let mut pending = Pending::default();
+    let send = press(&mut pending, ticket_press("API-12", TicketPress::Stop)).expect("sent");
+    send.send(Ok(String::new())).unwrap();
+    pending.poll();
+    let on_my_tickets = Control::Ticket("stop".into());
+    let on_my_prs = Control::Word("ticket-stop".into());
+    pending.listed(Listed::Tickets);
+    assert_eq!(pending.intent(&on_my_tickets, "API-12"), None);
+    assert_eq!(
+        pending.intent(&on_my_prs, "API-12"),
+        Some(Intent::Words("Stopping\u{2026}"))
+    );
+    pending.listed(Listed::MyPrs);
+    assert_eq!(pending.intent(&on_my_prs, "API-12"), None);
 }

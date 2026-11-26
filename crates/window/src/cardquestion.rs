@@ -1,6 +1,8 @@
 use crate::answerbox::{AnswerBox, HINT};
 use crate::draftfold::DraftFold;
 use crate::folds::Folds;
+use crate::inplace::InPlace;
+use crate::pending::Pending;
 use crate::prw::{CardAction, TicketPress};
 use crate::ticketasks::TicketAsks;
 use crate::tickets::{CardDialog, CardQuestion, TicketCard, TicketRow};
@@ -14,6 +16,7 @@ const SEND: &str = "Send your answer";
 pub struct CardQuestions<'a> {
     pub row: &'a TicketRow,
     pub version: &'a str,
+    pub pending: &'a Pending,
 }
 
 impl CardQuestions<'_> {
@@ -80,14 +83,17 @@ impl CardQuestions<'_> {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
             for (n, choice) in dialog.choices.iter().enumerate() {
-                if widgets::link(ui, choice, false).clicked() {
-                    let press = TicketPress::Choose {
-                        id: dialog.id.clone(),
-                        question: dialog.n,
-                        choice: n,
-                    };
-                    pressed = Some(Self::action(&self.row.key, self.version, press));
+                let press = TicketPress::Choose {
+                    id: dialog.id.clone(),
+                    question: dialog.n,
+                    choice: n,
+                };
+                let action = Self::action(&self.row.key, self.version, press);
+                let place = InPlace::of(self.pending, &action);
+                if !place.draw(ui) && widgets::link(ui, choice, false).clicked() {
+                    pressed = Some(action);
                 }
+                place.reason(ui);
             }
         });
         pressed
@@ -123,10 +129,15 @@ impl CardQuestions<'_> {
             ui.label(RichText::new("Answer the round in its session.").color(t.muted));
             return None;
         }
-        if let Some(text) = asks.sent_for(&q.key) {
-            ui.label(
-                RichText::new(format!("Your answer: {text} \u{b7} sending\u{2026}")).color(t.muted),
-            );
+        let answer = TicketPress::Answer {
+            text: String::new(),
+        };
+        let place = InPlace::of(self.pending, &Self::action(&q.key, self.version, answer));
+        if let Some(text) = place.picked() {
+            let line = format!("Your answer: {text} \u{b7} sending\u{2026}");
+            widgets::pending(ui, place.waits(), |ui| {
+                ui.label(RichText::new(line).color(t.muted))
+            });
             return None;
         }
         self.answer_box(ui, q, asks)
@@ -165,7 +176,7 @@ impl CardQuestions<'_> {
             return None;
         }
         let text = asks.take_text(&id).trim().to_string();
-        asks.sent(&q.key, text.clone());
+        asks.clear_refusal(&q.key);
         let version = if q.version.is_empty() {
             self.version
         } else {

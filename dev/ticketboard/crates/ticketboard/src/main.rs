@@ -1,5 +1,3 @@
-//! `ticketboard <word>`: one answer line on stdout, exit 0. A wrong call says its usage on stderr, exit 2; any other
-//! failure says its line on stderr, exit 1.
 use std::process::ExitCode;
 
 use ticketboard::call::Call;

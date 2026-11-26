@@ -1,8 +1,3 @@
-// ship-docs in Rust (src/cmds/shipdocs/): with --changelog the section goes under "## Unreleased" only when each line is a tagged
-// bullet and no sentence is over 25 words (prw writing check); else nothing is written and the lines are named. Past sections are
-// not checked. Each run refuses the hand cursor under dashboard/ and a picture that shows a real word. The first seven use a
-// made-up build folder; then real git on a temp folder (what the build adds, not committed yet), and the tool itself with a
-// stand-in for prw. Ported from runner/ts/tests/shipdocs.test.mjs and shipdocsworld.test.mjs.
 #[path = "common/queueworld.rs"]
 mod queueworld;
 use prw_dev::cmds::shipdocs::checks::Refusal;
@@ -32,7 +27,6 @@ fn changelog() -> String {
     format!("# Changelog\n\nThe intro.\n\n{}", old())
 }
 
-/// A section whose bullet's second sentence has this many words
 fn section(words: usize, tag: &str) -> String {
     format!(
         "### A fix\n\n- {tag} Nothing changes for you, only a test. {}.\n",
@@ -40,7 +34,6 @@ fn section(words: usize, tag: &str) -> String {
     )
 }
 
-/// The writing check's stand-in: each sentence over 25 words, by its line, as the real one says them
 fn writing(text: &str, path: &str) -> Ran {
     let (ends, word) = (
         Regex::new(r"[.!?](?:\s|$)").unwrap(),
@@ -67,7 +60,6 @@ fn writing(text: &str, path: &str) -> Ran {
     }
 }
 
-/// A made-up build folder: its files by path, what the build adds; each file written kept in `written`
 struct Made {
     folder: String,
     files: BTreeMap<String, String>,
@@ -75,7 +67,7 @@ struct Made {
     added: Vec<Added>,
     pictures: Vec<String>,
     shows: BTreeMap<String, Result<Vec<Shown>, String>>,
-    check: Option<Option<Ran>>, // how the writing check ran, when a test says; else the stand-in
+    check: Option<Option<Ran>>,
 }
 
 impl Made {
@@ -105,7 +97,6 @@ impl Made {
         self
     }
 
-    /// The run with that section; none: no --changelog
     fn ship(&mut self, section: Option<&str>) -> Result<(), String> {
         let folder = self.folder.clone();
         match section {
@@ -164,7 +155,7 @@ impl World for Made {
 #[test]
 fn a_section_goes_under_unreleased_and_past_sections_are_not_checked() {
     let mut w = Made::at(WT);
-    assert_eq!(w.ship(Some(&section(25, "**Fixed**"))), Ok(())); // 25 words pass; the old release's 30 are not read
+    assert_eq!(w.ship(Some(&section(25, "**Fixed**"))), Ok(()));
     let want = format!(
         "# Changelog\n\nThe intro.\n\n## Unreleased\n\n{}\n\n{}",
         section(25, "**Fixed**").trim(),
@@ -175,7 +166,7 @@ fn a_section_goes_under_unreleased_and_past_sections_are_not_checked() {
         BTreeMap::from([(format!("{WT}/CHANGELOG.md"), want)])
     );
 
-    let next = "\u{feff}### Next\n\n- **Added** A thing.\n"; // the next item's: on top, under the same heading; a BOM is no text
+    let next = "\u{feff}### Next\n\n- **Added** A thing.\n";
     assert_eq!(w.ship(Some(next)), Ok(()));
     let want = format!("# Changelog\n\nThe intro.\n\n## Unreleased\n\n### Next\n\n- **Added** A thing.\n\n{}\n\n{}", section(25, "**Fixed**").trim(), old());
     assert_eq!(w.written[&format!("{WT}/CHANGELOG.md")], want);
@@ -183,7 +174,7 @@ fn a_section_goes_under_unreleased_and_past_sections_are_not_checked() {
     let tight = format!(
         "# Changelog\n\n## Unreleased\n### Earlier\n\n- **Fixed** A.\n\n{}",
         old()
-    ); // no blank line under the heading
+    );
     let mut w = Made::at(WT).with(&format!("{WT}/CHANGELOG.md"), &tight);
     assert_eq!(w.ship(Some(next)), Ok(()));
     let want = format!("# Changelog\n\n## Unreleased\n\n### Next\n\n- **Added** A thing.\n\n### Earlier\n\n- **Fixed** A.\n\n{}", old());
@@ -236,7 +227,7 @@ fn a_long_sentence_an_untagged_line_and_the_hand_are_named_together_and_nothing_
 
     let mut w = Made::at(WT).adds(&[("dashboard/native.css", 1, "a { cursor: pointer; }")]);
     let said = w.ship(Some(&section(26, "**Rules**"))).unwrap_err();
-    let parts: Vec<&str> = said.split("\n\nship-docs: ").collect(); // all at once, so one fix and one rerun
+    let parts: Vec<&str> = said.split("\n\nship-docs: ").collect();
     assert_eq!(parts.len(), 3, "{said}");
     assert!(
         parts[0].ends_with("again:\n  dashboard/native.css:1: a { cursor: pointer; }"),
@@ -294,7 +285,7 @@ fn a_writing_check_that_did_not_run_or_failed_is_a_refusal() {
     assert!(
         said.ends_with("\n\nSplit these sentences:\n  a.md:3: 26 words"),
         "{said}"
-    ); // exit 1: its stderr line is not a sentence
+    );
 }
 
 #[test]
@@ -326,7 +317,7 @@ fn the_hand_under_dashboard_is_refused_with_its_lines_in_order() {
         dashboard/index.html:2: .tile { CURSOR : Pointer; }\n  dashboard/ui/rows/rows.css:4: button:hover { cursor: pointer; }";
     assert_eq!(w.ship(None).unwrap_err(), want);
     assert!(w.written.is_empty());
-    let mut vendor = Made::at(WT).adds(&[("dashboard/vendor/x.css", 1, "a { cursor: pointer; }")]); // other people's code
+    let mut vendor = Made::at(WT).adds(&[("dashboard/vendor/x.css", 1, "a { cursor: pointer; }")]);
     assert_eq!(vendor.ship(None), Ok(()));
 }
 
@@ -364,7 +355,7 @@ fn a_picture_that_shows_a_real_word_or_cannot_be_read_is_refused() {
     assert_eq!(clean.ship(None), Ok(()));
 }
 
-const ROWS: &str = ".row { display: flex; }\n.row .name { cursor: default; }\n"; // committed before the build
+const ROWS: &str = ".row { display: flex; }\n.row .name { cursor: default; }\n";
 const PNG: [u8; 12] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0];
 
 fn put(wt: &Path, name: &str, data: impl AsRef<[u8]>) {
@@ -377,7 +368,6 @@ fn commit(wt: &Path, subject: &str) {
     git(wt, &["commit", "-q", "-m", subject]);
 }
 
-/// A git folder that stands for ../pr-watch-work/<folder>, its base committed
 fn built(name: &str, folder: &str) -> PathBuf {
     let tmp = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("shipdocs-{name}-{}", std::process::id()));
@@ -407,7 +397,7 @@ fn real_git_the_lines_a_build_adds() {
         &wt,
         "dashboard/ui/old/old.css",
         ".old { cursor: pointer; }\n",
-    ); // the item before set the hand: committed
+    );
     commit(&wt, "the item before");
     put(
         &wt,
@@ -434,12 +424,12 @@ fn real_git_the_lines_a_build_adds() {
         &wt,
         "dashboard/ui/new/new.css",
         ".c {}\x0c\n.d { cursor: pointer; }\n",
-    ); // a form feed is no line end
+    );
     put(
         &wt,
         "dashboard/fonts/face.woff2",
         b"wOF2\0cursor: pointer\0",
-    ); // a font is no text
+    );
     put(
         &wt,
         "dashboard/vendor/xterm.css",
@@ -459,7 +449,7 @@ fn real_git_the_lines_a_build_adds() {
         Some(lines.join("\n  ").as_str())
     );
 
-    let wt = built("names", "dev"); // a git setting that changes the diff's names hides no line
+    let wt = built("names", "dev");
     git(&wt, &["config", "diff.noprefix", "true"]);
     git(&wt, &["config", "diff.renames", "copies"]);
     put(
@@ -488,7 +478,7 @@ fn real_git_the_lines_a_build_adds() {
         ]
     );
 
-    let clean = built("clean", "dev"); // a build that adds no hand has no refusal
+    let clean = built("clean", "dev");
     put(
         &clean,
         "dashboard/ui/rows/rows.css",
@@ -500,7 +490,7 @@ fn real_git_the_lines_a_build_adds() {
 #[test]
 fn real_git_the_builds_pictures() {
     let wt = built("pictures", "dev");
-    put(&wt, ".gitignore", "/tests/looks/\n"); // the repo's own line: the pictures are kept out of git
+    put(&wt, ".gitignore", "/tests/looks/\n");
     let mut w = Real::at(Path::new("/t"), wt.to_str().unwrap());
     assert_eq!(w.pictures(), Vec::<String>::new());
     put(&wt, "tests/looks/b.png", PNG);
@@ -510,7 +500,6 @@ fn real_git_the_builds_pictures() {
     assert_eq!(w.pictures(), ["tests/looks/b.png", "tests/looks/c.png"]);
 }
 
-/// A stand-in for prw: `prw writing check <file>` names each line of over 25 words and exits 1 (a bullet's tag and dash aside)
 const PRW: &str = r#"#!/bin/sh
 /usr/bin/awk -v f="$3" 'NF > 27 { printf "%s:%d: %d words\n", f, NR, NF - 2; bad = 1 } END { exit bad }' "$3"
 "#;
@@ -529,7 +518,7 @@ fn the_tool_writes_the_section_only_or_refuses_with_exit_1() {
         let mut tool = Command::new(env!("CARGO_BIN_EXE_prw-dev"));
         tool.args(["run", "ship-docs"])
             .args(args)
-            .env("PATH", format!("{}:/usr/bin:/bin", bin.display())); // the child's PATH only
+            .env("PATH", format!("{}:/usr/bin:/bin", bin.display()));
         let out = tool.env("PR_WATCH_TOOLS", "/t").output().unwrap();
         (
             out.status.code(),
@@ -576,7 +565,7 @@ fn the_tool_writes_the_section_only_or_refuses_with_exit_1() {
     );
     assert_eq!(fs::read_to_string(wt.join("CHANGELOG.md")).unwrap(), want);
 
-    let quiet = format!("{folder}/../tools/x/.."); // the tools runner's folder, however it is named
+    let quiet = format!("{folder}/../tools/x/..");
     let (status, err) = run(&[&quiet, "--changelog", &file("section.md")]);
     assert_eq!(status, Some(1), "{err}");
     assert_eq!(err, "ship-docs: a tests or tools build adds no CHANGELOG section: it waits for the next app release (nothing was written)\n");

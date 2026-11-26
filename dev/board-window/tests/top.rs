@@ -1,7 +1,3 @@
-// The board's top and how wide the board gets: one column at every width (Usage, then Runners and the builds'
-// callout, then Notifications, Errors and the cards after them), and from 1,400 pt the cards stop growing and stay in the
-// middle of the window, the rest margins on both sides, the header bar full width.
-// With BOARD_PICTURES=<folder> each test also saves its picture there, at 144 dpi.
 mod common;
 use common::{board, card, fold, picture, settle, tall, WIDE};
 
@@ -10,7 +6,6 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use prw_dev::{drawn, Board};
 
-/// Where the cards stop growing (board.rs's WIDEST), in points
 const CAP: f32 = 1100.0;
 
 fn at(h: &Harness<'static, Board>, key: &str) -> Rect {
@@ -19,7 +14,6 @@ fn at(h: &Harness<'static, Board>, key: &str) -> Rect {
 
 #[test]
 fn the_top_is_one_column_usage_first() {
-    // the maintainer, 2026-11-08: "I hate the vertical split in two columns, both barely fit, move the usage on top"
     for window in [1700.0, 800.0] {
         let h = board(window);
         let callout = common::band_rect(&h);
@@ -55,10 +49,6 @@ fn the_top_is_one_column_usage_first() {
 
 #[test]
 fn a_wide_window_keeps_the_cards_within_1100_and_in_the_middle_with_notifications_under_usage() {
-    // the maintainer, 2026-10-29, on the built window about 1,700 pt wide, its chart about 1,135 pt and the space under
-    // Usage empty with Notifications and Errors open: "I thought chart would not be that wide also all that empty
-    // space", then quiz "Rest below, width cap": the board stopped growing at about 1,400 pt (1,100 since 2026-11-04), centred, and the week chart
-    // tops out near 850 pt
     let window = 1700.0;
     let mut h = board(window);
     for title in ["Notifications", "Errors"] {
@@ -89,7 +79,6 @@ fn a_wide_window_keeps_the_cards_within_1100_and_in_the_middle_with_notification
         (left - right).abs() <= 0.5,
         "the cards are not in the middle: {left} left of them, {right} right"
     );
-    // the chart is as wide as the Usage card now (no column beside it): wider than 900, inside the card
     let chart = at(&h, "WEEK CHART");
     assert!(
         chart.width() > 900.0,
@@ -100,7 +89,7 @@ fn a_wide_window_keeps_the_cards_within_1100_and_in_the_middle_with_notification
         usage.contains_rect(chart),
         "the week chart {chart:?} is not inside the Usage card {usage:?}"
     );
-    let every = h.get_by_label("follows changes").rect(); // the header bar's last words
+    let every = h.get_by_label("follows changes").rect();
     assert!(
         every.max.x > window - 40.0,
         "the header bar does not reach the window's right edge"
@@ -113,7 +102,6 @@ fn a_wide_window_keeps_the_cards_within_1100_and_in_the_middle_with_notification
 
 #[test]
 fn update_is_beside_live_in_every_state() {
-    // the maintainer, 2026-10-30: "can we have a button on it appear saying to restart or update or whatever"
     let mut h = board(WIDE);
     for newer in [false, true] {
         h.state().restart.newer.set(newer);
@@ -135,7 +123,6 @@ fn update_is_beside_live_in_every_state() {
 
 #[test]
 fn update_is_a_flat_item_and_greys_while_it_builds() {
-    // the maintainer, 2026-11-05: picked "B flat item" from the three looks of the restart button
     let mut h = board(WIDE);
     h.state().restart.newer.set(true);
     settle(&mut h);
@@ -149,7 +136,6 @@ fn update_is_a_flat_item_and_greys_while_it_builds() {
         (update.height() - status.height()).abs() <= 1.0,
         "not sized like Status: {update:?} {status:?}"
     );
-    // building: the same place, greyed, and its room is the width the header counts on, the same in both faces
     let ctx = h.ctx.clone();
     let fits = prw_dev::restart::width(&ctx, h.state());
     assert!(
@@ -178,7 +164,6 @@ fn update_is_a_flat_item_and_greys_while_it_builds() {
 
 #[test]
 fn pictures_of_the_update_item() {
-    // (newer, Auto-update ticked, last build failed, builds, popup open, hover the button): the seven states of the mockup
     let states = [
         (false, true, false, false, false, false),
         (true, true, false, false, false, false),
@@ -192,7 +177,7 @@ fn pictures_of_the_update_item() {
         let mut h = board(WIDE);
         h.state_mut().read = serde_json::json!({}).into();
         h.state().restart.newer.set(newer);
-        h.state_mut().restart.tried = true; // no restart by itself
+        h.state_mut().restart.tried = true;
         h.state_mut().switches.insert("Auto-update".into(), auto);
         h.state_mut().restart.failed = failed;
         settle(&mut h);
@@ -237,12 +222,11 @@ fn pictures_of_the_update_item() {
     }
 }
 
-/// The Auto-update checkbox's box in the open Update popup, as painted: its fill and its edge
 fn auto_update_box(auto: bool) -> (egui::Color32, egui::Stroke) {
     use eframe::egui::epaint::Shape;
     let mut h = board(WIDE);
     h.state_mut().read = serde_json::json!({}).into();
-    h.state_mut().restart.tried = true; // no restart by itself
+    h.state_mut().restart.tried = true;
     h.state_mut().switches.insert("Auto-update".into(), auto);
     settle(&mut h);
     h.get_by_label_contains("Update").click();
@@ -252,7 +236,6 @@ fn auto_update_box(auto: bool) -> (egui::Color32, egui::Stroke) {
     let tick = h.get_by_label("Auto-update").rect();
     fn walk(shape: &Shape, tick: Rect, out: &mut Vec<(egui::Color32, egui::Stroke)>) {
         match shape {
-            // the box is the small square at the left end of the checkbox
             Shape::Rect(r)
                 if tick.contains_rect(r.rect)
                     && r.rect.width() < 20.0
@@ -274,7 +257,6 @@ fn auto_update_box(auto: bool) -> (egui::Color32, egui::Stroke) {
 
 #[test]
 fn the_auto_update_box_is_drawn_with_an_edge_when_off() {
-    // the maintainer, 2026-11-20: "auto update checkbox is not visible, has no frame or background"
     for auto in [false, true] {
         let (fill, edge) = auto_update_box(auto);
         assert_eq!(

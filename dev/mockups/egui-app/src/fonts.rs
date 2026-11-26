@@ -1,6 +1,3 @@
-// The window's type: the system's own UI font (found through fontique, so no path is named), regular and semibold from
-// the one variable font. Without it (a browser has no system fonts) egui's own font stands in, and semibold is the
-// same weight as regular. Copied from dev/board-window/src/fonts.rs, trimmed.
 use eframe::egui::{Context, FontDefinitions, FontFamily, FontId};
 
 const SEMIBOLD: &str = "semibold";
@@ -13,7 +10,6 @@ pub fn semibold(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name(SEMIBOLD.into()))
 }
 
-/// The system font first in the proportional family, plus a semibold family; egui's fonts stay behind for what it lacks
 pub fn install(ctx: &Context) {
     let mut defs = FontDefinitions::default();
     #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
@@ -44,7 +40,6 @@ mod system {
         }))
     }
 
-    /// Adds the system UI font to the proportional family and its semibold cut to `semibold`
     pub fn add(defs: &mut FontDefinitions, semibold: &mut Vec<String>) {
         let mut collection = Collection::new(CollectionOptions {
             shared: false,

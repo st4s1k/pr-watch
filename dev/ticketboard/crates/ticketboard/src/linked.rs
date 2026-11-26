@@ -1,6 +1,3 @@
-//! Where a merged PR's deploy stands (ABC-4766-pricing, 2026-10-13: a blocker's code merges in another team's repo, then
-//! its deploy run on main puts it in dev; Jira's status says so late or never). Read only. A linked ticket's PRs in
-//! any repo hang under it with where each stands.
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::thread;
@@ -8,13 +5,10 @@ use std::thread;
 use crate::clock;
 use crate::facts::{Facts, Run};
 
-/// How many tickets' PRs are asked at once.
 const AT_ONCE: usize = 4;
 
-/// A merged PR's deploy is followed for 3 days; after that it says merged, and GitHub is not asked.
 pub const DEPLOY_DAYS: i64 = 3;
 
-/// `host/owner/name` of a PR's page (`^https?://([^/]+/[^/]+/[^/]+)/pull/`), "" for any other address.
 pub fn host_repo(url: &str) -> String {
     let rest = url
         .strip_prefix("https://")
@@ -31,23 +25,18 @@ pub fn host_repo(url: &str) -> String {
     }
 }
 
-/// Merged in the last `DEPLOY_DAYS`: its deploy is followed. No merge date: not followed.
 pub fn followed(state: &str, merged_at: &str, now_ms: i64) -> bool {
     state == "MERGED"
         && clock::parse(merged_at)
             .is_some_and(|secs| now_ms - secs * 1000 < DEPLOY_DAYS * 24 * 3600 * 1000)
 }
 
-/// A PR in one word and, for a merged one, where its deploy run is.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Deploy {
     pub state: String,
     pub run: String,
 }
 
-/// A PR in one word: open, closed, merged; a merged one's deploy, from its repo's push runs on its base whose
-/// workflow's name says deploy, started after the merge: deployed (one ended green), deploying (one runs), deploy
-/// failed (all ended red); merged while there is none. Pure.
 pub fn pr_state(state: &str, merged_at: &str, runs: &[Run]) -> Deploy {
     if state != "MERGED" {
         return Deploy {
@@ -61,7 +50,7 @@ pub fn pr_state(state: &str, merged_at: &str, runs: &[Run]) -> Deploy {
             r.workflow.to_lowercase().contains("deploy") && r.created_at.as_str() >= merged_at
         })
         .collect();
-    let green = after.iter().rfind(|r| r.conclusion == "success"); // the first after the merge
+    let green = after.iter().rfind(|r| r.conclusion == "success");
     let running = after.iter().find(|r| r.status != "completed");
     let last = green.or(running).or(after.first());
     let state = if green.is_some() {
@@ -79,8 +68,6 @@ pub fn pr_state(state: &str, merged_at: &str, runs: &[Run]) -> Deploy {
     }
 }
 
-/// A linked ticket's PR. `state` is open, closed, merged, or a merged one's deploy: deploying, deployed, deploy
-/// failed; `run` that deploy run's page.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LinkedPr {
     pub number: u64,
@@ -92,8 +79,6 @@ pub struct LinkedPr {
     pub run: String,
 }
 
-/// One ticket's PRs, newest number first; none when GitHub did not answer for it or for a deploy it follows (a PR is
-/// never "merged" by mistake).
 fn read_key(facts: &dyn Facts, repo: &Path, key: &str, now_ms: i64) -> Option<Vec<LinkedPr>> {
     let mut read = Vec::new();
     for pr in facts.key_prs(repo, key)? {
@@ -117,8 +102,6 @@ fn read_key(facts: &dyn Facts, repo: &Path, key: &str, now_ms: i64) -> Option<Ve
     Some(read)
 }
 
-/// Each key's PRs in any repo, `AT_ONCE` keys at a time; a key GitHub did not answer for is left out. `repo` names
-/// the host GitHub is asked on.
 pub fn linked_prs(
     facts: &dyn Facts,
     repo: &Path,

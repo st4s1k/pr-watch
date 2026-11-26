@@ -1,6 +1,3 @@
-//! The story half of the board: the story, planning, a row per subtask and repo, the bar, the legend, acceptance, the
-//! branches, next and waits, and the PRs that need you. Sessions, stories and Slack are in `sessions.rs`; Jira and the
-//! clock come in later parts.
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::thread;
@@ -16,7 +13,6 @@ use crate::subtask::{Job, Part, Pr, Subtask};
 use crate::words::{Words, CLOSED, STEPS};
 use crate::work::TodoBlock;
 
-/// Subtasks are read this many at a time.
 const AT_ONCE: usize = 3;
 
 #[derive(Debug, PartialEq)]
@@ -44,7 +40,6 @@ pub struct Legend {
     pub tone: Tone,
 }
 
-/// A PR that needs you, or is approved.
 #[derive(Debug, PartialEq)]
 pub struct PrRef {
     pub number: u64,
@@ -74,7 +69,6 @@ pub struct Board {
     pub status: String,
 }
 
-/// A subtask's title without a leading tag in brackets: `^\[[^\]]+\]\s*`.
 fn without_tag(title: &str) -> &str {
     match title
         .strip_prefix('[')
@@ -85,7 +79,6 @@ fn without_tag(title: &str) -> &str {
     }
 }
 
-/// A summary's story code: `^([A-Z][A-Z0-9]*-\d+):`.
 pub(crate) fn summary_code(summary: &str) -> String {
     let name = summary
         .find(|c: char| !(c.is_ascii_uppercase() || c.is_ascii_digit()))
@@ -104,7 +97,6 @@ pub(crate) fn summary_code(summary: &str) -> String {
     }
 }
 
-/// A summary without its `^[A-Z]+-\d+:\s*` code.
 fn without_code(summary: &str) -> &str {
     let letters = summary.chars().take_while(char::is_ascii_uppercase).count();
     let digits = summary[letters..].strip_prefix('-').map_or(0, |rest| {
@@ -116,7 +108,6 @@ fn without_code(summary: &str) -> &str {
     }
 }
 
-/// Whether `heading` names `name` as a whole word: `(?<![\w-])name(?![\w-])`, with no case.
 fn says(heading: &str, name: &str) -> bool {
     let (heading, name) = (heading.to_lowercase(), name.to_lowercase());
     let inside = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
@@ -130,9 +121,6 @@ fn says(heading: &str, name: &str) -> bool {
         })
 }
 
-/// The row a subtask key has in each repo: one per repo its Where cell names, home first, then every repo beside this
-/// one with a branch carrying the key, named in Where or not (the maintainer, 2026-10-07: ABC-3853's open PRs in
-/// architecture and platform hid behind a 100% bar).
 fn jobs(facts: &dyn Facts, at: &Story) -> Vec<Job> {
     let work = at.work.as_ref();
     let current_key = Words::keys_in(&at.head)
@@ -151,7 +139,7 @@ fn jobs(facts: &dyn Facts, at: &Story) -> Vec<Job> {
     let elsewhere = Story::found_in(facts, &at.root, &at.subs_keys);
     let mut jobs = Vec::new();
     for k in &at.subs_keys {
-        let row = at.rows.iter().rev().find(|r| r.get("subtask") == Some(k)); // the last row of a key wins
+        let row = at.rows.iter().rev().find(|r| r.get("subtask") == Some(k));
         let cell = |name: &str| row.and_then(|r| r.get(name)).cloned().unwrap_or_default();
         let titled = Some(cell("title")).filter(|t| !t.is_empty());
         let summary = at
@@ -161,7 +149,6 @@ fn jobs(facts: &dyn Facts, at: &Story) -> Vec<Job> {
             .unwrap_or_default();
         let named = titled.unwrap_or(summary);
         let title = Words::plain(without_tag(&named));
-        // One row per repo the Where cell names, home first; a later name that is no repo is a word of the note
         let mut parts: Vec<(String, Option<PathBuf>, String)> = Vec::new();
         let mut names = Words::where_repos(&cell("where"));
         if names.is_empty() {
@@ -200,16 +187,14 @@ fn jobs(facts: &dyn Facts, at: &Story) -> Vec<Job> {
         let closed = at
             .xmls
             .get(k)
-            .is_some_and(|x| CLOSED.contains(&x.status.to_lowercase().as_str())); // its own export's Jira status
+            .is_some_and(|x| CLOSED.contains(&x.status.to_lowercase().as_str()));
         let part_names: Vec<&str> = parts.iter().map(|q| q.0.as_str()).collect();
         let here = parts
             .iter()
             .position(|q| q.1.as_ref() == Some(&at.root))
-            .unwrap_or(0); // the row the checked-out branch is on
+            .unwrap_or(0);
         let several = parts.len() > 1;
         for (i, (name, repo, other)) in parts.iter().enumerate() {
-            // the row's own Todo block names its repo ("### KEY (platform), …"); the home row also takes one that
-            // names no repo of this subtask
             let todo = several.then(|| {
                 blocks
                     .iter()
@@ -248,7 +233,6 @@ fn jobs(facts: &dyn Facts, at: &Story) -> Vec<Job> {
     jobs
 }
 
-/// The subtasks' rows, `AT_ONCE` at a time and in order.
 fn read_rows(facts: &dyn Facts, at: &Story, jobs: &[Job]) -> Vec<Subtask> {
     let mut rows = Vec::new();
     for chunk in jobs.chunks(AT_ONCE) {
@@ -270,7 +254,6 @@ fn read_rows(facts: &dyn Facts, at: &Story, jobs: &[Job]) -> Vec<Subtask> {
 }
 
 impl Board {
-    /// The board of the story `at`: `planned` is the planning steps a session was seen doing.
     pub fn read(facts: &dyn Facts, at: &Story, planned: &[String]) -> Board {
         let work = at.work.as_ref();
         let jobs = jobs(facts, at);
@@ -307,8 +290,6 @@ impl Board {
         }
     }
 
-    /// What to do next while planning: the first of the ticket-workflow skill's steps 1–6 not done, the brief left out (it
-    /// is only for a ticket that is not obvious).
     fn next_step(name: &str) -> &'static str {
         match name {
             "Read" => "Read the ticket with the jira-ticket skill",
@@ -456,7 +437,6 @@ impl PrRef {
         }
     }
 
-    // Every open PR of the story that needs you (required CI failed, changes asked, comments), and the approved ones
     fn open(subs: &[Subtask]) -> impl Iterator<Item = (&Pr, &str)> {
         subs.iter().flat_map(|s| {
             s.prs
@@ -482,14 +462,11 @@ impl PrRef {
     }
 }
 
-/// The board of the fixture's story `key` ("" for the checked-out branch's), for tests; panics with the why when there is
-/// none.
 #[cfg(test)]
 pub fn board(fake: &crate::fake::Fake, key: &str) -> Board {
     planned_board(fake, key, &[])
 }
 
-/// `board`, with the planning steps a session was seen doing.
 #[cfg(test)]
 pub fn planned_board(fake: &crate::fake::Fake, key: &str, planned: &[String]) -> Board {
     use crate::fake::{CWD, TICKETS};
@@ -500,7 +477,6 @@ pub fn planned_board(fake: &crate::fake::Fake, key: &str, planned: &[String]) ->
     }
 }
 
-/// A subtask's row by its key; panics when there is none.
 #[cfg(test)]
 pub fn sub<'a>(board: &'a Board, key: &str) -> &'a Subtask {
     board
@@ -510,7 +486,6 @@ pub fn sub<'a>(board: &'a Board, key: &str) -> &'a Subtask {
         .unwrap_or_else(|| panic!("no subtask {key}"))
 }
 
-/// A row's steps by their state.
 #[cfg(test)]
 pub fn states(s: &Subtask) -> Vec<&'static str> {
     s.steps.iter().map(|x| x.state.word()).collect()

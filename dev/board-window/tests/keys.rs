@@ -1,5 +1,3 @@
-// The board scrolls by key (the item, 2026-10-30; the terminal board's input.ts did): Up and Down a row, PageUp and
-// PageDown a window less a row, Home and End to the ends. Nothing scrolls while a box has the keyboard.
 mod common;
 use common::saved;
 use common::{card, drawn_from, running, settle, H};
@@ -16,7 +14,6 @@ fn window() -> H {
     h
 }
 
-/// Where the top card's top is: it moves up as the board scrolls down
 fn top(h: &H) -> f32 {
     card(h, "RUNNERS").frame.min.y
 }

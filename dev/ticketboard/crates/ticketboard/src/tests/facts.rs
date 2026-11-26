@@ -32,7 +32,7 @@ fn an_issue_reads_its_links_in_jiras_words_and_says_you() {
             ("ABC-9", "linked"),
             ("XY-17", "implements")
         ]
-    ); // the first words kept
+    );
     assert_eq!(JiraIssue::of_jira(&v, "someone").assignee, "Me");
 }
 

@@ -1,7 +1,3 @@
-//! The Jira card's facts: the story, its subtasks and the tickets they link to, each with status, assignee ("you"),
-//! where it hangs in the tree and Jira's words for the link, a linked one's PRs in any repo (linked.rs); and what
-//! others changed since the board's "seen" for that ticket (the person presses "mark read"), else since the story's last
-//! Jira sync. Read only.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::thread;
@@ -21,25 +17,18 @@ use crate::real::Real;
 use crate::words::CLOSED;
 use crate::Error;
 
-/// A Jira time as milliseconds since 1970; none for any other text.
 fn ms(text: &str) -> Option<i64> {
     clock::jira_time(text).map(|secs| secs * 1000)
 }
 
-/// How many tickets' news are read at once.
 const AT_ONCE: usize = 6;
-/// The most linked tickets on the card.
 const MOST_LINKED: usize = 12;
-/// The most news lines shown; `new` counts all.
 const MOST_NEWS: usize = 30;
-/// Changes of one field by one person this close are one change.
 const CHAIN_MS: i64 = 10 * 60 * 1000;
 const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-/// One ticket's changes, oldest first, with each run of one field changed by one person within 10 minutes as one change
-/// from the first value to the last (Closed → Reopened → In Progress → Pending is Closed → Pending).
 pub fn chains(events: &[JiraEvent]) -> Vec<JiraEvent> {
     let mut out: Vec<JiraEvent> = Vec::new();
     for e in events {
@@ -66,7 +55,6 @@ pub fn chains(events: &[JiraEvent]) -> Vec<JiraEvent> {
     out
 }
 
-/// A change in a few plain words: "assigned to you", "status: Closed → Pending", "description changed".
 pub fn wording(e: &JiraEvent) -> String {
     if e.kind == "comment" {
         return format!("comment: {}", e.what);
@@ -82,7 +70,7 @@ pub fn wording(e: &JiraEvent) -> String {
     }
     let mut path = vec![e.from.as_str()];
     if e.from == e.to {
-        path.extend(e.via.iter().map(String::as_str)); // there and back: every stop
+        path.extend(e.via.iter().map(String::as_str));
     }
     path.push(&e.to);
     let stops: Vec<&str> = path
@@ -92,7 +80,6 @@ pub fn wording(e: &JiraEvent) -> String {
     format!("{}: {}", e.field, stops.join(" → "))
 }
 
-/// The text of a node of Atlassian's document format, a paragraph or a hard break ending a line.
 fn walk(node: &Value, parts: &mut String) {
     if let Some(list) = node.as_array() {
         list.iter().for_each(|n| walk(n, parts));
@@ -113,7 +100,6 @@ fn walk(node: &Value, parts: &mut String) {
     walk(&node["content"], parts);
 }
 
-/// A Jira comment body (Atlassian document format, or plain text) as its first line of text.
 pub fn adf_first_line(node: &Value) -> String {
     let mut parts = String::new();
     if let Some(text) = node.as_str() {
@@ -125,7 +111,6 @@ pub fn adf_first_line(node: &Value) -> String {
     line.unwrap_or_default().chars().take(160).collect()
 }
 
-/// A news line: what one other person did to a ticket.
 #[derive(Clone, Debug, PartialEq)]
 pub struct News {
     pub key: String,
@@ -136,8 +121,6 @@ pub struct News {
     pub url: String,
 }
 
-/// A ticket on the card. `via` is the story's own ticket it hangs under, `how` Jira's words for that link; `prs` is a
-/// linked ticket's PRs, none when GitHub did not answer.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ticket {
     pub key: String,
@@ -163,7 +146,6 @@ pub struct Card {
     pub story: String,
 }
 
-/// A time on the card: `HH:MM` on `now`'s date, else `Oct 6`, in the local zone.
 fn shown_at(ms: i64, now_ms: i64) -> String {
     let local = |ms: i64| {
         let secs = ms.div_euclid(1000);
@@ -187,9 +169,6 @@ fn rel_of(key: &str, story: &str, subs: &[String]) -> &'static str {
     }
 }
 
-/// What others changed on one ticket since `base` (ms; none: ever): a linked ticket's status, assignee and comments
-/// only, not its field moves (a roadmap's Rank and Roadmap, labels; the maintainer, 2026-10-07, on XY-18's three
-/// roadmap lines in BIL-018's card). With the time each ended, to sort by.
 fn news_of(
     facts: &dyn Facts,
     t: &JiraIssue,
@@ -229,7 +208,6 @@ fn news_of(
 }
 
 impl Card {
-    /// The card of an `Err`: Jira could not be read, and why.
     pub fn failed(why: &str) -> Card {
         Card {
             ok: false,
@@ -241,7 +219,6 @@ impl Card {
         }
     }
 
-    /// The card of the story `at`. `seen` is each ticket's `updated` the person last marked read.
     pub fn read(facts: &dyn Facts, at: &Story, seen: &BTreeMap<String, String>) -> Card {
         Card::try_read(facts, at, seen).unwrap_or_else(|why| Card::failed(&why.to_string()))
     }
@@ -276,8 +253,6 @@ impl Card {
         };
         let mut issues: Vec<JiraIssue> = own.iter().chain(others.iter()).cloned().collect();
         issues.sort_by(|a, b| (order(a), &a.key).cmp(&(order(b), &b.key)));
-        // Each linked ticket hangs under the first of the story's own tickets that links it, the story first, with the
-        // link's words from that side ("implements XY-18", "blocked by ABC-3326")
         let mut via: BTreeMap<&str, (&str, String)> = BTreeMap::new();
         for i in issues.iter().filter(|i| rel(i) != "linked") {
             for k in &i.links {
@@ -338,7 +313,6 @@ impl Card {
         })
     }
 
-    /// The card as the board's JSON (hooks/model.ts `Jira`): `story` when it has one, `prs` when found.
     pub fn to_json(&self) -> Value {
         let events: Vec<Value> = self
             .events
@@ -358,7 +332,6 @@ impl Card {
     }
 }
 
-/// Every ticket's news, `AT_ONCE` tickets at a time, oldest first.
 fn read_news(
     facts: &dyn Facts,
     issues: &[JiraIssue],
@@ -423,33 +396,27 @@ impl Ticket {
     }
 }
 
-/// Whether the probe's answer differs from the known: a key more or fewer, or an `updated` that moved.
 pub fn stamps_differ(known: &BTreeMap<String, String>, probed: &BTreeMap<String, String>) -> bool {
     known.len() != probed.len() || known.iter().any(|(k, v)| probed.get(k) != Some(v))
 }
 
-/// An ask is one JSON argument, so the plugin writes no file.
 pub(crate) fn asked(ask: &str) -> Result<Value, Error> {
     serde_json::from_str(ask).map_err(|_| Error::WrongCall)
 }
 
-/// The Jira card of the story of `folder`, as the board's JSON, with the `comments` to tell (news.rs); the card of a story
-/// that is not found says why.
 pub(crate) fn card(facts: &dyn Facts, folder: &str, tickets: &Path, ask: &Value) -> Value {
     let seen: BTreeMap<String, String> = jirasync::times(&ask["seen"]).unwrap_or_default();
     match Story::locate(facts, Path::new(folder), &text(ask, "key"), tickets) {
         Ok(story) => {
             let card = Card::read(facts, &story, &seen);
             let mut said = card.to_json();
-            said["comments"] = news::items(&news::jira_comments(&card)); // the comments to tell
+            said["comments"] = news::items(&news::jira_comments(&card));
             said
         }
         Err(not) => Card::failed(&not.why).to_json(),
     }
 }
 
-/// `ticketboard jira <folder> <ask>`, ask `{"key": "", "seen": {..}, "fresh": false}`: the card, one JSON line. A
-/// `"wait_ms"` in the ask is the hooks' wait for GitHub: an answer is kept just under it (30 s when left out).
 pub(crate) fn word(config: &Config, folder: &str, ask: &str) -> Result<String, Error> {
     let ask = asked(ask)?;
     let real = Real::open(config)?.asked(&ask);

@@ -1,6 +1,3 @@
-// Every button runs a `prw-dev run` command (the item, 2026-10-29): each card's controls pressed by egui_kittest give
-// their command to a recorder in place of the shell. One test per card. The words after `prw-dev run` are what the
-// recorder keeps, joined by a space.
 mod common;
 use common::{
     choose, click, click_in, first, fold, hover, right_click, running, set, set_here,
@@ -33,7 +30,7 @@ fn the_runners_card_stops_pauses_and_resumes() {
     click(&mut h, "Stop all", 0);
     h.get_by_label("Stop now").click();
     settle(&mut h);
-    h.get_by_label("Stop now").click(); // Stop now asks first: the question's red button
+    h.get_by_label("Stop now").click();
     settle(&mut h);
     wait_for(&mut h, &rec, 2);
     click(&mut h, "Stop all", 0);
@@ -43,8 +40,6 @@ fn the_runners_card_stops_pauses_and_resumes() {
     assert_eq!(rec.calls(), ["pause", "stop-all now", "stop-all after"]);
 }
 
-/// The maintainer, 2026-11-06 10:27: Stop now under Stop all ends every runner session and builds each item again from
-/// scratch, so it asks first, naming the sessions it ends; After the current items needs none.
 #[test]
 fn stop_now_asks_first_naming_the_sessions_it_ends() {
     let rec = Recorder::new();
@@ -127,10 +122,9 @@ fn a_runners_row_pauses_resumes_starts_and_opens_its_session() {
     set_lane_pauses(&mut r, &[("bugs", "09:00")]);
     common::runner(&mut r, "bugs", |x| x.running = false);
     let mut h = running(r, &rec, WIDE);
-    // the rows: runner, bugs, tests, tools, refactor
-    click(&mut h, "Pause", 1); // the tests runner (a row's is called Pause, Resume or Start)
-    click(&mut h, "Start", 0); // the bug runner does not run
-    click(&mut h, "Session", 3); // the tools runner's: its session runs
+    click(&mut h, "Pause", 1);
+    click(&mut h, "Start", 0);
+    click(&mut h, "Session", 3);
     wait_for(&mut h, &rec, 2);
     assert_eq!(
         rec.calls(),
@@ -156,7 +150,7 @@ fn a_runners_row_pauses_resumes_starts_and_opens_its_session() {
 fn a_lanes_in_flight_card_pauses_and_its_build_stage_opens_the_session() {
     let rec = Recorder::new();
     let mut h = running(read(), &rec, WIDE);
-    fold(&mut h, "Tools"); // folded at first
+    fold(&mut h, "Tools");
     click_in(&mut h, "TOOLS IN FLIGHT", "Build");
     click_in(&mut h, "TOOLS IN FLIGHT", "Pause runner");
     wait_for(&mut h, &rec, 1);
@@ -214,7 +208,7 @@ fn a_queue_row_parks_and_marks_vip_and_a_parked_row_comes_back() {
 fn the_tools_lane_parks_and_unparks_by_queuedir_and_title() {
     let rec = Recorder::new();
     let r = read();
-    let queued = &next(&r, "tools", 1); // the first is the one in flight too
+    let queued = &next(&r, "tools", 1);
     let mut h = running(r.clone(), &rec, WIDE);
     fold(&mut h, "Tools");
     tall(&mut h);
@@ -238,7 +232,7 @@ fn a_lanes_done_card_keeps_the_time_it_was_marked_seen() {
     wait_for(&mut h, &rec, 1);
     let call = &rec.calls()[0];
     assert!(call.starts_with("lane-mark queue doneSeen 20"), "{call}");
-    assert_eq!(call.split(' ').count(), 4, "{call}"); // the time alone: nothing else is kept
+    assert_eq!(call.split(' ').count(), 4, "{call}");
 }
 
 #[test]
@@ -396,8 +390,6 @@ fn the_source_list_offers_three_and_the_foot_has_no_cloud() {
     );
 }
 
-/// The moment `ahead` seconds from now, and how the foot and the hover word it (sources.rs `back`): "at 18:41" and
-/// "18:41" on today's date, "Fri 6 Nov 18:41" for both on another
 fn when_in(ahead: i64) -> (i64, String, String) {
     let now = jiff::Zoned::now();
     let at = now.timestamp().as_second() + ahead;
@@ -429,7 +421,6 @@ fn has(h: &common::H, words: &str) -> bool {
         .is_some()
 }
 
-/// What a runner's Source says on hover (its accessible description), None when it says nothing
 fn hover_of(h: &common::H, name: &str) -> Option<String> {
     h.get_by_label(name).accesskit_node().description()
 }
@@ -444,7 +435,6 @@ fn the_antigravity_note_shows_a_time_ahead_only() {
         h.get_by_label("source tools").value().as_deref(),
         Some("Subscription")
     );
-    // the Source says why on hover, and no line under its row makes the row taller than the one before it
     assert_eq!(
         hover_of(&h, "source tools"),
         Some(format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {until}."))
@@ -515,7 +505,6 @@ fn the_gates_picker_sets_its_mode() {
 
 #[test]
 fn the_tests_job_logs_pauses_resumes_and_starts() {
-    // Log: the window reads the suite log of the tag's commit itself, on a thread of its own: no command runs
     let t = common::Tools::new("joblog");
     let sha = common::commit_files(&t, "First", &[("a.txt", "x")]);
     common::tag_head(&t, "v1.106.2");
@@ -535,7 +524,7 @@ fn the_tests_job_logs_pauses_resumes_and_starts() {
         "the window reads the log itself: {:?}",
         rec.calls()
     );
-    h.get_by_label("one"); // the log's lines open in place under the card
+    h.get_by_label("one");
     h.get_by_label("two");
     click_in(&mut h, "TESTS", "Pause job");
     wait_for(&mut h, &rec, 1);
@@ -588,7 +577,6 @@ fn a_failed_press_is_a_line_in_notifications_until_dismissed() {
 
 #[test]
 fn a_red_system_is_one_amber_notification_per_system_and_sha() {
-    // 9cce3aaf8 (the maintainer, 2026-10-29): told on the board, no fix item queued
     let rec = Recorder::new();
     let mut r = read();
     let red = |system: &str| RedSystem {
@@ -598,7 +586,7 @@ fn a_red_system_is_one_amber_notification_per_system_and_sha() {
     };
     r["systems"] = json!([red("windows"), red("linux")]);
     let mut h = running(r, &rec, WIDE);
-    fold(&mut h, "Notifications"); // starts folded
+    fold(&mut h, "Notifications");
     tall(&mut h);
     for system in ["windows", "linux"] {
         let said = format!("{system} fails on a1b2c3d in the check of the three systems");
@@ -624,7 +612,7 @@ fn the_other_sessions_line_folds_open_and_scrolls_past_six() {
     let mut r = read();
     let names: Vec<String> = list_names(&r["sessions"]["away"]);
     let mut h = running(r.clone(), &rec, WIDE);
-    fold(&mut h, "Sessions"); // folded at first
+    fold(&mut h, "Sessions");
     assert!(
         h.query_by_label(names[0].as_str()).is_none(),
         "folded until pressed"
@@ -639,12 +627,10 @@ fn the_other_sessions_line_folds_open_and_scrolls_past_six() {
             "{n} shows once pressed"
         );
     }
-    // each row has Session (opens it) then End (asks first)
     in_sessions(&h, "Session").last().unwrap().click();
     settle(&mut h);
     assert!(rec.calls().is_empty(), "Session runs no command");
     assert_eq!(session_of(&h).map(|s| s.0), Some("SESSIONS".to_string()));
-    // with ten, the list scrolls: the rows are 22 px, six show
     let one = r["sessions"]["away"][0].clone();
     r["sessions"]["away"] = serde_json::Value::Array(
         (0..10)
@@ -664,13 +650,12 @@ fn the_other_sessions_line_folds_open_and_scrolls_past_six() {
     let seen = (0..10)
         .filter(|i| {
             let n = h.get_by_label(&format!("away-{i}")).rect();
-            n.top() - first.top() < 6.0 * 22.0 - 1.0 // the 7th row's top is 6 rows down
+            n.top() - first.top() < 6.0 * 22.0 - 1.0
         })
         .count();
     assert_eq!(seen, 6, "six rows show; the rest scroll");
 }
 
-/// The buttons called `name` inside the Sessions card
 fn in_sessions<'a>(h: &'a common::H, name: &'a str) -> Vec<egui_kittest::Node<'a>> {
     let frame = common::card(h, "SESSIONS").frame;
     h.query_all(By::new().label(name).role(Role::Button))
@@ -678,7 +663,6 @@ fn in_sessions<'a>(h: &'a common::H, name: &'a str) -> Vec<egui_kittest::Node<'a
         .collect()
 }
 
-/// The card the session shows under, and its name; none while none shows
 fn session_of(h: &common::H) -> Option<(String, String)> {
     h.state()
         .session
@@ -731,7 +715,7 @@ fn a_press_shows_at_once_and_a_failed_one_brings_the_rows_back() {
     assert!(h.state().read["done"]["queue"]["Ok"]
         .as_array()
         .unwrap()
-        .is_empty()); // the call is still running
+        .is_empty());
     assert!(rec.calls().len() <= 1);
 
     let rec = Recorder::new();
@@ -750,17 +734,15 @@ fn a_press_shows_at_once_and_a_failed_one_brings_the_rows_back() {
     h.get_by_label("Mark all seen failed: it broke");
 }
 
-/// The window with the restart offered
 fn offered(rec: &Recorder) -> common::H {
     let mut h = running(read(), rec, WIDE);
-    h.state_mut().restart.tried = true; // it already ran by itself once: the button is the retry
-    h.state_mut().restart.failed = true; // with Auto-update on, the popup's Update works only after a failed build
+    h.state_mut().restart.tried = true;
+    h.state_mut().restart.failed = true;
     h.state().restart.newer.set(true);
     settle(&mut h);
     h
 }
 
-/// The press: the item opens its popup, whose Update button runs the restart
 fn press_update(h: &mut common::H) {
     click(h, "Update", 0);
     click(h, "Update", 1);
@@ -768,9 +750,8 @@ fn press_update(h: &mut common::H) {
 
 #[test]
 fn restart_to_update_runs_once_says_building_and_closes_on_ok() {
-    // the maintainer, 2026-10-30: pressing it builds, opens the new window and closes the old one
     let rec = Recorder::new();
-    rec.takes(Duration::from_millis(1500)); // slower than a loaded machine's few frames, or the build ends mid-press
+    rec.takes(Duration::from_millis(1500));
     let mut h = offered(&rec);
     press_update(&mut h);
     assert!(
@@ -778,7 +759,7 @@ fn restart_to_update_runs_once_says_building_and_closes_on_ok() {
         "the button does not say it builds"
     );
     assert!(h.query_by_label("Update").is_none());
-    h.get_by_label("Building…").click(); // a second press runs nothing
+    h.get_by_label("Building…").click();
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls().len(), 1);
@@ -789,7 +770,7 @@ fn restart_to_update_runs_once_says_building_and_closes_on_ok() {
     );
     let end = std::time::Instant::now() + Duration::from_secs(3);
     while !h.state().restart.closed && std::time::Instant::now() < end {
-        std::thread::sleep(Duration::from_millis(50)); // the slow answer comes
+        std::thread::sleep(Duration::from_millis(50));
         settle(&mut h);
     }
     assert!(
@@ -817,7 +798,6 @@ fn a_failed_restart_is_a_notification_and_the_button_shows_again() {
     assert!(!h.state().restart.closed);
 }
 
-/// The read in the gate's `mode`, with its usage changed by `change`
 fn gate_read(mode: &str, change: impl FnOnce(&mut Usage)) -> Value {
     let mut r = read();
     common::usage(&mut r, |u| {
@@ -827,7 +807,6 @@ fn gate_read(mode: &str, change: impl FnOnce(&mut Usage)) -> Value {
     r
 }
 
-/// The `nth` button called `name` in the Usage card
 fn step(h: &mut common::H, name: &str, nth: usize) {
     let frame = common::card(h, "USAGE").frame;
     h.query_all(By::new().label(name).role(Role::Button))
@@ -838,7 +817,6 @@ fn step(h: &mut common::H, name: &str, nth: usize) {
     settle(h);
 }
 
-/// The first number box of the Usage card: a click opens it for typing
 fn type_in(h: &mut common::H, text: &str, then: eframe::egui::Key) {
     let frame = common::card(h, "USAGE").frame;
     let first = |h: &common::H| {
@@ -851,7 +829,7 @@ fn type_in(h: &mut common::H, text: &str, then: eframe::egui::Key) {
     h.hover_at(at);
     h.get_by_role(Role::SpinButton).click();
     settle(h);
-    h.get_by_role(Role::SpinButton).type_text(text); // the open box keeps the number box's role
+    h.get_by_role(Role::SpinButton).type_text(text);
     settle(h);
     h.key_press(then);
     settle(h);
@@ -1079,7 +1057,7 @@ fn a_typed_number_is_kept_with_enter_and_dropped_with_escape() {
 #[test]
 fn a_box_press_shows_at_once_and_a_failed_one_puts_the_number_back() {
     let rec = Recorder::new();
-    rec.takes(Duration::from_secs(4)); // far longer than a loaded Mac's frames, or the failure comes before the look
+    rec.takes(Duration::from_secs(4));
     rec.answers(Err("it broke"));
     let mut h = running(gate_read("workdays", |_| {}), &rec, WIDE);
     step(&mut h, "Kept for each work day left up", 0);
@@ -1089,7 +1067,7 @@ fn a_box_press_shows_at_once_and_a_failed_one_puts_the_number_back() {
         "the press is not shown at once"
     );
     wait_for(&mut h, &rec, 1);
-    let end = std::time::Instant::now() + Duration::from_secs(30); // the failed answer comes when the 4 s call ends
+    let end = std::time::Instant::now() + Duration::from_secs(30);
     loop {
         settle(&mut h);
         if common::usage_of(&h.state().read).gate.keep_day == 8.0 || std::time::Instant::now() > end
@@ -1112,7 +1090,7 @@ fn a_read_within_the_hold_does_not_move_the_box_back() {
     let rec = Recorder::new();
     let mut h = running(gate_read("workdays", |_| {}), &rec, WIDE);
     step(&mut h, "Kept for each work day left up", 0);
-    h.state_mut().reading(Ok(read())); // a read that began before the press
+    h.state_mut().reading(Ok(read()));
     settle(&mut h);
     assert_eq!(
         common::usage_of(&h.state().read).gate.keep_day,
@@ -1123,7 +1101,6 @@ fn a_read_within_the_hold_does_not_move_the_box_back() {
 
 #[test]
 fn drawing_the_boxes_writes_nothing_even_for_a_number_outside_its_range() {
-    // the gap may not pass the points: a read with gap 5 and points 3 is drawn as it is, with no call
     let rec = Recorder::new();
     let h = running(
         gate_read("calendar", |u| (u.gate.points, u.gate.gap) = (3.0, 5.0)),
@@ -1141,7 +1118,7 @@ fn a_read_after_a_slow_command_still_keeps_the_pressed_number() {
     rec.takes(Duration::from_millis(1800));
     let mut h = running(gate_read("workdays", |_| {}), &rec, WIDE);
     step(&mut h, "Kept for each work day left up", 0);
-    std::thread::sleep(Duration::from_millis(1700)); // longer than the hold, the command still runs
+    std::thread::sleep(Duration::from_millis(1700));
     h.state_mut().reading(Ok(read()));
     settle(&mut h);
     assert_eq!(
@@ -1155,11 +1132,10 @@ fn a_read_after_a_slow_command_still_keeps_the_pressed_number() {
 fn pause_here_on_a_tools_row_marks_it_and_remove_pause_takes_it_away() {
     let rec = Recorder::new();
     let r = read();
-    let queued = &next(&r, "tools", 1); // the first is the one in flight too
+    let queued = &next(&r, "tools", 1);
     let mut h = running(r.clone(), &rec, WIDE);
     fold(&mut h, "Tools");
     tall(&mut h);
-    // the title is in the In flight card too: the queue's row is the last
     h.query_all(By::new().label_contains(&first(&next(&r, "tools", 0))))
         .last()
         .unwrap()
@@ -1224,7 +1200,6 @@ fn clear_on_a_finished_error_and_none_on_an_unfinished_one() {
     );
 }
 
-/// Opens the row with `row` in its words and presses its link called `link`
 fn open_link(h: &mut common::H, row: &str, link: &str) {
     h.get_by_label_contains(row).click();
     settle(h);
@@ -1232,7 +1207,7 @@ fn open_link(h: &mut common::H, row: &str, link: &str) {
         .next()
         .is_none()
     {
-        h.get_by_label_contains(row).click(); // the first click only selected its table
+        h.get_by_label_contains(row).click();
         settle(h);
     }
     h.query_all(By::new().label(link).role(Role::Link))
@@ -1326,7 +1301,6 @@ fn the_by_size_hover_says_the_saved_values() {
     assert!(said.contains("high effort for every item size"), "{said}");
 }
 
-/// Hovers the `nth` button called `name` (in the card `key` when given) and says whether `text` is painted once
 fn says(h: &mut common::H, key: Option<&str>, name: &str, text: &str) {
     let frame = key.map(|k| common::card(h, k).frame);
     let at = h
@@ -1345,13 +1319,12 @@ fn says(h: &mut common::H, key: Option<&str>, name: &str, text: &str) {
     assert_eq!(shown, 1, "{name} on hover shows {text:?}");
 }
 
-/// The maintainer, 2026-10-30: "I want tooltips on vague buttons": each says what it does when the pointer is on it
 #[test]
 fn vague_buttons_say_what_they_do() {
     let mut r = read();
     r["later"] = json!({"tools": {"rows": [{"title": "A later card", "day": "10-22 23:24", "valuable": "kept", "id": "later-card"}]}});
     common::errors(&mut r, |e| e.rows[0].status = Status::Done);
-    r["sessions"]["cleanup"] = json!([{"pid": "14245", "sid": "dd289773", "name": "a"}]); // its tip shows only while it is on
+    r["sessions"]["cleanup"] = json!([{"pid": "14245", "sid": "dd289773", "name": "a"}]);
     let mut h = running(r.clone(), &Recorder::new(), WIDE);
     says(
         &mut h,

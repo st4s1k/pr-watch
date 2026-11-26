@@ -161,7 +161,6 @@ fn a_title_loses_any_tag_in_brackets() {
     );
 }
 
-/// ABC-102 in two repos: Where says "invoices, platform", and its platform half has a Todo block of its own.
 fn two_repos() -> Board {
     let f = Fake::edited(&[
             (
@@ -296,8 +295,6 @@ fn several_repos_the_blocker_and_the_notes_stay_on_the_home_row_a_word_that_is_n
     assert_eq!(ids, ["ABC-101", "ABC-102", "ABC-103"]);
 }
 
-// ticket-settle's section (skills-prw/ticket-settle): a fresh chat reads it, the board does not. Written with bullets,
-// boxes, a table and a subtask key, the shapes the board does read elsewhere in the file.
 #[test]
 fn a_hand_over_section_changes_nothing_on_the_board() {
     let hand_over = "\n## Hand-over ABC-7-acme-invoices\n\nCut off: ABC-101 pushed.\n\n- [ ] AC 1 still to check\n- **ABC-101**: waiting on review\n\n\
@@ -310,10 +307,7 @@ fn a_hand_over_section_changes_nothing_on_the_board() {
     assert_eq!(with_it, plain);
 }
 
-// A ticket with no subtasks (a task, a bug): no subtask table in WORK.md and none in its export. It is its own one
-// subtask: its branch, PR and CI make that row, its ACs follow that PR, and planning is over once its branch exists.
 const FOLDER: &str = "/fixture/tickets/acme-invoices/ABC-140";
-// Written by hand: no subtask table, no Build order, no Todo
 const WORK_MD: &str = r#"# ABC-140 — INV-9: Refund Notes Carry Their Reason
 
 Story · one change in invoices
@@ -406,7 +400,6 @@ fn with_no_branch_yet_the_tickets_row_is_to_do_and_planning_goes_on() {
     );
 }
 
-// Closed in Jira, fixed under other tickets' PRs: no branch or PR of its own (ABC-4655 showed 0/6)
 const FIXED_ELSEWHERE: &str = r#"# ABC-130 — Totals round the wrong way
 
 Bug · fixed by acme-invoices #150 (ABC-98)
@@ -479,7 +472,7 @@ fn a_ticket_closed_in_jira_with_no_pr_of_its_own_open_is_done_every_step_and_its
         .map(|g| (g.state.as_str(), g.acs.as_str(), g.what.as_str()))
         .collect();
     assert_eq!(groups, [("met", "AC 1", "met in ABC-130, not a test")]);
-    assert_eq!(board(&Fake::new(), "ABC-130").subtasks[0].done, 6); // no WORK.md: the same
+    assert_eq!(board(&Fake::new(), "ABC-130").subtasks[0].done, 6);
 }
 
 #[test]

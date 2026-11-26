@@ -1,5 +1,3 @@
-//! The board's own Jira exports: one ticket's XML saved as `<folder>/<key>.xml` in the story's folder, the story's and
-//! each subtask it lists. The board reads only these, never what another tool writes.
 use std::fs;
 use std::path::Path;
 
@@ -10,8 +8,6 @@ use crate::Error;
 pub struct Export;
 
 impl Export {
-    /// The export of `story` and of each subtask it lists, saved in `folder` (each a temp file, then renamed): the keys
-    /// saved, the story first. An answer that is not the ticket's XML saves nothing.
     pub fn save(jira: &Jira, folder: &Path, story: &str) -> Result<Vec<String>, Error> {
         let text = Self::fetch(jira, story)?;
         Self::write(folder, story, &text)?;
@@ -24,7 +20,6 @@ impl Export {
         Ok(saved)
     }
 
-    /// The ticket's XML export, checked to be the ticket's.
     fn fetch(jira: &Jira, key: &str) -> Result<String, Error> {
         let path = format!("/si/jira.issueviews:issue-xml/{key}/{key}.xml");
         let text = jira
@@ -41,7 +36,6 @@ impl Export {
         })
     }
 
-    /// `<folder>/<key>.xml` written whole: a temp file, then renamed.
     fn write(folder: &Path, key: &str, text: &str) -> Result<(), Error> {
         let (file, temp) = (
             folder.join(format!("{key}.xml")),

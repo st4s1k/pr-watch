@@ -1,6 +1,3 @@
-// The Groom job's clock: when its last model sweep began and its next run (the groom's own rule, no clock time),
-// the code check and the weekly sweep in the hover, and the Run now button that starts the model sweep now (greyed "Running"
-// while its tmux session lives).
 mod common;
 use common::{click, running, saved, Tools, WIDE};
 use eframe::egui::accesskit::Role;
@@ -126,7 +123,6 @@ fn the_row_shows_the_clock_and_a_run_button_that_starts_the_sweep() {
     assert_eq!(rec.calls(), ["groom-check start"]);
 }
 
-/// The Groom row's Run now: the board's first
 fn groom_run_now<'a>(
     h: &'a egui_kittest::Harness<'static, prw_dev::Board>,
 ) -> egui_kittest::Node<'a> {

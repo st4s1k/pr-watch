@@ -1,6 +1,3 @@
-// `prw-dev run usage --gate`, `--session`, `--since` and `--calibrate` (src/cmds/usage/gate.rs, mod.rs, logs.rs). Each test
-// takes its numbers from a node test it ports (runner/ts/tests/usagegate, usageauto and usagesession), and asserts the words and
-// the exit status as node did: 0 room, 2 a build waits.
 mod usagecase;
 
 use jiff::Timestamp;
@@ -8,7 +5,6 @@ use serde_json::{json, Value};
 use std::fs;
 use usagecase::{iso, now, tz, week_with_builds, Case, DAY, HOUR, MIN};
 
-/// A time as the gate says it, this Mac's (Berlin)
 fn said(at: i64, pattern: &str) -> String {
     Timestamp::from_millisecond(at)
         .unwrap()
@@ -17,7 +13,6 @@ fn said(at: i64, pattern: &str) -> String {
         .to_string()
 }
 
-/// "22:24" on today's day, else "Thu 22:24"
 fn room(at: i64) -> String {
     said(
         at,
@@ -40,14 +35,14 @@ fn has(said: &str, part: &str) {
 #[test]
 fn calendar_waits_over_the_line_and_says_when() {
     let c = Case::new("gate-calendar");
-    let reset = now() + 7 * DAY / 2; // the calendar at 50 %
+    let reset = now() + 7 * DAY / 2;
     c.write("state", "gate.json", json!({"points": 0}));
     c.reading(49.0, reset, Value::Null);
     assert_eq!(c.gate(&[]), (0, String::new()));
     c.reading(55.0, reset, Value::Null);
     let (code, words) = c.gate(&[]);
     assert_eq!(code, 2);
-    let back = reset - 7 * DAY + (7.0 * DAY as f64 * 0.55) as i64; // where the line reaches 55 %
+    let back = reset - 7 * DAY + (7.0 * DAY as f64 * 0.55) as i64;
     has(&words, "Build waits for room: 55.0 % of the week is used, the calendar is at 50.0 % (5.0 % ahead).");
     has(
         &words,
@@ -67,10 +62,9 @@ fn calendar_waits_over_the_line_and_says_when() {
 #[test]
 fn a_fall_never_moves_the_calendar_so_builds_go_on_under_it() {
     let c = Case::new("gate-fall");
-    let reset = now() + 7 * DAY / 2; // the calendar at 50 %
+    let reset = now() + 7 * DAY / 2;
     c.write("state", "gate.json", json!({"points": 0}));
     c.log("x", "s", &[(now() - 2 * DAY, 100000.0)]);
-    // a fall an hour ago, in a file that still has the old form's moment too
     c.write("state", "usage-refill.json", json!({"at": iso(now() - HOUR), "week_reset": iso(reset), "falls": [{"at": iso(now() - HOUR), "before": 80.0, "after": 32.0}]}));
     c.reading(32.0, reset, Value::Null);
     assert_eq!(
@@ -89,13 +83,13 @@ fn a_fall_never_moves_the_calendar_so_builds_go_on_under_it() {
 fn the_fit_check_counts_the_builds_running() {
     let c = Case::new("gate-fit");
     let (reset, start) = (now() + 7 * DAY / 2, now() - 7 * DAY / 2);
-    c.write("state", "gate.json", json!({"points": 0, "resume": false})); // the fit check: the resume line off
+    c.write("state", "gate.json", json!({"points": 0, "resume": false}));
     c.reading(49.7, reset, Value::Null);
     assert_eq!(
         c.gate(&["--cost", "0.2", "--running", "0"]),
         (0, String::new())
     );
-    let (code, words) = c.gate(&["--cost", "0.2", "--running", "0.2"]); // the second counts the first one's build
+    let (code, words) = c.gate(&["--cost", "0.2", "--running", "0.2"]);
     assert_eq!(code, 2);
     has(&words, "Build waits for room: 49.7 % of the week is used, the calendar is at 50.0 % (0.3 % to spare).");
     has(
@@ -109,7 +103,7 @@ fn the_fit_check_counts_the_builds_running() {
             room(start + (7.0 * DAY as f64 * 50.1 / 100.0) as i64)
         ),
     );
-    let (code, words) = c.gate(&["--cost", "0.2", "--running", "0.4"]); // the third: both builds running
+    let (code, words) = c.gate(&["--cost", "0.2", "--running", "0.4"]);
     assert_eq!(code, 2);
     has(
         &words,
@@ -134,7 +128,7 @@ fn the_last_12_hours_never_wait() {
     assert_eq!(
         c.gate(&["--cost", "5", "--running", "5"]),
         (0, String::new())
-    ); // however big the builds
+    );
 }
 
 #[test]
@@ -149,7 +143,7 @@ fn todays_override_lifts_the_calendar() {
     )
     .unwrap();
     assert_eq!(c.gate(&[]), (0, String::new()));
-    fs::write(c.at("state", "gate-override"), "2026-07-14\n").unwrap(); // yesterday's does not
+    fs::write(c.at("state", "gate-override"), "2026-07-14\n").unwrap();
     assert_eq!(c.gate(&[]).0, 2);
 }
 
@@ -158,11 +152,11 @@ fn points_count_only_without_gate_json() {
     let c = Case::new("gate-points");
     c.reading(55.0, now() + 7 * DAY / 2, Value::Null);
     assert_eq!(c.gate(&[]).0, 2);
-    assert_eq!(c.gate(&["10"]), (0, String::new())); // no gate.json: POINTS is its points
+    assert_eq!(c.gate(&["10"]), (0, String::new()));
     c.write("state", "gate.json", json!({}));
     assert_eq!(c.gate(&["10"]), (0, String::new()));
     c.write("state", "gate.json", json!({"points": 0}));
-    assert_eq!(c.gate(&["10"]).0, 2); // a gate.json has its own
+    assert_eq!(c.gate(&["10"]).0, 2);
 }
 
 #[test]
@@ -181,14 +175,14 @@ fn share_waits_over_100_less_the_kept() {
         "gate.json",
         json!({"mode": "share", "points": 40, "keep": 20}),
     );
-    c.reading(79.0, reset, Value::Null); // 79 + 1.5 over 80
+    c.reading(79.0, reset, Value::Null);
     let (code, words) = c.gate(&["--cost", "1", "--running", "0.5"]);
     assert_eq!(code, 2);
     assert_eq!(
         words,
         "Build waits for room: 79 % of the week is used; 20 % is kept for your own work. The builds running still need about 0.5 % and this one about 1.0 %."
     );
-    c.reading(77.0, reset, Value::Null); // 77 + 1.5 under it
+    c.reading(77.0, reset, Value::Null);
     assert_eq!(
         c.gate(&["--cost", "1", "--running", "0.5"]),
         (0, String::new())
@@ -206,15 +200,15 @@ fn share_waits_with_todays_override_and_in_the_last_12_hours_too() {
     c.reading(79.0, now() + 7 * DAY / 2, Value::Null);
     assert_eq!(c.gate(&["--cost", "1", "--running", "0.5"]).0, 2);
     fs::write(c.at("state", "gate-override"), said(now(), "%Y-%m-%d")).unwrap();
-    assert_eq!(c.gate(&["--cost", "1", "--running", "0.5"]).0, 2); // today's override too
-    c.reading(79.0, now() + 6 * HOUR, Value::Null); // the week's last 12 h too
+    assert_eq!(c.gate(&["--cost", "1", "--running", "0.5"]).0, 2);
+    c.reading(79.0, now() + 6 * HOUR, Value::Null);
     assert_eq!(c.gate(&["--cost", "1", "--running", "0.5"]).0, 2);
 }
 
 #[test]
 fn work_days_wait_over_100_less_the_keep_for_each_work_day_left() {
     let c = Case::new("gate-workdays");
-    let reset = now() + 7 * DAY / 2; // Wed 14:00 to Sat 02:00: Wed, Thu and Fri are left of the work days
+    let reset = now() + 7 * DAY / 2;
     c.write(
         "state",
         "gate.json",
@@ -233,7 +227,7 @@ fn a_wait_writes_the_file_with_its_times() {
     let c = Case::new("gate-file-times");
     let reset = now() + 7 * DAY / 2;
     c.write("state", "gate.json", json!({"points": 0}));
-    c.reading(50.1, reset, Value::Null); // the line reaches it in about 10 minutes
+    c.reading(50.1, reset, Value::Null);
     assert_eq!(c.gate(&[]).0, 2);
     let kept: Value = c.read("state", "gate-held.json");
     let goes_on = kept["goes_on"]
@@ -252,7 +246,7 @@ fn a_wait_writes_the_file_with_its_times() {
         (kept["week_reset"].clone(), kept["since"].clone()),
         (json!(iso(reset)), json!(iso(now())))
     );
-    c.reading(49.0, reset, Value::Null); // room: the file goes
+    c.reading(49.0, reset, Value::Null);
     assert_eq!(c.gate(&[]).0, 0);
     assert!(!held(&c).exists());
 }
@@ -274,7 +268,7 @@ fn workdays_wait_writes_the_file_too() {
         (json!(""), json!(iso(now() + 30 * 60 * 1000))),
         "{kept}"
     );
-    c.reading(10.0, reset, Value::Null); // room removes it
+    c.reading(10.0, reset, Value::Null);
     assert_eq!(c.gate(&[]).0, 0);
     assert!(!held(&c).exists());
 }
@@ -300,10 +294,10 @@ fn whole_never_waits_and_drops_the_held_file() {
 #[test]
 fn budget_waits_over_its_line() {
     let c = Case::new("gate-budget");
-    let reset = now() + 7 * DAY / 2; // the calendar at 50 %
+    let reset = now() + 7 * DAY / 2;
     let start = reset - 7 * DAY;
-    week_with_builds(&c, reset, 60.0); // the builds 24 %
-    c.write("state", "gate.json", json!({"mode": "budget"})); // 40 without a budget key: their line at 20 %
+    week_with_builds(&c, reset, 60.0);
+    c.write("state", "gate.json", json!({"mode": "budget"}));
     let (code, words) = c.gate(&[]);
     assert_eq!(code, 2);
     has(
@@ -314,13 +308,13 @@ fn budget_waits_over_its_line() {
         "state",
         "gate.json",
         json!({"mode": "budget", "budget": 50}),
-    ); // their line at 25 %
+    );
     assert_eq!(c.gate(&[]), (0, String::new()));
     assert_eq!(
         c.gate(&["--cost", "0.5", "--running", "0.4"]),
         (0, String::new())
-    ); // their top at 24.9 %
-    let (code, words) = c.gate(&["--cost", "0.5", "--running", "0.6"]); // at 25.1 %
+    );
+    let (code, words) = c.gate(&["--cost", "0.5", "--running", "0.6"]);
     assert_eq!(code, 2);
     has(
         &words,
@@ -351,18 +345,17 @@ fn rate_waits_over_the_weeks_line() {
         &[(now() - 2 * DAY, 10000.0), (now() - 3 * HOUR, 20000.0)],
     );
     c.log("-Users-x-pr-watch", "me", &[(now() - 3 * DAY / 2, 10000.0)]);
-    c.reading(50.0, reset, Value::Null); // 37.5 % now, 3.5 days into the week
-    c.write("state", "gate.json", json!({"mode": "rate", "rate": 5})); // the line: 0 % at the week's start, 17.5 % now
+    c.reading(50.0, reset, Value::Null);
+    c.write("state", "gate.json", json!({"mode": "rate", "rate": 5}));
     let (code, words) = c.gate(&[]);
     assert_eq!(code, 2);
     has(&words, "the builds used 37.5 % of the week; their line is at 17.5 % (0 % at the week's start, then 5 % a day).");
     assert!(held(&c).exists());
-    c.write("state", "gate.json", json!({"mode": "rate", "rate": 60})); // 30 % a day: they are under it
+    c.write("state", "gate.json", json!({"mode": "rate", "rate": 60}));
     assert_eq!(c.gate(&[]), (0, String::new()));
     assert!(!held(&c).exists());
 }
 
-/// The Line mode's week: `used` %, the reset 4.8 days off; the line climbs (100 - used) over those days
 fn line_week(c: &Case, used: f64) -> i64 {
     let reset = now() + 48 * DAY / 10;
     c.reading(used, reset, Value::Null);
@@ -370,7 +363,6 @@ fn line_week(c: &Case, used: f64) -> i64 {
     reset
 }
 
-/// Where the Line's wait for a build of `cost` % from `since` ends: the line climbs `cost` % at its rate, at most to the reset
 fn line_back(since: i64, used: f64, cost: f64, reset: i64) -> i64 {
     let climb_ms = cost / ((100.0 - used) / (48.0 * DAY as f64 / 10.0));
     (since + climb_ms as i64).min(reset)
@@ -390,12 +382,10 @@ fn line_waits_its_cost_over_the_weeks_rate() {
     assert!(held(&c).exists());
 }
 
-/// state/gate-line.json: each runner's ask in the line mode, by its lane
 fn asks(c: &Case) -> Value {
     c.read("state", "gate-line.json")
 }
 
-/// A runner's ask that began `ago` ms back, in the week that ends at `reset`; its wait (0.3 %: 42 min) ends 42 min after it began
 fn began(lane: &str, ago: i64, reset: i64) -> Value {
     json!({lane: {"since": iso(now() - ago), "week_reset": iso(reset), "back": iso(now() - ago + 42 * MIN)}})
 }
@@ -414,7 +404,7 @@ fn line_counts_the_wait_from_its_ask() {
     assert_eq!(
         c.gate(&["--lane", "a", "--cost", "0.3"]),
         (0, String::new())
-    ); // 41 min of its 0.3 % are past (it began 45 min ago)
+    );
     assert!(asks(&c).get("a").is_none() && !held(&c).exists());
 }
 
@@ -490,7 +480,6 @@ fn line_with_no_cost_never_waits_and_keeps_the_hold() {
     assert_eq!(c.read("state", "gate-held.json"), hold);
 }
 
-/// Auto (daily) with the learned day 1.0 (the share kept at most 5 %), the reading `used` %
 fn auto_week(c: &Case, reset: i64, used: f64) {
     c.runner("b1", now() - 3 * DAY, "build");
     c.log("-Users-x-pr-watch", "b1", &[(now() - 2 * DAY, 20000.0)]);
@@ -508,17 +497,17 @@ fn auto_week(c: &Case, reset: i64, used: f64) {
 fn auto_waits_and_says_until_the_reset() {
     let c = Case::new("gate-auto");
     auto_week(&c, now() + 7 * DAY / 2, 50.0);
-    assert_eq!(c.gate(&[]), (0, String::new())); // the builds are under their line
-    let (code, words) = c.gate(&["--cost", "14"]); // their line is under 32 %: 20 + 14 is over
+    assert_eq!(c.gate(&[]), (0, String::new()));
+    let (code, words) = c.gate(&["--cost", "14"]);
     assert_eq!(code, 2);
     has(&words, "their line is at ");
     has(&words, "% a day: what is left over the time to the reset");
-    assert!(!words.contains("lifts it for today"), "{words}"); // no override
+    assert!(!words.contains("lifts it for today"), "{words}");
     fs::write(c.at("state", "gate-override"), said(now(), "%Y-%m-%d")).unwrap();
-    assert_eq!(c.gate(&["--cost", "14"]).0, 2); // today's override does not lift it
-    let reset = now() + 6 * HOUR; // the week's last 12 h: still waits
+    assert_eq!(c.gate(&["--cost", "14"]).0, 2);
+    let reset = now() + 6 * HOUR;
     auto_week(&c, reset, 100.0);
-    let (code, words) = c.gate(&["--cost", "1"]); // a cost: at exactly 100 % with none, the week is not over
+    let (code, words) = c.gate(&["--cost", "1"]);
     assert_eq!(code, 2);
     has(&words, "nothing is left for the builds this week");
     has(
@@ -533,7 +522,7 @@ fn session_sums_each_session_with_its_agents() {
     let at = now() - DAY;
     c.log("clone-a", "aaa", &[(at, 5_000_000.0)]);
     c.log("clone-a", "aaa/subagents/agent-1", &[(at, 2_000_000.0)]);
-    c.log("clone-b", "bbb", &[(at, 1_000_000.0)]); // at the same time
+    c.log("clone-b", "bbb", &[(at, 1_000_000.0)]);
     assert_eq!(
         c.said(&["--session", "aaa"]),
         (0, "7.00 M units (2 replies)".into())
@@ -553,7 +542,7 @@ fn session_sums_each_session_with_its_agents() {
     assert_eq!(
         c.said(&["--session", "../clone-a/aaa"]),
         (0, "0.00 M units (0 replies)".into())
-    ); // an id that is no id
+    );
 }
 
 #[test]
@@ -585,7 +574,7 @@ fn calibrate_writes_units_per_percent() {
             (now() - 2 * DAY, 40_000_000.0),
             (now() - HOUR / 2, 10_000_000.0),
         ],
-    ); // the window opened 3 h ago
+    );
     let (code, words) = c.said(&[
         "--calibrate",
         "40",
@@ -645,7 +634,7 @@ fn a_form_it_does_not_know_is_a_usage_line() {
 fn line_forgets_an_ask_whose_runner_left_its_wait() {
     let c = Case::new("gate-line-left");
     let reset = line_week(&c, 50.0);
-    c.write("state", "gate-line.json", began("a", 5 * HOUR, reset)); // its wait ended hours ago and no build went on
+    c.write("state", "gate-line.json", began("a", 5 * HOUR, reset));
     assert_eq!(
         c.gate(&["--lane", "a", "--cost", "0.3"]).0,
         2,
@@ -658,7 +647,7 @@ fn line_forgets_an_ask_whose_runner_left_its_wait() {
 fn line_looks_at_a_runner_ask_with_no_figures_for_a_few_minutes() {
     let c = Case::new("gate-line-blind");
     line_week(&c, 50.0);
-    let (code, words) = c.gate(&["--lane", "a"]); // the board could not be read: no figures
+    let (code, words) = c.gate(&["--lane", "a"]);
     assert_eq!(code, 2);
     has(&words, "not known");
     assert_eq!(

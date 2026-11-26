@@ -1,6 +1,3 @@
-// The review is the runner's own step (loops/plan.rs), so no prompt starts a review itself or names its model: runner/prompt.md,
-// prompt-tools.md and prompt-agy.md hold no review subagent, no fixed Opus call and no Antigravity Opus line. Real files of this
-// tools folder, read only.
 use std::fs;
 use std::path::Path;
 

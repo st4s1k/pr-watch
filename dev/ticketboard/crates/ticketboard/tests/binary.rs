@@ -1,5 +1,3 @@
-//! The program itself, run as the plugin runs it: `HOME` a temp folder, `PATH` with git and nothing of this repo, and
-//! `TMPDIR` inside the home, so its cache goes with it.
 use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
@@ -14,8 +12,6 @@ use temp::Temp;
 
 const FIXTURE: &str = "../../ticketboard/tests/fixture/tickets/acme-invoices/ABC-100/ABC-100.xml";
 
-/// A home with the board's config (the tickets folder is its own, not `~/tickets`), the fixture's ABC-100 export in it,
-/// and the repo `acme-invoices` on `feature/ABC-100`.
 fn world() -> (Temp, String) {
     let home = Temp::new();
     let tickets = home.0.join("work/tickets");
@@ -29,7 +25,6 @@ fn world() -> (Temp, String) {
     (home, folder)
 }
 
-/// The program with `args`, as the plugin runs it.
 fn board(home: &Temp, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_ticketboard"))
         .args(args)
@@ -123,7 +118,6 @@ fn a_wrong_call_says_the_usage_and_exits_2() {
     }
 }
 
-/// The ask the plugin's hooks make for `word` (`tests/fixture/asks.js`, which the plugin's own test holds them to).
 fn hooks_ask(word: &str) -> String {
     let text = include_str!("../../../ticketboard/tests/fixture/asks.js");
     module::module_json(text)[word]["ask"].to_string()

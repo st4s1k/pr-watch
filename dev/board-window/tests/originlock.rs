@@ -1,5 +1,3 @@
-// The build lock on origin, read by the window from state/origin-lock.json (the file src/control/originlock.rs writes): no file
-// is none held, a lock not renewed for 30 min is free, offline is read before that age, and a file that is no JSON is red.
 mod common;
 use common::Tools;
 use prw_dev::reader::originlock::{self, BuildLock};
@@ -44,7 +42,6 @@ fn this_macs_lock_is_here() {
 
 #[test]
 fn offline_is_read_before_the_age() {
-    // a file made offline has renewed 0: it is old, and still no network
     assert_eq!(
         read("lock-offline", Some(&lock("", false, true, 0))),
         Ok(BuildLock::NoNetwork { mine: false })
@@ -74,7 +71,6 @@ fn a_lock_not_renewed_for_30_minutes_is_free() {
     assert_eq!(late(31 * 60), Ok(BuildLock::NoneHeld));
     assert_eq!(late(30 * 60), Ok(BuildLock::NoneHeld));
     assert!(matches!(late(30 * 60 - 1), Ok(BuildLock::Other { .. })));
-    // this Mac's own lock goes the same way
     assert_eq!(
         read(
             "lock-old-mine",

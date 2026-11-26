@@ -1,6 +1,3 @@
-// The health look (src/watchdog/healthlook.rs) on made-up problems: a new one that waits for the maintainer told once, the
-// watchdog's and the tools' own not told, a cleared one told again, an unreached chat left for the next look, a look at most
-// every 10 min, the app's amber and red checks, a failed read said once.
 #[path = "common/watchkit.rs"]
 mod watchkit;
 use prw_dev::control::health::Problem;
@@ -160,5 +157,5 @@ fn a_failed_read_keeps_the_app_checks_already_told() {
     );
     w.now += 600;
     HealthLook::run(&mut w);
-    assert_eq!(w.told.len(), 1); // the blip did not make it new
+    assert_eq!(w.told.len(), 1);
 }

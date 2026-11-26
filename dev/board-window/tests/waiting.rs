@@ -1,6 +1,3 @@
-// What waits on you, read by the window from real files in a made-up tools folder, the docs sweep (and "No sweep yet"),
-// and a time said as pr-watch says it. The groom asks nothing, so it has
-// no row (the maintainer, 2026-11-08).
 mod common;
 use common::Tools;
 use prw_dev::reader::jobrows::Job;
@@ -53,7 +50,7 @@ fn when_says_a_time_as_pr_watch_does() {
     let now = jiff::civil::date(2026, 10, 31)
         .at(18, 0, 0, 0)
         .in_tz("UTC")
-        .unwrap(); // a Saturday
+        .unwrap();
     let at = |m, d| {
         jiff::civil::date(2026, m, d)
             .at(14, 41, 0, 0)
@@ -67,7 +64,6 @@ fn when_says_a_time_as_pr_watch_does() {
     assert_eq!(When::said(at(9, 26), &now), "26 Sept 14:41");
 }
 
-/// A parked item of `lane` (its queue folder) whose why is `why`, with `extra` fields over it
 fn parked_item(t: &Tools, lane: &str, id: &str, at: &str, why: &str) {
     t.item(
         &format!("parked/{lane}"),
@@ -76,7 +72,6 @@ fn parked_item(t: &Tools, lane: &str, id: &str, at: &str, why: &str) {
     );
 }
 
-/// What `needs` lists: (lane, title)
 fn needs_of(t: &Tools) -> Vec<(String, String)> {
     let list = waiting_in(t).needs.unwrap();
     list.into_iter()
@@ -157,7 +152,6 @@ fn an_old_groom_json_adds_nothing_to_needs() {
         "2026-10-30 09:00",
         "waits for the maintainer: x",
     );
-    // a record from before 2026-11-08 holds asks: nothing reads them, even a file that is no JSON
     t.file("state/groom.json", &json!({"at": "2026-10-31T01:12:49", "asks": [{"list": "tools", "title": "Title of asked", "why": "old"}]}).to_string());
     assert_eq!(
         needs_of(&t)
@@ -190,7 +184,6 @@ fn a_cut_item_is_not_in_needs() {
 #[test]
 fn a_waits_tail_is_judged_on_the_start() {
     let t = Tools::new("needs-tail");
-    // the tail "waits: state machine step 3" is no "waits for"; the start decides
     t.item("parked/tools", "a", json!({"parked": {"at": "2026-10-30 10:00", "why": "waits for tools/rust-lane"}, "waits": ["state machine step 3"]}));
     t.item("parked/tools", "b", json!({"parked": {"at": "2026-10-30 09:00", "why": "a question for you"}, "waits": ["state machine step 3"]}));
     t.item("parked/tools", "c", json!({"parked": {"at": "2026-10-30 08:00", "why": "after the switch"}, "waits": ["somewhere else"]}));

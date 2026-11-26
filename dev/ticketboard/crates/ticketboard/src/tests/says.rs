@@ -56,7 +56,7 @@ fn a_review_thread_from_someone_else_is_news_one_the_author_answered_resolved_mi
 ) {
     let pull = json!({"reviewThreads": {"nodes": [
         thread("1", json!({"author": user("rev.one")}), json!({})),
-        thread("2", json!({"author": user("dev-one")}), json!({})), // the last word is the PR author's: answered
+        thread("2", json!({"author": user("dev-one")}), json!({})),
         thread("3", json!({"author": user("rev.one")}), json!({"isResolved": true})),
         thread("4", json!({"author": user("rev.one"), "isMinimized": true}), json!({})),
         thread("5", json!({"author": bot("ci[bot]")}), json!({})),
@@ -76,9 +76,9 @@ fn a_review_thread_from_someone_else_is_news_one_the_author_answered_resolved_mi
         }
     );
     let outdated = json!({"reviewThreads": {"nodes": [thread("7", json!({"author": user("rev.one")}), json!({"line": null}))]}});
-    assert_eq!(said(outdated)[0].place, "src/Invoice.kt:40"); // outdated: the old line
+    assert_eq!(said(outdated)[0].place, "src/Invoice.kt:40");
     let reply = json!({"reviewThreads": {"nodes": [thread("8", json!({"author": user("rev.one"), "id": "C9"}), json!({}))]}});
-    assert_eq!(keys(reply), ["C9"]); // a reply is a new key, the thread id stays
+    assert_eq!(keys(reply), ["C9"]);
 }
 
 #[test]
@@ -94,7 +94,7 @@ fn a_conversation_comment_is_news_unless_the_author_a_bot_pr_watch_or_a_later_re
         comment("e", "2026-11-05T10:04:00Z", user("rev.two"), "Done?", json!({"isMinimized": true})),
         comment("f", "2026-11-05T10:05:00Z", user("rev.three"), "Note\n\n<!-- pr-watch:fix -->", none.clone()),
         comment("g", "2026-11-05T10:06:00Z", user("rev.four"), ask, none.clone()),
-        comment("h", "2026-11-05T10:07:00Z", user("dev-one"), "Fixed, thanks", none.clone()), // answers a, d and g
+        comment("h", "2026-11-05T10:07:00Z", user("dev-one"), "Fixed, thanks", none.clone()),
         comment("i", "2026-11-05T10:08:00Z", user("rev.five"), "  Why   so\nlong?  ", none.clone()),
     ]}});
     assert_eq!(keys(pull.clone()), ["i"]);
@@ -128,7 +128,7 @@ fn a_review_that_asks_for_changes_is_news_a_comment_review_needs_5_words_an_appr
         review("f", "PENDING", user("rev.five"), "a long text of many many words here", at),
         review("g", "DISMISSED", user("rev.five"), "a long text of many many words here", at),
         review("h", "CHANGES_REQUESTED", user("rev.six"), "Fix the tests", "2026-11-05T09:00:00Z"),
-        review("i", "APPROVED", user("rev.six"), "", "2026-11-05T09:30:00Z"), // rev.six came round
+        review("i", "APPROVED", user("rev.six"), "", "2026-11-05T09:30:00Z"),
         review("j", "CHANGES_REQUESTED", user("dev-one"), "my own", at),
     ]}});
     assert_eq!(keys(pull.clone()), ["a", "c", "e"]);
@@ -136,5 +136,5 @@ fn a_review_that_asks_for_changes_is_news_a_comment_review_needs_5_words_an_appr
     assert_eq!(kinds, ["changes", "review", "review"]);
     let mut answered = pull;
     answered["comments"] = json!({"nodes": [comment("z", "2026-11-05T10:30:00Z", user("dev-one"), "On it", json!({}))]});
-    assert!(keys(answered).is_empty()); // all submitted at 10:00, the author wrote after
+    assert!(keys(answered).is_empty());
 }

@@ -1,10 +1,3 @@
-// What went wrong in a lane (src/watchdog/look.rs, with reader/hang.rs's rule) on made-up lines and processes: the newest stop
-// that is not the maintainer's, the first release that failed, and what is stuck: a ship's Check past three times its usual
-// time (at least 10 min) with its lane quiet, known by its process, a Release within its usual time not, a push that waits for
-// GitHub or for the other runner's turn at the ship lock not, a fix session not while held, a build (beside a ship that waits),
-// a suite, a triage and a health check that hangs; nothing while the lane writes lines, the session's steps go on or the Claude
-// sessions are held, nor a suite that slept most of its time. They were runner/ts/tests/trouble.test.mjs. The watchdog acting
-// on it: watchlook.rs.
 #[path = "common/watchkit.rs"]
 mod watchkit;
 use jiff::Timestamp;
@@ -17,7 +10,6 @@ use prw_dev::watchdog::stuck::Stuck;
 use std::collections::{HashMap, HashSet};
 use watchkit::{ago, at, proc, NOW};
 
-/// A log with each lane's lines, the processes (all of them the lane's) and the Mac's sleep
 struct Case {
     log: Vec<String>,
     own: Vec<(&'static str, Vec<String>)>,
@@ -34,7 +26,6 @@ fn case(log: &[String], procs: Vec<Proc>) -> Case {
     }
 }
 
-/// What the watchdog sees of `key`'s lane in that case: not held, no lock, no step
 fn look<'a>(c: &'a Case, key: &str) -> Look<'a> {
     Look {
         lines: Lane::lines_of(&c.own, key),
@@ -314,7 +305,7 @@ fn a_ship_stuck_is_known_by_its_process_though_ps_says_a_second_more_at_each_loo
 
 #[test]
 fn a_later_stage_keeps_its_lines_time_in_its_name_though_the_ship_began_in_that_same_minute() {
-    let cargo = with(ships(), &[ago(240, "  3cf1224 runs cargo")]); // said in the minute the ship began
+    let cargo = with(ships(), &[ago(240, "  3cf1224 runs cargo")]);
     let id = |procs: Vec<Proc>| {
         look(&case(&cargo, procs), "runner")
             .stuck_in(&Lane::of("runner").unwrap())
@@ -322,7 +313,7 @@ fn a_later_stage_keeps_its_lines_time_in_its_name_though_the_ship_began_in_that_
             .unwrap()
     };
     let mut second = ship(240);
-    second[1].secs += 1; // ps says a second more at the next look
+    second[1].secs += 1;
     let named = format!("102 3cf1224abc {}", mins_ago(240).as_millisecond());
     assert_eq!(
         [id(ship(240)), id(second)],
@@ -594,7 +585,6 @@ fn a_suite_52_min_old_with_48_min_of_sleep_is_not_stuck_and_the_same_suite_with_
     );
 }
 
-/// What is seen of every lane: that log and those processes, the lane's tmux pane the first of them
 fn seen(log: &[String], table: Vec<Proc>, tmux: &str) -> Seen {
     Seen {
         own: Lane::lines_by_key(log),
@@ -613,7 +603,6 @@ fn seen(log: &[String], table: Vec<Proc>, tmux: &str) -> Seen {
     }
 }
 
-/// The look at that lane, the file `path` last written to `minutes` ago and no other file there
 fn written(s: &Seen, key: &str, path: &str, minutes: i64) -> Option<&'static str> {
     let k = Look::of(
         &Lane::of(key).unwrap(),

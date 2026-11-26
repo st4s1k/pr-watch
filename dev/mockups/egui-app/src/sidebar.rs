@@ -1,4 +1,3 @@
-// The sidebar: what the icon bar picked. Repos with their switches and counts, or one of the plain lists.
 use crate::data;
 use crate::fonts;
 use crate::icons::Icon;
@@ -34,7 +33,6 @@ fn repos(ui: &mut Ui, state: &mut State) {
             ui.label(RichText::new("Auto review").color(theme::MUTED).size(11.5));
         });
     });
-    // All repos
     let picked = state.repo_filter.is_none();
     let total: u32 = data::REPOS.iter().map(|r| r.count).sum();
     let (rect, response) = item(ui, "All repos", picked);
@@ -79,7 +77,6 @@ fn repos(ui: &mut Ui, state: &mut State) {
     }
 }
 
-/// A 22 px item of the list, lit when picked. Its name starts after the icon's room.
 fn item(ui: &mut Ui, name: &str, picked: bool) -> (Rect, egui::Response) {
     let (rect, response) =
         ui.allocate_exact_size(egui::vec2(ui.available_width(), theme::ROW), Sense::click());
@@ -106,7 +103,6 @@ fn item(ui: &mut Ui, name: &str, picked: bool) -> (Rect, egui::Response) {
     (rect, response)
 }
 
-/// The count box, left of the switch
 fn count(ui: &Ui, rect: Rect, n: u32) {
     let box_rect = Rect::from_center_size(
         Pos2::new(rect.right() - 54.0, rect.center().y),

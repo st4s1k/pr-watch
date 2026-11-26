@@ -1,5 +1,3 @@
-// The small parts every pane shares: a fold arrow, a row's dot, the switch, the chips and buttons. Each is painted by
-// hand because egui has no widget with that look; each takes its colours and sizes from theme.rs.
 use crate::data::Mark;
 use crate::fonts;
 use crate::icons::Icon;
@@ -8,7 +6,6 @@ use eframe::egui::{
     self, Align2, Color32, Pos2, Rect, Response, Role, Sense, Shape, Stroke, Ui, WidgetInfo,
 };
 
-/// A fold arrow centred on `c`: down when open, right when closed
 pub fn caret(ui: &Ui, c: Pos2, open: bool) {
     let pts = if open {
         [
@@ -27,7 +24,6 @@ pub fn caret(ui: &Ui, c: Pos2, open: bool) {
         .add(Shape::line(pts.to_vec(), Stroke::new(1.4, theme::MUTED)));
 }
 
-/// A row's dot, centred on `c`
 pub fn mark(ui: &Ui, c: Pos2, mark: Mark) {
     let p = ui.painter();
     match mark {
@@ -52,12 +48,10 @@ pub fn mark(ui: &Ui, c: Pos2, mark: Mark) {
     }
 }
 
-/// A small filled dot, as the status bar's
 pub fn dot(ui: &Ui, c: Pos2, colour: Color32) {
     ui.painter().circle_filled(c, 3.5, colour);
 }
 
-/// A count in a small box ("2" by All repos, the badge on the icon bar)
 pub fn badge(ui: &Ui, rect: Rect, text: &str, tone: Tone) {
     let (fill, ink) = match tone {
         Tone::Red => (theme::RED, theme::CHROME),
@@ -73,7 +67,6 @@ pub fn badge(ui: &Ui, rect: Rect, text: &str, tone: Tone) {
     );
 }
 
-/// The on/off switch: a track and a knob. `label` is its accessible name.
 pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     let (rect, mut response) = ui.allocate_exact_size(egui::vec2(28.0, 16.0), Sense::click());
     if response.clicked() {
@@ -91,7 +84,6 @@ pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// A button that is only an icon, 28 x 24, lit while `on` or under the pointer. `name` is its tooltip and its name.
 pub fn icon_button(ui: &mut Ui, icon: Icon, name: &str, on: bool) -> Response {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(28.0, 24.0), Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
@@ -111,7 +103,6 @@ pub fn icon_button(ui: &mut Ui, icon: Icon, name: &str, on: bool) -> Response {
     response.on_hover_text(name)
 }
 
-/// A pill-shaped chip in `rect`, as the "Stages" chip: blue words on a blue wash
 pub fn chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
     let response = ui.interact(rect, ui.next_auto_id(), Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, text));
@@ -137,7 +128,6 @@ pub fn chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// Blue words that act: "Skip", "Open on GitHub" (with the arrow out when `external`)
 pub fn link(ui: &mut Ui, text: &str, external: bool) -> Response {
     let font = fonts::regular(theme::BODY);
     let galley = ui
@@ -169,7 +159,6 @@ pub fn link(ui: &mut Ui, text: &str, external: bool) -> Response {
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// A group's header: arrow, name, count, an optional note. Clicking it folds. Returns whether it is open.
 pub fn fold_header(ui: &mut Ui, title: &str, count: &str, note: &str, open: &mut bool) {
     let (rect, response) = ui.allocate_exact_size(
         egui::vec2(ui.available_width(), theme::HEAD_ROW),
@@ -225,7 +214,6 @@ pub fn fold_header(ui: &mut Ui, title: &str, count: &str, note: &str, open: &mut
     }
 }
 
-/// One line of text that ends with "…" at `width` instead of running past it
 pub fn truncated(
     ui: &Ui,
     text: &str,
@@ -243,12 +231,10 @@ pub fn truncated(
     ui.painter().layout_job(job)
 }
 
-/// Text you can select and copy, cut with "…" at the end of its box
 pub fn selectable(text: impl Into<egui::WidgetText>) -> egui::Label {
     egui::Label::new(text).selectable(true).truncate()
 }
 
-/// The findings of a PR: a dot, the words (selectable), the file at the right
 pub fn findings(ui: &mut Ui, findings: &[crate::data::Finding], indent: f32) {
     for finding in findings {
         ui.horizontal(|ui| {

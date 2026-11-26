@@ -1,5 +1,3 @@
-// The notifications marked seen (Mark all seen, Dismiss) are kept in state/.board-seen.json: a new window shows none of them
-// again, a later event with the same words shows again, and the file keeps the newest 1,000.
 mod common;
 use common::{click, drawn_from, fold, quiet, released, tests_job, World, H, WIDE};
 use egui_kittest::kittest::Queryable;
@@ -8,9 +6,7 @@ use prw_dev::reader::testsjob::Outcome;
 use prw_dev::Board;
 use serde_json::Value;
 
-/// An app release made that many minutes ago (a release is noted for 15 min)
 fn release(tag: &str, minutes: i64, when: &str) -> Release {
-    // one start time for every call, so a later window makes the same keys
     static START: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
     let at = START.get_or_init(|| jiff::Timestamp::now().as_second()) - minutes * 60;
     Release {
@@ -23,7 +19,6 @@ fn release(tag: &str, minutes: i64, when: &str) -> Release {
     }
 }
 
-/// Nothing to tell but a failed tests job, a costly tools build and two releases (their `when` as said)
 fn four(when: &str) -> Value {
     let mut r = quiet();
     tests_job(&mut r, |j| {

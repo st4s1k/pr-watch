@@ -1,12 +1,8 @@
-// The tools item in flight's writer (prw-dev run tools-flight, cmds/toolsflight.rs): an item named by its start takes its title,
-// size and kind from the queue folder's files, each stage keeps when it began, who builds it is kept, a link and a failed check
-// only by the call that names them. The window's reading of it: tests/toolsflight.rs. Made-up item files in a temp folder.
 use prw_dev::cmds::toolsflight;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// A tools folder with two tools items, and the record's file in it (not yet there)
 fn world(name: &str) -> (PathBuf, PathBuf) {
     let tools = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("flightcmd-{name}-{}", std::process::id()));
@@ -27,7 +23,6 @@ fn world(name: &str) -> (PathBuf, PathBuf) {
     (tools, file)
 }
 
-/// The call's exit status, with the record's file named by --to
 fn run(tools: &Path, file: &Path, words: &[&str]) -> i32 {
     let mut args: Vec<String> = words.iter().map(|w| w.to_string()).collect();
     args.extend(["--to".to_string(), file.display().to_string()]);
@@ -56,9 +51,9 @@ fn an_item_named_by_its_start_takes_title_size_and_kind() {
             &["build", "--item", "The item being built..."]
         ),
         0
-    ); // its closing full stops do not matter
+    );
     assert_eq!(record(&file).unwrap()["size"], "M");
-    assert_eq!(run(&tools, &file, &["build", "--item", "Not there"]), 0); // no file: the start itself, no size
+    assert_eq!(run(&tools, &file, &["build", "--item", "Not there"]), 0);
     let r = record(&file).unwrap();
     assert_eq!(
         (r["item"].as_str(), r["size"].as_str()),
@@ -71,13 +66,13 @@ fn an_item_named_by_its_start_takes_title_size_and_kind() {
             ("A small one.".into(), "S".into(), "polish".into()),
         ],
     );
-    assert_eq!(found, ("A small one.".into(), "S".into(), "polish".into())); // the whole title first
+    assert_eq!(found, ("A small one.".into(), "S".into(), "polish".into()));
 }
 
 #[test]
 fn each_stage_keeps_when_it_began_and_no_temp_file_stays() {
     let (tools, file) = world("stages");
-    assert_eq!(run(&tools, &file, &["check"]), 1); // no item yet
+    assert_eq!(run(&tools, &file, &["check"]), 1);
     assert_eq!(
         run(
             &tools,
@@ -109,7 +104,7 @@ fn each_stage_keeps_when_it_began_and_no_temp_file_stays() {
         "{since}"
     );
     run(&tools, &file, &["check", "--note", "tests"]);
-    run(&tools, &file, &["check", "--note", "the type check"]); // the same stage: the same start
+    run(&tools, &file, &["check", "--note", "the type check"]);
     let second = record(&file).unwrap();
     let mut stages: Vec<&String> = second["at"].as_object().unwrap().keys().collect();
     stages.sort();
@@ -127,13 +122,12 @@ fn each_stage_keeps_when_it_began_and_no_temp_file_stays() {
         .unwrap()
         .map(|e| e.unwrap().file_name().into_string().unwrap())
         .collect();
-    assert_eq!(names, ["tools-flight.json"]); // no temp file left
-    run(&tools, &file, &["build", "--item", "Another one"]); // a new item starts afresh
+    assert_eq!(names, ["tools-flight.json"]);
+    run(&tools, &file, &["build", "--item", "Another one"]);
     assert_eq!(record(&file).unwrap()["at"].as_object().unwrap().len(), 1);
     assert_eq!(run(&tools, &file, &["nope"]), 1);
 }
 
-/// The record after a call at `when`, from the record `old`
 fn after(old: &Value, words: &[&str], when: &str) -> Value {
     let args: Vec<String> = words.iter().map(|w| w.to_string()).collect();
     let find = |start: &str| (start.to_string(), String::new(), String::new());
@@ -150,7 +144,6 @@ fn after(old: &Value, words: &[&str], when: &str) -> Value {
 
 #[test]
 fn a_move_to_build_clears_the_times_and_the_pauses_of_the_part_before() {
-    // an item built in parts comes back for its next part: the record still holds the last part's stages
     let live = json!({"item": "The oak", "stage": "live", "since": "2026-10-30T09:48:00+02:00", "by": "runner", "held": {"build": 600, "check": 60},
         "at": {"build": "2026-10-30T09:00:00+02:00", "check": "2026-10-30T09:40:00+02:00", "merge": "2026-10-30T09:48:00+02:00", "live": "2026-10-30T09:48:00+02:00", "done": "2026-10-29T20:00:00+02:00"}});
     let r = after(
@@ -167,7 +160,6 @@ fn a_move_to_build_clears_the_times_and_the_pauses_of_the_part_before() {
         (&r["since"], r.get("held")),
         (&json!("2026-10-30T09:49:00+02:00"), None)
     );
-    // any other move keeps the times before it
     let check = after(&r, &["check"], "2026-10-30T10:10:00+02:00");
     assert_eq!(
         check["at"],
@@ -189,7 +181,7 @@ fn build_counts_from_the_start_of_its_build_session() {
         plan["at"]["build"], t49,
         "while its plan session runs: the part's start"
     );
-    plan["held"] = json!({"build": 120}); // a pause held the plan session
+    plan["held"] = json!({"build": 120});
     let build = after(&plan, &["build", "--note", "building"], t54);
     assert_eq!(
         (&build["at"]["build"], &build["since"], build.get("held")),
@@ -201,7 +193,6 @@ fn build_counts_from_the_start_of_its_build_session() {
         again["at"]["build"], t58,
         "one more build session: its own start"
     );
-    // the runner started again on the part it was building: a new start, though the stage is the same
     assert_eq!(
         after(&build, &["build", "--item", "The oak"], t58)["since"],
         t58
@@ -217,11 +208,11 @@ fn by_is_kept_if_moves_only_from_the_named_stage_clear_ends_it() {
         &["build", "--item", "By hand", "--by", "hand"],
     );
     run(&tools, &file, &["check"]);
-    assert_eq!(record(&file).unwrap()["by"], "hand"); // kept from stage to stage
+    assert_eq!(record(&file).unwrap()["by"], "hand");
     run(&tools, &file, &["build", "--item", "The runner's"]);
-    assert_eq!(record(&file).unwrap()["by"], "runner"); // a new item: the tools runner's
+    assert_eq!(record(&file).unwrap()["by"], "runner");
     assert_eq!(run(&tools, &file, &["done", "--if", "live"]), 0);
-    assert_eq!(record(&file).unwrap()["stage"], "build"); // not at live: no move
+    assert_eq!(record(&file).unwrap()["stage"], "build");
     run(&tools, &file, &["live"]);
     run(
         &tools,
@@ -241,7 +232,7 @@ fn by_is_kept_if_moves_only_from_the_named_stage_clear_ends_it() {
     );
     assert_eq!(run(&tools, &file, &["clear"]), 0);
     assert!(record(&file).is_none());
-    assert_eq!(run(&tools, &file, &["clear"]), 0); // nothing to clear: fine
+    assert_eq!(run(&tools, &file, &["clear"]), 0);
 }
 
 #[test]
@@ -274,7 +265,7 @@ fn a_link_and_a_failed_check_stay_only_for_the_call_that_names_them() {
         &["check", "--note", "a fix session", "--failed", "tests"],
     );
     let r = record(&file).unwrap();
-    assert_eq!(r["link"], ""); // the next stage: no link
+    assert_eq!(r["link"], "");
     assert_eq!(r["failed"]["what"], "tests");
     assert!(r["failed"]["at"].as_str().unwrap().starts_with("20"));
     run(
@@ -282,5 +273,5 @@ fn a_link_and_a_failed_check_stay_only_for_the_call_that_names_them() {
         &file,
         &["check", "--note", "the runner's own check"],
     );
-    assert!(record(&file).unwrap().get("failed").is_none()); // the fix passed: back to checking
+    assert!(record(&file).unwrap().get("failed").is_none());
 }

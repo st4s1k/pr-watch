@@ -1,11 +1,9 @@
-// The PR Watch (Devboard) app (bundle.rs): made in a temp apps folder from a made-up tools folder; no window opens.
 use icns::{IconFamily, IconType};
 use prw_dev::bundle::{Bundle, NAME};
 use prw_dev::program::Program;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 
-/// The temp folder of one test, removed when the test ends
 struct Root(PathBuf);
 impl Drop for Root {
     fn drop(&mut self) {
@@ -15,7 +13,7 @@ impl Drop for Root {
 
 fn make_tools(dir: &Path) -> PathBuf {
     fs::create_dir_all(dir.join("board-window/target/release")).unwrap();
-    fs::write(dir.join("board-window/Cargo.toml"), "").unwrap(); // the mark of a tools folder
+    fs::write(dir.join("board-window/Cargo.toml"), "").unwrap();
     fs::write(dir.join("board-window/target/release/prw-dev"), "x").unwrap();
     dir.to_path_buf()
 }
@@ -44,7 +42,7 @@ fn the_app_is_named_pr_watch_devboard_and_links_the_clones_build() {
         fs::canonicalize(&link).unwrap(),
         fs::canonicalize(tools.join("board-window/target/release/prw-dev")).unwrap()
     );
-    Bundle::make(&tools, &apps).unwrap(); // its own app is replaced
+    Bundle::make(&tools, &apps).unwrap();
 }
 
 #[test]

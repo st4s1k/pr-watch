@@ -1,5 +1,3 @@
-//! The reader's facts from the plugin's own fixture (dev/ticketboard/ticketboard/tests/fixture): git from
-//! facts.json, the files of tickets/ and sessions/ under /fixture. A test changes either with `with` or `edit`.
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -20,10 +18,8 @@ pub const TICKETS: &str = "/fixture/tickets";
 pub const CWD: &str = "/work/acme-invoices";
 pub const STORY: &str = "/fixture/tickets/acme-invoices/ABC-100";
 pub const WORK: &str = "/fixture/tickets/acme-invoices/ABC-100/WORK.md";
-/// When the fixture's processes started, as `ps` says it.
 pub const STARTED: &str = "Fri Oct  9 02:17:24 2026";
 
-/// Settings that ask nothing of the home folder: the fixture's tickets folder and Jira at `jira_site`.
 pub fn config(jira_site: &str) -> Config {
     Config {
         tickets_dir: TICKETS.into(),
@@ -31,24 +27,19 @@ pub fn config(jira_site: &str) -> Config {
     }
 }
 
-/// The plugin's own board on the fixture, `tests/fixture/board.js`, as JSON: what the reader must give.
 pub fn fixture_board() -> Value {
     module_json(include_str!("../../../ticketboard/tests/fixture/board.js"))
 }
 
-/// What the plugin's hooks ask of the program, `tests/fixture/asks.js`: an example ask for each word.
 pub fn fixture_asks() -> Value {
     module_json(include_str!("../../../ticketboard/tests/fixture/asks.js"))
 }
 
-/// `scenarios.json` of the plugin's fixture folder: the made-up worlds, one JSON list.
 pub fn fixture_json(name: &str) -> Value {
     let text = fs::read_to_string(fixture().join(name)).expect("the fixture's file is there");
     serde_json::from_str(&text).expect("JSON")
 }
 
-/// A recording of the plugin's fixture folder, `board.js` or `boards.js`: what this program answered, written by its
-/// tests with `UPDATE_FIXTURE=1`. Read when asked, not built in, so a new recording needs no rebuild. None: not there.
 pub fn fixture_module(name: &str) -> Option<Value> {
     fs::read_to_string(fixture().join(name))
         .ok()
@@ -59,9 +50,7 @@ pub fn fixture_module(name: &str) -> Option<Value> {
 pub struct Fake {
     facts: Value,
     files: BTreeMap<String, String>,
-    /// Every folder answers "not a git repository".
     pub outside_git: bool,
-    /// Each ask for a repo's push runs, as "<host_repo> <branch>" (shared by the copies; `Facts` is `Sync`).
     pub push_asked: Arc<Mutex<Vec<String>>>,
 }
 
@@ -69,7 +58,6 @@ pub(crate) fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ticketboard/tests/fixture")
 }
 
-/// Every file under `dir`, named by `as_path` plus its own path below `dir`.
 fn walk(dir: &Path, as_path: &str, out: &mut BTreeMap<String, String>) {
     for entry in fs::read_dir(dir)
         .expect("the fixture folder is there")
@@ -103,7 +91,6 @@ impl Fake {
         }
     }
 
-    /// A copy with `facts` merged over the top-level facts, and `files` (path to text, or null to remove) applied.
     pub fn with(&self, facts: Value, files: Value) -> Fake {
         let mut copy = self.clone();
         for (key, value) in facts.as_object().into_iter().flatten() {
@@ -119,18 +106,15 @@ impl Fake {
         copy
     }
 
-    /// A copy with one file's text changed by `change`.
     pub fn edit(&self, path: &str, change: impl Fn(&str) -> String) -> Fake {
         let text = change(self.files.get(path).map_or("", String::as_str));
         self.with(Value::Null, serde_json::json!({ path: text }))
     }
 
-    /// One top-level fact as the fixture has it, for a test to change and put back with `with`.
     pub fn fact(&self, key: &str) -> Value {
         self.facts[key].clone()
     }
 
-    /// A new ticket: on main, no branches, no PRs.
     pub fn new_ticket() -> Fake {
         Fake::new().with(
             serde_json::json!({"head": "main", "local": ["main"], "refs": {"acme-invoices": ["main"]},
@@ -139,7 +123,6 @@ impl Fake {
         )
     }
 
-    /// The fixture with WORK.md's every `old` replaced by its `new`, each `old` there first.
     pub fn edited(pairs: &[(&str, &str)]) -> Fake {
         Fake::new().edit(WORK, |text| {
             pairs.iter().fold(text.to_string(), |text, (old, new)| {
@@ -149,7 +132,6 @@ impl Fake {
         })
     }
 
-    /// The PRs asked for in `repo`: its own, else the shared ones.
     fn prs_in(&self, repo: &Path) -> Value {
         let own = &self.facts["repo_prs"][Words::basename(repo)];
         match own.is_null() {
@@ -166,7 +148,6 @@ impl Fake {
             .collect()
     }
 
-    /// The fixture's Jira; the card's why when it has none (`jira: null`).
     fn jira(&self) -> Result<&Value, Error> {
         let jira = &self.facts["jira"];
         match jira.is_null() {
@@ -186,7 +167,6 @@ impl Fake {
     }
 }
 
-/// A review as the fixture's facts write it: the plugin's JSON names, a field left out is the default's.
 fn review_of(v: &Value) -> Review {
     let list = |key: &str| v[key].as_array().cloned().unwrap_or_default();
     let count = |key: &str| {
@@ -241,7 +221,7 @@ impl Facts for Fake {
 
     fn sessions_dir(&self) -> PathBuf {
         let dir = self.facts["sessions_dir"].as_str().unwrap_or("nowhere");
-        Path::new(ROOT).join(dir) // a full path stays as it is
+        Path::new(ROOT).join(dir)
     }
 
     fn own_pid(&self) -> i64 {

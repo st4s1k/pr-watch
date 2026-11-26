@@ -1,10 +1,7 @@
-// A check's log read for the Check log part (reader/checklog.rs): the last 30 lines and how many are not shown, the failed
-// cargo tests first, a log that is gone, and the last step that has a log. Made-up files in a temp folder.
 use prw_dev::reader::checklog::read;
 use prw_dev::reader::stagelog::Opens;
 use std::path::Path;
 
-// the temp folder goes when the test ends, a failed one included
 struct Dir(std::path::PathBuf);
 impl Drop for Dir {
     fn drop(&mut self) {
@@ -18,7 +15,6 @@ impl std::ops::Deref for Dir {
     }
 }
 
-/// A tools folder with these logs under sessions/, in a temp folder of its own
 fn world(name: &str, files: &[(&str, String)]) -> Dir {
     let dir = std::env::temp_dir().join(format!("checklog-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -110,7 +106,6 @@ fn the_last_step_that_has_a_log_is_shown() {
     );
 }
 
-// nextest's word for a test whose program could not start is XFAIL (the tools check of 2026-11-11: "Malformed Mach-o file")
 #[test]
 fn a_test_that_could_not_start_is_a_failure_too() {
     let text = "       XFAIL [   0.002s] (  77/1186) prw-dev::board an_opened_row\n  execfail ─\n    error spawning child process\n";

@@ -1,7 +1,3 @@
-// The board follows the files (live.rs): the window reads the board itself, from the files. A reader that counts its runs
-// (or fails on demand) stands in for the read: a file touched in state/ brings a new read, a burst of touches one, two reads
-// are never closer than MIN_GAP, and a read that fails leaves the board as it was. And the real read of a temp folder shows
-// a changed file (and, run by hand, within half a second). No real state and no window.
 mod common;
 use common::{settle, Tools, World};
 use eframe::egui;
@@ -19,7 +15,6 @@ fn n(r: Reading) -> i64 {
     r.unwrap()["n"].as_i64().unwrap()
 }
 
-/// A read that counts its runs and fails while the file `fail` is in the folder
 fn counting(fail: PathBuf) -> impl Fn(&Path, &mut Kept) -> Reading + Send + 'static {
     let runs = AtomicI64::new(0);
     move |_, _| {
@@ -30,14 +25,14 @@ fn counting(fail: PathBuf) -> impl Fn(&Path, &mut Kept) -> Reading + Send + 'sta
     }
 }
 
-const PAUSE: Duration = Duration::from_millis(350); // longer than MIN_GAP
+const PAUSE: Duration = Duration::from_millis(350);
 
 #[test]
 fn it_reads_at_once_and_again_after_a_file_in_state_changes() {
     let w = World::new("change");
     let live = live::start_with(w.path(), None, counting(w.path().join("fail")));
     assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(5)).unwrap()), 1);
-    std::thread::sleep(PAUSE); // two reads are never closer than MIN_GAP
+    std::thread::sleep(PAUSE);
     w.touch("queue.log");
     let second = live
         .rx
@@ -53,12 +48,12 @@ fn a_burst_of_touches_is_a_few_reads_at_most_not_one_each() {
     let _ = live.rx.recv_timeout(Duration::from_secs(5)).unwrap();
     std::thread::sleep(PAUSE);
     for i in 0..8 {
-        w.touch(&format!("f{i}")); // back to back: a busy Mac may split the burst, never into one read each
+        w.touch(&format!("f{i}"));
     }
     let _ = live
         .rx
         .recv_timeout(Duration::from_secs(20))
-        .expect("a read for the burst"); // a busy Mac is slow to say it
+        .expect("a read for the burst");
     let mut reads = 1;
     while live.rx.recv_timeout(Duration::from_millis(1500)).is_ok() {
         reads += 1;
@@ -70,7 +65,6 @@ fn a_burst_of_touches_is_a_few_reads_at_most_not_one_each() {
 fn a_change_just_after_a_read_waits_until_the_gap_has_passed() {
     use std::sync::{Arc, Mutex};
     let w = World::new("gap");
-    // each read carries its own time: a late-waking test thread cannot shorten the gap it measures
     let times = Arc::new(Mutex::new(Vec::<Instant>::new()));
     let seen = times.clone();
     let timed = move |_: &Path, _: &mut Kept| -> Reading {
@@ -90,16 +84,14 @@ fn a_change_just_after_a_read_waits_until_the_gap_has_passed() {
     );
 }
 
-/// The real read of a temp folder, past its first read and its idle gap, then one line added to the log: the time from the
-/// write to the new read, and that read
 fn write_then_read(name: &str) -> (Duration, serde_json::Value) {
     let t = Tools::new(name);
     t.file("state/queue.log", "2026-10-31 09:00 start: The item\n");
-    t.file("ps.txt", "    1     0 20-00:00:00 /sbin/launchd\n"); // this Mac's processes are not what is timed
+    t.file("ps.txt", "    1     0 20-00:00:00 /sbin/launchd\n");
     t.file("panes.txt", "");
     std::env::set_var("PRW_PS", t.path().join("ps.txt"));
     std::env::set_var("PRW_PANES", t.path().join("panes.txt"));
-    std::env::set_var("CLAUDE_CONFIG_DIR", t.path().join("claude")); // nor this Mac's Claude Code records
+    std::env::set_var("CLAUDE_CONFIG_DIR", t.path().join("claude"));
     let live = live::start_with(t.path(), None, live::read);
     let started = Instant::now();
     let first = live
@@ -135,7 +127,6 @@ fn a_changed_file_brings_a_new_read_with_the_change_in_it() {
     );
 }
 
-// The speed goal is not in the check (a busy Mac fails any wall-clock limit): `cargo nextest run --run-ignored only` runs it
 #[test]
 #[ignore = "speed goal, run by hand"]
 fn a_changed_file_shows_within_half_a_second() {
@@ -188,7 +179,7 @@ fn a_failed_read_keeps_the_board_and_says_so_until_a_read_works() {
 #[test]
 fn an_idle_board_asks_for_no_frame_sooner_than_a_second_and_a_new_read_asks_at_once() {
     use std::sync::{Arc, Mutex};
-    let mut h = common::drawn_from(Board::new(json!({})), 1100.0); // nothing runs, nothing turns
+    let mut h = common::drawn_from(Board::new(json!({})), 1100.0);
     let soonest = Arc::new(Mutex::new(Duration::MAX));
     let seen = soonest.clone();
     h.ctx.set_request_repaint_callback(move |i| {
@@ -201,7 +192,6 @@ fn an_idle_board_asks_for_no_frame_sooner_than_a_second_and_a_new_read_asks_at_o
         Duration::MAX,
         "an idle board asks for a frame"
     );
-    // a running lane turns its mark: thirty frames a second at most, never one a frame
     let mut busy = common::board(1100.0);
     let turning = Arc::new(Mutex::new(Duration::MAX));
     let seen = turning.clone();
@@ -271,7 +261,7 @@ fn two_reads_are_never_closer_than_twice_what_a_read_took() {
         all.push(Instant::now());
         let n = all.len();
         drop(all);
-        std::thread::sleep(Duration::from_millis(200)); // a read that takes 200 ms
+        std::thread::sleep(Duration::from_millis(200));
         Ok(json!({"n": n}))
     };
     let live = live::start_with(w.path(), None, slow);
@@ -279,7 +269,6 @@ fn two_reads_are_never_closer_than_twice_what_a_read_took() {
     w.touch("queue.log");
     assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(5)).unwrap()), 2);
     let starts = starts.lock().unwrap();
-    // 200 ms of the first read, then twice its time (400 ms) from its end: the next starts 600 ms after the first
     assert!(
         starts[1] - starts[0] >= Duration::from_millis(550),
         "{:?}",

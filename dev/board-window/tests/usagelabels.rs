@@ -1,6 +1,3 @@
-// The Usage card's and the Week tooltip's names ("This week", "Calendar", "Runs out") never break inside a word: the
-// name column is as wide as its widest name, and under a width that cannot hold name and value side by side the name goes
-// above its value (the maintainer, 2026-11-07: "please fix this layout"). With BOARD_PICTURES=<folder> each test saves its picture.
 mod common;
 use common::{board, card, picture, settle, H};
 use eframe::egui::{self, accesskit::Role, Rect};
@@ -10,7 +7,6 @@ use prw_dev::theme::{regular, BODY};
 
 const NAMES: [&str; 3] = ["This week", "Calendar", "Runs out"];
 
-/// Every drawn name is one line high and as wide as its letters
 fn whole(h: &H, what: &str) {
     let line = h.ctx.fonts_mut(|f| f.row_height(&regular(BODY)));
     let letters = |words: &str| {
@@ -65,7 +61,6 @@ fn the_week_tooltip_names_stay_whole_at_a_wide_and_a_narrow_width() {
         let mut h = board(width);
         open_week(&mut h);
         whole(&h, what);
-        // the tooltip's names are the ones over the card's own
         let top = card(&h, "USAGE").frame.min.y;
         let tip = NAMES
             .iter()

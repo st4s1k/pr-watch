@@ -1,4 +1,3 @@
-// What is left of src/reader/jobclock.rs's clock words: a start time of 0 is never, and every job has its rule in words.
 use prw_dev::reader::jobclock::{JobClock, EVENT};
 use prw_dev::reader::settings::{JOBS, TIMERS};
 

@@ -1,6 +1,3 @@
-// "Builds may use" on the Usage card: the picked choice's number boxes (the maintainer, 2026-10-30: "usage modes are
-// not configurable I think, there are no inputs which were previously in the claude mod version"). Each choice shows
-// the numbers the read holds; a pick shows the new choice's boxes at once.
 mod common;
 use common::saved;
 use common::{card, choose, picture, running, settle, H, WIDE};
@@ -20,7 +17,6 @@ fn read_in(mode: &str) -> Value {
     r
 }
 
-/// The numbers in the Usage card's fields and sliders, top to bottom
 fn boxes(h: &H) -> Vec<f64> {
     let usage = card(h, "USAGE").frame;
     let mut found: Vec<_> = h
@@ -137,7 +133,6 @@ fn a_pick_shows_the_new_choices_boxes_at_once() {
     settle(&mut h);
 }
 
-/// Every label and name on the board, a no-break space as a space
 fn said(h: &H) -> Vec<String> {
     h.query_all(By::new())
         .filter_map(|n| {
@@ -173,7 +168,6 @@ const NOTES: [&str; 8] = [
     "starts at 0 %, then 10 % a day",
 ];
 
-/// The menu's rows, each its name and its note
 fn rows(h: &H) -> Vec<(String, String)> {
     h.query_all(By::new().role(Role::Button))
         .filter(|n| {
@@ -193,7 +187,6 @@ fn rows(h: &H) -> Vec<(String, String)> {
 
 #[test]
 fn the_menu_says_each_choices_effect_now() {
-    // the maintainer, 2026-10-30: "the menu says what each choice does now", whatever is picked
     let mut h = running(read_in("whole"), &Recorder::new(), WIDE);
     h.get_by_label("builds may use").click();
     settle(&mut h);
@@ -216,7 +209,7 @@ fn a_press_on_a_rows_note_picks_it() {
         .next()
         .expect("the row")
         .rect();
-    let at = eframe::egui::pos2(row.right() - 4.0, row.center().y); // on the note's side
+    let at = eframe::egui::pos2(row.right() - 4.0, row.center().y);
     h.hover_at(at);
     for pressed in [true, false] {
         h.event(eframe::egui::Event::PointerButton {
@@ -250,12 +243,12 @@ fn the_line_under_the_dropdown_follows_each_pick() {
     for (mode, want) in lines {
         let mut r = read_in(mode);
         common::usage(&mut r, |u| {
-            (u.gate.budget, u.held) = (40.0, None); // the budget the gate holds while it is the choice
+            (u.gate.budget, u.held) = (40.0, None);
             u.pieces = vec![prw_dev::reader::usage::Piece {
                 at: "2026-10-29T07:00:00".into(),
                 y0: 6.6,
                 per_day: 5.04,
-            }]; // 4 days to the reset
+            }];
         });
         let h = running(r, &Recorder::new(), WIDE);
         for words in want {
@@ -319,7 +312,6 @@ fn a_number_gate_json_holds_wrongly_is_red_at_its_control_and_a_mode_it_does_not
             .unwrap_or_else(|| panic!("{why} is not drawn"));
         assert_eq!(found.colour, prw_dev::theme::RED);
     }
-    // the reason for the points sits at the points' row, the mode's under the dropdown, above the rows
     let (row, under) = (
         words.iter().find(|x| x.words == points).unwrap(),
         words.iter().find(|x| x.words == mode).unwrap(),
@@ -342,7 +334,7 @@ fn the_daily_sentence_says_the_room_of_the_lines_last_piece() {
             at: "2026-10-29T07:00:00".into(),
             y0: 6.6,
             per_day: 5.04,
-        }]; // 4 days to the reset
+        }];
     });
     let h = running(r, &Recorder::new(), WIDE);
     let near: Vec<_> = said(&h)

@@ -1,6 +1,3 @@
-// The window's Restart to update, the parts that need no window: which built commit is older than main's newest
-// program commit (a temp git repo, no network), the pid file only its own window removes, and the place a restart hands
-// over. No window opens.
 use eframe::egui::{pos2, vec2};
 use egui_kittest::kittest::{NodeT, Queryable};
 use prw_dev::restart::{can_update, due, handed, let_go, rebuild, Newer, Restart};
@@ -24,7 +21,6 @@ fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
-/// Commits `file` with `text` in `dir`; the commit's id
 fn commit(dir: &Path, file: &str, text: &str) -> String {
     let path = dir.join(file);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -151,7 +147,6 @@ fn the_restart_starts_only_on_newer_code_with_no_popup_open() {
     );
 }
 
-/// A repo shaped as the real one (the crate in dev/board-window); its crate folder
 fn repo(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -160,7 +155,6 @@ fn repo(name: &str) -> std::path::PathBuf {
     dir
 }
 
-/// Commits all of `files` at once, each under the crate folder unless it starts with "/"
 fn commit_all(dir: &Path, files: &[&str]) -> String {
     for f in files {
         let path = dir.join(f.trim_start_matches('/'));
@@ -186,7 +180,6 @@ fn a_commit_of_only_dev_commands_offers_no_restart() {
             "dev/board-window/src/notes.rs",
         ],
     );
-    // e750b1079: the topics command, its test, the setup script, its test and a decision
     commit_all(
         &dir,
         &[
@@ -201,7 +194,6 @@ fn a_commit_of_only_dev_commands_offers_no_restart() {
         !Stamp::older(&krate, Some(&built)),
         "a topics-only commit offered a restart"
     );
-    // each other command-only file: the guard and its hooks, away, a moved command, the groom check
     for file in [
         "src/guard.rs",
         "src/away.rs",
@@ -342,7 +334,6 @@ mod common;
 use common::{click, running, settle, wait_for, WIDE};
 use prw_dev::Recorder;
 
-/// A window with Auto-update on (the saved read's setting), its commands recorded
 fn window() -> (common::H, Recorder) {
     let rec = Recorder::new();
     let h = running(common::saved(), &rec, WIDE);
@@ -359,7 +350,7 @@ fn restarts(rec: &Recorder) -> usize {
 #[test]
 fn newer_code_restarts_the_window_after_its_popup_was_opened_and_closed_by_a_click_outside() {
     let (mut h, rec) = window();
-    click(&mut h, "Update", 0); // the popup opens
+    click(&mut h, "Update", 0);
     let outside = eframe::egui::pos2(5.0, 400.0);
     h.hover_at(outside);
     for pressed in [true, false] {
@@ -370,7 +361,7 @@ fn newer_code_restarts_the_window_after_its_popup_was_opened_and_closed_by_a_cli
             modifiers: Default::default(),
         });
         h.run_steps(1);
-    } // a click outside closes it
+    }
     settle(&mut h);
     h.state().restart.newer.set(true);
     settle(&mut h);
@@ -390,9 +381,9 @@ fn newer_code_restarts_an_idle_window_without_any_other_wake() {
 #[test]
 fn a_window_a_restart_opened_restarts_again_when_main_is_newer_once_more() {
     let (mut h, rec) = window();
-    h.state_mut().restart.tried = true; // main.rs: a window opened by a restart
+    h.state_mut().restart.tried = true;
     h.state().restart.newer.set(false);
-    settle(&mut h); // the first fetch says: not newer
+    settle(&mut h);
     h.state().restart.newer.set(true);
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
@@ -413,7 +404,7 @@ fn newer_is_unknown_until_a_fetch_says() {
 fn a_window_a_restart_opened_does_not_restart_again_while_main_stays_ahead_of_it() {
     let (mut h, rec) = window();
     h.state_mut().restart.tried = true;
-    h.state().restart.newer.set(true); // the first fetch: still newer, as when the build never reached main
+    h.state().restart.newer.set(true);
     settle(&mut h);
     std::thread::sleep(std::time::Duration::from_millis(200));
     settle(&mut h);
@@ -425,7 +416,7 @@ fn the_update_button_is_enabled_with_newer_code_while_auto_update_is_ticked() {
     let (mut h, _rec) = window();
     h.state().restart.newer.set(true);
     settle(&mut h);
-    h.state_mut().restart.tried = true; // the restart by itself is out of the way
+    h.state_mut().restart.tried = true;
     click(&mut h, "Update", 0);
     let button = h
         .query_all(
@@ -466,7 +457,7 @@ fn a_fetch_that_changes_newer_wakes_the_idle_window() {
     );
     ctx.run_ui(Default::default(), |_| {})
         .textures_delta
-        .clear(); // the frame the first wake asked for; egui asks again only after one
+        .clear();
     newer.set(false);
     assert_eq!(wakes.load(std::sync::atomic::Ordering::Relaxed), 2);
 }

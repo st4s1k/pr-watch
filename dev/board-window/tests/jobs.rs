@@ -1,8 +1,3 @@
-// The Jobs card under Runners: one row each for Groom, Docs sweep, Doctors, Errors triage, the release cut, the tests' night run
-// and the Windows and Linux check, with Session, State, Last run, Next run (its time and rule; "on trouble" for the doctors and the
-// triage), Run now (an icon on every row, greyed with its reason where
-// it cannot act) and Share of use as a percent; an unreadable clock is a reason in red in place of Last and Next,
-// never a time. Its Settings part holds the jobs' model, effort and source; the runners' Settings has no job row.
 mod common;
 use common::{card, click, drawn_from, running, saved, Tools, WIDE};
 use eframe::egui::accesskit::Role;
@@ -112,7 +107,7 @@ fn the_doctors_and_the_triage_run_next_on_trouble() {
         .query_all_by_label_contains("on trouble")
         .next()
         .unwrap()
-        .rect(); // the Doctors row's
+        .rect();
     h.hover_at(next.center());
     common::settle(&mut h);
     common::settle(&mut h);
@@ -201,7 +196,6 @@ fn a_paused_job_says_so_and_waits_for_resume() {
         prw_dev::theme::AMBER,
         "a paused job's State is amber"
     );
-    // the Tests card has a "Pause job" of its own: only the Jobs card's count
     let in_jobs =
         |h: &egui_kittest::Harness<'static, Board>, name: &str| -> Vec<eframe::egui::Rect> {
             h.query_all(By::new().label(name).role(Role::Button))
@@ -324,7 +318,7 @@ fn on_a_narrow_window_run_now_and_the_share_stay_inside_the_table_and_a_long_las
         .query_all_by_label("Share of use")
         .map(|n| n.rect())
         .collect();
-    let head = *heads.last().expect("no Share of use head"); // the Jobs table's, below the Runners table's
+    let head = *heads.last().expect("no Share of use head");
     assert!(
         runners.contains(head.max),
         "Share of use starts past the card: {head:?} vs {runners:?}"
@@ -445,7 +439,7 @@ fn no_next_run_has_a_clock_time() {
     let clock = regex::Regex::new(r"\b\d\d:\d\d\b").unwrap();
     for job in jobs_of(&t, "2026-11-06T14:00:00", vec![]) {
         if job.key == "finder" {
-            continue; // the one row that shows a time: a day after its last start
+            continue;
         }
         assert!(!clock.is_match(&job.next), "{}: {}", job.key, job.next);
     }

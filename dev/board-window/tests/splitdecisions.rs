@@ -1,5 +1,3 @@
-// `prw-dev run split-decisions` (src/cmds/splitdecisions.rs): DECISIONS.md split into decisions/<name>.md, and the index check
-// that every line of DECISIONS.md has its file, every file its line, and the titles agree. The check also runs on the real repo.
 mod common;
 use common::Tools;
 use prw_dev::cmds::splitdecisions::Split;

@@ -44,14 +44,14 @@ fn jira_a_merged_prs_deploy_is_a_deploy_run_after_the_merge_green_running_red_no
         "completed",
         "CI / Deploy",
     );
-    assert_eq!(word(&[before]), "merged"); // before the merge
+    assert_eq!(word(&[before]), "merged");
     let other = run(
         "success",
         "2026-10-06T09:21:00Z",
         "completed",
         "Code Quality",
     );
-    assert_eq!(word(&[other]), "merged"); // no deploy
+    assert_eq!(word(&[other]), "merged");
     let going = run("", "2026-10-06T09:21:00Z", "in_progress", "CI / Deploy");
     assert_eq!(word(&[going]), "deploying");
     assert_eq!(
@@ -67,7 +67,7 @@ fn jira_a_merged_prs_deploy_is_a_deploy_run_after_the_merge_green_running_red_no
         "completed",
         "CI / Deploy",
     );
-    assert_eq!(word(&[later, deploy("success")]), "deployed"); // a later push's red
+    assert_eq!(word(&[later, deploy("success")]), "deployed");
     assert_eq!(pr_state("OPEN", "", &[]).state, "open");
     assert_eq!(pr_state("CLOSED", "", &[]).state, "closed");
 }

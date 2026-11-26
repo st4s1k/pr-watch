@@ -1,5 +1,3 @@
-// The window: on a desktop it opens with the layout saved last time (see `layout_file`); `App::on_exit` saves it again.
-// In a browser (wasm32, built by Trunk, see index.html) it draws into the page's canvas and saves no layout.
 #[cfg(not(target_arch = "wasm32"))]
 use eframe::egui;
 #[cfg(not(target_arch = "wasm32"))]
@@ -7,7 +5,6 @@ use prw_egui_mockup::app::App;
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
-/// The saved layout: `$PRW_EGUI_LAYOUT`, else a file under ~/.pr-watch-dev/mockups/
 #[cfg(not(target_arch = "wasm32"))]
 fn layout_file() -> Option<PathBuf> {
     if let Some(file) = std::env::var_os("PRW_EGUI_LAYOUT") {

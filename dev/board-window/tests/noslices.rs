@@ -1,5 +1,3 @@
-// A part too big for one build is cut into more parts, never into slices: the plan prompt says so, and no prompt names a slice.
-// Real files of this tools folder, read only.
 use std::fs;
 use std::path::Path;
 

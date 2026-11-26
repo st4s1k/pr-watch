@@ -1,5 +1,3 @@
-// An item's kind is any one word of lowercase letters and hyphens (the maintainer, 2026-11-04): the six known ones keep their
-// order in a size, an unknown word builds after polish and shows as written; an empty or two-word kind is refused.
 use prw_dev::reader::items::Kind;
 
 fn kind(word: &str) -> Result<Kind, serde_json::Error> {

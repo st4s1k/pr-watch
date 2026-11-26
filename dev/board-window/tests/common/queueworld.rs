@@ -1,6 +1,4 @@
-// A made-up queue for the tests: a clone on main with a bare origin in a temp folder, its queue made, items put in it. Nothing of this
-// Mac's is read or written. Used by queuedir.rs and queueadd.rs.
-#![allow(dead_code)] // each test file uses some of these
+#![allow(dead_code)]
 
 use prw_dev::queue::Queue;
 use prw_dev::reader::items::Item;
@@ -49,7 +47,6 @@ pub struct World {
     pub q: Queue,
 }
 
-/// A clone on main with a bare origin, its dev/ pushed (the queue is not made yet)
 pub fn world(name: &str) -> World {
     let tmp = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("queuedir-{name}-{}", std::process::id()));
@@ -80,14 +77,12 @@ pub fn world(name: &str) -> World {
     }
 }
 
-/// The same with its queue made
 pub fn ready(name: &str) -> World {
     let w = world(name);
     assert!(w.q.branch.ensure());
     w
 }
 
-/// Another Mac: a clone of the same origin
 pub fn second(w: &World) -> Queue {
     let other = w.tmp.join("other");
     git(
@@ -98,7 +93,6 @@ pub fn second(w: &World) -> Queue {
     queue_of(&other)
 }
 
-/// An item of `lane` in `state`, its words and the commit that carries it (unless `commit` is false)
 pub fn put(q: &Queue, state: &str, lane: &str, id: &str, title: &str, extra: Value, commit: bool) {
     let mut json = json!({"id": id, "title": title, "size": "S", "kind": "bug", "lane": lane, "content": [format!("items/{id}.md")], "queued": "2026-11-08 10:00"});
     for (key, value) in extra.as_object().unwrap() {

@@ -1,7 +1,3 @@
-// The stuck rows, made by the window from made-up files (the read in Rust, part 13): a queue.log, a ps sample, the tmux panes
-// given, real lane files in a temp state/. A runner stopped for a reason, a test that failed since the last pass, the bug,
-// tests and Refactor runners off with items waiting, a lane out of doctors (red only while it is down), your Stop and Pause, and
-// the watchdog off, which is not a row (Status's Watchdog row says it, so it is counted once).
 mod common;
 use common::{Lanes, Tools, LOOPS};
 use jiff::Timestamp;
@@ -30,7 +26,6 @@ fn dog(running: bool, full: Vec<Full>) -> Watchdog {
     }
 }
 
-/// The stuck rows of a world after the log `said`, with `queued` items waiting in the lanes
 fn rows_of(
     w: &Lanes,
     said: &[&str],
@@ -112,7 +107,6 @@ fn a_fail_line_after_the_last_pass_is_a_row_and_a_later_push_clears_it() {
         vec![("test_b failed: AssertionError: 1 != 2", Tone::Error)]
     );
     assert_eq!(rows[0].key, "failed:tests.test_a.A.test_b");
-    // a later fail line of the same test says it once, with its last error
     let again = "10:12   ERROR tests.test_a.A.test_b: boom";
     let rows = rows_of(
         &w,
@@ -122,7 +116,6 @@ fn a_fail_line_after_the_last_pass_is_a_row_and_a_later_push_clears_it() {
         false,
     );
     assert_eq!(whats(&rows), vec![("test_b failed: boom", Tone::Error)]);
-    // a push (or a pass) after it settles it
     let rows = rows_of(
         &w,
         &["10:00 start: x", fail, "10:20   pushed abc1234 to main"],
@@ -167,7 +160,6 @@ fn a_bug_runner_that_is_not_running_with_bugs_queued_is_amber() {
         vec![("3 bugs wait: the bug runner is not running", Tone::Warning)]
     );
     assert_eq!(rows[0].key, "bugs-off");
-    // none waiting, or the Stop: no row
     assert_eq!(
         rows_of(
             &w,
@@ -188,7 +180,6 @@ fn a_bug_runner_that_is_not_running_with_bugs_queued_is_amber() {
         ),
         vec![]
     );
-    // the tests and Refactor runners are told the same way
     let rows = rows_of(
         &w,
         &["10:00 start: x"],
@@ -228,11 +219,8 @@ fn red_rows_come_first_and_a_key_is_told_once() {
     assert_eq!(kinds, vec![Tone::Error, Tone::Warning]);
 }
 
-// ---- a lane out of doctors ----
-
 const TRIES: [i64; 3] = [3600, 7200, 10800];
 
-/// The bug runner has used 3 of 3 doctors (its lane file), `stopped` or running; the watchdog's lane as `down` leaves it
 struct Gone {
     w: Lanes,
     full: Vec<Full>,
@@ -312,7 +300,7 @@ fn a_lane_out_of_doctors_is_red_when_gone_and_amber_with_its_session_up_and_fres
 #[test]
 fn a_runner_that_ended_with_no_word_is_down_unless_you_switched_it_off() {
     let (mut g, _) = gone("stuck-doctors-silent", true);
-    let said = ["10:00 [bugs] start: Bug X"]; // no stop line: killed, or its session gone
+    let said = ["10:00 [bugs] start: Bug X"];
     let tones = |rows: Vec<StuckRow>| rows.iter().map(|r| r.tone).collect::<Vec<_>>();
     assert_eq!(tones(down(&mut g, &said, &[])), vec![Tone::Error]);
     let (mut g, _) = gone("stuck-doctors-switched-off", true);

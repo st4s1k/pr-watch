@@ -1,5 +1,3 @@
-// `prw-dev run mode [normal|away]` (src/cmds/mode.rs): the one dev mode file ~/.pr-watch/dev-mode.json. Each test runs the
-// binary with its own HOME and tools folder; nothing reads the real mode.
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};

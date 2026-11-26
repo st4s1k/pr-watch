@@ -1,9 +1,3 @@
-//! The checks a story declares in WORK.md (ABC-4766-pricing, 2026-10-13: "the last step of a story often happens
-//! outside Jira and GitHub. A DevOps hand edit, a schema registry delete, a topic purge. Today every session writes
-//! its own poller for that, and the poller dies with the session"). A line, a bullet or not, anywhere in WORK.md:
-//!   Check: AC 5 waits on 404 from https://registry.example/a, https://registry.example/b
-//! and the URLs may go on in the lines right under it that hold nothing else (a bullet, backticks, commas). Pure.
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct UrlCheck {
     pub what: String,
@@ -15,7 +9,6 @@ fn is_word(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
 
-/// The text of each `https://...` in `line`, and the line without them.
 fn urls_in(line: &str) -> (Vec<String>, String) {
     let (mut urls, mut rest) = (Vec::new(), String::new());
     let mut at = 0;
@@ -44,7 +37,6 @@ fn urls_in(line: &str) -> (Vec<String>, String) {
     (urls, rest)
 }
 
-/// A line that holds URLs and nothing else but bullets, spaces, commas and backticks.
 fn only_urls(line: &str) -> bool {
     let (urls, rest) = urls_in(line);
     !urls.is_empty()
@@ -55,20 +47,17 @@ fn only_urls(line: &str) -> bool {
 
 const BLANK: [char; 2] = [' ', '\t'];
 
-/// `text` without its blanks at the start; none when it had none.
 fn blanks(text: &str) -> Option<&str> {
     let rest = text.trim_start_matches(BLANK);
     (rest.len() < text.len()).then_some(rest)
 }
 
-/// The text after `word` when `text` starts with it, in any case.
 fn after_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
     text.get(..word.len())
         .filter(|head| head.eq_ignore_ascii_case(word))
         .map(|_| &text[word.len()..])
 }
 
-/// The text after "Check:" on a line, bullet or not.
 fn after_check(line: &str) -> Option<&str> {
     let mut rest = line.trim_start_matches(BLANK);
     if let Some(item) = rest.strip_prefix(['-', '*']).and_then(blanks) {
@@ -81,8 +70,6 @@ fn after_check(line: &str) -> Option<&str> {
     after_word(rest, "check:")
 }
 
-/// From `from` on: whether " waits on NNN from" (blanks before each, a word end after) starts here; the code and the
-/// text after.
 fn waits_at(rest: &str, from: usize) -> Option<(String, &str)> {
     let after = blanks(after_word(blanks(&rest[from..])?, "waits on")?)?;
     let code = after
@@ -92,8 +79,6 @@ fn waits_at(rest: &str, from: usize) -> Option<(String, &str)> {
     (!tail.starts_with(is_word)).then(|| (code.to_string(), tail))
 }
 
-/// What the check is about, its status code and the text after "from": the first split a regex with a lazy
-/// `(.*?)` would find.
 fn split_wait(rest: &str) -> Option<(String, String, &str)> {
     let lead = rest.len() - rest.trim_start_matches([' ', '\t']).len();
     let later = (lead..=rest.len())
@@ -108,7 +93,6 @@ fn split_wait(rest: &str) -> Option<(String, String, &str)> {
     })
 }
 
-/// The checks of a WORK.md text: one per "Check:" line that names a status code and a URL.
 pub fn checks_of(text: &str) -> Vec<UrlCheck> {
     let lines: Vec<&str> = text
         .split('\n')

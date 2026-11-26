@@ -1,6 +1,3 @@
-// The runners' Settings, read by the window from real files in a made-up tools folder: a value it does not know is an
-// error (drawn red, counted in the header), never a default; a missing one is the runner's own default; the model rows
-// come from the newest session that ran on an alias, else Claude Code's own cache.
 mod common;
 use common::saved;
 use common::{drawn_from, fold, keychain, texts_and_dots, Tools, WIDE};
@@ -58,7 +55,6 @@ fn an_unknown_source_is_red_not_api_credit() {
                 && x.as_str().unwrap().contains("banana")),
         "{unread:?}"
     );
-    // the face shows the value it does not know, in red, with the why on hover
     let mut r = saved();
     r["settings"] = made["settings"].clone();
     let mut h = drawn_from(Board::new(r), WIDE);
@@ -186,7 +182,7 @@ fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
     assert_eq!(
         (triage.model.as_deref(), &triage.source),
         (Ok("fable"), &Ok(Source::Order))
-    ); // no key reads Order, not the runner's pick
+    );
     assert!(triage
         .effort
         .as_ref()
@@ -194,7 +190,7 @@ fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
         .contains("triage effort \"by-size\""));
     let rec = prw_dev::Recorder::new();
     let mut h = common::running(saved(), &rec, WIDE);
-    fold(&mut h, "Jobs settings"); // the jobs' pickers are in the Jobs card's own Settings part
+    fold(&mut h, "Jobs settings");
     for job in ["groom", "docsweep", "doctor", "triage", "finder"] {
         h.get_by_label(&format!("{job} model"));
         h.get_by_label(&format!("{job} effort"));
@@ -335,7 +331,6 @@ fn the_switches_until_and_used_up_read() {
     assert!(read_in(&t).used_up.unwrap_err().contains("\"tuesday\""));
 }
 
-/// A session's three files: its answer's .how (the stage first), and the .model the init event kept
 fn session(t: &Tools, name: &str, how: &str, model: &str) {
     t.file(&format!("sessions/{name}.how"), &format!("{how}\nbugs\n"));
     t.file(&format!("sessions/{name}.model"), model);
@@ -448,7 +443,7 @@ fn the_foot_line_shows_at_600_not_at_700() {
 fn a_saved_sonnet_review_reads_as_unknown() {
     let t = Tools::new("set-review");
     let s = read_in(&t);
-    assert_eq!(s.by_size.review["M"].model, Ok("opus".to_string())); // the defaults
+    assert_eq!(s.by_size.review["M"].model, Ok("opus".to_string()));
     assert_eq!(
         (
             s.by_size.review["L"].model.clone(),
@@ -469,7 +464,7 @@ fn a_saved_sonnet_review_reads_as_unknown() {
         .contains("by size review M model \"claude-sonnet-5-5\""));
     assert!(s.by_size.review["L"].model.is_err() && s.by_size.review["XL"].effort.is_err());
     assert_eq!(s.by_size.review["M"].effort, Ok("high".to_string()));
-    assert_eq!(s.unread().len(), 3); // each counted in the header
+    assert_eq!(s.unread().len(), 3);
 }
 
 #[test]
@@ -480,12 +475,12 @@ fn no_source_key_reads_order() {
         json!({"tools": {"source": "antigravity"}, "groom": {"model": "sonnet"}, "app": {"source": "api"}}),
     );
     let s = read_in(&t);
-    assert_eq!(s.lanes["bugs"].source, Ok(Source::Order)); // a lane with no key
+    assert_eq!(s.lanes["bugs"].source, Ok(Source::Order));
     assert_eq!(
         (s.lanes["tools"].source.clone(), s.lanes[""].source.clone()),
         (Ok(Source::Antigravity), Ok(Source::Api))
     );
-    assert_eq!(s.jobs["groom"].source, Ok(Source::Order)); // a job with no key, though the app runner picks Api
+    assert_eq!(s.jobs["groom"].source, Ok(Source::Order));
     assert_eq!(s.jobs["doctor"].source, Ok(Source::Order));
 }
 
@@ -516,7 +511,6 @@ fn set_setting_order_removes_the_key() {
         (json!(true), json!("sonnet"))
     );
     assert_eq!(read_in(&t).lanes["tools"].source, Ok(Source::Order));
-    // another part set later leaves Order as no key
     SetSetting::run(t.path(), &args(&["tools", "build.model", "opus"]), false).unwrap();
     SetSetting::run(t.path(), &args(&["docsweep", "effort", "low"]), false).unwrap();
     let all: serde_json::Value = serde_json::from_str(
@@ -538,17 +532,15 @@ fn settings_source_of_an_order_row_is_its_first_ready_step() {
     keychain(t.path(), true);
     let asked = |lane: &str| vec![lane.to_string(), "--source".to_string()];
     let first = || SettingsLine::at(t.path(), &asked("tools"));
-    assert_eq!(first(), "subscription"); // both switches off
+    assert_eq!(first(), "subscription");
     t.file("state/api-key.on", "x");
     t.file("state/antigravity.on", "x");
     assert_eq!(first(), "api");
-    // the credit rests an hour: Antigravity's Claude is next
     t.file(
         "state/api-credit.json",
         &json!({"used_up_at": jiff::Timestamp::now().to_string()}).to_string(),
     );
     assert_eq!(first(), "antigravity");
-    // both switches off: the subscription
     std::fs::remove_file(t.path().join("state/api-key.on")).unwrap();
     std::fs::remove_file(t.path().join("state/antigravity.on")).unwrap();
     assert_eq!(first(), "subscription");

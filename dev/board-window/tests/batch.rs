@@ -1,6 +1,3 @@
-// The tests runner's recheck and batch (src/loops/batch.rs) on a made-up world: an item whose tests pass on main is done with
-// no session; S items of one file go to one session, an M item never; a flaky item is never rechecked and a run that ran no
-// test counts as failing; what the build prompt says for a batch. Ported from runner/ts/tests/testbatch.test.mjs.
 use prw_dev::loops::batch::{BatchItem, RecheckWorld};
 use prw_dev::loops::pick::Pick;
 use prw_dev::ship::cargo::Cargo;
@@ -11,7 +8,6 @@ fn x(n: u32) -> String {
     format!("prw-core::x::test_{n}")
 }
 
-/// An item of that size whose text names those tests by their filters
 fn item(n: u32, size: &str, tests: &[String], extra: &str) -> Pick {
     let alone: Vec<String> = tests
         .iter()
@@ -37,8 +33,6 @@ fn titles(batch: &[BatchItem]) -> Vec<&str> {
     batch.iter().map(|item| item.title.as_str()).collect()
 }
 
-/// A made-up runner: each recheck's answer (none left: all pass), what it was asked, dropped and said; `stop`: its stop comes
-/// at the first recheck
 #[derive(Default)]
 struct World {
     answers: Vec<Option<Vec<String>>>,
@@ -124,7 +118,7 @@ fn a_retry_alone_item_goes_alone() {
     assert_eq!(
         titles(&BatchItem::pick(&[small(1), marked(2), small(3)])),
         ["Item 1."]
-    ); // no batch takes one after the first
+    );
     assert!(BatchItem::retried(&marked(1).text) && !BatchItem::retried(&small(1).text));
 }
 
@@ -181,7 +175,7 @@ fn a_run_with_no_test_counts_as_failing() {
         ..World::default()
     };
     let left = BatchItem::recheck(&mut w, BatchItem::pick(&[small(1)]), SHA);
-    assert_eq!(left[0].failing, Some(vec![x(1)])); // never dropped
+    assert_eq!(left[0].failing, Some(vec![x(1)]));
     assert!(w.dropped.is_empty());
 }
 
@@ -199,11 +193,11 @@ fn the_failing_tests_are_the_ones_the_nextest_log_names() {
         BatchItem::failing_of(one, "     Summary [   2.0s] 1 test run: 1 passed", true),
         Some(vec![])
     );
-    assert_eq!(BatchItem::failing_of(one, "no such file", false), None); // no Summary line is no run
+    assert_eq!(BatchItem::failing_of(one, "no such file", false), None);
     assert_eq!(
         BatchItem::failing_of(one, sum, false),
         Some(vec![a.clone()])
-    ); // failed, none named: all
+    );
 }
 
 #[test]

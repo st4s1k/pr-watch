@@ -1,7 +1,3 @@
-// Sessions and the Log, read by the window (the read in Rust, part 4): what each session cost so far from Claude's own
-// logs (each reply once, weighed, read on from where the last read stopped), the runners' sessions with where they run
-// and on which model, yours and the others on this Mac, Clean up, and the log's last lines. Real files in a temp tools
-// folder and a temp Claude folder, a ps sample for the process table. No real state, no window, no tmux session.
 mod common;
 use common::saved;
 use common::{drawn_from, fold, Tools, WIDE};
@@ -20,7 +16,6 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// A tools folder with a Claude folder, a home and the clone and work folders beside it
 struct World {
     t: Tools,
     claude: PathBuf,
@@ -32,7 +27,7 @@ struct World {
 impl World {
     fn new(name: &str) -> World {
         let t = Tools::new(name);
-        let base = t.path().parent().unwrap().to_path_buf(); // gone with the tools folder
+        let base = t.path().parent().unwrap().to_path_buf();
         let (clone, work) = (base.join("pr-watch"), base.join("pr-watch-work"));
         let (claude, home) = (base.join("claude"), base.join("home"));
         for dir in [&clone, &claude, &home, &work] {
@@ -57,7 +52,6 @@ impl World {
         }
     }
 
-    /// Claude Code's record of a live session: <claude>/sessions/<pid>.json
     fn record(&self, pid: &str, sid: &str, cwd: &Path, more: Value) {
         let mut r = json!({"pid": pid.parse::<u64>().unwrap(), "sessionId": sid, "cwd": cwd, "startedAt": 1_000_000_u64,
             "kind": "interactive", "status": "idle"});
@@ -73,7 +67,6 @@ impl World {
         fs::write(at, text).unwrap();
     }
 
-    /// A transcript: <claude>/projects/<cwd with dashes>/<sid>.jsonl
     fn log(&self, cwd: &Path, sid: &str, lines: &[Value]) -> PathBuf {
         let folder: String = cwd
             .to_string_lossy()
@@ -85,7 +78,6 @@ impl World {
         self.claude.join(format!("projects/{folder}/{sid}.jsonl"))
     }
 
-    /// A runner session's answer file in tools/sessions/ with its pid and the files beside it
     fn answer(&self, name: &str, pid: &str, beside: &[(&str, &str)]) {
         self.t
             .file(&format!("sessions/{name}.pid"), &format!("{pid}\n"));
@@ -97,7 +89,6 @@ impl World {
 
 const SONNET_5_5: &str = "claude-sonnet-5-5";
 
-/// A reply of the model with these tokens: its message id, its request id, its usage
 fn reply(id: &str, model: &str, out: u64) -> Value {
     json!({"type": "assistant", "timestamp": "2026-10-31T00:10:00.000Z", "requestId": format!("req-{id}"),
         "message": {"id": id, "model": model, "usage": {"input_tokens": 0, "output_tokens": out}}})
@@ -119,7 +110,6 @@ fn at(text: &str) -> Timestamp {
     text.parse().unwrap()
 }
 
-/// The sessions seen at a fixed moment (a record's startedAt is 1_000_000 ms: the epoch's first 17 minutes)
 fn seen(w: &World, table: &str, now: Timestamp) -> Sessions {
     sessions::read(
         &mut Kept::default(),
@@ -130,21 +120,17 @@ fn seen(w: &World, table: &str, now: Timestamp) -> Sessions {
     )
 }
 
-/// One runner session of the process table: live (102) and its claude (103) under one shell (101)
 fn runner_table(answer: &str, command: &str) -> String {
     format!(
         "  101     1    10:00 bash\n  102   101    10:00 /t/board-window/target/release/prw-dev run live {answer} build\n  103   101    10:00 {command}\n"
     )
 }
 
-// ---- what a session cost so far
-
 #[test]
 fn two_replies_with_the_same_message_id_count_once() {
     let w = World::new("sessions-once");
     let cwd = w.clone.join("dev");
     w.record("103", "sid-a", &cwd, json!({}));
-    // a streamed reply is written twice (the same message id and request id); a third has its own
     w.log(
         &cwd,
         "sid-a",
@@ -166,7 +152,6 @@ fn two_replies_with_the_same_message_id_count_once() {
 fn output_cache_and_sonnet_weights_add_up() {
     let usage = json!({"input_tokens": 1000, "output_tokens": 100, "cache_creation_input_tokens": 2000,
         "cache_creation": {"ephemeral_5m_input_tokens": 1000, "ephemeral_1h_input_tokens": 1000}, "cache_read_input_tokens": 10000});
-    // 1000 + 1.25 * 1000 + 2 * 1000 + 0.1 * 10000 + 5 * 100
     assert_eq!(transcripts::units(&usage, "claude-opus-5-5"), 5750.0);
     assert_eq!(transcripts::units(&usage, "claude-fable-5-2"), 11500.0);
     assert_eq!(transcripts::units(&usage, "claude-sonnet-5-5"), 3450.0);
@@ -185,7 +170,6 @@ fn a_log_read_twice_reads_only_what_grew() {
         (place.at, place.units),
         (fs::metadata(&path).unwrap().len(), 500.0)
     );
-    // the same reply written again is not counted; a new one adds only itself
     let more = format!(
         "{}\n{}\n",
         reply("m1", "claude-opus-5-5", 100),
@@ -196,14 +180,12 @@ fn a_log_read_twice_reads_only_what_grew() {
     fs::write(&path, &text).unwrap();
     transcripts::read_on(&path, &mut place);
     assert_eq!((place.at, place.units), (text.len() as u64, 600.0));
-    // a line still being written waits for its end; a file that shrank starts over
     fs::write(&path, format!("{text}{{\"type\":\"assist")).unwrap();
     transcripts::read_on(&path, &mut place);
     assert_eq!(place.at, text.len() as u64);
     fs::write(&path, format!("{}\n", reply("m9", "claude-opus-5-5", 10))).unwrap();
     transcripts::read_on(&path, &mut place);
     assert_eq!(place.units, 50.0);
-    // the places kept in state/ go on after a restart: a new Places reads them
     let file = w.t.path().join("state/.progress-board-costs.json");
     fs::create_dir_all(file.parent().unwrap()).unwrap();
     let mut first = Places::open(&file);
@@ -299,7 +281,6 @@ fn the_agents_logs_count_and_a_log_in_another_project_is_found() {
         10.0,
         "the transcript and its agent's log"
     );
-    // the record's folder is not the project the transcript is in: it is found by its session id
     w.record("104", "sid-u", &w.clone.join("elsewhere"), json!({}));
     w.log(
         &w.clone.join("moved"),
@@ -327,8 +308,6 @@ fn a_line_longer_than_a_chunk_is_gone_past_and_the_reply_after_it_counts() {
     assert_eq!((place.at, place.units), (text.len() as u64, 500.0));
 }
 
-// ---- yours and the others
-
 #[test]
 fn a_record_whose_pid_runs_no_claude_is_not_listed() {
     let w = World::new("sessions-nopid");
@@ -344,14 +323,13 @@ fn a_record_whose_pid_runs_no_claude_is_not_listed() {
         "sid-e",
         &cwd,
         json!({"name": "other program", "nameSource": "user"}),
-    ); // its pid runs vim now
+    );
     w.record(
         "702",
         "sid-f",
         &cwd,
         json!({"name": "later claude", "nameSource": "user", "startedAt": 100_000_u64}),
-    ); // a crashed one's record
-       // the process must start no later than its record's startedAt + 60 s (1_000_000 ms is 1000 s past the epoch)
+    );
     let now = Timestamp::from_second(1_000 + 120).unwrap();
     let table = "  700     1    02:00 /usr/local/bin/claude --resume\n  701     1    02:00 vim notes\n  702     1    02:00 claude\n";
     let got = seen(&w, table, now);
@@ -411,7 +389,6 @@ fn a_derived_name_shows_the_first_words_of_the_first_request() {
         Timestamp::from_second(1_100).unwrap(),
     );
     assert_eq!(got.yours[0].name, "Fix the board please now");
-    // a name given by hand stays, and a long request is cut at 100 characters with an ellipsis
     w.record(
         "701",
         "sid-h",
@@ -490,31 +467,31 @@ fn an_idle_session_named_by_hand_is_not_in_clean_up() {
         "s1",
         &cwd,
         json!({"name": "pr-watch-f9", "nameSource": "derived"}),
-    ); // idle, made up: cleaned
+    );
     w.record(
         "701",
         "s2",
         &cwd,
         json!({"name": "mine", "nameSource": "user"}),
-    ); // by hand
+    );
     w.record(
         "702",
         "s3",
         &cwd,
         json!({"name": "pr-watch-dev", "nameSource": "user"}),
-    ); // the board's own
+    );
     w.record(
         "703",
         "s4",
         &cwd,
         json!({"name": "pr-watch-g1", "nameSource": "derived", "status": "busy"}),
-    ); // busy
+    );
     w.record(
         "704",
         "s5",
         &w.home,
         json!({"name": "pr-watch-h2", "nameSource": "derived"}),
-    ); // not yours
+    );
     let table = (700..705)
         .map(|p| format!("  {p}     1    02:00 claude\n"))
         .collect::<String>();
@@ -527,8 +504,6 @@ fn an_idle_session_named_by_hand_is_not_in_clean_up() {
     assert_eq!(ended, vec![("pr-watch-f9", "700")]);
     assert_eq!(got.cleanup[0].sid, "s1");
 }
-
-// ---- the Log
 
 #[test]
 fn the_log_shows_30_lines_newest_first_cut_at_240() {
@@ -566,8 +541,6 @@ fn a_gone_queue_log_is_red() {
     );
 }
 
-// ---- where a runner's session runs, and its model
-
 const NOW: &str = "2026-10-31T00:55:00+02:00";
 
 #[test]
@@ -601,7 +574,6 @@ fn an_antigravity_session_says_antigravity_sonnet_high() {
             false
         )
     );
-    // Gemini Flash on the Gemini pool says so in words
     w.answer(
         name,
         "103",
@@ -625,7 +597,6 @@ fn a_default_model_is_the_one_live_saw_and_an_antigravity_run_does_not_take_a_cl
         &w.t.path().join("sessions").join(name).to_string_lossy(),
         "agy -p # Who does what",
     );
-    // "default": the lane names no model, Claude Code started on Opus 5.5 with a 1M window
     w.answer(
         name,
         "103",
@@ -652,7 +623,6 @@ fn a_default_model_is_the_one_live_saw_and_an_antigravity_run_does_not_take_a_cl
         .clone()
         .unwrap();
     assert_eq!(on.words(at(NOW), &zone()), "Claude · Opus 5.5 xhigh");
-    // the same answer file goes on in Antigravity (a cut run does): live's Claude model is not its model
     w.answer(
         name,
         "103",
@@ -699,12 +669,11 @@ fn the_newer_answer_wins_when_a_pid_is_used_twice() {
     );
 }
 
-/// A Claude runner session of pid 103 with a log, its source written by the runner after a refusal that lasts until `until`
 fn claude_after_refusal(name: &str, until: i64) -> (World, String) {
     let w = World::new(name);
     let cwd = w.clone.join("dev");
     w.record("103", "sid-r", &cwd, json!({}));
-    w.log(&cwd, "sid-r", &[reply("m1", SONNET_5_5, 1_000_000)]); // 3 M units of Sonnet
+    w.log(&cwd, "sid-r", &[reply("m1", SONNET_5_5, 1_000_000)]);
     let file = "20261031-100000-build.txt";
     let source =
         json!({"source": "claude", "model": "sonnet", "effort": "high", "out_till": until});
@@ -736,7 +705,6 @@ fn a_claude_session_after_a_refusal_says_out_till_04_41() {
             false
         )
     );
-    // the wait is over: the note is gone
     assert_eq!(
         on.words(at("2026-10-31T05:00:00+02:00"), &zone()),
         "Claude · Sonnet 5.5 high"
@@ -777,7 +745,7 @@ fn no_source_written_says_source_unknown_in_red() {
     w.record("103", "sid-s", &cwd, json!({}));
     w.log(&cwd, "sid-s", &[reply("m1", SONNET_5_5, 100)]);
     let name = "20261031-100000-build.txt";
-    w.answer(name, "103", &[]); // a session that began before the runner wrote .source
+    w.answer(name, "103", &[]);
     let table = runner_table(
         &w.t.path().join("sessions").join(name).to_string_lossy(),
         "claude -p # Who does what",
@@ -803,7 +771,6 @@ fn no_source_written_says_source_unknown_in_red() {
         "{:?}",
         got.unread()
     );
-    // a source the runner wrote that is not one it knows is unknown too, and a ps that cannot run is red, not an empty list
     w.answer(
         name,
         "103",
@@ -833,11 +800,10 @@ fn the_row_and_in_flight_say_where_the_session_runs_and_red_when_they_cannot() {
     r["sessions"]["runner"][0]["runs_on"] = json!({"Ok": {"on": "Antigravity", "model": "Sonnet 5.5", "effort": "high", "out_till": null}});
     let mut h = drawn_from(Board::new(r.clone()), WIDE);
     fold(&mut h, "Sessions");
-    fold(&mut h, "Tools"); // folded at first
+    fold(&mut h, "Tools");
     h.get_by_label("Runs on");
-    h.get_by_label("Antigravity · Sonnet 5.5 high"); // the lane's In flight
-    h.get_by_label_contains("Antigravity · Sonnet 5.5 high · 0.15 M units so far"); // the Sessions row
-                                                                                    // a source the read could not tell: "source unknown" in both, and nothing says a model
+    h.get_by_label("Antigravity · Sonnet 5.5 high");
+    h.get_by_label_contains("Antigravity · Sonnet 5.5 high · 0.15 M units so far");
     r["sessions"]["runner"][0]["runs_on"] =
         json!({"Err": "source unknown: 1-build.txt.source is not there"});
     let mut h = drawn_from(Board::new(r), WIDE);
@@ -943,13 +909,13 @@ fn runs_on_names_the_review_after_the_build() {
     assert_eq!(
         words(r#"{"source":"claude","model":"fable","effort":"high","out_till":0}"#),
         "Claude · Fable 5.2 high"
-    ); // an S build: none
+    );
     let out = at("2026-10-31T04:41:00+02:00").as_second();
     assert_eq!(
         words(&format!(
             r#"{{"source":"claude","model":"opus","effort":"high","out_till":{out},"review":{{"model":"opus","effort":"high"}}}}"#
         )),
-        "Claude · Opus 5.5 high · review Opus 5.5 high (Antigravity out till 04:41)" // the review words stand before the note
+        "Claude · Opus 5.5 high · review Opus 5.5 high (Antigravity out till 04:41)"
     );
 }
 

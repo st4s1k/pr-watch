@@ -1,5 +1,3 @@
-// In flight's Check is a link that opens its log under the card (Close log shuts it); Push and Live are plain with a hover that
-// says so. A running ship of the Refactor lane, made up.
 mod common;
 use common::*;
 
@@ -18,7 +16,6 @@ const ITEM: &str = "The oak table is sanded before the elm chairs";
 const PUSH_HOVER: &str = "Pushes the commit to main when the check passes. Nothing to open.";
 const LIVE_HOVER: &str = "Done when the runners restart on the new build. Nothing to open.";
 
-/// The Refactor lane's item in its Check, with a log for its check
 fn in_check() -> Flight {
     Flight {
         item: ITEM.into(),
@@ -125,7 +122,6 @@ fn a_press_on_check_opens_its_log_and_close_log_shuts_it() {
     let mut h = running(read_in_check(in_check()), &rec, WIDE);
     click_in(&mut h, "REFACTOR IN FLIGHT", "Check");
     for _ in 0..50 {
-        // the log is read on a thread of its own
         settle(&mut h);
         if says(&h, "log removed") {
             break;

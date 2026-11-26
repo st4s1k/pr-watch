@@ -1,7 +1,3 @@
-//! Every open branch of the story as chains from its repo's default branch up, read from the PRs' bases: a PR on main
-//! is a chain of one, a stack a longer one, and a story may have several of each, in more than one repo. Only open PRs
-//! count (a merged one has left the chain); a subtask branch with no PR yet joins on the base its WORK.md names. Chains
-//! that are the start of a longer one are dropped.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -10,7 +6,6 @@ use crate::subtask::Subtask;
 use crate::words::Words;
 
 const DEFAULT_BRANCHES: [&str; 3] = ["main", "master", "develop"];
-/// A chain longer than this is a loop in the bases.
 const LONGEST: usize = 12;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -31,14 +26,12 @@ pub struct Chain {
     pub nodes: Vec<StackNode>,
 }
 
-/// A node and the branch it stands on.
 #[derive(Clone)]
 struct Node {
     node: StackNode,
     base: String,
 }
 
-/// The PR a node is read from: its number, page and base.
 type Found = (u64, String, String);
 
 struct Reader<'a> {
@@ -49,7 +42,6 @@ struct Reader<'a> {
 }
 
 impl Reader<'_> {
-    /// The node of `branch` in `repo`: the PR given, else the open PR of the branch; read once.
     fn node(&mut self, repo: Option<&Path>, branch: &str, pr: Option<Found>, base: &str) -> Node {
         let id = (repo.map(Path::to_path_buf), branch.to_string());
         if let Some(seen) = self.seen.get(&id) {
@@ -99,7 +91,6 @@ pub fn stack(facts: &dyn Facts, subs: &[Subtask]) -> Vec<Chain> {
     for s in subs {
         mine.entry(s.key.as_str()).or_insert(s);
     }
-    // the same key may have a row in several repos
     let rows = subs
         .iter()
         .map(|s| ((s.repo.as_deref(), s.key.as_str()), s))

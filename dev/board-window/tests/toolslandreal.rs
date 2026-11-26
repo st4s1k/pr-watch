@@ -1,9 +1,3 @@
-// The tools landing on a real git (src/toolsland/world.rs and notes.rs): a made-up clone with a bare origin in a temp folder,
-// the item's worktree beside it, a made-up check, `dev/made-up-check`, the cargo lock in the temp folder. An item lands (pushed, its
-// file in done/tools, the clone on main) or parks (its file in parked/tools, its branch kept); a rebase whose only clash is the
-// board's version settles itself; the clone's own memory and notes go to main first; its other edits make it wait. Ported from
-// runner/ts/tests/toolsreal.test.mjs, versionclash.test.mjs and notesworld.test.mjs. No test changes a runner file (the real
-// restart would ask this Mac's tmux), starts a session, or tells the dev chat. The steps on a made-up world: toolsland.rs.
 #[path = "common/queueworld.rs"]
 mod queueworld;
 use prw_dev::session::limitwait::LimitWait;
@@ -25,10 +19,8 @@ use std::process::Command;
 const ITEM: &str = "First item.";
 const BRANCH: &str = "tools/first-item";
 
-// The runner runs it twice: all but the window, then the window. It fails while a file BROKEN is there, and once for a file FLAKY
 const CHECK: &str = "#!/bin/bash\necho \"$*\" >> \"RAN_FILE\"\n[ -f FLAKY ] && { rm FLAKY; echo \"FAILED: tests\"; exit 1; }\n[ -f BROKEN ] && { echo \"FAILED: tests\"; exit 1; }\necho \"ALL BOARD CHECKS PASSED (fake)\"\n";
 
-/// The made-up check of a tools folder, in place of the tree's own program built by cargo
 fn made_up(dir: &Path) -> Command {
     Command::new(dir.join("made-up-check"))
 }
@@ -36,12 +28,11 @@ fn made_up(dir: &Path) -> Command {
 struct Made {
     w: World,
     real: Real,
-    other: PathBuf,  // another Mac's clone: main moves from there
-    tree: PathBuf,   // the item's worktree
-    checks: PathBuf, // each run of the made-up check: its words
+    other: PathBuf,
+    tree: PathBuf,
+    checks: PathBuf,
 }
 
-/// A made-up short session: no end of its own, the rebase not settled
 fn ended(result: &str) -> End {
     End {
         result: result.into(),
@@ -64,8 +55,6 @@ fn failing_session(_tools: &Path, _dir: &Path, _task: &str, _label: &str, _opts:
     ended("FAILED rebase · x")
 }
 
-/// A made-up short session that settles `app.ts` as both sides and goes on with the rebase, in the worktree the prompt names from
-/// the clone (it starts in the clone, as the other lanes': the worktree is work/tools beside it)
 fn settling_session(_tools: &Path, clone: &Path, _task: &str, _label: &str, _opts: Opts) -> End {
     let dir = &clone.parent().unwrap().join("work/tools/dev");
     write(&dir.join("app.ts"), "both\n");
@@ -86,7 +75,6 @@ fn board(version: &str, about: &str) -> String {
     format!("{{\n  \"name\": \"devboard\",\n  \"version\": \"{version}\",\n  \"description\": \"{about}\"\n}}\n")
 }
 
-/// The files (their paths from dev/) committed in that clone with that subject
 fn commit(repo: &Path, files: &[(&str, &str)], subject: &str) {
     files
         .iter()
@@ -95,7 +83,6 @@ fn commit(repo: &Path, files: &[(&str, &str)], subject: &str) {
     git(repo, &["commit", "-q", "-m", subject]);
 }
 
-/// A clone whose main has the made-up check and those tools files, its queue made, and the landing's real world on it
 fn made(name: &str, files: &[(&str, &str)]) -> Made {
     let w = ready(name);
     let checks = w.tmp.join("checks");
@@ -127,7 +114,6 @@ fn made(name: &str, files: &[(&str, &str)]) -> Made {
 }
 
 impl Made {
-    /// The item queued, and built: its worktree on its branch from main, those files in one commit
     fn built(&mut self, files: &[(&str, &str)]) {
         put(
             &self.w.q,
@@ -154,10 +140,9 @@ impl Made {
         commit(&self.tree, files, "The item");
         self.real.flight(&[
             "build", "--item", ITEM, "--branch", BRANCH, "--by", "runner",
-        ]); // as the loop says it
+        ]);
     }
 
-    /// Main moves on, from the other Mac; the clone has fetched it
     fn ahead(&self, files: &[(&str, &str)], subject: &str) {
         git(&self.other, &["pull", "-q", "--ff-only", "origin", "main"]);
         commit(&self.other, files, subject);
@@ -205,7 +190,7 @@ fn lands_for_real() {
         "the clone took it"
     );
     assert_eq!(m.in_clone("dev/devboard/x.ts"), "built\n");
-    let done_at = m.origin(&["log", "-1", "--format=%H", "--grep=^done: ", "queue"]); // its done file is in its done commit
+    let done_at = m.origin(&["log", "-1", "--format=%H", "--grep=^done: ", "queue"]);
     let done: Value = serde_json::from_str(
         &m.origin(&["show", &format!("{done_at}:done/tools/first-item.json")]),
     )
@@ -425,8 +410,8 @@ fn notes_go_to_main() {
     write(
         &m.w.clone.join("dev/memory/n.md"),
         "top\nmiddle\nbottom mine\n",
-    ); // both sides edited it, in different places
-    write(&m.w.clone.join("dev/README.md"), "mine\n"); // an edit elsewhere is not committed
+    );
+    write(&m.w.clone.join("dev/README.md"), "mine\n");
     let mut took = m.real.take_main();
     took.moved.sort();
     assert_eq!(
@@ -555,7 +540,7 @@ fn clone_waits_for_own_edits() {
         "the clone is left as it is"
     );
     assert_eq!(m.in_clone("dev/devboard/z.ts"), "start\n");
-    git(&m.w.clone, &["checkout", "-q", "--", "dev/devboard/x.ts"]); // the edit gone: taken at the next pass
+    git(&m.w.clone, &["checkout", "-q", "--", "dev/devboard/x.ts"]);
     assert_eq!(
         m.real.take_main(),
         Taken {
@@ -595,7 +580,7 @@ fn check_reruns_a_failed_part() {
         .unwrap()
         .ends_with("ALL BOARD CHECKS PASSED (fake)\n"));
 
-    write(&m.tree.join("dev/BROKEN"), "x\n"); // it fails alone too: failed, and nothing more is named flaky
+    write(&m.tree.join("dev/BROKEN"), "x\n");
     assert!(!m.real.check(out.to_str().unwrap()));
     assert!(fs::read_to_string(&out).unwrap().contains("FAILED: tests"));
     assert_eq!(fs::read_to_string(m.state("flaky.log")).unwrap(), flaky);
@@ -675,7 +660,7 @@ fn clone_wait_file_for_real() {
     assert_eq!(row(&m)["told"], "");
     m.real.clone_free();
     assert!(!m.state("live-wait.json").exists());
-    m.real.clone_told(); // no wait: nothing written
+    m.real.clone_told();
     assert!(!m.state("live-wait.json").exists());
 }
 
@@ -723,7 +708,7 @@ fn fix_session_passes_item_and_stopped_does_not_park_again() {
     m.built(&[("BROKEN", "x\n")]);
     m.w.q
         .park("tools", "first-item", "the maintainer parked it")
-        .unwrap(); // the park that ended the session
+        .unwrap();
     ToolsLand::land(&mut m.real, ITEM, BRANCH);
     assert_eq!(
         fs::read_to_string(m.state("fix-opts.txt")).unwrap(),

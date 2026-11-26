@@ -1,6 +1,3 @@
-// What the devboard tells after it updated: at start it reads the last commit it showed (state/.board-built), writes its own,
-// and lists the subjects of the program commits between them as one note in Notifications. A commit that changes only tests
-// is no update; no file kept before is no note; past 8 titles a "Show all" fold (the board's chevron) holds the rest.
 mod common;
 use common::{card, click, commit_files, drawn_from, fold, picture, quiet, Tools, H, WIDE};
 use egui_kittest::kittest::{By, Queryable};
@@ -10,19 +7,16 @@ use std::fs;
 const SRC: &str = "dev/board-window/src/a.rs";
 const TEST: &str = "dev/board-window/tests/a.rs";
 
-/// A tools folder whose repo has a first commit; its hash
 fn start(name: &str) -> (Tools, String) {
     let t = Tools::new(name);
     let first = commit_files(&t, "First", &[(SRC, "0")]);
     (t, first)
 }
 
-/// A program commit, each with new text in the source file
 fn program(t: &Tools, subject: &str) -> String {
     commit_files(t, subject, &[(SRC, subject)])
 }
 
-/// The board a window starts as: the seen marks and the built commit read from `t`, which main.rs does at start
 fn window(t: &Tools, built: &str) -> H {
     let mut b = Board::new(quiet());
     b.keep_seen(t.path());
@@ -30,7 +24,6 @@ fn window(t: &Tools, built: &str) -> H {
     drawn_from(b, WIDE)
 }
 
-/// The commit the record's last line holds
 fn kept(t: &Tools) -> String {
     let text = fs::read_to_string(t.path().join("state/.board-built")).unwrap();
     let last: serde_json::Value = serde_json::from_str(text.lines().last().unwrap()).unwrap();
@@ -102,7 +95,7 @@ fn dismissed_it_stays_gone_after_a_restart() {
     fold(&mut h, "Notifications");
     click(&mut h, "Dismiss", 0);
     assert!(h.query_by_label("fold Notifications").is_none());
-    t.file("state/.board-built", &first); // as if the file still held the older commit
+    t.file("state/.board-built", &first);
     let h = window(&t, &built);
     assert!(
         h.query_by_label("fold Notifications").is_none(),
@@ -122,16 +115,15 @@ fn past_eight_titles_a_show_all_fold_holds_the_rest() {
     fold(&mut h, "Notifications");
     h.get_by_label("Devboard updated: 10 changes");
     for n in 3..=10 {
-        h.get_by_label(&format!("Change number {n}")); // newest first: the eight newest show
+        h.get_by_label(&format!("Change number {n}"));
     }
     for n in [1, 2] {
         assert!(h.query_by_label(&format!("Change number {n}")).is_none());
     }
-    fold(&mut h, "Show all"); // the board's chevron, as every fold has
+    fold(&mut h, "Show all");
     for n in [1, 2] {
         h.get_by_label(&format!("Change number {n}"));
     }
-    // other cards say "more" in their own words: only the cut's line counts
     let cut = By::new().predicate(|n| {
         n.label()
             .or_else(|| n.value())

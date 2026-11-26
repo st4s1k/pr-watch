@@ -1,4 +1,3 @@
-// The devboard's window has its own icon: a square RGBA picture.
 use prw_dev::window::Window;
 
 #[test]

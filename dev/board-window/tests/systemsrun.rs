@@ -1,6 +1,3 @@
-// What the three systems' check does while a run goes (src/cmds/systemsrun.rs, watch_run and after_run), through a made-up gh:
-// a failed job's log is saved the moment its job ends, while another system's job still runs, and queue.log names its first
-// error. No test pushes or runs gh. They were runner/ts/tests/systemsworld.test.mjs.
 use prw_dev::cmds::systemsrun::{after_run, first_error, watch_run, RunWorld, Step};
 use serde_json::{json, Value};
 
@@ -9,8 +6,6 @@ const LOG: &str = "2026-11-07T18:43:01.1234567Z ##[group]Run cargo clippy\n\
 2026-11-07T18:43:09.1234567Z   --> crates/core/src/notify.rs:27:5\n\
 2026-11-07T18:43:10.1234567Z ##[error]Process completed with exit code 101.";
 
-/// A made-up gh: look n shows looks[n] (the last one stays), a job's log is `api`; every call it got is kept, and only a pause
-/// moves its clock
 struct Fake {
     looks: Vec<Value>,
     api: String,
@@ -64,7 +59,6 @@ fn job(name: &str, status: &str, conclusion: &str, id: u64, failed_step: &str) -
     json!({ "name": name, "status": status, "conclusion": conclusion, "databaseId": id, "steps": steps })
 }
 
-/// The three systems' jobs, all done, with that conclusion for linux
 fn done(linux: &str) -> Value {
     json!([
         job("windows", "completed", "success", 0, ""),
@@ -113,8 +107,8 @@ fn a_failed_job_s_log_is_saved_when_it_ends_and_the_cancel_comes_last() {
     assert_eq!(
         w.calls[2],
         "api repos/st4s1k/pr-watch/actions/jobs/7/logs --allow-escape-sequences"
-    ); // linux, on the second look, before macos ends
-    assert_eq!(w.calls.iter().filter(|c| c.starts_with("api")).count(), 2); // each failed job once
+    );
+    assert_eq!(w.calls.iter().filter(|c| c.starts_with("api")).count(), 2);
     assert_eq!(
         said,
         [
@@ -125,7 +119,7 @@ fn a_failed_job_s_log_is_saved_when_it_ends_and_the_cancel_comes_last() {
     assert_eq!(
         w.calls.last().unwrap(),
         "run cancel 41 --repo st4s1k/pr-watch"
-    ); // windows never answered
+    );
     assert!(
         w.log.find("== linux ==").unwrap() < w.log.find("== macos ==").unwrap(),
         "{}",
@@ -133,7 +127,7 @@ fn a_failed_job_s_log_is_saved_when_it_ends_and_the_cancel_comes_last() {
     );
     assert_eq!(w.log.matches("error: method").count(), 2);
 
-    let mut green = fake(vec![done("success")], LOG); // three green jobs read no log and cancel nothing
+    let mut green = fake(vec![done("success")], LOG);
     let answer = watch_run(
         &mut green,
         "41",
@@ -167,7 +161,7 @@ fn first_error_names_the_step_the_error_and_its_file() {
     assert_eq!(
         first_error(&steps, LOG),
         "Clippy: method `options` is never used, crates/core/src/notify.rs:27"
-    ); // the column is dropped
+    );
     assert_eq!(
         first_error(
             &steps,
@@ -196,10 +190,10 @@ fn first_error_names_the_step_the_error_and_its_file() {
         0,
         30,
     );
-    assert_eq!(said, ["Test: Process completed with exit code 1."]); // no error line: the ##[error] line
+    assert_eq!(said, ["Test: Process completed with exit code 1."]);
 
     let mut said: Vec<String> = vec![];
-    let mut no_log = fake(vec![done("failure")], ""); // a log that cannot be read is a word, and the check goes on
+    let mut no_log = fake(vec![done("failure")], "");
     let answer = watch_run(
         &mut no_log,
         "41",

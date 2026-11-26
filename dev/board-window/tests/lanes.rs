@@ -1,5 +1,3 @@
-// The lanes read as a tree with an icon each, their titles stay pinned while you scroll, and a row that waits says
-// "after <item>" in grey after its title (the maintainer, 2026-10-30: "Queue C2"; "hard to distinguish which queue is which quickly visually").
 mod common;
 use common::saved;
 use common::{card, painted, settle, texts_and_dots, Text, H};
@@ -29,8 +27,6 @@ fn item(id: &str, n: usize, after: &[&str]) -> QueueRow {
     }
 }
 
-/// The saved read with Rust's queue a chain (old-files waits for the switch, which comes last) and Tools with three
-/// parked rows
 fn world(after: bool) -> Value {
     let mut r = saved();
     let at = |ids: &[&'static str]| if after { ids.to_vec() } else { vec![] };
@@ -54,7 +50,6 @@ fn world(after: bool) -> Value {
     r
 }
 
-/// The board in a 700 wide window `high` tall, the top cards and the first three lanes folded, Rust's queue whole
 fn board(read: Value, high: f32) -> H {
     let mut b = Board::new(read);
     for k in [
@@ -73,7 +68,6 @@ fn board(read: Value, high: f32) -> H {
     h
 }
 
-/// Scrolls the board until `key`'s card has gone `past` points above the place it had (the wheel, as a hand)
 fn scroll_past(h: &mut H, key: &str, past: f32) {
     let top = card(h, key).frame.min.y;
     h.hover_at(egui::pos2(10.0, 200.0));
@@ -85,12 +79,11 @@ fn scroll_past(h: &mut H, key: &str, past: f32) {
         source: egui::MouseWheelSource::Wheel,
     });
     for _ in 0..12 {
-        settle(h); // the scroll glides over a few frames
+        settle(h);
     }
     assert!(card(h, key).frame.min.y < 0.0, "the board did not scroll");
 }
 
-/// Each picture the last frame painted: its place and its texture
 fn pictures(h: &H) -> Vec<(Rect, egui::TextureId)> {
     fn walk(shape: &egui::Shape, out: &mut Vec<(Rect, egui::TextureId)>) {
         match shape {
@@ -109,7 +102,6 @@ fn pictures(h: &H) -> Vec<(Rect, egui::TextureId)> {
     out
 }
 
-/// The place cell of the row titled `title`: the first text on the row's line, left of the title
 fn place(h: &H, title: &str) -> String {
     let at = words(h, title)
         .into_iter()
@@ -137,7 +129,6 @@ fn words(h: &H, w: &str) -> Vec<Text> {
         .collect()
 }
 
-/// The text `w` that is drawn in the top `limit` points of the window
 fn on_top(h: &H, w: &str, limit: f32) -> Text {
     words(h, w)
         .into_iter()
@@ -155,7 +146,6 @@ fn sections_sit_one_step_in_with_a_guide() {
         chevron.width() + 4.0,
         "a part sits one step in"
     );
-    // a 1 pt line down from under the fold arrow to the lane's last part
     let guide = painted(&h)
         .1
         .into_iter()
@@ -176,7 +166,6 @@ fn sections_sit_one_step_in_with_a_guide() {
         "it starts under the header"
     );
     assert!(guide[1].y >= last - 4.0, "it ends at the lane's last part");
-    // the gap between two lanes: the tree's 10 pt over today's
     let gap = card(&h, "REFACTOR").frame.min.y - lane.frame.max.y;
     assert!(gap >= 10.0 + 6.0, "{gap} pt between two lanes");
 }
@@ -185,7 +174,7 @@ fn sections_sit_one_step_in_with_a_guide() {
 fn each_lane_has_its_own_icon() {
     let mut h = board(world(true), 1500.0);
     for _ in 0..10 {
-        std::thread::sleep(std::time::Duration::from_millis(20)); // the pictures load on threads of their own
+        std::thread::sleep(std::time::Duration::from_millis(20));
         settle(&mut h);
     }
     let mut seen = vec![];
@@ -201,7 +190,6 @@ fn each_lane_has_its_own_icon() {
             .into_iter()
             .find(|t| frame.contains(t.rect.center()))
             .expect("the lane's name");
-        // the picture nearest to the name, on its left
         let (rect, id) = pictures(&h)
             .into_iter()
             .filter(|(r, _)| {
@@ -220,10 +208,9 @@ fn each_lane_has_its_own_icon() {
 #[test]
 fn the_stack_pins_lane_section_columns() {
     let mut h = board(world(true), 400.0);
-    // Rust's queue, scrolled about three rows in
     scroll_past(&mut h, "REFACTOR QUEUE", 20.0 + 26.0 + 3.0 * 22.0 - 40.0);
     let lane = on_top(&h, "Refactor", 60.0);
-    let top = lane.rect.center().y - 13.0; // the pinned header row is 26 high
+    let top = lane.rect.center().y - 13.0;
     let part = on_top(&h, "Queue", 120.0);
     let column = on_top(&h, "Title", 120.0);
     assert!(
@@ -279,7 +266,6 @@ fn the_pinned_header_folds_its_lane() {
     let mut h = board(world(true), 400.0);
     scroll_past(&mut h, "REFACTOR QUEUE", 20.0 + 26.0 + 3.0 * 22.0 - 40.0);
     on_top(&h, "Queue", 120.0);
-    // the pinned header folds its lane
     h.query_all(By::new().label("fold Refactor"))
         .find(|n| n.rect().center().y > 0.0 && n.rect().center().y < 60.0)
         .expect("the pinned fold arrow")
@@ -355,7 +341,6 @@ fn a_waiting_row_has_a_place_and_a_grey_note() {
 #[test]
 fn a_need_in_another_lane_does_not_move_the_row() {
     let mut r = saved();
-    // b waits for a, which is in this queue; a waits for x, which is not: a stands first, b right after it
     let next = vec![item("rust-b", 1, &["rust-a"]), item("rust-a", 2, &["x"])];
     common::queue(&mut r, "refactor", |q| q.rows = next);
     let h = board(r, 2200.0);
@@ -434,7 +419,6 @@ fn the_lane_line_is_below_the_top_bar() {
     }
 }
 
-/// The place of each rectangle the last frame filled with `colour`
 fn fills(h: &H, colour: egui::Color32) -> Vec<Rect> {
     fn walk(shape: &egui::Shape, colour: egui::Color32, out: &mut Vec<Rect>) {
         match shape {
@@ -450,8 +434,6 @@ fn fills(h: &H, colour: egui::Color32) -> Vec<Rect> {
     out
 }
 
-/// A VIP row has a 2 pt violet bar at its left edge and a faint violet tint, queued and sorted. A plain row has
-/// neither, and no label or blank row stands between them (the maintainer, 2026-11-04: "1 Bar and tint").
 #[test]
 fn a_vip_row_has_a_bar_and_a_tint() {
     use prw_dev::theme::VIOLET;
@@ -517,7 +499,6 @@ fn a_vip_row_has_a_bar_and_a_tint() {
     common::picture(&mut h, "vip-bar-and-tint", Some(frame));
 }
 
-/// The Refactor lane with "Running" in flight, VIP or not as its flight says (the reader sets that from the item's id: tests/flight.rs)
 fn running(vip: bool) -> H {
     let mut r = world(false);
     let stage = |name, state| Stage {
@@ -559,9 +540,6 @@ fn running(vip: bool) -> H {
     board(r, 2200.0)
 }
 
-/// A VIP item in flight has a VIP tag right of its title and a violet progress bar, as the Queue's VIP row has its
-/// violet bar (the maintainer, 2026-11-05: "color the progress line of a vip item in vip style and add a vip tag").
-/// A plain one has a green bar and no tag.
 #[test]
 fn a_vip_item_in_flight_has_a_tag_and_a_violet_bar() {
     use prw_dev::theme::{GREEN, VIOLET};
@@ -598,9 +576,6 @@ fn a_vip_item_in_flight_has_a_tag_and_a_violet_bar() {
     }
 }
 
-/// The Refactor lane read from real files by the real reader (the lanes case, with a VIP item being built in parts): In flight
-/// shows the item by its part's title, with a VIP tag right of it and a violet bar, and the Building line under it, which
-/// names the item's full title, has the tag too
 #[test]
 fn a_vip_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_line() {
     use prw_dev::theme::{GREEN, VIOLET};
@@ -705,7 +680,7 @@ fn every_kind_shows() {
         q.rows = vec![bug, item("rust-feat", 2, &[])]
     });
     let h = board(r, 2200.0);
-    let frame = card(&h, "REFACTOR QUEUE").frame; // the other lanes' queues have kinds of their own
+    let frame = card(&h, "REFACTOR QUEUE").frame;
     let kind = |word: &str| {
         words(&h, word)
             .into_iter()
@@ -718,7 +693,6 @@ fn every_kind_shows() {
 
 #[test]
 fn all_five_lanes_show_the_same_four_headings() {
-    // the maintainer, 2026-10-30: "make sure all queues have all sections"
     let mut r = saved();
     for key in ["queue", "bugs", "testfix", "tools", "refactor"] {
         common::queue(&mut r, key, |q| {
@@ -729,7 +703,7 @@ fn all_five_lanes_show_the_same_four_headings() {
         r["later"][key] = json!({"rows": [{"id": "l", "day": "10-30 00:32", "title": format!("{key} later"), "valuable": "kept"}]});
     }
     let mut b = Board::new(r);
-    b.folded.remove("TOOLS"); // folded at first
+    b.folded.remove("TOOLS");
     let h = common::drawn_from(b, common::WIDE);
     for lane in ["FEATURES", "BUGS", "TESTS", "TOOLS", "REFACTOR"] {
         for part in ["QUEUE", "DONE", "PARKED", "LATER"] {
@@ -786,7 +760,6 @@ fn runner_rows_read_the_lane_header_words() {
     }
 }
 
-/// A fact of 0 draws its number and its word in the dim grey, so it recedes (the maintainer, 2026-11-20: "zeroes should be dimmer")
 #[test]
 fn a_zero_count_and_its_word_draw_in_the_dim_grey() {
     let mut r = world(true);

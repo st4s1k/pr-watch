@@ -19,7 +19,7 @@ fn the_fixtures_work_md_parses() {
         .collect();
     assert_eq!(table, ["ABC-101", "ABC-102", "ABC-103"]);
     assert_eq!(work.order, ["ABC-101", "ABC-102", "ABC-103"]);
-    assert!(work.blocker.is_none()); // "Blocker: none for the code"
+    assert!(work.blocker.is_none());
 }
 
 #[test]
@@ -117,7 +117,6 @@ fn a_blocker_says_why_in_short_and_in_its_own_words() {
             blocker.said["ABC-103"],
             "ABC-103 overlaps PR #68. It adds the same rule. Plan: when #68 merges, check the rule; if #68 drops it, add it here."
         );
-    // a key in the heading holds the whole heading as its reason
     let head = Work::parse("# ABC-1 — T\n\n## Blocker: ABC-103 waits on the platform release\n")
         .blocker
         .expect("a blocker");
@@ -126,13 +125,11 @@ fn a_blocker_says_why_in_short_and_in_its_own_words() {
         head.said["ABC-103"],
         "ABC-103 waits on the platform release"
     );
-    // none: no blocker
     assert!(
         Work::parse("# ABC-1 — T\n\n## Blocker: none for the code\n\n- ABC-2 waits\n")
             .blocker
             .is_none()
     );
-    // the key must stand within the first 4 characters: an emoji counts two units, as in the TypeScript
     assert!(
         Work::parse("# ABC-1 — T\n\n## Blocker / x\n\n- 🚧🚧 ABC-2 waits\n")
             .blocker

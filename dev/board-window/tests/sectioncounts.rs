@@ -1,5 +1,3 @@
-// The counts in the Runners and Jobs titles (the maintainer, 2026-11-14, mockup section-stats): "N working" and "N paused",
-// "N not running" in amber, each only above 0; the Jobs title "N running", "N paused"; a job clock not read counts in unread.
 mod common;
 use common::{saved, Tools};
 use prw_dev::reader::{Kept, Moment};
@@ -17,7 +15,6 @@ fn say(facts: Vec<prw_dev::parts::Fact>) -> String {
         .join(" ")
 }
 
-/// The saved read with all five runners running in `state`
 fn all_in(state: &str) -> Value {
     let mut r = saved();
     for lane in LANES {
@@ -39,7 +36,7 @@ fn one_paused_and_one_stopped_runner_read_two_working_one_paused_one_not_running
     r["holds"]["lanes"] = json!({"bugs": {"Ok": ""}});
     r["runners"]["tools"]["Ok"]["running"] = false.into();
     r["runners"]["tools"]["Ok"]["state"] = "Stopped".into();
-    r["runners"]["refactor"]["Ok"]["state"] = "Waiting".into(); // grey: not counted
+    r["runners"]["refactor"]["Ok"]["state"] = "Waiting".into();
     assert_eq!(
         say(RowState::counts(&r)),
         "2 working 1 paused 1 not running"

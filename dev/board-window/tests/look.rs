@@ -1,5 +1,3 @@
-// Pictures of the board for looking at it, not checks: with BOARD_PICTURES=<folder>, the whole board at 72 dpi and
-// parts of it at 144 dpi, in the states worth a look.
 mod common;
 use common::saved;
 use eframe::egui::{self, Rect};
@@ -61,7 +59,6 @@ fn shot(h: &mut Harness<'static, Board>, folder: &str, name: &str, around: Optio
         .expect("save");
 }
 
-/// The parts picture: every shared part in its looks (partsheet.rs), then each part's normal cell under the pointer
 fn parts_pictures(folder: &str) {
     let mut h = Harness::builder()
         .with_size(egui::vec2(900.0, 1100.0))
@@ -106,7 +103,6 @@ fn pictures() {
     let mut h = harness(board(&[]), 1100.0, 1250.0, 2.0);
     shot(&mut h, f, "look-top", None);
 
-    // Settings, Notifications, Errors and Sessions open, the rest folded
     let mut h = harness(
         board(&[
             "SETTINGS",
@@ -130,7 +126,6 @@ fn pictures() {
     );
     shot(&mut h, f, "look-open", Some(upto));
 
-    // the lanes: the top folded
     let mut h = harness(
         board(&["RUNNERS", "USAGE", "RELEASED"]),
         1100.0,
@@ -142,7 +137,6 @@ fn pictures() {
     h.run_steps(4);
     shot(&mut h, f, "look-lanes", None);
 
-    // the chart under the pointer
     let mut h = harness(board(&["RUNNERS"]), 1100.0, 1100.0, 2.0);
     let chart = card(&h, "WEEK CHART");
     h.hover_at(chart.lerp_inside(egui::vec2(0.3, 0.5)));
@@ -150,14 +144,12 @@ fn pictures() {
     let usage = card(&h, "USAGE");
     shot(&mut h, f, "look-chart-hover", Some(usage));
 
-    // a narrow window
     let mut h = harness(board(&[]), 640.0, 1400.0, 2.0);
     shot(&mut h, f, "look-narrow", None);
 
     limit_pictures(f);
 }
 
-/// The fixture's read with `mode` picked and today's gate numbers, its chart made; `past`: the week past 100 %
 fn mode_read(mode: Mode, past: bool) -> serde_json::Value {
     let mut read: serde_json::Value =
         serde_json::from_str(include_str!("../fixtures/usage.json")).unwrap();
@@ -182,7 +174,6 @@ fn mode_read(mode: Mode, past: bool) -> serde_json::Value {
     read
 }
 
-/// Each mode's Week chart and Day chart, and a week past 100 %
 fn limit_pictures(f: &str) {
     let all: Vec<(String, Mode, bool)> = MODES
         .iter()
@@ -208,9 +199,6 @@ fn limit_pictures(f: &str) {
     }
 }
 
-// The numbers of the ux check (~/.pr-watch-dev/mockups/board-window/ux-check.md): with BOARD_MEASURE set, where each part starts
-// (in the first screen of a 900 high window or not), how wide the cards and the week chart are, and the sizes and
-// distances on the frequent paths, in points. Printed, not checked.
 #[test]
 fn measures() {
     if std::env::var("BOARD_MEASURE").is_err() {
@@ -250,12 +238,11 @@ fn measures() {
             cards.max.x,
             chart.width()
         );
-        // a runner's row: from its state, where the eye is, to its Pause
         let state = h
             .get_all_by_label("Waits for room · 17:35")
             .next()
             .map(|n| n.rect());
-        let pause = h.get_all_by_label("Pause").next().map(|n| n.rect()); // the first runner's row
+        let pause = h.get_all_by_label("Pause").next().map(|n| n.rect());
         if let (Some(s), Some(p)) = (state, pause) {
             println!("A runner's Pause from its state: {}", fitts(s.center(), p));
         }

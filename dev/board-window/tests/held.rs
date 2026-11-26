@@ -1,9 +1,6 @@
-// The dev guard's hold (src/held.rs): a message to a session is held once with the session guard's refusals. A quiz is
-// never held (hooks only stop damage, 2026-11-19). Made-up world: a temp held folder and sessions list.
 use prw_dev::held::World;
 use serde_json::{json, Value};
 
-// the temp folder goes when the test ends, a failed one included
 struct Temp(World, std::path::PathBuf);
 impl Drop for Temp {
     fn drop(&mut self) {
@@ -22,7 +19,6 @@ fn world(name: &str) -> Temp {
         std::env::temp_dir().join(format!("dev-guard-held-test-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    // a fake guard: refuses any path with $TMPDIR in it, or a Bash command starting with `prw repo`
     let guard = "grep -q 'TMPDIR\\|prw repo' && { echo 'outside its folders' >&2; exit 2; }; exit 0 # guard ";
     let settings = json!({"hooks": {"PreToolUse": [{"hooks": [{"command": guard}]}]}}).to_string();
     let sessions = json!({"sessions": [{"id": "plan-PRJ-1843", "command": ["claude", "--settings", settings]}]}).to_string();
@@ -101,14 +97,12 @@ fn a_message_to_no_session_or_a_clean_one_passes() {
     assert!(w.hold(&other).is_none());
 }
 
-// A trial of the session's guard leaves no record in the state folder, and a `<path>` blank is not tried.
 #[test]
 fn a_trial_leaves_no_errors_record_and_a_placeholder_is_not_tried() {
     let state = std::env::temp_dir().join(format!("dev-guard-held-state-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&state);
     std::fs::create_dir_all(&state).unwrap();
     let w = world("record");
-    // a made-up guard that, like the real one, writes a record where PRW_STATE_DIR points before it refuses
     let guard = "in=$(cat); echo r >> \"$PRW_STATE_DIR/errors.log\"; case \"$in\" in *'prw repo'*|*'<path>'*) echo no >&2; exit 2;; esac; exit 0 # guard ";
     let settings = json!({"hooks": {"PreToolUse": [{"hooks": [{"command": guard}]}]}}).to_string();
     let sessions = json!({"sessions": [{"id": "plan-PRJ-1843", "command": ["claude", "--settings", settings]}]}).to_string();

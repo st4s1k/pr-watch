@@ -1,7 +1,3 @@
-// An item moved onto a main that moved (src/ship/rebase.rs) on a made-up world: git's rebase first, a clash settled by one short
-// session in the fix folder, its answer kept only when it sits on top of main, a dropped network the same rebase again later
-// (5 min, doubled up to an hour), a failed login again at once, the session's task word for word. Ported from
-// runner/ts/tests/rebase.test.mjs and its shipkit.mjs.
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use prw_dev::ship::rebase::{Rebase, RebaseWorld};
@@ -11,21 +7,18 @@ use std::path::{Path, PathBuf};
 const FIX: &str = "/w/pr-watch-work/fix";
 const DEV: &str = "/w/pr-watch-work/dev";
 
-/// A made-up world: each step it took, in order, in `steps`; each queue.log line in `said`. Everything goes well unless a test
-/// says otherwise
 #[derive(Default)]
 struct Made {
     steps: Vec<String>,
     said: Vec<String>,
     slept: Vec<u64>,
     tasks: Vec<String>,
-    moved: bool,        // main moved since the item's base: no sha is on top of it
-    rebases: Vec<bool>, // git's rebase at each try, true when none left
-    sessions: Vec<End>, // each session's end, in order; one with no result when none left
-    at: HashMap<PathBuf, String>, // the sha checked out in each folder
+    moved: bool,
+    rebases: Vec<bool>,
+    sessions: Vec<End>,
+    at: HashMap<PathBuf, String>,
 }
 
-/// A session's end with that result line
 fn end(result: &str) -> End {
     End {
         result: result.into(),
@@ -59,7 +52,7 @@ impl RebaseWorld for Made {
         self.steps.push("fetch".into());
     }
     fn is_ancestor(&mut self, _a: &str, b: &str) -> bool {
-        !self.moved || b.ends_with('\'') || b == "settled" // a rebased sha ends in '
+        !self.moved || b.ends_with('\'') || b == "settled"
     }
     fn merge_base(&mut self, _a: &str, _b: &str) -> String {
         "fork".into()
@@ -119,7 +112,6 @@ impl RebaseWorld for Made {
     }
 }
 
-/// A world where main moved and git's rebase stops in the folder and in the fix folder, its one session ending with `result`
 fn clash(result: &str) -> Made {
     Made {
         moved: true,
@@ -190,7 +182,7 @@ fn no_from_takes_the_fork_for_the_session() {
     assert_eq!(
         w.steps[0],
         "rebase /w/pr-watch-work/ship item onto origin/main from "
-    ); // git: the commits not on main
+    );
     assert_eq!(
         w.steps[3],
         format!("rebase {FIX} item onto origin/main from fork")
@@ -214,7 +206,7 @@ fn an_answer_not_on_main_or_none_is_given_up() {
             w.steps[w.steps.len() - 2..],
             ["session rebase".to_string(), format!("abort {FIX}")],
             "{result}"
-        ); // nothing checked out
+        );
     }
 }
 
@@ -225,9 +217,9 @@ fn a_dropped_network_tries_again_and_the_waits_double_to_an_hour() {
         sessions: vec![offline(); 8],
         ..Made::default()
     };
-    assert_eq!(Rebase::fix(&mut w, "item", "shipped0", "base0"), ""); // the ninth session gave no answer
+    assert_eq!(Rebase::fix(&mut w, "item", "shipped0", "base0"), "");
     assert_eq!(w.slept, [300, 600, 1200, 2400, 3600, 3600, 3600, 3600]);
-    assert_eq!(w.steps.iter().filter(|step| *step == "fetch").count(), 8); // one for each wait
+    assert_eq!(w.steps.iter().filter(|step| *step == "fetch").count(), 8);
     assert_eq!(
         w.said[1],
         "  the network or the API is down: the rebase again in 5 min"
@@ -236,7 +228,6 @@ fn a_dropped_network_tries_again_and_the_waits_double_to_an_hour() {
         w.said[3],
         "  the network or the API is down: the rebase again in 10 min"
     );
-    // the network back: the same rebase goes
     let mut w = Made {
         rebases: vec![false, false],
         sessions: vec![offline(); 2],
@@ -255,9 +246,9 @@ fn a_failed_login_tries_again_at_once() {
             ..end("")
         }],
         ..Made::default()
-    }; // the second goes
+    };
     assert_eq!(Rebase::fix(&mut w, "item", "shipped0", "base0"), "item'");
-    assert!(w.slept.is_empty(), "{:?}", w.slept); // the login wait holds the next session
+    assert!(w.slept.is_empty(), "{:?}", w.slept);
     assert_eq!(
         w.said[1],
         "  the login failed: the rebase again once it works"
@@ -266,7 +257,7 @@ fn a_failed_login_tries_again_at_once() {
 
 #[test]
 fn the_task_is_nodes_word_for_word() {
-    let nodes = include_str!("ship/rebase-prompt.txt"); // written by node's rebasePrompt before it went
+    let nodes = include_str!("ship/rebase-prompt.txt");
     assert_eq!(
         Rebase::prompt("abc", "origin/main", "fork", "../pr-watch-work/bugfix"),
         nodes

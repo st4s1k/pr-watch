@@ -1,6 +1,3 @@
-// The board in a window of its own, from the day case (tests/progress/day) read here: `cargo run --example show` in
-// dev/board-window. The case is copied to a folder of its own with no repo above it, so the git parts of the read are red.
-// Its buttons only record their press.
 use prw_dev::reader::moment::fill;
 use prw_dev::reader::{Kept, Moment};
 use prw_dev::Board;
@@ -8,7 +5,6 @@ use serde_json::json;
 use std::fs;
 use std::path::Path;
 
-/// The files of `from` under `to`, folders made
 fn copy(from: &Path, to: &Path) {
     fs::create_dir_all(to).unwrap();
     for entry in fs::read_dir(from).unwrap().flatten() {

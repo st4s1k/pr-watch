@@ -1,6 +1,3 @@
-// The merge drivers a replay picks with (src/cmds/mergedrivers.rs, the twin of runner/ts/mergedrivers.ts): the ratchet's
-// counts add up from both sides, a key one side added or removed follows that side, written as Python's tests write it;
-// CHANGELOG.md keeps main's file and adds the item's new Unreleased sections on top. Made-up files only.
 use prw_dev::cmds::mergedrivers::MergeDriver;
 use serde_json::{json, Value};
 
@@ -17,12 +14,12 @@ fn the_ratchet_adds_both_sides_and_a_key_one_side_added_or_removed_follows_that_
     assert_eq!(
         MergeDriver::ratchet_merge(None, Some(&json!(3)), Some(&json!(5))),
         Some(json!(5))
-    ); // no base: the larger
+    );
     let (x, y) = (Value::from("x"), Value::from("y"));
     assert_eq!(
         MergeDriver::ratchet_merge(Some(&x), Some(&y), Some(&x)),
         Some(y)
-    ); // not a count: the side that changed it
+    );
 }
 
 #[test]
@@ -51,8 +48,7 @@ fn changelog_keeps_mains_file_with_the_items_new_unreleased_sections_on_top() {
     assert_eq!(
         MergeDriver::changelog_merge(item, main, item).unwrap(),
         main
-    ); // nothing new on the item's side
-       // the section is already in a release of main's file: it lands once, not twice
+    );
     let held = "# Changelog\n\n## v1.1.0\n\n### New thing\n\nN.\n\n## v1.0.0\n\n- one\n";
     assert_eq!(
         MergeDriver::changelog_merge(base, held, item).unwrap(),

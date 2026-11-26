@@ -1,6 +1,3 @@
-// The runners' switches (src/control/, `prw-dev run pause` and the others), on a made-up tools folder under the target's temp
-// folder: a fake tmux that records its calls, and an `end` that records the pids it was asked to end. No real tmux session
-// starts and no real process is signalled.
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
@@ -47,18 +44,17 @@ struct Lab {
     tmux: Fake,
     ended: RefCell<Vec<i32>>,
     slept: RefCell<Vec<u64>>,
-    running: Cell<bool>, // a process that `pgrep -f` looks for runs (the watchdog's doctor)
-    looked: RefCell<Vec<String>>, // the patterns `pgrep -f` was asked for
-    on_sleep: RefCell<Option<OnSleep>>, // what happens in the world at each sleep
-    living: RefCell<BTreeSet<i32>>, // the pids that run (a push's, a runner's session)
-    sessions: RefCell<Vec<i32>>, // the runners' sessions the end takes
-    kept: RefCell<Vec<String>>, // the work folders kept: "<dir> <name> · <why>"
-    freed: RefCell<Vec<Vec<String>>>, // the tmux sessions left each time the lock on origin was let go
+    running: Cell<bool>,
+    looked: RefCell<Vec<String>>,
+    on_sleep: RefCell<Option<OnSleep>>,
+    living: RefCell<BTreeSet<i32>>,
+    sessions: RefCell<Vec<i32>>,
+    kept: RefCell<Vec<String>>,
+    freed: RefCell<Vec<Vec<String>>>,
     move_says: RefCell<Result<Vec<String>, String>>,
     tray_again: Cell<bool>,
 }
 
-/// Stop's world beside the tmux: the processes, the sessions, the folders, the lock on origin (all made up)
 struct FakeEnds<'a>(&'a Lab);
 
 impl Ends for FakeEnds<'_> {
@@ -184,7 +180,6 @@ impl Lab {
     fn on_sleep(&self, change: impl Fn(&Lab) + 'static) {
         *self.on_sleep.borrow_mut() = Some(Box::new(change));
     }
-    /// The tmux sessions started, in order
     fn started(&self) -> Vec<String> {
         self.calls()
             .iter()
@@ -195,7 +190,6 @@ impl Lab {
     fn run(&self, words: &[&str]) -> Told {
         self.run_at(at(18, 2), false, words)
     }
-    /// A session's pid file, and its .how (the runner whose own Pause holds it on the third line)
     fn session(&self, name: &str, pid: i32, runner: &str) {
         fs::write(
             self.t.join(format!("sessions/{name}.pid")),
@@ -578,7 +572,6 @@ fn pause_at_sets_and_clears_the_mark_and_refuses_an_unknown_lane() {
         out.contains("no runner nope: queue, bugs, testfix, tools or refactor"),
         "{out}"
     );
-    // a runner that has not reached its line: Resume leaves the mark; one that did: Resume takes the mark and the wait away
     lab.run(&["pause-at", "bugs", "Next one"]);
     lab.run(&["resume", "bugs"]);
     let marks: Value =
@@ -948,7 +941,7 @@ fn restart_leaves_a_runner_you_stopped_and_keeps_one_an_earlier_restart_marked()
         "its own stop is not turned into the restart's"
     );
     let old = Lab::new("restart-old-stop", &["pr-watch-bugs"]);
-    old.put("STOP-bugs", ""); // a stop in the old file still counts
+    old.put("STOP-bugs", "");
     assert_eq!(old.run(&["restart"]).out, "stays stopped: pr-watch-bugs\n");
     let all = Lab::new(
         "restart-all-stopped",
@@ -970,7 +963,7 @@ fn restart_leaves_a_runner_you_stopped_and_keeps_one_an_earlier_restart_marked()
         &["pr-watch-tests", "pr-watch-bugs", "pr-watch-tools-runner"],
     );
     twice.run(&["restart"]);
-    let Told { out, .. } = twice.run(&["restart"]); // the next tools ship, while both are still on their items
+    let Told { out, .. } = twice.run(&["restart"]);
     assert_eq!(
         out,
         "restarts after its item: pr-watch-bugs pr-watch-tools-runner\n"
@@ -1011,7 +1004,7 @@ fn restart_starts_the_loops_again_never_one_gone_or_turned_off() {
     off.run(&["restart"]);
     assert_eq!(off.started(), vec!["pr-watch-restart"], "{:?}", off.calls());
     let doctor = Lab::new("loops-doctor", &["pr-watch-bugs", "pr-watch-watchdog"]);
-    doctor.running.set(true); // its doctor works now: it starts again by itself once it sees its code changed
+    doctor.running.set(true);
     doctor.run(&["restart"]);
     assert!(
         !doctor
@@ -1028,7 +1021,7 @@ fn restart_starts_the_loops_again_never_one_gone_or_turned_off() {
         )]
     );
     let old = Lab::new("loops-old-off", &["pr-watch-bugs", "pr-watch-watchdog"]);
-    old.put(".off-pr-watch-watchdog", ""); // the old files that said a loop is off still count
+    old.put(".off-pr-watch-watchdog", "");
     old.put(".off-pr-watch-tests", "");
     old.run(&["restart"]);
     assert_eq!(old.started(), vec!["pr-watch-restart"], "{:?}", old.calls());
@@ -1062,7 +1055,7 @@ fn restart_wait_starts_each_runner_again_once_it_ended_then_the_watchdog() {
         "holds.json",
         &json!({"stopped": {"app": stopped_by_you(), "tools": stopped_by_you()}}).to_string(),
     );
-    lab.on_sleep(|lab| lab.tmux.kill("pr-watch-queue")); // the feature runner ends at the first wait
+    lab.on_sleep(|lab| lab.tmux.kill("pr-watch-queue"));
     let Told { code, .. } = lab.run(&["restart-wait"]);
     assert_eq!(code, 0);
     assert_eq!(
@@ -1098,7 +1091,7 @@ fn restart_wait_starts_each_runner_again_once_it_ended_then_the_watchdog() {
     let taken = Lab::new("wait-taken", &["pr-watch-queue", "pr-watch-tests"]);
     taken.put(".restart-pr-watch-queue", "");
     taken.on_sleep(|lab| {
-        lab.tmux.kill("pr-watch-queue"); // a stop took the mark away as the runner ended
+        lab.tmux.kill("pr-watch-queue");
         lab.remove("state/.restart-pr-watch-queue");
     });
     taken.run(&["restart-wait"]);
@@ -1225,7 +1218,7 @@ fn stop_wait_now_waits_for_the_push_then_ends_every_loop_and_only_the_sessions()
     lab.sessions.borrow_mut().push(701);
     lab.on_sleep(|lab| {
         if lab.slept.borrow().len() == 2 {
-            lab.living.borrow_mut().remove(&41); // the push ends after two looks
+            lab.living.borrow_mut().remove(&41);
         }
     });
     let Told { code, .. } = lab.run(&["stop-wait"]);
@@ -1244,7 +1237,7 @@ fn stop_wait_now_waits_for_the_push_then_ends_every_loop_and_only_the_sessions()
         "pr-watch-refactor-2",
         "pr-watch-groom-sweep",
         "pr-watch-docs-sweep",
-    ]); // the loops, the health loop, each builder from 2 up, then the sweeps
+    ]);
     assert_eq!(lab.calls(), kills(&order));
     assert!(!lab.state(".restart-pr-watch-bugs").exists() && !lab.state(".restarting").exists());
     assert_eq!(*lab.ended.borrow(), vec![701]);
@@ -1391,7 +1384,7 @@ fn free_origin_drops_this_macs_lock_and_leaves_another_macs() {
     );
     let lock = || git(&repo, &["ls-remote", "origin", "refs/runner/lock"]);
     let take = |host: &str| {
-        let tree = git(&other, &["mktree"]); // the empty tree
+        let tree = git(&other, &["mktree"]);
         let commit = git(
             &other,
             &[
@@ -1413,7 +1406,7 @@ fn free_origin_drops_this_macs_lock_and_leaves_another_macs() {
         );
         fs::write(tools.join("state/origin-lock.json"), "{}\n").unwrap();
     };
-    take("mac-a"); // the commit is not in the clone: it is fetched to be read
+    take("mac-a");
     assert!(!lock().is_empty());
     let mac_a = Origin {
         q: queue,
@@ -1452,7 +1445,7 @@ fn stop_now_names_a_tools_merge_and_never_a_lock_whose_holder_is_gone() {
             lab.put(&format!("{lock}/pid"), &format!("{pid}\n"));
         }
         lab.living.borrow_mut().extend(living);
-        lab.on_sleep(|lab| lab.living.borrow_mut().clear()); // both merges end at the first look
+        lab.on_sleep(|lab| lab.living.borrow_mut().clear());
         lab.run(&["stop-wait"]);
         let stopped = fs::read_to_string(lab.state("STOPPED")).unwrap();
         assert_eq!(stopped.lines().nth(1), Some(said), "{stopped}");
@@ -1491,8 +1484,8 @@ fn keep_work_puts_what_is_uncommitted_on_a_branch_and_leaves_the_folder_clean() 
         None,
         "no folder"
     );
-    fs::write(dev.join("a.txt"), "two\n").unwrap(); // changed
-    fs::write(dev.join("b.txt"), "new\n").unwrap(); // and new
+    fs::write(dev.join("a.txt"), "two\n").unwrap();
+    fs::write(dev.join("b.txt"), "new\n").unwrap();
     let (branch, ok) = queue
         .branch
         .keep_work(&dev, "dev", "Stopped by you")

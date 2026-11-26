@@ -1,4 +1,3 @@
-// The window's icons: small line drawings (SVG, 16 x 16 box, from app-frame-2.html), drawn white and tinted when painted.
 use eframe::egui::{Color32, Image, Rect, Ui};
 
 macro_rules! svg {
@@ -72,7 +71,6 @@ impl Icon {
         }
     }
 
-    /// Draws the icon in `rect`, in one colour
     pub fn paint(self, ui: &Ui, rect: Rect, colour: Color32) {
         let uri = format!("bytes://icon-{self:?}.svg");
         Image::from_bytes(uri, self.svg().as_bytes())

@@ -1,7 +1,3 @@
-// The Tools lane read by the window from real files in a temp tools folder: state/tools-flight.json as whoever builds writes
-// it, the item files of dev/queue/tools, the holds, and a temp git repo for the clone check. Four stages (Build and Check run
-// with their minutes, Merge and Live are held), the queue with the item in flight first, a pause that takes minutes off, a
-// failed check with its fix session, and a record that is no JSON shown red.
 mod common;
 use common::{ago, at, commit_at, commit_files, git, session, Tools};
 use prw_dev::reader::buildcosts::Built;
@@ -17,7 +13,6 @@ use prw_dev::reader::{tools, Kept};
 use prw_dev::Error;
 use serde_json::{json, Value};
 
-/// A tools folder with two items in dev/queue/tools and this record
 fn world(name: &str, record: Value) -> Tools {
     let t = Tools::new(name);
     t.item(
@@ -34,12 +29,10 @@ fn world(name: &str, record: Value) -> Tools {
     t
 }
 
-/// The In flight of the Tools lane at 10:30
 fn flight_of(t: &Tools, sessions: &Sessions, built: &[Built]) -> Result<InFlight, String> {
     flight_with(t, sessions, built, &[])
 }
 
-/// The same with the Tools lane's lines of queue.log
 fn flight_with(
     t: &Tools,
     sessions: &Sessions,
@@ -60,7 +53,6 @@ fn flight_with(
     .map_err(|why| why.to_string())
 }
 
-/// The Parts row of the item in flight as one line, with these lines of queue.log; none when it has no row
 fn parts_row(t: &Tools, log: &[&str]) -> Option<String> {
     match flight_with(t, &Sessions::default(), &[], log) {
         Ok(InFlight::Item(f)) => f.parts.map(|p| p.line()),
@@ -84,7 +76,6 @@ fn words(s: &Stage) -> (prw_dev::reader::shipping::StageState, &str, &str, &str)
     )
 }
 
-/// The Tools queue's titles, with the one marked as being built
 fn queue_of(t: &Tools) -> Vec<(String, bool)> {
     let runners: Vec<(&'static str, Result<Runner, Error>)> = vec![];
     let record = tools::record(&mut Kept::default(), &t.path().join("state"));
@@ -191,7 +182,6 @@ fn a_record_at_merge_shows_merge_held_with_no_counter_and_the_item_out_of_the_qu
         [("Another tool".to_string(), false)],
         "it waits to merge: it is no queue item any more"
     );
-    // at live the same
     t.file("state/tools-flight.json", &json!({"item": "The tool.", "stage": "live", "since": "2026-10-30T10:00:00", "at": {"live": "2026-10-30T10:25:00"}}).to_string());
     assert_eq!(
         words(&item_of(&t).stages[3]),
@@ -202,7 +192,6 @@ fn a_record_at_merge_shows_merge_held_with_no_counter_and_the_item_out_of_the_qu
 
 #[test]
 fn times_of_the_part_before_do_not_end_this_build() {
-    // a new part of an item built in parts: its check, merge and live times are the part before's, older than this build
     let record = json!({"item": "The tool.", "stage": "build", "since": "2026-10-30T10:04:00",
         "at": {"build": "2026-10-30T10:04:00", "check": "2026-10-30T09:40:00", "merge": "2026-10-30T09:48:00", "live": "2026-10-30T09:48:00"}});
     let f = item_of(&world("part", record));
@@ -217,7 +206,6 @@ fn times_of_the_part_before_do_not_end_this_build() {
     );
 }
 
-/// The part in hand's "since" of the item in flight at this stage
 fn hand_since(t: &Tools, stage: &str) -> String {
     t.file(
         "state/tools-flight.json",
@@ -239,7 +227,6 @@ fn a_part_is_in_hand_since_only_while_it_builds_or_checks() {
     let t = world("hand-since", json!({}));
     assert_eq!(hand_since(&t, "build"), "10:04");
     assert_eq!(hand_since(&t, "check"), "10:04");
-    // pushed: the text says the part is built; the next part is not in hand until its build starts
     assert_eq!(hand_since(&t, "merge"), "");
     assert_eq!(hand_since(&t, "live"), "");
 }
@@ -252,7 +239,6 @@ fn an_item_built_in_parts_has_a_parts_row_with_its_pushes_of_today() {
     );
     assert_eq!(parts_row(&t, &[]), None, "an item with no parts has no row");
     t.file("queue/items/the-tool.md", "Built in 8 parts.\nPart 1 built 2026-10-27: the ash.\nPart 2 built 2026-10-28: the elm.\nPart 3 built 2026-10-29: the oak.\n");
-    // the item's three part commits on main; only a push of one of them counts, once, and its time is the commit's
     let repo = t.path().parent().unwrap();
     let times = [ago(50), ago(40), ago(30)];
     let sha: Vec<String> = (1..=3)
@@ -274,15 +260,15 @@ fn an_item_built_in_parts_has_a_parts_row_with_its_pushes_of_today() {
     let hm = |n: usize| times[n][11..16].to_string();
     let log = [
         "2026-10-29 23:10 start: The tool.".to_string(),
-        format!("2026-10-29 23:50   pushed {} to main", sha[0]), // yesterday's
+        format!("2026-10-29 23:50   pushed {} to main", sha[0]),
         "2026-10-30 08:00 start: Another tool.".to_string(),
-        "2026-10-30 08:30   pushed bbbbbbb to main".to_string(), // another item's
+        "2026-10-30 08:30   pushed bbbbbbb to main".to_string(),
         "2026-10-30 09:00 start: The tool.".to_string(),
         format!("2026-10-30 09:20   pushed {} to main", sha[1]),
         "2026-10-30 09:21   pushed the queue to origin".to_string(),
         "2026-10-30 09:30 start: The tool.".to_string(),
         format!("2026-10-30 09:48   pushed {} to main", sha[2]),
-        format!("2026-10-30 09:49   pushed {} to main", sha[2]), // the same commit twice counts once
+        format!("2026-10-30 09:49   pushed {} to main", sha[2]),
     ];
     let log: Vec<&str> = log.iter().map(String::as_str).collect();
     assert_eq!(
@@ -307,9 +293,7 @@ fn an_item_built_in_parts_has_a_parts_row_with_its_pushes_of_today() {
             .as_str()
         )
     );
-    // no push of this item today: the row ends after the part
     assert_eq!(parts_row(&t, &log[..5]).as_deref(), Some("Part 4 of 8"));
-    // a new total changes the row; an item that names no total leaves that out
     t.file(
         "queue/items/the-tool.md",
         "Built in 10 parts.\nPart 3 built 2026-10-29: the oak.\n",
@@ -355,16 +339,13 @@ fn build_says_its_sessions_last_step_and_how_long_ago_it_came() {
         step_of(&running).map(|s| s.line()),
         Some(("quiet 7 min · read items.rs".to_string(), true))
     );
-    // paused: the quiet stops counting at the pause
     t.file(
         "state/holds.json",
         &json!({"paused": {"tools": "2026-10-30T10:25:00"}}).to_string(),
     );
     assert_eq!(step_of(&running).map(|s| s.age), Some(120));
-    // another lane's session, or no build session: no step
     running.runner[0].lane = "bugs".into();
     assert_eq!(step_of(&running), None);
-    // past Build the card says the stage's own words
     t.file(
         "state/tools-flight.json",
         &json!({"item": "The tool.", "stage": "check", "since": "2026-10-30T10:20:00"}).to_string(),
@@ -382,7 +363,6 @@ fn a_pause_takes_its_minutes_off_and_a_paused_stage_stops_at_the_pause() {
         "10",
         "30 min of wall clock, 20 of them held by a pause"
     );
-    // paused now: it stops counting at the pause (the earlier of the top Pause and its own)
     t.file(
         "state/tools-flight.json",
         &json!({"item": "The tool.", "stage": "build", "since": "2026-10-30T10:00:00"}).to_string(),
@@ -433,14 +413,12 @@ fn live_waits_for_the_runner_once_the_clone_has_main_and_keeps_its_note_before()
         "waits: the runners restart",
         "main is behind origin/main: the note stays"
     );
-    // no main at all: git cannot say, which is an error, never a guess
     git(&["update-ref", "-d", "refs/remotes/origin/main"]);
     let why = flight_of(&t, &Sessions::default(), &[]).unwrap_err();
     assert!(
         why.contains("git merge-base of origin/main failed"),
         "{why}"
     );
-    // a note that does not start with waits: is never looked at
     t.file("state/tools-flight.json", &json!({"item": "The tool.", "stage": "live", "since": "2026-10-30T10:00:00", "note": "restarting"}).to_string());
     assert_eq!(item_of(&t).stages[3].detail, "restarting");
 }
@@ -497,17 +475,14 @@ fn what_the_build_cost_is_its_session_while_it_builds_then_the_finished_build_th
         ready: "def5678 Another".into(),
         ..Built::default()
     };
-    // building: its session's cost so far, and a build like it usually costs the middle of those that finished
     assert_eq!(
         units(&running, std::slice::from_ref(&named)),
         (Some(0.59), Some(2.0))
     );
-    // building with no session of its own (paused, between sessions): not known, never an earlier item's cost
     assert_eq!(
         units(&Sessions::default(), &[named.clone(), other.clone()]).0,
         None
     );
-    // checked, merged or live: the build that finished and names its title, else the newest tools build, else none
     let record = |stage: &str| {
         t.file("state/tools-flight.json", &json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": stage, "since": "2026-10-30T10:00:00", "at": {"build": "2026-10-30T09:00:00", "check": "2026-10-30T10:00:00"}}).to_string())
     };
@@ -556,7 +531,6 @@ fn a_record_that_is_no_json_or_has_a_word_the_window_does_not_know_is_red() {
         let err = flight_of(&t, &Sessions::default(), &[]).unwrap_err();
         assert!(err.contains(why), "{text}: {err}");
     }
-    // the runner says nothing of a record it cannot read, and the queue stays as its folder has it
     t.file("state/tools-flight.json", "{ not json");
     assert_eq!(queue_of(&t).len(), 2);
 }
@@ -586,14 +560,12 @@ fn a_time_or_a_count_it_cannot_read_is_red_and_one_it_is_not_given_is_not_known(
         let err = flight_of(&t, &Sessions::default(), &[]).unwrap_err();
         assert!(err.contains(why), "{record}: {err}");
     }
-    // a count written as digits is read as the runner's own tools read it
     t.file(
         "state/tools-flight.json",
         &json!({"item": "X", "since": "2026-10-30T10:00:00", "held": {"build": "1200"}})
             .to_string(),
     );
     assert_eq!(item_of(&t).stages[0].value, "10");
-    // no time at all for the stage it is in: its minutes are not known, never 0
     t.file(
         "state/tools-flight.json",
         &json!({"item": "X", "stage": "build"}).to_string(),

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The list row and the card's head say Rebasing…
+- **Fixed** After your yes to Rebase now, the PR's row in My PRs and its card's head say "Rebasing…" at
+  once, dim. Before, both kept their old words until the answer came.
+
 ### A chat can give a ticket's body as a file
 
 - **Changed** A chat can write a ticket's body to a file and run `prw ticket-draft <chat> body @<file>`.

@@ -1,9 +1,10 @@
 use crate::folds::Folds;
+use crate::inplace::InPlace;
 use crate::merged::Which;
 use crate::mergedview::{MergedGo, MergedView};
 use crate::myprs::{Band, Card, Group, MyPrs, Sub};
 use crate::panehead::PaneHead;
-use crate::pending::Control;
+use crate::pending::{Control, Pending};
 use crate::state::State;
 use eframe::egui::{
     self, containers::Sides, text::LayoutJob, Frame, Margin, Pos2, Rect, RichText, ScrollArea,
@@ -60,6 +61,7 @@ impl List<'_> {
             selected,
             folds,
             merged,
+            pending,
             ..
         } = &mut *self.state;
 
@@ -73,7 +75,7 @@ impl List<'_> {
                     .and_then(|answer| answer.list(Which::Mine));
                 let go = ui
                     .scope(|ui| {
-                        Self::cards(ui, my_prs, read_failed, selected, folds);
+                        Self::cards(ui, my_prs, read_failed, selected, folds, pending);
                         yours.and_then(|list| {
                             MergedView {
                                 which: Which::Mine,
@@ -108,22 +110,22 @@ impl List<'_> {
         let free = |key: &&String| pending.intent(&Control::Rebase, key).is_none();
         let rebasing = all
             .iter()
-            .any(|key| pending.intent(&Control::Rebase, key).is_some());
+            .find_map(|key| InPlace::at(pending, Control::Rebase, key.clone()).words());
         let waits = all.iter().any(|key| pending.waits(&Control::Rebase, key));
         let reason = all
             .iter()
             .find_map(|key| pending.reason(&Control::Rebase, key));
         let behind = all.iter().filter(free).count();
         let reading = rebase.is_reading();
-        if behind < 2 && !rebasing && reason.is_none() {
+        if behind < 2 && rebasing.is_none() && reason.is_none() {
             return;
         }
         ui.horizontal(|ui| {
             ui.add_space(theme::PAD);
-            if rebasing {
+            if let Some(words) = rebasing {
                 let t = theme::tokens(ui.ctx());
                 widgets::pending(ui, waits, |ui| {
-                    ui.label(RichText::new("Rebasing\u{2026}").color(t.blue))
+                    ui.label(RichText::new(words).color(t.blue))
                 });
             }
             if behind >= 2 {
@@ -159,6 +161,7 @@ impl List<'_> {
         read_failed: &Option<String>,
         selected: &mut Option<String>,
         folds: &mut Folds,
+        pending: &Pending,
     ) {
         crate::profile_fn!();
         match my_prs.as_ref() {
@@ -168,7 +171,7 @@ impl List<'_> {
                 }
             }
             Some(data) => {
-                Self::band(ui, &data.band, selected, folds);
+                Self::band(ui, &data.band, selected, folds, pending);
             }
             None if read_failed.is_none() => {
                 Self::empty(ui, "Reading My PRs…");
@@ -278,16 +281,22 @@ impl List<'_> {
             });
     }
 
-    fn band(ui: &mut Ui, band: &Band, selected: &mut Option<String>, folds: &mut Folds) {
+    fn band(
+        ui: &mut Ui,
+        band: &Band,
+        selected: &mut Option<String>,
+        folds: &mut Folds,
+        pending: &Pending,
+    ) {
         let num_w = Self::number_width(ui, band);
         if band.groups.is_empty() {
             for card in &band.cards {
-                Self::row(ui, card, num_w, selected);
+                Self::row(ui, card, num_w, selected, pending);
             }
             return;
         }
         for group in &band.groups {
-            Self::group(ui, band, group, num_w, selected, folds);
+            Self::group(ui, band, group, num_w, selected, folds, pending);
         }
     }
 
@@ -315,9 +324,10 @@ impl List<'_> {
         num_w: f32,
         selected: &mut Option<String>,
         folds: &mut Folds,
+        pending: &Pending,
     ) {
         if !group.fold {
-            Self::rows(ui, band, &group.cards, num_w, selected);
+            Self::rows(ui, band, &group.cards, num_w, selected, pending);
             return;
         }
         let key = Folds::group(&group.key);
@@ -332,10 +342,10 @@ impl List<'_> {
         let link = (!group.url.is_empty()).then_some((words.as_str(), group.url.as_str()));
         widgets::fold_header(ui, &group.title, &group.count, note, link, &mut open);
         if open {
-            Self::rows(ui, band, &group.cards, num_w, selected);
+            Self::rows(ui, band, &group.cards, num_w, selected, pending);
             for sub in &group.subs {
                 Self::sub_line(ui, sub);
-                Self::rows(ui, band, &sub.cards, num_w, selected);
+                Self::rows(ui, band, &sub.cards, num_w, selected, pending);
             }
         }
         if open != kept {
@@ -343,9 +353,16 @@ impl List<'_> {
         }
     }
 
-    fn rows(ui: &mut Ui, band: &Band, keys: &[String], num_w: f32, selected: &mut Option<String>) {
+    fn rows(
+        ui: &mut Ui,
+        band: &Band,
+        keys: &[String],
+        num_w: f32,
+        selected: &mut Option<String>,
+        pending: &Pending,
+    ) {
         for card in keys.iter().filter_map(|key| band.card(key)) {
-            Self::row(ui, card, num_w, selected);
+            Self::row(ui, card, num_w, selected, pending);
         }
     }
 
@@ -383,7 +400,7 @@ impl List<'_> {
         }
     }
 
-    fn row(ui: &mut Ui, card: &Card, num_w: f32, selected: &mut Option<String>) {
+    fn row(ui: &mut Ui, card: &Card, num_w: f32, selected: &mut Option<String>, pending: &Pending) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let is_selected = selected.as_deref() == Some(card.key.as_str());
@@ -419,7 +436,12 @@ impl List<'_> {
         }
 
         let state_font = theme::semibold(theme::BODY);
-        let state_colour = card.tone().colour(t);
+        let rebase = InPlace::at(pending, Control::Rebase, card.key.clone());
+        let (state_words, state_colour) = match rebase.words() {
+            Some(words) if rebase.waits() => (words, t.blue.gamma_multiply(theme::BUSY_OPACITY)),
+            Some(words) => (words, t.blue),
+            None => (card.word.as_str(), card.tone().colour(t)),
+        };
         let has_spinner = card.icon.as_deref() == Some("spinner");
         let spin_w = if has_spinner {
             theme::SPINNER_SMALL + theme::SMALL_GAP
@@ -427,7 +449,7 @@ impl List<'_> {
             0.0
         };
         let max_state = ((right - left) * 0.42 - spin_w).max(0.0);
-        let state_galley = widgets::truncated(ui, &card.word, state_font, state_colour, max_state);
+        let state_galley = widgets::truncated(ui, state_words, state_font, state_colour, max_state);
         let state_x = right - state_galley.size().x;
         ui.painter().galley(
             Pos2::new(state_x, cy - state_galley.size().y / 2.0),

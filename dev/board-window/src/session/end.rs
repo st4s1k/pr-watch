@@ -19,6 +19,8 @@ pub struct End {
 }
 
 impl End {
+    pub const WAITS: &str = WAITS_FOR_SOURCE;
+
     pub fn stopped(answer: String) -> End {
         End {
             answer,

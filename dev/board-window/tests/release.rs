@@ -2,6 +2,7 @@
 mod queueworld;
 #[path = "common/shipkit.rs"]
 mod shipkit;
+use prw_dev::error::Error;
 use prw_dev::ship::docs::Docs;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::{MacWait, POLL};
@@ -855,7 +856,7 @@ fn the_docs_item_done_lets_the_next_cut_go() {
 #[test]
 fn a_failed_docs_sweep_cuts_the_tag() {
     let mut w = unswept();
-    w.docs = vec![Err("the session did not end READY".into())];
+    w.docs = vec![Err(Error::Failed("the session did not end READY".into()))];
     ReleaseCut::cut(&mut w);
     assert!(
         w.said.contains(
@@ -865,6 +866,27 @@ fn a_failed_docs_sweep_cuts_the_tag() {
         w.said
     );
     assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
+}
+
+#[test]
+fn a_docs_sweep_with_no_source_cuts_the_tag() {
+    let mut w = unswept();
+    w.docs = vec![Err(Error::Waits("no source has room".into()))];
+    ReleaseCut::cut(&mut w);
+    assert!(
+        w.said
+            .contains(&"  docs sweep not run (no source has room): release goes".to_string()),
+        "{:?}",
+        w.said
+    );
+    assert!(
+        !w.said.iter().any(|l| l.contains("docs sweep failed")),
+        "{:?}",
+        w.said
+    );
+    assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
+    assert_eq!(w.steps_of("docs sweep").len(), 1);
+    assert!(w.slept.is_empty(), "{:?}", w.slept);
 }
 
 #[test]

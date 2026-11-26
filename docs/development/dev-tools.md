@@ -337,7 +337,7 @@ The docs sweep (2026-10-13, the maintainer, "dont forget a docs sweep periodical
 images docs etc") runs in each release, after the green suite and before the tag (the maintainer, 2026-11-15: "before
 release, after tests are green"). It has no When line. One short session checks the pages the changes since the last sweep
 touch. The top Pause holds it, and so does its own (`pause docsweep`). The release then goes without it. A sweep that
-fails never stops the release. Its Run now button in the Jobs table runs `docsweep start`; a sweep begun after the newest
+fails never stops the release. A sweep with no source that has room does not hold the cut. Its Run now button in the Jobs table runs `docsweep start`; a sweep begun after the newest
 tag counts as the release's own. It changes nothing itself, and each drift becomes one docs item. A drift in an app page
 makes the next cut wait for that item, 3 hours at most from when the item was queued. Only four dev pages are swept. They are this page,
 `specs/devboard.md`, `specs/model-effort-tree.md` and `runner/charter.md`. Their item goes to the tools lane and holds

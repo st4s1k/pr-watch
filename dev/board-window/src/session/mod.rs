@@ -266,6 +266,12 @@ impl Session {
                 return End::stopped(answer);
             }
             if job_waits && w.week_full() {
+                if opts.no_source_wait {
+                    w.say(&format!(
+                        "  {label} session: the Claude week is at 100 %: no source wait"
+                    ));
+                    return End::waits_for_source();
+                }
                 if !told {
                     w.say(&format!(
                         "  {label} session: the Claude week is at 100 %: it waits for the reset"
@@ -284,10 +290,13 @@ impl Session {
                 w.say("  the Claude week has no room: the session goes on to the API credit");
             }
             if at >= steps.len() && Self::held_for_room(w, &steps) {
-                if !held.is_empty() {
-                    w.say(&format!(
-                        "  {label} session: no source has room, the lock's holder waits for one"
-                    ));
+                if !held.is_empty() || opts.no_source_wait {
+                    let why = if held.is_empty() {
+                        "the caller does not wait"
+                    } else {
+                        "the lock's holder waits for one"
+                    };
+                    w.say(&format!("  {label} session: no source has room, {why}"));
                     return End::waits_for_source();
                 }
                 if !told {

@@ -1,5 +1,6 @@
 use crate::busyask::BusyQuestion;
-use crate::prw::CardAction;
+use crate::prw::{CardAction, Told};
+use crate::raise::Raise;
 use crate::reviewnow::Pressed;
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -69,13 +70,14 @@ struct Held {
 pub enum Heard {
     Words(String),
     Busy(Box<BusyQuestion>),
+    Raise(Box<Raise>),
 }
 
 impl Heard {
     pub fn words(&self) -> &str {
         match self {
             Heard::Words(words) => words,
-            Heard::Busy(_) => "",
+            Heard::Busy(_) | Heard::Raise(_) => "",
         }
     }
 }
@@ -106,6 +108,22 @@ impl<T: Into<Heard>> Flight for Receiver<Result<T, String>> {
             Err(TryRecvError::Empty) => None,
             Err(TryRecvError::Disconnected) => {
                 Some(Err("Card action ended without an answer".to_string()))
+            }
+        }
+    }
+}
+
+impl Flight for Receiver<Told> {
+    fn land(&self) -> Option<Result<Heard, String>> {
+        match self.try_recv() {
+            Ok(told) => Some(match Raise::of(&told) {
+                Some(ask) => Ok(Heard::Raise(Box::new(ask))),
+                None if told.ok => Ok(Heard::Words(told.message())),
+                None => Err(told.message()),
+            }),
+            Err(TryRecvError::Empty) => None,
+            Err(TryRecvError::Disconnected) => {
+                Some(Err("The press ended without an answer".to_string()))
             }
         }
     }

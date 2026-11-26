@@ -679,6 +679,10 @@ impl Prw for Served {
         })
     }
 
+    fn session_keys(&self, id: String, keys: String) -> Receiver<Result<String, String>> {
+        self.post("/api/sessions/keys", json!({"id": id, "keys": keys}))
+    }
+
     fn stages(&self, key: String) -> Receiver<Result<StagesAnswer, String>> {
         let path = match (key.strip_prefix(TICKET), key.strip_prefix(REVIEW)) {
             (Some(ticket), _) => format!("/api/stages?ticket={}", Query::encoded(ticket)),

@@ -158,7 +158,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Usage numbers and chart (read) · `GET /api/usage` · rust-settings · test: usage, usage_chart · window: Usage › Refresh Usage
 
 ### Terminal
-- Typing in the terminal (input) · `POST /api/terminal/input` · rust-sessions · test: session_page · window: dropped · DECISIONS "A session's terminal is your own"
+- Typing in the terminal (input), now Allow input in the session's screen, which asks first; then the keys typed in the dialog go to the session · `POST /api/sessions/keys` · rust-sessions · test: sessions · window: Sessions › Allow input · asks first · DECISIONS "A session's terminal is your own"
 - Resizing the terminal (read) · `POST /api/terminal/resize` · rust-sessions · test: session_page · window: dropped · DECISIONS "A session's terminal is your own"
 - Close (button) · `POST /api/terminal/close` · rust-sessions · test: session_page · window: Sessions › Close the screen
 - Export (button) · `POST /api/terminal/export` · rust-sessions · test: session_page · window: Sessions › Export

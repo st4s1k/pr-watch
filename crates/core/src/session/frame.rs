@@ -2,7 +2,9 @@ use std::io::{self, Read, Write};
 
 use tokio::io::{AsyncRead, AsyncReadExt};
 
-pub const PROTOCOL: u32 = 1;
+pub const PROTOCOL: u32 = 2;
+
+const SIZE_ASKED: u32 = 2;
 
 const LIMIT: usize = 4 * 1024 * 1024;
 
@@ -42,6 +44,15 @@ const KINDS: [(Kind, u8); 14] = [
     (Kind::Press, 14),
 ];
 
+impl Kind {
+    pub fn asked_since(self) -> u32 {
+        match self {
+            Kind::Resize => SIZE_ASKED,
+            _ => 1,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct Frame {
     pub kind: Kind,
@@ -64,6 +75,10 @@ impl Frame {
         let mut body = cols.to_be_bytes().to_vec();
         body.extend(rows.to_be_bytes());
         Frame::new(kind, body)
+    }
+
+    pub fn protocol(&self) -> u32 {
+        <[u8; 4]>::try_from(self.body.as_slice()).map_or(0, u32::from_be_bytes)
     }
 
     pub fn window(&self) -> Option<(u16, u16)> {

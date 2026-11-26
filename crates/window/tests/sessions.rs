@@ -509,6 +509,21 @@ fn the_dialog_sizes_the_session_to_its_own_columns_and_rows_and_gives_them_back_
 }
 
 #[test]
+fn a_refused_size_says_the_screen_is_at_the_sessions_own_size_and_gives_nothing_back() {
+    let (prw, seen) = Watching::new();
+    let mut harness = sessions_window("sessions-size-refused.json", prw.refusing_sizes());
+    harness.get_by_label_contains("api #212 · review").click();
+    harness.run_steps(8);
+    assert_eq!(sizes(&seen).len(), 1, "asked once, not again every frame");
+    assert!(harness
+        .query_by_label_contains("Shown at the session's own size.")
+        .is_some());
+    harness.get_by_label("Close the screen").click();
+    harness.run_steps(4);
+    assert_eq!(sizes(&seen).len(), 1, "no size was taken, none goes back");
+}
+
+#[test]
 fn the_close_button_gives_the_session_its_own_size_back() {
     let (prw, seen) = Watching::new();
     let mut harness = sessions_window("sessions-size-close.json", prw);

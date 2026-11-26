@@ -34,9 +34,11 @@ impl<'a> Client<'a> {
         };
         Frame::hello().write(&mut conn).map_err(broken)?;
         match Frame::read(&mut conn).map_err(broken)? {
-            Some(Frame {
-                kind: Kind::Hello, ..
-            }) => {}
+            Some(hello) if hello.kind == Kind::Hello => {
+                if hello.protocol() < request.kind.asked_since() {
+                    return Err(ClientError::Older(id.to_string()));
+                }
+            }
             _ => return Err(ClientError::NotAHost(id.to_string())),
         }
         request.write(&mut conn).map_err(broken)?;
@@ -89,3 +91,7 @@ impl<'a> Client<'a> {
         live
     }
 }
+
+#[cfg(all(test, unix))]
+#[path = "tests/client.rs"]
+mod tests;

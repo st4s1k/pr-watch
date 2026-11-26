@@ -98,8 +98,13 @@ impl ScreenDialog {
     fn foot(view: &ScreenView) -> Option<String> {
         let screen = view.screen.as_ref()?;
         Some(if screen.live {
+            let sized = if view.own_size {
+                " Shown at the session's own size."
+            } else {
+                ""
+            };
             format!(
-                "Keys are not sent. Every {} s while open.",
+                "Keys are not sent. Every {} s while open.{sized}",
                 SCREEN_EVERY as u32
             )
         } else {

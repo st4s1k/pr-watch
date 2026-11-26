@@ -240,6 +240,7 @@ impl Prw for FakePrw {
                 | CardAction::Approve { .. }
                 | CardAction::Busy { .. }
                 | CardAction::HeldMine { .. }
+                | CardAction::ReviewNow { .. }
                 | CardAction::Session { .. }
                 | CardAction::Mine { .. }
                 | CardAction::RepoAutoReview { .. }

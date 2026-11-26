@@ -1,6 +1,8 @@
+use prw_window::busyask::BusyQuestion;
 use prw_window::minepress::MinePress;
-use prw_window::pending::{Control, Intent, Listed, Pending};
+use prw_window::pending::{Control, Heard, Intent, Listed, Pending};
 use prw_window::prw::{CardAction, TicketPress};
+use prw_window::reviewnow::Pressed;
 use std::sync::mpsc::{self, Receiver, Sender};
 
 type Answer = Result<String, String>;
@@ -27,7 +29,7 @@ fn rebase(keys: &[&str]) -> CardAction {
 
 fn press(pending: &mut Pending, action: CardAction) -> Option<Sender<Answer>> {
     let (send, receive): (Sender<Answer>, Receiver<Answer>) = mpsc::channel();
-    pending.press(action, |_| receive).then_some(send)
+    pending.press(action, |_| Box::new(receive)).then_some(send)
 }
 
 #[test]
@@ -84,7 +86,7 @@ fn an_answer_clears_the_mark() {
     assert!(pending.is_waiting());
     send.send(Ok("Rebased".into())).unwrap();
     let ended = pending.poll();
-    assert_eq!(ended[0].result, Ok("Rebased".into()));
+    assert_eq!(ended[0].result, Ok(Heard::Words("Rebased".into())));
     assert!(!pending.is_waiting());
     assert!(!pending.waits(&Control::Rebase, "api#221"));
 }
@@ -326,4 +328,46 @@ fn a_review_press_holds_in_each_list_until_that_list_is_read() {
     assert_eq!(holds(&pending), [false, false, true]);
     pending.listed(Listed::Queue);
     assert_eq!(holds(&pending), [false, false, false]);
+}
+
+fn review_now() -> CardAction {
+    CardAction::ReviewNow {
+        key: "api#212".into(),
+        repo: "api".into(),
+        number: 212,
+    }
+}
+
+#[test]
+fn review_now_holds_its_key_and_says_queuing() {
+    let mut pending = Pending::default();
+    let _first = press(&mut pending, review_now()).expect("sent");
+    let control = Control::Review("review-now".into());
+    assert_eq!(
+        pending.intent(&control, "api#212"),
+        Some(Intent::Words("Queuing\u{2026}"))
+    );
+    assert!(pending.waits(&control, "api#212"));
+    assert!(press(&mut pending, review_now()).is_none());
+}
+
+#[test]
+fn a_busy_answer_comes_back_whole() {
+    let mut pending = Pending::default();
+    let (send, receive) = mpsc::channel::<Result<Pressed, String>>();
+    assert!(pending.press(review_now(), |_| Box::new(receive)));
+    let question = BusyQuestion {
+        key: "api#212".into(),
+        title: "All 2 PR-review workers are busy".into(),
+        ..BusyQuestion::default()
+    };
+    send.send(Ok(Pressed {
+        message: "api #212: waits at the front".into(),
+        busy: Some(question.clone()),
+    }))
+    .unwrap();
+    assert_eq!(
+        pending.poll()[0].result,
+        Ok(Heard::Busy(Box::new(question)))
+    );
 }

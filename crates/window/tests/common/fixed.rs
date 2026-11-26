@@ -187,6 +187,7 @@ impl Fixed {
                 "repo-auto-review-off"
             }),
             CardAction::HeldMine { .. } => "POST /api/usage/mine".into(),
+            CardAction::ReviewNow { .. } => action_word("review-now"),
             CardAction::Session { word, .. } if word == "export" => {
                 "POST /api/terminal/export".into()
             }

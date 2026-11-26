@@ -17,8 +17,6 @@ pub enum Error {
     Gone,
     #[error("its session did not start")]
     NotStarted,
-    #[error("no session")]
-    NoSession,
 }
 
 /// Until every caller crate is converted: a caller that still returns `String` keeps its `?` and its words.

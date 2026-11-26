@@ -563,6 +563,25 @@ mod session_docker_images {
     }
 
     #[test]
+    fn a_held_prune_ends_when_the_hold_files_folder_is_gone() {
+        let w = World::new(CONFIG);
+        let hold = w.s.home().join("gone").join("hold");
+        let mut command = w.s.command(&w.s.bin().join("docker"));
+        let mut docker = command
+            .args(["image", "prune", "-f"])
+            .env("FAKE_DOCKER_HOLD", &hold)
+            .spawn()
+            .unwrap();
+        let ended = wait(|| docker.try_wait().unwrap().is_some());
+        let _ = docker.kill();
+        let _ = docker.wait();
+        assert!(
+            ended,
+            "the held prune still waits for a file that cannot come"
+        );
+    }
+
+    #[test]
     fn no_docker_on_the_path_ends_the_session_all_the_same() {
         let w = World::new(CONFIG);
         w.s.remove("docker");

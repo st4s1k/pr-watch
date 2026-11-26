@@ -1,10 +1,11 @@
 use crate::Error;
 use prw_core::chat::{Chat, ENDED};
 use prw_core::check::{Place, Round};
+use prw_core::log;
 use prw_core::session::client::Client;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
-use prw_core::store::Connection;
+use prw_core::store::{self, Connection};
 use prw_core::table::Registry;
 use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
@@ -75,7 +76,10 @@ impl<'a> ChatSession<'a> {
             input: &input,
             short: false,
         };
-        match Launcher::of(state_dir).start_chat(&job, &self.own_ended(conn)) {
+        let resumed = self
+            .own_ended(conn)
+            .map_or_else(String::new, |record| record.id);
+        match Launcher::of(state_dir).start_chat(&job, &resumed) {
             Ok(started) => {
                 let (Started::Started(id) | Started::Has(id)) = &started;
                 Chat::set(conn, &chat.id, Some(id), "started", "")?;
@@ -93,12 +97,34 @@ impl<'a> ChatSession<'a> {
         }
     }
 
-    fn own_ended(&self, conn: &Connection) -> String {
+    fn own_ended(&self, conn: &Connection) -> Option<Record> {
         Record::get(conn, &self.chat.session)
             .ok()
             .flatten()
             .filter(|record| record.kind == Kind::Chat && record.state == "ended")
-            .map_or_else(String::new, |record| record.id)
+    }
+
+    pub fn unfinished(&self, conn: &Connection) -> Option<Record> {
+        self.own_ended(conn)
+            .filter(|record| Client::new(self.state_dir).info(&record.host).is_ok())
+    }
+
+    pub fn finish(state_dir: &StateDir, record: &Record) {
+        let mut conn = match store::open(&state_dir.db()) {
+            Ok(conn) => conn,
+            Err(why) => {
+                log::action(&format!("{}: its session did not end: {why}", record.id));
+                return;
+            }
+        };
+        End::of(state_dir).finish(&mut conn, record);
+        let still_ended = Record::get(&conn, &record.id)
+            .ok()
+            .flatten()
+            .is_some_and(|now| now.state == "ended");
+        if still_ended && Client::new(state_dir).info(&record.host).is_ok() {
+            log::action(&format!("{}: its host did not go", record.id));
+        }
     }
 
     /// The chat's live session, started first when it has none; true when this call started it (see `start`).
@@ -183,7 +209,7 @@ impl<'a> ChatSession<'a> {
     pub fn end(&self, conn: &mut Connection, why: &str, now: i64) -> Result<(), Error> {
         let chat = self.chat;
         if let Some(record) = Self::live(conn, chat) {
-            End::of(self.state_dir).close(conn, &record)?;
+            Record::set_state(conn, &record.id, Session::Ended)?;
         }
         Chat::set(conn, &chat.id, None, "stopped", "")?;
         Ask::close_all(conn, &chat.id)?;
@@ -214,17 +240,17 @@ impl<'a> ChatSession<'a> {
     /// Stop: the session ends, the chat stays.
     pub fn stop(&self, conn: &mut Connection, now: i64) -> Result<(), Error> {
         let chat = self.chat;
-        if Self::live(conn, chat).is_some() {
-            let record = Self::live(conn, chat).ok_or(Error::NoSession)?;
-            End::of(self.state_dir).close(conn, &record)?;
-            Chat::set(conn, &chat.id, None, "stopped", "")?;
-            Chat::status(
-                conn,
-                &chat.id,
-                "Its session stopped. Your next message starts it again.",
-                now,
-            );
-        }
+        let Some(record) = Self::live(conn, chat) else {
+            return Ok(());
+        };
+        Record::set_state(conn, &record.id, Session::Ended)?;
+        Chat::set(conn, &chat.id, None, "stopped", "")?;
+        Chat::status(
+            conn,
+            &chat.id,
+            "Its session stopped. Your next message starts it again.",
+            now,
+        );
         Ok(())
     }
 }
@@ -241,12 +267,16 @@ pub(crate) fn sweep(round: &mut Round) {
         let outcome = if ChatSession::live(conn, &chat).is_none() {
             session.end(conn, "its window went", now)
         } else if ChatSession::idle_over(chat.last, now) {
-            session.end(conn, IDLE_WHY, now)
+            session.end(conn, IDLE_WHY, now).map(|()| {
+                if let Some(record) = session.unfinished(conn) {
+                    End::of(state_dir).finish(conn, &record);
+                }
+            })
         } else {
             Ok(())
         };
         if let Err(why) = outcome {
-            prw_core::log::action(&format!("chat {}: {why}", chat.id));
+            log::action(&format!("chat {}: {why}", chat.id));
         }
     }
     Ask::deliver_queued(state_dir, conn, now);

@@ -11,9 +11,14 @@ use super::{tag_env, World};
 
 /// A server whose sessions log under `tag` and whose clock stands at `now`.
 pub fn serve_at(w: &World, tag: &str, now: &str) -> Server {
+    serve_with(w, tag, now, &[])
+}
+
+pub fn serve_with(w: &World, tag: &str, now: &str, more: &[(&str, &str)]) -> Server {
     let (args, log) = (w.log(&format!("{tag}-args")), w.log(tag));
     let mut env = tag_env(&args, &log).to_vec();
     env.push(("PRW_NOW", now));
+    env.extend_from_slice(more);
     Server::start(&w.s, &env)
 }
 

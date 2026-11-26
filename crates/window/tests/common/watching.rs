@@ -222,6 +222,7 @@ pub struct Seen {
     pub tool_reads: Vec<String>,
     /// The addresses of the tools pressed and what was sent, in order.
     pub tool_posts: Vec<(String, serde_json::Value)>,
+    pub held_tools: Vec<Sender<Told>>,
     /// The searches the fields were read with, in order.
     pub finds: Vec<String>,
     /// The repos typed and added from Settings, in order.
@@ -274,6 +275,7 @@ pub struct Watching {
     /// The size the session's terminal has now: each sizing answers it and takes the new one.
     sized: Mutex<ScreenSize>,
     open_errors: usize,
+    holding_tool: Option<String>,
     /// Whether a Merged press waits for its answer (`Seen::held_merged`) instead of being answered at once.
     holding_merged: bool,
     /// Whether a press waits for its answer (`Seen::held`) instead of being answered at once.
@@ -315,6 +317,7 @@ impl Watching {
             recent: Mutex::new(Queue::new(vec![], Ok(RecentAnswer::default()))),
             sized: Mutex::new(ScreenSize { cols: 80, rows: 24 }),
             open_errors: 2,
+            holding_tool: None,
             holding_merged: false,
             holding: false,
             holding_now: false,
@@ -508,6 +511,11 @@ impl Watching {
     /// A press gets no answer until the test sends one through `Seen::held`.
     pub fn holding_presses(mut self) -> Self {
         self.holding = true;
+        self
+    }
+
+    pub fn holding_tool_posts(mut self, path: &str) -> Self {
+        self.holding_tool = Some(path.to_string());
         self
     }
 
@@ -739,11 +747,14 @@ impl Prw for Watching {
     }
 
     fn tool_post(&self, path: String, body: serde_json::Value) -> Receiver<Told> {
-        self.seen
-            .lock()
-            .unwrap()
-            .tool_posts
-            .push((path.clone(), body));
+        let mut seen = self.seen.lock().unwrap();
+        seen.tool_posts.push((path.clone(), body));
+        if self.holding_tool.as_deref() == Some(path.as_str()) {
+            let (send, receive) = mpsc::channel();
+            seen.held_tools.push(send);
+            return receive;
+        }
+        drop(seen);
         let mut all = self.tool_posts.lock().unwrap();
         let queue = all
             .entry(path.clone())

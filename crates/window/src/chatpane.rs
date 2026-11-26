@@ -4,7 +4,7 @@ use crate::chatmessage::{MessageGo, MessageView, NewDivider};
 use crate::chatstate::{ChatState, ChatUse};
 use crate::draftrow::{DraftGo, DraftRow};
 use crate::sessions::Watch;
-use eframe::egui::{Align, Frame, Margin, Panel, RichText, ScrollArea, Ui};
+use eframe::egui::{Align, Button, Frame, Margin, Panel, RichText, ScrollArea, Ui};
 use prw_core::clock;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -96,7 +96,18 @@ impl ChatPane<'_> {
             .state
             .record()
             .is_some_and(|chat| chat.state == "started" && !chat.borrowed);
-        (ends && ui.button("End chat session").clicked()).then_some(ChatGo::End)
+        if !ends {
+            return None;
+        }
+        let ending = self.state.is_ending();
+        let words = if ending {
+            "Ending\u{2026}"
+        } else {
+            "End chat session"
+        };
+        widgets::pending(ui, ending, |ui| ui.add_enabled(!ending, Button::new(words)))
+            .clicked()
+            .then_some(ChatGo::End)
     }
 
     fn foot(&mut self, ui: &mut Ui, go: &mut Option<ChatGo>) {
@@ -218,7 +229,7 @@ impl ChatPane<'_> {
                     None => RichText::new(&thread.working),
                 };
                 ui.label(words.color(t.muted));
-                if !thread.chat.borrowed && widgets::stop_link(ui, "Stop").clicked() {
+                if !thread.chat.borrowed && self.stop(ui) {
                     *go = Some(ChatGo::Stop);
                 }
             });
@@ -239,6 +250,16 @@ impl ChatPane<'_> {
         if ended {
             Self::system(ui, "This chat has ended.");
         }
+    }
+
+    fn stop(&self, ui: &mut Ui) -> bool {
+        let stopping = self.state.is_stopping();
+        let words = if stopping { "Stopping\u{2026}" } else { "Stop" };
+        widgets::pending(ui, stopping, |ui| {
+            ui.add_enabled_ui(!stopping, |ui| widgets::stop_link(ui, words))
+                .inner
+        })
+        .clicked()
     }
 
     fn system(ui: &mut Ui, words: &str) {

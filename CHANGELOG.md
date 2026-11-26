@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### End chat session answers at once
+
+- **Fixed** **End chat session** and a chat's **Stop** answer without a freeze. They say
+  "Ending…" and "Stopping…", dim, until then. The session's end and Docker's cleanup run
+  after the answer.
+
 ### Every press of a My PRs card shows at once
 
 - **Fixed** Every press on a My PRs card shows its new words dim in its own place at once.

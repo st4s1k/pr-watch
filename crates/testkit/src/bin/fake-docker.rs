@@ -1,4 +1,6 @@
 use std::io::Write;
+use std::path::Path;
+use std::time::Duration;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -22,6 +24,16 @@ fn prune() {
     if std::env::var_os("FAKE_DOCKER_FAIL").is_some() {
         eprintln!("Cannot connect to the Docker daemon");
         std::process::exit(1);
+    }
+    if let Some(hold) = std::env::var_os("FAKE_DOCKER_HOLD") {
+        let hold = Path::new(&hold);
+        while !hold.exists() {
+            if !hold.parent().is_some_and(Path::is_dir) {
+                eprintln!("the held prune's folder is gone");
+                std::process::exit(1);
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
     let Some(file) = std::env::var_os("FAKE_DOCKER_IMAGES") else {
         return;

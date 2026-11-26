@@ -159,6 +159,20 @@ impl ChatState {
             .any(|pressing| matches!(pressing.doing, Doing::Act(_)))
     }
 
+    pub fn is_ending(&self) -> bool {
+        self.acts("/api/chat/close")
+    }
+
+    pub fn is_stopping(&self) -> bool {
+        self.acts("/api/chat/stop")
+    }
+
+    fn acts(&self, path: &str) -> bool {
+        self.pressing
+            .iter()
+            .any(|pressing| matches!(pressing.doing, Doing::Act(at) if at == path))
+    }
+
     pub fn record(&self) -> Option<&ChatRecord> {
         self.thread.as_ref().map(|thread| &thread.chat)
     }

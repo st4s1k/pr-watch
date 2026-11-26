@@ -68,7 +68,7 @@ pub struct Kit {
     pub docs_stop: Option<String>, // why the docs sweep may not start
     pub docs: Vec<Result<Vec<String>, String>>, // each docs sweep's end, Ok(none) when none left
     pub docs_wait_at: Option<i64>, // when the docs item was queued (the wait for it counts from here)
-    pub not_commits: Vec<String>,  // the words that are no commit
+    pub not_commits: Vec<String>,
 }
 
 /// A fix session that ended with that last line on that model

@@ -243,8 +243,8 @@ instead of section 9, with the chat's id from your first prompt:
   ticket of the epic, as section 9 says). Assignee and sprint stay empty unless your user asks; then pass the id and the
   words, `"sprint=1234 (Sprint 42)"`. An assignee is the person's Jira name, `assignee="Ann Lee"`: PR Watch looks it up,
   and when nobody or two people have the name it refuses and lists names; ask your user in the chat. Many fields in one call make one "Changed" line in the chat.
-- `... body "<markdown>"`: the markdown body, whole, in one quoted argument. One plain command: a background session
-  refuses a heredoc, a pipe and `$(...)`.
+- `... body "<markdown>"`: the markdown body, whole, in one quoted argument. A body with backticks, `$` or
+  apostrophes cannot be quoted safely: write it to a file, then `... body @<file>`.
 - `... needs`: the fields Jira requires that nothing fills, with their allowed values. Ask each as a numbered question in
   the chat, never guess.
 - `... show` last: it prints the draft (each field with its id, what Create sends, what is missing; read it before you

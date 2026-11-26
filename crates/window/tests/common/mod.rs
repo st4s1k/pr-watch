@@ -21,6 +21,7 @@ use prw_window::welcome::Welcome;
 use prw_window::window::Window;
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
@@ -73,9 +74,11 @@ pub fn stages_world() -> Tickets {
 }
 
 pub fn fresh(name: &str) -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("mytickets");
     std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join(name);
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let file = dir.join(format!("{}-{n}-{name}", std::process::id()));
     let _ = std::fs::remove_file(&file);
     file
 }

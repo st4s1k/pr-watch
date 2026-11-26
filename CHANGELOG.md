@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Every press of a My PRs card shows at once
+
+- **Fixed** Every press on a My PRs card shows its new words dim in its own place at once.
+  This covers Send, a mark, a telling move, `Re-run`, `Post`, `Solve` and `Clear`. It also covers
+  `Wait for someone`, `Review now` and the owner cell's press. A failure says why there.
+
 ### `prw jira row` finds a row by its PR link, and `--remove` takes a row off
 
 - **Fixed** `prw jira row` finds a PR's row by the link in its cell too. A cell that reads

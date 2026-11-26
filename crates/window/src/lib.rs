@@ -55,6 +55,7 @@ pub mod framelayout;
 pub mod health;
 pub mod heard;
 pub mod icon;
+pub mod inplace;
 pub mod jirasettings;
 pub mod keptframe;
 pub mod keys;

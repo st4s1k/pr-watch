@@ -330,11 +330,12 @@ impl Detail<'_> {
         }
 
         let mut pressed = None;
-        if let Some(offer) = OwnerOffer::of(card, &row.owner) {
+        let offer = OwnerOffer::of(card, &row.owner);
+        if let Some(offer) = &offer {
             let width = ui
                 .painter()
                 .layout_no_wrap(
-                    offer.words().to_owned(),
+                    offer.words(outs.pending).to_owned(),
                     theme::regular(theme::BODY),
                     t.blue,
                 )
@@ -345,7 +346,9 @@ impl Detail<'_> {
                 Pos2::new(right, rect.bottom()),
             );
             pressed = ui
-                .scope_builder(UiBuilder::new().max_rect(cell), |ui| offer.draw(ui))
+                .scope_builder(UiBuilder::new().max_rect(cell), |ui| {
+                    offer.draw(ui, outs.pending)
+                })
                 .inner;
             right = cell.left() - theme::WIDE_GAP;
         }
@@ -354,6 +357,9 @@ impl Detail<'_> {
         let title = widgets::truncated(ui, &row.title, theme::regular(theme::BODY), t.text, room);
         ui.painter()
             .galley(Pos2::new(x, cy - title.size().y / 2.0), title, t.text);
+        if let Some(offer) = &offer {
+            offer.reason(ui, outs.pending);
+        }
 
         if row.body && is_open {
             pressed = FoldBody::show(ui, card, row, outs).or(pressed);

@@ -177,13 +177,25 @@ impl CardAction {
                 ..
             } => Some(Intent::On(*on)),
             CardAction::Mine { press, .. } => press.intent(),
-            CardAction::Press { .. }
-            | CardAction::Start { .. }
-            | CardAction::Approve { .. }
+            CardAction::Press { word, .. } => Some(Intent::Words(Self::pressing(word))),
+            CardAction::Start { .. } => Some(Intent::Words("Starting\u{2026}")),
+            CardAction::Approve { .. }
             | CardAction::Session { .. }
             | CardAction::Busy { .. }
             | CardAction::HeldMine { .. }
             | CardAction::Ticket { .. } => None,
+        }
+    }
+
+    fn pressing(word: &str) -> &'static str {
+        match word {
+            "conflict-solve" => "Solving\u{2026}",
+            "review-now" => "Starting the review\u{2026}",
+            "merge-again" => "Merging\u{2026}",
+            "check-again" => "Trying the fix again\u{2026}",
+            "pr-push" => "Pushing\u{2026}",
+            "pr-ready" => "Marking it ready\u{2026}",
+            _ => "Sending\u{2026}",
         }
     }
 }

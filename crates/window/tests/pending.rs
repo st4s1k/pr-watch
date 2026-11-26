@@ -52,6 +52,30 @@ fn a_press_holds_its_key_until_its_list_is_read() {
 }
 
 #[test]
+fn a_picked_mark_shows_until_its_list_is_read() {
+    let mut pending = Pending::default();
+    let mark = CardAction::Mine {
+        key: "api#221".into(),
+        repo: "api".into(),
+        number: 221,
+        press: MinePress::Mark {
+            id: "f1".into(),
+            mark: "done".into(),
+        },
+    };
+    let control = Control::Word("mark:f1".into());
+    let send = press(&mut pending, mark).expect("sent");
+    let picked = Some(Intent::Picked("done".into()));
+    assert_eq!(pending.intent(&control, "api#221"), picked);
+    assert!(pending.waits(&control, "api#221"));
+    send.send(Ok(String::new())).unwrap();
+    pending.poll();
+    assert_eq!(pending.intent(&control, "api#221"), picked);
+    pending.listed(Listed::MyPrs);
+    assert_eq!(pending.intent(&control, "api#221"), None);
+}
+
+#[test]
 fn an_answer_clears_the_mark() {
     let mut pending = Pending::default();
     let send = press(&mut pending, rebase(&["api#221"])).expect("sent");

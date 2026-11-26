@@ -1,7 +1,9 @@
 // What a fold row's owner cell offers next to who acts, as `prw` gives it: a press (Push, Mark it ready on GitHub, Try
 // the merge again), Start a fix session on a call no session holds, or the words that say which session holds it. The
 // window draws the offer and sends its press back; it works out none of them.
+use crate::inplace::InPlace;
 use crate::myprs::{Card, FoldOwner};
+use crate::pending::Pending;
 use crate::prw::CardAction;
 use eframe::egui::{Label, RichText, TextWrapMode, Ui};
 use prw_ui::theme;
@@ -51,19 +53,33 @@ impl OwnerOffer {
         }
     }
 
-    pub fn words(&self) -> &str {
+    pub fn words(&self, pending: &Pending) -> &str {
         match self {
-            Self::Press { words, .. } | Self::Said(words) => words,
+            Self::Press { words, action, .. } => {
+                InPlace::of(pending, action).words().unwrap_or(words)
+            }
+            Self::Said(said) => said,
+        }
+    }
+
+    pub fn reason(&self, ui: &mut Ui, pending: &Pending) {
+        if let Self::Press { action, .. } = self {
+            InPlace::of(pending, action).reason(ui);
         }
     }
 
     /// Draws the offer; a press gives its action when it is clicked.
-    pub fn draw(&self, ui: &mut Ui) -> Option<CardAction> {
+    pub fn draw(&self, ui: &mut Ui, pending: &Pending) -> Option<CardAction> {
         match self {
-            Self::Press { words, tip, action } => widgets::link(ui, words, false)
-                .on_hover_text(tip)
-                .clicked()
-                .then(|| action.clone()),
+            Self::Press { words, tip, action } => {
+                if InPlace::of(pending, action).draw(ui) {
+                    return None;
+                }
+                widgets::link(ui, words, false)
+                    .on_hover_text(tip)
+                    .clicked()
+                    .then(|| action.clone())
+            }
             Self::Said(said) => {
                 let t = theme::tokens(ui.ctx());
                 let words = RichText::new(said)

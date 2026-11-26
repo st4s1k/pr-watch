@@ -88,27 +88,46 @@ impl MinePress {
     }
 
     pub fn control(&self) -> Control {
+        let word = Control::Word;
         match self {
             MinePress::Rebase { .. } => Control::Rebase,
-            MinePress::Mark { id, .. } => Control::Word(format!("mark:{id}")),
-            MinePress::TeamMark { id, .. } => Control::Word(format!("team-mark:{id}")),
-            MinePress::Tell { how, .. } => Control::Word(format!("tell:{how}")),
-            other => Control::Word(format!("{other:?}")),
+            MinePress::Mark { id, .. } => word(format!("mark:{id}")),
+            MinePress::TeamMark { id, .. } => word(format!("team-mark:{id}")),
+            MinePress::Tell { how, .. } => word(format!("tell:{how}")),
+            MinePress::Send { id: Some(id) } => word(format!("send:{id}")),
+            MinePress::Send { id: None } => word("send-all".to_string()),
+            MinePress::Rerun { check } => word(format!("rerun:{check}")),
+            MinePress::TeamPost { id } => word(format!("team-post:{id}")),
+            MinePress::WaitSet { ticket, .. } => Self::wait_set(ticket),
+            MinePress::WaitClear { ticket } => word(format!("wait-clear:{ticket}")),
+            MinePress::AfterClear => word("after-clear".to_string()),
         }
     }
 
+    pub fn wait_set(ticket: &str) -> Control {
+        Control::Word(format!("wait-set:{ticket}"))
+    }
+
     pub fn intent(&self) -> Option<Intent> {
-        match self {
-            MinePress::Rebase { .. } => Some(Intent::Words("Rebasing\u{2026}")),
-            MinePress::Mark { .. }
-            | MinePress::Send { .. }
-            | MinePress::Tell { .. }
-            | MinePress::Rerun { .. }
-            | MinePress::TeamMark { .. }
-            | MinePress::TeamPost { .. }
-            | MinePress::WaitSet { .. }
-            | MinePress::WaitClear { .. }
-            | MinePress::AfterClear => None,
-        }
+        let words = match self {
+            MinePress::Mark { mark, .. } | MinePress::TeamMark { mark, .. } => {
+                return Some(Intent::Picked(mark.clone()))
+            }
+            MinePress::Rebase { .. } => "Rebasing\u{2026}",
+            MinePress::Send { .. } => "Sending\u{2026}",
+            MinePress::Tell { how, .. } => match how.as_str() {
+                "start" => "Starting\u{2026}",
+                "stop" => "Stopping\u{2026}",
+                "again" => "Telling\u{2026}",
+                "keep" => "Keeping\u{2026}",
+                "throw" => "Setting aside\u{2026}",
+                _ => "Sending\u{2026}",
+            },
+            MinePress::Rerun { .. } => "Re-running\u{2026}",
+            MinePress::TeamPost { .. } => "Posting\u{2026}",
+            MinePress::WaitSet { .. } => "Setting the wait\u{2026}",
+            MinePress::WaitClear { .. } | MinePress::AfterClear => "Clearing\u{2026}",
+        };
+        Some(Intent::Words(words))
     }
 }

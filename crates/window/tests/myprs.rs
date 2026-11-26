@@ -1372,7 +1372,7 @@ impl Prw for SilentPrw {
 }
 
 #[test]
-fn the_same_press_in_flight_is_sent_once() {
+fn a_push_in_flight_says_pushing_and_cannot_be_pressed_again() {
     let (inner, _, _, actions) = FakePrw::recording(vec![], Ok(world_with(opened_card())));
     let prw = SilentPrw {
         inner,
@@ -1382,17 +1382,16 @@ fn the_same_press_in_flight_is_sent_once() {
     harness.get_by_label("Retry upload on timeout").click();
     harness.run_steps(3);
 
-    for _ in 0..3 {
-        harness
-            .get_by_role_and_label(egui::Role::Link, "Push")
-            .click();
-        harness.run_steps(2);
-    }
-    assert_eq!(
-        actions.lock().unwrap().len(),
-        1,
-        "a press still in flight is not sent again"
-    );
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Push")
+        .click();
+    harness.run_steps(2);
+
+    assert!(harness.query_by_label("Pushing\u{2026}").is_some());
+    assert!(harness
+        .query_by_role_and_label(egui::Role::Link, "Push")
+        .is_none());
+    assert_eq!(actions.lock().unwrap().len(), 1);
 }
 
 /// The sidebar's repos as `prw` reads them: `orders` watched with Auto review on, `ledger` with it off.

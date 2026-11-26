@@ -455,4 +455,10 @@ pub trait Prw {
     fn tool_post(&self, _path: String, _body: serde_json::Value) -> Receiver<Told> {
         std::sync::mpsc::channel().1
     }
+
+    fn changes(&self) -> Option<Receiver<()>> {
+        None
+    }
+
+    fn draw_lag(&self, _key: &str, _state: &str, _gap_secs: i64) {}
 }

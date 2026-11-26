@@ -13,7 +13,7 @@ use crate::appwatch::AppHold;
 use crate::dataversion::DataVersion;
 use crate::slices::Sent;
 
-const LOOK: f64 = 0.5;
+const LOOK: f64 = 0.25;
 const BEAT: Duration = Duration::from_secs(15);
 const RETRY: Duration = Duration::from_secs(3);
 

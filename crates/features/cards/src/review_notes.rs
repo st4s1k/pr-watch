@@ -1,8 +1,9 @@
 use prw_core::clock;
+use prw_core::door;
 use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
-use prw_pr::engine::{PASS_ENDED, PASS_ENDED_AT};
+use prw_pr::engine::{PASS, PASS_ENDED, PASS_ENDED_AT};
 use prw_pr::items::CRITERIA;
 use serde_json::Value;
 
@@ -25,6 +26,7 @@ pub struct ReviewNotes {
     pub dropped: Option<String>,
     pub reviewed_at: String,
     pub pass_head: String,
+    pub pass_state: Option<(String, i64)>,
     pub criteria: Value,
 }
 
@@ -53,6 +55,7 @@ impl ReviewNotes {
             pass_head: keep::Keep::on(conn)
                 .note_get(PASS_ENDED, key)?
                 .unwrap_or_default(),
+            pass_state: door::Kept::read(conn, PASS, key)?.map(|kept| (kept.state, kept.since)),
             criteria: keep::Keep::on(conn)
                 .note_get(CRITERIA, key)?
                 .and_then(|text| serde_json::from_str(&text).ok())

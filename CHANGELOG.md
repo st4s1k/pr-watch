@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The window updates PR reviews within a second of a pass state change and logs draw lag
+
+- **Fixed** The window refreshes when the store changes instead of waiting up to ten seconds. Each pass state draws its lag, with warnings over two seconds.
+
 ### Auto-rebase rebases a PR of yours that is behind main while it waits in Your call
 
 - **Fixed** A PR waiting in Your call moves to Behind main after two checks when Auto-rebase is allowed. A Your call from rebase or conflict resolution still stays.

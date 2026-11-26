@@ -180,6 +180,7 @@ pub struct Seen {
     pub held_tools: Vec<Sender<Told>>,
     pub finds: Vec<String>,
     pub added: Vec<String>,
+    pub lags: Vec<(String, String, i64)>,
 }
 
 struct Queue<T> {
@@ -232,6 +233,7 @@ pub struct Watching {
     holding: bool,
     holding_now: bool,
     checking: bool,
+    changes: Mutex<Option<Receiver<()>>>,
     pub seen: Arc<Mutex<Seen>>,
 }
 
@@ -270,9 +272,16 @@ impl Watching {
             holding: false,
             holding_now: false,
             checking: false,
+            changes: Mutex::new(None),
             seen: seen.clone(),
         };
         (fake, seen)
+    }
+
+    pub fn with_changes(self) -> (Self, Sender<()>) {
+        let (send, receive) = mpsc::channel();
+        *self.changes.lock().unwrap() = Some(receive);
+        (self, send)
     }
 
     pub fn activity_answers(self, answers: Vec<Answer<ActivityAnswer>>) -> Self {
@@ -752,6 +761,18 @@ impl Prw for Watching {
 
     fn health(&self, _fresh: bool) -> Receiver<Answer<Health>> {
         mpsc::channel().1
+    }
+
+    fn changes(&self) -> Option<Receiver<()>> {
+        self.changes.lock().unwrap().take()
+    }
+
+    fn draw_lag(&self, key: &str, state: &str, gap_secs: i64) {
+        self.seen
+            .lock()
+            .unwrap()
+            .lags
+            .push((key.to_string(), state.to_string(), gap_secs));
     }
 }
 

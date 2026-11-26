@@ -90,6 +90,7 @@ pub struct App {
     prw: Box<dyn Prw>,
     checking: Option<Receiver<String>>,
     reading: Option<Receiver<Result<MyPrs, String>>>,
+    changes: Option<Receiver<()>>,
     reread: bool,
     tray: Option<Tray>,
     panel_window: PanelWindow,
@@ -107,6 +108,7 @@ impl App {
         #[cfg(feature = "dev")]
         let profile = layout.with_extension("puffin");
         let (layout, frame, folds) = Layout::open(layout);
+        let changes = prw.changes();
         let mut app = App {
             frame,
             tool_drag: ToolDrag::default(),
@@ -122,6 +124,7 @@ impl App {
             prw,
             checking: None,
             reading: None,
+            changes,
             reread: false,
             tray: None,
             panel_window: PanelWindow::default(),
@@ -208,6 +211,7 @@ impl App {
         }
         self.state.settings.appearance.apply(ui.ctx());
         let now = ui.ctx().input(|i| i.time);
+        self.poll_changes();
         self.poll_check();
         self.poll_actions();
         self.poll_read(ui.ctx());
@@ -495,6 +499,34 @@ impl App {
         let shown = self.on_screen(Pane::Reviews);
         if self.state.reviews.poll(&*self.prw, now, shown) {
             self.state.pending.listed(Listed::Reviews);
+        }
+    }
+
+    fn poll_changes(&mut self) {
+        let mut changed = false;
+        let mut disconnected = false;
+        if let Some(changes) = &self.changes {
+            loop {
+                match changes.try_recv() {
+                    Ok(()) => changed = true,
+                    Err(TryRecvError::Empty) => break,
+                    Err(TryRecvError::Disconnected) => {
+                        disconnected = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if disconnected {
+            self.changes = None;
+        }
+        if changed {
+            if self.on_screen(Pane::Reviews) {
+                self.state.reviews.refresh(&*self.prw);
+            }
+            if self.on_screen(Pane::List) || self.on_screen(Pane::Detail) {
+                self.read_my_prs_fresh();
+            }
         }
     }
 
@@ -1349,6 +1381,16 @@ impl App {
             (look.activity_go, look.logs_go, look.sessions_go);
         let (reviews_go, queue_go, usage_go) = (look.reviews_go, look.queue_go, look.usage_go);
         let (recent_go, chat_go) = (look.recent_go, look.chat_go);
+        if self.on_screen(Pane::Reviews) {
+            if let Some(reviews) = &self.state.reviews.answer {
+                let prw = &*self.prw;
+                self.state
+                    .draw_lag
+                    .record(reviews, prw_core::clock::now(), |key, state, gap| {
+                        prw.draw_lag(key, state, gap)
+                    });
+            }
+        }
         self.frame.sizes = seen;
         self.go(go);
         self.errors_ask(errors_ask);

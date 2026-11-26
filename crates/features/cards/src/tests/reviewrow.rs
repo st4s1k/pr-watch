@@ -290,3 +290,14 @@ fn only_a_quiet_row_held_by_hand_offers_back_to_your_turn() {
         "no other row offers it"
     );
 }
+
+#[test]
+fn a_row_carries_its_pass_state_and_timestamp() {
+    let mut one = pr("reviewing");
+    one["pass"] = json!({"state": "ended", "since": 1_700_000_000});
+    let row = ReviewRow::of(&one, "reviewing", now());
+    assert_eq!(
+        row["pass"],
+        json!({"state": "ended", "since": 1_700_000_000})
+    );
+}

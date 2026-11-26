@@ -151,6 +151,7 @@ impl<'a> Shown<'a> {
             "stale": false, "queued": card.review.note["queued"], "background": card.review.note["background"], "notStarted": card.review.note["notStarted"],
             "claim": null, "past": null, "live": [], "changesUrl": (!pic.changes_url.is_empty()).then_some(&pic.changes_url),
             "staleMain": pic.stale_main,
+            "pass": card.review.pass_state.as_ref().map(|(state, since)| json!({"state": state, "since": since})),
         })
     }
 

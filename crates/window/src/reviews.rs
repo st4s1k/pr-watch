@@ -310,6 +310,14 @@ pub enum PillItem<'a> {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
+pub struct PassState {
+    #[serde(deserialize_with = "null_default")]
+    pub state: String,
+    pub since: i64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
 pub struct ReviewRow {
     #[serde(deserialize_with = "null_default")]
     pub key: String,
@@ -337,6 +345,7 @@ pub struct ReviewRow {
     pub old: bool,
     #[serde(deserialize_with = "null_default")]
     pub checks: Checks,
+    pub pass: Option<PassState>,
     pub card: Option<ReviewCard>,
     pub back: Option<CardPress>,
 }

@@ -26,8 +26,7 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
 5. `dev/memory/MEMORY.md`, then the notes it lists that touch your item: how the maintainer wants the work done,
    learned over many sessions (one note per file, a Why and a How to apply in each). They were written for Claude
    Code: where a note names a Claude-only tool (agents, SendMessage, skills, /commands), follow its intent with
-   what you have. A note can be out of date: when it and `DECISIONS.md` disagree, `DECISIONS.md` wins. Read them,
-   do not edit them.
+   what you have. A note can be out of date: when it and `DECISIONS.md` disagree, `DECISIONS.md` wins. You may add or update notes in `dev/memory/` (and its index `dev/memory/MEMORY.md`) when the maintainer corrects you or teaches a rule; follow `dev/memory/notes-in-my-words.md`.
 6. `docs/development/dev-tools.md` for anything under `dev/`; `docs/` for what users see.
 
 ## When you may take an item
@@ -76,3 +75,7 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
 Write `~/.pr-watch-dev/topics/<name>.md`, so the Claude Code dev session knows what changed: "# name", one line, "State: open. Opened: <date>", then "<agent>
 <date time>:" then one short line per item built (its commit), each release (its version), each decision the
 maintainer made with you (its `DECISIONS.md` title), and what you left unfinished and why. Commit and push it as BUILDING.md's Commit and push says.
+
+## Project memory index
+
+@[MEMORY.md](dev/memory/MEMORY.md)

@@ -1,4 +1,4 @@
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::Duration;
 
@@ -55,6 +55,37 @@ impl Running {
             .map_err(|why| usage(why.to_string()))?;
         let mut sink = [0u8; 1024];
         while matches!(stream.read(&mut sink), Ok(read) if read > 0) {}
+        Ok(())
+    }
+
+    pub fn watch(
+        &self,
+        path: &str,
+        quiet: Duration,
+        mut on_data: impl FnMut(&str) -> bool,
+    ) -> Result<(), Failure> {
+        let mut stream = TcpStream::connect_timeout(&self.to, Duration::from_secs(2))
+            .map_err(|why| usage(why.to_string()))?;
+        stream
+            .set_read_timeout(Some(quiet))
+            .map_err(|why| usage(why.to_string()))?;
+        let (port, token) = (self.port, &self.token);
+        let join = if path.contains('?') { '&' } else { '?' };
+        let text = format!(
+            "GET {path}{join}t={token} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://127.0.0.1:{port}\r\n\
+             Accept: text/event-stream\r\n\r\n"
+        );
+        stream
+            .write_all(text.as_bytes())
+            .map_err(|why| usage(why.to_string()))?;
+        for line in BufReader::new(stream).lines() {
+            let Ok(line) = line else { break };
+            if let Some(data) = line.strip_prefix("data:") {
+                if !on_data(data.trim()) {
+                    break;
+                }
+            }
+        }
         Ok(())
     }
 

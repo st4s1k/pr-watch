@@ -55,3 +55,25 @@ fn a_held_stream_that_goes_quiet_ends() {
     assert!(started.elapsed() < Duration::from_millis(500));
     handle.join().unwrap();
 }
+
+#[test]
+fn watching_delivers_data_events_and_stops_when_told() {
+    let (running, handle) = serving(|stream| {
+        let _ = stream
+            .write_all(b": beat\n\ndata: {\"kind\":\"pr\"}\n\ndata: {\"kind\":\"second\"}\n\n");
+        std::thread::sleep(Duration::from_millis(100));
+    });
+    let mut seen = Vec::new();
+    running
+        .watch("/api/stream", Duration::from_secs(5), |data| {
+            seen.push(data.to_string());
+            seen.is_empty()
+        })
+        .unwrap();
+    assert_eq!(seen, vec![r#"{"kind":"pr"}"#]);
+    let request = handle.join().unwrap();
+    assert!(
+        request.starts_with("GET /api/stream?t=tok HTTP/1.1"),
+        "{request}"
+    );
+}

@@ -52,6 +52,12 @@ impl<'a> Serve<'a> {
         serve.hold("/api/stream?app=1", Duration::from_secs(45))
     }
 
+    pub fn watch_stream(&self, on_data: impl FnMut(&str) -> bool) -> Result<(), wire::Failure> {
+        let serve = Running::find(self.0)?
+            .ok_or_else(|| refused("prw serve is not running: nothing to watch"))?;
+        serve.watch("/api/stream", Duration::from_secs(45), on_data)
+    }
+
     #[allow(clippy::disallowed_methods)]
     pub fn quit(&self) -> Reply {
         let Some(serve) = Running::find(self.0)? else {

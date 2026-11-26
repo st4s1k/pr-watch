@@ -129,7 +129,9 @@ fn step_of(rest: &[String], sha: &str) -> String {
     let Some(line) = rest.iter().rev().find(|l| step.is_match(l)) else {
         return String::new();
     };
-    if line.contains(" waits for the cargo lock") {
+    if let Some((_, rest)) = line.split_once(" waits, disk full") {
+        format!("disk full{}", rest.split(':').next().unwrap_or_default())
+    } else if line.contains(" waits for the cargo lock") {
         "lock".into()
     } else if line.contains(" runs cargo") {
         "cargo".into()

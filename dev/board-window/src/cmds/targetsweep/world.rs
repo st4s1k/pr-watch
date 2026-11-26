@@ -1,8 +1,8 @@
+use crate::buildsdisk::BuildsDisk;
+use crate::diskfull::DiskFull;
 use crate::error::IoAt;
 use crate::reader::procs::{self, Proc};
 use crate::Error;
-use std::ffi::CString;
-use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
@@ -13,13 +13,23 @@ pub trait World {
     fn free_gb(&self, at: &Path) -> f64;
     fn now(&self) -> SystemTime;
     fn builds_disk(&self) -> PathBuf;
+    fn builds_mounted(&self) -> bool;
+    fn compact_builds(&self) -> Result<(), Error>;
 }
 
 pub struct Real;
 
 impl World for Real {
     fn builds_disk(&self) -> PathBuf {
-        crate::buildsdisk::BuildsDisk::here().mount().to_path_buf()
+        BuildsDisk::here().mount().to_path_buf()
+    }
+
+    fn builds_mounted(&self) -> bool {
+        BuildsDisk::here().mounted()
+    }
+
+    fn compact_builds(&self) -> Result<(), Error> {
+        BuildsDisk::here().compact_again()
     }
 
     fn procs(&self) -> Result<Vec<Proc>, Error> {
@@ -47,14 +57,7 @@ impl World for Real {
     }
 
     fn free_gb(&self, at: &Path) -> f64 {
-        let Ok(path) = CString::new(at.as_os_str().as_bytes()) else {
-            return 100.0;
-        };
-        let mut disk: libc::statvfs = unsafe { std::mem::zeroed() };
-        if unsafe { libc::statvfs(path.as_ptr(), &mut disk) } != 0 {
-            return 100.0;
-        }
-        disk.f_bavail as f64 * disk.f_frsize as f64 / 1e9
+        DiskFull::free_gb(at)
     }
 
     fn now(&self) -> SystemTime {

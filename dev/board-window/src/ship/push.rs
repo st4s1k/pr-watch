@@ -1,9 +1,9 @@
-use super::cargo::{Checks, CARGO_MISSING};
+use super::cargo::{Cargo, Checks, CARGO_MISSING};
 use super::flight::Flight;
 use super::held::Held;
 use super::queueby::QueueBy;
 use super::world::Real;
-use super::{short, Replayed, World, MAIN};
+use super::{short, wait_for_room, Replayed, World, MAIN};
 use crate::reader::items::lanes;
 use std::path::Path;
 
@@ -58,7 +58,13 @@ impl Push {
         if !checks.frees() {
             return Ok(());
         }
-        let (bad, log) = w.free_cargo(new, &checks);
+        let (bad, log) = loop {
+            let (bad, log) = w.free_cargo(new, &checks);
+            if !Cargo::no_room(&bad) {
+                break (bad, log);
+            }
+            wait_for_room(w, new);
+        };
         if bad.first().is_some_and(|step| step == CARGO_MISSING) {
             w.say(&format!(
                 "  cargo is not installed for {}: stopping",

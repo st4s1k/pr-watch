@@ -539,6 +539,15 @@ disk; while it is not mounted, cargo builds where it did and `prw-dev run health
 the disk too: a work folder's twin goes with it, and a twin with no work folder goes after 24 idle hours. The image
 does not shrink while mounted; each attach compacts it first.
 
+A full disk (2026-11-26): the linker ran out of room and the runner read it as a failing test. Now a check whose log
+holds "No space left on device" or errno=28 is not a failing commit (`board-window/src/diskfull.rs`):
+- The ship and the tools landing start no fix session. They look every 2 min and check the commit again when the main
+  disk has 20 GB free. The devboard's check stage says "disk full" and the free space.
+- The release suite does not count that run; the next cut runs it again.
+- `prw-dev run health` warns in one line while the main disk has under 20 GB free.
+- Then, with no process in a work folder or on the builds disk, `target-sweep net` detaches the builds disk and attaches
+  it again, which compacts it, at most once an hour.
+
 Test leftovers: a killed test process leaves its `prw-sandbox-<pid>-<n>` folder in the temp folder, and its sessions.
 Each nextest run sweeps them at its start (`.config/nextest.toml`, the testkit's `sweep-leftovers`). `prw-dev run
 test-sweep <folder>` sweeps when a session, a cargo check or a tests job run ends. A folder goes, after its session hosts

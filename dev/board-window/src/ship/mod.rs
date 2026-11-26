@@ -26,6 +26,7 @@ pub mod suite;
 pub mod world;
 pub mod wrong;
 
+use crate::diskfull::DiskFull;
 use crate::Error;
 use cargo::Checks;
 use flight::Flight;
@@ -39,6 +40,9 @@ pub trait World {
     fn main_head(&mut self) -> String;
     fn say(&mut self, line: &str);
     fn sleep(&mut self, seconds: u64);
+    fn disk_free(&mut self) -> f64 {
+        DiskFull::main_free_gb()
+    }
     fn subject(&mut self, sha: &str) -> String;
     fn queue_parked(
         &mut self,
@@ -132,6 +136,18 @@ pub trait ShipWorld: World {
 }
 
 pub(crate) const MAIN: &str = "origin/main";
+
+pub fn wait_for_room<W: World + ?Sized>(w: &mut W, sha: &str) {
+    let full = DiskFull::words(w.disk_free());
+    w.say(&format!(
+        "  {} waits, {full}: checked again when there is room",
+        short(sha)
+    ));
+    DiskFull::wait(|seconds| {
+        w.sleep(seconds);
+        w.disk_free()
+    });
+}
 
 pub fn short(sha: &str) -> String {
     sha.chars().take(7).collect()

@@ -132,6 +132,61 @@ fn a_failing_cargo_check_gets_one_fix_session_and_the_fixed_sha_ships() {
 }
 
 #[test]
+fn a_full_disk_waits_for_room_and_checks_again_with_no_fix_session() {
+    let mut w = cargo_fails(&[&["disk full"]]);
+    assert_eq!(
+        Shipping::ship(&mut w, &lane("bugs"), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(
+        w.steps_of("cargo"),
+        ["cargo abc1234def", "cargo abc1234def"]
+    );
+    assert!(w.prompts.is_empty(), "{:?}", w.prompts);
+    assert!(
+        said(
+            &w,
+            "  abc1234 waits, disk full, main disk 3 GB free: checked again when there is room"
+        ),
+        "{:?}",
+        w.said
+    );
+    assert_eq!(w.slept, [120]);
+}
+
+const FULL_CARGO: &str = r#"#!/bin/sh
+if [ "$1" = "nextest" ]; then
+  echo "        FAIL [   0.9s] ( 3/9) prw::jobs a_job_fails"
+  echo "          ld: write() failed, errno=28 (No space left on device) for 'x'"
+  exit 100
+fi
+echo ok
+"#;
+
+#[test]
+fn a_log_with_the_linkers_errno_28_line_is_a_full_disk_not_a_failing_test() {
+    let dir = temp("full");
+    let (cargo, log) = (dir.join("cargo"), dir.join("sessions/cargo-abc1234.log"));
+    program(&cargo, FULL_CARGO);
+    let mut flakes = vec![];
+    let bad = Cargo {
+        root: &dir,
+        log: &log,
+        program: &cargo,
+    }
+    .run(
+        &Checks {
+            app: true,
+            ..Default::default()
+        },
+        &mut |run| run(),
+        &mut |tests| flakes.extend_from_slice(tests),
+    );
+    assert_eq!(bad, ["disk full"]);
+    assert!(flakes.is_empty());
+}
+
+#[test]
 fn a_devboard_commit_runs_its_fmt_and_clippy_and_the_guard_for_src() {
     let src = "dev/board-window/src/ship/cargo.rs";
     assert_eq!(

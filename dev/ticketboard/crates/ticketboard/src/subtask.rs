@@ -1,5 +1,3 @@
-//! One subtask row: a subtask in one repo, its steps 7–11 and Merged (ticket-workflow) from facts: the branch exists,
-//! WORK.md's boxes, a draft folder, the PRs and their CI and reviews; its state in a few words, and what is next.
 use std::path::{Path, PathBuf};
 
 use crate::ci::Ci;
@@ -13,14 +11,12 @@ use crate::work::{Blocker, Bullet, TodoBlock, Work};
 mod prs;
 use prs::{Branches, Prs};
 
-/// A subtask's row in one repo of several: `id` is its key, or key@repo for the rows after the first.
 pub struct Part {
     pub id: String,
     pub name: String,
     pub home: bool,
 }
 
-/// What a subtask row is read from. `todo` is the row's own Todo block (none: the key's own in WORK.md).
 pub struct Job {
     pub key: String,
     pub title: String,
@@ -30,7 +26,6 @@ pub struct Job {
     pub active: bool,
     pub todo: Option<TodoBlock>,
     pub part: Option<Part>,
-    /// Its Jira export says closed (Closed, Done, Resolved, Won't do).
     pub closed: bool,
 }
 
@@ -48,7 +43,6 @@ pub struct Pr {
     pub branch: String,
     pub base: String,
     pub status: String,
-    /// What it needs; `status` is its word.
     pub standing: PrStatus,
     pub approvals: u32,
     pub changes: u32,
@@ -60,7 +54,6 @@ pub struct Pr {
     pub deploy: Option<Deploy>,
 }
 
-/// The PR a row shows: its number, page and state.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PrLink {
     pub number: u64,
@@ -95,13 +88,9 @@ pub struct Subtask {
     pub next: String,
     pub blocker: String,
     pub version: String,
-    /// The AC items of its Todo block, one per AC number: the number, its box, its line.
     pub acs: Vec<(u32, Option<bool>, String)>,
 }
 
-/// What a todo line is about: verify, hand, tests, else code.
-/// (`full reactor|reactor|\bverify|BUILD SUCCESS|checkstyle`, then `\bstage\b|\bstaged\b|hand over|PR text|\bpush\b|
-/// \bcommit\b`, then `\btests?\b|\bAC \d|IT helper|undo check`, all with no case.)
 pub fn kind(text: &str) -> &'static str {
     let t = text.to_lowercase();
     let after_ac = t.match_indices("ac ").any(|(at, _)| {
@@ -137,7 +126,6 @@ pub fn kind(text: &str) -> &'static str {
     }
 }
 
-/// What a subtask waits on, from its own Todo block: a PR to merge, a version to be released.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Waits {
     pub pr: String,
@@ -146,7 +134,6 @@ pub struct Waits {
 }
 
 impl Waits {
-    /// What the row waits for: the PR when there is one, else the version.
     fn on(&self) -> &str {
         if self.pr.is_empty() {
             &self.version
@@ -156,7 +143,6 @@ impl Waits {
     }
 }
 
-/// `only after ((?:[\w.-]+ )?#\d+) merges`: "platform #358" is a PR in another repo.
 fn merge_wait(text: &str) -> Option<String> {
     const LEAD: &str = "only after ";
     for (at, _) in text.match_indices(LEAD) {
@@ -178,7 +164,6 @@ fn merge_wait(text: &str) -> Option<String> {
     None
 }
 
-/// `\d+\.\d+\.\d+` at the start of `s`: the version.
 fn version_at(s: &str) -> Option<String> {
     let mut len = 0;
     for part in 0..3 {
@@ -197,7 +182,6 @@ fn version_at(s: &str) -> Option<String> {
     Some(s[..len].to_string())
 }
 
-/// `→\s*`?(\d+\.\d+\.\d+)`?\s+once released`, else `needs\s+`?(\d+\.\d+\.\d+)`.
 fn version_wait(text: &str) -> Option<String> {
     for (at, _) in text.match_indices('→') {
         let rest = text[at + '→'.len_utf8()..].trim_start();
@@ -238,7 +222,6 @@ pub fn waits_for(todo: &TodoBlock) -> Waits {
     }
 }
 
-/// `(full (?:reactor run|build) green[^:]*:\s*\d+ tests)`: the run's own words.
 fn full_run(notes: &str) -> Option<&str> {
     notes.match_indices("full ").find_map(|(at, _)| {
         let rest = &notes[at + 5..];
@@ -254,7 +237,6 @@ fn full_run(notes: &str) -> Option<&str> {
     })
 }
 
-/// What the notes say about the tests: the full run's count, else the module tests' line.
 pub fn tests_fact(notes: &str) -> String {
     if let Some(found) = full_run(notes) {
         return Words::plain(found);
@@ -265,7 +247,6 @@ pub fn tests_fact(notes: &str) -> String {
         .map_or(String::new(), |line| line.chars().take(60).collect())
 }
 
-/// The PR WORK.md's stack names for `branch`: `#(\d+)\s+`?<branch>`?`.
 pub fn stack_pr(work: Option<&Work>, branch: &str) -> String {
     let text = work.map_or("", |w| w.stack.as_str());
     for (at, _) in text.match_indices('#') {
@@ -284,7 +265,6 @@ pub fn stack_pr(work: Option<&Work>, branch: &str) -> String {
     String::new()
 }
 
-/// A title without its leading `[ABC-12]` tag: `^\[[A-Z]+-\d+\]\s*`.
 fn without_key_tag(title: &str) -> &str {
     let Some(inner) = title.strip_prefix('[') else {
         return title;
@@ -307,19 +287,16 @@ const VERIFY: usize = 3;
 const HAND_OVER: usize = 4;
 const MERGED: usize = 5;
 
-/// `^\**Drafted` on any line.
 fn drafted_in(text: &str) -> bool {
     text.lines()
         .any(|line| line.trim_start_matches('*').starts_with("Drafted"))
 }
 
-/// `^see (the )?blocker` with no case.
 fn sees_blocker(next: &str) -> bool {
     let t = next.to_lowercase();
     t.starts_with("see blocker") || t.starts_with("see the blocker")
 }
 
-/// `\bPlan:\s*(.+)`: what a blocker's plan says.
 fn plan_of(blocker: &str) -> Option<&str> {
     blocker.match_indices("Plan:").find_map(|(at, _)| {
         let word = !blocker[..at]
@@ -332,7 +309,6 @@ fn plan_of(blocker: &str) -> Option<&str> {
 }
 
 impl Subtask {
-    /// The row of `job`: its branches, PRs, CI and reviews asked of `facts`, its steps and its next move.
     pub fn read(
         facts: &dyn Facts,
         job: &Job,
@@ -387,7 +363,6 @@ impl Subtask {
 }
 
 impl Job {
-    /// Its own Todo block, else the key's in WORK.md.
     fn todo(&self, work: Option<&Work>) -> TodoBlock {
         match &self.todo {
             None => work
@@ -398,12 +373,10 @@ impl Job {
         }
     }
 
-    /// The row of the repo that holds the key's own notes.
     fn home(&self) -> bool {
         self.part.as_ref().is_none_or(|p| p.home)
     }
 
-    /// WORK.md's progress notes of the key: the home row's only.
     fn progress<'a>(&self, work: Option<&'a Work>) -> &'a str {
         if !self.home() {
             return "";
@@ -442,7 +415,6 @@ impl Pr {
     }
 }
 
-/// What a row's steps and words are read from.
 struct Row<'a> {
     job: &'a Job,
     work: Option<&'a Work>,
@@ -481,8 +453,6 @@ impl<'a> Row<'a> {
         };
         let (acs, items): (Vec<Bullet>, Vec<Bullet>) = todo.items.iter().cloned().partition(is_ac);
         let notes = format!("{}\n{}", job.progress(work), todo.text);
-        // Closed in Jira with no PR of its own open: finished, every step done, whatever made it so (a bug fixed under
-        // other tickets' PRs: ABC-4655, the board said 0/6)
         let closed = job.closed && !prs.merged() && !prs.main_open() && prs.follows.is_empty();
         let active = job.active && !closed && (!prs.merged() || !prs.follows.is_empty());
         let drafted = (home && facts.list(&folder.join(format!("draft-{key}"))).is_some())
@@ -640,7 +610,6 @@ impl<'a> Row<'a> {
         }
     }
 
-    /// "PR #n", or "PR #a, #b" when follow-ups are open and its own PR is not; "" with no live PR.
     fn label(&self) -> String {
         self.live.map_or(String::new(), |l| {
             if !self.prs.follows.is_empty() && !self.prs.main_open() {
@@ -651,8 +620,6 @@ impl<'a> Row<'a> {
         })
     }
 
-    /// What is true now, not a step's name made a verb: "branching" and "handing over" read as something
-    /// running (the maintainer, 2026-10-09: "those states are unclear, either name them better, or add a legend").
     fn doing(&self, steps: &[Step]) -> &'static str {
         match steps.iter().position(|s| s.state == StepState::Now) {
             Some(BRANCH) if self.drafted => "drafted",
@@ -665,7 +632,6 @@ impl<'a> Row<'a> {
         }
     }
 
-    /// The row's group, state words and brief.
     fn words(&self, steps: &[Step]) -> (Group, String, String) {
         let prs = self.prs;
         let waits_on = self.waits.on();
@@ -727,7 +693,6 @@ impl<'a> Row<'a> {
                 .map_or(String::new(), |i| Words::first_clause(&i.text));
         }
         if self.blocker_of.is_some() && (next.is_empty() || sees_blocker(&next)) {
-            // "see Blocker" says nothing on its own: the blocker's plan, else its first sentence
             let blocker = self.blocker();
             next = Words::first_clause(plan_of(&blocker).unwrap_or(&blocker));
         }
@@ -741,7 +706,6 @@ impl<'a> Row<'a> {
             .unwrap_or_default()
     }
 
-    /// The AC items of its Todo block, one per AC number: the number, its box, its line.
     fn ac_list(&self) -> Vec<(u32, Option<bool>, String)> {
         self.acs
             .iter()

@@ -1,6 +1,3 @@
-// The Parts list's two extra reads (reader/partsrow.rs): main's commits of the item for a done part's commit and time (by
-// its subject or the first line of its body), and the plan file's Goal line for the part in hand (only when the plan is not
-// older than the newest done commit). A git call that fails is an unread reason, and the text lines stay.
 mod common;
 use common::{ago, at, commit_at, git, Tools};
 use jiff::tz::TimeZone;
@@ -215,7 +212,7 @@ fn a_commit_with_the_whole_title_wins_over_a_shortened_one() {
         &ago(10),
         "The oak table, part 1: seat",
         &[("b.txt", "2")],
-    ); // a shorter item's, and newer
+    );
     on_main(&t);
     let md = "Built in 2 parts: (1) the legs; (2) the top.\nPart 1 built 2026-10-27: the legs.\n";
     let p = read(&t, md, "The oak table errors");
@@ -234,7 +231,7 @@ fn a_plan_is_not_used_when_a_done_part_has_no_commit() {
         &ago(10),
         "The birch bench, part 1: seat",
         &[("b.txt", "2")],
-    ); // another item's: the oak part 1 has no commit
+    );
     on_main(&t);
     let md = "Built in 2 parts: (1) the legs; (2) the top.\nPart 1 built 2026-10-27: the legs.\n";
     let p = read(&t, md, "The oak table: legs and top");
@@ -290,9 +287,9 @@ fn another_item_s_push_between_two_parts_is_not_counted() {
     let push = |at: &str, sha: &str| format!("{at}   pushed {} to main", &sha[..7]);
     let lines = [
         push("2026-10-30 09:00", &first),
-        push("2026-10-30 09:10", "9999999aaaa"), // another item's push, between the two
+        push("2026-10-30 09:10", "9999999aaaa"),
         push("2026-10-30 09:20", &second),
-        push("2026-10-30 09:30", &second), // part 2 pushed again: counted once
+        push("2026-10-30 09:30", &second),
     ];
     let repo = t.path().parent().unwrap();
     let plans = t.path().join("state/plans");

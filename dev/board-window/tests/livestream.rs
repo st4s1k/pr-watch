@@ -1,7 +1,3 @@
-// A runner session's stream as `live` (cmds/livestream.rs) turns it into steps: one line per step on the screen, in live.log
-// and beside the answer (<answer>.live), its session id (.sid), the model and effort of Claude Code's init event (.model,
-// .effort), its final answer; the cost of a keyed session; and Switches::spend, which keeps that cost in api-credit.json.
-// A temp folder and a made-up stream: nothing real is read.
 use prw_dev::cmds::livestream::{self, follow, To};
 use prw_dev::cmds::switches::Switches;
 use serde_json::{json, Value};
@@ -16,12 +12,10 @@ fn folder(name: &str) -> PathBuf {
     d
 }
 
-/// The steps `follow` printed and the dollars it spent, for the stream's lines; the files are in `d`
 fn run(d: &Path, lines: Vec<String>, parent: &str, label: &str) -> (Vec<String>, Vec<f64>) {
     run_on(d, lines, parent, label, false)
 }
 
-/// The same for a session that runs on the ant sign-in's token (`by_token`)
 fn run_on(
     d: &Path,
     lines: Vec<String>,
@@ -80,7 +74,7 @@ fn each_step_is_one_line_and_the_answer_sid_model_and_effort_are_kept() {
             {"type": "tool_use", "name": "NotebookEditor", "input": {"a": 1}}])),
         said(json!([{"type": "text", "text": "x".repeat(200)}])),
         "[1, 2]".to_string(),
-        json!({"type": "assistant", "message": 5}).to_string(), // a missing field counts as empty
+        json!({"type": "assistant", "message": 5}).to_string(),
         json!({"type": "result", "result": "Done.\n\nREADY abc build\n", "session_id": "s1"}).to_string(),
     ];
     let (screen, _) = run(&d, stream, "/w", "build");
@@ -196,7 +190,6 @@ fn only_a_session_on_the_key_counts_its_cost() {
 #[test]
 fn a_session_on_the_ant_sign_in_counts_its_cost_though_claude_says_no_key() {
     let d = folder("token");
-    // claude names no key source for a bearer token (apiKeySource "none"), so the runner says which session is on it
     let init =
         json!({"type": "system", "subtype": "init", "session_id": "s", "apiKeySource": "none"})
             .to_string();
@@ -221,7 +214,7 @@ fn spend_adds_while_the_switch_is_on_and_keeps_8_days() {
         serde_json::from_str(&fs::read_to_string(state.join("api-credit.json")).unwrap()).unwrap();
     assert_eq!(r["spent"], 0.3);
     let nine_days: jiff::Timestamp = "2026-10-15T10:00:00Z".parse().unwrap();
-    Switches::spend(&state, 0.7, nine_days); // an old session: counted, then dropped by the next one
+    Switches::spend(&state, 0.7, nine_days);
     Switches::spend(&state, 0.5, now);
     let r: Value =
         serde_json::from_str(&fs::read_to_string(state.join("api-credit.json")).unwrap()).unwrap();

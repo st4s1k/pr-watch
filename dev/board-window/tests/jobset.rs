@@ -1,7 +1,3 @@
-// The Jobs card's Model and Effort pickers (src/jobset.rs): a job whose Source is Antigravity lists the models agy gives, by
-// agy's names, and the efforts of its model; a model with no efforts has no Effort picker ("none", greyed); a stored effort
-// the model lacks is red as stored; any other source lists Claude Code's names as before; the list in code says it is the
-// fallback on hover. agy's list is the recorded one (fixtures/agy-acp-*.json), kept in a made-up state/: no test starts agy.
 mod common;
 use common::{card, choose, fold, running, saved, settle, Tools, WIDE};
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -37,7 +33,6 @@ fn recorded_bare() -> AgyCatalog {
     AgyCatalog::read(&mut RecordedConfig::new(new, &[("gemini-3.8-flash", set)])).unwrap()
 }
 
-/// The settings read from a folder where the docs sweep has that model, effort and source; `listed`: agy's list is kept
 fn read_with(name: &str, model: &str, effort: &str, source: &str, listed: bool) -> Settings {
     read_catalog(name, model, effort, source, listed.then(recorded))
 }
@@ -65,7 +60,6 @@ fn read_catalog(
     )
 }
 
-/// The board with those settings, its Jobs card's Settings part open
 fn drawn(s: &Settings, rec: &Recorder) -> Harness<'static, Board> {
     let mut r = saved();
     r["settings"] = json!(s);
@@ -216,7 +210,6 @@ fn a_job_on_the_subscription_lists_claudes_names_as_today() {
         "no agy value off Antigravity"
     );
     assert_eq!(fallback_hover(&s, "docsweep"), None);
-    // on Antigravity with a model agy does not list: shown as stored, with Claude's efforts
     let odd = read_with("jobset-odd", "sonnet", "xhigh", "antigravity", true);
     assert_eq!(
         model_face(&odd, "docsweep"),
@@ -272,15 +265,13 @@ fn the_fallback_list_says_so_in_the_hover() {
     }
 }
 
-/// The card's picture for the ux-check (only with BOARD_PICTURES set): a paused job, and jobs on Antigravity with a
-/// Gemini model, a model with no efforts and an effort its model lacks
 #[test]
 fn the_jobs_card_draws_a_paused_job_and_the_antigravity_pickers() {
     let t = Tools::new("jobset-picture");
     let job = |model: &str, effort: &str| json!({"model": model, "effort": effort, "source": "antigravity"});
     let all = json!({"docsweep": job("gemini-4-argon", "low"), "triage": job("gemini-3.8-flash", "low"), "groom": job("claude-opus-5-5", "max")});
     t.file("state/sessions.json", &all.to_string());
-    t.file("state/antigravity.on", ""); // Antigravity runs, so each Source reads its pick
+    t.file("state/antigravity.on", "");
     agy::keep_read(t.path(), Ok(recorded_bare()), 1_800_000_000);
     let s = settings::read(
         &mut Kept::default(),
@@ -316,7 +307,6 @@ fn the_jobs_card_draws_a_paused_job_and_the_antigravity_pickers() {
     common::picture(&mut h, "jobs-card-antigravity", Some(frame));
 }
 
-/// The Jobs card with its Settings part open, over made-up job rows, and its picture when BOARD_PICTURES names a folder
 fn jobs_card(sessions: Value) -> Harness<'static, Board> {
     let rec = Recorder::new();
     let t = Tools::new("jobset-when");
@@ -361,7 +351,7 @@ fn the_jobs_settings_have_no_when_field() {
         h.query_all_by_label("on trouble").count(),
         2,
         "the doctors and the triage have no time"
-    ); // their When cell
+    );
     assert_eq!(
         h.query_all_by_label("on news").count(),
         1,
@@ -401,7 +391,6 @@ fn excluded_models_stay_out_of_job_dropdowns() {
             options: words(&["Gemini 3.8 Flash"])
         }
     );
-    // API credit and subscription jobs omit models excluded on their source
     let mut api = read_with("jobset-api-excluded", "opus", "high", "api", true);
     api.models = vec![
         prw_dev::reader::models::ModelRow {

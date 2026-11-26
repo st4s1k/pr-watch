@@ -1,9 +1,3 @@
-// The three systems' run (src/cmds/systemsday.rs) on a made-up world: a head that changed no Rust file starts no run, each
-// answer of the three systems is said (the board reads the "fails on" line, src/reader/systems.rs), the head is kept only after
-// the run, and the switch queues one Bugs item for each red system. Then the real world on a real git, in a made-up clone with a
-// bare origin: nothing of this Mac's is read or written, and no test pushes to the copy or runs gh. A job's item goes in through
-// queue-add with --force (src/cmds/queueadd.rs, add_job), the finder's too. They were
-// runner/ts/tests/systems.test.mjs, systemsday.test.mjs and systemsdayworld.test.mjs.
 #[path = "common/queueworld.rs"]
 mod queueworld;
 use prw_dev::cmds::queueadd::add_job;
@@ -23,8 +17,6 @@ const LOG: &str = "/t/sessions/systems-a1b2c3d.log";
 const TOOK: &str = "bugs place 1 of 2: after (top), before (end)";
 const REFUSED: &str = "not queued: already queued as x";
 
-/// Main's head, the head the last run kept, the files changed since, each system's answer, whether queue-add refuses; and what
-/// the run did: the runs it started, the items it added, its lines, its calls in order
 struct Made {
     head: String,
     kept: String,
@@ -37,7 +29,6 @@ struct Made {
     calls: Vec<&'static str>,
 }
 
-/// The three systems' answers, in their order: windows, linux, macos
 fn answer(of: [&str; 3]) -> BTreeMap<String, String> {
     ["windows", "linux", "macos"]
         .iter()
@@ -104,7 +95,6 @@ impl DayWorld for Made {
     }
 }
 
-/// What the check found and said after its first line, for that answer
 fn checked(of: [&str; 3]) -> (Vec<String>, Vec<String>, String, Vec<String>) {
     let mut w = made(of);
     let found = systems_check(&mut w, HEAD);
@@ -165,13 +155,13 @@ fn each_answer_is_said_and_the_board_reads_the_red_line() {
         line(&format!("no answer from linux (log {LOG})")),
     );
     assert_eq!(checked(["success", "", "success"]), silent);
-    let cut = checked(["cancelled", "success", "success"]); // a job cut off says nothing about the code
+    let cut = checked(["cancelled", "success", "success"]);
     assert_eq!((cut.0, cut.1), (none.clone(), vec!["windows".to_string()]));
-    let mut left_out = made(GREEN); // a system the run left out counts as no answer
+    let mut left_out = made(GREEN);
     left_out.answer.remove("linux");
     assert_eq!(systems_check(&mut left_out, HEAD).quiet, ["linux"]);
 
-    let mut both = made(["failure", "", "success"]); // a silent machine is never hidden by a red one
+    let mut both = made(["failure", "", "success"]);
     let found = systems_check(&mut both, HEAD);
     assert_eq!(
         (found.bad, found.quiet),
@@ -206,7 +196,7 @@ fn the_same_head_or_no_head_asks_nothing() {
     assert!(same.ran.is_empty() && same.added.is_empty() && same.said.is_empty());
 
     let mut no_head = made(GREEN);
-    no_head.head = String::new(); // origin/main could not be read
+    no_head.head = String::new();
     systems_day(&mut no_head, true);
     assert!(no_head.ran.is_empty() && no_head.said.is_empty() && no_head.kept.is_empty());
 
@@ -224,7 +214,7 @@ fn the_same_head_or_no_head_asks_nothing() {
 fn the_head_is_kept_only_after_the_run() {
     let mut w = made(["failure", "success", "success"]);
     systems_day(&mut w, true);
-    assert_eq!(w.calls.last(), Some(&"see"), "{:?}", w.calls); // a run that died keeps no head: the next day's runs it again
+    assert_eq!(w.calls.last(), Some(&"see"), "{:?}", w.calls);
     assert_eq!(w.calls.iter().filter(|c| **c == "see").count(), 1);
     assert!(w.calls.contains(&"systems") && w.calls.contains(&"add"));
     assert_eq!(w.kept, HEAD);
@@ -232,7 +222,7 @@ fn the_head_is_kept_only_after_the_run() {
 
 #[test]
 fn the_switch_on_queues_one_bugs_item_for_each_red_system() {
-    const { assert!(!QUEUE_FIX_ITEMS) }; // the maintainer wants the Mac first
+    const { assert!(!QUEUE_FIX_ITEMS) };
     let mut off = made(["failure", "failure", "success"]);
     systems_day(&mut off, QUEUE_FIX_ITEMS);
     assert!(off.added.is_empty());
@@ -245,7 +235,7 @@ fn the_switch_on_queues_one_bugs_item_for_each_red_system() {
     );
     assert_eq!(off.kept, HEAD);
 
-    let mut on = made(["failure", "failure", ""]); // the silent one gets a line and no item
+    let mut on = made(["failure", "failure", ""]);
     systems_day(&mut on, true);
     assert_eq!(
         on.added
@@ -290,10 +280,9 @@ fn the_switch_on_queues_one_bugs_item_for_each_red_system() {
         "{:?}",
         refused.said
     );
-    assert_eq!(refused.kept, HEAD); // the next sha is the next try
+    assert_eq!(refused.kept, HEAD);
 }
 
-/// A file of the clone committed (not pushed): the new head
 fn commit(w: &World, files: &[(&str, &str)]) -> String {
     for (path, text) in files {
         fs::create_dir_all(w.clone.join(path).parent().unwrap()).unwrap();
@@ -315,14 +304,14 @@ fn the_real_world_reads_head_seen_and_changed_on_a_real_git() {
     let w = world("systemsday-real");
     let mut day = real(queue_of(&w.clone));
     assert_eq!(day.head(), git(&w.clone, &["rev-parse", "HEAD"]));
-    let other = second(&w); // another clone pushes: the head is main's, though this clone's own branch never moved
+    let other = second(&w);
     fs::write(other.branch.repo.join("b.txt"), "2").unwrap();
     git(&other.branch.repo, &["add", "-A"]);
     git(&other.branch.repo, &["commit", "-q", "-m", "y"]);
     git(&other.branch.repo, &["push", "-q", "origin", "HEAD:main"]);
     assert_eq!(day.head(), git(&other.branch.repo, &["rev-parse", "HEAD"]));
 
-    let lonely = w.tmp.join("lonely"); // a clone whose origin has no main yet: the empty word
+    let lonely = w.tmp.join("lonely");
     git(&w.tmp, &["init", "-q", "--bare", "-b", "main", "none.git"]);
     git(&w.tmp, &["init", "-q", "-b", "main", "lonely"]);
     git(
@@ -347,12 +336,12 @@ fn the_real_world_reads_head_seen_and_changed_on_a_real_git() {
 
     let first = commit(&w, &[("crates/a.rs", "1"), ("bin/x.py", "x")]);
     let head = commit(&w, &[("crates/prw/b.rs", "2"), ("dev/y.ts", "y")]);
-    assert_eq!(day.changed(&head), ["crates/a.rs", "crates/prw/b.rs"]); // no head kept: every Rust file at the sha, and no other
+    assert_eq!(day.changed(&head), ["crates/a.rs", "crates/prw/b.rs"]);
     day.see(&first);
-    assert_eq!(day.changed(&head), ["crates/prw/b.rs", "dev/y.ts"]); // one kept: the files changed since it, whatever their folder
+    assert_eq!(day.changed(&head), ["crates/prw/b.rs", "dev/y.ts"]);
     day.see(&head);
     assert!(day.changed(&head).is_empty());
-    day.see("0123456789abcdef0123456789abcdef01234567"); // one git lacks counts as none kept
+    day.see("0123456789abcdef0123456789abcdef01234567");
     assert_eq!(day.changed(&head), ["crates/a.rs", "crates/prw/b.rs"]);
     assert_eq!(
         day.systems_log(&head),
@@ -381,15 +370,15 @@ fn a_job_s_item_is_queued_with_force_in_its_lane_and_the_add_s_first_line_comes_
         number: 14,
     };
     let (name, _, text) = find_item(&lint, "2026-11-08 04:12").unwrap();
-    let (ok, said) = add_job(&w.q, &name, &text, "refactor", false); // a refactor item with a gain and a Follows line needs no --force
+    let (ok, said) = add_job(&w.q, &name, &text, "refactor", false);
     assert!(ok && said.starts_with("refactor place 1 of 1"), "{said}");
     assert_eq!(
         files(&w.q, "refactor"),
         ["refactor-find-lint-clippy-too-many-lines.json"]
     );
-    let (ok, said) = add_job(&w.q, &name, &text, "refactor", false); // the same title again is refused, with the reason
+    let (ok, said) = add_job(&w.q, &name, &text, "refactor", false);
     assert!(!ok && said.starts_with("not queued:"), "{said}");
-    let moved = Measure { number: 15, ..lint }; // the number moved: the same measure is still queued, not queued twice
+    let moved = Measure { number: 15, ..lint };
     let (name, _, text) = find_item(&moved, "2026-11-09 04:12").unwrap();
     let (ok, said) = add_job(&w.q, &name, &text, "refactor", false);
     assert!(!ok && said.contains("already queued"), "{said}");

@@ -1,6 +1,3 @@
-// The picked mode draws only its own limits (src/limits.rs, usage.chart.limits) on the Week chart and the Day view: the
-// pause and go-on lines in the calendar only, the quiet hours in calendar, budget and rate, the free moment in auto.
-// Each of the eight modes on fixtures/usage.json with today's gate.json numbers.
 use jiff::tz::TimeZone;
 use prw_dev::chart::Chart;
 use prw_dev::curve::{pause_y, shape_of};
@@ -15,7 +12,6 @@ fn tz() -> TimeZone {
     TimeZone::get("Europe/Chisinau").expect("the zone")
 }
 
-/// The fixture's read with `mode` picked and today's gate.json numbers, its chart made
 fn read(mode: Mode) -> (Value, Usage) {
     let mut read: Value = serde_json::from_str(include_str!("../fixtures/usage.json")).unwrap();
     let mut u: Usage = serde_json::from_value(read["usage"].clone()).unwrap();
@@ -23,7 +19,7 @@ fn read(mode: Mode) -> (Value, Usage) {
     (g.mode, g.points, g.gap, g.pause_start, g.corner) = (mode, 10.0, 2.0, 2.0, 1.0);
     (g.keep, g.keep_day, g.budget, g.rate, g.start) = (10.0, 8.0, 40.0, 5.0, 5.0);
     (g.under, g.free_day, g.free_hour) = (10.0, 5.0, 17.0);
-    u.keep = matches!(mode, Mode::Workdays | Mode::Share | Mode::AutoDaily).then_some(10.0); // the read keeps a share in these
+    u.keep = matches!(mode, Mode::Workdays | Mode::Share | Mode::AutoDaily).then_some(10.0);
     read["usage"] = json!(u);
     Chart::fill_in(&mut read, &tz());
     let u: Usage = serde_json::from_value(read["usage"].clone()).unwrap();

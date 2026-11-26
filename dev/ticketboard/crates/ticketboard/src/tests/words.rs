@@ -40,16 +40,16 @@ fn a_repos_part_of_its_name() {
         "notes.md",
     ];
     assert_eq!(Words::repo_part("acme-svc-invoices", &beside), "invoices");
-    assert_eq!(Words::repo_part("acme-platform", &beside), "platform"); // its whole name starts another: its last word
+    assert_eq!(Words::repo_part("acme-platform", &beside), "platform");
     assert_eq!(Words::repo_part("acme-platform-team", &beside), "dotnet");
     assert_eq!(
         Words::repo_part("acme-svc-report-daily-builder", &beside),
         "daily-builder"
-    ); // "builder" alone would be two repos
+    );
     assert_eq!(
         Words::repo_part("acme-invoices", &["tickets", "acme-invoices"]),
         "acme-invoices"
-    ); // no neighbour like it
+    );
 }
 
 #[test]

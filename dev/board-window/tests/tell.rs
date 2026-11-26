@@ -1,6 +1,3 @@
-// One message to a Claude session (src/session/tell.rs) on a temp folder: the sessions' records in a made-up sessions folder, a
-// made-up claude first on PATH (what it was given, what it printed). Never the live sessions or the app. Ported from
-// runner/ts/tests/flowworld.test.mjs.
 use prw_dev::session::tell::Tell;
 use serde_json::{json, Value};
 use std::fs;
@@ -22,7 +19,6 @@ fn claude(top: &Path, says: &str) {
     fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-/// An empty sessions folder and a claude that prints `says`, first on PATH
 fn home(name: &str, says: &str) -> Home {
     let top =
         Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("tell-{name}-{}", std::process::id()));
@@ -35,7 +31,7 @@ fn home(name: &str, says: &str) -> Home {
     std::env::set_var(
         "PATH",
         format!("{}:/usr/bin:/bin", top.join("bin").display()),
-    ); // this test's process only (nextest: one each)
+    );
     Home { top, sessions }
 }
 
@@ -44,7 +40,6 @@ impl Home {
         fs::write(self.sessions.join(file), row.to_string()).unwrap();
     }
 
-    /// `text` to the session of that name, the run in the top folder; the clone is the folder `clone` there
     fn tell(&self, name: &str, text: &str) -> Option<String> {
         Tell::send(
             name,
@@ -60,7 +55,6 @@ impl Home {
     }
 }
 
-/// This test's own pid: a live session's
 fn live() -> u32 {
     std::process::id()
 }
@@ -82,7 +76,7 @@ fn a_live_session_gets_the_message_through_one_claude_run() {
     assert_eq!(
         fs::read_to_string(h.top.join("cwd")).unwrap().trim(),
         h.top.display().to_string()
-    ); // in the folder given
+    );
 }
 
 #[test]
@@ -92,7 +86,7 @@ fn the_newest_live_session_by_that_name_or_none() {
     assert_eq!(h.tell("dev-chat", "x"), none);
     h.record("1.json", json!({"pid": 999999999, "name": "dev-chat", "messagingSocketPath": "/tmp/gone.sock", "updatedAt": 9}));
     h.record("2.json", json!({"pid": live(), "name": "other", "messagingSocketPath": "/tmp/other.sock", "updatedAt": 9}));
-    assert_eq!(h.tell("dev-chat", "x"), none); // a gone one, another name
+    assert_eq!(h.tell("dev-chat", "x"), none);
     assert!(h.args().is_empty(), "no claude ran: {}", h.args());
     h.record("3.json", json!({"pid": live(), "name": "dev-chat", "messagingSocketPath": "/tmp/old.sock", "updatedAt": 1}));
     h.record("4.json", json!({"pid": live(), "name": "dev-chat", "messagingSocketPath": "/tmp/new.sock", "updatedAt": 2}));
@@ -108,7 +102,7 @@ fn the_newest_live_session_by_that_name_or_none() {
             &h.top.join("clone")
         ),
         none
-    ); // no sessions folder
+    );
 }
 
 #[test]
@@ -118,7 +112,7 @@ fn held_counts_as_sent_and_failed_says_why() {
     assert_eq!(h.tell("dev-chat", "x"), None);
     claude(&h.top, "echo \"**FAILED** no such socket\"");
     assert_eq!(h.tell("dev-chat", "x").as_deref(), Some("no such socket"));
-    claude(&h.top, "echo \"error: not logged in\" >&2; exit 1"); // an empty run
+    claude(&h.top, "echo \"error: not logged in\" >&2; exit 1");
     assert_eq!(
         h.tell("dev-chat", "x").as_deref(),
         Some("error: not logged in")
@@ -134,8 +128,8 @@ fn the_dev_chat_is_found_by_the_clone_folder() {
     assert_eq!(
         h.tell("pr-watch-dev", "x"),
         Some("no live session named pr-watch-dev".to_string())
-    ); // another folder's
+    );
     h.record("2.json", json!({"pid": live(), "name": "topic-x", "cwd": repo, "messagingSocketPath": "/tmp/mine.sock", "updatedAt": 1}));
-    assert_eq!(h.tell("pr-watch-dev", "x"), None); // whatever its name
+    assert_eq!(h.tell("pr-watch-dev", "x"), None);
     assert!(h.args().contains("uds:/tmp/mine.sock"), "{}", h.args());
 }

@@ -993,25 +993,7 @@ let s = "#[allow(x)]";
 }
 
 mod code_comments {
-    use super::code_shape::{literal_end, off_line, root, tracked};
-    use serde_json::{json, Value};
-    use std::collections::{BTreeMap, BTreeSet};
-    use std::path::Path;
-
-    fn key_of(path: &str) -> Option<String> {
-        if !path.ends_with(".rs") {
-            return None;
-        }
-        match path.split('/').collect::<Vec<_>>().as_slice() {
-            ["crates", "features", name, _, ..] | ["crates", name, _, ..] => Some(name.to_string()),
-            ["dev", "board-window", "src", folder, _, ..] => {
-                Some(format!("board-window/src/{folder}"))
-            }
-            ["dev", "board-window", top, _, ..] => Some(format!("board-window/{top}")),
-            ["dev", name, _, ..] => Some(name.to_string()),
-            _ => None,
-        }
-    }
+    use super::code_shape::{literal_end, root, tracked};
 
     fn places(file: &str, text: &str) -> Vec<String> {
         let c = text.as_bytes();
@@ -1026,45 +1008,6 @@ mod code_comments {
             i = end;
         }
         found
-    }
-
-    fn stripped(text: &str) -> String {
-        let c = text.as_bytes();
-        let (mut kept, mut lost, mut i) = (Vec::new(), false, 0);
-        while i < c.len() {
-            let literal = literal_end(c, i);
-            let end = literal.unwrap_or(i + 1);
-            if literal.is_some() && c[i] == b'/' {
-                lost = true;
-                if c[i + 1] == b'*' {
-                    kept.push(b' ');
-                }
-            } else if literal.is_none() && c[i] == b'\n' && lost {
-                lost = false;
-                while kept.last().is_some_and(|b| matches!(b, b' ' | b'\t')) {
-                    kept.pop();
-                }
-                if !kept.is_empty() && !kept.ends_with(b"\n") {
-                    kept.push(b'\n');
-                }
-            } else {
-                kept.extend_from_slice(&c[i..end]);
-            }
-            i = end;
-        }
-        String::from_utf8(kept).expect("a comment goes whole, so characters stay whole")
-    }
-
-    fn off(found: &BTreeMap<String, Vec<String>>, baseline: &Value) -> Vec<String> {
-        let counted = baseline.as_object().into_iter().flat_map(|row| row.keys());
-        let keys: BTreeSet<&String> = found.keys().chain(counted).collect();
-        keys.into_iter()
-            .filter_map(|key| {
-                let places = found.get(key).map_or(&[][..], Vec::as_slice);
-                let was = baseline[key]["comments"].as_u64().unwrap_or(0) as usize;
-                off_line(key, "comments", places.len(), was, places)
-            })
-            .collect()
     }
 
     const COMMENTED: &str = r#"// one
@@ -1097,73 +1040,22 @@ const C: char = '/';
     }
 
     #[test]
-    fn a_planted_comment_is_stripped() {
-        assert_eq!(stripped(COMMENTED), "fn a() {}\nfn b() {}\n");
-        assert_eq!(stripped(CLEAN), CLEAN);
-        assert_eq!(stripped("let/* x */y = 1;\n"), "let y = 1;\n");
-        assert_eq!(
-            stripped("f(\"a  \nb\"); // c\n\n    // d\ng();\n"),
-            "f(\"a  \nb\");\n\ng();\n"
-        );
-    }
-
-    #[test]
-    fn a_count_one_above_or_below_its_baseline_fails() {
-        let found = BTreeMap::from([(
-            "a".to_string(),
-            vec!["a.rs:1".to_string(), "a.rs:2".to_string()],
-        )]);
-        let lines = |baseline: Value| off(&found, &baseline);
-        assert_eq!(lines(json!({"a": {"comments": 2}})), Vec::<String>::new());
-        let above = ["`a` has 2 `comments`, baseline 1: a.rs:1, a.rs:2"];
-        assert_eq!(lines(json!({"a": {"comments": 1}})), above);
-        let unknown = ["`a` has 2 `comments`, baseline 0: a.rs:1, a.rs:2"];
-        assert_eq!(lines(json!({})), unknown);
-        let below = ["lower `a.comments` to 2 in the baseline file in this change"];
-        assert_eq!(lines(json!({"a": {"comments": 3}})), below);
-        let gone = ["lower `gone.comments` to 0 in the baseline file in this change"];
-        assert_eq!(
-            lines(json!({"a": {"comments": 2}, "gone": {"comments": 1}})),
-            gone
-        );
-    }
-
-    #[test]
-    fn each_crate_holds_its_baseline() {
-        let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        let strip = std::env::var("PRW_COMMENTS_STRIP").unwrap_or_default();
-        let strip: BTreeSet<&str> = strip.split(',').collect();
-        for path in tracked() {
-            let Some(key) = key_of(&path) else {
-                continue;
-            };
-            let file = root().join(&path);
-            let mut text =
-                std::fs::read_to_string(&file).unwrap_or_else(|error| panic!("{path}: {error}"));
-            if strip.contains(key.as_str()) {
-                let bare = stripped(&text);
-                if bare != text {
-                    std::fs::write(&file, &bare).unwrap_or_else(|error| panic!("{path}: {error}"));
-                    text = bare;
-                }
-            }
-            found.entry(key).or_default().extend(places(&path, &text));
-        }
-        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testsuite/code_comments.json");
-        let baseline: Value =
-            serde_json::from_str(&std::fs::read_to_string(file).unwrap_or_else(|_| "{}".into()))
-                .unwrap();
-        let lines = off(&found, &baseline);
-        let now: BTreeMap<&String, Value> = found
+    fn no_file_holds_a_comment() {
+        let found: Vec<String> = tracked()
             .iter()
-            .filter(|(_, places)| !places.is_empty())
-            .map(|(key, places)| (key, json!({"comments": places.len()})))
+            .filter(|path| path.starts_with("crates/") || path.starts_with("dev/"))
+            .filter(|path| path.ends_with(".rs"))
+            .flat_map(|path| {
+                let text = std::fs::read_to_string(root().join(path))
+                    .unwrap_or_else(|error| panic!("{path}: {error}"));
+                places(path, &text)
+            })
             .collect();
         assert!(
-            lines.is_empty(),
-            "{}\nDelete the comment. Nobody raises a number (DECISIONS \"The code carries no comments\").\nThe baseline now:\n{}",
-            lines.join("\n"),
-            serde_json::to_string_pretty(&now).unwrap()
+            found.is_empty(),
+            "{} comment(s):\n{}\nDelete each one (DECISIONS \"The code carries no comments\").",
+            found.len(),
+            found.join("\n")
         );
     }
 }

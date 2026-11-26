@@ -1,7 +1,3 @@
-// An item parked (src/ship/park.rs, it was runner/ts/park.ts) on a made-up world: the queue folder's park on the item its
-// title names, else its build's subject; refs/parked for a build; the last shipped sha is main's head; an item neither name
-// finds is said and nothing is marked. The last test runs the real world on a made-up clone with a bare origin. They were
-// runner/ts/tests/park.test.mjs.
 #[path = "common/queueworld.rs"]
 mod queueworld;
 #[path = "common/shipkit.rs"]
@@ -64,7 +60,7 @@ fn a_park_with_no_build_marks_no_ref() {
 #[test]
 fn no_build_and_no_title_parks_nothing() {
     let mut w = kit();
-    assert!(!Park::run(&mut w, "-", WHY, "")); // no subject would name the first item
+    assert!(!Park::run(&mut w, "-", WHY, ""));
     assert_eq!(w.steps, ["hold", "fetch", "let go"]);
     assert_eq!(w.said, ["  park: no queue item matches \"\""]);
 }
@@ -101,7 +97,7 @@ fn no_match_is_said_and_nothing_is_marked_or_shipped() {
 fn the_lock_is_taken_before_the_fetch() {
     let mut w = kit();
     assert!(Park::run(&mut w, "abc", WHY, ""));
-    assert_eq!(w.steps[..2], ["hold", "fetch"]); // a wait for the lock cannot leave an old main
+    assert_eq!(w.steps[..2], ["hold", "fetch"]);
 }
 
 #[test]
@@ -109,12 +105,12 @@ fn a_wrong_call_is_2_and_touches_nothing() {
     let tools = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("park-wrong-{}", std::process::id()));
     let words = |n: usize| vec!["-".to_string(); n];
-    assert_eq!(prw_dev::ship::park::Park::main(&tools, &words(1)), 2); // 2 to 4 words
+    assert_eq!(prw_dev::ship::park::Park::main(&tools, &words(1)), 2);
     assert_eq!(prw_dev::ship::park::Park::main(&tools, &words(5)), 2);
     assert_eq!(
         prw_dev::ship::release::ReleaseCut::main(&tools, &words(1)),
         2
-    ); // release takes none
+    );
     assert!(prw_dev::ship::park::Park::press(&tools, &words(0))
         .unwrap_err()
         .to_string()
@@ -164,7 +160,7 @@ fn the_real_world_parks_the_item_marks_its_build_and_lets_the_lock_go() {
     let marks: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(state.join("lane-queue.json")).unwrap())
             .unwrap();
-    assert_eq!(marks["shipped"], format!("{sha}\n")); // main's head, which is the build here
+    assert_eq!(marks["shipped"], format!("{sha}\n"));
     assert!(!state.join(".ship.lock").exists());
     let log = queueworld::log(&w.q);
     assert!(

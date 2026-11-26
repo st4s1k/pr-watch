@@ -51,7 +51,6 @@ fn a_check_is_a_line_with_its_urls_on_it_or_right_under_it() {
     );
     let bullet = format!("- [ ] Check: **AC 5** waits on 404 from `{A}`\n  `{B}`,\n- [ ] then update the status comment");
     assert_eq!(one(&bullet), [plain]);
-    // a line with words ends the URLs
     let under = format!("Check: AC 2–3 waits on 200 from\n  - {A}\n  - {B}\n- [ ] see {A} for why");
     assert_eq!(
         one(&under),

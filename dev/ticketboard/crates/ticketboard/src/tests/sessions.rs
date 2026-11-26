@@ -14,7 +14,6 @@ fn list(names: &[&str]) -> Vec<String> {
     names.iter().map(ToString::to_string).collect()
 }
 
-/// A process that started at `STARTED` and is in state `stat`.
 fn proc(stat: &str) -> Proc {
     Proc {
         start: STARTED.into(),
@@ -22,7 +21,6 @@ fn proc(stat: &str) -> Proc {
     }
 }
 
-/// A session file of the fixture's folder, as a path and its text, for `Fake::with`.
 fn session_file(fake: &Fake, pid: i64, name: &str, more: Value) -> (String, Value) {
     let mut file = json!({"pid": pid, "sessionId": format!("s-{pid}"), "cwd": CWD, "kind": "interactive",
         "entrypoint": "cli", "name": name, "status": "idle"});
@@ -34,7 +32,6 @@ fn session_file(fake: &Fake, pid: i64, name: &str, more: Value) -> (String, Valu
     (path.to_string_lossy().into_owned(), text)
 }
 
-/// The fixture's story of `key` ("" for the checked-out branch's), and its board.
 fn locate(fake: &Fake, key: &str) -> (Story, Board) {
     let story = Story::locate(fake, Path::new(CWD), key, Path::new(TICKETS))
         .unwrap_or_else(|no| panic!("no board: {}", no.why));
@@ -42,7 +39,6 @@ fn locate(fake: &Fake, key: &str) -> (Story, Board) {
     (story, board)
 }
 
-/// The Stories view as the board reads it: the rows, and the branches with no story folder.
 fn stories(fake: &Fake, key: &str) -> (Story, Vec<StoryRow>, Vec<String>) {
     let (story, board) = locate(fake, key);
     let (sessions, _, _) = Sessions::list(fake, &story_repos(&board));
@@ -67,15 +63,15 @@ fn a_session_runs_while_its_process_is_there_not_stuck_exiting_nor_a_zombie_and_
     assert_eq!(ps_time(STARTED), started);
     assert_eq!(ps_time("soon"), None);
     assert!(runs(&json!({}), Some(&proc("Ss+"))));
-    assert!(!runs(&json!({}), None)); // gone
-    assert!(!runs(&json!({}), Some(&proc("?Es")))); // its IntelliJ tab closed, never reaped
+    assert!(!runs(&json!({}), None));
+    assert!(!runs(&json!({}), Some(&proc("?Es"))));
     assert!(!runs(&json!({}), Some(&proc("Z"))));
     let now = Some(proc("S+"));
-    assert!(runs(&kept("Thu Oct  8 23:17:24 2026"), now.as_ref())); // the file's start in UTC
-    assert!(runs(&kept("Thu Oct  8 23:47:24 2026"), now.as_ref())); // a half-hour zone
-    assert!(!runs(&kept("Fri Oct  9 02:16:10 2026"), now.as_ref())); // the pid used again
-    assert!(!runs(&kept("Tue Oct  6 02:17:24 2026"), now.as_ref())); // days apart
-    assert!(runs(&kept(STARTED), Some(&Proc::default()))); // no ps: kill -0 said it is there
+    assert!(runs(&kept("Thu Oct  8 23:17:24 2026"), now.as_ref()));
+    assert!(runs(&kept("Thu Oct  8 23:47:24 2026"), now.as_ref()));
+    assert!(!runs(&kept("Fri Oct  9 02:16:10 2026"), now.as_ref()));
+    assert!(!runs(&kept("Tue Oct  6 02:17:24 2026"), now.as_ref()));
+    assert!(runs(&kept(STARTED), Some(&Proc::default())));
 }
 
 #[test]
@@ -135,8 +131,8 @@ fn the_sessions_card_leaves_out_a_session_stuck_exiting_and_one_whose_pid_now_ru
         .map(|s| s.name.as_str())
         .filter(|name| name.starts_with("acme-"))
         .collect();
-    assert_eq!(acme, ["acme-live"]); // no "opened" to tell it apart
-    assert_eq!(closed, 1); // the exiting one; the reused pid is gone
+    assert_eq!(acme, ["acme-live"]);
+    assert_eq!(closed, 1);
 }
 
 #[test]
@@ -181,9 +177,9 @@ fn sessions_live_interactive_ones_this_storys_repos_first_a_resumed_sessions_old
     );
     assert_eq!(found[1].session_id, "s-platform");
     let names: Vec<&str> = found.iter().map(|x| x.name.as_str()).collect();
-    assert!(!names.contains(&"ABC-100")); // this session is not another
+    assert!(!names.contains(&"ABC-100"));
     assert_eq!(names.iter().filter(|n| **n == "tools").count(), 1);
-    assert!(!names.contains(&"tools-old")); // the resumed session's old file
+    assert!(!names.contains(&"tools-old"));
     let (plain, _, _) = Sessions::list(&fake, &BTreeSet::new());
     let order: Vec<&str> = plain.iter().map(|x| x.name.as_str()).collect();
     assert_eq!(order, ["ABC-103 tests", "tools", "platform-chat"]);
@@ -215,7 +211,7 @@ fn slack_the_thread_links_in_the_story_notes_with_their_file() {
     );
     assert_eq!(seen, [("SLACK-ARCHITECT.md", first), ("WORK.md", second)]);
     assert_eq!(links[0].what, "Asked the architect");
-    assert_eq!(links[1].what, "QA thread"); // a list item loses its dash
+    assert_eq!(links[1].what, "QA thread");
 }
 
 #[test]
@@ -234,17 +230,17 @@ fn stories_one_row_per_story_of_a_local_branch_the_branchs_story_first_the_branc
         (
             ("ABC-100", "In Progress"),
             list(&["feature/ABC-102"]),
-            list(&["ABC-103 tests"]), // named after its subtask
+            list(&["ABC-103 tests"]),
             (true, true, false),
         ),
         (
-            ("ABC-110", "Blocked"), // under its epic; a subtask's branch
+            ("ABC-110", "Blocked"),
             list(&["feature/ABC-111"]),
             list(&[]),
             (false, false, false),
         ),
         (
-            ("ABC-140", "To Do"), // no branch yet; the epic ABC-90 is no story
+            ("ABC-140", "To Do"),
             list(&[]),
             list(&[]),
             (false, false, false),
@@ -257,7 +253,7 @@ fn stories_one_row_per_story_of_a_local_branch_the_branchs_story_first_the_branc
         ),
     ];
     assert_eq!(shown, expected);
-    assert_eq!(loose, ["feature/ABC-99", "feature/ABC-98"]); // their keys have no story folder
+    assert_eq!(loose, ["feature/ABC-99", "feature/ABC-98"]);
     assert_eq!(
         rows[0].title,
         "INV-7: InvoiceIssued Reports the Revision It Reflects"
@@ -289,12 +285,11 @@ fn stories_one_row_per_story_of_a_local_branch_the_branchs_story_first_the_branc
             ("ABC-130", list(&["feature/ABC-130-fix"]), true)
         ]
     );
-    assert_eq!(loose, ["feature/ABC-120"]); // only a WORK.md, no Jira export: no board to show
+    assert_eq!(loose, ["feature/ABC-120"]);
 }
 
 #[test]
 fn stories_a_session_named_after_a_story_is_on_it_whatever_the_folders_branch_a_pick_is_shown() {
-    // Two sessions in one folder share its branch: the name tells which story each works on
     let fake = Fake::new();
     let tickets = Tickets::read(&fake, Path::new(TICKETS));
     let on = |name: &str| Session {

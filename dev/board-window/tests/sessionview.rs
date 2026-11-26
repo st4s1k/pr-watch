@@ -1,6 +1,3 @@
-// A session's steps under its card (sessionview.rs): a long command is one row, a cut result opens whole on a click, an
-// error is red, an ended session opens by its session id, a session with no transcript says so, a line cut mid-write is
-// read once. The view is shown under the Sessions card, which is drawn open or folded alike.
 mod common;
 use common::{drawn_from, picture, saved, settle, texts_and_dots, H, WIDE};
 use eframe::egui::{self, vec2};
@@ -27,14 +24,12 @@ fn words(text: &str) -> Value {
     json!({"type": "assistant", "timestamp": "2026-11-05T10:00:00Z", "message": {"content": [{"type": "text", "text": text}]}})
 }
 
-/// The board with this view under its Sessions card
 fn showing(view: View) -> H {
     let mut board = Board::new(saved());
     board.session = Some(view);
     drawn_from(board, WIDE)
 }
 
-/// Draws until `done` holds (5 s at most): a thread's answer comes between frames
 fn until(h: &mut H, done: impl Fn(&H) -> bool) {
     let end = Instant::now() + Duration::from_secs(5);
     while !done(h) && Instant::now() < end {
@@ -81,7 +76,6 @@ fn a_cut_result_opens_whole_on_a_click() {
     let mut h = showing(View::from_entries("SESSIONS", "build", &steps));
     assert!(h.query_by_label("out 3").is_some());
     assert!(h.query_by_label("out 4").is_none(), "three lines show");
-    // by accesskit, not the pointer: the board scrolls this step up under its sticky header (y 9.5), which takes a click there
     h.get_by_label("fold step 1").click_accesskit();
     settle(&mut h);
     assert!(
@@ -190,7 +184,7 @@ fn a_stop_from_the_card_ends_the_follow() {
     let mut seen = 0;
     let mut once = |_: Value| {
         seen += 1;
-        false // the card was closed
+        false
     };
     assert!(!follow(&path, || true, &mut once, &mut || true, 3.0));
     assert_eq!(seen, 1, "it stops at the first entry");
@@ -200,7 +194,6 @@ fn a_stop_from_the_card_ends_the_follow() {
     );
 }
 
-/// 40 steps in a window 700 tall: the view's steps area is as high as the window lets it be, its grip is at its foot
 fn long_session() -> H {
     let steps: Vec<Value> = (1..=40)
         .map(|i| {
@@ -218,13 +211,11 @@ fn long_session() -> H {
     h
 }
 
-/// How high the steps area is: from its title row's foot to the grip under it
 fn steps_high(h: &H) -> f32 {
     let title = h.get_by_value("Session · build · running").rect();
     h.get_by_label("Session height").rect().min.y - title.max.y
 }
 
-/// The grip dragged by `by` points
 fn drag_grip(h: &mut H, by: f32) {
     let from = h.get_by_label("Session height").rect().center();
     h.hover_at(from);
@@ -239,11 +230,10 @@ fn drag_grip(h: &mut H, by: f32) {
 
 #[test]
 fn the_steps_area_is_55_percent_of_the_window_high_at_first() {
-    // the maintainer, 2026-11-07, "why is it so narrow": egui's 64 pt floor decided, not the 480 cap
     let mut h = long_session();
-    h.get_by_value("Session · build · running").scroll_to_me(); // the view's title row at the top, as a press leaves it
+    h.get_by_value("Session · build · running").scroll_to_me();
     settle(&mut h);
-    picture(&mut h, "session-view-open", None); // the whole window, as its height is the view's share
+    picture(&mut h, "session-view-open", None);
     let high = steps_high(&h);
     assert!(
         (0.55 * 700.0..=0.55 * 700.0 + 40.0).contains(&high),
@@ -322,7 +312,7 @@ fn both_close_buttons_are_bare_22_squares() {
             r.size()
         );
     }
-    h.get_by_label("Close").click_accesskit(); // the board scrolls the view under its sticky header, which takes a click there
+    h.get_by_label("Close").click_accesskit();
     settle(&mut h);
     assert!(
         h.state().session.is_none() && h.state().presses.iter().any(|p| p == "Close session"),
@@ -332,10 +322,6 @@ fn both_close_buttons_are_bare_22_squares() {
     assert!(h.query_by_label("Session height").is_none());
 }
 
-// A selected view takes the wheel and keeps it at its ends; not selected it leaves it to the devboard (the maintainer,
-// 2026-11-10: "only scrollable content, do not start scrolling the app if reached an end").
-
-/// Where the steps are: the grip's height is the devboard's place, the text "echo 40" the steps' place
 fn board_at(h: &H) -> f32 {
     h.get_by_label("Session height").rect().min.y
 }
@@ -400,7 +386,7 @@ fn selected_the_wheel_moves_the_steps_and_not_the_devboard() {
     let mut h = long_session();
     click_steps(&mut h);
     let (steps, board) = (steps_at(&h), board_at(&h));
-    wheel(&mut h, 60.0); // up: the steps are at their end
+    wheel(&mut h, 60.0);
     assert!(
         steps_at(&h) > steps + 40.0,
         "the steps moved {} to {}",
@@ -415,9 +401,9 @@ fn selected_at_the_end_and_at_the_top_the_wheel_moves_neither() {
     let mut h = long_session();
     click_steps(&mut h);
     let (steps, board) = (steps_at(&h), board_at(&h));
-    wheel(&mut h, -300.0); // down, at the end
+    wheel(&mut h, -300.0);
     assert_eq!((steps_at(&h), board_at(&h)), (steps, board), "at the end");
-    wheel(&mut h, 5000.0); // up to the top
+    wheel(&mut h, 5000.0);
     let (steps, board) = (steps_at(&h), board_at(&h));
     wheel(&mut h, 300.0);
     assert_eq!((steps_at(&h), board_at(&h)), (steps, board), "at the top");
@@ -461,7 +447,6 @@ fn a_click_outside_and_esc_deselect() {
     assert_eq!(h.state().selected, None, "Esc");
 }
 
-/// An Antigravity session's target, whose steps are the lines of `live` while `pid` runs
 fn agy_target(pid: u32, live: &std::path::Path) -> Target {
     Target {
         pid: pid.to_string(),

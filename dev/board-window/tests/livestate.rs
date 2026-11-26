@@ -1,4 +1,3 @@
-// The dev chat's Stop hook (src/livestate.rs): a press told on a job PR or ticket with no live read goes back once.
 use prw_dev::livestate::LiveState;
 use serde_json::json;
 
@@ -77,7 +76,6 @@ fn the_second_stop_passes() {
     assert!(LiveState::block(&json!({"stop_hook_active": true}), &t).is_none());
 }
 
-/// The hook's binary run in a HOME whose dev-mode.json says `mode`: its exit code
 fn stop_in(mode: &str) -> Option<i32> {
     use std::io::Write;
     use std::process::{Command, Stdio};

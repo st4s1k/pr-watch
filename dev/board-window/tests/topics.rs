@@ -1,4 +1,3 @@
-// `prw-dev topics start`: the SessionStart hook's open-topics list and /settle's hand-over once. A temp tools folder.
 use prw_dev::topics::{list, open};
 use std::fs;
 use std::io::Write;
@@ -31,7 +30,6 @@ impl World {
         .unwrap();
         World(dir)
     }
-    /// ~/.pr-watch/dev-mode.json of this world's HOME, as mode.sh writes it
     fn set_mode(&self, mode: &str) {
         fs::create_dir_all(self.0.join(".pr-watch")).unwrap();
         fs::write(
@@ -43,7 +41,6 @@ impl World {
     fn tools(&self) -> PathBuf {
         self.0.join("dev")
     }
-    /// The hook run on `stdin`: what it printed
     fn start(&self, stdin: &str) -> String {
         let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
             .args(["topics", "start"])
@@ -101,7 +98,6 @@ fn clear_gives_handover_then_list() {
     assert!(!w.tools().join("state/settle-handover.md").exists());
 }
 
-/// The hook run on `stdin` for a tab that is not the dev chat: every byte it printed
 fn raw(w: &World, stdin: &str) -> String {
     let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
         .args(["topics", "start"])
@@ -221,7 +217,6 @@ fn startup_in_an_away_mode_adds_no_mode_line() {
         .contains("Dev mode"));
 }
 
-/// The UserPromptSubmit hook run on `prompt` (it is gone, 2026-11-06): what it printed
 fn prompted(w: &World, prompt: &str) -> String {
     let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
         .args(["topics", "prompt"])
@@ -289,7 +284,6 @@ fn the_list_does_not_say_the_chat_takes_a_name() {
     );
 }
 
-/// `prw-dev topics list <tools>` on a world: what it printed
 fn listed(w: &World) -> String {
     let out = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
         .args(["topics", "list"])

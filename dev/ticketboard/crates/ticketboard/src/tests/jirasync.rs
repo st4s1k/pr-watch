@@ -5,7 +5,6 @@ use crate::locate::Story;
 
 const LATER: &str = "2026-11-05T12:30:00+0000";
 
-/// The fixture with `change` made to its Jira.
 fn jira_with(change: impl FnOnce(&mut Value)) -> Fake {
     let fake = Fake::new();
     let mut jira = fake.fact("jira");
@@ -17,7 +16,6 @@ fn moved(key: &str, updated: &str) -> Fake {
     jira_with(|jira| jira["issues"][key]["updated"] = json!(updated))
 }
 
-/// The card the plugin holds: the fixture's, as the board gives it.
 fn card() -> Value {
     let fake = Fake::new();
     match Story::locate(&fake, Path::new(CWD), "", Path::new(TICKETS)) {
@@ -46,7 +44,7 @@ fn a_changed_subtask_is_a_change_and_one_sync() {
         (&json!(true), &json!("saved"))
     );
     assert_eq!(said["own"]["ABC-102"], LATER);
-    assert!(said["own"].get("ABC-200").is_none()); // a linked ticket is not the story's own
+    assert!(said["own"].get("ABC-200").is_none());
 }
 
 #[test]
@@ -118,10 +116,10 @@ fn a_failed_sync_waits_for_the_next_change() {
     let said = probe(&first, &ask(Value::Null, Value::Null, Value::Null));
     assert_eq!(said["sync"], "failed");
     let again = probe(&first, &ask(Value::Null, Value::Null, said["own"].clone()));
-    assert_eq!(again["sync"], "none"); // the same times: no new try
+    assert_eq!(again["sync"], "none");
     let later = fails(moved("ABC-102", "2026-11-05T12:40:00+0000"));
     let said = probe(&later, &ask(Value::Null, Value::Null, said["own"].clone()));
-    assert_eq!(said["sync"], "failed"); // moved again: tried again
+    assert_eq!(said["sync"], "failed");
 }
 
 #[test]

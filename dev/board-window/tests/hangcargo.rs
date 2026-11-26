@@ -1,4 +1,3 @@
-// A ship that runs cargo, or waits in line for another runner's cargo tests, is not stuck in Push while that runner runs.
 use jiff::Timestamp;
 use prw_dev::reader::hang::{self, Step};
 

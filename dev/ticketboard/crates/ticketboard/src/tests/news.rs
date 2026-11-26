@@ -44,7 +44,6 @@ fn stale(bucket: &str, note: &str) -> Check {
     }
 }
 
-/// The fixture's subtasks, with PR `number` changed by `change`.
 fn with_pr(number: u64, change: impl Fn(&mut Pr)) -> Vec<Subtask> {
     let mut subtasks = board(&Fake::new(), "").subtasks;
     for pr in subtasks.iter_mut().flat_map(|s| s.prs.iter_mut()) {
@@ -55,7 +54,6 @@ fn with_pr(number: u64, change: impl Fn(&mut Pr)) -> Vec<Subtask> {
     subtasks
 }
 
-/// PR 152 of the fixture with this head and these checks.
 fn checks(list: Vec<Check>, head: &str) -> Vec<Subtask> {
     with_pr(152, |p| {
         p.head = head.to_string();
@@ -139,7 +137,7 @@ fn stale_main_a_status_has_its_own_words_and_the_prs_page_stale_main_a_job_is_an
     );
     let moved = "main moved to d00d1e5: update this branch so the checks run on it";
     let again = ci_of(&checks(vec![stale("fail", moved)], &head()));
-    assert_eq!(again[0].0, format!("{PAGE} 1edced6 Stale main@d00d1e5 red")); // each move of main is its own key
+    assert_eq!(again[0].0, format!("{PAGE} 1edced6 Stale main@d00d1e5 red"));
     let latest = ci_of(&checks(
         vec![stale("pass", "Checks run on the latest main (d00d1e5)")],
         &head(),
@@ -162,7 +160,7 @@ fn the_main_of_a_stale_main_note_is_its_first_seven_letters_in_either_form() {
         main_of("Checks run on the latest main (c275aab12)"),
         "c275aab"
     );
-    assert_eq!(main_of("moved to abc"), ""); // too short: a later match is still looked for
+    assert_eq!(main_of("moved to abc"), "");
     assert_eq!(main_of("moved to abc, then moved to 1234567"), "1234567");
     assert_eq!(main_of("nothing here"), "");
     assert_eq!(main_of("moved to ünï"), "");
@@ -170,7 +168,7 @@ fn the_main_of_a_stale_main_note_is_its_first_seven_letters_in_either_form() {
 
 #[test]
 fn no_head_and_no_deploy_gives_no_ci_pending_alone_gives_none_to_tell() {
-    assert_eq!(ci(&board(&Fake::new(), "").subtasks), None); // GitHub gave nothing: no store yet
+    assert_eq!(ci(&board(&Fake::new(), "").subtasks), None);
     assert_eq!(
         ci_of(&checks(vec![check("build", "pending", true)], &head())),
         []
@@ -225,7 +223,7 @@ fn a_merged_prs_deploy_run_ending_green_gives_a_quiet_item_failed_one_with_its_l
         )]
     );
     assert_eq!(ci_of(&merged_with(Some(("deploying", RUN)))), []);
-    assert_eq!(ci(&merged_with(None)), None); // older than 3 days, or none yet
+    assert_eq!(ci(&merged_with(None)), None);
     let no_run = ci_of(&merged_with(Some(("deployed", ""))));
     assert_eq!(no_run[0].1, format!("{DONE} ended green"));
 }
@@ -247,7 +245,7 @@ fn a_check_line_and_a_deploy_line_come_in_the_order_of_the_subtasks() {
     }
     let got = ci_of(&subtasks);
     assert_eq!(got.len(), 2);
-    assert!(got[0].1.contains("is merged into"), "{got:?}"); // ABC-101 comes before ABC-102
+    assert!(got[0].1.contains("is merged into"), "{got:?}");
     assert!(got[1].1.contains("test on 1edced6: red"), "{got:?}");
 }
 
@@ -389,7 +387,7 @@ fn a_waiting_number_is_matched_whole_and_a_pr_merged_twice_over_is_told_once() {
         .line
         .ends_with(" ABC-103 waited for it."));
     let again = subtasks[0].prs[0].clone();
-    subtasks[1].prs.push(again); // the same PR under another subtask
+    subtasks[1].prs.push(again);
     assert_eq!(merged(&subtasks).1.len(), 1);
 }
 
@@ -409,7 +407,6 @@ fn comment(key: &str, who: &str, what: &str, id: &str) -> News {
     event(key, who, "comment", &format!("comment: {what}"), &url)
 }
 
-/// The fixture's card with these events.
 fn card_with(events: Vec<News>) -> Card {
     let fake = Fake::new();
     let at = match Story::locate(&fake, Path::new(CWD), "", Path::new(TICKETS)) {
@@ -479,9 +476,9 @@ fn an_own_session_gives_no_ci_and_no_comments() {
     for name in ["plan-ABC-100-invoices", "build-ABC-100"] {
         let got = json(&subtasks, &me(name));
         assert_eq!((&got["ci"], &got["comments"]), (&json!(null), &json!(null)));
-        assert_eq!(got["open"].as_array().map(Vec::len), Some(2)); // the merges stay
+        assert_eq!(got["open"].as_array().map(Vec::len), Some(2));
     }
-    let planning = json(&subtasks, &me("ABC-100-planning")); // a name that only contains it
+    let planning = json(&subtasks, &me("ABC-100-planning"));
     assert_eq!(planning["ci"].as_array().map(Vec::len), Some(1));
     assert_eq!(planning["comments"], json!([]));
     assert_eq!(

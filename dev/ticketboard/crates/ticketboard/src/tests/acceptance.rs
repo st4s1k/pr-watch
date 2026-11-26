@@ -187,7 +187,6 @@ fn nested_folders_are_found_before_work_md_the_board_shows_planning() {
     let b = board(&fresh(), "ABC-100");
     let states: Vec<_> = b.planning.steps.iter().map(|s| s.state.word()).collect();
     assert_eq!(states, ["done", "todo", "todo", "todo", "todo", "todo"]);
-    // the brief is only for a ticket not obvious
     assert_eq!(
         (b.planning.done, b.story.title.as_str(), b.next.as_str()),
         (
@@ -231,7 +230,7 @@ fn a_planning_step_a_session_was_seen_doing_is_done_before_work_md_says_so_a_bri
         ]
     );
     assert_eq!(b.next, "Survey the repo");
-    let briefing = seen(&["Brief"]); // the briefing skill loaded, BRIEFING.md not written yet
+    let briefing = seen(&["Brief"]);
     assert_eq!(
         (
             briefing.planning.steps[1].fact.as_str(),

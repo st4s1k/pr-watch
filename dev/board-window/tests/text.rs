@@ -1,5 +1,3 @@
-// Long text stays inside its card (the maintainer, 2026-10-30): a session row keeps `>_` first and End last with its
-// state in view, and an opened row shows its whole title, wrapped. Read from the saved read, at 560 and 1400 pt.
 mod common;
 use common::saved;
 use common::*;
@@ -17,7 +15,6 @@ fn long(lane: &str) -> String {
     t.join(" ")
 }
 
-/// The saved read with long paths on the other Claude sessions and long titles in every lane's tables
 fn world() -> Value {
     let mut r = saved();
     for x in r["sessions"]["away"].as_array_mut().unwrap() {
@@ -47,7 +44,6 @@ fn age(min: i64) -> String {
     }
 }
 
-/// The state words of every session row, as the card shows them
 fn states(r: &Value) -> Vec<String> {
     let s = &r["sessions"];
     let min = |x: &Value| x["minutes"].as_i64().unwrap();
@@ -72,7 +68,6 @@ fn rect_of(h: &H, label: &str) -> Rect {
     h.get_by_label(label).rect()
 }
 
-/// The lowest label called `label`: an open row's title shows twice, cut on its first line and whole under it
 fn lowest(h: &H, label: &str) -> Rect {
     rects_of(h, label)
         .into_iter()
@@ -80,7 +75,6 @@ fn lowest(h: &H, label: &str) -> Rect {
         .expect("a label")
 }
 
-/// Every label called `label` (rows share a state's words)
 fn rects_of(h: &H, label: &str) -> Vec<Rect> {
     h.query_all(By::new().label(label))
         .map(|n| n.rect())
@@ -95,7 +89,6 @@ fn buttons(h: &H, name: &str) -> Vec<Rect> {
         .collect()
 }
 
-/// Within the card, and the card within the window (a card grows past the window when a row will not shrink)
 fn inside(r: Rect, frame: Rect, width: f32) -> bool {
     r.min.x >= frame.min.x - 0.5 && r.max.x <= frame.max.x + 0.5 && frame.max.x <= width
 }
@@ -140,7 +133,6 @@ fn session_first_end_last_at_one_edge() {
                 .iter()
                 .max_by(|a, b| a.min.x.total_cmp(&b.min.x))
                 .expect("a Session before End");
-            // `>_` is the row's first control: no other button sits left of it in the same column
             assert!(
                 !sessions
                     .iter()
@@ -150,12 +142,9 @@ fn session_first_end_last_at_one_edge() {
                 "a button before Session at {width}"
             );
         }
-        // no row draws an End button: End is every row's right-click menu
         assert!(ends.is_empty(), "an End button is drawn at {width}");
-        // in the other Claude sessions' rows the name, then the state, follow `>_`
         let read = world();
         for x in read["sessions"]["away"].as_array().unwrap().iter().take(6) {
-            // the list scrolls past six
             let name = rect_of(&h, x["name"].as_str().unwrap());
             let state_words = format!(
                 "{}, {}",
@@ -178,7 +167,6 @@ fn session_first_end_last_at_one_edge() {
     }
 }
 
-/// The runner 0 row's name, state and tail (where it runs, on which model, what it cost) rectangles
 fn runner_line(h: &H, read: &Value) -> (Rect, Rect, Rect) {
     let x = &read["sessions"]["runner"][0];
     let state = rect_of(h, &format!("busy {} min", x["minutes"]));
@@ -192,8 +180,6 @@ fn runner_line(h: &H, read: &Value) -> (Rect, Rect, Rect) {
 
 #[test]
 fn a_runner_row_keeps_its_tail_on_its_line_when_it_fits() {
-    // the maintainer, 2026-10-30: the runner's units share its line; they wrap only by measured room. 2026-10-31: the tail
-    // says where it runs and on which model, and the pid is in the hover
     let read = world();
     let mut h = sessions_open(read.clone(), 1400.0);
     let (_, state, tail) = runner_line(&h, &read);
@@ -219,7 +205,6 @@ fn a_runner_row_keeps_its_tail_on_its_line_when_it_fits() {
         "the pid shows on hover"
     );
 
-    // at 560 a long name leaves no room for the tail: it goes under the row, inside the card
     let mut read = read;
     let label = read["sessions"]["runner"][0]["label"]
         .as_str()
@@ -342,7 +327,6 @@ fn a_closed_rows_cut_title_ends_in_an_ellipsis() {
 
 #[test]
 fn a_cut_text_ending_in_a_time_is_one_line_high() {
-    // a stage's detail too long for its column, ending in "since 10:14", takes one line as any cut text does
     let drawn = |detail: &str| {
         let mut r = saved();
         common::item(&mut r, "tools", |f| {
@@ -351,7 +335,7 @@ fn a_cut_text_ending_in_a_time_is_one_line_high() {
             stage.detail = detail.to_string();
         });
         let mut b = Board::new(r);
-        b.folded.remove("TOOLS"); // folded at first
+        b.folded.remove("TOOLS");
         drawn_from(b, 560.0)
     };
     let timed = drawn("cargo runs the whole suite now · since 10:14");
@@ -376,7 +360,6 @@ fn a_cut_text_ending_in_a_time_is_one_line_high() {
     );
 }
 
-/// A Later read of the given rows: (title, valuable, md)
 fn later_world(rows: &[(&str, &str, &str)]) -> Value {
     let mut r = saved();
     let rows: Vec<Value> = rows
@@ -390,8 +373,6 @@ fn later_world(rows: &[(&str, &str, &str)]) -> Value {
 
 #[test]
 fn an_opened_later_row_uses_the_tables_width() {
-    // the maintainer, 2026-11-03, variant A: an opened row's text goes under it, from the Title column's left edge to the
-    // table's right edge; its title shows once, whole in its Title cell (2026-11-14, "Yes, one item")
     let (title, valuable) = (
         "The open row keeps its place when the board reads again",
         "Every read closes the row you are reading, and a table that keeps its open row by id helps every list on the board; small once the id is kept",

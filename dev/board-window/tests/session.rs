@@ -19,7 +19,6 @@ use std::collections::VecDeque;
 const QUOTA: &str = "error: Individual quota reached. Resets in 2h49m28s.\nAGY_ERROR: {\"short_error\":\"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 2h49m28s.\"}\n";
 const READY: &str = "READY abc1234 build\n";
 
-/// A task as claude gets it
 fn ruled(task: &str) -> String {
     format!("{task}\n\n{SCREEN_RULE}")
 }
@@ -36,7 +35,6 @@ fn bins(w: &Fake) -> Vec<&str> {
     w.calls.iter().map(|call| call.bin.as_str()).collect()
 }
 
-/// The value after `flag` in a call's arguments
 fn after<'a>(call: &'a Call, flag: &str) -> Option<&'a str> {
     call.args
         .iter()
@@ -45,7 +43,6 @@ fn after<'a>(call: &'a Call, flag: &str) -> Option<&'a str> {
         .map(String::as_str)
 }
 
-/// The model and the effort agy was started with ("gemini-4-argon high")
 fn agy_ran(call: &Call) -> String {
     format!(
         "{} {}",
@@ -109,7 +106,7 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
     assert_eq!(
         file(&w, &format!("{ANSWER}.how")),
         "build · opus · max · workflows off\ntools\ntools\n"
-    ); // its Pause's name last
+    );
     assert_eq!(
         file(&w, &format!("{ANSWER}.source")),
         r#"{"source":"claude","model":"opus","effort":"max","out_till":0}"#
@@ -132,7 +129,7 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
         stopped: false,
     };
     assert_eq!(end, ended);
-    let written: Value = serde_json::to_value(&end).unwrap(); // as its caller reads it, with node's names
+    let written: Value = serde_json::to_value(&end).unwrap();
     assert_eq!(
         written["limitWait"],
         json!({"seconds": 1800, "again": "again in 30 min"})
@@ -142,7 +139,6 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
         (&json!(false), &json!(false))
     );
 
-    // "default" passes no --model and no --effort; the feature runner is "runner" in its .how, its Pause "queue"
     let mut plain = Fake {
         settings: "default default off",
         ..world(&[answered(READY)])
@@ -178,7 +174,7 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
     assert_eq!(
         file(&plain, &format!("{fix}.source")),
         r#"{"source":"claude","model":"","effort":"","out_till":0}"#
-    ); // the board reads it from live
+    );
     assert_eq!(Settings::of(""), Settings::default());
     let low = Settings {
         effort: "low".into(),
@@ -189,7 +185,6 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
         words(&["-p", "x", "--resume", "s1"])
     );
 
-    // the charter opens the prompt; workflows on: a build gets the note, no other session does; the plans and the failed builds in its .how
     let mut build = Fake {
         settings: "default default on",
         charter: "# Who does what\n\nFixing is ours.\n",
@@ -221,7 +216,6 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
     run(&mut fix, "Fix it.", "fix");
     assert_eq!(fix.calls[0].args[1], ruled("Fix it."));
 
-    // a build or fix on a model that stops early ends with its paragraphs; the model it ran on: the lane's, else what live saw
     let mut sonnet = Fake {
         settings: "sonnet low off",
         ..world(&[Run {
@@ -260,14 +254,13 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
             ..Run::default()
         }])
     };
-    assert_eq!(run(&mut default, "x", "build").model, "claude-opus-5-5"); // an Opus default: no retry on Opus
+    assert_eq!(run(&mut default, "x", "build").model, "claude-opus-5-5");
     let mut unknown = Fake {
         settings: "default high off",
         ..world(&[answered(READY)])
     };
     assert_eq!(run(&mut unknown, "x", "build").model, "");
 
-    // each session is named by its job; every session starts strict with the user's servers but the SonarQube one
     let named: Vec<String> = [
         ("", "build"),
         ("", "rebase"),
@@ -324,7 +317,7 @@ fn cut_off_by_the_network_it_goes_on_in_the_same_session_after_a_minute() {
     assert_eq!(
         w.calls[1].args[..4],
         words(&["-p", &Texts::cut_off(false), "--resume", "s1"])
-    ); // not told the charter again
+    );
     assert!(Texts::cut_off(false).starts_with(
         "You were cut off mid-work (the network or Claude's servers dropped); it is back now."
     ));
@@ -332,7 +325,7 @@ fn cut_off_by_the_network_it_goes_on_in_the_same_session_after_a_minute() {
     assert_eq!(w.said[0], "  build session cut off (the network or the API): it goes on in the same session when it is green");
     assert_eq!(end.result, "READY abc build");
     for call in &w.calls {
-        assert_eq!(after(call, "--name"), Some("pr-watch-bugfix")); // one cut off keeps its name, its guard and no wakeups
+        assert_eq!(after(call, "--name"), Some("pr-watch-bugfix"));
         assert_eq!(
             (after(call, "--settings"), after(call, "--disallowedTools")),
             (Some(GUARD), Some("ScheduleWakeup,CronCreate,CronDelete"))
@@ -341,12 +334,11 @@ fn cut_off_by_the_network_it_goes_on_in_the_same_session_after_a_minute() {
     assert_eq!(
         w.said[1],
         "  build session: READY abc build · $0.42 of [s1] · opus · max · workflows off"
-    ); // the cost: its sessions' own
+    );
 }
 
 #[test]
 fn cut_off_by_a_pause_it_goes_on_at_resume() {
-    // free at the start; paused at the cut and at the next look; then Resume
     let mut w = Fake {
         looks: [false, true, true].into(),
         ..world(&[failed("", "s9"), answered("WAITING for the maintainer\n")])
@@ -358,11 +350,10 @@ fn cut_off_by_a_pause_it_goes_on_at_resume() {
     );
     assert!(Texts::cut_off(true).contains("(the maintainer paused the runners)"));
     assert_eq!(w.said[..3], ["  build session cut off (paused by you): it goes on in the same session when it is green", "paused by you: no Claude session starts until Resume", "resumed: nothing paused, the health check is green"]);
-    assert_eq!(w.slept, [30]); // ready's look, no minute after a Pause
+    assert_eq!(w.slept, [30]);
     assert_eq!(end.result, "WAITING for the maintainer");
 }
 
-// claude -p's words as it stopped a build's review agent (2026-10-09), and an older release's
 const BG_STOPPED: &str = "Background tasks still running 10m after the last turn (subagent \"Review part 5 diff\"); stopping them. Set CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 to wait indefinitely.\n";
 const BG_TERMINATED: &str = "Background tasks still running after 600s; terminating. Set CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 to wait indefinitely.\n";
 
@@ -382,11 +373,10 @@ fn a_background_task_stopped_goes_on_at_once() {
         words(&["-p", BACKGROUND_PROMPT, "--resume", "s7"])
     );
     assert!(BACKGROUND_PROMPT.contains("Run it again, in the foreground (run_in_background false)"));
-    assert!(w.slept.is_empty()); // no minute: nothing dropped
+    assert!(w.slept.is_empty());
     assert_eq!(w.said[0], "  build session ended while its background task ran (claude -p stopped it): it goes on in the same session when it is green");
     assert_eq!(end.result, "READY abc build");
 
-    // a result line wins over a background task stopped after it; a network word does not hide the stop
     let mut done = world(&[Run {
         answer: "READY abc build\n",
         err: BG_STOPPED,
@@ -443,14 +433,13 @@ fn at_most_six_times_on_and_never_with_no_session_id() {
         answer: "I stopped.\n",
         sid: "s1",
         ..Run::default()
-    }]); // not cut off by the network or a Pause
+    }]);
     run(&mut quiet, "x", "build");
     assert_eq!(quiet.calls.len(), 1);
 }
 
 #[test]
 fn its_stop_while_it_waits_ends_it_and_a_stop_already_there_holds_no_start() {
-    // cut off by a Pause, then its stop comes while it waits for Resume: not started again, said so in its end
     let mut w = Fake {
         looks: [false, true, true].into(),
         paused: true,
@@ -477,7 +466,6 @@ fn its_stop_while_it_waits_ends_it_and_a_stop_already_there_holds_no_start() {
     );
     assert_eq!(serde_json::to_value(&end).unwrap()["stopped"], json!(true));
 
-    // a stop already there does not hold back a session that starts at once
     let mut there = Fake {
         came: |stop, _| !stop.is_empty(),
         ..world(&[answered(READY)])
@@ -496,7 +484,6 @@ fn its_stop_while_it_waits_ends_it_and_a_stop_already_there_holds_no_start() {
         (false, "READY abc1234 build", 1)
     );
 
-    // its item ended while it waited: not started, and no session id asked for
     let mut over = || true;
     let mut gone = world(&[answered(READY)]);
     let end = Session::run(
@@ -527,7 +514,7 @@ fn the_login_gone_writes_login_failed_and_a_result_line_wins() {
         answered(READY),
     ]);
     let end = run(&mut w, "x", "build");
-    assert_eq!(w.calls.len(), 1); // no go on, though it has a session id
+    assert_eq!(w.calls.len(), 1);
     assert_eq!(
         (end.result.as_str(), end.login, end.offline, end.limited),
         ("", true, false, false)
@@ -567,7 +554,6 @@ fn the_credit_gone_goes_on_at_once_once_with_no_cut_counted() {
     );
     assert!(w.slept.is_empty());
 
-    // with no session id the item is built afresh, once only
     let mut afresh = Fake {
         pick: Some(Source::Api),
         api_ready: true,
@@ -583,7 +569,7 @@ fn the_credit_gone_goes_on_at_once_once_with_no_cut_counted() {
     assert_eq!(afresh.calls.len(), 2);
     assert_eq!(after(&afresh.calls[1], "--resume"), None);
     assert_eq!(afresh.calls[1].args[1], ruled("do it"));
-    assert!(end.credit); // still refused on the subscription: not a third go
+    assert!(end.credit);
     assert_eq!(
         afresh
             .said
@@ -618,7 +604,6 @@ fn a_ready_sha_that_is_no_commit_fails_and_heads_start_is_head() {
         "{:?}",
         head.said
     );
-    // a word or a path (plan, groom, triage, a doctor's "-") is not checked as a sha
     for (answer, label) in [
         ("READY - doctor · nothing", "doctor"),
         ("READY groom", "groom"),
@@ -719,7 +704,7 @@ fn a_retry_runs_on_opus_high_and_a_job_on_its_own_key() {
             ..Opts::default()
         },
     );
-    assert_eq!(w.asked, [("review".to_string(), "M".to_string())]); // a retry does not ask for the lane's settings, only for its review's
+    assert_eq!(w.asked, [("review".to_string(), "M".to_string())]);
     assert_eq!(
         (
             after(&w.calls[0], "--model"),
@@ -737,10 +722,9 @@ fn a_retry_runs_on_opus_high_and_a_job_on_its_own_key() {
         "{:?}",
         w.said
     );
-    assert!(!w.calls[0].args[1].contains("WORKFLOWS ON")); // a retry reviews as the prompt says
+    assert!(!w.calls[0].args[1].contains("WORKFLOWS ON"));
     assert_eq!(end.model.as_str(), "opus");
 
-    // the stage of a label picks the settings: each job its own key, plan the plan line, the rest the build line; the size goes with it
     assert_eq!(
         ["plan", "doctor", "triage", "groom", "build", "fix", "rebase", "docsweep"]
             .map(Session::stage_of),
@@ -776,9 +760,8 @@ fn a_retry_runs_on_opus_high_and_a_job_on_its_own_key() {
     assert_eq!(
         jobs.said[0],
         "  plan session: READY abc1234 build · $0.42 of [] · sonnet · high · workflows off"
-    ); // its label is its stage
+    );
 
-    // its own settings, not the lane's (queue-add's fold question)
     let mut own = world(&[answered("READY x\n")]);
     let settings = Some(Settings {
         model: "sonnet".into(),
@@ -831,7 +814,7 @@ fn a_build_goes_neon_then_claude_code() {
         assert_eq!(
             w.calls[0].args[1],
             format!("{}\n\nAGY NOTE", ruled("Do it."))
-        ); // the agy note after the task
+        );
         assert_eq!(
             after(&w.calls[0], "--settings"),
             Some(r#"{"modelProvider":"gemini"}"#)
@@ -839,7 +822,7 @@ fn a_build_goes_neon_then_claude_code() {
         assert_eq!(
             w.calls[1].args[1],
             format!("{AGY_GOES_ON}\n\n{}", ruled("Do it."))
-        ); // the task again, as Claude
+        );
         assert_eq!(after(&w.calls[1], "--resume"), None);
         let until = now_s() + 2 * 3600 + 49 * 60 + 28;
         assert_eq!(w.refusals.iter().map(|r| r.1).collect::<Vec<_>>(), [until]);
@@ -857,7 +840,6 @@ fn a_build_goes_neon_then_claude_code() {
             .collect();
         assert_eq!(partway, [&format!("  {label} session: Antigravity stopped partway: it goes on at once as a Claude Code session")]);
         assert_eq!(end.result, "READY x");
-        // each run writes where it runs: the Claude run after a refusal its out-till
         assert_eq!(
             file(&w, &format!("{}.source", ANSWER.replace("build", label))),
             format!(r#"{{"source":"claude","model":"opus","effort":"medium","out_till":{until}}}"#)
@@ -878,7 +860,7 @@ fn a_build_goes_neon_then_claude_code() {
     assert_eq!(
         file(&neon_answers, &format!("{ANSWER}.source")),
         r#"{"source":"antigravity","model":"gemini-4-neon","effort":"high","out_till":0}"#
-    ); // Opus max maps to Neon high
+    );
 
     let mut agy = Fake {
         agy: true,
@@ -898,7 +880,6 @@ fn a_build_goes_neon_then_claude_code() {
     run(&mut plan, "Plan.", "plan");
     assert_eq!(bins(&plan), ["claude"]);
 
-    // a Pause or a dropped network cuts an Antigravity session: it goes on in the same conversation, which has the note already
     let mut cut = Fake {
         agy: true,
         looks: [false, true, false].into(),
@@ -920,7 +901,6 @@ fn a_build_goes_neon_then_claude_code() {
         (vec!["agy", "agy"], 0, vec![60])
     );
 
-    // Claude's own end words are not read from an Antigravity run: its credit words go on as Claude
     let mut credit = Fake {
         agy: true,
         ..world(&[
@@ -986,7 +966,7 @@ fn a_build_goes_neon_then_claude_code() {
             after(&refused_flash.calls[1], "--model")
         ),
         (vec!["agy", "claude"], Some("sonnet"))
-    ); // the docs sweep's Claude model, no wait
+    );
     assert!(refused_flash.slept.is_empty());
     let mut refused_triage = Fake {
         agy: true,
@@ -1025,7 +1005,6 @@ fn a_build_goes_neon_then_claude_code() {
 
 #[test]
 fn two_ends_with_no_result_rest_the_key() {
-    // Antigravity ending with no result and no refusal goes on as Claude at once, with no wait written
     let mut once = Fake {
         agy: true,
         ..world(&[
@@ -1121,7 +1100,6 @@ fn fables_own_limit_starts_the_session_again_at_once_on_opus_at_the_old_effort()
         "Fable's limit (claude-fable-5-2) is reached: it starts again at once on Opus at max"
     )));
     assert!(w.slept.is_empty());
-    // a normal end does not
     let mut plain = Fake {
         settings: "fable high off",
         ..world(&[answered(READY)])
@@ -1141,7 +1119,6 @@ fn fables_own_limit_starts_the_session_again_at_once_on_opus_at_the_old_effort()
 #[test]
 fn the_ends_words_are_read() {
     let resets = "You've hit your session limit · resets 3pm (Europe/Athens)";
-    // (its answer, its stderr): limited, Fable's limit, offline, the login, the credit
     let table: [(&str, &str, [bool; 5]); 16] = [
         (
             "Claude AI usage limit reached|1759845600\n",
@@ -1163,7 +1140,7 @@ fn the_ends_words_are_read() {
             "You've reached your Fable limit\n",
             [true, true, false, false, false],
         ),
-        ("usage limit\n1\n2\n3\n4\n5\n", "", [false; 5]), // too far up
+        ("usage limit\n1\n2\n3\n4\n5\n", "", [false; 5]),
         ("READY abc build\n", "nothing\n", [false; 5]),
         (
             "",
@@ -1182,7 +1159,7 @@ fn the_ends_words_are_read() {
             "",
             "Failed to authenticate: API Error: 401\n",
             [false, false, false, true, false],
-        ), // the login, not the network
+        ),
         (
             "Not logged in · Please run /login",
             "",
@@ -1216,7 +1193,6 @@ fn the_ends_words_are_read() {
     for said in ["Your organization has disabled Claude subscription access for Claude Code · Use an Anthropic API key instead", "Please run /login", "OAuth token has expired", "ENOTFOUND", "ETIMEDOUT"] {
         assert!(Ends::login_end(said, "") != Ends::offline(said, ""), "{said}");
     }
-    // the limit's line: the one that says when it resets, else the first; "" when none
     assert_eq!(
         Ends::limit_line("API Error: Rate limit\n", &format!("{resets}\n")),
         resets
@@ -1229,13 +1205,11 @@ fn the_ends_words_are_read() {
         Ends::limit_line(&format!("{resets}\n1\n2\n3\n4\n5\n"), ""),
         ""
     );
-    // a background task stopped: the last 3 lines of its stderr, in claude's words then and now
     assert!(Ends::background_stopped(BG_STOPPED) && Ends::background_stopped(BG_TERMINATED));
     assert!(
         !Ends::background_stopped(&format!("{BG_STOPPED}1\n2\n3\n"))
             && !Ends::background_stopped("Background tasks: 1 running\n")
     );
-    // the result line: the last READY, WAITING, FAILED or PARKED line, in backticks or bold too
     assert_eq!(
         Session::result_of("READY a build\nnotes\nFAILED build · tests fail\nREADYish\n"),
         "FAILED build · tests fail"
@@ -1254,7 +1228,6 @@ fn the_ends_words_are_read() {
         "PARKED the look is not settled"
     );
 
-    // a session the usage limit stopped ends with the wait until it resets (at 13:41 in Athens)
     let mut w = world(&[answered(
         "You've hit your session limit · resets 3pm (Europe/Athens)\n",
     )]);
@@ -1273,7 +1246,6 @@ fn at(stamp: &str) -> Timestamp {
     stamp.parse().unwrap()
 }
 
-/// That time on this Mac's clock
 fn here(year: i16, month: i8, day: i8, hour: i8, minute: i8) -> Timestamp {
     jiff::civil::date(year, month, day)
         .at(hour, minute, 0, 0)
@@ -1292,20 +1264,18 @@ fn wait(seconds: u64, again: &str) -> LimitWait {
 #[test]
 fn the_limit_names_its_reset() {
     let limit = "You've hit your session limit · resets 8:50pm (Europe/Athens)";
-    let now = at("2026-10-08T17:26:00Z"); // 20:26 in Athens (EEST, +3)
+    let now = at("2026-10-08T17:26:00Z");
     let table = [
         (
             limit,
             now,
             wait(25 * 60, "again at 20:51 (the limit resets 20:50)"),
         ),
-        // a reset past midnight is the next day (23:40 in Athens)
         (
             "You've hit your limit · resets 12:30am (Europe/Athens)",
             at("2026-10-08T20:40:00Z"),
             wait(51 * 60, "again at 00:31 (the limit resets 00:30)"),
         ),
-        // a reset after the clocks went back (02:00 in Athens on 25 October) or forward (01:30 on 28 March) counts the hour
         (
             "You've hit your limit · resets 4:30am (Europe/Athens)",
             at("2026-10-24T23:00:00Z"),
@@ -1319,7 +1289,6 @@ fn the_limit_names_its_reset() {
             at("2027-03-27T23:30:00Z"),
             wait(2 * 3600 + 60, "again at 04:31 (the limit resets 04:30)"),
         ),
-        // no time in the message waits 30 min
         ("", now, LimitWait::none()),
         ("API Error: Rate limit", now, LimitWait::none()),
         (
@@ -1328,17 +1297,16 @@ fn the_limit_names_its_reset() {
             LimitWait::none(),
         ),
         ("Claude usage limit reached", now, LimitWait::none()),
-        // a reset more than 5 h away, a zone nobody knows or a time that is no time: 30 min
         (
             "You've hit your limit · resets 8:20pm (Europe/Athens)",
             now,
             LimitWait::none(),
-        ), // tomorrow
+        ),
         (
             "You've hit your limit · resets 2am (Europe/Athens)",
             now,
             LimitWait::none(),
-        ), // 5 h 34 min
+        ),
         (
             "You've hit your limit · resets 8:50pm (Mars/Olympus)",
             now,
@@ -1354,13 +1322,11 @@ fn the_limit_names_its_reset() {
             now,
             LimitWait::none(),
         ),
-        // "will reset at 3pm" reads the same
         (
             "Claude usage limit reached. Your limit will reset at 9pm (Europe/Athens).",
             now,
             wait(35 * 60, "again at 21:01 (the limit resets 21:00)"),
         ),
-        // no zone: the Mac's clock; a 24 h time; an hour alone
         (
             "You've hit your limit · resets 8:50pm",
             here(2026, 10, 8, 20, 26),
@@ -1376,7 +1342,6 @@ fn the_limit_names_its_reset() {
             here(2026, 10, 8, 20, 26),
             wait(95 * 60, "again at 22:01 (the limit resets 22:00)"),
         ),
-        // the older time stamp, once it is past
         (
             "Claude AI usage limit reached|1759845600",
             at("2025-10-07T14:00:01Z"),
@@ -1389,16 +1354,15 @@ fn the_limit_names_its_reset() {
     assert_eq!(
         LimitWait::after(limit, at("2026-10-08T17:26:40Z")).seconds,
         24 * 60 + 20
-    ); // whole seconds
+    );
     assert_eq!(
         LimitWait::after("You've hit your limit · resets 1:26am (Europe/Athens)", now).seconds,
         5 * 3600 + 60
-    ); // 5 h
+    );
     assert_eq!(
         (LimitWait::none().seconds, LimitWait::none().again.as_str()),
         (1800, "again in 30 min")
     );
-    // the older "usage limit reached|<time stamp>" waits until a minute after that time
     assert_eq!(
         LimitWait::after(
             "Claude AI usage limit reached|1759845600",
@@ -1407,7 +1371,6 @@ fn the_limit_names_its_reset() {
         .seconds,
         3660
     );
-    // the reset and its zone, as read from the line
     let reset = Reset::of(limit, now).unwrap();
     assert_eq!(
         (reset.at, reset.zone.as_str()),
@@ -1426,7 +1389,7 @@ fn the_limit_names_its_reset() {
 fn a_refusal_names_its_wait() {
     let now = at("2026-10-30T18:00:00Z");
     let after = |seconds: i64| now.as_second() + seconds;
-    let real = include_str!("../fixtures/agy-refused-stderr.txt"); // a real refusal's words (2026-10-30)
+    let real = include_str!("../fixtures/agy-refused-stderr.txt");
     let table = [
         (
             "Individual quota reached. Resets in 2h49m28s.",
@@ -1435,7 +1398,7 @@ fn a_refusal_names_its_wait() {
         ("quota reached, retry in 2h 30m", after(2 * 3600 + 30 * 60)),
         ("try again after 3h58m", after(3 * 3600 + 58 * 60)),
         ("AGY_ERROR: {\"status\":\"UNKNOWN\"}", after(3600)),
-        ("retry in 500ms", after(3600)), // milliseconds are no minutes
+        ("retry in 500ms", after(3600)),
     ];
     for (line, until) in table {
         assert_eq!(Agy::refusal_until(line, now), until, "{line}");
@@ -1445,7 +1408,7 @@ fn a_refusal_names_its_wait() {
         after(2 * 3600 + 49 * 60 + 28)
     );
     let clock =
-        Timestamp::from_second(Agy::refusal_until("quota reached, resets 21:40", now)).unwrap(); // the next 21:40 on this Mac's clock
+        Timestamp::from_second(Agy::refusal_until("quota reached, resets 21:40", now)).unwrap();
     assert_eq!(
         clock
             .to_zoned(jiff::tz::TimeZone::system())
@@ -1455,7 +1418,6 @@ fn a_refusal_names_its_wait() {
     );
     assert!(clock > now && clock.as_second() - now.as_second() <= 24 * 3600);
 
-    // a refusal is an AGY_ERROR line or a sign-in line, among the last 5 lines of its stderr
     assert!(Agy::refused(real) && Agy::refusal_line(real).starts_with("AGY_ERROR:"));
     assert!(
         Agy::refused("some noise\nAGY_ERROR: {\"status\":\"UNAVAILABLE\"}\n")
@@ -1490,7 +1452,6 @@ fn a_refusal_names_its_wait() {
         );
     }
 
-    // the model id, the arguments, the tokens
     let s = |model: &str, effort: &str| Settings {
         model: model.into(),
         effort: effort.into(),
@@ -1548,7 +1509,6 @@ fn the_prompt_gets_its_tools_state_and_work_folders() {
     );
     let beside = Texts::fill(text, tools, state, Path::new("/c/pr-watch-work"), repo);
     assert_eq!(beside, "Run /c/pr-watch/dev/board-window/target/release/prw-dev run and /c/pr-watch/dev/x; read /h/.pr-watch/skills; build in ../pr-watch-work/dev, fix in ../pr-watch-work/fix.");
-    // the work folders somewhere else (setup's link to pr-watch-work.noindex, PR_WATCH_WORK): their full path
     let linked = Texts::fill(
         text,
         tools,
@@ -1563,7 +1523,6 @@ fn the_prompt_gets_its_tools_state_and_work_folders() {
         "{linked}"
     );
 
-    // PR Watch's state folder: the one its settings name (~ is the home), else the app's own
     let home =
         Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("session-home-{}", std::process::id()));
     let app = home.join("Library/Application Support/PR Watch");
@@ -1613,7 +1572,7 @@ fn a_review_on_fables_limit_starts_again_on_opus_high() {
             after(&w.calls[1], "--effort")
         ),
         (Some("opus"), Some("high"))
-    ); // not max: a review is high
+    );
     assert!(w.asked.contains(&("review".to_string(), "XL".to_string())));
 }
 
@@ -1846,7 +1805,6 @@ fn neon_refusing_midway_with_no_room_waits_and_goes_on_on_neon() {
 
 #[test]
 fn a_session_that_stops_partway_goes_on_where_the_walk_from_the_top_finds_a_source() {
-    // the credit was off when the session began and runs when Neon refuses: it comes before the subscription in the order, so it goes on there
     let opens = Run {
         err: QUOTA,
         opens_api: true,
@@ -1916,7 +1874,6 @@ fn with_room_in_the_claude_week_a_resting_neon_goes_to_the_subscription() {
     run(&mut w, "Do it.", "build");
     assert_eq!(bins(&w), ["claude"]);
     assert!(w.slept.is_empty() && w.room_waits.is_empty());
-    // a row on the subscription alone never waits, whatever the gate says
     let mut sub = Fake {
         pick: Some(Source::Subscription),
         no_room: true,
@@ -1955,7 +1912,6 @@ fn an_excluded_step_logs_a_skip_line_and_falls_through() {
         "{:?}",
         w.said
     );
-    // a docsweep held to excluded gemini-4-hydrogen logs its skip and runs the next step
     let mut sweep = Fake {
         pick: Some(Source::Antigravity),
         settings: "gemini-4-hydrogen high off",
@@ -2050,7 +2006,6 @@ fn an_excluded_subscription_is_skipped_and_never_runs() {
         held.said
     );
 
-    // API credit runs out and Subscription is excluded: stops instead of running excluded Subscription
     let gone = Run {
         answer: "Credit balance is too low\n",
         sid: "sid-1\n",
@@ -2155,7 +2110,6 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
         sonnet.said
     );
 
-    // Opus xhigh falls to Neon high
     let mut opus = Fake {
         agy: true,
         settings: "opus xhigh off",
@@ -2176,7 +2130,6 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
         opus.said
     );
 
-    // Unmapped Opus low runs Neon low
     let mut unmapped = Fake {
         agy: true,
         settings: "opus low off",
@@ -2198,7 +2151,6 @@ fn equal_levels_and_listed_agy_efforts_reach_agy() {
         unmapped.said
     );
 
-    // Fable high passes --effort xhigh when agy's catalog lists xhigh for Neon, else --effort high
     let with_xhigh = prw_dev::reader::agy::cached(Some(
         r#"{"at":1,"err":"","models":[{"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high","xhigh"]}]}"#,
     ));
@@ -2266,7 +2218,6 @@ fn a_gemini_base_never_falls_to_fable() {
 
 #[test]
 fn equal_mapped_claude_model_respects_exclusions() {
-    // triage on gemini-4-neon high maps to opus xhigh: excluding opus (or claude-opus-5-5) on Subscription drops Subscription
     for excluded_name in ["opus", "claude-opus-5-5"] {
         let sub_ex = std::collections::BTreeMap::from([(
             "subscription".to_string(),
@@ -2296,7 +2247,6 @@ fn equal_mapped_claude_model_respects_exclusions() {
         );
     }
 
-    // excluding sonnet must NOT drop triage on gemini-4-neon high (which maps to opus, not sonnet)
     let sonnet_ex = std::collections::BTreeMap::from([
         ("api".to_string(), vec!["sonnet".to_string()]),
         ("subscription".to_string(), vec!["sonnet".to_string()]),
@@ -2326,7 +2276,6 @@ fn equal_mapped_claude_model_respects_exclusions() {
     );
 }
 
-/// Neon, Argon, the subscription, then the API credit: the order the maintainer asked for (2026-11-22)
 fn neon_sub_api() -> Vec<Step> {
     vec![
         Step::Agy("gemini-4-neon".into()),
@@ -2449,9 +2398,6 @@ fn the_old_order_with_the_subscription_last_tries_the_credit_first_and_ends_on_t
     assert_eq!(bins(&sub), ["claude"]);
 }
 
-/// At 100 % of the Claude week a job the queue can do without waits in the walk and spends nothing; it goes on after the reset.
-/// The runners' sessions and the doctors keep going by the source order (the maintainer, 2026-11-22: "all other jobs should pause
-/// at usage 100%", automatically, and back when the usage resets)
 #[test]
 fn a_job_other_than_the_doctors_waits_while_the_claude_week_is_full() {
     let mut groom = Fake {
@@ -2485,8 +2431,6 @@ fn a_job_other_than_the_doctors_waits_while_the_claude_week_is_full() {
     }
 }
 
-/// The week at 100 % passes the subscription over for the API credit, though the gate says room (keep 0): no extra usage is
-/// bought (the maintainer, 2026-11-22: "it shouldn't be blocked by claude usage", after paying $5 to unblock a stuck lane)
 #[test]
 fn a_full_claude_week_goes_to_the_api_credit_though_the_gate_has_room() {
     let mut w = Fake {
@@ -2507,7 +2451,6 @@ fn a_full_claude_week_goes_to_the_api_credit_though_the_gate_has_room() {
     assert!(w.slept.is_empty(), "it does not wait");
 }
 
-/// A subscription session that meets the Claude week's limit goes on at once on the API credit, not again in 30 min
 #[test]
 fn the_claude_weeks_limit_on_the_subscription_goes_on_at_once_on_the_api_credit() {
     let limit = failed(

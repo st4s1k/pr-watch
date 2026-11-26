@@ -1,7 +1,3 @@
-// What the watchdog starts by the clock (src/watchdog/daily.rs), on made-up worlds: the groom's model sweep when the code check
-// says one is due, not twice and not while the sessions are held, the tick's moves told to the dev chat in one message; the
-// cut of what is left on main once the newest tag is 1 h old. They were
-// runner/ts/tests/groomtick.test.mjs, docsweep.test.mjs and the cut's tests of release.test.mjs.
 #[path = "common/shipkit.rs"]
 mod shipkit;
 #[path = "common/watchkit.rs"]
@@ -92,7 +88,7 @@ fn the_ticks_moves_and_starts_are_told_to_the_dev_chat_in_one_message() {
     Daily::groom_look(&mut w);
     assert_eq!(w.told, [MOVES.join("\n")]);
     assert!(w.said.is_empty());
-    let mut none = groom("rust · Other item: needs x: no such item\n1 flagged, 0 other notes"); // a tick that moved nothing tells nobody
+    let mut none = groom("rust · Other item: needs x: no such item\n1 flagged, 0 other notes");
     Daily::groom_look(&mut none);
     assert!(none.told.is_empty());
 }
@@ -110,7 +106,6 @@ fn an_unreached_dev_chat_is_said_in_queue_log() {
     );
 }
 
-/// A world where you paused the job with that hold id
 fn paused(id: &str, w: Made) -> Made {
     let mut w = w;
     w.holds
@@ -208,8 +203,8 @@ fn no_look_starts_the_docs_sweep_at_13_30() {
         unreleased: true,
         stop_at: 2,
         ..world()
-    }; // every look has work
-    Watch::run(&mut w); // one pass of the watch loop, every look in it
+    };
+    Watch::run(&mut w);
     assert!(
         w.started.iter().all(|s| !s.starts_with(DOCS_SWEEP)),
         "{:?}",
@@ -217,7 +212,6 @@ fn no_look_starts_the_docs_sweep_at_13_30() {
     );
 }
 
-/// A world with a release to cut, the newest tag 2 h old, and the cut last tried 3 days ago
 fn to_cut() -> Made {
     let mut w = Made {
         tag_at: NOW - 7200,
@@ -257,7 +251,7 @@ fn a_cut_that_would_wait_starts_nothing_and_says_nothing() {
 #[test]
 fn a_cut_tried_within_the_hour_is_not_started_again() {
     let mut w = to_cut();
-    w.set(".watchdog-cut", &format!("{}\n", NOW - 5)); // tried 5 s ago
+    w.set(".watchdog-cut", &format!("{}\n", NOW - 5));
     Daily::cut_left(&mut w);
     assert!(w.started.is_empty(), "within the 1 h floor");
 }
@@ -295,7 +289,6 @@ fn a_paused_systems_check_waits_for_resume() {
     );
 }
 
-/// A world where the check last started 3 days ago
 fn systems_world(tag_at: i64) -> Made {
     let mut w = Made { tag_at, ..world() };
     w.set(".watchdog-systems", &format!("{}\n", NOW - 3 * DAY as i64));
@@ -304,7 +297,7 @@ fn systems_world(tag_at: i64) -> Made {
 
 #[test]
 fn the_systems_check_starts_after_a_new_tag() {
-    let mut w = systems_world(NOW - 3600); // a tag newer than the last start
+    let mut w = systems_world(NOW - 3600);
     Daily::systems_due(&mut w);
     assert_eq!(w.started.len(), 1);
     assert_eq!(
@@ -312,13 +305,13 @@ fn the_systems_check_starts_after_a_new_tag() {
         format!("{NOW}\n"),
         "the start is kept"
     );
-    let mut old = systems_world(NOW - 4 * DAY as i64); // the tag is older than the last start
+    let mut old = systems_world(NOW - 4 * DAY as i64);
     Daily::systems_due(&mut old);
     assert!(old.started.is_empty(), "no new tag");
     let mut evening = Made {
         now: NOW - NOW % 86400 + 18 * 3600 + 40 * 60,
         ..systems_world(NOW - 4 * DAY as i64)
-    }; // 18:40 UTC: no clock time starts it
+    };
     Daily::systems_due(&mut evening);
     assert!(evening.started.is_empty(), "the clock does not start it");
 }

@@ -1,5 +1,3 @@
-// The reader keeps files in memory and reads one again only when it changes; queue.log is read with its archive days, a
-// day gzipped included. Made-up state folders, no real state and no window.
 mod common;
 use common::World;
 use prw_dev::reader::log::PastLog;
@@ -18,7 +16,7 @@ fn a_file_is_read_again_only_when_it_changes() {
     put(&w, "sessions.json", r#"{"bugs": {"workflows": true}}"#);
     let mut kept = Kept::default();
     let mut read = json!({});
-    let home = w.path().join("home"); // not the real one: Claude Code may write its .claude.json any time
+    let home = w.path().join("home");
     let claude = home.join(".claude");
     Moment::now(w.path())
         .in_claude(&home, &claude)

@@ -1,6 +1,4 @@
-// A made-up world for one runner session (src/session/): the runs of claude it has, the settings said, the Pause, the stop and
-// the health check at each look, and what the session did to it. Used by session.rs and sessionwaits.rs.
-#![allow(dead_code)] // each test file uses some of these
+#![allow(dead_code)]
 
 use jiff::Timestamp;
 use prw_dev::reader::agy::AgyCatalog;
@@ -17,7 +15,6 @@ pub const MCP: &str = r#"{"mcpServers":{"idea":{}}}"#;
 pub const GUARD: &str = r#"{"hooks":"the screen guard"}"#;
 pub const NOW: &str = "2026-10-07T10:41:00.250Z";
 
-/// What one run of claude or agy leaves: its answer, its stderr, its session id, the model live saw, an agy run's tokens
 #[derive(Clone, Default)]
 pub struct Run {
     pub answer: &'static str,
@@ -25,7 +22,7 @@ pub struct Run {
     pub sid: &'static str,
     pub model: &'static str,
     pub tokens: u64,
-    pub opens_api: bool, // after this run the API credit can run (a source that opens while a session runs)
+    pub opens_api: bool,
 }
 
 pub fn answered(answer: &'static str) -> Run {
@@ -55,17 +52,17 @@ pub struct Fake {
     pub lane: &'static str,
     pub pauses: &'static str,
     pub charter: &'static str,
-    pub looks: VecDeque<bool>, // the Pause at each look, then `paused`
+    pub looks: VecDeque<bool>,
     pub paused: bool,
     pub agy: bool,
     pub pick: Option<Source>,
-    pub api_ready: bool, // the API credit can run
-    pub api_back: usize, // after this many sleeps the API credit can run again
+    pub api_ready: bool,
+    pub api_back: usize,
     pub resting: bool,
     pub commit: fn(&str) -> String,
-    pub came: fn(&str, usize) -> bool, // the stop, and how many sleeps so far
+    pub came: fn(&str, usize) -> bool,
     pub misses: u32,
-    pub keys: VecDeque<bool>, // whether the keychain holds the Gemini key at each look, then it does
+    pub keys: VecDeque<bool>,
     pub signed_in: VecDeque<bool>,
     pub login: String,
     pub files: HashMap<String, String>,
@@ -76,19 +73,19 @@ pub struct Fake {
     pub asked: Vec<(String, String)>,
     pub refusals: Vec<(String, i64)>,
     pub oks: u32,
-    pub stopped: &'static str,               // state/STOPPED's text
-    pub red: VecDeque<Option<&'static str>>, // the health check at each look, then green
-    pub macs: VecDeque<bool>,                // a ticket session waits for the Mac, at each look
-    pub waits: Vec<String>,                  // each wait given to the runner's holds
-    pub order: Option<Vec<Step>>, // the stage's order; none: the default Plan or Build order
-    pub excluded: Option<BTreeMap<String, Vec<String>>>, // models excluded per source; none: the seed
-    pub equal: Option<Vec<EqualRow>>,                    // equal levels; none: the seed
-    pub catalog: Option<AgyCatalog>, // agy models and efforts; none: the fallback list
-    pub no_room: bool,               // the usage gate has no room in the Claude week
+    pub stopped: &'static str,
+    pub red: VecDeque<Option<&'static str>>,
+    pub macs: VecDeque<bool>,
+    pub waits: Vec<String>,
+    pub order: Option<Vec<Step>>,
+    pub excluded: Option<BTreeMap<String, Vec<String>>>,
+    pub equal: Option<Vec<EqualRow>>,
+    pub catalog: Option<AgyCatalog>,
+    pub no_room: bool,
     pub held: &'static str,
-    pub week_full_looks: usize, // the Claude week reads 100 % until this many sleeps have passed
+    pub week_full_looks: usize,
     pub refill: usize,
-    pub room_waits: Vec<Option<i64>>, // each wait for room, with the earliest refill it said
+    pub room_waits: Vec<Option<i64>>,
     pub item_parked: fn(&str, usize, usize) -> bool,
 }
 
@@ -249,12 +246,10 @@ impl World for Fake {
         self.write(&format!("{answer}.sid"), run.sid);
         if !run.model.is_empty() {
             self.write(&format!("{answer}.model"), &format!("{}\n", run.model));
-            // live: the model Claude Code started on
         }
         self.api_ready |= run.opens_api;
         if run.tokens > 0 {
             self.write(&format!("{answer}.tokens"), &format!("{}\n", run.tokens));
-            // live: an agy session's total tokens
         }
     }
     fn order(&mut self, stage: &str) -> Vec<Step> {
@@ -327,7 +322,7 @@ impl World for Fake {
         self.oks += 1;
     }
     fn credit_used_up(&mut self, _: &str) {
-        self.api_ready = false; // rests an hour, as Switches::used_up does in Real
+        self.api_ready = false;
         self.said.push("credit flag off".into());
     }
     fn commit_of(&mut self, sha: &str) -> String {

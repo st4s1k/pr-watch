@@ -1,5 +1,3 @@
-// The lane pill names the step the lane is on (the maintainer, 2026-10-31): "Building · since 05:51", "Checking · cargo",
-// "Pushing", "Releasing v1.270.0", and on the Tools lane "Merging" and "Going live", both held. Typed flights; no window opens.
 mod common;
 use common::{click, running, saved, settle, wait_for, WIDE};
 use prw_dev::lanehead::LaneHead;
@@ -11,7 +9,6 @@ use prw_dev::reader::stages::{
 };
 use prw_dev::Recorder;
 
-/// A flight with these stages, named and in these states; the Build began at `since`
 fn flight(stages: &[(StageName, StageState)], since: &str) -> Flight {
     let stage =
         |(name, state): &(StageName, StageState)| Stage::new(*name, *state, "–", "", "", 1.0);
@@ -34,7 +31,6 @@ fn flight(stages: &[(StageName, StageState)], since: &str) -> Flight {
     }
 }
 
-/// The four stages of a runner lane, with the step of the one that runs
 fn runner(states: [StageState; 4], on: &str) -> Flight {
     let mut f = flight(
         &[
@@ -134,7 +130,6 @@ mod saved_lanes {
     use prw_dev::theme::Tone;
     use serde_json::json;
 
-    /// The saved read's Tools lane with nothing in flight, no rows and a runner in this state
     fn lane(state: State) -> Lane {
         let mut l = prw_dev::read::lanes(&common::saved())
             .into_iter()
@@ -263,7 +258,6 @@ mod saved_lanes {
         assert!(!LaneHead::of(&l, &json!({})).facts[1].lit);
     }
 
-    /// The read with these runner sessions running
     fn read_with(sessions: Vec<RunnerSession>) -> serde_json::Value {
         json!({ "sessions": Sessions { runner: sessions, ..Sessions::default() } })
     }
@@ -304,7 +298,6 @@ mod drawn_tag {
     const FULL: &str = "waits for Guard tests hold the code's shape: loose functions, the crate graph, and who may run `gh`, `git` and programs. · Tickets: the ticket-work functions become methods of a ticket-work type (the open tickets, one state per ticket).";
     const SHORT: &str = "waits for Guard tests hold the code's shape (tools) +1 more";
 
-    /// The saved read with the Refactor lane idle and its next item waiting for those two needs
     fn read() -> serde_json::Value {
         let mut r = saved();
         common::runner(&mut r, "refactor", |x| {
@@ -379,7 +372,6 @@ mod drawn_tag {
     }
 }
 
-/// The board with the Bugs lane at `n` builders and its runner `on`
 fn builders_board(
     n: u32,
     on: bool,

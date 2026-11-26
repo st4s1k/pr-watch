@@ -1,6 +1,3 @@
-//! The tickets folder: where each ticket's Jira export sits, which story folder it belongs to, and what an export
-//! says. One listing of the whole folder per read (Facts::files), walked top-down: a folder's own files first, then
-//! its sub-folders by name, dot folders left out.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -8,7 +5,6 @@ use crate::facts::Facts;
 use crate::words::Words;
 use crate::xml::IssueXml;
 
-/// What a Jira XML export says of its ticket: the first item's own fields.
 #[derive(Clone, Default)]
 pub struct Xml {
     pub key: String,
@@ -21,8 +17,6 @@ pub struct Xml {
 }
 
 impl Xml {
-    /// The export read. No XML parser: the export's fields are flat, and the description and comments inside it are
-    /// escaped, so a tag is found by its name. None when it has no item.
     pub fn read(text: Option<&str>) -> Option<Xml> {
         let text = text.filter(|t| t.contains("<item>"))?;
         let item = IssueXml::of(text).item();
@@ -39,7 +33,6 @@ impl Xml {
     }
 }
 
-/// The tickets folder as folder to its file names, and its folders in walk order.
 pub struct Tickets {
     pub root: PathBuf,
     pub files: BTreeMap<PathBuf, Vec<String>>,
@@ -79,7 +72,6 @@ impl Tickets {
         }
     }
 
-    /// A folder, then its sub-folders by name, each the same way.
     fn walk(dir: &Path, kids: &mut BTreeMap<PathBuf, Vec<PathBuf>>, order: &mut Vec<PathBuf>) {
         order.push(dir.to_path_buf());
         let mut below = kids.remove(dir).unwrap_or_default();
@@ -95,7 +87,6 @@ impl Tickets {
             .is_some_and(|names| names.iter().any(|n| n == name))
     }
 
-    /// The folder holding `<key>.xml`, the first in walk order.
     pub fn find_xml(&self, key: &str) -> Option<&Path> {
         let name = format!("{key}.xml");
         self.order
@@ -104,7 +95,6 @@ impl Tickets {
             .map(PathBuf::as_path)
     }
 
-    /// The story folder of an export in `dir`: the nearest folder at or above it, below the root, with a WORK.md; else `dir`.
     fn story_of(&self, dir: &Path) -> PathBuf {
         let found = dir
             .ancestors()
@@ -113,12 +103,10 @@ impl Tickets {
         found.unwrap_or(dir).to_path_buf()
     }
 
-    /// The story folder for a story or subtask key: the XML's folder, or the nearest one above it with a WORK.md.
     pub fn story_folder(&self, key: &str) -> Option<PathBuf> {
         self.find_xml(key).map(|dir| self.story_of(dir))
     }
 
-    /// Every ticket export: its key and the story folder it belongs to, as `story_folder` finds it.
     pub fn story_index(&self) -> BTreeMap<String, PathBuf> {
         let mut out = BTreeMap::new();
         for dir in &self.order {

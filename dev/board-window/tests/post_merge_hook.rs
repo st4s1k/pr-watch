@@ -1,13 +1,8 @@
-// dev-git-hook as post-merge (githooks.rs): a pull that brings commits saying "Live after prw-dev run setup <parts>" runs those
-// parts by itself, once, in the main checkout only (2026-11-02 and 2026-11-07 the parts ran 54 and 24 minutes late), and
-// one that changes dev/board-window builds the program. The real hook runs inside real merges of a temp clone whose
-// prw-dev is a script that only writes down its arguments.
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-/// da902b426's message with the mark of today (it said "Live after dev/setup.sh"): the line sits in the middle of a paragraph
 const DA902: &str = "The dev tools move to Rust: the runner, run-queue.sh, setup and the git hooks become Rust commands, with no TypeScript or shell left\n\n\
 Part 1 of 8. The three git hooks and the two SonarQube scripts are Rust now, with the same words, exit codes and files.\n\n\
 Live after prw-dev run setup board githooks. Until it runs, git finds no hook. A commit then keeps its attribution line, and a push to main is not held. DECISIONS.md and WORK.md still name the old paths, and both are outside dev/\n\n\
@@ -29,7 +24,6 @@ fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
-/// A temp clone on main with the hook linked as post-merge, a fake program at its place, and a branch `topic` to merge
 struct Clone {
     repo: PathBuf,
 }
@@ -80,7 +74,6 @@ impl Clone {
         Clone { repo }
     }
 
-    /// Commits on `topic` (one per message, each a new file f<n>), then fast-forwards `at` to it
     fn pull(&self, messages: &[&str], at: &Path) {
         let files: Vec<String> = (0..messages.len()).map(|n| format!("f{n}")).collect();
         let commits: Vec<(&str, &str)> = messages
@@ -91,7 +84,6 @@ impl Clone {
         self.pull_files(&commits, at);
     }
 
-    /// The same with each commit's file named
     fn pull_files(&self, commits: &[(&str, &str)], at: &Path) {
         for (message, file) in commits {
             let on = self.repo.join(".git/topic-work");
@@ -126,7 +118,6 @@ impl Clone {
     }
 
     fn ran(&self) -> Vec<String> {
-        // the parts start detached: wait for the log of a run, then a moment for its last line
         let end = Instant::now() + Duration::from_secs(5);
         while Instant::now() < end && !self.repo.join("dev/state/ran.txt").exists() {
             std::thread::sleep(Duration::from_millis(50));
@@ -138,7 +129,6 @@ impl Clone {
             .collect()
     }
 
-    /// No run, after giving a wrong one time to show up
     fn never_ran(&self) -> bool {
         std::thread::sleep(Duration::from_millis(700));
         !self.repo.join("dev/state/ran.txt").exists()
@@ -312,7 +302,6 @@ fn the_hook_starts_the_program_for_its_own_tools_folder() {
     );
 }
 
-/// `prw-dev run live-after` in a made-up home: its cargo ends with `cargo`'s code, and the built program is the Clone's fake
 fn live_after(c: &Clone, cargo: i32, words: &[&str]) -> (Option<i32>, String) {
     let home = c.repo.join("home");
     std::fs::create_dir_all(home.join(".cargo/bin")).unwrap();

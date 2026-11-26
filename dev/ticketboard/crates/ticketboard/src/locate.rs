@@ -1,6 +1,3 @@
-//! Which story this session is on: the key it was given, else the checked-out branch's, else the newest local branch's
-//! with a story folder; and that folder's WORK.md, exports, story and subtask keys. Also the probe at session start
-//! (is this a service repo, and on which story) and the repos beside this one that carry a subtask's key.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -40,11 +37,9 @@ pub struct Story {
     pub order: Vec<String>,
     pub subs_keys: Vec<String>,
     pub away: bool,
-    /// The session's own repo: the root, or the one it was read from when away.
     pub own: PathBuf,
 }
 
-/// Why no story was found, and what was learned on the way.
 pub struct NotFound {
     pub why: String,
     pub service: Option<String>,
@@ -68,13 +63,10 @@ impl NotFound {
 }
 
 impl Story {
-    /// A service repo: its name has a folder under the tickets folder.
     fn is_service(facts: &dyn Facts, tickets_root: &Path, name: &str) -> bool {
         facts.list(&tickets_root.join(name)).is_some()
     }
 
-    /// Outside a service repo (the architecture repo, say): the repo of the story `key`, the one beside this one that
-    /// its story folder's first folder names (tickets/<service>/...); else why there is none.
     fn story_repo(
         facts: &dyn Facts,
         root: &Path,
@@ -110,9 +102,6 @@ impl Story {
         })
     }
 
-    /// The story of `key` (a story or a subtask), else of the checked-out branch, else of the newest local branch with
-    /// one. A picked key holds until the next pick: sessions sharing one folder switch its branch, so a checkout may be
-    /// another session's.
     pub fn locate(
         facts: &dyn Facts,
         cwd: &Path,
@@ -219,7 +208,6 @@ impl Story {
                     .map(|k| Self::row(k, xmls.get(k).map_or("", |x| x.summary.as_str())))
                     .collect(),
             };
-        // A ticket with no subtasks (a task, a bug) is its own one subtask: its branch, PRs and ACs are that row's
         let rows = if table.is_empty() {
             vec![Self::row(&story_key, "")]
         } else {
@@ -265,7 +253,6 @@ impl Story {
         ])
     }
 
-    /// The repos beside this one with a branch carrying one of `keys`, by key.
     pub fn found_in(
         facts: &dyn Facts,
         root: &Path,
@@ -285,7 +272,6 @@ impl Story {
         out
     }
 
-    /// A repo beside this one named `alias`, or ending in `-alias` (a platform repo next to a service repo).
     pub fn sibling_repo(facts: &dyn Facts, root: &Path, alias: &str) -> Option<PathBuf> {
         facts.siblings(root).into_iter().find(|repo| {
             let name = Words::basename(repo);
@@ -294,8 +280,6 @@ impl Story {
     }
 }
 
-/// At session start: the folder's repo, whether it is a service repo (away when not), and the story of its
-/// checked-out branch if it has one.
 pub struct Probe {
     pub service: Option<String>,
     pub key: Option<String>,
@@ -343,7 +327,6 @@ impl Probe {
         }
     }
 
-    /// The answer as one JSON object: no `branch` outside a service repo.
     pub fn to_json(&self) -> Value {
         let mut said = json!({"service": self.service, "key": self.key, "away": self.away});
         if let Some(branch) = &self.branch {
@@ -353,14 +336,12 @@ impl Probe {
     }
 }
 
-/// `ticketboard probe <folder>`: one JSON line, what the board's session start asks of a folder.
 fn probe(config: &Config, folder: &str) -> Result<String, Error> {
     let real = Real::open(config)?;
     let said = Probe::of(&real, Path::new(folder), &config.tickets_dir).to_json();
     Ok(format!("{said}\n"))
 }
 
-/// Do one word of the reader.
 pub fn run(config: &Config, call: Call) -> Result<String, Error> {
     match call {
         Call::Probe(folder) => probe(config, &folder),

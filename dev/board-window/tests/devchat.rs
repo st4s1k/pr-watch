@@ -1,5 +1,3 @@
-// The dev chat's hooks act only in the session named pr-watch-dev (devchat.rs): the size reminder and the live-state
-// check. A tab of another name is never quizzed from: the guard refuses its AskUserQuestion.
 use jiff::Timestamp;
 use prw_dev::devchat::DevChat;
 use serde_json::{json, Value};
@@ -8,7 +6,6 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
-/// A temp folder with a transcript that names its session, removed at the end
 struct World(PathBuf);
 
 impl World {
@@ -20,7 +17,6 @@ impl World {
         World(dir)
     }
 
-    /// A transcript whose session was named `names`, in that order, padded to `mb`
     fn transcript(&self, names: &[&str], mb: usize) -> String {
         let mut text = String::new();
         for name in names {
@@ -36,14 +32,12 @@ impl World {
         file.to_string_lossy().into_owned()
     }
 
-    /// The program run with the hook on stdin, HOME this folder (no dev mode set) and the tools folder its dev/: `run`
-    /// takes its tools folder from PR_WATCH_TOOLS, else the built one, whose state would remember the last run's reminder
     fn run(&self, exe: &str, args: &[&str], hook: &Value) -> Output {
         let mut child = Command::new(exe)
             .args(args)
             .env("HOME", &self.0)
             .env("PR_WATCH_TOOLS", self.0.join("dev"))
-            .env("PRW_PLAN", self.0.join("no-plan.json")) // no such file: no login, so no call to Anthropic or the Keychain
+            .env("PRW_PLAN", self.0.join("no-plan.json"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -98,7 +92,7 @@ fn the_name_is_the_hook_s_own_word_else_the_transcript_s_last_title() {
     assert!(DevChat::is(&json!({"session_title": "pr-watch-dev"})));
     assert!(!DevChat::is(
         &json!({"session_title": "temp-worker-1", "transcript_path": renamed})
-    )); // the hook's word wins
+    ));
     assert_eq!(
         DevChat::name(&json!({"transcript_path": "/no/such.jsonl"})),
         None
@@ -179,5 +173,5 @@ fn a_tab_of_another_name_never_quizzes_the_maintainer() {
         "{said}"
     );
     assert_eq!(quiz(json!({"session_title": "pr-watch-dev"})), None);
-    assert_eq!(quiz(json!({})), None); // a chat with no name is the maintainer's own: it may ask
+    assert_eq!(quiz(json!({})), None);
 }

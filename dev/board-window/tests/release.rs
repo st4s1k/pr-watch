@@ -1,8 +1,3 @@
-// The release of main's head (src/ship/release.rs, the twin of runner/ts/release.ts) on a made-up world: minor with an **Added**
-// in the Unreleased section, else patch, nothing without that section on top; its queue.log line; cut again when main moved under
-// a cut that failed; a failed cut's log kept; the files a release gives users. The last test runs the real cut on a made-up clone
-// with a release script of its own. They were runner/ts/tests/release.test.mjs,
-// releasetime.test.mjs and the release test of push.test.mjs.
 #[path = "common/queueworld.rs"]
 mod queueworld;
 #[path = "common/shipkit.rs"]
@@ -28,7 +23,7 @@ fn next_version_is_the_minor_for_an_added_else_the_patch_and_the_kind_wins() {
     assert_eq!(
         ReleaseCut::next_version("v1.2.3", &log("**Fixed**\n\n- A bug.\n"), ""),
         "v1.2.4"
-    ); // an older section's Added counts not
+    );
     assert_eq!(
         ReleaseCut::next_version("v1.9.10", &log("**Fixed**\n"), ""),
         "v1.9.11"
@@ -151,7 +146,7 @@ fn main_moved_once_so_the_cut_runs_again_at_the_new_head() {
             "suite at main1abcdef",
             "cut v1.3.0 at main1abcdef"
         ]
-    ); // its version read there
+    );
     assert_eq!(
         told(&w),
         [
@@ -210,7 +205,6 @@ fn a_ticket_session_waits_for_the_mac_so_no_cut_starts_and_the_hold_is_said_once
         ]
     );
 
-    // a read that fails counts as no wait, its reason said once
     let mut failed = kit();
     failed.macs = vec![Err("prw is not found".into())];
     ReleaseCut::cut(&mut failed);
@@ -274,7 +268,7 @@ fn ships_is_false_for_tests_dev_and_plugins_and_true_for_crates_bin_and_skills()
     ] {
         assert!(ReleaseCut::ships(path), "{path}");
     }
-    assert!(!ReleaseCut::ships("Cargo.toml.bak")); // a file's name is the whole path, a folder's ends in "/"
+    assert!(!ReleaseCut::ships("Cargo.toml.bak"));
 }
 
 #[test]
@@ -293,16 +287,15 @@ fn keep_failed_keeps_two_failed_logs_of_one_minute_under_two_names() {
     fs::write(&log, "main moved\n").unwrap();
     let kept = ReleaseCut::keep_failed(&log, at);
     assert_eq!(kept, sessions.join("release-v1.3.0-failed-1146.log"));
-    fs::write(&log, "released\n").unwrap(); // the next cut of the same version writes its log afresh
+    fs::write(&log, "released\n").unwrap();
     assert_eq!(fs::read_to_string(&kept).unwrap(), "main moved\n");
     assert_eq!(
         ReleaseCut::keep_failed(&log, at),
         sessions.join("release-v1.3.0-failed-1146-2.log")
     );
-    assert_eq!(ReleaseCut::keep_failed(&log, at), log); // no log written: its own path
+    assert_eq!(ReleaseCut::keep_failed(&log, at), log);
 }
 
-/// What bin/release.sh is in the made-up clone: it says its version, its branch and what it was run with; v9.9.9 fails
 const SCRIPT: &str = "#!/bin/sh\necho \"cut $1 on $(git rev-parse --abbrev-ref HEAD)\"\necho \"tests: $RELEASE_TESTS\"\necho \"incremental: $CARGO_INCREMENTAL lane: ${LANE-none} tools: ${PR_WATCH_TOOLS-none}\"\n[ \"$1\" != v9.9.9 ]\n";
 
 #[test]
@@ -327,11 +320,11 @@ fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
     queueworld::git(&clone, &["push", "-q", "origin", "main"]);
     let sha = queueworld::git(&clone, &["rev-parse", "HEAD"]);
     let tools = q.tools.clone();
-    std::env::set_var("LANE", "bugs"); // what the runner takes from its environment is not the script's
+    std::env::set_var("LANE", "bugs");
     std::env::set_var("PR_WATCH_TOOLS", &tools);
-    std::env::set_var("HOME", tmp.join("home")); // the cut takes a cargo slot: never one of this Mac's, which a runner may hold
+    std::env::set_var("HOME", tmp.join("home"));
     let mut w = Real::on(q, Lane::of("bugs", "", "", ""));
-    w.work = tmp.join("work"); // never this Mac's work folders
+    w.work = tmp.join("work");
     fs::create_dir_all(&w.work).unwrap();
 
     w.hold("release again", "releases main again");
@@ -339,7 +332,7 @@ fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
     assert_eq!(
         fs::read_to_string(tools.join("state/.ship.lock/for")).unwrap(),
         "the bug runner: release v1.3.0\n"
-    ); // its step now
+    );
     w.let_go();
     assert!(!tools.join("state/.ship.lock").exists());
     let said = fs::read_to_string(tools.join("sessions/release-v1.3.0.log")).unwrap();
@@ -349,7 +342,7 @@ fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
         sha
     );
 
-    assert!(!w.cut("v9.9.9", &sha)); // the script failed
+    assert!(!w.cut("v9.9.9", &sha));
     let kept = w.keep_failed("v9.9.9");
     assert!(
         kept.contains("/sessions/release-v9.9.9-failed-") && Path::new(&kept).exists(),
@@ -357,7 +350,6 @@ fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
     );
 }
 
-/// What a cut said, but for the suite's own two lines (a test of the suite reads them)
 fn told(w: &Kit) -> Vec<&str> {
     w.said
         .iter()
@@ -537,7 +529,7 @@ fn bugs_above_the_mark_hold_the_chain_and_no_suite_runs() {
     assert!(w.steps_of("suite").is_empty(), "{:?}", w.steps);
     assert!(w.steps_of("cut ").is_empty());
 
-    let mut after = kit(); // a bug queued after the mark does not hold it
+    let mut after = kit();
     after.lists("bugs", Some(&["a"]), Some(&["b"]));
     ReleaseCut::cut(&mut after);
     assert_eq!(after.steps_of("suite"), ["suite at main0"]);
@@ -576,14 +568,14 @@ fn a_red_suite_cuts_nothing_queues_its_failures_and_the_suite_runs_again_once_th
         "  release waits: the suite on main0 is red: 1 failure, queued in the tests lane"
     );
 
-    ReleaseCut::cut(&mut w); // its item is still queued: the cut waits for it
+    ReleaseCut::cut(&mut w);
     assert_eq!(w.steps_of("suite").len(), 1);
     assert_eq!(
         w.said.last().unwrap(),
         "  release waits for 1 tests-lane item of the red suite"
     );
 
-    w.bugs_now.insert("tests".into(), vec![]); // fixed and shipped
+    w.bugs_now.insert("tests".into(), vec![]);
     ReleaseCut::cut(&mut w);
     assert_eq!(w.steps_of("suite").len(), 2);
     assert!(
@@ -646,7 +638,7 @@ fn a_suite_the_mac_slept_through_cuts_nothing_and_says_why() {
 #[test]
 fn a_red_suite_of_page_tests_only_releases() {
     let mut w = kit();
-    w.suites = vec![red("serve::a")]; // not a page test: queued
+    w.suites = vec![red("serve::a")];
     ReleaseCut::cut(&mut w);
     assert_eq!(w.steps_of("queue ").len(), 1);
 
@@ -737,7 +729,7 @@ fn a_red_suite_marks_its_new_fixes_vip_by_the_release() {
 #[test]
 fn a_red_suite_marks_none_vip_when_the_lane_could_not_be_read_before() {
     let mut w = kit();
-    w.bugs_now.remove("tests"); // the look fails before the queueing
+    w.bugs_now.remove("tests");
     w.adds = vec!["bug-new".into()];
     w.suites = vec![Suite::Red {
         log: "/t/s.log".into(),
@@ -778,10 +770,6 @@ fn the_watchdogs_look_at_the_chain_writes_no_list_and_says_nothing() {
     assert_eq!(parked.topics.len(), 1, "the topic is written once");
 }
 
-// The docs sweep in the chain (src/ship/docs.rs): after the green suite, before the tag; an app page that drifted holds the next
-// cut for its docs item, 3 hours at most.
-
-/// A world whose last release has no docs sweep yet, at 10 h on its clock
 fn unswept() -> Kit {
     let mut w = kit();
     w.swept_at = None;
@@ -825,7 +813,7 @@ fn docs_drift_in_an_app_page_cuts_nothing_and_says_it_waits() {
 fn the_next_cut_waits_2_h_for_the_docs_item_and_goes_at_3_h() {
     let mut w = unswept();
     w.docs = vec![Ok(vec!["docs-sweep".into()])];
-    w.bugs_now.insert("app".into(), vec!["docs-sweep".into()]); // the item is still queued
+    w.bugs_now.insert("app".into(), vec!["docs-sweep".into()]);
     ReleaseCut::cut(&mut w);
     let began = w.swept_at.unwrap();
     w.steps.clear();
@@ -858,7 +846,7 @@ fn the_docs_item_done_lets_the_next_cut_go() {
     w.docs = vec![Ok(vec!["docs-sweep".into()])];
     w.bugs_now.insert("app".into(), vec!["docs-sweep".into()]);
     ReleaseCut::cut(&mut w);
-    w.bugs_now.insert("app".into(), vec![]); // built and shipped
+    w.bugs_now.insert("app".into(), vec![]);
     ReleaseCut::cut(&mut w);
     assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
     assert_eq!(w.steps_of("docs sweep").len(), 1);
@@ -897,7 +885,7 @@ fn a_paused_docs_sweep_cuts_the_tag_and_runs_no_sweep() {
 #[test]
 fn a_sweep_begun_after_the_newest_tag_is_not_run_again() {
     let mut w = unswept();
-    w.swept_at = Some(5 * 3600); // a Run now after the tag (tag_at 0)
+    w.swept_at = Some(5 * 3600);
     ReleaseCut::cut(&mut w);
     assert!(w.steps_of("docs sweep").is_empty());
     assert_eq!(w.steps_of("cut "), ["cut v1.3.0 at main0"]);
@@ -906,7 +894,7 @@ fn a_sweep_begun_after_the_newest_tag_is_not_run_again() {
 #[test]
 fn a_release_clears_the_docs_list() {
     let mut w = unswept();
-    w.freeze.insert("app".into(), vec!["old".into()]); // the item is gone from the queue
+    w.freeze.insert("app".into(), vec!["old".into()]);
     ReleaseCut::cut(&mut w);
     assert_eq!(listed(&w, "app"), ids(&[]));
 }
@@ -918,7 +906,7 @@ fn a_run_now_during_the_wait_does_not_move_the_3_hours() {
     w.bugs_now.insert("app".into(), vec!["docs-sweep".into()]);
     ReleaseCut::cut(&mut w);
     let queued = w.docs_wait_at.unwrap();
-    w.swept_at = Some(queued + 2 * 3600); // a Run now began a sweep, 2 h in
+    w.swept_at = Some(queued + 2 * 3600);
     w.seconds = queued + 3 * 3600;
     w.steps.clear();
     ReleaseCut::cut(&mut w);

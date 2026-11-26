@@ -1,5 +1,3 @@
-// The fake data of the window: the pull requests, their details and the lists of the side and bottom panes. Taken from
-// app-frame-2.html. Nothing is read from anywhere; nothing changes except what the window itself keeps in `State`.
 use crate::theme::Tone;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -27,7 +25,6 @@ impl Group {
         }
     }
 
-    /// The words after a group's count, when it has any
     pub fn note(self) -> &'static str {
         match self {
             Group::Quiet => "nothing needs you",
@@ -36,12 +33,11 @@ impl Group {
     }
 }
 
-/// The dot at the start of a row
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Mark {
-    Ring(Tone), // a filled dot in a ring: it needs you, or it runs
-    Diamond,    // the author must fix something
-    Hollow,     // nothing to do
+    Ring(Tone),
+    Diamond,
+    Hollow,
 }
 
 pub struct Finding {
@@ -58,12 +54,12 @@ pub struct Pr {
     pub age: &'static str,
     pub group: Group,
     pub mark: Mark,
-    pub state: &'static str, // the coloured words at the right
+    pub state: &'static str,
     pub tone: Tone,
-    pub failed_check: bool,   // the red cross after the title
-    pub stages: bool,         // the "Stages" chip
-    pub skip: bool,           // the "Skip" button of an opened row
-    pub review: &'static str, // the second line of an opened row, left of its buttons
+    pub failed_check: bool,
+    pub stages: bool,
+    pub skip: bool,
+    pub review: &'static str,
     pub findings: &'static [Finding],
 }
 
@@ -312,7 +308,6 @@ pub const PRS: [Pr; 15] = [
     ),
 ];
 
-/// The first PR number of a group's rows is found by filtering; a group's rows keep this order
 pub fn in_group(group: Group) -> impl Iterator<Item = &'static Pr> {
     PRS.iter().filter(move |p| p.group == group)
 }
@@ -320,8 +315,6 @@ pub fn in_group(group: Group) -> impl Iterator<Item = &'static Pr> {
 pub fn find(num: u32) -> Option<&'static Pr> {
     PRS.iter().find(|p| p.num == num)
 }
-
-// ---- the detail pane ----
 
 pub struct Stage {
     pub name: &'static str,
@@ -333,7 +326,7 @@ pub struct Check {
     pub name: &'static str,
     pub note: &'static str,
     pub passed: bool,
-    pub log: bool, // a "Log" link at the right
+    pub log: bool,
 }
 
 pub struct Event {
@@ -427,7 +420,6 @@ const EVENTS_NEW: &[Event] = &[Event {
     time: "08:30",
 }];
 
-/// What the detail pane shows for a PR: the stages and events of #80 are the picture's, the rest share a plain set
 pub fn detail(pr: &Pr) -> Detail {
     let is_80 = pr.num == 80;
     Detail {
@@ -441,8 +433,6 @@ pub fn detail(pr: &Pr) -> Detail {
         events: if is_80 { EVENTS_80 } else { EVENTS_NEW },
     }
 }
-
-// ---- the side and bottom panes ----
 
 pub struct RepoRow {
     pub name: &'static str,
@@ -507,7 +497,6 @@ pub const LOGS: [&str; 8] = [
     "13:02:07  info   web #80: review start",
 ];
 
-/// A session: its name, what it does, and how long it has run
 pub const SESSIONS: [(&str, &str, &str, Tone); 3] = [
     ("review api #214", "Find, 4 of 6", "1 min", Tone::Blue),
     ("review api #217", "Read, 2 of 6", "3 min", Tone::Blue),

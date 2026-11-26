@@ -1,6 +1,3 @@
-// The Builds row of the Status popup, between Watchdog and Read (the maintainer, 2026-10-31, "Build as drawn"): which Mac holds
-// the build lock, from the typed lock the reader made (reader/originlock.rs). Another Mac building is normal: a plain row with a
-// dashed mark, not in Status's number. No network is not: amber and counted.
 mod common;
 use common::saved;
 use common::{drawn_from, open_status, set_build_lock, settle, status, H, WIDE};
@@ -13,7 +10,6 @@ use serde_json::Value;
 
 const HOST: &str = "Studio Mac";
 
-/// `days` days ago at `hour`:`min` of this Mac's own time, in UTC as the runner writes a time (2026-10-31T12:02:00Z)
 fn ago_at(days: i64, hour: i8, min: i8) -> String {
     let tz = TimeZone::system();
     let day = Timestamp::now()
@@ -32,7 +28,6 @@ fn other(since: &str) -> BuildLock {
     }
 }
 
-/// The saved read, calm, with the lock given
 fn calm(lock: BuildLock) -> Value {
     let mut r = saved();
     set_build_lock(&mut r, lock);
@@ -45,7 +40,6 @@ fn opened(r: Value) -> H {
     h
 }
 
-/// The weekday `days` days ago, as the Builds row says a time within the week ("Wed")
 fn weekday(days: i64) -> String {
     let day = Timestamp::now()
         .to_zoned(TimeZone::system())
@@ -55,7 +49,6 @@ fn weekday(days: i64) -> String {
     day.strftime("%a").to_string()
 }
 
-/// The rect of the open popup, in points
 fn popup_rect(h: &H) -> Rect {
     h.ctx.memory(|m| {
         m.layer_ids()
@@ -145,7 +138,6 @@ fn a_lock_the_reader_could_not_read_is_no_lock_and_is_counted_in_the_read_row() 
     h.get_by_label_contains("state/origin-lock.json does not parse");
 }
 
-/// A very long host name wraps inside the popup, which keeps its width
 #[test]
 fn a_long_host_wraps_inside_the_popup() {
     let host = "Studio-Mac-Pro-16-inch-2024-the-one-in-the-hallway-next-to-the-big-window";

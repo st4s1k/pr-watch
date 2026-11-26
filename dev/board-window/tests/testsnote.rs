@@ -1,6 +1,3 @@
-// The tests job's note in Notifications. A run where only page tests failed (parked, the release went) is a calm amber note that
-// says so; a run that really failed stays red with its real count (the dev chat, 2026-11-14: main 16df480 said "failed: 0 tests"
-// for one parked page test).
 mod common;
 use common::{drawn_from, fold, quiet, tests_job, WIDE};
 use egui_kittest::kittest::Queryable;

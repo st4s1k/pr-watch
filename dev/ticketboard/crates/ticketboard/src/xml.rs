@@ -1,7 +1,3 @@
-//! Reading a Jira issue export (the XML Jira serves) as text, by `find` and not by a pattern over the whole export:
-//! Jira's text makes a lazy pattern backtrack for long.
-
-/// A Jira issue export, or a part of it, read by the tags' names.
 #[derive(Clone, Copy)]
 pub struct IssueXml<'a> {
     src: &'a str,
@@ -12,7 +8,6 @@ impl<'a> IssueXml<'a> {
         Self { src }
     }
 
-    /// The issue's own part: between `<item>` and `</item>`, else the whole export.
     pub fn item(&self) -> IssueXml<'a> {
         let xml = self.src;
         IssueXml::of(
@@ -23,7 +18,6 @@ impl<'a> IssueXml<'a> {
         )
     }
 
-    /// The raw inside of the first `<tag ...>...</tag>`, "" when there is none.
     pub fn field(&self, tag: &str) -> &'a str {
         let src = self.src;
         let open = format!("<{tag}");
@@ -45,7 +39,6 @@ impl<'a> IssueXml<'a> {
         ""
     }
 
-    /// What each `<tag ...>...</tag>` holds, in order.
     pub fn all(&self, tag: &str) -> Vec<&'a str> {
         let src = self.src;
         let (open, close) = (format!("<{tag}"), format!("</{tag}>"));
@@ -69,7 +62,6 @@ impl<'a> IssueXml<'a> {
         found
     }
 
-    /// The keys of the issue's `<subtask>` elements.
     pub fn subtasks(&self) -> Vec<String> {
         self.all("subtask")
             .iter()
@@ -77,7 +69,6 @@ impl<'a> IssueXml<'a> {
             .collect()
     }
 
-    /// The text with its `&amp;`-style and numeric references decoded.
     pub fn decode(raw: &str) -> String {
         let mut out = String::new();
         let mut rest = raw;

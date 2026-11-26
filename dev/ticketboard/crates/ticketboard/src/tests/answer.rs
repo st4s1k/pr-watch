@@ -21,8 +21,6 @@ fn answer(fake: &Fake, cwd: &str, ask: &Value) -> Value {
     board(fake, Path::new(cwd), Path::new(TICKETS), ask)
 }
 
-/// The first place where `got` is not `want`, named by its path, with both values; none when they are the same.
-/// A field on one side only is a difference, even when its value is `null`.
 fn difference(path: &str, got: &Value, want: &Value) -> Option<String> {
     if got == want {
         return None;
@@ -53,11 +51,8 @@ fn difference(path: &str, got: &Value, want: &Value) -> Option<String> {
     ))
 }
 
-/// The recording `name` of the plugin's fixture folder (`export default <JSON>`) is `value`. With `UPDATE_FIXTURE=1` the
-/// file is written instead: that is how a recording is made, and made again after a change on purpose.
 fn record(name: &str, head: &str, value: &Value) {
     if std::env::var("UPDATE_FIXTURE").is_ok_and(|v| v == "1") {
-        // serde_json indents by two spaces; the recordings keep one (a line of JSON text starts with its indent only)
         let pretty = serde_json::to_string_pretty(value).expect("JSON");
         let lines: Vec<String> = pretty
             .lines()
@@ -81,8 +76,6 @@ fn record(name: &str, head: &str, value: &Value) {
     );
 }
 
-/// A scenario's world (tests/fixture/scenarios.json): the fixture with facts and files changed, a file's text edited,
-/// and outside git when it says so.
 fn world(scenario: &Value) -> Fake {
     let mut fake = Fake::new().with(scenario["facts"].clone(), scenario["files"].clone());
     for edit in scenario["edits"].as_array().into_iter().flatten() {
@@ -96,8 +89,6 @@ fn world(scenario: &Value) -> Fake {
     fake
 }
 
-/// The names and asks a scenario is read under: its own, and its ask with each of its `keys` picked, named
-/// "<name>, <key>". The plugin's tests pick a story in a world, and the program answers that pick.
 fn asks(scenario: &Value) -> Vec<(String, Value)> {
     let name = text(scenario, "name");
     let mut found = vec![(name.clone(), scenario["ask"].clone())];
@@ -118,11 +109,8 @@ fn the_board_equals_the_fixtures_board_js() {
     );
 }
 
-/// The first world of scenarios.json: the plugin's tests start in it (`DEFAULT_SCENARIO` of tests/engine.ts).
 const FIRST_WORLD: &str = "jira is read apart";
 
-/// What `moves` says of `card`, when the first world's card of the same story was read before it: the lines to tell.
-/// Null when the first world has no card for `key`. The plugin's engine answers `moves` with it.
 fn moves_said(found: &Map<String, Value>, key: &str, card: &Value) -> Value {
     let Some(first) = found.get(&format!("{FIRST_WORLD}, {key}")) else {
         return Value::Null;
@@ -131,8 +119,6 @@ fn moves_said(found: &Map<String, Value>, key: &str, card: &Value) -> Value {
     json!(moves(&learned, card).1)
 }
 
-/// The program's `probe`, `board`, `jira` and `moves` answers in each world of scenarios.json, by name; `moves` only
-/// where a story is picked.
 fn answers_in_every_world() -> Value {
     let scenarios = fixture_json("scenarios.json");
     let mut found = Map::new();
@@ -270,14 +256,13 @@ fn a_key_with_no_story_gives_the_repos_stories_to_pick_from() {
         .collect();
     assert_eq!(keys, ["ABC-100", "ABC-110", "ABC-140", "ABC-130"]);
     for story in got["stories"].as_array().expect("stories") {
-        assert_eq!(story["shown"], false); // nothing is shown: no story is picked
+        assert_eq!(story["shown"], false);
     }
     assert_eq!(got["no_story"], json!(["feature/ABC-99", "feature/ABC-98"]));
     assert_eq!(got["me"], json!({"name": "ABC-100", "sessionId": "s-own"}));
     assert_eq!(got.as_object().map(|o| o.len()), Some(9));
     assert_eq!(got["names"]["own"], "");
     assert_eq!(got["names"]["keys"]["ABC-110"], "INV-8-invoices");
-    // checked out on main: none of the stories is this branch's either
     let on_main = Fake::new().with(
         json!({"head": "main", "local": ["main", "feature/ABC-111", "feature/ABC-98"]}),
         Value::Null,
@@ -337,7 +322,7 @@ fn a_key_read_outside_a_service_repo_gives_the_board_its_own_repo_gives_marked_a
     assert_eq!(
         (&away["away"], &away["repo"]),
         (&json!(true), &json!("architecture"))
-    ); // for the session's name
+    );
     assert_eq!(away["names"]["own"], "INV-7-architecture");
     assert_eq!(home["names"]["own"], "INV-7-invoices");
     away["repo"] = home["repo"].clone();
@@ -349,7 +334,7 @@ fn a_key_read_outside_a_service_repo_gives_the_board_its_own_repo_gives_marked_a
         fields.remove("sig");
     }
     assert_eq!(away, home);
-    assert_eq!(answer(&fake, AWAY, &ask("ABC-102"))["ok"], true); // a subtask's key: its story
+    assert_eq!(answer(&fake, AWAY, &ask("ABC-102"))["ok"], true);
 }
 #[test]
 fn now_is_the_clock_when_the_ask_has_none() {

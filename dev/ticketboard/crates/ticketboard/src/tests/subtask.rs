@@ -68,7 +68,6 @@ fn an_open_pr_with_ci_running_is_handing_over_with_ci_green_hand_over_is_done() 
             "PR #152 into feature/ABC-99 · CI passed"
         )
     );
-    // a check that is not required failed: noted, not a CI failure
     assert_eq!(
         (green.prs[0].ci.as_str(), green.prs[0].ci_optional),
         ("CI: 1 passed · 1 optional check failed", 1)
@@ -110,7 +109,7 @@ fn an_active_subtask_says_what_is_true_no_branch_drafted_ready_for_pr_never_bran
         ("drafted", Tone::Blue, "no branch", Tone::Blue)
     );
     let mut p = prs();
-    p.as_object_mut().expect("PRs").remove("feature/ABC-102"); // all ticked, no PR yet
+    p.as_object_mut().expect("PRs").remove("feature/ABC-102");
     let ready = Fake::edited(&[(
         "- [ ] full reactor green → code-style",
         "- [x] full reactor green → code-style",
@@ -268,7 +267,6 @@ fn every_open_follow_up_pr_shows_hand_over_is_the_subtasks_own_pr() {
     );
     let s = sub(&b, "ABC-101");
     assert_eq!(s.state, "follow-ups · PR #362, #369");
-    // Hand over is the subtask's own PR: done, whatever the follow-ups' CI does; theirs is on their own lines
     assert_eq!(states(s), ["done"; 6]);
     assert_eq!(
         (
@@ -400,7 +398,6 @@ fn several_repos_a_suffix_only_branch_is_the_subtasks_a_wait_names_the_repo_ever
         (billing.branch.as_str(), billing.state.as_str()),
         ("feature/ABC-103-fix", "in review · PR #7")
     );
-    // its Where names platform: read there already
     let ids: Vec<_> = b
         .subtasks
         .iter()
@@ -417,7 +414,7 @@ fn a_todo_line_is_about_verify_hand_over_tests_or_code() {
         ("Verify the schema", "verify"),
         ("stage the files", "hand"),
         ("hand over the PR", "hand"),
-        ("pushed it", "code"), // \bpush\b is a whole word
+        ("pushed it", "code"),
         ("stage the tests", "hand"),
         ("add tests for the rule", "tests"),
         ("AC 2: first issue", "tests"),
@@ -449,7 +446,7 @@ fn a_todo_block_waits_on_a_pr_to_merge_and_a_version_to_be_released() {
     assert_eq!(wait("only after #353 merges").pr, "#353");
     assert_eq!(wait("only after #353 lands").pr, "");
     assert_eq!(wait("only after the platform #1 merges").pr, "");
-    assert_eq!(wait("→ `0.1.60`\n  once released").version, "0.1.60"); // a wrapped line
+    assert_eq!(wait("→ `0.1.60`\n  once released").version, "0.1.60");
     assert_eq!(wait("this needs 0.1.60 first").version, "0.1.60");
     assert_eq!(wait("this needs a 0.1.60").version, "");
     assert_eq!(wait("→ 0.1.60 not yet").version, "");
@@ -543,7 +540,6 @@ fn an_open_pr_carries_its_head_and_checks_a_pr_with_none_carries_neither() {
         ),
         ("test", "fail", true, job, "")
     );
-    // no review head, no deploy run: the fixture's own PRs carry neither
     let bare = board(&Fake::new(), "");
     assert!(sub(&bare, "ABC-103").prs.is_empty());
     for p in bare.subtasks.iter().flat_map(|s| &s.prs) {
@@ -555,7 +551,7 @@ fn an_open_pr_carries_its_head_and_checks_a_pr_with_none_carries_neither() {
 fn a_pr_merged_in_the_last_3_days_carries_its_deploy_run_asked_once_for_a_repo_and_base_an_older_one_is_not_asked(
 ) {
     const RUN: &str = "https://github.example/acme/acme-platform/actions/runs/424049";
-    let now = 1_791_547_200; // 2026-10-09 12:00 UTC, in seconds
+    let now = 1_791_547_200;
     let day = |n: i64| clock::stamp(now - n * clock::DAY);
     let mut p = prs();
     merged(&mut p, "feature/ABC-101", &day(1));
@@ -580,7 +576,6 @@ fn a_pr_merged_in_the_last_3_days_carries_its_deploy_run_asked_once_for_a_repo_a
         *world.push_asked.lock().expect("the record"),
         ["github.example/acme/acme-platform main"]
     );
-    // GitHub gives no answer: no deploy, not "merged" by mistake
     let none = board(&world.with(json!({"key_prs": null}), Value::Null), "");
     assert_eq!(deploy(&none, "ABC-101"), None);
 }

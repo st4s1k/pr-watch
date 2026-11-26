@@ -1,4 +1,3 @@
-//! A temp folder of its own for a test, gone when dropped. The unit tests and `tests/binary.rs` share this file.
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
@@ -21,20 +20,17 @@ impl Temp {
         Temp(path)
     }
 
-    /// The file `name` below the folder, with its folders made; its text written.
     pub fn put(&self, name: &str, text: &str) {
         let file = self.0.join(name);
         fs::create_dir_all(file.parent().expect("a folder")).expect("a folder");
         fs::write(file, text).expect("a file");
     }
 
-    /// The text of the file `name` below the folder; none when there is none.
-    #[allow(dead_code)] // the unit tests read it, `tests/binary.rs` does not
+    #[allow(dead_code)]
     pub fn text(&self, name: &str) -> Option<String> {
         fs::read_to_string(self.0.join(name)).ok()
     }
 
-    /// The git repo `name` below the folder, on `branch` with one empty commit: its path.
     pub fn repo(&self, name: &str, branch: &str) -> PathBuf {
         let repo = self.0.join(name);
         fs::create_dir_all(&repo).expect("a repo folder");

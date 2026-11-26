@@ -1,17 +1,13 @@
-// Two rules of the files a session is told to run. Git's: every tracked file that starts with #! is executable there, so a
-// session's shell runs it by its path. And the prompts': none names a forwarder that is gone (run-queue.sh, setup.sh, check.sh).
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-// On 2026-10-08 a bug build ran a script by its path, as its prompt said, and got "permission denied": the file was 100644
-// in git since its first commit. It was runner/ts/tests/bypath.test.mjs
 #[test]
 fn every_tracked_script_is_executable_in_git() {
     let dev = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let mut git = Command::new("git");
     for (key, _) in std::env::vars().filter(|(key, _)| key.starts_with("GIT_")) {
-        git.env_remove(key); // a check run from a git hook has git's own index
+        git.env_remove(key);
     }
     let listing = git
         .arg("-C")
@@ -33,7 +29,6 @@ fn every_tracked_script_is_executable_in_git() {
     assert!(plain.is_empty(), "these start with #! but are not 100755 in git (git update-index --chmod=+x them): {plain:?}");
 }
 
-/// The text files of one kind under dev/: `runner/*.md`, `agents/*.md`, or `skills/<name>/SKILL.md`
 fn pages(dev: &Path, folder: &str) -> Vec<PathBuf> {
     let inside = fs::read_dir(dev.join(folder))
         .unwrap()
@@ -50,7 +45,6 @@ fn pages(dev: &Path, folder: &str) -> Vec<PathBuf> {
         .collect()
 }
 
-// A session told to run a file that is gone loses its step: every prompt, skill and agent names `prw-dev run`
 #[test]
 fn no_prompt_names_a_forwarder() {
     let dev = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();

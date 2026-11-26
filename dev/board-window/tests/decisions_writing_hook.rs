@@ -1,4 +1,3 @@
-// The pre-commit hook checks the DECISIONS.md lines a commit adds, and only those: an old line never reaches the check, and an index line is skipped. The pure part: which added lines go to the check.
 use prw_dev::decisionswriting::DecisionsWriting;
 
 #[test]

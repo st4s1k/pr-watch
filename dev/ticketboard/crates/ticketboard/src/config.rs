@@ -1,5 +1,3 @@
-//! The board's own settings: `~/.config/ticketboard/config.json`, with `tickets_dir` (default `~/tickets`) and `jira_site`
-//! (used when the Jira credentials name none). The board reads no other tool's config.
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -11,14 +9,11 @@ pub struct Config {
     pub jira_site: String,
 }
 
-/// The home folder of the user: `$HOME`.
 pub fn home() -> PathBuf {
     std::env::var_os("HOME").map_or_else(|| PathBuf::from("."), PathBuf::from)
 }
 
 impl Config {
-    /// The config of the user in `home`: a missing or broken file, or a missing key, gives the defaults. A `tickets_dir`
-    /// that starts with `~/` is below `home`.
     pub fn read(home: &Path) -> Config {
         let file = home.join(".config/ticketboard/config.json");
         let said: Value = fs::read_to_string(file)
@@ -39,7 +34,6 @@ impl Config {
         }
     }
 
-    /// The config of `$HOME`.
     pub fn load() -> Config {
         Config::read(&home())
     }

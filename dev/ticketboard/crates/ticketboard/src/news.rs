@@ -1,11 +1,3 @@
-//! The news the board tells the session, decided here: the CI news (a required check of an open PR that turns red, green
-//! or skipped on a head, a merged PR's deploy run that ends), the comments that wait for an answer (a PR's, a Jira
-//! story's), and the PRs that are open or merged. The hooks only keep which keys they told. The words are the hooks' old
-//! ones (the maintainer, 2026-11-05: "need stale main notification CI status change basically for ticketboard, cause
-//! tests can fail as well"; "update ticketboard to notify chat when there's a new comment to be addressed asap instead of
-//! me asking you"). Required is GitHub's own flag, never a name list. `Stale main` (a status) adds main's sha7 from its
-//! words, so each move of main is told once; `stale-main` (a job) is another check. Pending and cancelled are not told.
-//! Pure.
 use std::collections::HashMap;
 
 use serde_json::{json, Value};
@@ -17,7 +9,6 @@ use crate::subtask::{Pr, Subtask};
 
 const STALE: &str = "Stale main";
 
-/// One piece of news: `key` is what is told once, `line` the words; `quiet` is learned on a first read, never told.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Item {
     pub key: String,
@@ -25,19 +16,16 @@ pub struct Item {
     pub quiet: bool,
 }
 
-/// Each PR of the story with the subtask it hangs under.
 fn prs(subtasks: &[Subtask]) -> impl Iterator<Item = (&Subtask, &Pr)> {
     subtasks
         .iter()
         .flat_map(|s| s.prs.iter().map(move |p| (s, p)))
 }
 
-/// The repo of a PR's page: the third part from the end of its URL.
 fn repo_of(url: &str) -> &str {
     url.rsplit('/').nth(2).unwrap_or("")
 }
 
-/// "PR #152 in acme-invoices (ABC-102: Publish revision)", how each line names its PR.
 fn lead(s: &Subtask, p: &Pr) -> String {
     format!(
         "PR #{} in {} ({}: {})",
@@ -48,7 +36,6 @@ fn lead(s: &Subtask, p: &Pr) -> String {
     )
 }
 
-/// The state a check's bucket is told as; none for pending and cancelled.
 fn state_of(bucket: &str) -> Option<&'static str> {
     match bucket {
         "pass" => Some("green"),
@@ -58,9 +45,8 @@ fn state_of(bucket: &str) -> Option<&'static str> {
     }
 }
 
-/// The sha7 of main in a Stale main status: "main moved to c275aab: ..." or "Checks run on the latest main (c275aab)".
 fn main_of(note: &str) -> String {
-    let lower = note.to_ascii_lowercase(); // same offsets as `note`
+    let lower = note.to_ascii_lowercase();
     for (at, _) in note.char_indices() {
         for start in ["moved to", "latest main ("] {
             if !lower[at..].starts_with(start) {
@@ -91,7 +77,7 @@ fn check_line(lead: &str, c: &Check, head: &str, state: &str, page: &str) -> Str
         } else {
             format!(", \"{}\"", c.note)
         };
-        return format!("{lead}: {what}{note} ({page})"); // the status links to main's run, not to the PR
+        return format!("{lead}: {what}{note} ({page})");
     }
     let url = if c.url.is_empty() {
         String::new()
@@ -101,11 +87,10 @@ fn check_line(lead: &str, c: &Check, head: &str, state: &str, page: &str) -> Str
     format!("{lead}: {what}{url}")
 }
 
-/// An open PR's required checks that are green, skipped or red, on the head the checks ran on.
 fn open_items(s: &Subtask, p: &Pr) -> Vec<Item> {
     let head: String = p.head.chars().take(7).collect();
     if head.is_empty() {
-        return Vec::new(); // the checks' own commit, never the PR list's
+        return Vec::new();
     }
     let lead = lead(s, p);
     let required = p.checks.iter().filter(|c| c.required);
@@ -131,7 +116,6 @@ fn open_items(s: &Subtask, p: &Pr) -> Vec<Item> {
         .collect()
 }
 
-/// A merged PR's deploy run once it ended, green or failed.
 fn deploy_item(s: &Subtask, p: &Pr) -> Option<Item> {
     let deploy = p.deploy.as_ref().filter(|_| p.state == "MERGED")?;
     let ended = deploy.state == "deployed";
@@ -155,7 +139,6 @@ fn deploy_item(s: &Subtask, p: &Pr) -> Option<Item> {
     })
 }
 
-/// The CI news of the story's PRs. None when no PR has a head or a deploy: GitHub gave nothing, so nothing is learned.
 pub fn ci(subtasks: &[Subtask]) -> Option<Vec<Item>> {
     if !prs(subtasks).any(|(_, p)| !p.head.is_empty() || p.deploy.is_some()) {
         return None;
@@ -168,7 +151,6 @@ pub fn ci(subtasks: &[Subtask]) -> Option<Vec<Item>> {
     Some(items.collect())
 }
 
-/// What a comment's kind is called in the line.
 fn label(kind: &str) -> &'static str {
     match kind {
         "thread" => "review thread",
@@ -178,7 +160,6 @@ fn label(kind: &str) -> &'static str {
     }
 }
 
-/// The comments of others that wait for an answer on the story's open PRs, in the order of the subtasks.
 pub fn comments(subtasks: &[Subtask]) -> Vec<Item> {
     let mut items = Vec::new();
     for (s, p) in prs(subtasks).filter(|(_, p)| p.state == "OPEN") {
@@ -215,7 +196,6 @@ pub fn comments(subtasks: &[Subtask]) -> Vec<Item> {
     items
 }
 
-/// Whether `waits` names PR `number` whole: "#353" and not "#3531".
 fn waits_for(waits: &str, number: u64) -> bool {
     let tag = format!("#{number}");
     let after = |at: usize| waits[at + tag.len()..].chars().next();
@@ -224,7 +204,6 @@ fn waits_for(waits: &str, number: u64) -> bool {
         .any(|(at, _)| !after(at).is_some_and(|c| c.is_ascii_alphanumeric() || c == '_'))
 }
 
-/// The PRs open now (by URL), and one item for each merged PR, keyed by its URL, with who waited for it.
 pub fn merged(subtasks: &[Subtask]) -> (Vec<String>, Vec<Item>) {
     let mut open: Vec<String> = Vec::new();
     let mut said: Vec<Item> = Vec::new();
@@ -255,7 +234,6 @@ pub fn merged(subtasks: &[Subtask]) -> (Vec<String>, Vec<Item>) {
     (open, said)
 }
 
-/// The id after `focusedCommentId=` in a Jira link.
 fn comment_id(url: &str) -> Option<&str> {
     let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
     url.split("focusedCommentId=").skip(1).find_map(|rest| {
@@ -264,7 +242,6 @@ fn comment_id(url: &str) -> Option<&str> {
     })
 }
 
-/// The comments of someone else (the card leaves out "you") on the story or a subtask, from the card's news.
 pub fn jira_comments(card: &Card) -> Vec<Item> {
     if !card.ok {
         return Vec::new();
@@ -298,7 +275,6 @@ pub fn jira_comments(card: &Card) -> Vec<Item> {
         .collect()
 }
 
-/// A list of items as JSON: `{"key", "line"}`, and `"quiet": true` only when it is.
 pub fn items(list: &[Item]) -> Value {
     let one = |i: &Item| {
         let mut said = json!({"key": i.key, "line": i.line});
@@ -310,9 +286,6 @@ pub fn items(list: &[Item]) -> Value {
     Value::Array(list.iter().map(one).collect())
 }
 
-/// The board's `news`: `{"ci": [..]|null, "comments": [..]|null, "open": [urls], "merged": [..]}`. A session named plan- or
-/// build- is PR Watch's own: its fix session answers there (DECISIONS.md: each PR gets a fix session of its own), so it
-/// is told no CI news and no comments.
 pub fn json(subtasks: &[Subtask], me: &Option<Me>) -> Value {
     let own = me
         .as_ref()

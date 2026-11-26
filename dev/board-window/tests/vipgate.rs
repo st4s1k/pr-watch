@@ -1,6 +1,3 @@
-// A build that began before the usage gate shut goes on, and the gate holds the next start: the board shows the pause on the first
-// item that is not building: the pause mark and the grey "Waits for room · 11:40" note.
-// (A VIP item no longer starts past a shut gate: 2026-11-16, the dev chat added it.)
 mod common;
 use common::saved;
 use common::*;
@@ -10,7 +7,6 @@ use prw_dev::reader::runner::State;
 use prw_dev::Board;
 use serde_json::json;
 
-/// The feature runner's loop (pane 200)
 const LOOP: &str = "  200     1    10:00 /x/board-window/target/release/prw-dev run loop\n";
 
 #[test]
@@ -22,7 +18,7 @@ fn while_a_build_goes_on_past_the_shut_gate_the_next_item_shows_the_pause() {
     });
     let all = world.runners(&[
         "Build paused: 80 % of the window used. Room about 11:40",
-        "09:50 paused by the usage gate; looking again about 10:20", // the made-up log adds the day
+        "09:50 paused by the usage gate; looking again about 10:20",
         "10:05 start: Vip item",
     ]);
     let runner = all

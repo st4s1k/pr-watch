@@ -1,9 +1,3 @@
-// The groom session in Rust (src/cmds/groomrun.rs): after an add, one session per add on a made-up world with its wants and lock in
-// memory, none when the lock is held (the wants kept) or the code check finds nothing, one more for an add made during the session; the
-// model sweep; what a session did said in queue.log and told once; the task of each scope. Then the real world on a temp state folder:
-// the wants file taken in one step, the lock taken over from a dead holder, both locks for the sweep. They were
-// runner/ts/tests/groom.test.mjs and groomworld.test.mjs. Dropped with their node: a session that throws (a lock holds its pid, so one
-// whose process died is taken over). Last, a runner's call (`groom <scope> <list> <title>...`) through the command itself.
 use prw_dev::cmds::groom;
 use prw_dev::cmds::groomrun::{
     acted, groom_on, groom_prompt, real, started_by, sweep_on, sweep_then, GroomWorld,
@@ -18,8 +12,6 @@ use std::time::{Duration, SystemTime};
 
 const DID: &str = "1 dropped: Old (tools: shipped in abc1234)";
 
-/// A made-up world: its scope, the wants kept, the lock, how its session ends; each step it took, in order. `during`: lines wanted
-/// while the first session runs (an add made meanwhile)
 struct Fake {
     scope: &'static str,
     steps: Vec<String>,
@@ -170,7 +162,6 @@ fn one_add_runs_one_session_and_says_what_it_did() {
     );
     assert!(w.wants.is_empty() && !w.locked);
 
-    // two adds in one call: one session naming both
     let mut two = world("queues");
     assert_eq!(groom_on(&mut two, "Queue", &titles(&["One.", "Two."])), 1);
     assert!(two
@@ -178,7 +169,6 @@ fn one_add_runs_one_session_and_says_what_it_did() {
         .contains(&"say groom: 2 added to the Queue".to_string()));
     assert!(two.tasks[0].contains(r#"New: "One."; "Two."."#));
 
-    // nothing added and nothing wanted: no session; something wanted before runs
     let mut none = world("queues");
     assert_eq!(groom_on(&mut none, "Bugs", &[]), 0);
     assert!(none.steps.is_empty() && !none.locked);
@@ -372,7 +362,7 @@ fn a_summary_with_a_count_is_told_once_and_a_chat_not_reached_is_one_line() {
 #[test]
 fn the_prompts_name_their_lists_and_never_ask() {
     use prw_dev::cmds::groomcheck::{sweep, world as gw};
-    let no_list = Regex::new(r"BUILDING\.md").unwrap(); // BUILDING.md is named only for the Kinds line of its rules, never as a list
+    let no_list = Regex::new(r"BUILDING\.md").unwrap();
     let old = Regex::new(r###"one place down|tests-work\.md|\(in order\)|WORK\.md's (Queue|Bugs|Done|"##)|under "?Waiting for the maintainer|In progress, Waiting for the maintainer|work\.md \(its intro\)"###).unwrap();
     let sw = sweep::prompt(
         Path::new("/t"),
@@ -526,7 +516,6 @@ fn an_add_and_a_sweep_start_the_groom_row() {
     assert!(sw.steps.contains(&"session groom".to_string()));
 }
 
-/// A fresh tools folder with its state folder, gone when the test ends
 struct Temp(PathBuf);
 
 impl Temp {
@@ -549,7 +538,6 @@ impl Drop for Temp {
     }
 }
 
-/// The file last changed that many seconds ago
 fn ago(path: &Path, seconds: u64) {
     let file = fs::File::options().write(true).open(path).unwrap();
     file.set_modified(SystemTime::now() - Duration::from_secs(seconds))
@@ -569,11 +557,11 @@ fn wants_are_taken_in_one_step() {
     assert_eq!(w.wanted(), ["Bugs\tOne.", "Queue\tTwo.", "Bugs\tThree."]);
     assert_eq!(w.take(), ["Bugs\tOne.", "Queue\tTwo.", "Bugs\tThree."]);
     assert!(w.wanted().is_empty() && w.take().is_empty());
-    w.want(&titles(&["Bugs\tFour."])); // an add after a take starts a new file
+    w.want(&titles(&["Bugs\tFour."]));
     assert_eq!(w.take(), ["Bugs\tFour."]);
     assert!(!t.state(&format!(".groom-wanted.{}", me())).exists());
 
-    let mut tools = real(&t.0, "tools"); // the tools' scope has its own wants file and lock
+    let mut tools = real(&t.0, "tools");
     tools.want(&titles(&["tools\tA tool."]));
     assert!(t.state(".groom-wanted-tools").exists());
     assert!(tools.lock());
@@ -605,7 +593,7 @@ fn a_dead_holders_lock_is_taken_over_and_a_live_ones_is_not() {
         "a live pid younger than its lock: a pid a reboot gave away"
     );
     w.unlock();
-    fs::write(&lock, "1").unwrap(); // launchd, up since boot
+    fs::write(&lock, "1").unwrap();
     let (up, _) = run_of("1").unwrap();
     ago(&lock, up.saturating_sub(60));
     assert!(
@@ -619,7 +607,6 @@ fn a_dead_holders_lock_is_taken_over_and_a_live_ones_is_not() {
     assert!(w.lock());
     w.unlock();
 
-    // a takeover guard another runner holds: no lock taken; one left long ago is cleared
     fs::write(&lock, "999999").unwrap();
     fs::write(t.state(".groom.lock.takeover"), "1").unwrap();
     assert!(!w.lock());
@@ -631,7 +618,7 @@ fn a_dead_holders_lock_is_taken_over_and_a_live_ones_is_not() {
 fn the_sweep_takes_both_locks_or_none() {
     let t = Temp::new("both");
     let (mut all, mut tools) = (real(&t.0, "all"), real(&t.0, "tools"));
-    fs::write(t.state(".groom-tools.lock"), me()).unwrap(); // a tools groom holds its lock
+    fs::write(t.state(".groom-tools.lock"), me()).unwrap();
     assert!(!all.lock());
     assert!(
         !t.state(".groom.lock").exists(),
@@ -649,7 +636,7 @@ fn the_sweep_takes_both_locks_or_none() {
 fn a_runners_call_wants_its_titles_and_a_wrong_call_exits_2() {
     let t = Temp::new("call");
     let call = |words: &[&str]| groom::main(&t.0, &titles(words));
-    fs::write(t.state(".groom.lock"), me()).unwrap(); // a live holder: the titles are wanted, no session runs
+    fs::write(t.state(".groom.lock"), me()).unwrap();
     assert_eq!(call(&["queues", "Queue", "A.", "-B."]), 0);
     assert_eq!(
         fs::read_to_string(t.state(".groom-wanted")).unwrap(),

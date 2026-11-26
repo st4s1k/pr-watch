@@ -1,4 +1,3 @@
-//! The PRs of one subtask row: its branch in a repo, its own PR and the follow-ups, with their reviews and CI.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -10,14 +9,12 @@ use crate::model::StepState;
 use crate::status::PrStatus;
 use crate::words::Words;
 
-/// An open follow-up PR with its CI and status.
 pub(super) struct Follow {
     pub(super) pr: GhPr,
     pub(super) ci: Option<Ci>,
     pub(super) standing: PrStatus,
 }
 
-/// The subtask's own branch in a repo and every PR of its stems.
 pub(super) struct Branches {
     pub(super) branch: String,
     pub(super) has_branch: bool,
@@ -28,8 +25,6 @@ impl Branches {
     pub(super) fn read(facts: &dyn Facts, repo: Option<&Path>, key: &str) -> Branches {
         let at = repo.unwrap_or(Path::new(""));
         let names = repo.map_or_else(Vec::new, |r| facts.branches(r));
-        // The subtask's branches here: feature/KEY and feature/KEY-<suffix>, or another stem carrying the key. Every PR
-        // of each stem, open or merged; a closed one that never merged is left out.
         let ours: Vec<String> = names
             .iter()
             .filter(|n| !Words::key_of(n, &[key.to_string()]).is_empty())
@@ -56,7 +51,6 @@ impl Branches {
             .into_values()
             .filter(|p| p.state == "OPEN" || p.state == "MERGED")
             .collect();
-        // Its own branch: a stem that exists or had a PR (feature/KEY first), else the first PR's, else the oldest branch
         let heads: BTreeSet<&str> = ours
             .iter()
             .map(String::as_str)
@@ -78,7 +72,6 @@ impl Branches {
     }
 }
 
-/// The PRs of a row: its own PR, the follow-ups, their reviews and CI.
 pub(super) struct Prs<'a> {
     pub(super) own: Option<&'a GhPr>,
     pub(super) others: Vec<&'a GhPr>,
@@ -117,7 +110,6 @@ impl<'a> Prs<'a> {
                 }
             })
             .collect();
-        // The steps and the row's CI are the subtask's own PR's; a follow-up's CI shows only on its own PR line
         let open = own.filter(|p| p.state == "OPEN");
         let main_ci = open
             .and_then(|p| Ci::summary(&info[&p.number].checks, &facts.runs(at, branch), Some(p)));
@@ -140,7 +132,6 @@ impl<'a> Prs<'a> {
         self.own.is_some_and(|p| p.state == "OPEN")
     }
 
-    /// The follow-up in the worst state.
     pub(super) fn worst(&self) -> Option<&Follow> {
         self.follows
             .iter()
@@ -150,7 +141,6 @@ impl<'a> Prs<'a> {
             })
     }
 
-    /// The PR the row shows: its own while open, else the follow-up on `head`, else the worst.
     pub(super) fn live(&self, head: &str) -> Option<&GhPr> {
         if self.main_open() {
             return self.own;
@@ -167,7 +157,6 @@ impl<'a> Prs<'a> {
             .join(", ")
     }
 
-    /// ", follow-up #5 open" for one follow-up, ", follow-ups #5, #6 open" for more, "" for none.
     pub(super) fn follow_note(&self) -> String {
         match self.follows.len() {
             0 => String::new(),
@@ -185,7 +174,6 @@ impl<'a> Prs<'a> {
         }
     }
 
-    /// Every PR of the row, its own first, with its CI, review and deploy.
     pub(super) fn list(&self, facts: &dyn Facts) -> Vec<Pr> {
         let mut cis: BTreeMap<u64, Option<Ci>> = self
             .follows
@@ -223,8 +211,6 @@ impl<'a> Prs<'a> {
     }
 }
 
-/// A merged PR's deploy run (checknews tells it): its repo's push runs on its base, asked once for each, while it
-/// is followed
 fn deploy_runs(facts: &dyn Facts, prs: &[&GhPr], now: i64) -> BTreeMap<String, Option<Vec<Run>>> {
     let mut pushes = BTreeMap::new();
     for p in prs

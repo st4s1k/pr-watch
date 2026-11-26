@@ -1,7 +1,3 @@
-// Status in the header bar, in the place "Nothing stuck" had, left of the load (the maintainer, 2026-10-30): one small button, green
-// with "Status", amber or red with "Status N", and a popup with a row each for Stuck, Watchdog, Builds and Read. Before the
-// first read it is a plain "Status". Right to left the header reads Live, the load, Status; the load reads "Load 3.2 · 10 cores"
-// and its cells from the left. A narrow window drops "follows changes", the subtitle, "· N cores" and the time, in that order.
 mod common;
 use common::saved;
 use common::{
@@ -39,7 +35,6 @@ fn three(r: &mut Value) {
     );
 }
 
-/// A calm load in the header: the real one is read from the system, and a busy Mac shows a wide number
 fn calm_load(h: &mut H) {
     let calm = Meter {
         load: 3.2,
@@ -57,7 +52,6 @@ fn drawn(r: Value, width: f32) -> H {
     h
 }
 
-/// The texts above the Runners card: the header bar's
 fn header(h: &H) -> Vec<Text> {
     let top = card(h, "USAGE").frame.min.y;
     texts_and_dots(h)
@@ -113,24 +107,20 @@ fn the_watchdog_off_is_red_and_counted_once_and_plain_under_a_stop() {
     assert_eq!(find(&header(&h), "Status").unwrap().colour, RED);
     open_status(&mut h);
     h.get_by_label_contains("Off: nothing finds stuck items");
-    // the Stop ends the watchdog first: no alarm, plain and not counted
     set_stop(&mut r, prw_dev::reader::holds::How::Now);
     let h = drawn(r.clone(), WIDE);
     assert_eq!(status(&h), "Status");
     assert_eq!(summary(&Board::new(r)), (0, Tone::Good));
-    // switched off by you (unwatch): the same
     let mut r = saved();
     watchdog(&mut r, |w| w.running = Ok(false));
     hold(&mut r, |h| h.off = vec!["watchdog".into()]);
     assert_eq!(summary(&Board::new(r)), (0, Tone::Good));
-    // and nothing runs for it to watch: the same
     let mut r = saved();
     watchdog(&mut r, |w| w.running = Ok(false));
     for lane in ["queue", "bugs", "testfix", "tools", "refactor"] {
         runner(&mut r, lane, |x| x.running = false);
     }
     assert_eq!(summary(&Board::new(r)), (0, Tone::Good));
-    // ps that could not say: the reason in red, not counted (the Read row counts it)
     let mut r = saved();
     watchdog(&mut r, |w| w.running = Err("ps: exit 1".into()));
     set_unread(&mut r, &["Watchdog: ps: exit 1"]);
@@ -161,7 +151,6 @@ fn a_node_row_shows_its_words_in_the_popup() {
     open_status(&mut h);
     h.get_by_label_contains("1 stuck");
     h.get_by_label_contains("bug runner stopped: x");
-    // each stuck row's words, one line each
     let mut r = saved();
     three(&mut r);
     let mut h = drawn(r, WIDE);
@@ -237,7 +226,6 @@ fn right_to_left_the_header_reads_live_the_load_then_status() {
         load.rect.min.x <= live.rect.min.x,
         "the load is not left of Live"
     );
-    // the load reads left to right: Load, the number, the cores, the cells
     let number = find(&head, "3.2").expect("the number");
     let cores = find(&head, "10 cores").expect("the cores");
     assert!(
@@ -258,7 +246,6 @@ fn right_to_left_the_header_reads_live_the_load_then_status() {
 
 #[test]
 fn the_header_drops_its_parts_in_order() {
-    // keep order: time, cores, subtitle, follows changes; the last goes first
     let mut before = [true; 4];
     for w in [1100.0, 700.0, 580.0, 550.0] {
         let mut r = saved();
@@ -301,7 +288,6 @@ fn the_header_drops_its_parts_in_order() {
             assert!(!now[i] || before[i], "part {i} is back at {w}");
         }
         if w == 1100.0 {
-            // the Done N and Update items take room (2026-11-19, 2026-11-20): the subtitle goes with follows changes, the time and cores stay
             assert!(
                 now[..2].iter().all(|k| *k),
                 "1100 pt drops more than the subtitle and follows changes: {now:?}"
@@ -313,8 +299,8 @@ fn the_header_drops_its_parts_in_order() {
 
 #[test]
 fn fit_drops_follows_first_then_subtitle_cores_time() {
-    let parts = [40.0, 50.0, 200.0, 100.0]; // time, cores, subtitle, follows
-    let all = 300.0 + 390.0 + 4.0 * 8.0; // fixed + parts + their spacing
+    let parts = [40.0, 50.0, 200.0, 100.0];
+    let all = 300.0 + 390.0 + 4.0 * 8.0;
     assert_eq!(Header::fit(all, 300.0, parts), [true; 4]);
     assert_eq!(
         Header::fit(all - 1.0, 300.0, parts),

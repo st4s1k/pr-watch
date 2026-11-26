@@ -8,7 +8,6 @@ const RUN: &str = "https://github.example/acme/acme-ledger/actions/runs/950";
 const TOLD: &str = "ABC-200 (Consumer of the revision) moved from In QA to Done, by qa.one. ABC-100 links ABC-200 as \"relates to\".";
 const LEDGER: &str = " (Show the revision on the ledger page)";
 
-/// The fixture's Jira card, as the program answers it for ABC-100.
 fn card() -> Value {
     let mut card = fixture_board()["jira"].clone();
     card["story"] = json!("ABC-100");
@@ -36,7 +35,6 @@ fn pr(state: &str) -> Value {
         "base": "main", "state": state, "run": run})
 }
 
-/// The card with ABC-200's PRs as `prs`; none at all when GitHub did not answer.
 fn with_prs(prs: Option<Vec<Value>>) -> Value {
     let mut card = card();
     let t = ticket(&mut card, "ABC-200");
@@ -58,15 +56,15 @@ fn a_linked_tickets_new_status_is_told_and_the_story_its_subtasks_and_the_first_
     let none = Known::default();
     let (first, said) = moves(&none, &moved("ABC-200", "Done"));
     assert!(said.is_empty());
-    assert_eq!(first.status.len(), 1); // learns the linked ones only
+    assert_eq!(first.status.len(), 1);
     assert_eq!(status_of(&first, "ABC-200").as_deref(), Some("Done"));
     let (seen, _) = moves(&none, &card());
     let mut workflow = moved("ABC-100", "Done");
     ticket(&mut workflow, "ABC-102")["status"] = json!("Done");
-    assert!(moves(&seen, &workflow).1.is_empty()); // the workflow's own
+    assert!(moves(&seen, &workflow).1.is_empty());
     let (then, said) = moves(&seen, &moved("ABC-200", "Done"));
-    assert_eq!(said, [TOLD.replace(", by qa.one", "")]); // who, only when the news says
-    assert!(moves(&then, &moved("ABC-200", "Done")).1.is_empty()); // told once
+    assert_eq!(said, [TOLD.replace(", by qa.one", "")]);
+    assert!(moves(&then, &moved("ABC-200", "Done")).1.is_empty());
     let mut by = moved("ABC-200", "Done");
     by["events"]
         .as_array_mut()
@@ -77,14 +75,14 @@ fn a_linked_tickets_new_status_is_told_and_the_story_its_subtasks_and_the_first_
     let mut other = moved("ABC-200", "Done");
     other["story"] = json!("ABC-110");
     let (learned, said) = moves(&seen, &other);
-    assert!(said.is_empty()); // another story: learns
+    assert!(said.is_empty());
     assert_eq!(learned.story, "ABC-110");
     for failed in [
         json!({"ok": false, "why": "no", "tickets": [], "events": [], "new": 0}),
-        json!({"ok": true, "tickets": [], "events": [], "new": 0}), // no story
+        json!({"ok": true, "tickets": [], "events": [], "new": 0}),
         Value::Null,
     ] {
-        assert_eq!(moves(&seen, &failed), (seen.clone(), vec![])); // a failed read forgets nothing
+        assert_eq!(moves(&seen, &failed), (seen.clone(), vec![]));
     }
 }
 
@@ -127,7 +125,7 @@ fn a_linked_tickets_prs_change_is_told_and_its_first_prs_and_a_read_github_did_n
     let none = Known::default();
     let (seen, _) = moves(&none, &with_prs(Some(vec![pr("open")])));
     let first = with_prs(Some(vec![pr("deployed")]));
-    assert!(moves(&none, &first).1.is_empty()); // the first read learns
+    assert!(moves(&none, &first).1.is_empty());
     let link = " ABC-100 links ABC-200 as \"relates to\".";
     let (merged, said) = moves(&seen, &with_prs(Some(vec![pr("deploying")])));
     assert_eq!(
@@ -136,7 +134,7 @@ fn a_linked_tickets_prs_change_is_told_and_its_first_prs_and_a_read_github_did_n
             "ABC-200's PR #44 in acme-ledger{LEDGER} is merged into main.{link}"
         )]
     );
-    let (lost, said) = moves(&merged, &with_prs(None)); // GitHub did not answer
+    let (lost, said) = moves(&merged, &with_prs(None));
     assert!(said.is_empty());
     assert_eq!(lost.prs["ABC-200"][URL], "deploying");
     let (green, said) = moves(&lost, &with_prs(Some(vec![pr("deployed")])));
@@ -159,7 +157,7 @@ fn a_linked_tickets_prs_change_is_told_and_its_first_prs_and_a_read_github_did_n
     );
     let mut elsewhere = with_prs(Some(vec![pr("closed")]));
     elsewhere["story"] = json!("ABC-110");
-    assert!(moves(&seen, &elsewhere).1.is_empty()); // another story: learns
+    assert!(moves(&seen, &elsewhere).1.is_empty());
 }
 
 #[test]
@@ -171,7 +169,7 @@ fn the_known_goes_out_and_comes_back_the_same() {
     );
     assert_eq!(Known::of(&known.to_json()), known);
     assert_eq!(Known::of(&Value::Null), Known::default());
-    assert_eq!(Known::of(&json!({"story": "ABC-1"})).story, "ABC-1"); // a missing part is empty
+    assert_eq!(Known::of(&json!({"story": "ABC-1"})).story, "ABC-1");
 }
 
 #[test]

@@ -1,6 +1,3 @@
-// The Plan and Build orders on the Sources card (src/orders.rs): the add, source, model, move and remove presses run
-// `set-order`, and a stored model agy does not list shows red as stored. By node labels and recorded commands; BOARD_PICTURES
-// names a folder for the picture.
 mod common;
 use common::{
     card, choose, fold, picture, running, saved, set, settle, texts_and_dots, wait_for, H, WIDE,
@@ -12,7 +9,6 @@ use prw_dev::reader::sources::Step;
 use prw_dev::Recorder;
 use serde_json::Value;
 
-/// The board with the Settings parts open
 fn open(read: Value, rec: &Recorder) -> H {
     let mut h = running(read, rec, WIDE);
     for title in ["Settings", "Jobs settings"] {
@@ -71,7 +67,7 @@ fn a_stored_model_agy_does_not_list_is_shown_as_stored() {
     set(&mut r, |s| {
         s.agy = agy::cached(Some(list));
         s.orders.build[1] = Step::Agy(long.into());
-        s.orders.plan.push(Step::Api); // after Subscription: it runs when the week has no room
+        s.orders.plan.push(Step::Api);
     });
     let mut h = open(r, &Recorder::new());
     let model_node = h.get_by_label("Build step 2 model");
@@ -124,13 +120,12 @@ fn excluded_rows_render_and_add_or_remove_calls_set_order_exclude() {
             .excluded
             .entry("antigravity".into())
             .or_default()
-            .insert(0, "gemini-4-argon".into()); // Argon is no longer excluded by default
-        s.orders.build[2] = Step::Agy("gemini-4-argon".into()); // excluded model still in Build order
+            .insert(0, "gemini-4-argon".into());
+        s.orders.build[2] = Step::Agy("gemini-4-argon".into());
     });
     let mut h = open(r, &rec);
     let frame = card(&h, "SOURCES").frame;
     let (texts, _) = texts_and_dots(&h);
-    // skip line names the excluded Build model
     assert!(
         texts.iter().any(|x| x.words
             == "Build: Antigravity Gemini 4 Argon is skipped, it is excluded"
@@ -142,7 +137,6 @@ fn excluded_rows_render_and_add_or_remove_calls_set_order_exclude() {
             .map(|x| &x.words)
             .collect::<Vec<_>>()
     );
-    // Excluded rows render with Argon and Hydrogen on Antigravity
     let agy_row = texts
         .iter()
         .find(|x| {
@@ -160,17 +154,14 @@ fn excluded_rows_render_and_add_or_remove_calls_set_order_exclude() {
             "missing {model} on Antigravity Excluded row"
         );
     }
-    // excluded model leaves step model dropdown
     h.get_by_label("Build step 3 model").click();
     settle(&mut h);
     let argon_in_menu = h
         .query_all(By::new().label("Gemini 4 Argon"))
         .any(|n| n.accesskit_node().role() != Role::Label);
     assert!(!argon_in_menu, "excluded model should leave step dropdown");
-    // close the popup by clicking Build step 3 model again
     h.get_by_label("Build step 3 model").click();
     settle(&mut h);
-    // add and remove presses call set-order exclude
     choose(&mut h, "Exclude antigravity", "Gemini 3.8 Flash");
     wait_for(&mut h, &rec, 1);
     h.query_all(By::new().label("Remove Gemini 4 Argon").role(Role::Button))
@@ -368,12 +359,11 @@ fn equal_levels_table_renders_and_edits_call_set_order_equal() {
             .excluded
             .entry("antigravity".into())
             .or_default()
-            .push("gemini-4-argon".into()); // Argon is no longer excluded by default
+            .push("gemini-4-argon".into());
     });
     let mut h = open(r, &rec);
     let frame = card(&h, "SOURCES").frame;
 
-    // seeded rows render inside SOURCES without clipping
     for i in 1..=10 {
         for part in ["from model", "from effort", "to model", "to effort"] {
             let label = format!("Equal level {i} {part}");
@@ -417,7 +407,6 @@ fn equal_levels_table_renders_and_edits_call_set_order_equal() {
         Some("xhigh")
     );
 
-    // excluded Antigravity model is hidden from the model dropdown
     h.get_by_label("Equal level 1 to model").click();
     settle(&mut h);
     let argon_in_menu = h
@@ -430,7 +419,6 @@ fn equal_levels_table_renders_and_edits_call_set_order_equal() {
     h.get_by_label("Equal level 1 to model").click();
     settle(&mut h);
 
-    // edit model and effort (including Neon's xhigh from catalog), add a level, and remove row 1
     choose(&mut h, "Equal level 1 from model", "Opus 5.5");
     wait_for(&mut h, &rec, 1);
     choose(&mut h, "Equal level 1 to effort", "xhigh");

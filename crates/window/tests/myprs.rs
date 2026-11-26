@@ -2272,6 +2272,29 @@ fn a_running_review_draws_nine_rows_and_pause_beside_stop() {
 }
 
 #[test]
+fn a_running_reviews_pause_in_flight_says_pausing() {
+    let (inner, _, _, actions) = FakePrw::recording(vec![], Ok(running_world()));
+    let prw = SilentPrw {
+        inner,
+        held: Arc::new(Mutex::new(Vec::new())),
+    };
+    let mut harness = harness("running-pause-held.json", prw);
+    harness.get_by_label("Cache the ledger totals").click();
+    harness.run_steps(3);
+
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Pause")
+        .click();
+    harness.run_steps(2);
+
+    harness.get_by_label("Pausing\u{2026}");
+    assert!(harness
+        .query_by_role_and_label(egui::Role::Link, "Pause")
+        .is_none());
+    assert_eq!(sent(&actions), [press_of("review-pause")]);
+}
+
+#[test]
 fn a_running_review_opens_its_session() {
     let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(running_world()));
     let screens = prw.screens.clone();

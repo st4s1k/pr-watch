@@ -1,4 +1,7 @@
 use crate::ask::Ask;
+use crate::inplace::InPlace;
+use crate::myprs::FoldPress;
+use crate::pending::{Listed, Pending};
 use crate::prw::CardAction;
 use crate::queue::{QueueMark, QueueRow, Reorder};
 use crate::reviews::HeldGo;
@@ -14,6 +17,7 @@ use prw_ui::widgets;
 
 pub struct QueueRowView<'a> {
     pub row: &'a QueueRow,
+    pub pending: &'a Pending,
 }
 
 pub struct Painted {
@@ -27,18 +31,35 @@ pub struct Painted {
 impl QueueRowView<'_> {
     fn presses_width(&self, ui: &Ui) -> f32 {
         let t = theme::tokens(ui.ctx());
-        let presses = &self.row.presses;
-        let words: f32 = presses
+        let drawn: Vec<String> = self
+            .row
+            .presses
             .iter()
-            .map(|press| {
+            .flat_map(|press| self.press_texts(press))
+            .collect();
+        let words: f32 = drawn
+            .iter()
+            .map(|text| {
                 let font = theme::regular(theme::BODY);
-                let galley = ui
-                    .painter()
-                    .layout_no_wrap(press.words.clone(), font, t.text);
+                let galley = ui.painter().layout_no_wrap(text.clone(), font, t.text);
                 galley.size().x
             })
             .sum();
-        words + presses.len().saturating_sub(1) as f32 * theme::WIDE_GAP
+        words + drawn.len().saturating_sub(1) as f32 * theme::WIDE_GAP
+    }
+
+    fn press_texts(&self, press: &FoldPress) -> impl Iterator<Item = String> {
+        let action = CardAction::Press {
+            key: self.row.key.clone(),
+            repo: self.row.repo.clone(),
+            number: self.row.number,
+            word: press.word.clone(),
+        };
+        let place = InPlace::listed(self.pending, &action, Listed::Queue);
+        let said = place
+            .words()
+            .map_or_else(|| press.words.clone(), str::to_string);
+        std::iter::once(said).chain(place.why().map(str::to_string))
     }
 
     pub fn show(&self, ui: &mut Ui) -> Painted {
@@ -175,7 +196,7 @@ impl QueueRowView<'_> {
                 .id_salt(("queue-held", &self.row.key)),
         );
         child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
-        match held.links(&mut child) {
+        match held.links(&mut child, self.pending, Listed::Queue) {
             Some(HeldGo::Copy(prompt)) => painted.copy = Some(prompt),
             Some(HeldGo::Mine(key)) => painted.card = Some(CardAction::HeldMine { key }),
             None => {}
@@ -222,6 +243,8 @@ impl QueueRowView<'_> {
             key: &row.key,
             repo: &row.repo,
             number: row.number,
+            pending: self.pending,
+            list: Listed::Queue,
         };
         painted.card = Running::press_line(&mut child, &on, &row.presses, &mut painted.ask);
     }

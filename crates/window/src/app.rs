@@ -503,7 +503,9 @@ impl App {
     fn poll_queue(&mut self) {
         let shown = self.on_screen(Pane::Queue);
         self.state.queue.opened(&*self.prw, shown);
-        self.state.queue.poll(&*self.prw);
+        if self.state.queue.poll(&*self.prw) {
+            self.state.pending.listed(Listed::Queue);
+        }
     }
 
     fn poll_panel(&mut self, ctx: &Context, now: f64) {
@@ -1074,7 +1076,10 @@ impl App {
                     | CardAction::Busy { .. }
                     | CardAction::HeldMine { .. }
             );
-            queue_pressed |= matches!(action, CardAction::Press { .. } | CardAction::Busy { .. });
+            queue_pressed |= matches!(
+                action,
+                CardAction::Press { .. } | CardAction::Busy { .. } | CardAction::HeldMine { .. }
+            );
             sessions_pressed |= matches!(action, CardAction::Session { .. });
             match result {
                 Ok(words) => {

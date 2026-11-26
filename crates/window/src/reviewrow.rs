@@ -1,3 +1,5 @@
+use crate::inplace::InPlace;
+use crate::pending::{Listed, Pending};
 use crate::reviews::{CardPress, Checks, ReviewRow};
 use crate::rowactions::RowAction;
 use eframe::egui::{
@@ -22,6 +24,7 @@ pub struct ReviewRowView<'a> {
     pub now: i64,
     pub caret: Option<bool>,
     pub joined: bool,
+    pub pending: &'a Pending,
 }
 
 impl ReviewRowView<'_> {
@@ -93,16 +96,19 @@ impl ReviewRowView<'_> {
         let stages = RowAction::chip(&mut child, "Stages")
             .on_hover_text("The states this PR went through and is in")
             .clicked();
-        let back = self
-            .row
-            .back
-            .as_ref()
-            .is_some_and(|CardPress { words, tip, .. }| {
-                widgets::link(&mut child, words, false)
-                    .on_hover_text(tip)
-                    .clicked()
-            });
+        let back = self.back_link(&mut child);
         (stages, back, child.min_rect().left() - theme::WIDE_GAP)
+    }
+
+    fn back_link(&self, ui: &mut Ui) -> bool {
+        let (Some(CardPress { words, tip, .. }), Some(press)) =
+            (&self.row.back, self.row.back_press())
+        else {
+            return false;
+        };
+        let place = InPlace::listed(self.pending, &press, Listed::Reviews);
+        place.reason(ui);
+        !place.draw(ui) && widgets::link(ui, words, false).on_hover_text(tip).clicked()
     }
 
     fn title(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) {

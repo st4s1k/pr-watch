@@ -184,6 +184,7 @@ impl ReviewsPane<'_> {
             now,
             caret: can_open.then_some(open),
             joined: shown.is_some(),
+            pending: self.pending,
         };
         let mut go = None;
         let painted = view.show(ui);
@@ -194,13 +195,8 @@ impl ReviewsPane<'_> {
             go = Some(ReviewsGo::Stages {
                 key: row.key.clone(),
             });
-        } else if let Some(back) = row.back.as_ref().filter(|_| painted.back) {
-            go = Some(ReviewsGo::Card(CardAction::Press {
-                key: row.key.clone(),
-                repo: row.repo.clone(),
-                number: row.number,
-                word: back.does.clone(),
-            }));
+        } else if let Some(press) = row.back_press().filter(|_| painted.back) {
+            go = Some(ReviewsGo::Card(press));
         } else if painted.response.clicked() && can_open {
             go = Some(ReviewsGo::Open {
                 key: row.key.clone(),

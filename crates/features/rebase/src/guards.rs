@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use prw_core::github::Github;
 use prw_core::process::{self, Failed};
+use prw_core::prreads::PrReads;
 use prw_push::local::Local;
 
 use crate::rebase::Rebase;
@@ -42,7 +43,7 @@ impl Skip {
             return Ok(Some(Skip::new("local", text)));
         }
         let github = Github::find()?;
-        let people = github.pr(repo, pr.number()).commits()?;
+        let people = github.commits(repo, pr.number())?;
         let others = foreign(&people, &repo.me);
         Ok((!others.is_empty()).then(|| {
             let names: Vec<&str> = others.iter().take(3).map(String::as_str).collect();

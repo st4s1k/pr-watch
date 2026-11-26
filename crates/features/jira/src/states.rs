@@ -1,4 +1,5 @@
 use prw_core::github::{Github, PrState};
+use prw_core::prreads::PrReads;
 use prw_core::settings::Repo;
 
 const OPEN: &str = "Open";
@@ -76,7 +77,7 @@ impl<'a> StatusTable<'a> {
                 if let (false, Some((repo, number))) = (rule, pull) {
                     row.resize(row.len().max(state + 1), String::new());
                     row[state] = match github.get_or_insert_with(Github::find) {
-                        Ok(github) => Self::words(&github.pr(&repo, number).state()),
+                        Ok(github) => Self::words(&github.state(&repo, number)),
                         Err(_) => UNKNOWN.into(),
                     };
                     out.push(format!("| {} |", row.join(" | ")));

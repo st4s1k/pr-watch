@@ -1,4 +1,5 @@
 use prw_core::config::Settings;
+use prw_core::prreads::PrReads;
 use std::collections::HashMap;
 
 use prw_core::github::Github;
@@ -125,7 +126,7 @@ impl Pr {
         ) else {
             return false;
         };
-        github.pr(&watched, number).files().is_ok_and(|files| {
+        github.files(&watched, number).is_ok_and(|files| {
             files.iter().any(|file| {
                 !(file.ends_with(".md") || file.starts_with("docs/") || file.ends_with(".txt"))
             })

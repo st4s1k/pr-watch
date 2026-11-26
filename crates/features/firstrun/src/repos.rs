@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::Error;
+use prw_core::account::Account;
 use prw_core::clock;
 use prw_core::github::Github;
 use prw_settings::github;

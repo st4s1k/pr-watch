@@ -5,6 +5,7 @@ use crate::picture::Picture;
 use prw_core::gh::Failed;
 use prw_core::github::{self, Github};
 use prw_core::prkey::PrKey;
+use prw_core::prwrites::PrWrites;
 use prw_core::settings;
 use prw_core::{clock, log};
 use serde_json::Value;

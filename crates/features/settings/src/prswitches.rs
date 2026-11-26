@@ -1,6 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::github::Github;
 use prw_core::prkey::PrKey;
+use prw_core::prreads::PrReads;
 use prw_core::statedir::StateDir;
 use prw_core::{clock, keep, settings, store};
 use serde_json::{json, Value};
@@ -26,7 +27,7 @@ impl<'a> PrSwitches<'a> {
     fn refusal(repo: &settings::Repo, pr: &PrKey) -> Option<String> {
         let what = pr.shown();
         let found =
-            Github::find().and_then(|github| github.pr(repo, pr.number()).view("state,author"));
+            Github::find().and_then(|github| github.view(repo, pr.number(), "state,author"));
         let seen = match found {
             Ok(seen) => seen,
             Err(why) => return Some(format!("{what} not read: {why}")),
@@ -89,7 +90,7 @@ impl<'a> PrSwitches<'a> {
             .as_bool()
             .unwrap_or(true);
         let merge = settings.auto_merge();
-        let method = settings.merge_method();
+        let method = settings.merge_method().word();
         let rebase = settings.auto_rebase();
         let raw = ConfigFile::of(state_dir).read_raw()?.unwrap_or_default();
         let (window, inside) = WorkingHours::of(&raw).now(clock::local_minutes(clock::now()));

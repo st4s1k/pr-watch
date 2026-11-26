@@ -1,6 +1,7 @@
 use prw_core::action::{Tell, Told};
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
+use prw_core::prwrites::PrWrites;
 use prw_core::statedir::StateDir;
 
 use prw_core::checkouts::{FIX_STOPPED, REBASE_STOPPED, UNSAVED};
@@ -397,7 +398,7 @@ impl Press {
             Ok(github) => github,
             Err(why) => return (false, format!("{toast}: {why}")),
         };
-        match github.pr(&repo, pr.number()).ready() {
+        match github.ready(&repo, pr.number()) {
             Wrote::Done(_) | Wrote::Already => {}
             Wrote::Refused(why) | Wrote::Unreached(why) | Wrote::Unsure(why) => {
                 return (false, format!("{toast}: {why}"));

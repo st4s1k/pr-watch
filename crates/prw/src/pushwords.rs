@@ -115,9 +115,9 @@ impl PushWords<'_> {
             session: session.as_deref(),
         }
         .run(&Edit {
-            title: args.flag("--title"),
-            body_file: args.flag("--body-file"),
-            base: args.flag("--base"),
+            title: args.flag("--title").map(String::from),
+            body_file: args.flag("--body-file").map(String::from),
+            base: args.flag("--base").map(String::from),
         })
     }
 

@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use prw_core::branches::Branches;
 use prw_core::clock;
 use prw_core::github::Github;
 use prw_core::here::{self, Here};

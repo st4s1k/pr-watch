@@ -1,4 +1,5 @@
 use prw_core::prkey::PrKey;
+use prw_core::prwrites::PrWrites;
 use prw_core::statedir::StateDir;
 
 use prw_core::clock;
@@ -109,10 +110,7 @@ impl<'a> Ask<'a> {
     }
 
     fn request(&self, login: &str) -> Result<bool, Error> {
-        match Github::find()?
-            .pr(self.repo, self.number())
-            .request_reviewers(&[login])
-        {
+        match Github::find()?.request_reviewers(self.repo, self.number(), &[login.to_string()]) {
             Wrote::Done(_) | Wrote::Already => Ok(true),
             Wrote::Unsure(why) | Wrote::Unreached(why) => Err(Error::NoAnswer(why.to_string())),
             Wrote::Refused(_) => Ok(false),

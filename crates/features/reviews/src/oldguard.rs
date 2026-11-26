@@ -4,6 +4,8 @@ use prw_core::check::Round;
 use prw_core::github::Github;
 use prw_core::log;
 use prw_core::prkey::PrKey;
+use prw_core::prreads::PrReads;
+use prw_core::prwrites::PrWrites;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_errors::Report;
@@ -186,11 +188,11 @@ impl OldGuard {
     fn tidy(repo: &Repo, number: u64) -> Result<bool, Error> {
         let at = format!("{} PR {number}", repo.name);
         let github = Github::find()?;
-        let pr = github.pr(repo, number);
-        let (released, waits) = Self::holds(&pr.reviews()?, &repo.me);
+        let (released, waits) = Self::holds(&github.reviews(repo, number)?, &repo.me);
         if !released.is_empty() {
             for id in &released {
-                pr.dismiss(&id.to_string(), &format!("released: {GONE}"))
+                github
+                    .dismiss(repo, number, &id.to_string(), &format!("released: {GONE}"))
                     .landed()?;
             }
             let ids: Vec<String> = released.iter().map(u64::to_string).collect();
@@ -199,7 +201,7 @@ impl OldGuard {
                 ids.join(", ")
             ));
         }
-        let found = pr.nodes()?;
+        let found = github.nodes(repo, number)?;
         let folds = Self::stale(&found, &repo.me);
         for (id, _) in &folds {
             github.minimize(repo, id).landed()?;

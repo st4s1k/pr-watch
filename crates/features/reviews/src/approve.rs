@@ -1,5 +1,6 @@
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
+use prw_core::prwrites::PrWrites;
 use prw_core::statedir::StateDir;
 
 use prw_core::github::Github;
@@ -32,7 +33,7 @@ impl Approve {
             return said(409, false, refused);
         }
         let approved =
-            Github::find().and_then(|github| github.pr(&repo, number).approve(head).landed());
+            Github::find().and_then(|github| github.approve(&repo, number, head).landed());
         if let Err(line) = approved {
             return said(
                 502,

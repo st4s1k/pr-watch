@@ -1,6 +1,7 @@
 use crate::Error;
 use std::collections::HashSet;
 
+use prw_core::branches::Branches;
 use prw_core::github::Github;
 use prw_core::settings::Repo;
 

@@ -1,9 +1,11 @@
 use std::path::Path;
 
+use prw_core::branches::Branches;
 use prw_core::checkouts;
 use prw_core::config::Settings;
 use prw_core::git::{said, Git};
 use prw_core::github::Github;
+use prw_core::prreads::PrReads;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{usage, Failure};
@@ -139,14 +141,15 @@ impl<'a> GitHubRead<'a> {
     pub fn pr(&self, n: &str) -> Result<String, Failure> {
         let (repo, n) = (self.repo()?, number(n)?);
         let github = Github::find().map_err(|e| usage(e.to_string()))?;
-        let on = github.pr(&repo, n);
         let fields = "title,state,author,headRefName,baseRefName,body,files,comments,reviews,statusCheckRollup,url";
-        let pr = on.view(fields).map_err(|e| usage(e.to_string()))?;
+        let pr = github
+            .view(&repo, n, fields)
+            .map_err(|e| usage(e.to_string()))?;
         let mut out = self.head(&pr, n);
         out.push_str(&format!("\n{}\n", text(&pr, "body").trim()));
         out.push_str(&Self::files(&pr));
         out.push_str(&Self::checks(&pr));
-        if let Ok(diff) = on.diff() {
+        if let Ok(diff) = github.diff(&repo, n) {
             out.push_str("\ndiff:\n");
             out.push_str(&self.page(&diff, 1, n));
         }
@@ -172,7 +175,7 @@ impl<'a> GitHubRead<'a> {
             ));
         }
         out.push_str("\nthreads:\n");
-        for line in on.line_comments().unwrap_or_default() {
+        for line in github.line_comments(&repo, n).unwrap_or_default() {
             out.push_str(&format!(
                 "  {}:{} {}: {}\n",
                 text(&line, "path"),
@@ -187,9 +190,10 @@ impl<'a> GitHubRead<'a> {
     pub fn facts(&self, n: &str) -> Result<String, Failure> {
         let (repo, n) = (self.repo()?, number(n)?);
         let github = Github::find().map_err(|e| usage(e.to_string()))?;
-        let on = github.pr(&repo, n);
         let fields = "title,state,author,headRefName,baseRefName,files,reviews,statusCheckRollup";
-        let pr = on.view(fields).map_err(|e| usage(e.to_string()))?;
+        let pr = github
+            .view(&repo, n, fields)
+            .map_err(|e| usage(e.to_string()))?;
         let mut out = self.head(&pr, n);
         out.push_str(&Self::files(&pr));
         out.push_str(&Self::checks(&pr));
@@ -202,7 +206,7 @@ impl<'a> GitHubRead<'a> {
             ));
         }
         out.push_str("\nthreads:\n");
-        for line in on.line_comments().unwrap_or_default() {
+        for line in github.line_comments(&repo, n).unwrap_or_default() {
             out.push_str(&format!(
                 "  {}:{} {}\n",
                 text(&line, "path"),
@@ -243,7 +247,7 @@ impl<'a> GitHubRead<'a> {
             .filter(|from| *from >= 1)
             .ok_or_else(|| usage(format!("{from:?} is not a line number")))?;
         let diff = Github::find()
-            .and_then(|github| github.pr(&repo, n).diff())
+            .and_then(|github| github.diff(&repo, n))
             .map_err(|e| usage(e.to_string()))?;
         let lines = diff.lines().count();
         if from > lines {

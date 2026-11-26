@@ -1,6 +1,8 @@
-use prw_core::github::{Github, Standing, Wrote};
+use prw_core::github::{Github, ReviewEvent, Standing, Wrote};
 use prw_core::keep;
 use prw_core::prkey::PrKey;
+use prw_core::prreads::PrReads;
+use prw_core::prwrites::PrWrites;
 use prw_core::settings::Repo;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -169,10 +171,14 @@ impl Lock {
         };
         let body = lock.running(conn, key, now, state_dir)?;
         lock.put(conn, key)?;
-        let wrote =
-            Github::find()?
-                .pr(repo, pr.number())
-                .review("REQUEST_CHANGES", head, &body, &[]);
+        let wrote = Github::find()?.review(
+            repo,
+            pr.number(),
+            ReviewEvent::RequestChanges,
+            head,
+            &body,
+            &[],
+        );
         if matches!(wrote, Wrote::Unreached(_) | Wrote::Refused(_)) {
             Self::del(conn, key)?;
         }
@@ -182,7 +188,7 @@ impl Lock {
     }
 
     fn adopt(&mut self, conn: &mut Connection, repo: &Repo, pr: &PrKey) -> Result<bool, Error> {
-        let reviews = Github::find()?.pr(repo, pr.number()).reviews()?;
+        let reviews = Github::find()?.reviews(repo, pr.number())?;
         let found = reviews
             .iter()
             .filter(|one| {
@@ -203,7 +209,7 @@ impl Lock {
 
     fn dismissed_by_hand(&self, repo: &Repo, pr: &PrKey) -> bool {
         matches!(
-            Github::find().and_then(|github| github.pr(repo, pr.number()).standing(&self.id)),
+            Github::find().and_then(|github| github.standing(repo, pr.number(), &self.id)),
             Ok(Standing::Dismissed | Standing::Gone)
         )
     }
@@ -220,8 +226,7 @@ impl Lock {
         if !self.id.is_empty() && !self.dismissed_by_hand(repo, pr) {
             let body = self.running(conn, key, now, state_dir)?;
             Github::find()?
-                .pr(repo, pr.number())
-                .edit_review(&self.id, &body)
+                .edit_review(repo, pr.number(), &self.id, &body)
                 .landed()?;
         }
         self.at = now;
@@ -229,7 +234,7 @@ impl Lock {
     }
 
     fn off_already(&self, repo: &Repo, pr: &PrKey) -> bool {
-        Github::find().is_ok_and(|github| github.pr(repo, pr.number()).review_off(&self.id))
+        Github::find().is_ok_and(|github| github.review_off(repo, pr.number(), &self.id))
     }
 
     pub fn take_off(
@@ -261,9 +266,10 @@ impl Lock {
         }
         let body = lock.finished(conn, key, now, state_dir, off)?;
         let github = Github::find()?;
-        let on_github = github.pr(repo, pr.number());
-        on_github.edit_review(&lock.id, &body).landed()?;
-        on_github.dismiss(&lock.id, OFF).landed()?;
+        github
+            .edit_review(repo, pr.number(), &lock.id, &body)
+            .landed()?;
+        github.dismiss(repo, pr.number(), &lock.id, OFF).landed()?;
         Ok(Self::del(conn, key)?)
     }
 }

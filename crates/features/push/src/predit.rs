@@ -1,8 +1,11 @@
 use prw_core::config::Settings;
 use std::path::Path;
 
+use prw_core::branches::Branches;
 use prw_core::github::{Edit, Github};
 use prw_core::prkey::PrKey;
+use prw_core::prreads::PrReads;
+use prw_core::prwrites::PrWrites;
 use prw_core::session::Kind;
 use prw_core::statedir::StateDir;
 use prw_core::wire::{refused, usage, Failure};
@@ -136,7 +139,7 @@ impl Ask<'_, '_> {
         let repo = Settings::of(state_dir)
             .repo(pr.repo())
             .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
-        if let Some(base) = edit.base {
+        if let Some(base) = edit.base.as_deref() {
             if let Some(why) = asker.no_base() {
                 return Err(refused(why));
             }
@@ -151,16 +154,13 @@ impl Ask<'_, '_> {
             )));
             }
         }
-        if edit
-            .body_file
-            .is_some_and(|file| !Path::new(file).is_file())
-        {
+        let body_file = edit.body_file.as_deref();
+        if body_file.is_some_and(|file| !Path::new(file).is_file()) {
             return Err(refused("--body-file is no file"));
         }
         let github = Github::find().map_err(|e| usage(e.to_string()))?;
-        let github_pr = github.pr(&repo, pr.number());
-        github_pr
-            .edit(edit)
+        github
+            .edit(&repo, pr.number(), edit)
             .landed()
             .map_err(|e| refused(e.to_string()))?;
         if asker.closes_findings() && (edit.title.is_some() || edit.body_file.is_some()) {
@@ -171,10 +171,9 @@ impl Ask<'_, '_> {
             named(edit),
             asker.name()
         ));
-        let differs = edit
-            .body_file
+        let differs = body_file
             .and_then(|file| std::fs::read_to_string(file).ok())
-            .zip(github_pr.view("body").ok())
+            .zip(github.view(&repo, pr.number(), "body").ok())
             .and_then(|(file, shown)| first_difference(&file, shown["body"].as_str()?));
         Ok(match differs {
             Some(line) => format!(

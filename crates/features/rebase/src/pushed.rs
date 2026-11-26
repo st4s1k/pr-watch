@@ -2,6 +2,7 @@ use prw_core::config::Settings;
 use prw_core::footer::Footer;
 use prw_core::github::Github;
 use prw_core::prkey::PrKey;
+use prw_core::prwrites::PrWrites;
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, REBASED_SAME};
@@ -83,8 +84,7 @@ impl Pushed<'_> {
         let number = pr_key.number();
         let posted = Github::find().and_then(|github| {
             github
-                .pr(repo, number)
-                .comment_once(&Footer::Short.add(&body))
+                .comment_once(repo, number, &Footer::Short.add(&body))
                 .landed()
         });
         if let Err(failed) = posted {

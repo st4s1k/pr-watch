@@ -1,6 +1,8 @@
+use prw_core::branches::Branches;
 use prw_core::checkouts::Checkouts;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
+use prw_core::prwrites::PrWrites;
 use prw_core::statedir::StateDir;
 use std::path::Path;
 
@@ -59,7 +61,7 @@ impl Under {
                 picture.key, picture.base
             )));
         }
-        if let Err(why) = github.pr(repo, own).set_base(&default).landed() {
+        if let Err(why) = github.set_base(repo, own, &default).landed() {
             let text = format!(
                 "#{number} merged, but its base stays {}: {why}",
                 picture.base

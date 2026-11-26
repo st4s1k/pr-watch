@@ -1,0 +1,31 @@
+use serde_json::Value;
+
+use crate::github::{Facts, PrState, Standing, Thread};
+use crate::settings::Repo;
+use crate::GithubError;
+
+#[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
+pub trait PrReads: Send + Sync {
+    fn commits(&self, repo: &Repo, number: u64) -> Result<Vec<(String, String)>, GithubError>;
+    fn facts(&self, repo: &Repo, number: u64) -> Result<Facts, GithubError>;
+    fn standing(&self, repo: &Repo, number: u64, id: &str) -> Result<Standing, GithubError>;
+    fn review_off(&self, repo: &Repo, number: u64, id: &str) -> bool;
+    fn reviews(&self, repo: &Repo, number: u64) -> Result<Vec<Value>, GithubError>;
+    fn nodes(&self, repo: &Repo, number: u64) -> Result<Value, GithubError>;
+    fn compare(
+        &self,
+        repo: &Repo,
+        number: u64,
+        from: &str,
+        to: &str,
+    ) -> Result<String, GithubError>;
+    fn state(&self, repo: &Repo, number: u64) -> PrState;
+    fn threads(&self, repo: &Repo, number: u64) -> Result<Vec<Thread>, GithubError>;
+    fn view(&self, repo: &Repo, number: u64, fields: &str) -> Result<Value, GithubError>;
+    fn diff(&self, repo: &Repo, number: u64) -> Result<String, GithubError>;
+    fn conversation(&self, repo: &Repo, number: u64) -> Result<Vec<Value>, GithubError>;
+    fn line_comments(&self, repo: &Repo, number: u64) -> Result<Vec<Value>, GithubError>;
+    fn files(&self, repo: &Repo, number: u64) -> Result<Vec<String>, GithubError>;
+    fn thread_starter(&self, repo: &Repo, thread: &str) -> Result<Option<String>, GithubError>;
+    fn failed_runs(&self, repo: &Repo, head: &str) -> Result<Vec<String>, GithubError>;
+}

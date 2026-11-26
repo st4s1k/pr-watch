@@ -1,4 +1,5 @@
 use crate::Error;
+use prw_core::branches::Branches as _;
 use prw_core::config::Settings;
 use prw_core::github::Github;
 use prw_core::keep;

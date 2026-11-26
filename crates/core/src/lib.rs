@@ -1,4 +1,6 @@
+pub mod account;
 pub mod action;
+pub mod branches;
 pub mod changelog;
 pub mod chat;
 mod chaterror;
@@ -54,6 +56,8 @@ pub mod prkey;
 pub mod process;
 pub mod programs;
 mod programserror;
+pub mod prreads;
+pub mod prwrites;
 pub mod reach;
 pub mod session;
 pub mod settings;

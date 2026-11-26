@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Review now shows at once
+
+- **Fixed** Review now on a PR reviews card says "Queuing…" dim in the next frame. It now looks like
+  every other press.
+
 ### The list row and the card's head say Rebasing…
 - **Fixed** After your yes to Rebase now, the PR's row in My PRs and its card's head say "Rebasing…" at
   once, dim. Before, both kept their old words until the answer came.

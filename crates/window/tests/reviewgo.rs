@@ -134,8 +134,8 @@ fn review_now_goes_out_once_and_shows_queuing() {
     let (prw, seen) = Watching::new();
     let mut harness = go_window("reviewgo-once.json", prw.holding_review_now());
     link(&harness, "Review now").click();
-    harness.run_steps(4);
-    link(&harness, "Queuing…");
+    harness.run_steps(2);
+    harness.get_by_label("Queuing\u{2026}");
     assert!(
         harness.query_by_label("Review now").is_none(),
         "the word answers at once: it says it is queuing"

@@ -17,7 +17,6 @@ pub struct ReviewCardView<'a> {
     pub card: &'a ReviewCard,
     pub all_checks: bool,
     pub caret: bool,
-    pub queuing: bool,
     pub refused: Option<&'a str>,
     pub pending: &'a Pending,
 }
@@ -117,7 +116,7 @@ impl ReviewCardView<'_> {
         let (card, row) = (self.card, self.row);
         let words = card.approve.is_some()
             || card.go.is_some()
-            || self.queuing
+            || InPlace::of(self.pending, &self.now()).words().is_some()
             || self.busy().words().is_some()
             || card.quiet.is_some()
             || card.did.is_some();
@@ -183,13 +182,7 @@ impl ReviewCardView<'_> {
     }
 
     fn review_now(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
-        if self.busy().draw(ui) {
-            return;
-        }
-        let t = theme::tokens(ui.ctx());
-        if self.queuing {
-            Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
-            ui.add_enabled_ui(false, |ui| widgets::link(ui, "Queuing…", false));
+        if self.busy().draw(ui) || InPlace::of(self.pending, &self.now()).draw(ui) {
             return;
         }
         let Some(press) = &self.card.go else { return };
@@ -207,6 +200,14 @@ impl ReviewCardView<'_> {
                 repo: self.row.repo.clone(),
                 number: self.row.number,
             });
+        }
+    }
+
+    fn now(&self) -> CardAction {
+        CardAction::ReviewNow {
+            key: self.row.key.clone(),
+            repo: self.row.repo.clone(),
+            number: self.row.number,
         }
     }
 

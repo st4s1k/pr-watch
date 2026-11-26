@@ -1,4 +1,3 @@
-// The runner row's source file, <answer>.source: where a run goes and on which model.
 use super::agy::Agy;
 use super::Settings;
 use crate::reader::agy::AgyCatalog;
@@ -14,7 +13,6 @@ pub struct SourceFile<'a> {
     review: Option<Review<'a>>,
 }
 
-/// The review after a build: its model and effort
 #[derive(Serialize)]
 struct Review<'a> {
     model: &'a str,
@@ -22,10 +20,6 @@ struct Review<'a> {
 }
 
 impl SourceFile<'_> {
-    /// Where a run goes and on which model, for the dev board's runner row (<answer>.source, JSON): Antigravity with its model
-    /// and effort (`agy_model`: agy's id), or Claude with the lane's (empty for "default": the board reads what live saw), and when Antigravity is out
-    /// till when a Claude run follows a refusal (seconds since 1970, 0 for none); `review`: the settings of the review after this
-    /// build (an M, L or XL build), none for a session with no review after it
     pub fn of(
         on_agy: bool,
         s: &Settings,

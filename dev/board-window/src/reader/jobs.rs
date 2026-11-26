@@ -1,8 +1,3 @@
-// The tests job's own lines in queue.log, and its runs (the read in Rust, parts 5 and 9). One walk makes both: which lines of the
-// log are the job's, so the runners' lines read apart, and each run of the job with its release, its state, the failing tests it
-// queued as bug items or found already queued, and the first line of each test's error. It was parse() in
-// devboard/hooks/reader/testsjob.ts. A run's start, its end, its suite line and the failing tests that follow, a rerun and its flaky tests are
-// the job's; the builds' own lines interleave with them. A tag is a release, or `main <sha7>` for the suite of a release cut.
 use super::lanes::{stamp_at, stamped, text};
 use jiff::Timestamp;
 use regex::Regex;
@@ -13,7 +8,6 @@ fn re(pattern: &str) -> Regex {
     Regex::new(pattern).expect("a fixed pattern")
 }
 
-/// A tag in the job's lines: a release, or `main <sha7>` for the suite of a release cut
 const TAG: &str = r"(?:v\S+|main [0-9a-f]{7})";
 
 static START: LazyLock<Regex> = LazyLock::new(|| {
@@ -37,9 +31,8 @@ static FLAKY: LazyLock<Regex> = LazyLock::new(|| re(r"^  flaky \S+: "));
 static TOOK: LazyLock<Regex> = LazyLock::new(|| re(r"· (\d+) min$|\((\d+) min\)"));
 static RAN: LazyLock<Regex> = LazyLock::new(|| re(r"Ran (\d+) tests"));
 static ADDED: LazyLock<Regex> =
-    LazyLock::new(|| re(r"^[\w.]+: (bugs )?place \d|^[\w.]+: scrubbed \d")); // queue-add took it
+    LazyLock::new(|| re(r"^[\w.]+: (bugs )?place \d|^[\w.]+: scrubbed \d"));
 
-/// Where a run stands: its suite runs, it stopped with no word of its own (a job killed mid-suite, a pause), it passed or failed
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Ran {
     Running,
@@ -48,8 +41,6 @@ pub enum Ran {
     Failed,
 }
 
-/// A run of the job: its release, how it ended, the failing tests it queued as bug items or found already queued, and the first
-/// line of each test's error (the rerun's words win over the full run's)
 #[derive(Clone, Debug)]
 pub struct Run {
     pub tag: String,
@@ -57,12 +48,10 @@ pub struct Run {
     pub queued: Vec<String>,
     pub already: Vec<String>,
     pub errors: BTreeMap<String, String>,
-    /// When it began and ended, as the log stamps them; how long its suite took (minutes) and how many tests it ran
     pub start: Option<Timestamp>,
     pub end: Option<Timestamp>,
     pub minutes: Option<u64>,
     pub tests: Option<u64>,
-    /// How many tests passed on the rerun after failing in the suite
     pub flaky: usize,
     open: bool,
     suite: bool,
@@ -70,12 +59,10 @@ pub struct Run {
 }
 
 impl Run {
-    /// Its suite has said its line and the run goes on: the failed tests run again
     pub fn rerunning(&self) -> bool {
         self.open && self.suite
     }
 
-    /// It has no end yet: its suite or its rerun runs
     pub(crate) fn is_open(&self) -> bool {
         self.open
     }
@@ -98,8 +85,6 @@ impl Run {
         }
     }
 
-    /// The run ended at `at`: `state` (a run that stopped while running is idle), no longer open. A run that has an end keeps
-    /// it unless `again` (a failure line moves it)
     fn ends(&mut self, state: Option<Ran>, at: Option<Timestamp>, again: bool) {
         self.state = state.unwrap_or(if self.state == Ran::Running {
             Ran::Idle
@@ -113,15 +98,12 @@ impl Run {
     }
 }
 
-/// Each run of the job in the log, oldest first, and the indexes of the log's lines that are the job's
 pub fn walk(log: &[String]) -> (Vec<Run>, HashSet<usize>) {
     let mut runs: Vec<Run> = vec![];
     let mut job = HashSet::new();
     for (i, l) in log.iter().enumerate() {
         let words = if stamped(l) { text(l) } else { l.as_str() };
-        // the run whose release this line names ends with it; a line of another release ends nothing
         let at = if stamped(l) { stamp_at(l) } else { None };
-        // `again`: the line moves the run's end even when it has one (a failure line does, a "passed" line always did)
         let ended = |runs: &mut Vec<Run>, tag: &str, state: Ran, again: bool| {
             runs.last_mut()
                 .filter(|r| r.tag == tag)
@@ -175,7 +157,6 @@ pub fn walk(log: &[String]) -> (Vec<Run>, HashSet<usize>) {
                     (r.state, r.end) = (Ran::Failed, at);
                 }
             } else if r.suite {
-                // after its suite line: the failing tests, the rerun and the flaky tests it passed
                 if let Some(c) = FAIL.captures(words) {
                     job.insert(i);
                     r.errors
@@ -196,7 +177,6 @@ pub fn walk(log: &[String]) -> (Vec<Run>, HashSet<usize>) {
     (runs, job)
 }
 
-/// The indexes of the log's lines that are the tests job's
 pub fn job_lines(log: &[String]) -> HashSet<usize> {
     walk(log).1
 }
@@ -209,7 +189,6 @@ static RAN_ALL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"  suite \w{7}: ALL CHECKS PASSED \(Ran (\d+) tests").expect("a fixed pattern")
 });
 
-/// The last full suite's minutes (passed, or failed before its rerun), from any run, the items' old ones too
 pub(crate) fn suite_minutes(log: &[String]) -> Option<u64> {
     log.iter().rev().find_map(|l| {
         FULL.captures(l)
@@ -218,7 +197,6 @@ pub(crate) fn suite_minutes(log: &[String]) -> Option<u64> {
     })
 }
 
-/// How many tests the last full suite ran
 pub(super) fn tests_run(log: &[String]) -> Option<u64> {
     RAN_ALL
         .captures_iter(&log.join("\n"))
@@ -226,7 +204,6 @@ pub(super) fn tests_run(log: &[String]) -> Option<u64> {
         .and_then(|c| c[1].parse().ok())
 }
 
-/// Whether release tag `a` comes after `b` (the first three numbers of each)
 pub(super) fn newer(a: &str, b: &str) -> bool {
     let key = |t: &str| {
         t.split(|c: char| !c.is_ascii_digit())

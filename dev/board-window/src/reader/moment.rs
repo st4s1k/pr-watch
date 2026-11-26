@@ -1,9 +1,3 @@
-// The moment a read is made at (the item "/progress is a Rust command", part 14): the clock, the process table, the tmux
-// panes and the places of the files a check of a state may name (--log, --gate, --tests-job). Every read of the overlay takes
-// them from here, so a test reads a made-up world at a made-up time. The real ones come from `Moment::now`; three variables
-// stand in for them, for a test of the binary: PRW_NOW (a local time, "2026-10-31T16:08"), PRW_PS (a file of ps lines, as
-// `ps -ax -o pid=,ppid=,etime=,command=` prints them) and PRW_PANES (a file of "session pid" lines, as tmux's panes). Where
-// a suite of the tests job works (lsof) is still asked of this Mac.
 use super::log::PastLog;
 use super::procs::{self, Proc};
 use super::ship::ShipTimes;
@@ -22,28 +16,18 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
 pub struct Moment {
-    /// The tools folder the read is made from
     pub tools: PathBuf,
-    /// This Mac's time now
     pub zoned: Zoned,
-    /// Every process now, or why ps could not say (an empty table would read as "nothing runs")
     pub table: Result<Vec<Proc>, Error>,
-    /// Every tmux pane now: (its session's name, the pid of its first process)
     pub panes: Vec<(String, String)>,
-    /// Where the model rows' cache (.claude.json) is
     pub home: PathBuf,
-    /// Where Claude Code's session records and logs are
     pub claude: PathBuf,
-    /// queue.log, gate.json and tests-job.json: state/'s, unless a check of a state names others
     pub log: PathBuf,
     pub gate: PathBuf,
     pub tests_job: PathBuf,
-    /// The newest release tag, when the read wants it (/progress says the one the tests job has not tested yet; the window
-    /// does not, and a read asks git for nothing it does not draw)
     pub latest: Option<String>,
 }
 
-/// A local time as the tests and the runners write it ("2026-10-31T16:08", with seconds or a space), in this Mac's zone
 pub fn local(text: &str) -> Option<Zoned> {
     let text = text.trim().replace(' ', "T");
     let text = if text.len() == 16 {
@@ -57,7 +41,6 @@ pub fn local(text: &str) -> Option<Zoned> {
         .ok()
 }
 
-/// The panes a file lists, one "session pid" a line
 fn panes_of(text: &str) -> Vec<(String, String)> {
     text.lines()
         .filter_map(|l| l.split_once(' '))
@@ -65,9 +48,6 @@ fn panes_of(text: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// A saved file's text with its tokens filled, for the files of a made-up world that name a folder or a time: `{clone}` is
-/// the clone's folder, `{ago:316}` the time 316 minutes before `now` (seconds since 1970) in milliseconds and `{agos:240}` the
-/// same in seconds
 pub fn fill(text: &str, clone: &Path, now: i64) -> String {
     let mut out = text.replace("{clone}", &clone.to_string_lossy());
     for (token, unit) in [("{ago:", 1000), ("{agos:", 1)] {
@@ -84,7 +64,6 @@ pub fn fill(text: &str, clone: &Path, now: i64) -> String {
 }
 
 impl Moment {
-    /// This moment, for the tools folder `tools`: the real clock, ps and tmux, or the files PRW_NOW, PRW_PS and PRW_PANES name
     pub fn now(tools: &Path) -> Moment {
         let env = |name| std::env::var_os(name).map(PathBuf::from);
         let user = env("HOME").unwrap_or_default();
@@ -117,8 +96,6 @@ impl Moment {
         }
     }
 
-    /// A made-up moment for a test of the window, without a variable (tests run side by side): the clock, the processes and the
-    /// panes from `case`'s now.txt, ps.txt and panes.txt, Claude's records under `tools`/home
     pub fn made_up(tools: &Path, case: &Path) -> Moment {
         let state = DevHome::of(tools).join("state");
         let said = |name: &str| std::fs::read_to_string(case.join(name)).unwrap_or_default();
@@ -137,8 +114,6 @@ impl Moment {
         }
     }
 
-    /// The same with Claude Code's config folder given twice: `home`, where the model rows' cache is, and `claude`, where its
-    /// session records and logs are
     pub fn in_claude(self, home: &Path, claude: &Path) -> Moment {
         Moment {
             home: home.to_path_buf(),
@@ -147,7 +122,6 @@ impl Moment {
         }
     }
 
-    /// The lanes' values as an object keyed as the read keys its lanes
     fn by_key<T: serde::Serialize>(lanes: &[(&'static str, T)]) -> Value {
         Value::Object(
             lanes
@@ -157,8 +131,6 @@ impl Moment {
         )
     }
 
-    /// The fields of `read` that files alone give, made from the files in the tools folder and Claude Code's config folder, at
-    /// this moment (its clock, its process table, its panes, its files)
     pub fn overlay(&self, kept: &mut Kept, read: &mut Value) {
         let (at, tools): (&Moment, &Path) = (self, &self.tools);
         let Some(read) = read.as_object_mut() else {
@@ -193,7 +165,7 @@ impl Moment {
                     k.clone()
                 }
             })
-            .collect(); // the gate holds no lane off the subscription
+            .collect();
         let seen = runner::Inputs {
             table,
             panes,
@@ -207,7 +179,6 @@ impl Moment {
         if held.stop.is_some() {
             runner::quiet(&mut runners);
         }
-        // each build's last words (/progress prints them): its own transcript's, else the live log's when one session writes it
         let builders = people
             .runner
             .iter()
@@ -226,7 +197,7 @@ impl Moment {
         }
         let built = buildcosts::read_at(kept, tools, claude, now);
         let usual = ShipTimes::usual(&apart);
-        let still = table.as_ref().map_or(&[][..], Vec::as_slice); // a ps that failed made every runner an error: no lane to read
+        let still = table.as_ref().map_or(&[][..], Vec::as_slice);
         let test_dir = sessions::work_of(tools).join("test");
         let with = flight::Inputs {
             tools,
@@ -377,18 +348,18 @@ impl Moment {
             job_rows
                 .iter()
                 .filter_map(|j| j.why.as_ref().map(|why| format!("{}: {why}", j.name))),
-        ); // a clock it could not read
+        );
         unread.extend(lock.as_ref().err().map(|why| format!("Builds: {why}")));
         read.insert("runners".into(), Self::by_key(&runners));
         read.insert("flights".into(), Self::by_key(&flights));
         read.insert("tests_job".into(), json!(job));
         read.insert("errors".into(), json!(found));
-        read.remove("errors_counts"); // the counts are in the typed errors now
+        read.remove("errors_counts");
         read.insert("releases".into(), json!(released));
         read.insert("systems".into(), json!(red));
         read.insert("usage".into(), json!(used));
         read.insert("shares".into(), json!(shares));
-        read.remove("web"); // the links' address comes from the clone (links.rs)
+        read.remove("web");
         read.insert("queues".into(), Self::by_key(&queues));
         read.insert("parked".into(), Self::by_key(&parked));
         read.insert("later".into(), Self::by_key(&later));

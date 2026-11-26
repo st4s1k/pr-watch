@@ -1,8 +1,3 @@
-// One line of words to a Claude session by its name (it was runner/ts/flowworld.mjs), for a session's word to the dev chat
-// (ship/world.rs's `tell_dev`): the watchdog's flow watch and groom look, the errors loop. The session's record is the live one in
-// ~/.claude/sessions/*.json with that name (its process runs); the message goes as PR Watch's own messenger sends one (the same
-// words, in the same safe way): one short `claude -p` on Haiku with SendMessage and nothing else, to the session's own socket,
-// in the tools' state folder. No AI runs when nothing is told.
 use crate::cmds::files;
 use crate::devchat::NAME as DEV_CHAT;
 use crate::ship::process::Process;
@@ -12,12 +7,11 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-const SEND_LIMIT: Duration = Duration::from_secs(120); // what a send has
-const TOOLS: [&str; 2] = ["SendMessage", "ToolSearch"]; // all the messenger has
-const WORDS: [&str; 3] = ["SENT", "HELD", "FAILED"]; // how the messenger's answer starts
-const WHY_LIMIT: usize = 200; // characters of a why
+const SEND_LIMIT: Duration = Duration::from_secs(120);
+const TOOLS: [&str; 2] = ["SendMessage", "ToolSearch"];
+const WORDS: [&str; 3] = ["SENT", "HELD", "FAILED"];
+const WHY_LIMIT: usize = 200;
 
-/// One line of words to a Claude session by its name
 pub struct Tell;
 
 impl Tell {
@@ -34,8 +28,6 @@ impl Tell {
         fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
     }
 
-    /// The socket of the newest live session called `name`; none when none runs. The dev chat takes the name of its topic, so it is
-    /// the newest live one whose folder is the clone `repo` (the item topic-files)
     fn socket_of(name: &str, sessions: &Path, repo: &Path) -> Option<String> {
         let clone = (name == DEV_CHAT).then(|| Self::real_of(repo));
         let mut found: Option<(f64, String)> = None;
@@ -75,26 +67,21 @@ impl Tell {
         found.map(|(_, socket)| socket)
     }
 
-    /// A printed line without the marks around its words: `**FAILED** why` is `FAILED** why`
     fn bare(line: &str) -> &str {
         line.trim()
             .trim_start_matches(['*', '`', '>', '#', '-', ' '])
             .trim_end_matches(['*', '`'])
     }
 
-    /// Whether the character is part of a word, as a regular expression's \w
     fn in_word(c: char) -> bool {
         c.is_ascii_alphanumeric() || c == '_'
     }
 
-    /// What follows the word the line starts with, in any case; none when it starts with another
     fn after<'a>(line: &'a str, word: &str) -> Option<&'a str> {
         let (start, rest) = line.split_at_checked(word.len())?;
         (start.eq_ignore_ascii_case(word) && !rest.starts_with(Self::in_word)).then_some(rest)
     }
 
-    /// The message sent to the session by `name`; `folder`: where the run is; `sessions`: Claude Code's records of its sessions;
-    /// `repo`: the clone, which finds the dev chat. None: sent, or held for an approval. Else why it was not
     pub fn send(
         name: &str,
         text: &str,
@@ -148,7 +135,7 @@ impl Tell {
         let failed = match said {
             Some(said) => {
                 Self::after(said, "FAILED")?.trim_start_matches(|c: char| !Self::in_word(c))
-            } // SENT or HELD: it went
+            }
             None => "",
         };
         let exit = format!(

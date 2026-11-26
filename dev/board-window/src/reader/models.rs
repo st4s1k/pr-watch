@@ -1,20 +1,10 @@
-// Each model alias's version and line for Settings' model lists (opus, fable, sonnet, haiku), known, not guessed. It was
-// versions() in devboard/hooks/reader/defaultmodel.ts:
-//   1. the newest session that ran on that alias: its <answer>.model, in words, without " 1M"
-//   2. before any: Claude Code's own cache of /model's rows, additionalModelOptionsCache in .claude.json under the
-//      config folder or the home ("Fable 5.1 · Most capable ..." in its description: the version, then the line)
-//   3. neither: no row
-// A model in words: claude-opus-5-5 → "Opus 5.5", claude-haiku-4-5-20251001 → "Haiku 4.5", gemini-3.8-flash → "Gemini 3.8
-// Flash", opus → "Opus", [1m] → " 1M".
 use super::Kept;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 const ALIASES: [&str; 4] = ["opus", "fable", "sonnet", "haiku"];
-/// The latest answers looked at, newest first
 const LOOKED: usize = 400;
 
-/// One alias with the version it runs now and the line Claude Code gives it ("" when none)
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct ModelRow {
     pub alias: String,
@@ -31,7 +21,6 @@ fn capital(word: &str) -> String {
     })
 }
 
-/// `text` less a closing `[word]`, and that word
 fn unbracket(text: &str) -> (&str, Option<&str>) {
     let Some(inner) = text.strip_suffix(']').and_then(|t| t.rsplit_once('[')) else {
         return (text, None);
@@ -44,10 +33,7 @@ fn unbracket(text: &str) -> (&str, Option<&str>) {
     }
 }
 
-/// "opus-5-5" and the like: the word, its digits, then up to an optional one or two digits, a date of 8 digits and a
-/// version "v1" or "v1:0", each a part between hyphens
 fn id_in_words(id: &str) -> Option<String> {
-    // an optional prefix of word characters, dots and hyphens that ends with a dot (a provider's), then "claude-"
     let start = id.match_indices("claude-").map(|(i, _)| i).find(|&i| {
         i == 0 || {
             let prefix = &id[..i];
@@ -84,7 +70,6 @@ fn id_in_words(id: &str) -> Option<String> {
     ))
 }
 
-/// "gemini-3.8-flash": each part between hyphens a word, a number kept as it is
 fn gemini_in_words(id: &str) -> Option<String> {
     let parts: Vec<&str> = id.strip_prefix("gemini-")?.split('-').collect();
     if parts
@@ -108,7 +93,6 @@ fn gemini_in_words(id: &str) -> Option<String> {
     )
 }
 
-/// A model id or alias in words; "" for none
 pub fn name(model: &str) -> String {
     let text = model.trim();
     let (rest, bracket) = unbracket(text);
@@ -126,7 +110,6 @@ pub fn name(model: &str) -> String {
     }
 }
 
-/// What a .how file says: the model or alias the session ran with first (the stage or job key, if there is one, off)
 fn ran_first(text: &str) -> String {
     let mut parts = text
         .lines()
@@ -154,7 +137,6 @@ fn ran_first(text: &str) -> String {
     first.to_string()
 }
 
-/// `words` less a closing " 1M"
 pub(crate) fn without_big(words: &str) -> &str {
     match words.rsplit_once(' ') {
         Some((rest, n))
@@ -167,7 +149,6 @@ pub(crate) fn without_big(words: &str) -> &str {
     }
 }
 
-/// The newest session that ran on each alias in `ALIASES`: the model it ran on, in words, without " 1M"
 fn from_sessions(kept: &mut Kept, sessions: &Path) -> Vec<Option<String>> {
     let mut names: Vec<String> = std::fs::read_dir(sessions)
         .map(|d| {
@@ -206,7 +187,6 @@ fn from_sessions(kept: &mut Kept, sessions: &Path) -> Vec<Option<String>> {
     found
 }
 
-/// Claude Code's cache of /model's rows: each alias with its version and line, from the description "Fable 5.1 · Most ..."
 fn from_cache(kept: &mut Kept, home: &Path) -> Vec<Option<(String, String)>> {
     let json = kept.json(&home.join(".claude.json")).unwrap_or_default();
     let rows = json["additionalModelOptionsCache"]
@@ -227,7 +207,6 @@ fn from_cache(kept: &mut Kept, home: &Path) -> Vec<Option<(String, String)>> {
     found
 }
 
-/// Each alias's version, known: a session first, then the cache; an alias with neither has no row
 pub fn versions(kept: &mut Kept, sessions: &Path, home: &Path) -> Vec<ModelRow> {
     let cached = from_cache(kept, home);
     let seen = from_sessions(kept, sessions);

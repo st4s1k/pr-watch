@@ -1,15 +1,11 @@
-// How long a runner waits after the usage limit: until one minute after the reset its message names (the maintainer, 2026-10-08,
-// when a build stopped at 20:26 on "resets 8:50pm" started again at 20:56: "30 min?"). No time in it, a zone nobody knows, or a
-// reset more than 5 h away: 30 min. Pure: the time comes in.
 use super::reset::Reset;
 use jiff::Timestamp;
 use serde::Serialize;
 
-pub const LIMIT_WAIT: u64 = 1800; // seconds when the message names no reset time
-const AFTER_RESET: i64 = 60; // seconds after the reset before the session starts again
-const LONGEST: i64 = 5 * 3600; // a reset further away than this: LIMIT_WAIT instead
+pub const LIMIT_WAIT: u64 = 1800;
+const AFTER_RESET: i64 = 60;
+const LONGEST: i64 = 5 * 3600;
 
-/// The wait in seconds, and what the runner says: "again at 20:51 (the limit resets 20:50)" or "again in 30 min"
 #[derive(Serialize, Clone, Debug, PartialEq, Default)]
 pub struct LimitWait {
     pub seconds: u64,
@@ -17,7 +13,6 @@ pub struct LimitWait {
 }
 
 impl LimitWait {
-    /// The wait when the message names no reset time
     pub fn none() -> LimitWait {
         LimitWait {
             seconds: LIMIT_WAIT,
@@ -25,7 +20,6 @@ impl LimitWait {
         }
     }
 
-    /// The wait after the limit's line `line` ("" none) at `now`
     pub fn after(line: &str, now: Timestamp) -> LimitWait {
         let Some(reset) = Reset::of(line, now) else {
             return Self::none();

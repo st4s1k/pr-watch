@@ -1,9 +1,3 @@
-// The tests job's suite log of a release, for the Log button under the Tests card (the read in Rust, part 9; the window no longer
-// runs `progress --suite`). What failed first: each failed test (its class and name, the last frame of its traceback and the
-// first lines of its error) and each check of tests/run.sh that failed, from the rerun when it ran tests and failed too, else
-// from the full run. Then the whole log: the full run's, then the rerun's, its last 4000 lines (the cut ones counted). The log is
-// sessions/suite-<sha7>.log of the release's commit (`git rev-list -n1 <tag>`) and its .rerun. It was suitelog.ts and the
-// failures and checks of failedtests.ts in devboard/hooks/reader/. A log that is gone says so, with its path.
 use super::donegit::git;
 use super::sessions::work_of;
 use crate::cmds::devhome::DevHome;
@@ -15,11 +9,8 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-/// The whole log, from its end: a full run is about 2,600 lines
 const LINES: usize = 4000;
-/// Lines a failure shows
 const SHOWN: usize = 6;
-/// Places a check names, at most
 const PLACES: usize = 6;
 const NOT_THE_ERROR: [&str; 3] = ["Traceback", "During handling", "The above exception"];
 
@@ -33,14 +24,12 @@ static SECTION: LazyLock<Regex> = LazyLock::new(|| re(r"^== (.+)$"));
 static PLACE: LazyLock<Regex> = LazyLock::new(|| re(r"^([\p{L}\p{N}_./-]+:\d+):"));
 static RAN: LazyLock<Regex> = LazyLock::new(|| re(r"^Ran [1-9]\d* tests?"));
 
-/// A test or a check that failed: its name and the lines that say why
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Failure {
     pub name: String,
     pub lines: Vec<String>,
 }
 
-/// A release's suite log: what failed first, then the log's last lines and how many earlier ones are not shown
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct SuiteLog {
     pub tag: String,
@@ -49,15 +38,12 @@ pub struct SuiteLog {
     pub cut: usize,
 }
 
-/// A line that is the error itself: at the left, no traceback head
 pub(crate) fn is_error(line: &str) -> bool {
     !line.trim().is_empty()
         && !line.starts_with(char::is_whitespace)
         && !NOT_THE_ERROR.iter().any(|n| line.starts_with(n))
 }
 
-/// Each failed test once, in the log's order, with the last frame of its traceback and the error's first lines; `root` is the
-/// test checkout's path, which is cut out of the lines
 pub(crate) fn failures(lines: &[&str], root: &str) -> Vec<Failure> {
     let (mut found, mut seen, mut i) = (vec![], HashSet::new(), 0);
     while i < lines.len() {
@@ -66,7 +52,7 @@ pub(crate) fn failures(lines: &[&str], root: &str) -> Vec<Failure> {
             continue;
         };
         let name = format!("{}.{}", m[3].replacen("tests.", "", 1), &m[2]);
-        let mut j = i + 1; // its docstring and the dashes
+        let mut j = i + 1;
         while j < lines.len() && !lines[j].starts_with("Traceback") && !HEAD.is_match(lines[j]) {
             j += 1;
         }
@@ -94,11 +80,9 @@ pub(crate) fn failures(lines: &[&str], root: &str) -> Vec<Failure> {
     found
 }
 
-/// Each section of tests/run.sh whose own FAIL line says it failed (a test's "FAIL: " head is not one): its name, what it said and
-/// the places its section names, up to 6, those after the FAIL line too
 fn checks(lines: &[&str]) -> Vec<Failure> {
-    let mut places: Vec<Vec<String>> = vec![]; // the places each section names
-    let mut found: Vec<(String, String, usize)> = vec![]; // a failed check: its name, its words and its section
+    let mut places: Vec<Vec<String>> = vec![];
+    let mut found: Vec<(String, String, usize)> = vec![];
     let mut section: Option<(String, usize)> = None;
     for line in lines {
         if let Some(h) = SECTION.captures(line) {
@@ -136,16 +120,13 @@ fn checks(lines: &[&str]) -> Vec<Failure> {
         .collect()
 }
 
-/// The test checkout's path with the slash after it, which the log names its files by
 fn root_of(tools: &Path) -> String {
     format!("{}/", work_of(tools).join("test").display())
 }
 
-/// The suite log of the release `tag` (or `main <sha7>`): what failed first, then the log's last lines. Why not, when it cannot be read: git cannot
-/// find the tag, or the log is gone
 pub fn read(tools: &Path, tag: &str) -> Result<SuiteLog, Error> {
     let sha = match tag.strip_prefix("main ") {
-        Some(short) => short.to_string(), // a release cut's suite: the tag is its sha7
+        Some(short) => short.to_string(),
         None => git(
             &tools.join(".."),
             &["rev-list", "-n1", tag],
@@ -185,7 +166,6 @@ pub fn read(tools: &Path, tag: &str) -> Result<SuiteLog, Error> {
         full.lines().collect(),
         rerun.as_deref().map(|t| t.lines().collect()),
     );
-    // the rerun failed too: it ran tests and did not pass them all
     let ran = rerun.as_ref().is_some_and(|r| {
         r.iter().any(|l| RAN.is_match(l)) && !r.iter().any(|l| l.starts_with("ALL CHECKS PASSED"))
     });

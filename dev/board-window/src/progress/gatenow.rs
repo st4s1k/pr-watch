@@ -1,5 +1,3 @@
-// What the usage gate does now, for /progress's Usage line (usagewords.rs): whether it is on and whether builds wait, and the
-// points the week runs ahead of or behind the calendar, from the figures line's words.
 use crate::budget::allowed_of;
 use crate::cmds::usage::figures::Figures as Line;
 use crate::pause::PauseLine;
@@ -7,7 +5,6 @@ use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
 use jiff::tz::TimeZone;
 
-/// What the gate does now: whether it is on (the pause line or the builds' own line holds) and whether builds wait now
 pub struct GateNow {
     pub on: bool,
     pub waits: bool,
@@ -52,11 +49,10 @@ impl GateNow {
             Mode::Line => GateNow {
                 on: true,
                 waits: u.held.is_some(),
-            }, // the gate's own hold says it
+            },
         }
     }
 
-    /// The first number of a text, 0 when it starts with none: JavaScript's parseFloat
     fn leading(s: &str) -> f64 {
         let end = s
             .trim_start()
@@ -65,7 +61,6 @@ impl GateNow {
         s.trim_start()[..end].parse().unwrap_or(0.0)
     }
 
-    /// How far ahead of the calendar the week runs, in points (0 on pace or behind)
     pub fn ahead(l: &Line) -> f64 {
         if l.pace.contains("ahead") {
             GateNow::leading(&l.pace)
@@ -74,7 +69,6 @@ impl GateNow {
         }
     }
 
-    /// How far under it, in points (0 on pace or ahead); the pace says "to spare", old state files "behind"
     fn behind(l: &Line) -> f64 {
         if l.pace.contains("behind") || l.pace.contains("to spare") {
             GateNow::leading(&l.pace)
@@ -83,13 +77,11 @@ impl GateNow {
         }
     }
 
-    /// Whether the week is over the pause line now, by the points it is ahead (behind: under 0), to the hundredth
     fn over_pause(u: &Usage, l: &Line) -> bool {
         let cal = l.calendar.unwrap_or(0.0);
         GateNow::ahead(l) - GateNow::behind(l) - (PauseLine::point(u, cal) - cal) > 0.005
     }
 
-    /// The builds' own use so far, % of the week, from the line's words; 0 when it did not say it
     pub fn builds(u: &Usage) -> f64 {
         u.builds().unwrap_or(0.0)
     }

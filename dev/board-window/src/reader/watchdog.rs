@@ -1,6 +1,3 @@
-// The watchdog as one typed value (the read in Rust, part 3): whether it runs (its command in the process table; red when
-// ps could not say, never "Off"), the doctors it used in 12 h, the lanes that used all of them, and what it said last,
-// from queue.log. It was watchdog() in devboard/hooks/reader/progress.ts.
 use super::doctors::{self, Full};
 use super::procs::{runs, Proc};
 use super::{hm_of, Kept};
@@ -21,7 +18,6 @@ pub struct Watchdog {
     pub last: String,
 }
 
-/// Before it is read: not known, said so
 impl Default for Watchdog {
     fn default() -> Self {
         Watchdog {
@@ -35,7 +31,6 @@ impl Default for Watchdog {
 }
 
 impl Watchdog {
-    /// The line for the header's "N not read": ps could not say whether it runs
     pub fn unread(&self) -> Vec<String> {
         self.running
             .as_ref()
@@ -46,7 +41,6 @@ impl Watchdog {
     }
 }
 
-/// The watchdog as of `now` (seconds since 1970): `log` is queue.log's lines, `table` the process table or why it is none
 pub fn read(
     kept: &mut Kept,
     state: &Path,
@@ -68,12 +62,10 @@ pub fn read(
     }
 }
 
-/// The text after the first `sep`, "" when it is not there
 fn after<'a>(s: &'a str, sep: &str) -> &'a str {
     s.split_once(sep).map_or("", |(_, r)| r)
 }
 
-/// When "since the last look" begins, as "YYYY-MM-DDTHH:MM:SS": the look kept in state/.progress-seen, else 2 h ago
 pub fn start(kept: &mut Kept, state: &Path, now: DateTime) -> String {
     let seen = kept.read(&state.join(".progress-seen")).unwrap_or_default();
     let seen = seen.trim();
@@ -87,14 +79,12 @@ pub fn start(kept: &mut Kept, state: &Path, now: DateTime) -> String {
     }
 }
 
-/// A line's stamp as "YYYY-MM-DDTHH:MM:00", none for a line without one
 fn stamp(line: &str) -> Option<String> {
     let head = line.get(..16)?;
     head.replace(' ', "T").parse::<DateTime>().ok()?;
     Some(format!("{}:00", head.replace(' ', "T")))
 }
 
-/// The watchdog's `last` and `since`: its last line ("07:31 the words"), and its lines after `start` ("words (07:31)")
 pub fn lines(log: &[String], start: &str) -> (String, Vec<String>) {
     let said: Vec<&String> = log.iter().filter(|l| l.contains(" watchdog: ")).collect();
     let last = said.last().map_or(String::new(), |l| {
@@ -115,7 +105,6 @@ pub fn lines(log: &[String], start: &str) -> (String, Vec<String>) {
     (last, since)
 }
 
-/// The same as the fields of the read
 pub fn fields(log: &[String], start: &str) -> Value {
     let (last, since) = lines(log, start);
     json!({ "last": last, "since": since })

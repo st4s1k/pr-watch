@@ -1,7 +1,3 @@
-// Every lane's Parked rows, from the item files in dev/queue/parked/<folder>/ (the item "The devboard reads Parked,
-// Later and the Waiting card itself in Rust", the read in Rust, part 2): the time and why of its `parked` (or `cut`)
-// field, what it waits for, its file (Unpark needs it) and its text; newest first. A file that fails its checks is a
-// line in `bad`.
 use super::items::{folder, lanes, titles, Item, Listed};
 use super::Kept;
 use crate::cmds::devhome::DevHome;
@@ -9,7 +5,6 @@ use crate::room::plain;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
-/// One parked item: its title, its time ("10-27 12:00"), why, the file it is in and its text ("" when none)
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct ParkedRow {
     pub title: String,
@@ -21,7 +16,6 @@ pub struct ParkedRow {
     pub md: String,
 }
 
-/// What a wait is: met by a step done, by maintenance mode, or by the maintainer's word; else unknown
 fn known(wait: &str) -> bool {
     let w = wait.trim().to_lowercase();
     let step = w
@@ -33,7 +27,6 @@ fn known(wait: &str) -> bool {
         || w == "the maintainers word"
 }
 
-/// The words a parked row shows for its waits: "" for none
 fn wait_label(waits: &[String]) -> String {
     match waits.iter().find(|w| !known(w)) {
         Some(bad) => format!("can't check '{}'", bad.trim()),
@@ -42,9 +35,6 @@ fn wait_label(waits: &[String]) -> String {
     }
 }
 
-/// Whether a parked row waits on you, by its why (DECISIONS "Needs your answer lists only what waits on you"): judged on the
-/// words before the wait's tail (" · waits: ..." or " · can't check '...'"), in any case. It does not when it says "after
-/// the switch", or "waits for" something but not "waits for the maintainer": it waits for an event or another item
 pub fn waits_on_you(why: &str) -> bool {
     let start = why.split(" · waits: ").next().unwrap_or(why);
     let start = start
@@ -57,7 +47,6 @@ pub fn waits_on_you(why: &str) -> bool {
         || (start.contains("waits for") && !start.contains("waits for the maintainer")))
 }
 
-/// When and why the item was parked, or cut ("cut: <why>")
 fn parked_or_cut(item: &Item) -> Option<(&str, String)> {
     match (&item.parked, &item.cut) {
         (Some(p), _) => Some((&p.at, p.why.clone())),
@@ -66,8 +55,6 @@ fn parked_or_cut(item: &Item) -> Option<(&str, String)> {
     }
 }
 
-/// Each lane's parked rows, keyed as the read keys its lanes. A row whose title is queued again in app, bugs, tests or
-/// rust is a half-done Unpark: left out (Tools keeps all)
 pub fn read(kept: &mut Kept, tools: &Path) -> Vec<(&'static str, Listed<ParkedRow>)> {
     let queue = DevHome::of(tools).join("queue");
     let back: Vec<String> = lanes()
@@ -106,7 +93,7 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Vec<(&'static str, Listed<ParkedRo
                     rows.push((at.to_string(), row));
                 }
             }
-            rows.sort_by(|a, b| b.0.cmp(&a.0)); // newest first
+            rows.sort_by(|a, b| b.0.cmp(&a.0));
             out.rows = rows.into_iter().map(|(_, row)| row).collect();
             (key, out)
         })

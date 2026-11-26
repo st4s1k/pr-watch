@@ -1,9 +1,3 @@
-// What each build that finished cost on its own and how long it took, with its item's size and kind, and from them what a
-// queued item is expected to cost and take (the read in Rust, part 6). It was devboard/hooks/reader/buildcosts.ts and
-// expected.ts. The builds are the answers in
-// sessions/ named <time>-build.txt: one is read once, when its result says READY (its log and its agents', its plan and failed
-// sessions' too), and kept in state/.board-build-costs.json with the newest 60; a few new ones are read in a pass. A file
-// of its own.
 use super::building::Building;
 use super::items::{self, same_title, Kind, Size};
 use super::queue::QueueRow;
@@ -21,22 +15,15 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-/// The newest builds kept
 const KEPT: usize = 60;
-/// Builds read for the first time in one pass
 const NEW: usize = 2;
-/// No result 12 h on: a session cut short or gone
 const ENDED: i64 = 12 * 3600;
-/// The builds that count for an estimate
 const LAST: usize = 10;
 
 static STAMP: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)?-[^/]*$").expect("a fixed pattern")
 });
 
-/// One build that finished: what it cost on its own (M units), its item's size and kind ("" when its file is gone), and how
-/// long it took, minutes (none: its answer is gone); the lane that built it (its .how's second line) and its result after
-/// "READY " (the commit and the title), for the In flight card to find its own build by
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Built {
     pub units: f64,
@@ -45,11 +32,9 @@ pub struct Built {
     pub minutes: Option<f64>,
     pub lane: String,
     pub ready: String,
-    /// The build session's id, whose transcript the In flight Build opens once the build is over
     pub sid: String,
 }
 
-/// A build as kept: units none for one with no cost to go by (parked, cut short, gone, or its logs not read whole)
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 struct Entry {
     units: Option<f64>,
@@ -67,7 +52,6 @@ struct Entry {
     sid: String,
 }
 
-/// The last non-empty line of a text, trimmed
 fn last_line(text: &str) -> String {
     text.lines()
         .map(str::trim)
@@ -76,19 +60,15 @@ fn last_line(text: &str) -> String {
         .to_string()
 }
 
-/// A number to `digits` places, a half to the even one as Python's round
 pub(crate) fn round(x: f64, digits: i32) -> f64 {
     let p = 10f64.powi(digits);
     (x * p).round_ties_even() / p
 }
 
-/// What an expected cost is in % of the 5-hour window, to a tenth
 pub(crate) fn window_pct(cost: f64, unit: f64) -> f64 {
     round(cost / unit, 1)
 }
 
-/// How long the build of `answer` (sessions/20261013-231107-build.txt) took, minutes to a tenth: from its name's time to the
-/// answer's last write; none with its answer gone
 fn took(answer: &Path) -> Option<f64> {
     let c = STAMP.captures(answer.file_name()?.to_str()?)?;
     let n = |i: usize| {
@@ -107,7 +87,6 @@ fn took(answer: &Path) -> Option<f64> {
     ))
 }
 
-/// The logs of the session `sid` (its own and its agents'), none when it has no id or no log
 fn logs(claude: &Path, sid: &str) -> Vec<PathBuf> {
     if sid.is_empty() {
         vec![]
@@ -116,8 +95,6 @@ fn logs(claude: &Path, sid: &str) -> Vec<PathBuf> {
     }
 }
 
-/// What these logs cost together, M units: each read from its start to its end; none when a read stopped short of the end
-/// (a log that cannot be opened, or a last line not finished), so a low figure is never kept as the build's cost
 fn units_of(logs: &[PathBuf]) -> Option<f64> {
     let mut raw = 0.0;
     for log in logs {
@@ -131,9 +108,6 @@ fn units_of(logs: &[PathBuf]) -> Option<f64> {
     Some(raw / 1e6)
 }
 
-/// What the sessions named on the .how's 4th and 5th lines cost together (an item's plan sessions and failed builds), by
-/// their answer files in the same folder; one with no session id or no log is nothing (a plan whose log is gone), one not
-/// read whole is none
 fn named_cost(kept: &mut Kept, answers: &Path, claude: &Path, how: &[&str]) -> Option<f64> {
     let names = [how.get(3), how.get(4)]
         .into_iter()
@@ -155,8 +129,6 @@ fn named_cost(kept: &mut Kept, answers: &Path, claude: &Path, how: &[&str]) -> O
     Some(total)
 }
 
-/// The item's size and kind, from its item file in its lane's queue folder (else its done folder): the .how's second line
-/// names the lane
 fn tagged(kept: &mut Kept, tools: &Path, lane: &str, item: &str) -> (String, String) {
     let folder = match lane {
         "bugs" => "bugs",
@@ -178,13 +150,11 @@ fn tagged(kept: &mut Kept, tools: &Path, lane: &str, item: &str) -> (String, Str
     (String::new(), String::new())
 }
 
-/// How old a file is, seconds; none when it is not there
 fn age(path: &Path, now: Timestamp) -> Option<i64> {
     let written = Timestamp::try_from(fs::metadata(path).ok()?.modified().ok()?).ok()?;
     Some(now.as_second() - written.as_second())
 }
 
-/// One build session by its answer file: its cost, size, kind and time once it said READY; none while it runs
 fn read_build(
     kept: &mut Kept,
     tools: &Path,
@@ -212,7 +182,7 @@ fn read_build(
     let sid = last_line(&kept.read(&sid_file).unwrap_or_default());
     let own = logs(claude, &sid);
     if own.is_empty() {
-        return Some(Entry::default()); // no log to count: no build to go by
+        return Some(Entry::default());
     }
     let how_text = kept
         .read(&PathBuf::from(format!("{}.how", answer.display())))
@@ -220,7 +190,7 @@ fn read_build(
     let how: Vec<&str> = how_text.lines().collect();
     let named = named_cost(kept, &DevHome::of(tools).join("sessions"), claude, &how);
     let Some(units) = units_of(&own).zip(named).map(|(own, named)| own + named) else {
-        return Some(Entry::default()); // a log not read whole: no build to go by
+        return Some(Entry::default());
     };
     let lane = lane_of(&how);
     let (size, kind) = tagged(kept, tools, lane, item);
@@ -235,13 +205,10 @@ fn read_build(
     })
 }
 
-/// The lane a build's .how names on its second line
 fn lane_of<'a>(how: &[&'a str]) -> &'a str {
     how.get(1).map_or("", |l| l.trim())
 }
 
-/// A kept build's lane, result and session id, read once from its answer when they were not kept with it; whether it found them
-/// (an answer that is gone leaves the build with no result, so no card finds it)
 fn fill(kept: &mut Kept, answer: &Path, entry: &mut Entry) -> bool {
     let said = kept.read(answer).unwrap_or_default();
     let Some(ready) = said
@@ -264,19 +231,16 @@ fn fill(kept: &mut Kept, answer: &Path, entry: &mut Entry) -> bool {
     true
 }
 
-/// The kept builds, from our own file; none when it is not there
 fn stored(kept: &mut Kept, state: &Path) -> BTreeMap<String, Entry> {
     kept.json(&state.join(".board-build-costs.json"))
         .and_then(|j| serde_json::from_value(j).ok())
         .unwrap_or_default()
 }
 
-/// The builds that finished, oldest first: each one's own cost in M units with its item's size and kind and how long it took
 pub fn read(kept: &mut Kept, tools: &Path, claude: &Path) -> Vec<Built> {
     read_at(kept, tools, claude, Timestamp::now())
 }
 
-/// The same as of `now`
 pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> Vec<Built> {
     let (state, answers) = (
         DevHome::of(tools).join("state"),
@@ -303,11 +267,11 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
             continue;
         };
         if entry.minutes.is_none() {
-            entry.minutes = took(&answers.join(name)); // kept before their minutes were: once each
+            entry.minutes = took(&answers.join(name));
             changed |= entry.minutes.is_some();
         }
         if entry.ready.is_empty() || entry.sid.is_empty() {
-            changed |= fill(kept, &answers.join(name), entry); // and before their lane and result were
+            changed |= fill(kept, &answers.join(name), entry);
         }
     }
     let mut read = 0;
@@ -329,7 +293,6 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
     }
     if changed {
         store.retain(|n, _| names.contains(n));
-        // the window, /progress and the runners' reads all write it: each through a temp file of its own
         super::kept::save(
             &state.join(".board-build-costs.json"),
             &serde_json::to_string(&store).unwrap_or_default(),
@@ -353,7 +316,6 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
         .collect()
 }
 
-/// The builds like an item, the closest first: of its size and kind, of its size, all
 fn like(b: &Built, size: &str, kind: &str, level: usize) -> bool {
     match level {
         0 => !size.is_empty() && b.size == size && b.kind == kind,
@@ -362,14 +324,11 @@ fn like(b: &Built, size: &str, kind: &str, level: usize) -> bool {
     }
 }
 
-/// The middle of the last 10 of `xs`; none for no value
 fn middle(xs: Vec<f64>) -> Option<f64> {
     let last = &xs[xs.len().saturating_sub(LAST)..];
     (!last.is_empty()).then(|| ShipTimes::median(last))
 }
 
-/// What an item of that size and kind is expected to cost, M units: the middle own cost of the last 10 builds of its size and
-/// kind, else of its size, else of all; none with no build to go by
 pub fn expected(builds: &[Built], size: &str, kind: &str) -> Option<f64> {
     (0..3)
         .find_map(|level| {
@@ -384,8 +343,6 @@ pub fn expected(builds: &[Built], size: &str, kind: &str) -> Option<f64> {
         .map(|m| round(m, 2))
 }
 
-/// How long an item of that size and kind is expected to take, minutes: the middle of the last 10 builds of its size and
-/// kind, else of its size, never of all (an M is not an S); none with none
 pub fn minutes_of(builds: &[Built], size: &str, kind: &str) -> Option<f64> {
     let timed = |level| {
         middle(
@@ -399,9 +356,6 @@ pub fn minutes_of(builds: &[Built], size: &str, kind: &str) -> Option<f64> {
     (0..2).find_map(timed).map(|m| round(m, 0))
 }
 
-/// Puts on each row of a lane what it is expected to cost and take: `cost` (M units), `window_pct` (that over the 5-hour
-/// window's unit, to a tenth) and `minutes` (else the runner's `usual` build); the row being built also what its session spent
-/// so far and how long it ran
 pub fn price(
     rows: &mut [QueueRow],
     built: &[Built],

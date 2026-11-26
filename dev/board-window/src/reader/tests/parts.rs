@@ -63,9 +63,7 @@ fn the_part_in_hand_follows_the_highest_built_part() {
         in_flight("The tools move: all of them", md, None),
         "The tools move, part 3 of 8"
     );
-    // an item's file may hold its lines twice: the same answer
     assert_eq!(parts_of(&format!("{md}{md}")), parts_of(md));
-    // the item's own "Next, part N:" counts only from the part in hand on
     let p = parts_of(&format!("{md}Next, part 2: the ash.\n")).unwrap();
     assert_eq!(
         p.next,
@@ -74,7 +72,6 @@ fn the_part_in_hand_follows_the_highest_built_part() {
             words: String::new()
         })
     );
-    // a quoted "Built in 3 parts" is talk about parts, not the item's own line
     assert_eq!(
         parts_of("Tests: an item \"Built in 3 parts\" with two lines is done."),
         None

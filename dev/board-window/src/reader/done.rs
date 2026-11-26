@@ -1,9 +1,3 @@
-// Every lane's Done, read from the queue branch (the item "The devboard reads every lane's Done itself in Rust", the
-// read in Rust, part 1; the maintainer, 2026-10-30: "done is never cleared automatically"): each item and part
-// finished since the lane's last Mark all seen, from the "done: <title> (<sha>)" and "part: <title> (<sha>)" commits,
-// one path for all five lanes. An app lane's item shows once a release carried it live (found on main by its sha, else
-// its title). One push of one item is one row, however many commits name it. Only Mark all seen empties it: the lane's
-// file keeps the time. A read that fails is an Err with its reason, drawn in red (donegit.rs holds the git calls).
 use super::donegit::{git, in_lane, live_on_main, queue_commits, sonar_words, Commit, Live};
 use super::holds::{iso, PAUSE_ROWS, RUNNERS};
 use super::Kept;
@@ -17,8 +11,6 @@ use std::cmp::Reverse;
 use std::collections::HashSet;
 use std::path::Path;
 
-/// One finished item or part: its time ("10-24 15:30", this Mac's), title, commit, Sonar word, text, size (S, M, L or XL) and
-/// whether it was built first as a VIP ("" and false when none)
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct DoneRow {
     pub day: String,
@@ -34,23 +26,19 @@ pub struct DoneRow {
     pub vip: bool,
 }
 
-/// A lane's Done rows, newest first, or why they could not be read
 pub type LaneDone = Result<Vec<DoneRow>, String>;
 
-/// What the read made: each lane's Done (keyed as the read keys its lanes) and why the Sonar words are missing, if so
 pub struct Read {
     pub lanes: Vec<(&'static str, LaneDone)>,
-    /// Each lane's Mark all seen as "2026-11-19 14:05" (this Mac's time): None when never marked or not readable
     pub marks: Vec<(&'static str, Option<String>)>,
     pub sonar: Option<String>,
 }
 
 const TOOLS: &str = "tools";
 
-/// A lane's name in the words of a red line
 pub(crate) fn name(key: &str) -> &'static str {
     if let Some(LaneBuilder { row: lane, n }) = LaneBuilder::of_key(key) {
-        return LaneBuilder::kept(format!("{} {n}", name(lane.1))); // "Refactor 2"
+        return LaneBuilder::kept(format!("{} {n}", name(lane.1)));
     }
     match key {
         "queue" => "Features",
@@ -61,7 +49,6 @@ pub(crate) fn name(key: &str) -> &'static str {
     }
 }
 
-/// The lines for the header's "N not read": each failed lane's, then the Sonar words'
 pub fn unread(read: &Read) -> Vec<String> {
     let lanes = read
         .lanes
@@ -76,7 +63,6 @@ pub fn unread(read: &Read) -> Vec<String> {
         .collect()
 }
 
-/// When the lane's Mark all seen was last pressed: None when never; the reason when its file does not say a time
 fn mark(
     kept: &mut Kept,
     state: &Path,
@@ -98,14 +84,13 @@ fn mark(
     let Some(seen) = json.get("doneSeen").and_then(Value::as_str) else {
         return Ok(None);
     };
-    let first = seen.split_whitespace().next().unwrap_or(""); // an old mark has a release's sha after the time
+    let first = seen.split_whitespace().next().unwrap_or("");
     match first {
         "" => Ok(None),
         t => iso(t).map(Some).ok_or_else(|| bad(t)),
     }
 }
 
-/// A file of the queue commit `at`, as git has it: kept, as a commit never changes (a shipped item's files are gone from the disk)
 fn shown_at(kept: &mut Kept, repo: &Path, at: &str, path: &str) -> Option<String> {
     let key = format!("{at}:{path}");
     if !kept.shown.contains_key(&key) {
@@ -115,8 +100,6 @@ fn shown_at(kept: &mut Kept, repo: &Path, at: &str, path: &str) -> Option<String
     kept.shown[&key].clone()
 }
 
-/// The item a commit's .json file names, as (the text of its first content file, its size, whether it was a VIP), each ""
-/// or false when none is found: from queue/ on the disk, else from the commit itself
 fn item_of(
     kept: &mut Kept,
     repo: &Path,
@@ -150,15 +133,11 @@ fn item_of(
     )
 }
 
-/// The item the tools runner has live and waits to restart for: In flight shows it, so Done leaves it out
 fn live_in_flight(kept: &mut Kept, state: &Path) -> Option<String> {
     let r = super::tools::record(kept, state).ok()??;
     (r.stage == super::stages::StageName::Live).then(|| plain(&r.item))
 }
 
-/// The time a commit counts from, and the commit to show: an app item's, once a release carried it live (None while it
-/// waits), with main's commit: by the sha it names, else by its title (a push that rebased the commit gave it a new
-/// sha); the tools runner's own when it was done
 fn shown(c: &Commit, live: Option<&[Live]>) -> Option<(jiff::Timestamp, String)> {
     let Some(live) = live else {
         return Some((c.at, c.sha.clone()));
@@ -186,7 +165,6 @@ fn row(at: jiff::Timestamp, sha: String, c: &Commit) -> DoneRow {
     }
 }
 
-/// Each lane's Done: the five lanes, keyed queue, bugs, testfix, tools, refactor
 pub fn read(kept: &mut Kept, tools: &Path) -> Read {
     let (state, repo) = (DevHome::of(tools).join("state"), tools.join(".."));
     let moved = kept.read(&state.join(".lane-ids")).is_some();
@@ -229,9 +207,7 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Read {
                     rows.push((at, sha, c));
                 }
             }
-            rows.sort_by_key(|r| Reverse(r.0)); // newest first, equal times as git gave them
-                                                // one push of one item is one row: the newest commit that names it (its done mark). A part that names no
-                                                // commit finds main's commit by the item's title, the same one the done mark names by its sha
+            rows.sort_by_key(|r| Reverse(r.0));
             let mut pushed = HashSet::new();
             rows.retain(|(_, sha, c)| {
                 sha.is_empty() || pushed.insert((plain(&c.title), sha.clone()))
@@ -259,7 +235,6 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Read {
     }
 }
 
-/// Puts each row's Sonar word on it, one git call for all; why it failed when it did
 fn with_sonar(
     kept: &mut Kept,
     repo: &Path,

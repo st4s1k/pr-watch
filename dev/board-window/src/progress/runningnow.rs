@@ -1,8 +1,3 @@
-// /progress's "Running now" (specs/progress-format.txt): a row for each runner, its label in a fixed column and what it does in one
-// line, a second line only for what more there is. A stop or a pause first, then Build (the feature runner), Tests (the tests
-// job), Tools (the tools runner), Bugs (the bug runner), Fixes (the tests runner), Refactor (the Refactor runner), and Errors when an
-// error came back after its fix shipped. The words of the TypeScript reader's running.ts, stop.ts and testsjob.ts, made from the
-// typed read; a part that could not be read says "unknown <what>: <why>" in its row.
 use super::extra::Extra;
 use super::holdwords::HoldWords;
 use super::jobwords::JobWords;
@@ -18,11 +13,9 @@ use crate::reader::shipping::StageState;
 use crate::reader::stages::{Stage, StageName};
 use serde_json::Value;
 
-const LABEL: usize = 9; // the label column
-pub(super) const ROOM: usize = LINE - 2 - LABEL; // what a line has after it
+const LABEL: usize = 9;
+pub(super) const ROOM: usize = LINE - 2 - LABEL;
 
-/// What runs now, as /progress's rows: the typed read, what only /progress reads (`ex`) and whether the board's Stop stopped
-/// everything (`by_you`)
 pub struct RunningNow<'a> {
     r: &'a Value,
     ex: &'a Extra,
@@ -30,7 +23,6 @@ pub struct RunningNow<'a> {
 }
 
 impl RunningNow<'_> {
-    /// One stage after the build, in a few words: "scripts parse", "pushed 00:31", "release: v1.76.3 · being cut, 2 of ~4 min"
     fn ship_words(x: &Stage) -> String {
         let name = x.name.word().to_lowercase();
         match x.state {
@@ -47,7 +39,6 @@ impl RunningNow<'_> {
         }
     }
 
-    /// An item being shipped at the stage it is in (the last one once all are done), and when it is released
     fn shipping(f: &Flight, before: &str) -> String {
         let Some(at) = f
             .stages
@@ -71,8 +62,6 @@ impl RunningNow<'_> {
         )
     }
 
-    /// What a runner does: the item it builds (its builder's note after, as far as it goes), the one it ships, the one built and next
-    /// to ship. `expected`: how long its build usually takes, minutes
     fn doing(
         b: Option<&Building>,
         expected: Option<f64>,
@@ -103,7 +92,6 @@ impl RunningNow<'_> {
         out
     }
 
-    /// The items a runner could not queue ('' the feature runner, 'bugs')
     fn not_applied(&self, lane: &str) -> Vec<String> {
         self.ex
             .not_applied
@@ -113,12 +101,10 @@ impl RunningNow<'_> {
             .collect()
     }
 
-    /// How long the build of the row being built is expected to take, minutes
     fn expected(rows: &[QueueRow]) -> Option<f64> {
         rows.iter().find(|r| r.building).and_then(|r| r.minutes)
     }
 
-    /// The in-flight item of a lane that is being shipped, if it is
     fn flight_of(&self, key: &str) -> Option<Flight> {
         match read::flight(self.r, key) {
             Ok(InFlight::Item(f)) => Some(*f),
@@ -126,12 +112,10 @@ impl RunningNow<'_> {
         }
     }
 
-    /// A runner that could not be read: one line in its row
     fn unknown(what: &str, why: &str) -> Vec<String> {
         vec![format!("unknown {what}: {why}")]
     }
 
-    /// Build: the feature runner, with the tests its builds failed, what shipped past a flaky test and the watchdog
     fn build(&self) -> Vec<String> {
         let (r, ex, by_you) = (self.r, self.ex, self.by_you);
         let runner = match read::runner(r, "queue") {
@@ -180,7 +164,7 @@ impl RunningNow<'_> {
                 .iter()
                 .map(|(test, error)| format!("failed: {test}: {error}")),
         );
-        more.extend(ex.settled.iter().filter(|l| !l.contains("parked")).cloned()); // a parked one is under Needs your answer
+        more.extend(ex.settled.iter().filter(|l| !l.contains("parked")).cloned());
         more.extend(self.not_applied(""));
         more.extend(ex.watchdog_since.iter().map(|l| format!("watchdog: {l}")));
         match &dog.running {
@@ -215,7 +199,6 @@ impl RunningNow<'_> {
         .lines(by_you)
     }
 
-    /// Tools: the tools runner and its item in flight at its stage, with its builder's note
     fn tools(&self) -> Vec<String> {
         let (r, ex) = (self.r, self.ex);
         let runner = match read::runner(r, "tools") {
@@ -261,7 +244,6 @@ impl RunningNow<'_> {
         .lines(self.by_you)
     }
 
-    /// Bugs: the bug runner; Fixes: the tests runner; Refactor: the Refactor runner, the same with their own words
     fn bugs(&self, key: &str, noun: &str) -> Vec<String> {
         let (r, ex) = (self.r, self.ex);
         let runner: Runner = match read::runner(r, key) {
@@ -296,8 +278,6 @@ impl RunningNow<'_> {
         .lines(self.by_you)
     }
 
-    /// The errors that came back after their fix shipped, in the last 7 days: how many and the newest, "1 came back this week, after
-    /// v1.156.3: <its item's title>" (the maintainer, 2026-10-12: "not fixing the same thing over and over again")
     fn came_back(&self) -> Vec<String> {
         let errors = match read::errors(self.r) {
             Ok(errors) => errors,
@@ -330,7 +310,6 @@ impl RunningNow<'_> {
         }
     }
 
-    /// A row: its label in the label column, its other lines under its first, each cut to the line
     fn row(label: &str, lines: Vec<String>) -> Vec<String> {
         lines
             .into_iter()
@@ -344,7 +323,6 @@ impl RunningNow<'_> {
             .collect()
     }
 
-    /// The rows with something to say, in their order, as lines
     pub fn lines(r: &Value, ex: &Extra) -> Vec<String> {
         let holds = read::holds(r);
         let now = RunningNow {

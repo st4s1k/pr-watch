@@ -1,10 +1,7 @@
-// The flags of `prw-dev progress` (mod.rs).
 use std::path::PathBuf;
 
-/// What a typo is told
 pub const USAGE: &str = "usage: prw-dev run progress [--since ISO|--all] [--peek] [--json] [--tests-job PATH] [--log PATH] [--gate PATH]";
 
-/// The flags
 #[derive(Default, Debug, PartialEq)]
 pub struct Options {
     pub peek: bool,
@@ -17,7 +14,6 @@ pub struct Options {
 }
 
 impl Options {
-    /// The flags, or none when one is not known (a word that is no flag's value, a flag with no value)
     pub fn parse(args: &[String]) -> Option<Options> {
         let mut o = Options::default();
         let mut it = args.iter();

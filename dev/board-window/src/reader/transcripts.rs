@@ -1,9 +1,3 @@
-// What a Claude session cost so far, in M units, from its own logs (the read in Rust, part 4; it was devboard/hooks/reader/
-// cost.ts and transcript.ts). Claude Code's record of a live session (<claude>/sessions/
-// <pid>.json) names its session id and folder; its replies are in <claude>/projects/<folder>/<id>.jsonl and its agents'
-// in <id>/**/*.jsonl. Each reply counts once, weighed: input 1, cache write 1.25 (5 min) or 2 (1 h), cache read 0.1,
-// output 5; Fable 2.0; Sonnet is 0.6 of Opus and Haiku 0.2. A log is read on from where the last read stopped, a part at a time,
-// and the places are kept in state/.progress-board-costs.json so a restart does not read every log again.
 use crate::Error;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -13,13 +7,9 @@ use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-/// A log is read this much at a time
 const CHUNK: u64 = 4 * 1024 * 1024;
-/// Reply keys kept per log: a reply's lines come together
 const KEYS: usize = 200;
-/// The logs of ended sessions kept in the file
 const ENDED: usize = 20;
-/// Each model's weight against Opus (list price: Fable 5.2 $8/$40 per M, Opus 5.5 $4/$20)
 const MODEL: [(&str, f64); 4] = [
     ("opus", 1.0),
     ("fable", 2.0),
@@ -27,8 +17,6 @@ const MODEL: [(&str, f64); 4] = [
     ("haiku", 0.2),
 ];
 
-/// Where the last read of a log stopped: the byte, the units so far, the last replies' keys, and the units of the replies
-/// from a moment on (the runners' shares of the week, shares.rs)
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Place {
     pub at: u64,
@@ -38,7 +26,6 @@ pub struct Place {
     pub week: f64,
 }
 
-/// The places of the logs, by path: loaded from the file once, saved back only when they changed
 #[derive(Default)]
 pub struct Places {
     file: Option<PathBuf>,
@@ -48,7 +35,6 @@ pub struct Places {
 }
 
 impl Places {
-    /// The places kept in `file` (none yet when it is missing or odd); `save` writes them back there
     pub fn open(file: &Path) -> Places {
         let by: BTreeMap<String, Place> = fs::read_to_string(file)
             .ok()
@@ -63,14 +49,12 @@ impl Places {
         }
     }
 
-    /// Opens `file` the first time; the later calls leave the places as they are
     pub fn at(&mut self, file: &Path) {
         if self.file.is_none() {
             *self = Places::open(file);
         }
     }
 
-    /// The place of a log, the start of it when none is kept
     pub fn get(&mut self, log: &Path) -> Place {
         self.by.get(&key(log)).cloned().unwrap_or_default()
     }
@@ -80,7 +64,6 @@ impl Places {
         self.by.insert(key(log), place);
     }
 
-    /// Writes the places back when they changed: those read now, and the newest 20 of the logs that are not read now
     pub fn save(&mut self) {
         let Some(file) = self.file.clone() else {
             return;
@@ -114,7 +97,6 @@ fn key(log: &Path) -> String {
     log.to_string_lossy().into_owned()
 }
 
-/// One reply's units: `usage` is the reply's token counts, `model` the model that made it
 pub fn units(usage: &Value, model: &str) -> f64 {
     let n = |v: &Value| v.as_f64().unwrap_or(0.0);
     let written_1h = n(&usage["cache_creation"]["ephemeral_1h_input_tokens"]);
@@ -130,7 +112,6 @@ pub fn units(usage: &Value, model: &str) -> f64 {
         .map_or(1.0, |(_, weight)| *weight)
 }
 
-/// A value as JavaScript's String() prints it for a reply's key: the text itself, "undefined" for none
 fn shown(v: &Value) -> String {
     match v {
         Value::Null => "undefined".into(),
@@ -139,8 +120,6 @@ fn shown(v: &Value) -> String {
     }
 }
 
-/// The units of these log lines added to `place`, each reply once (by its message id and request id); with `since`, those of
-/// the replies from then on are summed apart too
 pub fn add_lines(text: &str, place: &mut Place, since: Option<Timestamp>) {
     let mut seen: HashSet<String> = place.keys.iter().cloned().collect();
     for line in text.lines().filter(|l| l.contains("\"usage\"")) {
@@ -173,8 +152,6 @@ pub fn add_lines(text: &str, place: &mut Place, since: Option<Timestamp>) {
     place.keys.drain(..extra);
 }
 
-/// A log read on one chunk from its place: the whole lines past it. A file smaller than the place is a new one under the
-/// name: it starts over. False when nothing more could be taken: the end, or a line still being written
 pub fn chunk_on(path: &Path, place: &mut Place, since: Option<Timestamp>) -> bool {
     let Ok(mut file) = File::open(path) else {
         return false;
@@ -199,19 +176,17 @@ pub fn chunk_on(path: &Path, place: &mut Place, since: Option<Timestamp>) -> boo
             true
         }
         None if chunk.len() as u64 == CHUNK => {
-            place.at += CHUNK; // one line past a chunk: no reply, gone past
+            place.at += CHUNK;
             true
         }
         None => false,
     }
 }
 
-/// A log read on from its place to its end, a chunk at a time
 pub fn read_on(path: &Path, place: &mut Place) {
     while chunk_on(path, place, None) {}
 }
 
-/// The session id and folder of the Claude session `pid`, or why there are none
 pub fn record_of(claude: &Path, pid: &str) -> Result<(String, String), Error> {
     let file = claude.join("sessions").join(format!("{pid}.json"));
     let text = fs::read_to_string(&file)
@@ -230,15 +205,12 @@ pub fn record_of(claude: &Path, pid: &str) -> Result<(String, String), Error> {
     }
 }
 
-/// Claude Code's folder for a working folder: each character not a letter or a digit is a dash
 pub fn project_folder(cwd: &str) -> String {
     cwd.chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
         .collect()
 }
 
-/// The transcript of session `sid` (in its folder's project, else the first project that has it) and the logs of its
-/// agents beside it; none when the transcript is not there
 pub fn logs_of(claude: &Path, sid: &str, cwd: &str) -> Vec<PathBuf> {
     let projects = claude.join("projects");
     let name = format!("{sid}.jsonl");
@@ -261,7 +233,6 @@ pub fn logs_of(claude: &Path, sid: &str, cwd: &str) -> Vec<PathBuf> {
     main.map_or(vec![], |main| with_agents(&main))
 }
 
-/// A transcript and the logs of its agents beside it
 pub fn with_agents(main: &Path) -> Vec<PathBuf> {
     let mut agents = Vec::new();
     agents_in(&main.with_extension(""), &mut agents);
@@ -269,7 +240,6 @@ pub fn with_agents(main: &Path) -> Vec<PathBuf> {
     std::iter::once(main.to_path_buf()).chain(agents).collect()
 }
 
-/// Every .jsonl under `folder`
 fn agents_in(folder: &Path, found: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
         let path = entry.path();
@@ -281,11 +251,8 @@ fn agents_in(folder: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
-/// How much of the end of a transcript the last words are looked for in
 const TAIL: u64 = 400_000;
 
-/// The last words of the Claude session `pid`: its latest text, in single spaces, from the end of its own transcript. None
-/// when it has no record or no transcript; "" when no reply at the end has a text
 pub fn note_of(claude: &Path, pid: &str) -> Option<String> {
     let (sid, cwd) = record_of(claude, pid).ok()?;
     let path = logs_of(claude, &sid, &cwd).into_iter().next()?;
@@ -314,13 +281,11 @@ pub fn note_of(claude: &Path, pid: &str) -> Option<String> {
     Some(String::new())
 }
 
-/// What the Claude session `pid` cost so far in M units (two decimals), or why it cannot be said
 pub fn cost(claude: &Path, pid: &str, places: &mut Places) -> Result<f64, Error> {
     cost_so_far(claude, pid, places)?
         .ok_or_else(|| Error::Unread(format!("session {pid} has no record or log yet")))
 }
 
-/// The same, with none while the session has no record or no log: it has not replied yet, which is no error
 pub fn cost_so_far(claude: &Path, pid: &str, places: &mut Places) -> Result<Option<f64>, Error> {
     if !claude
         .join("sessions")

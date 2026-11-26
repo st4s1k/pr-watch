@@ -1,7 +1,3 @@
-// The Errors card, made from files and git (the read in Rust, part 10): each PR Watch error record the runner's triage took
-// (state/errors.json, written by src/errors/store.rs), what it decided and where that stands now, and the counts. A file
-// it cannot read, a kind it does not know and a git or log read that fails are a reason in red, never a calm card.
-// The follow rule was follow() and status() in devboard/hooks/reader/errors.ts. landed.rs was landed.ts (main's own commits and the dropped).
 use super::holds::iso;
 use super::items::dots_off;
 use super::landed::{self, Open};
@@ -18,7 +14,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::LazyLock;
 
-/// What the triage decided for a record
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -45,13 +40,11 @@ impl Kind {
         })
     }
 
-    /// Whether the triage queued an item for it: followed in queue.log
     fn queued(self) -> bool {
         matches!(self, Kind::Bug | Kind::Back)
     }
 }
 
-/// What the triage said about a record ("" for what it did not say). A kind it does not give is the word, as the reason
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Outcome {
     pub kind: Result<Kind, String>,
@@ -63,7 +56,6 @@ pub struct Outcome {
     pub commit: String,
 }
 
-/// Where a record stands now
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub enum Status {
     Looked,
@@ -98,7 +90,6 @@ impl Status {
         }
     }
 
-    /// Whether it is over, so Clear may take it off the list
     pub fn finished(&self) -> bool {
         matches!(
             self,
@@ -107,7 +98,6 @@ impl Status {
     }
 }
 
-/// One error record as the card shows it
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct ErrorRow {
     pub id: String,
@@ -129,7 +119,6 @@ pub struct Counts {
     pub came_back: usize,
 }
 
-/// The rows newest first, their counts, whether there is no store yet, and what it could not read (one line each)
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct Errors {
     pub rows: Vec<ErrorRow>,
@@ -141,7 +130,6 @@ pub struct Errors {
 
 type Entry = Map<String, Value>;
 
-/// "came back this week": the last 7 days
 const WEEK_SECONDS: i64 = 7 * 24 * 3600;
 
 fn re(pattern: &str) -> Regex {
@@ -149,33 +137,27 @@ fn re(pattern: &str) -> Regex {
 }
 
 static RELEASED: LazyLock<Regex> = LazyLock::new(|| re(r"^\s+released (v\S+)"));
-/// The bug runner pushed to main, or its release step did not release: what was shipping now waits for a release
 static PUSHED: LazyLock<Regex> =
     LazyLock::new(|| re(r"^\s+(pushed \w+ to main|nothing to release|release v\S+ failed)"));
 static PARKED: LazyLock<Regex> = LazyLock::new(|| re(r#"^\s+parked "(.+?)":"#));
 
-/// A field's text, "" when it is missing or no text
 fn text_of(e: &Entry, key: &str) -> String {
     e.get(key).and_then(Value::as_str).unwrap_or("").to_string()
 }
 
-/// The triage's word on a record: its outcome, none when it has no record of one
 fn outcome_of(e: &Entry) -> Option<&Entry> {
     e.get("outcome").and_then(Value::as_object)
 }
 
-/// A title as the follow rule keys it: trimmed, closing full stops off
 pub(crate) fn key(title: &str) -> String {
     dots_off(title.trim()).trim().to_string()
 }
 
-/// Each followed title and where the bug runner's lines put it
 struct Followed {
     state: BTreeMap<String, Status>,
-    want: BTreeMap<String, i64>, // when the first record of the title was taken, to the minute (seconds since 1970)
+    want: BTreeMap<String, i64>,
 }
 
-/// When the first queued record of each title was taken, to the minute (seconds since 1970)
 fn want_of(entries: &[Entry]) -> BTreeMap<String, i64> {
     let mut want: BTreeMap<String, i64> = BTreeMap::new();
     for e in entries {
@@ -193,8 +175,6 @@ fn want_of(entries: &[Entry]) -> BTreeMap<String, i64> {
     want
 }
 
-/// Each item a triage queued (a bug, or one that came back), where it is: queued, building, shipping, pushed, fixed in vX.Y.Z,
-/// parked; only the bug runner's lines after the record was taken count (errors.ts follow(), line for line)
 fn follow(entries: &[Entry], log: &[String]) -> Followed {
     let want = want_of(entries);
     let mut state: BTreeMap<String, Status> =
@@ -216,7 +196,7 @@ fn follow(entries: &[Entry], log: &[String]) -> Followed {
         let line = after_stamp(l);
         let Some(text) = line.strip_prefix("[bugs] ") else {
             if let Some(c) = RELEASED.captures(line) {
-                fixed(&mut state, &unreleased, &c[1]); // a release of main holds what the bug runner pushed before
+                fixed(&mut state, &unreleased, &c[1]);
                 unreleased.clear();
             }
             continue;
@@ -238,7 +218,7 @@ fn follow(entries: &[Entry], log: &[String]) -> Followed {
         } else if (text.starts_with("stopping") || text.starts_with("no progress on"))
             && now == Some(Status::Building)
         {
-            state.insert(cur.clone().unwrap_or_default(), Status::Queued); // it is built again from the list
+            state.insert(cur.clone().unwrap_or_default(), Status::Queued);
         } else if let Some(tag) = released {
             fixed(
                 &mut state,
@@ -268,7 +248,6 @@ fn follow(entries: &[Entry], log: &[String]) -> Followed {
     Followed { state, want }
 }
 
-/// The error records each followed title came from
 fn records_of(entries: &[Entry]) -> BTreeMap<String, Vec<String>> {
     let mut ids: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for e in entries {
@@ -284,7 +263,6 @@ fn records_of(entries: &[Entry]) -> BTreeMap<String, Vec<String>> {
     ids
 }
 
-/// Every title the triage queued in state/errors.json, for the slow thread's look at main (landed.rs)
 pub(crate) fn open_in_store(kept: &mut Kept, tools: &Path) -> BTreeMap<String, Open> {
     let Some(text) = kept.read(&DevHome::of(tools).join("state/errors.json")) else {
         return BTreeMap::new();
@@ -310,8 +288,6 @@ pub(crate) fn open_in_store(kept: &mut Kept, tools: &Path) -> BTreeMap<String, O
         .collect()
 }
 
-/// Where a record stands: what main's commits and the item files say (`ended`), else the bug runner's lines (errors.ts
-/// status()); `unsure` when queue.log is gone and nothing else says
 fn status_of(
     e: &Entry,
     followed: &Followed,
@@ -353,13 +329,10 @@ fn outcome_row(o: &Entry) -> Outcome {
     }
 }
 
-/// A record's time (UTC, ...Z, or this Mac's) in pr-watch's words; "" when it is none
 fn local(at: &str, now: &Zoned) -> String {
     iso(&at.replace('Z', "+00:00")).map_or(String::new(), |t| When::said(t, now))
 }
 
-/// The error records of state/errors.json, newest first, with where each stands and the counts. `log` is queue.log's lines
-/// (`log_there`: whether the file is there). No file is no errors yet; one that is no JSON or no list is an error
 pub fn read(
     kept: &mut Kept,
     tools: &Path,
@@ -396,7 +369,6 @@ pub fn read(
     if unsure {
         bad.push("Errors: queue.log is gone: where its bug stands is not known".into());
     }
-    // an item that landed or was dropped outside the bug runner (by hand, from the cloud): main's own commits say so
     let ids = records_of(&entries);
     let open: BTreeMap<String, Open> = followed
         .want
@@ -432,7 +404,7 @@ pub fn read(
         .enumerate()
         .map(|(i, e)| (text_of(e, "taken"), text_of(e, "failingSince"), i))
         .collect();
-    order.sort_by(|a, b| (&b.0, &b.1).cmp(&(&a.0, &a.1))); // newest first; a tie keeps the file's order
+    order.sort_by(|a, b| (&b.0, &b.1).cmp(&(&a.0, &a.1)));
     let rows: Vec<ErrorRow> = order
         .iter()
         .map(|(_, _, i)| {
@@ -467,7 +439,6 @@ pub fn read(
     })
 }
 
-/// How many were decided today, are still going, are over, and came back in the last 7 days
 fn counts_of(rows: &[ErrorRow], now: &Zoned) -> Counts {
     let today = now.strftime("%Y-%m-%d").to_string();
     let at_of = |r: &ErrorRow| r.outcome.as_ref().map(|o| o.at.clone()).unwrap_or_default();
@@ -486,14 +457,11 @@ fn counts_of(rows: &[ErrorRow], now: &Zoned) -> Counts {
 }
 
 impl Errors {
-    /// Takes the rows with these ids off at once, as `errorwatch --clear-shown` will; the counts follow
     pub fn clear(&mut self, ids: &[String], now: &Zoned) {
         self.rows.retain(|r| !ids.contains(&r.id));
         self.counts = counts_of(&self.rows, now);
     }
 
-    /// The ids of the finished rows: what Clear done takes off the list. The store clears every entry of an id, so an id that
-    /// failed again and goes on (a newer entry, not finished) is left whole
     pub fn finished(&self) -> Vec<String> {
         let going: Vec<&str> = self
             .rows
@@ -515,7 +483,6 @@ impl Errors {
     }
 }
 
-/// The lines for the header's "N not read": the read's reason, or each line the rows could not be read for
 pub fn unread(found: &Result<Errors, Error>) -> Vec<String> {
     match found {
         Ok(errors) => errors.bad.clone(),

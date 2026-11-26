@@ -1,10 +1,3 @@
-// The Queue of the Features, Bugs, Tests and Refactor lanes, read from the item files (the read in Rust, part 6): the items of a
-// lane's folder in the order its runner picks them (order.rs), the one being built first and marked, the VIP marks right after
-// it, what each waits for, its spec when the file is there, and what each is expected to cost and take (buildcosts.rs). A
-// file that fails its checks is a red line under the rows, counted in the header; an item with no estimate says so, never
-// "about 0 min". The Tools lane's rows are read the same way (part 8): the item in flight first and marked while it is built
-// or checked, with what its build session spent so far, out of the queue once it waits to merge or go live (tools.rs reads
-// its record).
 use super::buildcosts::{price, Built};
 use super::holds::{PAUSE_ROWS, RUNNERS};
 use super::items::{self, dots_off, same_title, Item, Kind, Listed, Size};
@@ -33,56 +26,36 @@ use std::sync::LazyLock;
 static SPEC: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\bSpecs?:\s+(specs/[\w.-]+\.md)\b").expect("a fixed pattern"));
 
-/// One row of a lane's Queue: its place, its item, what it waits for, and what its build is expected to cost and take
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct QueueRow {
-    /// Its place in the list as the runner picks it (the VIP marks do not change it), from 1
     pub n: usize,
     pub id: String,
     pub title: String,
     pub size: Option<Size>,
     pub kind: Option<Kind>,
-    /// The runner builds it now
     pub building: bool,
-    /// Marked VIP: it builds first, past the automatic waits
     pub vip: bool,
-    /// Lifted, not marked: the marked item that needs it (a marked row has none)
     pub lifted_by: Option<Lifter>,
-    /// "waits for <title>" while an item it needs is not done
     pub waits: String,
-    /// The same on one short line for a header: the first need's head, its lane when it is another's, "+N more"
     pub waits_short: String,
-    /// The ids of the items it needs and are not done
     pub after: Vec<String>,
-    /// Those of `after` that are parked
     pub after_parked: Vec<String>,
-    /// The spec its text names, its full path, when the file is there
     pub spec: String,
-    /// The missing pictures its wait record names (`state/picture-waits.json`)
     pub picture: Vec<String>,
-    /// Every missing picture in its wait record is a file again, waiting for Yes
     pub drawn: bool,
-    /// The mockup session did not start when the missing picture was found
     pub no_agent: bool,
     pub md: String,
     pub part: String,
-    /// Its Parts row (and list) when the item is built in parts (partsrow::queued)
     pub parts: Option<PartsRow>,
-    /// What its build is expected to cost, M units; none with no build to go by
     pub cost: Option<f64>,
-    /// The same in % of the 5-hour window, to a tenth
     pub window_pct: Option<f64>,
-    /// How long its build is expected to take, minutes
     pub minutes: Option<f64>,
-    /// The item being built: what its session spent so far, M units
     pub spent: Option<f64>,
-    /// The item being built: how long since its build started, minutes
     pub ran: Option<u64>,
 }
 
 impl QueueRow {
-    /// What a row with a missing picture says it waits for (the one place of these words): empty when no picture is missing
     pub fn picture_words(&self) -> &'static str {
         match (self.picture.is_empty(), self.no_agent) {
             (true, _) => "",
@@ -91,8 +64,6 @@ impl QueueRow {
         }
     }
 
-    /// What the row says of its build: "Its build takes about 26 min and about 0.9 % of the 5-hour window.", either part
-    /// alone when only one is known, or that there is no build to go by
     pub fn takes(&self) -> String {
         let min = self
             .minutes
@@ -112,23 +83,16 @@ impl QueueRow {
         }
     }
 
-    // A queue row that waits for another item (the maintainer, 2026-10-30: it sorts after that item; 2026-11-02: it says
-    // "after <item>" as a grey note after its title, and keeps its place number). The runner skips such a row until its needs are done (`LaneQueue::buildable` in loops/lanequeue.rs), so the
-    // list is shown in the order the rows can build.
-    /// The queue in the order its items can build: an item that waits for another one of this queue comes right after it;
-    /// the rest (no need, or a need in another lane) stay as they stood
     pub fn by_needs(mut left: Vec<&QueueRow>) -> Vec<&QueueRow> {
         let mut out: Vec<&QueueRow> = vec![];
         while !left.is_empty() {
             let ready = |x: &&QueueRow| !x.after.iter().any(|n| left.iter().any(|o| o.id == *n));
-            let at = left.iter().position(ready).unwrap_or(0); // a loop of needs: as it stood
+            let at = left.iter().position(ready).unwrap_or(0);
             out.push(left.remove(at));
         }
         out
     }
 
-    /// What the row says after its title while it waits: "after <item>", the item furthest down `next` that it waits for
-    /// (the last of its needs when none is in `next`); nothing when it waits for none
     pub fn after_note(&self, next: &[&QueueRow]) -> String {
         let furthest = self
             .after
@@ -146,7 +110,6 @@ impl QueueRow {
         })
     }
 
-    /// The item the note's "after" names: the same one `after_note` says
     pub fn after_need(&self, next: &[&QueueRow]) -> String {
         self.after
             .iter()
@@ -156,9 +119,6 @@ impl QueueRow {
     }
 }
 
-/// What the prices of the rows come from: the builds that finished, each runner's usual build (minutes, by lane key), the
-/// 5-hour window's unit (M units in 1 %), how long the tools runner's build session has run (none while none runs) and what
-/// that session cost so far, M units (none when it is not known)
 pub struct Prices<'a> {
     pub built: &'a [Built],
     pub usual: &'a [(&'static str, Option<f64>)],
@@ -167,7 +127,6 @@ pub struct Prices<'a> {
     pub tools_spent: Option<f64>,
 }
 
-/// Where an item is: in the queue, parked, later or done
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum At {
     Queued,
@@ -176,10 +135,8 @@ pub(crate) enum At {
     Done,
 }
 
-/// Every item by id, in any lane and any state: its fields and where it is. A done one wins
 pub(crate) type Known = HashMap<String, (Item, At)>;
 
-/// The items of the five lanes' folders (queued, parked, later, done), their fields only
 pub(crate) fn known(kept: &mut Kept, queue: &Path) -> Known {
     let mut all = Known::new();
     for (id, _) in &PAUSE_ROWS[..RUNNERS] {
@@ -199,8 +156,6 @@ pub(crate) fn known(kept: &mut Kept, queue: &Path) -> Known {
     all
 }
 
-/// The item that really blocks a need: down the chain of needs of queued items to the first that is not queued (parked, later,
-/// in no folder) or has no open need left. It stops at an item it has seen
 fn blocker<'a>(id: &'a str, known: &'a Known) -> &'a str {
     let (mut cur, mut seen) = (id, vec![id]);
     while let Some((item, At::Queued)) = known.get(cur) {
@@ -220,11 +175,6 @@ fn blocker<'a>(id: &'a str, known: &'a Known) -> &'a str {
     cur
 }
 
-/// What a row waits for, in full and short (`lane`: the row's own). Full: "waits for <title>" of the item that really blocks
-/// (`blocker`); "waits for your answer on <title>" when that one is parked and waits on you; "<title> (parked)" when parked for
-/// another reason; one in later or in no folder "<title or id>: not in the queue"; a part need says its part ("<head>, part 5
-/// of 8"); the parts joined by " · ". Short: the first need's head ("Guard tests hold the code's shape"), its lane in brackets
-/// when it is another lane's, then "+N more". `text_of`: a queued, parked or later item's text by id
 fn wait_words(
     needs: &[String],
     known: &Known,
@@ -290,13 +240,11 @@ fn wait_words(
     )
 }
 
-/// An item's text, the first of its files, when it is not done (a done item's needs are met whole)
 pub(crate) fn text_in(kept: &mut Kept, queue: &Path, known: &Known, id: &str) -> Option<String> {
     let (item, _) = known.get(id).filter(|(_, at)| *at != At::Done)?;
     kept.read(&queue.join(item.content.first()?))
 }
 
-/// A row of an item: its fields, its text and the spec its text names when that file is there
 fn row(item: &Item, md: &str, tools: &Path, n: usize) -> QueueRow {
     let spec = SPEC
         .captures(md)
@@ -314,7 +262,6 @@ fn row(item: &Item, md: &str, tools: &Path, n: usize) -> QueueRow {
     }
 }
 
-/// The titles a lane's VIP marks hold, in the order marked (state/vip-<lane id>.json; the state name before the move to ids)
 pub(super) fn vip_titles(
     kept: &mut Kept,
     state: &Path,
@@ -334,9 +281,6 @@ pub(super) fn vip_titles(
         .collect()
 }
 
-/// The rows with the VIP ones (`vip`: the ids the marks lift, needs first, vipneeds.rs) moved up to the first places after the
-/// one being built, in that order; the one being built stays first and is flagged when its id is lifted; an id that is not in
-/// the list changes nothing
 fn with_vips(rows: Vec<QueueRow>, vip: &[Lift]) -> Vec<QueueRow> {
     let lift = |id: &str| vip.iter().find(|l| l.id == id);
     let marked: Vec<usize> = vip
@@ -361,8 +305,6 @@ fn with_vips(rows: Vec<QueueRow>, vip: &[Lift]) -> Vec<QueueRow> {
     building.chain(vips).chain(rest).collect()
 }
 
-/// The lane's item being built, as a row: from its file in the lane's folder, else in done/ (it may have moved there already);
-/// none when no file has it
 fn building_row(
     kept: &mut Kept,
     queue: &Path,
@@ -376,7 +318,7 @@ fn building_row(
         .find(|(i, _)| same_title(&i.title, title))
         .map(|(i, md)| (i.clone(), md.clone()));
     let (item, md) = own.or_else(|| {
-        let done = items::fields_in(kept, queue, &format!("done/{id}")); // a done folder is long: only the one item's text is read
+        let done = items::fields_in(kept, queue, &format!("done/{id}"));
         let item = done
             .rows
             .into_iter()
@@ -395,9 +337,6 @@ fn building_row(
     })
 }
 
-/// One lane's Queue (`ids`: its folder and its state name): the item being built first, then its folder's items in the
-/// runner's order, the VIP-marked ones right after the first; `out`: an item that is no queue item any more (it waits to merge
-/// or go live)
 fn lane(
     kept: &mut Kept,
     tools: &Path,
@@ -435,7 +374,7 @@ fn lane(
         );
     }
     if known_of.is_none() && found.iter().any(|(i, _)| !i.needs.is_empty()) {
-        *known_of = Some(known(kept, &queue)); // a lane with no needs reads nothing more
+        *known_of = Some(known(kept, &queue));
     }
     let plain: Vec<Item> = found.iter().map(|(i, _)| i.clone()).collect();
     let order = Order {
@@ -505,9 +444,6 @@ fn lane(
     }
 }
 
-/// Every lane's Queue, keyed as the read keys its lanes (queue, bugs, testfix, tools, refactor). `runners` tell which item each
-/// runner builds, and `record` the item the tools runner has in flight (a record that cannot be read leaves the Tools queue as
-/// its folder has it: the lane's In flight says why)
 pub fn read(
     kept: &mut Kept,
     tools: &Path,
@@ -543,7 +479,6 @@ pub fn read(
                 now,
             );
             price(&mut listed.rows, prices.built, usual, prices.unit, None);
-            // what its item spent: its build session's cost so far; in its check, with no session, all of its cost
             let in_check = prices.tools_ran.is_none()
                 && matches!(record, Ok(Some(r)) if r.stage == StageName::Check);
             for r in listed.rows.iter_mut().filter(|r| r.building) {
@@ -561,7 +496,6 @@ pub fn read(
                 .find(|(key, _)| key == name)
                 .and_then(|(_, r)| r.as_ref().ok());
             let building = runner.and_then(|r| r.building.as_ref());
-            // the items of builders 2..n leave the lane's list: each one's own part shows it
             let others: Vec<&str> = runners
                 .iter()
                 .filter(|(key, _)| LaneBuilder::of_key(key).is_some_and(|b| b.row.1 == *name))
@@ -576,7 +510,6 @@ pub fn read(
                 &vip,
                 now,
             );
-            // an item whose part is in its check: In flight says that part, so its row says none
             let in_check = runner
                 .and_then(|r| r.ship.as_ref())
                 .filter(|s| !s.parked && s.push != StageState::Done);

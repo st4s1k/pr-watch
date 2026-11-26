@@ -1,7 +1,3 @@
-// The eight timed and background jobs in the Jobs table's order: the five Claude jobs (Groom, Docs sweep, Doctors, Errors
-// triage, Refactor finder), then the release cut, the tests job and the Windows and Linux check (the maintainer, 2026-11-07: "a job needs
-// to have info about when it runs"). Each row's state, whether it runs now (its tmux session or a runner session with its
-// label), its last run, its next run (its rule as text, no clock time: jobclock.rs), its hover, and why its clock could not be read.
 use super::doctors::{LANES, MOST};
 use super::holds::{iso, At, Holds};
 use super::jobclock::JobClock;
@@ -21,7 +17,6 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
 
-/// One row of the Jobs table
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Job {
     pub key: String,
@@ -33,13 +28,10 @@ pub struct Job {
     pub tip: String,
     #[serde(default)]
     pub why: Option<String>,
-    /// Paused by you: its own Pause or the top one. Its next start waits for Resume
     #[serde(default)]
     pub paused: bool,
 }
 
-/// The Doctors row's hover: the count line ("Refactor 1 of 3 in 12 h", "None in 12 h") over a line for every lane. The
-/// row's State reads Idle or Running, as the other jobs' do.
 fn doctors_tip(each: &[(String, usize)]) -> String {
     let fallback: Vec<(String, usize)>;
     let list = if each.is_empty() {
@@ -68,13 +60,11 @@ fn doctors_tip(each: &[(String, usize)]) -> String {
         .join("\n")
 }
 
-/// Parses the YYYYMMDD-HHMMSS stamp at the start of an answer filename in local time
 fn stamp(name: &str) -> Option<Timestamp> {
     let dt = DateTime::strptime("%Y%m%d-%H%M%S", name.get(..15)?).ok()?;
     Some(dt.to_zoned(TimeZone::system()).ok()?.timestamp())
 }
 
-/// When the newest `sessions/*-<label>.txt` began ("13:05", "yesterday 14:41"), or "not yet" when none exists
 fn last_session(tools: &Path, label: &str, now: &Zoned) -> String {
     let suffix = format!("-{label}.txt");
     let newest = fs::read_dir(DevHome::of(tools).join("sessions"))
@@ -110,7 +100,6 @@ fn from_clock(key: &str, name: &str, c: JobClock, session_runs: bool) -> Job {
     }
 }
 
-/// A row before its read has run
 fn idle(key: &str, name: &str, next: &str, tip: String) -> Job {
     Job {
         key: key.into(),
@@ -125,7 +114,6 @@ fn idle(key: &str, name: &str, next: &str, tip: String) -> Job {
     }
 }
 
-/// The eight jobs before a read has run
 pub fn defaults() -> Vec<Job> {
     let claude = JOBS.iter().map(|&(key, name, _)| match key {
         "doctor" => idle(key, name, JobClock::event(key), doctors_tip(&[])),
@@ -141,8 +129,6 @@ pub fn defaults() -> Vec<Job> {
         .collect()
 }
 
-/// A job paused by you since `at`: its State says so and its next run waits for Resume. A time that could not be read is
-/// left out here (the header's "not read" names it). Whether a session runs now stays as read: it finishes
 fn held_job(job: Job, at: &At) -> Job {
     let state = match at {
         Ok(hm) => format!("Paused by you · {hm}"),
@@ -156,7 +142,6 @@ fn held_job(job: Job, at: &At) -> Job {
     }
 }
 
-/// The seconds a state file says (when a job last started), none for no file, no number or 0
 fn started(kept: &mut Kept, tools: &Path, file: &str) -> Option<Timestamp> {
     let seconds = kept
         .read(&DevHome::of(tools).join("state").join(file))?
@@ -166,8 +151,6 @@ fn started(kept: &mut Kept, tools: &Path, file: &str) -> Option<Timestamp> {
     JobClock::stamp(seconds)
 }
 
-/// A timer's row (the release cut, the Windows and Linux check): its last start from the file the
-/// watchdog or the tests job keeps, its next run its rule alone, running while its session runs
 fn timer(
     kept: &mut Kept,
     tools: &Path,
@@ -188,10 +171,10 @@ fn timer(
         _ => {
             let job = kept.json(&DevHome::of(tools).join("state/tests-job.json"));
             let last = job.as_ref().and_then(|j| j["since"].as_str()).and_then(iso);
-            (last, job.is_some_and(|j| j["state"] == "running")) // its tmux session never ends: the suite running is the state
+            (last, job.is_some_and(|j| j["state"] == "running"))
         }
     };
-    let next = JobClock::event(key).to_string(); // its own rule starts it
+    let next = JobClock::event(key).to_string();
     let last = last.map_or("not yet".to_string(), |t| {
         JobClock::seen(t.as_second(), now)
     });
@@ -208,8 +191,6 @@ fn timer(
     }
 }
 
-/// The Refactor finder's row: its last start from the file the watchdog keeps, its next one a day later (the rule after it), its
-/// hover the last weekly model read; running while its tmux session or a runner session of its label runs
 fn finder(
     kept: &mut Kept,
     tools: &Path,
@@ -245,7 +226,6 @@ fn finder(
     }
 }
 
-/// The eight jobs in `JOBS` then `TIMERS` order; `held`: the pauses
 pub fn read(
     kept: &mut Kept,
     tools: &Path,

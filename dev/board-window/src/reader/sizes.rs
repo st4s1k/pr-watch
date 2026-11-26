@@ -1,8 +1,5 @@
-// An item's size and kind (the item files' `size` and `kind`), in the order a queue takes them: a size S, M, L or XL, a kind
-// bug, parity, behaviour, feature, docs or polish. It was the lists in devboard/hooks/reader/item.ts and order.ts.
 use serde::{Deserialize, Serialize};
 
-/// An item's size; an XL takes an L's turn, after the L's
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Size {
     S,
@@ -12,7 +9,6 @@ pub enum Size {
 }
 
 impl Size {
-    /// The size as the item file and the board write it: "S"
     pub fn word(self) -> &'static str {
         match self {
             Size::S => "S",
@@ -22,7 +18,6 @@ impl Size {
         }
     }
 
-    /// The turn slot an item of this size takes: S, M or L
     pub(crate) fn slot(self) -> usize {
         match self {
             Size::S => 0,
@@ -32,8 +27,6 @@ impl Size {
     }
 }
 
-/// An item's kind, in the order a size takes them: bug, parity, behaviour, feature, docs, polish, then any other one word
-/// (lowercase letters and hyphens, the maintainer 2026-11-04) as written, in the order of its letters
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(try_from = "String", into = "String")]
 pub enum Kind {
@@ -47,7 +40,6 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// The kind as the item file and the board write it: "bug"
     pub fn word(&self) -> &str {
         match self {
             Kind::Bug => "bug",

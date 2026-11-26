@@ -1,8 +1,6 @@
-// Every item of the queue folder, read at once: what `Pairs::all` gives and `Queue::sync` and the stray sweep look at.
 use crate::reader::items::Item;
 use std::collections::HashSet;
 
-/// Every item of every lane and state, with its path under the queue folder; the faults of those it refused; the orphans
 pub struct All {
     pub items: Vec<(String, Item)>,
     pub refused: Vec<String>,
@@ -10,7 +8,6 @@ pub struct All {
 }
 
 impl All {
-    /// The file a fault line names: its first word before ": "; "" when it names none
     pub fn file_of(fault: &str) -> &str {
         fault
             .split_once(": ")
@@ -19,10 +16,9 @@ impl All {
             .unwrap_or("")
     }
 
-    /// The lines of what does not fit: a content path with no .md, an id in two folders, an .md under items/ no item names
     pub fn orphans(found: &[(String, Item)], mds: &[String]) -> Vec<String> {
         let mut out = vec![];
-        let mut where_is: Vec<(&str, Vec<&str>)> = vec![]; // each id in the order it came, with its paths
+        let mut where_is: Vec<(&str, Vec<&str>)> = vec![];
         let mut named: HashSet<&str> = HashSet::new();
         for (rel, item) in found {
             match where_is.iter_mut().find(|(id, _)| *id == item.id) {

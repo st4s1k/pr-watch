@@ -1,10 +1,3 @@
-// The Released card's rows (the read in Rust, part 11): PR Watch's releases, the "released vX" lines of queue.log with what
-// each shipped, and the Ticket board's and the Devboard's own (boards.rs). What a release shipped is the commit subjects of main from the tag before it, read from git once per
-// tag's commit and kept in state/.progress-releases-2.json (a released tag never changes; 2026-10-06: two git calls per release
-// on every read were 40 of a read's 58 commands). Main's own line only (--first-parent), and none that touch only dev/ or
-// plugins/: the move of the tools and the ticket board into pr-watch merged their whole history in, and v1.170.6's
-// notification named all 562 of their old commits (the maintainer, 2026-10-13: "wtf is that last notification"). A git
-// call that fails is a line in `bad`, red under the rows and counted in the header.
 use super::boards::Boards;
 use super::donegit::git;
 use super::kept::save;
@@ -20,12 +13,9 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// How many rows the card keeps, newest first (every release of today when they are more)
 const SHOWN: usize = 10;
-/// The subjects a release does not name (a Release commit, the skills' edits, a merge)
 const SKIP: [&str; 3] = ["Release ", "Skills: edits", "Merge "];
 
-/// Whose release it is: PR Watch's own, or a board's
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub enum Made {
     PrWatch,
@@ -33,8 +23,6 @@ pub enum Made {
     Ticketboard,
 }
 
-/// One release: its tag ("v1.272.0", "Devboard"), when (seconds since 1970, and in pr-watch's words), what it
-/// shipped, and the commit of a board's own ("" for PR Watch's)
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Release {
     pub made: Made,
@@ -45,7 +33,6 @@ pub struct Release {
     pub sha: String,
 }
 
-/// The newest rows, how many of all it read were released today, and what it could not read (one line each)
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct Released {
     pub rows: Vec<Release>,
@@ -54,18 +41,15 @@ pub struct Released {
     pub bad: Vec<String>,
 }
 
-/// Whether a time (seconds since 1970) is today
 fn came_today(at: i64, now: &Zoned) -> bool {
     jiff::Timestamp::from_second(at)
         .is_ok_and(|t| t.to_zoned(now.time_zone().clone()).date() == now.date())
 }
 
-/// A commit's subject as a release names it: up to its first ". ", closing full stops off
 fn title(subject: &str) -> String {
     super::items::dots_off(subject.split(". ").next().unwrap_or(subject))
 }
 
-/// The tags and their objects, and the subjects kept by the object (state/.progress-releases-2.json, node's file)
 struct Subjects<'a> {
     repo: &'a Path,
     file: std::path::PathBuf,
@@ -75,7 +59,6 @@ struct Subjects<'a> {
 }
 
 impl Subjects<'_> {
-    /// Every tag's object, asked of git once a read
     fn tags(&mut self) -> &Result<BTreeMap<String, String>, Error> {
         let repo = self.repo;
         self.tags.get_or_insert_with(|| {
@@ -96,7 +79,6 @@ impl Subjects<'_> {
         })
     }
 
-    /// The subjects a tag shipped: the kept ones, else read from git once and kept; none for a tag git does not have
     fn of(&mut self, tag: &str) -> Result<Vec<String>, Error> {
         let Some(sha) = self
             .tags()
@@ -143,7 +125,6 @@ impl Subjects<'_> {
         Ok(subjects)
     }
 
-    /// Writes the kept subjects back, when a tag was added
     fn save(&self) {
         if self.changed {
             save(&self.file, &Value::Object(self.kept.clone()).to_string());
@@ -151,7 +132,6 @@ impl Subjects<'_> {
     }
 }
 
-/// The releases of the last lines of queue.log ("released vX"), each with what it shipped, newest first
 fn app(
     kept: &mut Kept,
     tools: &Path,
@@ -212,9 +192,6 @@ fn app(
     out
 }
 
-/// Every release of PR Watch's the log names from `from` on (a line at `from` itself counts when `inclusive`), oldest first; what
-/// each shipped only for the last three, the others have no titles (the lines /progress prints name no more). What git could
-/// not say is in the second part
 pub fn since(
     tools: &Path,
     log: &[String],
@@ -285,12 +262,11 @@ pub fn since(
     (out, bad)
 }
 
-/// The newest 10 releases, or all of today's when more (PR Watch's and the boards' own, newest first), and how many came today
 pub fn read(kept: &mut Kept, tools: &Path, log: &[String], now: &Zoned) -> Released {
     let mut bad = vec![];
     let mut all = app(kept, tools, log, now, &mut bad);
     all.extend(Boards { tools, now }.read(kept, &mut bad));
-    all.sort_by_key(|r| Reverse(r.at)); // stable: a tie keeps PR Watch's first
+    all.sort_by_key(|r| Reverse(r.at));
     let today = all.iter().filter(|r| came_today(r.at, now)).count();
     all.truncate(SHOWN.max(today));
     Released {

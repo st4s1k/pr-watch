@@ -4,14 +4,12 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-/// What the config names of the company's work: a text that names one of these is company data and stays on Claude
 pub struct Company {
     names: Option<Regex>,
     unread: bool,
 }
 
 impl Company {
-    /// The names in `home`'s `.pr-watch/config.json`, read once; a config that cannot be read makes every text company's
     pub fn read(home: &Path) -> Company {
         let config: Option<Value> = fs::read_to_string(home.join(".pr-watch/config.json"))
             .ok()
@@ -78,7 +76,6 @@ impl Company {
         }
     }
 
-    /// Whether `text` names company data
     pub fn names(&self, text: &str) -> bool {
         self.unread
             || self
@@ -98,7 +95,6 @@ impl Company {
             .map_or_else(|| std::path::PathBuf::from(named), |rest| home.join(rest))
     }
 
-    /// The key letters of each `<repo>/<KEY-n>` folder under the tickets folder
     fn folder_prefixes(tickets: &Path) -> Vec<String> {
         let folders = |dir: &Path| {
             fs::read_dir(dir)

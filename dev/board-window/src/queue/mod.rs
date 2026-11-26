@@ -1,9 +1,3 @@
-// The queue as a folder of item files, in Rust (the twin of what runner/ts/queuedir.mjs and item.mjs did; the dev tools' part 4): the pairs
-// (pairs.rs, all.rs), the worktree of branch `queue` and git on it (branch.rs, ran.rs), the checks of a new item's text (checks.rs,
-// scrub.rs), the VIP marks (vip.rs) and the old text of an item (text.rs). `Queue` itself (this file) holds the verbs: a new item and
-// its place, replace and fold, the moves between the folders, and the sync of files written by hand. The folder is dev/queue, the
-// worktree of a branch of its own; every change is one commit there, pushed at once. Every writer (queuedir, queue-add, the
-// groom's verbs) takes the one lock state/queue-folder.lock.d; node only reads the folder now, and its tests still add to it.
 pub mod all;
 pub mod branch;
 pub mod checks;
@@ -42,21 +36,17 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 pub const BRANCH: &str = "queue";
-const REPEAT_SECS: i64 = 12 * 3600; // the same "not queued:" line is not said again for this long
-const MAX_STRAYS: usize = 5; // more files than this at once is a fault, not a stray (2026-11-08: 174 lost)
+const REPEAT_SECS: i64 = 12 * 3600;
+const MAX_STRAYS: usize = 5;
 
-/// A why that says the item shipped, is done, passes on main, lives on in another one or was brought back: the item leaves
-/// outright, git on `queue` keeps its text (it was queuedir.ts's REPLACED)
 static REPLACED: LazyLock<fancy_regex::Regex> = LazyLock::new(|| {
     fancy_regex::Regex::new(r"(?i)queued in the same commit|merged in the|merged into|folded into|split into|^split\b|move-out items dropped|re-planned|^unparked\b|passes on main|passes in|done, no session|^done\b|^fixed\b|\bbuilt (?:as|in [0-9a-f])\b|^built\b|(?<!drops a |\(|never |not )\bshipped\b|^in [0-9a-f]{7,40}\b")
         .expect("a fixed pattern")
 });
 
-/// Words that open with a bold title (a bullet or a number before it is fine)
 static TITLED: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r"^\s*(?:- |\d+\. )?\*\*").expect("a fixed pattern"));
 
-/// The queue folder of one tools folder, and the git it runs there
 pub struct Queue {
     pub tools: PathBuf,
     pub branch: Branch,
@@ -64,8 +54,6 @@ pub struct Queue {
 }
 
 impl Queue {
-    /// The queue of this tools folder: the clone is PR_WATCH_REPO or the folder around it; git is QUEUE_GIT (a fixed path, not a
-    /// search through PATH), and one hung call ends after QUEUE_GIT_TIMEOUT_MS (60 s)
     pub fn at(tools: &Path) -> Queue {
         let env = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
         let ms = env("QUEUE_GIT_TIMEOUT_MS")
@@ -84,7 +72,6 @@ impl Queue {
         )
     }
 
-    /// The queue of `tools` in the clone `repo`, with `git_bin` run under `timeout`; its folder is `tools/queue`
     pub fn new(tools: &Path, repo: PathBuf, git_bin: PathBuf, timeout: Duration) -> Queue {
         let root = DevHome::of(tools).join(BRANCH);
         Queue {
@@ -100,7 +87,6 @@ impl Queue {
         }
     }
 
-    /// Who made a change: QUEUE_BY (the runner or the groom say so), else by hand
     pub fn by() -> String {
         std::env::var("QUEUE_BY")
             .ok()
@@ -108,22 +94,18 @@ impl Queue {
             .unwrap_or_else(|| "hand".to_string())
     }
 
-    /// This Mac's time as "YYYY-MM-DD HH:MM"
     pub fn now() -> String {
         jiff::Zoned::now().strftime("%Y-%m-%d %H:%M").to_string()
     }
 
-    /// This Mac's time as "YYYY-MM-DDTHH:MM:SS", as the records of state/ hold a time
     pub fn iso_now() -> String {
         jiff::Zoned::now().strftime("%Y-%m-%dT%H:%M:%S").to_string()
     }
 
-    /// One line in queue.log, as the runners write theirs
     pub fn say(&self, line: &str) {
         self.branch.say(line);
     }
 
-    /// "not queued: <line>" in queue.log (the line the board's Errors shows), once in 12 hours whatever process says it
     pub fn not_queued(&self, line: &str) {
         let text = format!("  not queued: {line}");
         let log = fs::read_to_string(DevHome::of(&self.tools).join("state/queue.log"))
@@ -138,7 +120,6 @@ impl Queue {
         }
     }
 
-    /// Whether a drop's `why` says the item leaves outright
     pub fn is_replaced(why: &str) -> bool {
         REPLACED.is_match(why).unwrap_or(false)
     }
@@ -151,7 +132,6 @@ impl Queue {
         }
     }
 
-    /// The item without its parked, cut and retry fields
     fn unmarked(i: Item) -> Item {
         Item {
             parked: None,
@@ -161,11 +141,10 @@ impl Queue {
         }
     }
 
-    /// The indexes of `parts` in build order: as asked, each one after the parts it needs (a need on a part counts as on its item)
     fn in_needs_order(parts: &[Item]) -> Vec<usize> {
         fn place(parts: &[Item], at: usize, order: &mut Vec<usize>, seen: &mut Vec<bool>) {
             if std::mem::replace(&mut seen[at], true) {
-                return; // placed, or a loop of needs
+                return;
             }
             for need in &parts[at].needs {
                 if let Some(owner) = parts.iter().position(|p| p.id == need_of(need).0) {
@@ -181,7 +160,6 @@ impl Queue {
         order
     }
 
-    /// A text without its "Built in <N> parts" line
     fn no_parts_line(text: &str) -> String {
         text.lines()
             .filter(|l| !(l.starts_with("Built in ") && l.contains(" parts")))
@@ -189,7 +167,6 @@ impl Queue {
             .collect()
     }
 
-    /// `part` as the item's part file: its path under items/, or that file's name
     fn part_of(old: &Item, part: &str) -> Result<String, Error> {
         let name = |p: &str| p.rsplit('/').next().unwrap_or(p).to_string();
         old.content
@@ -209,8 +186,6 @@ impl Queue {
             })
     }
 
-    /// `text` (the old "**title** *(S · kind)*" text) as a new pair in the lane's queue, or in later/ when it is Placed last; the id
-    /// it got (`name`, or `name-2`, `-3` ... when taken), or why not (nothing written)
     pub fn add(&self, lane: &str, name: &str, text: &str) -> Result<String, Error> {
         let id = self.fresh_id(name);
         let got = from_text(&id, lane, text, &self.titles_of(lane))?;
@@ -225,8 +200,6 @@ impl Queue {
         Ok(id)
     }
 
-    /// Where `text` would stand among the lane's items as the runner reads them (the lane's saved turn): its place (1 for the top) and
-    /// the titles of the other items in order. A text that makes no item, or one placed last, stands last
     pub fn place(&self, lane: &str, text: &str) -> (usize, Vec<String>) {
         let mut items = self.pairs.in_dir(lane);
         let count = items.len();
@@ -267,7 +240,6 @@ impl Queue {
         (spot, titles)
     }
 
-    /// A title with its full stops off, its item's id, for each queued item of the lane (what "Pinned: after <title>" names)
     pub(crate) fn titles_of(&self, lane: &str) -> HashMap<String, String> {
         self.items_in("queued", lane)
             .into_iter()
@@ -275,7 +247,6 @@ impl Queue {
             .collect()
     }
 
-    /// A new id for the item `name`: `name`, or `name-2`, `-3` ... while an .md of that name is taken (ids are unique in every lane and state)
     pub(crate) fn fresh_id(&self, name: &str) -> String {
         let mut id = name.to_string();
         let mut n = 2;
@@ -286,8 +257,6 @@ impl Queue {
         id
     }
 
-    /// Why a part need (id#N) of `needs` cannot be: its item (any lane, any state) has fewer parts, or none; none when each can. A need
-    /// on an item not in the queue folders is kept as written, as a bare need is
     pub(crate) fn part_fault_of(&self, needs: &[String]) -> Option<String> {
         let total_of = |id: &str| {
             lanes()
@@ -308,11 +277,6 @@ impl Queue {
         })
     }
 
-    /// The item's whole text replaced by `text`: its fields and .md made from the text again; the fault's line when the text makes no
-    /// item. What a text cannot hold stays: the group, the steps and the .md after the first. Words that open without a bold title
-    /// keep the item's own head: title, tag, Queued ... `state`: where the item stands (queued, later, parked or done); an item keeps
-    /// the queued, valuable, parked, cut and done fields the new text does not give. The first text goes to the item's own first file,
-    /// whatever its name (a fold's parts after it stay as they are)
     pub fn replace(&self, lane: &str, name: &str, text: &str, state: &str) -> Result<(), Error> {
         let old = self.pairs.read(&self.pair_at(state, lane, name)?)?;
         let titled = TITLED.is_match(text);
@@ -339,8 +303,6 @@ impl Queue {
         self.pairs.write_pair(state, &item, &got.md).map(|_| ())
     }
 
-    /// The text of the part `part` of the item (queued, later, parked or done) replaced by `text`, the others untouched; why not when
-    /// the item has no such part
     pub fn replace_part(
         &self,
         lane: &str,
@@ -353,7 +315,6 @@ impl Queue {
         Pairs::write_whole(&self.pairs.root.join(Queue::part_of(&old, part)?), text)
     }
 
-    /// The part `part` taken out of the item's content and its file removed; why not when it is no part or the item's last
     pub fn drop_part(&self, lane: &str, name: &str, part: &str, state: &str) -> Result<(), Error> {
         let old = self.pairs.read(&self.pair_at(state, lane, name)?)?;
         let gone = Queue::part_of(&old, part)?;
@@ -373,14 +334,10 @@ impl Queue {
             ..old
         };
         self.pairs.write(state, &left)?;
-        let _ = fs::remove_file(self.pairs.root.join(gone)); // after the JSON: a crash between leaves a stray file, which sync removes
+        let _ = fs::remove_file(self.pairs.root.join(gone));
         Ok(())
     }
 
-    /// The queued items `ids` of `lane` folded into one new item titled `title`, of size `size`: their text files in order, the kind of
-    /// the first, the earliest queued time, their Confirmed and Waits lines joined, their needs joined (but not
-    /// those on one another). Each part's JSON goes, its .md stays; every need on a part now names the fold. The new id, or why not
-    /// (nothing written) when a part is missing or building
     pub fn fold(&self, lane: &str, size: &str, title: &str, ids: &[&str]) -> Result<String, Error> {
         if ids.iter().collect::<HashSet<_>>().len() != ids.len() {
             return Err(Error::Refused("fold: an item named twice".to_string()));
@@ -410,7 +367,7 @@ impl Queue {
             })
         };
         while taken(&id) {
-            id = format!("{base}-{n}"); // a fold has no .md of its own: its id is free only when no JSON has it
+            id = format!("{base}-{n}");
             n += 1;
         }
         let joined = |key: fn(&Item) -> Vec<String>| parts.iter().flat_map(key).collect::<Vec<_>>();
@@ -449,9 +406,8 @@ impl Queue {
         self.say_parts(&parts)?;
         for part in ids {
             let _ = fs::remove_file(self.pairs.root.join(Pairs::rel_of("queued", lane, part)));
-            // after the new JSON: nothing is lost on a crash
         }
-        Vip(self).folded(lane, ids, &id, title)?; // the fold keeps its parts' VIP mark
+        Vip(self).folded(lane, ids, &id, title)?;
         self.retarget(ids, Some(&id), &format!("folded into {title}"));
         self.say(&format!(
             "{lane}: folded {} items into {title} by {}",
@@ -461,8 +417,6 @@ impl Queue {
         Ok(id)
     }
 
-    /// The first part's text ends with "Built in <N> parts: (1) <title>; (2) <title>.", one for each part file: the line the runner
-    /// builds the fold in parts by. The old such line of a part that was a fold goes; its titles stay
     fn say_parts(&self, parts: &[Item]) -> Result<(), Error> {
         let mut titles: Vec<String> = vec![];
         for p in parts {
@@ -492,7 +446,6 @@ impl Queue {
         Ok(())
     }
 
-    /// The items of `lane` in `state` by file name: the pairs and any old .item file
     pub(crate) fn items_in(&self, state: &str, lane: &str) -> Vec<Found> {
         let dir = Queue::dir_of(state, lane);
         let mut found: Vec<(String, Found)> = self
@@ -533,8 +486,6 @@ impl Queue {
         found.into_iter().map(|(_, f)| f).collect()
     }
 
-    /// The name of the lane's item in `state` whose file name is `start` (with .item or not), else whose whole title is it (its
-    /// full stop or not), else (unless `exact_only`) whose title starts so
     pub fn find(&self, lane: &str, start: &str, state: &str, exact_only: bool) -> Option<String> {
         let start = start.trim_end_matches(".item").trim_end_matches(".json");
         let found = self.items_in(state, lane);
@@ -549,8 +500,6 @@ impl Queue {
             .find_map(|same| found.iter().find(|f| same(f)).map(|f| f.name.clone()))
     }
 
-    /// The names of the lane's queued items whose whole title is `title` (its full stop or not), never one that only starts so
-    /// (it was `exactNames` in queuedir.ts)
     pub fn exact(&self, lane: &str, title: &str) -> Vec<String> {
         let want = no_dots(title);
         self.items_in("queued", lane)
@@ -560,7 +509,6 @@ impl Queue {
             .collect()
     }
 
-    /// The item's title, or its name when it has none
     pub fn title_in(&self, lane: &str, name: &str, state: &str) -> String {
         self.items_in(state, lane)
             .into_iter()
@@ -570,8 +518,6 @@ impl Queue {
             .unwrap_or_else(|| name.to_string())
     }
 
-    /// True when the lane's last "start: " line names the item titled `title` and no later line ends that build (parked, pushed,
-    /// a session result, a stop)
     pub fn is_building(&self, lane: &str, title: &str) -> bool {
         let Ok(log) = fs::read_to_string(DevHome::of(&self.tools).join("state/queue.log")) else {
             return false;
@@ -595,8 +541,6 @@ impl Queue {
             })
     }
 
-    /// The path under the queue folder of the pair `name` in `state`, when its JSON is there; else why not: an old .item file waits
-    /// for the conversion (sync)
     fn pair_at(&self, state: &str, lane: &str, name: &str) -> Result<String, Error> {
         let rel = Pairs::rel_of(state, lane, name);
         if self.pairs.root.join(&rel).exists() {
@@ -609,7 +553,6 @@ impl Queue {
         }
     }
 
-    /// The first of `states` that has the item's JSON (else the first: pair_at says why not)
     pub fn where_is<'a>(&self, lane: &str, name: &str, states: &[&'a str]) -> &'a str {
         states
             .iter()
@@ -618,7 +561,6 @@ impl Queue {
             .unwrap_or(states[0])
     }
 
-    /// One queue.log line for a move: what, from, to, why, by whom
     fn moved(&self, lane: &str, title: &str, from: &str, to: &str, why: &str) {
         self.say(&format!(
             "{lane}: {title}: {from} → {to} ({why}) by {}",
@@ -626,8 +568,6 @@ impl Queue {
         ));
     }
 
-    /// The item moved from state `from` to `to`, `change` applied to its fields, one queue.log line with `why`; the new path. A plan
-    /// file of an item that is done or parked goes: it has done its work
     fn mv(
         &self,
         lane: &str,
@@ -694,7 +634,6 @@ impl Queue {
         }
     }
 
-    /// The lane's item (queued, later or parked) kept in parked/<lane>/ with `why`
     pub fn park(&self, lane: &str, name: &str, why: &str) -> Result<String, Error> {
         let from = self.where_is(lane, name, &["queued", "later", "parked"]);
         let went = self.mv(
@@ -717,8 +656,6 @@ impl Queue {
         Ok(went)
     }
 
-    /// The parked item back in `to` (queued, later or parked) after the maintainer's keep pick: its old parked why (or none)
-    /// restored and `confirmed` added to its Confirmed lines
     pub fn keep(
         &self,
         lane: &str,
@@ -744,8 +681,6 @@ impl Queue {
         )
     }
 
-    /// The parked item back in <lane>/ without its parked, cut and retry fields, its queued time new (the age starts again);
-    /// its name
     pub fn unpark(&self, lane: &str, name: &str, why: &str) -> Result<String, Error> {
         self.mv(
             lane,
@@ -761,7 +696,6 @@ impl Queue {
         .map(|_| name.to_string())
     }
 
-    /// The item kept queued, marked VIP (the same mark `vip` makes) and "Retry alone: <why>": the tests runner builds it alone next
     pub fn retry(&self, lane: &str, name: &str, why: &str) -> Result<String, Error> {
         let went = self.mv(
             lane,
@@ -780,12 +714,11 @@ impl Queue {
             &Queue::iso_now(),
         );
         if marked.code != 0 {
-            return Err(Error::Refused(marked.err.trim_end().to_string())); // the item stays marked to retry, and the VIP mark is said not made
+            return Err(Error::Refused(marked.err.trim_end().to_string()));
         }
         Ok(went)
     }
 
-    /// The item (queued or parked) kept in later/<lane>/ with "Valuable: <why>", its parked and cut fields off
     pub fn later(&self, lane: &str, name: &str, why: &str) -> Result<String, Error> {
         let from = self.where_is(lane, name, &["queued", "parked"]);
         self.mv(
@@ -801,7 +734,6 @@ impl Queue {
         )
     }
 
-    /// The later item back in <lane>/ with a new queued time (its Valuable line stays: a cut sends it back to later/)
     pub fn queue_it(&self, lane: &str, name: &str) -> Result<String, Error> {
         self.mv(
             lane,
@@ -816,8 +748,6 @@ impl Queue {
         )
     }
 
-    /// The item moved to the lane `to`, every field kept: queued time, needs, confirmed. Its words stay where they are
-    /// (items/ holds no lane)
     pub fn move_lane(
         &self,
         lane: &str,
@@ -851,8 +781,6 @@ impl Queue {
         Ok(went)
     }
 
-    /// The pair at `rel` (in `from`) deleted when git has all its files as they are: the log line names the commit to restore them
-    /// from. Else why not: kept (a file git never saw, or changed since, would not come back whole)
     fn delete_saved(&self, lane: &str, rel: &str, from: &str, why: &str) -> Result<(), Error> {
         let item = self.pairs.read(rel)?;
         let files = Pairs::files_of(rel, &item);
@@ -888,15 +816,12 @@ impl Queue {
         Ok(())
     }
 
-    /// The pair deleted, from the queue, later/ or parked/ (the first it is in), the log line saying `why`
     pub fn remove(&self, lane: &str, name: &str, why: &str) -> Result<(), Error> {
         let from = self.where_is(lane, name, &["queued", "later", "parked"]);
         let pair = self.pair_at(from, lane, name)?;
         self.delete_saved(lane, &pair, from, why)
     }
 
-    /// The lane's item cut with `why`: one with a Valuable line goes to later/, any other is deleted (git keeps it), one that
-    /// shipped, is done, passes on main, merged or was replaced leaves outright. Where it went: "later", "deleted" or "left"
     pub fn drop(&self, lane: &str, name: &str, why: &str) -> Result<&'static str, Error> {
         let pair = self.pair_at("queued", lane, name)?;
         let item = self.pairs.read(&pair)?;
@@ -914,8 +839,6 @@ impl Queue {
             .map(|_| "later")
     }
 
-    /// The item (queued, later or parked) moved to done/<lane>/ with `mark`: its JSON with done {sha} or {version}; refused when that is no sha. A VIP's done
-    /// file says so (its mark in state/vip-<lane>.json goes with it)
     pub fn done(&self, lane: &str, name: &str, mark: &str) -> Result<String, Error> {
         let from = self.where_is(lane, name, &["queued", "later", "parked"]);
         let vip = Vip(self).marks(lane).iter().any(|m| m["item"] == name);
@@ -943,12 +866,11 @@ impl Queue {
             &format!("done {mark}"),
         )?;
         if vip {
-            let _ = Vip(self).done(lane, name); // the item is done either way: a mark left behind goes at the loop's next look
+            let _ = Vip(self).done(lane, name);
         }
         Ok(went)
     }
 
-    /// Every item that is queued, later or parked, in every lane, with the state it waits in
     fn waiting(&self) -> Vec<(&'static str, Item)> {
         let lanes: Vec<&str> = lanes().map(|(l, _)| l).collect();
         ["queued", "later", "parked"]
@@ -963,8 +885,6 @@ impl Queue {
             .collect()
     }
 
-    /// The needs on the items `ids` changed to `to` (a part need id#N too), or dropped when `to` is none; a need said twice stays once. A
-    /// later or parked item that has no need left goes to the queue (`why` in the log). The titles of those that went
     fn retarget(&self, ids: &[&str], to: Option<&str>, why: &str) -> Vec<String> {
         let mut back = vec![];
         for (state, item) in self.waiting() {
@@ -1021,8 +941,6 @@ impl Queue {
         back
     }
 
-    /// The shas the queue branch names for the lane's item titled `title` (its "done: <title> (<sha>)" commits); none when it never
-    /// went to done/ (it was `shippedShas` in runner/ts/queuedir.mjs)
     pub fn shipped_shas(&self, lane: &str, title: &str) -> Vec<String> {
         let log = self
             .branch
@@ -1039,8 +957,6 @@ impl Queue {
         log.lines().filter_map(done).collect()
     }
 
-    /// The done item `name` leaves the disk (git keeps it in the done commit), except a text file another item lists; the items that
-    /// waited for it are freed. The titles of those that went back into the queue
     pub fn shipped(&self, lane: &str, name: &str, title: &str) -> Vec<String> {
         let rel = Pairs::rel_of("done", lane, name);
         let Ok(item) = self.pairs.read(&rel) else {
@@ -1060,7 +976,6 @@ impl Queue {
         self.retarget(&[name], None, &format!("waits for {title} done"))
     }
 
-    /// A committed items/ file no item names (left by a hand edit that dropped its item) git removes; one not yet committed stays. How many
     fn drop_strays(&self) -> usize {
         if self.pairs.has_unknown_folder() {
             return 0;
@@ -1070,7 +985,7 @@ impl Queue {
             .refused
             .iter()
             .flat_map(|l| self.pairs.named_by(All::file_of(l)))
-            .collect(); // a refused JSON still owns its .md
+            .collect();
         let strays: Vec<&str> = found
             .orphans
             .iter()
@@ -1088,9 +1003,6 @@ impl Queue {
         strays.len()
     }
 
-    /// The files written by hand committed as one commit, the stray .md files removed first (their own commit); what does not fit (a
-    /// refused file, an orphan, an old .item file) said in queue.log and as one "not queued:" line each, and left out: the good files
-    /// written by hand are committed all the same. Then the branch pulled and pushed. The caller holds the lock
     pub fn sync(&self) -> bool {
         let there = self.pairs.root.join(".git").exists();
         let gone = if there { self.drop_strays() } else { 0 };
@@ -1107,7 +1019,7 @@ impl Queue {
             .refused
             .iter()
             .flat_map(|f| self.pairs.named_by(All::file_of(f)))
-            .collect(); // a refused JSON's .md is no orphan to say again
+            .collect();
         let faults: Vec<&String> = found
             .refused
             .iter()

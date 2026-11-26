@@ -1,11 +1,8 @@
-// The processes (part 3 of the item): ps's lines as a table, the processes under a runner's tmux session, the ones under
-// the tests job, each runner session's label and a ship that runs. It was devboard/hooks/reader/procs.ts.
 use crate::error::IoAt;
 use crate::Error;
 use std::collections::{HashMap, HashSet};
 use std::process::Command;
 
-/// ps's command: pid, parent, how long it runs, the command
 const PS: [&str; 3] = ["-ax", "-o", "pid=,ppid=,etime=,command="];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -16,7 +13,6 @@ pub struct Proc {
     pub command: String,
 }
 
-/// ps's etime, [[dd-]hh:mm:]ss, in seconds
 pub fn etime_secs(etime: &str) -> u64 {
     let (days, rest) = etime.split_once('-').unwrap_or(("", etime));
     let mut parts = [0u64; 3];
@@ -27,7 +23,6 @@ pub fn etime_secs(etime: &str) -> u64 {
     days.parse::<u64>().unwrap_or(0) * 86400 + parts[0] * 3600 + parts[1] * 60 + parts[2]
 }
 
-/// How long the process `pid` has run and its command (`ps -o etime=,command= -p`); none when no process runs by that pid
 pub fn run_of(pid: &str) -> Option<(u64, String)> {
     let out = Command::new("/bin/ps")
         .args(["-o", "etime=,command=", "-p", pid])
@@ -38,7 +33,6 @@ pub fn run_of(pid: &str) -> Option<(u64, String)> {
     Some((etime_secs(etime), command.trim_start().to_string()))
 }
 
-/// ps's lines as processes
 pub fn ps_lines(text: &str) -> Vec<Proc> {
     let mut found = Vec::new();
     for line in text.lines() {
@@ -62,12 +56,10 @@ pub fn ps_lines(text: &str) -> Vec<Proc> {
     found
 }
 
-/// Every process now, or why ps could not say (an empty table would read as "nothing runs")
 pub fn ps() -> Result<Vec<Proc>, Error> {
     ps_by("/bin/ps")
 }
 
-/// The same with `program` as ps: a program that cannot start, or exits with an error, gives "ps: exit 1: <its last line>"
 pub fn ps_by(program: &str) -> Result<Vec<Proc>, Error> {
     let out = Command::new(program).args(PS).output().at("ps")?;
     if !out.status.success() {
@@ -86,7 +78,6 @@ pub fn ps_by(program: &str) -> Result<Vec<Proc>, Error> {
     Ok(ps_lines(&String::from_utf8_lossy(&out.stdout)))
 }
 
-/// Every tmux pane now: (its session's name, the pid of its first process); none when tmux runs no session
 pub fn panes() -> Vec<(String, String)> {
     let said = Command::new("tmux")
         .args(["list-panes", "-a", "-F", "#{session_name} #{pane_pid}"])
@@ -99,13 +90,10 @@ pub fn panes() -> Vec<(String, String)> {
         .collect()
 }
 
-/// The processes a runner started: its tmux sessions' panes and all under them, for each of `sessions` in turn (one tmux
-/// call); a session that does not run has none
 pub fn trees_of(table: &[Proc], sessions: &[&str]) -> Vec<HashSet<String>> {
     trees_in(table, &panes(), sessions)
 }
 
-/// The same with the panes given (`panes()`'s), so a test names its own
 pub fn trees_in(
     table: &[Proc],
     panes: &[(String, String)],
@@ -126,13 +114,10 @@ pub fn trees_in(
         .collect()
 }
 
-/// Whether `pid`, a lock's holder, is another's turn: it runs (it is in `table`) and is none of `own`'s processes,
-/// whoever runs it (another runner, the tools runner, the release cut)
 pub fn holds_elsewhere(table: &[Proc], own: &HashSet<String>, pid: &str) -> bool {
     !pid.is_empty() && !own.contains(pid) && table.iter().any(|p| p.pid == pid)
 }
 
-/// `roots` and every process under them
 pub fn under(table: &[Proc], roots: Vec<String>) -> HashSet<String> {
     let mut children: HashMap<&str, Vec<&str>> = HashMap::new();
     for p in table {
@@ -155,8 +140,6 @@ pub fn under(table: &[Proc], roots: Vec<String>) -> HashSet<String> {
     found
 }
 
-/// Whether a process's command is the part `name` of the runner: the program's own line, `<path>/prw-dev run <name>`. A line
-/// that only holds those words is none: the tmux server's first command, caffeinate's, a session's prompt
 pub fn runs(command: &str, name: &str) -> bool {
     let mut words = command.split(' ');
     let program = words.next().unwrap_or_default();
@@ -165,7 +148,6 @@ pub fn runs(command: &str, name: &str) -> bool {
         && words.next() == Some(name)
 }
 
-/// Whether `pid` runs under the tests job (`prw-dev run tests`), not under an item's own check
 pub fn under_job(pid: &str, table: &[Proc]) -> bool {
     let parent: HashMap<&str, &Proc> = table.iter().map(|p| (p.pid.as_str(), p)).collect();
     let mut at = pid;
@@ -184,7 +166,6 @@ pub fn under_job(pid: &str, table: &[Proc]) -> bool {
     false
 }
 
-/// The two words after `prw-dev run live` at the end of a command: the answer file and the label
 fn live_of(command: &str) -> Option<(&str, &str)> {
     let (_, tail) = command.rsplit_once("prw-dev run live ")?;
     let mut w = tail.split(' ');
@@ -194,7 +175,6 @@ fn live_of(command: &str) -> Option<(&str, &str)> {
     }
 }
 
-/// Each runner session's label (build, fix, doctor, triage), by the pid of its parent: live beside claude names it
 pub fn labels(table: &[Proc]) -> HashMap<String, String> {
     let mut named = HashMap::new();
     for p in table {
@@ -205,7 +185,6 @@ pub fn labels(table: &[Proc]) -> HashMap<String, String> {
     named
 }
 
-/// The runner sessions among `pids`: each one's answer file (its steps beside it, in <answer>.live) and its label
 pub fn sessions_in(table: &[Proc], pids: &HashSet<String>) -> Vec<(String, String)> {
     let mine = table.iter().filter(|p| pids.contains(&p.pid));
     mine.filter_map(|p| live_of(&p.command))
@@ -213,7 +192,6 @@ pub fn sessions_in(table: &[Proc], pids: &HashSet<String>) -> Vec<(String, Strin
         .collect()
 }
 
-/// A ship that runs (prw-dev run ship <sha>) among `pids`: its commit, how long it runs, its pid
 pub fn ship_run(table: &[Proc], pids: &HashSet<String>) -> Option<(String, u64, String)> {
     for p in table.iter().filter(|p| pids.contains(&p.pid)) {
         let Some((_, tail)) = p.command.split_once("prw-dev run ship ") else {
@@ -229,14 +207,10 @@ pub fn ship_run(table: &[Proc], pids: &HashSet<String>) -> Option<(String, u64, 
     None
 }
 
-/// The suites an item runs itself: `tests/run.sh` processes that are not under the tests job and work in `dir` (the test
-/// checkout; a build session's own runs in the work folder are not it). One `lsof` for all of them, only when some run; a
-/// process that has gone by then is left out. It was suites() in devboard/hooks/reader/building.ts
 pub fn suites_in(table: &[Proc], dir: &std::path::Path) -> Result<Vec<Proc>, Error> {
     suites_where(table, dir, false)
 }
 
-/// The same for the suites the tests job runs
 pub fn job_suites_in(table: &[Proc], dir: &std::path::Path) -> Result<Vec<Proc>, Error> {
     suites_where(table, dir, true)
 }
@@ -251,7 +225,7 @@ fn suites_where(table: &[Proc], dir: &std::path::Path, of_job: bool) -> Result<V
     let real = dir.canonicalize();
     let Some(real) = real.ok().filter(|_| !mine.is_empty()) else {
         return Ok(vec![]);
-    }; // none run, or no test checkout
+    };
     let pids = mine
         .iter()
         .map(|p| p.pid.as_str())

@@ -1,5 +1,3 @@
-// A VIP waits for what it needs, and what it needs counts as VIP too, all the way down, in any lane (the maintainer,
-// 2026-11-03). Worked out here when the queue is read, never written as marks. It was runner/ts/vipneeds.ts.
 use super::holds::{PAUSE_ROWS, RUNNERS};
 use super::items::{self, dots_off};
 use super::parts::{need_of, parts_of};
@@ -9,25 +7,21 @@ use crate::cmds::devhome::DevHome;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-/// The marked item that lifts a row: its title and its lane, as `unvip <lane> <title>` takes them
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Lifter {
     pub lane: String,
     pub title: String,
 }
 
-/// A lifted id; `by` is the first marked item (in build order) that lifts it, none for a marked item itself
 pub struct Lift {
     pub id: String,
     pub by: Option<Lifter>,
 }
 
-/// The ids the VIP marks of every lane lift, in build order: each item's needs (queued ones) come before it, in need order
 pub fn lifted(kept: &mut Kept, tools: &Path) -> Vec<String> {
     lift(kept, tools).into_iter().map(|l| l.id).collect()
 }
 
-/// The same, each with the marked item that lifts it
 pub fn lift(kept: &mut Kept, tools: &Path) -> Vec<Lift> {
     let (queue, state) = (
         DevHome::of(tools).join("queue"),
@@ -80,8 +74,6 @@ pub fn lift(kept: &mut Kept, tools: &Path) -> Vec<Lift> {
         .collect()
 }
 
-/// The ids a list of marked ids lifts, in build order. `items`: each queued item's needs and its text by id. A part need
-/// (`x#6`) lifts `x` only while part 6 is unbuilt
 pub fn lifted_of(marked: &[String], items: &HashMap<String, (Vec<String>, String)>) -> Vec<String> {
     let (mut ids, mut seen) = (vec![], HashSet::new());
     for id in marked {
@@ -90,7 +82,6 @@ pub fn lifted_of(marked: &[String], items: &HashMap<String, (Vec<String>, String
     ids
 }
 
-/// `id` after its needs; one not queued, or already seen (also a loop of needs), is passed over
 fn visit(
     id: &str,
     items: &HashMap<String, (Vec<String>, String)>,

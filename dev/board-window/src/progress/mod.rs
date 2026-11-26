@@ -1,10 +1,3 @@
-// /progress as a Rust command (the item "/progress is a Rust command", parts 14 and 15): `prw-dev progress <tools> [flags]`
-// prints the lines the TypeScript reader printed, made from the window's own read (reader/), with its own git fetch and usage
-// figures each time (the window keeps them on threads), the look kept in state/.progress-seen, and with --json the names the runner's
-// health check and error watch read (`Progress::json`); the runners' gate takes the typed read itself (`read`). The command is `prw-dev run progress`.
-//   prw-dev progress <tools> [--since ISO|--all] [--peek] [--json] [--tests-job PATH] [--log PATH] [--gate PATH]
-// --peek leaves the look as it was; --tests-job, --log and --gate read other files, for a check of a state. A typo says how and
-// reads nothing, exit 2.
 mod extra;
 mod gatenow;
 mod holdwords;
@@ -33,7 +26,6 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use usagewords::UsageWords;
 
-/// What one look at the board read
 pub struct Progress {
     at: Moment,
     board: Value,
@@ -42,10 +34,9 @@ pub struct Progress {
 }
 
 impl Progress {
-    /// Runs the command: `args` is the tools folder and the flags. The exit code
     pub fn main(args: &[String]) -> i32 {
         if args.first().is_some_and(|a| a == "--help" || a == "-h") {
-            println!("{USAGE}"); // before any folder is made
+            println!("{USAGE}");
             return 0;
         }
         let Some((tools, flags)) = args.split_first() else {
@@ -58,15 +49,14 @@ impl Progress {
         };
         let tools = PathBuf::from(tools);
         let state = DevHome::of(&tools).join("state");
-        // its own fetch and usage figures each time; the window's read keeps them on threads, and --json takes what they kept
         let at = Moment::now(&tools);
         if !opts.json {
-            let _ = std::fs::create_dir_all(&state); // the usage figures are kept there
+            let _ = std::fs::create_dir_all(&state);
             if let Err(why) = slow::ran(&Calls::of(&tools).fetch, &tools, slow::FETCH_LIMIT) {
                 eprintln!("git fetch failed: {why}");
             }
             let figures = World::real(&tools).figures_text(at.zoned.timestamp().as_millisecond());
-            slow::keep(&tools, ".progress-usage", &figures); // the Err of a failed figure comes through the file
+            slow::keep(&tools, ".progress-usage", &figures);
         }
         let seen = Progress::of(&tools, &opts, at);
         for why in &seen.more.bad {
@@ -77,7 +67,7 @@ impl Progress {
         } else {
             seen.text().join("\n")
         };
-        let _ = writeln!(std::io::stdout(), "{said}"); // a reader that went away is no panic
+        let _ = writeln!(std::io::stdout(), "{said}");
         if !opts.peek {
             let _ = std::fs::create_dir_all(&state);
             let _ = std::fs::write(
@@ -88,7 +78,6 @@ impl Progress {
         0
     }
 
-    /// The board read once, from the files `opts` names or state/'s own
     fn of(tools: &Path, opts: &Options, mut at: Moment) -> Progress {
         at.log = opts.log.clone().unwrap_or(at.log);
         at.gate = opts.gate.clone().unwrap_or(at.gate);
@@ -117,7 +106,6 @@ impl Progress {
         }
     }
 
-    /// One look as `--json --peek` takes it: the usage figures the window kept, the look left as it was
     fn peek(tools: &Path) -> Progress {
         let opts = Options {
             json: true,
@@ -127,17 +115,14 @@ impl Progress {
         Progress::of(tools, &opts, Moment::now(tools))
     }
 
-    /// What `--json --peek` prints, as a value: the board's data for the health check. Prints and writes nothing
     pub fn data(tools: &Path) -> Value {
         Progress::peek(tools).json()
     }
 
-    /// The board's typed read of the same look, for the runners' gate (loops/gate.rs). Prints and writes nothing
     pub fn read(tools: &Path) -> Value {
         Progress::peek(tools).board
     }
 
-    /// The lines /progress prints
     fn text(&self) -> Vec<String> {
         let usage = read::usage(&self.board);
         let needs = match &read::waiting(&self.board).needs {
@@ -159,7 +144,6 @@ impl Progress {
         ])
     }
 
-    /// The data the error watch and the health check take
     fn json(&self) -> Value {
         let feature = self.block("queue");
         json!({
@@ -182,12 +166,10 @@ impl Progress {
         )
     }
 
-    /// A lane's list: how many items it holds
     fn queue(&self, key: &str) -> Value {
         json!({"count": read::queue(&self.board, key).rows.len()})
     }
 
-    /// A runner's block: whether it runs, why it stopped, what it builds; null for a runner that could not be read
     fn block(&self, key: &str) -> Value {
         match read::runner(&self.board, key) {
             Ok(Runner {
@@ -204,7 +186,6 @@ impl Progress {
         }
     }
 
-    /// The tools runner's block: its queue, its runner (running, state, the item it builds) and its item in flight (its stage)
     fn tools(&self) -> Value {
         let record = self
             .more
@@ -224,8 +205,6 @@ impl Progress {
         })
     }
 
-    /// What is stuck: the window's rows, and the watchdog off while the runner runs and nobody pressed Stop (Status says it itself in
-    /// the window; the runners' error watch hears it here)
     fn stuck(&self) -> Value {
         let r = &self.board;
         let mut rows = r["stuck"].as_array().cloned().unwrap_or_default();

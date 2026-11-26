@@ -8,7 +8,6 @@ pub mod doctors;
 pub mod done;
 pub(crate) mod donegit;
 
-/// How many times git was spawned on this thread, for the tests
 pub fn git_runs() -> usize {
     donegit::runs()
 }
@@ -70,17 +69,14 @@ pub use kept::Kept;
 pub use moment::Moment;
 use serde_json::{Map, Value};
 
-/// "HH:MM" of a stamp's characters 11 to 16, as JavaScript's slice(11, 16) cuts it
 pub(crate) fn hm_of(stamp: &str) -> String {
     stamp.chars().skip(11).take(5).collect()
 }
 
-/// A field's text, "" when it is missing or no text
 pub(crate) fn text(v: &Value, key: &str) -> String {
     v[key].as_str().unwrap_or("").to_string()
 }
 
-/// A plain object, or an empty one for anything else
 pub(crate) fn record(v: Option<&Value>) -> Map<String, Value> {
     v.and_then(Value::as_object).cloned().unwrap_or_default()
 }

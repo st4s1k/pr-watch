@@ -1,7 +1,3 @@
-// The item pairs of the queue folder (the twin of runner/ts/item.mjs): an item is <id>.json in its state's folder under the queue
-// folder (<lane>/, parked|later|done/<lane>/) and its words in items/<id>.md. Read through reader::items::check, written whole.
-// Also what reads every pair at once (the twin of item.mjs's readAll): all of them, the lane taken from a folder, the files that
-// name no item.
 use super::all::All;
 use crate::cmds::files::put_beside;
 use crate::error::IoAt;
@@ -11,21 +7,17 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The pairs under one queue folder
 pub struct Pairs {
     pub root: PathBuf,
 }
 
 impl Pairs {
-    /// The state folders before the lane: queued has none
     pub const FOLDERS: [&'static str; 4] = ["", "parked/", "later/", "done/"];
 
-    /// The pairs under the queue folder `root`
     pub fn at(root: impl Into<PathBuf>) -> Pairs {
         Pairs { root: root.into() }
     }
 
-    /// The path under the queue folder of the item `id` of `lane` in `state` (queued, parked, later or done)
     pub fn rel_of(state: &str, lane: &str, id: &str) -> String {
         if state == "queued" {
             format!("{lane}/{id}.json")
@@ -34,14 +26,12 @@ impl Pairs {
         }
     }
 
-    /// The item at `rel` (its path under the folder), or one line saying why not
     pub fn read(&self, rel: &str) -> Result<Item, Error> {
         let text = fs::read_to_string(self.root.join(rel)).at(rel)?;
         let lane = rel.rsplit('/').nth(1).unwrap_or("");
         check(&text, rel, lane)
     }
 
-    /// An item as the text of its file: 2 spaces, the fields in order, a last newline (item.ts's toJson)
     pub fn to_json(item: &Item) -> String {
         format!(
             "{}\n",
@@ -49,7 +39,6 @@ impl Pairs {
         )
     }
 
-    /// The item's fault as it would be written to `state`, or none
     fn fault_of(state: &str, item: &Item) -> Option<Error> {
         check(
             &Pairs::to_json(item),
@@ -59,7 +48,6 @@ impl Pairs {
         .err()
     }
 
-    /// `text` in `path`, its folder made, in one step
     pub fn write_whole(path: &Path, text: &str) -> Result<(), Error> {
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir).at(dir.display().to_string())?;
@@ -67,7 +55,6 @@ impl Pairs {
         put_beside(path, text)
     }
 
-    /// The item written to the folder of `state`; its path under the folder, or why not (nothing written)
     pub fn write(&self, state: &str, item: &Item) -> Result<String, Error> {
         if let Some(bad) = Pairs::fault_of(state, item) {
             return Err(bad);
@@ -77,8 +64,6 @@ impl Pairs {
         Ok(rel)
     }
 
-    /// The item at `from` moved to the folder of `to`, `change` applied to its copy: the new JSON first, the old one out after (when it
-    /// cannot go, the new one goes and nothing moved). Its words stay. The new path; also refused when another item is there already
     pub fn move_to(
         &self,
         from: &str,
@@ -95,7 +80,7 @@ impl Pairs {
             return Ok(wrote);
         }
         if let Err(source) = fs::remove_file(self.root.join(from)) {
-            let _ = fs::remove_file(self.root.join(&wrote)); // the old one stays: nothing half-moved
+            let _ = fs::remove_file(self.root.join(&wrote));
             return Err(Error::IoAt {
                 at: format!("{from}: not moved"),
                 source,
@@ -104,7 +89,6 @@ impl Pairs {
         Ok(wrote)
     }
 
-    /// The files of the pair at `rel`: its JSON and every .md it names (its steps' too)
     pub fn files_of(rel: &str, item: &Item) -> Vec<String> {
         let steps = item
             .steps
@@ -116,7 +100,6 @@ impl Pairs {
             .collect()
     }
 
-    /// The JSON at `rel` and every .md it names deleted
     pub fn delete(&self, rel: &str) {
         let files = self.read(rel).map_or_else(
             |_| vec![rel.to_string()],
@@ -127,7 +110,6 @@ impl Pairs {
         }
     }
 
-    /// The items (<id>.json) in the folder `dir` under the folder, by file name; a file that does not read is left out
     pub fn in_dir(&self, dir: &str) -> Vec<Item> {
         let mut names: Vec<String> = fs::read_dir(self.root.join(dir))
             .map(|entries| {
@@ -151,7 +133,6 @@ impl Pairs {
             .collect()
     }
 
-    /// The words of an item (its first .md); "" when the file is missing
     pub fn md(&self, item: &Item) -> String {
         item.content
             .first()
@@ -159,7 +140,6 @@ impl Pairs {
             .unwrap_or_default()
     }
 
-    /// The item and its words `md` written (the .md first, at the item's first path); its path under the folder, or why not (nothing written)
     pub fn write_pair(&self, state: &str, item: &Item, md: &str) -> Result<String, Error> {
         if let Some(bad) = Pairs::fault_of(state, item) {
             return Err(bad);
@@ -168,7 +148,6 @@ impl Pairs {
         self.write(state, item)
     }
 
-    /// Every item of every lane and state (queued, parked, later, done), the faults of those it refused, and the orphans
     pub fn all(&self) -> All {
         let (mut items, mut refused) = (vec![], vec![]);
         for folder in Pairs::FOLDERS {
@@ -193,8 +172,6 @@ impl Pairs {
         }
     }
 
-    /// A hand-written JSON whose only wrong field is its lane, in a lane folder (<lane>/, parked|later|done/<lane>/): the lane taken
-    /// from the folder (2026-11-04: two error items were written with the wrong lane and held the whole queue)
     pub fn fix_lanes(&self) {
         for folder in Pairs::FOLDERS {
             for (lane, _) in lanes() {
@@ -221,7 +198,6 @@ impl Pairs {
         }
     }
 
-    /// A folder under the queue that is no lane (a rename half done): the sweep removes nothing then
     pub fn has_unknown_folder(&self) -> bool {
         let top = Pairs::dirs_in(&self.root).into_iter().filter(|n| {
             !n.starts_with('.')
@@ -235,7 +211,6 @@ impl Pairs {
         top.chain(states).any(|n| !lanes().any(|(l, _)| l == n))
     }
 
-    /// The items/ files the JSON at `rel` names (its content), or none when it cannot be read
     pub fn named_by(&self, rel: &str) -> Vec<String> {
         let json: Value = fs::read_to_string(self.root.join(rel))
             .ok()
@@ -251,7 +226,6 @@ impl Pairs {
             .unwrap_or_default()
     }
 
-    /// The .json files in `dir`, sorted; none when it is not there
     fn jsons_in(dir: &Path) -> Vec<String> {
         let mut names: Vec<String> = fs::read_dir(dir)
             .map(|e| {
@@ -265,7 +239,6 @@ impl Pairs {
         names
     }
 
-    /// The names of the folders in `dir`; none when it is not there
     fn dirs_in(dir: &Path) -> Vec<String> {
         fs::read_dir(dir)
             .map(|e| {
@@ -277,7 +250,6 @@ impl Pairs {
             .unwrap_or_default()
     }
 
-    /// The .md files under `dir`, as paths from `base`
     fn mds_under(base: &Path, dir: &Path, out: &mut Vec<String>) {
         for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
             let path = entry.path();

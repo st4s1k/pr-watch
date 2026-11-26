@@ -1,13 +1,3 @@
-// The one owner of the clock words of the background jobs (the maintainer, 2026-11-07: "a job needs to have info about when it
-// runs"; DECISIONS "Background Claude jobs are jobs, not runners"). No job has a cron line: each job's Next run is its rule in words (EVENT), and the job's own
-// rule says whether there is work. Pure: the clock and the file's text come in.
-// The JobClock is a job's clock words. The Groom's: when its last model sweep began (state/groom-check.json `daily`, the last
-// daily or weekly sweep, and `full`, the last weekly), its next run (the groom's own rule alone, no clock time: after an add,
-// DECISIONS news, weekly), the code check's time for the hover, and whether a sweep's tmux session
-// runs now. The code check looks at least hourly and at once when the queue changed (cmds/groomcheck). The Docs sweep's: when
-// the last sweep ran (from state/.docswept's mtime or state/docsweep.json's `at`), when it runs next (in each
-// release, before the tag: the rule alone), the last sweep of every page (state/.docswept-all) and how many pages the last sweep queued in the
-// hover, and whether a sweep's tmux session (pr-watch-docs-sweep) runs now.
 use super::holds::iso;
 use super::when::When;
 use super::{moment::local, Kept};
@@ -23,10 +13,9 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
-pub const DAY: i64 = 24 * 3600; // seconds
+pub const DAY: i64 = 24 * 3600;
 pub const WEEK: i64 = 7 * DAY;
 
-/// The rule each job runs by, as text for the Next run cell
 pub const EVENT: [(&str, &str); 8] = [
     ("groom", "after an add · DECISIONS news · weekly"),
     ("docsweep", "in each release, before the tag"),
@@ -44,7 +33,6 @@ pub const EVENT: [(&str, &str); 8] = [
     ),
 ];
 
-/// A job's clock words (last run, next run and hover), whether a sweep session runs now, and why it could not be read
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct JobClock {
     pub last: String,
@@ -56,7 +44,6 @@ pub struct JobClock {
 }
 
 impl JobClock {
-    /// The event rule of a job, "" when it has none
     pub fn event(key: &str) -> &'static str {
         EVENT
             .iter()
@@ -64,20 +51,16 @@ impl JobClock {
             .map_or("", |(_, rule)| rule)
     }
 
-    /// A time past, in words ("02:32", "yesterday 14:41")
     pub fn seen(at: i64, now: &Zoned) -> String {
         When::said(Timestamp::from_second(at).unwrap_or_default(), now)
     }
 
-    /// A start time kept in seconds since 1970: None for 0 or less (never)
     pub fn stamp(seconds: i64) -> Option<Timestamp> {
         Some(seconds)
             .filter(|s| *s > 0)
             .and_then(|s| Timestamp::from_second(s).ok())
     }
 
-    /// The Groom row's last run ("02:32": the last sweep began, "not yet"), next run (its rule alone, no time) and its hover
-    /// (the rule, the code check, the last weekly sweep), from the state file's JSON
     pub fn groom_words(state: &Value, now: &Zoned) -> (String, String, String) {
         let secs = |k: &str| state[k].as_i64().filter(|s| *s > 0);
         let last = secs("daily").map_or("not yet".to_string(), |d| Self::seen(d, now));
@@ -96,7 +79,6 @@ impl JobClock {
         (last, next, tip.join("\n"))
     }
 
-    /// The leading number of the last part that reads "<n> <word>", e.g. `count(parts, "deleted")`; 0 when none
     fn count(parts: &[&str], word: &str) -> u32 {
         parts
             .iter()
@@ -108,8 +90,6 @@ impl JobClock {
             .unwrap_or(0)
     }
 
-    /// The last sweep as words: "12:32 sweep · moved 0 · folded 1 · 2.42 M units". It reads the newest queue.log line
-    /// "groom: <n> to later · …" and the "groom session: READY" line before it (its units). None when the log has no such line.
     pub fn last_sweep(log: &str, now: &Zoned) -> Option<String> {
         let lines: Vec<&str> = log.lines().collect();
         let at = lines
@@ -141,7 +121,6 @@ impl JobClock {
         ))
     }
 
-    /// The Groom's clock from state/groom-check.json; `panes` are tmux's (session, pid) pairs
     pub fn groom(
         kept: &mut Kept,
         tools: &Path,
@@ -177,7 +156,6 @@ impl JobClock {
         }
     }
 
-    /// A mark file's mtime in seconds since 1970; None when the file is not there
     fn mark_at(path: &Path, label: &str) -> Result<Option<i64>, Error> {
         let meta = match fs::metadata(path) {
             Ok(m) => m,
@@ -198,7 +176,6 @@ impl JobClock {
         Ok(Some(ts.as_second()))
     }
 
-    /// Reads state/docsweep.json: its `at` (seconds since 1970) and `queued` count
     fn docs_record(kept: &mut Kept, tools: &Path) -> Result<Option<(Option<i64>, usize)>, Error> {
         let Some(text) = kept.read(&DevHome::of(tools).join("state/docsweep.json")) else {
             return Ok(None);
@@ -223,7 +200,6 @@ impl JobClock {
         Ok(Some((at, queued)))
     }
 
-    /// The Docs sweep's clock from state/.docswept, state/.docswept-all and state/docsweep.json; `panes` are tmux's (session, pid) pairs
     pub fn docs_sweep(
         kept: &mut Kept,
         tools: &Path,

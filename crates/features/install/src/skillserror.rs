@@ -1,10 +1,8 @@
-//! What installing, moving or merging the skills could not do.
 use std::io;
 use std::path::PathBuf;
 
 use crate::ReleaseError;
 
-/// Why a skill step stopped.
 #[derive(Debug, thiserror::Error)]
 pub enum SkillsError {
     #[error("your home folder is not known")]

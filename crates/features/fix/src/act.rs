@@ -1,6 +1,3 @@
-//! What Auto-fix does after each check: sends on a PR whose fix start only a stopped rebase blocked, tells the sessions about the work of a PR in Fixing, starts the fix session
-//! at once when nobody is on the PR, tells a session about a comment that came after the merge,
-//! and tells it that GitHub answers again after a step failed on the network.
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 
@@ -31,17 +28,12 @@ use crate::nudge::Nudge;
 use crate::tell::Tell;
 use crate::{unblocked, Error};
 
-/// The note that the skip was logged (key: the fix job); a new stay in Fixing is a new job.
 const SKIPPED: &str = "fixoff";
 
-/// How many fix sessions PR Watch starts by itself for one fix job; after that it is your call which is next.
 const STARTS: u32 = 2;
-/// How many starts in a row may fail before the PR is your call.
 const FAILS: u32 = 3;
-/// The note of how many starts in a row failed (key: the fix job); a start that works clears it.
 const FAILED: &str = "fixfails";
 
-/// What Auto-fix does after each check.
 pub struct Act;
 
 impl Act {
@@ -58,7 +50,6 @@ impl Act {
         }
     }
 
-    /// The PRs in Fixing, with their rows.
     fn in_fixing(ctx: &mut Ctx) -> Result<Vec<(String, Kept)>, Failure> {
         let mut found = Vec::new();
         for key in PullRequest::open_keys(ctx)? {
@@ -74,9 +65,7 @@ impl Act {
         let fixing = Self::in_fixing(ctx)?;
         for (key, kept) in fixing {
             let picture = ctx.picture(&key)?;
-            // comments the session gave a word (`prw settled`, `prw your-call`) are not work: not told, not reminded, not a reason to start a session
             let open = Open::read(ctx, &key, &picture)?.unsaid(ctx, &key);
-            // nothing open ends Fixing whatever the switch says: Auto-fix only decides who works on what is open
             if open.is_empty() {
                 Self::nothing_to_fix(ctx, &key, &kept, &picture)?;
                 continue;
@@ -94,8 +83,6 @@ impl Act {
                 Held::tell(ctx, state_dir, &key, &picture, &open, one);
                 Held::remind(ctx, state_dir, &key, &picture.ticket, &open.marks(), one);
             }
-            // your session told and silent for 10 minutes: its round is the fix session's now, unless it waits at a prompt or a
-            // claim holds the ticket
             let silent = yours.is_some()
                 && Held {
                     conn: ctx.conn,
@@ -103,7 +90,6 @@ impl Act {
                     ticket: &picture.ticket,
                 }
                 .silent(&open.marks(), ctx.now);
-            // a fix session of PR Watch hears nothing new once your session holds the ticket: it has the review round
             let beside = |session: &Record| held.is_some() && !silent && session.kind == Kind::Fix;
             if let Some(session) = Tell::holder(ctx.conn, &key).filter(|session| !beside(session)) {
                 let folder = Some(session.folder.as_str()).filter(|folder| !folder.is_empty());
@@ -126,10 +112,7 @@ impl Act {
                     log::action(&format!("{key}: {} was not reminded: {why}", session.id));
                 }
             }
-            // Any live session on the PR, a conflict or failing-check session too: no fix session starts beside it.
             let taken = matches!(Record::worker_of_pr(ctx.conn, &key), Ok(Some(_)));
-            // a claim by a session PR Watch started has no hold of its own (`Owner::held` skips it): it keeps the fix
-            // session off the PR all the same
             if !taken && Claim::held(ctx.conn, &key)?.is_none() {
                 let takes = silent && yours.as_ref().is_some_and(|one| !one.waiting);
                 if takes {
@@ -145,7 +128,6 @@ impl Act {
         Ok(())
     }
 
-    /// One line in actions.log for a Fixing stay that Auto-fix off leaves to you, not one at each check.
     fn off_once(ctx: &mut Ctx, key: &str, job: &str) -> Result<(), Failure> {
         if keep::Keep::on(ctx.conn).note_get(SKIPPED, job)?.is_none() {
             keep::Keep::on(ctx.conn).note_put(SKIPPED, job, "1")?;
@@ -156,8 +138,6 @@ impl Act {
         Ok(())
     }
 
-    /// Start the fix session, the first and once more when it ended with work still waiting; a third is never started by
-    /// itself: the PR is your call.
     fn start_or_ask(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -198,7 +178,6 @@ impl Act {
         Ok(())
     }
 
-    /// A start that failed is counted; the third in a row puts the PR in Your call with the reason.
     fn failed_start(ctx: &mut Ctx, key: &str, job: &str, why: &str) -> Result<(), Failure> {
         let failed: u32 = keep::Keep::on(ctx.conn)
             .note_get(FAILED, job)?
@@ -223,8 +202,6 @@ impl Act {
         Ok(())
     }
 
-    /// A PR in Fixing with no item open, nothing staged and no fix session working on it has nothing to fix: its job ends
-    /// and the PR goes where the picture says. A session that works, or a claim, keeps it where it is.
     fn nothing_to_fix(
         ctx: &mut Ctx,
         key: &str,
@@ -246,7 +223,6 @@ impl Act {
         Ok(())
     }
 
-    /// Start the fix session on `key` in the PR's worktree, with the work as its first words. Its id, or why not.
     pub fn start(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -277,7 +253,6 @@ impl Act {
         }
     }
 
-    /// A comment that came after the PR merged goes to your session, once, marked as merged.
     fn merged(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         for kept in door::KeyState::list(ctx.conn, ctx.reg, Some(PR))? {
             if Pr::parse(&kept.state) != Some(Pr::Merged) {
@@ -307,7 +282,6 @@ impl Act {
         Ok(())
     }
 
-    /// A step that failed on the network is told to its session once GitHub gave this check its picture.
     fn network(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         for (name, error) in keep::Keep::on(ctx.conn).notes("net")? {
             let (key, step) = name.rsplit_once('/').unwrap_or((&name, ""));
@@ -324,7 +298,6 @@ impl Act {
     }
 }
 
-/// Auto-fix acts at each check, in its turn among the switches.
 pub fn register(registry: &mut Registry) {
     registry.add_step(Place::Cards, Held::mark);
     registry.add_step(Place::Fix, Act::run);

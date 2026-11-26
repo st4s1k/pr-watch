@@ -8,7 +8,6 @@ fn now() -> i64 {
     clock::parse("2026-11-23T12:00:00Z").unwrap()
 }
 
-/// A finished pass as the card keeps it: three steps (one skipped) and the rows its session did.
 fn finished() -> Value {
     json!({"key": "api#92", "running": false,
         "done": {
@@ -27,7 +26,6 @@ fn finished() -> Value {
         "result": {"tone": "amber", "words": "1 finding"}})
 }
 
-/// A pass that runs: its lock's steps and rows, which carry no kind.
 fn running() -> Value {
     json!({"key": "api#92", "running": true,
         "done": {

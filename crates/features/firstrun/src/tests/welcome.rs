@@ -16,7 +16,6 @@ fn item(key: &'static str, state: State, link: &'static str) -> Item {
     }
 }
 
-/// A computer where all three tools are fine.
 fn ready() -> Vec<Item> {
     vec![
         item("git", State::Ok, ""),

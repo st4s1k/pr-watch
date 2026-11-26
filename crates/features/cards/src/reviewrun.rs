@@ -1,8 +1,3 @@
-//! A running review as a card draws it, worked out from one status entry of any card (My PRs now, others' PRs in a
-//! later part): the nine steps of its bar and step list, the presses beside them (Pause or Resume, and Stop with its
-//! question) and the session that runs it. The first three steps are the queue's own: Next check, Queue and Get code;
-//! the six after them are the review's own, as `background.progress` keeps them. A short pass (a failing check's, a
-//! conflict's) is no review, so it has none of these.
 use prw_core::action::ButtonWord;
 use prw_core::clock;
 use prw_pr::lockline::STEPS;
@@ -18,7 +13,6 @@ const STOP_TIP: &str = "End this review now: its session closes";
 pub struct ReviewRun;
 
 impl ReviewRun {
-    /// The background of a review that runs; none for any other card, and none for a short pass.
     fn review(pr: &Value) -> Option<&Value> {
         let background = &pr["background"];
         let short = truthy(&background["checks"]) || truthy(&background["conflict"]);
@@ -29,8 +23,6 @@ impl ReviewRun {
         json!({"name": name, "state": state, "words": words.into()})
     }
 
-    /// The nine rows `{name, state, words}`, state one of `done`, `now`, `held` (the running step of a paused review),
-    /// `wait` and `skip`; none when no review runs.
     pub fn steps(pr: &Value, now: i64) -> Value {
         let Some(background) = Self::review(pr) else {
             return json!([]);
@@ -61,7 +53,6 @@ impl ReviewRun {
         json!(rows)
     }
 
-    /// "waited 30 s": how long the review stood in line; "" when either time is unknown.
     fn waited(background: &Value) -> String {
         let at = |key: &str| clock::parse(text(&background[key]));
         match (at("queuedAt"), at("begunAt")) {
@@ -70,7 +61,6 @@ impl ReviewRun {
         }
     }
 
-    /// One of the review's six steps. The running one says its lock's last words, else what the step does.
     fn review_step(name: &str, step: &Value, detail: &str, held: bool) -> Value {
         match text(&step["state"]) {
             "done" => Self::row(name, "done", ""),
@@ -84,8 +74,6 @@ impl ReviewRun {
         }
     }
 
-    /// The session that runs the review, `{id, name}`, for the window's Open terminal; null while it has none yet and for
-    /// any card with no review running.
     pub fn session(pr: &Value) -> Value {
         let Some(background) = Self::review(pr) else {
             return Value::Null;
@@ -98,9 +86,6 @@ impl ReviewRun {
         json!({"id": id, "name": format!("{repo} #{number}: its review session")})
     }
 
-    /// The presses of a running review, `{do, words, tip, ask?}`: Pause (Resume once paused) and Stop. A review that is
-    /// pausing, ending or may ask you a question offers Stop only: Esc would answer it. `mine`: a private review of your
-    /// own PR, which has nothing on GitHub to take off.
     pub fn presses(pr: &Value, mine: bool) -> Value {
         let Some(background) = Self::review(pr) else {
             return json!([]);

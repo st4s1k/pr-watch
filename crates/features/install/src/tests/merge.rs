@@ -2,7 +2,6 @@ use super::*;
 
 const OLD: &str = "name: ticket-workflow\nline one\nline two\nline three\nline four\nline five\n";
 
-/// A throwaway state folder and release folder under target/.
 fn world(name: &str) -> (StateDir, PathBuf, PathBuf) {
     let home = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join(format!("../../../target/{name}-{}", std::process::id()));
@@ -22,7 +21,6 @@ fn write(file: PathBuf, text: &str) {
 #[test]
 fn a_skill_the_release_renamed_merges_into_the_copy_using_the_old_base() {
     let (state, release, home) = world("merge-renamed");
-    // The copy is yours under the new name; the base is still under the old one.
     write(
         state.join("skills/prw-ticket-workflow/SKILL.md"),
         &OLD.replace("line five", "line five of mine"),

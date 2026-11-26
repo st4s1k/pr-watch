@@ -1,4 +1,3 @@
-//! The checks of `check.rs` run on the layouts, and on layouts made wrong on purpose.
 use prw_core::table::{Registry, TableDef};
 
 use crate::picture::arrows::moves;
@@ -68,7 +67,6 @@ fn the_tickets_layout_gets_nothing_wrong() {
     assert_eq!(faults("step", Part::Step.layout()), Vec::<String>::new());
 }
 
-/// Where `bin/tickets/statelayout.py` placed each box of a PR (its states Rust has), as (id, x, y, w, h).
 const OLD_PR_PLACES: [(&str, f64, f64, f64, f64); 16] = [
     ("in_review", 260.0, 698.0, 180.0, 56.0),
     ("fixing", 520.0, 691.0, 180.0, 70.0),
@@ -113,7 +111,6 @@ fn the_apps_picks_and_the_checks_closings_are_not_drawn() {
         .any(|row| row.from == Some("fixing") && row.to == "merged" && !row.drawn));
 }
 
-/// The PR's layout with `change` made to a copy of it.
 fn changed(change: impl FnOnce(&mut Layout)) -> Vec<String> {
     let mut layout = Layout {
         boxes: Part::Pr.layout().boxes,

@@ -1,5 +1,3 @@
-//! What a part reports, and keeping it: one error is kept as a record and announced by the rules. Nothing here raises:
-//! a failure to report must not stop what failed.
 use std::sync::OnceLock;
 
 use prw_core::clock;
@@ -18,7 +16,6 @@ const STILL_FAILING_MINUTES: i64 = 30;
 
 static RELEASE: OnceLock<fn() -> String> = OnceLock::new();
 
-/// What a part reports.
 pub struct Report {
     pub source: String,
     pub severity: String,
@@ -28,11 +25,8 @@ pub struct Report {
     pub link: Option<String>,
     pub repo: Option<String>,
     pub pr: Option<i64>,
-    /// Who reported it: "prw", "you", "session <id>".
     pub reporter: String,
-    /// Only `recovered` says it stopped (a check every hour is not a stop).
     pub recovers: bool,
-    /// Kept, not announced.
     pub quiet: bool,
 }
 
@@ -53,24 +47,20 @@ impl Report {
         }
     }
 
-    /// Says where the running release comes from (the updates part cannot be a dependency here); the program sets it once.
     pub fn release_from(release: fn() -> String) {
         let _ = RELEASE.set(release);
     }
 
-    /// The session whose environment names it, if this runs in one.
     pub fn session() -> Option<String> {
         std::env::var("PR_WATCH_BACKGROUND")
             .ok()
             .filter(|id| !id.is_empty())
     }
 
-    /// Who runs this: the session whose environment names it, else you.
     pub fn caller() -> String {
         Self::session().map_or_else(|| "you".into(), |id| format!("session {id}"))
     }
 
-    /// A stable short id for a key (FNV-1a, 12 hex digits).
     fn id_of(key: &str) -> String {
         let hash = key.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
             (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
@@ -88,14 +78,12 @@ impl Report {
         }
     }
 
-    /// How often "still failing" is said, in minutes (0: never).
     fn still_failing_minutes(state_dir: &StateDir) -> i64 {
         Settings::of(state_dir).setting("errors")["still_failing_minutes"]
             .as_i64()
             .map_or(STILL_FAILING_MINUTES, |minutes| minutes.max(0))
     }
 
-    /// Keep one error and announce it by the rules; its record, or None when it could not be kept.
     pub fn send(&self, state_dir: &StateDir) -> Option<(Record, bool)> {
         let mut conn = store::open(&state_dir.db()).ok()?;
         let silent = self.quiet || Power::of(state_dir).is_off();
@@ -109,7 +97,6 @@ impl Report {
         Some((record, new))
     }
 
-    /// Keep it: the record, whether this is a new stretch, and whether it is announced now.
     fn keep(
         &self,
         conn: &mut Connection,
@@ -170,7 +157,6 @@ impl Report {
             failing_since: Some(now),
             version: None,
         });
-        // A stretch is new when it never was, when it was fixed since the last time, or when it was quiet for an hour.
         let new = found.as_ref().is_none_or(|old| {
             old.recovered_at.is_some_and(|fixed| fixed >= old.last_seen)
                 || (!given.recovers && now - old.last_seen > rules::REOPEN_AFTER)

@@ -1,13 +1,9 @@
-//! The checks Health lists whatever their result: `config`, `login:<host>` per host, `repo:<name>` per repo, `state`,
-//! `background` while background reviews are wanted, and `updates`. A rule that only speaks when it finds something
-//! (sessions, errors, moves) has no line of its own until it is red.
 use prw_core::claudenet::ClaudeNet;
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 
 use crate::problem::Problem;
 
-/// One listed check: its id, its name, what to do when it is red, and a warning if it has one (amber, no problem).
 pub struct Line {
     pub id: String,
     pub name: String,
@@ -25,8 +21,6 @@ impl Line {
         }
     }
 
-    /// The lines for the state folder, given what the checks found. A login or repo line is left out when what it
-    /// stands on failed (no gh, no login on its host): it would say "ok" for something nobody looked at.
     pub(crate) fn listed(
         state_dir: &StateDir,
         problems: &[Problem],

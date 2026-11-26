@@ -1,7 +1,3 @@
-//! `prw jira comment <KEY> <file> [--update <id>] [--reply-to <id>] [--dry-run]`: a small markdown file posted (or
-//! edited in place) as a comment in Atlassian document format. A status comment's State column is read from GitHub
-//! first (states.rs); a first post's For QA is `NOT_YET`, whatever the session wrote (qa.rs). Each comment posted or edited is kept as a (key, id) row, so the private review's ticket-change
-//! check skips PR Watch's own comments.
 use std::fs;
 
 use prw_core::jira::{adf, Jira};
@@ -16,14 +12,12 @@ use crate::{failure, Issue, Word};
 
 pub const OWN: &str = "jira-own";
 
-/// A markdown file posted, or edited in place, as a comment on one issue.
 pub(crate) struct Comment<'a> {
     pub key: &'a str,
     pub file: &'a str,
 }
 
 impl Comment<'_> {
-    /// Jira threads comments one level deep: a reply goes under the thread's first comment.
     fn thread_root(&self, jira: &Jira, id: &str) -> Result<i64, Failure> {
         let key = self.key;
         let target = jira
@@ -40,7 +34,6 @@ impl Comment<'_> {
             .ok_or_else(|| usage(format!("Jira did not say which comment {id} is")))
     }
 
-    /// The id of a comment of yours on `key` with the same words as `body`: a repeat posts nothing.
     fn posted_already(&self, jira: &Jira, body: &Value) -> Result<Option<String>, Failure> {
         let me = jira.get("/rest/api/3/myself").map_err(failure)?;
         let words = adf::plain(body);

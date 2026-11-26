@@ -1,6 +1,3 @@
-//! A teammate's PR's Stages map, GET /api/map/review: the ten states it went through and is in. Nothing is kept for
-//! it: Now is the card's band (`Turn::stage`), Done is walked from the kept pass moves, and the rounds are the ones the
-//! card already reads (`ReviewMap::rounds`).
 use prw_core::door::{self, MoveRow};
 use prw_core::prkey::PrKey;
 use prw_core::table::TableDef;
@@ -13,7 +10,6 @@ use crate::map::{kind, ticket_prs};
 use crate::reviewed::{self, Reviewed};
 use crate::turn::Turn;
 
-/// One step of the walk: the state it went to, from where, and the move's own facts.
 struct Step {
     from: Option<Reviewed>,
     to: Reviewed,
@@ -22,8 +18,6 @@ struct Step {
     why: String,
 }
 
-/// The states the pass moves went through, as the ten-state table says them. A pass that ended by `done` is the
-/// card's own state (`now`) when it is the last move and `now` is one a review leaves; any other ended pass the author's.
 fn walk(pass: &[MoveRow], now: Reviewed) -> Vec<Step> {
     let mut steps: Vec<Step> = Vec::new();
     for (number, row) in pass.iter().enumerate() {
@@ -55,7 +49,6 @@ fn walk(pass: &[MoveRow], now: Reviewed) -> Vec<Step> {
     steps
 }
 
-/// The row of a state the PR went through: when it first and last came, how often, and by what.
 fn done_row(table: &TableDef, steps: &[Step], state: Reviewed, pass: &[MoveRow]) -> Value {
     let into: Vec<&Step> = steps.iter().filter(|step| step.to == state).collect();
     let (first, last) = (into.first(), into.last());
@@ -69,7 +62,6 @@ fn done_row(table: &TableDef, steps: &[Step], state: Reviewed, pass: &[MoveRow])
     })
 }
 
-/// A teammate's PR's map.
 pub struct ReviewMap<'a> {
     card: &'a Card,
 }
@@ -79,8 +71,6 @@ impl<'a> ReviewMap<'a> {
         Self { card }
     }
 
-    /// `{"at", "kind", "outcome"}` per round of the key's moves, oldest first; a round still going is "running". A pause and a resume are
-    /// the same round, and so is the end it posts: one per pass that began (a first start or an again).
     fn rounds(moves: &[MoveRow]) -> Vec<Value> {
         let mut rounds: Vec<Value> = Vec::new();
         for row in moves {
@@ -101,7 +91,6 @@ impl<'a> ReviewMap<'a> {
         rounds
     }
 
-    /// How a round ended, by the move that ended it.
     fn outcome(event: &str) -> &'static str {
         match event {
             "done" => "reviewed",
@@ -111,7 +100,6 @@ impl<'a> ReviewMap<'a> {
         }
     }
 
-    /// The map; `cards` are all the cards, for the ticket's other PRs.
     pub fn json(&self, conn: &Connection, cards: &[Card]) -> Result<Value, Failure> {
         let (card, key) = (self.card, self.card.key.as_str());
         let now = Turn::new(card).stage();

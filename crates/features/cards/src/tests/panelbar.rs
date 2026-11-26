@@ -4,11 +4,10 @@ use serde_json::{json, Value};
 use crate::panel::Panel;
 
 fn now() -> i64 {
-    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0"); // the same on every Mac, and in the windows' worlds
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     clock::parse("2026-11-23T12:00:00Z").unwrap()
 }
 
-/// The whole state of a quiet, set-up watcher that last finished a check at 11:58.
 fn quiet() -> Value {
     json!({
         "configured": true, "loading": false, "repos": [], "myPrs": [],

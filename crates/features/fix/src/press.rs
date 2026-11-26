@@ -1,6 +1,3 @@
-//! The card's presses on a PR of yours, as the page sends them: Send to my session, the Auto-fix and Auto-push switches
-//! and Tell. Each takes its PR and its own fields typed (prw-core's `Button`).
-//! Each answers `(ok, message)` in the toast's words.
 use prw_core::action::{Tell, Told};
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
@@ -26,14 +23,11 @@ use crate::{tell, Error};
 
 pub type Said = (bool, String);
 
-/// The card's own Auto-push switch (`auto_push`).
 const PUSH_SWITCH: &str = "auto_push";
 
-/// The card's presses on a PR of yours.
 pub struct Press;
 
 impl Press {
-    /// The press's PR: a watched repo's open PR of yours. (key, how the toast names it)
     fn pr_of(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(String, String), Error> {
         if Settings::of(state_dir).repo(pr.repo()).is_none() || pr.number() == 0 {
             return Err(Error::NoPr);
@@ -48,7 +42,6 @@ impl Press {
         }
     }
 
-    /// Send to my session: the open work (or the `ids` named) goes to your session, with Auto-fix on or off.
     pub fn send(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, ids: &[&str]) -> Said {
         let (key, toast) = match Self::pr_of(ctx, state_dir, pr) {
             Ok(found) => found,
@@ -113,7 +106,6 @@ impl Press {
         }
     }
 
-    /// The PR's own Auto-fix switch (`on`): off, nothing more goes by itself.
     pub fn switch(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, on: bool) -> Said {
         let (key, toast) = match Self::pr_of(ctx, state_dir, pr) {
             Ok(found) => found,
@@ -138,7 +130,6 @@ impl Press {
         }
     }
 
-    /// The PR's own Auto-push switch (`on`), beside its Auto-fix: it needs both that and the global Auto-push.
     pub fn push_switch(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, on: bool) -> Said {
         let (key, toast) = match Self::pr_of(ctx, state_dir, pr) {
             Ok(found) => found,
@@ -166,9 +157,6 @@ impl Press {
         }
     }
 
-    /// Keep or Throw away the unsaved changes of the PR's checkout. Keep then starts the fix session in that folder; a
-    /// clash starts none. While your session holds the PR's ticket neither starts one: the next check does, once the hold
-    /// is gone.
     fn unsaved_press(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -204,10 +192,6 @@ impl Press {
         }
     }
 
-    /// Throw away done (and Keep, under a hold): a PR in Your call because of these unsaved changes goes on as Keep would
-    /// send it, on the clean copy: after a failed fix start the fix session starts at the head (not while `held`: the next
-    /// check starts it once the hold is gone), after a blocked rebase the PR is Behind main so the next check rebases it. A
-    /// PR in any other state or for another reason only has its copy cleaned. `done` says what was done to the copy.
     fn moved_on(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -345,7 +329,6 @@ impl Press {
         }
     }
 
-    /// A teammate's comment Mark: a word of yours on it, here only.
     pub fn mark(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, id: &str, mark: &str) -> Said {
         if let Err(why) = Self::pr_of(ctx, state_dir, pr) {
             return (false, why.to_string());
@@ -353,7 +336,6 @@ impl Press {
         Self::said(Comments::mark(ctx, pr, id, mark))
     }
 
-    /// A teammate's comment Post: the draft of its reply goes up now, once.
     pub fn post(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey, id: &str) -> Said {
         if let Err(why) = Self::pr_of(ctx, state_dir, pr) {
             return (false, why.to_string());
@@ -361,7 +343,6 @@ impl Press {
         Self::said(Comments::post(ctx, state_dir, pr, id))
     }
 
-    /// Push staged fixes on GitHub now: checks `Push::held` before moving the PR to Pushing, then runs `Push::run`.
     pub fn push(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
         let (key, toast) = match Self::pr_of(ctx, state_dir, pr) {
             Ok(found) => found,
@@ -404,7 +385,6 @@ impl Press {
         }
     }
 
-    /// Mark a draft PR ready for review on GitHub, clear `draft` in the picture, and move out of Draft.
     pub fn mark_ready(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
         let (key, toast) = match Self::pr_of(ctx, state_dir, pr) {
             Ok(found) => found,

@@ -1,6 +1,3 @@
-//! GET /api/activity: what PR Watch did under your name, newest first, a page at a time. Each kind is one row of
-//! `KINDS`: the line of the actions log that says it, and how the sheet words it.
-
 use prw_core::config::Settings;
 use prw_core::log;
 use prw_core::statedir::StateDir;
@@ -11,10 +8,8 @@ use crate::said::Said;
 
 const PER_PAGE: usize = 50;
 
-/// The sheet's filter kinds, in the order the page lists them.
 const KINDS: [&str; 4] = ["guard", "review", "update", "config"];
 
-/// The page of the sheet a request asks for: a kind and a repo to show ("" for all), and the page number.
 #[derive(Clone, Copy)]
 pub struct Sheet<'a> {
     pub kind: &'a str,

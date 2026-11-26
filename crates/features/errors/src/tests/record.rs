@@ -28,7 +28,6 @@ fn record() -> Record {
     }
 }
 
-/// How the times line says a moment, as `clock::when` has it.
 fn when(at: i64) -> String {
     clock::when(at, NOON)
 }

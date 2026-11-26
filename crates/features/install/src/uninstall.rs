@@ -1,7 +1,3 @@
-//! `prw uninstall`: nothing of PR Watch keeps working. The review sessions end, the skill links, the waiting-PRs hook
-//! and the permission rule go out of Claude's files, and without `--keep` your settings, the state folder and the logs
-//! go too. It ends by saying what still runs. The caller stops `prw serve` (the CLI before, the route after it
-//! answered): this module only looks at what is left.
 use prw_core::session::client::Client;
 use prw_core::statedir::StateDir;
 use std::fs;
@@ -12,20 +8,16 @@ use crate::skills::{Skills, Which};
 use crate::Error;
 
 pub struct Ask {
-    /// Keep config.json, the state folder and the logs.
     pub keep: bool,
     pub dry: bool,
-    /// The app runs this uninstall and quits by itself.
     pub leave_app: bool,
 }
 
 pub struct Outcome {
     pub lines: Vec<String>,
-    /// What still runs, each with why.
     pub left: Vec<String>,
 }
 
-/// One uninstall of a state folder.
 pub struct Uninstall<'a> {
     pub state_dir: &'a StateDir,
     pub ask: &'a Ask,
@@ -89,7 +81,6 @@ impl<'a> Uninstall<'a> {
         Ok(Outcome { lines, left })
     }
 
-    /// config.json with its copy, the state folder and the logs.
     fn purge(&self) -> Result<String, Error> {
         let state_dir = self.state_dir;
         let home = prw_core::computer::Computer::user_dir();

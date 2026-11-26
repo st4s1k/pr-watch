@@ -1,5 +1,3 @@
-//! The page's New ticket addresses as functions of the db; each answers (status, body). The routes in prw-serve call them.
-
 use prw_chat::api::Api;
 use prw_core::chat::Chat;
 use prw_core::statedir::StateDir;
@@ -13,7 +11,6 @@ use crate::draft::Draft;
 const NOT_THERE: &str = "That draft is not there.";
 const NO_ASK: &str = "That ask is not there any more.";
 
-/// The page's New ticket addresses over the db.
 pub struct NewTicketApi<'a> {
     state_dir: &'a StateDir,
     conn: &'a mut Connection,
@@ -39,7 +36,6 @@ impl<'a> NewTicketApi<'a> {
         Some(id.to_string())
     }
 
-    /// The preview's two lines: what the ticket is and where, then what Create copies and what stays empty.
     fn lines(found: &Value) -> Vec<String> {
         let (given, plan) = (&found["fields"], &found["plan"]);
         let text = |name: &str| given[name].as_str().unwrap_or("");
@@ -128,7 +124,6 @@ impl<'a> NewTicketApi<'a> {
         shown
     }
 
-    /// `GET /api/newticket/draft?chat=`.
     pub fn read(&mut self, request: &Value) -> (u16, Value) {
         let Some(id) = self.chat_id(request) else {
             return Self::missing(NOT_THERE);
@@ -147,13 +142,11 @@ impl<'a> NewTicketApi<'a> {
         }
     }
 
-    /// A Changed line as `{n, at, text, undo, undone}`: the view's "Updated" note.
     fn change_of(one: &Value) -> Value {
         json!({"n": one["n"], "at": one["at"], "text": one["text"],
         "undo": one["fields"]["undo"], "undone": one["fields"]["undone"]})
     }
 
-    /// `POST /api/newticket/title {"chat", "summary"}`: the title typed in the draft view, one Changed line.
     pub fn title(&mut self, request: &Value) -> (u16, Value) {
         let Some(id) = self.chat_id(request) else {
             return Self::missing(NOT_THERE);
@@ -180,7 +173,6 @@ impl<'a> NewTicketApi<'a> {
         request["version"].as_i64()
     }
 
-    /// `POST /api/newticket/create {"chat", "anyway", "version"}`.
     pub fn make(&mut self, request: &Value) -> (u16, Value) {
         match self.chat_id(request) {
             Some(id) => Press::new(self.state_dir, self.conn, &id, self.now)
@@ -189,7 +181,6 @@ impl<'a> NewTicketApi<'a> {
         }
     }
 
-    /// `POST /api/newticket/update {"chat", "version"}`.
     pub fn change(&mut self, request: &Value) -> (u16, Value) {
         match self.chat_id(request) {
             Some(id) => {
@@ -199,7 +190,6 @@ impl<'a> NewTicketApi<'a> {
         }
     }
 
-    /// `POST /api/newticket/unlink {"chat", "key"}`: the link to a ticket comes off the draft.
     pub fn unlink(&mut self, request: &Value) -> (u16, Value) {
         let Some(id) = self.chat_id(request) else {
             return Self::missing(NOT_THERE);
@@ -218,12 +208,10 @@ impl<'a> NewTicketApi<'a> {
         }
     }
 
-    /// Undo of a change to the draft: what it did, in words.
     pub fn undo(conn: &mut Connection, chat: &Chat, token: &str) -> Option<String> {
         Draft::new(conn, &chat.id).undo(token)
     }
 
-    /// An ask with the words My tickets shows: say, from, again (when asked more than once), line (once a chat has it).
     fn words(ask: &Value) -> Value {
         let mut shown = ask.clone();
         let key = ask["key"].as_str().unwrap_or("");
@@ -250,7 +238,6 @@ impl<'a> NewTicketApi<'a> {
         shown
     }
 
-    /// `GET /api/newticket/needed`.
     pub fn needed(&self) -> (u16, Value) {
         let asks: Vec<Value> = prw_tickets::Asks::listed(self.conn)
             .iter()
@@ -259,8 +246,6 @@ impl<'a> NewTicketApi<'a> {
         (200, json!({"asks": asks}))
     }
 
-    /// `POST /api/newticket/needed/open {"id", "how"}`: the ask's New ticket chat (the one open already, for a second press),
-    /// seeded as a subtask of the story, yours. "open" drafts at once, "chat" talks first.
     pub fn needed_open(&mut self, request: &Value) -> (u16, Value) {
         let (state_dir, conn, now) = (self.state_dir, &mut *self.conn, self.now);
         let how = request["how"]
@@ -322,7 +307,6 @@ impl<'a> NewTicketApi<'a> {
         )
     }
 
-    /// `POST /api/newticket/needed/dismiss {"id"}`: Not needed.
     pub fn dismiss(&mut self, request: &Value) -> (u16, Value) {
         match request["id"]
             .as_str()

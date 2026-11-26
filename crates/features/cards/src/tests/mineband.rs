@@ -2,7 +2,6 @@ use serde_json::{json, Value};
 
 use super::MineBand;
 
-/// The status with two PRs of yours, both behind main, and the background running.
 fn answer() -> Value {
     let behind = |number: u32| {
         json!({"repo": "api", "number": number, "title": "PR", "queued": null, "background": null,

@@ -1,5 +1,3 @@
-//! A change the ticket's session hands the PR's fix session (`prw change`); the fix session closes it with `prw settled`.
-//! The change is an item of the PR; the merge waits for it.
 use prw_core::checkouts::Checkouts;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -18,15 +16,11 @@ use serde_json::json;
 use crate::tell::Tell;
 use prw_pr::items::ItemRow;
 
-/// The note of the finding a change is the fix of (key: `<pr>/<h-id>`).
 pub(crate) const RIDES: &str = "rides";
 
-/// A change handed to the PR's fix session, and what it lends.
 pub struct Hand;
 
 impl Hand {
-    /// `prw change <what> [--why <link or a few words>] [--finding <id>]`: the next `h<n>` of the PR, open, told to the session that holds the PR.
-    /// `--finding` names an open finding the change is the fix of; it is done when the change is.
     pub fn change(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -101,8 +95,6 @@ impl Hand {
         Ok(format!("{key}: {id} handed to the fix session{with}\n"))
     }
 
-    /// What the open changes of the PR lend its sessions (`prw_core::lent`): a rebase or a cherry-pick they name, in the PR's
-    /// worktree. A done or replaced change lends nothing.
     pub(crate) fn lend(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<(), Failure> {
         let key = pr.to_string();
         let mut commands: Vec<Vec<String>> = Vec::new();

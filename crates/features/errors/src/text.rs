@@ -1,8 +1,4 @@
-//! The words of an error: one line, its secrets blanked out before anything is kept, and the key two occurrences of the
-//! same error share (the message without its numbers, ids and times).
-
 const BLANK: &str = "<secret>";
-/// A token's start and the least it runs on after it.
 const TOKENS: [(&str, usize); 7] = [
     ("ghp_", 16),
     ("gho_", 16),
@@ -12,11 +8,9 @@ const TOKENS: [(&str, usize); 7] = [
     ("github_pat_", 20),
     ("xox", 10),
 ];
-/// A name whose value is a secret: the end of the key before `=` or `:`.
 const SECRET_KEYS: [&str; 6] = [
     "password", "passwd", "secret", "token", "api_key", "api-key",
 ];
-/// A query parameter whose value is a secret.
 const SECRET_PARAMS: [&str; 7] = [
     "t",
     "token",
@@ -27,7 +21,6 @@ const SECRET_PARAMS: [&str; 7] = [
     "sig",
 ];
 
-/// An error's message as a part wrote it.
 pub struct Message<'a>(pub &'a str);
 
 fn token_char(c: char) -> bool {
@@ -40,7 +33,6 @@ impl Message<'_> {
         text.split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
-    /// `text` with every token, password and secret value blanked out.
     pub fn redacted(&self) -> String {
         let text = self.0;
         let mut out = String::new();
@@ -79,7 +71,6 @@ impl Message<'_> {
         out
     }
 
-    /// A word that is a secret as a whole, its quotes and punctuation kept.
     fn blank_value(word: &str) -> String {
         let start = word.find(char::is_alphanumeric).unwrap_or(0);
         let end = word
@@ -88,7 +79,6 @@ impl Message<'_> {
         format!("{}{BLANK}{}", &word[..start], &word[end.max(start)..])
     }
 
-    /// One word with the secrets inside it blanked.
     fn blank_inside(word: &str) -> String {
         let mut word = word.to_string();
         for (start, least) in TOKENS {
@@ -137,8 +127,6 @@ impl Message<'_> {
         word
     }
 
-    /// What makes two errors the same: the source, the repo it is about, and the message without its numbers, ids and
-    /// times, so "push of orders #167 failed" and "push of orders #168 failed" are one error.
     pub fn key(&self, source: &str, repo: Option<&str>) -> String {
         let message = self.0;
         let mut before = "";
@@ -157,7 +145,6 @@ impl Message<'_> {
         format!("{source}|{repo}{}", words.join(" ").to_lowercase())
     }
 
-    /// A word without what changes from one time an error happens to the next.
     fn vary(word: &str) -> String {
         let bare = word.trim_matches(|c: char| !c.is_alphanumeric());
         let digits = |s: &str| s.chars().all(|c| c.is_ascii_digit());

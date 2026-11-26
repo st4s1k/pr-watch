@@ -1,5 +1,3 @@
-//! What the push and rebase crates kept for a card: its Auto-push switch, the last push, why a staged one waits, and
-//! what the last rebase did.
 use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
@@ -8,22 +6,15 @@ use prw_pr::pr::Pr;
 use serde_json::{json, Value};
 
 pub struct PushNotes {
-    /// The card's own Auto-push switch (off until its owner flips it).
     pub auto: bool,
-    /// The last push prw made to the PR: `{sha, ids}` (the push crate's note `pushed`).
     pub pushed: Value,
-    /// Why the staged push waits for your own checkout (the push crate's note `pushhold`); empty when it does not.
     pub hold: String,
-    /// The head a push lost its lease at (the push crate's note `pushlost`); empty when none did.
     pub lost: String,
-    /// What the last rebase did to the PR (the rebase crate's note `rebase-result`); null before one did.
     pub rebase: Value,
-    /// The private review moved to a head whose patches were the same (the engine's note `review-carried`); null before.
     carried: Value,
 }
 
 impl PushNotes {
-    /// The notes of the PR `key`.
     pub(crate) fn of(conn: &Connection, key: &str) -> Result<Self, Failure> {
         Ok(Self {
             auto: keep::Keep::on(conn)
@@ -50,8 +41,6 @@ impl PushNotes {
         })
     }
 
-    /// The card's Auto-push switch, and its Push step's line: the push made at `head` (its sha and the items it fixed),
-    /// else why nothing is pushed, when the fixes wait for your push (the card is in `state`).
     pub fn line(&self, state: Pr, head: &str) -> Value {
         let mut push = json!({"on": self.auto});
         let hold = if state == Pr::Staged {
@@ -76,8 +65,6 @@ impl PushNotes {
         push
     }
 
-    /// The private review moved to `head` because no patch changed: the head it was on, the base and its head. Null for
-    /// any other head.
     pub fn carried(&self, head: &str) -> Value {
         let last = &self.carried;
         if last["to"] != head {
@@ -91,7 +78,6 @@ impl PushNotes {
         json!({"from": short("from"), "base": last["base"], "main": short("main")})
     }
 
-    /// What the last rebase did to the PR, while it is about `head`: a push that made this head, or a skip of it.
     pub fn rebase_part(&self, head: &str) -> Value {
         let last = &self.rebase;
         let about = match last["state"].as_str() {

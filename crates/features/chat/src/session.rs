@@ -19,11 +19,9 @@ use crate::attach::Offered;
 use crate::context::Context;
 use crate::origin::Origin;
 
-/// Seconds with no message either side before a chat's session ends.
 const IDLE: i64 = 30 * 60;
 pub const IDLE_WHY: &str = "idle for 30 minutes";
 
-/// One chat's own session: its start, your messages, its end.
 pub struct ChatSession<'a> {
     state_dir: &'a StateDir,
     chat: &'a Chat,
@@ -43,7 +41,6 @@ impl<'a> ChatSession<'a> {
         Self { card, ..self }
     }
 
-    /// The chat's live session, if it has one.
     pub fn live(conn: &Connection, chat: &Chat) -> Option<Record> {
         if chat.session.is_empty() {
             return None;
@@ -54,14 +51,10 @@ impl<'a> ChatSession<'a> {
             .filter(|record| record.state != "ended")
     }
 
-    /// Whether a chat whose last message was at `last` has been idle long enough at `now`.
     pub fn idle_over(last: i64, now: i64) -> bool {
         now - last >= IDLE
     }
 
-    /// Starts the chat's session (or takes the one it had up again) with the chat's context as its first message. True
-    /// when this start made the session, so its first message holds the thread; false when a live one already held the
-    /// chat.
     pub fn start(&self, conn: &mut Connection, now: i64) -> Result<bool, Error> {
         let (state_dir, chat) = (self.state_dir, self.chat);
         let origin = Origin::of(state_dir, conn, chat);
@@ -127,7 +120,6 @@ impl<'a> ChatSession<'a> {
         }
     }
 
-    /// The chat's live session, started first when it has none; true when this call started it (see `start`).
     pub fn ensure(&self, conn: &mut Connection, now: i64) -> Result<(Record, bool), Error> {
         if let Some(record) = Self::live(conn, self.chat) {
             return Ok((record, false));
@@ -137,11 +129,6 @@ impl<'a> ChatSession<'a> {
         Ok((Self::live(conn, &started).ok_or(Error::NotStarted)?, made))
     }
 
-    /// Your message: kept in the thread with its files and texts (`attach/<n>` of the chat's folder) and typed into the
-    /// chat's session; a message that starts the session is in its first prompt instead. The replies of told sessions
-    /// since your last message go along with it ("Since your last message: …"); each attachment goes by its name and
-    /// where it is. While a told session waits for your answer (it asked back), the message goes to that session
-    /// instead, and the chat's own is not started.
     pub fn send(
         &self,
         conn: &mut Connection,
@@ -165,7 +152,6 @@ impl<'a> ChatSession<'a> {
             Chat::mark(conn, &chat.id, n, "attachments", json!(kept));
         }
         let told = Offered::told(text, &kept);
-        // a told session waits for this answer: it goes to that session, and the chat's own gets nothing
         let waiting = Ask::waiting(conn, &chat.id);
         if let Some(sent) = waiting.and_then(|one| one.answer(state_dir, conn, chat, &told, now)) {
             sent?;
@@ -228,7 +214,6 @@ impl<'a> ChatSession<'a> {
         Ok(())
     }
 
-    /// A chat the page closes: its session ends, the thread stays. Returns the reason for a chat that cannot be closed.
     pub fn close(&self, conn: &mut Connection, now: i64) -> Result<(), Error> {
         if self.chat.state == ENDED {
             return Ok(());
@@ -237,7 +222,6 @@ impl<'a> ChatSession<'a> {
         Ok(Chat::set(conn, &self.chat.id, None, ENDED, "")?)
     }
 
-    /// Stop: the session ends, the chat stays.
     pub fn stop(&self, conn: &mut Connection, now: i64) -> Result<(), Error> {
         let chat = self.chat;
         let Some(record) = Self::live(conn, chat) else {
@@ -255,8 +239,6 @@ impl<'a> ChatSession<'a> {
     }
 }
 
-/// After each check: a chat whose session is gone, or that sat idle for 30 minutes, ends; a told session gets what
-/// waited for its turn, and one that did not answer in 10 minutes is said so.
 pub(crate) fn sweep(round: &mut Round) {
     let (state_dir, conn, now) = (round.state_dir, &mut *round.conn, round.now);
     for chat in Chat::all(conn) {
@@ -283,7 +265,6 @@ pub(crate) fn sweep(round: &mut Round) {
     Ask::late(conn, now);
 }
 
-/// The chats are swept after each check.
 pub fn register(registry: &mut Registry) {
     registry.add_step(Place::After, sweep);
 }

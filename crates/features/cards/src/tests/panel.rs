@@ -4,11 +4,10 @@ use serde_json::{json, Value};
 use super::Panel;
 
 fn now() -> i64 {
-    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0"); // the same on every Mac, and in the windows' worlds
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     clock::parse("2026-11-23T12:00:00Z").unwrap()
 }
 
-/// An open PR of someone else in `turn`.
 fn pr(number: u32, turn: &str) -> Value {
     json!({
         "repo": "api", "number": number, "title": format!("PR {number}"),
@@ -19,7 +18,6 @@ fn pr(number: u32, turn: &str) -> Value {
     })
 }
 
-/// A PR of yours, which needs your call when `needs`.
 fn mine(number: u32, needs: bool) -> Value {
     json!({
         "repo": "api", "number": number, "title": format!("Mine {number}"),
@@ -28,7 +26,6 @@ fn mine(number: u32, needs: bool) -> Value {
     })
 }
 
-/// The whole state of a quiet, set-up watcher with `prs` and `myPrs`.
 fn state(prs: Vec<Value>, my: Vec<Value>) -> Value {
     json!({
         "configured": true, "loading": false,
@@ -242,7 +239,6 @@ fn a_review_that_runs_is_named_for_quit() {
     );
 }
 
-/// A PR of someone else with a title, its repo, its size and the words of its row.
 fn theirs(repo: &str, number: u32, title: &str, turn: &str, lines: u32, reason: &str) -> Value {
     let mut one = pr(number, turn);
     one["repo"] = json!(repo);
@@ -253,7 +249,6 @@ fn theirs(repo: &str, number: u32, title: &str, turn: &str, lines: u32, reason: 
     one
 }
 
-/// A PR of yours with its state's word and colour.
 fn yours(repo: &str, number: u32, title: &str, needs: bool, word: &str, colour: &str) -> Value {
     json!({
         "repo": repo, "number": number, "title": title,
@@ -262,7 +257,6 @@ fn yours(repo: &str, number: u32, title: &str, needs: bool, word: &str, colour: 
     })
 }
 
-/// The panel on a working day: three PRs on your turn, one ready, one that runs, two that wait and three of yours.
 fn working_day() -> Value {
     let mut answer = state(
         vec![
@@ -346,7 +340,6 @@ fn working_day() -> Value {
     answer
 }
 
-/// The panel while shut down, with a critical error open.
 fn shut_down() -> Value {
     let mut answer = working_day();
     answer["watcher"]["off"] = json!({"since": "2026-11-23T10:30:00Z"});
@@ -356,9 +349,6 @@ fn shut_down() -> Value {
     answer
 }
 
-/// The answers the window's tests and pictures run over (`crates/window/tests/worlds/panel*.json`), written from the real
-/// `Panel` so the window parses what `prw` says. `PRW_WORLD_WRITE=1 cargo nextest run -p prw-cards -E 'test(/windows_world/)'`
-/// writes them again after a change to the answer.
 #[test]
 fn the_windows_worlds_are_what_the_panel_answers() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../window/tests/worlds");

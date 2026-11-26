@@ -83,7 +83,6 @@ fn fixed(pr: &Entry) -> Value {
     })
 }
 
-/// The file's line above its fixes: the PR itself, or the folder before the name, linking to the file.
 fn file_head(file: &str, item: &Value, url: &str) -> Value {
     if let Some(about) = file.strip_prefix('@') {
         return json!({"kind": "pr", "text": format!("The PR {about}"), "url": url});
@@ -99,7 +98,6 @@ fn file_head(file: &str, item: &Value, url: &str) -> Value {
     json!({"kind": "file", "dir": &file[..cut], "name": &file[cut..], "url": link, "title": file})
 }
 
-/// A link to a line without its `#L<n>`.
 fn without_line(link: &str) -> &str {
     match link.rfind("#L") {
         Some(at)
@@ -111,7 +109,6 @@ fn without_line(link: &str) -> &str {
     }
 }
 
-/// One fixed finding: its line number as a link when it has one, its problem.
 fn fix_json(item: &Value) -> Value {
     let line = match truthy(&item["line"]) {
         true => crate::mineitems::js_string(&item["line"]),

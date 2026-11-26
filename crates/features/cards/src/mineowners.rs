@@ -1,16 +1,8 @@
-//! The open items of an opened My PRs card, grouped by who owns them (the maintainer, 2026-10-10, on #195's card: "hard
-//! to read, a lot of text, little structure"). Each open item (`mineitems`) goes to the first group of `GROUPS` that
-//! holds: your call to You; a session's answer (stuck, approval, not mine, on it, sent, holds) to that session; the
-//! review stuck to The review; nobody to tell it to, to No session; a finding, a comment, a handed change or the
-//! conflict with no answer yet to the session that lives on the PR, else to the session told; the rest to You. A
-//! group's tone and head words come from its most urgent owner (`KINDS`, in that order). A row whose clock differs
-//! from its head's says its own. Groups come red first, then amber (You first), then blue.
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, said, short, span, text, truthy, Entry};
 use crate::mineitems::{js_string, Item, MineItems};
 
-/// An owner's kind: its tone, then its group's words and a row's own clock.
 const URGENT: [&str; 9] = [
     "stuck",
     "review stuck",
@@ -22,31 +14,23 @@ const URGENT: [&str; 9] = [
     "sent",
     "holds",
 ];
-/// What a session takes.
 const WORK: [&str; 3] = ["finding", "comment", "change"];
-/// The session told takes the open items in these states.
 const TAKES: [&str; 3] = ["telling", "started", "no messaging"];
-/// A session's answers: in its group, by its name.
 const SESSION: [&str; 7] = [
     "stuck", "approval", "not mine", "idle", "on it", "sent", "holds",
 ];
 
-/// One group of items with one owner.
 pub(crate) struct Group {
     pub key: String,
     pub who: String,
     pub tone: String,
-    /// The session's own id, for its link.
     pub id: String,
-    /// It is the session told.
     pub told: bool,
-    /// What the session on the PR does now.
     pub live: String,
     pub facts: Vec<String>,
     pub items: Vec<Item>,
 }
 
-/// What the groups are worked out from.
 struct Context {
     repo: String,
     name: String,
@@ -59,11 +43,9 @@ struct Context {
     live_id: String,
     solver: String,
     solver_id: String,
-    /// The PR is in Check failing: its check session works.
     checks: bool,
 }
 
-/// An owner's tone, its group's head words and a row's clock.
 struct Kind {
     tone: &'static str,
     head: String,
@@ -89,26 +71,22 @@ impl<'a> Groups<'a> {
         said(stamp, self.now)
     }
 
-    /// The fix session's line of the PR's live lines.
     fn fix_line(&self) -> Option<&'a Value> {
         list(&self.pr.0["live"])
             .iter()
             .find(|line| truthy(&line["fix"]))
     }
 
-    /// Nobody to tell: never started, ended or lost, and no fix session lives on it.
     pub(crate) fn no_session(&self) -> bool {
         let tell = self.tell();
         let ended = ["ended", "none"].contains(&text(&tell["state"]));
         self.fix_line().is_none() && ended
     }
 
-    /// In Your call with a comment open: its row says the call once.
     pub(crate) fn yours(&self) -> bool {
         self.pr["state"] == "your_call" && !self.pr.open_comments().is_empty()
     }
 
-    /// The conflict is PR Watch's to move: its base PR merged.
     fn watch_moves(&self) -> bool {
         let missing = list(&self.pr["ready"]["missing"]);
         missing
@@ -117,7 +95,6 @@ impl<'a> Groups<'a> {
             .is_some_and(|point| point["owner"] == "PR Watch")
     }
 
-    /// Its last message did not reach the session.
     pub(crate) fn untold(tell: &Value) -> bool {
         let status = text(&tell["told"]["status"]);
         truthy(&tell["told"])
@@ -162,7 +139,6 @@ impl<'a> Groups<'a> {
         }
     }
 
-    /// The groups of the open items nothing but a check not required, as the card shows them.
     pub(crate) fn groups(&self) -> Vec<Group> {
         let c = self.context();
         let owners = &self.pr.0["thread"]["owners"];
@@ -207,13 +183,11 @@ impl<'a> Groups<'a> {
         found
     }
 
-    /// The failing checks nothing requires: plain rows of their own.
     pub(crate) fn not_required(&self) -> Vec<Item> {
         let all = MineItems::of(self.pr.0).open();
         all.into_iter().filter(|item| item.soft).collect()
     }
 
-    /// The first group of the table that holds the item.
     fn group_of(&self, item: &Item, owner: &Value, c: &Context) -> Group {
         let kind = text(&owner["kind"]);
         let has = truthy(owner);
@@ -265,7 +239,6 @@ impl<'a> Groups<'a> {
         }
     }
 
-    /// The most urgent owner of a group's items, with its words.
     fn lead(&self, items: &[Item]) -> Option<Kind> {
         let lead = items.iter().map(|item| &item.owner);
         let known = |owner: &&Value| URGENT.contains(&text(&owner["kind"]));
@@ -279,7 +252,6 @@ impl<'a> Groups<'a> {
         ((self.now - at.unwrap_or(0)).max(0) as f64 / 60.0).round() as i64
     }
 
-    /// An owner's tone and words by its kind.
     fn kind(&self, owner: &Value) -> Option<Kind> {
         let since = &owner["since"];
         let (mut since_out, mut tone) = (Value::Null, "blue");
@@ -352,7 +324,6 @@ impl<'a> Groups<'a> {
         })
     }
 
-    /// A row's own clock when it differs from its group's.
     fn clocked(&self, owner: &Value, head: &str) -> Value {
         match self.kind(owner) {
             Some(kind) if !kind.clock.is_empty() && kind.clock != head => {
@@ -362,7 +333,6 @@ impl<'a> Groups<'a> {
         }
     }
 
-    /// The group's tone and facts: the lead owner's words, then the session told's own.
     fn head(&self, group: &mut Group, lead: Option<&Kind>) {
         let tell = self.tell();
         let words = match (lead, group.told) {
@@ -384,7 +354,6 @@ impl<'a> Groups<'a> {
         group.facts = facts.filter(|fact| !fact.is_empty()).collect();
     }
 
-    /// The session told, with no answer on any item yet.
     fn told_words(&self, tell: &Value) -> String {
         if Self::untold(tell) {
             let retry = match truthy(&tell["told"]["retryAt"]) {
@@ -408,7 +377,6 @@ impl<'a> Groups<'a> {
         }
     }
 
-    /// How it got the PR, when it was told (unless said), why it did not get it.
     fn told_facts(&self, tell: &Value, timed: bool) -> Vec<String> {
         let mut facts = Vec::new();
         let states = ["telling", "not mine", "no messaging"];
@@ -428,7 +396,6 @@ impl<'a> Groups<'a> {
         facts.into_iter().filter(|fact| !fact.is_empty()).collect()
     }
 
-    /// How the session came to have the PR.
     fn how(&self, tell: &Value) -> String {
         let at = self.when(&tell["claimed"]["at"]);
         match text(&tell["claimed"]["by"]) {
@@ -438,7 +405,6 @@ impl<'a> Groups<'a> {
         }
     }
 
-    /// What the fix session does now: "running tests · 3 min", else "idle".
     fn live_words(&self, line: &Value) -> String {
         let busy = match truthy(&line["busy"]) {
             true => {
@@ -461,7 +427,6 @@ impl<'a> Groups<'a> {
     }
 }
 
-/// What came of the session's last message, in words.
 pub(crate) fn status(tell: &Value) -> String {
     let told = &tell["told"];
     match text(&told["status"]) {
@@ -473,7 +438,6 @@ pub(crate) fn status(tell: &Value) -> String {
     }
 }
 
-/// The hover of a session: its latest request.
 pub(crate) fn hover(session: &Value) -> String {
     match text(&session["asked"]) {
         "" => String::new(),

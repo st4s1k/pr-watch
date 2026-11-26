@@ -1,19 +1,12 @@
-//! Recent for the native window: the status answer's `timeline` (what happened, newest first) a page at a time, as the
-//! page's Recent shows it: five a page, narrowed to the repo picked, each line's words with a path cut to its file's name
-//! (`full` keeps the whole text for its hover). A page past the last gives the last.
 use serde_json::{json, Value};
 
 use crate::filenames::FileNames;
 
-/// How many lines a page of Recent holds.
 const PER_PAGE: usize = 5;
 
-/// The lines of Recent.
 pub struct Recent;
 
 impl Recent {
-    /// The kind of line a move of a PR is: the page's icon and colour for it (`new`, `push`, `reply`, `resolved`, `main`,
-    /// `released`, `failed`, `recovered`; `other` for the rest). A PR first seen is new.
     pub fn kind_of(event: &str, from: &str) -> &'static str {
         if from.is_empty() {
             return "new";
@@ -30,7 +23,6 @@ impl Recent {
         }
     }
 
-    /// `{items, page, pages, total}` for `page` (counted from 1) of the `timeline`, narrowed to `repo` when it is set.
     pub fn page(timeline: &Value, repo: Option<&str>, page: usize) -> Value {
         let shown: Vec<&Value> = timeline
             .as_array()
@@ -49,7 +41,6 @@ impl Recent {
         json!({"items": items, "page": at, "pages": pages, "total": shown.len()})
     }
 
-    /// Whether a line is of `repo`: it says so, or its words start with the repo's name.
     fn of_repo(item: &Value, repo: &str) -> bool {
         item["repo"] == repo
             || item["text"]

@@ -1,4 +1,3 @@
-//! PR Watch's own command, `prw`, run only with the words of the kind's table.
 use prw_core::action::{GrepWords, Word, REFS_USAGE};
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
@@ -10,7 +9,6 @@ use crate::Error;
 
 const FLAGS: [&str; 1] = ["--state-dir"];
 
-/// A call of `prw`: the program as named, the words after it, and the limits of its kind.
 pub(crate) struct PrwCall<'a> {
     pub(crate) program: &'a str,
     pub(crate) args: &'a [String],
@@ -64,8 +62,6 @@ impl PrwCall<'_> {
             .map(String::as_str)
             .filter(|arg| !arg.starts_with('-'))
             .unwrap_or("");
-        // a word with no forms takes its own arguments after it; one with forms takes one of them first. A form that
-        // ends in `/` stands for every address that starts with it.
         let has_forms = word.forms.iter().any(|form| !form.is_empty());
         let fits = word.forms.contains(&form)
             || word
@@ -98,19 +94,14 @@ impl PrwCall<'_> {
         Ok(())
     }
 
-    /// Bare `prw help`, `prw --help` and `prw -h` only print prw's usage, for any kind.
     fn asks_usage(&self) -> bool {
         matches!(self.args, [one] if matches!(one.as_str(), "help" | "--help" | "-h"))
     }
 
-    /// `prw <word> --help` only reads: prw answers it before any action. Read as prw reads it, so a `--help` after `--`
-    /// or as a flag's value is none.
     fn asks_help(&self) -> bool {
         Args::parse(self.args).is_ok_and(|args| args.has("--help"))
     }
 
-    /// `prw guard words <own kind> [--json]` prints the kind's table, as prw's help tells a session; the hook form
-    /// `prw guard <limits>` stays refused.
     fn guard_words(&self) -> Result<(), Error> {
         let rest: Vec<&str> = self.args[1..].iter().map(String::as_str).collect();
         match rest.as_slice() {
@@ -126,7 +117,6 @@ impl PrwCall<'_> {
         }
     }
 
-    /// `prw read job <repo> <job-id> <file>` writes a file: only into the session's own scratchpad.
     fn job(&self) -> Result<(), Error> {
         let call = self.call;
         match self.args.get(4) {
@@ -135,9 +125,6 @@ impl PrwCall<'_> {
         }
     }
 
-    /// `prw jira`: a comment, the QA note (bare, each only prints its usage), or a move with an id, only on the ticket, its story and the story's subtasks;
-    /// `description put` and `changes --mark` write the ticket or your folders, so no session makes them; the other
-    /// words only read.
     fn jira(&self) -> Result<(), Error> {
         let args = self.args;
         let form = args.get(1).map_or("", String::as_str);
@@ -178,8 +165,6 @@ impl PrwCall<'_> {
         )))
     }
 
-    /// The refusal of `prw read <form>` for a form that lives under `refs`: the call that does it, or, on the session's
-    /// own repo, its checkout. None for any other form.
     fn under_refs(&self, form: &str) -> Option<String> {
         let usage = REFS_USAGE.strip_prefix("usage: prw read refs ")?;
         let part = usage
@@ -212,8 +197,6 @@ impl PrwCall<'_> {
         Some(line)
     }
 
-    /// The repo a `prw read <form>` names: the first argument after the form, for `grep` the optional one after the
-    /// pattern (`[<option>...] <pattern> [<repo>]`).
     fn named_repo(&self, form: &str) -> Option<&str> {
         let rest = self.args.get(1..)?.get(1..)?;
         if form == "grep" {
@@ -229,7 +212,6 @@ impl PrwCall<'_> {
             .filter(|arg| !arg.starts_with('-'))
     }
 
-    /// The short name of the watched repo `named` points at (its name, full name or `owner/name`), as the config has it.
     fn called(&self, named: &str) -> Option<String> {
         let state_dir = StateDir::find(None).ok()?;
         Settings::of(&state_dir)
@@ -237,8 +219,6 @@ impl PrwCall<'_> {
             .map(|repo| repo.name)
     }
 
-    /// The repo of the calling session's row, read as `prw` reads it. A direct query: `prw-sessions` depends on this
-    /// crate, so its `Record::get` would be a cycle; one column, no new state. None with no row or no PR.
     fn own_repo(&self) -> Option<String> {
         let id = std::env::var("PR_WATCH_BACKGROUND").ok()?;
         let state_dir = StateDir::find(None).ok()?;
@@ -251,7 +231,6 @@ impl PrwCall<'_> {
         PrKey::repo_of(&pr).map(str::to_string)
     }
 
-    /// The kind's words, comma between, for a refusal.
     fn names(&self) -> String {
         self.call
             .limits

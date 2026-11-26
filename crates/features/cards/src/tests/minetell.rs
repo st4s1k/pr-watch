@@ -2,7 +2,6 @@ use serde_json::{json, Value};
 
 use super::MineTell;
 
-/// An entry of `myPrs` whose session is told, with `tell` as `prw` keeps it.
 fn pr(tell: Value, findings: Value, told: Value) -> Value {
     json!({
         "repo": "api", "number": 221,

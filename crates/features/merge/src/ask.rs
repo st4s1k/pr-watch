@@ -1,9 +1,3 @@
-//! Ask for reviewers. Once per PR PR Watch's own session opened on a ticket, when prw first sees it with nobody asked:
-//! the repo's reviewer group (`reviewer_group`, else `default_reviewer_group`), all at once; with no group, one
-//! person who reviewed the repo's PRs merged in the last 30 days, in turn by login (the switch `Ask for reviewers`). Again after a push: whoever's review the push left behind, once per push, once each of their comments
-//! is answered, inside the working hours (the switch `Ask again after fixes`); a push that only rebased leaves nobody
-//! behind. Never a bot, you or a draft. A request GitHub refuses (no
-//! collaborator, someone gone) counts as asked: the next in turn is tried.
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 
@@ -27,10 +21,8 @@ const TURN: &str = "review-turn";
 const DAYS: i64 = 30;
 const SEARCH: &str = "query($q: String!) { search(query: $q, type: ISSUE, first: 50) { nodes { ... on PullRequest { \
     author { login } reviews(last: 30) { nodes { author { __typename login } } } } } } }";
-/// The verdicts and comments a push can leave behind.
 const GIVEN: [&str; 4] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED"];
 
-/// The reviewers one PR gets asked for: the PR's picture, in the repo it belongs to.
 pub(crate) struct Ask<'a> {
     repo: &'a Repo,
     picture: &'a Picture,
@@ -40,7 +32,6 @@ fn person(login: &str, me: &str) -> bool {
     !login.is_empty() && !login.ends_with("[bot]") && !login.eq_ignore_ascii_case(me)
 }
 
-/// The logins in the order they take turns: the first after `last` by login (case ignored), round again.
 fn in_turn(logins: Vec<String>, last: &str) -> Vec<String> {
     let at = logins
         .iter()
@@ -51,7 +42,6 @@ fn in_turn(logins: Vec<String>, last: &str) -> Vec<String> {
     order
 }
 
-/// Each person's last review: a verdict or a comment, in the order GitHub gave them.
 fn last_reviews<'a>(reviews: &'a [Review], me: &str) -> Vec<&'a Review> {
     let mut last: Vec<&Review> = Vec::new();
     for review in reviews.iter().filter(|review| {
@@ -68,7 +58,6 @@ impl<'a> Ask<'a> {
         let settings = Settings::of(ctx.state_dir);
         let (first_on, again_on) = (
             settings.ask_reviewers(),
-            // asking a person again is a request to them: only inside the working hours
             settings.ask_again() && settings.working_at(ctx.now),
         );
         let mut keys = PullRequest::open_keys(ctx)?;
@@ -110,8 +99,6 @@ impl<'a> Ask<'a> {
             .map_or(0, |pr| pr.number())
     }
 
-    /// A reviewer GitHub refused or did not answer to: a line in the log and one record in Errors, tried again at the
-    /// next check; once one is asked, the record closes.
     fn not_asked(&self, state_dir: &StateDir, why: &str) {
         let message = format!("{}: no reviewer asked: {why}", self.picture.key);
         log::action(&message);
@@ -121,8 +108,6 @@ impl<'a> Ask<'a> {
         error.send(state_dir);
     }
 
-    /// The login asked to review: true when asked, false when GitHub refused the request, or why not when it gave no
-    /// answer.
     fn request(&self, login: &str) -> Result<bool, Error> {
         match Github::find()?
             .pr(self.repo, self.number())
@@ -134,8 +119,6 @@ impl<'a> Ask<'a> {
         }
     }
 
-    /// The people who reviewed the repo's PRs merged since `since`, by login: not you, not a bot, nobody on their own
-    /// PR.
     fn reviewers(&self, since: &str) -> Result<Vec<String>, Error> {
         let repo = self.repo;
         let query = format!("query={SEARCH}");
@@ -164,14 +147,12 @@ impl<'a> Ask<'a> {
         Ok(logins)
     }
 
-    /// A PR prw sees with nobody asked: one reviewer, once. One GitHub asked, or a person reviewed, is asked already.
     fn first(&self, ctx: &mut Ctx, settings: &Settings) -> Result<(), Failure> {
         let (repo, picture) = (self.repo, self.picture);
         let key = picture.key.as_str();
         if keep::Keep::on(ctx.conn).note_get(ASKED, key)?.is_some() {
             return Ok(());
         }
-        // a PR you opened yourself asks nobody: only the PR of a ticket PR Watch's session worked on
         if picture.ticket.is_empty()
             || prw_sessions::record::Record::of_ticket(ctx.conn, &picture.ticket)
                 .map_err(prw_core::wire::usage)?
@@ -219,7 +200,6 @@ impl<'a> Ask<'a> {
         keep::Keep::on(ctx.conn).note_put(ASKED, key, "nobody")
     }
 
-    /// The whole reviewer group, once: every login in it but you and a bot. A login GitHub refuses counts as asked.
     fn group(&self, ctx: &mut Ctx, group: &str, logins: Vec<String>) -> Result<(), Failure> {
         let key = self.picture.key.as_str();
         let mut asked = Vec::new();
@@ -246,10 +226,6 @@ impl<'a> Ask<'a> {
         Ok(())
     }
 
-    /// The logins to ask again now: their review is of an earlier head, which the push did not only rebase (`same`:
-    /// the earlier heads the head is the same as, unless GitHub dismissed the review), and none of their comments
-    /// waits for an answer, unless the head is one PR Watch's own rebase made (`same` is not empty): the old app asked
-    /// right after the push, before it read the comments again.
     fn lost(&self, same: &str) -> Vec<String> {
         let picture = self.picture;
         let waiting: Vec<String> = picture
@@ -269,7 +245,6 @@ impl<'a> Ask<'a> {
             .collect()
     }
 
-    /// After a push: whoever's review it left behind is asked, once per push.
     fn again(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         let picture = self.picture;
         let key = picture.key.as_str();

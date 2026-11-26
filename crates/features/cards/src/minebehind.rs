@@ -3,12 +3,10 @@ use serde_json::{json, Value};
 use crate::mineentry::{list, said, text, truthy, Entry};
 use crate::mineitems::{js_string, MineItems};
 
-/// A PR with more commits than this is told to fold them into one.
 const ONE_COMMIT: i64 = 1;
 
 pub(crate) struct BehindBody<'a> {
     pr: Entry<'a>,
-    /// The status's own answer: the running rebases, the watcher and the working hours.
     answer: &'a Value,
     now: i64,
 }
@@ -30,15 +28,12 @@ impl<'a> BehindBody<'a> {
         )
     }
 
-    /// On its base branch, and not a fork's: behind main, or in conflict with it on main with no tip read (a merged PR of
-    /// yours may be in its history; Rebase now says when it is not).
     fn behind_main(&self) -> bool {
         let behind = &self.pr["behindMain"];
         let conflicts = truthy(&behind["conflicts"]) && truthy(&behind["onMain"]);
         truthy(behind) && (truthy(&behind["main"]) || conflicts) && !truthy(&self.pr["fork"])
     }
 
-    /// Behind main, or left behind by a rebase of its base PR.
     fn able(&self) -> bool {
         let follows = truthy(&self.pr["behindMain"]) && truthy(&self.pr["follows"]);
         self.behind_main() || (follows && !truthy(&self.pr["fork"]))
@@ -51,7 +46,6 @@ impl<'a> BehindBody<'a> {
             .any(|one| text(one) == key)
     }
 
-    /// The keys of the cards behind main that no rebase runs on: Rebase all behind takes them one after another.
     pub(crate) fn all_behind(cards: &[&Value], answer: &Value) -> Vec<String> {
         cards
             .iter()
@@ -61,7 +55,6 @@ impl<'a> BehindBody<'a> {
             .collect()
     }
 
-    /// The row `kind` ("conflict" or "behind"); null when the PR is not behind its base.
     pub(crate) fn json(&self, kind: &str) -> Value {
         let behind = &self.pr["behindMain"];
         if !truthy(behind) {
@@ -90,7 +83,6 @@ impl<'a> BehindBody<'a> {
         })
     }
 
-    /// The red Stale main link: the PR's page, where Update branch is.
     fn stale(&self) -> Value {
         let stale = &self.pr["staleMain"];
         if stale["state"] != "red" {
@@ -103,7 +95,6 @@ impl<'a> BehindBody<'a> {
         json!({"url": text(&self.pr["url"]), "title": title})
     }
 
-    /// What follows the words: the files of a conflict, or main's place and what the branch lacks.
     fn tail(&self, behind: &Value, branch: &str, conflicts: bool) -> String {
         if conflicts {
             let files: Vec<&str> = MineItems::of(self.pr.0)
@@ -123,7 +114,6 @@ impl<'a> BehindBody<'a> {
         format!("{at}: {}.", lacking(behind, branch))
     }
 
-    /// Solve, or who has it since.
     fn solve(&self, conflicts: bool) -> Value {
         if !conflicts {
             return Value::Null;
@@ -137,7 +127,6 @@ impl<'a> BehindBody<'a> {
         }
     }
 
-    /// Rebase now: Rebasing… while it runs, off while its private review runs.
     fn now_button(&self) -> Value {
         if !self.able() {
             return Value::Null;
@@ -177,7 +166,6 @@ impl<'a> BehindBody<'a> {
         json!({"kind": "auto", "text": format!("Auto-rebase is on: rebased {}.", self.comes())})
     }
 
-    /// Auto-rebase works in Behind main, and frees a Fixing PR whose session ended; never in Your call.
     fn lifts(&self) -> bool {
         let state = text(&self.pr["state"]);
         let fixing = list(&self.pr["live"])
@@ -186,12 +174,10 @@ impl<'a> BehindBody<'a> {
         state == "behind_main" || (state == "fixing" && !fixing)
     }
 
-    /// Auto-rebase is on and would rebase this PR by itself.
     fn auto_on(&self) -> bool {
         truthy(&self.answer["autoRebase"]["on"]) && self.able() && !self.running() && self.lifts()
     }
 
-    /// When Auto-rebase comes.
     fn comes(&self) -> String {
         let watcher = &self.answer["watcher"];
         let hours = &self.answer["autoReview"]["hours"];
@@ -209,7 +195,6 @@ impl<'a> BehindBody<'a> {
         }
     }
 
-    /// The conflict pass's suggestions, never on GitHub.
     fn suggested(&self) -> Value {
         let conflict = &self.pr["conflict"];
         match truthy(&conflict["suggestions"]) {
@@ -221,7 +206,6 @@ impl<'a> BehindBody<'a> {
     }
 }
 
-/// What behind means: "1 commit of feature/x (#72) is not in this branch".
 fn lacking(behind: &Value, branch: &str) -> String {
     let of = match truthy(&behind["pr"]) {
         true => format!("{branch} (#{})", js_string(&behind["pr"])),

@@ -1,7 +1,3 @@
-//! Reading a Jira issue export (the XML a `prw jira fetch` saves) as text, by `find` and not by a pattern over the
-//! whole export: Jira's text makes a lazy pattern backtrack for long.
-
-/// A Jira issue export, or a part of it, read by the tags' names.
 #[derive(Clone, Copy)]
 pub struct IssueXml<'a> {
     src: &'a str,
@@ -12,7 +8,6 @@ impl<'a> IssueXml<'a> {
         Self { src }
     }
 
-    /// The issue's own part: between `<item>` and `</item>`, else the whole export.
     pub fn item(&self) -> IssueXml<'a> {
         let xml = self.src;
         IssueXml::of(
@@ -23,7 +18,6 @@ impl<'a> IssueXml<'a> {
         )
     }
 
-    /// The raw inside of the first `<tag ...>...</tag>`, "" when there is none.
     pub fn field(&self, tag: &str) -> &'a str {
         let src = self.src;
         let open = format!("<{tag}");
@@ -45,7 +39,6 @@ impl<'a> IssueXml<'a> {
         ""
     }
 
-    /// What each `<tag ...>...</tag>` holds, in order.
     pub fn all(&self, tag: &str) -> Vec<&'a str> {
         let src = self.src;
         let (open, close) = (format!("<{tag}"), format!("</{tag}>"));
@@ -69,7 +62,6 @@ impl<'a> IssueXml<'a> {
         found
     }
 
-    /// The keys of the issue's `<subtask>` elements.
     pub fn subtasks(&self) -> Vec<String> {
         self.all("subtask")
             .iter()
@@ -77,7 +69,6 @@ impl<'a> IssueXml<'a> {
             .collect()
     }
 
-    /// The key of each `<issuelink>`: the first `<issuekey>` after it.
     pub fn links(&self) -> Vec<String> {
         let it = self.src;
         let mut keys = Vec::new();
@@ -101,7 +92,6 @@ impl<'a> IssueXml<'a> {
         Some(tag[start..start + end].to_string())
     }
 
-    /// (author, created, body) of each `<comment author=".." created="..">..</comment>`, in order.
     pub fn comments(&self) -> Vec<(String, String, String)> {
         let it = self.src;
         let mut found = Vec::new();
@@ -129,7 +119,6 @@ impl<'a> IssueXml<'a> {
         found
     }
 
-    /// The Jira "Team" custom field, "" when absent.
     pub fn team(&self) -> String {
         let xml = self.src;
         let name = "<customfieldname>Team</customfieldname>";
@@ -181,7 +170,6 @@ impl<'a> IssueXml<'a> {
         out
     }
 
-    /// Jira's HTML as plain text: breaks and block ends become lines, list items dashes, cells bars, the rest tags go.
     pub fn text(raw: &str) -> String {
         let raw = raw.replace("<![CDATA[", "").replace("]]>", "");
         let mut out = String::new();
@@ -216,7 +204,6 @@ impl<'a> IssueXml<'a> {
         Self::tidy(&Self::decode(&out))
     }
 
-    /// Runs of spaces become one, a line's leading spaces go, three blank lines become two.
     fn tidy(text: &str) -> String {
         let mut lines: Vec<String> = Vec::new();
         for line in text.split('\n') {

@@ -1,4 +1,3 @@
-//! What can be told from the state folder: the config, its size, the last check, the sessions and the open errors.
 use prw_core::claudenet::{self, ClaudeNet};
 use prw_core::config::Settings;
 use std::fs;
@@ -10,16 +9,11 @@ use prw_errors::Record;
 
 use crate::problem::Problem;
 
-/// The state folder's size limit in MB (`state_limit_mb` in the config).
 const LIMIT_MB: u64 = 1024;
 const OTHER_FIX: &str = "Open Logs.";
-/// What the folder holds that is not PR Watch's to count: the clones.
 const NOT_COUNTED: [&str; 2] = ["checkouts", "hosts"];
-/// A live session waits on PR Watch this long before it is a problem.
 const WAIT_MINUTES: i64 = 30;
-/// An error is a problem once it has failed this long since it was first seen ...
 const ERROR_MINUTES: i64 = 60;
-/// ... and was seen again within this long.
 const SEEN_MINUTES: i64 = 30;
 
 fn size(folder: &Path, skip: &[&str]) -> u64 {
@@ -44,13 +38,11 @@ fn size(folder: &Path, skip: &[&str]) -> u64 {
         .sum()
 }
 
-/// The probes of what the state folder itself tells.
 pub(crate) struct Local<'a> {
     pub(crate) state_dir: &'a StateDir,
 }
 
 impl Local<'_> {
-    /// The config's own line, when it does not read.
     pub(crate) fn config(&self) -> Option<Problem> {
         let state_dir = self.state_dir;
         let file = state_dir.config();
@@ -78,7 +70,6 @@ impl Local<'_> {
         })
     }
 
-    /// A step of the last check that failed.
     pub(crate) fn last_check(&self) -> Vec<Problem> {
         let state_dir = self.state_dir;
         let round = prw_loop::Steps::new(state_dir).shown();
@@ -120,7 +111,6 @@ impl Local<'_> {
             .collect()
     }
 
-    /// Each live session whose own line (`prw now`) waits on PR Watch for over 30 minutes.
     pub(crate) fn waits(&self) -> Vec<Problem> {
         let state_dir = self.state_dir;
         let Ok(conn) = store::open(&state_dir.db()) else {
@@ -144,8 +134,6 @@ impl Local<'_> {
             .collect()
     }
 
-    /// Each open error above info that was first seen over an hour ago and seen in the last 30 minutes. The health
-    /// check's own records are left out.
     pub(crate) fn errors(&self) -> Vec<Problem> {
         let state_dir = self.state_dir;
         let Ok(conn) = store::open(&state_dir.db()) else {
@@ -169,11 +157,9 @@ impl Local<'_> {
             .collect()
     }
 
-    /// Is Claude Code logged in? The line of Health's tab; the asking (and the 10 minutes it is kept) is `claudenet`'s.
     pub(crate) fn claude(&self) -> Option<Problem> {
         ClaudeNet::new(self.state_dir).login_problem().map(|why| {
             let problem = Problem::new("background", format!("Claude Code cannot be used: {why}"));
-            // A login fixes only a logout Claude itself reports; any other failure points to the log.
             if claudenet::is_logged_out(&why) {
                 problem
             } else {

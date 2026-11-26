@@ -1,10 +1,3 @@
-//! The review's facts line of an opened My PRs card, as `prw` works it out: "✓ Reviewed in 6 min · 6 steps · 61
-//! actions · at 4f1c2a0: 2 findings · Opus · questions until 14:41" after a finished pass, else one muted line. It
-//! says which head was reviewed and what it found, what a push since did, the session's model, its questions' end and
-//! who claimed it, and what starts the next review. Worked out as pieces (plain or bold), never HTML; a fact only the
-//! Mac shows (the closed session's, the words to answer by) is in the Mac's line and not the phone's. The template
-//! (`mine_review.html`) writes it out, as the page's `mineParts.reviewLine`, `cardSteps.line` and `sessionLine.brief`
-//! did.
 use prw_core::clock;
 use serde_json::{json, Value};
 
@@ -16,7 +9,6 @@ const NOTHING: &str = "Open terminal starts a closed review session again only w
 const NO_REVIEW: &str = "The next private review reads what is on GitHub.";
 const LOCAL_ONLY: &str = "A push of what the review read locally needs no new review.";
 
-/// One run of words of a fact: plain, or bold.
 struct Piece {
     text: String,
     bold: bool,
@@ -38,7 +30,6 @@ impl Piece {
     }
 }
 
-/// One fact: the class its look is by (`meta`, `mfacts`, `pushhint`), its hover words and its pieces.
 struct Fact {
     class: &'static str,
     title: String,
@@ -58,7 +49,6 @@ impl Fact {
         Fact::new("meta", title, vec![Piece::plain(words)])
     }
 
-    /// The review's fact on the ✓ line: "reviewed at 4f1c2a0" says "at 4f1c2a0" there.
     fn at_for_done(mut self) -> Fact {
         if let Some(first) = self.pieces.first_mut() {
             if let Some(rest) = first.text.strip_prefix("reviewed at ") {
@@ -82,7 +72,6 @@ fn each(facts: &[Fact]) -> Vec<Value> {
     facts.iter().map(Fact::json).collect()
 }
 
-/// The facts of one entry of `myPrs`; `answer` is the status (the review switches), `now` the time.
 pub(crate) struct Facts<'a> {
     pr: Entry<'a>,
     answer: &'a Value,
@@ -98,12 +87,10 @@ impl<'a> Facts<'a> {
         }
     }
 
-    /// A review runs now.
     pub(crate) fn running(&self) -> bool {
         truthy(&self.pr["background"]) && self.pr["background"]["phase"] == "reviewing"
     }
 
-    /// The pass that finished here: the session's, else the closed one's; none while a review runs.
     fn finished(&self) -> Option<&'a Value> {
         let past = &self.pr.0["past"];
         let pass = match truthy(&self.pr["background"]) {
@@ -113,14 +100,11 @@ impl<'a> Facts<'a> {
         (!self.running() && truthy(pass)).then_some(pass)
     }
 
-    /// The finished pass when it ran steps: What it did › and the ✓ line have something to show.
     pub(crate) fn ran(&self) -> bool {
         self.finished()
             .is_some_and(|pass| !list(&pass["steps"]).is_empty())
     }
 
-    /// What it did, for the panel the card's What it did opens (`Did::panel`): the finished pass's steps and every row each
-    /// recorded. Null when no pass with steps is kept.
     pub(crate) fn did(&self, key: &str) -> Value {
         let Some(pass) = self
             .finished()
@@ -132,12 +116,10 @@ impl<'a> Facts<'a> {
         Did::panel(&given, self.now)
     }
 
-    /// The line for a page on the Mac and for one on the phone.
     pub(crate) fn json(&self) -> Value {
         json!({"mac": self.line(true), "phone": self.line(false)})
     }
 
-    /// The ✓ line with its words and facts, else a muted line of facts, else nothing.
     fn line(&self, local: bool) -> Value {
         let head = self.head();
         let (facts, mut notes) = self.session(local, &head);
@@ -162,7 +144,6 @@ impl<'a> Facts<'a> {
         }
     }
 
-    /// The reviewed head the facts name, seven characters, "" when the review is not of this head.
     fn head(&self) -> String {
         let review = &self.pr["review"];
         match self.pr.current() {
@@ -171,7 +152,6 @@ impl<'a> Facts<'a> {
         }
     }
 
-    /// "✓ Reviewed in 6 min · 6 steps · 61 actions": a skipped step names its pass's title instead of the steps.
     fn words(&self, pass: &Value) -> String {
         let steps = list(&pass["steps"]);
         let took = pass["endedAt"].as_str().and_then(clock::parse);
@@ -206,8 +186,6 @@ impl<'a> Facts<'a> {
         said.join(" · ")
     }
 
-    /// What the review says of itself, as one fact: "reviewed at 4f1c2a0: 3 findings, 1 open · no ticket", what a push
-    /// since did, or that the head is not reviewed. None with nothing to say.
     fn byline(&self) -> Option<Fact> {
         let (pr, review) = (&self.pr, &self.pr["review"]);
         let mut phrases: Vec<Vec<Piece>> = Vec::new();
@@ -229,7 +207,6 @@ impl<'a> Facts<'a> {
         (!pieces.is_empty()).then(|| Fact::new("mfacts", "", pieces))
     }
 
-    /// The phrases of a review of this head: what it found, what a push since changed, a carried review.
     fn reviewed(&self, review: &Value) -> Vec<Vec<Piece>> {
         let all = list(&review["findings"]);
         let left = all.iter().filter(|f| !truthy(&f["mark"])).count();
@@ -291,7 +268,6 @@ impl<'a> Facts<'a> {
         format!("carried over from {from} after a rebase on {base} {main}")
     }
 
-    /// A review of an earlier head: what changed since, and what Review now would do.
     fn stale(&self, review: &Value) -> Vec<Piece> {
         let (pr, head) = (&self.pr, short_sha(&review["head"]));
         let what = if truthy(&pr["changedSince"]) {
@@ -316,7 +292,6 @@ impl<'a> Facts<'a> {
         pieces
     }
 
-    /// What the next push starts, said once the review left open findings or fixed ones locally.
     fn hint(&self) -> Option<Fact> {
         let (pr, review) = (&self.pr, &self.pr["review"]);
         let note = &pr["thread"]["tell"];
@@ -347,7 +322,6 @@ impl<'a> Facts<'a> {
         Some(Fact::new("pushhint", "", pieces))
     }
 
-    /// What a push (or an edit) starts: a pass by itself, Review now, or neither.
     fn next(&self, what: &str) -> Vec<Piece> {
         let (answer, pr) = (self.answer, &self.pr);
         let (auto, lines) = (&answer["autoReview"], &pr["lines"]);
@@ -372,7 +346,6 @@ impl<'a> Facts<'a> {
         }
     }
 
-    /// The session's facts and notes: its model, its questions' end, who claimed it; or the closed one's, on the Mac.
     fn session(&self, local: bool, head: &str) -> (Vec<Fact>, Vec<Fact>) {
         let (background, past) = (&self.pr["background"], &self.pr["past"]);
         if truthy(background) {
@@ -405,7 +378,6 @@ impl<'a> Facts<'a> {
         (facts, notes)
     }
 
-    /// A session the watcher started: its model, asking or open for questions, who claimed the pass.
     fn open_session(&self, background: &Value, local: bool) -> (Vec<Fact>, Vec<Fact>) {
         let running = self.running();
         let closes = said(&background["closesAt"], self.now);
@@ -456,7 +428,6 @@ impl<'a> Facts<'a> {
     }
 }
 
-/// `a > b` (`a >= b` when `strict` is false) for two numbers; false when either is none, as the page's comparison.
 fn more(a: &Value, b: &Value, strict: bool) -> bool {
     match (a.as_f64(), b.as_f64()) {
         (Some(a), Some(b)) => a > b || (!strict && a == b),
@@ -464,7 +435,6 @@ fn more(a: &Value, b: &Value, strict: bool) -> bool {
     }
 }
 
-/// A sha as the page says it, its first seven characters.
 fn short_sha(sha: &Value) -> String {
     text(sha).chars().take(7).collect()
 }

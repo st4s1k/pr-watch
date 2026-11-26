@@ -1,6 +1,3 @@
-//! The guard: the line between PR Watch's sessions and your computer. `prw guard <limits>` is the PreToolUse hook of a
-//! session (the tool call's JSON on stdin); a refusal is exit 2 and one line saying what to do instead. Each kind of
-//! session has one word table (`kinds`); the permission rules and the first prompt's block come from it (`words`).
 mod bash;
 mod builds;
 mod error;

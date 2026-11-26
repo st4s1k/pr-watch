@@ -7,7 +7,6 @@ fn now() -> i64 {
     clock::parse("2026-11-23T12:00:00Z").unwrap()
 }
 
-/// The status: the background runs, one worker is free, the hours are on.
 fn answer() -> Value {
     json!({
         "background": {"active": true, "atOnce": {"mine": 1}, "runs": {"mine": []}},
@@ -17,7 +16,6 @@ fn answer() -> Value {
     })
 }
 
-/// An open PR of yours that nothing waits on.
 fn pr() -> Value {
     json!({"repo": "api", "number": 221, "queued": null, "background": null, "startsByItself": false})
 }

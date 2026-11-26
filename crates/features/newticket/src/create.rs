@@ -11,7 +11,6 @@ use crate::Error;
 
 const NOT_THERE: &str = "That draft is not there any more.";
 
-/// One press of Create or Update on a chat's draft.
 pub(crate) struct Press<'a> {
     state_dir: &'a StateDir,
     conn: &'a mut Connection,
@@ -37,8 +36,6 @@ impl<'a> Press<'a> {
         (status, body)
     }
 
-    /// The draft stays. A Jira that did not accept the content says what it found wrong, and that is yours to fix in the
-    /// chat; a refusal or a failure of Jira's own gives Errors the status and the key only.
     fn failed(&self, fail: &Fail, what: &str) -> (u16, Value) {
         match fail {
             Fail::Failed {
@@ -72,8 +69,6 @@ impl<'a> Press<'a> {
         }
     }
 
-    /// A refused assignee in plain words, with the name the draft shows; none for any other answer, or when the
-    /// draft holds no name (`me`, an account id): Jira's own words then.
     fn refused_assignee(draft: &Value, fail: &Fail) -> Option<(u16, Value)> {
         let name = draft["shown"]["assignee"].as_str().unwrap_or_default();
         (fail.about("assignee") && !name.is_empty()).then(|| {
@@ -85,7 +80,6 @@ impl<'a> Press<'a> {
         })
     }
 
-    /// 409 when the draft changed after the preview you pressed in (`version` its version).
     fn stale(found: &Value, version: Option<i64>) -> Option<(u16, Value)> {
         version
             .filter(|version| Some(*version) != found["version"].as_i64())
@@ -98,7 +92,6 @@ impl<'a> Press<'a> {
             })
     }
 
-    /// Each link of the new ticket made; the words of the ones that could not be.
     fn links(jira: &Jira, key: &str, given: &[Value]) -> Vec<String> {
         if given.is_empty() {
             return Vec::new();
@@ -117,7 +110,6 @@ impl<'a> Press<'a> {
         let mut undone = Vec::new();
         for one in given {
             let sent = Plan::link_id(&kinds, one["kind"].as_str().unwrap_or("")).and_then(|(name, inward)| {
-            // Jira's names read backwards: "<new> is blocked by <other>" has the blocker, <other>, as inwardIssue
             let (new, other) = (json!({"key": key}), json!({"key": one["key"]}));
             let (inward_issue, outward_issue) = if inward { (other, new) } else { (new, other) };
             jira.post(
@@ -133,7 +125,6 @@ impl<'a> Press<'a> {
         undone
     }
 
-    /// Marks the draft as being sent, in one write: a second press finds it taken.
     fn take(&mut self) -> Result<Value, (u16, Value)> {
         let (found, taken) = Draft::new(self.conn, self.chat)
             .update(|one| {
@@ -168,8 +159,6 @@ impl<'a> Press<'a> {
         Draft::new(self.conn, self.chat).remove();
     }
 
-    /// The ticket the asking session is told about: the ask of that chat is created, and its session (or, when that ended,
-    /// the story's) hears the key. `yours`: the new ticket is assigned to you.
     fn asked_for(&mut self, key: &str, yours: bool) {
         let Some(ask) = prw_tickets::Asks::all(self.conn)
             .into_iter()
@@ -188,7 +177,6 @@ impl<'a> Press<'a> {
         }
     }
 
-    /// Create the ticket of the chat's draft, one press at a time.
     pub fn create(&mut self, anyway: bool, version: Option<i64>) -> (u16, Value) {
         let Some(found) = Draft::new(self.conn, self.chat)
             .load()
@@ -253,8 +241,6 @@ impl<'a> Press<'a> {
         )
     }
 
-    /// The one create: the project's screen, the sibling, the draft's own values, then one POST. The key it made, and whether
-    /// the ticket is assigned to you.
     fn send(&self, jira: &Jira, found: &Value) -> Result<(String, bool), (u16, Value)> {
         let said = |why: Error| Self::answer(409, &why.to_string(), json!({}));
         let plan = Plan::new(jira);
@@ -274,7 +260,6 @@ impl<'a> Press<'a> {
             None
         };
         let mut draft = found.clone();
-        // under your story the new ticket is yours: the story's assignee when that is you
         if given["assignee"] == "" {
             if let (Some(parent), Some(me)) = (
                 given["parent"].as_str().filter(|parent| !parent.is_empty()),
@@ -312,8 +297,6 @@ impl<'a> Press<'a> {
             })
     }
 
-    /// Change the ticket of the chat's edit draft: its summary and, when the draft has a body, its description. The ticket is
-    /// read again first; one changed since it was read goes back to you with its new before.
     pub fn update(&mut self, version: Option<i64>) -> (u16, Value) {
         let Some(found) = Draft::new(self.conn, self.chat)
             .load()

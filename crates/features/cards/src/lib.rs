@@ -1,13 +1,3 @@
-//! The page's cards from the kept states and pictures: a PR's state, owner and facts are read, never worked out again.
-//! `status` is /api/status, `summary` is /api/summary, `map` is the Stages map and `Part` draws its pictures, `public` is
-//! `prw cards --json`. `minestate` is a My PRs card's state, `minesteps` its steps and `minefold` its Not ready fold
-//! (with `mineitems` and `mineowners` under it), which the page only reads; `mineopens` is what a finding and a
-//! comment row open to (with `minereplies` and `mineownerline`), and so does every other row (`minecheck`, `minehanded`,
-//! `minebehind` and `minewait`); `minereview` is the Review row (with `minecriteria`, `minefacts` and `minesettled`);
-//! `MineBand` is the My PRs band with each card's row,
-//! which the htmx page writes out, `minegroups` is the band's cards grouped by ticket for the native window, and
-//! `reviewband` is the PR reviews bands (`reviewrow` each PR's row, `queueorder` the order PRs wait in) for it, and
-//! `reviewqueue` the Review queue's two queues.
 mod card;
 pub mod cover;
 mod did;

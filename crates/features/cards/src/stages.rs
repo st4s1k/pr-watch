@@ -1,21 +1,11 @@
-//! The Stages map as the native window draws it, GET /api/stages: the answer of `/api/map` (a PR's, a ticket's or a
-//! story's) worded for the screen, with its picture as data and lit (`stagelit`), so the window draws what it is given and
-//! works out nothing. `ui/statemap/` (`maprows.js`, `maplist.js`, `mapticket.js`) is the page's own.
-//!
-//! {"ok", "kind": "pr" | "ticket" | "story", "sub": "KEY · title", "line": [{"t", "b"?, "tone"?}], "kept", "note", "done":
-//! [row], "now": row | null, "toGo": [{"label", "who"}], "subtasks": [{"key", "title", "label", "since", "mark", "words"}],
-//! "prs": [{"pr", "label"}], "picture": scene, "legend": [{"mark", "text"}]}. A row is {"key", "label", "words", "time",
-//! "detail", "ids", "links"?}: `links` are the PRs of a ticket's PR open row, each a map of its own.
 use prw_core::table::Registry;
 use serde_json::{json, Value};
 
 use crate::picture::Part;
 use crate::stagelit::{id, when, Lit};
 
-/// The states that come round: "3 rounds", not "3 times".
 const ROUNDS: [&str; 2] = ["In review", "Reviewing now"];
 
-/// The ticket step that lists the ticket's PRs (the step table's word for it).
 const PR_OPEN: &str = "PR open";
 
 fn text<'a>(value: &'a Value, name: &str) -> &'a str {
@@ -30,13 +20,11 @@ fn join(parts: impl IntoIterator<Item = String>, by: &str) -> String {
         .join(by)
 }
 
-/// What a map is of.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Kind {
     Pr,
     Ticket,
     Story,
-    /// A teammate's PR you review: its ten states, never a ticket's.
     Review,
 }
 
@@ -63,7 +51,6 @@ impl Kind {
     }
 }
 
-/// A piece of the line under the head: its words, bold, and the tone it is coloured in.
 fn seg(words: impl Into<String>, bold: bool, tone: &str) -> Value {
     let mut one = json!({"t": words.into()});
     if bold {
@@ -75,17 +62,13 @@ fn seg(words: impl Into<String>, bold: bool, tone: &str) -> Value {
     one
 }
 
-/// A map answer and its picture, worded for the window.
 pub struct Stages<'a> {
     pub map: &'a Value,
-    /// The picture of the map's part, as `Part::scene` gives it.
     pub scene: Value,
-    /// The moment its times are said at, in seconds.
     pub at: i64,
 }
 
 impl Stages<'_> {
-    /// The answer for a map `/api/map` gave, with the picture of its part; none for a part whose table is not kept.
     pub fn of(map: &Value, reg: &Registry, at: i64) -> Option<Value> {
         let part = match Kind::of(map) {
             Kind::Pr => Part::Pr,
@@ -140,7 +123,6 @@ impl Stages<'_> {
         answer
     }
 
-    /// The key the map is of: the PR's (`repo#number`), the ticket's or the story's.
     fn key(&self, kind: Kind) -> String {
         match kind {
             Kind::Story => text(self.map, "story").to_string(),
@@ -149,7 +131,6 @@ impl Stages<'_> {
         }
     }
 
-    /// The line under the head: a ticket's `KEY · title`, a PR's ticket (and its story) and repo.
     fn sub(&self, kind: Kind) -> String {
         let map = self.map;
         match kind {
@@ -176,7 +157,6 @@ impl Stages<'_> {
         }
     }
 
-    /// Whether the PR is merged or the ticket is done: its map has nothing left to run.
     fn ended(&self, kind: Kind) -> bool {
         let state = text(&self.map["now"], "state");
         match kind {
@@ -185,7 +165,6 @@ impl Stages<'_> {
         }
     }
 
-    /// The colour of the now row: green once it ended, blue while a session or the app works on it, amber while it waits.
     fn tone(&self, ended: bool) -> String {
         match (ended, self.map["now"]["running"] == true) {
             (true, _) => "merged",
@@ -208,7 +187,6 @@ impl Stages<'_> {
         }
     }
 
-    /// "3 done · now Building: words · 4 to go", or "3 done · merged" once it ended.
     fn line(&self, list: &Value, ended: bool, tone: &str) -> Value {
         let done = list["done"].as_array().map_or(0, Vec::len);
         let to_go = list["toGo"].as_array().map_or(0, Vec::len);
@@ -226,7 +204,6 @@ impl Stages<'_> {
             seg(" done · now ", false, ""),
             seg(text(now, "label"), true, tone),
         ];
-        // a teammate's PR says since when it is there (the page's "now X since 11:00")
         if Kind::of(self.map) == Kind::Review && !text(now, "since").is_empty() {
             line.push(seg(format!(" since {}", text(now, "since")), false, ""));
         }
@@ -241,9 +218,8 @@ impl Stages<'_> {
         json!(line)
     }
 
-    /// The rows of the list: Done (two states the app moved itself in a row are one), Now and To go.
     fn rows(&self, kind: Kind) -> Value {
-        let mut rows: Vec<(bool, Value)> = Vec::new(); // (the app moved it itself, its row)
+        let mut rows: Vec<(bool, Value)> = Vec::new();
         for row in self.map["done"].as_array().into_iter().flatten() {
             let (name, label) = (
                 id(text(row, "table"), text(row, "state")),
@@ -284,7 +260,6 @@ impl Stages<'_> {
         json!({"done": done, "now": now, "toGo": to_go})
     }
 
-    /// A review map's Reviewing now: a line for each round, "09:05 · review · reviewed", muted under its row.
     fn rounds(&self, row: &Value) -> Value {
         json!(row["rounds"]
             .as_array()
@@ -301,7 +276,6 @@ impl Stages<'_> {
             .collect::<Vec<_>>())
     }
 
-    /// "3 rounds" or "3 times", then why.
     fn words(&self, row: &Value) -> String {
         let count = row["count"].as_u64().unwrap_or(0);
         let times = if count > 1 {
@@ -333,7 +307,6 @@ impl Stages<'_> {
         row
     }
 
-    /// A ticket's PR open row lists the ticket's PRs, each a link to that PR's map.
     fn link(&self, kind: Kind, row: &mut Value) {
         let has = row["ids"]
             .as_array()
@@ -364,7 +337,6 @@ impl Stages<'_> {
         ])
     }
 
-    /// A story's subtasks: a row each with its step and since when, and its mark (done, running, waiting, not started).
     fn subtasks(&self) -> Value {
         json!(self.map["subtasks"]
             .as_array()

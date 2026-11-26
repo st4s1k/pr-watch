@@ -1,6 +1,3 @@
-//! The Stages map's pictures, GET /api/map/diagram?part=pr|step and /api/map/review/diagram: `{svg, css}`, the picture
-//! with no colour of its own and the class rules under `.smap svg`. The page colours it and lights a PR's way. Each
-//! part is drawn from its table at hand-placed places; the page lights them (ui/statemap/maplit.js).
 use prw_core::table::Registry;
 use prw_pr::pr::Pr;
 use serde_json::Value;
@@ -13,16 +10,12 @@ use crate::reviewed::Reviewed::{
 };
 
 pub enum Part {
-    /// A PR's states.
     Pr,
-    /// A ticket's steps.
     Step,
-    /// A teammate's PR: its ten states (its own address, not a `?part=`).
     Review,
 }
 
 impl Part {
-    /// The part a `?part=` names; None: there is no such part.
     pub fn named(name: &str) -> Option<Part> {
         match name {
             "pr" => Some(Part::Pr),
@@ -31,7 +24,6 @@ impl Part {
         }
     }
 
-    /// Where the part's states are drawn.
     pub fn layout(&self) -> &'static Layout {
         match self {
             Part::Pr => &PR,
@@ -40,12 +32,10 @@ impl Part {
         }
     }
 
-    /// The picture of the part as (svg, css), or None for a table that is not kept.
     pub fn diagram(&self, reg: &Registry) -> Option<(String, String)> {
         self.with_map(reg, |map| (map.svg(), Map::rules()))
     }
 
-    /// The picture of the part as data for the native window (`Map::scene`), or None for a table that is not kept.
     pub fn scene(&self, reg: &Registry) -> Option<Value> {
         self.with_map(reg, |map| map.scene())
     }
@@ -69,8 +59,6 @@ impl Part {
     }
 }
 
-// Where a PR's states are drawn: the hand-placed picture of the old Stages popup, kept as a table. A new state is one
-// line here, with its place.
 const PR_OPEN: &[&str] = &[
     Pr::InReview.id(),
     Pr::Fixing.id(),
@@ -242,7 +230,6 @@ static PR: Layout = Layout {
     view: (10.0, 612.0, 1064.0, 692.0),
 };
 
-// The hand-drawn routes of a PR's arrows: where a straight line would run across a box, the points it bends at.
 const PR_ROUTES: &[Route] = &[
     Route {
         from: Pr::Draft.id(),
@@ -453,9 +440,6 @@ const PR_ROUTES: &[Route] = &[
     },
 ];
 
-// Where a teammate's PR is drawn: its ten states and the Comments-only box, as in the accepted picture
-// (`~/.pr-watch-dev/mockups/review-map-ten`). Queued and Your turn sit in one frame, the four states after a review in another, and
-// both are in OPEN. A new state is one line here, with its place.
 const REVIEW_OPEN: &[&str] = &[
     Queued.id(),
     YourTurn.id(),
@@ -595,7 +579,6 @@ static REVIEW: Layout = Layout {
     view: (0.0, 0.0, 1225.0, 740.0),
 };
 
-// Where a ticket's steps are drawn, Reading to Done: the ticket's own map. A new step is one line here, with its place.
 static STEP: Layout = Layout {
     boxes: &[
         place("read", 40.0, 78.0, 108.0, 56.0),

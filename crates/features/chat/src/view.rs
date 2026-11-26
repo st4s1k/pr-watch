@@ -1,4 +1,3 @@
-//! What the page reads of a chat: `GET /api/chat` and the Ticket chat's line on its card (`GET /api/ticketchat`).
 use prw_core::chat::{Chat, ENDED};
 use prw_core::clock;
 use prw_core::store::Connection;
@@ -10,14 +9,10 @@ use crate::spec::Spec;
 use crate::thread::Thread;
 
 const LONGEST: usize = 120;
-/// What the session puts to you: it waits for your move.
 const ASKS: [&str; 3] = ["ask", "plan", "ticket-needed"];
-/// What ends a wait: a question taken back, the build, the PR.
 const ENDS: [&str; 2] = ["status", "pr-ready"];
-/// Not worth a line.
 pub(crate) const QUIET: [&str; 2] = ["status", "working"];
 
-/// What the page reads of the chats in one db.
 pub struct View<'a> {
     conn: &'a Connection,
 }
@@ -41,8 +36,6 @@ impl<'a> View<'a> {
             .collect()
     }
 
-    /// (the line, whether it waits for you): the newest ask, plan or ticket-needed with no message of yours and no ending
-    /// after it, else the last message that is no status or working line.
     fn line_of(messages: &[Value]) -> (String, bool) {
         for message in messages.iter().rev() {
             let kind = message["kind"].as_str().unwrap_or("");
@@ -60,7 +53,6 @@ impl<'a> View<'a> {
         (shown.map_or_else(String::new, Self::said), false)
     }
 
-    /// Whether the session said something (no status or working line) after message number `seen`.
     fn unread(messages: &[Value], seen: i64) -> bool {
         messages.iter().any(|one| {
             one["who"] == "session"
@@ -69,7 +61,6 @@ impl<'a> View<'a> {
         })
     }
 
-    /// `GET /api/chat?id=&since=`.
     pub fn read(&self, id: &str, since: i64, now: i64) -> (u16, Value) {
         let Some(chat) = Chat::get(self.conn, id) else {
             return (
@@ -95,7 +86,6 @@ impl<'a> View<'a> {
             .into_iter()
             .filter(|one| one["n"].as_i64().unwrap_or(0) > since)
             .collect();
-        // the session that runs, named so that its terminal can be shown
         let terminal = doing.as_ref().map_or(
             Value::Null,
             |record| json!({"id": record.id, "name": "The chat's session"}),

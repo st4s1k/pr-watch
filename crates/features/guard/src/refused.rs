@@ -1,8 +1,3 @@
-//! A step the guard refused a session is one record in Errors, so a gap in what a kind of session may run is seen where
-//! the other failures are: one record per step, counted when it comes again, with no notification. A step the list
-//! lacks is a warning; a step kept off on purpose (`keptoff`), an allowed step refused only for its quotes, a step
-//! refused for its shell form (a pipe, a redirect, an open quote), or a prw word typed with a form it does not take,
-//! is info, with nothing to add.
 use prw_core::statedir::StateDir;
 use prw_errors::Report;
 use serde_json::Value;
@@ -10,7 +5,6 @@ use serde_json::Value;
 use crate::Error;
 
 const SOURCE: &str = "background sessions";
-/// The step as the record names it, at most this many characters.
 const STEP_MAX: usize = 200;
 const WENT_ON: &str = "The session went on without it, or found another way.";
 const GAP_HINT: &str =
@@ -24,7 +18,6 @@ const SHELL_HINT: &str =
 const WRONG_FORM_HINT: &str =
     "This prw word does not take that form, the session's own mistake, so nothing is to add.";
 
-/// A refusal the hook told a session: the session's kind, its tool call and the line it heard.
 pub(crate) struct Refused<'a> {
     pub(crate) kind: &'a str,
     pub(crate) call: &'a Value,
@@ -32,7 +25,6 @@ pub(crate) struct Refused<'a> {
 }
 
 impl Refused<'_> {
-    /// Why this refusal shows no gap in a list; None when the list may lack the step.
     fn no_gap(&self) -> Option<&'static str> {
         match self.line {
             Error::KeptOff(_) => Some(KEPT_OFF_HINT),
@@ -47,7 +39,6 @@ impl Refused<'_> {
         }
     }
 
-    /// The step of the tool call: a Bash command, else the tool's name.
     fn step(&self) -> String {
         let command = self.call["tool_input"]["command"].as_str();
         let said = command
@@ -61,7 +52,6 @@ impl Refused<'_> {
             .collect()
     }
 
-    /// Records the refusal in Errors.
     pub(crate) fn told(&self) {
         let Ok(state_dir) = StateDir::find(None) else {
             return;

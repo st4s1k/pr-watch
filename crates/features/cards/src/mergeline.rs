@@ -1,5 +1,3 @@
-//! A card's way to the merge, in its words: the one line the page's Merge step shows (`merge`: `{kind, text}`). Read
-//! from the kept state, picture and notes, never worked out again.
 use serde_json::{json, Value};
 
 use prw_pr::pr::Pr;
@@ -7,8 +5,6 @@ use prw_pr::pr::Pr;
 use crate::card::Card;
 use crate::ready::plural;
 
-/// Why GitHub blocks a merge the card holds for nothing: the checks it never ran that other PRs into its base ran,
-/// else a rule of the repo PR Watch cannot read.
 fn blocked(pic: &prw_pr::picture::Picture) -> String {
     if pic.missing_checks.is_empty() {
         "GitHub blocks the merge: a rule of the repo PR Watch cannot read".into()
@@ -20,7 +16,6 @@ fn blocked(pic: &prw_pr::picture::Picture) -> String {
     }
 }
 
-/// The line of one card's merge step.
 pub(crate) struct MergeLine<'a> {
     card: &'a Card,
 }
@@ -30,7 +25,6 @@ impl<'a> MergeLine<'a> {
         Self { card }
     }
 
-    /// What the PR waits for before it may merge, first thing first, or None when nothing holds it.
     fn waits(&self) -> Option<String> {
         let card = self.card;
         let pic = &card.pic;
@@ -71,9 +65,6 @@ impl<'a> MergeLine<'a> {
             .map(|(_, text)| text)
     }
 
-    /// `{kind, text}`, or null while Merge is off (the old card shows no line then) unless the PR is yours to merge
-    /// (`merge-you`, with its `url`): merged, base (the PR is into another branch than the repo's default one),
-    /// refused (with GitHub's why), held, waits, ready, or merge-you. `auto` is the global Auto-merge switch.
     pub(crate) fn json(&self, auto: bool, url: &str) -> Value {
         let line = self.line(auto && self.card.merge.auto, url);
         if auto || line["kind"] == "merge-you" {
@@ -83,7 +74,6 @@ impl<'a> MergeLine<'a> {
         }
     }
 
-    /// The line when it merges by itself (`merges`) or is yours to merge once nothing holds it.
     fn line(&self, merges: bool, url: &str) -> Value {
         let card = self.card;
         if card.state == Pr::Merged {

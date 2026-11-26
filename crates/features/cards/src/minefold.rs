@@ -6,7 +6,6 @@ use crate::mineentry::{list, short, text, truthy, Entry};
 use crate::mineitems::{js_string, Item};
 use crate::mineowners::{hover, Group, Groups};
 
-/// The ready check's points 1 to 7, for the green line and a row's label.
 const NAMES: [&str; 7] = [
     "Review",
     "comments",
@@ -16,9 +15,7 @@ const NAMES: [&str; 7] = [
     "checks",
     "your call",
 ];
-/// A row's label where its point has no name in `NAMES`.
 const REFS: [(&str, &str); 2] = [("merge", "Merge"), ("change", "Change")];
-/// Nobody to act yet: a muted ring.
 const WAITING: [&str; 7] = [
     "wait",
     "after",
@@ -28,9 +25,7 @@ const WAITING: [&str; 7] = [
     "reviewing",
     "approval",
 ];
-/// Their act is in their body.
 const SAID: [&str; 2] = ["go", "afterClosed"];
-/// The kinds that open to something: `mineopens` works out each one.
 const BODIES: [&str; 12] = [
     "finding",
     "comment",
@@ -45,7 +40,6 @@ const BODIES: [&str; 12] = [
     "merge",
     SESSION_CALL,
 ];
-/// The call of a check or conflict session: its row starts open on the session's reason.
 pub(crate) const SESSION_CALL: &str = "sessioncall";
 const SEVERITY: [(&str, &str); 3] = [
     ("critical", "Critical: the review found a real fault"),
@@ -53,24 +47,17 @@ const SEVERITY: [(&str, &str); 3] = [
     ("minor", "Minor: a small point, worth fixing"),
 ];
 
-/// The items a point may be replaced by: of a kind (any), those that keep.
 type Own<'a> = &'a dyn Fn(Option<&str>, &dyn Fn(&Item) -> bool) -> Vec<Line>;
 
-/// One row: an item, its point, and the group that owns it (none for a point the card has no thing for).
 struct Line {
     point: i64,
     item: Item,
     group: Option<usize>,
-    /// Who acts, for a row with no group: the ready check's word.
     owner: String,
     spin: bool,
     link: Value,
-    /// The one row of your call, which starts a fix session.
     begin: bool,
-    /// The press the owner cell offers (`{do, words, tip}`: Try the fix again, Try the merge again); null without one.
     again: Value,
-    /// What the row's point asks of you when that is its press: the owner cell says it in words for a page that
-    /// cannot press (the phone's), and the title leaves it out.
     act: String,
 }
 
@@ -80,7 +67,6 @@ pub struct MineFold<'a> {
 }
 
 impl<'a> MineFold<'a> {
-    /// The fold of one entry of `myPrs` at `now`, null while it has no ready check.
     pub fn json(pr: &'a Value, now: i64) -> Value {
         let fold = MineFold { pr: Entry(pr), now };
         match truthy(&pr["ready"]) {
@@ -122,7 +108,6 @@ impl<'a> MineFold<'a> {
         })
     }
 
-    /// The rows of the points, in the points' order: a point the card has the thing itself for is that thing's rows.
     fn lines(&self, groups: &[Group], tool: &Groups) -> Vec<Line> {
         let own = |kind: Option<&str>, keep: &dyn Fn(&Item) -> bool| -> Vec<Line> {
             let found = groups
@@ -158,8 +143,6 @@ impl<'a> MineFold<'a> {
         lines
     }
 
-    /// The rows of one point: the items the card has for it, else the point itself. A criterion a finding names is
-    /// that finding's row only.
     fn points_rows(&self, kind: &str, point: &Value, own: Own) -> Vec<Line> {
         let criterion = |item: &Item| {
             js_string(&item.criterion) == js_string(&point["ac"]) && !truthy(&item.described)
@@ -185,7 +168,6 @@ impl<'a> MineFold<'a> {
         }
     }
 
-    /// A ready point as a row: the card's item shape, no body of its own unless `BODIES` has one.
     fn ready_row(point: &Value) -> Line {
         let kind = text(&point["kind"]);
         let fixed = kind == "fixed";
@@ -205,7 +187,6 @@ impl<'a> MineFold<'a> {
         let spin = kind == "running";
         let waiting = WAITING.contains(&kind);
         let act = text(&point["act"]);
-        // an act with a press is the owner cell's blue word; its words are not said twice in the title
         let pressed = truthy(&point["again"]);
         let title = match (
             text(&point["owner"]) == "you" && !act.is_empty() && !pressed,
@@ -256,7 +237,6 @@ impl<'a> MineFold<'a> {
         }
     }
 
-    /// Your call with comments open: one row says it, yours, and opens to the comments.
     fn call_row(point: &Value) -> Line {
         let say = text(&point["say"]);
         let ends = format!(" · {}", text(&point["owner"]));
@@ -284,7 +264,6 @@ impl<'a> MineFold<'a> {
         }
     }
 
-    /// The points with nothing open, named once.
     fn green(&self, lines: &[Line], not_required: usize) -> String {
         let mut open: HashSet<i64> = lines.iter().map(|line| line.point).collect();
         open.extend(
@@ -309,7 +288,6 @@ impl<'a> MineFold<'a> {
         format!("{first}{}: clear", chars.as_str())
     }
 
-    /// The failing checks nothing requires, a fold of their own.
     fn soft(&self, soft: &[Item], groups: &Groups) -> Value {
         if soft.is_empty() {
             return Value::Null;
@@ -327,7 +305,6 @@ impl<'a> MineFold<'a> {
         json!({"summary": format!("{count} optional check{plural} failed · {passed} passed"), "rows": rows})
     }
 
-    /// A row as the template writes it.
     fn row(&self, line: &Line, groups: &[Group], tool: &Groups) -> Value {
         let item = &line.item;
         let known = |what: &str| item.kind == what;
@@ -358,7 +335,6 @@ impl<'a> MineFold<'a> {
         part
     }
 
-    /// Ask › on a row: a finding's title and place over its problem, a comment's author and words, else its title.
     fn ask(&self, item: &Item) -> Value {
         let (head, words) = match item.kind.as_str() {
             "finding" => (
@@ -371,7 +347,6 @@ impl<'a> MineFold<'a> {
         json!({"id": format!("{} {}", self.key(), item.id), "head": head, "words": words})
     }
 
-    /// The right column: a session's name is its menu, You has its move for a tooltip; Ask › before either.
     fn owner(&self, line: &Line, groups: &[Group], tool: &Groups) -> Value {
         let item = &line.item;
         if item.soft {
@@ -428,7 +403,6 @@ impl<'a> MineFold<'a> {
 }
 
 impl Line {
-    /// An item the card has, its group's index when it is in one.
     fn of(item: Item, group: Option<usize>) -> Line {
         Line {
             point: 0,

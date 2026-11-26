@@ -1,4 +1,3 @@
-//! Can gh sign in on each host, and does each watched repo read? One look each, through gh.
 use prw_core::config::Settings;
 use prw_core::gh::Failed;
 use prw_core::github::Github;
@@ -13,7 +12,6 @@ fn said(failure: Failed) -> String {
     }
 }
 
-/// The probes of GitHub: the login on each host and each watched repo.
 pub(crate) struct Remote<'a> {
     pub(crate) state_dir: &'a StateDir,
 }
@@ -41,7 +39,6 @@ impl Remote<'_> {
                     &format!("login:{host}"),
                     format!("gh is not logged in on {host}"),
                 )),
-                // No network is a pause, not a problem.
                 Err(why) if why.is_network() => {}
                 Err(why) => found.push(Problem::new(
                     &format!("login:{host}"),

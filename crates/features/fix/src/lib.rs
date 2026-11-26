@@ -1,6 +1,3 @@
-//! Fixing, owned by the fix session (kind fix, pr-fix): started for a PR's open findings and teammates' comments when
-//! Auto-fix is on and nobody is on the PR. Here are its words (`prw settled`, `prw your-call` ...), the
-//! card's presses (Send, the Auto-fix switch, Tell, a comment's Mark and Post) and what the app does after each check.
 mod act;
 pub mod autofix;
 pub mod claim;

@@ -1,5 +1,3 @@
-//! A table's moves as arrows: each drawn move one arrow, a move that all of a group's states make (or take) one arrow
-//! of the group, a move from no state a short arrow from a start dot.
 use std::fmt::Write;
 
 use prw_core::html::Html;
@@ -8,23 +6,18 @@ use prw_core::table::TableDef;
 use super::geometry::{self, num, Label, Pt};
 use super::layout::Layout;
 
-/// A state, or None for "no state yet".
 pub type End = Option<&'static str>;
 type Pair = (End, &'static str);
-/// An arrow before it is placed: its ends, the moves it covers and its words.
 type Found = (End, &'static str, Vec<Pair>, String);
 
 pub struct Arrow {
     pub ends: Pair,
-    /// The moves the arrow stands for.
     pub covers: Vec<Pair>,
     pub points: Vec<Pt>,
     pub label: Option<Label>,
 }
 
 impl Arrow {
-    /// The arrow as data for the native window: its points, its words and the moves it stands for, each `part:from>to`
-    /// as the kept moves are named (a move from no state has an empty `from`).
     pub fn scene(&self, part: &str, table: &TableDef) -> serde_json::Value {
         let word = |id: &str| table.state(id).map_or(id, |state| state.word).to_string();
         let moves: Vec<String> = self
@@ -38,7 +31,6 @@ impl Arrow {
         })
     }
 
-    /// The arrow as an SVG path onto `out`, with the moves it covers, and its words.
     pub fn draw(&self, out: &mut String, part: &str, table: &TableDef) {
         let path: Vec<String> = self
             .points
@@ -75,8 +67,6 @@ impl Arrow {
     }
 }
 
-/// Each drawn move once, in the table's order: (from, to, its words). Two events between the same states are one move
-/// with both words.
 pub fn moves(table: &TableDef) -> Vec<(End, &'static str, String)> {
     let mut found: Vec<(End, &'static str, String)> = Vec::new();
     for row in table
@@ -89,7 +79,7 @@ pub fn moves(table: &TableDef) -> Vec<(End, &'static str, String)> {
             .state(row.to)
             .is_some_and(|to| to.word.to_lowercase() == words)
         {
-            String::new() // the box it points at says it
+            String::new()
         } else {
             words
         };
@@ -109,7 +99,6 @@ pub fn moves(table: &TableDef) -> Vec<(End, &'static str, String)> {
     found
 }
 
-/// The ends a move is drawn between: a move that lands on a group is drawn to (or, from a member, out of) its frame.
 fn landed(layout: &Layout, from: End, to: &'static str) -> Pair {
     let Some(state) = from else { return (from, to) };
     match layout.landing(state, to) {
@@ -119,9 +108,6 @@ fn landed(layout: &Layout, from: End, to: &'static str) -> Pair {
     }
 }
 
-/// (from, to, the moves it covers, words): the moves that all the states of a group make to one state, or take from
-/// one (a group with `out`), are one arrow from or to the group; a move from no state into every member is the
-/// group's one start.
 fn between(table: &TableDef, layout: &Layout) -> Vec<Found> {
     let all = moves(table);
     let said = |pair: &Pair| {
@@ -171,14 +157,13 @@ fn between(table: &TableDef, layout: &Layout) -> Vec<Found> {
     {
         let ends = landed(layout, *from, to);
         match found.iter_mut().find(|(f, t, _, _)| (*f, *t) == ends) {
-            Some((_, _, covers, _)) => covers.push((*from, *to)), // two moves to one frame: one arrow
+            Some((_, _, covers, _)) => covers.push((*from, *to)),
             None => found.push((ends.0, ends.1, vec![(*from, *to)], words.clone())),
         }
     }
     found
 }
 
-/// A group's arrows to every member of another group, all with the same words, are one arrow to that group.
 fn fold_groups(layout: &Layout, found: &mut Vec<Found>) {
     for from in layout.groups {
         for to in layout.groups.iter().filter(|to| to.name != from.name) {
@@ -208,7 +193,6 @@ fn fold_groups(layout: &Layout, found: &mut Vec<Found>) {
     }
 }
 
-/// Every arrow of a map.
 pub struct Arrows(Vec<Arrow>);
 
 impl std::ops::Deref for Arrows {
@@ -220,7 +204,6 @@ impl std::ops::Deref for Arrows {
 }
 
 impl Arrows {
-    /// Every arrow of the table, as the layout places its ends; one whose end has no place is left out.
     pub fn from_config(table: &TableDef, layout: &Layout) -> Arrows {
         Arrows(arrows(table, layout))
     }

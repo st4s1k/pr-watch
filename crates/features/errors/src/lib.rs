@@ -1,5 +1,3 @@
-//! Errors: one record per distinct failure in pr-watch.db, announced once by a rule (first time, still failing, works
-//! again), acknowledged, and "back" when the same cause comes again after it was fixed. Every part reports here.
 mod error;
 mod login;
 mod occurrence;

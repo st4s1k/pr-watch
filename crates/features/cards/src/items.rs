@@ -1,6 +1,3 @@
-//! The items of a PR as its card keeps them: a finding, a comment, a handed change or a failing check, and what the
-//! card says of each (what waits for your decision, where each finding's debate stands, the changes handed to the fix
-//! session).
 use std::ops::Deref;
 
 use prw_core::door::KeyState;
@@ -11,25 +8,18 @@ use prw_pr::items::{mark_of, DETAIL};
 use prw_pr::moves::{CLOSED, WHAT};
 use serde_json::{json, Map, Value};
 
-/// One item of a PR: a finding, a comment, a handed change or a failing check.
 pub struct Item {
     pub id: String,
     pub kind: String,
     pub state: String,
     pub word: String,
-    /// A finding: where it is, its point, problem and fix (what the private review wrote); null for the rest.
     pub detail: Value,
-    /// The one line you or its session said about it.
     pub said: String,
-    /// A handed change: what it asks (the note `change`); empty for the rest.
     pub what: String,
-    /// A handed change that needs no answer: why ("replaced by h3", "done in <sha>"); empty while it is open.
     pub closed: String,
-    /// When the item was found (a stamp).
     pub found: String,
 }
 
-/// The items of one PR, in the order they were found.
 pub struct Items(Vec<Item>);
 
 impl Deref for Items {
@@ -40,7 +30,6 @@ impl Deref for Items {
     }
 }
 
-/// A finding that holds the merge and the approval: any but one Already there (on a line the PR did not change).
 fn holds(item: &Item) -> bool {
     item.kind == "finding" && item.detail["existing"] != true
 }
@@ -49,7 +38,6 @@ fn open_change(item: &Item) -> bool {
     item.kind == "change" && item.state == "open"
 }
 
-/// A finding's line on its card: the kind the page colours it by, and its words; none while it is still open.
 fn line(item: &Item) -> Option<Value> {
     let said = |otherwise: &str| {
         if item.said.is_empty() {
@@ -79,7 +67,6 @@ fn line(item: &Item) -> Option<Value> {
 }
 
 impl Items {
-    /// The items of the PR `key`, out of `listed` (every kept item of every PR).
     pub(crate) fn of(conn: &Connection, key: &str, listed: &[KeyState]) -> Result<Self, Failure> {
         let prefix = format!("{key}/");
         let kinds = keep::Keep::on(conn).items_of(key)?;
@@ -109,7 +96,6 @@ impl Items {
         self.iter().filter(|item| item.kind == "finding")
     }
 
-    /// The review's own findings with no mark (open, asked, debating, agreed, your call): the merge waits on each.
     pub fn unsettled(&self) -> u32 {
         let own = self
             .iter()
@@ -117,7 +103,6 @@ impl Items {
         u32::try_from(own.count()).unwrap_or(u32::MAX)
     }
 
-    /// The review's findings gone to you, which hold the merge.
     pub fn for_you(&self) -> u32 {
         let own = self
             .iter()
@@ -125,12 +110,10 @@ impl Items {
         u32::try_from(own.count()).unwrap_or(0)
     }
 
-    /// A finding of the review went to you: it waits for your pick.
     pub fn finding_for_you(&self) -> bool {
         self.findings().any(|item| item.state == "your_call")
     }
 
-    /// The ids of the review's findings in the state `open`: the ones the hook of a Claude of yours names.
     pub fn open_finding_ids(&self) -> Vec<String> {
         self.findings()
             .filter(|item| item.state == "open")
@@ -138,7 +121,6 @@ impl Items {
             .collect()
     }
 
-    /// `[{key, id, text}]`: the findings gone to you; `since` is the card's stay in its state.
     pub fn calls(&self, since: i64) -> Vec<Value> {
         self.findings()
             .filter(|item| item.state == "your_call")
@@ -149,7 +131,6 @@ impl Items {
             .collect()
     }
 
-    /// The changes handed to the fix session (`prw change`), in the order handed; `done` once the fix session said so.
     pub fn handed(&self) -> Vec<Value> {
         self.iter()
             .filter(|item| item.kind == "change")
@@ -172,10 +153,6 @@ impl Items {
             .collect()
     }
 
-    /// `{findings: {id: line}, top}`: the first line of the card, once every finding is marked and none is open
-    /// elsewhere (a teammate's comment, a conflict, a handed change). With a fix staged it says "all agreed · ready to
-    /// push", or "all agreed · PR Watch pushes it" when Auto-push is on; with a finding fixed locally and nothing
-    /// staged it says "Not ready · N left". Auto-push is on when neither its switch nor the global one holds pushes.
     pub fn settle(&self, pic: &prw_pr::picture::Picture) -> Value {
         let lines: Map<String, Value> = self
             .findings()
@@ -202,7 +179,6 @@ impl Items {
         json!({"findings": lines, "top": top})
     }
 
-    /// The findings as the card lists them: what the private review wrote, and your mark in the box's words.
     pub fn listed(&self) -> Vec<Value> {
         self.findings()
             .map(|item| {
@@ -216,7 +192,6 @@ impl Items {
             .collect()
     }
 
-    /// The findings fixed, done or fixed locally.
     pub fn fixed(&self) -> Vec<Value> {
         self.findings()
             .filter(|item| ["done", "fixed locally"].contains(&mark_of(&item.state)))
@@ -227,7 +202,6 @@ impl Items {
             .collect()
     }
 
-    /// How many items are teammates' comments.
     pub fn comments(&self) -> usize {
         self.iter().filter(|item| item.kind == "comment").count()
     }

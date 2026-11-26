@@ -1,4 +1,3 @@
-//! The kept PRs: each one's state with its owner, its latest picture and its items.
 use prw_core::checkouts::FIX_STARTED;
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
@@ -30,7 +29,6 @@ pub struct Card {
     pub number: u64,
     pub state: Pr,
     pub word: String,
-    /// The owner as the table says it: `you`, `app`, `github`, `fix session`, `nobody`.
     pub owner: String,
     pub since: i64,
     pub read_at: i64,
@@ -39,34 +37,20 @@ pub struct Card {
     pub pic: Picture,
     pub items: Items,
     pub ended: bool,
-    /// The card's own Auto-fix switch (on until its owner flips it).
     pub auto_fix: bool,
-    /// What the passes' owner kept for the card's private review.
     pub review: ReviewNotes,
-    /// What the push and rebase crates kept for the card.
     pub push: PushNotes,
-    /// What the merge kept for the card.
     pub merge: MergeNotes,
-    /// Who decides each question for others that blocks the PR's ticket and has no answer (`for` of each).
     pub questions: Vec<String>,
-    /// What your session said of each teammate's comment, by thread (see `Card::said`).
     pub said: Value,
-    /// The author as people read them: the name GitHub gave, else the login.
     pub author_name: String,
-    /// What a pass of it runs at (`full`, `comments` or `none`: a rule says this author's PRs are not reviewed here,
-    /// nothing waits for you on it); empty before `all_in` read it.
     pub level: &'static str,
-    /// What decided the level, as the card's tooltip says it.
     pub level_why: String,
-    /// How many fix sessions PR Watch started for the PR's fix job; none known before it started one.
     pub fix_starts: Option<u32>,
-    /// The key of the claim of yours that holds the PR's ticket (its own, or its story's); none without one.
     pub claim: Option<String>,
 }
 
 impl Card {
-    /// The call of the check or conflict session that moved the card to Your call (its move says "<job> done: told_you");
-    /// any other Your call has none, so an old note shows nowhere.
     pub fn session_call(&self) -> Option<(Job, &Call)> {
         let job = Job::of_call(&self.why)?;
         let call = self
@@ -77,8 +61,6 @@ impl Card {
         Some((job, call))
     }
 
-    /// The failing checks as the card lists them, the required ones first: the name, GitHub's page, when it ended, the Actions run, what
-    /// was done about it at this head (its rerun) and the check session that looked at it and told you.
     pub fn failing_checks(&self) -> Vec<Value> {
         let pic = &self.pic;
         let rerun = |name: &str| {
@@ -105,7 +87,6 @@ impl Card {
             .collect()
     }
 
-    /// The owner as people read it.
     pub fn owner_name(&self) -> String {
         match self.owner.as_str() {
             "github" => "GitHub".into(),
@@ -115,7 +96,6 @@ impl Card {
         }
     }
 
-    /// The state and its owner as one name: "Conflicts with main · conflict session".
     pub fn say(&self) -> String {
         match self.owner_name() {
             owner if owner.is_empty() => self.word.clone(),
@@ -123,7 +103,6 @@ impl Card {
         }
     }
 
-    /// The PR waits for you to answer: your call, or a merge GitHub refused twice at its head.
     pub fn needs_your_call(&self) -> bool {
         self.state.needs_your_call() || (self.state == Pr::MergeRefused && self.merge.refused_yours)
     }
@@ -132,19 +111,14 @@ impl Card {
         !self.ended
     }
 
-    /// The review's own findings with no mark (open, asked, debating, agreed, your call): the merge waits on each.
     pub fn unsettled(&self) -> u32 {
         self.pic.findings + self.items.unsettled()
     }
 
-    /// The findings point 1 counts: your threads not resolved and the review's unmarked findings. One gone to you is
-    /// point 7, one fixed locally is only not pushed.
     pub fn open_findings(&self) -> u32 {
         self.unsettled() - self.items.for_you()
     }
 
-    /// What waits for your decision: `[{key, id, text}]`, the findings gone to you first, then the comments your
-    /// session left to you.
     pub fn calls(&self) -> Vec<Value> {
         let comments = self
             .pic
@@ -163,7 +137,6 @@ impl Card {
             .collect()
     }
 
-    /// Every PR prw keeps, by key.
     pub fn all(conn: &Connection, reg: &Registry) -> Result<Vec<Card>, Failure> {
         let table = reg.table(PR);
         let listed = door::KeyState::list(conn, reg, Some(ITEM))?;
@@ -229,7 +202,6 @@ impl Card {
         Ok(cards)
     }
 
-    /// `all`, with each card told whether a rule of Settings says its author's PRs are not reviewed here.
     pub fn all_in(
         conn: &Connection,
         reg: &Registry,
@@ -252,8 +224,6 @@ impl Card {
         Ok(cards)
     }
 
-    /// How many fix sessions PR Watch started for the PR's latest fix job (its id is `fix-<key>-<version>`; Your call
-    /// runs no job, so the note is found by the key); None before it started one.
     fn fix_starts(conn: &Connection, key: &str) -> Result<Option<u32>, Failure> {
         let under = format!("fix-{key}-");
         Ok(keep::Keep::on(conn)
@@ -269,7 +239,6 @@ impl Card {
             .map(|(_, count)| count))
     }
 
-    /// When the picture of `key` was kept.
     fn picture_at(conn: &Connection, key: &str) -> i64 {
         conn.query_row(
             "SELECT at FROM pictures WHERE tbl = ?1 AND key = ?2",
@@ -279,9 +248,6 @@ impl Card {
         .unwrap_or(0)
     }
 
-    /// {<thread id>: {state, why, reply, posted, pushed, unsure}} for the threads your session has said a word on (`prw settled`,
-    /// `prw your-call`): its word and why, the reply it drafted, when that went up (or got no answer), and the push that carried
-    /// the fix. The page draws "fixed, pushed abc1234 · replied".
     fn said(
         conn: &Connection,
         key: &str,
@@ -314,7 +280,6 @@ impl Card {
         Ok(Value::Object(found))
     }
 
-    /// Who decides each question of `ticket` for others that blocks it and has no answer yet.
     fn blocking_questions(conn: &Connection, ticket: &str) -> Vec<String> {
         if ticket.is_empty() {
             return Vec::new();

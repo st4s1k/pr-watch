@@ -7,7 +7,6 @@ fn now() -> i64 {
     clock::parse("2026-11-23T12:00:00Z").unwrap()
 }
 
-/// An open PR of someone else in `turn`, last moved at `active`.
 fn pr(number: u32, turn: &str, active: &str) -> Value {
     json!({
         "repo": "api", "number": number, "title": format!("PR {number}"),
@@ -18,7 +17,6 @@ fn pr(number: u32, turn: &str, active: &str) -> Value {
     })
 }
 
-/// A queued PR with the `queued` note a check keeps.
 fn queued(number: u32, note: Value) -> Value {
     let mut one = pr(number, "queued", "2026-11-23T10:00:00Z");
     one["queued"] = note;

@@ -1,10 +1,6 @@
-//! One word table per session kind. From it come the permission rules, the guard's words and the "Your words" block
-//! of the first prompt, so the three cannot drift apart. A kind's table is never empty.
-
 use prw_core::action::Word;
 use prw_core::session::Kind;
 
-/// One word of `prw` a session may run: its name, the forms after it (`""`: it runs bare) and what it says.
 pub struct Allowed {
     pub name: Word,
     pub forms: &'static [&'static str],
@@ -12,7 +8,6 @@ pub struct Allowed {
 }
 
 impl Allowed {
-    /// Each way to run the word: `prw read pr`, or `prw ack` where it runs bare.
     pub fn commands(&self) -> Vec<String> {
         self.forms
             .iter()
@@ -28,34 +23,22 @@ const fn word(name: Word, forms: &'static [&'static str], says: &'static str) ->
     Allowed { name, forms, says }
 }
 
-/// What one kind of session may. A deliberate difference between kinds is a field here, with its reason.
 pub struct Spec {
     pub words: &'static [Allowed],
-    /// The skills its first prompt names: all allowed.
     pub skills: &'static [&'static str],
-    /// git commands that change its folder, besides the reads every kind has (PR Watch commits and pushes).
     pub git_writes: &'static [&'static str],
-    /// The `gh` reads it may do, as `<noun> <verb>`; `api` is a GET only.
     pub gh: &'static [&'static str],
-    /// May run the repo's own build and test commands (a review only reads).
     pub builds: bool,
-    /// The public sites it may fetch pages from (`WebFetch`), by domain; any other page is refused.
     pub web: &'static [&'static str],
-    /// A later job reopens the PR's ended session of this kind. A review pass does not: each pass is new work on a
-    /// new head, so it needs the whole first prompt, which a resumed chat never hears again.
     pub resumes: bool,
-    /// Old words of the kind that `prw` itself answers with the one line naming the new word, and does nothing. They
-    /// pass the guard and are not in the list, so a session started before the change still hears that line.
     pub retired: &'static [Word],
 }
 
 impl Spec {
-    /// Is this an old word of the kind, one that `prw` answers itself?
     pub fn is_retired(&self, name: Word) -> bool {
         self.retired.contains(&name)
     }
 
-    /// Does the kind's `name` word take `form`?
     pub fn has_form(&self, name: Word, form: &str) -> bool {
         self.words
             .iter()
@@ -63,7 +46,6 @@ impl Spec {
     }
 }
 
-/// The OpenAPI spec pages: a review quotes the rule it cites from them.
 const SPEC_SITES: [&str; 2] = ["swagger.io", "spec.openapis.org"];
 
 const REPORT: Allowed = word(
@@ -486,8 +468,6 @@ const BUILD: Spec = Spec {
     retired: &[],
 };
 
-/// The judge PR Watch wakes for one stuck session or key: it reads the watch log and calls one move. The app makes
-/// the move, so the judge gets no change of anything else.
 const WATCH: Spec = Spec {
     words: &[word(
         Word::Watch,
@@ -524,7 +504,6 @@ const YOURS: Spec = Spec {
     retired: &[],
 };
 
-/// What the kind may: every kind has a table, so a new kind does not compile until it has one.
 pub fn spec(kind: Kind) -> &'static Spec {
     match kind {
         Kind::Review => &REVIEW,
@@ -553,12 +532,10 @@ pub fn names() -> String {
     guarded().map(Kind::word).collect::<Vec<_>>().join(", ")
 }
 
-/// Whether the kind's table has the `prw` word `name`.
 pub fn has_word(kind: Kind, name: Word) -> bool {
     spec(kind).words.iter().any(|word| word.name == name)
 }
 
-/// What a word says it does, from the first kind whose table has it: for `prw <word> --help`.
 pub fn says(word: Word) -> Option<&'static str> {
     Kind::ALL
         .into_iter()

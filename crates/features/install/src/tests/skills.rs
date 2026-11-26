@@ -2,7 +2,6 @@ use super::*;
 use crate::skill::Skill;
 use std::path::PathBuf;
 
-/// One test only touches HOME: a throwaway home under target/, with the state folder in it.
 fn home(name: &str) -> (PathBuf, StateDir, std::sync::MutexGuard<'static, ()>) {
     static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let guard = ONE_AT_A_TIME

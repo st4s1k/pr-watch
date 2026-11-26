@@ -1,5 +1,3 @@
-//! What a session hears about a PR, in one line: its open findings, the changes handed to it and the teammates'
-//! comments. A session of PR Watch hears only about its own PR.
 use prw_core::keep;
 use prw_core::story::Story;
 use prw_core::wire::Failure;
@@ -14,10 +12,8 @@ use prw_sessions::record::Record;
 
 use crate::finding::Finding;
 
-/// The states of an item that still wait for the fix session. A finding in Debating waits for the review.
 pub(crate) const OPEN: [&str; 3] = ["open", "asked", "agreed"];
 
-/// The work of a PR that is not done: items by id and kind, and the open comments of teammates.
 #[derive(Clone)]
 pub struct Open {
     pub items: Vec<(String, String)>,
@@ -41,8 +37,6 @@ impl Open {
         self.items.is_empty() && self.threads.is_empty()
     }
 
-    /// The same work without the comments the session already gave a word (`prw settled` or `prw your-call`, with the
-    /// comment's id), posted or not: the automatic start, telling and reminder leave them out. The card's Send does not.
     pub fn unsaid(&self, ctx: &Ctx, key: &str) -> Open {
         Open {
             items: self.items.clone(),
@@ -55,7 +49,6 @@ impl Open {
         }
     }
 
-    /// The ids of the work, to tell a session only what it has not heard.
     pub fn ids(&self) -> String {
         let mut ids: Vec<&str> = self.items.iter().map(|(id, _)| id.as_str()).collect();
         ids.extend(self.threads.iter().map(|thread| thread.id.as_str()));
@@ -63,21 +56,18 @@ impl Open {
         ids.join(",")
     }
 
-    /// The ids of the work as a session hears them: a comment by its mark, so a newer reply is work again.
     pub fn marks(&self) -> Vec<String> {
         let mut ids: Vec<String> = self.items.iter().map(|(id, _)| id.clone()).collect();
         ids.extend(self.threads.iter().map(Thread::mark));
         ids
     }
 
-    /// The marks, sorted and joined: what a session was told.
     pub fn heard(&self) -> String {
         let mut ids = self.marks();
         ids.sort_unstable();
         ids.join(",")
     }
 
-    /// The same work, narrowed to the ids asked: a comment goes by its thread's id, its mark or the card's label (`c1`).
     pub fn only(mut self, ids: &[impl AsRef<str>], picture: &Picture) -> Open {
         let named = |id: &str| ids.iter().any(|named| named.as_ref() == id);
         self.items.retain(|(id, _)| named(id));
@@ -87,7 +77,6 @@ impl Open {
         self
     }
 
-    /// The comments whose last word is not ours: one our own reply ends, or you closed here, is not work for a session.
     pub(crate) fn unanswered(threads: &[Thread]) -> Vec<Thread> {
         threads
             .iter()
@@ -96,12 +85,10 @@ impl Open {
             .collect()
     }
 
-    /// A comment's text as one line.
     pub(crate) fn fold(text: &str) -> String {
         text.split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
-    /// The later comments of a thread (its first one is not among them), each as `<id> <who> at <when>: <text>`.
     pub(crate) fn later(thread: &Thread) -> impl Iterator<Item = String> + '_ {
         thread
             .comments
@@ -118,7 +105,6 @@ impl Open {
             })
     }
 
-    /// The one who wrote the first comment of a thread.
     pub(crate) fn author(thread: &Thread) -> &str {
         if thread.name.is_empty() {
             &thread.by
@@ -127,7 +113,6 @@ impl Open {
         }
     }
 
-    /// A thread as one line: its first comment with who and when, then the later ones.
     pub(crate) fn comment(thread: &Thread) -> String {
         let mut line = format!(
             "{} by {} at {} on {}:{}: {}",
@@ -144,7 +129,6 @@ impl Open {
         line
     }
 
-    /// What a finding says, or what a change asks.
     fn what(ctx: &Ctx, key: &str, id: &str, kind: &str) -> Option<String> {
         if kind == "finding" {
             return Finding::text(ctx, key, id);
@@ -154,7 +138,6 @@ impl Open {
             .ok()?
     }
 
-    /// What the fix session is told: the work, and the folder it is done in.
     pub fn work(&self, ctx: &Ctx, key: &str, picture: &Picture, folder: Option<&str>) -> String {
         let mut text = format!("PR Watch: {key} ({}) has work for you.", picture.title);
         if let Some(folder) = folder {
@@ -185,8 +168,6 @@ impl Open {
         text
     }
 
-    /// The fix session's first words: the work, then the story's kept decisions and the session it answers to, each only
-    /// when there is one.
     pub fn first_prompt(
         &self,
         ctx: &Ctx,
@@ -206,8 +187,6 @@ impl Open {
         text
     }
 
-    /// The story's session the fix session answers to: your session on the ticket, else PR Watch's plan or build session
-    /// of the story, else of the ticket. None for a PR with no ticket or no such session.
     fn answers_to(ctx: &Ctx, key: &str, picture: &Picture) -> Option<String> {
         if picture.ticket.is_empty() {
             return None;
@@ -224,7 +203,6 @@ impl Open {
         })
     }
 
-    /// What a session is told of comments that came after the PR merged.
     pub fn merged(key: &str, picture: &Picture) -> String {
         let comments: Vec<String> = picture.threads.iter().map(Self::comment).collect();
         format!(

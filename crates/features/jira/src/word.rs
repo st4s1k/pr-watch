@@ -1,5 +1,3 @@
-//! The words of `prw jira`: one method that sends each to its module, the one line a Jira failure becomes, and
-//! `prw jira login`, which asks for your Jira email and API token and saves them where only you can read them.
 use std::io::{self, BufRead, Write};
 
 use prw_core::action::{JiraWord, Parsed};
@@ -22,7 +20,6 @@ use crate::row::Row;
 use crate::transition::Transition;
 use crate::worklog::Worklog;
 
-/// A Jira failure as the word's one line: no login and a refused one are refused (exit 1), any other broken (exit 2).
 pub fn failure(fail: Fail) -> Failure {
     match fail {
         Fail::NoLogin(line) | Fail::Refused(line) => refused(line),
@@ -30,7 +27,6 @@ pub fn failure(fail: Fail) -> Failure {
     }
 }
 
-/// One `prw jira` call: the state folder and the call's flags.
 pub struct Word<'a> {
     state_dir: &'a StateDir,
     args: &'a Args,
@@ -53,7 +49,6 @@ impl<'a> Word<'a> {
         Jira::open(self.state_dir).map_err(failure)
     }
 
-    /// A value as indented JSON, no line break at the end.
     pub(crate) fn pretty(value: &Value) -> String {
         serde_json::to_string_pretty(value).unwrap_or_default()
     }

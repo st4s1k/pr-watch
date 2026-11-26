@@ -1,11 +1,3 @@
-//! Your session that holds a PR (`Owner::holder`) is told what waits on it, each item once by its own id, with the
-//! words to answer. An item is told again in each new Fixing stay: a telling of an earlier stay or hold does not count.
-//! A session at a prompt is not told: it cannot answer before you do, and hears of it at the first check after. An item
-//! told and not answered (`prw ack` or `prw settled`) in 10 minutes lets the fix session take the PR, never while your
-//! session waits at a prompt. Under a claim on the ticket or the PR the session is told the same, and the fix session never
-//! takes the PR: the message says nothing of it. There the session is reminded once, 10 minutes after the telling.
-//! `mark` keeps who holds each open PR, in any stage, once a check.
-
 use prw_core::check::Round;
 use prw_core::claimed;
 use prw_core::keep;
@@ -26,16 +18,11 @@ use crate::claim::Claim;
 use crate::message::Open;
 use crate::nudge::{Nudge, NUDGED};
 
-/// Seconds an item told has to be answered before the fix session takes the PR.
 const WAIT: i64 = 10 * 60;
-/// When an item was told to the holder (key: `<pr>/<id>`).
 pub const TOLD: &str = once::TOLD;
-/// When the PR was first seen held by a session of yours or a claim (key: the PR).
 pub const SINCE: &str = autofix::HELD_SINCE;
-/// The words to answer with, after "Answer" or "Answer within 10 minutes".
 const COMMANDS: &str = ", one command each: `prw ack`, or `prw settled <repo> <pr> <id> <outcome>` (fixed, no-code, no-change, not-mine).";
 
-/// A PR (`key`) of `ticket` that a session of yours holds.
 pub struct Held<'a> {
     pub conn: &'a Connection,
     pub key: &'a str,
@@ -43,7 +30,6 @@ pub struct Held<'a> {
 }
 
 impl Held<'_> {
-    /// How to answer what was told: with the takeover and its 10 minutes only when the fix session `takes` the PR.
     fn answer(takes: bool) -> String {
         if takes {
             format!(" Answer within 10 minutes{COMMANDS} No answer, and PR Watch's own session takes the PR.")
@@ -56,34 +42,26 @@ impl Held<'_> {
         keep::Keep::on(conn).note_get(kind, key).ok()??.parse().ok()
     }
 
-    /// When the item was told to the holder in this hold (`id` is a finding's id or a comment's mark: `Open::marks`).
-    /// None: never, or in an earlier stay or hold.
     pub fn told(conn: &Connection, key: &str, id: &str) -> Option<i64> {
         let at = Once::at(conn, key, id)?;
         (at >= Self::since(conn, key)?).then_some(at)
     }
 
-    /// When the PR was first seen held by a session of yours or a claim.
     pub fn since(conn: &Connection, key: &str) -> Option<i64> {
         Self::at(conn, SINCE, key)
     }
 
-    /// Whether the holder answered the item after this hold's telling: `prw ack` reads it. An answer of an earlier
-    /// stay does not count: the item was told again.
     pub fn answered(conn: &Connection, key: &str, id: &str) -> bool {
         let read = Self::at(conn, "read", &format!("{key}/{id}"));
         read.zip(Self::told(conn, key, id))
             .is_some_and(|(read, told)| read >= told)
     }
 
-    /// Whether the fix session may take the PR from your session: never while a claim holds the ticket or the PR.
     fn takes(&self) -> bool {
         claimed::Claims(self.conn).held(self.ticket).is_none()
             && Claim::held(self.conn, self.key).is_ok_and(|claim| claim.is_none())
     }
 
-    /// Whether an item told to the holder waited its 10 minutes with no answer at `now`; never under a claim on the
-    /// ticket or the PR, where no fix session waits to take the PR.
     pub fn silent(&self, open: &[String], now: i64) -> bool {
         let Self { conn, key, .. } = *self;
         self.takes()
@@ -93,8 +71,6 @@ impl Held<'_> {
             })
     }
 
-    /// The PR is held (`held`) by a session of yours or a claim in the Fixing stay that began at `stay`: the time it was first seen
-    /// is kept for the card, and starts over in a later stay.
     pub fn hold(ctx: &mut Ctx, key: &str, held: bool, stay: i64) -> Result<(), Failure> {
         match (held, Self::since(ctx.conn, key)) {
             (true, since) if since.is_none_or(|at| at < stay) => {
@@ -105,8 +81,6 @@ impl Held<'_> {
         }
     }
 
-    /// Once a check, before the switches: whoever holds each open PR, a session of yours or a claim, is kept under
-    /// `HELD_BY` for the card and the limits, and the claims that are over go. A failure is logged as `fix: <line>`.
     pub(crate) fn mark(round: &mut Round) {
         let state_dir = round.state_dir;
         let ctx = &mut Ctx::of(round);
@@ -134,7 +108,6 @@ impl Held<'_> {
         Ok(())
     }
 
-    /// The fix session takes the PR from its holder at `ctx.now`: the hold ends for the clock (once per stay).
     pub fn take(ctx: &mut Ctx, key: &str, stay: i64) -> Result<(), Failure> {
         let kept = keep::Keep::on(ctx.conn)
             .note_get(autofix::TAKEN, key)?
@@ -145,7 +118,6 @@ impl Held<'_> {
         keep::Keep::on(ctx.conn).note_put(autofix::TAKEN, key, &ctx.now.to_string())
     }
 
-    /// Tell `one` the open items it was not told yet, once each; not while it waits at a prompt.
     pub fn tell(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -186,8 +158,6 @@ impl Held<'_> {
         .send(ctx, &text);
     }
 
-    /// Under a claim on `ticket` or the PR, remind `one` once of the `open` items told to it and not answered in 10 minutes: the
-    /// fix session takes nothing there, so this is the second word. Not while it waits at a prompt.
     pub fn remind(
         ctx: &mut Ctx,
         state_dir: &StateDir,

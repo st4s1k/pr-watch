@@ -1,6 +1,3 @@
-//! `prw libfile [<cache, folder or jar>] --find <name>` and `<path> --grep <text> [--include <glob>]`: which package,
-//! file or jar entry in a cache holds a name or a text. The read forms need the exact path; these find it. Same
-//! caches, same checks.
 use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::Read;
@@ -11,10 +8,8 @@ use zip::ZipArchive;
 use super::caches::Caches;
 use super::{fail, lines, Failure, Reply, USAGE};
 
-/// At most this many files (entries of a jar count) are read in one `--grep`, and this many names are shown.
 const MAX_READ: usize = 3000;
 const MAX_SHOWN: usize = 100;
-/// A file or entry longer than this is read only as far as this.
 const MAX_BYTES: u64 = 4 << 20;
 
 pub enum Query {
@@ -25,7 +20,6 @@ pub enum Query {
     },
 }
 
-/// The query in `flags` (what follows the path), or a usage failure.
 pub fn parse(flags: &[String]) -> Result<Query, Failure> {
     let usage = || fail(2, USAGE.into());
     if flags.get(1).is_some_and(|word| word.is_empty()) {
@@ -98,7 +92,6 @@ struct Hits {
 }
 
 impl Hits {
-    /// Counts one file read; false (and a note for the end) once the cap is reached.
     fn spend(&mut self) -> bool {
         if self.read >= MAX_READ {
             self.capped = true;
@@ -144,9 +137,6 @@ fn open(jar: &Path) -> Result<ZipArchive<File>, Box<dyn std::error::Error>> {
     Ok(ZipArchive::new(File::open(jar)?)?)
 }
 
-/// What under `dir` has a name holding `name`, any case, as paths from `dir`: a folder with no folder in it, else the
-/// folders in it (a package's versions); a file where the cache allows it, a jar always; and the entries of every
-/// jar, as `<jar>!<entry>`. Links are not followed. Each jar opened counts as a read (the cap in `Hits`).
 fn found(caches: &Caches, dir: &Path, name: &str, hits: &mut Hits) -> std::io::Result<Vec<String>> {
     let needle = name.to_lowercase();
     let mut names = BTreeSet::new();
@@ -216,7 +206,6 @@ fn walk(
     Ok(())
 }
 
-/// The folders directly in `dir` (a link is not followed), by name.
 fn subfolders(dir: &Path) -> std::io::Result<Vec<(String, PathBuf)>> {
     let mut folders = Vec::new();
     for item in fs::read_dir(dir)? {
@@ -245,8 +234,6 @@ impl Grep<'_> {
             && bytes.windows(self.text.len()).any(|at| at == self.text)
     }
 
-    /// Every file under `dir` (links skipped, so nothing leads out of the cache); a jar is searched entry by entry,
-    /// shown as `<jar>!<entry>`; other files only where the cache allows plain files.
     fn in_folder(
         &self,
         caches: &Caches,
@@ -298,7 +285,6 @@ impl Grep<'_> {
     }
 }
 
-/// `glob` ("*" any run, "?" one character) against the whole of `name`.
 fn glob_matches(glob: &str, name: &str) -> bool {
     fn go(glob: &[char], name: &[char]) -> bool {
         match glob.split_first() {

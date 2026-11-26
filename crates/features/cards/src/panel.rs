@@ -1,7 +1,3 @@
-//! The menu-bar icon and its panel for the native window (`GET /api/panel`): the icon's count and look, the state in full,
-//! the four tiles with their first rows, the switches and the check interval's choices. The page works the same out in
-//! `panelLists` and `panelChip` of `dashboard/index.html` and `menuBarIcon` of the Swift app (gone with part 36a); the window draws
-//! what is here and works nothing out.
 use prw_core::clock;
 use prw_settings::actions::interval_text;
 use serde_json::{json, Value};
@@ -12,24 +8,16 @@ use crate::panelbar::PanelBar;
 use crate::reviewband::ReviewBand;
 use crate::status::CHECK_PRESETS;
 
-/// A list shows this many rows; the rest is "+3 more", on its pane.
 const ROWS: usize = 5;
 
-/// A review pass under ten seconds old reads "just now".
 const JUST_NOW: i64 = 10;
 
-/// The panel's answer.
 pub struct Panel<'a> {
     answer: &'a Value,
     now: i64,
 }
 
 impl<'a> Panel<'a> {
-    /// The panel from the whole state `answer` (`/api/status`, header included): `{configured, yourTurn, needsYou, count,
-    /// look, line, tip, state, off, manual, interval, presets, tiles, switches, errors, running, update, version, pauseNote,
-    /// banner, check}`. `look` is
-    /// `{badge, dot, grey}`: shut down gives the `off` badge, a critical error the dot, and shut down, Manual or no network
-    /// grey the icon. `state` is the chip in full, `{text, since, at, tone, off}`; `at` is the last check's time in seconds while `text` is its age.
     pub fn of(answer: &'a Value, now: i64) -> Value {
         Panel { answer, now }.json()
     }
@@ -62,12 +50,10 @@ impl<'a> Panel<'a> {
         })
     }
 
-    /// The open PRs of others whose turn it is.
     fn your_turn(&self) -> usize {
         self.prs().iter().filter(|pr| pr["turn"] == "me").count()
     }
 
-    /// The PRs of yours that wait for your call.
     fn needs_you(&self) -> usize {
         let needs = |pr: &&Value| truthy(&pr["mineState"]["needs"]);
         list(&self.answer["myPrs"]).iter().filter(needs).count()
@@ -80,7 +66,6 @@ impl<'a> Panel<'a> {
             .collect()
     }
 
-    /// What the menu's first line and the panel's say: "2 need your call · 1 PR: your turn".
     fn line(&self, turn: usize, needs: usize) -> String {
         if !truthy(&self.answer["configured"]) {
             return "Not set up yet".into();
@@ -105,7 +90,6 @@ impl<'a> Panel<'a> {
         }
     }
 
-    /// The icon's hover: the state when it is shut down or has no network, else the line, then Manual and a critical error.
     fn tip(&self, line: &str, manual: bool, critical: bool) -> String {
         let watcher = &self.answer["watcher"];
         let since = |at: &Value| {
@@ -133,7 +117,6 @@ impl<'a> Panel<'a> {
         tip
     }
 
-    /// The chip in full: "Shut down since 21:50", "Checking", "2 min ago" or the health's own words, and its colour.
     fn state(&self) -> Value {
         let (watcher, health) = (&self.answer["watcher"], &self.answer["health"]);
         if truthy(&watcher["off"]) {
@@ -160,7 +143,6 @@ impl<'a> Panel<'a> {
         json!({"text": words, "since": null, "at": at, "tone": tone, "off": false})
     }
 
-    /// The four tiles, each with its count, its caption and its first rows.
     fn tiles(&self) -> Vec<Value> {
         let bands = ReviewBand::window(self.answer, self.now);
         let rows = |name: &str| -> Vec<Value> {
@@ -217,7 +199,6 @@ impl<'a> Panel<'a> {
         ]
     }
 
-    /// One line: the repo, the title, the right-hand words with their tone, and the PR's address.
     fn row(row: &Value, said: String, tone: &str) -> Value {
         let said = if said.is_empty() {
             format!("#{}", row["number"])
@@ -242,7 +223,6 @@ impl<'a> Panel<'a> {
         })
     }
 
-    /// The four switches of the panel's menu, by the page's own words (`<id>-on`, `<id>-off`).
     fn switches(&self) -> Vec<Value> {
         let answer = self.answer;
         let one = |id: &str, name: &str, on: bool| json!({"id": id, "name": name, "on": on});
@@ -270,7 +250,6 @@ impl<'a> Panel<'a> {
         ]
     }
 
-    /// The review passes this Mac runs, "api #209": Quit names them first.
     fn running(&self) -> Vec<String> {
         list(&self.answer["background"]["running"])
             .iter()
@@ -278,7 +257,6 @@ impl<'a> Panel<'a> {
             .collect()
     }
 
-    /// A release waiting: its version.
     fn update(&self) -> Value {
         let update = &self.answer["update"];
         let behind = update["behind"].as_u64().unwrap_or(0) > 0;

@@ -1,14 +1,8 @@
-//! The merged lists for the native window: the status answer's `merged` (others' PRs, `prs`, and yours, `mine`) as the
-//! window draws them. The web page works the same out in `dashboard/ui/mergedlist/`. A list with nothing merged is left
-//! out. Its heading says "Merged today" while a PR merged today; what merged before today folds under "N more from
-//! yesterday" (or "before today") once something merged today, else it stands alone. `bulk` is Delete merged branches…:
-//! the question's lines and the PRs it sends, one for each branch, none while no branch can go.
 use prw_core::clock;
 use serde_json::{json, Value};
 
 use crate::mergedrow::MergedRow;
 
-/// Why Delete merged branches… keeps a branch.
 fn kept_because(state: &str) -> Option<&'static str> {
     match state {
         "used" => Some("an open PR is on it"),
@@ -17,11 +11,9 @@ fn kept_because(state: &str) -> Option<&'static str> {
     }
 }
 
-/// The two lists of the status answer.
 pub struct MergedLists;
 
 impl MergedLists {
-    /// `{prs, mine}`: each a list or null. `repo` narrows both to one repo.
     pub fn window(answer: &Value, repo: Option<&str>, now: i64) -> Value {
         let of = |name: &str| {
             let rows: Vec<MergedRow> = answer["merged"][name]
@@ -74,7 +66,6 @@ impl MergedLists {
         })
     }
 
-    /// Delete merged branches…: each branch it deletes and each it keeps, none while no branch can go.
     fn bulk(rows: &[MergedRow]) -> Value {
         let mut seen: Vec<String> = Vec::new();
         let (mut deletes, mut kept) = (Vec::<&MergedRow>::new(), Vec::<(&MergedRow, &str)>::new());

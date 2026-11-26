@@ -1,19 +1,14 @@
-//! One line of the actions or settings log, worded for the Activity sheet.
-
-/// Lines of the settings log that are Settings changes as they stand.
 const SETTINGS_LINES: [&str; 3] = [
     "team preset",
     "settings imported from ",
     "watcher moved here from ",
 ];
 
-/// One line of the actions or settings log, worded for the sheet.
 pub struct Said {
     pub kind: &'static str,
     pub repo: Option<String>,
     pub number: Option<u64>,
     pub short: String,
-    /// The review or comment the line names, when GitHub gave one.
     pub link: Option<String>,
 }
 
@@ -35,7 +30,6 @@ impl Said {
         })
     }
 
-    /// `pr-watch [auto-]updated <from> -> <to>[ (app)]`.
     fn update(text: &str) -> Option<Self> {
         let rest = text.strip_prefix("pr-watch ")?;
         let (how, rest) = match rest.strip_prefix("auto-updated ") {
@@ -58,7 +52,6 @@ impl Said {
         })
     }
 
-    /// What the body of a `<name> PR <n>: <body>` line did: a background review, or a hold of the old Stale-main guard.
     fn pr_action(body: &str) -> Option<(&'static str, String)> {
         let why = if body.contains("conflicts with") {
             "conflicts with main"
@@ -104,7 +97,6 @@ impl Said {
         Some(("guard", short))
     }
 
-    /// A line of the log (without its time) as the sheet words it; None for a line that is not such an action.
     pub fn of(text: &str) -> Option<Self> {
         let (text, link) = match text.rsplit_once(" · ") {
             Some((front, url)) if url.starts_with("http") && !url.contains(' ') => {

@@ -21,7 +21,6 @@ fn now() -> i64 {
     clock::parse("2026-11-02T11:19:00Z").unwrap()
 }
 
-/// The six steps `Runs::progress` gives, by state, with `why` on a skipped one.
 fn six(states: [&str; 6]) -> Value {
     let names = ["Lock", "Ticket", "Code", "Find", "Comments", "Verdict"];
     let steps: Vec<Value> = names
@@ -35,7 +34,6 @@ fn six(states: [&str; 6]) -> Value {
     json!({"step": 3, "of": 6, "name": "Code", "detail": "Code · reading 4 files", "steps": steps})
 }
 
-/// A running review of `api` #230 at Code, queued and begun at 11:15.
 fn running() -> Value {
     json!({
         "repo": "api", "number": 230, "head": "5baf4e2c0a1b2c3d4e5f60718293a4b5c6d7e8f9",
@@ -136,7 +134,6 @@ fn a_paused_review_holds_its_step() {
             ["done", "done", "done", "done", "done", "held", "wait", "wait", "wait"]
         );
     }
-    // Paused before its first step: Get code is what waits, so it is the held one.
     for held in [json!({"paused": QUEUED}), json!({"pausing": true})] {
         let mut pr = with_background(held);
         pr["background"].as_object_mut().unwrap().remove("progress");

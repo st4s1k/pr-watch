@@ -1,5 +1,3 @@
-//! A session that takes a PR (`prw claim`) keeps PR Watch's own sessions off it, in every stage; `prw unclaim` gives it
-//! back. A claim lasts until `prw unclaim`, until the PR closes or merges, or until the claiming session ends.
 use prw_core::keep;
 use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
@@ -11,20 +9,15 @@ use prw_sessions::listed::Listed;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
 
-/// Who a claim of no session at all is by.
 const TERMINAL: &str = "a terminal";
 
-/// The claims on PRs.
 pub struct Claim;
 
 impl Claim {
-    /// Who holds the claim of `key`, if anyone.
     pub fn held(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
         keep::Keep::on(conn).note_get(KIND, key)
     }
 
-    /// `prw claim`: this session takes the PR: the one PR Watch started that runs the word, else your session that holds
-    /// the PR's ticket, else a terminal.
     pub fn take(ctx: &mut Ctx, pr: &PrKey) -> Result<String, Failure> {
         let key = pr.to_string();
         PullRequest::load(ctx, &key)?;
@@ -50,7 +43,6 @@ impl Claim {
         Ok(format!("{key}: claimed by {who}\n"))
     }
 
-    /// `prw unclaim`
     pub fn give_back(ctx: &mut Ctx, pr: &PrKey) -> Result<String, Failure> {
         let key = pr.to_string();
         Self::drop(ctx.conn, &key)?;
@@ -62,8 +54,6 @@ impl Claim {
         keep::Keep::on(conn).note_del(SESSION, key)
     }
 
-    /// The claims of a PR that is not open, or whose session ended, go. A terminal never ends. A session of yours is
-    /// kept by its Claude Code id, so a rename keeps its claim and the claim takes the new name.
     pub fn clear_gone(conn: &mut Connection, open: &[String]) -> Result<(), Failure> {
         let ours = Record::all(conn).map_err(usage)?;
         let yours = Listed::yours(&ours);

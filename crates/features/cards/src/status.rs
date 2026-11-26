@@ -1,5 +1,3 @@
-//! /api/status (the cards part), /api/summary and `prw cards --json`.
-
 use prw_core::config::Settings;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
@@ -21,8 +19,6 @@ use crate::recent::Recent;
 use crate::team::Team;
 use crate::turn::Turn;
 
-/// The red line of a PR that lacks its base: the base, its short head (main's, not another PR's branch), where the
-/// branch left it, how many commits it lacks and the PR whose branch the base is.
 fn behind_main(pic: &Picture) -> Value {
     if !(pic.behind_main || pic.conflicts || pic.stale_main_red() || pic.behind_by > 0) {
         return Value::Null;
@@ -35,9 +31,6 @@ fn behind_main(pic: &Picture) -> Value {
     })
 }
 
-/// Whether the check that read the card queues its private review at its end: no review of this head (a draft or a
-/// card in Fixing too), none in line or running or held back, and the switches (Automatic review, the repo's own,
-/// Private review) are on.
 fn starts_by_itself(setup: &Value, repo: &str, card: &Card) -> bool {
     let review = &setup["auto_review"];
     let on = |switch: &Value| switch.as_bool().unwrap_or(true);
@@ -50,12 +43,9 @@ fn starts_by_itself(setup: &Value, repo: &str, card: &Card) -> bool {
             .all(|part| card.review.note[*part].is_null())
 }
 
-/// The status answer's timeline.
 struct Timeline;
 
 impl Timeline {
-    /// The last check's moves, newest first. A move of a PR has its kind of line, its address and, for a new PR or a push,
-    /// the author's name (a PR of yours has none: you did it).
     fn of(
         conn: &Connection,
         cards: &[Card],
@@ -89,7 +79,6 @@ impl Timeline {
 }
 
 const STEP: &str = "step";
-/// The steps strip's stages and the step states that stand at each.
 const STAGES: [(&str, &[&str]); 5] = [
     ("Read", &["read"]),
     ("Plan", &["plan", "plan_ready"]),
@@ -98,7 +87,6 @@ const STAGES: [(&str, &[&str]); 5] = [
     ("PR", &["pr"]),
 ];
 
-/// One card as /api/status shows it, on the host and under the repo name that GitHub knows it by.
 struct Shown<'a> {
     card: &'a Card,
     host: &'a str,
@@ -110,9 +98,6 @@ impl<'a> Shown<'a> {
         Self { card, host, repo }
     }
 
-    /// A ticket's steps under its card, Read to PR: the strip the card shows while the ticket works. They come from the
-    /// ticket's kept step; a ticket with none kept has no steps. A stage is `done` behind the step, `you` or `run` at it
-    /// (by its owner), and `wait` ahead of it.
     fn steps(conn: &Connection, reg: &Registry, ticket: &str) -> Result<Vec<Value>, Failure> {
         let (Some(table), false) = (reg.table(STEP), ticket.is_empty()) else {
             return Ok(Vec::new());
@@ -141,12 +126,10 @@ impl<'a> Shown<'a> {
             .collect())
     }
 
-    /// A card's facts as the cards read them, and the owner's words.
     fn facts(&self) -> Value {
         let card = self.card;
         let pic = &card.pic;
         let url = format!("https://{}/{}/pull/{}", self.host, self.repo, card.number);
-        // the page reads green, red, running and none (ui/minesay), not GitHub's words; none is no dot
         let ci = match (pic.checks.total, pic.checks.failing, pic.checks.pending) {
             (0, 0, 0) => "none",
             (_, 0, 0) if !pic.checks.optional.is_empty() => "amber",
@@ -171,8 +154,6 @@ impl<'a> Shown<'a> {
         })
     }
 
-    /// The private review as the card reads it: its findings, the head it read and when it ended, the findings fixed,
-    /// and the ticket the PR is for. A head the review did not read is null.
     fn review_part(&self, findings: &[Value]) -> Value {
         let card = self.card;
         let pic = &card.pic;
@@ -188,8 +169,6 @@ impl<'a> Shown<'a> {
         shown
     }
 
-    /// A PR of yours: its steps, ready lines, findings, threads, teammates' comments and what it waits for. `by_itself`:
-    /// the check that read it starts its review.
     fn mine(&self, steps: Vec<Value>, auto: bool, by_itself: bool) -> Value {
         let card = self.card;
         let pic = &card.pic;
@@ -211,7 +190,6 @@ impl<'a> Shown<'a> {
         card_json
     }
 
-    /// A PR of someone else, in the review bands (Your turn, Reviewing now and the rest).
     fn theirs(&self) -> Value {
         let card = self.card;
         let (pic, turn) = (&card.pic, Turn::new(card));
@@ -310,7 +288,6 @@ pub fn status(
     }))
 }
 
-/// A repo's own Automatic review switch: on unless the config turned it off there.
 fn automatic_review(setup: &Value, repo: &str) -> bool {
     setup["repos"]
         .as_array()
@@ -325,10 +302,8 @@ fn switch(setup: &Value, name: &str, default: bool) -> Value {
     json!({"on": setup[name]["on"].as_bool().unwrap_or(default)})
 }
 
-/// The header's check buttons, in seconds (0 is manual).
 pub(crate) const CHECK_PRESETS: [i64; 6] = [0, 60, 300, 900, 1800, 3600];
 
-/// /api/summary: what the menu bar shows, with no GitHub call.
 pub fn summary(
     state_dir: &StateDir,
     conn: &prw_core::store::Connection,
@@ -353,7 +328,6 @@ pub fn summary(
     }))
 }
 
-/// `prw cards --json`: the cards of the PRs prw keeps, versioned, for tools outside PR Watch.
 pub fn public(
     state_dir: &StateDir,
     conn: &prw_core::store::Connection,

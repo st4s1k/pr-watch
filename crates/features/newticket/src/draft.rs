@@ -1,9 +1,3 @@
-//! The draft of one New ticket chat, kept in pr-watch.db (`drafts`) so a restart or the phone shows the same draft:
-//! {version, mode create|edit, key, fields, shown, body, before, plan, history}. `fields`: type, project, parent,
-//! links [{kind, key}], summary, assignee, sprint, labels, priority, like (the ticket whose fields Create copies),
-//! looks-like (a ticket that may be the same), customfield_*. `shown`: the words of a value Jira knows by an id.
-//! `before`: an edit's ticket as it was read. `history`: the draft before each change, so Undo puts it back. Each call
-//! that changes the draft counts one version.
 use crate::Error;
 use prw_core::chat::Chat;
 use prw_core::store::{self, Connection};
@@ -12,12 +6,9 @@ use serde_json::{json, Value};
 
 const WITH_WORDS: [&str; 3] = ["assignee", "sprint", "priority"];
 const KEYED: [&str; 3] = ["parent", "like", "looks-like"];
-/// Drafts kept for Undo.
 const HISTORY: usize = 50;
-/// Characters of a value in a Changed line.
 const SHORT: usize = 70;
 
-/// The draft of one chat, read and written through the connection.
 pub struct Draft<'a> {
     conn: &'a mut Connection,
     chat: &'a str,
@@ -41,7 +32,6 @@ impl<'a> Draft<'a> {
         Self { conn, chat }
     }
 
-    /// A ticket key such as SHOP-12.
     pub fn is_key(text: &str) -> bool {
         text.split_once('-').is_some_and(|(project, number)| {
             project
@@ -57,7 +47,6 @@ impl<'a> Draft<'a> {
         })
     }
 
-    /// A link's words and key: "is blocked by SHOP-12".
     fn link_parts(value: &str) -> Option<(&str, &str)> {
         let (kind, key) = value.rsplit_once(' ')?;
         let letters = |c: char| c.is_ascii_lowercase() || c == ' ';
@@ -94,8 +83,6 @@ impl<'a> Draft<'a> {
         }
     }
 
-    /// `change(draft)` run on the chat's draft (a new one when there is none) in one write, then kept: the draft and what
-    /// `change` returned.
     pub fn update<T>(&mut self, change: impl FnOnce(&mut Value) -> T) -> Result<(Value, T), Error> {
         let chat = self.chat;
         let tx = store::Store::write(self.conn)?;
@@ -116,7 +103,6 @@ impl<'a> Draft<'a> {
         Ok((draft, answer))
     }
 
-    /// A field in words: what `shown` holds, else its value (a list as its items).
     pub fn shown(draft: &Value, name: &str) -> String {
         let words = draft["shown"][name]
             .as_str()
@@ -144,7 +130,6 @@ impl<'a> Draft<'a> {
         }
     }
 
-    /// (name, value) of "name=value". Why in words for a pair no field takes.
     pub fn parse(pair: &str) -> Result<(String, String), Error> {
         let Some((name, value)) = pair.split_once('=') else {
             return Err(Error::NotNameValue(pair.to_string()));
@@ -184,8 +169,6 @@ impl<'a> Draft<'a> {
         json!({"version": draft["version"], "fields": draft["fields"], "shown": draft["shown"], "body": draft["body"]})
     }
 
-    /// `what(draft)`'s changes as the words of a Changed line; the version moves, and the draft before is kept for Undo,
-    /// only when something changed.
     fn changed(draft: &mut Value, what: impl FnOnce(&mut Value) -> Vec<String>) -> Vec<String> {
         let before = Self::snapshot(draft);
         let parts = what(draft);
@@ -199,14 +182,12 @@ impl<'a> Draft<'a> {
         parts
     }
 
-    /// `<id> (<words>)`: the id and the words.
     fn worded(value: &str) -> Option<(&str, &str)> {
         let (id, rest) = value.split_once(' ')?;
         let words = rest.strip_prefix('(')?.strip_suffix(')')?;
         (!id.is_empty() && !words.is_empty()).then_some((id, words))
     }
 
-    /// Each (name, value) put in the draft: the words of what changed, none when nothing did.
     pub fn set_fields(draft: &mut Value, pairs: &[(String, String)]) -> Vec<String> {
         Self::changed(draft, |found| {
             let mut parts = Vec::new();
@@ -276,7 +257,6 @@ impl<'a> Draft<'a> {
         })
     }
 
-    /// The whole draft in lines, for the session's `show`: each field with the id it keeps, the links and the body.
     pub fn lines(draft: &Value) -> String {
         let mode = if draft["mode"] == "edit" {
             format!("edit {}", draft["key"].as_str().unwrap_or(""))
@@ -330,7 +310,6 @@ impl<'a> Draft<'a> {
         )
     }
 
-    /// How many numbered criteria the body has: its numbered items under the heading that names criteria.
     pub fn criteria(body: &str) -> usize {
         let mut inside = false;
         let mut count = 0;
@@ -347,8 +326,6 @@ impl<'a> Draft<'a> {
         count
     }
 
-    /// The body (markdown) from `text`: a first line "# <title>" is not part of it, it is the summary while the draft has
-    /// none. The words of what changed, none when nothing did.
     pub fn set_body(draft: &mut Value, text: &str) -> Vec<String> {
         Self::changed(draft, |found| {
             let mut parts = Vec::new();
@@ -382,8 +359,6 @@ impl<'a> Draft<'a> {
         })
     }
 
-    /// The draft put back as it was at version `token` (the one the Changed line came from): what it did, in words; none
-    /// when the draft or that version is not there.
     pub fn undo(&mut self, token: &str) -> Option<String> {
         self.load()?;
         self.update(|found| {
@@ -405,8 +380,6 @@ impl<'a> Draft<'a> {
         .1
     }
 
-    /// One Changed line for what `parts` say on the kept draft `found`, its Undo the version before; none: "nothing
-    /// changed".
     pub fn changed_line(&mut self, found: &Value, parts: &[String], now: i64) -> String {
         let before = found["version"].as_i64().unwrap_or(1) - 1;
         if parts.is_empty() {

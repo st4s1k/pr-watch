@@ -1,9 +1,3 @@
-//! Check failing. Main's own checks are read before a check settles the PRs (a red base blames no PR); a required check
-//! that is red runs again once at each head; still red at the next check, the check session starts in the PR's
-//! worktree. Its words: `prw check-staged` (the fixes pushed like any fix) and `prw check-call` (your call).
-//! Try the fix again (`again`) takes the check session's call back to Check failing and starts its session at once.
-//! What was tried is kept for the card: each rerun (`prw_pr::rerun`, PR Watch's or yours) and the call (`prw_pr::call`).
-
 use prw_core::check::Round;
 use prw_core::config::Settings;
 use prw_core::github::Github;
@@ -28,7 +22,6 @@ use crate::Error;
 const FAILED_ON_MAIN: &str =
     "[.check_runs[] | select(.conclusion == \"failure\" or .conclusion == \"timed_out\")] | length";
 
-/// The red required checks: main's, the re-run and the check session.
 pub struct Checks;
 
 impl Checks {
@@ -46,9 +39,6 @@ impl Checks {
             && picture.checks.failing > 0
     }
 
-    /// Before the check settles the PRs it read: for each base branch a PR of yours with a red required check is built on,
-    /// whether the branch's own checks are red. Main's come from the check's own read of it (`prw_pr::mainred`), any other base
-    /// is read once; no answer leaves what was known.
     pub(crate) fn main(round: &mut Round) {
         let (state_dir, conn) = (round.state_dir, &mut *round.conn);
         let mut seen: Vec<String> = Vec::new();
@@ -80,7 +70,6 @@ impl Checks {
         }
     }
 
-    /// Whether a base branch other than main has failing checks: one read; None when it was not read.
     fn base_red(repo: &Repo, base: &str, name: &str) -> Option<bool> {
         let path = format!("repos/{}/commits/{base}/check-runs?per_page=100", repo.repo);
         match Github::find()
@@ -94,7 +83,6 @@ impl Checks {
         }
     }
 
-    /// After the check settled: each red required check not yet run again at its head runs again, once.
     pub fn rerun(ctx: &mut Ctx) -> Result<(), Failure> {
         for key in PullRequest::open_keys(ctx)? {
             let picture = ctx.picture(&key)?;
@@ -147,8 +135,6 @@ impl Checks {
         Ok(())
     }
 
-    /// Re-run on the row of the failing `check` of `pr`: `gh run rerun <run> --failed` for the check's Actions run, on a
-    /// PR of yours. `(ok, message)` in the toast's words.
     pub fn press(ctx: &mut Ctx, pr: &PrKey, check: &str) -> (bool, String) {
         let (key, toast) = (pr.to_string(), pr.shown());
         let picture = match ctx.picture(&key) {
@@ -211,7 +197,6 @@ impl Checks {
         )
     }
 
-    /// The check session of each PR in Check failing: started once in the PR's worktree.
     pub fn sessions(ctx: &mut Ctx) -> Result<(), Failure> {
         for key in PullRequest::open_keys(ctx)? {
             CheckSession { key: &key }.start(ctx)?;
@@ -239,7 +224,6 @@ impl Checks {
         }
     }
 
-    /// `prw check-call <repo> <pr> <why>`: not the session's to settle. The PR is your call.
     pub fn call(ctx: &mut Ctx, pr_key: &PrKey, why: &str) -> Result<String, Failure> {
         let key = pr_key.to_string();
         let pr = PullRequest::load(ctx, &key)?;
@@ -257,13 +241,11 @@ impl Checks {
     }
 }
 
-/// The check session of one PR.
 pub struct CheckSession<'a> {
     pub key: &'a str,
 }
 
 impl CheckSession<'_> {
-    /// It starts when the PR is in Check failing and no other session holds it.
     fn start(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         if let Some(said) = self.begin(ctx)? {
             log::action(&format!("{}: {}", self.key, said.unwrap_or_else(|why| why)));
@@ -271,7 +253,6 @@ impl CheckSession<'_> {
         Ok(())
     }
 
-    /// `None` when the PR is not in Check failing; else what came of the start: the session's words, or why none runs.
     fn begin(&self, ctx: &mut Ctx) -> Result<Option<Result<String, String>>, Failure> {
         let key = self.key;
         let Some(kept) = PullRequest::read(ctx, key)?
@@ -292,8 +273,6 @@ impl CheckSession<'_> {
         }))
     }
 
-    /// Try the fix again on its call: the PR goes back to Check failing and the ended session is taken up again at
-    /// once. `(ok, message)` in the toast's words; not ok when no session started.
     pub fn again(&self, ctx: &mut Ctx) -> (bool, String) {
         let key = self.key;
         let toast = key

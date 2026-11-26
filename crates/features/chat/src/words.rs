@@ -1,7 +1,3 @@
-//! `prw chat <id> say|ask|changed|working "<text>" [--file <path>] [--old <before> --new <after> --undo <token>]
-//! [--source <label>=<link>]...`: what a chat's session shows in its thread. A kind that is not one of these is refused
-//! (exit 2). A written `\n` outside backticks is a line break. The chat's own session posts; another session posts
-//! `ask` (its ask stays open) or `say` (it closes the ask) only while it holds an open ask from this chat.
 use prw_core::action::{ChatPost, ChatTool, Parsed};
 use prw_core::chat::{Chat, ENDED};
 use prw_core::store::Connection;
@@ -11,10 +7,8 @@ use serde_json::{json, Map, Value};
 use crate::ask::Ask;
 use crate::session::ChatSession;
 
-/// The most a file kept with a message may be, in bytes.
 const MAX_FILE: u64 = 8 << 20;
 
-/// The flags of the word, as the top parsed them.
 pub struct Flags<'a> {
     pub file: Option<&'a str>,
     pub old: Option<&'a str>,
@@ -24,7 +18,6 @@ pub struct Flags<'a> {
 }
 
 impl Flags<'_> {
-    /// The fields a message keeps from its flags: file, old, new, undo and the sources [{label, link}].
     fn fields(&self) -> Map<String, Value> {
         let flags = self;
         let mut fields = Map::new();
@@ -53,7 +46,6 @@ impl Flags<'_> {
     }
 }
 
-/// `prw chat` as one session runs it: the session (`me`), the time and the flags.
 pub struct ChatWord<'a> {
     me: &'a str,
     now: i64,
@@ -65,7 +57,6 @@ impl<'a> ChatWord<'a> {
         Self { me, now, flags }
     }
 
-    /// `text` with each written `\n` outside backticks made a real line break.
     fn breaks(text: &str) -> String {
         let mut out = String::new();
         let mut inside = false;
@@ -86,8 +77,6 @@ impl<'a> ChatWord<'a> {
         out
     }
 
-    /// `prw chat ...` as the session `me` runs it (empty: a terminal), at `now`. A call in a wrong shape is said first; a kind that
-    /// is no tool, after the chat and the session are checked.
     pub fn run(&self, conn: &mut Connection, said: Parsed<ChatPost>) -> Result<String, Failure> {
         let (me, now) = (self.me, self.now);
         let ChatPost {
@@ -100,7 +89,6 @@ impl<'a> ChatWord<'a> {
         let chat = Chat::get(conn, id)
             .filter(|chat| chat.state != ENDED)
             .ok_or_else(|| usage(format!("chat {id} is not open")))?;
-        // the chat's own session, or a told one asking back or answering while its ask is open
         let told = !me.is_empty() && me != chat.session;
         let open = told.then(|| Ask::open(conn, &chat.id, me)).flatten();
         if told && (!matches!(kind, Ok(ChatTool::Ask | ChatTool::Say)) || open.is_none()) {

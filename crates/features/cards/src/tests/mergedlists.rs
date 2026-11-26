@@ -3,13 +3,11 @@ use serde_json::{json, Value};
 
 use super::MergedLists;
 
-/// 14:46 on Monday 23 Nov 2026, in a zone on UTC.
 fn now() -> i64 {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     clock::parse("2026-11-23T14:46:00Z").unwrap()
 }
 
-/// A merged line as the status answer gives it: `number` in `repo`, merged at `at` by `by`, its branch there.
 fn line(repo: &str, number: u64, at: &str, by: &str) -> Value {
     json!({
         "repo": repo, "number": number, "title": format!("Title {number}"), "branch": format!("feature/{number}"),

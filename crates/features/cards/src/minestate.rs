@@ -1,9 +1,3 @@
-//! A My PRs card's state: one colour and one word per card, on its edge and first line, with what needs you first.
-//! Worked out here from the card's entry in `myPrs`, and only read: by the page (`mineState` in dashboard/index.html)
-//! and by the band's rows (`minerow`).
-//! `review` says where the private review stands; the six layers over it come after it (a gap in the ready check,
-//! the teammates' say, a failing required check, an item stuck, the required checks that still run, and a wait mark
-//! over all of them), `minequeue` says where a queued one waits, and `mineentry` reads the entry.
 use prw_core::clock;
 use serde_json::{json, Value};
 
@@ -12,13 +6,10 @@ use crate::minefold::MineFold;
 use crate::minequeue::Queue;
 use crate::minesteps::MineSteps;
 
-/// The row's line of a wait mark: this many characters of its first line.
 const SHORT: usize = 60;
-/// The kinds of missing point a session fixes: findings, fixes kept in the worktree, teammates' comments.
 const FIXES: [&str; 3] = ["findings", "local", "comments"];
 const STUCK: [&str; 2] = ["stuck", "review stuck"];
 
-/// What the card is about: the page picks its sentence and its fold by it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
     Reviewing,
@@ -48,7 +39,6 @@ impl Kind {
     }
 }
 
-/// The colour of the card's edge and of its word.
 #[derive(Clone, Copy)]
 pub(crate) enum Colour {
     Blue,
@@ -70,7 +60,6 @@ impl Colour {
     }
 }
 
-/// The sign before a review's word: it runs, or it is paused.
 #[derive(Clone, Copy)]
 pub(crate) enum Icon {
     Spinner,
@@ -86,32 +75,22 @@ impl Icon {
     }
 }
 
-/// One card's state. Every text is plain: the page escapes it.
 pub struct MineState {
     pub(crate) kind: Kind,
     pub(crate) word: String,
     pub(crate) icon: Option<Icon>,
     pub(crate) colour: Colour,
-    /// The card's place in the band: the lowest first.
     pub(crate) rank: u8,
-    /// It counts in "need you", and its card starts open.
     pub(crate) needs: bool,
     pub(crate) when: String,
-    /// A wait mark's own line under the word: `{text, link, linkName}`.
     pub(crate) line: Option<Value>,
-    /// The word's hover.
     pub(crate) title: String,
-    /// The menu bar panel's word, where it differs from `word`.
     pub(crate) panel: String,
-    /// The opened card's first sentence, where the state has its own.
     pub(crate) say: String,
-    /// Its line shows only while the card is folded.
     pub(crate) shut: bool,
 }
 
 impl MineState {
-    /// The state of one entry of `myPrs` at `now`: its review's, then each layer over it, the last one on top.
-    /// `answer` is the status the entry is in: where a queued one waits is read from its queue's workers and hours.
     pub fn of(pr: &Value, answer: &Value, now: i64) -> MineState {
         let pr = Entry(pr);
         Self::review(&pr, now)
@@ -124,7 +103,6 @@ impl MineState {
             .in_line(Queue::of(&pr, answer, now))
     }
 
-    /// A PR in line says where it waits after its number, whatever state is on top: "#12 · 2nd".
     fn in_line(mut self, queue: Option<Queue>) -> Self {
         if let Some(queue) = queue {
             self.when = format!("{} · {}", self.when, queue.words());
@@ -132,7 +110,6 @@ impl MineState {
         self
     }
 
-    /// The state as the page reads it. `mark` names the row's own mark: only running checks have one.
     pub fn json(&self) -> Value {
         json!({
             "kind": self.kind.name(), "word": self.word, "icon": self.icon.map(Icon::name),
@@ -159,8 +136,6 @@ impl MineState {
         }
     }
 
-    /// Where the private review stands: it runs, waits in line, left findings, is behind its base, never ran on
-    /// this head, or left nothing.
     fn review(pr: &Entry, now: i64) -> MineState {
         let (review, background) = (&pr["review"], &pr["background"]);
         let number = format!("#{}", pr["number"]);
@@ -212,7 +187,6 @@ impl MineState {
         }
     }
 
-    /// Where a paused review goes on: ahead of the others (`first`, when you sent it) or in its turn (`next`).
     fn goes_on(background: &Value) -> &'static str {
         if truthy(&background["resume"]) {
             "first"
@@ -221,8 +195,6 @@ impl MineState {
         }
     }
 
-    /// The words of a review held by a Pause, by its `background`: none for one that runs. The My PRs card and a PR
-    /// reviews row say them alike (`cardWord` in dashboard/ui/queuerow/queuerow.js says them on the page).
     pub(crate) fn held_word(background: &Value) -> Option<String> {
         if truthy(&background["pausing"]) {
             return Some("Pausing after its step".to_string());
@@ -231,8 +203,6 @@ impl MineState {
             .then(|| format!("Paused · goes on {}", Self::goes_on(background)))
     }
 
-    /// What a Pause holds a review for, by its `background`, as the card's when-line and the Review queue's row say it
-    /// (`pausedWhy` in dashboard/ui/queuerow/queuerow.js): when it paused and where it goes on, or that it is about to.
     pub(crate) fn held_why(background: &Value, now: i64) -> String {
         if truthy(&background["pausing"]) {
             return "pausing once its start or end step ends".to_string();
@@ -242,8 +212,6 @@ impl MineState {
         format!("paused at {at} · goes on {goes}, in its own session")
     }
 
-    /// A review that runs, blue, or one paused, amber: a paused one needs nobody. The paused words are the queue
-    /// row's too (`cardWord` and `pausedWhy` in dashboard/ui/queuerow/queuerow.js): keep both alike.
     fn reviewing(pr: &Entry, number: &str, now: i64) -> MineState {
         let background = &pr["background"];
         if let Some(word) = Self::held_word(background) {
@@ -262,7 +230,6 @@ impl MineState {
         }
     }
 
-    /// Behind its base, red, the branch cut to 24 characters with the whole name in the hover; a moved base, grey.
     fn behind(pr: &Entry) -> MineState {
         if pr.moved() {
             return Self::new(Kind::BaseMoved, "Base moved", Colour::Grey, 3);
@@ -288,9 +255,6 @@ impl MineState {
         }
     }
 
-    /// A clean card with a gap in Review, Comments or Criteria (points 1 to 3) is "Not ready", never "Nothing
-    /// open"; it needs you only when a missing point is yours. A clean card with no gap and a merge that is yours
-    /// (Merge off) needs you too.
     fn calm(mut self, pr: &Entry) -> Self {
         let missing = list(&pr["ready"]["missing"]);
         let gap = |point: &Value| (1..=3).contains(&point["point"].as_i64().unwrap_or(0));
@@ -311,8 +275,6 @@ impl MineState {
         self
     }
 
-    /// A change request, or teammates' open comments counted with the review's findings: amber. A review that runs
-    /// or waits in line keeps its own word.
     fn team(mut self, pr: &Entry) -> Self {
         let from = &pr["fromReviewers"];
         let asks: Vec<&str> = list(&from["changesRequested"]).iter().map(text).collect();
@@ -331,7 +293,6 @@ impl MineState {
         } else if self.kind != Kind::Findings || self.word == findings_word(&mine) {
             findings_word(&[mine, left].concat())
         } else {
-            // a debate's word stays
             format!("{} · {} from reviewers", self.word, left.len())
         };
         self.kind = Kind::Findings;
@@ -341,8 +302,6 @@ impl MineState {
         self
     }
 
-    /// A required check fails: red, and the panel names it unless the card already needs you. Only optional ones
-    /// failing change nothing.
     fn failing(mut self, pr: &Entry) -> Self {
         let required = |check: &&Value| truthy(&check["required"]);
         let Some(red) = list(&pr["ci"]["failing"]).iter().find(required) else {
@@ -357,7 +316,6 @@ impl MineState {
         self
     }
 
-    /// An item nobody answers: red, with the longest wait in minutes, "2 findings · stuck 22 min".
     fn stuck(mut self, pr: &Entry, now: i64) -> Self {
         let owners = pr["thread"]["owners"].as_object();
         let late = owners
@@ -379,7 +337,6 @@ impl MineState {
         self
     }
 
-    /// A calm card whose required checks still run waits for them, blue: something moves, nobody acts.
     fn running(mut self, pr: &Entry) -> Self {
         let ci = &pr["ci"];
         let names: Vec<&str> = list(&ci["runningChecks"])
@@ -400,8 +357,6 @@ impl MineState {
         self
     }
 
-    /// A wait mark holds the PR: amber "Waits for Lena", or "Your go" for a mark on you, over every other state.
-    /// What needs you under it still does.
     fn waiting(mut self, pr: &Entry, now: i64) -> Self {
         let mark = &pr["wait"]["mark"];
         if !truthy(mark) {
@@ -434,13 +389,11 @@ impl MineState {
     }
 }
 
-/// The whole minutes since a stamp, rounded, never under 0.
 fn minutes(since: &Value, now: i64) -> i64 {
     let at = since.as_str().and_then(clock::parse);
     at.map_or(0, |at| ((now - at).max(0) + 30) / 60)
 }
 
-/// The first line of what a mark waits for, cut to `SHORT` characters; a cut one ends with "…".
 fn brief(what: &str) -> String {
     let one = what.split('\n').next().unwrap_or_default();
     if one.chars().count() <= SHORT && one == what {
@@ -450,7 +403,6 @@ fn brief(what: &str) -> String {
     format!("{}…", cut.trim_end())
 }
 
-/// What a mark holds, with its verb: its PR and the ones stacked on it, or its whole story.
 fn holds(mark: &Value) -> String {
     match text(&mark["pr"]) {
         "" => format!("{} waits", text(&mark["ticket"])),
@@ -458,7 +410,6 @@ fn holds(mark: &Value) -> String {
     }
 }
 
-/// Who set a mark and when; nothing for a mark kept without them.
 fn set_by(mark: &Value, now: i64) -> String {
     let (by, at) = (text(&mark["by"]), said(&mark["at"], now));
     match (by, at.as_str()) {
@@ -468,8 +419,6 @@ fn set_by(mark: &Value, now: i64) -> String {
     }
 }
 
-/// Puts `mineState`, `mineSteps` and `mineFold` on every card of yours in the status: the key `state` is the state
-/// machine's id.
 pub fn on_cards(answer: &mut Value, now: i64) {
     let states: Vec<(Value, Value, Value)> = list(&answer["myPrs"])
         .iter()

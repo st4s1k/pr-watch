@@ -1,7 +1,4 @@
-#![allow(clippy::enum_variant_names)] // Not reviewed is a state of a reviewed PR
-//! The ten states of a teammate's PR you review, as one table after `dev/specs/review-states.md`: the Stages map's
-//! boxes and arrows, and the card's band named in its words (`Turn::stage`). The door keeps nothing for it: the card's
-//! band is worked out at every read, so no `Registry` holds this table.
+#![allow(clippy::enum_variant_names)]
 use prw_core::session::Kind;
 use prw_core::states;
 use prw_core::table::{build, First, Limit, Move, Owner, StateDef, TableDef, Who};
@@ -25,7 +22,6 @@ use Reviewed::{
     YourTurn,
 };
 
-/// The states a PR that is open and not a draft is in (and a rule can leave out, a draft or a close take).
 const OPEN: [Reviewed; 7] = [
     Queued,
     YourTurn,
@@ -35,7 +31,6 @@ const OPEN: [Reviewed; 7] = [
     Approved,
     Quiet,
 ];
-/// The states after a review.
 pub const AFTER: [Reviewed; 4] = [Ready, AuthorsTurn, Approved, Quiet];
 
 const CHECK: &[Who] = &[Who::Check];
@@ -57,7 +52,6 @@ impl Reviewed {
         }
     }
 
-    /// The word the page shows for the state.
     pub const fn word(self) -> &'static str {
         match self {
             Draft => "Draft",
@@ -74,7 +68,6 @@ impl Reviewed {
         }
     }
 
-    /// Whose move it is, in the words the card and the box use.
     pub const fn who(self) -> &'static str {
         match self {
             Draft | AuthorsTurn => "the author",
@@ -89,7 +82,6 @@ impl Reviewed {
         }
     }
 
-    /// The state after this one on the way to Merged, one at a time; none for an end.
     const fn next(self) -> Option<Reviewed> {
         match self {
             Draft => Some(Queued),
@@ -100,7 +92,6 @@ impl Reviewed {
         }
     }
 
-    /// The states still to go from this one, to an end.
     pub fn way(self) -> Vec<Reviewed> {
         std::iter::successors(self.next(), |state| state.next()).collect()
     }
@@ -117,13 +108,11 @@ impl Reviewed {
             id: self.id(),
             word: self.word(),
             owner,
-            // no key is kept for it: the band is worked out again at every read, so no time passes in a state
             limit: (!end).then_some(Limit::Wait("its band is worked out at every read")),
             end,
         }
     }
 
-    /// The moves the picture draws.
     fn moves() -> Vec<Move<Reviewed>> {
         let mut moves: Vec<Move<Reviewed>> = vec![
             (Draft, "marked_ready", Queued, CHECK),
@@ -178,7 +167,6 @@ impl Reviewed {
 
 const FIRST: [First<Reviewed>; 2] = [("opened", Queued, CHECK), ("opened", YourTurn, CHECK)];
 
-/// Moves a draft, a rule and a comments-only card also make, which the picture leaves out: too many, and no box says more.
 const UNDRAWN: [Move<Reviewed>; 7] = [
     (Draft, "a_rule", NotReviewed, CHECK),
     (Draft, "closed", Closed, CHECK),

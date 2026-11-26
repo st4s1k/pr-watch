@@ -1,5 +1,3 @@
-//! The device-code sign-in: `gh auth login --web` runs here, its one-time code and link are read from what it prints,
-//! Enter is pressed for it, and the page shows both until gh ends.
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -27,7 +25,6 @@ fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// The one-time code in a line gh prints: `! First copy your one-time code: 8F2A-91C3`.
 fn code_in(line: &str) -> Option<String> {
     let rest = line.split("one-time code:").nth(1)?.trim();
     let code: String = rest.chars().take(9).collect();
@@ -36,7 +33,6 @@ fn code_in(line: &str) -> Option<String> {
     (fits(left) && fits(right)).then_some(code)
 }
 
-/// The device page in a line: any `https://…/login/device`.
 fn link_in(line: &str) -> Option<String> {
     let at = line.find("http")?;
     let word = line[at..].split_whitespace().next()?;
@@ -57,7 +53,6 @@ fn read(
             }
             if let Some(code) = code_in(&line) {
                 now.code = Some(code);
-                // "Press Enter to open github.com in your browser": pressed for them
                 let mut pipe = held(&stdin);
                 if let Some(pipe) = pipe.as_mut() {
                     let _ = pipe.write_all(b"\n").and_then(|()| pipe.flush());
@@ -68,8 +63,7 @@ fn read(
 }
 
 impl DeviceLogin {
-    /// Start `gh auth login --hostname <host> --web --git-protocol https --scopes repo,read:org`.
-    #[allow(clippy::disallowed_methods)] // stray: no owner item yet
+    #[allow(clippy::disallowed_methods)]
     pub fn start(host: &str) -> Result<DeviceLogin, Error> {
         let gh = programs::find("gh").ok_or(Error::NoGh)?;
         let mut child = Command::new(gh)
@@ -125,7 +119,6 @@ impl DeviceLogin {
         &self.host
     }
 
-    /// `{code, link, done, ok, said}` as the page shows them.
     pub fn state(&self) -> Value {
         let now = held(&self.inner);
         json!({

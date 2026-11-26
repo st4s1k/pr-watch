@@ -1,5 +1,3 @@
-//! The issue exports: `fetch` (one issue as XML), `root` (the work root of each), `sync` (a ticket, its parent and its
-//! subtasks filed in the tickets folder) and `text` (the description and comments through the REST API).
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -12,7 +10,6 @@ use prw_core::wire::{usage, Failure, Reply};
 
 use crate::{failure, Filing, IssueXml, Word};
 
-/// The issue exports of one `prw jira` call: its Jira login and the call.
 pub(crate) struct Export<'a> {
     word: &'a Word<'a>,
     jira: Jira,
@@ -26,7 +23,6 @@ impl<'a> Export<'a> {
         })
     }
 
-    /// The issue's XML export, checked to be the issue's.
     fn xml(&self, key: &str) -> Result<String, Failure> {
         let text = self
             .jira
@@ -73,7 +69,6 @@ impl<'a> Export<'a> {
         }
     }
 
-    /// `<KEY> <type> -> <ROOT> (parent <P> is <type>)`: a sub-task's root is its story, any other issue is its own.
     pub fn root(&self, keys: &[&str]) -> Reply {
         let mut out = String::new();
         for key in keys {
@@ -92,7 +87,6 @@ impl<'a> Export<'a> {
         Ok(out)
     }
 
-    /// The service the work lands in: the one named, else the repo the call stands in.
     fn service_of(named: Option<&str>, root: &str, key: &str) -> Result<String, Failure> {
         if let Some(named) = named {
             return Ok(named.to_string());
@@ -113,9 +107,6 @@ impl<'a> Export<'a> {
         })
     }
 
-    /// A ticket, its parent and its subtasks into `<tickets_dir>/<service>/<EPIC>/<ROOT>/`. A service on the team's list is
-    /// ours; any other is ours when the story's own Team is our team (the epic's never decides); the rest goes under
-    /// `_external/<service>/`. The story folder that exists is reused, and a line on stderr says why it is under `_external/`.
     pub fn sync(&self, filing: &Filing, key: &str, service: Option<&str>) -> Reply {
         let mut fetched: HashMap<String, String> = HashMap::new();
         let mut get = |wanted: &str| -> Result<String, Failure> {
@@ -212,7 +203,6 @@ impl<'a> Export<'a> {
         text.chars().take(most).collect()
     }
 
-    /// The description and comments of each issue, through the REST API.
     pub fn text(&self, keys: &[&str]) -> Reply {
         let mut out = String::new();
         for key in keys {

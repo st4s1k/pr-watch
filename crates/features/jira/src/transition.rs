@@ -1,10 +1,7 @@
-//! `prw jira transition <KEY> [<id>]`: lists the status and the moves, or applies one.
-
 use prw_core::wire::Reply;
 
 use crate::{failure, Issue, Word};
 
-/// The status of one issue and the moves it offers; with an `id`, that move is applied first.
 pub(crate) struct Transition<'a> {
     pub key: &'a str,
     pub id: Option<&'a str>,

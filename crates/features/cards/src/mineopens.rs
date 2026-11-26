@@ -10,25 +10,21 @@ use crate::mineownerline::OwnerLine;
 use crate::minereplies::Replies;
 use crate::minewait::WaitBody;
 
-/// The marks a finding's box always lists, after "Open" (a call also takes either side's fix).
 const FINDING_MARKS: [(&str, &str); 3] = [
     ("done", "Done"),
     ("not relevant", "Not relevant"),
     ("left as is", "Left as is"),
 ];
-/// A teammate's comment is marked here only: nothing changes on GitHub.
 const COMMENT_MARKS: [(&str, &str); 4] = [
     ("", "Mark"),
     ("done", "Done"),
     ("not relevant", "Not relevant"),
     ("left as is", "Left as is"),
 ];
-/// Where a comment with no line is, by its kind.
 const ON_NO_LINE: [(&str, &str); 2] = [
     ("conversation", "in the conversation"),
     ("review", "in a review"),
 ];
-/// A session's word on a comment: its kind in the look's class.
 const SAID: [(&str, &str); 3] = [
     ("fixed", "fixed"),
     ("your call", "call"),
@@ -41,7 +37,6 @@ struct Opens<'a> {
     now: i64,
 }
 
-/// The fold with each row carrying what it opens to as `opens`.
 pub fn opened(mut fold: Value, pr: &Value, answer: &Value, now: i64) -> Value {
     if fold.is_null() {
         return fold;
@@ -72,7 +67,6 @@ pub fn opened(mut fold: Value, pr: &Value, answer: &Value, now: i64) -> Value {
     fold
 }
 
-/// What a settled row of the Review row's Settled fold opens to: a finding's account, a comment in full or a change.
 pub(crate) fn settled_body(pr: &Value, now: i64, kind: &str, id: &str) -> Value {
     let opens = Opens::of(pr, now);
     match kind {
@@ -83,10 +77,8 @@ pub(crate) fn settled_body(pr: &Value, now: i64, kind: &str, id: &str) -> Value 
     }
 }
 
-/// A mark that says the finding is dealt with: its settle line is green.
 const FIXED: [&str; 3] = ["fixed", "done", "fixed locally"];
 
-/// A box's choices as the page's picker holds them, in one string for its `data-choices`.
 fn choices(list: &[(&str, String)]) -> String {
     let each: Vec<Value> = list
         .iter()
@@ -108,7 +100,6 @@ impl<'a> Opens<'a> {
         text(&self.pr["repo"])
     }
 
-    /// "finding-orders-12-f1": the id a link to the item goes to.
     fn dom(&self, kind: &str, id: &str) -> String {
         format!(
             "{kind}-{}-{}-{id}",
@@ -178,7 +169,6 @@ impl<'a> Opens<'a> {
         })
     }
 
-    /// Where in full, on GitHub: the file and line, or the PR for a finding about its description.
     fn finding_place(&self, f: &Value) -> Value {
         let url = &self.pr["url"];
         if truthy(&f["where"]) || !truthy(&f["file"]) {
@@ -202,8 +192,6 @@ impl<'a> Opens<'a> {
         json!({"url": text(link), "title": title, "text": format!("{file}{}", at(":"))})
     }
 
-    /// The finding's box: open (or your call, which also takes either side's fix), then the marks; a mark the box does
-    /// not always list (fixed locally) is listed too, once the finding holds it. `held` is the finding's mark.
     fn finding_mark(&self, call: bool, name: &str, held: &str) -> Value {
         let first = if call { "Your call" } else { "Open" };
         let mut list = vec![("", first.to_string())];
@@ -247,7 +235,6 @@ impl<'a> Opens<'a> {
         })
     }
 
-    /// The changes a session was handed with this finding's fix.
     fn asked(&self, id: &str) -> Vec<Value> {
         let riders = MineItems::of(self.pr.0).riders(id);
         riders
@@ -256,7 +243,6 @@ impl<'a> Opens<'a> {
             .collect()
     }
 
-    /// A comment's row's id: its label, else its thread's id (`mineitems`).
     fn thread_of(&self, id: &str) -> Option<&Value> {
         let named = |thread: &&Value| match text(&thread["label"]) {
             "" => js_string(&thread["id"]) == id,
@@ -271,7 +257,6 @@ impl<'a> Opens<'a> {
             .map_or(Value::Null, |thread| self.one(thread))
     }
 
-    /// Merge's line, only when Merge does not go: its kind and its words.
     fn merge(&self) -> Value {
         let merge = &self.pr["merge"];
         match truthy(&merge["text"]) {
@@ -280,7 +265,6 @@ impl<'a> Opens<'a> {
         }
     }
 
-    /// The row of a session's call: the reason it gave, from the ready point.
     fn session_call(&self) -> Value {
         let missing = &self.pr.0["ready"]["missing"];
         let words = list(missing)
@@ -290,7 +274,6 @@ impl<'a> Opens<'a> {
         json!({"kind": SESSION_CALL, "text": words})
     }
 
-    /// The call row: each open comment that is not a call.
     fn ended(&self) -> Value {
         let items = MineItems::of(self.pr.0).open();
         let open = items
@@ -303,7 +286,6 @@ impl<'a> Opens<'a> {
         json!({"kind": "ended", "parts": parts})
     }
 
-    /// A teammate's comment in full, its state, owner, replies, place, mark and the reply to post.
     fn one(&self, thread: &Value) -> Value {
         let id = js_string(&thread["id"]);
         let replies = Replies::of_comment(thread, &self.key, self.now);
@@ -327,7 +309,6 @@ impl<'a> Opens<'a> {
         })
     }
 
-    /// "outdated", "answered, waits for <login>", your session's word.
     fn state(&self, thread: &Value) -> Value {
         let answered = if truthy(&thread["resolved"]) {
             "resolved".to_string()
@@ -342,14 +323,12 @@ impl<'a> Opens<'a> {
             "said": truthy(&thread["said"]).then(|| self.said_words(&thread["said"]))})
     }
 
-    /// Your session's word is fixed, and its push is not on GitHub yet.
     fn staged(&self, word: &Value) -> bool {
         let moved =
             truthy(&word["head"]) && truthy(&self.pr["head"]) && word["head"] != self.pr["head"];
         word["state"] == "fixed" && !truthy(&word["pushed"]) && !moved
     }
 
-    /// Your session's word: "fixed, staged · <why>".
     fn said_words(&self, word: &Value) -> Value {
         let state = text(&word["state"]);
         let what = if state != "fixed" {
@@ -377,8 +356,6 @@ impl<'a> Opens<'a> {
         json!({"look": class, "text": format!("{what}{why}")})
     }
 
-    /// The reply your session drafted: Post once its fix is pushed, until a reply of yours is on GitHub or the thread
-    /// is resolved.
     fn draft(&self, thread: &Value, id: &str) -> Value {
         let word = &thread["said"];
         if !truthy(&word["reply"]) || truthy(&thread["replied"]) || truthy(&thread["resolved"]) {
@@ -410,14 +387,12 @@ impl<'a> Opens<'a> {
     }
 }
 
-/// "fixed locally" as "Fixed locally".
 fn capital(words: &str) -> String {
     let mut chars = words.chars();
     let first = chars.next().map(|c| c.to_uppercase().collect::<String>());
     format!("{}{}", first.unwrap_or_default(), chars.as_str())
 }
 
-/// The login you answered: the last comment that is not yours, else the thread's author.
 fn waits_for(thread: &Value) -> &str {
     let theirs = list(&thread["comments"])
         .iter()
@@ -426,7 +401,6 @@ fn waits_for(thread: &Value) -> &str {
     text(theirs.map_or(&thread["by"], |c| &c["by"]))
 }
 
-/// Where a comment is: "src/a.rs:42", "in the conversation", "in a review"; its link is the thread on GitHub.
 fn place_of(thread: &Value) -> Value {
     let kind = text(&thread["kind"]);
     let said = match ON_NO_LINE.iter().find(|(name, _)| *name == kind) {

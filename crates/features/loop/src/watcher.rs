@@ -1,6 +1,3 @@
-//! The loop: one check at a time, when the interval, the hours and the power say. Automatic review turned on asks for a
-//! check, as Power on does. Check now waits for the check and says what it did; pressed during a check, it waits for
-//! the next one. Shut down holds also after a restart.
 use prw_core::config::Settings;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -23,14 +20,10 @@ use crate::reviewing::Reviewing;
 use crate::round::Outcome;
 use crate::schedule::{self, Timing};
 
-/// How often, in the clock's seconds, the settings and the power are looked at.
 const SLICE: f64 = 5.0;
-/// A check that runs past this is stopped and said.
 const LIMIT_SECS: u64 = 600;
-/// Check now answers after this long, even when its check still runs.
 const ANSWER_SECS: u64 = 25;
 const DAILY: &str = "daily";
-/// How long, in real seconds, the stopped check has to unwind before the commands of others run again.
 const UNWIND: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
@@ -38,24 +31,20 @@ struct Mark {
     begun: u64,
     running: bool,
     last_end: Option<Instant>,
-    /// When the last check ended and what it said.
     last: Option<(i64, String, bool)>,
     paused: Option<Pause>,
     daily: String,
-    /// The repos Automatic review took at the last look.
     reviewing: Reviewing,
 }
 
 pub struct Watcher {
     state_dir: StateDir,
     registry: Arc<Registry>,
-    /// The one that checks, handed in by the app.
     checker: Arc<dyn Check>,
     off: AtomicBool,
     asked: AtomicBool,
     wake: Notify,
     mark: Mutex<Mark>,
-    /// How many checks have ended.
     ended: watch::Sender<u64>,
 }
 
@@ -104,7 +93,6 @@ impl Watcher {
         )
     }
 
-    /// The loop, until Quit.
     pub async fn run(self: Arc<Self>, mut stop: watch::Receiver<bool>) {
         loop {
             if *stop.borrow() {
@@ -125,8 +113,6 @@ impl Watcher {
         }
     }
 
-    /// Automatic review turned on, for all or for one repo, asks for a check at once, as Power on does: the check queues
-    /// the open PRs. In Manual, or shut down, it asks for none.
     fn switched_on(&self) {
         let taken = Settings::of(&self.state_dir).auto_reviewed();
         let joined = self.mark().reviewing.look(taken);
@@ -158,15 +144,13 @@ impl Watcher {
         )
     }
 
-    /// A check that ran past its limit is ended, not only left behind: what it started stops, and what it would start
-    /// next fails at once, so no gh or git command of it runs any more. The next check starts clean.
     async fn end(work: JoinHandle<Outcome>) {
         process::halt(true);
         let _ = tokio::time::timeout(UNWIND, work).await;
         process::halt(false);
     }
 
-    #[allow(clippy::disallowed_methods)] // stray until app-root
+    #[allow(clippy::disallowed_methods)]
     async fn check(&self) {
         {
             let mut mark = self.mark();
@@ -192,7 +176,6 @@ impl Watcher {
             let mut mark = self.mark();
             match (outcome.paused, mark.paused.take()) {
                 (Some(place), None) => {
-                    // it begins now; the log says "paused" once it shows (a minute old)
                     log::action(&format!("no network: waiting for {}", place.name()));
                     mark.paused = Some(Pause::begin(now, place));
                     uncounted::paused(true, now);
@@ -215,7 +198,6 @@ impl Watcher {
         self.ended.send_modify(|ended| *ended += 1);
     }
 
-    /// The daily step, once a day: the logs and the rows past their days.
     async fn daily(&self) {
         let today = clock::day(clock::now());
         if std::mem::replace(&mut self.mark().daily, today.clone()) == today {
@@ -237,8 +219,6 @@ impl Watcher {
         .await;
     }
 
-    /// Check now: waits for a check that starts after the press, and says what it did. A check that runs past
-    /// `answer_within` is answered "still running": the wait only reads the `ended` channel, so the check goes on.
     pub async fn check_now(&self) -> Value {
         if self.off.load(Ordering::SeqCst) {
             return self.answer(false, "shut down: Power on first");
@@ -261,7 +241,6 @@ impl Watcher {
         self.answer(ok, &said)
     }
 
-    /// A button of the header; prw-serve adds the whole state to the answer.
     pub async fn act(&self, button: LoopButton) -> Value {
         match button {
             LoopButton::Run => self.check_now().await,
@@ -300,7 +279,6 @@ impl Watcher {
         json!({"ok": ok, "message": message})
     }
 
-    /// The watcher as the page reads it (`Facts::watcher`).
     pub fn status(&self) -> Value {
         let (timing, minutes) = self.timing();
         let mark = self.mark();

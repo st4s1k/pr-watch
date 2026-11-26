@@ -1,5 +1,3 @@
-//! One skill of the state folder: its copy in `<state>/skills/<name>`, its merge base in `<state>/skills-base/<name>`,
-//! and its link where Claude loads it from. A folder of your own is never replaced unless you say so (`Ask::force`).
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -10,21 +8,15 @@ use crate::release::Release;
 use crate::skills::Ask;
 use crate::SkillsError;
 
-/// The small skill a release offers beside a skill: it loads the shipped one.
 const THIN: &str = "THIN-SKILL.example.md";
 
-/// How `~/.claude/skills/<name>` stands.
 pub(crate) enum Link {
     Missing,
-    /// A link to its copy in the state folder.
     Copy,
-    /// A real folder: a skill of your own.
     Folder,
-    /// A link somewhere else: also yours.
     Elsewhere(PathBuf),
 }
 
-/// One skill of the state folder.
 pub(crate) struct Skill<'a> {
     pub state_dir: &'a StateDir,
     pub name: &'a str,
@@ -35,7 +27,6 @@ impl<'a> Skill<'a> {
         Skill { state_dir, name }
     }
 
-    /// The error of one step of skill `name`, from the io error it met.
     pub fn error(&self, step: &str) -> impl Fn(std::io::Error) -> SkillsError {
         let (name, step) = (self.name.to_string(), step.to_string());
         move |why| SkillsError::Skill {
@@ -53,7 +44,6 @@ impl<'a> Skill<'a> {
         self.state_dir.join("skills-base").join(self.name)
     }
 
-    /// Where the link of the skill is: `~/.claude/skills/<name>`, or the plugin folder for a session-only skill.
     pub fn link_path(&self) -> Result<PathBuf, SkillsError> {
         if paths::SESSION_ONLY.contains(&self.name) {
             return Ok(self
@@ -86,7 +76,6 @@ impl<'a> Skill<'a> {
         })
     }
 
-    /// Every file under `from`, copied to `to` with its relative path.
     pub fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
         fs::create_dir_all(to)?;
         for entry in fs::read_dir(from)?.flatten() {
@@ -123,7 +112,6 @@ impl<'a> Skill<'a> {
         fs::remove_dir(at)
     }
 
-    /// `~/.claude/skills/<name>`, a real folder, moved to `~/.claude/skill-backups/<name>-<time>`.
     pub fn move_aside(&self, at: &Path) -> Result<PathBuf, SkillsError> {
         let name = self.name;
         let backups = claude::folder()
@@ -139,7 +127,6 @@ impl<'a> Skill<'a> {
         Ok(moved)
     }
 
-    /// The skill installed from `release`: its copy and base written, linked, and its small skill.
     pub fn install(&self, release: &Path, ask: &Ask) -> Result<String, SkillsError> {
         let name = self.name;
         let (at, now) = (self.link_path()?, self.state()?);
@@ -181,8 +168,6 @@ impl<'a> Skill<'a> {
         Ok(format!("{said}skill {name} installed"))
     }
 
-    /// Its copy linked where it is loaded from, when nothing is there yet; the plugin folder written for a
-    /// session-only skill.
     pub fn link_copy(&self) -> Result<(), SkillsError> {
         let name = self.name;
         let (at, copy) = (self.link_path()?, self.copy_dir());
@@ -198,8 +183,6 @@ impl<'a> Skill<'a> {
         Ok(())
     }
 
-    /// The small skill of `prw-<plain>`: the release's example, a real folder `~/.claude/skills/<plain>`, written when
-    /// nothing is at that name. Yours from then on: an install or an update never touches it again.
     pub fn write_small(&self, release: &Path) -> std::io::Result<()> {
         let name = self.name;
         let Some(plain) = name.strip_prefix("prw-") else {
@@ -216,7 +199,6 @@ impl<'a> Skill<'a> {
         fs::copy(example, at.join("SKILL.md")).map(|_| ())
     }
 
-    /// The plugin folder's description, which Claude Code needs to load its `skills/`; written once.
     fn write_plugin(&self) -> std::io::Result<()> {
         let manifest = self
             .state_dir
@@ -232,7 +214,6 @@ impl<'a> Skill<'a> {
         )
     }
 
-    /// True when the two folders hold the same files with the same bytes.
     pub fn same_tree(a: &Path, b: &Path) -> bool {
         let list = |dir: &Path| -> Option<Vec<(String, PathBuf)>> {
             let mut found: Vec<_> = fs::read_dir(dir)
@@ -263,8 +244,6 @@ impl<'a> Skill<'a> {
             })
     }
 
-    /// A retired skill taken out: its link, its copy and its base. A copy you edited, or a real folder, is moved
-    /// aside.
     pub fn retire(&self, into: &str, dry: bool) -> Result<Option<String>, SkillsError> {
         let name = self.name;
         let at = self.link_path()?;
@@ -276,7 +255,7 @@ impl<'a> Skill<'a> {
             return Ok(None);
         }
         if matches!(now, Link::Elsewhere(_)) && !ours_elsewhere {
-            return Ok(None); // a link of your own to something else
+            return Ok(None);
         }
         if dry {
             return Ok(Some(format!(

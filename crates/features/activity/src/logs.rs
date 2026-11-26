@@ -1,7 +1,3 @@
-//! GET /api/logs `?name=events|errors[&after=<end>|&before=<n>][&limit=1000]`: the logs the Logs sheet follows, one
-//! entry a line, oldest first. An events entry's `n` is its byte offset in the file, so a follow reads only what came
-//! after its last answer (`end`); the archived days come in front, counting back from -1. An errors entry's `n` is its
-//! row in the history.
 use prw_core::config::Settings;
 use std::fs;
 
@@ -17,7 +13,6 @@ use crate::Error;
 
 const LIMIT: usize = 1000;
 const MOST: usize = 5000;
-/// What an event says → its kind.
 const KINDS: [(&str, &str); 5] = [
     ("comment from", "comment"),
     ("approved", "approval"),
@@ -34,7 +29,6 @@ pub struct Ask {
 }
 
 impl Ask {
-    /// The ask of a query; None when it is not one.
     pub fn of(query: &std::collections::HashMap<String, String>) -> Option<Ask> {
         let number = |key: &str| {
             query
@@ -166,7 +160,6 @@ impl Ask {
     }
 }
 
-/// One events line as a row.
 fn event(line: &str, repos: &[settings::Repo]) -> Value {
     let (at, text) = line.split_once(' ').unwrap_or((line, ""));
     let parsed = text.split_once(": ").and_then(|(key, rest)| {

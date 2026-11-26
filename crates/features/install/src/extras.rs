@@ -1,6 +1,3 @@
-//! Settings › Claude Code's three switches, each one `prw install` flag: the review skills (`--skills`), the waiting-PRs
-//! hook (`--session-list`) and PR Watch's prw-ticket-workflow skill (`--ticket-workflow`). On does what the flag does;
-//! off undoes it. Your own `ticket-workflow` folder is never read, moved or removed.
 use prw_core::config::Settings;
 use prw_core::statedir::StateDir;
 
@@ -36,7 +33,6 @@ impl Extra {
         }
     }
 
-    /// `extra` on or off; the lines of what was done, or why it was not.
     pub fn set(self, state_dir: &StateDir, on: bool) -> Result<Vec<String>, Error> {
         match (self, on) {
             (Extra::ReviewSkills, true) => {
@@ -46,7 +42,6 @@ impl Extra {
                 Ok(Skills::new(state_dir).remove_links(false, Which::Review))
             }
             (Extra::WaitingPrs, on) => {
-                // the hook first: a file Claude Code's settings refuse leaves the switch as it was
                 let done = Hook::new(state_dir).change(!on, false)?;
                 Settings::put(state_dir, &["session_list"], json!(on))?;
                 Ok(vec![format!("waiting-PRs hook: {}", done.status)])
@@ -61,7 +56,6 @@ impl Extra {
     }
 }
 
-/// How the three stand now.
 pub struct State {
     pub review_skills: bool,
     pub waiting_prs: bool,
@@ -78,13 +72,10 @@ impl State {
         }
     }
 
-    /// The three switches as Settings lists them, `[{which, on, status, how}]`: how each stands, the words under it, and the
-    /// skills whose "How it works" it has.
     pub fn listed(state_dir: &StateDir) -> serde_json::Value {
         State::of(state_dir).words(Skills::review_names())
     }
 
-    /// The same for the state as it is, `review` being the skills of the first switch.
     pub fn words(&self, review: Vec<String>) -> serde_json::Value {
         let now = self;
         let one = |which: &str, on: bool, (yes, no): (&str, &str), how: Vec<String>| json!({"which": which, "on": on, "status": if on { yes } else { no }, "how": how});

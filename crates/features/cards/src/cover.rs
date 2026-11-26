@@ -1,15 +1,11 @@
-//! The cover over the PR list when no watched repo could be read from GitHub: why it failed, when the cards were last
-//! read, and whether a check is running or Retry is offered. Ported from `dashboard/ui/cover/cover.js`.
 use prw_core::clock;
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, text, truthy};
 
-/// The cover over the PR list.
 pub struct Cover;
 
 impl Cover {
-    /// `{line, sub, retry, spin}` when every watched repo failed to read and nothing is loading, else `None`.
     pub fn of(answer: &Value, now: i64) -> Option<Value> {
         if truthy(&answer["loading"]) || !Self::read_failed(answer) {
             return None;
@@ -67,7 +63,6 @@ impl Cover {
         }))
     }
 
-    /// True when at least one repo is watched and every watched repo has an `error`.
     fn read_failed(answer: &Value) -> bool {
         let repos = list(&answer["repos"]);
         !repos.is_empty() && repos.iter().all(|repo| truthy(&repo["error"]))

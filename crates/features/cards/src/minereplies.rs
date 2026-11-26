@@ -1,27 +1,19 @@
-//! The replies under a finding or a teammate's comment on an opened My PRs card, worked out as data: each line's author,
-//! time and parts, the older ones apart past the newest three, and the wait for the review's answer. The template
-//! (`mine_body.html`) writes them out; a text part comes as pieces (plain, `code`, bold), so no HTML is made here.
 use prw_core::inline::inline;
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, said, text, truthy};
 use crate::mineitems::js_string;
 
-/// The newest lines shown; the older ones fold behind words.
 const SHOWN: usize = 3;
 
-/// The lines said about one item of a card, and its wait.
 pub(crate) struct Replies<'a> {
     lines: &'a [Value],
-    /// `{since, why}` while the review's answer is awaited, else null.
     wait: &'a Value,
-    /// "<card key> <item id>": what a line's and a part's key start with.
     place: String,
     now: i64,
 }
 
 impl<'a> Replies<'a> {
-    /// A finding's: `pr.thread.threads[id]` and `pr.thread.waiting[id]`.
     pub(crate) fn of_finding(pr: &'a Value, key: &str, id: &str, now: i64) -> Replies<'a> {
         let shown = &pr["thread"];
         Replies {
@@ -32,7 +24,6 @@ impl<'a> Replies<'a> {
         }
     }
 
-    /// A teammate's comment's: the thread's comments, each as a line of one text part.
     pub(crate) fn of_comment(thread: &'a Value, key: &str, now: i64) -> Replies<'a> {
         Replies {
             lines: list(&thread["comments"]),
@@ -42,11 +33,9 @@ impl<'a> Replies<'a> {
         }
     }
 
-    /// One line as the template writes it; `n` is its place among all the lines.
     fn line(&self, said_line: &Value, n: usize) -> Value {
         let key = format!("{} {n}", self.place);
         let parts: Vec<Value> = self.parts(said_line, &key);
-        // a comment's line has its author as `by` and its words as `text`
         let (who, at) = match truthy(&said_line["who"]) {
             true => (text(&said_line["who"]), &said_line["at"]),
             false => (text(&said_line["by"]), &said_line["at"]),
@@ -64,7 +53,6 @@ impl<'a> Replies<'a> {
             .collect()
     }
 
-    /// The replies from line `from` on: the older ones apart, the newest three, the wait. Null with nothing to show.
     pub(crate) fn thread(&self, from: usize) -> Value {
         let wait = truthy(self.wait);
         let all = self.lines.iter().enumerate();
@@ -85,7 +73,6 @@ impl<'a> Replies<'a> {
         json!({"older": older, "earlier": earlier, "newest": newest, "wait": waits})
     }
 
-    /// The first line alone, a comment's text in full. Null with no line.
     pub(crate) fn first(&self) -> Value {
         self.lines
             .first()
@@ -93,7 +80,6 @@ impl<'a> Replies<'a> {
     }
 }
 
-/// One part of a line by its kind; a kind the card does not draw is left out.
 fn part_of(part: &Value, key: &str) -> Option<Value> {
     match text(&part["kind"]) {
         "text" => Some(json!({"kind": "text", "pieces": inline(text(&part["text"]))})),

@@ -1,6 +1,3 @@
-//! Editing the story's one status comment in place: what `prw jira qa`, `row` and `line` share. The story is the
-//! ticket's own story (`claimed::story_in`: a real subtask's parent), else the ticket itself. A story with no status
-//! comment gets nothing (the session's first PR posts it). `--dry-run` prints the body and sends nothing.
 use prw_core::claimed;
 use prw_core::jira::Jira;
 use prw_core::keep;
@@ -11,14 +8,12 @@ use serde_json::{json, Value};
 use crate::comment::OWN;
 use crate::{failure, Issue, Word};
 
-/// Where a story's status comment is written: the Jira site and the store that notes it as PR Watch's own.
 pub(crate) struct Writer<'a> {
     pub jira: &'a Jira,
     pub conn: &'a Connection,
 }
 
 impl Writer<'_> {
-    /// Puts `body` as the status comment `id` of `story`, and notes it as PR Watch's own comment: the one owner of the write.
     pub(crate) fn put(&self, story: &str, id: &str, body: &Value) -> Result<(), Failure> {
         self.jira
             .put(
@@ -30,14 +25,12 @@ impl Writer<'_> {
     }
 }
 
-/// The status comment of a story, edited through `word` and `jira`.
 pub(crate) struct Status<'a> {
     pub word: &'a Word<'a>,
     pub jira: &'a Jira,
 }
 
 impl Status<'_> {
-    /// Puts back the status comment of `key`'s story with the nodes `change` makes of its document.
     pub(crate) fn edit(
         &self,
         key: &str,

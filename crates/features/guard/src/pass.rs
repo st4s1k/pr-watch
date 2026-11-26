@@ -1,4 +1,3 @@
-//! How a call the guard lets through passes, and the hook that says it.
 use std::io::Read;
 use std::path::Path;
 use std::process::ExitCode;
@@ -14,8 +13,6 @@ use crate::refused::Refused;
 use crate::tools::ToolCall;
 use crate::{limits, Error};
 
-/// How a call the guard lets through passes: a build waits for the computer when it is loaded; a command a handed
-/// change lends is said allowed, beyond the session's launch list.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Pass {
     Plain,
@@ -23,7 +20,6 @@ pub(crate) enum Pass {
     Lent,
 }
 
-/// What the hook says on stdout for a lent command: allowed, whatever the launch list holds.
 const ALLOWED: &str = r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"lent by a handed change"}}"#;
 
 fn of_an_old_chat(limits: &str) -> bool {
@@ -31,7 +27,6 @@ fn of_an_old_chat(limits: &str) -> bool {
         .is_ok_and(|limits| limits["kind"].as_str() == Some(Kind::Chat.word()))
 }
 
-/// The hook: `limits` is the JSON in the settings' command, the call is on stdin.
 pub fn hook(limits: &str, in_cache: limits::CacheUsage) -> ExitCode {
     let mut input = String::new();
     let verdict = std::io::stdin()
@@ -72,7 +67,6 @@ pub fn hook(limits: &str, in_cache: limits::CacheUsage) -> ExitCode {
     }
 }
 
-/// `prw mac-waits [--json]`: the sessions that wait for the computer now.
 pub fn mac_waits(state_dir: &StateDir, args: &Args) -> Reply {
     let marks = Macwait::new(state_dir).live();
     if args.json() {

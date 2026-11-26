@@ -2,7 +2,6 @@ use serde_json::{json, Value};
 
 use super::Recent;
 
-/// `count` timeline items, newest first: api #1, web #2, api #3, ...
 fn timeline(count: u64) -> Value {
     let items: Vec<Value> = (1..=count)
         .map(|n| {

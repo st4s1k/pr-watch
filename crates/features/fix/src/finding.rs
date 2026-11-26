@@ -1,10 +1,8 @@
-//! What the review kept of a finding, as the fix session reads it: its place, title, problem and fix.
 use prw_core::keep;
 use prw_pr::engine::Ctx;
 use prw_pr::items::DETAIL;
 use serde_json::Value;
 
-/// The review's kept finding, read by its key and id.
 pub(crate) struct Finding;
 
 impl Finding {
@@ -19,12 +17,10 @@ impl Finding {
         found[name].as_str().unwrap_or_default().trim()
     }
 
-    /// A finding of the code is at `file:line`; one about the description or the title has no file.
     pub fn about_description(ctx: &Ctx, key: &str, id: &str) -> bool {
         Self::detail(ctx, key, id).is_some_and(|found| Self::field(&found, "file").is_empty())
     }
 
-    /// "<place>: <title>. Problem: <problem> Fix: <fix>" in one line; none while the review kept nothing.
     pub fn text(ctx: &Ctx, key: &str, id: &str) -> Option<String> {
         let found = Self::detail(ctx, key, id)?;
         let place = match Self::field(&found, "file") {

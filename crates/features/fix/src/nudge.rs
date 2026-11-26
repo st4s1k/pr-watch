@@ -1,7 +1,3 @@
-//! The one reminder: a session told its work that has not read an item in ten minutes hears of it once more, and the
-//! card says when ("nudged"). A session told again starts over. Not sent while you stopped telling it, or while a
-//! prompt in its window holds it: it cannot answer before you do.
-
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{clock::stamp, keep};
@@ -10,12 +6,9 @@ use prw_sessions::record::Record;
 use crate::tell::{Tell, TOLD, TOLD_AT};
 use crate::Error;
 
-/// Seconds a session has to answer before it is reminded.
 const AFTER: i64 = 10 * 60;
-/// The note of a reminder (key: `<pr>/<item id>`): `<when it was told>:<when it was reminded>`.
 pub(crate) const NUDGED: &str = "nudged";
 
-/// The reminder of a session's unread items.
 pub(crate) struct Nudge;
 
 impl Nudge {
@@ -25,7 +18,6 @@ impl Nudge {
             .is_ok_and(|at| at.is_some())
     }
 
-    /// When the item was reminded of the telling at `told`, if it was.
     pub fn when(conn: &Connection, key: &str, id: &str, told: i64) -> Option<i64> {
         let kept = keep::Keep::on(conn)
             .note_get(NUDGED, &format!("{key}/{id}"))
@@ -52,7 +44,6 @@ impl Nudge {
         )
     }
 
-    /// Remind `session` of the open items (`open`: their ids) it was told and has not read, once per telling.
     pub fn run(
         conn: &mut Connection,
         state_dir: &StateDir,

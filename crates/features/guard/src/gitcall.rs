@@ -1,4 +1,3 @@
-//! git: the reads every session has, in its folder; the few writes its kind has; never a push.
 use std::path::Path;
 
 use prw_core::action::Word;
@@ -41,7 +40,6 @@ const BRANCH_AT: [&str; 2] = ["--contains", "--merged"];
 const CHMOD_ONLY: &str = "git update-index runs only as --chmod=+x <path> in your folder";
 const RESTORE_ONLY: &str =
     "git checkout runs only as `git checkout HEAD -- <path>` and git restore only as `git restore <path>`, each path in your folder";
-/// Options that run a command or write a file, refused after any allowed start.
 const DENIED: [&str; 6] = [
     "--output",
     "--upload-pack",
@@ -74,7 +72,6 @@ fn is_branch_read(rest: &[String]) -> bool {
     }
 }
 
-/// A `git` call: the folder it runs in (`-C <folder>`) and the words after it.
 pub(crate) struct GitCall<'a> {
     call: &'a ToolCall<'a>,
     folder: &'a Path,
@@ -82,7 +79,6 @@ pub(crate) struct GitCall<'a> {
 }
 
 impl<'a> GitCall<'a> {
-    /// `args` are the words after `git`.
     pub(crate) fn of(call: &'a ToolCall<'a>, args: &'a [String]) -> GitCall<'a> {
         let (folder, args) = match args {
             [flag, folder, rest @ ..] if flag == "-C" => (Path::new(folder.as_str()), rest),
@@ -151,7 +147,6 @@ impl<'a> GitCall<'a> {
         Ok(Pass::Plain)
     }
 
-    /// `update-index` only as `--chmod=+x <path>…`, each path inside the session's own folder.
     fn chmod_x(&self, rest: &[String]) -> Result<(), Error> {
         match rest {
             [flag, paths @ ..] if flag == "--chmod=+x" => self.inside(paths, CHMOD_ONLY),
@@ -159,7 +154,6 @@ impl<'a> GitCall<'a> {
         }
     }
 
-    /// Put a file back as HEAD has it: `checkout HEAD -- <path>…` or `restore <path>…`, nothing else.
     fn put_back(&self) -> Result<(), Error> {
         match self.args {
             [sub, head, dashes, paths @ ..]
@@ -172,7 +166,6 @@ impl<'a> GitCall<'a> {
         }
     }
 
-    /// At least one path, each inside the session's own folder; `refused` is the line otherwise.
     fn inside(&self, paths: &[String], refused: &str) -> Result<(), Error> {
         let ToolCall { limits, cwd, .. } = self.call;
         let within = |path: &String| {
@@ -187,7 +180,6 @@ impl<'a> GitCall<'a> {
         }
     }
 
-    /// A rebase or a cherry-pick a handed change lends (`prw_core::lent`), in the folder it names or the one it runs in.
     fn is_lent(&self) -> bool {
         let cwd = &self.call.cwd;
         let words: Vec<String> = std::iter::once("git".to_string())

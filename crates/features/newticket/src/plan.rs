@@ -1,15 +1,10 @@
-//! What Create sends to Jira, worked out from Jira's own create screen. A new ticket copies from its sibling (`like`)
-//! every field the screen has that the sibling set, except the planning fields and the labels; the draft's own values
-//! come on top. A field the screen requires that neither gives is missing: the chat asks for it, nothing is guessed.
 use crate::Error;
 use prw_core::jira::Jira;
 use serde_json::{json, Map, Value};
 
 const ISSUE: &str = "/rest/api/3/issue";
-/// Fields Jira or the draft fill by themselves.
 const AUTO: [&str; 5] = ["project", "issuetype", "summary", "description", "reporter"];
 
-/// The plan of one Create, worked out from `jira`.
 pub struct Plan<'a> {
     jira: &'a Jira,
 }
@@ -19,7 +14,6 @@ impl<'a> Plan<'a> {
         Self { jira }
     }
 
-    /// (the type's id, the fields of its create screen) in `project`.
     pub fn createmeta(
         &self,
         project: &str,
@@ -57,7 +51,6 @@ impl<'a> Plan<'a> {
         Ok((id, meta["fields"].as_array().cloned().unwrap_or_default()))
     }
 
-    /// The fields of the ticket `key` to copy from; none for no key.
     pub fn sibling(&self, key: &str) -> Result<Value, Error> {
         if key.is_empty() {
             return Ok(json!({}));
@@ -65,8 +58,6 @@ impl<'a> Plan<'a> {
         Ok(self.jira.get(&format!("{ISSUE}/{key}"))?["fields"].clone())
     }
 
-    /// A custom field's value in the shape its kind takes: the id of a choice, a list of them, a list of strings, a number,
-    /// an account, else what the skill's create_value gives or the text.
     fn custom(schema: &Value, value: &str, words: &str) -> Result<Value, Error> {
         let parts: Vec<&str> = value
             .split(',')
@@ -96,7 +87,6 @@ impl<'a> Plan<'a> {
         }
     }
 
-    /// The draft's own values as Jira's fields. `me`: the account id "me" stands for.
     fn own(draft: &Value, meta: &[Value], me: &str) -> Result<Map<String, Value>, Error> {
         let given = &draft["fields"];
         let text = |name: &str| given[name].as_str().unwrap_or("");
@@ -159,8 +149,6 @@ impl<'a> Plan<'a> {
         Ok(fields)
     }
 
-    /// Everything Create's POST carries as `fields`: the project, the type, the summary, the description (as ADF), the parent
-    /// (the draft's, else the sibling's), what the sibling gives, then the draft's own.
     pub fn fields_of(
         draft: &Value,
         type_id: &str,
@@ -182,7 +170,6 @@ impl<'a> Plan<'a> {
         }
         let (copied, _, _) = prw_jira::copy_fields(meta, like);
         for (id, value) in copied {
-            // labels are only those the ticket's own text supports, each shown in the draft: never a sibling's
             if id != "labels" {
                 fields[id.as_str()] = value;
             }
@@ -193,7 +180,6 @@ impl<'a> Plan<'a> {
         Ok(fields)
     }
 
-    /// The screen's required fields (no default) that `fields` does not fill.
     pub fn missing<'m>(meta: &'m [Value], fields: &Value) -> Vec<&'m Value> {
         meta.iter()
             .filter(|one| {
@@ -206,7 +192,6 @@ impl<'a> Plan<'a> {
             .collect()
     }
 
-    /// The words of the values a field takes; none when it takes any text.
     pub fn allowed(field: &Value) -> Vec<String> {
         field["allowedValues"]
             .as_array()
@@ -222,8 +207,6 @@ impl<'a> Plan<'a> {
             .collect()
     }
 
-    /// What Create would copy, leave and send, for the preview and `show`: {copied, left, missing, sends}; none while the draft has no
-    /// project.
     pub fn of(&self, draft: &Value) -> Result<Option<Value>, Error> {
         let given = &draft["fields"];
         let project = given["project"].as_str().unwrap_or("");
@@ -257,7 +240,6 @@ impl<'a> Plan<'a> {
         ))
     }
 
-    /// (Jira's link type name, true when the words are the inward ones) for the words of a link ("is blocked by").
     pub fn link_id(kinds: &[Value], kind: &str) -> Result<(String, bool), Error> {
         let low = kind.to_lowercase();
         let lower = |one: &Value, name: &str| one[name].as_str().unwrap_or("").to_lowercase();
@@ -282,7 +264,6 @@ impl<'a> Plan<'a> {
         })
     }
 
-    /// The link types of the site.
     pub fn link_types(&self) -> Result<Vec<Value>, Error> {
         Ok(
             self.jira.get("/rest/api/3/issueLinkType")?["issueLinkTypes"]

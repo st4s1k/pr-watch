@@ -1,9 +1,3 @@
-//! `prw jira line <story> "<section>" <old-line-match> <file>|--remove [--dry-run]`: one line of the status comment. A
-//! line is one paragraph or one list item under the heading of that name, up to the next heading. With a file, PR Watch
-//! replaces the one line whose text holds the match (spaces squeezed as `row` does) by the file's one paragraph; with
-//! `--remove` it deletes that line (a list left with no item goes too, a section left with no line reads "Nothing.").
-//! It refuses when none or several lines hold the match. Every other node of the comment (other lines, rows, smart
-//! links, mentions) is sent back as it was.
 use std::fs;
 use std::ops::Range;
 
@@ -16,10 +10,8 @@ use crate::row::squeezed;
 use crate::status::Status;
 use crate::Word;
 
-/// What a section reads when its last line is gone.
 const EMPTY: &str = "Nothing.";
 
-/// One line of one section, to be replaced by the file's or removed.
 pub(crate) struct Line<'a> {
     pub key: &'a str,
     pub section: &'a str,
@@ -27,19 +19,15 @@ pub(crate) struct Line<'a> {
     pub file: Option<&'a str>,
 }
 
-/// Where a line sits: a top-level node, and a list item of it when it is one.
 pub(crate) type Place = (usize, Option<usize>);
 
-/// The nodes of a comment, the place of the one line that holds the match, and its section's bounds.
 type Found = (Vec<Value>, Place, Range<usize>);
 
-/// One section of a status comment: the nodes after the heading of that name, up to the next heading.
 pub(crate) struct Section<'a> {
     pub name: &'a str,
 }
 
 impl Section<'_> {
-    /// The first node after the heading and the end of the section, or none when the comment has no such heading.
     pub(crate) fn bounds(&self, nodes: &[Value]) -> Option<Range<usize>> {
         let heading = nodes.iter().position(|node| {
             node["type"] == "heading" && adf::plain(node).trim().eq_ignore_ascii_case(self.name)
@@ -51,7 +39,6 @@ impl Section<'_> {
         Some(heading + 1..end)
     }
 
-    /// The places of the section's lines that `keep` holds.
     pub(crate) fn places(
         &self,
         nodes: &[Value],
@@ -82,8 +69,6 @@ impl Section<'_> {
         found
     }
 
-    /// `nodes` without the lines at `places`: a list left with no item goes too, and a section (`from` up to `to`)
-    /// left with no node gets one paragraph, "Nothing.".
     pub(crate) fn without(
         mut nodes: Vec<Value>,
         places: &[Place],
@@ -118,7 +103,6 @@ impl Section<'_> {
 }
 
 impl Line<'_> {
-    /// The file's one paragraph.
     fn new_line(text: &str, jira: &prw_core::jira::Jira) -> Result<Value, Failure> {
         let mut doc = adf::to_adf(text);
         Mentions::of(jira).fill(&mut doc)?;
@@ -128,7 +112,6 @@ impl Line<'_> {
         }
     }
 
-    /// The one place of the section's lines that hold the match, its nodes and its bounds.
     fn found(&self, doc: &Value) -> Result<Found, Failure> {
         let (section, old) = (self.section, self.old);
         let nodes = doc["content"].as_array().cloned().unwrap_or_default();
@@ -151,7 +134,6 @@ impl Line<'_> {
         }
     }
 
-    /// `doc`'s nodes with the one line of the section that holds the match replaced by `line`.
     fn with_line(&self, doc: &Value, line: Value) -> Result<Vec<Value>, Failure> {
         let (mut nodes, (at, item), _) = self.found(doc)?;
         match item {
@@ -161,7 +143,6 @@ impl Line<'_> {
         Ok(nodes)
     }
 
-    /// `doc`'s nodes without the one line of the section that holds the match.
     fn without_line(&self, doc: &Value) -> Result<Vec<Value>, Failure> {
         let (nodes, place, bounds) = self.found(doc)?;
         Ok(Section::without(nodes, &[place], bounds))

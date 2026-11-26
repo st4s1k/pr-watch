@@ -1,7 +1,6 @@
 use super::*;
 use serde_json::json;
 
-/// An answer whose checks are these (id, level), each named "Name <id>".
 fn answer(checks: &[(&str, &str)]) -> Value {
     let rows: Vec<Value> = checks
         .iter()

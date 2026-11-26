@@ -1,8 +1,3 @@
-//! `prw jira create <body.md> --project <P> --type <T> --like <KEY> [--parent <KEY>] [--relates <K1,K2>] [--labels <A,B>] [--dry-run]`:
-//! an issue from a markdown body. The summary is the body's `# ` title. From `--like` it copies every field of the
-//! type's create screen that the sibling has set, except assignee, labels, sprint, rank and estimates; the parent
-//! defaults to the sibling's. The assignee is the user when the parent story is theirs, else nobody. A sibling label is
-//! kept only when the text names it (or `--labels A,B` says which); the others are listed.
 use std::fs;
 
 use prw_core::jira::{adf, Fail, Jira};
@@ -11,7 +6,6 @@ use serde_json::{json, Value};
 
 use crate::{failure, Word};
 
-/// An issue made from a markdown body, as a copy of a sibling.
 pub(crate) struct Create<'a> {
     pub file: &'a str,
 }
@@ -43,7 +37,6 @@ fn block_start(line: &str) -> bool {
         || (digits > 0 && line[digits..].starts_with(". "))
 }
 
-/// Soft-wrapped lines joined (a line ending in two spaces keeps its break), `*italic*` made bold.
 pub(crate) fn unwrap(text: &str) -> String {
     let mut out: Vec<String> = Vec::new();
     let mut fence = false;
@@ -74,7 +67,6 @@ pub(crate) fn unwrap(text: &str) -> String {
     bold(&out.join("\n"))
 }
 
-/// `*italic*` (not `**bold**`, not inside a word) as `**italic**`: the markdown subset has no italic.
 fn bold(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let word = |c: char| c.is_alphanumeric() || c == '_';
@@ -104,7 +96,6 @@ fn bold(text: &str) -> String {
     out
 }
 
-/// (kept, left out): the sibling's labels the text names as a whole word, or exactly `chosen` when the caller gave them.
 fn pick_labels(sibling: &Value, text: &str, chosen: Option<&str>) -> (Vec<String>, Vec<String>) {
     let named = |label: &str| {
         text.split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '_'))
@@ -143,8 +134,6 @@ pub fn create_value(schema: &Value, value: &Value) -> Option<Value> {
     }
 }
 
-/// (the fields to send, the "Name=value" words of those copied, the names left): every field of the create screen the
-/// sibling has set, except the planning fields.
 pub fn copy_fields(
     meta: &[Value],
     like: &Value,
@@ -175,14 +164,11 @@ pub fn copy_fields(
     (fields, copied, left)
 }
 
-/// The markdown body as an ADF document: soft-wrapped lines joined, `*italic*` made bold.
-/// A description keeps "@Name" as text: only comments get mentions (`mention.rs`).
 pub fn markdown_to_adf(text: &str) -> Value {
     adf::to_adf(&unwrap(text))
 }
 
 impl Create<'_> {
-    /// The user's account when the parent story is assigned to them; the draft line says which case it is.
     fn story_assignee(jira: &Jira, parent: Option<&str>) -> (Option<String>, &'static str) {
         let Some(parent) = parent else {
             return (None, "assignee: nobody (no story)");
@@ -210,8 +196,6 @@ impl Create<'_> {
             .ok_or_else(|| usage(format!("prw jira create needs {name}")))
     }
 
-    /// The key of an issue you made in the last  minutes under `parent` (else in `project`) with this summary:
-    /// the run before this one made it, so a repeat creates nothing.
     fn made_already(
         jira: &Jira,
         project: &str,

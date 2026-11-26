@@ -1,5 +1,3 @@
-//! The window's Welcome tab: one row for each thing PR Watch lacks, with the button that fixes it. The rows are git, the
-//! GitHub CLI, the GitHub sign-in, a watched repo and a Jira login, in that order; Claude Code and Docker never are.
 use serde_json::{json, Value};
 
 use prw_core::config::Settings;
@@ -10,19 +8,14 @@ use prw_install::check::{Check, Item, State};
 
 use crate::before;
 
-/// What the computer lacks, as the checks found it.
 pub struct Missing {
     pub items: Vec<Item>,
     pub watched: usize,
     pub jira_wants_login: bool,
-    /// GitHub did not answer for lack of a network: a failed sign-in check then says nothing about the sign-in.
     pub github_gone: bool,
 }
 
 impl Missing {
-    /// The checks of `state_dir`: git, gh and the sign-in only (the window reads again every few seconds, so no other
-    /// program is started), the watched repos and whether Jira has a site but no login. When the sign-in check failed,
-    /// GitHub is asked whether it answers at all.
     pub fn read(state_dir: &StateDir) -> Missing {
         let settings = Settings::of(state_dir);
         let items = Check::new(state_dir).needed();
@@ -45,10 +38,8 @@ impl Missing {
             .find(|item| item.key == key && item.state == State::Missing)
     }
 
-    /// A row of a dependency: its words from screen 1's table, its fix's download page as `link`.
     fn tool(key: &str, say: &str, link: &str, after: &str) -> Value {
         let (title, button, _) = before::words(key);
-        // a row that waits for another step offers no button
         let button = if after.is_empty() { button } else { "" };
         Self::row(key, title, say, button, link, after)
     }
@@ -59,7 +50,6 @@ impl Missing {
         })
     }
 
-    /// `{"rows": [{key, title, say, button, link, after}]}`: empty when nothing is missing.
     pub fn answer(&self) -> Value {
         let mut rows = Vec::new();
         for (key, say) in [
@@ -73,12 +63,10 @@ impl Missing {
         }
         let signin = "Sign in so PR Watch can read your PRs.";
         if self.lacks("login").is_some() {
-            // offline the failed check says nothing of the sign-in: no row, the window has its offline cover
             if !self.github_gone {
                 rows.push(Self::tool("login", signin, "", ""));
             }
         } else if self.lacks("gh").is_some() {
-            // without gh there is no sign-in item: its row waits for the install
             rows.push(Self::tool(
                 "login",
                 signin,

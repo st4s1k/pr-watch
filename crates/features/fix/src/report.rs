@@ -1,6 +1,3 @@
-//! What the fix session reports about its work: the line its card shows (`prw now`), a step that failed on the network
-//! (`prw net-failed`) and the replies GitHub did not take (`prw post-replies`).
-
 use prw_core::config::Settings;
 use prw_core::keep;
 use prw_core::prkey::PrKey;
@@ -13,14 +10,11 @@ use prw_push::waiting::Tally;
 use prw_sessions::event::Event;
 use prw_sessions::record::{Line, Record};
 
-/// The steps that can fail on the network.
 const STEPS: [&str; 2] = ["replies", "description"];
 
-/// The fix session's reports.
 pub struct Report;
 
 impl Report {
-    /// `prw now`: the live line of the session `id`; `waits` and `on` say what it waits for and on whom. Empty text clears it.
     pub fn now(
         ctx: &mut Ctx,
         id: &str,
@@ -45,7 +39,6 @@ impl Report {
         })
     }
 
-    /// `prw net-failed <step> <error>`: kept, and the session is told once when GitHub answers again.
     pub fn net_failed(
         ctx: &mut Ctx,
         pr: &PrKey,
@@ -63,7 +56,6 @@ impl Report {
         ))
     }
 
-    /// `prw post-replies`: the replies that are due and not posted go up now.
     pub fn post_replies(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -80,7 +72,6 @@ impl Report {
         Ok(format!("{key}: {}\n", Self::says(&before, sent)))
     }
 
-    /// What `prw post-replies` found and what comes next: `before` is how the PR's replies stood, `sent` how many went up.
     fn says(before: &Tally, sent: usize) -> String {
         let mut parts = Vec::new();
         match (before.posted, &before.posted_at) {

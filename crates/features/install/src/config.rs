@@ -1,5 +1,3 @@
-//! The first config.json: what `prw install` writes when there is none, through Settings' own checks: your GitHub
-//! host and login (gh's), the repos you name, every other key at its default.
 use prw_core::statedir::StateDir;
 
 use prw_settings::file::ConfigFile;
@@ -8,7 +6,6 @@ use serde_json::json;
 
 use crate::Error;
 
-/// The first config.json of one state folder.
 pub(crate) struct Config<'a> {
     pub state_dir: &'a StateDir,
 }
@@ -18,7 +15,6 @@ impl<'a> Config<'a> {
         Config { state_dir }
     }
 
-    /// Write config.json for `host` and `repos`, as gh's login there; Err says what to fix.
     pub(crate) fn first(&self, host: &str, repos: &[&str]) -> Result<String, Error> {
         let me = github::login_of(host).map_err(|why| Error::NotSignedIn {
             host: host.into(),

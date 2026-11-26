@@ -1,7 +1,3 @@
-//! PR Watch's state folder is `~/.pr-watch`. A folder from before the move (Application Support's state folder, the
-//! `state_dir` an old config named, `<tickets_dir>/.pr-watch`) is named in Errors under "state folder" until it is
-//! gone: with the programs that still use it, or, when none does, with the line that removes it. Looked at most every
-//! 15 minutes (`lsof` and `ps` take a second each).
 use prw_core::config::Settings;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -19,16 +15,13 @@ const SOURCE: &str = "state folder";
 const EVERY: i64 = 15 * 60;
 const LOOK: Duration = Duration::from_secs(20);
 const DOCKER: &str = "Docker Desktop";
-/// The programs asked: never counted as a user.
 const LISTERS: [&str; 2] = ["lsof", "ps"];
 
-/// The old state folders of one state folder.
 struct OldState<'a> {
     state_dir: &'a StateDir,
 }
 
 impl OldState<'_> {
-    /// The old state folders still on disk, but `current`; real paths, sorted.
     fn old_folders(&self) -> Vec<PathBuf> {
         let state_dir = self.state_dir;
         let mut named: Vec<PathBuf> = Vec::new();
@@ -62,7 +55,7 @@ impl OldState<'_> {
         }
     }
 
-    #[allow(clippy::disallowed_methods)] // stray: no owner item yet
+    #[allow(clippy::disallowed_methods)]
     fn ask(program: &str, args: &[&str]) -> String {
         let mut command = Command::new(program);
         command.args(args);
@@ -71,8 +64,6 @@ impl OldState<'_> {
             .unwrap_or_default()
     }
 
-    /// The programs using `folder`, as (pid, name): those with a file of it open and those started with it in their
-    /// environment.
     fn users(folder: &str) -> Vec<(u32, String)> {
         let mut found = Vec::new();
         let mut pid = 0;
@@ -108,7 +99,6 @@ impl OldState<'_> {
         found
     }
 
-    /// `Docker Desktop (47110, 47295), zsh (812)`: the pids of each name together.
     fn programs(found: &[(u32, String)]) -> String {
         let mut names: BTreeMap<&str, Vec<String>> = BTreeMap::new();
         for (pid, name) in found {
@@ -146,8 +136,6 @@ impl OldState<'_> {
     }
 }
 
-/// The check's turn: the old folders are named in Errors, at most every 15 minutes; once none is left the records
-/// work again.
 pub(crate) fn look(round: &mut Round) {
     let (state_dir, conn, now) = (round.state_dir, &mut *round.conn, round.now);
     let last = keep::Keep::on(conn)
@@ -169,7 +157,6 @@ pub(crate) fn look(round: &mut Round) {
     let _ = keep::Keep::on(conn).note_put("oldstate", "at", &now.to_string());
 }
 
-/// The old state folders are looked for after each check.
 pub fn register(registry: &mut Registry) {
     registry.add_step(Place::After, look);
 }

@@ -1,4 +1,3 @@
-//! `prw jira attachments <KEY> <dir>`: each file under its own name, skipping one already there with the same size.
 use std::fs;
 use std::path::Path;
 
@@ -6,7 +5,6 @@ use prw_core::wire::{usage, Reply};
 
 use crate::{failure, Word};
 
-/// The files of one issue, saved in a folder.
 pub(crate) struct Attachments<'a> {
     pub key: &'a str,
     pub dir: &'a str,

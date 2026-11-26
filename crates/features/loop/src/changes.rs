@@ -1,5 +1,3 @@
-//! What changed on each PR since the last check (the page's "› each PR"), from the pictures before and now. Each kind of
-//! change is its own method of `Changes`; `moved` lists them: a new kind is a new line there.
 use prw_core::prkey::PrKey;
 use prw_pr::check::Report;
 use prw_pr::picture::Picture;
@@ -8,10 +6,8 @@ use serde_json::{json, Value};
 use crate::events::Event;
 use crate::steps::line;
 
-/// The words, and whether it needs a look (amber).
 type Said = (String, bool);
 
-/// What a PR looked like at the last check and now.
 pub struct Changes<'a> {
     pub old: &'a Picture,
     pub new: &'a Picture,
@@ -88,7 +84,6 @@ impl Changes<'_> {
         }
     }
 
-    /// What moved on a PR read before and now.
     pub fn moved(&self) -> Vec<Said> {
         [
             self.head(),
@@ -108,8 +103,6 @@ impl Changes<'_> {
         json!({"repo": repo, "number": number, "said": if said.is_empty() { vec![line("no change", false)] } else { said }})
     }
 
-    /// [{repo, number, said}] for every PR read, then every PR of a repo that failed ("not read: why"). `news`: the
-    /// watcher's look, "orders #167: comment from dana".
     pub fn of(report: &Report, news: &[Event]) -> Value {
         let mut found: Vec<Value> =
             report

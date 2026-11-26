@@ -1,8 +1,3 @@
-//! When a PR of yours is ready, and what is missing when it is not: the open points in their order, each with its
-//! words and who must act, then the teammates' approval. All from the kept state and picture. The seven points: 1 the
-//! private review of this head leaves nothing, 2 every teammate comment is answered, 3 every criterion is met (the
-//! review keeps no criteria table in Rust yet), 4 nothing to wait for, 5 no question open to others, 6 checks green and
-//! the head level with its base, 7 nothing waits for your call.
 use serde_json::{json, Value};
 
 use prw_core::checkouts;
@@ -17,7 +12,6 @@ pub(crate) fn plural(count: u32, one: &str) -> String {
     format!("{count} {one}{}", if count == 1 { "" } else { "s" })
 }
 
-/// A point: its words end with the owner unless `named` is false.
 fn point(number: u32, kind: &str, say: &str, owner: &str, act: Option<&str>) -> Value {
     let mut item =
         json!({"point": number, "kind": kind, "say": format!("{say} · {owner}"), "owner": owner});
@@ -27,7 +21,6 @@ fn point(number: u32, kind: &str, say: &str, owner: &str, act: Option<&str>) -> 
     item
 }
 
-/// A point of several rows (findings, comments, checks): `left` counts each.
 fn counted(mut item: Value, rows: u32) -> Value {
     item["n"] = json!(rows);
     item
@@ -37,18 +30,14 @@ const MERGE_AGAIN: &str = "Try the merge again";
 const MARK_READY: &str = "Mark it ready on GitHub";
 const PUSH: &str = "Push";
 
-/// The press a row's owner cell offers: the button word it sends, its words and its tip.
 fn press(word: &str, words: &str, tip: &str) -> Value {
     json!({"do": word, "words": words, "tip": tip})
 }
 
-/// A point whose words already name who must act.
 fn plain(number: u32, kind: &str, say: &str, owner: &str) -> Value {
     json!({"point": number, "kind": kind, "say": say, "owner": owner})
 }
 
-/// The card's one line: its state (`ready`; `review`: only a teammate's approval left, with or without checks still
-/// running; else `not`), how many things are left, whether checks run, and the items.
 fn line(items: Vec<Value>) -> Value {
     let kind = |item: &Value| item["kind"].as_str().unwrap_or_default().to_string();
     let only_approval = items
@@ -68,7 +57,6 @@ fn line(items: Vec<Value>) -> Value {
     })
 }
 
-/// A card's ready check.
 pub(crate) struct Ready<'a> {
     card: &'a Card,
 }
@@ -78,7 +66,6 @@ impl<'a> Ready<'a> {
         Self { card }
     }
 
-    /// Point 4: it is a draft, a wait mark holds it, it merges after another PR, or it is built on a PR not merged.
     fn wait_points(&self) -> Vec<Value> {
         let mut found = Vec::new();
         if self.card.pic.draft {
@@ -139,7 +126,6 @@ impl<'a> Ready<'a> {
         found
     }
 
-    /// Point 5: the questions for others that block the PR's ticket, owned by whoever decides.
     fn question_points(&self) -> Option<Value> {
         let mut roles: Vec<String> = Vec::new();
         for role in &self.card.questions {
@@ -256,7 +242,6 @@ impl<'a> Ready<'a> {
             found.push(match &self.card.claim {
                 Some(claim) => plain(6, kind, &format!("{say} · you claimed {claim}"), "you"),
                 None => {
-                    // the press is refused in Conflicts with main: the conflict session owns the clash
                     let act = (self.card.state != Pr::ConflictsWithMain).then_some("Rebase now");
                     point(6, kind, &say, &owner, act)
                 }
@@ -283,8 +268,6 @@ impl<'a> Ready<'a> {
         found
     }
 
-    /// Point 7 of a card in Merge refused: Merge's own row with GitHub's words. The first refusal at a head is GitHub's
-    /// to settle (tried again at the next check); the second is yours, with Try the merge again.
     fn refused_point(&self) -> Option<Value> {
         if self.card.state != Pr::MergeRefused {
             return None;
@@ -312,8 +295,6 @@ impl<'a> Ready<'a> {
         Some(item)
     }
 
-    /// Point 7: what waits for your call. Merge refused never reaches it (`refused_point`). A card in Your call with a teammate's comment open says how many fix sessions
-    /// ended and how many comments are still open, once; any other call says only that it is yours.
     fn call_point(&self) -> Value {
         if let Some(item) = self.session_call_point() {
             return item;
@@ -338,7 +319,6 @@ impl<'a> Ready<'a> {
         item
     }
 
-    /// Point 7 of a card whose check or conflict session made the call: what it could not settle, and its reason.
     fn session_call_point(&self) -> Option<Value> {
         let (job, call) = self.card.session_call()?;
         let pic = &self.card.pic;
@@ -381,7 +361,6 @@ impl<'a> Ready<'a> {
         Some(item)
     }
 
-    /// The first open comment as a link to it on GitHub, "and N more" when several: {text, url}. None without a url.
     fn open_comment(&self) -> Option<Value> {
         let first = self
             .card
@@ -402,7 +381,6 @@ impl<'a> Ready<'a> {
         Some(json!({"text": text, "url": first.url}))
     }
 
-    /// {ready, approval, missing: [{point, kind, say, owner, act?}], line: {state, left, checks, items}}.
     pub(crate) fn json(&self) -> Value {
         let missing = self.missing_points();
         let approved = self.card.pic.approvals > 0;

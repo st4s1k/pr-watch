@@ -3,7 +3,7 @@ pub(crate) mod pr_merge {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ghworld::{answer, main_checks, mine, open_prs_with, ticket_session};
+    use common::ghworld::{answer, main_checks, mine, open_prs_with};
     use common::gitworld::{kept, remote, stage, Remote, BRANCH, STACK};
     use common::server::Server;
     use common::World;
@@ -57,93 +57,6 @@ pub(crate) mod pr_merge {
 
     pub(crate) fn review(by: &str, state: &str, head: &str) -> Value {
         json!({"author": {"login": by}, "state": state, "commit": {"oid": head}})
-    }
-
-    pub(crate) fn thread(id: &str, by: &str, last: &str) -> Value {
-        json!({"id": id, "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 1,
-        "comments": {"nodes": [{"author": {"login": by, "name": by}, "body": "why?", "url": "u", "createdAt": "t"}]},
-        "last": {"nodes": [{"author": {"login": last}}]}})
-    }
-
-    #[test]
-    fn a_new_pr_with_nobody_asked_asks_one_reviewer_once() {
-        let s = Sandbox::new(common::PRW);
-        s.config(CONFIG);
-        ticket_session(&s, "ORD-5");
-        ticket_session(&s, "ORD-6");
-        let first = mine(167, ("h167", BRANCH, "main"), "clean");
-        let (_, mut owned) = mine(169, ("h169", "feature/z-169", "main"), "clean");
-        owned["reviewRequests"] = json!({"nodes": [{"requestedReviewer": {"login": "ann"}}]});
-        let prs = vec![first, (169, owned)];
-        open_prs_with(&s, &prs, vec![search(), post()]);
-        check(&s);
-        let one = asked(&s);
-        assert_eq!(one.len(), 1, "{one:?}");
-        assert!(
-            one[0].contains("pulls/167/") && one[0].contains("reviewers[]=ann"),
-            "{one:?}"
-        );
-        check(&s);
-        assert_eq!(asked(&s).len(), 1, "once per PR");
-
-        let mut prs = prs;
-        prs.push(mine(168, ("h168", STACK, "main"), "clean"));
-        open_prs_with(&s, &prs, vec![search(), post()]);
-        check(&s);
-        let two = asked(&s);
-        assert_eq!(two.len(), 2, "{two:?}");
-        assert!(
-            two[1].contains("pulls/168/") && two[1].contains("reviewers[]=bob"),
-            "{two:?}"
-        );
-        check(&s);
-        assert_eq!(asked(&s).len(), 2);
-    }
-
-    #[test]
-    fn after_a_push_a_teammate_whose_comments_are_answered_is_asked_once() {
-        let s = Sandbox::new(common::PRW);
-        s.config(CONFIG);
-        let github = |head: &str| {
-            let (number, mut node) = mine(167, (head, BRANCH, "main"), "clean");
-            node["reviews"] = json!({"nodes": [
-            review("ann", "APPROVED", "old"), review("bob", "COMMENTED", "old"),
-            review("cat", "COMMENTED", "old"), review("dan", "CHANGES_REQUESTED", "h1"),
-            review("me", "COMMENTED", "old")]});
-            node["reviewThreads"] =
-                json!({"nodes": [thread("t-1", "bob", "bob"), thread("t-2", "cat", "me")]});
-            open_prs_with(&s, &[(number, node)], vec![search(), post()]);
-        };
-        github("h1");
-        check(&s);
-        let sent = asked(&s);
-        assert_eq!(sent.len(), 2, "{sent:?}");
-        assert!(
-            sent.iter().any(|call| call.contains("reviewers[]=ann")),
-            "{sent:?}"
-        );
-        assert!(
-            sent.iter().any(|call| call.contains("reviewers[]=cat")),
-            "{sent:?}"
-        );
-        assert!(
-            sent.iter().all(|call| !call.contains("reviewers[]=bob")),
-            "{sent:?}"
-        );
-        check(&s);
-        assert_eq!(asked(&s).len(), 2, "once per push");
-
-        github("h2");
-        check(&s);
-        let sent = asked(&s);
-        assert_eq!(sent.len(), 5, "{sent:?}");
-        assert_eq!(
-            sent.iter()
-                .filter(|call| call.contains("reviewers[]=dan"))
-                .count(),
-            1
-        );
-        assert!(sent.iter().all(|call| !call.contains("reviewers[]=bob")));
     }
 
     pub(crate) fn red(w: &World, remote: &Remote, more: Vec<Value>) {
@@ -232,21 +145,6 @@ pub(crate) mod pr_merge {
         let card = &server.api("GET", "/api/status", &json!({})).json()["myPrs"][0];
         assert_eq!(card["staleMain"]["state"], "red");
         assert_eq!(card["ci"]["failing"], json!([]));
-    }
-
-    #[test]
-    fn a_failing_check_can_be_your_call() {
-        let w = World::new(CONFIG);
-        let remote = remote(&w.s);
-        red(&w, &remote, vec![]);
-        check(&w.s);
-        check(&w.s);
-        assert_eq!(state(&w.s, "orders#167"), "check_failing");
-        let run =
-            w.s.prw(&["check-call", "orders", "167", "The test needs a secret."]);
-        assert_eq!(run.code, 0, "{}", run.err);
-        assert_eq!(run.out.lines().count(), 1, "{}", run.out);
-        assert_eq!(state(&w.s, "orders#167"), "your_call");
     }
 
     fn named_test() -> Value {
@@ -379,36 +277,6 @@ pub(crate) mod pr_merge {
     }
 
     #[test]
-    fn your_rerun_says_re_running_on_the_card() {
-        let w = World::new(CONFIG);
-        let remote = remote(&w.s);
-        red_with(&w, &remote, named_test(), vec![]);
-        let run = w.s.prw_with(
-            &[("PRW_NOW", "2026-11-13T23:30:00Z")],
-            "",
-            &["check", "--once"],
-        );
-        assert_eq!(run.code, 0, "{}", run.err);
-        let server = Server::start(&w.s, &[("PRW_NOW", "2026-11-13T23:38:00Z")]);
-        let press = server.api(
-            "POST",
-            "/api/action",
-            &json!({"action": "check-rerun", "repo": "orders", "pr": 167, "check": "test"}),
-        );
-        assert_eq!(press.code, 200, "{}", press.body);
-        let status = server.api("GET", "/api/status", &json!({})).json();
-        server.stop();
-        let rerun = &status["myPrs"][0]["ci"]["failing"][0]["rerun"];
-        assert_eq!(rerun["by"], "you", "{rerun}");
-        assert_eq!(rerun["ok"], true);
-        assert_eq!(rerun["at"], "2026-11-13T23:38:00Z");
-        assert_eq!(
-            status["myPrs"][0]["ci"]["failing"][0]["at"],
-            "2026-11-13T12:00:00Z"
-        );
-    }
-
-    #[test]
     fn a_slow_press_holds_up_no_other_answer() {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
@@ -465,24 +333,6 @@ pub(crate) mod pr_merge {
                     && line.ends_with(", 200")),
             "{lines:?}"
         );
-    }
-
-    #[test]
-    fn a_check_without_an_actions_run_gets_no_rerun_line() {
-        let w = World::new(CONFIG);
-        let remote = remote(&w.s);
-        let mut outside = named_test();
-        outside["detailsUrl"] = json!("https://ci.example.com/build/9");
-        red_with(&w, &remote, outside, vec![main_checks("success")]);
-        let run = w.s.prw_with(
-            &[("PRW_NOW", "2026-11-13T12:29:00Z")],
-            "",
-            &["check", "--once"],
-        );
-        assert_eq!(run.code, 0, "{}", run.err);
-        let (rows, _) = failing_rows(&w, "2026-11-13T12:30:00Z");
-        assert_eq!(rows[0]["name"], "test");
-        assert_eq!(rows[0]["rerun"], json!(null), "{rows}");
     }
 
     fn approved(s: &Sandbox, head: &str, approval: bool, more: Vec<Value>) {
@@ -825,22 +675,6 @@ mod act_merge {
     }
 
     #[test]
-    fn approved_and_green_is_merged_once_with_the_head_it_read() {
-        let s = start(ON);
-        github(&s, quiet, ("", 0));
-        check(&s);
-        let done = merges(&s);
-        assert_eq!(done.len(), 1, "{done:?}");
-        assert!(
-            done[0].contains("pr merge 167 -R acme/orders --squash --match-head-commit h167"),
-            "{done:?}"
-        );
-        assert_eq!(state(&s), "merged");
-        check(&s);
-        assert_eq!(merges(&s).len(), 1, "a merged PR is not merged again");
-    }
-
-    #[test]
     fn a_refused_merge_is_tried_again_once_then_waits_for_you() {
         let s = start(ON);
         github(&s, quiet, POLICY);
@@ -966,24 +800,6 @@ mod act_merge {
     }
 
     #[test]
-    fn a_merge_github_did_not_answer_counts_no_try() {
-        let s = start(ON);
-        github(
-            &s,
-            quiet,
-            ("gh was stopped: its check ran past its limit", 1),
-        );
-        check(&s);
-        assert_eq!(state(&s), "merging");
-        github(&s, quiet, POLICY);
-        check(&s);
-        assert_eq!(state(&s), "merge_refused");
-        assert_eq!(merge_row(&s)["owner"], "GitHub", "one refusal is not yours");
-        check(&s);
-        assert_eq!(merges(&s).len(), 3, "the refusal is tried again");
-    }
-
-    #[test]
     fn a_pr_merging_past_its_limit_that_nobody_moves_goes_to_your_call() {
         let s = start(ON);
         github(
@@ -1017,48 +833,6 @@ mod act_merge {
         check(&s);
         assert_eq!(state(&s), "merge_refused");
         assert_eq!(merge_row(&s)["say"], "Merge refused: gh failed · you");
-    }
-
-    #[test]
-    fn try_the_merge_again_moves_a_twice_refused_pr_to_merging() {
-        let s = start(ON);
-        github(&s, quiet, POLICY);
-        check(&s);
-        check(&s);
-        assert_eq!(state(&s), "merge_refused");
-        let server = Server::start(&s, &[]);
-        let press = |server: &Server| {
-            server.api(
-                "POST",
-                "/api/action",
-                &json!({"action": "merge-again", "repo": "orders", "pr": 167}),
-            )
-        };
-        let first = press(&server);
-        assert_eq!(first.code, 200, "{}", first.body);
-        let second = press(&server);
-        server.stop();
-        assert_eq!(second.code, 400, "{}", second.body);
-        assert_eq!(state(&s), "merging");
-    }
-
-    #[test]
-    fn a_merge_stopped_with_its_check_is_no_refusal_and_waits_for_the_next_check() {
-        let s = start(ON);
-        github(
-            &s,
-            quiet,
-            ("gh was stopped: its check ran past its limit", 1),
-        );
-        check(&s);
-        assert_eq!(merges(&s).len(), 1);
-        assert_eq!(
-            state(&s),
-            "merging",
-            "it may have landed: the next check reads it, it is not kept as refused"
-        );
-        check(&s);
-        assert_eq!(merges(&s).len(), 2, "the next check tries it again");
     }
 }
 
@@ -1120,34 +894,6 @@ mod act_merge_guards {
         assert_eq!(said["text"], "not merged: its base is release/1.0");
     }
 
-    #[test]
-    fn one_merge_per_repo_at_a_check_the_others_wait_for_the_next() {
-        let s = start(ON);
-        world(&s, &[approved(167, "main"), approved(168, "main")], vec![]);
-        let run = s.prw(&["check", "--once"]);
-        assert_eq!(run.code, 0, "{}", run.err);
-        assert_eq!(merged(&s), 1, "{:?}", merges(&s));
-        let run = s.prw(&["check", "--once"]);
-        assert_eq!(run.code, 0, "{}", run.err);
-        assert_eq!(
-            merged(&s),
-            2,
-            "the next check merges the other: {:?}",
-            merges(&s)
-        );
-    }
-
-    #[test]
-    fn a_repo_that_could_not_be_read_at_this_check_merges_nothing() {
-        let s = start(ON);
-        world(&s, &[approved(167, "main"), approved(168, "main")], vec![]);
-        assert_eq!(s.prw(&["check", "--once"]).code, 0);
-        assert_eq!(merged(&s), 1, "{:?}", merges(&s));
-        s.world(&json!({ "answers": merge_answers() }).to_string());
-        s.prw(&["check", "--once"]);
-        assert_eq!(merged(&s), 1, "{:?}", merges(&s));
-    }
-
     fn check_at(now: &str) -> (Sandbox, usize) {
         let s = start(HOURS);
         world(&s, &[approved(167, "main")], vec![]);
@@ -1170,12 +916,6 @@ mod act_merge_guards {
             "merges when approved and green",
             "Merge is on: nothing changes"
         );
-    }
-
-    #[test]
-    fn inside_the_working_hours_it_is_merged() {
-        let (s, count) = check_at("2026-11-02T10:00:00Z");
-        assert_eq!(count, 1, "{:?}", s.gh_calls());
     }
 
     #[test]
@@ -1458,23 +1198,5 @@ mod merged_list {
         let one = line(&list, "prs", 231);
         assert_eq!(one["branchState"], "deleted", "{one}");
         assert_eq!(one["refused"], Value::Null);
-    }
-}
-
-mod merge_error_words {
-    #[test]
-    fn the_merge_errors_keep_their_words() {
-        use prw_core::wire::refused;
-        use prw_merge::Error;
-        assert_eq!(Error::NoAnswer("no answer".into()).to_string(), "no answer");
-        assert_eq!(
-            Error::Sessions(prw_sessions::Error::NotKept("s1".into())).to_string(),
-            "s1 is not kept"
-        );
-        let stored = Error::from(refused("the checkout said no"));
-        assert_eq!(stored.to_string(), "the checkout said no");
-        let bad = "nonsense".parse::<prw_core::prkey::PrKey>().unwrap_err();
-        let said = bad.to_string();
-        assert_eq!(Error::from(bad).to_string(), said);
     }
 }

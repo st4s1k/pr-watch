@@ -1,3 +1,4 @@
+use prw_core::account::Account;
 use prw_core::login::Wrong;
 use prw_core::statedir::StateDir;
 use prw_core::{log, settings::Repo};
@@ -7,12 +8,13 @@ use crate::Report;
 pub struct Login<'a> {
     pub state_dir: &'a StateDir,
     pub repo: &'a Repo,
+    pub account: &'a dyn Account,
 }
 
 impl Login<'_> {
     pub fn confirmed(&self) -> bool {
         let (state_dir, repo) = (self.state_dir, self.repo);
-        let Err(wrong) = Wrong::check(repo) else {
+        let Err(wrong) = Wrong::check(self.account, repo) else {
             return true;
         };
         let line = wrong.line(repo);

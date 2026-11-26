@@ -12,9 +12,11 @@ pub const REFUSED: &str = "branch-refused";
 
 type Answer = (u16, Value);
 
-pub struct Branch;
+pub struct Branch<'a> {
+    branches: &'a dyn Branches,
+}
 
-impl Branch {
+impl Branch<'_> {
     fn said(status: u16, ok: bool, message: impl Into<String>) -> Answer {
         (status, json!({"ok": ok, "message": message.into()}))
     }
@@ -44,7 +46,7 @@ impl Branch {
         }
     }
 
-    fn delete_one(ctx: &mut Ctx, key: &str) -> Answer {
+    fn delete_one(&self, ctx: &mut Ctx, key: &str) -> Answer {
         if let Err(answer) = Self::merged(ctx, key) {
             return answer;
         }
@@ -69,11 +71,7 @@ impl Branch {
                 format!("{branch} lives in a fork: delete it there"),
             );
         }
-        let github = match Github::find() {
-            Ok(github) => github,
-            Err(why) => return Self::said(502, false, format!("{branch} not deleted: {why}")),
-        };
-        match github.open_prs_on(&repo, &branch) {
+        match self.branches.open_prs_on(&repo, &branch) {
             Err(why) => {
                 return Self::said(
                     502,
@@ -96,7 +94,7 @@ impl Branch {
             }
             Ok(_) => {}
         }
-        let told = match github.delete_branch(&repo, &branch) {
+        let told = match self.branches.delete_branch(&repo, &branch) {
             Wrote::Done(_) => format!("Deleted {branch} on GitHub"),
             Wrote::Already => format!("{branch} was already deleted on GitHub"),
             Wrote::Unsure(why) | Wrote::Unreached(why) | Wrote::Refused(why) => {
@@ -171,12 +169,22 @@ impl Branch {
         )
     }
 
+    fn found() -> Result<Github, Answer> {
+        Github::find().map_err(|why| Self::said(502, false, format!("not deleted: {why}")))
+    }
+
     pub fn remove(ctx: &mut Ctx, request: &Value) -> Answer {
         Self::one(request, &mut |key| Self::remove_one(ctx, key))
     }
 
     pub fn branch(ctx: &mut Ctx, request: &Value) -> Answer {
-        Self::one(request, &mut |key| Self::delete_one(ctx, key))
+        match Self::found() {
+            Ok(github) => {
+                let branch = Branch { branches: &github };
+                Self::one(request, &mut |key| branch.delete_one(ctx, key))
+            }
+            Err(answer) => answer,
+        }
     }
 
     pub fn clear(ctx: &mut Ctx, request: &Value) -> Answer {
@@ -189,11 +197,21 @@ impl Branch {
     }
 
     pub fn branches(ctx: &mut Ctx, request: &Value) -> Answer {
-        Self::many(
-            request,
-            "Deleted",
-            "merged branches on GitHub",
-            &mut |key| Self::delete_one(ctx, key),
-        )
+        match Self::found() {
+            Ok(github) => {
+                let branch = Branch { branches: &github };
+                Self::many(
+                    request,
+                    "Deleted",
+                    "merged branches on GitHub",
+                    &mut |key| branch.delete_one(ctx, key),
+                )
+            }
+            Err(answer) => answer,
+        }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/branch.rs"]
+mod tests;

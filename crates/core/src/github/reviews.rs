@@ -42,6 +42,11 @@ pub struct Inline {
     pub body: String,
 }
 
+pub struct MergedReview {
+    pub author: String,
+    pub reviewers: Vec<String>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReviewEvent {
     Approve,
@@ -136,6 +141,9 @@ impl Review {
 }
 
 pub(super) const ALREADY: &str = "dismissed pull request review";
+
+pub(super) const MERGED: &str = "query($q: String!) { search(query: $q, type: ISSUE, first: 50) { nodes { ... on PullRequest { \
+    author { login } reviews(last: 30) { nodes { author { __typename login } } } } } } }";
 
 pub(super) const NODES: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviews(last: 100) { nodes { id databaseId state isMinimized body author { login } } } comments(last: 100) { nodes { id databaseId isMinimized body author { login } } } } } }";
 

@@ -766,7 +766,7 @@ impl Part for CodeBlockPart {
         let code = fixture.text("code").to_string();
         ui.scope(|ui| {
             ui.set_max_width(theme::KIT_INLINE_WIDTH);
-            let _ = crate::codeblock::code_block(ui, &code);
+            let _ = crate::codeblock::CodeBlock::show(ui, &code);
         });
     }
 }

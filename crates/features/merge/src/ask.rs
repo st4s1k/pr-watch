@@ -1,17 +1,17 @@
 use prw_core::prkey::PrKey;
+use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::statedir::StateDir;
 
 use prw_core::clock;
 use prw_core::config::Settings;
-use prw_core::github::{Github, Wrote};
+use prw_core::github::Wrote;
 use prw_core::settings::Repo;
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
 use prw_errors::Report;
 use prw_pr::engine::{Ctx, REBASED_SAME};
 use prw_pr::picture::{Picture, Review};
-use serde_json::Value;
 
 use crate::Error;
 use prw_pr::request::PullRequest;
@@ -20,13 +20,13 @@ const ASKED: &str = "asked";
 const AGAIN: &str = "asked-again";
 const TURN: &str = "review-turn";
 const DAYS: i64 = 30;
-const SEARCH: &str = "query($q: String!) { search(query: $q, type: ISSUE, first: 50) { nodes { ... on PullRequest { \
-    author { login } reviews(last: 30) { nodes { author { __typename login } } } } } } }";
 const GIVEN: [&str; 4] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED"];
 
 pub(crate) struct Ask<'a> {
     repo: &'a Repo,
     picture: &'a Picture,
+    writes: &'a dyn PrWrites,
+    reads: &'a dyn PrReads,
 }
 
 fn person(login: &str, me: &str) -> bool {
@@ -55,7 +55,11 @@ fn last_reviews<'a>(reviews: &'a [Review], me: &str) -> Vec<&'a Review> {
 }
 
 impl<'a> Ask<'a> {
-    pub(crate) fn run(ctx: &mut Ctx) -> Result<(), Failure> {
+    pub(crate) fn run(
+        ctx: &mut Ctx,
+        writes: &dyn PrWrites,
+        reads: &dyn PrReads,
+    ) -> Result<(), Failure> {
         let settings = Settings::of(ctx.state_dir);
         let (first_on, again_on) = (
             settings.ask_reviewers(),
@@ -78,6 +82,8 @@ impl<'a> Ask<'a> {
             let ask = Ask {
                 repo: &repo,
                 picture: &picture,
+                writes,
+                reads,
             };
             if first_on {
                 ask.first(ctx, &settings)?;
@@ -110,7 +116,11 @@ impl<'a> Ask<'a> {
     }
 
     fn request(&self, login: &str) -> Result<bool, Error> {
-        match Github::find()?.request_reviewers(self.repo, self.number(), &[login.to_string()]) {
+        let logins = [login.to_string()];
+        match self
+            .writes
+            .request_reviewers(self.repo, self.number(), &logins)
+        {
             Wrote::Done(_) | Wrote::Already => Ok(true),
             Wrote::Unsure(why) | Wrote::Unreached(why) => Err(Error::NoAnswer(why.to_string())),
             Wrote::Refused(_) => Ok(false),
@@ -119,25 +129,15 @@ impl<'a> Ask<'a> {
 
     fn reviewers(&self, since: &str) -> Result<Vec<String>, Error> {
         let repo = self.repo;
-        let query = format!("query={SEARCH}");
-        let filter = format!("q=repo:{} is:pr is:merged merged:>={since}", repo.repo);
-        let out = Github::find()?.read(repo, &["api", "graphql", "-f", &query, "-f", &filter])?;
-        let found: Value = serde_json::from_str(&out).unwrap_or_default();
-        let mut logins: Vec<String> = found["data"]["search"]["nodes"]
-            .as_array()
+        let mut logins: Vec<String> = self
+            .reads
+            .merged_reviews(repo, since)?
             .into_iter()
-            .flatten()
             .flat_map(|pr| {
-                let author = pr["author"]["login"].as_str().unwrap_or_default();
-                let reviews = pr["reviews"]["nodes"]
-                    .as_array()
-                    .cloned()
-                    .unwrap_or_default();
-                reviews
+                let author = pr.author;
+                pr.reviewers
                     .into_iter()
-                    .filter_map(|review| review["author"]["login"].as_str().map(String::from))
-                    .filter(|login| person(login, &repo.me) && person(login, author))
-                    .collect::<Vec<_>>()
+                    .filter(move |login| person(login, &repo.me) && person(login, &author))
             })
             .collect();
         logins.sort_by_key(|login| login.to_lowercase());
@@ -287,3 +287,7 @@ impl<'a> Ask<'a> {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/ask.rs"]
+mod tests;

@@ -1,3 +1,4 @@
+use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_core::prwrites::PrWrites;
 use std::collections::HashSet;
@@ -17,10 +18,20 @@ enum Turn {
     Waits,
 }
 
-pub struct Merge;
+pub struct Merge<'a> {
+    writes: &'a dyn PrWrites,
+    account: &'a dyn Account,
+}
 
-impl Merge {
-    pub fn run(ctx: &mut Ctx, unread: &[String]) -> Result<(), Failure> {
+impl<'a> Merge<'a> {
+    pub(crate) fn of(github: &'a Github) -> Merge<'a> {
+        Merge {
+            writes: github,
+            account: github,
+        }
+    }
+
+    pub fn run(&self, ctx: &mut Ctx, unread: &[String]) -> Result<(), Failure> {
         if !Settings::of(ctx.state_dir).working_at(ctx.now) {
             return Ok(());
         }
@@ -37,7 +48,7 @@ impl Merge {
             if over.contains(name) {
                 continue;
             }
-            let turn = Self::one(ctx, &key, &kept.job).unwrap_or_else(|why| {
+            let turn = self.one(ctx, &key, &kept.job).unwrap_or_else(|why| {
                 log::action(&format!("{key}: {}", why.line));
                 Turn::Waits
             });
@@ -67,7 +78,7 @@ impl Merge {
         }
     }
 
-    fn one(ctx: &mut Ctx, key: &str, job: &str) -> Result<Turn, Failure> {
+    fn one(&self, ctx: &mut Ctx, key: &str, job: &str) -> Result<Turn, Failure> {
         let picture = ctx.picture(key)?;
         let pr_key: PrKey = key.parse()?;
         let (name, number) = (pr_key.repo(), pr_key.number());
@@ -75,21 +86,20 @@ impl Merge {
         let repo = settings
             .repo(name)
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
-        if !(prw_errors::Login {
+        let login = prw_errors::Login {
             state_dir: ctx.state_dir,
             repo: &repo,
-        })
-        .confirmed()
-        {
+            account: self.account,
+        };
+        if !login.confirmed() {
             return Ok(Turn::Waits);
         }
         let method = settings.merge_method();
-        let github = Github::find().map_err(|e| refused(e.to_string()))?;
-        match github.merge(&repo, number, method, &picture.head) {
+        match self.writes.merge(&repo, number, method, &picture.head) {
             Wrote::Done(_) | Wrote::Already => {
                 Refusal::forget(ctx.conn, key)?;
                 log::action(&format!("{key}: merged #{number} · {}", method.word()));
-                if let Err(why) = github.fold_notes_after_merge(&repo, number) {
+                if let Err(why) = self.writes.fold_notes_after_merge(&repo, number) {
                     log::action(&format!("{key}: old notes not hidden: {why}"));
                 }
                 PullRequest::done(ctx, key, "merged", job)?;
@@ -107,3 +117,7 @@ impl Merge {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/merge.rs"]
+mod tests;

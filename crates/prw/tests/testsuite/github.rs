@@ -500,6 +500,39 @@ mod github_owner_merge {
     }
 
     #[test]
+    fn merged_reviews_reads_who_reviewed_each_merged_pr() {
+        let by = |login: &str| json!({"author": {"login": login}});
+        let found = json!({"data": {"search": {"nodes": [
+            {"author": {"login": "carl"}, "reviews": {"nodes": [by("bob"), by("ann")]}}
+        ]}}});
+        let s = sandbox(json!([{"args": ["api", "graphql"], "stdout": found.to_string()}]));
+        let github = Github::find().expect("the fake gh");
+        let merged = github.merged_reviews(&repo(), "2026-10-01").unwrap();
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].author, "carl");
+        assert_eq!(merged[0].reviewers, ["bob", "ann"]);
+        let sent = seen(&s).join(" ");
+        assert!(
+            sent.contains("q=repo:acme/orders is:pr is:merged merged:>=2026-10-01"),
+            "{sent}"
+        );
+    }
+
+    #[test]
+    fn failed_checks_counts_the_failed_runs_of_a_commit() {
+        let s = sandbox(json!([{"args": ["api"], "stdout": "2\n"}]));
+        let github = Github::find().expect("the fake gh");
+        assert_eq!(github.failed_checks(&repo(), "release/1.0").unwrap(), 2);
+        let sent = seen(&s).join(" ");
+        assert!(
+            sent.starts_with(
+                "api repos/acme/orders/commits/release/1.0/check-runs?per_page=100 --jq "
+            ),
+            "{sent}"
+        );
+    }
+
+    #[test]
     fn the_open_prs_on_a_branch_are_those_based_on_it_and_those_opened_from_it() {
         let s = sandbox(json!([
             {"args": ["api"], "has": ["base="], "stdout": "5\n"},

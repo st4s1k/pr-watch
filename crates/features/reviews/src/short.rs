@@ -216,7 +216,14 @@ impl Kind {
         pr: &PrKey,
         body: &str,
     ) -> Result<String, Failure> {
-        if !(prw_errors::Login { state_dir, repo }).confirmed() {
+        if !Github::find().is_ok_and(|github| {
+            let login = prw_errors::Login {
+                state_dir,
+                repo,
+                account: &github,
+            };
+            login.confirmed()
+        }) {
             return Err(refused(
                 "not posted: gh does not post as you on this host".to_string(),
             ));

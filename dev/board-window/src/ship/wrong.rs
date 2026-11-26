@@ -1,5 +1,7 @@
 // What a check found wrong, and the fix session's task for it.
 
+use super::cargo::Checks;
+
 const NAMED: usize = 3; // the files a park names, at most
 
 /// What a check found wrong: which check, what the fix session is told and asked to do, the park's words after it, and the log
@@ -23,16 +25,16 @@ impl Wrong {
         }
     }
 
-    /// The cargo check's: a commit under crates/ that cargo fmt, clippy, nextest or the doctests refuses
-    pub fn cargo_failing(sha: &str, bad: &[String], log: &str) -> Wrong {
+    pub fn cargo_failing(sha: &str, bad: &[String], log: &str, checks: &Checks) -> Wrong {
         let bad = bad.join(" ");
         Wrong {
             check: "cargo",
             said: format!("Cargo fails on commit {sha} ({bad}; log: {log})."),
-            todo: "fix the code or the test there and amend the commit there; at the root run `$HOME/.cargo/bin/cargo fmt --check`, \
-                   and `$HOME/.cargo/bin/cargo clippy --all-targets -- -D warnings` there; of the tests only the failing ones by name \
-                   (`$HOME/.cargo/bin/cargo nextest run <name>`, a doctest `$HOME/.cargo/bin/cargo test --doc <name>`), never the whole suite: the check runs it again after you"
-                .to_string(),
+            todo: format!(
+                "fix the code or the test there and amend the commit there; {}; of the tests only the failing ones by name \
+                 (`$HOME/.cargo/bin/cargo nextest run <name>`, a doctest `$HOME/.cargo/bin/cargo test --doc <name>`), never the whole suite: the check runs it again after you",
+                Self::lints(checks)
+            ),
             still: format!("its cargo check still fails after a fix session ({bad}; log {log})"),
             log: log.to_string(),
         }
@@ -80,6 +82,20 @@ impl Wrong {
              exactly one last line: READY <full commit sha> fix, or FAILED fix · <why>.",
             self.said, self.todo
         )
+    }
+
+    fn lints(checks: &Checks) -> String {
+        let mut runs: Vec<String> = vec![];
+        if checks.app || checks.crates.is_empty() {
+            runs.push("at the root run `$HOME/.cargo/bin/cargo fmt --check`, and `$HOME/.cargo/bin/cargo clippy --all-targets -- -D warnings` there".to_string());
+        }
+        runs.extend(checks.crates.iter().map(|dir| {
+            format!(
+                "run `$HOME/.cargo/bin/cargo fmt --manifest-path {dir}/Cargo.toml --check` and \
+                 `$HOME/.cargo/bin/cargo clippy --manifest-path {dir}/Cargo.toml --all-targets -- -D warnings`"
+            )
+        }));
+        runs.join("; ")
     }
 
     fn first(names: &[String]) -> String {

@@ -35,6 +35,7 @@ pub mod world;
 pub mod wrong;
 
 use crate::Error;
+use cargo::Checks;
 use flight::Flight;
 use macwait::MacWait;
 use sessionend::SessionEnd;
@@ -88,9 +89,7 @@ pub trait World {
     fn wait_for_source(&mut self) -> bool;
     /// The files a git range changed ("a..b", "main...b")
     fn changed_in(&mut self, range: &str) -> Vec<String>;
-    /// fmt and clippy of that replayed sha (checked out in the work folder `ship`): the failing step, none when both pass; and
-    /// the log of the run
-    fn free_cargo(&mut self, sha: &str) -> (Vec<String>, String);
+    fn free_cargo(&mut self, sha: &str, checks: &Checks) -> (Vec<String>, String);
     /// git push origin <sha>:main
     fn push(&mut self, sha: &str) -> bool;
     /// The item in flight of that queue folder (state/shipping-<folder>.json)
@@ -173,10 +172,7 @@ pub trait ShipWorld: World {
     fn log_of(&mut self, kind: &str, sha: &str) -> String;
     /// The fix folder, clean, at that sha; false: it could not
     fn fix_tree(&mut self, sha: &str) -> bool;
-    /// fmt, clippy, the tests and the doctests in the fix folder's Rust workspace, into that log: the failing step and the
-    /// tests it named (`guard_only`: just the app's layout guard, for a commit of devboard source). The wait for the cargo lock
-    /// and the start of the tests are said in queue.log
-    fn cargo(&mut self, sha: &str, log: &str, guard_only: bool) -> Vec<String>;
+    fn cargo(&mut self, sha: &str, log: &str, checks: &Checks) -> Vec<String>;
     /// origin/main..<sha>, oldest first
     fn base_commits(&mut self, sha: &str) -> Vec<Commit>;
     /// Whether a queued item has that subject as its title

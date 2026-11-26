@@ -26,7 +26,7 @@ Ask in order. The first yes decides.
 ## When it goes wrong
 
 - Sonnet at high fails twice on the same thing: go to Opus at high, not Sonnet at max.
-- No max by default. It costs several times high for little more. The exception: an XL or L plan runs on Fable at high (the maintainer, 2026-11-10: "Fable high"). A dig never runs on Fable (2026-11-16). A dig that would need max runs on Opus at xhigh, and on Fable's own limit a plan starts again at once on Opus at the old effort (XL max, L xhigh). Not S or M builds, searches, probes or the groom. A review has its own row (below).
+- No max by default. It costs several times high for little more. A dev runner's session runs on the model and effort the devboard's Settings show, with no switch under the hood (the maintainer, 2026-11-26: "I chose the models in UI"). On Fable's limit it stops and waits for the reset. A dig never runs on Fable (2026-11-16). A dig that would need max runs on Opus at xhigh. A review has its own row (below).
 - No Opus at low. Sonnet at medium is faster, cheaper and better.
 - Moving a session from Opus to Sonnet drops Opus's hidden thinking. Write the plan down first, in a file or in the
   conversation. PR Watch's restart at Build it keeps the conversation, so the plan stays.
@@ -104,7 +104,7 @@ The maintainer's own settings, not defaults for every install: a new install run
 
 | Session | The tree says | Today |
 | --- | --- | --- |
-| Dev runners: plan | Opus, high (small items medium); searches with Haiku | Opus by size (S medium, M high) since v1.276.0; L and XL on Fable, high, since 2026-11-13, Opus xhigh and max on Fable's limit; Haiku search since 2026-10-24 |
+| Dev runners: plan | Opus, high (small items medium); searches with Haiku | Opus by size (S medium, M high) since v1.276.0; the Plan model of Settings for every size since 2026-11-26; Haiku search since 2026-10-24 |
 | Dev runners: build | Sonnet, high (small items medium); searches with Haiku | Sonnet by size (S medium, M medium, L high, XL xhigh) since v1.276.0; Haiku search since 2026-10-24 |
 | Dev runners: review of medium and larger items | M, L and XL Opus high | the runner starts the review itself on the Review row of By size (Settings); never Sonnet or Haiku |
 | Dev runners: a failed build's one retry | Opus, high | Opus, high: one retry for a failed build, since v1.276.0 |

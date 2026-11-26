@@ -1495,7 +1495,7 @@ fn a_fix_that_does_not_finish_goes_to_the_lane_as_it_is_and_a_big_review_says_it
     );
     run(&mut l);
     assert!(
-        l.says("review: L, opus high, 0 finds, 0 fixed"),
+        l.says("review: L, fable high, 0 finds, 0 fixed"),
         "{:?}",
         l.said
     );

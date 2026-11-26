@@ -120,8 +120,6 @@ pub trait World {
     fn usage(&mut self, sids: &[String]) -> String;
 }
 
-pub const FABLE_ID: &str = "claude-fable-5-2";
-
 pub struct Session;
 
 impl Session {
@@ -151,7 +149,7 @@ impl Session {
         let review = (label == "build" && Self::reviewed(&opts.size))
             .then(|| w.settings("review", &opts.size));
         let listed = w.agy_catalog();
-        let mut base_set = s.clone();
+        let base_set = s.clone();
         let how = format!("{stage} · {}", ran_of(&s.model, &s.effort));
         let costs = if opts.plans.is_empty() && opts.before.is_empty() {
             String::new()
@@ -453,14 +451,10 @@ impl Session {
                 }
             }
             if !on_agy && Settings::is_fable(&step_s.model) && Ends::fable_limited(&text, &err) {
-                base_set = Settings {
-                    model: "opus".into(),
-                    effort: Self::before_fable(label, &opts.size).into(),
-                    flows: base_set.flows.clone(),
-                };
-                w.say(&format!("  {label} session: Fable's limit ({FABLE_ID}) is reached: it starts again at once on Opus at {}", base_set.effort));
-                (prompt, sid, sid_agy) = (base.clone(), String::new(), false);
-                continue;
+                w.say(&format!(
+                    "  {label} session: Fable's limit is reached; it runs again after the reset"
+                ));
+                break;
             }
             if !on_agy && Ends::login_end(&text, &err) {
                 Waits::login_failed(w);
@@ -720,14 +714,6 @@ impl Session {
             "on the subscription".to_string()
         } else {
             Self::goes(step)
-        }
-    }
-
-    fn before_fable(label: &str, size: &str) -> &'static str {
-        match (label, size) {
-            ("review" | "groom" | "finder", _) => "high",
-            (_, "XL") => "max",
-            _ => "xhigh",
         }
     }
 

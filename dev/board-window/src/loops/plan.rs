@@ -3,7 +3,7 @@ use super::kept::Kept;
 use super::pick::Pick;
 use super::planfit::PlanFit;
 use super::prompts::On;
-use crate::session::{End, Session, Settings};
+use crate::session::{End, Session};
 use crate::ship::short;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -251,19 +251,6 @@ impl PlanBuild {
         )
     }
 
-    fn review_words(on: &str, ran: &str) -> String {
-        let mut words = on.split_whitespace();
-        let (model, effort) = (
-            words.next().unwrap_or("default"),
-            words.next().unwrap_or("default"),
-        );
-        if Settings::is_fable(model) && !ran.is_empty() && !Settings::is_fable(ran) {
-            "opus high".to_string()
-        } else {
-            format!("{model} {effort}")
-        }
-    }
-
     fn review_rounds(
         b: &mut dyn Build,
         fit: &PlanFit,
@@ -274,6 +261,7 @@ impl PlanBuild {
         round: usize,
     ) -> End {
         let (size, on) = (b.size(), b.review_on());
+        let words = on.split_whitespace().take(2).collect::<Vec<_>>().join(" ");
         for k in round..2 {
             let sha = end.result.split(' ').nth(1).unwrap_or("").to_string();
             let mut kept = Kept {
@@ -289,7 +277,6 @@ impl PlanBuild {
             let task = b.review_task(&file, &sha);
             let made = b.session(&task, "review", &Ask::default());
             ask.before.push(Self::name_of(&made.answer));
-            let words = Self::review_words(&on, &made.model);
             let finds = EndWords(&made.result).finds();
             let text = if finds.is_some_and(|n| n > 0) {
                 b.read(&file).trim().to_string()

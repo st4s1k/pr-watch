@@ -203,20 +203,11 @@ impl SettingsLine {
         } else {
             (&s.build, "sonnet")
         };
-        let (effort, by_size_pick) = match part.effort.as_deref() {
-            Ok(effort) if effort != "by-size" => (effort.to_string(), false),
-            _ => (Self::by_size_effort(&by_size(&all), stage, size), true),
+        let effort = match part.effort.as_deref() {
+            Ok(effort) if effort != "by-size" => effort.to_string(),
+            _ => Self::by_size_effort(&by_size(&all), stage, size),
         };
         let model = part.model.as_deref().unwrap_or(model);
-        let model = if stage == "plan"
-            && by_size_pick
-            && model == "opus"
-            && (size == "L" || size == "XL")
-        {
-            "fable"
-        } else {
-            model
-        };
         Self::said(model, effort, if s.workflows { "on" } else { "off" }, args)
     }
 
